@@ -18,9 +18,13 @@ There are two folders. `Anegg` is **staging**: the code changes there. `Anegg IN
 
 ```
 pnpm install
-pnpm staging    # in Anegg: on 4318, with its own eggs
-pnpm release    # tests, builds, then copies the code to the folder in use
+pnpm staging           # in Anegg: on 4318, with its own eggs
+pnpm release           # tests, builds, commits, tags, and moves the folder in use to that tag
+pnpm release --list    # the releases so far
+pnpm release --back    # the folder in use goes back one release
 ```
+
+Staging is a git repository and the folder in use is a clone of it. Commit work in progress on a branch if you like; a release commits whatever is uncommitted and tags it `release-<date>-<time>`.
 
 Open it in Chrome 157 or later. `pnpm dev` runs the daemon and Vite together on port 5173. `pnpm test` runs the tests; the cloud worker's are in `apps/cloud` (`pnpm --filter @egg/cloud test`). A folder is the one in use when it holds the file `.egg-in-use`, which the release writes. `EGG_HOME`, `EGG_CONFIG_DIR` and `EGG_PORT` override where eggs, keys and the port are. What is built and what is verified: the last section of `plan/12-build-phases.md`.
 
