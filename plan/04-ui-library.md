@@ -35,6 +35,8 @@ The app asks for as little as it can.
 
 The interface does not explain itself. There is no helper text, no intro text and no tooltip prose.
 
+An icon with no words still has a name. Rest the pointer on it, or reach it with the keyboard, and its name appears beside it with its shortcut: one or two words, never a sentence. One layer does this for every button, reading the button's own label, so no icon ships without one (`apps/web/src/views/Tips.tsx`).
+
 When something is unclear, the user points at it (mouse, keyboard focus or hand) and asks. The hatchling answers in one spoken bubble: what it is, where its data comes from, why it is there.
 
 To make that answer good, a hatchling records a one-line reason for each block and field it creates. The reason is stored as metadata on the component. It is never drawn on screen.
@@ -136,6 +138,8 @@ The checker must fail closed. If it crashes, the spec is rejected.
 
 - One token file: colour roles, type scale, space scale, radius. Block styles read tokens only. A build check rejects colour literals in block styles.
 - Type: Geist for the interface and figures, Instrument Serif for titles, Geist Mono for code. Titles are large and serif, labels are small and quiet, and a figure is the biggest thing in its block.
+- Sheets (settings, hands, timeline) are built from the same few parts: a serif title with a close button, named groups, a segmented control for one choice out of a few, a typeface chosen by looking at it, and a row for each thing Egg is connected to, with its state and the one thing you can do about it. A form opens in place, only when asked for.
+- A chip that can be pressed fills with the accent when it is on. No control is grey, and none is outlined in ink.
 - Shape: soft cards with no outlines, a segmented switcher for a view's layouts, round bars filled with a gradient of the accent. A page with a view fills its panel.
 - A theme only remaps tokens. The user can recolour and retype the whole egg from settings. Hatchlings cannot.
 - Light and dark from the start.

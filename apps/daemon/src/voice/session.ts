@@ -1,6 +1,19 @@
 // The voice session is created through the daemon. There is no client token: the key stays here.
 // The page posts its WebRTC offer; the daemon adds the session config and returns OpenAI's answer.
+import { HttpError } from "../http/router.ts";
 import type { Services } from "../services.ts";
+
+/** Why OpenAI said no, in a few plain words. Its own sentence when there is one, never a block of JSON. */
+export function voiceError(status: number, body: string): string {
+  let said = "";
+  let code = "";
+  try { const e = (JSON.parse(body) as { error?: { message?: string; code?: string; type?: string } }).error; said = e?.message ?? ""; code = e?.code ?? e?.type ?? ""; } catch { /* not JSON */ }
+  if (status === 401) return "OpenAI did not accept the key. Check it in settings.";
+  if (/credit|quota|billing/i.test(`${code} ${said}`)) return "Your OpenAI account has no credits left. Add credits at platform.openai.com, then try again.";
+  if (status === 429) return "OpenAI is limiting requests right now. Try again in a moment.";
+  if (status === 403 || status === 404) return `OpenAI will not open a voice session for this key${said ? `: ${said.split(". ")[0]}` : ""}.`;
+  return `Voice did not start${said ? `: ${said.split(". ")[0]}` : ` (${status})`}.`;
+}
 
 type Turn = { role: "user" | "assistant"; text: string };
 type Builder = (o: { model?: string; drawerModel?: string; hatchlingName?: string; eggSummary?: string; resume?: Turn[]; delegation?: "responses" | "client" }) => unknown;
@@ -16,7 +29,7 @@ export async function createVoiceSession(s: Services, sdp: string, resume: Turn[
     method: "POST", headers: { authorization: `Bearer ${s.keys.openai}`, "content-type": "application/json" },
     body: JSON.stringify({ session, transport: { type: "webrtc", sdp } }), signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error(`Voice did not start (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw new HttpError(res.status === 401 || res.status === 429 ? 402 : 502, voiceError(res.status, await res.text()));
   const json = (await res.json()) as { session: { id: string }; transport: { sdp: string } };
   return { sdp: json.transport.sdp, sessionId: json.session.id };
 }

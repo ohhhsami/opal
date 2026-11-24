@@ -12,7 +12,10 @@ import { screenChanged } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
-import { Palette, Settings, Timeline } from "./overlays.tsx";
+import { Hands } from "./Hands.tsx";
+import { Palette, Timeline } from "./overlays.tsx";
+import { Settings } from "./Settings.tsx";
+import { Tips } from "./Tips.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
 
@@ -143,10 +146,10 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
         {room ? null : page && !atHome ? <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ page: page.parent ?? home?.id ?? null, record: null })}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></> : <span className="chrome-name">{definition.egg.name}</span>}
         {page && firstChild(page.id) && atHome && !room && <nav className="chrome-pages">{Object.values(definition.pages).filter((p) => p.parent === page.id).sort((a, b) => (a.order < b.order ? -1 : 1)).slice(0, 7).map((p) => <button type="button" key={p.id} className="egg-bare chrome-page" data-chrome-page={p.id} onClick={() => go({ page: p.id })}><Icon name={p.icon} size={14} />{p.title}</button>)}</nav>}
         <span className="chrome-end">
-          <button type="button" className="egg-icon-button" aria-label="Search" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
+          <button type="button" className="egg-icon-button" aria-label="Search" data-keys="⌘K" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Growth" onClick={() => go({ overlay: "growth", subject: page?.module ?? "egg" })}><Icon name="sprout" size={16} /></button>
-          <button type="button" className="egg-icon-button" aria-label="Hand" aria-pressed={hands} onClick={toggleHands}><Icon name="hand" size={16} /></button>
+          <button type="button" className="egg-icon-button" aria-label="Hands" aria-pressed={hands} onClick={toggleHands}><Icon name="hand" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
         </span>
       </div>
@@ -155,9 +158,11 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {nav.overlay === "palette" && <Palette />}
       {nav.overlay === "timeline" && <Timeline />}
       {nav.overlay === "settings" && <Settings status={status} onStatus={onStatus} />}
+      {nav.overlay === "hands" && <Hands />}
       {nav.overlay === "growth" && nav.subject && <Growth subject={nav.subject} />}
       {nav.overlay === "hatchling" && nav.subject && <Hatchling id={nav.subject} />}
       <Wisps accent={accent} dark={dark} />
+      <Tips />
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
     </div>
   );

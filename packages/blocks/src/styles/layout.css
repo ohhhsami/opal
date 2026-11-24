@@ -64,6 +64,7 @@
 .egg-filterbar { display: flex; align-items: center; gap: var(--egg-4); height: var(--egg-row); overflow: hidden; }
 .egg-filter { display: inline-flex; gap: var(--egg-1); align-items: center; }
 .egg-filter-text { width: 120px; }
-.egg-chip-button { cursor: pointer; border: 0; font: inherit; font-size: var(--egg-text-s); opacity: 0.6; }
-.egg-chip-button[aria-pressed="true"] { opacity: 1; box-shadow: inset 0 0 0 1.5px currentColor; }
+.egg-chip-button { cursor: pointer; border: 0; font: inherit; font-size: var(--egg-text-s); opacity: 0.75; transition: opacity 140ms, background 140ms, color 140ms; }
+.egg-chip-button:hover { opacity: 1; }
+.egg-chip-button[aria-pressed="true"] { opacity: 1; background: var(--egg-accent); color: var(--egg-on-accent); }
 .egg-bulk { display: flex; align-items: center; gap: var(--egg-3); height: var(--egg-row); }

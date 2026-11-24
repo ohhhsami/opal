@@ -129,7 +129,11 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ sdp, ...(request.resume?.length ? { resume: request.resume } : {}) }),
     });
-    if (!response.ok) throw new Error(`voice session refused (${response.status})`);
+    if (!response.ok) {
+      // The daemon says why in plain words. Pass that on, not a number.
+      const why = await Promise.resolve().then(() => response.json()).then((j: unknown) => { const e = (j as { error?: unknown } | null)?.error; return typeof e === "string" ? e : ""; }, () => "");
+      throw new Error(why || `voice session refused (${response.status})`);
+    }
     const answer = (await response.json()) as { sdp?: string; sessionId?: string };
     if (!answer.sdp) throw new Error("voice session returned no answer");
     await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });

@@ -90,6 +90,19 @@ Field-level precision from a laptop camera is the hard part. The answer is to st
 
 - A per-camera profile (mirroring, hand swap) stored by camera name.
 - A short guided setup the first time a camera is used. It can be skipped.
+
+## The hands sheet
+
+Turning hands on always goes through one sheet, so the camera is never a surprise (`apps/web/src/views/Hands.tsx`).
+
+- **Before the camera.** One button turns it on, with one line saying the picture stays on this computer. If the camera was allowed before, the picture shows at once.
+- **What the camera sees.** The picture, mirrored, with the hand drawn over it and a mark that says whether a hand is in view.
+- **The setup, on the picture.** The two calibration steps appear over the picture, with Skip. "Set up again" repeats them.
+- **The four moves.** Point, fist, two fists, open palm, each with what it does. A move lights up as you make it, so the sheet is learned by trying.
+- **When it fails.** A blocked camera says so, says where to allow it, and offers to try again. No camera says that instead.
+- **Which camera.** A picker, when there is more than one.
+- While the sheet is open, holding a point does not press anything.
+- The hand button turns hands off when they are on, and opens the sheet when they are off. Settings has a row for it too.
 - Two steps: show the right hand (sets hand swap), then move it to the right (sets mirroring).
 
 ## Testing without a camera

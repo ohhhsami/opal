@@ -55,6 +55,8 @@ There is no client token. The API key stays in the daemon.
 
 To end: send `session.close`, wait for `session.closed`, then close the connection and the microphone.
 
+When OpenAI refuses a session, the daemon turns its answer into one plain sentence and the page shows that: no credits left, a key it does not accept, a rate limit, or the first sentence of anything else. Never a status number or a block of JSON.
+
 ### Session config
 
 Set once, when the session is created: `model`, `instructions` (the bubble rules), the voice (`audio.output.voice`, default `marin`), `delegation`, and `input` (earlier turns when resuming: at most 128 text messages and 8,192 tokens). None of these can change later. `session.update` changes only `session.delegation.responses.*`, such as the drawer's tools.

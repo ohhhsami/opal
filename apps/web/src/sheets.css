@@ -1,0 +1,90 @@
+/* What a sheet is made of: a title, groups of fields, segmented choices, rows for things you connect, and
+   the names that appear when you rest on an icon. Colour comes from tokens only. */
+
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--egg-3); margin: 0 2px 16px; }
+.sheet-title { font-family: var(--egg-font-display); font-size: 34px; font-weight: 400; letter-spacing: -0.015em; line-height: 1; }
+.sheet-body { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px 4px; }
+
+.group { display: flex; flex-direction: column; gap: 6px; }
+.group + .group { margin-top: 22px; }
+.group-name { margin: 0 2px 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--egg-ink-3); }
+
+.field { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; min-height: 42px; padding: 0 2px; }
+.field-name { font-size: 14px; color: var(--egg-ink-2); }
+
+/* One choice out of a few. The chosen one is a white key lifted off a tinted track. */
+.seg { display: inline-flex; width: max-content; padding: 3px; gap: 2px; border-radius: 13px; background: var(--egg-hover); }
+.seg button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--egg-ink-2); cursor: pointer; transition: background 160ms var(--egg-ease), color 160ms, box-shadow 160ms; }
+.seg button:hover { color: var(--egg-ink); }
+.seg button[aria-pressed="true"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: 0 0 0 0.5px var(--egg-line), 0 2px 8px -2px var(--egg-shadow); }
+.seg button:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.seg svg { color: var(--egg-accent); }
+
+.swatches { display: inline-flex; gap: 12px; align-items: center; }
+/* A swatch works its colour out from its own hue: an inherited accent would not follow the hue it sets. */
+.swatch { all: unset; cursor: pointer; width: 28px; height: 28px; border-radius: 50%; --swatch: oklch(0.6 0.21 calc(var(--egg-accent-h) + 40)); background: radial-gradient(circle at 32% 26%, color-mix(in oklch, var(--swatch) 45%, white), var(--swatch) 72%); box-shadow: 0 4px 10px -4px var(--swatch); transition: transform 180ms var(--egg-ease), box-shadow 180ms; }
+.swatch[data-egg-accent="ink"] { --swatch: var(--egg-ink); }
+.swatch:hover { transform: scale(1.1); }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--egg-surface), 0 0 0 5px var(--swatch), 0 6px 14px -4px var(--swatch); }
+
+/* A typeface is chosen by looking at it. */
+.faces { display: inline-flex; gap: 8px; }
+.face { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; width: 92px; height: 62px; padding: 8px 12px; border-radius: 14px; background: var(--egg-surface-2); color: var(--egg-ink-2); transition: box-shadow 160ms, background 160ms; }
+.face b { font-size: 26px; font-weight: 500; line-height: 1; color: var(--egg-ink); }
+.face span { font-size: 12px; }
+.face[data-face="sans"] b { font-family: "Geist Variable", system-ui, sans-serif; }
+.face[data-face="serif"] b { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 30px; }
+.face[data-face="mono"] b { font-family: "Geist Mono Variable", ui-monospace, monospace; font-size: 23px; }
+.face:hover { background: var(--egg-hover); }
+.face[aria-pressed="true"] { background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 8px 20px -10px var(--egg-shadow); }
+
+/* Something you connect: what it is, how it stands, and the one thing you can do about it. */
+.link { display: flex; flex-direction: column; border-radius: 18px; background: var(--egg-surface-2); }
+.link-row { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 0 14px; }
+.link-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--egg-surface); color: var(--egg-accent); box-shadow: 0 0 0 0.5px var(--egg-line), 0 4px 10px -6px var(--egg-shadow); }
+.link-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.link-name { font-size: 14.5px; font-weight: 600; }
+.link-state { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--egg-ink-3); }
+.link-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-ink-3); opacity: 0.5; }
+.link-state[data-state="ok"]::before { background: var(--egg-tone-green); opacity: 1; box-shadow: 0 0 0 3px color-mix(in oklch, var(--egg-tone-green) 18%, transparent); }
+.link-state[data-state="bad"]::before { background: var(--egg-tone-red); opacity: 1; }
+.link-form { display: flex; gap: 8px; padding: 0 14px 12px 64px; }
+.link-form[data-stack] { flex-direction: column; }
+.link-form > span { display: flex; gap: 8px; justify-content: flex-end; }
+.well { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 11px; font-size: 14px; background: var(--egg-surface); box-shadow: inset 0 0 0 1px var(--egg-line-strong); transition: box-shadow 140ms; }
+.well::placeholder { color: var(--egg-ink-3); }
+.well:focus { box-shadow: inset 0 0 0 1.5px var(--egg-accent), 0 0 0 4px var(--egg-accent-soft); }
+
+/* The name of an icon, when you rest on it. */
+.tip { position: fixed; z-index: 90; left: 0; top: 0; display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border-radius: 9px; font-size: 12.5px; font-weight: 500; white-space: nowrap; pointer-events: none; color: var(--egg-surface); background: color-mix(in oklch, var(--egg-ink) 92%, var(--egg-accent)); box-shadow: 0 8px 22px -8px var(--egg-shadow); opacity: 0; transition: opacity 120ms; }
+.tip[data-on] { opacity: 1; }
+.tip kbd { font: inherit; font-size: 11.5px; opacity: 0.6; }
+
+/* Hands: the camera, what it sees, and the four things a hand can say. */
+.hands { display: flex; flex-direction: column; gap: 16px; }
+.hands-view { position: relative; overflow: hidden; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; border-radius: 22px; background: var(--egg-surface-2); }
+.hands-view video, .hands-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.hands-view[data-mirror] video, .hands-view[data-mirror] canvas { transform: scaleX(-1); }
+.hands-view video { opacity: 0; transition: opacity 400ms; }
+.hands-view[data-live] video { opacity: 1; }
+.hands-state { position: absolute; left: 14px; top: 14px; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12.5px; font-weight: 500; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-surface) 82%, transparent); backdrop-filter: blur(14px) saturate(1.4); }
+.hands-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-tone-amber); }
+.hands-state[data-state="on"]::before { background: var(--egg-tone-green); box-shadow: 0 0 0 3px color-mix(in oklch, var(--egg-tone-green) 22%, transparent); }
+.hands-state[data-state="starting"]::before { animation: egg-pulse 1.1s var(--egg-ease) infinite; }
+.hands-empty { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; color: var(--egg-ink-2); }
+.hands-empty > span:first-child { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 22px; background: var(--egg-surface); color: var(--egg-accent); box-shadow: 0 0 0 0.5px var(--egg-line), 0 14px 30px -14px var(--egg-shadow); }
+.hands-empty b { font-size: 15px; font-weight: 600; color: var(--egg-ink); }
+.hands-empty small { font-size: 12.5px; color: var(--egg-ink-3); }
+.hands-step { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 8px 0 14px; border-radius: 16px; font-size: 14px; font-weight: 500; background: color-mix(in oklch, var(--egg-surface) 86%, transparent); backdrop-filter: blur(16px) saturate(1.4); }
+.hands-step i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal; font-size: 12px; font-weight: 600; color: var(--egg-on-accent); background: var(--egg-accent); }
+.hands-step span { flex: 1; }
+.hands-moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.hands-move { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--egg-surface-2); color: var(--egg-ink-3); transition: background 200ms, color 200ms, box-shadow 200ms, transform 200ms var(--egg-ease); }
+.hands-move b { font-size: 13.5px; font-weight: 600; color: var(--egg-ink); }
+.hands-move span { font-size: 12px; }
+.hands-move[data-on] { background: var(--egg-surface); color: var(--egg-accent); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 12px 26px -14px var(--egg-accent); transform: translateY(-2px); }
+.hands-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hands-foot select { all: unset; box-sizing: border-box; max-width: 260px; height: 36px; padding: 0 12px; border-radius: 11px; font-size: 13.5px; color: var(--egg-ink-2); background: var(--egg-surface-2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hands-foot > span { display: inline-flex; gap: 8px; margin-left: auto; }
+
+@media (prefers-reduced-motion: reduce) { .tip, .seg button, .swatch, .face, .hands-move { transition: none; } }

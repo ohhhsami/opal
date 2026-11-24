@@ -1,9 +1,10 @@
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
 import { type Bubble, type Card, type Definition, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run } from "@egg/schema";
 import { useSyncExternalStore } from "react";
+import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Act } from "./wisp/act.ts";
 
-export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling";
+export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands";
 /** `room` is the egg seen from outside: its modules and hatchlings as objects on the floor. */
 export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "side" | "full"; overlay: Overlay; subject: string | null };
 
@@ -29,11 +30,13 @@ export type State = {
   voice: boolean;
   cloud: boolean;
   hands: boolean;
+  /** What the camera is doing, for the hands sheet. */
+  handsLive: HandsLive;
 };
 
 let state: State = {
   ready: false, definition: emptyDefinition(), commit: null, bubbles: [], cards: [], arrangement: null, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, toasts: [],
-  moment: null, focus: null, nav: { room: false, page: null, record: null, stage: "closed", overlay: null, subject: null }, voice: false, cloud: false, hands: false,
+  moment: null, focus: null, nav: { room: false, page: null, record: null, stage: "closed", overlay: null, subject: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
 

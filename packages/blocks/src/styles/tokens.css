@@ -19,7 +19,7 @@
   --egg-shadow: oklch(0.5 0.2 calc(var(--egg-accent-h) + 50) / 0.22);
 
   /* Colour otherwise carries data meaning only: the tone of a select option or a status. */
-  --egg-tone-neutral: oklch(0.55 0.01 260);
+  --egg-tone-neutral: oklch(0.5 0.07 calc(var(--egg-accent-h) + 50));
   --egg-tone-blue: oklch(0.56 0.15 255);
   --egg-tone-green: oklch(0.56 0.13 155);
   --egg-tone-amber: oklch(0.66 0.14 75);
