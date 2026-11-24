@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { actOf } from "../src/wisp/act.ts";
+import { BALLS, sample, SHAPES } from "../src/wisp/shapes.ts";
+import { centre, createSim, step } from "../src/wisp/sim.ts";
+
+describe("cursor shapes", () => {
+  it("every shape places every ball inside its square, at any moment", () => {
+    const out = new Float32Array(BALLS * 2);
+    for (const [name, shape] of Object.entries(SHAPES)) {
+      for (const t of [0, 0.37, 1.1, 2.9, 7.3, 41.5]) {
+        out.fill(Number.NaN);
+        sample(shape.strokes(t), BALLS, out);
+        for (const v of out) expect(Math.abs(v), `${name} at ${t}`).toBeLessThanOrEqual(1.35);
+      }
+    }
+  });
+  it("gives each stroke its fixed share of the balls", () => {
+    const out = new Float32Array(BALLS * 2);
+    sample([{ pts: [[-1, 0], [1, 0]], w: 2 }, { pts: [[0, 1]], w: 1 }], BALLS, out);
+    const onDot = Array.from({ length: BALLS }, (_, i) => out[i * 2 + 1]).filter((y) => y === 1).length;
+    expect(onDot).toBe(6);
+    expect(out[0]).toBe(-1);
+    expect(out[22]).toBe(1);
+  });
+});
+
+describe("cursor motion", () => {
+  const run = (s: ReturnType<typeof createSim>, seconds: number, goal: Parameters<typeof step>[3], home = { x: 100, y: 100 }) => { for (let i = 0; i < seconds * 60; i++) step(s, 1 / 60, SHAPES.bash, goal, home); };
+  it("goes to what it works on and stays inside it", () => {
+    const s = createSim(100, 100);
+    const goal = { x: 600, y: 300, w: 300, h: 200 };
+    run(s, 6, goal);
+    const c = centre(s);
+    expect(c.x).toBeGreaterThan(goal.x - 30);
+    expect(c.x).toBeLessThan(goal.x + goal.w + 30);
+    expect(c.y).toBeGreaterThan(goal.y - 30);
+    expect(c.y).toBeLessThan(goal.y + goal.h + 30);
+  });
+  it("comes home when the work is nowhere in particular", () => {
+    const s = createSim(900, 500);
+    run(s, 4, null);
+    const c = centre(s);
+    expect(Math.hypot(c.x - 100, c.y - 100)).toBeLessThan(30);
+  });
+  it("never blows up on a long frame", () => {
+    const s = createSim(0, 0);
+    for (let i = 0; i < 50; i++) step(s, 3, SHAPES.rest, null, { x: 400, y: 400 });
+    for (const v of [...s.x, ...s.y]) expect(Number.isFinite(v)).toBe(true);
+  });
+});
+
+describe("reading a run", () => {
+  it("knows a shell command, and that it has no place", () => {
+    expect(actOf({ type: "tool_use", id: "1", name: "Bash", input: { command: "ls" }, label: "" })).toEqual({ shape: "bash", target: null });
+  });
+  it("finds the page, collection or view a file belongs to", () => {
+    const write = (file_path: string) => actOf({ type: "tool_use", id: "1", name: "Write", input: { file_path }, label: "" });
+    expect(write("/tmp/w/pages/p_home.json")).toEqual({ shape: "write", target: { page: "p_home" } });
+    expect(write("collections/c_orders.json")).toEqual({ shape: "write", target: { collection: "c_orders" } });
+    expect(write("views/v_orders.json")).toEqual({ shape: "write", target: { view: "v_orders" } });
+    expect(write("RULES.md")).toEqual({ shape: "write", target: null });
+  });
+  it("points at the data an Egg tool touches", () => {
+    const egg = (name: string, input: unknown) => actOf({ type: "tool_use", id: "1", name: `mcp__egg__${name}`, input, label: "" });
+    expect(egg("query", { spec: { collection: "c_orders" } })).toEqual({ shape: "read", target: { collection: "c_orders" } });
+    expect(egg("ops", { ops: [{ op: "record.update", id: "r_1", set: {} }] })).toEqual({ shape: "data", target: { record: "r_1" } });
+    expect(egg("ops", { ops: [{ op: "record.create", collection: "c_orders", data: {} }] })).toEqual({ shape: "data", target: { collection: "c_orders" } });
+    expect(egg("card", { kind: "note" })).toEqual({ shape: "draw", target: { stage: true } });
+    expect(egg("ask_user", {})?.shape).toBe("ask");
+  });
+  it("gives each kind of hatchling its own look at work", () => {
+    expect(actOf({ type: "status", status: "running" }, "analyst")?.shape).toBe("bars");
+    expect(actOf({ type: "thinking_delta", text: "…" }, "reviewer")?.shape).toBe("eye");
+    expect(actOf({ type: "status", status: "running" })?.shape).toBe("think");
+  });
+  it("marks the end", () => {
+    expect(actOf({ type: "status", status: "done" })?.shape).toBe("done");
+    expect(actOf({ type: "status", status: "failed" })?.shape).toBe("fail");
+    expect(actOf({ type: "usage", tokens: 10 })).toBeNull();
+  });
+});

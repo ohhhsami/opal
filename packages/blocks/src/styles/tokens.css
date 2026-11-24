@@ -1,0 +1,79 @@
+/* The one token file: colour roles, type scale, space scale, radius. Block styles read tokens only.
+   A theme only remaps tokens. Light and dark from the start. */
+:root {
+  --egg-accent-h: 228;
+  --egg-accent: oklch(0.54 0.22 calc(var(--egg-accent-h) + 40));
+  --egg-accent-soft: oklch(0.54 0.22 calc(var(--egg-accent-h) + 40) / 0.09);
+  --egg-on-accent: oklch(0.99 0 0);
+
+  --egg-ink: oklch(0.19 0.02 285);
+  --egg-ink-2: oklch(0.43 0.025 285);
+  --egg-ink-3: oklch(0.6 0.03 285);
+  --egg-line: oklch(0.3 0.06 285 / 0.09);
+  --egg-line-strong: oklch(0.3 0.06 285 / 0.18);
+  /* White is white. What was grey is a tint of the accent, and shadows are colour. */
+  --egg-surface: oklch(1 0 0);
+  --egg-surface-2: oklch(0.975 0.012 calc(var(--egg-accent-h) + 60));
+  --egg-hover: oklch(0.54 0.2 calc(var(--egg-accent-h) + 40) / 0.07);
+  --egg-room: oklch(1 0 0);
+  --egg-shadow: oklch(0.5 0.2 calc(var(--egg-accent-h) + 50) / 0.22);
+
+  /* Colour otherwise carries data meaning only: the tone of a select option or a status. */
+  --egg-tone-neutral: oklch(0.55 0.01 260);
+  --egg-tone-blue: oklch(0.56 0.15 255);
+  --egg-tone-green: oklch(0.56 0.13 155);
+  --egg-tone-amber: oklch(0.66 0.14 75);
+  --egg-tone-red: oklch(0.58 0.19 25);
+  --egg-tone-violet: oklch(0.55 0.17 300);
+
+  --egg-font: "Geist Variable", ui-sans-serif, -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+  /* The display face: for the names of things. Used large and sparingly. */
+  --egg-font-display: "Instrument Serif", "New York", "Iowan Old Style", Georgia, serif;
+  --egg-font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --egg-text-xs: 11px;
+  --egg-text-s: 12.5px;
+  --egg-text: 14px;
+  --egg-text-l: 17px;
+  --egg-text-xl: 24px;
+  --egg-text-2xl: 40px;
+  --egg-leading: 1.45;
+
+  --egg-row: 30px;
+  --egg-1: 4px;
+  --egg-2: 8px;
+  --egg-3: 12px;
+  --egg-4: 16px;
+  --egg-5: 24px;
+  --egg-6: 32px;
+  --egg-radius-s: 8px;
+  --egg-radius: 14px;
+  --egg-radius-l: 28px;
+  --egg-fast: 120ms;
+  --egg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-egg-density="compact"] { --egg-row: 26px; --egg-text: 13px; --egg-4: 12px; --egg-5: 18px; }
+[data-egg-type="serif"] { --egg-font: "New York", "Iowan Old Style", Georgia, serif; }
+[data-egg-type="mono"] { --egg-font: var(--egg-font-mono); }
+[data-egg-accent="violet"] { --egg-accent-h: 262; }
+[data-egg-accent="green"] { --egg-accent-h: 115; }
+[data-egg-accent="amber"] { --egg-accent-h: 35; }
+[data-egg-accent="red"] { --egg-accent-h: 345; }
+[data-egg-accent="ink"] { --egg-accent: var(--egg-ink); --egg-accent-soft: var(--egg-hover); --egg-ink-2: oklch(0.44 0 0); --egg-ink-3: oklch(0.63 0 0); --egg-line: oklch(0.22 0 0 / 0.1); --egg-line-strong: oklch(0.22 0 0 / 0.2); --egg-surface-2: oklch(0.965 0 0); --egg-hover: oklch(0.22 0 0 / 0.05); --egg-shadow: oklch(0.2 0 0 / 0.16); }
+
+[data-egg-mode="dark"] {
+  /* Night is colour too: deep ink in the accent's hue, never neutral grey. */
+  --egg-ink: oklch(0.96 0.012 285);
+  --egg-ink-2: oklch(0.79 0.03 285);
+  --egg-ink-3: oklch(0.62 0.045 285);
+  --egg-line: oklch(0.9 0.06 285 / 0.1);
+  --egg-line-strong: oklch(0.9 0.06 285 / 0.2);
+  --egg-surface: oklch(0.2 0.035 calc(var(--egg-accent-h) + 50));
+  --egg-surface-2: oklch(0.255 0.045 calc(var(--egg-accent-h) + 50));
+  --egg-hover: oklch(0.9 0.08 285 / 0.08);
+  --egg-room: oklch(0.12 0.03 calc(var(--egg-accent-h) + 50));
+  --egg-shadow: oklch(0.04 0.04 calc(var(--egg-accent-h) + 50) / 0.6);
+  --egg-accent: oklch(0.72 0.14 calc(var(--egg-accent-h) + 40));
+  --egg-accent-soft: oklch(0.72 0.14 calc(var(--egg-accent-h) + 40) / 0.16);
+  --egg-on-accent: oklch(0.18 0 0);
+}

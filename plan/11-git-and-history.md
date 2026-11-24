@@ -1,0 +1,113 @@
+# 11 Git and history
+
+What this file decides: how changes to an egg are recorded, reviewed and undone, and how standing rules are enforced when a hatchling extends the app.
+
+Short answer to "does git help?": yes for the app's definition, no for its data, and no for tiny edits.
+
+## Git is automatic and invisible
+
+The owner's requirement: git in Egg is automatic. It is not a panel the user operates.
+
+- The repo is created when the egg is created. There is no "connect" or "init" step.
+- Every commit is made by the daemon, on its own: one per hatchling run, one per burst of user edits. Nobody writes a commit message or presses commit.
+- The user never sees git words. No commit box, no staging, no branch menu, no merge screen. They see a timeline of changes in plain language, with undo.
+- Branches and worktrees are internal machinery. They are created and removed by the daemon.
+- A conflict is never shown as a git conflict. It becomes a question from the first hatchling: "two changes touched Orders, which should win?"
+- Nothing is ever left uncommitted. On startup the daemon commits any stray change on the main tree as a recovery commit before doing anything else.
+
+## Two kinds of change, two histories
+
+| | Definition | Data |
+|---|---|---|
+| What | Collections, fields, pages, views, hatchlings, rules | Records, links, files |
+| Where | Small text files in a git repo | SQLite |
+| Unit of history | One commit per hatchling run or accepted change | One journal batch per action |
+| Undo | A revert, made as a new commit | Reversing the batch |
+
+The app shows one timeline that merges both by time: what changed, who did it, and why.
+
+## What git is used for
+
+1. **Atomic changes.** A run works in its own worktree. Nothing reaches the live app until it passes the gate, so a half-finished run never shows a broken app.
+2. **Attribution.** Every commit names the hatchling, the run and the request that caused it.
+3. **Review.** A risky change is a diff the user approves, shown with the impact arrangement from [07-stage-voice-canvas.md](07-stage-voice-canvas.md).
+4. **Undo.** A whole expansion is reverted in one step. History is never rewritten.
+5. **Trying things.** Later, a growth path can be built on a branch and previewed before it is accepted.
+6. **Backup.** Optionally, a private remote for the definition only.
+
+## What git is not used for
+
+- **Data, attachments, run logs, worktrees, anything generated.** Ignored from the first commit.
+- **Every small edit.** When the user edits the definition in place (renames a label, reorders columns, switches a layout), the daemon writes the file on the main tree and commits once, after 30 idle seconds or on leaving the page. Instant undo comes from an in-memory stack, not from git. A change made from the field menu is the exception: pending edits are committed first and the change gets a commit of its own, so its undo reverses that change and nothing else.
+- **Merging large shared files.** The definition is one entity per file ([02-data-model.md](02-data-model.md)), so two changes rarely touch the same file.
+
+## The gate
+
+Every definition change made by a hatchling takes this path:
+
+1. The daemon creates a worktree and a branch `run/<id>` from main.
+2. The hatchling edits files there. It can ask for a check at any time and gets precise errors back.
+3. When the run ends, the daemon does the following. The hatchling does none of it.
+   - **Confine.** The diff may touch only the paths this hatchling's scope allows.
+   - **Validate.** Schemas, references (every binding resolves), the UI checker from [04-ui-library.md](04-ui-library.md), and a migration file for any destructive data change.
+   - **Classify.** Additive changes (a new collection, page, view or field) are applied. Destructive or wide changes (a delete, a type change, removing a page, changing a hatchling's scope, editing the rules) wait for the user.
+   - **Commit and merge.** One commit on main per run, with trailers.
+4. If validation fails, nothing merges. Errors go back to the hatchling, at most three times. Then the failure is reported and the branch is kept for inspection.
+5. If main moved under the run and the same file changed, the daemon tries one rebase. A real conflict becomes a proposal for the first hatchling to reconcile with the user. It is never resolved silently.
+
+The gate fails closed. If the validator crashes, the change is rejected.
+
+Commit format:
+
+```
+Add supplier price tracking
+
+Hatchling: h_first
+Run: r_20261124_0931
+Request: track supplier prices weekly
+Growth-Path: gp_12
+Data-Seq: 48211
+```
+
+## Repo rules
+
+Rules come in three layers, strongest first.
+
+1. **Structural. Cannot be broken.**
+   - Hatchlings never run git. The daemon commits.
+   - Writes are confined to the run's worktree and the allowed paths.
+   - Everything passes the gate.
+2. **Checked. Blocks at the gate.**
+   - The UI checker rules and reference integrity.
+   - Anything else that can be decided by code.
+3. **House rules. Prose.**
+   - `RULES.md` in the definition repo: a generated base plus the user's own rules, such as "money is always in SGD" or "never delete a record, archive it".
+   - Given to every hatchling at the start of every run.
+   - Where a house rule can be put as one yes or no question, a typed-judgment model checks each change against it at the gate and flags it. A flag appears on the change. It does not block.
+   - A house rule that matters enough should be promoted to layer 2 as code.
+
+Why this order: prose rules decay over a long session, and tool hooks exist on only some CLIs and can fail without notice. So enforcement lives at the gate, which Egg owns and every runtime must pass.
+
+## Concurrency
+
+- One daemon process owns all git operations for an egg and runs them through one queue.
+- Worktrees isolate hatchlings that run at the same time.
+- The user's own edits go straight to main. A run merges onto whatever main is when it finishes.
+- Stale lock files are cleared on startup.
+
+## Data and definition together
+
+- Records store values by field id. Removing a field from the definition hides its values and does not delete them, so reverting the commit brings them back.
+- Destructive data transforms (merging collections, splitting a field) are migration files in the definition. The daemon snapshots the database file, then applies the migration once.
+- Each data journal batch records the definition commit it was made under. Each commit records the journal position in `Data-Seq`.
+
+## Failures this design prevents
+
+| Failure | What Egg does |
+|---|---|
+| Manual commits leave no answer to "what did this run change" | The daemon commits once per run, with the run in the trailers |
+| Agents sharing one working tree, where one discards another's work with a git command | A worktree per run, and hatchlings never run git |
+| Line merges silently corrupting large JSON files | One entity per file, and validation after every merge |
+| Generated binaries making the repo slow and pushes fail | Only the definition is tracked |
+| Rule hooks that exist on one agent only, and fail open | The gate is in the daemon and fails closed |
+| An access token leaking into git config through a remote URL | Use a credential helper, never a token in a URL |

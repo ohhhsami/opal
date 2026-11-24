@@ -1,0 +1,26 @@
+#!/bin/bash
+# egg-run <run id> <model> <open|listed|offline>
+#   open: browser and web search.  listed: browser, allowed hosts only.  offline: no browser, no web tools.
+# Starts the agent for one run in its own process group and returns at once.
+# The worker reads stream.jsonl as it grows and sees the run end when "exit" appears.
+set -u
+dir="/workspace/.egg/runs/$1"
+mkdir -p "$dir" && cd /workspace || exit 1
+[ -f "$dir/brief.md" ] || exit 2
+
+tools=(--strict-mcp-config)
+case "$3" in
+  open) tools+=(--mcp-config /opt/egg/mcp.json) ;;
+  # Web search runs at the model provider, outside the allow list, so a limited hatchling goes without it.
+  listed) tools+=(--mcp-config /opt/egg/mcp.json --disallowedTools WebSearch) ;;
+  *) tools+=(--disallowedTools WebSearch WebFetch) ;;
+esac
+
+setsid nohup bash -c '
+  dir="$1"; model="$2"; shift 2
+  claude --print --output-format stream-json --verbose --dangerously-skip-permissions --no-session-persistence \
+    --model "$model" --append-system-prompt "$(cat "$dir/rules.md")" "$@" \
+    < "$dir/brief.md" > "$dir/stream.jsonl" 2> "$dir/stderr.log"
+  echo $? > "$dir/exit"
+' _ "$dir" "$2" "${tools[@]}" > /dev/null 2>&1 < /dev/null &
+echo $! > "$dir/pid"

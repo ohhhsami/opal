@@ -1,0 +1,244 @@
+// The GPT-Live engine: the voice contract over WebRTC. Responses delegation by default, client delegation by callback.
+import type { ConnectOptions, VoiceEngine, VoiceSession, VoiceStatus } from "./contract.ts";
+import { drawerRunner, type DrawerRunner } from "./gpt-live-drawer.ts";
+import { openLink, type Link, type LinkDeps, type ServerEvent } from "./gpt-live-link.ts";
+import { watchLevels, type LevelWatch } from "./levels.ts";
+import { turnLog, type Turn } from "./turns.ts";
+
+/** A task the voice handed over under client delegation. It carries no text: read the transcript. */
+export type ClientDelegation = { id: string; think(text: string): void; say(text: string): void; instruct(text: string): void };
+
+export type GptLiveOptions = ConnectOptions & {
+  /** Saved turns to seed the first session with, oldest first. */
+  resume?: Turn[];
+  /** Send `tools` to the drawer with `session.update` once the session starts. Off: the daemon's set stands. */
+  syncTools?: boolean;
+  /** Start a new session, seeded with recent turns, when the connection drops. Default true. */
+  autoReconnect?: boolean;
+  /** Client delegation: called for each `session.delegation.created` aimed at the client. */
+  onDelegation?: (delegation: ClientDelegation) => void;
+  onUsage?: (usage: { seconds: number; contextRatio?: number }) => void;
+};
+
+export type GptLiveDeps = LinkDeps & { AudioContext?: new () => AudioContext; sleep: (ms: number) => Promise<void>; now: () => number };
+
+const MAX_ATTEMPTS = 4;
+const STABLE_MS = 10_000;
+const CLOSE_WAIT_MS = 2000;
+/** Appends take 500 tokens at most. */
+const APPEND_MAX_CHARS = 1500;
+
+export function browserDeps(): GptLiveDeps {
+  const g = globalThis as unknown as { RTCPeerConnection?: LinkDeps["RTCPeerConnection"]; AudioContext?: new () => AudioContext };
+  if (!g.RTCPeerConnection || !globalThis.navigator?.mediaDevices) throw new Error("voice needs a browser with WebRTC");
+  return {
+    RTCPeerConnection: g.RTCPeerConnection,
+    getUserMedia: (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+    fetch: (url, init) => fetch(url, init),
+    playRemote(stream) {
+      const audio = new Audio();
+      audio.autoplay = true;
+      audio.srcObject = stream as MediaStream;
+      void audio.play().catch(() => {});
+      return () => {
+        audio.pause();
+        audio.srcObject = null;
+      };
+    },
+    AudioContext: g.AudioContext,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: () => Date.now(),
+  };
+}
+
+const num = (value: unknown): number | undefined => (typeof value === "number" ? value : undefined);
+
+export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps = browserDeps()): Promise<VoiceSession> {
+  const emit = options.onEvent;
+  const turns = turnLog(options.resume);
+  let link: Link | null = null;
+  let runner: DrawerRunner | null = null;
+  let levels: LevelWatch | null = null;
+  let audio: AudioContext | null = null;
+  let status: VoiceStatus | null = null;
+  let muted = false;
+  let closing = false;
+  let attempts = 0;
+  let liveSince = 0;
+  let seq = 0;
+  let closedSeen: (() => void) | null = null;
+
+  const setStatus = (next: VoiceStatus, extra: { sessionId?: string; reason?: string } = {}) => {
+    if (next === status) return;
+    status = next;
+    emit({ type: "status", status: next, ...extra });
+  };
+  const sendOn = (target: Link | null, type: string, body: Record<string, unknown> = {}): boolean =>
+    target?.send({ type, event_id: `egg_${++seq}`, ...body }) ?? false;
+  const send = (type: string, body?: Record<string, unknown>) => sendOn(link, type, body);
+  const append = (kind: "thinking" | "commentary" | "instructions", text: string, delegationId: string | null = null) => {
+    const content = text.trim().slice(0, APPEND_MAX_CHARS);
+    if (content) send(`session.${kind}.append`, { delegation_id: delegationId, content });
+  };
+
+  function teardown() {
+    runner?.stop();
+    runner = null;
+    levels?.stop();
+    levels = null;
+    link?.shut();
+    link = null;
+  }
+  const finish = (reason: string) => setStatus("closed", { reason });
+
+  function onMessage(event: ServerEvent, from: Link, run: DrawerRunner) {
+    if (from !== link) return;
+    switch (event.type) {
+      case "session.input_transcript.delta":
+      case "session.output_transcript.delta": {
+        if (typeof event.delta !== "string" || !event.delta) return;
+        const who = event.type === "session.input_transcript.delta" ? "user" : "assistant";
+        turns.add(who, event.delta);
+        return emit({ type: who, delta: event.delta, startMs: num(event.start_ms), endMs: num(event.end_ms) });
+      }
+      case "session.paused":
+        return setStatus("standby");
+      case "session.resumed":
+        return setStatus("live");
+      case "session.usage.updated": {
+        const seconds = num((event.usage as { seconds?: unknown } | undefined)?.seconds);
+        if (seconds !== undefined) options.onUsage?.({ seconds, contextRatio: num((event.context_window as { usage_ratio?: unknown } | undefined)?.usage_ratio) });
+        return;
+      }
+      case "session.delegation.created": {
+        const d = (event.delegation ?? event) as { id?: unknown; target?: unknown };
+        const id = typeof d.id === "string" ? d.id : typeof event.delegation_id === "string" ? event.delegation_id : null;
+        if (d.target !== "client" || !id) return;
+        if (!options.onDelegation) return emit({ type: "error", message: "client delegation has no handler", code: "no_delegation_handler", fatal: false });
+        return options.onDelegation({
+          id,
+          think: (text) => append("thinking", text, id),
+          say: (text) => append("commentary", text, id),
+          instruct: (text) => append("instructions", text, id),
+        });
+      }
+      case "response.event": {
+        const inner = event.event as ServerEvent | undefined;
+        if (inner && typeof inner.type === "string") run.handle(String(event.delegation_id ?? ""), inner);
+        return;
+      }
+      case "session.closed":
+        return closedSeen ? closedSeen() : dropped(from, String(event.reason ?? "closed"));
+      case "error": {
+        const e = (event.error ?? {}) as { message?: unknown; code?: unknown };
+        return emit({ type: "error", message: String(e.message ?? "voice error"), code: typeof e.code === "string" ? e.code : undefined, fatal: false });
+      }
+    }
+  }
+
+  async function open(): Promise<void> {
+    const next = await openLink({ sessionUrl: options.sessionUrl, micDeviceId: options.micDeviceId, resume: turns.list() }, deps);
+    if (closing) return next.shut();
+    const run = drawerRunner({
+      send: (type, body) => void sendOn(next, type, body),
+      onToolCall: options.onToolCall,
+      onEvent: emit,
+      allowed: options.tools?.map((t) => t.name),
+    });
+    link = next;
+    runner = run;
+    liveSince = deps.now();
+    for (const track of next.mic.getTracks()) track.enabled = !muted;
+    if (muted) send("session.input_audio.mute");
+    if (deps.AudioContext) {
+      audio ??= new deps.AudioContext();
+      void audio.resume();
+      levels = watchLevels({
+        context: audio,
+        mic: next.mic as MediaStream,
+        remote: () => next.remote() as MediaStream | null,
+        muted: () => muted,
+        now: deps.now,
+        onChange: (what, on) => emit({ type: what, on }),
+      });
+    }
+    setStatus("live", { sessionId: next.sessionId });
+    if (options.instructions) append("instructions", options.instructions);
+    if (options.syncTools && options.tools) send("session.update", { session: { delegation: { responses: { tools: options.tools } } } });
+    next.listen(
+      (event) => onMessage(event, next, run),
+      (reason) => dropped(next, reason),
+    );
+  }
+
+  function dropped(from: Link, reason: string) {
+    if (from !== link || closing) return;
+    teardown();
+    if (options.autoReconnect === false || reason === "content" || reason === "close_requested") return finish(reason);
+    if (deps.now() - liveSince > STABLE_MS) attempts = 0;
+    void reconnect(reason);
+  }
+
+  /** A new session, seeded with the saved text of recent turns. */
+  async function reconnect(reason: string) {
+    setStatus("reconnecting", { reason });
+    while (!closing) {
+      if (attempts >= MAX_ATTEMPTS) {
+        emit({ type: "error", message: "the voice connection was lost", code: reason, fatal: true });
+        return finish(reason);
+      }
+      await deps.sleep(attempts === 0 ? 0 : 500 * 2 ** (attempts - 1));
+      attempts++;
+      if (closing) return;
+      try {
+        return await open();
+      } catch {
+        // Try again, more slowly.
+      }
+    }
+  }
+
+  setStatus("connecting");
+  try {
+    await open();
+  } catch (error) {
+    finish("failed");
+    throw error;
+  }
+
+  return {
+    setMuted(next) {
+      muted = next;
+      for (const track of link?.mic.getTracks() ?? []) track.enabled = !next;
+      send(next ? "session.input_audio.mute" : "session.input_audio.unmute");
+    },
+    pushContext: (text) => append("thinking", text),
+    say: (text) => append("commentary", text),
+    instruct: (text) => append("instructions", text),
+    sendText(text) {
+      const typed = text.trim();
+      if (!typed) return;
+      turns.add("user", ` ${typed}`);
+      send("response.item.create", { item: { type: "message", role: "user", content: [{ type: "input_text", text: typed }] } });
+      send("response.create");
+    },
+    async close() {
+      if (closing) return;
+      closing = true;
+      if (link) {
+        const closed = new Promise<void>((resolve) => {
+          closedSeen = resolve;
+        });
+        if (send("session.close")) await Promise.race([closed, deps.sleep(CLOSE_WAIT_MS)]);
+      }
+      teardown();
+      void audio?.close();
+      finish("close_requested");
+    },
+    micLevel: () => levels?.micLevel() ?? 0,
+    outLevel: () => levels?.outLevel() ?? 0,
+  };
+}
+
+/** GPT-Live behind the engine contract. */
+export const gptLive: VoiceEngine = { connect: (options) => connectGptLive(options) };

@@ -1,0 +1,8 @@
+{
+  "name": "@egg/voice",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": { ".": "./src/index.ts", "./node": "./src/node.ts" },
+  "dependencies": { "@egg/schema": "workspace:*" }
+}

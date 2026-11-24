@@ -1,0 +1,81 @@
+/* Quiet rules: content looks like content. Controls appear when you reach for them. Tokens only. */
+.egg-surface, .egg-surface * { box-sizing: border-box; }
+.egg-surface { font: var(--egg-text)/var(--egg-leading) var(--egg-font); color: var(--egg-ink); -webkit-font-smoothing: antialiased; }
+.egg-surface button, .egg-surface input, .egg-surface select, .egg-surface textarea { font: inherit; color: inherit; }
+.egg-ink-2 { color: var(--egg-ink-2); }
+.egg-ink-3 { color: var(--egg-ink-3); }
+.egg-num { font-variant-numeric: tabular-nums; }
+
+.egg-bare { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: var(--egg-1); min-width: 0; max-width: 100%; }
+.egg-bare:focus-visible, .egg-icon-button:focus-visible, .egg-menu-item:focus-visible, .egg-button:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; border-radius: var(--egg-radius-s); }
+.egg-icon-button { all: unset; cursor: pointer; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--egg-radius-s); color: var(--egg-ink-3); }
+.egg-icon-button:hover, .egg-icon-button[aria-pressed="true"] { background: var(--egg-hover); color: var(--egg-ink); }
+.egg-button { all: unset; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--egg-2); height: var(--egg-row); padding: 0 var(--egg-3); border-radius: var(--egg-radius-s); background: var(--egg-hover); font-weight: 500; }
+.egg-button:hover { background: var(--egg-line); }
+.egg-button[data-tone="accent"] { background: var(--egg-accent); color: var(--egg-on-accent); }
+.egg-button[disabled] { opacity: 0.4; cursor: default; }
+.egg-link { all: unset; cursor: pointer; color: var(--egg-ink); text-decoration: underline; text-decoration-color: var(--egg-line-strong); text-underline-offset: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egg-link:hover { text-decoration-color: var(--egg-accent); }
+
+/* No box around inputs at rest. */
+.egg-input { all: unset; box-sizing: border-box; width: 100%; min-width: 3ch; height: calc(var(--egg-row) - 4px); padding: 0 var(--egg-1); border-radius: var(--egg-radius-s); background: transparent; }
+.egg-input:hover { background: var(--egg-hover); }
+.egg-input:focus { background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent); }
+.egg-input::placeholder { color: var(--egg-ink-3); }
+.egg-check { accent-color: var(--egg-accent); width: 15px; height: 15px; margin: 0; }
+.egg-range { display: inline-flex; gap: var(--egg-1); }
+
+.egg-edit { outline: none; border-radius: var(--egg-radius-s); cursor: text; min-width: 1ch; display: inline-block; }
+.egg-edit:hover { background: var(--egg-hover); }
+.egg-edit:focus { background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent); }
+.egg-edit:empty::before { content: attr(data-placeholder); color: var(--egg-ink-3); }
+
+.egg-value { display: flex; align-items: center; min-height: var(--egg-row); min-width: 0; }
+.egg-value-rest { width: 100%; min-height: calc(var(--egg-row) - 4px); padding: 0 var(--egg-1); border-radius: var(--egg-radius-s); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.egg-value-rest:hover { background: var(--egg-hover); }
+.egg-value-title { font-weight: 550; }
+.egg-empty-value { display: inline-block; width: 100%; height: 1em; }
+.egg-attention { width: 6px; height: 6px; border-radius: 50%; background: var(--egg-tone-amber); margin-left: var(--egg-1); flex: none; }
+
+.egg-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 var(--egg-2); border-radius: 10px; font-size: var(--egg-text-s); white-space: nowrap; color: var(--egg-tone-neutral); background: color-mix(in oklch, var(--egg-tone-neutral) 12%, transparent); }
+.egg-chip[data-tone="blue"] { color: var(--egg-tone-blue); background: color-mix(in oklch, var(--egg-tone-blue) 12%, transparent); }
+.egg-chip[data-tone="green"] { color: var(--egg-tone-green); background: color-mix(in oklch, var(--egg-tone-green) 12%, transparent); }
+.egg-chip[data-tone="amber"] { color: var(--egg-tone-amber); background: color-mix(in oklch, var(--egg-tone-amber) 14%, transparent); }
+.egg-chip[data-tone="red"] { color: var(--egg-tone-red); background: color-mix(in oklch, var(--egg-tone-red) 12%, transparent); }
+.egg-chip[data-tone="violet"] { color: var(--egg-tone-violet); background: color-mix(in oklch, var(--egg-tone-violet) 12%, transparent); }
+.egg-chips { display: inline-flex; gap: var(--egg-1); min-width: 0; overflow: hidden; }
+.egg-check-rest { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--egg-line-strong); }
+.egg-check-rest[data-on] { background: var(--egg-accent); color: var(--egg-on-accent); box-shadow: none; }
+.egg-stars { display: inline-flex; color: var(--egg-line-strong); }
+.egg-stars button { all: unset; cursor: pointer; display: inline-grid; }
+.egg-stars [aria-pressed="true"] { color: var(--egg-tone-amber); }
+.egg-stars [aria-pressed="true"] svg { fill: currentColor; }
+.egg-progress { display: inline-block; width: 100%; max-width: 120px; height: 5px; border-radius: 3px; background: var(--egg-line); overflow: hidden; }
+.egg-progress > span { display: block; height: 100%; background: var(--egg-accent); border-radius: 3px; }
+.egg-thumbs { display: inline-flex; gap: var(--egg-1); }
+.egg-thumbs img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
+.egg-upload { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--egg-radius-s); cursor: pointer; color: var(--egg-ink-2); }
+.egg-upload:hover { background: var(--egg-hover); }
+
+.egg-pop { position: relative; display: inline-flex; min-width: 0; max-width: 100%; }
+.egg-pop-body { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 180px; max-width: 320px; padding: var(--egg-1); border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 12px 32px -8px var(--egg-shadow); }
+.egg-pop-body[data-align="end"] { left: auto; right: 0; }
+.egg-pop-body[data-up] { top: auto; bottom: calc(100% + 4px); }
+.egg-menu { display: flex; flex-direction: column; }
+.egg-menu-item { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--egg-2); min-height: 28px; padding: 0 var(--egg-2); border-radius: var(--egg-radius-s); white-space: nowrap; }
+.egg-menu-item > span:first-of-type { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.egg-menu-item:hover, .egg-menu-item[aria-pressed="true"] { background: var(--egg-hover); }
+.egg-menu-item[data-tone="danger"] { color: var(--egg-tone-red); }
+.egg-menu-item svg { flex: none; color: var(--egg-ink-3); }
+.egg-menu-gap { height: 1px; margin: var(--egg-1) var(--egg-2); background: var(--egg-line); }
+.egg-pick { display: flex; flex-direction: column; gap: var(--egg-1); min-width: 200px; }
+.egg-pick-list { display: flex; flex-direction: column; max-height: 232px; overflow-y: auto; }
+.egg-pad { padding: var(--egg-2); display: flex; flex-direction: column; gap: var(--egg-2); }
+
+/* Blocks. Depth belongs to the room; what is inside a panel stays flat. */
+.egg-block { position: relative; min-width: 0; }
+.egg-block-handle { position: absolute; left: -24px; top: 4px; opacity: 0; transition: opacity var(--egg-fast); z-index: 5; }
+.egg-block-edit:hover > .egg-block-handle, .egg-block-handle:focus-within, .egg-block-handle:has(.egg-pop-body) { opacity: 1; }
+.egg-block-body { min-width: 0; }
+.egg-block-body[data-drop] { box-shadow: 0 -2px 0 var(--egg-accent); }
+.egg-label { font-size: var(--egg-text-s); color: var(--egg-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+// egg-unpack <digest.json> <dir>
+// Writes the digest's files ({ "relative/path": "content" }) into a fresh directory.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, normalize } from "node:path";
+
+const [source, target] = process.argv.slice(2);
+const files = JSON.parse(readFileSync(source, "utf8"));
+rmSync(target, { recursive: true, force: true });
+mkdirSync(target, { recursive: true });
+for (const [path, content] of Object.entries(files)) {
+  const clean = normalize(path);
+  if (clean.startsWith("..") || clean.startsWith("/")) continue;
+  mkdirSync(dirname(join(target, clean)), { recursive: true });
+  writeFileSync(join(target, clean), String(content));
+}

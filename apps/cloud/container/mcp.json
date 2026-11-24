@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "browser": { "command": "/opt/egg/bin/egg-browser-mcp", "args": [] }
+  }
+}

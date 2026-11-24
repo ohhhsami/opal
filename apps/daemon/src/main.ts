@@ -1,0 +1,46 @@
+// The daemon: owns the egg, runs hatchlings, serves the app. It listens on this machine only.
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { App } from "./app.ts";
+import { attachScreenProxy } from "./cloud/screen-proxy.ts";
+import { EGGS_HOME, IN_USE, PORT } from "./config.ts";
+import { Router } from "./http/router.ts";
+import { routes } from "./http/routes.ts";
+
+const WEB = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "dist");
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".png": "image/png", ".woff2": "font/woff2", ".task": "application/octet-stream" };
+
+export async function startDaemon(options: { port?: number; app?: App } = {}): Promise<{ app: App; port: number; close: () => Promise<void> }> {
+  const app = options.app ?? new App();
+  await app.boot();
+  const router = new Router();
+  routes(router, app);
+  const server = createServer(async (req, res) => {
+    // Only this machine may talk to the daemon, and only as itself: a web page elsewhere cannot reach in.
+    const host = (req.headers.host ?? "").split(":")[0];
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(host!)) { res.writeHead(403).end(); return; }
+    const origin = req.headers.origin;
+    if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { res.writeHead(403).end(); return; }
+    if (await router.handle(req, res)) return;
+    if (req.method !== "GET" || req.url?.startsWith("/api/")) { res.writeHead(404, { "content-type": "application/json" }).end('{"error":"Not found"}'); return; }
+    const path = normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
+    const file = [join(WEB, path), join(WEB, "index.html")].find((f) => f.startsWith(WEB) && existsSync(f) && statSync(f).isFile());
+    if (!file) { res.writeHead(404).end("Build the app first: pnpm build"); return; }
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
+    createReadStream(file).pipe(res);
+  });
+  const closeScreens = attachScreenProxy(server, app);
+  const port = options.port ?? PORT;
+  await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
+  return { app, port, close: async () => { closeScreens(); await new Promise((r) => server.close(r)); await app.close(); } };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { port } = await startDaemon();
+  console.log(`Egg ${IN_USE ? "in use" : "staging"} on http://127.0.0.1:${port} · eggs in ${EGGS_HOME}`);
+  const quit = () => process.exit(0);
+  process.on("SIGINT", quit);
+  process.on("SIGTERM", quit);
+}

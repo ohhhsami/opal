@@ -1,0 +1,99 @@
+// The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
+import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
+import { useSyncExternalStore } from "react";
+import { post } from "../api.ts";
+import { onFocus, whyOf } from "../focus.ts";
+import { ask } from "../runtime.tsx";
+import { getState, setState, toast } from "../state.ts";
+import { runTool } from "./tools.ts";
+
+type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean };
+let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false };
+let session: VoiceSession | null = null;
+let pusher: ContextPusher | null = null;
+let ticker: ReturnType<typeof setInterval> | null = null;
+let stopFocus: (() => void) | null = null;
+const listeners = new Set<() => void>();
+const set = (patch: Partial<Voice>) => { voice = { ...voice, ...patch }; for (const l of listeners) l(); };
+export const useVoice = (): Voice => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => voice);
+export const voiceLive = () => voice.status === "live" || voice.status === "standby";
+export const speechActive = () => voice.listening;
+export const levels = () => ({ mic: session?.micLevel() ?? 0, out: session?.outLevel() ?? 0 });
+
+const snapshot = () => {
+  const s = getState();
+  return {
+    page: s.nav.page ? s.definition.pages[s.nav.page]?.title ?? null : null,
+    focus: s.focus ? { kind: s.focus.kind, label: s.focus.label, ref: s.focus.ref, source: s.focus.source } : null,
+    selection: s.nav.record ? [s.nav.record] : [],
+    cards: s.cards.map((c) => ({ id: c.id, kind: c.kind, title: c.content.title })),
+  };
+};
+
+/** After any change the voice did not cause, the page sends a silent context update, debounced. */
+export function screenChanged(): void { pusher?.update(snapshot()); }
+
+export async function startVoice(): Promise<void> {
+  if (session || voice.status === "connecting") return;
+  if (!getState().voice) { toast("Add an OpenAI key in settings"); return; }
+  set({ status: "connecting" });
+  const grouper = bubbler();
+  const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };
+  const drafts = () => set({ draft: { user: grouper.draft("user"), hatchling: grouper.draft("hatchling") } });
+  const recent = getState().bubbles.slice(-12).map((b) => ({ role: b.who === "user" ? ("user" as const) : ("assistant" as const), text: b.text }));
+  try {
+    session = await connectGptLive({
+      sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: runTool, resume: recent,
+      onEvent: (e: VoiceEvent) => {
+        if (e.type === "status") { set({ status: e.status }); if (e.status === "live") { pusher?.reset(); screenChanged(); } if (e.status === "closed") stopVoice(); }
+        else if (e.type === "user") { done(grouper.push("user", e.delta, Date.now())); drafts(); }
+        else if (e.type === "assistant") { done(grouper.push("hatchling", e.delta, Date.now())); drafts(); }
+        else if (e.type === "listening") set({ listening: e.on });
+        else if (e.type === "speaking") set({ speaking: e.on });
+        else if (e.type === "error" && e.fatal) toast(e.message);
+      },
+    });
+    pusher = contextPusher((text) => session?.pushContext(text));
+    ticker = setInterval(() => { const closed = grouper.tick(Date.now()); if (closed.length) { done(closed); drafts(); } }, 300);
+    // Target changes reach the voice after they settle. "This", "that" and "here" resolve to the focus signal.
+    stopFocus = onFocus((f) => {
+      screenChanged();
+      const why = f ? whyOf(f.ref) : null;
+      if (f && why) session?.pushContext(`"${f.label}" is there because: ${why}`.slice(0, 600));
+    });
+    set({ status: "live" });
+  } catch (e) {
+    session = null;
+    set({ status: "off" });
+    toast((e as Error).message);
+  }
+}
+
+export function stopVoice(): void {
+  const s = session;
+  session = null;
+  pusher?.stop(); pusher = null;
+  stopFocus?.(); stopFocus = null;
+  if (ticker) clearInterval(ticker);
+  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false });
+  void s?.close().catch(() => undefined);
+}
+
+export function setMuted(muted: boolean): void { session?.setMuted(muted); set({ muted }); }
+
+/** You can always type instead of speaking. Typed and spoken turns behave the same. */
+export function sendTurn(text: string): void {
+  if (session && voiceLive()) { void post("/api/bubbles", { who: "user", text }).catch(() => undefined); session.sendText(text); }
+  else ask(text);
+}
+
+/** Results from the thinker: one sentence for the voice to say. The hatchling says done only once it is confirmed. */
+export function thinkerSaid(text: string): void { if (session && voiceLive()) session.say(text); }
+
+/** An answer to a choice card: to the daemon if a run asked, else to the voice as the user's turn. */
+export function answer(askId: string, option: string): void {
+  if (askId.startsWith("local_")) {
+    setState((s) => ({ cards: s.cards.filter((c) => c.content.askId !== askId) }));
+    sendTurn(option);
+  } else void post("/api/answer", { askId, option });
+}

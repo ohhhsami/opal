@@ -1,0 +1,198 @@
+// The gate: the one way in for the definition. A run works in its own worktree; the daemon confines, validates,
+// classifies, commits and merges. The hatchling does none of it. The gate fails closed and has no bypass flag.
+import { checkFiles, type CheckError } from "@egg/checker";
+import { type Hatchling, newId, type Proposal } from "@egg/schema";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import type { Db } from "../data/db.ts";
+import type { Stream } from "../stream.ts";
+import { destructiveReasons, outsideScope } from "./classify.ts";
+import { readTree } from "./files.ts";
+import { commitMessage, type Git, type Trailers } from "./git.ts";
+import type { DefinitionStore } from "./store.ts";
+
+export type LandInfo = { hatchling: Hatchling; request: string; subject: string; growthPath?: string; approved?: boolean };
+export type GateResult =
+  | { status: "nothing" }
+  | { status: "merged"; commit: string; files: string[] }
+  | { status: "rejected"; errors: CheckError[] }
+  | { status: "held"; proposal: Proposal; reasons: string[] }
+  | { status: "conflict"; proposal: Proposal };
+
+const crashed = (e: unknown): CheckError[] => [{ code: "VALIDATION_FAILED", file: "", path: "/", rule: "gate-failed", message: `The gate could not validate this change, so it is rejected: ${(e as Error).message}` }];
+
+export class Gate {
+  private runsDir: string;
+  private git: Git;
+  private store: DefinitionStore;
+  private db: Db;
+  private stream: Stream;
+
+  constructor(eggDir: string, git: Git, store: DefinitionStore, db: Db, stream: Stream) {
+    this.runsDir = join(eggDir, "runs"); this.git = git; this.store = store; this.db = db; this.stream = stream;
+  }
+
+  private trees = new Map<string, string>();
+  tree(runId: string): string { return this.trees.get(runId) ?? join(this.runsDir, runId, "tree"); }
+  private branch(runId: string): string { return `run/${runId}`; }
+
+  /**
+   * Creates the run's branch from main in a worktree. With a slot (a hatchling id) the worktree's folder is reused
+   * from run to run, so an agent session tied to that folder can be resumed. Only one run uses a slot at a time.
+   */
+  async open(runId: string, slot?: string): Promise<string> {
+    await this.store.flush();
+    mkdirSync(join(this.runsDir, runId), { recursive: true });
+    if (!slot) {
+      const tree = this.tree(runId);
+      if (!existsSync(tree)) await this.git.run(["worktree", "add", "-q", "-b", this.branch(runId), tree, "main"]);
+      return tree;
+    }
+    const tree = join(this.runsDir, "trees", slot);
+    await this.git.exclusive(async () => {
+      if (!existsSync(join(tree, ".git"))) {
+        rmSync(tree, { recursive: true, force: true });
+        await this.git.raw(["worktree", "prune"]);
+        await this.git.raw(["worktree", "add", "-q", "--detach", tree, "main"]);
+      }
+      await this.git.raw(["reset", "-q", "--hard"], tree);
+      await this.git.raw(["clean", "-fdq"], tree);
+      await this.git.raw(["checkout", "-q", "-B", this.branch(runId), "main"], tree);
+    });
+    this.trees.set(runId, tree);
+    return tree;
+  }
+
+  private async changed(runId: string): Promise<{ base: string; files: string[] }> {
+    const base = (await this.git.raw(["merge-base", "main", this.branch(runId)])).trim();
+    const files = (await this.git.raw(["diff", "--name-only", base, this.branch(runId)])).split("\n").filter(Boolean);
+    return { base, files };
+  }
+
+  /** What `egg.check` returns mid-run: the same confinement and validation the run will face at the end. */
+  async check(runId: string, hatchling: Hatchling): Promise<CheckError[]> {
+    try {
+      const tree = this.tree(runId);
+      const status = (await this.git.run(["status", "--porcelain", "-uall"], tree)).split("\n").filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, "").split(" -> ").pop()!);
+      const committed = (await this.git.exclusive(() => this.changed(runId))).files;
+      const outside = outsideScope([...new Set([...status, ...committed])], hatchling);
+      const confined: CheckError[] = outside.map((file) => ({ code: "VALIDATION_FAILED", file, path: "/", rule: "confined", message: `This file is outside your scope. Remove the change` }));
+      return [...confined, ...checkFiles(readTree(tree), { author: "hatchling", base: this.store.current }).errors];
+    } catch (e) { return crashed(e); }
+  }
+
+  /** Confine, validate, classify, commit and merge. One commit on main per run. */
+  async land(runId: string, info: LandInfo): Promise<GateResult> {
+    const tree = this.tree(runId);
+    const branch = this.branch(runId);
+    await this.store.flush();
+    return this.git.exclusive(async (): Promise<GateResult> => {
+      try {
+        await this.git.raw(["add", "-A"], tree);
+        if (await this.git.dirty(tree)) await this.git.raw(["commit", "-q", "-m", `run ${runId}`], tree);
+        let { base, files } = await this.changed(runId);
+        if (!files.length) return { status: "nothing" };
+
+        const outside = outsideScope(files, info.hatchling);
+        if (outside.length) return { status: "rejected", errors: outside.map((file) => ({ code: "VALIDATION_FAILED", file, path: "/", rule: "confined", message: `${info.hatchling.id} may not change this file. Remove the change` })) };
+
+        // If main moved under the run, try one rebase. A real conflict is never resolved silently.
+        const main = (await this.git.raw(["rev-parse", "main"])).trim();
+        if (base !== main) {
+          try { await this.git.raw(["rebase", "-q", "main"], tree); }
+          catch {
+            await this.git.raw(["rebase", "--abort"], tree).catch(() => undefined);
+            return { status: "conflict", proposal: this.propose(info, runId, "conflict", `Two changes touched ${files.slice(0, 2).join(" and ")}`, { run: runId, branch, files }) };
+          }
+          ({ base, files } = await this.changed(runId));
+        }
+
+        const { definition, errors } = checkFiles(readTree(tree), { author: "hatchling", base: this.store.current });
+        if (errors.length) return { status: "rejected", errors };
+
+        const reasons = info.approved ? [] : destructiveReasons(this.store.current, definition, files);
+        if (reasons.length) return { status: "held", reasons, proposal: this.propose(info, runId, "definition", info.subject, { run: runId, branch, files, reasons, request: info.request, subject: info.subject }) };
+
+        const commit = await this.merge(branch, info, runId);
+        return { status: "merged", commit, files };
+      } catch (e) {
+        await this.git.raw(["merge", "--abort"]).catch(() => undefined);
+        await this.git.raw(["reset", "-q", "--hard", "HEAD"]).catch(() => undefined);
+        return { status: "rejected", errors: crashed(e) };
+      }
+    }).then(async (result) => {
+      if (result.status === "merged") await this.announce(result.commit, info, runId);
+      if (result.status === "held" || result.status === "conflict") this.stream.emit({ type: "proposal", proposal: result.proposal });
+      return result;
+    });
+  }
+
+  private async merge(branch: string, info: LandInfo, runId: string): Promise<string> {
+    await this.git.raw(["merge", "-q", "--squash", branch]);
+    const trailers: Trailers = { Hatchling: info.hatchling.id, Run: runId, Request: info.request, "Growth-Path": info.growthPath, "Data-Seq": this.store.dataSeq() };
+    await this.git.raw(["commit", "-q", "-m", commitMessage(info.subject, trailers)]);
+    // Validation after every merge: the merged tree is what goes live.
+    const after = checkFiles(readTree(this.store.dir), { author: "user" });
+    if (after.errors.length) {
+      await this.git.raw(["reset", "-q", "--hard", "HEAD~1"]);
+      throw new Error(`the merged definition was invalid: ${after.errors[0]!.message}`);
+    }
+    return (await this.git.raw(["rev-parse", "HEAD"])).trim();
+  }
+
+  private async announce(commit: string, info: LandInfo, runId: string): Promise<void> {
+    this.db.run("INSERT OR REPLACE INTO timeline (id, at, kind, actor, summary, reason, run, commit_id) VALUES (?, ?, 'definition', ?, ?, ?, ?, ?)",
+      `t_c${commit.slice(0, 12)}`, new Date().toISOString(), info.hatchling.id, info.subject, info.request, runId, commit);
+    await this.store.reload(info.subject);
+  }
+
+  private propose(info: LandInfo, runId: string, kind: Proposal["kind"], title: string, payload: unknown): Proposal {
+    const proposal: Proposal = { id: newId("pr"), at: new Date().toISOString(), hatchling: info.hatchling.id, run: runId, kind, title, why: info.request, payload, status: "waiting" };
+    this.db.run("INSERT INTO proposals (id, at, status, json) VALUES (?, ?, 'waiting', ?)", proposal.id, proposal.at, JSON.stringify(proposal));
+    return proposal;
+  }
+
+  /** The user approved a held change: merge it now. A proposal that no longer fits comes back as rejected. */
+  async acceptHeld(proposal: Proposal, hatchling: Hatchling): Promise<GateResult> {
+    const p = proposal.payload as { run: string; subject?: string; request?: string };
+    if (!existsSync(this.tree(p.run))) {
+      mkdirSync(join(this.runsDir, p.run), { recursive: true });
+      await this.git.run(["worktree", "add", "-q", this.tree(p.run), this.branch(p.run)]);
+    }
+    const result = await this.land(p.run, { hatchling, request: p.request ?? proposal.why, subject: p.subject ?? proposal.title, approved: true });
+    await this.close(p.run, result.status !== "merged" && result.status !== "nothing");
+    return result;
+  }
+
+  /** Ends a run's use of its tree. The branch is kept when the change is held or failed, for the user or for inspection. */
+  async close(runId: string, keepBranch = false): Promise<void> {
+    const slot = this.trees.get(runId);
+    if (slot) {
+      await this.git.run(["checkout", "-q", "--detach"], slot).catch(() => undefined);
+      this.trees.delete(runId);
+    } else {
+      const tree = this.tree(runId);
+      await this.git.run(["worktree", "remove", "--force", tree]).catch(() => undefined);
+      rmSync(tree, { recursive: true, force: true });
+      await this.git.run(["worktree", "prune"]).catch(() => undefined);
+    }
+    if (!keepBranch) await this.git.run(["branch", "-q", "-D", this.branch(runId)]).catch(() => undefined);
+  }
+
+  /** Undo of a definition change is a revert, made as a new commit. History is never rewritten. */
+  async revert(commit: string, actor = "user"): Promise<string> {
+    await this.store.flush();
+    const done = await this.git.exclusive(async () => {
+      const subject = (await this.git.raw(["log", "-1", "--format=%s", commit])).trim();
+      try { await this.git.raw(["revert", "--no-commit", commit]); }
+      catch { await this.git.raw(["revert", "--abort"]).catch(() => undefined); await this.git.raw(["reset", "-q", "--hard", "HEAD"]); throw new Error("Later changes build on this one. Undo those first"); }
+      const { errors } = checkFiles(readTree(this.store.dir), { author: "user" });
+      if (errors.length) { await this.git.raw(["revert", "--abort"]).catch(() => undefined); await this.git.raw(["reset", "-q", "--hard", "HEAD"]); throw new Error("Later changes build on this one. Undo those first"); }
+      await this.git.raw(["commit", "-q", "-m", commitMessage(`Undo: ${subject}`, { Actor: actor, Reverts: commit, "Data-Seq": this.store.dataSeq() })]);
+      return (await this.git.raw(["rev-parse", "HEAD"])).trim();
+    });
+    this.db.run("UPDATE timeline SET undone = 1 WHERE commit_id = ?", commit);
+    await this.store.reload("Undo");
+    return done;
+  }
+}

@@ -1,0 +1,119 @@
+# 16 Technology choices
+
+What this file decides: which technology Egg uses for each job, at which version, and how settled each one is. Serves E15 in [00-brief.md](00-brief.md): the newest good option, not an older default.
+
+Every row was checked against live sources on 2026-11-24. The research was done by web search and was not independently verified. **Before building on a row, re-check its source.** Things in this area change monthly.
+
+Status words:
+- **Stable**: released and recommended by its makers.
+- **New**: stable but released within the last few months. Expect rough edges.
+- **Preview**: a release candidate, beta, or labelled experimental. Each has a fallback.
+
+## Voice and models
+
+| Job | Choice | Status | Fallback |
+|---|---|---|---|
+| Voice | OpenAI GPT-Live, `gpt-live-1.1` | New | None planned. The engine contract in file 07 allows another |
+| Drawer (fast tool calls behind the voice) | `gpt-6-luna` through GPT-Live's Responses delegation | Stable | `gpt-6.1-terra` if luna is not capable enough. Measure in the spike |
+| Thinker (the hatchling's agent) | Claude, at the newest model the user's Claude Code offers. `claude-fable-5-2` is the most capable today, `claude-opus-5-5` the default | Stable | Any agent reachable over ACP |
+| Judges | OpenAI Decisions API (`POST /v1/decisions`). Yes or no, choice and score answers with probabilities, about $0.10 per million input tokens | Stable | The owner's other judge providers. A local classifier for offline use |
+| Cloud hatchling models | Chosen per hatchling. Called through the cloud worker | Stable | |
+
+## Agents
+
+| Job | Choice | Status | Fallback |
+|---|---|---|---|
+| Driving Claude | Claude Agent SDK for TypeScript. Pin the version: it releases almost daily and has had breaking changes | Stable, fast-moving | The raw CLI JSON stream |
+| Driving other agents | Agent Client Protocol (ACP) version 1, through `@agentclientprotocol/sdk` 2.9.1 (its default import is version 1). Gemini CLI and opencode speak it natively, Codex and Claude through adapters | Stable | Each CLI's own interface |
+| Tools offered to agents | Model Context Protocol, 2026-07-28 revision. In-process for Claude through the SDK. For ACP agents a loopback HTTP server on `@modelcontextprotocol/sdk` 1.32.2, which negotiates 2025-11-25 | New | |
+| Long tool operations | MCP Tasks extension | New | Plain polling tools |
+| Standing instructions | Agent Skills (a folder with `SKILL.md`, loaded when relevant) | Stable | The run brief |
+| Isolating a local run | Anthropic's sandbox-runtime around every agent process: file writes limited to the worktree, network limited to an allow list | Preview | The gate still rejects stray changes. A virtual machine per run is a later, stronger tier |
+
+Things to know:
+- ACP version 2 is in preview and changes the protocol. Build against version 1 and watch.
+- `@modelcontextprotocol/sdk` 1.x is the maintenance line and will not get the 2026-07-28 revision. That revision is in the v2 packages, `@modelcontextprotocol/server` and `@modelcontextprotocol/client` (2.4.0 on 2026-11-24). Move the tool server to them.
+- The sandbox does not cover ACP agents yet.
+- Google is replacing Gemini CLI with a newer CLI for consumer accounts. Check which one supports ACP before adding it.
+
+## Generated interface
+
+| Job | Choice | Status | Fallback |
+|---|---|---|---|
+| Format for agent-declared UI | A2UI 1.0 (Google, Apache 2.0) with Egg's own closed catalogue. Egg renders it itself: `@a2ui/react` 0.16 is built on zod 3 and Egg's catalogue is zod 4. `@a2ui/web_core` loads Egg's generated catalogue and validates a page in the tests | New, released 11 Nov 2026 | Egg's own JSON block tree, as originally drafted |
+| Schemas and validation | zod 4. It exports JSON Schema natively, which structured model output needs | Stable | |
+| Rich text inside a block | Tiptap 3 core (MIT) | Stable | |
+| Tables and grids | TanStack Table 9 with TanStack Virtual | New | |
+| Board drag and drop | dnd-kit's new React package | Preview | The browser's native drag and drop |
+| Calendar | FullCalendar 7, standard edition (MIT) | New | |
+| Timeline | Built in Egg on TanStack Virtual. No good free library was found | | |
+| Charts | Recharts 3, coloured from Egg's tokens | Stable | TanStack Charts |
+| Diagrams | Mermaid 12, with layout and look pinned | New | |
+| Formulas | Egg's own small expression evaluator | | |
+
+Licence notes that shaped these choices:
+- BlockNote's column layout and exporters, schedule-x's drag and drop, and FullCalendar's timeline are paid or copyleft. Egg's layout blocks are its own, so it needs only a text editor inside a block.
+- HyperFormula is GPL only. Egg does not use it.
+- Mermaid 12 bundles a layout engine under EPL or GPL. Check this before distributing a desktop build.
+
+## Spatial shell and hands
+
+| Job | Choice | Status | Fallback |
+|---|---|---|---|
+| Real UI inside the 3D scene | HTML-in-Canvas, Chrome 157 and later. The shell draws each panel into its own texture: three.js r187's `HTMLTexture` still calls the trial names and is not used. Proven in Chrome 158 | New | CSS 3D layering, then flat. See file 15 |
+| Renderer | three.js `WebGPURenderer`, release 187, with its built-in WebGL2 fallback | Preview | The same renderer on WebGL2 |
+| Shaders in the room | three.js node shading language (TSL). No GLSL in the scene | Stable | |
+| Scene in React | React Three Fiber 9. Move to 10, which is built for WebGPU, when it leaves alpha | Stable | |
+| Shadows, glass, particles | three.js's own TSL techniques: contact shadows, soft shadow maps, backdrop blur, compute particles | Preview | Instanced particles on WebGL2 |
+| Light field and glows | Paper Shaders (`@paper-design/shaders-react` 0.0.82, Apache-2.0): mesh gradient behind the room | Pre-1.0, pin the version | A CSS gradient |
+| Hatchling cursor | Egg's own WebGL2 fragment shader (metaballs) on a small canvas over the window, so it works on all three shell paths. No library | Stable | No cursor: the activity line still says what is happening |
+| Typefaces | Geist and Geist Mono (variable), Instrument Serif, bundled through Fontsource, no network fetch | Stable | System fonts |
+| Transitions inside a panel | View Transitions through React 19.3 | Stable | |
+| Main 3D icons | Prepared 3D files, starting from a public-domain set | Stable | |
+| Other icons | Outline icons extruded at runtime | Stable | |
+| Hand tracking | MediaPipe Tasks Vision 1.2 | Stable | |
+
+Not adopted, and why:
+- AI-generated 3D icons on demand: 20 to 70 cents each and inconsistent with each other.
+- Gaze tracking from a webcam: still research grade. Good enough for "which panel", not for pointing.
+- Newer hand models: none with published accuracy better than MediaPipe.
+
+## App and data
+
+| Job | Choice | Status | Fallback |
+|---|---|---|---|
+| Daemon runtime | Node 26 LTS, running TypeScript directly | Stable | Bun, once its Rust rewrite has settled |
+| Database | SQLite 3.53 or later, through Node's built-in `node:sqlite` behind a thin wrapper | Preview (release candidate) | `better-sqlite3` behind the same wrapper |
+| Keyword search | SQLite FTS5 | Stable | |
+| Meaning search | sqlite-vec for vectors, with a small local embedding model (EmbeddingGemma, about 300M parameters) run in the daemon. Not built yet: search is keyword only, and `mergeByRank` and the `Embedder` contract are in place for it | Preview | Keyword search alone |
+| Live data in the app | TanStack DB 1.0 over the daemon's event stream: live queries with optimistic updates | Preview (release candidate) | Re-query on each event |
+| App framework | React 19.3 with the React Compiler | Stable | |
+| Build tool | Vite 8 | Stable | |
+| Desktop wrapper | Electron, at a release carrying Chromium 157 or later | Stable | A Chrome window on localhost, which is how Egg starts |
+| Version control | The git command line with worktrees | Stable | |
+| Cloud | Cloudflare Workers, Durable Objects, Agents SDK 0.34, Sandbox SDK 1.0, Containers on the Durable Object scheduling policy. See file 09 | Stable, except that scheduling policy and snapshots, which are beta | Workspace backup to R2 and reinstalling on wake |
+
+Not adopted, and why:
+- Bun as the daemon runtime: its engine was rewritten three months ago and its process handling does not yet fully match Node's.
+- Tauri and other system-webview wrappers: HTML-in-Canvas exists only in Chromium, and WebGPU, camera and microphone are not reliably available in the macOS system webview.
+- Jujutsu in place of git: still before 1.0, with fixes for concurrent use landing this month. Revisit at 1.0.
+- A different database (Turso's rewrite, PGlite, DuckDB): none is both stable and a better fit than SQLite for one local writer.
+
+## Sign-in for the thinker
+
+Running Claude on the owner's own subscription login works through the Agent SDK. Anthropic's terms do not allow a third-party product to offer that login to its users without approval. For the owner's own use this is fine. Before Egg is distributed to others, it needs either Anthropic's approval or a path where each user supplies an API key.
+
+## Sources
+
+- GPT-Live, Decisions API, model prices: https://developers.openai.com/api/docs/guides/live , https://developers.openai.com/api/docs/guides/decisions.md , https://developers.openai.com/api/docs/pricing
+- Claude Agent SDK and sign-in terms: https://code.claude.com/docs/en/agent-sdk/overview.md , https://code.claude.com/docs/en/agent-sdk/typescript.md
+- ACP: https://agentclientprotocol.com/updates.md
+- MCP revision: https://modelcontextprotocol.io/specification/2026-07-28/changelog.md
+- Agent Skills: https://agentskills.io/home
+- sandbox-runtime: https://github.com/anthropics/sandbox-runtime
+- A2UI: https://a2ui.org/specification/v1.0-a2ui/ , https://developers.googleblog.com/en/a2ui-1-0-generative-ui
+- HTML-in-Canvas: https://developer.chrome.com/blog/html-in-canvas , https://developer.chrome.com/docs/web-platform/html-in-canvas/concepts
+- three.js: https://github.com/mrdoob/three.js/releases , https://threejs.org/manual/pages/webgpurenderer.html
+- MediaPipe: https://github.com/google-ai-edge/mediapipe/releases
+- Node, SQLite, TanStack DB, React, Vite: https://nodejs.org/en/about/previous-releases , https://sqlite.org/releaselog/3_54_0.html , https://tanstack.com/blog/tanstack-db-1.0-rc1-going-all-in-on-oracles , https://react.dev/blog/2026/09/09/react-19-3 , https://vite.dev/blog/announcing-vite8
+- Electron: https://releases.electronjs.org/

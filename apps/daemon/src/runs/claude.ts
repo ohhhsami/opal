@@ -1,0 +1,126 @@
+// Claude, driven through the Claude Agent SDK: the same Claude Code the user has, with a permission callback
+// for every tool use, Egg's tools defined in this process, sessions with resume, and a given working folder.
+import { createSdkMcpServer, query, tool, type CanUseTool, type Options } from "@anthropic-ai/claude-agent-sdk";
+import type { RunEvent } from "@egg/schema";
+import { basename, resolve, sep } from "node:path";
+import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.ts";
+import { prepareSpawner } from "./sandbox.ts";
+
+const READ_TOOLS = ["Read", "Glob", "Grep"];
+const WRITE_TOOLS = ["Write", "Edit", "MultiEdit"];
+
+const inside = (cwd: string, path: unknown): boolean => {
+  if (typeof path !== "string") return false;
+  const full = resolve(cwd, path);
+  return full === cwd || (full.startsWith(cwd + sep) && !full.slice(cwd.length).split(sep).includes(".git"));
+};
+
+function label(name: string, input: Record<string, unknown>, tools: EggTool[]): string {
+  const egg = tools.find((t) => `mcp__egg__${t.name}` === name);
+  if (egg) return egg.label(input);
+  const file = typeof input.file_path === "string" ? basename(input.file_path).replace(/\.(json|md)$/, "") : "";
+  if (WRITE_TOOLS.includes(name)) return `writing ${file}`.trim();
+  if (name === "Read") return `reading ${file}`.trim();
+  if (name === "Skill") return "recalling how";
+  return "looking around";
+}
+
+export class ClaudeDriver implements AgentDriver {
+  readonly name = "claude";
+
+  async available(): Promise<{ ok: boolean; detail: string }> {
+    try { await import("@anthropic-ai/claude-agent-sdk"); return { ok: true, detail: "Claude Agent SDK" }; }
+    catch (e) { return { ok: false, detail: (e as Error).message }; }
+  }
+
+  async drive(o: DriveOptions): Promise<DriveResult> {
+    const abort = new AbortController();
+    o.signal.addEventListener("abort", () => abort.abort(), { once: true });
+    const emit = (e: RunEvent) => o.onEvent(e);
+    const server = createSdkMcpServer({
+      name: "egg",
+      version: "1",
+      tools: o.tools.map((t) => tool(t.name, t.description, t.shape, async (args) => {
+        try { return { content: [{ type: "text" as const, text: await t.handler(args as Record<string, unknown>) }] }; }
+        catch (e) { return { content: [{ type: "text" as const, text: `Error: ${(e as Error).message}` }], isError: true }; }
+      }, { annotations: { readOnlyHint: !!t.readOnly, openWorldHint: false } })),
+    });
+    const eggTools = o.tools.map((t) => `mcp__egg__${t.name}`);
+    // Every tool use passes through Egg's code. Shell access does not exist at all, and file reads stay inside
+    // the working folder and the skills, so a run cannot look at private folders even without the OS sandbox.
+    const readable = (path: unknown) => path === undefined || inside(o.cwd, path) || (!!o.skills && inside(o.skills, path));
+    const canUseTool: CanUseTool = async (name, input) => {
+      if (eggTools.includes(name) || name === "Skill") return { behavior: "allow", updatedInput: input };
+      if (READ_TOOLS.includes(name)) return readable(input.file_path ?? input.path) ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "You may only read files inside your working folder." };
+      if (WRITE_TOOLS.includes(name) && o.writes && inside(o.cwd, input.file_path)) return { behavior: "allow", updatedInput: input };
+      return { behavior: "deny", message: WRITE_TOOLS.includes(name) ? "You may only write definition files inside your working folder." : `${name} is not available. Use the Egg tools and file edits.` };
+    };
+    const first = await this.attempt(o, server, eggTools, canUseTool, o.sandbox, abort);
+    // The OS sandbox keeps the agent away from the Keychain, so a sign-in that needs refreshing cannot be saved
+    // from inside it. Run once outside, which refreshes it; the permission callback and the gate still hold.
+    if (!first.ok && o.sandbox && first.tokens === 0 && /keychain|oauth|setup-token/i.test(first.error ?? "") && !abort.signal.aborted) {
+      emit({ type: "status", status: "running", note: "running without the sandbox to refresh the sign-in" });
+      return this.attempt(o, server, eggTools, canUseTool, false, abort);
+    }
+    return first;
+  }
+
+  private async attempt(o: DriveOptions, server: ReturnType<typeof createSdkMcpServer>, eggTools: string[], canUseTool: CanUseTool, sandbox: boolean, abort: AbortController): Promise<DriveResult> {
+    const emit = (e: RunEvent) => o.onEvent(e);
+    const spawner = await prepareSpawner(o.cwd, o.network, sandbox, (note) => emit({ type: "status", status: "running", note }));
+    const options: Options = {
+      cwd: o.cwd,
+      systemPrompt: o.brief,
+      mcpServers: { egg: server },
+      tools: [...READ_TOOLS, ...(o.writes ? WRITE_TOOLS : []), "Skill"],
+      allowedTools: [],
+      disallowedTools: ["Bash", "WebFetch", "WebSearch", "NotebookEdit", "Task", "Agent"],
+      permissionMode: "default",
+      canUseTool,
+      settingSources: [],
+      includePartialMessages: true,
+      abortController: abort,
+      maxTurns: 80,
+      ...(o.model ? { model: o.model } : {}),
+      ...(o.resume ? { resume: o.resume } : {}),
+      ...(o.skills ? { plugins: [{ type: "local" as const, path: o.skills }], skills: "all" as const } : {}),
+      spawnClaudeCodeProcess: (s) => spawner.spawn(s as never) as never,
+    };
+
+    let text = "";
+    let tokens = 0;
+    let session: string | null = null;
+    let error: string | undefined;
+    let overBudget = false;
+    try {
+      for await (const m of query({ prompt: o.prompt, options })) {
+        if (m.type === "system" && m.subtype === "init") session = m.session_id;
+        else if (m.type === "stream_event") {
+          const ev = m.event as { type: string; delta?: { type: string; text?: string; thinking?: string } };
+          if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) emit({ type: "text_delta", text: ev.delta.text });
+          if (ev.type === "content_block_delta" && ev.delta?.type === "thinking_delta" && ev.delta.thinking) emit({ type: "thinking_delta", text: ev.delta.thinking });
+        } else if (m.type === "assistant") {
+          const usage = m.message.usage as { input_tokens?: number; output_tokens?: number } | undefined;
+          tokens += (usage?.output_tokens ?? 0) + (usage?.input_tokens ?? 0);
+          for (const block of m.message.content) {
+            if (block.type === "tool_use") emit({ type: "tool_use", id: block.id, name: block.name, input: block.input, label: label(block.name, block.input as Record<string, unknown>, o.tools) });
+          }
+          emit({ type: "usage", tokens });
+          if (tokens > o.maxTokens) { overBudget = true; abort.abort(); break; }
+        } else if (m.type === "user" && Array.isArray(m.message.content)) {
+          for (const block of m.message.content) {
+            if (typeof block === "object" && block.type === "tool_result") emit({ type: "tool_result", id: block.tool_use_id, ok: !block.is_error });
+          }
+        } else if (m.type === "result") {
+          session = m.session_id;
+          if (m.subtype === "success") text = m.result;
+          else error = m.errors?.join("; ") || m.subtype;
+          emit({ type: "usage", tokens, costUsd: m.total_cost_usd });
+        }
+      }
+    } catch (e) {
+      if (!abort.signal.aborted) error = (e as Error).message;
+    }
+    return { ok: !error && !overBudget && !o.signal.aborted, text, tokens, session, error, overBudget };
+  }
+}

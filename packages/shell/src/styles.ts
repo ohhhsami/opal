@@ -1,0 +1,126 @@
+/** The shell's own CSS. Room injects it once, so the app imports nothing. */
+export const shellCss = /* css */ `
+.egg-room {
+  --egg-room: #ffffff;
+  --egg-panel: #ffffff;
+  --egg-fg: #1c1c1e;
+  --egg-dim: #8b8b88;
+  --egg-edge: rgba(255, 255, 255, 0.95);
+  --egg-line: rgba(0, 0, 0, 0.06);
+  --egg-focus-w: 720px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--egg-room);
+  color: var(--egg-fg);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.egg-room[data-dark] {
+  --egg-room: #131315;
+  --egg-panel: #1f1f22;
+  --egg-fg: #f2f2f0;
+  --egg-dim: #8d8d92;
+  --egg-edge: rgba(255, 255, 255, 0.14);
+  --egg-line: rgba(255, 255, 255, 0.08);
+}
+.egg-canvas { position: absolute; left: 0; top: 0; display: block; outline: none; }
+.egg-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.egg-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  overflow: auto;
+  transform-origin: 0 0;
+  border-radius: 28px;
+  background: var(--egg-panel);
+  color: var(--egg-fg);
+  pointer-events: auto;
+}
+.egg-room[data-path="css3d"] .egg-panel {
+  will-change: transform;
+  backface-visibility: hidden;
+  border: 1px solid var(--egg-edge);
+  background: color-mix(in srgb, var(--egg-panel) 88%, transparent);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 0 0 1px var(--egg-line);
+}
+.egg-room-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.egg-room-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: var(--egg-dim);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+
+/* Flat path: no 3D. The same panels, placed by CSS, with cross-fades. */
+.egg-room[data-path="flat"] .egg-panel {
+  left: 50%;
+  top: calc(50% + var(--egg-offset-y, 0px));
+  translate: -50% -50%;
+  z-index: 1;
+  border: 1px solid var(--egg-edge);
+  box-shadow: 0 0 0 1px var(--egg-line), 0 26px 52px -24px color-mix(in srgb, var(--egg-accent, #000) 48%, transparent);
+  /* Slots set --egg-o, never opacity, so every panel fades in from this one starting style. */
+  opacity: var(--egg-o, 1);
+  transition: opacity 0.2s ease-out, visibility 0.2s;
+  @starting-style { opacity: 0; }
+}
+.egg-room[data-path="flat"][data-level="room"] .egg-panel[data-slot="focus"] { top: auto; bottom: 40px; translate: -50% 0; }
+.egg-room[data-path="flat"] .egg-panel[data-slot="left"] { left: calc(50% - var(--egg-focus-w) / 2 - 24px); translate: -100% -50%; --egg-o: 0.45; z-index: 0; }
+.egg-room[data-path="flat"] .egg-panel[data-slot="right"] { left: calc(50% + var(--egg-focus-w) / 2 + 24px); translate: 0 -50%; --egg-o: 0.45; z-index: 0; }
+.egg-room[data-path="flat"] .egg-panel[data-slot="stage"] { z-index: 0; }
+.egg-room[data-path="flat"] .egg-panel[data-slot="beside"] { left: auto; right: 32px; translate: 0 -50%; z-index: 2; }
+.egg-room[data-path="flat"] .egg-layer:has([data-slot="beside"]) .egg-panel[data-slot="focus"] { left: 32px; translate: 0 -50%; }
+.egg-room[data-path="flat"] .egg-panel[data-slot="peek"],
+.egg-room[data-path="flat"] .egg-panel[data-peek] { z-index: 3; --egg-o: 1; left: 50%; translate: -50% -50%; }
+.egg-room[data-path="flat"] .egg-layer:has([data-slot="peek"], [data-peek]) .egg-panel[data-slot="focus"]:not([data-peek]) { --egg-o: 0.5; }
+.egg-room[data-path="flat"] .egg-panel[data-slot="hidden"] { --egg-o: 0; visibility: hidden; pointer-events: none; }
+.egg-flat-objects {
+  position: absolute;
+  inset: 0 0 120px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  transition: opacity 0.2s ease-out, visibility 0.2s;
+}
+.egg-room:not([data-level="room"]) .egg-flat-objects { opacity: 0; visibility: hidden; }
+.egg-flat-object {
+  all: unset;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--egg-dim);
+}
+.egg-flat-object:focus-visible .egg-flat-icon { outline: 2px solid var(--egg-accent); outline-offset: 3px; }
+.egg-flat-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--egg-accent);
+  color: #fff;
+}
+.egg-flat-object[data-kind="egg"] .egg-flat-icon { width: 80px; height: 80px; border-radius: 50%; background: var(--egg-panel); color: var(--egg-accent); box-shadow: 0 0 0 1px var(--egg-line); }
+.egg-flat-object[data-kind="hatchling"] .egg-flat-icon { border-radius: 50%; background: var(--egg-panel); color: var(--egg-accent); box-shadow: 0 0 0 1px var(--egg-line); }
+.egg-flat-object[data-busy] .egg-flat-icon { animation: egg-busy 1.6s ease-in-out infinite; }
+.egg-flat-dot { position: absolute; right: -2px; top: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-room); }
+@keyframes egg-busy { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .egg-flat-object[data-busy] .egg-flat-icon { animation: none; }
+}
+`;

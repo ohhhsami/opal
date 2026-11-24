@@ -1,0 +1,119 @@
+# 01 Architecture
+
+What this file decides: the parts of the system, where each runs, the stack, and the layout on disk. Each part has its own file for detail.
+
+## The parts
+
+| Part | Runs on | Job |
+|---|---|---|
+| Daemon | The user's machine | Owns the egg: files, database and git. Runs hatchlings. Serves the app |
+| App | A browser window, later a desktop wrapper | The spatial shell, the panels and the stage |
+| Hatchling run | The user's machine, as a child process | An agent CLI doing one job in its own worktree |
+| Voice | OpenAI GPT-Live, connected from the page | Converses. A fast drawer model behind it calls tools that run in the page |
+| Judges | A provider or a local model | Fast typed checks |
+| Cloud half | Cloudflare | A hatchling's own virtual computer, with its schedule, memory and inbox |
+
+## How things flow
+
+1. **You edit in the app.** The page sends the change to the daemon. The daemon stores it and every open view updates.
+2. **You talk.** The voice converses while a fast drawer model calls tools in the page. Small things happen at once, as in flow 1. Bigger things go to a hatchling run.
+3. **A hatchling extends the app.** It works in a worktree. The daemon checks the result at the gate, commits it, and the app reloads the definition.
+4. **A cloud hatchling finds something.** It writes a proposal to its inbox. The local half pulls it and applies it through flows 1 and 3, with your approval where needed.
+
+## Invariants
+
+These hold everywhere. A design that breaks one is wrong.
+
+1. **One way in for data:** the daemon's ops endpoint. The app, hatchlings and the inbox all use it. See [02-data-model.md](02-data-model.md).
+2. **One way in for the definition:** the gate. See [11-git-and-history.md](11-git-and-history.md).
+3. **Hatchlings place blocks.** They never write styling or code. See [04-ui-library.md](04-ui-library.md).
+4. **The cloud half proposes. Only the local half changes the egg.** See [09-cloud-halves.md](09-cloud-halves.md).
+5. **Keys stay in the daemon.** The page never holds a provider key. A hatchling process gets a key only if its scope needs one.
+6. **Every change has an actor and a reason.**
+7. **Egg's code and the user's eggs live in separate folders.**
+
+## Stack
+
+TypeScript end to end, so the daemon, the app and the cloud half share one schema package. This is the default in [13-open-decisions.md](13-open-decisions.md).
+
+| Layer | Choice |
+|---|---|
+| Daemon | Node 26, SQLite, a small HTTP server, server-sent events |
+| App | React 19 with Vite 8. TanStack DB for live data. three.js on WebGPU for the room |
+| Generated UI | A2UI 1.0 with Egg's own catalogue |
+| Schemas | zod 4, in a shared package |
+| Cloud | Cloudflare Workers, Durable Objects with the Agents SDK, Sandbox SDK |
+| Hatchling brain | A coding agent the user already has. Claude first, through the Claude Agent SDK. Others through the Agent Client Protocol |
+| Voice | OpenAI GPT-Live |
+| Wrapper | A Chrome window at first. Electron later |
+
+Exact versions, how settled each one is, and the fallbacks are in [16-technology-choices.md](16-technology-choices.md). The primary 3D path needs a Chromium-based browser at version 157 or later.
+
+## Source layout
+
+This repository holds Egg's code and this plan.
+
+```
+apps/
+  daemon/        the local daemon
+  web/           the app
+  cloud/         the Cloudflare worker
+packages/
+  schema/        shared types: ops, specs, blocks, hatchlings, growth, inbox
+  checker/       the validator used by the app, the daemon and the gate
+  blocks/        block renderers and their schemas
+  shell/         the spatial shell
+  voice/         the engine contract and engines
+  hands/         hand tracking
+plan/            this plan
+```
+
+Keep modules small: one job per file, and split a file before it passes about 500 lines. Agents that maintain this code read small files far more reliably than large ones.
+
+## An egg on disk
+
+Each egg is a folder outside this repository.
+
+```
+~/Eggs/<name>/
+  definition/            a git repo: what the app is
+    egg.json             name, format version, theme overrides
+    RULES.md             house rules for hatchlings
+    collections/<id>.json
+    views/<id>.json
+    pages/<id>.json
+    hatchlings/<id>.json
+    hatchlings/<id>.notes.md   what that hatchling has learned about this egg
+    recipes/<id>.json
+    migrations/<n>-<slug>.json
+    notes/deferred/<run>.json  what a run deliberately left out
+  data/egg.sqlite        what the app holds
+  files/                 attachments
+  runs/                  run logs and worktrees, never tracked
+```
+
+One entity per file. Navigation is derived from the pages, so no single file is edited by everyone.
+
+## Staging and in use
+
+Egg's code lives in two folders, so a change is tried before it reaches real data.
+
+- **Staging** is where the code changes. It keeps its own eggs and keys in `.staging/` inside the folder and listens on port 4318.
+- **In use** is a second folder beside it, named after the first with ` IN USE` added. It works on the real eggs in `~/Eggs` with the keys in `~/.egg`, on port 4317. Nobody edits it.
+- **A release** is the only way the folder in use changes: `pnpm release` runs the tests, builds the app, copies the code across and installs. It refuses a target that is not empty and not already a folder in use.
+- A folder knows which it is by one file, `.egg-in-use`, which the release writes. Without it, a copy is staging. So a fresh checkout can never touch real eggs by accident, and both can run at once.
+- A staging copy says "staging" in its browser tab, and nowhere else (E16).
+
+## Live updates
+
+The daemon keeps one numbered event stream per egg: data changes, definition reloads and run events. The app subscribes over server-sent events and, after a reconnect, resumes from the last number it saw. In the app the stream feeds TanStack DB collections, so views are live queries with optimistic updates and no hand-written refetching. Run events are also appended to a log file per run, so a daemon restart loses nothing.
+
+## Setup
+
+First launch walks through:
+
+1. Connecting an agent CLI.
+2. Adding provider keys: voice, and a judge provider.
+3. Naming the egg.
+
+Keys are stored in a file in the user's home folder, readable only by the owner. Then the room opens with one egg in it (E2).

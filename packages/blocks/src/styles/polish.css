@@ -1,0 +1,72 @@
+/* The finish: type with a point of view, quiet surfaces, generous rhythm. Tokens only. */
+.egg-surface { font-feature-settings: "ss01", "cv11"; letter-spacing: -0.006em; }
+.egg-num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "ss01"; }
+.egg-label { font-size: var(--egg-text-s); color: var(--egg-ink-3); letter-spacing: 0; }
+
+/* Figures read first: large, tight, calm. Their names sit under them, small. */
+.egg-stat-row { gap: 44px; height: auto; min-height: calc(var(--egg-row) * 2.6); align-items: flex-end; padding-bottom: 6px; }
+.egg-stat { gap: 4px; }
+.egg-stat-value { font-size: var(--egg-text-2xl); font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+.egg-trend { font-size: var(--egg-text-s); letter-spacing: 0; padding: 2px 7px; border-radius: 10px; background: color-mix(in oklch, currentColor 10%, transparent); vertical-align: middle; }
+
+.egg-section-title { font-size: var(--egg-text-s); font-weight: 500; color: var(--egg-ink-3); }
+.egg-heading { letter-spacing: -0.02em; }
+.egg-heading[data-level="1"] { font-family: var(--egg-font-display); font-weight: 400; font-size: 34px; letter-spacing: -0.01em; line-height: 1.1; }
+
+/* The view switcher is one small instrument, not a row of loose icons. */
+.egg-view-bar { height: 36px; }
+.egg-switcher { opacity: 1; padding: 3px; gap: 1px; border-radius: 11px; background: var(--egg-surface-2); }
+.egg-switcher .egg-icon-button { width: 26px; height: 24px; border-radius: 8px; color: var(--egg-ink-3); }
+.egg-switcher .egg-icon-button:hover { background: transparent; color: var(--egg-ink); }
+.egg-switcher .egg-icon-button[aria-pressed="true"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: 0 1px 2px var(--egg-line-strong), 0 0 0 0.5px var(--egg-line); }
+
+/* Cards are soft fills, not outlined boxes. */
+.egg-card { border: 0; background: var(--egg-surface-2); border-radius: var(--egg-radius); transition: background var(--egg-fast), transform var(--egg-fast); }
+.egg-card:hover { background: color-mix(in oklch, var(--egg-accent) 7%, var(--egg-surface)); }
+.egg-card-text { padding: 12px 14px; }
+.egg-card-title { font-weight: 500; letter-spacing: -0.01em; }
+.egg-board { gap: var(--egg-3); }
+.egg-board-head { height: 34px; }
+.egg-board .egg-card-text, .egg-board-lifted .egg-card-text { padding: 11px 13px; }
+.egg-chip { height: 22px; padding: 0 9px; border-radius: 11px; font-weight: 500; font-size: 12px; }
+
+/* Tables: air between rows, names of columns kept small. */
+.egg-th { font-size: var(--egg-text-s); color: var(--egg-ink-3); }
+.egg-value-title { font-weight: 500; letter-spacing: -0.01em; }
+.egg-tr { box-shadow: inset 0 -1px 0 var(--egg-line); }
+
+/* One line to add: a soft well with the accent on its mark. */
+.egg-quickadd { height: 46px; padding: 0 var(--egg-4); border-radius: 15px; background: var(--egg-surface-2); gap: var(--egg-3); }
+.egg-quickadd > svg { color: var(--egg-accent); }
+.egg-quickadd:focus-within { background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 10px 28px -14px var(--egg-shadow); }
+
+.egg-button { height: 32px; padding: 0 14px; border-radius: 16px; font-weight: 500; }
+.egg-pop-body { border-radius: 16px; padding: 6px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 50px -14px var(--egg-shadow), 0 4px 14px -6px var(--egg-line-strong); }
+.egg-menu-item { min-height: 30px; border-radius: 10px; padding: 0 10px; }
+.egg-linkcard { border-radius: 16px; }
+.egg-tab { font-weight: 500; }
+
+/* A page that has a view lets it take the room that is left, so a panel is never half empty. */
+.egg-page-measure:not([data-hidden]) { flex: 1; min-height: 0; }
+.egg-page-measure > div:has(> .egg-block .egg-view), .egg-page-measure > div:has(> .egg-block .egg-columns .egg-view) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.egg-page-measure > div:has(.egg-view) > .egg-block, .egg-page-measure > div:has(.egg-view) > .egg-block > .egg-block-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.egg-page-measure > div:has(.egg-view) .egg-columns { flex: 1; min-height: 0; align-items: stretch; }
+.egg-page-measure > div:has(.egg-view) .egg-columns > .egg-block, .egg-page-measure > div:has(.egg-view) .egg-columns > .egg-block > .egg-block-body { min-height: 0; display: flex; flex-direction: column; height: 100%; }
+.egg-page-measure > div:has(.egg-view) .egg-view { flex: 1; height: auto; min-height: calc(var(--egg-row) * var(--rows, 10)); }
+.egg-page-measure > div:has(.egg-view) .egg-chart-block { flex: 1; height: auto; min-height: calc(var(--egg-row) * var(--rows, 8)); }
+
+/* Scrolling inside a view is quiet: no bar until you reach for it. */
+.egg-board, .egg-board-cards { scrollbar-width: none; }
+.egg-table, .egg-list, .egg-cards, .egg-timeline { scrollbar-color: transparent transparent; }
+.egg-table:hover, .egg-list:hover, .egg-cards:hover, .egg-timeline:hover { scrollbar-color: var(--egg-line-strong) transparent; }
+
+/* A board that runs on past the edge fades out there, instead of cutting a word in half. */
+.egg-board { mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); }
+/* The maturity marker: a small seal beside the name it belongs to. */
+.egg-marker { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--egg-surface-2); color: var(--egg-ink-2); align-self: center; }
+.egg-marker:hover { background: var(--egg-accent-soft); color: var(--egg-accent); }
+
+/* Diagrams share the app's shapes: soft filled nodes, no hard boxes. */
+.egg-diagram .node rect, .egg-diagram .node polygon, .egg-diagram .node circle, .card-diagram .node rect, .card-diagram .node polygon, .card-diagram .node circle { rx: 14px; ry: 14px; stroke: none !important; fill: var(--egg-surface-2) !important; }
+.egg-diagram .edgePath path, .egg-diagram .flowchart-link, .card-diagram .flowchart-link { stroke: var(--egg-ink-3) !important; stroke-width: 1.25px !important; }
+.egg-diagram .nodeLabel, .card-diagram .nodeLabel { font-family: var(--egg-font); font-weight: 500; letter-spacing: -0.01em; }

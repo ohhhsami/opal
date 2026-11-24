@@ -1,0 +1,127 @@
+@import "@fullcalendar/react/skeleton.css";
+
+/* Collection layouts. Each fits the height it is given and scrolls inside itself. The page never scrolls.
+   Lines separate records. Nothing here frames decoration, and there is no card inside a card. */
+.egg-table, .egg-list, .egg-cards, .egg-board, .egg-board-cards, .egg-timeline { scrollbar-width: thin; scrollbar-color: var(--egg-line-strong) transparent; overscroll-behavior: contain; }
+.egg-table, .egg-list, .egg-cards, .egg-timeline { position: relative; overflow: auto; }
+
+/* Table */
+.egg-table-inner { min-width: 100%; }
+.egg-thead, .egg-tfoot, .egg-tr { display: flex; align-items: stretch; }
+.egg-thead, .egg-tfoot { position: sticky; z-index: 3; background: var(--egg-surface); }
+.egg-thead { top: 0; box-shadow: inset 0 -1px 0 var(--egg-line-strong); }
+.egg-tfoot { bottom: 0; box-shadow: inset 0 1px 0 var(--egg-line-strong); }
+.egg-tbody { position: relative; }
+.egg-tr { position: absolute; left: 0; width: 100%; box-shadow: inset 0 -1px 0 var(--egg-line); }
+.egg-tr:hover { background: var(--egg-hover); }
+.egg-th, .egg-td { position: relative; flex: none; display: flex; align-items: center; min-width: 0; padding: 0 var(--egg-2); }
+.egg-th[data-first], .egg-td[data-first] { flex-grow: 1; padding-left: var(--egg-1); }
+.egg-td > .egg-value { flex: 1; }
+.egg-th { gap: 2px; cursor: pointer; user-select: none; }
+.egg-th .egg-field-label { padding-left: var(--egg-1); }
+.egg-th-sort { flex: none; width: 18px; height: 18px; opacity: 0; }
+.egg-th:hover .egg-th-sort, .egg-th-sort:focus-visible, .egg-th-sort[data-on] { opacity: 1; }
+.egg-th-sort[data-on] { color: var(--egg-accent); }
+.egg-col-resize { position: absolute; z-index: 1; top: 0; bottom: 0; right: -4px; width: 9px; cursor: col-resize; touch-action: none; }
+.egg-col-resize::after { content: ""; position: absolute; left: 4px; top: 25%; bottom: 25%; width: 1px; }
+.egg-th:hover .egg-col-resize::after { background: var(--egg-line-strong); }
+.egg-col-resize:hover::after, .egg-col-resize[data-on]::after { top: 0; bottom: 0; background: var(--egg-accent); }
+.egg-row-open { position: absolute; right: var(--egg-1); top: 50%; translate: 0 -50%; opacity: 0; background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line); }
+.egg-tr:hover .egg-row-open, .egg-row-open:focus-visible { opacity: 1; }
+.egg-tfoot .egg-td { gap: var(--egg-2); padding-left: calc(var(--egg-2) + var(--egg-1)); }
+.egg-tfoot .egg-label { flex: none; }
+
+/* List */
+.egg-list-body { position: relative; }
+.egg-list-row { position: absolute; left: 0; top: 0; width: 100%; box-shadow: inset 0 -1px 0 var(--egg-line); }
+.egg-list-line { display: flex; align-items: center; gap: var(--egg-4); height: 100%; padding: 0 var(--egg-2); cursor: pointer; outline: none; }
+.egg-list-line:hover { background: var(--egg-hover); }
+.egg-list-line:focus-visible { box-shadow: inset 0 0 0 2px var(--egg-accent); border-radius: var(--egg-radius-s); }
+.egg-list-title { flex: 1; min-width: 0; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egg-list-value { flex: none; display: inline-flex; align-items: center; max-width: 26%; overflow: hidden; white-space: nowrap; color: var(--egg-ink-2); font-size: var(--egg-text-s); }
+.egg-list-value[data-type="progress"] { width: 72px; }
+
+/* Cards and gallery. The numbers match the sizes the grid computes with. */
+.egg-cards-body { position: relative; }
+.egg-cards-row { position: absolute; left: 0; top: 0; width: 100%; display: flex; }
+.egg-card { flex: none; overflow: hidden; border: 1px solid var(--egg-line); border-radius: var(--egg-radius); background: var(--egg-surface); transition: border-color var(--egg-fast); }
+.egg-card:hover { border-color: var(--egg-line-strong); }
+.egg-card-hit { display: flex; flex-direction: column; height: 100%; cursor: pointer; outline: none; border-radius: inherit; }
+.egg-card-hit:focus-visible { box-shadow: inset 0 0 0 2px var(--egg-accent); }
+.egg-card-cover { flex: none; overflow: hidden; background: var(--egg-surface-2); }
+.egg-card-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.egg-card-text { min-width: 0; padding: 11px; }
+.egg-card-title { height: 24px; line-height: 24px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egg-card-line { display: flex; align-items: center; height: 24px; overflow: hidden; white-space: nowrap; color: var(--egg-ink-2); font-size: var(--egg-text-s); }
+
+/* Board */
+.egg-board { display: flex; gap: var(--egg-2); overflow-x: auto; overflow-y: hidden; }
+.egg-board-column { flex: none; display: flex; flex-direction: column; width: 256px; height: 100%; padding: 0 var(--egg-1) var(--egg-1); border-radius: var(--egg-radius); transition: background var(--egg-fast); }
+.egg-board-column[data-drop] { background: var(--egg-accent-soft); }
+.egg-board-head { flex: none; display: flex; align-items: center; gap: var(--egg-2); height: var(--egg-row); padding: 0 var(--egg-1); font-size: var(--egg-text-s); }
+.egg-board-cards { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.egg-board-slot { position: absolute; left: 0; top: 0; width: 100%; cursor: grab; touch-action: none; }
+.egg-board-slot .egg-card { height: 100%; }
+.egg-board-slot[data-dragging] { opacity: 0.35; }
+.egg-board .egg-card-text, .egg-board-lifted .egg-card-text { padding: 9px; }
+.egg-board-lifted { box-sizing: border-box; width: 248px; cursor: grabbing; font: var(--egg-text)/var(--egg-leading) var(--egg-font); color: var(--egg-ink); box-shadow: 0 12px 32px -8px var(--egg-shadow); }
+
+/* Timeline */
+.egg-tl-axis { position: sticky; top: 0; z-index: 3; display: flex; background: var(--egg-surface); box-shadow: inset 0 -1px 0 var(--egg-line-strong); }
+.egg-tl-corner { position: sticky; left: 0; z-index: 1; flex: none; background: var(--egg-surface); box-shadow: inset 0 -1px 0 var(--egg-line-strong); }
+.egg-tl-scale { position: relative; flex: none; }
+.egg-tl-month { position: absolute; top: 0; display: flex; height: 24px; line-height: 24px; box-shadow: inset 1px 0 0 var(--egg-line); }
+.egg-tl-month > span { position: sticky; padding: 0 var(--egg-2); }
+.egg-tl-week { position: absolute; top: 24px; height: 20px; line-height: 20px; padding-left: 3px; font-size: var(--egg-text-xs); color: var(--egg-ink-3); }
+.egg-tl-body { position: relative; }
+.egg-tl-grid { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.egg-tl-line, .egg-tl-today { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--egg-line); }
+.egg-tl-today { background: var(--egg-accent); }
+.egg-tl-row { position: absolute; left: 0; width: 100%; box-shadow: inset 0 -1px 0 var(--egg-line); }
+.egg-tl-row:hover { background: var(--egg-hover); }
+.egg-tl-label { position: sticky; left: 0; z-index: 2; box-sizing: border-box; height: 100%; padding: 0 var(--egg-2); background: var(--egg-surface); box-shadow: inset -1px 0 0 var(--egg-line), inset 0 -1px 0 var(--egg-line); font-weight: 550; }
+.egg-tl-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egg-tl-bar { position: absolute; top: 7px; bottom: 7px; box-sizing: border-box; border-radius: var(--egg-radius-s); background: color-mix(in oklab, var(--egg-accent) 30%, transparent); transition: background var(--egg-fast); }
+.egg-tl-bar:hover, .egg-tl-row:hover .egg-tl-bar { background: color-mix(in oklab, var(--egg-accent) 50%, transparent); }
+
+/* Chart */
+.egg-chart { display: flex; align-items: center; gap: var(--egg-5); min-width: 0; overflow: hidden; }
+.egg-chart svg, .egg-chart svg * { outline: none; }
+.egg-chart-tip { display: flex; align-items: baseline; gap: var(--egg-3); padding: var(--egg-1) var(--egg-2); border-radius: var(--egg-radius-s); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 8px 24px -8px var(--egg-shadow); font-size: var(--egg-text-s); }
+.egg-chart-key { flex: 1; min-width: 0; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; justify-content: center; max-width: 220px; }
+.egg-chart-key-row { flex: none; display: flex; align-items: center; gap: var(--egg-2); height: 22px; font-size: var(--egg-text-s); }
+.egg-chart-key-row .egg-label { flex: 1; }
+.egg-chart-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+
+/* Calendar. FullCalendar brings structure only; every look below is Egg's, from tokens. */
+.egg-cal { font: inherit; color: inherit; }
+.egg-cal-bar { display: flex; align-items: center; justify-content: space-between; height: var(--egg-row); flex: none; }
+.egg-cal-bar-part { display: flex; align-items: center; gap: var(--egg-2); }
+.egg-cal-title { margin: 0; font-size: var(--egg-text); font-weight: 550; }
+.egg-cal-buttons { display: flex; align-items: center; }
+.egg-cal-button { height: 22px; padding: 0 var(--egg-2); background: transparent; color: var(--egg-ink-2); font-size: var(--egg-text-s); }
+.egg-cal-button:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.egg-cal-weekdays { box-shadow: inset 0 -1px 0 var(--egg-line-strong); }
+.egg-cal-weekday { display: flex; align-items: center; height: 24px; padding: 0 var(--egg-2); }
+.egg-cal-week { box-shadow: inset 0 -1px 0 var(--egg-line); }
+.egg-cal-day { min-width: 0; }
+.egg-cal-day-top { display: flex; padding: var(--egg-1) var(--egg-1) 0; }
+.egg-cal-day-number { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--egg-1); border-radius: 10px; font-size: var(--egg-text-s); font-variant-numeric: tabular-nums; color: var(--egg-ink-2); }
+.egg-cal-other .egg-cal-day-number { color: var(--egg-ink-3); opacity: 0.6; }
+.egg-cal-today .egg-cal-day-number { background: var(--egg-accent); color: var(--egg-on-accent); }
+.egg-cal-event { margin: 0 2px 2px; border-radius: 4px; background: var(--egg-accent-soft); color: var(--egg-ink); cursor: pointer; transition: background var(--egg-fast); }
+.egg-cal-event:hover { background: color-mix(in oklch, var(--egg-accent) 22%, transparent); }
+.egg-cal-event:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.egg-cal-event:not(.egg-cal-start) { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.egg-cal-event:not(.egg-cal-end) { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.egg-cal-dragging { box-shadow: 0 8px 24px -8px var(--egg-shadow); background: var(--egg-surface); font: var(--egg-text)/var(--egg-leading) var(--egg-font); }
+.egg-cal-event-inner { display: flex; min-width: 0; padding: 0 var(--egg-1); }
+.egg-cal-event-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--egg-text-s); line-height: 20px; }
+.egg-cal-more { margin: 0 2px; padding: 0 var(--egg-1); border-radius: 4px; font-size: var(--egg-text-xs); line-height: 18px; color: var(--egg-ink-3); cursor: pointer; }
+.egg-cal-more:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.egg-cal-highlight { background: var(--egg-accent-soft); }
+.egg-cal-wrap { position: relative; }
+.egg-cal-pop { position: absolute; z-index: 30; box-sizing: border-box; padding: var(--egg-1); border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 12px 32px -8px var(--egg-shadow); }
+.egg-cal-pop-day { display: flex; align-items: center; padding: 0 var(--egg-2); }
+.egg-cal-pop-list { display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--egg-line-strong) transparent; }
+.egg-cal-pop .egg-menu-item { box-sizing: border-box; width: 100%; }

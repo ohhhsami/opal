@@ -1,0 +1,76 @@
+// Everything that runs around one open egg, wired together.
+import type { Hatchling, Proposal } from "@egg/schema";
+import { LocalHalf } from "./cloud/local-half.ts";
+import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
+import type { Egg } from "./egg.ts";
+import { Growth } from "./growth/review.ts";
+import { Proposals } from "./hatchlings/proposals.ts";
+import { Scheduler } from "./hatchlings/scheduler.ts";
+import { Stork } from "./hatchlings/stork.ts";
+import { type Judge, noJudge, openaiJudge } from "./judges/index.ts";
+import { AcpDriver } from "./runs/acp.ts";
+import { ClaudeDriver } from "./runs/claude.ts";
+import type { AgentDriver } from "./runs/driver.ts";
+import { FakeDriver } from "./runs/fake.ts";
+import { Runs, type StartInput } from "./runs/runner.ts";
+import { speak } from "./speak.ts";
+import { Stage } from "./stage.ts";
+
+export class Services {
+  readonly egg: Egg;
+  settings: Settings;
+  keys: Keys;
+  driver: AgentDriver;
+  judge: Judge;
+  readonly stage: Stage;
+  readonly proposals: Proposals;
+  readonly stork: Stork;
+  readonly runs: Runs;
+  readonly scheduler: Scheduler;
+  readonly growth: Growth;
+  readonly cloud: LocalHalf;
+  onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
+
+  constructor(egg: Egg, options: { driver?: AgentDriver; settings?: Settings; keys?: Keys; fetcher?: typeof fetch } = {}) {
+    this.egg = egg;
+    this.settings = options.settings ?? loadSettings();
+    this.keys = options.keys ?? loadKeys();
+    this.driver = options.driver ?? Services.driverFor(this.settings);
+    this.judge = this.keys.judge || this.keys.openai ? openaiJudge((this.keys.judge || this.keys.openai)!, this.settings.models.judge) : noJudge;
+    this.stage = new Stage(egg);
+    this.proposals = new Proposals(this);
+    this.stork = new Stork(this);
+    this.runs = new Runs(this);
+    this.scheduler = new Scheduler(this);
+    this.growth = new Growth(this);
+    this.cloud = new LocalHalf(this, options.fetcher);
+  }
+
+  static driverFor(settings: Settings): AgentDriver {
+    if (settings.agent === "acp") return new AcpDriver(settings.acpCommand);
+    return settings.agent === "fake" ? new FakeDriver() : new ClaudeDriver();
+  }
+
+  reconfigure(): void {
+    this.settings = loadSettings();
+    this.keys = loadKeys();
+    this.judge = this.keys.judge || this.keys.openai ? openaiJudge((this.keys.judge || this.keys.openai)!, this.settings.models.judge) : noJudge;
+  }
+
+  /** Bubbles for the short part, cards for the rest. */
+  speak(text: string, hatchling: string, run?: string): void { speak(this.stage, text, hatchling, run); }
+
+  afterBuild(h: Hatchling, _run: string, _input: StartInput): void {
+    if (h.kind === "first" || h.kind === "analyst") this.scheduler.afterBuild();
+  }
+
+  /** A typed or spoken turn for a hatchling's thinker. */
+  chat(text: string, hatchling = "h_first", context?: string): void {
+    this.stage.bubble("user", text);
+    const extra = [context, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
+    void this.runs.start({ hatchling, request: text, origin: "chat", extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+  }
+
+  start(): void { this.scheduler.start(); }
+  async stop(): Promise<void> { this.scheduler.stop(); for (const r of this.runs.running()) await this.runs.stop(r.hatchling); }
+}

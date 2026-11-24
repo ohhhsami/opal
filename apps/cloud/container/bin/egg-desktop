@@ -1,0 +1,19 @@
+#!/bin/bash
+# Starts the desktop once: a virtual screen, a window manager, and two views of it over WebSocket.
+#   6081 watch only        6080 with mouse and keyboard
+# The worker chooses which port a viewer gets. Safe to call again: running parts are left alone.
+export DISPLAY=:1
+up() { pgrep -f "$1" > /dev/null; }
+bg() { setsid nohup "$@" > /dev/null 2>&1 < /dev/null & }
+
+if ! up "Xvfb :1"; then
+  rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+  bg Xvfb :1 -screen 0 1440x900x24 -nolisten tcp
+  for _ in $(seq 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 0.25; done
+fi
+up "^openbox" || bg openbox
+up "rfbport 5900" || bg x11vnc -display :1 -rfbport 5900 -localhost -forever -shared -nopw -quiet
+up "rfbport 5901" || bg x11vnc -display :1 -rfbport 5901 -localhost -forever -shared -nopw -quiet -viewonly
+up "websockify.*6080" || bg websockify 0.0.0.0:6080 127.0.0.1:5900
+up "websockify.*6081" || bg websockify 0.0.0.0:6081 127.0.0.1:5901
+exit 0

@@ -1,0 +1,65 @@
+import { cos, dot, float, length, mix, normalView, positionViewDirection, smoothstep, time, uniform, uv, vec3 } from "three/tsl";
+import { Color, DoubleSide, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
+import { shadowColour } from "../Studio.tsx";
+
+/** Soft, matte materials shared by every object in the room. Only these carry the accent colour. */
+export type Materials = ReturnType<typeof makeMaterials>;
+
+export function makeMaterials() {
+  const accent = uniform(new Color("#f2b84b"));
+  const look = { accent: "#f2b84b", dark: false };
+
+  const soft = (color: string, roughness = 0.75) => {
+    const m = new MeshStandardNodeMaterial({ roughness, metalness: 0 });
+    m.color.set(color);
+    return m;
+  };
+
+  // Shell: real pearl. A clear coat over a thin film, so its colour is in the reflection and moves as you move,
+  // with the accent gathering toward its silhouette. Never grey: its shade is lit by the room.
+  const shell = new MeshPhysicalNodeMaterial({ roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 1, iridescenceIOR: 1.38, sheen: 0.6, sheenRoughness: 0.4 });
+  shell.iridescenceThicknessRange = [180, 520];
+  shell.side = DoubleSide;
+  const lift = uniform(0);
+  const fresnel = float(1).sub(dot(normalView, positionViewDirection).clamp(0, 1));
+  const film = cos(vec3(0, 2.1, 4.2).add(fresnel.mul(5.2)).add(time.mul(0.3))).mul(0.5).add(0.5);
+  shell.colorNode = mix(vec3(0.985, 0.975, 1), mix(accent, film, 0.5), fresnel.pow(2.2).mul(0.55));
+  shell.emissiveNode = mix(accent, film, 0.4).mul(lift.add(fresnel.pow(2).mul(0.12)));
+
+  const body = soft("#ffffff", 0.85);
+  // A module's tile: gloss over the accent, lighter toward the top, like a lacquered object.
+  const tint = new MeshPhysicalNodeMaterial({ roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.16 });
+  tint.colorNode = mix(accent, vec3(1, 1, 1), fresnel.pow(3).mul(0.35));
+  const ink = soft("#2b2b30", 0.5);
+  const glyph = soft("#ffffff", 0.5);
+
+  // Contact shadow: a soft dark pool where an object meets the floor.
+  const contact = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  const pool = uniform(new Color("#000000"));
+  contact.colorNode = pool;
+  const fall = smoothstep(float(0.05), float(0.5), length(uv().sub(0.5))).oneMinus();
+  const strength = uniform(0.2);
+  contact.opacityNode = fall.mul(fall).mul(strength);
+
+  return {
+    shell,
+    body,
+    tint,
+    ink,
+    glyph,
+    contact,
+    setAccent: (color: string) => {
+      accent.value.set(color);
+      look.accent = color;
+      if (!look.dark) shadowColour(color, pool.value);
+    },
+    setDark: (dark: boolean) => {
+      look.dark = dark;
+      strength.value = dark ? 0.45 : 0.32;
+      lift.value = dark ? 0.03 : 0;
+      // In the white room a contact shadow is colour too.
+      if (dark) pool.value.set("#000000"); else shadowColour(look.accent, pool.value);
+    },
+    dispose: () => [shell, body, tint, ink, glyph, contact].forEach((m) => m.dispose()),
+  };
+}

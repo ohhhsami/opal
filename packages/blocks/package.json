@@ -1,0 +1,31 @@
+{
+  "name": "@egg/blocks",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./defs": "./src/defs/index.ts",
+    "./styles.css": "./src/styles/index.css"
+  },
+  "dependencies": {
+    "@egg/schema": "workspace:*",
+    "zod": "4.6.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@tanstack/react-table": "9.3.1",
+    "@tanstack/react-virtual": "3.14.28",
+    "@dnd-kit/react": "0.5.3",
+    "recharts": "3.11.1",
+    "mermaid": "12.3.0",
+    "@tiptap/core": "3.35.0",
+    "@tiptap/react": "3.35.0",
+    "@tiptap/starter-kit": "3.35.0",
+    "lucide-static": "1.78.0",
+    "@fullcalendar/react": "7.1.5",
+    "temporal-polyfill": "^1.0.7"
+  },
+  "devDependencies": {
+    "@a2ui/web_core": "0.16.1"
+  }
+}

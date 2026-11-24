@@ -1,0 +1,51 @@
+# Egg plan
+
+This folder is the plan for Egg. It is split into small files, one topic each, so a reader can load only what a task needs.
+
+## How to read it
+
+1. Always read [00-brief.md](00-brief.md) and [01-architecture.md](01-architecture.md) first.
+2. Find your phase in [12-build-phases.md](12-build-phases.md). It lists the files to read for that phase.
+3. Check [13-open-decisions.md](13-open-decisions.md) before making a choice the plan leaves open.
+4. Check [16-technology-choices.md](16-technology-choices.md) before picking or installing any technology, and re-verify its row online.
+
+Do not read every file for every task.
+
+## Files
+
+| File | Decides | Serves |
+|---|---|---|
+| [00-brief.md](00-brief.md) | What Egg is, the vocabulary, the owner's expectations E1 to E18 | All |
+| [01-architecture.md](01-architecture.md) | The parts, the invariants, the stack, the layout on disk | All |
+| [02-data-model.md](02-data-model.md) | Flexible data: collections, records, ops, queries, structure changes, search | E4, E5, E17 |
+| [03-pages-and-views.md](03-pages-and-views.md) | The UI format, switching presentations, fixing fields, navigation | E3, E5, E17 |
+| [04-ui-library.md](04-ui-library.md) | The block vocabulary, quiet rendering, least input, no scrolling, the rules against over-explaining, the checker | E5, E6, E16, E18 |
+| [05-agent-runtime.md](05-agent-runtime.md) | How hatchlings run on coding agents, the Egg tools, sandboxing, judges | E1, E2 |
+| [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) | What a hatchling is, how the first one grows the app, the stork | E2, E7, E9 |
+| [07-stage-voice-canvas.md](07-stage-voice-canvas.md) | Bubbles, the GPT-Live voice session, fast canvas drawing, arrangements | E10, E11 |
+| [08-pointing-and-gestures.md](08-pointing-and-gestures.md) | The focus signal, hand tracking, point and talk, point and ask | E12, E16 |
+| [09-cloud-halves.md](09-cloud-halves.md) | Each hatchling's virtual computer, and the inbox to the local app | E8 |
+| [10-maturity-and-growth.md](10-maturity-and-growth.md) | The maturity marker, the review, the growth view | E13 |
+| [11-git-and-history.md](11-git-and-history.md) | Automatic history, undo, the gate, repo rules | E1, E7 |
+| [12-build-phases.md](12-build-phases.md) | Build order and what done means | All |
+| [13-open-decisions.md](13-open-decisions.md) | What the owner has decided, and what is still open, with defaults | All |
+| [14-research-notes.md](14-research-notes.md) | Sources on cloud services, channels, voice and rendering | E8, E10 |
+| [15-spatial-shell.md](15-spatial-shell.md) | The 3D studio room, movement, shadows, particles | E14 |
+| [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
+
+## The design in seven sentences
+
+1. An egg is a definition (small text files in git, committed automatically) plus data (records in SQLite, keyed by stable field ids), so the structure can change without migrating data.
+2. All UI is declared in A2UI from Egg's own wide, quiet catalogue of blocks, bound to data by reference, so the same data can be a table, cards or a calendar, and a checker can reject anything off-vocabulary.
+3. The interface asks for little, explains nothing and does not scroll: the user points and asks when unsure, and fixes fields directly.
+4. Hatchlings are coding agents that edit the definition in their own worktree, and a gate owned by the daemon validates and commits their work, so rules are enforced by code and every change has an author and a reason.
+5. You converse on a stage where GPT-Live speaks in short bubbles while a fast drawer model places cards with tools that run in the page, and slower work goes to the hatchling's agent.
+6. Each automated hatchling has its own virtual computer in the cloud that only proposes into an inbox, and a local half that applies, so the user's machine is the one place the egg changes.
+7. Everything lives in a white 3D studio where panels are real, editable page content drawn as true objects in the scene, and navigation is movement.
+
+## Keeping the plan true
+
+- One topic per file. If a file passes about 200 lines, split it.
+- When a decision changes, edit the file that owns it. Do not append a log.
+- Research facts go in file 14 or file 16 with a source and a date.
+- This plan was written on 2026-11-24. The code now exists. What is built, and what has and has not been verified, is in the last section of [12-build-phases.md](12-build-phases.md).

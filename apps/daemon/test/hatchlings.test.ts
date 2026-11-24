@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { applyOps } from "../src/data/ops.ts";
+import { recordsOf } from "../src/data/records.ts";
+import { FakeDriver } from "../src/runs/fake.ts";
+import { Services } from "../src/services.ts";
+import { newEgg, orders, page, view } from "./fixture.ts";
+
+const settings = { egg: "Test", agent: "fake" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "" }, sandbox: false };
+const start = async (driver: FakeDriver, seed = false, fetcher?: typeof fetch, keys = {}) => { const egg = await newEgg(seed); return { egg, s: new Services(egg, { driver, settings, keys, fetcher }) }; };
+
+const tidier = { id: "h_tidy", name: null, job: "Keep orders tidy", kind: "tidier", runs: "local", schedule: "manual", scope: { read: ["c_orders"], write: ["c_orders"], definition: false, internet: false }, approval: { auto: ["record.update"], ask: ["record.delete"] }, budget: { tokensPerRun: 30000, runsPerDay: 2 }, createdBy: "h_first", why: "Duplicates creep in" };
+
+describe("the first hatchling", () => {
+  it("builds from an empty egg, is sent back by the gate, fixes its work and speaks in bubbles", async () => {
+    const driver = new FakeDriver([
+      { files: { "collections/c_orders.json": orders, "views/v_orders_main.json": view, "pages/p_home.json": { ...page, components: [...page.components.slice(0, 1), { id: "stats", component: "StatRow", children: ["s_open"] }, { id: "s_open", component: "Stat", label: "This page shows all of your open orders", value: { "@path": "/data/open" } }, ...page.components.slice(3)] } },
+        calls: [{ tool: "defer", args: { what: "Invoices", why: "Not asked for yet", cost: "medium" } }], say: "Built." },
+      { files: { "pages/p_home.json": page }, say: "Your orders are ready. Add one with a single line." },
+    ]);
+    const { egg, s } = await start(driver);
+    const outcome = await s.runs.start({ hatchling: "h_first", request: "help me track my orders", origin: "chat" });
+    expect(outcome?.run.status).toBe("done");
+    expect(outcome?.merged).toBe(true);
+    expect(driver.prompts[1]).toContain("word-budget");
+    expect(Object.keys(egg.definition.pages)).toEqual(["p_home"]);
+    expect(egg.definition.deferred[outcome!.run.id]).toBeDefined();
+    const bubbles = s.stage.snapshot().bubbles.map((b) => b.text);
+    expect(bubbles).toEqual(["Your orders are ready.", "Add one with a single line."]);
+    const log = await egg.git.run(["log", "-1", "--format=%B"]);
+    expect(log).toContain("Request: help me track my orders");
+    await new Promise((r) => setTimeout(r, 50));
+    const growth = s.growth.get("egg");
+    expect(growth?.stage).toBe("hatched");
+    expect(growth?.paths.map((p) => p.title)).toContain("Invoices");
+  });
+
+  it("gives up after three retries without touching the app", async () => {
+    const bad = { files: { "pages/p_x.json": { id: "p_x", title: "X", components: [{ id: "root", component: "Nope" }] } } };
+    const { egg, s } = await start(new FakeDriver([bad, bad, bad, bad]), true);
+    const outcome = await s.runs.start({ hatchling: "h_first", request: "x", origin: "chat" });
+    expect(outcome?.run.status).toBe("failed");
+    expect(egg.definition.pages.p_x).toBeUndefined();
+  });
+
+  it("stops a run that goes over its token budget", async () => {
+    const { s } = await start(new FakeDriver([{ say: "long", tokens: 9_999_999 }]), true);
+    const outcome = await s.runs.start({ hatchling: "h_first", request: "x", origin: "chat" });
+    expect(outcome?.run.status).toBe("over-budget");
+  });
+});
+
+describe("the stork and proposals", () => {
+  it("brings a tidier only after approval, and holds its deletes as a preview", async () => {
+    const driver = new FakeDriver([{ calls: [{ tool: "stork", args: { hatchling: tidier } }], say: "A tidier could help." }]);
+    const { egg, s } = await start(driver, true);
+    applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", collection: "c_orders", id: "r_a", data: { f_name: "Chairs" } }, { op: "record.create", collection: "c_orders", id: "r_b", data: { f_name: "chairs" } }] });
+    await s.runs.start({ hatchling: "h_first", request: "keep it tidy", origin: "chat" });
+    const [arrival] = s.proposals.list("waiting");
+    expect(arrival?.kind).toBe("stork");
+    expect(egg.definition.hatchlings.h_tidy).toBeUndefined();
+
+    driver.script({ say: "I am here." }, { calls: [{ tool: "ops", args: { reason: "Merge 2 records for Chairs", ops: [{ op: "record.delete", id: "r_b" }] } }], say: "One duplicate found." });
+    await s.proposals.decide(arrival!.id, true);
+    expect(egg.definition.hatchlings.h_tidy?.name).toBe("Pip");
+    await new Promise((r) => setTimeout(r, 100));
+    await s.runs.start({ hatchling: "h_tidy", request: "Tidy now.", origin: "action" });
+    const merge = s.proposals.list("waiting").find((p) => p.kind === "data-ops");
+    expect(merge?.title).toBe("Merge 2 records for Chairs");
+    expect(recordsOf(egg.db, "c_orders")).toHaveLength(2);
+    await s.proposals.decide(merge!.id, true);
+    expect(recordsOf(egg.db, "c_orders")).toHaveLength(1);
+    expect(s.growth.get("h_tidy") ?? (await s.growth.reviewAll("test")).find((g) => g.subject === "h_tidy")).toBeDefined();
+  });
+
+  it("refuses a newcomer with wider reach or a duplicate job", async () => {
+    const { egg, s } = await start(new FakeDriver(), true);
+    const first = egg.definition.hatchlings.h_first!;
+    expect(() => s.stork.request({ ...tidier, scope: { ...tidier.scope, definition: ["rules"] } }, first)).toThrow(/wider/);
+    s.stork.request(tidier, first);
+    await s.stork.arrive({ ...tidier, name: "Pip" });
+    expect(() => s.stork.request({ ...tidier, id: "h_tidy2" }, first)).toThrow(/already does/);
+  });
+
+  it("remembers a declined growth path and the comment that came with it", async () => {
+    const { s } = await start(new FakeDriver([{ files: {}, calls: [{ tool: "defer", args: { what: "Invoices", why: "Later", cost: "small" } }] }]), true);
+    await s.runs.start({ hatchling: "h_first", request: "x", origin: "chat" });
+    await s.growth.reviewAll("test");
+    s.growth.decline("egg", "gp_invoices", "I bill elsewhere");
+    const again = (await s.growth.reviewAll("test")).find((g) => g.subject === "egg")!;
+    expect(again.paths.find((p) => p.id === "gp_invoices")?.status).toBe("declined");
+    expect(s.growth.commentsFor()).toContain("I bill elsewhere");
+  });
+});
+
+describe("the local half of a cloud hatchling", () => {
+  it("applies safe proposals, holds risky ones, returns stale ones and never applies twice", async () => {
+    const researcher = { ...tidier, id: "h_prices", kind: "researcher", runs: "cloud+local", job: "Keep totals current", scope: { read: ["c_orders.f_name", "c_orders.f_total"], write: ["c_orders.f_total"], definition: false, internet: true } };
+    const item = (seq: number, payload: unknown, extra = {}) => ({ seq, key: `key-${seq}-abcdef`, hatchling: "h_prices", run: "run_c1", at: new Date().toISOString(), baseCommit: null, kind: "data-ops", risk: "auto", payload, why: "Price changed", sources: ["https://example.com/p"], ...extra });
+    const acks: unknown[] = [];
+    let digest: { extract: Record<string, Record<string, unknown>[]> } | null = null;
+    const inbox = [
+      item(1, { ops: [{ op: "record.update", id: "r_a", set: { f_total: 99 } }] }),
+      item(2, { ops: [{ op: "record.create", collection: "c_orders", data: { f_total: 5 } }] }),
+      item(3, { ops: [{ op: "record.update", id: "r_a", set: { f_gone: 1 } }] }, { baseCommit: "0000000" }),
+      item(4, { ops: [{ op: "record.update", id: "r_a", set: { f_name: "hacked" } }] }),
+    ];
+    const fetcher = (async (url: string, init?: RequestInit) => {
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+      if (url.includes("/inbox")) return json({ items: inbox.filter((i) => i.seq > Number(new URL(url).searchParams.get("after"))), cursor: 4 });
+      if (url.endsWith("/ack")) { acks.push(JSON.parse(String(init!.body))); return json({}); }
+      if (url.endsWith("/digest")) { digest = JSON.parse(String(init!.body)); return json({}); }
+      return json({});
+    }) as typeof fetch;
+    const { egg, s } = await start(new FakeDriver(), true, fetcher, { cloudUrl: "https://cloud.test", cloudToken: "t" });
+    applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", collection: "c_orders", id: "r_a", data: { f_name: "Chairs", f_total: 10, f_contact: "secret" } }] });
+    await s.stork.arrive({ ...researcher, name: "Wren" });
+    const results = await s.cloud.pull(egg.definition.hatchlings.h_prices!);
+    expect(results.map((r) => r.outcome)).toEqual(["applied", "held", "stale", "rejected"]);
+    expect(recordsOf(egg.db, "c_orders")[0]!.data).toMatchObject({ f_total: 99, f_name: "Chairs" });
+    expect(digest!.extract.c_orders![0]).toEqual({ id: "r_a", f_name: "Chairs", f_total: 99 });
+    expect(await s.cloud.pull(egg.definition.hatchlings.h_prices!)).toEqual([]);
+    expect(acks).toHaveLength(1);
+  });
+});

@@ -1,0 +1,101 @@
+// Every hatchling's cursor, over the whole window. The first hatchling's is always there, resting by the line
+// you talk into. Another hatchling's appears while it runs. Each one finds the thing it is working on and
+// moves to it.
+import type { Definition } from "@egg/schema";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getState, setState, useStore } from "../state.ts";
+import { glowPalette } from "../views/Backdrop.tsx";
+import { type Act, isOver, LINGER_MS, type Target } from "./act.ts";
+import type { ShapeName } from "./shapes.ts";
+import type { Rect } from "./sim.ts";
+import { Wisp } from "./Wisp.tsx";
+
+type Timed = Act & { at: number };
+const BUSY = ["queued", "running", "checking", "waiting"];
+
+function shown(el: Element | null): Rect | null {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  if (r.width < 8 || r.height < 8 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return null;
+  const x = Math.max(r.left, 12), y = Math.max(r.top, 12);
+  return { x, y, w: Math.min(r.right, innerWidth - 12) - x, h: Math.min(r.bottom, innerHeight - 12) - y };
+}
+
+/** The place on screen a target is, if it is on screen. */
+export function locate(target: Target | null, definition: Definition): Rect | null {
+  if (!target) return null;
+  const q = (sel: string) => shown(document.querySelector(sel));
+  if (target.stage) return q('.egg-panel[data-panel="stage"]:not([data-slot="hidden"])');
+  if (target.record) return q(`.egg-panel[data-slot="focus"] [data-egg-ref$="/record:${CSS.escape(target.record)}"]`) ?? q(`.egg-panel[data-panel="record:${CSS.escape(target.record)}"]`);
+  const collection = target.collection ?? (target.view ? definition.views[target.view]?.collection : undefined);
+  if (collection) return q(`.egg-panel[data-slot="focus"] [data-egg-collection="${CSS.escape(collection)}"]`);
+  if (target.page) return q(`.egg-panel[data-panel="page:${CSS.escape(target.page)}"][data-slot="focus"]`) ?? q(`[data-chrome-page="${CSS.escape(target.page)}"]`);
+  return null;
+}
+
+/** Just left of the line you talk into, one place further out for each extra hatchling. */
+function homeOf(index: number): { x: number; y: number } {
+  const talk = document.querySelector(".talk")?.getBoundingClientRect();
+  if (!talk || !talk.width) return { x: innerWidth / 2 - 300 - index * 46, y: innerHeight - 51 };
+  return { x: Math.max(26, talk.left - 40 - index * 48), y: talk.top + talk.height / 2 };
+}
+
+/** Acts can come faster than the eye: each one is held long enough to be seen, and the rest wait their turn. */
+const DWELL_MS = 700;
+function useDwell(latest: Timed | undefined): Timed | undefined {
+  const [showing, setShowing] = useState(latest);
+  const queue = useRef<Timed[]>([]);
+  const since = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!latest) return;
+    const pump = () => {
+      timer.current = null;
+      const next = queue.current.shift();
+      if (!next) return;
+      since.current = performance.now();
+      // A mark that waited its turn lingers from when it is shown, not from when it happened.
+      setShowing({ ...next, at: Date.now() });
+      if (queue.current.length) timer.current = setTimeout(pump, DWELL_MS);
+    };
+    queue.current.push(latest);
+    if (queue.current.length > 6) queue.current.splice(0, queue.current.length - 6);
+    if (!timer.current) timer.current = setTimeout(pump, Math.max(0, since.current + DWELL_MS - performance.now()));
+  }, [latest]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return showing;
+}
+
+function One({ id, index, act: latest, accent, dark }: { id: string; index: number; act: Timed | undefined; accent: string; dark: boolean }) {
+  const definition = useStore((s) => s.definition);
+  const act = useDwell(latest);
+  // A finished mark fades back to rest on its own.
+  const [, wake] = useState(0);
+  useEffect(() => {
+    if (!act || !isOver(act.shape)) return;
+    const t = setTimeout(() => wake((n) => n + 1), Math.max(0, act.at + LINGER_MS - Date.now()) + 20);
+    return () => clearTimeout(t);
+  }, [act]);
+  const resting = !act || (isOver(act.shape) && Date.now() - act.at >= LINGER_MS);
+  const shape: ShapeName = resting ? "rest" : act.shape;
+  const target = resting ? null : act.target;
+  const colours = useMemo(() => glowPalette(accent, index * 70), [accent, index]);
+  const where = useMemo(() => {
+    // Looking an element up is cheap, but not every frame: a few times a second is as fast as anything moves.
+    let at = 0, rect: Rect | null = null;
+    return () => { const now = performance.now(); if (now - at > 180) { at = now; rect = locate(target, definition); } return rect; };
+  }, [target, definition]);
+  return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} />;
+}
+
+export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {
+  const acts = useStore((s) => s.acts);
+  const running = useStore((s) => s.running);
+  const hatchlings = useStore((s) => s.definition.hatchlings);
+  const ids = ["h_first", ...Object.keys(hatchlings).filter((id) => id !== "h_first" && (BUSY.includes(running[id] ?? "") || (acts[id] && Date.now() - acts[id]!.at < 4000)))].slice(0, 4);
+  return <div className="wisps" aria-hidden>{ids.map((id, i) => <One key={id} id={id} index={i} act={acts[id]} accent={accent} dark={dark} />)}</div>;
+}
+
+// For looking at a shape by hand: __eggWisp("bash"), __eggWisp("data", { collection: "c_projects" }, "h_tidy").
+(window as unknown as { __eggWisp?: unknown }).__eggWisp = (shape: ShapeName, target: Target | null = null, hatchling = "h_first") =>
+  setState({ acts: { ...getState().acts, [hatchling]: { shape, target, at: Date.now() } } });

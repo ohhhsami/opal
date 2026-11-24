@@ -1,0 +1,88 @@
+// Runs and the budget. One run at a time. A run that would exceed the budget does not start, or stops.
+import { getMeta, setMeta, type Sql } from "./sql.ts";
+
+export type Budget = { tokensPerRun: number; runsPerDay: number };
+export type RunStatus = "starting" | "running" | "finishing" | "done";
+export type Trigger = "schedule" | "manual";
+
+export type Run = {
+  id: string; at: string; day: string; trigger: Trigger; task: string | null; base_commit: string | null;
+  status: RunStatus; outcome: string | null; tokens: number; log_offset: number; attempts: number; ended_at: string | null;
+};
+
+/** Budget days are UTC days. */
+export const dayOf = (now: Date): string => now.toISOString().slice(0, 10);
+
+export function activeRun(sql: Sql): Run | null {
+  return sql.exec<Run>(`SELECT * FROM runs WHERE status != 'done' ORDER BY at DESC LIMIT 1`)[0] ?? null;
+}
+
+export function getRun(sql: Sql, id: string): Run | null {
+  return sql.exec<Run>(`SELECT * FROM runs WHERE id = ?`, id)[0] ?? null;
+}
+
+export function lastRun(sql: Sql): Run | null {
+  return sql.exec<Run>(`SELECT * FROM runs WHERE status = 'done' ORDER BY ended_at DESC LIMIT 1`)[0] ?? null;
+}
+
+/** A run that failed before the agent spent anything (the machine did not start) does not use up the day. */
+export function usage(sql: Sql, now: Date): { runsToday: number; tokensToday: number } {
+  const row = sql.exec<{ n: number; t: number | null }>(
+    `SELECT COUNT(*) AS n, SUM(tokens) AS t FROM runs WHERE day = ? AND NOT (status = 'done' AND tokens = 0 AND outcome LIKE 'error:%')`, dayOf(now),
+  )[0]!;
+  return { runsToday: row.n, tokensToday: row.t ?? 0 };
+}
+
+export type StartCheck = { ok: true } | { ok: false; reason: "busy" | "runs-per-day"; text: string };
+
+export function canStart(sql: Sql, budget: Budget, now: Date): StartCheck {
+  if (activeRun(sql)) return { ok: false, reason: "busy", text: "A run is already going" };
+  const { runsToday } = usage(sql, now);
+  if (runsToday >= budget.runsPerDay) {
+    return { ok: false, reason: "runs-per-day", text: `Budget reached: ${runsToday} of ${budget.runsPerDay} runs today. Not started.` };
+  }
+  return { ok: true };
+}
+
+export function startRun(sql: Sql, run: Pick<Run, "id" | "trigger" | "task" | "base_commit">, now: Date): void {
+  sql.exec(
+    `INSERT INTO runs (id, at, day, trigger, task, base_commit, status) VALUES (?, ?, ?, ?, ?, ?, 'starting')`,
+    run.id, now.toISOString(), dayOf(now), run.trigger, run.task, run.base_commit,
+  );
+}
+
+export function setRun(sql: Sql, id: string, set: Partial<Pick<Run, "status" | "log_offset" | "attempts">>): void {
+  for (const [column, value] of Object.entries(set)) sql.exec(`UPDATE runs SET ${column} = ? WHERE id = ?`, value, id);
+}
+
+/** The work is over; saving the machine is not. The outcome is kept so a restarted object can finish the job. */
+export function markFinishing(sql: Sql, id: string, outcome: string): void {
+  sql.exec(`UPDATE runs SET status = 'finishing', outcome = ? WHERE id = ? AND status IN ('starting', 'running')`, outcome.slice(0, 400), id);
+}
+
+export function endRun(sql: Sql, id: string, now: Date): void {
+  sql.exec(`UPDATE runs SET status = 'done', outcome = COALESCE(outcome, 'done'), ended_at = ? WHERE id = ? AND status != 'done'`, now.toISOString(), id);
+}
+
+/** What a model call may still spend. Zero or less means the run must stop. */
+export function tokensLeft(sql: Sql, id: string, budget: Budget): number {
+  const run = getRun(sql, id);
+  return run ? budget.tokensPerRun - run.tokens : 0;
+}
+
+/** Adds spent tokens. `over` is true once the run has used its whole budget. */
+export function addTokens(sql: Sql, id: string, tokens: number, budget: Budget): { tokens: number; over: boolean } {
+  const row = sql.exec<{ tokens: number }>(`UPDATE runs SET tokens = tokens + ? WHERE id = ? RETURNING tokens`, Math.max(0, Math.round(tokens)), id)[0];
+  const total = row?.tokens ?? 0;
+  return { tokens: total, over: total >= budget.tokensPerRun };
+}
+
+export const budgetStopText = (budget: Budget, tokens: number): string =>
+  `Budget reached: ${tokens} of ${budget.tokensPerRun} tokens this run. Stopped.`;
+
+/** True for the rest of the day once the budget refused or stopped a run. */
+export function markBudgetHit(sql: Sql, now: Date): void {
+  setMeta(sql, "budget.hitDay", dayOf(now));
+}
+
+export const budgetHitToday = (sql: Sql, now: Date): boolean => getMeta<string>(sql, "budget.hitDay") === dayOf(now);

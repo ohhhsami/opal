@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { cloudState } from "../src/state.ts";
+import { requestApproval } from "../src/store/approvals.ts";
+import {
+  activeRun, addTokens, budgetHitToday, budgetStopText, canStart, endRun, markBudgetHit, markFinishing, setRun, startRun, tokensLeft, usage,
+} from "../src/store/runs.ts";
+import { at, memoryDb, pip } from "./db.ts";
+
+const budget = { tokensPerRun: 1000, runsPerDay: 2 };
+const morning = at("2026-11-24T07:00:00Z");
+const begin = (sql: ReturnType<typeof memoryDb>, id: string, when = morning) => startRun(sql, { id, trigger: "schedule", task: null, base_commit: "c1" }, when);
+const asleep = { running: false, exists: true, snapshotAt: null, workspaceBackupAt: null };
+
+describe("budget", () => {
+  it("allows one run at a time", () => {
+    const sql = memoryDb();
+    expect(canStart(sql, budget, morning)).toEqual({ ok: true });
+    begin(sql, "run_a");
+    expect(canStart(sql, budget, morning)).toMatchObject({ ok: false, reason: "busy" });
+    markFinishing(sql, "run_a", "done: fine");
+    expect(canStart(sql, budget, morning)).toMatchObject({ ok: false, reason: "busy" });
+    endRun(sql, "run_a", morning);
+    expect(activeRun(sql)).toBeNull();
+    expect(canStart(sql, budget, morning)).toEqual({ ok: true });
+  });
+
+  it("refuses a run past runsPerDay, says so, and allows it again the next day", () => {
+    const sql = memoryDb();
+    for (const id of ["run_a", "run_b"]) {
+      begin(sql, id);
+      endRun(sql, id, morning);
+    }
+    const refused = canStart(sql, budget, at("2026-11-24T23:59:00Z"));
+    expect(refused).toMatchObject({ ok: false, reason: "runs-per-day" });
+    expect(refused.ok === false && refused.text).toContain("2 of 2 runs today");
+    expect(canStart(sql, budget, at("2026-11-25T00:00:01Z"))).toEqual({ ok: true });
+  });
+
+  it("stops a run when its tokens reach tokensPerRun", () => {
+    const sql = memoryDb();
+    begin(sql, "run_a");
+    setRun(sql, "run_a", { status: "running" });
+    expect(addTokens(sql, "run_a", 400, budget)).toEqual({ tokens: 400, over: false });
+    expect(tokensLeft(sql, "run_a", budget)).toBe(600);
+    expect(addTokens(sql, "run_a", 600.4, budget)).toEqual({ tokens: 1000, over: true });
+    expect(tokensLeft(sql, "run_a", budget)).toBe(0);
+    expect(budgetStopText(budget, 1000)).toBe("Budget reached: 1000 of 1000 tokens this run. Stopped.");
+    expect(addTokens(sql, "run_a", -5, budget).tokens).toBe(1000);
+    expect(tokensLeft(sql, "run_missing", budget)).toBe(0);
+  });
+
+  it("does not charge the day for a run whose machine never started", () => {
+    const sql = memoryDb();
+    begin(sql, "run_a");
+    markFinishing(sql, "run_a", "error: the machine did not start");
+    endRun(sql, "run_a", morning);
+    expect(usage(sql, morning).runsToday).toBe(0);
+    expect(canStart(sql, { tokensPerRun: 1000, runsPerDay: 1 }, morning)).toEqual({ ok: true });
+    begin(sql, "run_b");
+    addTokens(sql, "run_b", 10, budget);
+    markFinishing(sql, "run_b", "error: the machine stopped during the run");
+    endRun(sql, "run_b", morning);
+    expect(usage(sql, morning).runsToday).toBe(1);
+  });
+
+  it("counts today's runs and tokens only", () => {
+    const sql = memoryDb();
+    begin(sql, "run_y", at("2026-11-23T07:00:00Z"));
+    addTokens(sql, "run_y", 900, budget);
+    endRun(sql, "run_y", at("2026-11-23T07:10:00Z"));
+    begin(sql, "run_a");
+    addTokens(sql, "run_a", 120, budget);
+    expect(usage(sql, morning)).toEqual({ runsToday: 1, tokensToday: 120 });
+  });
+
+  it("shows in the state: waking, running, waiting for approval, over budget, error, asleep", () => {
+    const sql = memoryDb();
+    const state = () => cloudState(sql, pip, asleep, morning);
+    expect(state().status).toBe("asleep");
+    expect(cloudState(sql, pip, { ...asleep, running: true }, morning).status).toBe("idle");
+    begin(sql, "run_a");
+    expect(state().status).toBe("waking");
+    setRun(sql, "run_a", { status: "running" });
+    expect(state().status).toBe("running");
+    requestApproval(sql, { run: "run_a", action: "sign in", detail: "", scheduled: true }, morning);
+    expect(state().status).toBe("waiting-approval");
+    addTokens(sql, "run_a", 77, pip.budget);
+    markFinishing(sql, "run_a", "error: the machine stopped during the run");
+    endRun(sql, "run_a", at("2026-11-24T07:05:00Z"));
+    expect(state()).toMatchObject({ status: "error", lastRun: { id: "run_a", outcome: "error: the machine stopped during the run", tokens: 77 }, budget: { runsToday: 1, tokensToday: 77, tokensPerRun: 60000, runsPerDay: 1 } });
+    markBudgetHit(sql, morning);
+    expect(state().status).toBe("over-budget");
+    expect(budgetHitToday(sql, at("2026-11-25T07:00:00Z"))).toBe(false);
+  });
+});

@@ -1,0 +1,54 @@
+// Where things live. Egg's code and the user's eggs are separate folders; keys sit in the user's home, owner-only.
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dirname, "..", "..", "..");
+/**
+ * There are two copies of Egg's code. The one in use is marked, and it alone works on the real eggs. Any other
+ * copy is staging: it keeps its eggs and keys inside its own folder and listens on its own port, so trying a
+ * change can never touch real data, and both can run at once.
+ */
+export const IN_USE = existsSync(join(ROOT, ".egg-in-use"));
+const STAGING_DIR = join(ROOT, ".staging");
+export const EGGS_HOME = process.env.EGG_HOME ?? (IN_USE ? join(homedir(), "Eggs") : join(STAGING_DIR, "eggs"));
+export const CONFIG_DIR = process.env.EGG_CONFIG_DIR ?? (IN_USE ? join(homedir(), ".egg") : join(STAGING_DIR, "config"));
+export const PORT = Number(process.env.EGG_PORT ?? (IN_USE ? 4317 : 4318));
+
+export type Keys = { openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; anthropic?: string };
+
+/** Which model does which job is configuration, not code. */
+export type Settings = {
+  egg: string | null;
+  agent: "claude" | "acp" | "fake";
+  acpCommand?: string;
+  models: { voice: string; drawer: string; thinker: string | null; helper: string | null; judge: string };
+  sandbox: boolean;
+};
+
+const DEFAULTS: Settings = {
+  egg: null,
+  agent: (process.env.EGG_AGENT as Settings["agent"]) ?? "claude",
+  models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna" },
+  sandbox: true,
+};
+
+const file = (name: string) => join(CONFIG_DIR, name);
+
+function read<T>(name: string, fallback: T): T {
+  try { return { ...fallback, ...JSON.parse(readFileSync(file(name), "utf8")) }; } catch { return fallback; }
+}
+
+function write(name: string, value: unknown): void {
+  mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
+  writeFileSync(file(name), JSON.stringify(value, null, 2), { mode: 0o600 });
+  chmodSync(file(name), 0o600);
+}
+
+export const loadKeys = (): Keys => ({ ...read<Keys>("keys.json", {}), ...(process.env.OPENAI_API_KEY ? { openai: process.env.OPENAI_API_KEY } : {}) });
+export const saveKeys = (keys: Keys): void => write("keys.json", { ...read<Keys>("keys.json", {}), ...keys });
+export const loadSettings = (): Settings => { const s = read<Settings>("settings.json", DEFAULTS); return { ...s, models: { ...DEFAULTS.models, ...s.models } }; };
+export const saveSettings = (patch: Partial<Settings>): Settings => { const next = { ...loadSettings(), ...patch }; write("settings.json", next); return next; };
+
+export const eggDir = (name: string) => join(EGGS_HOME, name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "Egg");
+export const eggExists = (name: string) => existsSync(join(eggDir(name), "definition", "egg.json"));

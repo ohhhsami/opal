@@ -1,0 +1,328 @@
+// Every agent that is not Claude, driven through the Agent Client Protocol, version 1: Egg starts the agent's
+// own command, speaks ACP over its stdio, hands it the Egg tool server, answers its permission requests and
+// file requests by Egg's rules, and turns its updates into Egg's one event vocabulary.
+import {
+  client, methods, ndJsonStream, PROTOCOL_VERSION, RequestError,
+  type McpServer, type NewSessionRequest, type RequestPermissionRequest, type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type ToolCallUpdate, type ToolKind,
+} from "@agentclientprotocol/sdk";
+import type { RunEvent } from "@egg/schema";
+import { type ChildProcessByStdio, spawn } from "node:child_process";
+import { accessSync, constants, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
+import { Readable, Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
+import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.ts";
+import { startToolServer, TOOL_SERVER } from "./mcp-server.ts";
+
+const BRIDGE = fileURLToPath(new URL("./mcp-stdio-bridge.ts", import.meta.url));
+/** Kinds of tool call that change something. Nothing is taken for an Egg tool while it claims one of these. */
+const ACTING: ToolKind[] = ["edit", "delete", "move", "execute", "fetch", "switch_mode"];
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Splits a command line into words, honouring quotes. No shell is involved. */
+export const words = (command: string): string[] => [...command.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
+
+function onPath(command: string): string | null {
+  const places = command.includes(sep) ? [resolve(command)] : (process.env.PATH ?? "").split(delimiter).filter(Boolean).map((d) => join(d, command));
+  for (const place of places) {
+    try { accessSync(place, constants.X_OK); if (statSync(place).isFile()) return place; } catch { /* next */ }
+  }
+  return null;
+}
+
+/** The path with links followed, even when its last parts do not exist yet. Null for a link that leads nowhere. */
+function real(path: string): string | null {
+  const tail: string[] = [];
+  for (let head = path; ; ) {
+    try { return join(realpathSync(head), ...tail); }
+    catch {
+      if (lstatSync(head, { throwIfNoEntry: false })) return null;
+      const up = dirname(head);
+      if (up === head) return path;
+      tail.unshift(basename(head));
+      head = up;
+    }
+  }
+}
+
+/** What follows `root` in `path`, or null when the path is not inside it. A link cannot lead out. */
+function under(root: string, path: string): string | null {
+  const r = real(root);
+  const p = real(resolve(root, path));
+  if (!r || !p) return null;
+  return p === r ? "" : p.startsWith(r + sep) ? p.slice(r.length) : null;
+}
+
+type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools">;
+const readable = (o: Scope, path: string): boolean => [o.cwd, o.skills].some((root) => !!root && under(root, path) !== null);
+const writable = (o: Scope, path: string): boolean => {
+  const rest = o.writes ? under(o.cwd, path) : null;
+  return rest !== null && !rest.split(sep).includes(".git");
+};
+
+type Call = { name?: string | null; title?: string | null; kind?: ToolKind | null; input?: unknown; paths: string[]; said: boolean; done: boolean };
+
+/** Agents name a tool from a tool server each in their own way: `egg_query`, `mcp__egg__query`, `query (egg MCP Server)`. */
+function eggTool(tools: EggTool[], call: Call): EggTool | undefined {
+  if (ACTING.includes(call.kind ?? "other")) return undefined;
+  for (const text of call.name ? [call.name] : [call.title]) {
+    const s = (text ?? "").trim().toLowerCase();
+    const hit = tools.find((t) => new RegExp(`^(mcp[^a-z0-9\\s]+)?${TOOL_SERVER}[^a-z0-9\\s]+${t.name}$`).test(s) || new RegExp(`^${t.name}\\s*\\(${TOOL_SERVER}\\b[^)]*\\)$`).test(s) || s === t.name);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+function label(call: Call, egg: EggTool | undefined): string {
+  if (egg) {
+    try { return egg.label(call.input && typeof call.input === "object" ? (call.input as Record<string, unknown>) : {}); } catch { return "working"; }
+  }
+  const file = call.paths[0] ? basename(call.paths[0]).replace(/\.(json|md)$/, "") : "";
+  if (call.kind === "edit") return `writing ${file}`.trim();
+  if (call.kind === "read") return `reading ${file}`.trim();
+  return "looking around";
+}
+
+/** The same rules as for Claude: Egg tools and reads pass, writes only inside the working folder and never under `.git`, nothing else. */
+function allowed(o: Scope, call: Call): boolean {
+  const kind = call.kind ?? "other";
+  if (eggTool(o.tools, call)) return true;
+  if (kind === "think") return true;
+  // There is no sandbox to keep private folders unreadable here, so a read that names a place must name one inside.
+  if (kind === "read" || kind === "search") return call.paths.every((p) => readable(o, p));
+  if (kind === "edit") return call.paths.length > 0 && call.paths.every((p) => writable(o, p));
+  return false;
+}
+
+const outputSize = (u: ToolCallUpdate): number =>
+  (u.content ?? []).reduce((n, c) => n + (c.type === "content" && c.content.type === "text" ? c.content.text.length : c.type === "diff" ? c.newText.length : 0), 0) || JSON.stringify(u.rawOutput ?? "").length;
+
+export class AcpDriver implements AgentDriver {
+  readonly name = "acp";
+  private readonly command: string;
+
+  constructor(command?: string) { this.command = command ?? ""; }
+
+  async available(): Promise<{ ok: boolean; detail: string }> {
+    const [command] = words(this.command);
+    if (!command) return { ok: false, detail: "No agent command is set" };
+    return onPath(command) ? { ok: true, detail: `${basename(command)} over ACP` } : { ok: false, detail: `${command} is not installed` };
+  }
+
+  async drive(o: DriveOptions): Promise<DriveResult> {
+    const [command, ...args] = words(this.command);
+    if (!command) return { ok: false, text: "", tokens: 0, error: "No agent command is set." };
+    const emit = (e: RunEvent) => o.onEvent(e);
+    const stop = new AbortController();
+    let session: string | null = null;
+    let current = "";
+    let earlier = "";
+    let chars = 0;
+    let reported = 0;
+    let tokens = 0;
+    let costUsd: number | undefined;
+    let told = "";
+    let error: string | undefined;
+    let overBudget = false;
+    let live = false;
+    let dead = false;
+    let cancel = () => {};
+
+    const halt = () => { if (!stop.signal.aborted) { stop.abort(); cancel(); } };
+    /** Counts what the agent reports. Where it reports nothing, text length stands in, so a runaway is still stopped. */
+    const count = (say: boolean) => {
+      tokens = Math.max(reported, Math.ceil(chars / 4));
+      if (say && told !== `${tokens} ${costUsd}`) {
+        told = `${tokens} ${costUsd}`;
+        emit({ type: "usage", tokens, ...(costUsd !== undefined ? { costUsd } : {}) });
+      }
+      if (tokens > o.maxTokens && !overBudget) { overBudget = true; halt(); }
+    };
+
+    const calls = new Map<string, Call>();
+    const track = (u: ToolCallUpdate): Call => {
+      const c = calls.get(u.toolCallId) ?? { paths: [], said: false, done: false };
+      calls.set(u.toolCallId, c);
+      if (u.name != null) c.name = u.name;
+      if (u.title != null) c.title = u.title;
+      if (u.kind != null) c.kind = u.kind;
+      if (u.rawInput !== undefined) c.input = u.rawInput;
+      const paths = [...(u.locations ?? []).map((l) => l.path), ...(u.content ?? []).flatMap((x) => (x.type === "diff" ? [x.path] : []))];
+      if (paths.length) c.paths = [...new Set([...c.paths, ...paths])];
+      const egg = eggTool(o.tools, c);
+      const over = u.status === "completed" || u.status === "failed";
+      // An Egg tool's line is written from its arguments, so wait for them when they come a moment later.
+      if (!c.said && (!egg || c.input !== undefined || over || u.status === "in_progress")) {
+        c.said = true;
+        if (current.trim()) earlier = current;
+        current = "";
+        chars += JSON.stringify(c.input ?? "").length;
+        emit({ type: "tool_use", id: u.toolCallId, name: egg ? `mcp__${TOOL_SERVER}__${egg.name}` : (c.name ?? c.title ?? "tool"), input: c.input ?? {}, label: label(c, egg) });
+      }
+      if (over && !c.done) {
+        c.done = true;
+        chars += outputSize(u);
+        emit({ type: "tool_result", id: u.toolCallId, ok: u.status === "completed" });
+        count(true);
+      }
+      return c;
+    };
+
+    const update = (u: SessionUpdate) => {
+      if (u.sessionUpdate === "agent_message_chunk" && u.content.type === "text" && u.content.text) {
+        current += u.content.text;
+        chars += u.content.text.length;
+        emit({ type: "text_delta", text: u.content.text });
+      } else if (u.sessionUpdate === "agent_thought_chunk" && u.content.type === "text" && u.content.text) {
+        chars += u.content.text.length;
+        emit({ type: "thinking_delta", text: u.content.text });
+      } else if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update") {
+        track(u);
+      } else if (u.sessionUpdate === "usage_update") {
+        reported = Math.max(reported, u.used);
+        if (u.cost?.currency === "USD") costUsd = u.cost.amount;
+        return count(true);
+      }
+      count(false);
+    };
+
+    const permit = (p: RequestPermissionRequest): RequestPermissionResponse => {
+      const yes = !stop.signal.aborted && p.sessionId === session && allowed(o, track(p.toolCall));
+      // Always for this one call only, so every later call is asked about again.
+      const option = (yes ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"]).map((k) => p.options.find((x) => x.kind === k)).find(Boolean);
+      return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
+    };
+
+    const app = client({ name: "egg" })
+      .onNotification(methods.client.session.update, ({ params }) => { if (live && params.sessionId === session) update(params.update); })
+      .onRequest(methods.client.session.requestPermission, ({ params }) => permit(params))
+      .onRequest(methods.client.fs.readTextFile, ({ params }) => {
+        if (!readable(o, params.path)) throw new RequestError(-32602, "You may only read files inside your working folder.");
+        let content: string;
+        try { content = readFileSync(resolve(o.cwd, params.path), "utf8"); } catch { throw RequestError.resourceNotFound(params.path); }
+        if (params.line != null || params.limit != null) {
+          const from = Math.max(0, (params.line ?? 1) - 1);
+          content = content.split("\n").slice(from, params.limit != null ? from + params.limit : undefined).join("\n");
+        }
+        chars += content.length;
+        count(false);
+        return { content };
+      })
+      .onRequest(methods.client.fs.writeTextFile, ({ params }) => {
+        if (!writable(o, params.path)) throw new RequestError(-32602, "You may only write definition files inside your working folder.");
+        const full = resolve(o.cwd, params.path);
+        mkdirSync(dirname(full), { recursive: true });
+        writeFileSync(full, params.content);
+        return {};
+      });
+
+    const server = await startToolServer(o.tools);
+    // The operating-system sandbox is not put around ACP agents yet: its allow lists are written for Claude (model
+    // hosts, config folders), and a sandboxed agent could not reach the tool server on loopback. The process runs
+    // as the user. The permission rules above and the gate still hold.
+    if (o.sandbox) emit({ type: "status", status: "running", note: "running without the sandbox: it does not cover this agent yet" });
+    // Its own process group, so stopping the run stops everything the agent started.
+    let child: ChildProcessByStdio<Writable, Readable, Readable>;
+    try { child = spawn(command, args, { cwd: o.cwd, env: process.env, stdio: ["pipe", "pipe", "pipe"], detached: true }); }
+    catch (e) { await server.close(); return { ok: false, text: "", tokens: 0, error: `${basename(command)} could not start (${(e as Error).message})` }; }
+    let stderr = "";
+    child.stderr.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-600); });
+    child.stdin.on("error", () => {});
+    const gone = new Promise<never>((_, reject) => {
+      const fail = (why: string) => { dead = true; reject(new Error(`${basename(command)} ${why}${stderr.trim() ? `: ${stderr.trim()}` : ""}`)); };
+      child.once("error", (e) => fail(`could not start (${e.message})`));
+      // A moment for its last words to be read before the run is called dead.
+      child.once("exit", (code, signal) => setTimeout(() => fail(`stopped (${signal ?? code})`), 100));
+    });
+    const exited = gone.catch(() => {});
+    const halted = new Promise<never>((_, reject) => stop.signal.addEventListener("abort", () => reject(new Error("stopped")), { once: true }));
+    halted.catch(() => {});
+    const signalGroup = (signal: NodeJS.Signals | 0): boolean => {
+      try { return !!child.pid && process.kill(-child.pid, signal); } catch { return false; }
+    };
+
+    if (o.signal.aborted) halt();
+    o.signal.addEventListener("abort", halt, { once: true });
+    const connection = app.connect(ndJsonStream(Writable.toWeb(child.stdin) as WritableStream<Uint8Array>, Readable.toWeb(child.stdout) as unknown as ReadableStream<Uint8Array>));
+    const agent = connection.agent;
+    // A closed connection does not say why it closed. The exit that follows does, so wait a moment for it.
+    const ask = <T>(request: Promise<T>): Promise<T> => Promise.race([
+      request.catch(async (e) => { if (connection.signal.aborted) await Promise.race([gone, sleep(500)]); throw e; }),
+      gone,
+      halted,
+    ]);
+    let turn: Promise<unknown> = Promise.resolve();
+
+    try {
+      const hello = await ask(agent.request(methods.agent.initialize, {
+        protocolVersion: PROTOCOL_VERSION,
+        clientCapabilities: { fs: { readTextFile: true, writeTextFile: o.writes }, terminal: false },
+        clientInfo: { name: "egg", title: "Egg", version: "0.1.0" },
+      }));
+      if (hello.protocolVersion !== PROTOCOL_VERSION) throw new Error(`${basename(command)} speaks ACP version ${hello.protocolVersion}. Egg speaks version ${PROTOCOL_VERSION}.`);
+      const can = hello.agentCapabilities ?? {};
+      // Every agent takes a tool server it starts itself. Only some take one that is already running.
+      const tools: McpServer = can.mcpCapabilities?.http
+        ? { type: "http", name: TOOL_SERVER, url: server.url, headers: [] }
+        : { name: TOOL_SERVER, command: process.execPath, args: [BRIDGE], env: [{ name: "EGG_MCP_URL", value: server.url }] };
+      // The brief goes in the session's system prompt where the agent offers one, else first in the first prompt.
+      const slot = !!can.sessionCapabilities?.systemPrompt;
+      const setup: NewSessionRequest = {
+        cwd: o.cwd,
+        mcpServers: [tools],
+        ...(slot ? { systemPrompt: { mode: "append", content: [{ type: "text", text: o.brief }] } } : {}),
+        ...(o.skills && can.sessionCapabilities?.additionalDirectories ? { additionalDirectories: [o.skills] } : {}),
+      };
+
+      let resumed = false;
+      let offered: SessionConfigOption[] = [];
+      if (o.resume && (can.sessionCapabilities?.resume || can.loadSession)) {
+        try {
+          // Loading replays the old conversation as updates. They are not this turn's events, so `live` is still off.
+          if (can.sessionCapabilities?.resume) await ask(agent.request(methods.agent.session.resume, { ...setup, sessionId: o.resume }));
+          else await ask(agent.request(methods.agent.session.load, { ...setup, sessionId: o.resume }));
+          session = o.resume;
+          resumed = true;
+        } catch (e) {
+          // A session that can no longer be resumed must not stop the conversation.
+          if (dead || stop.signal.aborted) throw e;
+        }
+      }
+      if (!resumed) {
+        const made = await ask(agent.request(methods.agent.session.new, setup));
+        session = made.sessionId;
+        offered = made.configOptions ?? [];
+      }
+      const id = session!;
+      cancel = () => { void agent.notify(methods.agent.session.cancel, { sessionId: id }).catch(() => {}); };
+
+      const model = o.model ? offered.find((c) => c.category === "model" && c.type === "select" && c.options.some((x) => "value" in x && x.value === o.model)) : undefined;
+      if (model) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: model.id, value: o.model! })).catch((e) => { if (dead || stop.signal.aborted) throw e; });
+
+      const prompt = resumed || slot ? o.prompt : `${o.brief}\n\n${o.prompt}`;
+      chars += prompt.length + (slot && !resumed ? o.brief.length : 0);
+      live = true;
+      const asked = agent.request(methods.agent.session.prompt, { sessionId: id, prompt: [{ type: "text", text: prompt }] });
+      turn = asked;
+      const end = await ask(asked);
+      if (end.stopReason !== "end_turn" && !stop.signal.aborted) error = `${basename(command)} stopped: ${end.stopReason.replace(/_/g, " ")}`;
+    } catch (e) {
+      if (!stop.signal.aborted) error = e instanceof RequestError && e.code === -32000 ? `Sign in to ${basename(command)} first, then try again.` : (e as Error).message;
+    } finally {
+      live = false;
+      cancel = () => {};
+      o.signal.removeEventListener("abort", halt);
+      // A stopped turn gets a moment to hear the cancel. A finished one gets a moment to save its session.
+      if (stop.signal.aborted) await Promise.race([turn.catch(() => {}), exited, sleep(250)]);
+      else { child.stdin.end(); await Promise.race([exited, sleep(1500)]); }
+      signalGroup("SIGTERM");
+      for (let i = 0; i < 20 && signalGroup(0); i++) await sleep(50);
+      if (signalGroup(0)) signalGroup("SIGKILL");
+      await Promise.race([exited, sleep(1000)]);
+      connection.close();
+      await server.close();
+    }
+    count(true);
+    return { ok: !error && !overBudget && !o.signal.aborted, text: current.trim() ? current : earlier, tokens, session, error, overBudget };
+  }
+}

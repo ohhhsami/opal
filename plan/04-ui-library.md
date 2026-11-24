@@ -1,0 +1,151 @@
+# 04 UI library
+
+What this file decides: the block vocabulary all generated UI is made from, how it looks, and how it is governed. Serves E5 and E6 in [00-brief.md](00-brief.md). The spec format that places blocks is in [03-pages-and-views.md](03-pages-and-views.md).
+
+## Three properties
+
+1. **Quiet.** Content looks like content. Controls appear when you reach for them.
+2. **Wide.** 81 blocks as built, so a hatchling can always name the right thing and never has to improvise.
+3. **Governed.** A hatchling can only place blocks and fill typed props. It never writes CSS, classes, colours, HTML or JavaScript. A checker rejects anything else in the same turn.
+
+Wide and quiet work together: the breadth is what makes governing possible, and the quiet rendering is what keeps a wide vocabulary from looking busy.
+
+## Quiet rules (how blocks render)
+
+- A field at rest is plain text. Its edit affordance appears on hover and focus. No box around inputs at rest.
+- Click to edit in place. No separate "edit mode" and no save button for single values.
+- One accent colour. Colour otherwise carries data meaning only (a select option, a status). There is no grey: surfaces are white, soft surfaces and hover states are a tint of the accent, and shadows are the accent colour.
+- Lines separate data (table rows). They do not frame decoration. No card inside a card.
+- No decorative icons inside content. An icon appears only where a block declares an icon prop, and is chosen by name from a fixed set.
+- Depth belongs to the room, not to the content. Panels float, cast shadows and move in 3D ([15-spatial-shell.md](15-spatial-shell.md)). What is inside a panel stays flat and quiet.
+- Empty space is the default separator. Density is set by one page-level setting, never per block.
+
+## Least input (E16)
+
+The app asks for as little as it can.
+
+- **Ask only what cannot be worked out.** A form shows the fields that need a human. Everything with a default, or that a hatchling can derive, is filled in and tucked behind "more".
+- **One line is enough.** Quick-add takes a single line, typed or spoken, and the hatchling sorts it into fields: "lunch with Dana Friday, 40 dollars" becomes a name, a date and an amount.
+- **Pick, do not type.** Options, dates, people and relations are chosen, never typed out.
+- **Take anything.** Pasting or dropping text, a file or a link onto a collection creates records from it.
+- **Never ask twice.** A value the egg already holds is reused.
+- **A form step shows at most five fields.** More than that becomes steps. The checker enforces it.
+
+## Point and ask, in place of explaining (E16)
+
+The interface does not explain itself. There is no helper text, no intro text and no tooltip prose.
+
+When something is unclear, the user points at it (mouse, keyboard focus or hand) and asks. The hatchling answers in one spoken bubble: what it is, where its data comes from, why it is there.
+
+To make that answer good, a hatchling records a one-line reason for each block and field it creates. The reason is stored as metadata on the component. It is never drawn on screen.
+
+## No scrolling (E18)
+
+A page is a panel in the room, not an endless document. It fits its panel.
+
+- Every block declares its height in rows. A page has a row budget. The checker adds them up and rejects a page that goes over, with the instruction to split it.
+- Too much content becomes **tabs** (parallel things) or **steps** (things done in order). Both are blocks in the library.
+- A collection view has a fixed height. A long list is handled inside the view, first by filtering, search and paging, and only then by scrolling within the view itself. The page around it never scrolls.
+- A record with many fields groups them into tabs.
+- At runtime the renderer measures real height. If a panel would still overflow on a small window, its lower sections fold into tabs automatically.
+- The one exception is content that is genuinely a long read: an article, a report, a long note, a document a hatchling brought back. That may scroll, inside a reading block made for it. Nothing else scrolls. A page is never allowed to scroll just because a hatchling put too much on it.
+
+## Vocabulary
+
+Families and their blocks. Names are final enough to build against; props are defined per block in code.
+
+| Family | Blocks |
+|---|---|
+| Text | heading, text, bullet-list, todo, quote, callout, toggle, code, divider |
+| Field (an editable value) | text, number, money, date, date-range, select, multi-select, checkbox, rating, progress, person, url, email, phone, file, image, relation, formula |
+| Collection view | table, cards, board, calendar, timeline, list, gallery, chart |
+| Summary | stat, stat-row, sparkline, meter, trend, leaderboard |
+| Record | record-page, record-peek, property-list |
+| Input flow | form, step-flow, quick-add, filter-bar, bulk-edit, button |
+| Layout | page, section, columns, stack, grid, tabs, split |
+| Navigation | sidebar-tree, breadcrumbs, search-palette, folder-view, link-card |
+| Sheet | sheet (a grid with formulas) |
+| Presentation | deck, slide, speaker-notes |
+| Media | image, file, bookmark, diagram, embed, reading (the one block that may scroll) |
+| Hatchling | hatchling-chip, activity-line, proposal-card, growth-marker, ask |
+| Feedback | empty-state, toast, confirm |
+
+## Block definition
+
+The library is an A2UI catalogue ([03-pages-and-views.md](03-pages-and-views.md)). Each block is one catalogue component, named in PascalCase: `stat-row` in the table above is the component `StatRow`.
+
+A block is two things in Egg's code: a React component that renders it, and a zod schema that describes it. The schema is the single source. From it the build generates:
+- the A2UI catalogue file (JSON Schema), with Egg's catalogue id
+- the short catalogue a hatchling reads
+- the checker's rules
+
+```ts
+defineBlock({
+  name: "Stat",
+  family: "summary",
+  oneLine: "One number with a label",
+  useWhen: "A single figure the user checks often",
+  notFor: "Several figures side by side (use StatRow)",
+  allowedParents: ["StatRow", "Section", "Columns"],
+  props: {
+    label:  text({ maxWords: 3 }),
+    value:  bound("number"),
+    format: oneOf(["number", "money", "percent", "duration"]).optional(),
+    trend:  bound("number").optional()
+  },
+  editable: ["label"]
+})
+```
+
+Rules for every schema:
+- Every visual choice is a fixed list of options. There is no free-form style property.
+- Every text property has a word budget.
+- Data arrives by binding to a path, never inlined.
+- Behaviour is a function from the catalogue (open, create a record, set a field, run a hatchling), never code.
+- `allowedParents` says where a block may sit. A2UI enforces it.
+- `editable` lists the properties a user can change in place.
+- Unknown properties are errors.
+
+The catalogue the hatchling reads is one line per block: signature, one-liner, use when, not for. It must stay under about 8k tokens. Item shapes for list properties are included, because a shape the hatchling cannot see is a shape it will guess.
+
+## Anti-slop rules
+
+These are checked deterministically and they block. They exist because generated UI over-explains by default.
+
+1. **Word budgets.** Label 3 words, heading 6, button 2, empty state 8, callout 20. Each block's schema sets its own.
+2. **No helper text.** Field blocks have no description, hint or subtitle prop. A field has one label. A placeholder may not repeat the label.
+3. **No explaining.** A page built by a hatchling carries labels and data only: no introduction, no instructions, no description of what the page does. Text blocks are for the user's own writing.
+4. **No repeats.** The same field or aggregate may not appear twice in one view.
+5. **Summary budget.** At most one stat-row per page, at most four stats in it.
+6. **No filler phrases.** A banned list is matched: "Welcome to", "Here you can", "Easily manage", "Get started by", "This page shows", and similar.
+7. **Nothing outside the vocabulary.** No raw HTML, CSS, class names, colours or emoji in any prop. The only free-form surface is the `embed` block.
+8. **Fits the panel.** The page's row budget is not exceeded, and no form step has more than five fields.
+
+One flag-only check on top: a small typed-judgment model answers "does this text explain the interface, or name the thing?" for each text prop. A flag is shown in the growth review. It never blocks. See [05-agent-runtime.md](05-agent-runtime.md).
+
+## The checker loop
+
+1. A hatchling proposes a page or view spec.
+2. The checker validates in two passes. First against the A2UI catalogue: components, properties, options, allowed parents, required fields. Then Egg's own rules: every binding and query resolves against the data definition, and the anti-slop rules hold.
+3. Errors go back to the hatchling in the same turn, with the exact path and rule. At most three retries.
+4. If it still fails, Egg renders a safe default view of the collection (a table) and logs the failure.
+
+The checker must fail closed. If it crashes, the spec is rejected.
+
+## Tokens and themes
+
+- One token file: colour roles, type scale, space scale, radius. Block styles read tokens only. A build check rejects colour literals in block styles.
+- Type: Geist for the interface and figures, Instrument Serif for titles, Geist Mono for code. Titles are large and serif, labels are small and quiet, and a figure is the biggest thing in its block.
+- Shape: soft cards with no outlines, a segmented switcher for a view's layouts, round bars filled with a gradient of the accent. A page with a view fills its panel.
+- A theme only remaps tokens. The user can recolour and retype the whole egg from settings. Hatchlings cannot.
+- Light and dark from the start.
+
+## When no block fits
+
+A hatchling that cannot express something logs a "no block fits" entry: what it wanted, why, and what it used instead. The log feeds two things: the growth review in [10-maturity-and-growth.md](10-maturity-and-growth.md), and the backlog of blocks to add to Egg itself.
+
+New blocks are added by changing Egg's code. Hatchlings do not generate blocks at runtime. They may save a recipe: a named composition of existing blocks with bindings left open.
+
+## The embed block
+
+`embed` is the escape hatch for one-off HTML (a custom visual, a niche format). It renders in a sandboxed iframe with no access to the app, receives the tokens as CSS variables so it matches the theme, and has a clamped height. Every embed is counted in the growth review. A page made mostly of embeds is a sign the vocabulary is missing something.

@@ -1,0 +1,37 @@
+{
+  "name": "@egg/web",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./src/main.tsx"
+  },
+  "dependencies": {
+    "@egg/schema": "workspace:*",
+    "@egg/blocks": "workspace:*",
+    "@egg/checker": "workspace:*",
+    "@egg/shell": "workspace:*",
+    "@egg/voice": "workspace:*",
+    "@egg/hands": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@tanstack/db": "1.0.0-rc.1.5",
+    "@tanstack/react-db": "1.0.0-rc.1.5",
+    "zod": "4.6.7",
+    "@novnc/novnc": "1.7.0",
+    "@paper-design/shaders-react": "0.0.82",
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource/instrument-serif": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "vite": "8.3.8",
+    "@vitejs/plugin-react": "6.3.0",
+    "@rolldown/plugin-babel": "^0.3.0",
+    "babel-plugin-react-compiler": "1.0.0"
+  }
+}

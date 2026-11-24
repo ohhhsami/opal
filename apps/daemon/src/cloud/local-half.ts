@@ -1,0 +1,154 @@
+// The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
+// the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
+import { checkFiles } from "@egg/checker";
+import { type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { applyOps, OpsError } from "../data/ops.ts";
+import { recordsOf } from "../data/records.ts";
+import { destructiveReasons, outsideScope } from "../definition/classify.ts";
+import { safePath, writeFiles } from "../definition/files.ts";
+import type { Services } from "../services.ts";
+
+type Outcome = InboxAck["results"][number];
+
+export class LocalHalf {
+  private s: Services;
+  private fetcher: typeof fetch;
+  constructor(services: Services, fetcher: typeof fetch = fetch) { this.s = services; this.fetcher = fetcher; }
+
+  get connected(): boolean { return !!(this.s.keys.cloudUrl && this.s.keys.cloudToken); }
+
+  async call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+    if (!this.connected) throw new Error("No cloud account is connected");
+    const res = await this.fetcher(`${this.s.keys.cloudUrl!.replace(/\/$/, "")}${path}`, {
+      method, headers: { authorization: `Bearer ${this.s.keys.cloudToken}`, ...(body ? { "content-type": "application/json" } : {}), ...headers },
+      body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw new Error(`Cloud ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const type = res.headers.get("content-type") ?? "";
+    if (type.includes("event-stream")) {
+      // The terminal streams its output; collect it into one answer.
+      let output = "";
+      for (const line of (await res.text()).split("\n")) {
+        if (!line.startsWith("data:")) continue;
+        try { const ev = JSON.parse(line.slice(5)) as { type: string; text?: string; code?: number }; if (ev.text) output += ev.text; } catch { /* a partial line */ }
+      }
+      return { output } as T;
+    }
+    return type.includes("json") ? ((await res.json()) as T) : ((await res.arrayBuffer()) as T);
+  }
+
+  /** Nothing outside the hatchling's read scope leaves the machine. */
+  digest(h: Hatchling): Digest {
+    const egg = this.s.egg;
+    const def = egg.definition;
+    const extract: Digest["extract"] = {};
+    const definition: Record<string, string> = {};
+    for (const c of Object.values(def.collections)) {
+      const fields = c.fields.filter((f) => !f.hidden && scopeAllows(h.scope.read, c.id, f.id));
+      if (!fields.length) continue;
+      definition[`collections/${c.id}.json`] = serialise({ ...c, fields });
+      extract[c.id] = recordsOf(egg.db, c.id).slice(0, 2000).map((r) => ({ id: r.id, ...Object.fromEntries(fields.map((f) => [f.id, r.data[f.id] ?? null])) }));
+    }
+    return { commit: egg.store.commit, definition, extract, notes: def.notes[h.id] ?? "", hatchling: h, sentAt: new Date().toISOString() };
+  }
+
+  async provision(h: Hatchling): Promise<void> {
+    // Schedules such as "daily 07:00" mean the user's own time, so the cloud half is told the zone.
+    await this.call("POST", `/h/${h.id}/provision`, { hatchling: h, egg: this.s.egg.name }, { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone });
+    await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
+  }
+
+  state(h: string): Promise<CloudState> { return this.call("GET", `/h/${h}/state`); }
+
+  async pullAll(): Promise<void> {
+    if (!this.connected) return;
+    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") await this.pull(h).catch(() => undefined);
+  }
+
+  /** Pull everything after the cursor, apply, hold or reject each item, then acknowledge. Safe to repeat. */
+  async pull(h: Hatchling): Promise<Outcome[]> {
+    if (!this.connected) return [];
+    const egg = this.s.egg;
+    const cursor = Number(egg.db.meta(`inbox:${h.id}`) ?? 0);
+    const { items } = await this.call<{ items: unknown[]; cursor: number }>("GET", `/h/${h.id}/inbox?after=${cursor}`);
+    const results: Outcome[] = [];
+    let last = cursor;
+    for (const raw of items) {
+      const parsed = InboxItem.safeParse(raw);
+      if (!parsed.success) { const seq = Number((raw as { seq?: number }).seq ?? last + 1); results.push({ seq, outcome: "rejected", note: "Malformed item" }); last = Math.max(last, seq); continue; }
+      const item = parsed.data;
+      last = Math.max(last, item.seq);
+      // Idempotency: an item applied once is never applied twice.
+      if (egg.db.meta(`inboxkey:${item.key}`)) { results.push({ seq: item.seq, outcome: "applied", note: "Already applied" }); continue; }
+      const outcome = await this.apply(h, item).catch((e: Error) => ({ seq: item.seq, outcome: "rejected" as const, note: e.message.slice(0, 280) }));
+      if (outcome.outcome !== "rejected" && outcome.outcome !== "stale") egg.db.setMeta(`inboxkey:${item.key}`, new Date().toISOString());
+      results.push(outcome);
+    }
+    if (results.length) {
+      egg.db.setMeta(`inbox:${h.id}`, String(last));
+      await this.call("POST", `/h/${h.id}/ack`, { cursor: last, results } satisfies InboxAck).catch(() => undefined);
+      await this.call("PUT", `/h/${h.id}/digest`, this.digest(h)).catch(() => undefined);
+    }
+    return results;
+  }
+
+  private async apply(h: Hatchling, item: InboxItem): Promise<Outcome> {
+    const { egg, proposals, stage } = this.s;
+    const seq = item.seq;
+    const stale = item.baseCommit !== null && item.baseCommit !== egg.store.commit;
+    switch (item.kind) {
+      case "data-ops": {
+        const { ops } = DataOpsPayload.parse(item.payload);
+        // A proposal made against an older definition is re-validated against the current one.
+        try { applyOps(egg.data, { actor: h.id, run: item.run, reason: item.why, ops }, { scope: h.scope, dryRun: true }); }
+        catch (e) { return { seq, outcome: stale ? "stale" : "rejected", note: e instanceof OpsError ? e.message.slice(0, 280) : "Invalid" }; }
+        // The local half decides the final risk. A cloud half cannot mark its own proposal safe.
+        const ask = item.risk === "ask" || ops.some((o) => !h.approval.auto.includes(o.op));
+        if (ask) { proposals.create({ hatchling: h.id, run: item.run, kind: "data-ops", title: item.why.slice(0, 80), why: item.why, payload: { ops, inbox: seq }, sources: item.sources }); return { seq, outcome: "held" }; }
+        applyOps(egg.data, { actor: h.id, run: item.run, reason: item.why, ops }, { scope: h.scope });
+        return { seq, outcome: "applied" };
+      }
+      case "definition-patch": {
+        const patch = DefinitionPatchPayload.parse(item.payload);
+        const outside = outsideScope(patch.files.map((f) => f.path), h);
+        if (outside.length) return { seq, outcome: "rejected", note: `Outside scope: ${outside.join(", ")}` };
+        const next = { ...egg.store.files };
+        for (const f of patch.files) { safePath(f.path); if (f.content === null) delete next[f.path]; else next[f.path] = f.content; }
+        const { definition, errors } = checkFiles(next, { author: "hatchling", base: egg.definition });
+        if (errors.length) return { seq, outcome: stale ? "stale" : "rejected", note: errors.slice(0, 3).map((e) => `${e.file} ${e.message}`).join("; ").slice(0, 280) };
+        // It goes through the gate like any hatchling change: in a worktree, held when destructive.
+        const runId = `run_cloud_${h.id.slice(2)}_${seq}`;
+        const tree = await egg.gate.open(runId);
+        writeFiles(tree, patch.files);
+        const reasons = destructiveReasons(egg.definition, definition, patch.files.map((f) => f.path));
+        const landed = await egg.gate.land(runId, { hatchling: h, request: item.why, subject: patch.summary, approved: false });
+        await egg.gate.close(runId, landed.status === "held" || landed.status === "conflict");
+        if (landed.status === "merged" || landed.status === "nothing") return { seq, outcome: "applied" };
+        if (landed.status === "held" || landed.status === "conflict") return { seq, outcome: "held", note: reasons.join("; ").slice(0, 280) };
+        return { seq, outcome: "rejected", note: landed.errors[0]?.message.slice(0, 280) };
+      }
+      case "finding": {
+        const finding = FindingPayload.parse(item.payload);
+        const card = finding.card as { kind?: string; content?: Record<string, unknown> } | undefined;
+        stage.card({ kind: card?.kind ?? "note", content: { title: finding.title, ...(card?.content ?? { text: item.why }), sources: item.sources }, by: h.id });
+        return { seq, outcome: "applied" };
+      }
+      case "file": {
+        const file = FilePayload.parse(item.payload);
+        const bytes = await this.call<ArrayBuffer>("GET", `/h/${h.id}/files/${encodeURIComponent(file.key)}`);
+        const id = `file_${item.key.replace(/[^a-z0-9]/gi, "").slice(0, 16)}`;
+        mkdirSync(join(egg.dir, "files"), { recursive: true });
+        writeFileSync(join(egg.dir, "files", id), Buffer.from(bytes));
+        egg.db.run("INSERT OR REPLACE INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, file.name, file.mime ?? null, file.size, item.at, h.id);
+        return { seq, outcome: "applied" };
+      }
+      case "question": {
+        const q = QuestionPayload.parse(item.payload);
+        void stage.ask(q.question, q.options, h.id, 24 * 3600_000).then((answer) => { if (answer) void this.call("POST", `/h/${h.id}/run`, { task: `The user answered "${q.question}" with: ${answer}` }).catch(() => undefined); });
+        return { seq, outcome: "held" };
+      }
+    }
+  }
+}

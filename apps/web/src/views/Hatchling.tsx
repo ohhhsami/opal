@@ -1,0 +1,77 @@
+// A hatchling up close: what it is for, its reach, its runs, and, when it has a cloud half, its computer:
+// activity, library, approvals, a terminal and its screen.
+import { Icon, useEgg } from "@egg/blocks";
+import type { ActivityEntry, Approval, CloudState, LibraryFile, Run } from "@egg/schema";
+import { useEffect, useState } from "react";
+import { get, post } from "../api.ts";
+import { toast, useStore } from "../state.ts";
+import { Sheet } from "./overlays.tsx";
+import { Screen } from "./Screen.tsx";
+
+type Tab = "runs" | "activity" | "library" | "approvals" | "terminal" | "screen";
+
+export function Hatchling({ id }: { id: string }) {
+  const rt = useEgg();
+  const h = rt.definition.hatchlings[id];
+  const cloudOn = useStore((s) => s.cloud);
+  const [tab, setTab] = useState<Tab>("runs");
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [state, setState] = useState<CloudState | null>(null);
+  const [activity, setActivity] = useState<ActivityEntry[]>([]);
+  const [library, setLibrary] = useState<LibraryFile[]>([]);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [output, setOutput] = useState("");
+  const cloud = h?.runs === "cloud+local" && cloudOn;
+  const call = <T,>(what: string) => get<T>(`/api/cloud/${id}/${what}`);
+  useEffect(() => {
+    void get<{ runs: Run[] }>("/api/runs").then((r) => setRuns(r.runs.filter((x) => x.hatchling === id).slice(0, 12)));
+    if (!cloud) return;
+    const load = () => {
+      void call<CloudState>("state").then(setState).catch(() => undefined);
+      if (tab === "activity") void call<{ entries: ActivityEntry[] }>("activity").then((r) => setActivity(r.entries.slice(-60).reverse())).catch(() => undefined);
+      if (tab === "library") void call<{ files: LibraryFile[] }>("library").then((r) => setLibrary(r.files)).catch(() => undefined);
+      if (tab === "approvals") void call<{ approvals: Approval[] }>("approvals").then((r) => setApprovals(r.approvals.filter((a) => a.status === "waiting"))).catch(() => undefined);
+    };
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [id, tab, cloud]);
+  if (!h) return null;
+  const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
+  const tabs: Tab[] = cloud ? ["runs", "activity", "library", "approvals", "terminal", "screen"] : ["runs"];
+  const act = (what: string, body: Record<string, unknown> = {}) => post(`/api/cloud/${id}/${what}`, body).catch((e: Error) => toast(e.message));
+  const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return (
+    <Sheet wide>
+      <div className="hatchling">
+        <header className="growth-head">
+          <div><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div></div>
+          <span className="growth-head-end">
+            {state && <span className="egg-chip" data-tone={state.status === "running" ? "green" : state.status === "error" || state.status === "over-budget" ? "red" : "neutral"}>{state.status.replace("-", " ")}</span>}
+            <button type="button" className="egg-button" onClick={() => void (cloud ? act("run") : post(`/api/hatchlings/${id}/run`))}><Icon name="play" size={13} />Run</button>
+          </span>
+        </header>
+        <div className="hatchling-facts">
+          <span><span className="egg-ink-3">Reads</span>{names(h.scope.read)}</span><span><span className="egg-ink-3">Changes</span>{names(h.scope.write)}</span>
+          <span><span className="egg-ink-3">Runs</span>{h.schedule}</span><span><span className="egg-ink-3">Why</span>{h.why}</span>
+        </div>
+        {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}</div>}
+        <div className="hatchling-body">
+          {tab === "runs" && runs.map((r) => <div className="timeline-row" key={r.id}><span className="egg-ink-3 timeline-when">{time(r.startedAt)}</span><span className="timeline-what"><span>{r.request}</span>{r.note && <span className="egg-ink-3">{r.note}</span>}</span><span className="egg-ink-2">{r.status}</span></div>)}
+          {tab === "activity" && activity.map((a) => <div className="timeline-row" key={a.seq}><span className="egg-ink-3 timeline-when">{time(a.at)}</span><span className="timeline-what"><span>{a.text}</span></span><span className="egg-ink-2">{a.kind}</span></div>)}
+          {tab === "library" && library.map((f) => <div className="timeline-row" key={f.key}><span className="egg-ink-3 timeline-when">{time(f.at)}</span><a className="egg-link timeline-what" href={`/api/cloud/${id}/file?key=${encodeURIComponent(f.key)}`} target="_blank" rel="noreferrer">{f.name}</a><span className="egg-ink-2 egg-num">{Math.ceil(f.size / 1024)} KB</span></div>)}
+          {tab === "approvals" && approvals.map((a) => (
+            <div className="egg-proposal" key={a.id}>
+              <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><span className="egg-ink-2">{a.detail}</span></div>
+              <button type="button" className="egg-button" onClick={() => void act("approve", { approval: a.id, decision: "deny" })}>Deny</button>
+              <button type="button" className="egg-button" onClick={() => void act("approve", { approval: a.id, decision: "always" })}>Always</button>
+              <button type="button" className="egg-button" data-tone="accent" onClick={() => void act("approve", { approval: a.id, decision: "once" })}>Once</button>
+            </div>
+          ))}
+          {tab === "terminal" && <div className="terminal"><pre>{output}</pre><input className="egg-input" autoFocus onKeyDown={(e) => { if (e.key !== "Enter" || !e.currentTarget.value) return; const command = e.currentTarget.value; e.currentTarget.value = ""; setOutput((o) => `${o}$ ${command}\n`); void post<{ output?: string }>(`/api/cloud/${id}/terminal`, { command }).then((r) => setOutput((o) => o + (r.output ?? "") + "\n")).catch((err: Error) => setOutput((o) => `${o}${err.message}\n`)); }} /></div>}
+          {tab === "screen" && <Screen hatchling={id} />}
+        </div>
+      </div>
+    </Sheet>
+  );
+}

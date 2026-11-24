@@ -1,0 +1,30 @@
+// What the parts of a hatchling's object share. The object builds one of these and hands it around.
+import type { ActivityEntry, Hatchling } from "@egg/schema";
+import type { Machine } from "./machine/machine.ts";
+import type { Appended, NewItem } from "./store/inbox.ts";
+import type { Sql } from "./store/sql.ts";
+
+export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string };
+
+export type Core = {
+  id: string;
+  env: Env;
+  sql: Sql;
+  machine: Machine;
+  /** Throws for an object that was never provisioned. */
+  identity(): Identity;
+  log(kind: ActivityEntry["kind"], text: string, run?: string | null): void;
+  /** Appends to the inbox and nudges the local half. */
+  append(item: NewItem): Appended;
+  /** Runs a named callback of the object later. Asking twice does not queue it twice. */
+  after(seconds: number, callback: "tickRun" | "housekeep"): Promise<void>;
+  /** Work that outlives the request. The object is kept in memory until it settles. */
+  background(work: () => Promise<void>): void;
+  /** Someone has the screen open. */
+  watched(): boolean;
+};
+
+/** A note from the object itself: a stopped run, a spent budget. It needs no sources. */
+export function systemFinding(run: string, key: string, title: string, text: string, why: string): NewItem {
+  return { key, run, baseCommit: null, kind: "finding", risk: "auto", payload: { title, card: { kind: "note", content: { title, text } } }, why, sources: [] };
+}

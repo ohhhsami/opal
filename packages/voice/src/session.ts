@@ -1,0 +1,116 @@
+// The `session` object the daemon sends to POST /v1/live/sessions. Pure data, safe to import from Node.
+import type { FunctionTool } from "./contract.ts";
+import { PAGE_TOOLS } from "./tools.ts";
+
+export const LIVE_MODEL = "gpt-live-1.1";
+export const LIVE_MODEL_FALLBACK = "gpt-live-1";
+export const DRAWER_MODEL = "gpt-6-luna";
+export const DRAWER_MODEL_FALLBACK = "gpt-6.1-terra";
+
+export type ResumeTurn = { role: "developer" | "user" | "assistant"; text: string };
+export type DelegationMode = "responses" | "client";
+
+export type SessionOptions = {
+  model?: string;
+  drawerModel?: string;
+  hatchlingName?: string;
+  /** A few lines on what this egg is and holds. */
+  eggSummary?: string;
+  /** Saved text of recent turns, oldest first. */
+  resume?: ResumeTurn[];
+  delegation?: DelegationMode;
+  /** Defaults to the service's own, "marin". */
+  voice?: string;
+  tools?: FunctionTool[];
+  parallelToolCalls?: boolean;
+  ackDelayMs?: number;
+  store?: boolean;
+};
+
+type InputMessage = { type: "message"; role: ResumeTurn["role"]; content: { type: "input_text" | "output_text"; text: string }[] };
+
+const RESUME_MAX_MESSAGES = 128;
+/** The service allows 8,192 tokens of input. This stays well inside it. */
+const RESUME_MAX_CHARS = 18000;
+const SUMMARY_MAX_CHARS = 600;
+
+const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** The bubble rules, for the voice. */
+export function voiceInstructions(options: { hatchlingName?: string; eggSummary?: string } = {}): string {
+  const name = options.hatchlingName?.trim();
+  const summary = options.eggSummary?.trim();
+  return [
+    `You are ${name || "a hatchling"}, the voice of the user's personal app, their egg. You talk. A helper behind you does the work.`,
+    "- One short sentence at a time, at most 16 words. Never a paragraph, never a list.",
+    "- Never read ids, URLs, code or diagram source aloud.",
+    "- Anything longer than a sentence goes on a card. Delegate it and say one short thing.",
+    "- Never ask a choice aloud. Delegate it, so the user gets a choice card (ask_user).",
+    "- Say something is done only after you are told it is confirmed. Until then, say it is under way.",
+    "- Silent context tells you what is on screen. Trust the newest. Never ask what the user is looking at.",
+    "- If the user redirects you, follow them at once.",
+    ...(summary ? [`The egg: ${clip(summary, SUMMARY_MAX_CHARS)}`] : []),
+  ].join("\n");
+}
+
+/** The drawing rules, for the fast model behind the voice. */
+export function drawerInstructions(): string {
+  return [
+    "You are the drawer behind a hatchling's voice. You act only through tools, on the user's screen.",
+    "- Never send coordinates or sizes. Say what to add, and optionally next_to and side. The page lays it out.",
+    "- Data goes by reference: tables, charts and views carry a query, not rows. Inline rows only for facts that are not in the egg.",
+    "- Small calls. One card per call, the most useful first.",
+    "- A question for the user is always ask_user, with two to five options.",
+    "- Building, research, and anything that changes the app's definition: call ask_thinker, then stop.",
+    "- Numbers are chart cards. Diagrams are Mermaid, for structure and flow only.",
+    "- If a tool returns an error, fix the call once, silently.",
+    "- Before repeating an action, check whether it already happened.",
+    "- End with one short sentence for the voice to say. No ids, URLs or code. Say done only if the tool confirmed it.",
+  ].join("\n");
+}
+
+/** Recent turns as session input: at most 128 messages, newest kept. */
+export function resumeInput(turns: ResumeTurn[] = []): InputMessage[] {
+  const out: InputMessage[] = [];
+  let budget = RESUME_MAX_CHARS;
+  for (const turn of [...turns].reverse()) {
+    const text = turn.text.trim();
+    if (!text) continue;
+    if (out.length >= RESUME_MAX_MESSAGES || text.length > budget) break;
+    budget -= text.length;
+    out.unshift({ type: "message", role: turn.role, content: [{ type: turn.role === "assistant" ? "output_text" : "input_text", text }] });
+  }
+  return out;
+}
+
+export function buildSessionConfig(options: SessionOptions = {}) {
+  const ack = { acknowledgement_delay_ms: options.ackDelayMs ?? 800 };
+  const delegation =
+    options.delegation === "client"
+      ? { type: "client" as const, ...ack }
+      : {
+          type: "responses" as const,
+          responses: {
+            model: options.drawerModel ?? DRAWER_MODEL,
+            instructions: drawerInstructions(),
+            tools: options.tools ?? PAGE_TOOLS,
+            tool_choice: "auto" as const,
+            parallel_tool_calls: options.parallelToolCalls ?? true,
+            max_output_tokens: 4096,
+            reasoning: { effort: "low" as const },
+            text: { verbosity: "low" as const },
+          },
+          ...ack,
+        };
+  const input = resumeInput(options.resume);
+  return {
+    model: options.model ?? LIVE_MODEL,
+    instructions: voiceInstructions(options),
+    delegation,
+    ...(input.length ? { input } : {}),
+    ...(options.voice ? { audio: { output: { voice: options.voice } } } : {}),
+    ...(options.store === undefined ? {} : { store: options.store }),
+  };
+}
+
+export type SessionConfig = ReturnType<typeof buildSessionConfig>;

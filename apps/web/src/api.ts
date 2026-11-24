@@ -1,0 +1,23 @@
+// The page talks to the daemon and nothing else. It never holds a provider key.
+export class ApiError extends Error {
+  errors?: { message: string; file?: string; rule?: string }[];
+  status: number;
+  constructor(status: number, message: string, errors?: ApiError["errors"]) { super(message); this.status = status; this.errors = errors; }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, { method, headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, json.errors?.[0]?.message ?? json.error ?? "Something went wrong", json.errors);
+  return json as T;
+}
+
+export const get = <T>(path: string) => call<T>("GET", path);
+export const post = <T = { ok: true }>(path: string, body: unknown = {}) => call<T>("POST", path, body);
+export const del = <T = { ok: true }>(path: string) => call<T>("DELETE", path);
+
+export async function upload(file: File): Promise<{ id: string; name: string }> {
+  const res = await fetch("/api/files", { method: "POST", headers: { "content-type": file.type || "application/octet-stream", "x-file-name": encodeURIComponent(file.name) }, body: file });
+  if (!res.ok) throw new ApiError(res.status, "Upload failed");
+  return res.json();
+}

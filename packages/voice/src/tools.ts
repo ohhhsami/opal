@@ -1,0 +1,58 @@
+// The page tools: the drawer's function tools. Pure data, safe to import from Node.
+import { ARRANGEMENTS } from "@egg/schema";
+import type { FunctionTool } from "./contract.ts";
+import { CONTENT, DRAWER_CARD_KINDS, QUERY, SIDES, type Json, list, obj, optList, optPick, optStr, pick, str } from "./tool-schema.ts";
+
+export { DRAWER_CARD_KINDS, SIDES, QUERY_OPS, CARD_LAYOUTS, type DrawerCardKind } from "./tool-schema.ts";
+export { toCard, toContent, toQuery, type CardDraft } from "./to-card.ts";
+
+const tool = (name: string, description: string, properties: Record<string, Json>): FunctionTool => ({
+  type: "function",
+  name,
+  description,
+  parameters: obj(properties),
+  strict: true,
+});
+
+const cardId = str("A card id from the canvas.");
+const ref = str("A reference from find or from the context, like a field or record ref.");
+
+export const CANVAS_TOOLS: FunctionTool[] = [
+  tool("add_card", "Put one card on the canvas. The page places and sizes it.", {
+    kind: pick(DRAWER_CARD_KINDS, "note: short text. table and chart: data by query. diagram: Mermaid. image. view: a live view. embed: HTML."),
+    content: CONTENT,
+    next_to: optStr("Card id to place it beside."),
+    side: optPick(SIDES, "Which side of next_to."),
+  }),
+  tool("update_card", "Change a card's content. Null fields stay as they are.", { id: cardId, content: CONTENT }),
+  tool("connect", "Draw a link between two cards.", { from: cardId, to: cardId, label: optStr("A word or two on the link.") }),
+  tool("move_card", "Move a card beside another.", { id: cardId, next_to: cardId, side: pick(SIDES, "Which side of next_to.") }),
+  tool("remove_card", "Take a card off the canvas.", { id: cardId }),
+  tool("arrange", "Lay the canvas out with a template.", {
+    template: pick(ARRANGEMENTS, "answer: one card. plan: sitemap, modules, samples, approve. impact: changes, breaks, your call. review: verdict and points per subject. compare: columns. timeline: lanes. interview: one question at a time."),
+  }),
+  tool("undo", "Undo the last canvas change.", {}),
+];
+
+export const APP_TOOLS: FunctionTool[] = [
+  tool("open", "Open a page, view or record in the app.", { target: str("A page, view or record id, or its name.") }),
+  tool("find", "Find things on screen or in the egg by text. Returns refs.", { text: str("What to look for.") }),
+  tool("read", "Read records from the egg.", { query: QUERY }),
+  tool("fill_field", "Set one field's value.", { ref, value: { type: ["string", "number", "boolean", "null"], description: "The new value. Null clears it." } }),
+  tool("select_option", "Choose an option in a select field.", { ref, value: str("The option's name or id.") }),
+];
+
+export const HANDOFF_TOOLS: FunctionTool[] = [
+  tool("ask_thinker", "Hand building, research or any change to the app's definition to the thinker. Returns an operation id at once.", {
+    task: str("What to do, in one or two sentences."),
+    refs: optList({ type: "string" }, "Ids of the cards, pages or records it concerns."),
+  }),
+  tool("promote_card", "Turn a card into part of the app.", { id: cardId, target: str("\"page\" for a new page, or a dashboard page id to add it there.") }),
+  tool("ask_user", "Ask the user a question as a choice card.", {
+    question: str("One short question."),
+    options: list({ type: "string" }, "Two to five short options."),
+  }),
+];
+
+export const PAGE_TOOLS: FunctionTool[] = [...CANVAS_TOOLS, ...APP_TOOLS, ...HANDOFF_TOOLS];
+export const PAGE_TOOL_NAMES: string[] = PAGE_TOOLS.map((t) => t.name);

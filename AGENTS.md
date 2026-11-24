@@ -1,0 +1,39 @@
+# Egg
+
+Egg is a personal app that grows itself: the user talks to a "hatchling", and it builds a real, data-backed app around what they need, inside a white 3D studio. This repository holds Egg's code and its plan.
+
+## Start here
+
+The plan is in [plan/](plan/README.md). Read `plan/README.md` first. It tells you which of the small plan files to read for the task in front of you. Do not skip it and do not read all of it.
+
+## Run it
+
+There are two folders. `Anegg` is **staging**: the code changes there. `Anegg IN USE`, beside it, is the copy **in use**: it works on the real eggs and changes only by a release. If the folder you are in holds the file `.egg-in-use`, you are in the copy in use: change nothing in it.
+
+| | Staging (`Anegg`) | In use (`Anegg IN USE`) |
+|---|---|---|
+| Start | `pnpm staging` (builds, then serves) | `pnpm start`, or double-click `Egg.command` |
+| Address | http://127.0.0.1:4318 | http://127.0.0.1:4317 |
+| Eggs and keys | `.staging/` in that folder | `~/Eggs` and `~/.egg` |
+
+```
+pnpm install
+pnpm staging    # in Anegg: on 4318, with its own eggs
+pnpm release    # tests, builds, then copies the code to the folder in use
+```
+
+Open it in Chrome 157 or later. `pnpm dev` runs the daemon and Vite together on port 5173. `pnpm test` runs the tests; the cloud worker's are in `apps/cloud` (`pnpm --filter @egg/cloud test`). A folder is the one in use when it holds the file `.egg-in-use`, which the release writes. `EGG_HOME`, `EGG_CONFIG_DIR` and `EGG_PORT` override where eggs, keys and the port are. What is built and what is verified: the last section of `plan/12-build-phases.md`.
+
+## Hard rules
+
+1. **Stay inside this folder.** Never read from, copy from or modify anything outside it. Egg is a new application and shares no code with any other project on this machine. The one exception is `pnpm release`, which writes this folder's code to the folder in use. Never edit the folder in use by hand, and never point a test at `~/Eggs` or `~/.egg`.
+2. **The plan is the source of truth.** If code and plan disagree, stop and fix one of them on purpose. When a decision changes, update the plan file that owns it in the same change.
+3. **Use the newest good technology.** The choices are in `plan/16-technology-choices.md`. Before installing or building on one, check its current docs online: versions there were researched on 2026-11-24 and this area changes monthly. If the owner names a technology, that is the choice. Do not substitute an older equivalent.
+4. **Use the defaults.** Undecided things are listed in `plan/13-open-decisions.md` with defaults. Proceed on the default unless that row says to ask the owner first.
+5. **Keep files small.** One job per file. Split a source file before it passes about 500 lines, and a plan file before it passes about 200.
+6. **The owner's expectations are numbered** E1 to E18 in `plan/00-brief.md`. Cite the number when a choice serves or trades against one.
+7. **Little text, in the product and in what you write for the owner.** The owner has banned over-explaining in the interface (E16). Generated UI carries labels and data, not prose.
+
+## Vocabulary
+
+Egg, hatchling, first hatchling, stork, module, stage, growth. They are defined in `plan/00-brief.md`. Use these words in code and interface.

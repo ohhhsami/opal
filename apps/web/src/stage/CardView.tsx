@@ -1,0 +1,78 @@
+// A card on the canvas. A card and a page are the same thing at different sizes: the same blocks render both,
+// which is why a card can be promoted into the app.
+import { EmbedFrame, GroupsChart, Icon, renderMermaid, useEgg, ViewBody } from "@egg/blocks";
+import type { Card } from "@egg/schema";
+import { useEffect, useRef } from "react";
+import { del, post } from "../api.ts";
+import { toast } from "../state.ts";
+import { answer } from "./voice.ts";
+
+function Diagram({ source }: { source: string }) {
+  const rt = useEgg();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (ref.current) void renderMermaid(source, ref.current, rt.dark).catch(() => undefined); }, [source, rt.dark]);
+  return <div className="card-diagram" ref={ref} />;
+}
+
+function Rows({ columns, rows }: { columns?: string[]; rows: (string | number | null)[][] }) {
+  return (
+    <table className="card-table">
+      {columns && <thead><tr>{columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>}
+      <tbody>{rows.slice(0, 12).map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={typeof v === "number" ? "egg-num" : undefined}>{v}</td>)}</tr>)}</tbody>
+    </table>
+  );
+}
+
+function Body({ card }: { card: Card }) {
+  const rt = useEgg();
+  const c = card.content;
+  const result = rt.useQuery(c.query);
+  const address = `card:${card.id}`;
+  switch (card.kind) {
+    case "note": return <div className="card-note">{c.text}</div>;
+    case "choice": return (
+      <div className="card-choice">
+        <div className="card-question">{c.question}</div>
+        <div className="card-options">{(c.options ?? []).map((o) => <button type="button" key={o} className="egg-button" onClick={() => answer(c.askId ?? "", o)}>{o}</button>)}</div>
+      </div>
+    );
+    case "diagram": return c.mermaid ? <Diagram source={c.mermaid} /> : null;
+    case "image": return c.url ? <img className="card-image" src={/^https?:|^\/|^data:/.test(c.url) ? c.url : rt.fileUrl(c.url)} alt={c.title ?? ""} /> : null;
+    case "embed": return c.html ? <EmbedFrame html={c.html} rows={8} /> : null;
+    case "chart": {
+      const groups = result?.kind === "groups" ? result.groups : (c.rows ?? []).map((r) => ({ key: String(r[0]), label: String(r[0] ?? ""), value: typeof r[1] === "number" ? r[1] : Number(r[1]) || 0 }));
+      return <div className="card-chart"><GroupsChart groups={groups} kind={c.chart ?? "bar"} height={210} /></div>;
+    }
+    case "view": case "table": {
+      const view = typeof c.view === "string" ? rt.definition.views[c.view] : c.view ?? (c.query ? { id: `v_card_${card.id.replace(/[^a-z0-9]/g, "")}`, collection: c.query.collection, layout: "table" as const, fields: c.fields ?? [], filter: c.query.filter ?? null, sort: c.query.sort, layouts: {} } : undefined);
+      const collection = view && rt.definition.collections[view.collection];
+      if (view && collection) return <div className="card-view"><ViewBody view={view} collection={collection} address={address} rows="small" switcher={false} pinned={view.layout} /></div>;
+      return c.rows ? <Rows columns={c.columns} rows={c.rows} /> : null;
+    }
+  }
+}
+
+export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: number, h: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const ro = new ResizeObserver(() => { const el = ref.current; if (el) onMeasure(el.offsetWidth, el.offsetHeight); });
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  const keep = () => void post<{ page: string }>("/api/promote", { card, target: "home" }).then(() => toast("Kept")).catch((e: Error) => toast(e.message));
+  const keepable = card.kind !== "choice" && (card.kind !== "table" || !!card.content.query || !!card.content.view) && (card.kind !== "chart" || !!card.content.query);
+  return (
+    <div className="card egg-surface" data-kind={card.kind} ref={ref} data-egg-ref={`card:${card.id}`} data-egg-kind="card" data-egg-label={card.content.title ?? card.kind}>
+      <header className="card-head" data-drag>
+        <span className="card-title">{card.content.title}</span>
+        {card.kind !== "choice" && <span className="card-tools">
+          {keepable && <button type="button" className="egg-icon-button" aria-label="Keep" onClick={keep}><Icon name="pin" size={13} /></button>}
+          <button type="button" className="egg-icon-button" aria-label="Remove" onClick={() => void del(`/api/cards/${card.id}`)}><Icon name="x" size={13} /></button>
+        </span>}
+      </header>
+      <Body card={card} />
+      {card.content.sources?.length ? <footer className="card-sources egg-ink-3">{card.content.sources.slice(0, 3).map((u) => { try { return <a key={u} className="egg-link" href={u} target="_blank" rel="noreferrer noopener">{new URL(u).hostname.replace(/^www\./, "")}</a>; } catch { return null; } })}</footer> : null}
+    </div>
+  );
+}

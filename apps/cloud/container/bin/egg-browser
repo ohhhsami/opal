@@ -1,0 +1,20 @@
+#!/bin/bash
+# egg-browser [url]
+# Opens Chromium on the desktop, once. Its profile lives in /workspace/.egg/chromium, so sign-ins are in every
+# snapshot and every workspace backup. The agent's browser tools attach to it on port 9222.
+export DISPLAY=:1
+profile=/workspace/.egg/chromium
+/opt/egg/bin/egg-desktop
+
+if ! curl -fs http://127.0.0.1:9222/json/version > /dev/null 2>&1; then
+  mkdir -p "$profile"
+  # Locks left behind by a snapshot or a restore would stop it from starting.
+  rm -f "$profile"/Singleton*
+  # Chromium's own sandbox needs user namespaces. Where the kernel refuses them, the micro VM is the boundary.
+  sandbox=""
+  unshare -Ur true 2> /dev/null || sandbox="--no-sandbox"
+  setsid nohup chromium --user-data-dir="$profile" --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1 \
+    --no-first-run --no-default-browser-check --disable-dev-shm-usage --password-store=basic --start-maximized \
+    $sandbox "${1:-about:blank}" > /tmp/chromium.log 2>&1 < /dev/null &
+  for _ in $(seq 40); do curl -fs http://127.0.0.1:9222/json/version > /dev/null 2>&1 && break; sleep 0.25; done
+fi

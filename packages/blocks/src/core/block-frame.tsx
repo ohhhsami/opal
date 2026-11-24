@@ -1,0 +1,73 @@
+// The frame around every block on an editable surface: its address, and the controls that appear when you
+// reach for them. Insert, move, duplicate, delete, or ask a hatchling. Each is a patch to the component list.
+import { type Component, whyOf } from "@egg/schema";
+import { type ReactNode, useState } from "react";
+import { Addr } from "./addr.tsx";
+import { Icon } from "./icon.tsx";
+import { Menu, Popover } from "./popover.tsx";
+import { useEgg, useSurface } from "./runtime.ts";
+import { duplicate, insertables, insertAfter, move, moveBefore, parentOf, remove } from "./structure-edit.ts";
+
+const labelOf = (c: Component) => String(c.label ?? c.title ?? (typeof c.text === "string" && c.text.length < 40 ? c.text : "") ?? "") || c.component;
+
+export function InsertMenu({ afterId, close }: { afterId: string; close: () => void }) {
+  const rt = useEgg();
+  const s = useSurface();
+  const [q, setQ] = useState("");
+  const all = insertables(Object.values(rt.definition.collections), Object.values(rt.definition.views));
+  const shown = all.filter((i) => `${i.label} ${i.family}`.toLowerCase().includes(q.toLowerCase())).slice(0, 14);
+  const pick = (id: string) => {
+    const made = all.find((i) => i.id === id)?.make();
+    if (made) s.restructure(insertAfter([...s.components.values()], afterId, made.components), "Insert a block", made.files, made.data);
+    close();
+  };
+  return (
+    <div className="egg-pick">
+      <input className="egg-input" autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) pick(shown[0].id); }} />
+      <div className="egg-pick-list">{shown.map((i) => <button type="button" key={i.id} className="egg-menu-item" onClick={() => pick(i.id)}><span>{i.label}</span><span className="egg-ink-3">{i.family}</span></button>)}</div>
+    </div>
+  );
+}
+
+export function BlockFrame({ c, children }: { c: Component; children: ReactNode }) {
+  const rt = useEgg();
+  const s = useSurface();
+  const [inserting, setInserting] = useState(false);
+  const addr = `${s.address}/block:${c.id}`;
+  const list = () => [...s.components.values()];
+  const inList = !!parentOf(list(), c.id);
+  if (!s.editable || !inList) return <Addr addr={addr} kind={c.component} label={labelOf(c)} why={whyOf(c)} className="egg-block" style={{ viewTransitionName: `b-${c.id}` }}>{children}</Addr>;
+  const act = (id: string) => {
+    if (id === "up") s.restructure(move(list(), c.id, -1), "Move a block");
+    if (id === "down") s.restructure(move(list(), c.id, 1), "Move a block");
+    if (id === "copy") s.restructure(duplicate(list(), c.id), "Duplicate a block");
+    if (id === "delete") s.restructure(remove(list(), c.id), "Delete a block");
+    if (id === "ask") rt.ask(`About the ${c.component} "${labelOf(c)}" on this page: `, `The user is pointing at ${addr}.`);
+    if (id === "insert") setInserting(true);
+  };
+  return (
+    <Addr addr={addr} kind={c.component} label={labelOf(c)} why={whyOf(c)} className="egg-block egg-block-edit">
+      <div className="egg-block-handle" draggable
+        onDragStart={(e) => { e.dataTransfer.setData("text/egg-block", c.id); e.dataTransfer.effectAllowed = "move"; }}>
+        <Popover onClose={() => setInserting(false)} trigger={(open) => <button type="button" className="egg-icon-button" aria-label={c.component} onClick={open}><Icon name="grip-vertical" size={14} /></button>}>
+          {(close) => inserting ? <InsertMenu afterId={c.id} close={close} /> : (
+            <Menu onPick={(id) => { act(id); if (id !== "insert") close(); }} items={[
+              { id: "insert", label: "Insert below", icon: <Icon name="plus" size={14} /> },
+              { id: "up", label: "Move up", icon: <Icon name="arrow-up" size={14} /> },
+              { id: "down", label: "Move down", icon: <Icon name="arrow-down" size={14} /> },
+              { id: "copy", label: "Duplicate", icon: <Icon name="copy" size={14} /> },
+              { id: "ask", label: "Ask", icon: <Icon name="sparkles" size={14} /> },
+              null,
+              { id: "delete", label: "Delete", icon: <Icon name="trash-2" size={14} />, tone: "danger" },
+            ]} />
+          )}
+        </Popover>
+      </div>
+      <div className="egg-block-body" onDragOver={(e) => { if (e.dataTransfer.types.includes("text/egg-block")) { e.preventDefault(); e.currentTarget.dataset.drop = "1"; } }}
+        onDragLeave={(e) => { delete e.currentTarget.dataset.drop; }}
+        onDrop={(e) => { delete e.currentTarget.dataset.drop; const id = e.dataTransfer.getData("text/egg-block"); if (id) { e.preventDefault(); s.restructure(moveBefore(list(), id, c.id), "Move a block"); } }}>
+        {children}
+      </div>
+    </Addr>
+  );
+}

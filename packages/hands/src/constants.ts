@@ -1,0 +1,48 @@
+// Starting constants from plan/08-pointing-and-gestures.md. Tune by feel.
+
+export const HANDS = {
+  /** Detect at most this often. */
+  detectIntervalMs: 28,
+  camera: { width: 1280, height: 720 },
+
+  landmarkFilter: { minCutoff: 2, beta: 8, dCutoff: 4 },
+  pointerFilter: { minCutoff: 1, beta: 0.006, dCutoff: 1.5 },
+  deadZonePx: 4,
+  /** A move larger than this share of the view width re-anchors the pointer. */
+  jumpFraction: 0.25,
+  reachGain: 1.18,
+
+  holdOnMs: 140,
+  holdOffMs: 120,
+  lostGraceMs: 200,
+  /** The pointer stays put this long after the index relaxes, so speech can follow. */
+  pointerLingerMs: 800,
+
+  straightOn: 0.9,
+  straightOff: 0.82,
+  /** A finger counts as curled below `curlOn`, until it passes `curlOff`. */
+  curlOn: 0.62,
+  curlOff: 0.72,
+  /** Minimum score for the model's own gesture label to break a tie. */
+  hintScore: 0.6,
+
+  handednessFlipFrames: 15,
+  handednessMinScore: 0.8,
+  /** Largest wrist move, in image widths, that still counts as the same hand. */
+  matchDistance: 0.3,
+
+  snapRadiusPx: 56,
+  snapHysteresisPx: 24,
+  stabilityMs: 250,
+  dwellMs: 600,
+  dwellRadiusPx: 32,
+
+  panMinPx: 1,
+  zoomMinGapPx: 24,
+  zoomMinStep: 0.004,
+};
+
+export type HandsConstants = typeof HANDS;
+
+export const DEFAULT_PROFILE = { mirror: true, swapHands: false };
+export const DEFAULT_ASPECT = HANDS.camera.width / HANDS.camera.height;

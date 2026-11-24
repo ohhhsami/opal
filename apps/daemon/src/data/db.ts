@@ -1,0 +1,70 @@
+// SQLite through Node's built-in driver, behind a thin wrapper so the driver can be swapped.
+import * as sqlite from "node:sqlite";
+
+type Row = Record<string, unknown>;
+type Param = string | number | bigint | null | Uint8Array;
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, collection TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', body TEXT,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT NOT NULL, deleted_at TEXT);
+CREATE INDEX IF NOT EXISTS records_collection ON records(collection, deleted_at);
+CREATE TABLE IF NOT EXISTS links (from_id TEXT NOT NULL, field TEXT NOT NULL, to_id TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (from_id, field, to_id));
+CREATE INDEX IF NOT EXISTS links_to ON links(to_id);
+CREATE TABLE IF NOT EXISTS batches (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL, run TEXT, reason TEXT, summary TEXT, undone INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS journal (seq INTEGER PRIMARY KEY AUTOINCREMENT, batch INTEGER NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, run TEXT,
+  kind TEXT NOT NULL, target TEXT NOT NULL, before TEXT, after TEXT, definition_commit TEXT);
+CREATE INDEX IF NOT EXISTS journal_batch ON journal(batch);
+CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(ref UNINDEXED, kind UNINDEXED, collection UNINDEXED, title, text, tokenize = 'unicode61 remove_diacritics 2');
+CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, name TEXT NOT NULL, mime TEXT, size INTEGER, at TEXT NOT NULL, source TEXT);
+CREATE TABLE IF NOT EXISTS usage (key TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, last_at TEXT);
+CREATE TABLE IF NOT EXISTS growth (subject TEXT PRIMARY KEY, record TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS proposals (id TEXT PRIMARY KEY, at TEXT NOT NULL, status TEXT NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, hatchling TEXT NOT NULL, request TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL,
+  ended_at TEXT, commit_id TEXT, tokens INTEGER NOT NULL DEFAULT 0, note TEXT, session TEXT);
+CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS timeline (id TEXT PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, actor TEXT NOT NULL, summary TEXT NOT NULL, reason TEXT,
+  run TEXT, batch INTEGER, commit_id TEXT, undone INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS stage (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS signals (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, subject TEXT, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS migrations_applied (id TEXT PRIMARY KEY, at TEXT NOT NULL, batch INTEGER);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+`;
+
+export class Db {
+  private db: sqlite.DatabaseSync;
+  private depth = 0;
+  readonly path: string;
+
+  constructor(path: string) {
+    const Ctor = (sqlite as unknown as { Database?: typeof sqlite.DatabaseSync }).Database ?? sqlite.DatabaseSync;
+    this.path = path;
+    this.db = new Ctor(path);
+    this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;");
+    this.db.exec(SCHEMA);
+  }
+
+  all<T = Row>(sql: string, ...params: Param[]): T[] { return this.db.prepare(sql).all(...params) as T[]; }
+  get<T = Row>(sql: string, ...params: Param[]): T | undefined { return this.db.prepare(sql).get(...params) as T | undefined; }
+  run(sql: string, ...params: Param[]): { changes: number; lastInsertRowid: number } {
+    const r = this.db.prepare(sql).run(...params);
+    return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
+  }
+  exec(sql: string): void { this.db.exec(sql); }
+
+  /** Atomic: it all applies or none of it does. Nested calls join the outer transaction. */
+  transaction<T>(fn: () => T): T {
+    if (this.depth > 0) return fn();
+    this.db.exec("BEGIN IMMEDIATE");
+    this.depth++;
+    try { const out = fn(); this.db.exec("COMMIT"); return out; }
+    catch (e) { this.db.exec("ROLLBACK"); throw e; }
+    finally { this.depth--; }
+  }
+
+  meta(key: string): string | undefined { return this.get<{ value: string }>("SELECT value FROM meta WHERE key = ?", key)?.value; }
+  setMeta(key: string, value: string): void { this.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value); }
+
+  /** A copy of the database file, taken before a migration rewrites values. */
+  async snapshot(to: string): Promise<void> { await sqlite.backup(this.db, to); }
+  close(): void { this.db.close(); }
+}

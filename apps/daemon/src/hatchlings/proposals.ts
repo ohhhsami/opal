@@ -1,0 +1,80 @@
+// Changes waiting for the user. Risky results become proposals; a run never needs blanket permission.
+import { newId, type Proposal } from "@egg/schema";
+import { applyOps } from "../data/ops.ts";
+import { applyPendingMigrations, applyStructure } from "../definition/structure.ts";
+import type { Services } from "../services.ts";
+import { signal } from "../stage.ts";
+
+export class Proposals {
+  private s: Services;
+  constructor(services: Services) { this.s = services; }
+
+  create(p: Omit<Proposal, "id" | "at" | "status">): Proposal {
+    const proposal: Proposal = { ...p, id: newId("pr"), at: new Date().toISOString(), status: "waiting" };
+    this.s.egg.db.run("INSERT INTO proposals (id, at, status, json) VALUES (?, ?, 'waiting', ?)", proposal.id, proposal.at, JSON.stringify(proposal));
+    this.s.egg.stream.emit({ type: "proposal", proposal });
+    return proposal;
+  }
+
+  list(status?: Proposal["status"]): Proposal[] {
+    const rows = status ? this.s.egg.db.all<{ json: string; status: string }>("SELECT json, status FROM proposals WHERE status = ? ORDER BY at DESC", status)
+      : this.s.egg.db.all<{ json: string; status: string }>("SELECT json, status FROM proposals ORDER BY at DESC LIMIT 100");
+    return rows.map((r) => ({ ...JSON.parse(r.json), status: r.status }));
+  }
+
+  get(id: string): Proposal | undefined {
+    const row = this.s.egg.db.get<{ json: string; status: string }>("SELECT json, status FROM proposals WHERE id = ?", id);
+    return row && { ...JSON.parse(row.json), status: row.status };
+  }
+
+  private settle(p: Proposal, status: Proposal["status"]): Proposal {
+    this.s.egg.db.run("UPDATE proposals SET status = ? WHERE id = ?", status, p.id);
+    const next = { ...p, status };
+    this.s.egg.stream.emit({ type: "proposal", proposal: next });
+    return next;
+  }
+
+  async decide(id: string, accept: boolean, comment?: string): Promise<Proposal> {
+    const p = this.get(id);
+    if (!p) throw new Error("No such proposal");
+    if (p.status !== "waiting") return p;
+    const egg = this.s.egg;
+    const hatchling = egg.definition.hatchlings[p.hatchling];
+    if (!accept) {
+      signal(egg, "proposal-declined", p.hatchling, { title: p.title, comment: comment ?? null });
+      if (p.kind === "definition" || p.kind === "conflict") await egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);
+      this.s.onDecision?.(p, false, comment);
+      return this.settle(p, "declined");
+    }
+    try {
+      switch (p.kind) {
+        case "definition":
+        case "conflict": {
+          if (!hatchling) throw new Error("Its hatchling is gone");
+          const result = await egg.gate.acceptHeld(p, hatchling);
+          if (result.status === "rejected") return this.settle(p, "stale");
+          if (result.status === "conflict") return this.settle(p, "stale");
+          await applyPendingMigrations(egg);
+          break;
+        }
+        case "data-ops":
+          applyOps(egg.data, { actor: p.hatchling, run: p.run ?? undefined, reason: p.why, ops: (p.payload as { ops: unknown[] }).ops }, { scope: hatchling?.scope });
+          break;
+        case "structure":
+          await applyStructure(egg, (p.payload as { action: unknown }).action, p.hatchling);
+          break;
+        case "stork":
+          await this.s.stork.arrive((p.payload as { hatchling: unknown }).hatchling);
+          break;
+        case "scope":
+        case "question":
+          break;
+      }
+    } catch (e) {
+      egg.stream.emit({ type: "notice", text: (e as Error).message.slice(0, 120) });
+      return this.settle(p, "stale");
+    }
+    this.s.onDecision?.(p, true, comment);
+    return this.settle(p, "accepted");
+  }
+}

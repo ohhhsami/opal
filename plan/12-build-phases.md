@@ -1,0 +1,141 @@
+# 12 Build phases
+
+What this file decides: the order to build in, and what "done" means for each phase. Each phase ends with something the owner can use. Do not start a phase by reading the whole plan: read [00-brief.md](00-brief.md), [01-architecture.md](01-architecture.md), and the files listed for that phase.
+
+## Phase 0: Spikes
+
+Three short experiments that settle the riskiest questions before anything depends on them. The code is throwaway. The result of each is written back into the plan file that owns the question.
+
+| Spike | Proves | Read |
+|---|---|---|
+| Shell | With HTML-in-Canvas on the WebGPU renderer: an editable panel in the 3D room is sharp at rest, takes clicks and typed input correctly after it has moved, casts a real shadow, and travels in and out smoothly with particles at 60 frames per second. Then the same on the CSS 3D fallback, and the flat fallback | [15](15-spatial-shell.md), [16](16-technology-choices.md) |
+| Voice and canvas | A GPT-Live session created through the daemon, and three tools that run in the page. Say "put three notes about my week" and they appear while it talks. Measure the latency targets in file 07, confirm the facts marked unconfirmed in file 14, and settle the delegation mode | [07](07-stage-voice-canvas.md), [14](14-research-notes.md) |
+| Gate | Claude, driven through the Agent SDK inside the sandbox, edits a definition file in a worktree. The daemon validates, commits with trailers and merges. A bad edit is rejected with errors, and a git command or a write outside the worktree is denied | [11](11-git-and-history.md), [05](05-agent-runtime.md) |
+
+## Phase 1: The spine
+
+Read: [02](02-data-model.md), [03](03-pages-and-views.md), [04](04-ui-library.md), [05](05-agent-runtime.md), [11](11-git-and-history.md), [15](15-spatial-shell.md).
+
+Build:
+- The daemon, the egg folder, setup.
+- Data: records, ops, journal, undo, search.
+- Definition: loader, checker, the gate, commits, the timeline, revert.
+- About 30 blocks: the text blocks, the common fields, table, cards, board, calendar, list, stat-row, record-page, quick-add, form, filter-bar, page, section, columns, the navigation blocks, activity-line, ask, proposal-card.
+- Editing in place and the insert menu.
+- The field menu: rename, change type, split, merge, with preview and one-step undo.
+- The fit check: every page fits its panel, and overflow becomes tabs or steps.
+- Navigation tree, breadcrumbs, search palette.
+- Shell version one: the room, the egg, travel in and out.
+- The first hatchling over typed chat, on Claude through the Agent SDK.
+
+Done when, starting from an empty egg:
+1. Typing "help me track my freelance projects and invoices" produces collections, a home page and a way to add records.
+2. The owner renames a label by clicking it.
+3. One view switches from table to board to calendar and the data does not change.
+4. A hatchling's change is undone from the timeline in one step.
+5. A deliberately invalid page from the hatchling is rejected with errors, and the hatchling fixes it.
+6. The owner splits a name field into two and merges them back, seeing a preview each time, and undo restores the original.
+7. No page the hatchling built scrolls, and none contains explanatory text.
+8. Adding a record takes one typed line.
+
+## Phase 2: The stage
+
+Read: [07](07-stage-voice-canvas.md), [08](08-pointing-and-gestures.md) (the focus signal only).
+
+Build:
+- The voice session, bubbles, the canvas and its cards.
+- Placement without coordinates. Context push.
+- Handing work to the thinker, with the activity line.
+- The answer, plan and interview arrangements.
+- Promoting a card into the app.
+- The focus signal from mouse and keyboard, with `fill_field` and `select_option`.
+
+Done when:
+1. In a spoken conversation the hatchling places at least three cards while speaking in short bubbles.
+2. A plan is approved by voice or click and the app grows.
+3. Hovering a field and saying a value fills it. Hovering anything and asking "what is this?" gets a one-sentence answer.
+4. A chart card is promoted onto the home page.
+
+## Phase 3: Hatchlings and growth
+
+Read: [06](06-hatchlings-and-stork.md), [10](10-maturity-and-growth.md), the judges section of [05](05-agent-runtime.md).
+
+Build:
+- The stork and the arrival card.
+- The local scheduler.
+- The tidier, the analyst and the reviewer.
+- Proposals and approvals.
+- Judges.
+- Growth records, markers, the growth view and comments.
+- House rules.
+
+Done when:
+1. A plan brings a tidier through the stork, after approval.
+2. The tidier proposes merging duplicates as a preview the owner accepts.
+3. Every module and hatchling shows a marker.
+4. The owner declines a growth path with a comment, and the next review reflects it.
+
+## Phase 4: Cloud halves
+
+Read: [09](09-cloud-halves.md), [14](14-research-notes.md).
+
+Build:
+- The worker, one Durable Object per hatchling, the digest, the inbox.
+- The virtual computer: base image, terminal, files, installs, snapshots and workspace backup.
+- Chromium inside the computer with lasting sign-ins, and the screen stream with take-over.
+- The Library view, the activity log, approvals, the vault.
+- The researcher and the grounder.
+- Budgets.
+
+Build it in that order. A hatchling with a terminal and files is useful before the screen stream exists.
+
+Done when:
+1. With the app closed overnight, a researcher runs on its own computer.
+2. A tool the hatchling installed yesterday is still there today.
+3. The owner watches the hatchling's screen, takes over to sign in to a site, and the sign-in is still there on the next run.
+4. On the next launch its findings, files and proposals appear, with sources.
+5. A proposal made against an old definition is handled as stale.
+6. A run that hits its budget stops and says so.
+
+## Phase 5: Hands
+
+Read: [08](08-pointing-and-gestures.md).
+
+Done when:
+1. From a normal sitting distance, pointing at a field shows the right target chip nine times out of ten.
+2. Saying a value fills the pointed field.
+3. A fist pans the canvas and two fists zoom it.
+4. Gesture tests pass with the fake-hand driver.
+
+## Phase 6: Breadth
+
+- The remaining blocks: sheet, deck, folder pages, timeline, gallery, chart.
+- The remaining structure changes: options into their own collection, merging collections.
+- More agents, through the Agent Client Protocol.
+- The 3D icon set, particle tuning, the arrival and growth moments.
+- The Electron wrapper.
+- Teaching a hatchling a task by recording it.
+- Building a growth path on a branch and previewing it.
+
+Items here can be pulled earlier if the owner wants them sooner. None of them changes the design of earlier phases.
+
+## In every phase
+
+- The checker, the gate and the ops endpoint have tests before anything depends on them.
+- The flat fallback of the shell keeps working.
+- When a decision changes, the plan file that owns it is updated in the same change.
+
+## State of the build
+
+As of 2026-11-24. "Verified" means run for real, not only tested with stand-ins.
+
+| Phase | Built | Verified | Not verified |
+|---|---|---|---|
+| 0 Spikes | Shell and gate, as part of the real code | HTML-in-Canvas in Chrome 158. The gate, with a scripted agent and with Claude | Voice latency targets: no OpenAI key was available |
+| 1 Spine | All of it. 81 blocks | Criteria 1 to 8. Criterion 1 with real Claude: an empty egg became three collections, five views and four pages in 95 seconds | Meaning search is not built: search is keyword only |
+| 2 Stage | Bubbles, canvas, placement, arrangements, page tools, promotion, focus signal, the GPT-Live engine | Typed turns end to end with Claude: plan cards, a choice card, the build. Engine and tools against a fake connection | Everything spoken: no session has run against GPT-Live |
+| 2 The hatchling's cursor | Metaball cursor, 19 shapes, targets from run events | Every shape looked at in Chrome 158, light and dark. A real Claude run: the cursor left the talk line for the Projects view while it edited that collection, then came home | Several hatchlings at once. Record and stage targets by eye. Frame rate was not measured |
+| 3 Hatchlings and growth | Stork, arrival card, scheduler, proposals, judges, growth review and view, house rules in the brief | Stork, proposals, growth and declined paths, with a scripted agent | Tidier, analyst and judges against real models. House-rule flags at the gate are not built |
+| 4 Cloud halves | The worker, the per-hatchling object, inbox, budget, approvals, vault, the machine, the local half, the screen proxy and viewer | 62 worker tests, the local half against a fake worker, the screen proxy against a fake VNC server | Nothing has been deployed. The container image has never been built. None of the six criteria is proven end to end |
+| 5 Hands | The whole pipeline, the overlay, the fake-hand driver, wiring to the focus signal and the canvas | Criterion 4: gesture tests with the fake-hand driver. MediaPipe loads and runs from local files | A real hand in front of a real camera: criteria 1 to 3 |
+| 6 Breadth | Sheet, deck, folder pages, timeline, gallery, chart. Options into a collection, merging collections. The ACP driver. The Electron wrapper | Blocks in a browser. The ACP driver against a fake agent | The ACP driver against Gemini CLI, opencode and Codex. The Electron wrapper has not been started. The 3D icon set is procedural stand-ins. Teaching a task by recording, and growth paths on a branch, are not built |

@@ -1,0 +1,34 @@
+import type { Level } from "../types.ts";
+
+export const FOV = 35;
+export const TAN_HALF_FOV = Math.tan((FOV * Math.PI) / 360);
+
+/** Distance from the camera of each camera-facing plane. Each is 1 texture px per screen px. */
+export const D_FOCUS = 5;
+export const D_PEEK = 4.2;
+export const D_STAGE = 6.2;
+
+export const SIDE_ANGLE = (26 * Math.PI) / 180;
+export const SIDE_GAP = 0.28;
+
+export const ROOM_PITCH = (10 * Math.PI) / 180;
+export const INNER_PITCH = (6 * Math.PI) / 180;
+
+/** Motion grammar, in ms. See plan/15-spatial-shell.md. */
+export const DUR = {
+  enterModule: 600,
+  enterPage: 480,
+  back: 420,
+  sibling: 350,
+  jump: 230,
+  peek: 200,
+  slot: 300,
+  fade: 200,
+} as const;
+
+export const MOMENT_MS = { arrival: 1400, growth: 1100, "first-launch": 1800 } as const;
+
+export const PANEL_RADIUS = 28;
+export const PANEL_MARGIN = 48;
+
+export const DEPTH: Record<Level, number> = { room: 0, module: 1, page: 2, record: 3 };

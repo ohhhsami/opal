@@ -1,0 +1,248 @@
+// A run: wake the machine, start the agent inside it, watch it from short ticks, save, sleep.
+// The agent process is detached and the ticks are stored schedules, so a run survives the object leaving memory.
+import { newId } from "@egg/schema";
+import { systemFinding, type Core } from "../core.ts";
+import { errorText } from "../http.ts";
+import { BIN, EGG_DIR } from "../machine/env.ts";
+import { listLibrary } from "../machine/library.ts";
+import { expireApprovals, expireForRun } from "../store/approvals.ts";
+import { digestInfo, readDigest } from "../store/digest.ts";
+import { rejections } from "../store/inbox.ts";
+import {
+  activeRun, addTokens, budgetStopText, canStart, dayOf, endRun, getRun, markBudgetHit, markFinishing, setRun, startRun, tokensLeft,
+  type Run, type Trigger,
+} from "../store/runs.ts";
+import { getMeta, setMeta } from "../store/sql.ts";
+import { brief, rules } from "./brief.ts";
+import { parseStream, wholeLines, type Result } from "./stream-json.ts";
+import { safeKey } from "../routes.ts";
+
+const TICK_SECONDS = 10;
+const HOUSEKEEP_SECONDS = 300;
+const RUN_LIMIT_MS = 60 * 60_000;
+const READ_BYTES = 256 * 1024;
+const runDir = (id: string): string => `${EGG_DIR}/runs/${id}`;
+
+export type Begun = { run: string } | { run: null; reason: "over-budget" };
+
+export class RunLoop {
+  readonly #core: Core;
+  #launching: string | null = null;
+  #wrapping: string | null = null;
+
+  constructor(core: Core) {
+    this.#core = core;
+  }
+
+  /** Starts a run now. One at a time: asking again while one is going returns that run. */
+  async begin(trigger: Trigger, task: string | null): Promise<Begun> {
+    const { sql } = this.#core;
+    const { hatchling } = this.#core.identity();
+    const now = new Date();
+    const check = canStart(sql, hatchling.budget, now);
+    if (!check.ok) {
+      if (check.reason === "busy") return { run: activeRun(sql)!.id };
+      markBudgetHit(sql, now);
+      this.#core.log("note", check.text);
+      // One finding a day, however many runs are refused.
+      this.#core.append(systemFinding(newId("run"), `k_budget_${dayOf(now)}`, "Budget reached", check.text, "A run was due but today's budget is spent"));
+      return { run: null, reason: "over-budget" };
+    }
+    const id = newId("run");
+    startRun(sql, { id, trigger, task: task?.slice(0, 2000) ?? null, base_commit: digestInfo(sql)?.commit ?? null }, now);
+    this.#core.log("note", `Run started (${trigger})`, id);
+    await this.#core.after(TICK_SECONDS, "tickRun");
+    await this.#core.after(HOUSEKEEP_SECONDS, "housekeep");
+    this.#launch(id);
+    return { run: id };
+  }
+
+  /** Called every few seconds while a run is going. Short by design: a schedule callback must not block the object. */
+  async tick(): Promise<void> {
+    const run = activeRun(this.#core.sql);
+    if (!run) return;
+    try {
+      await this.#step(run);
+    } catch (cause) {
+      this.#core.log("error", `Run check failed: ${errorText(cause)}`, run.id);
+    }
+    if (activeRun(this.#core.sql)) await this.#core.after(TICK_SECONDS, "tickRun");
+  }
+
+  async stop(reason: string): Promise<boolean> {
+    const run = activeRun(this.#core.sql);
+    if (!run || run.status === "finishing") return false;
+    await this.#kill(run, `stopped: ${reason}`);
+    return true;
+  }
+
+  /** May the run make another model call? */
+  gate(): { ok: true } | { ok: false; text: string } {
+    const { sql } = this.#core;
+    const run = activeRun(sql);
+    if (!run || run.status !== "running") return { ok: false, text: "No run is going. Model calls are only made inside a run." };
+    const { budget } = this.#core.identity().hatchling;
+    return tokensLeft(sql, run.id, budget) > 0 ? { ok: true } : { ok: false, text: budgetStopText(budget, run.tokens) };
+  }
+
+  /** Counts tokens against the run. Reaching the budget stops the run and says so. */
+  async spend(tokens: number): Promise<void> {
+    const { sql } = this.#core;
+    const run = activeRun(sql);
+    if (!run) return;
+    const { budget } = this.#core.identity().hatchling;
+    const spent = addTokens(sql, run.id, tokens, budget);
+    if (!spent.over || run.status !== "running") return;
+    markBudgetHit(sql, new Date());
+    await this.#kill(run, `stopped: ${budgetStopText(budget, spent.tokens)}`);
+  }
+
+  #launch(id: string): void {
+    if (this.#launching === id) return;
+    this.#launching = id;
+    this.#core.background(async () => {
+      try {
+        await this.#start(id);
+      } catch (cause) {
+        this.#end(id, `error: ${errorText(cause)}`);
+      } finally {
+        this.#launching = null;
+      }
+    });
+  }
+
+  async #start(id: string): Promise<void> {
+    const { sql, machine } = this.#core;
+    const { hatchling, model } = this.#core.identity();
+    const run = getRun(sql, id);
+    if (run?.status !== "starting") return;
+    setRun(sql, id, { attempts: run.attempts + 1 });
+    await machine.wake();
+    const browser = hatchling.scope.internet !== false;
+    await this.#brief(run, browser);
+    // The run may have been stopped while the machine was waking.
+    if (getRun(sql, id)?.status !== "starting") return;
+    // open: browser and web search. listed: browser, on the allowed hosts only. offline: neither.
+    const reach = hatchling.scope.internet === true ? "open" : browser ? "listed" : "offline";
+    const code = await machine.detach([`${BIN}/egg-run`, id, model, reach]);
+    if (code !== 0) throw new Error(`The agent did not start (exit ${code})`);
+    setRun(sql, id, { status: "running" });
+  }
+
+  /** Puts what the run may know into the machine: the digest, the rules and the task. */
+  async #brief(run: Run, browser: boolean): Promise<void> {
+    const { sql, machine, env } = this.#core;
+    const { hatchling } = this.#core.identity();
+    const digest = readDigest(sql);
+    const files: Record<string, string> = {};
+    if (digest) {
+      for (const [path, content] of Object.entries(digest.definition)) if (safeKey(path)) files[`definition/${path}`] = content;
+      files["extract.json"] = JSON.stringify(digest.extract, null, 1);
+      files["notes.md"] = digest.notes;
+      files["hatchling.json"] = JSON.stringify(hatchling, null, 2);
+    }
+    const dir = runDir(run.id);
+    await machine.run(["mkdir", "-p", dir]);
+    await machine.files.writeFile(`${EGG_DIR}/digest.json`, JSON.stringify(files));
+    await machine.run([`${BIN}/egg-unpack`, `${EGG_DIR}/digest.json`, `${EGG_DIR}/digest`]);
+    const vault = browser ? await env.HUB.getByName("egg").listSecrets() : [];
+    await machine.files.writeFile(`${dir}/rules.md`, rules(hatchling));
+    await machine.files.writeFile(`${dir}/brief.md`, brief({
+      hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
+      memory: getMeta<string>(sql, "memory") ?? "", vault,
+    }));
+  }
+
+  async #step(run: Run): Promise<void> {
+    const { sql, machine } = this.#core;
+    const now = new Date();
+    if (run.status === "starting") {
+      // Still starting in this object's memory: wait. Otherwise the object was restarted mid-start: try once more.
+      if (this.#launching === run.id) return;
+      if (run.attempts >= 2) return this.#end(run.id, "error: the machine did not start");
+      return this.#launch(run.id);
+    }
+    if (run.status === "finishing") return this.#wrap(run.id);
+    if (!machine.running) return this.#end(run.id, "error: the machine stopped during the run");
+    await machine.keepAwake();
+    machine.touch();
+    for (const card of expireApprovals(sql, now)) {
+      this.#core.log("approval", `Expired unanswered: ${card.action}`, card.run);
+      if (card.run === run.id) return this.#kill(run, `stopped: nobody answered the approval "${card.action}"`);
+    }
+    const result = await this.#readLog(run);
+    const exit = (await machine.sh(`cat ${runDir(run.id)}/exit 2>/dev/null`)).out.trim();
+    if (exit !== "") {
+      const last = (await this.#readLog(getRun(sql, run.id)!)) ?? result ?? getMeta<Result & { run: string }>(sql, "run.result");
+      const said = last?.text.slice(0, 300) ?? "";
+      return this.#end(run.id, exit === "0" && last?.ok !== false ? `done: ${said || "finished"}` : `failed: ${said || `the agent exited with code ${exit}`}`);
+    }
+    if (now.getTime() - Date.parse(run.at) > RUN_LIMIT_MS) return this.#kill(run, "stopped: the run passed its one hour limit");
+  }
+
+  /** Reads what the agent wrote since the last tick into the activity log. */
+  async #readLog(run: Run): Promise<Result | null> {
+    const { sql, machine } = this.#core;
+    const bytes = await machine.bytes(["bash", "-c", `tail -c +${run.log_offset + 1} ${runDir(run.id)}/stream.jsonl 2>/dev/null | head -c ${READ_BYTES}`]);
+    if (bytes.length === 0) return null;
+    const lines = wholeLines(bytes);
+    // A single line longer than one read is skipped rather than waited for forever.
+    const used = lines.used || (bytes.length >= READ_BYTES ? bytes.length : 0);
+    if (!used) return null;
+    const parsed = parseStream(lines.text);
+    for (const entry of parsed.entries) this.#core.log(entry.kind, entry.text, run.id);
+    setRun(sql, run.id, { log_offset: run.log_offset + used });
+    if (parsed.result) setMeta(sql, "run.result", { ...parsed.result, run: run.id });
+    return parsed.result;
+  }
+
+  async #kill(run: Run, outcome: string): Promise<void> {
+    const { machine } = this.#core;
+    if (machine.running && run.status === "running") {
+      const pid = `$(cat ${runDir(run.id)}/pid 2>/dev/null)`;
+      await machine.sh(`kill -TERM -- -${pid} 2>/dev/null; sleep 2; kill -KILL -- -${pid} 2>/dev/null; true`).catch(() => undefined);
+    }
+    this.#end(run.id, outcome);
+  }
+
+  #end(id: string, outcome: string): void {
+    markFinishing(this.#core.sql, id, outcome);
+    this.#wrap(id);
+  }
+
+  #wrap(id: string): void {
+    if (this.#wrapping === id) return;
+    this.#wrapping = id;
+    this.#core.background(async () => {
+      try {
+        await this.#wrapUp(id);
+      } finally {
+        this.#wrapping = null;
+      }
+    });
+  }
+
+  /** After the work: report a run that did not finish, save the machine, and let it sleep. */
+  async #wrapUp(id: string): Promise<void> {
+    const { sql, machine } = this.#core;
+    const run = getRun(sql, id);
+    if (run?.status !== "finishing") return;
+    const outcome = run.outcome ?? "done";
+    expireForRun(sql, id);
+    if (!outcome.startsWith("done")) {
+      this.#core.append(systemFinding(id, `k_end_${id}`, outcome.startsWith("stopped") ? "Run stopped" : "Run failed", outcome.slice(0, 1200), "The run did not finish"));
+    }
+    try {
+      if (machine.running) {
+        await listLibrary(machine, sql);
+        // A scheduled run nobody is watching sleeps at once. Otherwise the machine idles and housekeeping puts it to sleep.
+        if (run.trigger !== "schedule" || this.#core.watched()) await machine.save();
+        else if (await machine.sleep()) this.#core.log("note", "Machine saved and asleep", id);
+      }
+    } catch (cause) {
+      this.#core.log("error", `Saving the machine failed: ${errorText(cause)}`, id);
+    }
+    endRun(sql, id, new Date());
+    this.#core.log(outcome.startsWith("done") ? "note" : "error", `Run ended. ${outcome} (${getRun(sql, id)?.tokens ?? 0} tokens)`, id);
+  }
+}

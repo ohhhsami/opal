@@ -1,0 +1,4 @@
+#!/bin/bash
+# The agent's browser tools. They attach to the Chromium on the desktop, so the owner can watch and take over.
+/opt/egg/bin/egg-browser
+exec playwright-mcp --cdp-endpoint http://127.0.0.1:9222

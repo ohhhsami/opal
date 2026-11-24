@@ -1,0 +1,134 @@
+// What travels on the egg's numbered event stream, and the shapes the app and daemon share around runs.
+import { z } from "zod";
+import { QuerySpec, type EggRecord } from "./query.ts";
+import { View } from "./page.ts";
+
+/** One event vocabulary for every agent interface. */
+export type RunEvent =
+  | { type: "text_delta"; text: string }
+  | { type: "thinking_delta"; text: string }
+  | { type: "tool_use"; id: string; name: string; input: unknown; label: string }
+  | { type: "tool_result"; id: string; ok: boolean; summary?: string }
+  | { type: "usage"; tokens: number; costUsd?: number }
+  | { type: "status"; status: RunStatus; note?: string }
+  | { type: "error"; message: string };
+
+export type RunStatus = "queued" | "running" | "checking" | "waiting" | "done" | "failed" | "stopped" | "over-budget";
+
+export type Run = {
+  id: string;
+  hatchling: string;
+  request: string;
+  status: RunStatus;
+  startedAt: string;
+  endedAt?: string | null;
+  commit?: string | null;
+  tokens: number;
+  note?: string | null;
+  session?: string | null;
+};
+
+export const CARD_KINDS = ["note", "table", "chart", "diagram", "image", "view", "embed", "choice"] as const;
+export type CardKind = (typeof CARD_KINDS)[number];
+
+export const CardContent = z.strictObject({
+  title: z.string().max(60).optional(),
+  /** note */
+  text: z.string().max(1200).optional(),
+  /** table and chart: by reference, or small inline rows for things that are not in the egg */
+  query: QuerySpec.optional(),
+  fields: z.array(z.string()).optional(),
+  columns: z.array(z.string().max(40)).max(8).optional(),
+  rows: z.array(z.array(z.union([z.string(), z.number(), z.null()]))).max(40).optional(),
+  chart: z.enum(["bar", "line", "pie"]).optional(),
+  /** diagram */
+  mermaid: z.string().max(4000).optional(),
+  /** image */
+  url: z.string().optional(),
+  /** view: a saved view id, or a whole view spec */
+  view: z.union([z.string(), View]).optional(),
+  /** embed */
+  html: z.string().max(20000).optional(),
+  /** choice */
+  question: z.string().max(160).optional(),
+  options: z.array(z.string().max(60)).min(2).max(5).optional(),
+  askId: z.string().optional(),
+  sources: z.array(z.string()).optional(),
+});
+export type CardContent = z.infer<typeof CardContent>;
+
+export const Card = z.strictObject({
+  id: z.string(),
+  kind: z.enum(CARD_KINDS),
+  content: CardContent,
+  nextTo: z.string().optional(),
+  side: z.enum(["right", "left", "below", "above"]).optional(),
+  by: z.string().optional(),
+});
+export type Card = z.infer<typeof Card>;
+
+export const ARRANGEMENTS = ["answer", "plan", "impact", "review", "compare", "timeline", "interview"] as const;
+export type Arrangement = (typeof ARRANGEMENTS)[number];
+
+export type ProposalKind = "data-ops" | "definition" | "structure" | "stork" | "scope" | "question" | "conflict";
+export type Proposal = {
+  id: string;
+  at: string;
+  hatchling: string;
+  run?: string | null;
+  kind: ProposalKind;
+  title: string;
+  why: string;
+  payload: unknown;
+  /** A before and after the user can read: sample rows for data, changed files for a definition change. */
+  preview?: unknown;
+  status: "waiting" | "accepted" | "declined" | "stale" | "expired";
+  sources?: string[];
+  flags?: string[];
+};
+
+export type TimelineEntry = {
+  id: string;
+  at: string;
+  kind: "data" | "definition" | "structure";
+  actor: string;
+  summary: string;
+  reason?: string | null;
+  run?: string | null;
+  batch?: number | null;
+  commit?: string | null;
+  undone?: boolean;
+};
+
+export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; text: string; at: string; run?: string };
+
+/** One numbered stream per egg. The app resumes from the last number it saw. */
+export type StreamEvent = { seq: number; at: string } & (
+  | { type: "data"; batch: number; actor: string; upserts: EggRecord[]; removed: string[] }
+  | { type: "definition"; commit: string | null; reason: string }
+  | { type: "run"; run: string; hatchling: string; event: RunEvent }
+  | { type: "bubble"; bubble: Bubble }
+  | { type: "card"; card: Card; arrangement?: Arrangement }
+  | { type: "card.remove"; id: string }
+  | { type: "activity"; run: string; hatchling: string; line: string | null }
+  | { type: "proposal"; proposal: Proposal }
+  | { type: "growth"; subject: string }
+  | { type: "arrival"; hatchling: string }
+  | { type: "open"; target: string }
+  | { type: "notice"; text: string }
+);
+export type StreamEventBody = StreamEvent extends infer E ? (E extends { seq: number } ? Omit<E, "seq" | "at"> : never) : never;
+
+/** The one focus signal: what the user is indicating right now, whatever the source. */
+export type Focus = { ref: string; kind: string; label: string; source: "mouse" | "keyboard" | "hand"; at: number };
+
+/** Typed-judgment contract. A judge flags or routes; it never blocks. */
+export type JudgeQuestion =
+  | { type: "yesno"; name: string; instructions: string }
+  | { type: "choice"; name: string; instructions: string; choices: { value: string; description: string }[] }
+  | { type: "score"; name: string; instructions: string; levels: { label: string; description: string }[] };
+export type JudgeAnswer =
+  | { type: "yesno"; name: string; probability: number }
+  | { type: "choice"; name: string; choice: string; confidence: number }
+  | { type: "score"; name: string; score: number; confidence: number };
+export const judgeBand = (confidence: number): "act" | "confirm" | "escalate" => (confidence >= 0.8 ? "act" : confidence >= 0.55 ? "confirm" : "escalate");

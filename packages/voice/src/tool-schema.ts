@@ -1,0 +1,69 @@
+// JSON Schema pieces for the drawer's tools, in the strict subset:
+// every property required, optional ones nullable, no extra properties, no length keywords.
+import { DATE_WINDOWS } from "@egg/schema";
+
+export type Json = Record<string, unknown>;
+
+export const str = (description: string): Json => ({ type: "string", description });
+export const optStr = (description: string): Json => ({ type: ["string", "null"], description });
+export const pick = (values: readonly string[], description: string): Json => ({ type: "string", enum: [...values], description });
+export const optPick = (values: readonly string[], description: string): Json => ({ type: ["string", "null"], enum: [...values, null], description });
+export const list = (items: Json, description: string): Json => ({ type: "array", items, description });
+export const optList = (items: Json, description: string): Json => ({ type: ["array", "null"], items, description });
+export const obj = (properties: Record<string, Json>, description?: string): Json => ({
+  type: "object",
+  ...(description ? { description } : {}),
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+export const opt = (schema: Json): Json => ({ anyOf: [schema, { type: "null" }] });
+
+export const DRAWER_CARD_KINDS = ["note", "table", "chart", "diagram", "image", "view", "embed"] as const;
+export type DrawerCardKind = (typeof DRAWER_CARD_KINDS)[number];
+export const SIDES = ["right", "left", "below", "above"] as const;
+export const QUERY_OPS = ["is", "isNot", "contains", "gt", "gte", "lt", "lte", "within", "empty"] as const;
+/** Layouts a card can build without extra settings. Others need a saved view. */
+export const CARD_LAYOUTS = ["table", "list", "cards", "gallery"] as const;
+
+const scalar: Json = { type: ["string", "number", "boolean", "null"], description: "The value to compare with." };
+
+/** A query, flattened: conditions are all required to hold. */
+export const QUERY = obj(
+  {
+    collection: str("Collection id, like c_orders."),
+    where: optList(
+      obj({
+        field: str("Field id, like f_status."),
+        op: pick(QUERY_OPS, `within takes one of: ${DATE_WINDOWS.join(", ")}. empty takes true or false.`),
+        value: scalar,
+      }),
+      "Conditions. All must hold.",
+    ),
+    sort: optList(obj({ field: str("Field id."), dir: pick(["asc", "desc"], "Direction.") }), "Sort order."),
+    group: optStr("Field id to group by."),
+    aggregate: opt(obj({ fn: pick(["count", "sum", "avg", "min", "max"], "Function."), field: optStr("Field id. Null for count.") }, "One number, or one per group.")),
+    search: optStr("Free text to match."),
+    limit: { type: ["integer", "null"], description: "Most rows to return." },
+  },
+  "What to read from the egg. The page fetches the rows.",
+);
+
+/** Card content, flattened. Set what the kind needs and leave the rest null. */
+export const CONTENT = obj(
+  {
+    title: optStr("A few words. At most 60 characters."),
+    text: optStr("note: the text. At most 1200 characters."),
+    query: opt(QUERY),
+    fields: optList({ type: "string" }, "table and view: field ids to show."),
+    columns: optList({ type: "string" }, "table and chart: column names, only for facts that are not in the egg. At most 8."),
+    rows: optList({ type: "array", items: { type: ["string", "number", "null"] } }, "Rows for those columns. At most 40."),
+    chart: optPick(["bar", "line", "pie"], "chart: the chart type."),
+    mermaid: optStr("diagram: Mermaid source."),
+    url: optStr("image: the image address."),
+    view: optStr("view: a saved view id, like v_open_orders. Null builds a view from query, fields and layout."),
+    layout: optPick(CARD_LAYOUTS, "view: the layout when built from a query."),
+    html: optStr("embed: self-contained HTML. Last resort."),
+  },
+  "The card's content.",
+);

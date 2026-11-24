@@ -1,0 +1,16 @@
+{
+  "name": "@egg/hands",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "scripts": {
+    "fetch-model": "node scripts/fetch-model.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": { "@mediapipe/tasks-vision": "1.2.3" }
+}

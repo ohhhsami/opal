@@ -1,0 +1,84 @@
+# 14 Research notes
+
+What this file is: outside facts the plan leans on, gathered by web research on 2026-11-24. They were not independently verified. Prices, limits and product status change: re-check a fact at its source before building on it. Items marked "unverified" came from thin or secondary sources.
+
+## Cloud capabilities
+
+**Cloudflare Sandbox.** Sources: https://developers.cloudflare.com/sandbox/concepts/lifetime/ , https://developers.cloudflare.com/containers/guides/snapshots/ , https://developers.cloudflare.com/containers/platform/limits/ , https://developers.cloudflare.com/containers/configuration/outbound-traffic/ , https://developers.cloudflare.com/browser-run/features/live-view/
+- Commands, background processes and a browser terminal: available, through the Container API on the object (`ctx.container.exec`).
+- Sandbox SDK 1.0 no longer owns the container. The object starts it. The SDK only adds file access, bucket mounts and directory backups, and needs its `sandbox-shim` helper in the image.
+- Per-object images, sizes and snapshots need the `durable_object` scheduling policy, which is beta.
+- Disk is cleared on stop. Snapshots (beta, 20 GB, 30-day life) and directory backups to R2 restore it.
+- Snapshots are taken by a call, not automatically. They hold the root file system only, are tied to the image they came from, and cannot be listed or deleted.
+- Machine sizes from 256 MB up to 4 processors with 12 GB and a 20 GB disk.
+- Internet access is off unless enabled, with allow lists and credential injection through the worker. HTTPS is intercepted with a certificate made at each start, which the image must trust. At most 128 intercepts a machine.
+- The ready-made desktop was removed from the Sandbox SDK. A desktop stream has to be built into the image.
+- The hosted browser offers a live, interactive view but no lasting sign-ins.
+- Not verified: snapshot pricing and restore time, and running a desktop and Chromium inside a Cloudflare container.
+- Testing: `@cloudflare/vitest-pool-workers` 0.23 needs vitest 4. Egg is on vitest 5, so the worker's logic is tested as plain modules.
+- More sources: https://developers.cloudflare.com/containers/api/durable-object-container/ , https://developers.cloudflare.com/containers/configuration/scheduling-policy/ , https://developers.cloudflare.com/sandbox/reference/ , https://developers.cloudflare.com/sandbox/tutorials/claude-code/
+
+## Cloud computers for hatchlings
+
+| Option | Persistence | Scheduling | Browser | Cost model |
+|---|---|---|---|---|
+| Cloudflare Durable Objects, Agents SDK, Sandbox SDK | Object storage is durable. Sandbox disk is not, back up the workspace to R2 | Built in, survives eviction | Separate product, Browser Run | $5 a month base. Sandbox billed per active CPU second, nothing while asleep |
+| Claude Managed Agents (beta) | Managed sandbox per session, event history kept server side | Built-in cron deployments | Not confirmed (unverified) | Tokens plus $0.08 per session hour |
+| OpenAI Agents API (beta) | Hosted sandbox, removed after an hour idle, outputs kept as artifacts | Recurring automations | Hosted browser | Per 20 minutes of active container |
+| E2B | Pause and resume | None | Bring your own | Per vCPU second |
+| Fly Sprites | 100 GB durable disk, fast checkpoints | None | Install your own | Per CPU hour, cheap cold storage |
+| Modal, Daytona, Vercel Sandbox | Snapshots | Varies | Bring your own | Per second |
+
+Sources: https://developers.cloudflare.com/containers/pricing/ , https://developers.cloudflare.com/agents/api-reference/schedule-tasks/ , https://platform.claude.com/docs/en/managed-agents/overview , https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted , https://e2b.dev/pricing , https://fly.io/sprites
+
+Browsers: Cloudflare Browser Run includes 10 hours a month then $0.09 per hour. Browserbase is $20 a month for 100 hours.
+
+No provider offers a durable inbox for a desktop that is often offline. Egg has to keep one. That is what [09-cloud-halves.md](09-cloud-halves.md) designs.
+
+## Sync engines
+
+Considered for the cloud to local hand-off and rejected in favour of a plain inbox.
+
+- Electric: acquired in Aug 2026, hosted service winding down.
+- InstantDB: reportedly acquired in Aug 2026, hosted service ending (unverified).
+- Triplit: team joined Supabase in 2025, reported stalled.
+- Zero and PowerSync: mature, but both assume a server database with a known schema.
+- LiveStore: closest in concept (an event log materialised into SQLite), still beta.
+
+Three hosted services ended or were absorbed within about a year. A simple log Egg owns carries less risk.
+
+## Voice
+
+**OpenAI GPT-Live.** Egg's voice engine. Read from OpenAI's docs on 2026-11-24. Nothing here has been run against the live API yet.
+- Models: `gpt-live-1.1` and `gpt-live-1`. Full duplex: it listens while speaking.
+- Built around delegation: the voice converses and a backend does the work. The mode is fixed when the session is created.
+  - Responses delegation: `session.delegation = { type: "responses", responses: { model, instructions, tools, tool_choice, parallel_tool_calls, max_output_tokens, service_tier, reasoning, text }, acknowledgement_delay_ms }`. Suggested backend model `gpt-6-luna`. Function tools use the Responses function schema and the app runs them. The voice model itself calls no tools.
+  - Backend events arrive as `{ type: "response.event", delegation_id, event }`. Read function calls from the nested `response.output_item.done`. The nested `response.completed` carries no output.
+  - Results go back with `response.item.create` (`function_call_output`, same `call_id`, string `output`), then `response.create`. Results alone do not resume the backend. The guide suggests `parallel_tool_calls: false` to begin with.
+  - Client delegation: `{ type: "client", acknowledgement_delay_ms }`. The app gets `session.delegation.created` (`delegation.id`, target `client`, no task text) and runs its own agent.
+- Browser connection: WebRTC. The browser posts its offer to your server, which calls `POST /v1/live/sessions` with the API key and `{ session, transport: { type: "webrtc", sdp } }`, and gets `201 { session: { id }, transport: { type: "webrtc", sdp } }`. No client token. The `oai-events` data channel must exist before the offer. The app waits for `session.started` and never sends `session.start`.
+- Fixed at creation: model, instructions, voice (`audio.output.voice`, default `marin`), delegation mode, `wake_policy`, `idle_timeout_s` (5 to 60), and `input` (up to 128 messages and 8,192 tokens, `{ type: "message", role: developer|user|assistant, content: [{ type: input_text|output_text, text }] }`). `session.update` changes only `session.delegation.responses.*`.
+- Transcripts: `session.input_transcript.delta` and `session.output_transcript.delta`, each `{ delta, start_ms, end_ms }`. There is no end-of-turn event.
+- Feeding results back: `session.commentary.append` (spoken, paraphrased), `session.thinking.append` (silent), `session.instructions.append` (behaviour or exact wording, can interrupt speech). Each `{ event_id, delegation_id: null | id, content }`, plain text, 500 tokens at most, acknowledged by `*.appended` with `client_event_id`. A thinking or commentary append cancels pending automatic acknowledgements.
+- Other events: `session.paused` and `session.resumed` (standby), `session.usage.updated` (`usage.seconds`, `context_window.usage_ratio`), `session.input_audio.mute` and `unmute`, `error` (`error.code`, `error.message`, `error.client_event_id`), `session.close` then `session.closed` (`reason`: `close_requested`, `expired`, `content`, `remote_hangup`, `connection_lost`).
+- No client event interrupts or cancels speech. Stopping speech does not stop backend work.
+- The voice does not accept images.
+- Price: $0.05 a minute active, $0.02 a minute standby, billed per second. Backend model and tool usage is billed separately.
+- Not stated in the pages read: a maximum session length, and the allowed `reasoning.effort` and `text.verbosity` values for each backend model. The voice spike must confirm these, and the latency targets.
+- Sources: https://developers.openai.com/api/docs/guides/live , https://developers.openai.com/api/docs/guides/live-delegation , https://developers.openai.com/api/docs/guides/live-conversations , https://developers.openai.com/api/docs/guides/voice-webrtc?api=live , https://developers.openai.com/api/docs/guides/live-migration
+
+**OpenAI Realtime.** The older voice API. Not used by Egg. Kept here for comparison.
+- Models: `gpt-realtime-2.1` and a mini variant. The voice model calls function tools itself.
+- Audio price per million tokens: $32 in and $64 out. Session cap of 60 minutes.
+- OpenAI publishes a migration guide from Realtime to Live.
+- Sources: https://developers.openai.com/api/docs/guides/realtime , https://developers.openai.com/api/docs/pricing
+
+**Gemini Live.**
+- `gemini-3.8-live`, WebSocket only, with ephemeral tokens.
+- Roughly a tenth of the Realtime audio price.
+- Short connections (about 10 minutes) with resumption handles.
+- Source: https://aistudio.google.com/docs/live-api
+
+## Typed-judgment models
+
+Small, fast, non-generative judge models answer typed questions (yes or no, a choice, a score) with a confidence. Providers the owner has named: TypeSafe Jev, Cloudflare Clef, a local Clef, and OpenAI Decisions. Only the OpenAI Decisions API was checked against its public documentation in this research. How Egg uses them is in [05-agent-runtime.md](05-agent-runtime.md).

@@ -1,0 +1,29 @@
+# 13 Open decisions
+
+What this file is: decisions the owner has not made. Each has a default. A builder proceeds on the default and does not stop to ask, unless the row says to ask first. When a decision is made, move it into the plan file that owns it and delete the row.
+
+## Already decided by the owner
+
+| Decision | Choice | Recorded in |
+|---|---|---|
+| Voice engine | OpenAI GPT-Live. The owner named it and wants the latest technology | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) |
+| Virtual computers | Each helper can keep files, run commands, install software and browse the web | [09-cloud-halves.md](09-cloud-halves.md) |
+| Who hosts the cloud halves | The owner's own Cloudflare account, for now | [09-cloud-halves.md](09-cloud-halves.md) |
+| Git | Automatic and invisible | [11-git-and-history.md](11-git-and-history.md) |
+| Technology in general | The newest good option, checked online | [16-technology-choices.md](16-technology-choices.md) |
+| 3D path | HTML-in-Canvas is the primary path. It was proven in Chrome 158 on 2026-11-24. CSS 3D, then flat, are the fallbacks | [15-spatial-shell.md](15-spatial-shell.md) |
+| UI format | A2UI 1.0 with Egg's catalogue, rendered by Egg's own renderer | [03-pages-and-views.md](03-pages-and-views.md) |
+
+## Still open
+
+| # | Decision | Default | Why this default | Needed by |
+|---|---|---|---|---|
+| 1 | Language | TypeScript end to end | One schema package shared by the daemon, the app and the cloud half | Phase 0 |
+| 2 | GPT-Live delegation mode | Responses delegation, with Egg's page tools as the drawer's function tools | Least to build. Client delegation gives more control and lets the drawer run on any provider. The engine in `packages/voice` handles both. The voice spike measures both against the latency targets in file 07 | Phase 0 spike |
+| 4 | Where eggs live | `~/Eggs/<name>/` | Separate from Egg's own code | Phase 1 |
+| 5 | One egg or several | The folder layout allows several. The interface shows one | E2 describes a single egg. Nothing in the design prevents more | Phase 1 |
+| 7 | Growth stage names | Egg, Hatched, Fledgling, Flying, Soaring | Fits the vocabulary. Easy to rename | Phase 3 |
+| 8 | Hatchling names | The first hatchling is unnamed until the user names it. Others get a short generated name | Naming is a small moment of ownership | Phase 3 |
+| 9 | One computer per hatchling, or one shared | One each | Isolation, and sleeping machines cost nothing. | Phase 4 |
+| 10 | Sign-in for others | Not needed while the owner is the only user | Using a personal Claude subscription inside a distributed product needs Anthropic's approval, or each user's own API key. **Ask the owner before distributing Egg** | Before distribution |
+| 11 | Remote backup of the definition | Off. Optional private remote | The definition can reveal what the user tracks | Phase 6 |

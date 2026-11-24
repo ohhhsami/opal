@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit real values.
+EGG_CLOUD_TOKEN=local-dev-token
+EGG_VAULT_KEY=local-dev-vault-key
+ANTHROPIC_API_KEY=

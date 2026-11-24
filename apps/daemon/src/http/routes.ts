@@ -1,0 +1,189 @@
+// The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
+import { a2uiCatalogue } from "@egg/blocks/defs";
+import { Card, type EggRecord, fieldOf, newId, type Proposal, QuerySpec, serialise } from "@egg/schema";
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { App } from "../app.ts";
+import { loadKeys, saveKeys, saveSettings } from "../config.ts";
+import { applyOps } from "../data/ops.ts";
+import { matchRelations, parseLine } from "../data/quickadd.ts";
+import { labeller, query } from "../data/query.ts";
+import { allRecords, getRecord, recordsOf } from "../data/records.ts";
+import { search } from "../data/search.ts";
+import { promoteCard } from "../definition/promote.ts";
+import { applyStructure, previewStructure, timeline, undoEntry } from "../definition/structure.ts";
+import { countUse, signal } from "../stage.ts";
+import { createVoiceSession } from "../voice/session.ts";
+import { HttpError, type Router } from "./router.ts";
+
+export function routes(r: Router, app: App): void {
+  const s = () => { if (!app.services) throw new HttpError(409, "No egg is open yet"); return app.services; };
+  const egg = () => s().egg;
+
+  r.get("/api/status", async () => app.status());
+  r.post("/api/setup", async (c) => app.setup(await c.body()));
+  r.get("/api/settings", async () => ({ settings: s().settings, keys: Object.fromEntries(Object.entries(loadKeys()).map(([k, v]) => [k, k === "cloudUrl" ? v : !!v])) }));
+  r.post("/api/settings", async (c) => {
+    const b = await c.body<{ keys?: Record<string, string>; settings?: Record<string, unknown> }>();
+    if (b.keys) saveKeys(b.keys);
+    if (b.settings) saveSettings(b.settings as never);
+    app.services?.reconfigure();
+    return app.status();
+  });
+
+  // Everything the app needs to draw itself, in one call. After this it follows the event stream.
+  r.get("/api/snapshot", async () => {
+    const e = egg();
+    return {
+      definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
+      stage: s().stage.snapshot(), proposals: s().proposals.list("waiting"), growth: s().growth.all(), running: s().runs.running(),
+      cloud: s().cloud.connected, voice: !!s().keys.openai,
+    };
+  });
+
+  r.get("/api/events", (c) => {
+    const e = egg();
+    const since = Number(c.query.get("since") ?? c.req.headers["last-event-id"] ?? e.stream.head);
+    c.res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "x-accel-buffering": "no" });
+    const send = (ev: { seq: number }) => c.res.write(`id: ${ev.seq}\ndata: ${JSON.stringify(ev)}\n\n`);
+    for (const ev of e.stream.since(since)) send(ev);
+    const off = e.stream.subscribe(send);
+    const beat = setInterval(() => c.res.write(": beat\n\n"), 20_000);
+    c.req.on("close", () => { off(); clearInterval(beat); });
+  });
+
+  // Data
+  r.post("/api/ops", async (c) => applyOps(egg().data, await c.body()));
+  r.post("/api/query", async (c) => query(egg().db, egg().definition, (await c.body<{ spec: unknown }>()).spec));
+  r.get("/api/records/:id", (c) => getRecord(egg().db, c.params.id!) ?? (() => { throw new HttpError(404, "No such record"); })());
+  r.post("/api/quickadd", async (c) => {
+    const b = await c.body<{ collection: string; line: string; fields?: string[]; data?: Record<string, unknown> }>();
+    const e = egg();
+    const col = e.definition.collections[b.collection];
+    if (!col) throw new HttpError(404, "No such collection");
+    const label = labeller(e.db, e.definition);
+    const titles = (id: string) => recordsOf(e.db, id).map((rec) => ({ id: rec.id, title: label(rec.id) }));
+    const data = { ...parseLine(b.line ?? "", col, b.fields, recordsOf(e.db, col.id)), ...matchRelations(b.line ?? "", col, titles), ...(b.data ?? {}) };
+    if (!Object.keys(data).length) throw new HttpError(400, "Nothing to add");
+    const result = applyOps(e.data, { actor: "user", reason: "Quick add", ops: [{ op: "record.create", collection: col.id, data }] });
+    return { record: getRecord(e.db, result.created[0]!), batch: result.batch };
+  });
+  r.get("/api/search", (c) => {
+    const q = c.query.get("q") ?? "";
+    const hits = search(egg().db, q);
+    if (q.trim().length > 2 && !hits.length) signal(egg(), "search-empty", null, { q });
+    return { hits };
+  });
+  r.post("/api/use", async (c) => { countUse(egg(), String((await c.body()).key).slice(0, 80)); });
+
+  // Definition
+  r.get("/api/definition", () => ({ definition: egg().definition, commit: egg().store.commit, problems: egg().store.problems }));
+  r.post("/api/definition", async (c) => {
+    const b = await c.body<{ changes: { path: string; content: string | null }[]; reason: string }>();
+    await egg().store.userEdit(b.changes, b.reason || "Edit");
+    return { commit: egg().store.commit };
+  });
+  r.post("/api/definition/undo", async () => ({ undone: await egg().store.undoLastEdit() }));
+  r.post("/api/definition/flush", async () => ({ commit: await egg().store.flush() }));
+  r.post("/api/structure/preview", async (c) => previewStructure(egg(), await c.body()));
+  r.post("/api/structure/apply", async (c) => applyStructure(egg(), await c.body()));
+  r.get("/api/timeline", () => ({ entries: timeline(egg()).map((t) => ({ id: t.id, at: t.at, kind: t.kind, actor: t.actor, summary: t.summary, reason: t.reason, run: t.run, batch: t.batch, commit: t.commit_id, undone: !!t.undone })) }));
+  r.post("/api/timeline/:id/undo", async (c) => { await egg().store.flush(); await undoEntry(egg(), c.params.id!); });
+  r.get("/api/catalogue", () => a2uiCatalogue());
+
+  // Stage and hatchlings
+  r.post("/api/chat", async (c) => { const b = await c.body<{ text: string; hatchling?: string; context?: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().chat(b.text.trim(), b.hatchling, b.context); });
+  r.post("/api/thinker", async (c) => {
+    const b = await c.body<{ task: string; refs?: string[]; hatchling?: string }>();
+    const hatchling = b.hatchling ?? "h_first";
+    const started = s().runs.start({ hatchling, request: b.task, origin: "chat", extra: [b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : "", s().growth.commentsFor()].filter(Boolean).join("\n") || undefined });
+    void started.catch(() => undefined);
+    await new Promise((res) => setTimeout(res, 50));
+    return { operation: s().runs.running(hatchling)[0]?.id ?? null };
+  });
+  r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first")) }));
+  r.post("/api/answer", async (c) => { const b = await c.body<{ askId: string; option: string }>(); return { ok: s().stage.answer(b.askId, b.option) }; });
+  r.post("/api/bubbles", async (c) => { const b = await c.body<{ who: "user" | "hatchling"; text: string; hatchling?: string }>(); return s().stage.bubble(b.who, b.text, { hatchling: b.hatchling }); });
+  r.post("/api/cards", async (c) => { const b = await c.body<{ card: unknown; arrangement?: never }>(); return s().stage.card(b.card, b.arrangement); });
+  r.delete("/api/cards/:id", (c) => s().stage.removeCard(c.params.id!));
+  r.post("/api/cards/clear", () => s().stage.clearCards());
+  r.post("/api/promote", async (c) => { const b = await c.body<{ card: unknown; target?: string }>(); return promoteCard(egg(), Card.parse(b.card), b.target ?? "home"); });
+  r.get("/api/runs", () => ({ runs: s().runs.list() }));
+  r.post("/api/hatchlings/:id/run", (c) => { const h = egg().definition.hatchlings[c.params.id!]; if (!h) throw new HttpError(404, "No such hatchling"); void s().scheduler.run(h, "action"); });
+  r.post("/api/hatchlings/:id/name", async (c) => {
+    const h = egg().definition.hatchlings[c.params.id!];
+    if (!h) throw new HttpError(404, "No such hatchling");
+    const name = String((await c.body()).name ?? "").trim().slice(0, 24);
+    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise({ ...h, name: name || null }) }], `Name ${name}`);
+  });
+  r.post("/api/voice/session", async (c) => { const b = await c.body<{ sdp: string; resume?: { role: "user" | "assistant"; text: string }[]; delegation?: "responses" | "client" }>(); return createVoiceSession(s(), b.sdp, b.resume, b.delegation); });
+
+  // Proposals
+  r.get("/api/proposals", () => ({ proposals: s().proposals.list() }));
+  r.post("/api/proposals/:id", async (c) => { const b = await c.body<{ accept: boolean; comment?: string }>(); return s().proposals.decide(c.params.id!, !!b.accept, b.comment) as Promise<Proposal>; });
+
+  // Growth
+  r.get("/api/growth", () => ({ growth: s().growth.all() }));
+  r.post("/api/growth/review", async () => ({ growth: await s().growth.reviewAll("on demand") }));
+  r.post("/api/growth/:subject/:action", async (c) => {
+    const b = await c.body<{ path?: string; text?: string }>();
+    const g = s().growth;
+    const { subject, action } = c.params as { subject: string; action: string };
+    if (action === "seen") g.seen(subject);
+    else if (action === "comment" && b.text) g.comment(subject, b.text, b.path ?? null);
+    else if (action === "grow" && b.path) g.grow(subject, b.path);
+    else if (action === "decline" && b.path) g.decline(subject, b.path, b.text);
+    else throw new HttpError(400, "Unknown action");
+    return { growth: g.get(subject) };
+  });
+
+  // Files
+  r.post("/api/files", async (c) => {
+    const bytes = await c.raw();
+    const id = newId("file");
+    mkdirSync(join(egg().dir, "files"), { recursive: true });
+    writeFileSync(join(egg().dir, "files", id), bytes);
+    const name = decodeURIComponent(String(c.req.headers["x-file-name"] ?? "file")).slice(0, 200);
+    egg().db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, 'user')", id, name, String(c.req.headers["content-type"] ?? ""), bytes.length, new Date().toISOString());
+    return { id, name };
+  });
+  r.get("/api/files", () => ({ files: egg().db.all("SELECT id, name, mime, size, at, source FROM files ORDER BY at DESC LIMIT 200") }));
+  r.get("/api/files/:id", (c) => {
+    const row = egg().db.get<{ name: string; mime: string | null }>("SELECT name, mime FROM files WHERE id = ?", c.params.id!);
+    const path = join(egg().dir, "files", c.params.id!.replace(/[^A-Za-z0-9_]/g, ""));
+    if (!row || !existsSync(path)) throw new HttpError(404, "No such file");
+    c.res.writeHead(200, { "content-type": row.mime || "application/octet-stream", "content-length": statSync(path).size, "content-disposition": `inline; filename="${encodeURIComponent(row.name)}"`, "x-content-type-options": "nosniff", "content-security-policy": "sandbox" });
+    createReadStream(path).pipe(c.res);
+  });
+
+  // The cloud halves, reached only through the daemon so the token stays here.
+  r.get("/api/cloud/:hatchling/:what", async (c) => {
+    const { hatchling, what } = c.params as { hatchling: string; what: string };
+    if (what === "file") {
+      const bytes = await s().cloud.call<ArrayBuffer>("GET", `/h/${hatchling}/files/${encodeURIComponent(c.query.get("key") ?? "")}`);
+      c.res.writeHead(200, { "content-type": "application/octet-stream", "content-disposition": "attachment", "x-content-type-options": "nosniff" });
+      c.res.end(Buffer.from(bytes));
+      return;
+    }
+    if (!["state", "activity", "library", "approvals"].includes(what)) throw new HttpError(404, "Unknown");
+    return s().cloud.call("GET", `/h/${hatchling}/${what}${what === "activity" ? `?after=${Number(c.query.get("after") ?? 0)}` : ""}`);
+  });
+  r.post("/api/cloud/:hatchling/:what", async (c) => {
+    const { hatchling, what } = c.params as { hatchling: string; what: string };
+    const b = await c.body<Record<string, unknown>>();
+    if (what === "pull") { const h = egg().definition.hatchlings[hatchling]; return { results: h ? await s().cloud.pull(h) : [] }; }
+    if (what === "approve") return s().cloud.call("POST", `/h/${hatchling}/approvals/${b.approval}`, { decision: b.decision });
+    if (["run", "stop", "reset", "terminal"].includes(what)) return s().cloud.call("POST", `/h/${hatchling}/${what}`, b);
+    throw new HttpError(404, "Unknown");
+  });
+
+  // Helpers the page tools use.
+  r.post("/api/fill", async (c) => {
+    const b = await c.body<{ record: string; field: string; value: unknown }>();
+    const rec = getRecord(egg().db, b.record) as EggRecord | undefined;
+    const col = rec && egg().definition.collections[rec.collection];
+    if (!rec || !col || !fieldOf(col, b.field)) throw new HttpError(404, "No such field");
+    return applyOps(egg().data, { actor: "user", reason: "Filled by voice", ops: [{ op: "record.update", id: rec.id, set: { [b.field]: b.value } }] });
+  });
+  void QuerySpec;
+}

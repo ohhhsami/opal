@@ -1,0 +1,228 @@
+// One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget, approvals and machine.
+// It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
+import { Provision, type ActivityEntry, type Approval, type Hatchling, type Scope } from "@egg/schema";
+import { Agent } from "agents";
+import { handle, stateOf, type Hooks } from "./api.ts";
+import type { Core, Identity } from "./core.ts";
+import { errorText, fail, json, readJson } from "./http.ts";
+import { approvalStatus, askApproval, propose, remember, supervise, type Proposed } from "./inside.ts";
+import { IDLE_MS, Machine } from "./machine/machine.ts";
+import { startSupervised, type Supervised } from "./machine/processes.ts";
+import { Screen } from "./machine/screen.ts";
+import { matchRoute } from "./routes.ts";
+import { RunLoop } from "./run/loop.ts";
+import { nextRun, validZone } from "./run/schedule.ts";
+import { logActivity } from "./store/activity.ts";
+import { expireApprovals } from "./store/approvals.ts";
+import { appendItem } from "./store/inbox.ts";
+import { activeRun } from "./store/runs.ts";
+import { getMeta, migrate, setMeta, type Sql } from "./store/sql.ts";
+
+const HOUSEKEEP_SECONDS = 300;
+type Chain = "tickRun" | "housekeep";
+type Fired = { id: string };
+
+export class HatchlingAgent extends Agent<Env> {
+  readonly #sql: Sql;
+  readonly #core: Core;
+  readonly #screen: Screen;
+  readonly #loop: RunLoop;
+  readonly #hooks: Hooks;
+  /** Blocked hosts already logged, so a page full of trackers does not flood the log. */
+  readonly #blocked = new Set<string>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    const sql: Sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
+    migrate(sql);
+    this.#sql = sql;
+    const id = this.name;
+    const machine = new Machine(ctx, env, sql, id, () => this.#identity()?.model ?? env.EGG_MODEL, (kind, text) => this.#log(kind, text));
+    // Programs a hatchling registered do not survive sleep. They come back on every start, whoever asked for it.
+    machine.woke = async (origin) => {
+      this.#log("note", `Machine woke (${origin})`);
+      await startSupervised(machine, sql);
+    };
+    this.#screen = new Screen(machine, () => this.#identity()?.hatchling.scope.internet ?? null, () => this.#after(HOUSEKEEP_SECONDS, "housekeep"));
+    this.lifecycle.use(this.#screen);
+    this.#core = {
+      id, env, sql, machine,
+      identity: () => {
+        const identity = this.#identity();
+        if (!identity) throw new Error("not provisioned");
+        return identity;
+      },
+      log: (kind, text, run) => this.#log(kind, text, run),
+      append: (item) => {
+        const appended = appendItem(sql, id, item, new Date());
+        if (appended.fresh) ctx.waitUntil(env.HUB.getByName("egg").nudge({ type: "inbox", hatchling: id, seq: appended.seq }));
+        return appended;
+      },
+      after: (seconds, callback) => this.#after(seconds, callback),
+      background: (work) => ctx.waitUntil(this.keepAliveWhile(work).catch((cause) => this.#log("error", errorText(cause)))),
+      watched: () => this.#screen.watchers > 0,
+    };
+    this.#loop = new RunLoop(this.#core);
+    this.#hooks = {
+      loop: this.#loop,
+      adopt: (hatchling) => this.#adopt(hatchling),
+      housekeeping: () => this.#after(HOUSEKEEP_SECONDS, "housekeep"),
+      destroyLater: async () => void (await this.schedule(10, "selfDestruct")),
+    };
+  }
+
+  // The daemon's side. The worker has already checked the bearer token.
+
+  override async onRequest(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const route = matchRoute(request.method, url.pathname);
+    if (!route || route.id !== this.name) return fail(404, "unknown route");
+    if (route.name === "provision") return this.#provision(request);
+    if (!this.#identity()) return fail(404, "not provisioned");
+    try {
+      return await handle(route, request, url, this.#core, this.#hooks);
+    } catch (cause) {
+      this.#log("error", `${route.name}: ${errorText(cause)}`);
+      return fail(500, "failed", errorText(cause));
+    }
+  }
+
+  /** Creates or updates the hatchling. The machine itself is built on first use, from the base image. */
+  async #provision(request: Request): Promise<Response> {
+    const body = Provision.safeParse(await readJson(request));
+    if (!body.success) return fail(400, "invalid body", body.error.issues.slice(0, 8).map((i) => `${i.path.join(".")}: ${i.message}`));
+    const { hatchling, egg, model } = body.data;
+    if (hatchling.id !== this.name) return fail(400, "the hatchling id does not match the path");
+    if (hatchling.runs !== "cloud+local") return fail(400, "this hatchling has no cloud half");
+    const first = this.#identity() === null;
+    const tz = validZone(request.headers.get("x-egg-timezone") ?? this.#identity()?.tz);
+    setMeta(this.#sql, "identity", { hatchling, egg, model: model ?? hatchling.model ?? this.env.EGG_MODEL, tz } satisfies Identity);
+    await this.#plan();
+    if (first) this.#log("note", `Provisioned: ${hatchling.job}`);
+    return json({ ok: true, created: first, state: stateOf(this.#core) });
+  }
+
+  async #adopt(hatchling: Hatchling): Promise<void> {
+    const identity = this.#core.identity();
+    if (JSON.stringify(identity.hatchling) === JSON.stringify(hatchling)) return;
+    setMeta(this.#sql, "identity", { ...identity, hatchling });
+    if (identity.hatchling.schedule !== hatchling.schedule) await this.#plan();
+  }
+
+  // The machine's side. Called by the worker's outbound handler, which knows which machine is asking.
+
+  reach(): { internet: Scope["internet"] } | null {
+    const identity = this.#identity();
+    return identity ? { internet: identity.hatchling.scope.internet } : null;
+  }
+
+  modelGate(): { ok: true } | { ok: false; text: string } {
+    return this.#identity() ? this.#loop.gate() : { ok: false, text: "not provisioned" };
+  }
+
+  async spend(tokens: number): Promise<void> {
+    if (this.#identity()) await this.#loop.spend(tokens);
+  }
+
+  async propose(input: unknown): Promise<Proposed> {
+    return this.#identity() ? propose(this.#core, input) : { ok: false, errors: ["not provisioned"] };
+  }
+
+  askApproval(action: string, detail: string): Approval | { error: string } {
+    const card = this.#identity() ? askApproval(this.#core, action, detail) : { error: "not provisioned" };
+    if ("id" in card && card.status === "waiting") this.ctx.waitUntil(this.env.HUB.getByName("egg").nudge({ type: "approval", hatchling: this.name, id: card.id }));
+    return card;
+  }
+
+  approvalStatus(id: string): Approval | null {
+    return approvalStatus(this.#core, id);
+  }
+
+  remember(text: string): { ok: boolean } {
+    return remember(this.#core, text);
+  }
+
+  async supervise(op: string, name: string, command: string): Promise<{ ok: boolean; error?: string; programs: Supervised[] }> {
+    return supervise(this.#core, op, name, command);
+  }
+
+  /** A page visit, or a host the allow list refused. */
+  seen(kind: "visit" | "error", text: string): void {
+    if (kind === "error") {
+      if (this.#blocked.has(text)) return;
+      this.#blocked.add(text);
+    }
+    this.#log(kind, text, activeRun(this.#sql)?.id ?? null);
+  }
+
+  // Scheduled callbacks. Each is short: long work is detached and watched from the next tick.
+
+  async scheduledRun(): Promise<void> {
+    if (!this.#identity()) return;
+    // Planned first, so a failed run never breaks the chain.
+    await this.#plan();
+    await this.#loop.begin("schedule", null);
+  }
+
+  async tickRun(_payload: unknown, fired?: Fired): Promise<void> {
+    if (this.#mine("tickRun", fired)) await this.#loop.tick();
+  }
+
+  /** While the machine is up: snapshot every 15 minutes, and save and stop it once it has been idle. */
+  async housekeep(_payload: unknown, fired?: Fired): Promise<void> {
+    const { machine } = this.#core;
+    if (!this.#mine("housekeep", fired) || !machine.running) return;
+    const now = new Date();
+    for (const card of expireApprovals(this.#sql, now)) this.#log("approval", `Expired unanswered: ${card.action}`, card.run);
+    await machine.keepAwake();
+    if (!activeRun(this.#sql)) {
+      if (this.#screen.watchers > 0) machine.touch();
+      else if (machine.idleFor(now) >= IDLE_MS) {
+        this.#core.background(async () => {
+          if (await machine.sleep()) this.#log("note", "Machine idle: saved and asleep");
+          else await this.#after(HOUSEKEEP_SECONDS, "housekeep");
+        });
+        return;
+      }
+    }
+    if (machine.snapshotDue(now)) this.#core.background(async () => void (await machine.snapshot()));
+    await this.#after(HOUSEKEEP_SECONDS, "housekeep");
+  }
+
+  async selfDestruct(): Promise<void> {
+    await this.destroy();
+  }
+
+  #identity(): Identity | null {
+    return getMeta<Identity>(this.#sql, "identity");
+  }
+
+  #log(kind: ActivityEntry["kind"], text: string, run: string | null = null): void {
+    logActivity(this.#sql, { run, kind, text }, new Date());
+  }
+
+  /** Replaces the pending scheduled run with the next one due in the owner's time zone. */
+  async #plan(): Promise<void> {
+    const { hatchling, tz } = this.#core.identity();
+    for (const pending of await this.listSchedules()) if (pending.callback === "scheduledRun") await this.cancelSchedule(pending.id);
+    const next = nextRun(hatchling.schedule, new Date(), tz);
+    setMeta(this.#sql, "nextRun", next ? next.toISOString() : null);
+    if (next) await this.schedule(next, "scheduledRun");
+  }
+
+  /** Queues a self-repeating callback once. A second ask while one is pending does nothing. */
+  async #after(seconds: number, callback: Chain): Promise<void> {
+    const pending = getMeta<{ id: string; due: number }>(this.#sql, `chain.${callback}`);
+    if (pending && pending.due > Date.now() - 60_000) return;
+    const queued = await this.schedule(seconds, callback);
+    setMeta(this.#sql, `chain.${callback}`, { id: queued.id, due: Date.now() + seconds * 1000 });
+  }
+
+  /** False for a stray firing left over from an earlier chain; it ends there. */
+  #mine(callback: Chain, fired?: Fired): boolean {
+    const pending = getMeta<{ id: string }>(this.#sql, `chain.${callback}`);
+    if (pending && fired && pending.id !== fired.id) return false;
+    this.#sql.exec(`DELETE FROM meta WHERE k = ?`, `chain.${callback}`);
+    return true;
+  }
+}

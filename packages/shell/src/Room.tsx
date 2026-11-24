@@ -1,0 +1,69 @@
+import { Suspense, lazy, useMemo, useState, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
+import { FlatRoom } from "./FlatRoom.tsx";
+import { detectPath } from "./detect.ts";
+import type { DriveProps } from "./drive.ts";
+import { shellCss } from "./styles.ts";
+import type { Level, Moment, RoomObject, ShellPath, TravelTarget } from "./types.ts";
+
+// The 3D paths pull in three.js. The flat path, and tests, never load it.
+const SpatialRoom = lazy(() => import("./SpatialRoom.tsx"));
+
+export type RoomProps = {
+  path?: ShellPath;
+  accent?: string;
+  /** Shifts where panels rest, in CSS px. Negative lifts them, to leave room at the bottom. */
+  offsetY?: number;
+  dark?: boolean;
+  /** 3D objects on the floor at room level. */
+  objects: RoomObject[];
+  /** A change of level or focusKey is travel: enter, back or sibling, inferred. */
+  level: Level;
+  focusKey: string;
+  onPick?: (objectId: string) => void;
+  /** Called when something inside the shell asks to travel, so the app can follow. */
+  onTravel?: (target: TravelTarget) => void;
+  moment?: Moment | null;
+  children: ReactNode;
+};
+
+const CHAIN: ShellPath[] = ["canvas", "css3d", "flat"];
+const reducedQuery = "(prefers-reduced-motion: reduce)";
+const subscribeReduced = (fn: () => void) => {
+  const mq = matchMedia(reducedQuery);
+  mq.addEventListener("change", fn);
+  return () => mq.removeEventListener("change", fn);
+};
+const getReduced = () => matchMedia(reducedQuery).matches;
+
+/** The white studio the whole app lives in. Children are <Panel> elements. */
+export function Room(props: RoomProps) {
+  const { accent = "#f2b84b", dark = false, offsetY = 0, objects, level, focusKey, moment } = props;
+  const wanted = useMemo(() => props.path ?? detectPath(), [props.path]);
+  // A path that fails at runtime steps down: canvas, then css3d, then flat.
+  const [drop, setDrop] = useState(0);
+  const path: ShellPath = CHAIN[Math.min(CHAIN.length - 1, CHAIN.indexOf(wanted) + drop)]!;
+  const reduced = useSyncExternalStore(subscribeReduced, getReduced, () => false);
+
+  const objectsKey = JSON.stringify(objects);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stableObjects = useMemo(() => objects, [objectsKey]);
+  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, reduced, onPick: props.onPick, onTravel: props.onTravel };
+
+  return (
+    <>
+      <style href="egg-shell" precedence="default">
+        {shellCss}
+      </style>
+      {path === "flat" ? (
+        <FlatRoom drive={drive}>{props.children}</FlatRoom>
+      ) : (
+        <Suspense fallback={<div className="egg-room" data-dark={dark || undefined} />}>
+          <SpatialRoom key={path} path={path} drive={drive} onFail={() => setDrop((d) => d + 1)}>
+            {props.children}
+          </SpatialRoom>
+        </Suspense>
+      )}
+    </>
+  );
+}

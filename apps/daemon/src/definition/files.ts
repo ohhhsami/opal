@@ -1,0 +1,31 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
+
+/** Every definition file under a tree, as path to text. Skips git's own folder. */
+export function readTree(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (at: string) => {
+    for (const name of readdirSync(at)) {
+      if (name === ".git" || name === ".DS_Store") continue;
+      const full = join(at, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/\.(json|md)$/.test(name)) out[relative(dir, full).split(sep).join("/")] = readFileSync(full, "utf8");
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out;
+}
+
+export function writeFiles(dir: string, changes: { path: string; content: string | null }[]): void {
+  for (const { path, content } of changes) {
+    const full = join(dir, safePath(path));
+    if (content === null) rmSync(full, { force: true });
+    else { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, content); }
+  }
+}
+
+/** A definition path is relative, forward-slashed, and never climbs out. */
+export function safePath(path: string): string {
+  if (!/^[A-Za-z0-9_.\-/]+$/.test(path) || path.startsWith("/") || path.split("/").some((p) => p === ".." || p === ".git" || p === "")) throw new Error(`Not a definition path: ${path}`);
+  return path;
+}

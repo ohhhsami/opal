@@ -1,0 +1,169 @@
+# 03 Pages and views
+
+What this file decides: the format generated UI is written in, how the same data changes presentation, and how navigation works. Serves E3 and E5 in [00-brief.md](00-brief.md). The blocks themselves are in [04-ui-library.md](04-ui-library.md). The data they bind to is in [02-data-model.md](02-data-model.md).
+
+## The format: A2UI 1.0 with Egg's own catalogue
+
+Egg does not invent a UI format. It uses A2UI 1.0, an open specification for interfaces declared by an AI agent, released in November 2026. Egg supplies its own closed catalogue of components, so a hatchling can use Egg's blocks and nothing else.
+
+What A2UI gives:
+- **A flat list of components**, each with an id, that refer to their children by id. A change to one component is a small patch, which suits both streaming and version control.
+- **Data kept apart from layout.** Components bind to paths in a data model. They never contain the data.
+- **A closed catalogue.** A surface names one catalogue, and only its components are valid.
+- **No styling from the agent.** Version 1.0 removed theme properties from the agent's side. Raw HTML, CSS and scripts cannot be sent. This matches E6 exactly.
+- **Streaming.** Components can arrive one at a time and refer to ids that arrive later.
+- **Standard error codes** to feed back to the model.
+
+What Egg adds on top:
+- Named queries that fill the data model from the local database.
+- Extra checker rules against over-explaining ([04-ui-library.md](04-ui-library.md)).
+- Structural editing by the user. A2UI covers editing values, not rearranging components.
+
+Follow the specification at a2ui.org for exact syntax. The examples below match version 1.0 as read on 2026-11-24.
+
+## A page
+
+`definition/pages/p_orders.json`
+
+```json
+{
+  "id": "p_orders",
+  "title": "Orders",
+  "icon": "box",
+  "parent": "p_home",
+  "order": "a3",
+  "kind": "page",
+  "data": {
+    "open":    { "collection": "c_orders", "aggregate": { "fn": "count" },
+                 "filter": { "all": [{ "field": "f_status", "is": "o_open" }] } },
+    "dueWeek": { "collection": "c_orders", "aggregate": { "fn": "count" },
+                 "filter": { "all": [{ "field": "f_due", "within": "this-week" }] } }
+  },
+  "components": [
+    { "id": "root",   "component": "Page", "children": ["stats", "orders", "add"] },
+    { "id": "stats",  "component": "StatRow", "children": ["s_open", "s_due"] },
+    { "id": "s_open", "component": "Stat", "label": "Open",          "value": { "@path": "/data/open" } },
+    { "id": "s_due",  "component": "Stat", "label": "Due this week", "value": { "@path": "/data/dueWeek" } },
+    { "id": "orders", "component": "CollectionView", "view": "v_orders_main" },
+    { "id": "add",    "component": "QuickAdd", "collection": "c_orders", "fields": ["f_name", "f_due"] }
+  ]
+}
+```
+
+- `components` is A2UI: a flat list, one component with the id `root`, children by id, bindings as `{"@path": ...}`.
+- `data` is Egg's addition: named queries in the query format of [02-data-model.md](02-data-model.md).
+- The rest (`title`, `parent`, `order`, `kind`) is Egg's page metadata.
+
+## How a page renders
+
+1. The app creates an A2UI surface with Egg's catalogue id.
+2. The daemon runs each query in `data` and the app writes the results into the surface's data model under `/data/<name>`.
+3. The app sends the stored `components` to the renderer. The renderer is Egg's own (`packages/blocks`): it keeps A2UI's four messages, the flat component list and `@path` bindings, and draws Egg's blocks.
+4. When records change, the affected queries re-run and only the data model updates. The components are untouched.
+
+The same messages are used live on the stage. When the drawer places a card, it streams A2UI messages for a small surface. A card and a page are the same thing at different sizes, which is why a card can be promoted into the app ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)).
+
+## Editing in place
+
+The user edits the same format the hatchling writes.
+
+- **Values.** A field component binds two-way to a path for one record's field. A2UI writes the change to the data model at once, and the app turns it into a data op.
+- **Text.** Click any text to edit it. The new text replaces that component's property.
+- **Structure.** Type `/` to insert a block, drag to reorder, or use a block's menu: turn into, duplicate, delete, ask a hatchling. Each is a patch to the component list by id.
+- Which properties are editable is declared by each block's schema.
+
+A user edit and a hatchling edit produce the same change to the same file. The user's goes straight to the main tree. The hatchling's goes through the gate ([11-git-and-history.md](11-git-and-history.md)).
+
+## Actions
+
+Behaviour is declared, never coded. A button's action names a function from Egg's catalogue: open a page, create a record, set a field, run a hatchling. The catalogue lists every function, and the checker rejects any other.
+
+Form validation uses A2UI checks: a condition and a message on an input. A submit button with failing checks is disabled.
+
+## Views: one collection, many presentations
+
+A view is a saved way of looking at a collection. It is Egg's own small format, referenced by a `CollectionView` component.
+
+`definition/views/v_orders_main.json`
+
+```json
+{
+  "id": "v_orders_main",
+  "collection": "c_orders",
+  "layout": "table",
+  "fields": ["f_name", "f_status", "f_due", "f_total"],
+  "filter": null,
+  "sort": [{ "field": "f_due", "dir": "asc" }],
+  "layouts": {
+    "board":    { "groupBy": "f_status" },
+    "calendar": { "date": "f_due" },
+    "cards":    { "title": "f_name", "cover": null }
+  }
+}
+```
+
+Switching presentation changes only `layout`. The data is untouched, and each layout's settings are remembered.
+
+| Layout | Needs |
+|---|---|
+| table, list | Nothing |
+| cards, gallery | Nothing. A cover image field is optional |
+| board | A select or relation field to group by |
+| calendar | A date field |
+| timeline | A date range, or two date fields |
+| chart | A number to measure or a count, and a field to group by |
+
+When a layout's need is not met, the switcher still shows it, with a one-click fix: "Calendar needs a date. Add a date field?" The fix is an ordinary definition change.
+
+## Fixing fields (E17)
+
+The first structure a hatchling builds will be wrong somewhere. Fixing it must be easy and direct, without asking a hatchling.
+
+Every field has the same menu wherever it appears: on a table column, a card, a record or a form.
+
+| Action | What it does |
+|---|---|
+| Rename | Changes the name. No data is touched |
+| Change type | Text to number, date, options and so on. Values convert, and any that cannot are kept and marked |
+| Split | One field becomes two or more: a name into first and last, an address into its parts |
+| Merge | Two or more fields become one |
+| Turn into options | The distinct values of a text field become a fixed list of options |
+| Turn into a collection | The options become records of their own, linked back |
+| Hide, delete | Hides it from this view, or removes it. Removed values come back if the change is undone |
+
+How each one works:
+- **Preview first.** A few real rows are shown before and after. Nothing changes until the user accepts.
+- **One undo.** The whole change, definition and data together, is reversed in one step from the timeline.
+- **Point and say.** Pointing at a column and saying "split this into first and last name" does the same thing.
+- **Simple rules run in code.** Splitting on a separator, joining with a space, converting a type.
+- **Fuzzy cases go to a hatchling.** Splitting free text that follows no pattern is done record by record by a hatchling, and comes back as a preview to accept.
+
+The data side of these changes is in [02-data-model.md](02-data-model.md).
+
+## Kinds of page
+
+All are component lists. The kind changes the frame. No page scrolls: content that does not fit its panel becomes tabs or steps ([04-ui-library.md](04-ui-library.md)).
+
+| Kind | Frame |
+|---|---|
+| page | A panel that fits without scrolling |
+| home | The command centre: the page you return to. One per egg, and one per module |
+| sheet | A full-width table view with formulas and summary rows |
+| deck | Components grouped into slides, shown one at a time, with a present mode |
+| folder | A container that lists other things |
+| record | A record opened as a page: its fields, then its body |
+
+## Navigation
+
+- **The tree.** Each page names its `parent` and has an `order` key. The sidebar and the sitemap are derived from that. There is no navigation file for everyone to edit.
+- **Sitemap.** A page that draws the whole tree. In the spatial shell this is the room seen from above ([15-spatial-shell.md](15-spatial-shell.md)).
+- **Breadcrumbs.** Always present, always the true path.
+- **Search palette.** One shortcut opens it. It searches pages, records, hatchlings and actions, and it is the fastest way to move.
+- **Explorer.** A folder page holds references to anything: pages, views, single records, files. The user arranges folders freely. The same item can sit in several folders, because a folder holds references, not the items.
+
+## What a hatchling may do here
+
+- Create and change pages and views by writing these files in its worktree.
+- Only with components from Egg's catalogue, bound to fields that exist.
+- It must pass the checker loop in [04-ui-library.md](04-ui-library.md) and the gate.
+- It should build the smallest page that serves the ask, and record what it left out ([05-agent-runtime.md](05-agent-runtime.md)).

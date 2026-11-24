@@ -1,0 +1,13 @@
+.demo { position: fixed; inset: 0; }
+.bar { position: fixed; left: 12px; top: 12px; display: flex; gap: 6px; align-items: center; font: 12px system-ui; z-index: 10; }
+.bar button { font: inherit; padding: 4px 9px; border: 1px solid rgba(128, 128, 128, 0.3); border-radius: 8px; background: rgba(255, 255, 255, 0.7); cursor: pointer; }
+.bar output { color: #8b8b88; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.pad { padding: 22px 24px 24px; display: grid; gap: 14px; }
+.pad.row { padding: 12px; }
+.pad h2 { margin: 0; font: 600 20px/1.2 system-ui; outline: none; }
+.pad input, .pad textarea { font: inherit; color: inherit; padding: 9px 12px; border: 1px solid rgba(128, 128, 128, 0.28); border-radius: 10px; background: transparent; outline: none; resize: none; }
+.pad input:focus, .pad textarea:focus { border-color: #f2a93b; }
+.pad table { width: 100%; border-collapse: collapse; }
+.pad td { padding: 9px 4px; border-top: 1px solid rgba(128, 128, 128, 0.18); }
+.pad tr { cursor: pointer; }
+.pad button { justify-self: start; font: inherit; padding: 7px 14px; border: 0; border-radius: 10px; background: #f2a93b; color: #fff; cursor: pointer; }

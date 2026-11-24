@@ -1,0 +1,139 @@
+// The Egg tools. Everything a run needs beyond its brief is fetched on demand through these.
+// Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
+import { formatErrors } from "@egg/checker";
+import { type Family, shortCatalogue } from "@egg/blocks/defs";
+import { ARRANGEMENTS, CARD_KINDS, CardContent, type Hatchling, modulesOf, Op, pageTree, QuerySpec, serialise, type TreeNode } from "@egg/schema";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import { applyOps, OpsError } from "../data/ops.ts";
+import { labeller, query, readable } from "../data/query.ts";
+import type { Services } from "../services.ts";
+import { signal } from "../stage.ts";
+import type { EggTool } from "./driver.ts";
+
+export type RunContext = { id: string; hatchling: Hatchling; tree: string | null };
+
+const FAMILIES = ["text", "field", "collection", "summary", "record", "input", "layout", "navigation", "sheet", "presentation", "media", "hatchling", "feedback"] as const;
+
+export function eggTools(s: Services, run: RunContext): EggTool[] {
+  const { egg } = s;
+  const h = run.hatchling;
+  const name = (id: unknown) => egg.definition.collections[String(id)]?.name.toLowerCase() ?? "data";
+
+  const tools: EggTool[] = [
+    {
+      name: "catalogue", readOnly: true, label: () => "choosing blocks",
+      description: "The block catalogue: one line per block with its signature. Pass a family to get only that part.",
+      shape: { family: z.enum(FAMILIES).optional() },
+      handler: async (a) => shortCatalogue(a.family as Family | undefined),
+    },
+    {
+      name: "schema", readOnly: true, label: () => "looking at your app",
+      description: "What exists now: modules, collections with their fields and option ids, views, the page tree and hatchlings.",
+      shape: {},
+      handler: async () => {
+        const def = egg.definition;
+        const tree = (nodes: TreeNode[], depth = 0): string => nodes.map((n) => `${"  ".repeat(depth)}${n.page.id} "${n.page.title}" (${n.page.kind})\n${tree(n.children, depth + 1)}`).join("");
+        const collections = Object.values(def.collections).map((c) => `${c.id} "${c.name}" title=${c.title}${c.module ? ` module=${c.module}` : ""}\n` + c.fields.filter((f) => !f.hidden).map((f) =>
+          `  ${f.id} "${f.name}" ${f.type}${f.options ? ` [${f.options.map((o) => `${o.id}=${o.name}`).join(", ")}]` : ""}${f.to ? ` -> ${f.to}` : ""}${f.currency ? ` ${f.currency}` : ""}${f.formula ? ` = ${f.formula}` : ""}`).join("\n")).join("\n");
+        const views = Object.values(def.views).map((v) => `${v.id} ${v.collection} ${v.layout} [${v.fields.join(", ")}]`).join("\n");
+        const hatchlings = Object.values(def.hatchlings).map((x) => `${x.id} ${x.kind} "${x.job}" ${x.schedule}`).join("\n");
+        return `# modules\n${modulesOf(def).map((m) => `${m.id} "${m.name}"`).join("\n") || "(none)"}\n\n# collections\n${collections || "(none)"}\n\n# views\n${views || "(none)"}\n\n# pages\n${tree(pageTree(def)) || "(none)"}\n# hatchlings\n${hatchlings}`;
+      },
+    },
+    {
+      name: "query", readOnly: true, label: (a) => `reading your ${name((a.spec as { collection?: string })?.collection)}`,
+      description: 'Reads data with a query spec, e.g. {"collection":"c_orders","filter":{"all":[{"field":"f_status","is":"o_open"}]},"sort":[{"field":"f_due","dir":"asc"}],"limit":50}. Add "aggregate":{"fn":"count"} (and "group") for a number or groups.',
+      shape: { spec: QuerySpec },
+      handler: async (a) => {
+        const spec = { limit: 50, ...(a.spec as QuerySpec) };
+        const result = query(egg.db, egg.definition, spec, h.scope);
+        if (result.kind !== "rows") return JSON.stringify(result);
+        return JSON.stringify(readable(result.rows, egg.definition.collections[spec.collection]!, labeller(egg.db, egg.definition), h.scope));
+      },
+    },
+    {
+      name: "ops", label: () => "filling in data",
+      description: 'Changes data. A batch of ops, all or nothing: {"op":"record.create","collection":"c_x","data":{"f_name":"…"}}, {"op":"record.update","id":"r_…","set":{…}}, {"op":"record.delete","id"}, {"op":"record.restore","id"}, {"op":"link.set","from","field","to":[ids]}. Select values are option ids. Anything your approval settings say to ask about becomes a proposal the user accepts.',
+      shape: { ops: z.array(Op).min(1).max(500), reason: z.string().max(200) },
+      handler: async (a) => {
+        const ops = a.ops as Op[];
+        const ask = ops.filter((o) => h.approval.ask.includes(o.op) || !h.approval.auto.includes(o.op));
+        try {
+          if (ask.length) {
+            // Validate now so the hatchling hears about mistakes, then hold the whole batch for the user.
+            applyOps(egg.data, { actor: h.id, run: run.id, reason: a.reason, ops }, { scope: h.scope, dryRun: true });
+            s.proposals.create({ hatchling: h.id, run: run.id, kind: "data-ops", title: String(a.reason), why: String(a.reason), payload: { ops } });
+            return `Held for the user's approval (${ask.length} of ${ops.length} ops need it). Do not retry.`;
+          }
+          const r = applyOps(egg.data, { actor: h.id, run: run.id, reason: a.reason, ops }, { scope: h.scope });
+          return `Applied. ${r.created.length ? `Created: ${r.created.join(", ")}` : ""}`;
+        } catch (e) {
+          if (e instanceof OpsError) return `Rejected, nothing applied:\n${e.errors.map((x) => `op ${x.index}: ${x.message}`).join("\n")}`;
+          throw e;
+        }
+      },
+    },
+    {
+      name: "check", readOnly: true, label: () => "checking the work",
+      description: "Validates your working folder now and returns precise errors, each with the file, the path and the rule. Call it before finishing.",
+      shape: {},
+      handler: async () => {
+        if (!run.tree) return "You have no definition scope, so there is nothing to check.";
+        const errors = await egg.gate.check(run.id, h);
+        return errors.length ? `${errors.length} to fix:\n${formatErrors(errors)}` : "OK";
+      },
+    },
+    {
+      name: "defer", label: () => "noting what is left",
+      description: "Records something you deliberately left out, so the growth review can offer it later.",
+      shape: { what: z.string().max(160), why: z.string().max(200), cost: z.enum(["small", "medium", "large"]), module: z.string().optional() },
+      handler: async (a) => {
+        signal(egg, "deferred", (a.module as string) ?? h.module ?? null, { ...a, run: run.id, hatchling: h.id });
+        if (run.tree) {
+          const file = join(run.tree, "notes", "deferred", `${run.id}.json`);
+          mkdirSync(join(run.tree, "notes", "deferred"), { recursive: true });
+          const list = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+          writeFileSync(file, serialise([...list, { what: a.what, why: a.why, cost: a.cost, module: a.module ?? null }]));
+        }
+        return "Noted.";
+      },
+    },
+    {
+      name: "no_block_fits", label: () => "noting a missing block",
+      description: "Records that no block could express something: what you wanted, why, and the nearest block you used instead.",
+      shape: { wanted: z.string().max(160), why: z.string().max(200), used: z.string().max(60) },
+      handler: async (a) => { signal(egg, "no-block-fits", h.module ?? null, { ...a, run: run.id, hatchling: h.id }); return "Noted. Use the nearest block."; },
+    },
+    {
+      name: "card", label: () => "drawing",
+      description: `Places a card on the stage canvas. Anything longer than one sentence goes on a card. Kinds: note {title?, text}, table {title?, query, fields?} or {columns, rows} for things not in the egg, chart {title?, query with aggregate and group, chart: bar|line|pie}, diagram {title?, mermaid}, view {view: a view id}, image {url}, embed {html}. For a plan pass arrangement "plan".`,
+      shape: { kind: z.enum(CARD_KINDS.filter((k) => k !== "choice") as [string, ...string[]]), content: CardContent, next_to: z.string().optional(), side: z.enum(["right", "left", "below", "above"]).optional(), arrangement: z.enum(ARRANGEMENTS).optional() },
+      handler: async (a) => {
+        const content = a.content as CardContent;
+        if (content.query) query(egg.db, egg.definition, content.query, h.scope);
+        const card = s.stage.card({ kind: a.kind, content, nextTo: a.next_to, side: a.side, by: h.id }, a.arrangement as never);
+        return `Placed as ${card.id}.`;
+      },
+    },
+    {
+      name: "ask_user", label: () => "asking you",
+      description: "Asks the user one question with two to five short options and waits for the answer. At most one question at a time.",
+      shape: { question: z.string().max(160), options: z.array(z.string().max(60)).min(2).max(5) },
+      handler: async (a) => {
+        s.runs.setStatus(run.id, "waiting");
+        const answer = await s.stage.ask(String(a.question), a.options as string[], h.id);
+        s.runs.setStatus(run.id, "running");
+        return answer ? `The user chose: ${answer}` : "No answer yet. Carry on with the safest default and say what you assumed.";
+      },
+    },
+    {
+      name: "stork", label: () => "calling the stork",
+      description: "Requests a new hatchling. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: tidier|analyst|reviewer|grounder|researcher, runs: local|cloud+local, schedule: manual|after-build|hourly|daily HH:MM|weekly mon HH:MM, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, createdBy, why}. The user approves every arrival.",
+      shape: { hatchling: z.record(z.string(), z.unknown()) },
+      handler: async (a) => { const p = s.stork.request(a.hatchling, h, run.id); return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`; },
+    },
+  ];
+  return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : true));
+}

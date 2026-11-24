@@ -1,0 +1,65 @@
+// The daemon's state: at most one open egg, and the setup that leads to it.
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings } from "./config.ts";
+import { Egg } from "./egg.ts";
+import type { AgentDriver } from "./runs/driver.ts";
+import { Services } from "./services.ts";
+import { setReplyParser } from "./speak.ts";
+
+export class App {
+  services: Services | null = null;
+  private driver?: AgentDriver;
+  constructor(options: { driver?: AgentDriver } = {}) { this.driver = options.driver; }
+
+  /** Opens the egg named in settings, or the only one there is. */
+  async boot(): Promise<void> {
+    try {
+      const voice = (await import("@egg/voice/node")) as unknown as { parseTypedReply?: (text: string) => { parts: ({ type: "bubble"; text: string } | { type: "card"; card: { kind: string; content: Record<string, unknown> } })[] } };
+      const parse = voice.parseTypedReply;
+      if (parse) setReplyParser((text) => parse(text).parts.map((p) => (p.type === "bubble" ? { kind: "bubble" as const, text: p.text } : { kind: "card" as const, card: { kind: p.card.kind, content: p.card.content } })));
+    } catch { /* the built-in reply splitting is used */ }
+    const settings = loadSettings();
+    const found = existsSync(EGGS_HOME) ? readdirSync(EGGS_HOME).filter((n) => eggExists(n)) : [];
+    const name = settings.egg && eggExists(settings.egg) ? settings.egg : found[0];
+    if (name) await this.open(await Egg.open(eggDir(name)));
+  }
+
+  private async open(egg: Egg): Promise<void> {
+    await this.services?.stop();
+    this.services = new Services(egg, { driver: this.driver });
+    this.services.start();
+  }
+
+  async status(): Promise<Record<string, unknown>> {
+    const keys = loadKeys();
+    const settings = loadSettings();
+    const driver = this.services?.driver ?? this.driver ?? Services.driverFor(settings);
+    return {
+      egg: this.services?.egg.name ?? null,
+      staging: !IN_USE,
+      agent: { name: driver.name, ...(await driver.available()) },
+      keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken) },
+      models: settings.models,
+    };
+  }
+
+  /** First launch: connect an agent, add keys, name the egg. Then the room opens with one egg in it. */
+  async setup(input: { name?: string; openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; agent?: "claude" | "acp" | "fake" }): Promise<Record<string, unknown>> {
+    const keys = Object.fromEntries(Object.entries({ openai: input.openai, judge: input.judge, cloudUrl: input.cloudUrl, cloudToken: input.cloudToken }).filter(([, v]) => typeof v === "string" && v.trim()).map(([k, v]) => [k, v!.trim()]));
+    if (Object.keys(keys).length) saveKeys(keys);
+    if (input.agent) saveSettings({ agent: input.agent });
+    if (input.name?.trim() && !this.services) {
+      const name = input.name.trim().slice(0, 40);
+      const dir = eggDir(name);
+      const egg = existsSync(join(dir, "definition", "egg.json")) ? await Egg.open(dir) : await Egg.create(dir, name);
+      saveSettings({ egg: name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "Egg" });
+      await this.open(egg);
+      await this.services!.growth.reviewAll("created");
+    }
+    this.services?.reconfigure();
+    return this.status();
+  }
+
+  async close(): Promise<void> { await this.services?.stop(); await this.services?.egg.close(); }
+}

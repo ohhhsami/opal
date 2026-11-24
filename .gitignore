@@ -1,0 +1,9 @@
+node_modules
+dist
+.wrangler
+*.log
+.DS_Store
+.staging
+.egg-in-use
+release.json
+.dev.vars
