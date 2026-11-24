@@ -1,5 +1,5 @@
 // The stage's state in the daemon: bubbles, canvas cards and open questions. Kept so a reload loses nothing.
-import { type Arrangement, type Bubble, Card, type CardContent, newId } from "@egg/schema";
+import { type Arrangement, type Bubble, Card, type CardContent, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
 import type { Egg } from "./egg.ts";
 
 type Waiting = { resolve: (answer: string) => void; timer: NodeJS.Timeout; card: string };
@@ -7,19 +7,82 @@ type Waiting = { resolve: (answer: string) => void; timer: NodeJS.Timeout; card:
 export class Stage {
   private asks = new Map<string, Waiting>();
   private egg: Egg;
-  constructor(egg: Egg) { this.egg = egg; }
+  constructor(egg: Egg) {
+    this.egg = egg;
+    const db = egg.db;
+    // Older eggs had one endless conversation. It becomes their first thread, and keeps its agent session.
+    if (!db.all<{ name: string }>("PRAGMA table_info(stage)").some((c) => c.name === "thread")) db.run("ALTER TABLE stage ADD COLUMN thread TEXT");
+    const current = this.thread;
+    db.run("UPDATE stage SET thread = ? WHERE thread IS NULL", current);
+    const old = db.meta("session:h_first");
+    if (old && !db.meta(`session:h_first:${current}`) && this.threads().length === 1) db.setMeta(`session:h_first:${current}`, old);
+  }
 
-  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; run?: string } = {}): Bubble {
-    const bubble: Bubble = { id: newId("card").replace("card_", "b_"), who, text: text.trim(), at: new Date().toISOString(), ...extra };
-    this.egg.db.run("INSERT INTO stage (id, kind, at, json) VALUES (?, 'bubble', ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble));
+  /** The conversation that everything said and drawn now belongs to. */
+  get thread(): string { return this.egg.db.meta("thread:current") ?? this.create(); }
+
+  private create(): string {
+    const id = newId("card").replace("card_", "t_");
+    this.egg.db.run("INSERT INTO threads (id, title, created_at) VALUES (?, NULL, ?)", id, new Date().toISOString());
+    this.egg.db.setMeta("thread:current", id);
+    return id;
+  }
+
+  /** Every conversation, newest first. One with no name is called by the first thing the user said in it. */
+  threads(): ThreadInfo[] {
+    const rows = this.egg.db.all<{ id: string; title: string | null; created_at: string; last: string | null; bubbles: number; cards: number }>(
+      `SELECT t.id, t.title, t.created_at,
+        (SELECT MAX(at) FROM stage s WHERE s.thread = t.id) AS last,
+        (SELECT COUNT(*) FROM stage s WHERE s.thread = t.id AND s.kind = 'bubble') AS bubbles,
+        (SELECT COUNT(*) FROM stage s WHERE s.thread = t.id AND s.kind = 'card') AS cards
+       FROM threads t ORDER BY COALESCE(last, t.created_at) DESC`);
+    return rows.map((r) => {
+      const first = r.title ? null : this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE thread = ? AND kind = 'bubble' ORDER BY at, rowid LIMIT 6", r.id).map((x) => JSON.parse(x.json) as Bubble).find((x) => x.who === "user" && x.text);
+      const title = r.title ?? first?.text ?? "";
+      return { id: r.id, title: title.length > 48 ? `${title.slice(0, 47)}…` : title, at: r.last ?? r.created_at, bubbles: r.bubbles, cards: r.cards };
+    });
+  }
+
+  private switched(id: string): ThreadInfo[] {
+    this.dropAsks();
+    this.egg.db.setMeta("thread:current", id);
+    this.egg.stream.emit({ type: "thread", id });
+    return this.threads();
+  }
+
+  /** Starts a fresh conversation with an empty canvas. An empty one is reused rather than piling up. */
+  newThread(): ThreadInfo[] {
+    const now = this.threads().find((t) => t.id === this.thread);
+    return now && now.bubbles + now.cards === 0 ? this.threads() : this.switched(this.create());
+  }
+
+  openThread(id: string): ThreadInfo[] {
+    if (!this.egg.db.get("SELECT 1 AS x FROM threads WHERE id = ?", id)) throw new Error("There is no such conversation");
+    return id === this.thread ? this.threads() : this.switched(id);
+  }
+
+  removeThread(id: string): ThreadInfo[] {
+    this.egg.db.run("DELETE FROM stage WHERE thread = ?", id);
+    this.egg.db.run("DELETE FROM threads WHERE id = ?", id);
+    if (id !== this.thread) return this.threads();
+    return this.switched(this.threads()[0]?.id ?? this.create());
+  }
+
+  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; run?: string; mark?: Bubble["mark"] } = {}): Bubble {
+    // What a hatchling says never carries emoji. What the user says is theirs.
+    const bubble: Bubble = { id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra };
+    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), this.thread);
     this.egg.stream.emit({ type: "bubble", bubble });
     return bubble;
   }
 
+  /** Marks the place where an agent replaced the earlier part of this conversation with a summary. */
+  compacted(hatchling: string): Bubble { return this.bubble("hatchling", "", { hatchling, mark: "compacted" }); }
+
   card(input: unknown, arrangement?: Arrangement): Card {
     const raw = input as Partial<Card>;
     const card = Card.parse({ ...raw, id: raw.id ?? newId("card") });
-    this.egg.db.run("INSERT OR REPLACE INTO stage (id, kind, at, json) VALUES (?, 'card', ?, ?)", card.id, new Date().toISOString(), JSON.stringify(card));
+    this.egg.db.run("INSERT OR REPLACE INTO stage (id, kind, at, json, thread) VALUES (?, 'card', ?, ?, ?)", card.id, new Date().toISOString(), JSON.stringify(card), this.thread);
     this.egg.stream.emit({ type: "card", card, arrangement });
     return card;
   }
@@ -30,12 +93,14 @@ export class Stage {
   }
 
   clearCards(): void {
-    for (const { id } of this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'card'")) this.removeCard(id);
+    for (const { id } of this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'card' AND thread = ?", this.thread)) this.removeCard(id);
   }
 
-  snapshot(): { bubbles: Bubble[]; cards: Card[] } {
-    const rows = (kind: string, limit: number) => this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = ? ORDER BY at DESC, rowid DESC LIMIT ?", kind, limit).map((r) => JSON.parse(r.json)).reverse();
-    return { bubbles: rows("bubble", 60), cards: rows("card", 60) };
+  /** The current conversation: what was said, what is on its canvas, and the other conversations there are. */
+  snapshot(): { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[] } {
+    const thread = this.thread;
+    const rows = (kind: string, limit: number) => this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = ? AND thread = ? ORDER BY at DESC, rowid DESC LIMIT ?", kind, thread, limit).map((r) => JSON.parse(r.json)).reverse();
+    return { thread, threads: this.threads(), bubbles: rows("bubble", 80), cards: rows("card", 60) };
   }
 
   /** One question with two to five options, as a choice card. Resolves with the chosen option. */

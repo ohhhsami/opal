@@ -1,7 +1,7 @@
 // A card on the canvas. A card and a page are the same thing at different sizes: the same blocks render both,
 // which is why a card can be promoted into the app.
 import { EmbedFrame, GroupsChart, Icon, renderMermaid, useEgg, ViewBody } from "@egg/blocks";
-import type { Card } from "@egg/schema";
+import type { Card, CardItem } from "@egg/schema";
 import { useEffect, useRef } from "react";
 import { del, post } from "../api.ts";
 import { toast } from "../state.ts";
@@ -23,13 +23,45 @@ function Rows({ columns, rows }: { columns?: string[]; rows: (string | number | 
   );
 }
 
+/** An older note written as lines of "Label: text" is shown as points too, so nothing stays a wall of text. */
+function pointsFrom(text: string): { lead: string; items: CardItem[] } {
+  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const items: CardItem[] = [];
+  const lead: string[] = [];
+  for (const line of lines) {
+    const m = /^[-*•]?\s*([^:.]{2,40}):\s+(.+)$/.exec(line);
+    if (m) items.push({ label: m[1]!.trim(), text: m[2]!.trim() }); else if (!items.length) lead.push(line); else items.push({ label: line });
+  }
+  return items.length >= 2 ? { lead: lead.join(" "), items } : { lead: text, items: [] };
+}
+
+/** A note is read at a glance: a short lead, then points, each with an icon and a colour that say what it means. */
+function Note({ text, items }: { text?: string; items?: CardItem[] }) {
+  const parsed = items?.length ? { lead: text ?? "", items } : pointsFrom(text ?? "");
+  return (
+    <div className="card-note">
+      {parsed.lead && <p className="card-lead">{parsed.lead}</p>}
+      {parsed.items.length > 0 && (
+        <ul className="card-points">
+          {parsed.items.map((it, i) => (
+            <li key={i} data-tone={it.tone ?? "blue"}>
+              <span className="card-point-icon"><Icon name={it.icon} size={16} /></span>
+              <span className="card-point-what"><b>{it.label}</b>{it.text && <span>{it.text}</span>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function Body({ card }: { card: Card }) {
   const rt = useEgg();
   const c = card.content;
   const result = rt.useQuery(c.query);
   const address = `card:${card.id}`;
   switch (card.kind) {
-    case "note": return <div className="card-note">{c.text}</div>;
+    case "note": return <Note text={c.text} items={c.items} />;
     case "choice": return (
       <div className="card-choice">
         <div className="card-question">{c.question}</div>

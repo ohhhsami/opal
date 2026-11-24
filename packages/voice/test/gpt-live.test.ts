@@ -244,7 +244,7 @@ describe("GPT-Live engine", () => {
     session.instruct("Speak more slowly.");
     session.pushContext("   ");
     expect(w.channel().sent).toEqual([
-      { type: "session.thinking.append", event_id: expect.any(String), delegation_id: null, content: "The focused field is now Due date. Before it was Status." },
+      { type: "session.thinking.append", event_id: expect.any(String), delegation_id: null, content: "(On screen now. For you to know. Do not say it or reply to it.) The focused field is now Due date. Before it was Status." },
       { type: "session.commentary.append", event_id: expect.any(String), delegation_id: null, content: "Your order is saved." },
       { type: "session.instructions.append", event_id: expect.any(String), delegation_id: null, content: "Speak more slowly." },
     ]);

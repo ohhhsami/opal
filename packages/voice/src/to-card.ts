@@ -1,5 +1,5 @@
 // Turns the drawer's flattened tool arguments into the shared card shapes.
-import { Card, CardContent, QuerySpec, shortId, type CardKind } from "@egg/schema";
+import { Card, CardContent, cardProblem, QuerySpec, shortId, type CardKind } from "@egg/schema";
 import { DRAWER_CARD_KINDS, SIDES } from "./tool-schema.ts";
 
 export type CardDraft = Omit<Card, "id">;
@@ -37,6 +37,8 @@ export function toContent(raw: unknown, kind?: CardKind): CardContent {
   const c = rec(raw);
   const out: Rec = {};
   for (const key of PLAIN) if (has(c[key])) out[key] = c[key];
+  // Points arrive with nulls for what was left out. Those are dropped, not stored.
+  if (Array.isArray(c.items) && c.items.length) out.items = c.items.map((item) => Object.fromEntries(Object.entries(rec(item)).filter(([, v]) => has(v))));
   const query = toQuery(c.query);
   if (query) out.query = query;
   if (has(c.view)) out.view = c.view;
@@ -50,7 +52,7 @@ export function toContent(raw: unknown, kind?: CardKind): CardContent {
 }
 
 const NEEDS: Record<(typeof DRAWER_CARD_KINDS)[number], (c: CardContent) => boolean> = {
-  note: (c) => !!c.text,
+  note: (c) => !!c.text || !!c.items?.length,
   table: (c) => !!c.query || !!(c.columns && c.rows),
   chart: (c) => !!c.query || !!(c.columns && c.rows),
   diagram: (c) => !!c.mermaid,
@@ -59,7 +61,7 @@ const NEEDS: Record<(typeof DRAWER_CARD_KINDS)[number], (c: CardContent) => bool
   embed: (c) => !!c.html,
 };
 const NEED_TEXT: Record<(typeof DRAWER_CARD_KINDS)[number], string> = {
-  note: "text",
+  note: "text or items",
   table: "a query, or columns and rows",
   chart: "a query, or columns and rows",
   diagram: "mermaid",
@@ -75,6 +77,9 @@ export function toCard(args: unknown): CardDraft {
   if (!kind) throw new Error(`kind must be one of ${DRAWER_CARD_KINDS.join(", ")}`);
   const content = toContent(a.content, kind);
   if (!NEEDS[kind](content)) throw new Error(`a ${kind} card needs ${NEED_TEXT[kind]}`);
+  // A wall of text, or emoji, goes back to be done properly.
+  const problem = cardProblem(kind, content);
+  if (problem) throw new Error(problem);
   const draft: CardDraft = { kind, content };
   if (typeof a.next_to === "string" && a.next_to) {
     draft.nextTo = a.next_to;

@@ -134,3 +134,34 @@ describe("hatching", () => {
     expect(services.growth.get("h_first")?.stage).toBe("hatched");
   });
 });
+
+describe("threads", () => {
+  it("each conversation keeps its own bubbles and canvas", async () => {
+    const { s } = await start(new FakeDriver());
+    const first = s.stage.thread;
+    s.stage.bubble("user", "Help me plan my week");
+    s.stage.card({ kind: "note", content: { text: "One" } });
+    // A new thread is empty. Asking again while it is still empty does not make another.
+    const after = s.stage.newThread();
+    const second = s.stage.thread;
+    expect(second).not.toBe(first);
+    expect(s.stage.newThread().length).toBe(after.length);
+    expect(s.stage.snapshot()).toMatchObject({ thread: second, bubbles: [], cards: [] });
+    s.stage.bubble("user", "Something else");
+    expect(s.stage.threads().map((t) => t.title)).toEqual(["Something else", "Help me plan my week"]);
+    // Going back brings back what was there.
+    s.stage.openThread(first);
+    expect(s.stage.snapshot().bubbles.map((b) => b.text)).toEqual(["Help me plan my week"]);
+    expect(s.stage.snapshot().cards.length).toBe(1);
+    // Removing the one you are in moves you to another.
+    s.stage.removeThread(first);
+    expect(s.stage.thread).toBe(second);
+    expect(s.stage.threads().length).toBe(1);
+  });
+  it("marks where a conversation was summarised", async () => {
+    const { s } = await start(new FakeDriver());
+    s.stage.bubble("user", "hello");
+    s.stage.compacted("h_first");
+    expect(s.stage.snapshot().bubbles.at(-1)).toMatchObject({ mark: "compacted", text: "" });
+  });
+});

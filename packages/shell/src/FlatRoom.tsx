@@ -4,14 +4,14 @@ import { ShellContext } from "./context.ts";
 import { useDrive } from "./drive.ts";
 import type { DriveProps } from "./drive.ts";
 import { FlatEngine } from "./engine/flatEngine.ts";
-import { iconFor, loadIconSvg } from "./icons.ts";
+import { iconFor, iconSvg, loadIcon } from "./icons.ts";
 import type { RoomObject } from "./types.ts";
 
 function FlatIcon({ name }: { name: string }) {
   const [svg, setSvg] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    void loadIconSvg(name).then((s) => live && setSvg(s));
+    void loadIcon(name).then((art) => live && setSvg(art ? iconSvg(art, 'width="24" height="24" fill="currentColor"') : null));
     return () => {
       live = false;
     };

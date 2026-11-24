@@ -10,6 +10,8 @@ export type RunEvent =
   | { type: "tool_use"; id: string; name: string; input: unknown; label: string }
   | { type: "tool_result"; id: string; ok: boolean; summary?: string }
   | { type: "usage"; tokens: number; costUsd?: number }
+  /** The agent ran out of room and replaced the earlier part of its conversation with a summary. */
+  | { type: "compacted" }
   | { type: "status"; status: RunStatus; note?: string }
   | { type: "error"; message: string };
 
@@ -31,10 +33,25 @@ export type Run = {
 export const CARD_KINDS = ["note", "table", "chart", "diagram", "image", "view", "embed", "choice"] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
+/** What a point on a card means, shown as colour: good, needs attention, a problem, plain information, an idea. */
+export const CARD_TONES = ["green", "amber", "red", "blue", "violet"] as const;
+export type CardTone = (typeof CARD_TONES)[number];
+
+/** One point on a note: a few words, with an icon and a tone that carry its meaning before it is read. */
+export const CardItem = z.strictObject({
+  icon: z.string().max(40).optional(),
+  tone: z.enum(CARD_TONES).optional(),
+  label: z.string().min(1).max(48),
+  text: z.string().max(110).optional(),
+});
+export type CardItem = z.infer<typeof CardItem>;
+
 export const CardContent = z.strictObject({
   title: z.string().max(60).optional(),
-  /** note */
+  /** note: one or two short sentences. Anything with several parts goes in `items`. */
   text: z.string().max(1200).optional(),
+  /** note: the points, each read at a glance. */
+  items: z.array(CardItem).max(8).optional(),
   /** table and chart: by reference, or small inline rows for things that are not in the egg */
   query: QuerySpec.optional(),
   fields: z.array(z.string()).optional(),
@@ -100,7 +117,11 @@ export type TimelineEntry = {
   undone?: boolean;
 };
 
-export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; text: string; at: string; run?: string };
+/** `mark` is a place in the thread rather than something said: where the earlier part was summarised. */
+export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; text: string; at: string; run?: string; mark?: "compacted" };
+
+/** One conversation, with the canvas that belongs to it. */
+export type ThreadInfo = { id: string; title: string; at: string; bubbles: number; cards: number };
 
 /** One numbered stream per egg. The app resumes from the last number it saw. */
 export type StreamEvent = { seq: number; at: string } & (
@@ -110,6 +131,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "bubble"; bubble: Bubble }
   | { type: "card"; card: Card; arrangement?: Arrangement }
   | { type: "card.remove"; id: string }
+  /** The current conversation changed: what is said and drawn now belongs to another thread. */
+  | { type: "thread"; id: string }
   | { type: "activity"; run: string; hatchling: string; line: string | null }
   | { type: "proposal"; proposal: Proposal }
   | { type: "growth"; subject: string }

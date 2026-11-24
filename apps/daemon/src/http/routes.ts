@@ -107,6 +107,12 @@ export function routes(r: Router, app: App): void {
   r.post("/api/cards", async (c) => { const b = await c.body<{ card: unknown; arrangement?: never }>(); return s().stage.card(b.card, b.arrangement); });
   r.delete("/api/cards/:id", (c) => s().stage.removeCard(c.params.id!));
   r.post("/api/cards/clear", () => s().stage.clearCards());
+
+  // Conversations: each has its own bubbles, canvas and agent memory.
+  r.get("/api/stage", () => s().stage.snapshot());
+  r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
+  r.post("/api/threads/:id/open", (c) => ({ threads: s().stage.openThread(c.params.id!) }));
+  r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));
   r.post("/api/promote", async (c) => { const b = await c.body<{ card: unknown; target?: string }>(); return promoteCard(egg(), Card.parse(b.card), b.target ?? "home"); });
   r.get("/api/runs", () => ({ runs: s().runs.list() }));
   r.post("/api/hatchlings/:id/run", (c) => { const h = egg().definition.hatchlings[c.params.id!]; if (!h) throw new HttpError(404, "No such hatchling"); void s().scheduler.run(h, "action"); });

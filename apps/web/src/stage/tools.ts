@@ -1,7 +1,7 @@
 // The page tools: the drawer's function tools. They run in the page, so placing a card is a local state
 // change that returns at once. Data goes by reference; the page fetches and renders.
 import { parseMermaid } from "@egg/blocks";
-import { type Arrangement, type Card, newId } from "@egg/schema";
+import { type Arrangement, type Card, cardProblem, newId } from "@egg/schema";
 import { toCard, toContent, toQuery } from "@egg/voice";
 import { del, get, post } from "../api.ts";
 import { parseRef } from "../focus.ts";
@@ -46,6 +46,8 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
       const before = cardOf(a.id);
       const patch = Object.fromEntries(Object.entries(toContent(a.content, before.kind)).filter(([, v]) => v !== undefined && v !== null));
       const card: Card = { ...before, content: { ...before.content, ...patch } };
+      const problem = cardProblem(card.kind, card.content);
+      if (problem) throw new Error(problem);
       setState((s) => ({ cards: s.cards.map((c) => (c.id === card.id ? card : c)) }));
       void post("/api/cards", { card }).catch(() => undefined);
       return { ok: true };

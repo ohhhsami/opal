@@ -33,6 +33,8 @@ const snapshot = () => {
 /** After any change the voice did not cause, the page sends a silent context update, debounced. */
 export function screenChanged(): void { pusher?.update(snapshot()); }
 
+addEventListener("egg:thread", () => { if (session) stopVoice(); });
+
 export async function startVoice(): Promise<void> {
   if (session || voice.status === "connecting") return;
   if (!getState().voice) { toast("Add an OpenAI key in settings"); return; }

@@ -120,6 +120,7 @@ export function createPainter(canvas: HTMLCanvasElement, px: number): Painter | 
       gl.uniform3fv(uCol, new Float32Array([0, 1, 2].flatMap((i) => rgb(hex[i % hex.length] ?? "#5566ff"))));
       gl.uniform1f(uDark, dark ? 1 : 0);
     },
-    dispose() { gl.deleteProgram(program); gl.deleteBuffer(buffer); gl.getExtension("WEBGL_lose_context")?.loseContext(); },
+    // The context is left alive: the same canvas may be set up again at once, as it is when effects run twice in development.
+    dispose() { gl.deleteProgram(program); gl.deleteBuffer(buffer); },
   };
 }

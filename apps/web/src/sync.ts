@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type StreamEvent } from "@egg/schema";
+import { type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type StreamEvent, type Bubble, type Card, type ThreadInfo } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { getState, go, setState, toast } from "./state.ts";
@@ -104,6 +104,7 @@ function onEvent(ev: StreamEvent): void {
     case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])], ...(ev.proposal.status === "waiting" ? { nav: { ...s.nav, chat: true } } : {}) })); break;
     case "bubble": setState((s) => ({ bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
     case "card": setState((s) => ({ cards: [...s.cards.filter((c) => c.id !== ev.card.id), ev.card], arrangement: ev.arrangement ?? s.arrangement, nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav })); break;
+    case "thread": void loadStage(); window.dispatchEvent(new Event("egg:thread")); break;
     case "card.remove": setState((s) => ({ cards: s.cards.filter((c) => c.id !== ev.id) })); break;
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
     case "run": {
@@ -125,7 +126,15 @@ function onEvent(ev: StreamEvent): void {
   }
 }
 
-type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: { bubbles: never[]; cards: never[] }; proposals: Proposal[]; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean };
+type StageNow = { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[] };
+
+/** Loads the conversation the daemon says is current: after a switch, a new one, or a removal. */
+export async function loadStage(): Promise<void> {
+  const now = await get<StageNow>("/api/stage");
+  setState({ thread: now.thread, threads: now.threads, bubbles: now.bubbles, cards: now.cards, arrangement: null, live: {} });
+}
+
+type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean };
 let source: EventSource | null = null;
 
 /** Loads everything once, then follows the stream. */
@@ -133,7 +142,7 @@ export async function connect(): Promise<void> {
   const snap = await get<Snapshot>("/api/snapshot");
   applySnapshot(snap.records);
   setState({
-    ready: true, definition: snap.definition, commit: snap.commit, bubbles: snap.stage.bubbles, cards: snap.stage.cards, proposals: snap.proposals, voice: snap.voice, cloud: snap.cloud,
+    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, bubbles: snap.stage.bubbles, cards: snap.stage.cards, proposals: snap.proposals, voice: snap.voice, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries(snap.running.map((r) => [r.hatchling, r.status])),
   });
   source?.close();

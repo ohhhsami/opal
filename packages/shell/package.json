@@ -10,8 +10,7 @@
     "three": "0.187.0",
     "@react-three/fiber": "9.8.2",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "lucide-static": "1.78.0"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "vite": "8.3.8",

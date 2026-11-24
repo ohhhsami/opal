@@ -39,6 +39,9 @@ export const shellCss = /* css */ `
   color: var(--egg-fg);
   pointer-events: auto;
 }
+/* A panel opened over another is the only one you can touch. Without this, on the canvas path the panel
+   underneath takes the clicks, and nothing on the top one works. */
+.egg-room:has(.egg-panel[data-slot="peek"]) .egg-panel:not([data-slot="peek"]) { pointer-events: none; }
 .egg-room[data-path="css3d"] .egg-panel {
   will-change: transform;
   backface-visibility: hidden;

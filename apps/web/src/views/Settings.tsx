@@ -13,7 +13,7 @@ const name = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /** One choice out of a few, each with its own small picture. */
 export function Seg<T extends string>({ options, value, onPick }: { options: readonly { id: T; label: string; icon?: string }[]; value: T; onPick: (v: T) => void }) {
-  return <span className="seg" role="group">{options.map((o) => <button type="button" key={o.id} aria-pressed={o.id === value} onClick={() => onPick(o.id)}>{o.icon && <Icon name={o.icon} size={15} />}{o.label}</button>)}</span>;
+  return <span className="seg" role="group">{options.map((o) => <button type="button" key={o.id} aria-pressed={o.id === value} onClick={() => onPick(o.id)}>{o.icon && <Icon name={o.icon} size={15} filled={o.id === value} />}{o.label}</button>)}</span>;
 }
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <div className="field"><span className="field-name">{label}</span>{children}</div>;

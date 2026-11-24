@@ -14,6 +14,7 @@ import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
 import { Hands } from "./Hands.tsx";
 import { Palette, Timeline } from "./overlays.tsx";
+import { Rail } from "./Rail.tsx";
 import { Settings } from "./Settings.tsx";
 import { Tips } from "./Tips.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
@@ -68,9 +69,24 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const atHome = !page || page.id === home?.id;
   const tree = pageTree(definition);
   const { prev, next } = page ? neighbours(tree, page.id) : {};
-  const firstChild = (id: string) => Object.values(definition.pages).filter((p) => p.parent === id).sort((a, b) => (a.order < b.order ? -1 : 1))[0];
 
   useEffect(() => { screenChanged(); }, [nav.page, nav.record]);
+  // A pinch never zooms the browser page: Egg is one fixed surface. The canvas takes pinches for itself.
+  useEffect(() => {
+    const pinch = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); };
+    addEventListener("wheel", pinch, { passive: false });
+    return () => removeEventListener("wheel", pinch);
+  }, []);
+  // A record opened over its page closes when you click anywhere that is not the record.
+  useEffect(() => {
+    if (!nav.record) return;
+    const down = (e: PointerEvent) => {
+      if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], .chrome, .sheet-back, .toasts')) return;
+      go({ record: null });
+    };
+    addEventListener("pointerdown", down, true);
+    return () => removeEventListener("pointerdown", down, true);
+  }, [nav.record]);
   // The pointer is a light. Panels read where it is, relative to themselves.
   useEffect(() => {
     const move = (e: PointerEvent) => {
@@ -107,8 +123,13 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   }, [nav, atHome, page?.id]);
 
   const busy = (id: string) => ["running", "checking", "waiting"].includes(running[id] ?? "");
+  const firstStage = (growth.h_first ?? growth.egg)?.stage ?? "egg";
+  const hatched = firstStage !== "egg";
   const objects: RoomObject[] = [
-    { id: "egg", kind: "egg", label: definition.egg.name, stage: (growth.egg ?? growth.h_first)?.stage ?? "egg", busy: busy("h_first"), dot: proposals > 0 },
+    // The egg is only the beginning. Once the first hatchling has done anything, it is a hatchling in the room.
+    hatched
+      ? { id: "egg", kind: "hatchling", label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), dot: proposals > 0 }
+      : { id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 },
     ...definition.egg.modules.map((m): RoomObject => ({ id: `module:${m.id}`, kind: "module", icon: m.icon ?? "box", label: m.name, stage: growth[m.id]?.stage, dot: growth[m.id]?.fresh })),
     ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), dot: growth[h.id]?.fresh })),
   ];
@@ -122,7 +143,11 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     if (target) go({ room: false, page: target.id, record: null });
   };
 
-  const width = Math.max(560, Math.min(960, view.w - 120));
+  // The way around sits beside the page once there is anything to go to. It narrows to icons when space is short.
+  const rail = !!home;
+  const slim = view.w < 1180 || nav.stage === "open";
+  const side = rail ? (slim ? 104 : 254) : 60;
+  const width = Math.max(560, Math.min(960, view.w - side * 2));
   // Panels rest a little above centre, clear of the names at the top and the line you talk into at the bottom.
   const height = Math.max(420, Math.min(820, view.h - 172));
   const offsetY = -14;
@@ -139,20 +164,18 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
         {!room && !atHome && !canvas && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><div className="panel-side" onClickCapture={() => go({ page: prev.id })}><PagePanel page={prev} live={false} /></div></Panel>}
         {!room && !atHome && !canvas && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><div className="panel-side" onClickCapture={() => go({ page: next.id })}><PagePanel page={next} live={false} /></div></Panel>}
         {nav.record && <Panel id={`record:${nav.record}`} slot="peek" width={Math.min(520, width - 80)} height={Math.min(620, height - 40)}><RecordPanel id={nav.record} /></Panel>}
-        {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - 96))} height={height}><CanvasPanel /></Panel>}
+        {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
       </Room>
 
       <div className="chrome chrome-top egg-surface">
         {canvas && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button><span className="chrome-name">{definition.egg.name}</span></>}
-        {canvas ? null : room ? <span className="chrome-name">{definition.egg.name}</span> : page && atHome ? <button type="button" className="egg-icon-button" aria-label="Out" onClick={() => go({ room: true })}><Icon name="chevron-left" size={16} /></button> : null}
-        {canvas || room ? null : page && !atHome ? <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ page: page.parent ?? home?.id ?? null, record: null })}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></> : <span className="chrome-name">{definition.egg.name}</span>}
-        {page && firstChild(page.id) && atHome && !room && !canvas && <nav className="chrome-pages">{Object.values(definition.pages).filter((p) => p.parent === page.id).sort((a, b) => (a.order < b.order ? -1 : 1)).slice(0, 7).map((p) => <button type="button" key={p.id} className="egg-bare chrome-page" data-chrome-page={p.id} onClick={() => go({ page: p.id })}><Icon name={p.icon} size={14} />{p.title}</button>)}</nav>}
+        {!canvas && (page && !atHome && !room ? <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ page: page.parent ?? home?.id ?? null, record: null })}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></> : <span className="chrome-name">{definition.egg.name}</span>)}
         <span className="chrome-end">
-          <button type="button" className="egg-icon-button" aria-label="Canvas" data-keys="⌘J" aria-pressed={canvas} data-dot={(!canvas && cards > 0) || undefined} onClick={() => go({ stage: canvas ? "closed" : "open" })}><Icon name="layout-dashboard" size={16} /></button>
+          <button type="button" className="egg-icon-button" aria-label="Canvas" data-keys="⌘J" aria-pressed={canvas} data-dot={(!canvas && cards > 0) || undefined} onClick={() => go({ stage: canvas ? "closed" : "open" })}><Icon name="layout-dashboard" size={16} filled={canvas} /></button>
           <button type="button" className="egg-icon-button" aria-label="Search" data-keys="⌘K" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Growth" onClick={() => go({ overlay: "growth", subject: page?.module ?? "egg" })}><Icon name="sprout" size={16} /></button>
-          <button type="button" className="egg-icon-button" aria-label="Hands" aria-pressed={hands} onClick={toggleHands}><Icon name="hand" size={16} /></button>
+          <button type="button" className="egg-icon-button" aria-label="Hands" aria-pressed={hands} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>
           <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
         </span>
       </div>
@@ -165,6 +188,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {nav.overlay === "growth" && nav.subject && <Growth subject={nav.subject} />}
       {nav.overlay === "hatchling" && nav.subject && <Hatchling id={nav.subject} />}
       <Wisps accent={accent} dark={dark} />
+      {rail && <Rail slim={slim} />}
       <Tips />
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
     </div>

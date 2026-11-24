@@ -95,6 +95,7 @@ export class ClaudeDriver implements AgentDriver {
     try {
       for await (const m of query({ prompt: o.prompt, options })) {
         if (m.type === "system" && m.subtype === "init") session = m.session_id;
+        else if (m.type === "system" && m.subtype === "compact_boundary") emit({ type: "compacted" });
         else if (m.type === "stream_event") {
           const ev = m.event as { type: string; delta?: { type: string; text?: string; thinking?: string } };
           if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) emit({ type: "text_delta", text: ev.delta.text });

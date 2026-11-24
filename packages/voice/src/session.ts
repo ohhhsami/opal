@@ -49,6 +49,9 @@ export function voiceInstructions(options: { hatchlingName?: string; eggSummary?
     "- Never ask a choice aloud. Delegate it, so the user gets a choice card (ask_user).",
     "- Say something is done only after you are told it is confirmed. Until then, say it is under way.",
     "- Silent context tells you what is on screen. Trust the newest. Never ask what the user is looking at.",
+    "- What is on screen is for you to know, not to say. Never describe, list or read out the screen, and never speak because the screen or the pointer changed. Speak only to answer what the user just said, or to say that work they asked for is under way or done.",
+    "- Never explain how to use the app unless the user asks.",
+    "- Never use emoji.",
     "- If the user redirects you, follow them at once.",
     ...(summary ? [`The egg: ${clip(summary, SUMMARY_MAX_CHARS)}`] : []),
   ].join("\n");
@@ -68,6 +71,8 @@ export function drawerInstructions(): string {
     "- A note card is a fact the user asked for, in a few lines. Never a plan, a how-to or a list of tips. Prefer cards that are alive: a view, table or chart on the egg's own data.",
     "- Numbers are chart cards. Diagrams are Mermaid, for structure and flow only.",
     "- If a tool returns an error, fix the call once, silently.",
+    "- Never use emoji, in a card, a record, an option name or anywhere else. Meaning is shown with an icon name and a tone.",
+    "- Never put a wall of text on the screen. A card is read at a glance: a title, then a few points, each a label of a few words with an icon and a tone. Several things to say are several points or several cards, not sentences in a row.",
     "- Before repeating an action, check whether it already happened.",
     "- End with one short sentence for the voice to say. No ids, URLs or code. Say done only if the tool confirmed it.",
   ].join("\n");

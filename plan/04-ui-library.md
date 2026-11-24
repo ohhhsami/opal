@@ -16,7 +16,7 @@ Wide and quiet work together: the breadth is what makes governing possible, and 
 - Click to edit in place. No separate "edit mode" and no save button for single values.
 - One accent colour. Colour otherwise carries data meaning only (a select option, a status). There is no grey: surfaces are white, soft surfaces and hover states are a tint of the accent, and shadows are the accent colour.
 - Lines separate data (table rows). They do not frame decoration. No card inside a card.
-- No decorative icons inside content. An icon appears only where a block declares an icon prop, and is chosen by name from a fixed set.
+- No decorative icons inside content. An icon appears only where a block declares an icon prop, and is chosen by name from a fixed set. The drawings are Fluent UI System Icons ([16-technology-choices.md](16-technology-choices.md)).
 - Depth belongs to the room, not to the content. Panels float, cast shadows and move in 3D ([15-spatial-shell.md](15-spatial-shell.md)). What is inside a panel stays flat and quiet.
 - Empty space is the default separator. Density is set by one page-level setting, never per block.
 
@@ -34,6 +34,10 @@ The app asks for as little as it can.
 ## Point and ask, in place of explaining (E16)
 
 The interface does not explain itself. There is no helper text, no intro text and no tooltip prose.
+
+No emoji, anywhere, ever. Meaning is shown with an icon from the set and with colour. The checker refuses emoji in any name a hatchling gives (a module, collection, field, option, view, page or hatchling), the data tool refuses it in what a hatchling writes, the card tools refuse it on cards, and it is stripped from what a hatchling says. What the user types is theirs.
+
+Nothing a hatchling shows is a wall of text. A card is read at a glance: a title, at most one or two short sentences, then points. A point is a label of a few words with an icon and a tone that say what it means before it is read: green good or done, amber needs attention, red a problem, blue information, violet an idea. A note over 220 characters or three lines is sent back by the card tools to be broken into points, or into a table, chart or view. Every select option a hatchling makes gets a colour, and every page and module an icon.
 
 An icon with no words still has a name. Rest the pointer on it, or reach it with the keyboard, and its name appears beside it with its shortcut: one or two words, never a sentence. One layer does this for every button, reading the button's own label, so no icon ships without one (`apps/web/src/views/Tips.tsx`).
 

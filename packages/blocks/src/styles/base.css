@@ -49,7 +49,6 @@
 .egg-stars { display: inline-flex; color: var(--egg-line-strong); }
 .egg-stars button { all: unset; cursor: pointer; display: inline-grid; }
 .egg-stars [aria-pressed="true"] { color: var(--egg-tone-amber); }
-.egg-stars [aria-pressed="true"] svg { fill: currentColor; }
 .egg-progress { display: inline-block; width: 100%; max-width: 120px; height: 5px; border-radius: 3px; background: var(--egg-line); overflow: hidden; }
 .egg-progress > span { display: block; height: 100%; background: var(--egg-accent); border-radius: 3px; }
 .egg-thumbs { display: inline-flex; gap: var(--egg-1); }

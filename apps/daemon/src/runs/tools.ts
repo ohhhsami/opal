@@ -2,7 +2,7 @@
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
 import { formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
-import { ARRANGEMENTS, CARD_KINDS, CardContent, type Hatchling, modulesOf, Op, pageTree, QuerySpec, serialise, type TreeNode } from "@egg/schema";
+import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, type Hatchling, modulesOf, Op, pageTree, QuerySpec, serialise, type TreeNode } from "@egg/schema";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -59,6 +59,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       shape: { ops: z.array(Op).min(1).max(500), reason: z.string().max(200) },
       handler: async (a) => {
         const ops = a.ops as Op[];
+        // The user may type what they like. A hatchling never writes emoji into their data.
+        if (emojiIn(ops)) return "Rejected, nothing applied: no emoji in data. Use plain words; meaning is shown by a field's options and their colours.";
         const ask = ops.filter((o) => h.approval.ask.includes(o.op) || !h.approval.auto.includes(o.op));
         try {
           if (ask.length) {
@@ -108,10 +110,12 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "card", label: () => "drawing",
-      description: `Places a card on the stage canvas. Anything longer than one sentence goes on a card. Kinds: note {title?, text}, table {title?, query, fields?} or {columns, rows} for things not in the egg, chart {title?, query with aggregate and group, chart: bar|line|pie}, diagram {title?, mermaid}, view {view: a view id}, image {url}, embed {html}. For a plan pass arrangement "plan".`,
+      description: `Places a card on the stage canvas. Anything longer than one sentence goes on a card. A card is read at a glance, never a wall of text, and never has emoji. Kinds: note {title?, text?: one or two short sentences, items?: up to 8 points of {label: a few words, icon?: an icon name such as check-circle, target, heart, activity, dumbbell, utensils, leaf, clock, calendar, flag, star, lightbulb, list-checks, book, wallet, users, bell, shield, rocket, trophy, tone?: green good | amber attention | red problem | blue information | violet idea, text?: one short line}}. Several things to say are items or several cards. Also: table {title?, query, fields?} or {columns, rows} for things not in the egg, chart {title?, query with aggregate and group, chart: bar|line|pie}, diagram {title?, mermaid}, view {view: a view id}, image {url}, embed {html}. For a plan pass arrangement "plan".`,
       shape: { kind: z.enum(CARD_KINDS.filter((k) => k !== "choice") as [string, ...string[]]), content: CardContent, next_to: z.string().optional(), side: z.enum(["right", "left", "below", "above"]).optional(), arrangement: z.enum(ARRANGEMENTS).optional() },
       handler: async (a) => {
         const content = a.content as CardContent;
+        const problem = cardProblem(String(a.kind), content);
+        if (problem) return `Not placed. ${problem}`;
         if (content.query) query(egg.db, egg.definition, content.query, h.scope);
         const card = s.stage.card({ kind: a.kind, content, nextTo: a.next_to, side: a.side, by: h.id }, a.arrangement as never);
         return `Placed as ${card.id}.`;

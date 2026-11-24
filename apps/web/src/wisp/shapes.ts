@@ -70,14 +70,22 @@ export const SHAPES = {
     const x = 0.2 * sin(t * 1.8), y = 0.1 * cos(t * 2.3);
     return [ring(-0.18 + x, -0.18 + y, 0.56, 0.72, t * 0.4), line([0.26 + x, 0.26 + y], [0.86 + x, 0.86 + y], 0.28)];
   } },
-  /** Writing: a pencil, and the line it leaves. */
-  write: { scale: 21, r: 3.5, strokes: (t) => {
-    const p = draw(t, 1.7);
-    const tipX = -0.78 + 1.3 * p, tipY = 0.72 + 0.07 * sin(t * 26);
+  /**
+   * Writing: a pen, held at a slant above the line it is leaving. The pen is a thick barrel that narrows to
+   * a point, and its point stays clear of the line, so the two never run together into one stroke.
+   */
+  write: { scale: 23, r: 3, strokes: (t) => {
+    const p = draw(t, 2);
+    const endX = -0.9 + p;
+    // The point hovers over the end of the line and trembles as it writes.
+    const tip: Pt = [endX + 0.06, 0.4 + 0.05 * sin(t * 20)];
+    const dx = 0.57, dy = -0.82, nx = 0.82 * 0.12, ny = 0.57 * 0.12;
+    const along = (k: number, side: number): Pt => [tip[0] + dx * k + nx * side, tip[1] + dy * k + ny * side];
     return [
-      line([-0.8, 0.8], [max(-0.79, tipX), 0.8], 0.34),
-      line([tipX, tipY], [tipX + 0.2, tipY - 0.3], 0.14),
-      line([tipX + 0.2, tipY - 0.3], [tipX + 0.78, tipY - 1.22], 0.52),
+      line([-0.9, 0.86], [max(-0.89, endX), 0.86], 0.2),
+      { w: 0.35, pts: [tip, along(0.3, 1), along(1.2, 1)] },
+      { w: 0.35, pts: [tip, along(0.3, -1), along(1.2, -1)] },
+      line(along(1.2, 1), along(1.2, -1), 0.1),
     ];
   } },
   /** Filling in data: rows that fill one after another. */

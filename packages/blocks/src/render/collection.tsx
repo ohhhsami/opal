@@ -71,7 +71,7 @@ export function ViewBody({ view, collection, address, pinned, rows: size = "medi
     <div className="egg-view" data-egg-collection={collection.id} data-size={size} style={{ ["--rows" as string]: VIEW_ROWS[size] }}>
       {(switcher && !pinned) || searching ? (
         <div className="egg-view-bar">
-          {switcher && !pinned && <div className="egg-switcher" role="tablist">{LAYOUTS.map((l) => <button type="button" key={l} role="tab" aria-selected={l === layout} aria-label={NAME[l]} className="egg-icon-button" aria-pressed={l === layout} onClick={() => change(l)}><Icon name={ICON[l]} size={14} /></button>)}</div>}
+          {switcher && !pinned && <div className="egg-switcher" role="tablist">{LAYOUTS.map((l) => <button type="button" key={l} role="tab" aria-selected={l === layout} aria-label={NAME[l]} className="egg-icon-button" aria-pressed={l === layout} onClick={() => change(l)}><Icon name={ICON[l]} size={14} filled={l === layout} /></button>)}</div>}
           {missing && <span className="egg-view-need"><span className="egg-ink-2">{NAME[missing.layout]} needs {missing.need === "date" ? "a date" : "options"}</span><button type="button" className="egg-button" onClick={() => void fix()}>Add</button></span>}
           <span className="egg-view-bar-end">
             {searching && <input className="egg-input egg-view-search" autoFocus value={state.search} onChange={(e) => setViewState(view.id, { search: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { setViewState(view.id, { search: "" }); setSearching(false); } }} />}

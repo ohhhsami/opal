@@ -1,5 +1,5 @@
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
-import { type Bubble, type Card, type Definition, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run } from "@egg/schema";
+import { type Bubble, type Card, type Definition, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run, type ThreadInfo } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Act } from "./wisp/act.ts";
@@ -15,6 +15,9 @@ export type State = {
   ready: boolean;
   definition: Definition;
   commit: string | null;
+  /** The conversation on screen, and the others there are. Each has its own bubbles and canvas. */
+  thread: string | null;
+  threads: ThreadInfo[];
   bubbles: Bubble[];
   cards: Card[];
   arrangement: string | null;
@@ -38,7 +41,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, bubbles: [], cards: [], arrangement: null, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, toasts: [],
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], cards: [], arrangement: null, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, toasts: [],
   moment: null, focus: null, nav: { room: false, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

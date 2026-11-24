@@ -31,6 +31,7 @@ Do not read every file for every task.
 | [13-open-decisions.md](13-open-decisions.md) | What the owner has decided, and what is still open, with defaults | All |
 | [14-research-notes.md](14-research-notes.md) | Sources on cloud services, channels, voice and rendering | E8, E10 |
 | [15-spatial-shell.md](15-spatial-shell.md) | The 3D studio room, movement, shadows, particles | E14 |
+| [17-conversation.md](17-conversation.md) | Threads, each with its own canvas and memory. Where a thread was summarised. The hatchling's cursor | E10, E11, E16 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences

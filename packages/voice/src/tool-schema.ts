@@ -1,6 +1,6 @@
 // JSON Schema pieces for the drawer's tools, in the strict subset:
 // every property required, optional ones nullable, no extra properties, no length keywords.
-import { DATE_WINDOWS } from "@egg/schema";
+import { CARD_TONES, DATE_WINDOWS } from "@egg/schema";
 
 export type Json = Record<string, unknown>;
 
@@ -53,7 +53,16 @@ export const QUERY = obj(
 export const CONTENT = obj(
   {
     title: optStr("A few words. At most 60 characters."),
-    text: optStr("note: the text. At most 1200 characters."),
+    text: optStr("note: one or two short sentences, at most 220 characters. Never paragraphs. Several things to say go in items."),
+    items: optList(
+      obj({
+        icon: optStr("An icon name that fits the point: check-circle, target, heart, activity, dumbbell, utensils, coffee, leaf, clock, calendar, flag, star, lightbulb, list-checks, book, wallet, users, home, bell, shield, rocket, trophy, tag, pill, sun, moon."),
+        tone: optPick(CARD_TONES, "What the point means: green good or done, amber needs attention, red a problem, blue information, violet an idea."),
+        label: str("The point, in a few words."),
+        text: optStr("At most one short line more."),
+      }),
+      "note: up to 8 points, each read at a glance. Use these instead of sentences in a row.",
+    ),
     query: opt(QUERY),
     fields: optList({ type: "string" }, "table and view: field ids to show."),
     columns: optList({ type: "string" }, "table and chart: column names, only for facts that are not in the egg. At most 8."),

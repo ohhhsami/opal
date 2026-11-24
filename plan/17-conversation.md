@@ -1,0 +1,29 @@
+# 17 Conversation: threads, captions and the cursor
+
+What this file decides: how conversations are kept apart, how you see what the hatchling is doing, and where it was summarised. Serves E10, E11 and E16 in [00-brief.md](00-brief.md). The stage itself is in [07-stage-voice-canvas.md](07-stage-voice-canvas.md).
+
+## Threads
+
+A conversation is a thread. There can be many, and you choose which one you are in.
+
+- **A thread owns three things:** what was said in it, the canvas drawn in it, and the first hatchling's memory of it. Switching threads switches all three. A new thread starts with an empty canvas and a hatchling with a clear head.
+- **Managing them.** The thread opened from the talk line shows the current thread's name. Pressing the name lists every thread, newest first, with when it was last used and how many cards are on its canvas. Plus starts a new one. A thread can be deleted from the list. An empty thread is reused, so pressing plus twice does not pile up blanks.
+- **Names.** A thread is called by the first thing you said in it.
+- **The canvas says whose it is.** The canvas header shows the thread's name beside the title.
+- **When it was summarised.** An agent that runs out of room replaces the earlier part of its conversation with a summary. When that happens the thread shows a line across it, "Earlier part summarised", at the place it happened. Nothing is hidden: what you said is still above the line. If that line worries you, start a new thread.
+- **Voice.** A live voice session ends when you switch threads, so one thread's talk never leaks into another. Voice is given the last twelve bubbles of the thread when it starts.
+- Older eggs had one endless conversation. It becomes their first thread and keeps its memory.
+- Other hatchlings (the ones that run on a schedule) keep one memory each, not one per thread.
+
+In the daemon: a `threads` table, a `thread` column on every bubble and card, the current thread in `meta`, and the first hatchling's agent session stored per thread. `GET /api/stage`, `POST /api/threads`, `POST /api/threads/:id/open`, `DELETE /api/threads/:id`. A `thread` event on the stream tells every open page to load the new one.
+
+## The hatchling's cursor
+
+A hatchling's presence is a cursor made of glowing liquid (`apps/web/src/wisp/`). You see where it is and what it is doing without reading anything (E16).
+
+- **It goes to the work.** When an action has a place on screen, the cursor flies there and moves around inside it like a pointer: the collection view it reads or fills, the record it changes, the page it edits, the canvas it draws on. The place comes from the run's own events: a file path under `pages/`, `collections/` or `views/`, or the input of an Egg tool.
+- **Otherwise it stays by the line you talk into.** Thinking, shell commands and anything else with no place of its own happen there. At rest it is a small pool that never quite holds a shape. The first hatchling's cursor is always there.
+- **It is metaballs.** Eighteen balls on springs, each a little late, drawn by one fragment shader that merges neighbours into a single lit body with a highlight and a halo. It stretches when it travels and pours from one shape into the next.
+- **Its shape is the action, moving.** The balls arrange into the icon of what is happening, and the icon does the thing: a prompt whose caret blinks (shell), a lens that scans (reading), a pencil leaving a line (writing), rows that fill (data), a tick that draws itself (checking), a frame traced by a pen (drawing a card), a question mark (asking you), a signal going out (the web), a drop that splits (a helper sent off), three dots (speaking), an egg (the stork), a tick or a cross at the end.
+- **Each kind of hatchling has its own look at work.** The first thinks as a core with thoughts circling. An analyst is bars, a reviewer an eye, a tidier a grid snapping into rows, a grounder two links, a researcher the signal. Each also has its own hue, turned from the accent. Up to four cursors show at once.
+- **Quick actions are still seen.** Each act is held for at least 0.7 s and the rest wait their turn. A finished mark shows for 1.6 s.

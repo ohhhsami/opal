@@ -34,7 +34,10 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1 }: WispProps) 
     const px = Math.min(2, window.devicePixelRatio || 1);
     el.width = el.height = Math.round(SIZE * px);
     const paint = createPainter(el, px);
-    if (!paint) return;
+    if (!paint) { el.style.display = "none"; return; }
+    el.style.display = "";
+    const lost = () => { el.style.display = "none"; };
+    el.addEventListener("webglcontextlost", lost);
     painter.current = paint;
     paint.setColours(look.current.colours, look.current.dark);
     const start = live.current.home();
@@ -61,7 +64,7 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1 }: WispProps) 
       paint.draw(balls, sim.t);
     };
     frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); paint.dispose(); painter.current = null; };
+    return () => { cancelAnimationFrame(frame); el.removeEventListener("webglcontextlost", lost); paint.dispose(); painter.current = null; };
   }, [seed]);
 
   return <canvas ref={canvas} className="wisp" style={{ width: SIZE, height: SIZE }} aria-hidden />;

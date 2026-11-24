@@ -29,7 +29,7 @@ export function locate(target: Target | null, definition: Definition): Rect | nu
   if (target.record) return q(`.egg-panel[data-slot="focus"] [data-egg-ref$="/record:${CSS.escape(target.record)}"]`) ?? q(`.egg-panel[data-panel="record:${CSS.escape(target.record)}"]`);
   const collection = target.collection ?? (target.view ? definition.views[target.view]?.collection : undefined);
   if (collection) return q(`.egg-panel[data-slot="focus"] [data-egg-collection="${CSS.escape(collection)}"]`);
-  if (target.page) return q(`.egg-panel[data-panel="page:${CSS.escape(target.page)}"][data-slot="focus"]`) ?? q(`[data-chrome-page="${CSS.escape(target.page)}"]`);
+  if (target.page) return q(`.egg-panel[data-panel="page:${CSS.escape(target.page)}"][data-slot="focus"]`) ?? q(`[data-rail-page="${CSS.escape(target.page)}"]`);
   return null;
 }
 

@@ -1,5 +1,5 @@
 // The fixed icon set. A hatchling picks an icon by name; it never generates one.
-// Names match the outline icon set the shell extrudes into soft solids.
+// The names are Egg's own and are stored in eggs. Each draws a Fluent UI System Icon: see scripts/fluent-names.ts.
 export const ICONS = [
   "home", "box", "package", "users", "user", "calendar", "clock", "file-text", "folder", "receipt", "wallet",
   "credit-card", "banknote", "briefcase", "building", "chart-bar", "chart-line", "chart-pie", "star", "heart",

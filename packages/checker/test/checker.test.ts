@@ -18,7 +18,7 @@ describe("the checker", () => {
     expect(rules(page([root("x"), { id: "x", component: "Carousel" }]))).toContain("known-component");
     expect(rules(page([root("x"), { id: "x", component: "Heading", text: "Tasks", color: "red" }]))).toContain("props");
     expect(rules(page([root("x"), { id: "x", component: "Heading", text: "<b>Tasks</b>" }]))).toContain("vocabulary-only");
-    expect(rules(page([root("x"), { id: "x", component: "Heading", text: "Tasks 🎉" }]))).toContain("vocabulary-only");
+    expect(rules(page([root("x"), { id: "x", component: "Heading", text: "Tasks \u{1F389}" }]))).toContain("vocabulary-only");
     expect(rules(page([root("x"), { id: "x", component: "Button", label: "Go", action: { functionCall: { "@call": "eval", args: {} } } }]))).toContain("props");
   });
 

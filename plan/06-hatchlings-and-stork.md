@@ -49,7 +49,7 @@ A hatchling that needs the internet, or must work while the laptop is closed, ge
 
 ## How the first hatchling grows the app
 
-A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, the hatchling builds what holds it: collections to keep it in, a page to see it on, a quick way to add to it. Help that should keep happening (a regular look at how things are going, tidying, outside facts) is a hatchling it asks the stork for, not a note.
+A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, the hatchling builds what holds it: collections to keep it in, a page to see it on, a quick way to add to it. Help that should keep happening (a regular look at how things are going, tidying, outside facts) is a hatchling it asks the stork for, not a note. When a module is built, the first hatchling asks the stork for a hatchling that looks after it: an analyst that reviews it on a schedule. The user approves every arrival. It runs on this computer unless a cloud is connected; its own virtual computer needs the cloud worker deployed ([09-cloud-halves.md](09-cloud-halves.md)).
 
 1. **Listen.** The user says what they need, in any words.
 2. **Ask, if needed.** At most three questions, one at a time, each with options.

@@ -16,7 +16,7 @@ function named(from: EventTarget | null): HTMLElement | null {
   if (!el || el.hasAttribute("disabled")) return null;
   const text = (el.dataset.tip ?? el.getAttribute("aria-label") ?? "").trim();
   // A button that already says its name needs no second copy of it.
-  if (!text || (el.textContent ?? "").trim().toLowerCase().includes(text.toLowerCase())) return null;
+  if (!text || (!el.dataset.tip && (el.textContent ?? "").trim().toLowerCase().includes(text.toLowerCase()))) return null;
   return el;
 }
 

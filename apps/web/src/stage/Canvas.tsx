@@ -18,13 +18,17 @@ export function Canvas() {
     let seen = 0;
     const ro = new ResizeObserver(() => { setView(el.clientWidth, el.clientHeight); if (seen && Math.abs(seen - el.clientWidth) > 120) fitAll(); seen = el.clientWidth; });
     ro.observe(el);
+    // Listened for on the window, and matched by position: inside a drawn panel the wheel does not always
+    // arrive at this element, and a pinch that is not stopped here zooms the whole browser page instead.
     const wheel = (e: WheelEvent) => {
-      e.preventDefault();
       const r = el.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside || (e.target as Element | null)?.closest?.(".chrome, .sheet-back")) return;
+      e.preventDefault();
       if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top); else panBy(-e.deltaX, -e.deltaY);
     };
-    el.addEventListener("wheel", wheel, { passive: false });
-    return () => { ro.disconnect(); el.removeEventListener("wheel", wheel); };
+    addEventListener("wheel", wheel, { passive: false, capture: true });
+    return () => { ro.disconnect(); removeEventListener("wheel", wheel, { capture: true }); };
   }, []);
   // Cards that left the stage give up their place.
   useEffect(() => { const ids = new Set(cards.map((x) => x.id)); for (const id of known.current) if (!ids.has(id)) { forget(id); known.current.delete(id); } for (const id of ids) known.current.add(id); }, [cards]);

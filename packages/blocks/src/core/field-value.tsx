@@ -15,7 +15,7 @@ export function Rest({ field, value }: { field: Field; value: unknown }) {
     case "select": return <Chip field={field} id={String(value)} />;
     case "multi-select": return <span className="egg-chips">{(value as string[]).map((id) => <Chip key={id} field={field} id={id} />)}</span>;
     case "checkbox": return <span className="egg-check-rest" data-on={value === true || undefined}>{value === true && <Icon name="check" size={12} />}</span>;
-    case "rating": return <span className="egg-stars" data-rest>{Array.from({ length: field.max ?? 5 }, (_, i) => <span key={i} aria-pressed={Number(value) > i}><Icon name="star" size={13} /></span>)}</span>;
+    case "rating": return <span className="egg-stars" data-rest>{Array.from({ length: field.max ?? 5 }, (_, i) => <span key={i} aria-pressed={Number(value) > i}><Icon name="star" size={13} filled={Number(value) > i} /></span>)}</span>;
     case "progress": return <span className="egg-progress"><span style={{ width: `${Math.max(0, Math.min(100, Number(value)))}%` }} /></span>;
     case "relation": return <span className="egg-chips">{(value as string[]).map((id) => <button type="button" key={id} className="egg-link" onClick={(e) => { e.stopPropagation(); rt.open({ record: id }); }}>{rt.labelOf(id)}</button>)}</span>;
     case "url": return <a className="egg-link" href={String(value)} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>{String(value).replace(/^https?:\/\/(www\.)?/, "")}</a>;

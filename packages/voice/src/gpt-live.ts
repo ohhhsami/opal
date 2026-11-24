@@ -6,6 +6,9 @@ import { watchLevels, type LevelWatch } from "./levels.ts";
 import { turnLog, type Turn } from "./turns.ts";
 
 /** A task the voice handed over under client delegation. It carries no text: read the transcript. */
+/** Put in front of every silent context update. */
+export const SILENT = "(On screen now. For you to know. Do not say it or reply to it.)";
+
 export type ClientDelegation = { id: string; think(text: string): void; say(text: string): void; instruct(text: string): void };
 
 export type GptLiveOptions = ConnectOptions & {
@@ -212,7 +215,8 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
       for (const track of link?.mic.getTracks() ?? []) track.enabled = !next;
       send(next ? "session.input_audio.mute" : "session.input_audio.unmute");
     },
-    pushContext: (text) => append("thinking", text),
+    // Marked as not for saying, so a change on screen is never taken as a turn to answer.
+    pushContext: (text) => { if (text.trim()) append("thinking", `${SILENT} ${text.trim()}`); },
     say: (text) => append("commentary", text),
     instruct: (text) => append("instructions", text),
     sendText(text) {

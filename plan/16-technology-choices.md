@@ -70,7 +70,7 @@ Licence notes that shaped these choices:
 | Typefaces | Geist and Geist Mono (variable), Instrument Serif, bundled through Fontsource, no network fetch | Stable | System fonts |
 | Transitions inside a panel | View Transitions through React 19.3 | Stable | |
 | Main 3D icons | Prepared 3D files, starting from a public-domain set | Stable | |
-| Other icons | Outline icons extruded at runtime | Stable | |
+| Icons | Fluent UI System Icons (`@fluentui/svg-icons` 1.1.347, MIT, checked on 2026-11-24). Path data for Egg's fixed list of names is copied into the source at build time, regular and filled, on the 20 px grid. In the room the filled form is extruded at runtime. Egg's own egg mark is the one drawing not from the set: Fluent has only a fried egg | Stable | |
 | Hand tracking | MediaPipe Tasks Vision 1.2 | Stable | |
 
 Not adopted, and why:

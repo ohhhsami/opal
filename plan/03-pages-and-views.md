@@ -155,6 +155,9 @@ All are component lists. The kind changes the frame. No page scrolls: content th
 
 ## Navigation
 
+- **Home is where you start.** Opening Egg shows the egg's home page. Nothing is reached by going somewhere else first. The egg's home is general and simple: a link to each module and a few numbers across them. A module's own overview is a page inside that module.
+- **The way around sits beside the page.** A rail on the left lists Home, then each module with its pages, then the hatchlings, then the room. It is always there once the egg has a page, and narrows to icons when space is short or the canvas is open.
+- **The room is optional.** It is one more place in the rail, where modules and hatchlings stand as objects ([15-spatial-shell.md](15-spatial-shell.md)). It is not a step on the way to anything.
 - **The tree.** Each page names its `parent` and has an `order` key. The sidebar and the sitemap are derived from that. There is no navigation file for everyone to edit.
 - **Sitemap.** A page that draws the whole tree. In the spatial shell this is the room seen from above ([15-spatial-shell.md](15-spatial-shell.md)).
 - **Breadcrumbs.** Always present, always the true path.

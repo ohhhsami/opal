@@ -1,49 +1,48 @@
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { CatmullRomCurve3, SphereGeometry, TubeGeometry, Vector3 } from "three/webgpu";
+import { ExtrudeGeometry } from "three/webgpu";
 import type { BufferGeometry } from "three/webgpu";
-import { loadIconSvg } from "../../icons.ts";
+import { iconSvg, loadIcon } from "../../icons.ts";
+import type { IconArt } from "../../icons.ts";
 
 const cache = new Map<string, Promise<BufferGeometry | null>>();
 
+/** How far the solid stands out of its tile, how far it is sunk into it, and the round of its edge. */
+const RISE = 0.016;
+const SINK = 0.004;
+const BEVEL = 0.005;
+
 /**
- * Turns an outline icon into a soft solid: every stroke becomes a round tube with round ends.
- * The result is centred, `size` across, lying in the xy plane. One set, so the long tail matches.
+ * Turns a filled icon into a soft solid: its shapes are extruded and their edges rounded.
+ * The result is centred, `size` across, facing +z with its back just behind z = 0. One set, so the long tail matches.
  */
 export function iconGeometry(name: string, size = 0.36): Promise<BufferGeometry | null> {
   const key = `${name}@${size}`;
   let hit = cache.get(key);
   if (!hit) {
-    hit = loadIconSvg(name).then((svg) => (svg ? extrude(svg, size) : null));
+    hit = loadIcon(name).then((art) => (art ? extrude(art, size) : null));
     cache.set(key, hit);
   }
   return hit;
 }
 
-function extrude(svg: string, size: number): BufferGeometry | null {
-  const k = size / 24;
-  const radius = 1.1 * k;
+function extrude(art: IconArt, size: number): BufferGeometry | null {
+  const { grid } = art;
+  const k = size / grid;
+  const bevel = BEVEL / k;
+  const depth = (RISE + SINK) / k - bevel * 2;
   const parts: BufferGeometry[] = [];
-  const cap = new SphereGeometry(radius, 10, 8);
-  for (const path of new SVGLoader().parse(svg).paths) {
-    for (const sub of path.subPaths) {
-      const points: Vector3[] = [];
-      for (const p of sub.getPoints(10)) {
-        const v = new Vector3((p.x - 12) * k, (12 - p.y) * k, 0);
-        if (!points.length || points[points.length - 1]!.distanceTo(v) > 1e-5) points.push(v);
-      }
-      if (points.length < 2) continue;
-      const closed = points[0]!.distanceTo(points[points.length - 1]!) < 1e-4;
-      if (closed) points.pop();
-      if (points.length < 2) continue;
-      const curve = new CatmullRomCurve3(points, closed, "catmullrom", 0);
-      parts.push(new TubeGeometry(curve, points.length * 3, radius, 8, closed));
-      if (!closed) for (const end of [points[0]!, points[points.length - 1]!]) parts.push(cap.clone().translate(end.x, end.y, end.z));
+  for (const path of new SVGLoader().parse(iconSvg(art)).paths) {
+    for (const shape of path.toShapes()) {
+      // The bevel is cut inward, so the outline stays the size it was drawn.
+      parts.push(new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 10 }));
     }
   }
   if (!parts.length) return null;
-  const merged = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  const merged = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
-  cap.dispose();
+  if (!merged) return null;
+  // SVG runs y down. A half turn about x sets it upright without mirroring it. The solid then ends at z = RISE.
+  merged.translate(-grid / 2, -grid / 2, bevel).rotateX(Math.PI).scale(k, k, k).translate(0, 0, RISE);
   return merged;
 }

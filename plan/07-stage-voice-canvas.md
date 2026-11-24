@@ -8,7 +8,7 @@ The stage has three parts, and each sits in a different place.
 
 - **The canvas is a main surface.** It takes the place of the page, as wide as the window allows, because that is where the room is. It opens by itself when a card arrives, and from its own button (⌘J). Back returns to the page.
 - **The line you talk into is always at the foot of the window.** Typed and spoken turns behave the same. The hatchling's cursor rests beside it.
-- **The conversation stays out of the way.** With the thread shut, what was just said shows for about nine seconds above the line, then goes. The whole thread opens from the line only when asked for, and by itself when something needs a yes or no.
+- **The conversation stays out of the way.** With the thread shut, what was just said shows for about nine seconds above the line, then goes. The whole thread opens from the line only when asked for, and by itself when something needs a yes or no. Threads, and the hatchling's cursor, are in [17-conversation.md](17-conversation.md).
 
 On the canvas, cards flow left to right in rows and fill the width before growing down. Left alone, the canvas keeps every card in view, up to 1.3 times life size so a few cards use the space. Once you pan or zoom it yourself it stops reframing until you press Fit all.
 
@@ -19,17 +19,6 @@ On the canvas, cards flow left to right in rows and fill the width before growin
 - The latest bubbles show above the line. The rest are in the thread, which you can scroll.
 - Anything longer than a bubble goes on the canvas as a card. The hatchling never speaks or writes a paragraph, and never reads ids, URLs, code or diagram source aloud.
 - While slower work runs, its activity shows as a single quiet line that updates in place ("reading your orders"), not as a stream of bubbles.
-
-## The hatchling's cursor
-
-A hatchling's presence is a cursor made of glowing liquid (`apps/web/src/wisp/`). You see where it is and what it is doing without reading anything (E16).
-
-- **It goes to the work.** When an action has a place on screen, the cursor flies there and moves around inside it like a pointer: the collection view it reads or fills, the record it changes, the page it edits, the canvas it draws on. The place comes from the run's own events: a file path under `pages/`, `collections/` or `views/`, or the input of an Egg tool.
-- **Otherwise it stays by the line you talk into.** Thinking, shell commands and anything else with no place of its own happen there. At rest it is a small pool that never quite holds a shape. The first hatchling's cursor is always there.
-- **It is metaballs.** Eighteen balls on springs, each a little late, drawn by one fragment shader that merges neighbours into a single lit body with a highlight and a halo. It stretches when it travels and pours from one shape into the next.
-- **Its shape is the action, moving.** The balls arrange into the icon of what is happening, and the icon does the thing: a prompt whose caret blinks (shell), a lens that scans (reading), a pencil leaving a line (writing), rows that fill (data), a tick that draws itself (checking), a frame traced by a pen (drawing a card), a question mark (asking you), a signal going out (the web), a drop that splits (a helper sent off), three dots (speaking), an egg (the stork), a tick or a cross at the end.
-- **Each kind of hatchling has its own look at work.** The first thinks as a core with thoughts circling. An analyst is bars, a reviewer an eye, a tidier a grid snapping into rows, a grounder two links, a researcher the signal. Each also has its own hue, turned from the accent. Up to four cursors show at once.
-- **Quick actions are still seen.** Each act is held for at least 0.7 s and the rest wait their turn. A finished mark shows for 1.6 s.
 
 ## The voice engine: GPT-Live
 
@@ -44,6 +33,8 @@ GPT-Live is built around delegation. The voice does not do the work. It converse
 | Thinker | The hatchling's agent run | Minutes | Builds, researches, changes the definition |
 
 A need is met by building, not by advice. When the user says something they want to do, track, plan, remember or get better at, the voice says it is under way and the drawer hands it to the thinker, which plans it, asks once and builds it. Nobody has to say the word "build". Help that should keep happening becomes a new hatchling. A note card is a fact the user asked for, never a plan or a list of tips.
+
+What is on screen is for the voice to know, not to say. Every silent context update is marked as not to be answered. The voice never describes the screen, never speaks because the screen or the pointer changed, and never explains how to use the app unless asked.
 
 Facts in this section come from OpenAI's docs as read on 2026-11-24. See [14-research-notes.md](14-research-notes.md), and confirm them in the Phase 0 spike.
 

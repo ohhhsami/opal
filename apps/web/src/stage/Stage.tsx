@@ -3,7 +3,8 @@
 // what was just said shows for a moment above the line, and the whole thread opens only when asked for.
 import { Icon, ProposalRow, StageGlyph, useEgg } from "@egg/blocks";
 import { useEffect, useRef, useState } from "react";
-import { post } from "../api.ts";
+import { del, post } from "../api.ts";
+import { loadStage } from "../sync.ts";
 import { go, useStore } from "../state.ts";
 import { Canvas } from "./Canvas.tsx";
 import { fitAll } from "./canvas-store.ts";
@@ -45,28 +46,59 @@ function Activity() {
   return <div className="egg-activity-line"><span className="egg-pulse" /><span className="egg-ink-3">{rt.definition.hatchlings[line[0]]?.name ?? ""} {line[1]}</span></div>;
 }
 
+const day = (at: string) => { const d = new Date(at); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+
+/** Which conversation this is, and the others. Each has its own canvas and its own memory. */
+function Threads({ onDone }: { onDone: () => void }) {
+  const threads = useStore((s) => s.threads);
+  const current = useStore((s) => s.thread);
+  const open = (id: string) => { void post(`/api/threads/${id}/open`).catch(() => undefined); onDone(); };
+  return (
+    <div className="thread-list">
+      {threads.map((t) => (
+        <div key={t.id} className="thread-row" aria-current={t.id === current || undefined}>
+          <button type="button" className="thread-pick" onClick={() => open(t.id)}><span>{t.title || "New conversation"}</span><small>{day(t.at)}{t.cards ? ` · ${t.cards} on canvas` : ""}</small></button>
+          <button type="button" className="egg-icon-button" aria-label="Delete conversation" onClick={() => void del(`/api/threads/${t.id}`).catch(() => undefined)}><Icon name="trash-2" size={13} /></button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The whole conversation, opened from the line. */
 function Thread() {
   const bubbles = useStore((s) => s.bubbles);
   const proposals = useStore((s) => s.proposals);
+  const title = useStore((s) => s.threads.find((t) => t.id === s.thread)?.title ?? "");
+  const count = useStore((s) => s.threads.length);
   const drafts = useDrafts();
+  const [listing, setListing] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [bubbles.length, drafts.user, drafts.hatchling]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [bubbles.length, drafts.user, drafts.hatchling, listing]);
+  // The list shows how each conversation stands now, not how it stood when the page loaded.
+  useEffect(() => { if (listing) void loadStage().catch(() => undefined); }, [listing]);
+  const fresh = () => { void post("/api/threads").catch(() => undefined); setListing(false); };
   const recent = bubbles.slice(-40);
   return (
     <div className="thread egg-surface" data-egg-panel>
       <header className="thread-head">
         <Presence />
-        <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ chat: false })}><Icon name="chevron-down" size={16} /></button>
+        <button type="button" className="thread-title" aria-expanded={listing} aria-label="Conversations" data-tip={`${count} conversation${count === 1 ? "" : "s"}`} onClick={() => setListing(!listing)}><span>{title || "New conversation"}</span><Icon name="chevron-down" size={14} /></button>
+        <button type="button" className="egg-icon-button" aria-label="New conversation" onClick={fresh}><Icon name="plus" size={16} /></button>
+        <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ chat: false })}><Icon name="x" size={15} /></button>
       </header>
-      {proposals.length > 0 && <div className="egg-proposals">{proposals.slice(0, 3).map((p) => <ProposalRow key={p.id} p={p} />)}</div>}
-      <div className="bubbles">
-        {recent.map((b) => <div key={b.id} className="bubble" data-who={b.who}>{b.text}</div>)}
-        {drafts.user && <div className="bubble" data-who="user" data-draft>{drafts.user}</div>}
-        {drafts.hatchling && <div className="bubble" data-who="hatchling" data-draft>{drafts.hatchling}</div>}
-        <Activity />
-        <div ref={end} />
-      </div>
+      {listing ? <Threads onDone={() => setListing(false)} /> : <>
+        {proposals.length > 0 && <div className="egg-proposals">{proposals.slice(0, 3).map((p) => <ProposalRow key={p.id} p={p} />)}</div>}
+        <div className="bubbles">
+          {recent.map((b) => b.mark === "compacted"
+            ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div>
+            : <div key={b.id} className="bubble" data-who={b.who}>{b.text}</div>)}
+          {drafts.user && <div className="bubble" data-who="user" data-draft>{drafts.user}</div>}
+          {drafts.hatchling && <div className="bubble" data-who="hatchling" data-draft>{drafts.hatchling}</div>}
+          <Activity />
+          <div ref={end} />
+        </div>
+      </>}
     </div>
   );
 }
@@ -77,7 +109,7 @@ function Captions() {
   const drafts = useDrafts();
   const [, tick] = useState(0);
   const now = Date.now();
-  const fresh = bubbles.slice(-2).filter((b) => now - Date.parse(b.at) < CAPTION_MS);
+  const fresh = bubbles.filter((b) => !b.mark).slice(-2).filter((b) => now - Date.parse(b.at) < CAPTION_MS);
   useEffect(() => {
     if (!fresh.length) return;
     const t = setTimeout(() => tick((n) => n + 1), CAPTION_MS - (Date.now() - Date.parse(fresh[0]!.at)) + 30);
@@ -111,7 +143,7 @@ function TalkLine() {
         ? <button type="button" className="egg-icon-button" aria-label="Talk" onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>
         : <><button type="button" className="egg-icon-button talk-live" aria-label={v.muted ? "Unmute" : "Mute"} aria-pressed={!v.muted} data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
             <button type="button" className="egg-icon-button" aria-label="End voice" onClick={stopVoice}><Icon name="x" size={14} /></button></>)}
-      <button type="button" className="egg-icon-button talk-chat" aria-label="Conversation" aria-pressed={chat} data-dot={(!chat && waiting > 0) || undefined} onClick={() => go({ chat: !chat })}><Icon name="message-circle" size={16} /></button>
+      <button type="button" className="egg-icon-button talk-chat" aria-label="Conversation" aria-pressed={chat} data-dot={(!chat && waiting > 0) || undefined} onClick={() => go({ chat: !chat })}><Icon name="message-circle" size={16} filled={chat} /></button>
     </div>
   );
 }
@@ -124,7 +156,7 @@ export function TalkDock() {
   // What the thinker reported is said by the voice, once.
   useEffect(() => {
     const last = bubbles.at(-1);
-    if (last && last.who === "hatchling" && last.run && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
+    if (last && last.who === "hatchling" && last.run && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
   }, [bubbles]);
   return <>{chat ? <Thread /> : <Captions />}<TalkLine /></>;
 }
@@ -132,10 +164,12 @@ export function TalkDock() {
 /** The canvas as a main surface: cards on a sheet the size of a page. */
 export function CanvasPanel() {
   const cards = useStore((s) => s.cards.length);
+  const title = useStore((s) => s.threads.find((t) => t.id === s.thread)?.title ?? "");
   return (
     <div className="panel stage egg-surface" data-egg-panel>
       <header className="panel-head">
         <span className="panel-title">Canvas</span>
+        {title && <button type="button" className="egg-bare stage-thread" onClick={() => go({ chat: true })}>{title}</button>}
         <span className="panel-head-end">
           {cards > 1 && <button type="button" className="egg-icon-button" aria-label="Fit all" onClick={fitAll}><Icon name="maximize-2" size={14} /></button>}
           {cards > 0 && <button type="button" className="egg-icon-button" aria-label="Clear" onClick={() => void post("/api/cards/clear")}><Icon name="trash-2" size={14} /></button>}

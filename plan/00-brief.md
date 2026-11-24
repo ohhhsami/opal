@@ -12,7 +12,7 @@ Egg is UI first. It is not a chat app with widgets attached.
 
 | Word | Meaning |
 |---|---|
-| Egg | One user's app: its definition, its data and its hatchlings |
+| Egg | One user's app: its definition, its data and its hatchlings. As a thing you see, an egg is only the beginning: it sits in the room at first launch, and the moment the first hatchling does anything it is gone and a hatchling stands in its place |
 | Hatchling | An agent with a job inside the egg |
 | First hatchling | The one you talk to after setup. It plans and builds the app |
 | Stork | The step that brings a new hatchling into the egg and sets it up |

@@ -59,6 +59,7 @@ export class Runs {
     try { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ seq: n, at: new Date().toISOString(), ...event }) + "\n"); } catch { /* the log is best effort */ }
     this.s.egg.stream.emit({ type: "run", run: run.id, hatchling: run.hatchling, event });
     if (event.type === "tool_use") this.s.egg.stream.emit({ type: "activity", run: run.id, hatchling: run.hatchling, line: event.label });
+    if (event.type === "compacted") this.s.stage.compacted(run.hatchling);
   }
 
   /** Stops a run and everything it started, and resolves once it has really stopped. */
@@ -119,7 +120,9 @@ export class Runs {
     const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "");
     const network = Array.isArray(h.scope.internet) ? h.scope.internet : [];
     let prompt = [input.request, input.extra].filter(Boolean).join("\n\n");
-    let session = egg.db.meta(`session:${h.id}`) ?? null;
+    // The first hatchling's memory goes with the conversation: a new thread starts with a clear head.
+    const sessionKey = h.kind === "first" ? `session:${h.id}:${this.s.stage.thread}` : `session:${h.id}`;
+    let session = egg.db.meta(sessionKey) ?? null;
     let tokens = 0;
     let result: DriveResult = { ok: false, text: "", tokens: 0 };
     let merged = false;
@@ -135,7 +138,7 @@ export class Runs {
         if (!result.ok && session && !abort.signal.aborted && !result.overBudget && result.tokens === 0) result = await drive(null);
         tokens += result.tokens;
         egg.db.run("UPDATE runs SET tokens = ?, session = ? WHERE id = ?", tokens, result.session ?? null, run.id);
-        if (result.session) { session = result.session; egg.db.setMeta(`session:${h.id}`, result.session); }
+        if (result.session) { session = result.session; egg.db.setMeta(sessionKey, result.session); }
 
         if (abort.signal.aborted) return finish("stopped", "", false, "Stopped");
         if (result.overBudget) { say("I ran out of budget and stopped."); return finish("over-budget", result.text, false, "Token budget reached"); }
