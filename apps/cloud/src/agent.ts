@@ -42,7 +42,18 @@ export class HatchlingAgent extends Agent<Env> {
     machine.woke = async (origin) => {
       this.#log("note", `Machine woke (${origin})`);
       await startSupervised(machine, sql);
+      // Whoever woke it, a machine that is up is looked after: saved while it runs, and saved before it sleeps.
+      await this.#after(HOUSEKEEP_SECONDS, "housekeep");
     };
+    // Cloudflare stops a machine shortly after its object goes quiet, unless the object now in memory has said
+    // how long to keep it. Every new instance of this object has to say so again, or any request at all, even
+    // one that only reads the state, would end with the machine stopped and its unsaved work lost.
+    if (ctx.container?.running) {
+      void ctx.blockConcurrencyWhile(async () => {
+        await machine.keepAwake();
+        await this.#after(HOUSEKEEP_SECONDS, "housekeep").catch(() => undefined);
+      });
+    }
     this.#screen = new Screen(machine, () => this.#identity()?.hatchling.scope.internet ?? null, () => this.#after(HOUSEKEEP_SECONDS, "housekeep"));
     this.lifecycle.use(this.#screen);
     this.#core = {

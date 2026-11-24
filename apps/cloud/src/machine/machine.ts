@@ -92,7 +92,13 @@ export class Machine {
     if (container.running) {
       await container.setInactivityTimeout(SAFETY_MS);
       // The object restarted while its machine was still being built: finish that before anything uses it.
-      if (this.state.baseImage !== image) await this.#finish(image);
+      if (this.state.baseImage !== image) {
+        await this.#finish(image);
+        this.#save({ origin: "image" });
+        this.touch();
+        await this.woke("image");
+        return "image";
+      }
       this.touch();
       return "running";
     }
