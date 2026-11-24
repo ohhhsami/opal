@@ -21,7 +21,7 @@ export type Core = {
   after(seconds: number, callback: "tickRun" | "housekeep"): Promise<void>;
   /** Work that outlives the request. The object is kept in memory until it settles. */
   background(work: () => Promise<void>): void;
-  /** Someone has the screen open. */
+  /** Someone has the screen or a terminal open. */
   watched(): boolean;
 };
 

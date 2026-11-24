@@ -1,0 +1,12 @@
+/* A hatchling's terminal: a tinted well in Egg's own colours, with the session switch and a status dot above it. */
+.terminal-pane { display: flex; flex-direction: column; gap: var(--egg-2); min-height: 0; }
+.terminal-bar { justify-content: space-between; }
+.terminal-bar .screen-mode button { display: inline-flex; align-items: center; gap: 5px; }
+.terminal-bar .screen-mode button[data-signed] { color: var(--egg-tone-green); }
+.terminal-frame { position: relative; height: min(56vh, 520px); min-height: 260px; overflow: hidden; border-radius: var(--egg-radius); background: var(--egg-surface-2); box-shadow: inset 0 0 0 1px var(--egg-line); }
+/* The app tightens its letter spacing a little. A terminal measures its own cells, and must not inherit that. */
+.terminal-view { position: absolute; inset: var(--egg-3) var(--egg-2) var(--egg-3) var(--egg-4); font-family: var(--egg-font-mono); letter-spacing: 0; font-feature-settings: normal; font-variant-ligatures: none; }
+.terminal-view .xterm, .terminal-view .xterm-viewport, .terminal-view .xterm-screen { background: transparent !important; }
+.terminal-view .xterm { height: 100%; }
+.terminal-view .xterm:focus-within { outline: none; }
+.terminal-frame:focus-within { box-shadow: inset 0 0 0 1px var(--egg-line-strong); }

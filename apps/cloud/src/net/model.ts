@@ -1,33 +1,62 @@
-// Model calls leave through the worker. The machine never holds a provider key; the worker adds it and counts tokens.
-import { MODEL_PROVIDERS, type ModelProvider } from "@egg/schema";
+// Model calls leave through the worker, which counts their tokens. The machine never holds a model key: the worker
+// adds it. An agent the owner signed in to inside the machine sends its own sign-in, and that is passed on as it is.
+import type { ModelProvider } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
 import { UsageMeter, usageOfJson } from "./usage.ts";
 
 type Agent = DurableObjectStub<HatchlingAgent>;
-const STRIP = ["x-api-key", "authorization", "host", "cookie", "cf-connecting-ip", "cf-ray", "x-forwarded-for", "x-real-ip"];
+const STRIP = ["x-api-key", "host", "cookie", "cf-connecting-ip", "cf-ray", "x-forwarded-for", "x-real-ip"];
+/** What the machine holds in place of a key. A bearer that is anything else is a sign-in of the machine's own. */
+export const STAND_IN = "kept-in-the-worker";
 
 /** Shaped like the provider's own error, so the agent CLI reports it instead of retrying. */
 const refuse = (text: string): Response =>
   Response.json({ type: "error", error: { type: "invalid_request_error", message: `Egg: ${text}` } }, { status: 400 });
 
 /** Where each provider is, how its key is sent, and which call is the one that spends tokens. */
-const PROVIDERS: Record<ModelProvider, { base: (env: Env) => string; auth: (headers: Headers, key: string) => void; counted: RegExp }> = {
+type Upstream = { base: (env: Env) => string; auth?: (headers: Headers, key: string) => void; counted: RegExp };
+const PROVIDERS: Record<ModelProvider | "chatgpt", Upstream> = {
   anthropic: { base: (env) => env.MODEL_BASE_URL, auth: (h, key) => h.set("x-api-key", key), counted: /^\/v1\/messages\/?$/ },
   openai: { base: () => "https://api.openai.com", auth: (h, key) => h.set("authorization", `Bearer ${key}`), counted: /^\/v1\/responses\/?$/ },
+  // Where OpenAI's agent sends its calls when it is signed in with ChatGPT. There is no key for it: sign-in only.
+  chatgpt: { base: () => "https://chatgpt.com/backend-api/codex", counted: /^\/responses\/?$/ },
 };
+const named = (name: string): name is keyof typeof PROVIDERS => Object.hasOwn(PROVIDERS, name);
+
+/**
+ * An agent that ignores the address it was given and calls its provider directly still ends up here: the same
+ * path the proxy would have had, or null for any other address.
+ */
+export function directModelPath(url: URL): string | null {
+  if (url.hostname === "api.anthropic.com") return `/anthropic${url.pathname}`;
+  if (url.hostname === "api.openai.com") return `/openai${url.pathname}`;
+  if (url.hostname === "chatgpt.com" && url.pathname.startsWith("/backend-api/codex/")) return `/chatgpt${url.pathname.slice("/backend-api/codex".length)}`;
+  return null;
+}
+
+/** The machine's own sign-in, if this request carries one. */
+export function ownSignIn(headers: Headers): string | null {
+  const bearer = /^Bearer\s+(\S+)$/i.exec(headers.get("authorization") ?? "")?.[1];
+  return bearer && bearer !== STAND_IN ? bearer : null;
+}
 
 /**
  * `path` is what follows /h/:id/model: the provider, then that provider's own path, for example
  * /openai/v1/responses. A path with no provider in front is Anthropic's, as it always was.
  */
 export async function modelProxy(request: Request, path: string, search: string, agent: Agent, env: Env): Promise<Response> {
-  const named = /^\/([a-z]+)(\/.*)$/.exec(path);
-  const provider = (named && (MODEL_PROVIDERS as readonly string[]).includes(named[1]!) ? named[1] : "anthropic") as ModelProvider;
-  if (named && provider === named[1]) path = named[2]!;
+  const first = /^\/([a-z]+)(\/.*)$/.exec(path);
+  const provider = first && named(first[1]!) ? first[1] : "anthropic";
+  if (first && provider === first[1]) path = first[2]!;
   const upstreamOf = PROVIDERS[provider];
-  // The key the app sent. An Anthropic key set on the worker itself still works, for older setups.
-  const key = (await env.HUB.getByName("egg").modelKey(provider)) ?? (provider === "anthropic" ? (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY || null : null);
-  if (!key || key === "not-set-yet") return refuse(`no ${provider} key has been sent from Egg's settings`);
+  const signIn = ownSignIn(request.headers);
+  let key: string | null = null;
+  if (!signIn) {
+    if (!upstreamOf.auth) return refuse("this machine is not signed in to ChatGPT. Sign in from its terminal");
+    // The key the app sent. An Anthropic key set on the worker itself still works, for older setups.
+    key = (await env.HUB.getByName("egg").modelKey(provider)) ?? (provider === "anthropic" ? (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY || null : null);
+    if (!key || key === "not-set-yet") return refuse(`no ${provider} key has been sent from Egg's settings, and this machine is not signed in`);
+  }
   const counted = request.method === "POST" && upstreamOf.counted.test(path);
   if (counted) {
     const gate = await agent.modelGate();
@@ -35,7 +64,10 @@ export async function modelProxy(request: Request, path: string, search: string,
   }
   const headers = new Headers(request.headers);
   for (const name of STRIP) headers.delete(name);
-  upstreamOf.auth(headers, key);
+  if (key) {
+    headers.delete("authorization");
+    upstreamOf.auth!(headers, key);
+  }
   const upstream = await fetch(`${upstreamOf.base(env)}${path}${search}`, { method: request.method, headers, body: request.body, redirect: "manual" });
   if (!counted || !upstream.ok || !upstream.body) return upstream;
 

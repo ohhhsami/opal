@@ -7,6 +7,8 @@ export const WORKSPACE = "/workspace";
 export const LIBRARY = "/workspace/library";
 export const EGG_DIR = "/workspace/.egg";
 export const BIN = "/opt/egg/bin";
+/** Where each agent keeps its settings and its sign-in: in the workspace, so both are saved with it. */
+export const CONFIG_DIR = { claude: `${EGG_DIR}/claude`, codex: `${EGG_DIR}/codex` } as const;
 /** How a built machine starts, from its snapshot. */
 export const ENTRYPOINT = ["/usr/bin/tini", "--", `${BIN}/egg-entry`];
 /**
@@ -24,7 +26,7 @@ export const SCREEN_PORT = { control: 6080, view: 6081 } as const;
 
 /** Caches are not worth carrying to R2. Sign-ins (cookies, local storage) stay in. */
 /** As tar patterns: a star crosses folders, and a pattern with no leading dot matches at any depth. */
-export const BACKUP_EXCLUDE = ["./.egg/chromium/*/Cache", "./.egg/chromium/*/Code Cache", "./.egg/chromium/*/GPUCache", "./.egg/runs", "node_modules/.cache"];
+export const BACKUP_EXCLUDE = ["./.egg/chromium/*/Cache", "./.egg/chromium/*/Code Cache", "./.egg/chromium/*/GPUCache", "./.egg/runs", "./.egg/claude/projects", "./.egg/codex/sessions", "node_modules/.cache"];
 
 /** exec passes only what it is given, so every command gets the same environment. The machine holds no keys. */
 export function machineEnv(hatchling: string, model: string): Record<string, string> {
@@ -33,8 +35,9 @@ export function machineEnv(hatchling: string, model: string): Record<string, str
   return {
     HOME, USER: "egg", LOGNAME: "egg", SHELL: "/bin/bash", LANG: "C.UTF-8", TERM: "xterm-256color", DISPLAY: ":1",
     PATH: `${BIN}:${HOME}/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
-    EGG_HATCHLING: hatchling, EGG_API: api,
-    // Every provider is reached through the worker, which adds the real key. These stand in for it.
+    EGG_HATCHLING: hatchling, EGG_API: api, CLAUDE_CONFIG_DIR: CONFIG_DIR.claude, CODEX_HOME: CONFIG_DIR.codex,
+    // Every provider is reached through the worker, which adds the real key. These stand in for it. An agent
+    // the owner signed in to inside the machine sends its own sign-in instead, through the same door.
     ANTHROPIC_BASE_URL: `${api}/model/anthropic`, ANTHROPIC_API_KEY: "kept-in-the-worker", ANTHROPIC_MODEL: model,
     OPENAI_BASE_URL: `${api}/model/openai/v1`, CODEX_API_KEY: "kept-in-the-worker",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", IS_SANDBOX: "1", DISABLE_AUTOUPDATER: "1",

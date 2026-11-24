@@ -4,7 +4,9 @@ import { z } from "zod";
 import type { Core } from "./core.ts";
 import { errorText, fail, json, readJson } from "./http.ts";
 import { listLibrary, serveFile } from "./machine/library.ts";
+import { signedIn, type ThinksWith } from "./machine/sign-in.ts";
 import { terminal } from "./machine/terminal.ts";
+import { getMeta } from "./store/sql.ts";
 import { safeKey, type Match } from "./routes.ts";
 import type { RunLoop } from "./run/loop.ts";
 import { decide, expireApprovals, listApprovals } from "./store/approvals.ts";
@@ -34,6 +36,7 @@ export function stateOf(core: Core) {
   const m = core.machine.state;
   return cloudState(core.sql, core.identity().hatchling, {
     running: core.machine.running, exists: m.baseImage !== null, snapshotAt: m.snapshot?.at ?? null, workspaceBackupAt: m.backups[0]?.at ?? null,
+    signedIn: signedIn(core), thinksWith: getMeta<ThinksWith>(core.sql, "thinksWith") ?? undefined,
   }, new Date());
 }
 
@@ -98,7 +101,8 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       return terminal(machine, body.data.command);
     }
     case "screen":
-      return fail(426, "the screen is a WebSocket");
+    case "shell":
+      return fail(426, "this is a WebSocket");
     case "reset":
       await hooks.loop.stop("the machine was reset");
       await machine.reset();

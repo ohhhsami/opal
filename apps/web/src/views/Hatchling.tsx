@@ -7,6 +7,10 @@ import { get, post } from "../api.ts";
 import { toast, useStore } from "../state.ts";
 import { Sheet } from "./overlays.tsx";
 import { Screen } from "./Screen.tsx";
+import { Terminal } from "./Terminal.tsx";
+
+/** What a cloud hatchling thinks with, by how it pays: the owner's own sign-in on its machine, or a key from Settings. */
+const THINKER = { claude: { "sign-in": "Claude, signed in", key: "Claude, by key" }, codex: { "sign-in": "ChatGPT, signed in", key: "OpenAI, by key" } } as const;
 
 type Tab = "runs" | "activity" | "library" | "approvals" | "terminal" | "screen";
 
@@ -20,7 +24,7 @@ export function Hatchling({ id }: { id: string }) {
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [library, setLibrary] = useState<LibraryFile[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
-  const [output, setOutput] = useState("");
+  const [fresh, setFresh] = useState(0);
   const cloud = h?.runs === "cloud+local" && cloudOn;
   const call = <T,>(what: string) => get<T>(`/api/cloud/${id}/${what}`);
   useEffect(() => {
@@ -35,8 +39,9 @@ export function Hatchling({ id }: { id: string }) {
     load();
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
-  }, [id, tab, cloud]);
+  }, [id, tab, cloud, fresh]);
   if (!h) return null;
+  const think = cloud ? state?.machine.thinksWith : undefined;
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const tabs: Tab[] = cloud ? ["runs", "activity", "library", "approvals", "terminal", "screen"] : ["runs"];
   const act = (what: string, body: Record<string, unknown> = {}) => post(`/api/cloud/${id}/${what}`, body).catch((e: Error) => toast(e.message));
@@ -54,6 +59,7 @@ export function Hatchling({ id }: { id: string }) {
         <div className="hatchling-facts">
           <span><span className="egg-ink-3">Reads</span>{names(h.scope.read)}</span><span><span className="egg-ink-3">Changes</span>{names(h.scope.write)}</span>
           <span><span className="egg-ink-3">Runs</span>{h.schedule}</span><span><span className="egg-ink-3">Why</span>{h.why}</span>
+          {think && <span><span className="egg-ink-3">Thinks with</span><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : `${THINKER[think.agent][think.by]}`}</span></span>}
         </div>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}</button>)}</div>}
         <div className="hatchling-body">
@@ -68,7 +74,7 @@ export function Hatchling({ id }: { id: string }) {
               <button type="button" className="egg-button" data-tone="accent" onClick={() => void act("approve", { approval: a.id, decision: "once" })}>Once</button>
             </div>
           ))}
-          {tab === "terminal" && <div className="terminal"><pre>{output}</pre><input className="egg-input" autoFocus onKeyDown={(e) => { if (e.key !== "Enter" || !e.currentTarget.value) return; const command = e.currentTarget.value; e.currentTarget.value = ""; setOutput((o) => `${o}$ ${command}\n`); void post<{ output?: string }>(`/api/cloud/${id}/terminal`, { command }).then((r) => setOutput((o) => o + (r.output ?? "") + "\n")).catch((err: Error) => setOutput((o) => `${o}${err.message}\n`)); }} /></div>}
+          {tab === "terminal" && <Terminal hatchling={id} machine={state?.machine} onEnded={() => setTimeout(() => setFresh((n) => n + 1), 2500)} />}
           {tab === "screen" && <Screen hatchling={id} />}
         </div>
       </div>

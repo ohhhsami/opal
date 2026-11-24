@@ -1,0 +1,17 @@
+#!/bin/bash
+# egg-sign <in|out> <claude|codex>
+# The agent's own sign-in, run in the owner's live terminal. It prints a link to open on the owner's own computer
+# and waits for the code. What it saves stays in this machine's workspace, so it survives sleep and a rebuild.
+set -u
+# The stand-in keys would win over a sign-in, so they are not passed on.
+unset ANTHROPIC_API_KEY CODEX_API_KEY
+export CLAUDE_CODE_FULL_SIGN_IN_LINK=1
+mkdir -p "$CLAUDE_CONFIG_DIR" "$CODEX_HOME"
+store=(-c 'cli_auth_credentials_store="file"')
+case "$1:$2" in
+  in:claude) exec claude auth login ;;
+  out:claude) exec claude auth logout ;;
+  in:codex) exec codex "${store[@]}" login --device-auth ;;
+  out:codex) exec codex "${store[@]}" logout ;;
+  *) echo "egg-sign in|out claude|codex" >&2; exit 2 ;;
+esac

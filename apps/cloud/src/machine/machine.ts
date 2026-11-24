@@ -14,6 +14,8 @@ export const SNAPSHOT_EVERY_MS = 15 * 60_000;
 /** The plain image and the recipe a machine was built with. A snapshot only serves the same pair. */
 export const IMAGE_KEY = `${MANAGED_IMAGE}#${RECIPE}`;
 const BUILD_LIMIT_MS = 25 * 60_000;
+/** Written into a machine when its build starts: which files it was built from. */
+const BUILT_FROM = "/opt/egg/built-from";
 
 export type Origin = "running" | "snapshot" | "image+backup" | "image";
 export type MachineState = {
@@ -143,16 +145,25 @@ export class Machine {
   /**
    * Turns the plain image into a hatchling's computer: writes Egg's own files, then runs the build script
    * inside the machine. The script runs on its own there, so it survives this object restarting, and a
-   * second call joins the build already under way instead of starting another.
+   * second call joins the build already under way instead of starting another. A machine that was running
+   * while a newer worker was deployed was built from older files: it is brought up to date in place, with the
+   * same script, so nothing the hatchling installed is lost.
    */
   async #build(): Promise<void> {
     // The plain image has no workspace yet, so nothing here may run from it.
     const at = { root: true, cwd: "/" } as const;
     const root = { cwd: "/", env: this.env(), stdout: "ignore", stderr: "ignore" } as const;
     const built = async () => (await this.run(["cat", "/run/egg-built"], at)).out.trim();
-    if (!(await built())) {
-      this.#note("note", "Building the machine. The first time takes a few minutes.");
+    const builtFrom = (await this.run(["cat", BUILT_FROM], at)).out.trim();
+    if (builtFrom !== IMAGE_KEY) {
+      // Built from other files, or never built. Either way the script runs from the start, with today's files.
+      const before = builtFrom !== "" || (await built()) !== "";
+      this.#note("note", before ? "Bringing the machine up to date. This takes a few minutes." : "Building the machine. The first time takes a few minutes.");
+      await this.run(["rm", "-f", "/run/egg-building", "/run/egg-built"], at);
       for (const [path, content] of Object.entries(IMAGE_FILES)) await this.write(path, content, { root: true });
+      await this.write(BUILT_FROM, IMAGE_KEY, { root: true });
+    }
+    if (!(await built())) {
       const start = `[ -e /run/egg-building ] || { touch /run/egg-building; nohup setsid bash -c 'bash ${BOOTSTRAP} > ${BUILD_LOG} 2>&1; echo $? > /run/egg-built' > /dev/null 2>&1 & }`;
       await (await this.container.exec(["bash", "-c", start], root)).exitCode;
     }

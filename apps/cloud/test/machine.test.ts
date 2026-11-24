@@ -4,6 +4,7 @@ import { streamToR2 } from "../src/machine/backup.ts";
 import { ENTRYPOINT, FIRST_ENTRYPOINT, MANAGED_IMAGE } from "../src/machine/env.ts";
 import { IMAGE_FILES, RECIPE } from "../src/machine/image.ts";
 import { IMAGE_KEY, Machine } from "../src/machine/machine.ts";
+import { setMeta } from "../src/store/sql.ts";
 import { memoryDb } from "./db.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -79,8 +80,9 @@ function machine(options: { buildCode?: string } = {}) {
   const notes: string[] = [];
   const ctx = { container: fake.container, exports: { Outbound: () => ({}) } } as unknown as DurableObjectState;
   const env = { WORKSPACES: r2.bucket, EGG_INSTANCE: "standard-2" } as unknown as Env;
-  const m = new Machine(ctx, env, memoryDb(), "h_prices", () => "claude-opus-5-5", (kind, text) => notes.push(`${kind}: ${text}`));
-  return { m, ...fake, ...r2, notes };
+  const db = memoryDb();
+  const m = new Machine(ctx, env, db, "h_prices", () => "claude-opus-5-5", (kind, text) => notes.push(`${kind}: ${text}`));
+  return { m, db, ...fake, ...r2, notes };
 }
 
 describe("storing a stream of unknown length", () => {
@@ -133,6 +135,24 @@ describe("a machine with no image of its own", () => {
     expect(t.disk.get("/workspace/library/prices.csv")).toBe("a,b\n1,2");
     expect(t.state.builds).toBe(2);
     expect(await t.m.stat("/workspace/library/prices.csv")).toEqual({ file: true, size: 7 });
+  });
+
+  it("brings a machine that was running through a deploy up to date, in place", async () => {
+    const t = machine();
+    await t.m.wake();
+    // A newer worker: the machine is still up, built from other files, and the object has just restarted.
+    t.disk.set("/opt/egg/built-from", "cloudflare/debian-trixie#older");
+    t.disk.set("/opt/egg/bin/egg-run", "an older script");
+    t.disk.set("/workspace/library/kept.txt", "still here");
+    setMeta(t.db, "machine", { ...t.m.state, baseImage: "cloudflare/debian-trixie#older" });
+    expect(await t.m.wake()).toBe("image");
+    expect(t.state.builds).toBe(2);
+    expect(t.starts).toHaveLength(1);
+    expect(t.disk.get("/opt/egg/bin/egg-run")).toBe(IMAGE_FILES["/opt/egg/bin/egg-run"]);
+    expect(t.disk.get("/opt/egg/built-from")).toBe(IMAGE_KEY);
+    expect(t.disk.get("/workspace/library/kept.txt")).toBe("still here");
+    expect(t.notes.some((n) => n.includes("up to date"))).toBe(true);
+    expect(t.m.state.baseImage).toBe(IMAGE_KEY);
   });
 
   it("says why when the build fails, and will try again from the start", async () => {

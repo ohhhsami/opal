@@ -129,8 +129,17 @@ Details that matter:
 - **Any provider Egg supports.** A cloud hatchling thinks with an agent that runs in its machine: Claude for an Anthropic key, OpenAI's agent for an OpenAI key. Settings chooses which; with one key, it is that one. Adding a provider is a row in the worker's provider table, a branch in `egg-run`, and a parser for that agent's output.
 - Keys are kept in the worker, sealed with the vault key, in a store of their own that no hatchling can list. The machine never holds one: every model call leaves through the worker, which adds the key and counts the tokens against the hatchling's budget, the same way for every provider.
 - A copy of Egg sends only the keys it holds. It never removes one another copy sent.
-- Cloud runs use metered API keys, unlike local runs, which use the owner's own subscription. The cost is real and per run.
-- Not built: signing in to a subscription from inside the machine. The machine's terminal in Egg runs one command and shows its output; it cannot hold a sign-in conversation.
+- A run by key is metered: the cost is real and per run. A run by sign-in uses the owner's own subscription, as local runs do.
+
+## The owner's terminal, and signing in
+
+- The Terminal tab of a hatchling is a real terminal on its machine: a shell on a pseudo-terminal (`ctx.container.exec` with `pty`), over a WebSocket (`GET /h/:id/shell`) that the daemon relays, as it does the screen. Keys, paste, resize, full-screen programs and colour all work. An open terminal keeps the machine awake.
+- The socket opens at once and the machine wakes behind it. A machine that has to build itself takes minutes, which is longer than a connection may wait to be answered.
+- **Signing in with a subscription.** Beside the shell are two buttons, Claude and ChatGPT. Each runs that agent's own sign-in in the terminal (`claude auth login`, `codex login --device-auth`): it prints a link, the owner opens it on their own computer, and types the code back. The page can only name these fixed commands; it never sends one.
+- A sign-in is per machine. The agent keeps it in the workspace (`/workspace/.egg/claude`, `/workspace/.egg/codex`), so it is in the snapshot and in the workspace backup, and survives sleep and a rebuild. Unlike a model key, it is inside the machine: the hatchling's own runs can read it. That is what signing in on a computer means.
+- **A sign-in on the machine wins over a key.** Within each, the agent chosen in Settings comes first. With neither, a run stops at once and says so. The hatchling's page shows what it thinks with, and how it pays.
+- A signed-in agent still calls its model through the worker, with its own sign-in in place of the stand-in key: the worker passes that on untouched and counts the tokens against the budget as always. A call made straight to the provider's own address is brought back through the same door. ChatGPT's sign-in goes to ChatGPT's own address for agents, which has no key form.
+- Every machine may reach the hosts where sign-in happens and is renewed (`platform.claude.com`, `claude.ai`, `claude.com`, `auth.openai.com`, `chatgpt.com`), whatever its allow list.
 
 ## As built
 
@@ -143,11 +152,14 @@ The code is in `apps/cloud`. The HTTP contract is `CLOUD_ROUTES` in `packages/sc
 - Schedules are wall-clock time in the zone the local half sends as `X-Egg-Timezone` on provision. Without it, UTC.
 - A proposal's first risk is set by the object. A run can raise it to `ask`, never lower it.
 - Every new instance of the object re-arms the machine's keep-alive in its constructor and makes sure housekeeping is scheduled. Cloudflare stops a machine shortly after its object goes quiet unless the instance now in memory has set that timer, so without this any request, even one that only reads the state, ends with the machine stopped and its unsaved work lost. Found on the real platform; it cannot be seen with a fake.
+- A machine records which files it was built from. One that was running while a newer worker was deployed is brought up to date in place on its next wake, with the same build script, so nothing the hatchling installed is lost.
 - The build is resumable: the script runs on its own inside the machine, so it survives the object leaving memory, and a second wake joins the build under way. A failed build puts its log in the activity log and is tried again from the start.
 - The worker uses the Container API directly for everything: commands, files (through `cat` and `stat`), backups. It does not use the Sandbox SDK, whose helper binary only ships inside a Docker image.
 - Proven on Cloudflare on 2026-11-24, in the owner's account: the deploy with no Docker, the worker's routes and token check, a machine building itself from the plain image (Debian packages, desktop, Chromium, the agent CLI, the `egg` user), commands through the terminal route, the first snapshot, and a full sleep and wake: the machine stayed up while its state was read every minute, saved a workspace backup and a snapshot and slept by itself after ten idle minutes, then woke in under two seconds with its workspace and its home folder intact.
 - Proven on 2026-11-24 with the OpenAI key from the owner's settings, sent by the app's own path: a hatchling built its machine from a fresh image, ran OpenAI's agent through the worker, wrote a file, proposed it and a finding into its inbox, was blocked from a host off its allow list, and finished with its tokens counted against its budget.
-- Not yet proven on Cloudflare: a run with Claude (no Anthropic key was available), the Set up button against a new account (the script it runs was proven from a terminal), the desktop stream, Chromium behind the worker's HTTPS interception, and the local half applying a real inbox.
+- Proven on 2026-11-24, in the app in Chrome 158 against the owner's worker: the live terminal on a machine built from a fresh image, typing, a prompt that waits for an answer, resize reaching the machine (105 columns), colour in light and dark, and both sign-ins reaching the point where they wait for the owner (Claude's link and code prompt, ChatGPT's link and one-time code), from a hatchling kept off the internet.
+- Not proven: a sign-in carried through, and a run paid for by one. Both need the owner's own account. Bringing a running machine up to date in place has only run in tests.
+- Not yet proven on Cloudflare: a run with Claude by key (no Anthropic key was available), the Set up button against a new account (the script it runs was proven from a terminal), the desktop stream, Chromium behind the worker's HTTPS interception, and the local half applying a real inbox.
 
 ## Limitations
 

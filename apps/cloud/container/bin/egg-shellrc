@@ -1,0 +1,5 @@
+# Read by the owner's terminal when it starts. The usual startup files come first, then a short prompt: the
+# machine's own name is a long number nobody needs to see.
+[ -f /etc/bash.bashrc ] && . /etc/bash.bashrc
+[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"
+PS1='\[\e[1;34m\]\w\[\e[0m\] \$ '

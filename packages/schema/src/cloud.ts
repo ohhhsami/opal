@@ -18,6 +18,7 @@ export const CLOUD_ROUTES = {
   approve: "POST /h/:id/approvals/:approval", // body { decision: "once" | "always" | "deny" }
   terminal: "POST /h/:id/terminal",     // body { command } -> streamed output (text/event-stream)
   screen: "GET /h/:id/screen",          // WebSocket upgrade: the desktop stream. ?control=1 to take over.
+  shell: "GET /h/:id/shell",            // WebSocket upgrade: a live terminal. ?cols=&rows=, and ?do=sign-in|sign-out&agent= for those.
   reset: "POST /h/:id/reset",           // rebuild the machine from the base image and the workspace
   remove: "DELETE /h/:id",
   vaultPut: "PUT /vault/:name",         // body { value, hosts: string[] }. The model never sees the value.
@@ -38,6 +39,15 @@ export const PROVIDER_AGENT: Record<ModelProvider, CloudAgent> = { anthropic: "c
 export const ModelKeys = z.strictObject({ keys: z.partialRecord(z.enum(MODEL_PROVIDERS), z.string().min(8).max(400).nullable()) });
 export type ModelKeys = z.infer<typeof ModelKeys>;
 
+/**
+ * A live terminal. The page sends keystrokes as binary frames and a resize as text: {"type":"resize","cols","rows"}.
+ * The socket opens at once, while the machine wakes. The machine then sends {"type":"ready"} as text, output as
+ * binary frames, and {"type":"exit","code"} when the program ends. {"type":"error","text"} if it could not start.
+ * A plain one is a shell. The other two run one fixed command: that agent's own sign-in, or its sign-out.
+ */
+export const SHELL_KINDS = ["shell", "sign-in", "sign-out"] as const;
+export type ShellKind = (typeof SHELL_KINDS)[number];
+
 export const Provision = z.strictObject({ hatchling: Hatchling, egg: z.string(), model: z.string().optional(), agent: z.enum(CLOUD_AGENTS).optional() });
 export type Provision = z.infer<typeof Provision>;
 
@@ -49,7 +59,8 @@ export type CloudState = {
   inboxSeq: number;
   ackedSeq: number;
   budget: { tokensToday: number; runsToday: number; tokensPerRun: number; runsPerDay: number };
-  machine: { exists: boolean; snapshotAt: string | null; workspaceBackupAt: string | null };
+  /** `signedIn`: agents the owner signed in to inside this machine. `thinksWith`: what its next run will use, and how it pays. */
+  machine: { exists: boolean; snapshotAt: string | null; workspaceBackupAt: string | null; signedIn?: CloudAgent[]; thinksWith?: { agent: CloudAgent; by: "sign-in" | "key" | "nothing" } };
 };
 
 export type ActivityEntry = { seq: number; at: string; run: string | null; kind: "command" | "visit" | "file" | "model" | "approval" | "note" | "error"; text: string };

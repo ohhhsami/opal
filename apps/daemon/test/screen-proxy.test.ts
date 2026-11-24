@@ -193,3 +193,26 @@ describe("the watch filter", () => {
     expect(new WatchFilter().push(password)).toEqual(Buffer.concat([version, Buffer.from([2]), Buffer.alloc(16, 9), init, updateRequest]));
   });
 });
+
+describe("the terminal, through the same relay", () => {
+  it("passes keystrokes and text both ways untouched, and only the questions a terminal may ask", async () => {
+    const { screen } = await setup();
+    const page = await screen("/api/cloud/h_first/shell?cols=100&rows=30&do=sign-in&agent=claude&command=evil");
+    expect(page.cloud.request.url).toBe("/h/h_first/shell?cols=100&rows=30&do=sign-in&agent=claude");
+    expect(page.cloud.request.headers.authorization).toBe(`Bearer ${TOKEN}`);
+    const up: { data: string; binary: boolean }[] = [];
+    page.cloud.socket.on("message", (data, binary) => up.push({ data: data.toString(), binary }));
+    // These bytes are a key press on a screen, where a watcher's are dropped. In a terminal they are the owner's typing.
+    page.ws.send(key);
+    page.ws.send(JSON.stringify({ type: "resize", cols: 120, rows: 40 }));
+    await until(() => up.length === 2);
+    expect(up[0]).toEqual({ data: key.toString(), binary: true });
+    expect(up[1]).toEqual({ data: '{"type":"resize","cols":120,"rows":40}', binary: false });
+    const down: { data: string; binary: boolean }[] = [];
+    page.ws.on("message", (data, binary) => down.push({ data: data.toString(), binary }));
+    page.cloud.socket.send(Buffer.from("hello\r\n"));
+    page.cloud.socket.send('{"type":"exit","code":0}');
+    await until(() => down.length === 2);
+    expect(down).toEqual([{ data: "hello\r\n", binary: true }, { data: '{"type":"exit","code":0}', binary: false }]);
+  });
+});

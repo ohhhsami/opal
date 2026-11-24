@@ -39,7 +39,9 @@ export function Growth({ subject }: { subject: string }) {
   useEffect(() => { void post(`/api/growth/${subject}/seen`).catch(() => undefined); }, [subject]);
   const h = rt.definition.hatchlings[subject];
   const name = h ? h.name ?? "Hatchling" : rt.definition.egg.modules.find((m) => m.id === subject)?.name ?? rt.definition.egg.name;
-  if (!g) return <Sheet><div className="growth"><div className="growth-name">{name}</div><button type="button" className="egg-button" onClick={() => void post("/api/growth/review")}>Review</button></div></Sheet>;
+  // A hatchling can be opened from the day it is made, before its growth has ever been reviewed.
+  const open = h && h.kind !== "first" && <button type="button" className="egg-button" onClick={() => go({ overlay: "hatchling", subject })}>Open</button>;
+  if (!g) return <Sheet><div className="growth"><header className="growth-head"><div><div className="growth-name">{name}</div>{h && <div className="egg-ink-2">{h.job}</div>}</div><span className="growth-head-end">{open}<button type="button" className="egg-button" onClick={() => void post("/api/growth/review")}>Review</button></span></header></div></Sheet>;
   const reached = STAGES.indexOf(g.stage);
   const scores = (Object.keys(DIMENSION) as Dimension[]).map((d) => ({ d, v: g.scores[d] }));
   return (
@@ -48,7 +50,7 @@ export function Growth({ subject }: { subject: string }) {
         <header className="growth-head">
           <div><div className="growth-name">{name}</div>{h && <div className="egg-ink-2">{h.job}</div>}</div>
           <span className="growth-head-end">
-            {h && h.kind !== "first" && <button type="button" className="egg-button" onClick={() => go({ overlay: "hatchling", subject })}>Open</button>}
+            {open}
             <button type="button" className="egg-icon-button" aria-label="Review" onClick={() => void post("/api/growth/review")}><Icon name="refresh-cw" size={14} /></button>
           </span>
         </header>

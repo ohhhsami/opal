@@ -4,6 +4,12 @@ import type { Scope } from "@egg/schema";
 /** The machine reaches the worker itself here. It needs no public DNS and never leaves Cloudflare. */
 export const INTERNAL_HOST = "egg.internal";
 
+/**
+ * Where an agent's own sign-in happens and is renewed. Every machine may reach these, whatever its allow list,
+ * or an owner could not sign in on a hatchling that is kept off the internet.
+ */
+export const SIGN_IN_HOSTS = ["platform.claude.com", "claude.ai", "claude.com", "auth.openai.com", "chatgpt.com"];
+
 export function hostMatches(pattern: string, host: string): boolean {
   const p = pattern.trim().toLowerCase();
   const h = host.toLowerCase();

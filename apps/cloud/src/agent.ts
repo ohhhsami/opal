@@ -9,6 +9,8 @@ import { approvalStatus, askApproval, propose, remember, supervise, type Propose
 import { IDLE_MS, Machine } from "./machine/machine.ts";
 import { startSupervised, type Supervised } from "./machine/processes.ts";
 import { Screen } from "./machine/screen.ts";
+import { Shell } from "./machine/shell.ts";
+import { afterTerminal, decideThinking } from "./machine/sign-in.ts";
 import { matchRoute } from "./routes.ts";
 import { RunLoop } from "./run/loop.ts";
 import { nextRun, validZone } from "./run/schedule.ts";
@@ -26,6 +28,7 @@ export class HatchlingAgent extends Agent<Env> {
   readonly #sql: Sql;
   readonly #core: Core;
   readonly #screen: Screen;
+  readonly #shell: Shell;
   readonly #loop: RunLoop;
   readonly #hooks: Hooks;
   /** Blocked hosts already logged, so a page full of trackers does not flood the log. */
@@ -56,6 +59,12 @@ export class HatchlingAgent extends Agent<Env> {
     }
     this.#screen = new Screen(machine, () => this.#identity()?.hatchling.scope.internet ?? null, () => this.#after(HOUSEKEEP_SECONDS, "housekeep"));
     this.lifecycle.use(this.#screen);
+    this.#shell = new Shell(machine, {
+      provisioned: () => this.#identity() !== null,
+      woke: () => this.#after(HOUSEKEEP_SECONDS, "housekeep"),
+      ended: () => afterTerminal(this.#core),
+    });
+    this.lifecycle.use(this.#shell);
     this.#core = {
       id, env, sql, machine,
       identity: () => {
@@ -71,7 +80,7 @@ export class HatchlingAgent extends Agent<Env> {
       },
       after: (seconds, callback) => this.#after(seconds, callback),
       background: (work) => ctx.waitUntil(this.keepAliveWhile(work).catch((cause) => this.#log("error", errorText(cause)))),
-      watched: () => this.#screen.watchers > 0,
+      watched: () => this.#watched(),
     };
     this.#loop = new RunLoop(this.#core);
     this.#hooks = {
@@ -113,6 +122,7 @@ export class HatchlingAgent extends Agent<Env> {
     setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent } satisfies Identity);
     await this.#plan();
     if (first) this.#log("note", `Provisioned: ${hatchling.job}`);
+    await decideThinking(this.#core);
     return json({ ok: true, created: first, state: stateOf(this.#core) });
   }
 
@@ -190,7 +200,7 @@ export class HatchlingAgent extends Agent<Env> {
     for (const card of expireApprovals(this.#sql, now)) this.#log("approval", `Expired unanswered: ${card.action}`, card.run);
     await machine.keepAwake();
     if (!activeRun(this.#sql)) {
-      if (this.#screen.watchers > 0) machine.touch();
+      if (this.#watched()) machine.touch();
       else if (machine.idleFor(now) >= IDLE_MS) {
         this.#core.background(async () => {
           if (await machine.sleep()) this.#log("note", "Machine idle: saved and asleep");
@@ -205,6 +215,11 @@ export class HatchlingAgent extends Agent<Env> {
 
   async selfDestruct(): Promise<void> {
     await this.destroy();
+  }
+
+  /** Someone has the screen or a terminal open. */
+  #watched(): boolean {
+    return this.#screen.watchers + this.#shell.open > 0;
   }
 
   #identity(): Identity | null {

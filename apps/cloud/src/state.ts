@@ -5,7 +5,7 @@ import { ackedSeq, inboxSeq } from "./store/inbox.ts";
 import { activeRun, budgetHitToday, lastRun, usage } from "./store/runs.ts";
 import { getMeta, type Sql } from "./store/sql.ts";
 
-export type MachineFacts = { running: boolean; exists: boolean; snapshotAt: string | null; workspaceBackupAt: string | null };
+export type MachineFacts = { running: boolean; exists: boolean; snapshotAt: string | null; workspaceBackupAt: string | null } & Pick<CloudState["machine"], "signedIn" | "thinksWith">;
 
 export function cloudState(sql: Sql, hatchling: Hatchling, machine: MachineFacts, now: Date): CloudState {
   const run = activeRun(sql);
@@ -19,7 +19,7 @@ export function cloudState(sql: Sql, hatchling: Hatchling, machine: MachineFacts
     inboxSeq: inboxSeq(sql),
     ackedSeq: ackedSeq(sql),
     budget: { tokensToday: spent.tokensToday, runsToday: spent.runsToday, tokensPerRun: hatchling.budget.tokensPerRun, runsPerDay: hatchling.budget.runsPerDay },
-    machine: { exists: machine.exists, snapshotAt: machine.snapshotAt, workspaceBackupAt: machine.workspaceBackupAt },
+    machine: { exists: machine.exists, snapshotAt: machine.snapshotAt, workspaceBackupAt: machine.workspaceBackupAt, ...(machine.signedIn ? { signedIn: machine.signedIn } : {}), ...(machine.thinksWith ? { thinksWith: machine.thinksWith } : {}) },
   };
 }
 

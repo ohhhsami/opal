@@ -1,11 +1,14 @@
-// The screen of a hatchling's cloud computer, relayed to the app. The page talks to the daemon and only the daemon
-// holds the cloud token. Watching is view-only here too: input from the page is dropped before it leaves this machine.
+// The screen and the live terminal of a hatchling's cloud computer, relayed to the app. The page talks to the daemon
+// and only the daemon holds the cloud token. Watching the screen is view-only here too: input from the page is
+// dropped before it leaves this machine. A terminal is the owner's own, so it passes both ways as it is.
 import { type IncomingMessage, type Server, STATUS_CODES } from "node:http";
 import type { Duplex } from "node:stream";
 import { type WebSocket as PageSocket, WebSocketServer } from "ws";
 import type { App } from "../app.ts";
 
-const PATH = /^\/api\/cloud\/([\w-]+)\/screen\/?$/;
+const PATH = /^\/api\/cloud\/([\w-]+)\/(screen|shell)\/?$/;
+/** What a terminal may ask for. The command itself is never the page's to choose. */
+const SHELL_QUERY = ["cols", "rows", "do", "agent"];
 /** Waking a sleeping machine and starting its desktop can take a while. */
 const CONNECT_MS = 60_000;
 
@@ -98,13 +101,29 @@ function bridge(page: PageSocket, upstream: WebSocket, control: boolean): void {
   upstream.addEventListener("close", (event) => page.close(relayable(event.code) ? event.code : event.wasClean ? 1000 : 1011, event.reason));
 }
 
-/** Serves `/api/cloud/:hatchling/screen` on the daemon's server. `?control=1` takes over; without it, watching. Returns a function that closes every open screen. */
+/** A terminal: keystrokes and resizes one way, output and the exit the other. Text stays text, bytes stay bytes. */
+function bridgeShell(page: PageSocket, upstream: WebSocket): void {
+  upstream.addEventListener("message", (event) => {
+    if (page.readyState !== page.OPEN) return;
+    if (typeof event.data === "string") page.send(event.data, { binary: false });
+    else page.send(event.data as ArrayBuffer, { binary: true });
+  });
+  page.on("message", (data, binary) => {
+    if (upstream.readyState !== WebSocket.OPEN) return;
+    upstream.send(binary ? (data as Uint8Array<ArrayBuffer>) : data.toString());
+  });
+  page.on("close", () => { if (upstream.readyState < WebSocket.CLOSING) upstream.close(1000); });
+  page.on("error", () => upstream.close());
+  upstream.addEventListener("close", (event) => page.close(relayable(event.code) ? event.code : event.wasClean ? 1000 : 1011, event.reason));
+}
+
+/** Serves `/api/cloud/:hatchling/screen` and `/api/cloud/:hatchling/shell` on the daemon's server. `?control=1` takes over; without it, watching. Returns a function that closes every open screen. */
 export function attachScreenProxy(server: Server, app: Pick<App, "services">): () => void {
   const chosen = new WeakMap<IncomingMessage, string>();
   const pages = new WebSocketServer({ noServer: true, handleProtocols: (_offered, req) => chosen.get(req) || false });
   server.on("upgrade", (req, socket, head) => {
     const url = new URL(req.url ?? "/", "http://x");
-    const id = PATH.exec(url.pathname)?.[1];
+    const [, id, what] = PATH.exec(url.pathname) ?? [];
     // Another listener may own other paths. With none, nobody else will answer.
     if (!id) { if (server.listenerCount("upgrade") === 1) refuse(socket, 404); return; }
     // The same rule as every other request: only this machine, and only as itself.
@@ -116,7 +135,8 @@ export function attachScreenProxy(server: Server, app: Pick<App, "services">): (
     if (!keys?.cloudUrl || !keys.cloudToken) return refuse(socket, 503);
     const control = url.searchParams.get("control") === "1";
     let target: URL;
-    try { target = new URL(`${keys.cloudUrl.replace(/\/$/, "")}/h/${id}/screen${control ? "?control=1" : ""}`); } catch { return refuse(socket, 503); }
+    try { target = new URL(`${keys.cloudUrl.replace(/\/$/, "")}/h/${id}/${what}${control ? "?control=1" : ""}`); } catch { return refuse(socket, 503); }
+    if (what === "shell") for (const name of SHELL_QUERY) { const value = url.searchParams.get(name); if (value) target.searchParams.set(name, value); }
     target.protocol = target.protocol === "http:" ? "ws:" : "wss:";
     const protocols = (req.headers["sec-websocket-protocol"] ?? "").split(",").map((p) => p.trim()).filter(Boolean);
 
@@ -135,7 +155,7 @@ export function attachScreenProxy(server: Server, app: Pick<App, "services">): (
       if (socket.destroyed) return upstream.close();
       bridged = true;
       chosen.set(req, upstream.protocol);
-      pages.handleUpgrade(req, socket, head, (page) => bridge(page, upstream, control));
+      pages.handleUpgrade(req, socket, head, (page) => (what === "shell" ? bridgeShell(page, upstream) : bridge(page, upstream, control)));
     });
   });
   return () => { for (const page of pages.clients) page.terminate(); pages.close(); };

@@ -40,6 +40,8 @@ Browsers: Cloudflare Browser Run includes 10 hours a month then $0.09 per hour. 
 - Claude Code: `claude -p --output-format stream-json`. `ANTHROPIC_BASE_URL` points it at the worker.
 - OpenAI Codex CLI 0.172.0: `codex exec --json`. A provider of Egg's own in `~/.codex/config.toml` (`base_url`, `env_key`, `supports_websockets = false`) points it at the worker. Usage arrives in the `response.completed` event.
 - Neither needs a real key in the machine: the worker adds it on the way out.
+- Signing in with a subscription on a machine with no browser. Claude Code: `claude auth login` prints a link and reads the pasted code; it saves under `CLAUDE_CONFIG_DIR`; `ANTHROPIC_API_KEY` in the environment wins over a sign-in; with only `ANTHROPIC_BASE_URL` set, the sign-in is still used and a gateway must pass `Authorization` and `anthropic-beta` on unchanged. Codex: `codex login --device-auth` (the owner must allow device code login in ChatGPT's security settings); it saves `auth.json` under `CODEX_HOME`; `CODEX_API_KEY` wins for `codex exec`; a provider with `requires_openai_auth = true` sends the ChatGPT sign-in to its `base_url`; ChatGPT-paid calls go to `chatgpt.com/backend-api/codex`.
+- Sources: https://code.claude.com/docs/en/authentication , https://code.claude.com/docs/en/llm-gateway , https://code.claude.com/docs/en/cli-reference , https://learn.chatgpt.com/docs/auth , https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway
 - Sources: https://developers.openai.com/codex/noninteractive , https://developers.openai.com/codex/config-reference
 
 No provider offers a durable inbox for a desktop that is often offline. Egg has to keep one. That is what [09-cloud-halves.md](09-cloud-halves.md) designs.

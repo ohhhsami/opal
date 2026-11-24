@@ -1,6 +1,7 @@
 #!/bin/bash
-# egg-run <run id> <model> <open|listed|offline> [claude|codex]
+# egg-run <run id> <model> <open|listed|offline> [claude|codex] [key|sign-in]
 #   open: browser and web search.  listed: browser, allowed hosts only.  offline: no browser, no web tools.
+#   key: the worker adds a model key from Egg's settings.  sign-in: the agent uses the sign-in the owner made here.
 # Starts the agent for one run in its own process group and returns at once.
 # The worker reads stream.jsonl as it grows and sees the run end when "exit" appears.
 set -u
@@ -9,20 +10,30 @@ mkdir -p "$dir" && cd /workspace || exit 1
 [ -f "$dir/brief.md" ] || exit 2
 
 agent="${4:-claude}"
+pays="${5:-key}"
+# A stand-in key would win over the sign-in, so it is not passed on.
+[ "$pays" = sign-in ] && unset ANTHROPIC_API_KEY CODEX_API_KEY
 
 if [ "$agent" = codex ]; then
   # OpenAI's agent. It reaches its model through the worker, like every other, and the machine is its sandbox.
-  mkdir -p "$HOME/.codex"
+  mkdir -p "$CODEX_HOME"
   {
     echo 'model_provider = "egg"'
+    echo 'cli_auth_credentials_store = "file"'
     echo 'approval_policy = "never"'
     echo 'sandbox_mode = "danger-full-access"'
     # Web search runs at the model provider, outside the allow list, so only an open hatchling gets it.
     [ "$3" = open ] && echo 'web_search = "live"' || echo 'web_search = "disabled"'
     echo '[model_providers.egg]'
-    echo 'name = "OpenAI through Egg"'
-    echo "base_url = \"$OPENAI_BASE_URL\""
-    echo 'env_key = "CODEX_API_KEY"'
+    if [ "$pays" = sign-in ]; then
+      echo 'name = "ChatGPT through Egg"'
+      echo "base_url = \"$EGG_API/model/chatgpt\""
+      echo 'requires_openai_auth = true'
+    else
+      echo 'name = "OpenAI through Egg"'
+      echo "base_url = \"$OPENAI_BASE_URL\""
+      echo 'env_key = "CODEX_API_KEY"'
+    fi
     echo 'wire_api = "responses"'
     echo 'supports_websockets = false'
     if [ "$3" != offline ]; then
@@ -30,7 +41,7 @@ if [ "$agent" = codex ]; then
       echo 'command = "/opt/egg/bin/egg-browser-mcp"'
       echo 'args = []'
     fi
-  } > "$HOME/.codex/config.toml"
+  } > "$CODEX_HOME/config.toml"
   setsid nohup bash -c '
     dir="$1"; model="$2"
     args=(exec --json --skip-git-repo-check --ephemeral)
@@ -43,6 +54,7 @@ if [ "$agent" = codex ]; then
   exit 0
 fi
 
+mkdir -p "$CLAUDE_CONFIG_DIR"
 tools=(--strict-mcp-config)
 case "$3" in
   open) tools+=(--mcp-config /opt/egg/mcp.json) ;;

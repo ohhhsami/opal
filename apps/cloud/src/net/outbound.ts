@@ -4,8 +4,8 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import type { Scope } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
 import { fail, json, readJson } from "../http.ts";
-import { modelProxy } from "./model.ts";
-import { INTERNAL_HOST, injectVault, isPageVisit, mayReach, parseHosts, vaultNamesIn } from "./policy.ts";
+import { directModelPath, modelProxy } from "./model.ts";
+import { INTERNAL_HOST, SIGN_IN_HOSTS, injectVault, isPageVisit, mayReach, parseHosts, vaultNamesIn } from "./policy.ts";
 
 type Agent = DurableObjectStub<HatchlingAgent>;
 type Props = { hatchling: string };
@@ -19,10 +19,13 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
     const agent = this.env.HATCHLING.getByName(id);
     const url = new URL(request.url);
     if (url.hostname === INTERNAL_HOST) return this.#inside(request, url, id, agent);
+    // A model call made straight to the provider is counted like one made through the worker's own address.
+    const direct = directModelPath(url);
+    if (direct) return modelProxy(request, direct, url.search, agent, this.env);
 
     const internet = await this.#scope(id, agent);
     if (internet === null) return new Response("Egg: this machine has no hatchling", { status: 403 });
-    if (!mayReach(url.hostname, internet, parseHosts(this.env.EGG_BASE_HOSTS)).allow) {
+    if (!mayReach(url.hostname, internet, [...parseHosts(this.env.EGG_BASE_HOSTS), ...SIGN_IN_HOSTS]).allow) {
       this.ctx.waitUntil(agent.seen("error", `Blocked: ${url.hostname} is not on the allow list`));
       return new Response(`Egg: ${url.hostname} is not on this hatchling's allow list`, { status: 403 });
     }
