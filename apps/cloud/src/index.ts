@@ -3,6 +3,7 @@ import { getAgentByName } from "agents";
 import { checkBearer } from "./auth.ts";
 import { fail, json, readJson } from "./http.ts";
 import { matchRoute } from "./routes.ts";
+import { ModelKeys } from "@egg/schema";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
 export { HatchlingAgent } from "./agent.ts";
@@ -23,6 +24,13 @@ export default {
     switch (route.name) {
       case "nudge":
         return hub.fetch(request);
+      case "keysList":
+        return json({ providers: await hub.modelProviders() });
+      case "keysPut": {
+        const body = ModelKeys.safeParse(await readJson(request, 16 * 1024));
+        if (!body.success) return fail(400, "invalid keys", body.error.issues.map((i) => i.message));
+        return json({ providers: await hub.putModelKeys(body.data.keys) });
+      }
       case "vaultList":
         return json({ names: await hub.listSecrets() });
       case "vaultPut": {

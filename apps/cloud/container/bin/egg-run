@@ -1,5 +1,5 @@
 #!/bin/bash
-# egg-run <run id> <model> <open|listed|offline>
+# egg-run <run id> <model> <open|listed|offline> [claude|codex]
 #   open: browser and web search.  listed: browser, allowed hosts only.  offline: no browser, no web tools.
 # Starts the agent for one run in its own process group and returns at once.
 # The worker reads stream.jsonl as it grows and sees the run end when "exit" appears.
@@ -7,6 +7,41 @@ set -u
 dir="/workspace/.egg/runs/$1"
 mkdir -p "$dir" && cd /workspace || exit 1
 [ -f "$dir/brief.md" ] || exit 2
+
+agent="${4:-claude}"
+
+if [ "$agent" = codex ]; then
+  # OpenAI's agent. It reaches its model through the worker, like every other, and the machine is its sandbox.
+  mkdir -p "$HOME/.codex"
+  {
+    echo 'model_provider = "egg"'
+    echo 'approval_policy = "never"'
+    echo 'sandbox_mode = "danger-full-access"'
+    # Web search runs at the model provider, outside the allow list, so only an open hatchling gets it.
+    [ "$3" = open ] && echo 'web_search = "live"' || echo 'web_search = "disabled"'
+    echo '[model_providers.egg]'
+    echo 'name = "OpenAI through Egg"'
+    echo "base_url = \"$OPENAI_BASE_URL\""
+    echo 'env_key = "CODEX_API_KEY"'
+    echo 'wire_api = "responses"'
+    echo 'supports_websockets = false'
+    if [ "$3" != offline ]; then
+      echo '[mcp_servers.browser]'
+      echo 'command = "/opt/egg/bin/egg-browser-mcp"'
+      echo 'args = []'
+    fi
+  } > "$HOME/.codex/config.toml"
+  setsid nohup bash -c '
+    dir="$1"; model="$2"
+    args=(exec --json --skip-git-repo-check --ephemeral)
+    [ -n "$model" ] && args+=(--model "$model")
+    codex "${args[@]}" "$(cat "$dir/rules.md"; printf "\n\n"; cat "$dir/brief.md")" \
+      > "$dir/stream.jsonl" 2> "$dir/stderr.log" < /dev/null
+    echo $? > "$dir/exit"
+  ' _ "$dir" "$2" > /dev/null 2>&1 < /dev/null &
+  echo $! > "$dir/pid"
+  exit 0
+fi
 
 tools=(--strict-mcp-config)
 case "$3" in

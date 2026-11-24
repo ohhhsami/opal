@@ -69,6 +69,8 @@ export class Services {
     this.settings = loadSettings();
     this.keys = loadKeys();
     this.judge = this.keys.judge || this.keys.openai ? openaiJudge((this.keys.judge || this.keys.openai)!, this.settings.models.judge) : noJudge;
+    // Keys and the choice of agent live in the app. Whenever they change, the cloud is told.
+    void this.cloud.sync().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: `Cloud: ${e.message.slice(0, 120)}` }));
   }
 
   /** Bubbles for the short part, cards for the rest. */
@@ -85,6 +87,6 @@ export class Services {
     void this.runs.start({ hatchling, request: text, origin: "chat", extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
-  start(): void { this.scheduler.start(); }
+  start(): void { this.scheduler.start(); void this.cloud.sync().catch(() => undefined); }
   async stop(): Promise<void> { this.scheduler.stop(); for (const r of this.runs.running()) await this.runs.stop(r.hatchling); }
 }

@@ -1,10 +1,8 @@
 #!/bin/bash
-# Deploys the cloud half to your own Cloudflare account and connects this copy of Egg to it. No Docker: each
-# hatchling's machine starts from Cloudflare's own plain image and builds itself the first time it wakes.
-# Run it in a terminal: it signs you in to Cloudflare in your browser and asks for your Anthropic key. The key
-# goes straight to your Cloudflare account. It is never shown, logged or kept on this computer.
-# EGG_MODEL_KEY_LATER=1 deploys without asking for the key; set it afterwards with
-#   npx wrangler secret put ANTHROPIC_API_KEY
+# Deploys the cloud half to your own Cloudflare account and connects this copy of Egg to it. Egg runs this
+# itself from Settings; it is here for anyone who prefers a terminal. No Docker: each hatchling's machine starts
+# from Cloudflare's own plain image and builds itself the first time it wakes. It asks for nothing: Cloudflare's
+# sign-in opens in the browser, and model keys are sent by Egg from its own settings, never typed here.
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd ../.. && pwd)"
@@ -34,18 +32,8 @@ token=""
 args=()
 if [ "$first" = 1 ]; then
   say "Secrets"
-  if [ "${EGG_MODEL_KEY_LATER:-}" = 1 ]; then
-    key="not-set-yet"
-    echo "Deploying without the Anthropic key. Hatchlings cannot think until it is set."
-  else
-    printf 'Paste your Anthropic API key and press Return (nothing is shown as you paste): '
-    read -rs key
-    echo
-    [ -n "$key" ] || stop "No key was given."
-  fi
   token="$(openssl rand -hex 32)"
-  (umask 077; printf 'EGG_CLOUD_TOKEN=%s\nEGG_VAULT_KEY=%s\nANTHROPIC_API_KEY=%s\n' "$token" "$(openssl rand -hex 32)" "$key" > "$SECRETS")
-  unset key
+  (umask 077; printf 'EGG_CLOUD_TOKEN=%s\nEGG_VAULT_KEY=%s\n' "$token" "$(openssl rand -hex 32)" > "$SECRETS")
   args=(--secrets-file "$SECRETS")
 else
   echo "Secrets are already set on the worker. They are left as they are."

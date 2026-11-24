@@ -22,6 +22,8 @@ export type Settings = {
   egg: string | null;
   agent: "claude" | "acp" | "fake";
   acpCommand?: string;
+  /** What cloud hatchlings think with. Unset means whichever provider has a key. */
+  cloudAgent?: "claude" | "codex";
   models: { voice: string; drawer: string; thinker: string | null; helper: string | null; judge: string };
   sandbox: boolean;
 };

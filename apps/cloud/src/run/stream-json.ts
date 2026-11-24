@@ -1,4 +1,5 @@
-// Reads the agent CLI's stream-json output into activity entries and the final result.
+// Reads an agent's line-by-line JSON output into activity entries and the final result. Each agent has its own
+// shape of event; what comes out is the same for all of them.
 import type { ActivityEntry } from "@egg/schema";
 
 export type Seen = { kind: ActivityEntry["kind"]; text: string };
@@ -14,7 +15,8 @@ export function wholeLines(bytes: Uint8Array): { text: string; used: number } {
   return { text: new TextDecoder().decode(bytes.subarray(0, used)), used };
 }
 
-export function parseStream(text: string): Parsed {
+export function parseStream(text: string, agent: "claude" | "codex" = "claude"): Parsed {
+  if (agent === "codex") return parseCodex(text);
   const entries: Seen[] = [];
   let result: Result | null = null;
   for (const raw of text.split("\n")) {
@@ -48,4 +50,36 @@ function ofTool(block: Block): Seen | null {
   if (name.startsWith("mcp__browser__") && str("url")) return { kind: "visit", text: str("url") };
   if (name.startsWith("mcp__")) return { kind: "command", text: `${name.replace(/^mcp__/, "")} ${JSON.stringify(input).slice(0, 300)}` };
   return null;
+}
+
+type CodexItem = { type?: string; text?: string; command?: string; query?: string; server?: string; tool?: string; changes?: { path?: string; kind?: string }[] };
+type CodexLine = { type?: string; item?: CodexItem; message?: string; error?: { message?: string } };
+
+/**
+ * OpenAI's agent: `codex exec --json`. A command is logged when it starts and everything else when it is done.
+ * The last thing it said is the result, and the turn ending says whether it worked.
+ */
+export function parseCodex(text: string): Parsed {
+  const entries: Seen[] = [];
+  let result: Result | null = null;
+  let said = "";
+  for (const raw of text.split("\n")) {
+    if (!raw.trim()) continue;
+    let line: CodexLine;
+    try {
+      line = JSON.parse(raw) as CodexLine;
+    } catch {
+      continue;
+    }
+    const item = line.item ?? {};
+    if (line.type === "item.started" && item.type === "command_execution" && item.command) entries.push({ kind: "command", text: item.command });
+    else if (line.type === "item.completed") {
+      if (item.type === "agent_message" && item.text?.trim()) { said = item.text.trim(); entries.push({ kind: "note", text: said }); }
+      else if (item.type === "file_change") { for (const change of item.changes ?? []) if (change.path) entries.push({ kind: "file", text: `${change.kind ?? "change"} ${change.path}` }); }
+      else if (item.type === "web_search" && item.query) entries.push({ kind: "visit", text: `search: ${item.query}` });
+      else if (item.type === "mcp_tool_call") entries.push({ kind: "command", text: `${item.server ?? "tool"}.${item.tool ?? ""}` });
+    } else if (line.type === "turn.completed") result = { ok: true, text: said };
+    else if (line.type === "turn.failed" || line.type === "error") result = { ok: false, text: (line.error?.message ?? line.message ?? "the agent failed").trim() };
+  }
+  return { entries, result };
 }

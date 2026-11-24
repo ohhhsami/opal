@@ -34,7 +34,9 @@ export function machineEnv(hatchling: string, model: string): Record<string, str
     HOME, USER: "egg", LOGNAME: "egg", SHELL: "/bin/bash", LANG: "C.UTF-8", TERM: "xterm-256color", DISPLAY: ":1",
     PATH: `${BIN}:${HOME}/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
     EGG_HATCHLING: hatchling, EGG_API: api,
-    ANTHROPIC_BASE_URL: `${api}/model`, ANTHROPIC_API_KEY: "kept-in-the-worker", ANTHROPIC_MODEL: model,
+    // Every provider is reached through the worker, which adds the real key. These stand in for it.
+    ANTHROPIC_BASE_URL: `${api}/model/anthropic`, ANTHROPIC_API_KEY: "kept-in-the-worker", ANTHROPIC_MODEL: model,
+    OPENAI_BASE_URL: `${api}/model/openai/v1`, CODEX_API_KEY: "kept-in-the-worker",
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", IS_SANDBOX: "1", DISABLE_AUTOUPDATER: "1",
     NODE_EXTRA_CA_CERTS: CA, SSL_CERT_FILE: bundle, CURL_CA_BUNDLE: bundle, GIT_SSL_CAINFO: bundle, REQUESTS_CA_BUNDLE: bundle,
   };

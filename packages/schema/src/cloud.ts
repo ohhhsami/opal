@@ -22,10 +22,23 @@ export const CLOUD_ROUTES = {
   remove: "DELETE /h/:id",
   vaultPut: "PUT /vault/:name",         // body { value, hosts: string[] }. The model never sees the value.
   vaultList: "GET /vault",              // -> { names: { name, hosts }[] }
+  keysPut: "PUT /keys",                 // body ModelKeys. The app sends what is in its settings. Null removes one.
+  keysList: "GET /keys",                // -> { providers: string[] }. Names only; a key never comes back.
   nudge: "GET /nudge",                  // WebSocket: a message whenever any inbox grows. Only a nudge.
 } as const;
 
-export const Provision = z.strictObject({ hatchling: Hatchling, egg: z.string(), model: z.string().optional() });
+/** Who answers when a hatchling thinks. Each provider has one agent that runs in the machine. */
+export const MODEL_PROVIDERS = ["anthropic", "openai"] as const;
+export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
+export const CLOUD_AGENTS = ["claude", "codex"] as const;
+export type CloudAgent = (typeof CLOUD_AGENTS)[number];
+export const AGENT_PROVIDER: Record<CloudAgent, ModelProvider> = { claude: "anthropic", codex: "openai" };
+export const PROVIDER_AGENT: Record<ModelProvider, CloudAgent> = { anthropic: "claude", openai: "codex" };
+/** The keys in the app's settings, by provider. They live in the worker, sealed, and never enter a machine. */
+export const ModelKeys = z.strictObject({ keys: z.partialRecord(z.enum(MODEL_PROVIDERS), z.string().min(8).max(400).nullable()) });
+export type ModelKeys = z.infer<typeof ModelKeys>;
+
+export const Provision = z.strictObject({ hatchling: Hatchling, egg: z.string(), model: z.string().optional(), agent: z.enum(CLOUD_AGENTS).optional() });
 export type Provision = z.infer<typeof Provision>;
 
 export type CloudState = {

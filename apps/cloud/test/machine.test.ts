@@ -140,6 +140,10 @@ describe("a machine with no image of its own", () => {
     await expect(t.m.wake()).rejects.toThrow(/could not be built \(exit 100\).*chromium/);
     expect(t.disk.has("/run/egg-built")).toBe(false);
     expect(t.m.state.baseImage).toBeNull();
+    // Nothing was built, so there is nothing to save: going to sleep just stops it, rather than keeping it up.
+    expect(await t.m.sleep()).toBe(true);
+    expect(t.m.running).toBe(false);
+    expect(t.objects.size).toBe(0);
   });
 });
 

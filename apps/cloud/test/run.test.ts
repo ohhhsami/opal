@@ -106,3 +106,39 @@ describe("library and supervisor", () => {
     expect(removeSupervised(sql, "watcher")).toBe(false);
   });
 });
+
+describe("OpenAI's agent output", () => {
+  it("becomes the same activity and result as any other agent's", async () => {
+    const { parseStream } = await import("../src/run/stream-json.ts");
+    const text = [
+      { type: "thread.started", thread_id: "t" },
+      { type: "turn.started" },
+      { type: "item.started", item: { id: "i1", type: "command_execution", command: "bash -lc ls", status: "in_progress" } },
+      { type: "item.completed", item: { id: "i1", type: "command_execution", command: "bash -lc ls", status: "completed" } },
+      { type: "item.completed", item: { id: "i2", type: "file_change", changes: [{ path: "/workspace/library/a.csv", kind: "add" }] } },
+      { type: "item.completed", item: { id: "i3", type: "web_search", query: "copper price" } },
+      { type: "item.completed", item: { id: "i4", type: "agent_message", text: "Saved the prices." } },
+      { type: "turn.completed", usage: { input_tokens: 100, cached_input_tokens: 40, output_tokens: 9 } },
+    ].map((l) => JSON.stringify(l)).join("\n");
+    const parsed = parseStream(text, "codex");
+    expect(parsed.entries).toEqual([
+      { kind: "command", text: "bash -lc ls" },
+      { kind: "file", text: "add /workspace/library/a.csv" },
+      { kind: "visit", text: "search: copper price" },
+      { kind: "note", text: "Saved the prices." },
+    ]);
+    expect(parsed.result).toEqual({ ok: true, text: "Saved the prices." });
+    expect(parseStream(JSON.stringify({ type: "turn.failed", error: { message: "model not found" } }), "codex").result).toEqual({ ok: false, text: "model not found" });
+  });
+});
+
+describe("counting tokens from either provider", () => {
+  it("leaves cached input out for both", async () => {
+    const { UsageMeter, countTokens } = await import("../src/net/usage.ts");
+    expect(countTokens({ input_tokens: 100, cache_creation_input_tokens: 20, cache_read_input_tokens: 900, output_tokens: 5 })).toBe(125);
+    expect(countTokens({ input_tokens: 1000, input_tokens_details: { cached_tokens: 900 }, output_tokens: 5 })).toBe(105);
+    const meter = new UsageMeter();
+    meter.push(`event: response.completed\ndata: ${JSON.stringify({ type: "response.completed", response: { usage: { input_tokens: 500, input_tokens_details: { cached_tokens: 400 }, output_tokens: 30 } } })}\n\n`);
+    expect(meter.total).toBe(130);
+  });
+});

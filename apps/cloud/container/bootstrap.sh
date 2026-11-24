@@ -13,9 +13,11 @@ apt-get install -y --no-install-recommends \
   xvfb openbox x11vnc websockify x11-utils xdotool dbus-x11
 rm -rf /var/lib/apt/lists/*
 
-# The agent CLI and the browser tools it drives Chromium with.
+# Anthropic's agent and the browser tools an agent drives Chromium with.
 # npm runs a package's install script only when the package is allowed by name. The agent needs its own.
 npm install --global --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.331 @playwright/mcp@0.0.86
+# OpenAI's agent, for hatchlings that think with an OpenAI key.
+npm install --global --allow-scripts=@openai/codex @openai/codex@0.172.0
 npm cache clean --force
 
 # The hatchling works as "egg", user and group 1000. The image may already have a user or a group with that
@@ -25,14 +27,18 @@ if ! getent group egg >/dev/null; then
 fi
 if ! id egg >/dev/null 2>&1; then
   if getent passwd 1000 >/dev/null; then
-    usermod --login egg --home /home/egg --move-home "$(getent passwd 1000 | cut -d: -f1)"
+    # The home folder is not moved by usermod: on this image that move fails. It is copied below instead.
+    old="$(getent passwd 1000 | cut -d: -f1)"
+    usermod --login egg "$old"
+    mkdir -p /home/egg
+    [ -d "/home/$old" ] && cp -a "/home/$old/." /home/egg/ 2>/dev/null || true
   else
     useradd --uid 1000 --gid egg --create-home --home-dir /home/egg --shell /bin/bash egg
   fi
 fi
 usermod --gid egg --home /home/egg --shell /bin/bash egg
 mkdir -p /home/egg
-chown egg:egg /home/egg
+chown -R egg:egg /home/egg
 # sudo is open: the machine is the hatchling's own.
 echo "egg ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/egg
 mkdir -p /workspace/library /workspace/.egg /tmp/.X11-unix

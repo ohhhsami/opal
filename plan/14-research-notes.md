@@ -36,6 +36,12 @@ Sources: https://developers.cloudflare.com/containers/pricing/ , https://develop
 
 Browsers: Cloudflare Browser Run includes 10 hours a month then $0.09 per hour. Browserbase is $20 a month for 100 hours.
 
+**Agents that run in a machine.** Read on 2026-11-24 and run on Cloudflare the same day.
+- Claude Code: `claude -p --output-format stream-json`. `ANTHROPIC_BASE_URL` points it at the worker.
+- OpenAI Codex CLI 0.172.0: `codex exec --json`. A provider of Egg's own in `~/.codex/config.toml` (`base_url`, `env_key`, `supports_websockets = false`) points it at the worker. Usage arrives in the `response.completed` event.
+- Neither needs a real key in the machine: the worker adds it on the way out.
+- Sources: https://developers.openai.com/codex/noninteractive , https://developers.openai.com/codex/config-reference
+
 No provider offers a durable inbox for a desktop that is often offline. Egg has to keep one. That is what [09-cloud-halves.md](09-cloud-halves.md) designs.
 
 ## Sync engines

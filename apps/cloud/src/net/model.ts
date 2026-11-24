@@ -1,4 +1,5 @@
 // Model calls leave through the worker. The machine never holds a provider key; the worker adds it and counts tokens.
+import { MODEL_PROVIDERS, type ModelProvider } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
 import { UsageMeter, usageOfJson } from "./usage.ts";
 
@@ -9,18 +10,33 @@ const STRIP = ["x-api-key", "authorization", "host", "cookie", "cf-connecting-ip
 const refuse = (text: string): Response =>
   Response.json({ type: "error", error: { type: "invalid_request_error", message: `Egg: ${text}` } }, { status: 400 });
 
-/** `path` is what follows /h/:id/model, for example /v1/messages. */
+/** Where each provider is, how its key is sent, and which call is the one that spends tokens. */
+const PROVIDERS: Record<ModelProvider, { base: (env: Env) => string; auth: (headers: Headers, key: string) => void; counted: RegExp }> = {
+  anthropic: { base: (env) => env.MODEL_BASE_URL, auth: (h, key) => h.set("x-api-key", key), counted: /^\/v1\/messages\/?$/ },
+  openai: { base: () => "https://api.openai.com", auth: (h, key) => h.set("authorization", `Bearer ${key}`), counted: /^\/v1\/responses\/?$/ },
+};
+
+/**
+ * `path` is what follows /h/:id/model: the provider, then that provider's own path, for example
+ * /openai/v1/responses. A path with no provider in front is Anthropic's, as it always was.
+ */
 export async function modelProxy(request: Request, path: string, search: string, agent: Agent, env: Env): Promise<Response> {
-  if (!env.ANTHROPIC_API_KEY) return refuse("the worker has no model key");
-  const counted = request.method === "POST" && /^\/v1\/messages\/?$/.test(path);
+  const named = /^\/([a-z]+)(\/.*)$/.exec(path);
+  const provider = (named && (MODEL_PROVIDERS as readonly string[]).includes(named[1]!) ? named[1] : "anthropic") as ModelProvider;
+  if (named && provider === named[1]) path = named[2]!;
+  const upstreamOf = PROVIDERS[provider];
+  // The key the app sent. An Anthropic key set on the worker itself still works, for older setups.
+  const key = (await env.HUB.getByName("egg").modelKey(provider)) ?? (provider === "anthropic" ? (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY || null : null);
+  if (!key || key === "not-set-yet") return refuse(`no ${provider} key has been sent from Egg's settings`);
+  const counted = request.method === "POST" && upstreamOf.counted.test(path);
   if (counted) {
     const gate = await agent.modelGate();
     if (!gate.ok) return refuse(gate.text);
   }
   const headers = new Headers(request.headers);
   for (const name of STRIP) headers.delete(name);
-  headers.set("x-api-key", env.ANTHROPIC_API_KEY);
-  const upstream = await fetch(`${env.MODEL_BASE_URL}${path}${search}`, { method: request.method, headers, body: request.body, redirect: "manual" });
+  upstreamOf.auth(headers, key);
+  const upstream = await fetch(`${upstreamOf.base(env)}${path}${search}`, { method: request.method, headers, body: request.body, redirect: "manual" });
   if (!counted || !upstream.ok || !upstream.body) return upstream;
 
   if (!(upstream.headers.get("content-type") ?? "").includes("text/event-stream")) {

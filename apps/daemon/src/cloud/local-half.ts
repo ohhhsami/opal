@@ -1,7 +1,7 @@
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
 import { checkFiles } from "@egg/checker";
-import { type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
+import { AGENT_PROVIDER, type CloudAgent, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyOps, OpsError } from "../data/ops.ts";
@@ -18,6 +18,26 @@ export class LocalHalf {
   constructor(services: Services, fetcher: typeof fetch = fetch) { this.s = services; this.fetcher = fetcher; }
 
   get connected(): boolean { return !!(this.s.keys.cloudUrl && this.s.keys.cloudToken); }
+
+  /** Which agent a cloud hatchling thinks with: what settings say, else whichever provider has a key. */
+  get agent(): CloudAgent {
+    const k = this.s.keys;
+    const chosen = this.s.settings.cloudAgent;
+    if (chosen && k[AGENT_PROVIDER[chosen]]) return chosen;
+    return k.anthropic ? "claude" : k.openai ? "codex" : chosen ?? "claude";
+  }
+
+  /**
+   * Sends the model keys in Egg's settings to the worker, and brings every cloud hatchling in line with the
+   * agent chosen there. This is the only way a key reaches the cloud: nobody types one into a terminal.
+   */
+  async sync(): Promise<void> {
+    if (!this.connected) return;
+    // Only keys this copy of Egg holds are sent. A copy with none must not wipe what another copy sent.
+    const keys = Object.fromEntries((["anthropic", "openai"] as const).filter((p) => this.s.keys[p]).map((p) => [p, this.s.keys[p]]));
+    if (Object.keys(keys).length) await this.call("PUT", "/keys", { keys });
+    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") await this.provision(h).catch(() => undefined);
+  }
 
   async call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
     if (!this.connected) throw new Error("No cloud account is connected");
@@ -56,7 +76,7 @@ export class LocalHalf {
 
   async provision(h: Hatchling): Promise<void> {
     // Schedules such as "daily 07:00" mean the user's own time, so the cloud half is told the zone.
-    await this.call("POST", `/h/${h.id}/provision`, { hatchling: h, egg: this.s.egg.name }, { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone });
+    await this.call("POST", `/h/${h.id}/provision`, { hatchling: h, egg: this.s.egg.name, agent: this.agent }, { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone });
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
   }
 

@@ -31,6 +31,9 @@ export function routes(r: Router, app: App): void {
     return app.status();
   });
 
+  // Setting the cloud up, from the app. It runs in the background; the app asks how it is going.
+  r.post("/api/cloud/setup", async () => { app.cloudSetup.start((ok) => { if (ok) app.services?.reconfigure(); }); return app.status(); });
+
   // Everything the app needs to draw itself, in one call. After this it follows the event stream.
   r.get("/api/snapshot", async () => {
     const e = egg();

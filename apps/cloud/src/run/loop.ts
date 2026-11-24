@@ -113,7 +113,7 @@ export class RunLoop {
 
   async #start(id: string): Promise<void> {
     const { sql, machine } = this.#core;
-    const { hatchling, model } = this.#core.identity();
+    const { hatchling, model, agent = "claude" } = this.#core.identity();
     const run = getRun(sql, id);
     if (run?.status !== "starting") return;
     setRun(sql, id, { attempts: run.attempts + 1 });
@@ -124,7 +124,7 @@ export class RunLoop {
     if (getRun(sql, id)?.status !== "starting") return;
     // open: browser and web search. listed: browser, on the allowed hosts only. offline: neither.
     const reach = hatchling.scope.internet === true ? "open" : browser ? "listed" : "offline";
-    const code = await machine.detach([`${BIN}/egg-run`, id, model, reach]);
+    const code = await machine.detach([`${BIN}/egg-run`, id, model, reach, agent]);
     if (code !== 0) throw new Error(`The agent did not start (exit ${code})`);
     setRun(sql, id, { status: "running" });
   }
@@ -189,7 +189,7 @@ export class RunLoop {
     // A single line longer than one read is skipped rather than waited for forever.
     const used = lines.used || (bytes.length >= READ_BYTES ? bytes.length : 0);
     if (!used) return null;
-    const parsed = parseStream(lines.text);
+    const parsed = parseStream(lines.text, this.#core.identity().agent);
     for (const entry of parsed.entries) this.#core.log(entry.kind, entry.text, run.id);
     setRun(sql, run.id, { log_offset: run.log_offset + used });
     if (parsed.result) setMeta(sql, "run.result", { ...parsed.result, run: run.id });

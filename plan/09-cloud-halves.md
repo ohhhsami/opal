@@ -125,8 +125,12 @@ Details that matter:
 
 ## Models and keys
 
-- Cloud runs use metered API keys, unlike local runs, which use the user's own subscription. The cost is real and per run.
-- Keys live in the worker's secrets. The machine never holds them: model calls leave through the worker.
+- **Nothing about the cloud is done in a terminal.** Settings has a Set up button: Egg signs the owner in to Cloudflare in the browser, deploys the worker, and connects itself. Model keys are the ones in Settings. Egg sends them to the worker whenever they change and when it starts. `pnpm cloud:deploy` does the same for anyone who prefers a terminal.
+- **Any provider Egg supports.** A cloud hatchling thinks with an agent that runs in its machine: Claude for an Anthropic key, OpenAI's agent for an OpenAI key. Settings chooses which; with one key, it is that one. Adding a provider is a row in the worker's provider table, a branch in `egg-run`, and a parser for that agent's output.
+- Keys are kept in the worker, sealed with the vault key, in a store of their own that no hatchling can list. The machine never holds one: every model call leaves through the worker, which adds the key and counts the tokens against the hatchling's budget, the same way for every provider.
+- A copy of Egg sends only the keys it holds. It never removes one another copy sent.
+- Cloud runs use metered API keys, unlike local runs, which use the owner's own subscription. The cost is real and per run.
+- Not built: signing in to a subscription from inside the machine. The machine's terminal in Egg runs one command and shows its output; it cannot hold a sign-in conversation.
 
 ## As built
 
@@ -142,7 +146,8 @@ The code is in `apps/cloud`. The HTTP contract is `CLOUD_ROUTES` in `packages/sc
 - The build is resumable: the script runs on its own inside the machine, so it survives the object leaving memory, and a second wake joins the build under way. A failed build puts its log in the activity log and is tried again from the start.
 - The worker uses the Container API directly for everything: commands, files (through `cat` and `stat`), backups. It does not use the Sandbox SDK, whose helper binary only ships inside a Docker image.
 - Proven on Cloudflare on 2026-11-24, in the owner's account: the deploy with no Docker, the worker's routes and token check, a machine building itself from the plain image (Debian packages, desktop, Chromium, the agent CLI, the `egg` user), commands through the terminal route, the first snapshot, and a full sleep and wake: the machine stayed up while its state was read every minute, saved a workspace backup and a snapshot and slept by itself after ten idle minutes, then woke in under two seconds with its workspace and its home folder intact.
-- Not yet proven on Cloudflare: an agent run (it needs the owner's Anthropic key on the worker), the desktop stream, Chromium behind the worker's HTTPS interception, and the local half pulling a real inbox.
+- Proven on 2026-11-24 with the OpenAI key from the owner's settings, sent by the app's own path: a hatchling built its machine from a fresh image, ran OpenAI's agent through the worker, wrote a file, proposed it and a finding into its inbox, was blocked from a host off its allow list, and finished with its tokens counted against its budget.
+- Not yet proven on Cloudflare: a run with Claude (no Anthropic key was available), the Set up button against a new account (the script it runs was proven from a terminal), the desktop stream, Chromium behind the worker's HTTPS interception, and the local half applying a real inbox.
 
 ## Limitations
 

@@ -200,7 +200,9 @@ export class Machine {
 
   /** Runs a command to the end. For long work use `detach` and poll. */
   async run(command: string[], options: { root?: boolean; cwd?: string } = {}): Promise<Output> {
-    const process = await this.container.exec(command, { cwd: options.cwd ?? WORKSPACE, env: this.env(), ...(options.root ? {} : { user: USER }) });
+    // Until the machine is built there is no workspace to run in.
+    const cwd = options.cwd ?? (this.state.baseImage ? WORKSPACE : "/");
+    const process = await this.container.exec(command, { cwd, env: this.env(), ...(options.root ? {} : { user: USER }) });
     const output = await process.output();
     return { code: output.exitCode, out: text(output.stdout), err: text(output.stderr) };
   }
@@ -288,6 +290,11 @@ export class Machine {
   /** Saves, then stops the machine. A machine whose state could not be saved at all is left running. */
   async sleep(): Promise<boolean> {
     if (!this.running) return true;
+    // A machine that never finished building holds nothing worth saving, and must not be kept up waiting for a save.
+    if (!this.state.baseImage) {
+      await this.container.destroy();
+      return true;
+    }
     // Chromium writes cookies late. Closing it first is what makes a sign-in last.
     await this.sh("pkill -TERM chromium; for i in 1 2 3 4 5 6 7 8; do pgrep chromium > /dev/null || break; sleep 0.5; done; true").catch(() => undefined);
     if (!(await this.save())) return false;

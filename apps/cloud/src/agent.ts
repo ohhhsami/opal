@@ -103,11 +103,14 @@ export class HatchlingAgent extends Agent<Env> {
     const body = Provision.safeParse(await readJson(request));
     if (!body.success) return fail(400, "invalid body", body.error.issues.slice(0, 8).map((i) => `${i.path.join(".")}: ${i.message}`));
     const { hatchling, egg, model } = body.data;
+    const agent = body.data.agent ?? this.#identity()?.agent ?? "claude";
+    // Each provider has its own model names. With none given, Claude uses the worker's default and the others their own.
+    const chosen = model ?? hatchling.model ?? (agent === "claude" ? this.env.EGG_MODEL : "");
     if (hatchling.id !== this.name) return fail(400, "the hatchling id does not match the path");
     if (hatchling.runs !== "cloud+local") return fail(400, "this hatchling has no cloud half");
     const first = this.#identity() === null;
     const tz = validZone(request.headers.get("x-egg-timezone") ?? this.#identity()?.tz);
-    setMeta(this.#sql, "identity", { hatchling, egg, model: model ?? hatchling.model ?? this.env.EGG_MODEL, tz } satisfies Identity);
+    setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent } satisfies Identity);
     await this.#plan();
     if (first) this.#log("note", `Provisioned: ${hatchling.job}`);
     return json({ ok: true, created: first, state: stateOf(this.#core) });

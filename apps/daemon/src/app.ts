@@ -1,4 +1,5 @@
 // The daemon's state: at most one open egg, and the setup that leads to it.
+import { CloudSetup } from "./cloud/setup.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings } from "./config.ts";
@@ -31,6 +32,8 @@ export class App {
     this.services.start();
   }
 
+  readonly cloudSetup = new CloudSetup();
+
   async status(): Promise<Record<string, unknown>> {
     const keys = loadKeys();
     const settings = loadSettings();
@@ -39,7 +42,10 @@ export class App {
       egg: this.services?.egg.name ?? null,
       staging: !IN_USE,
       agent: { name: driver.name, ...(await driver.available()) },
-      keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken) },
+      keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic },
+      // What cloud hatchlings think with, and how setting the cloud up is going.
+      cloudAgent: settings.cloudAgent ?? (keys.anthropic ? "claude" : keys.openai ? "codex" : null),
+      cloudSetup: this.cloudSetup.state,
       models: settings.models,
     };
   }

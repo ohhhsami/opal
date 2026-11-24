@@ -1,10 +1,11 @@
 // What the parts of a hatchling's object share. The object builds one of these and hands it around.
-import type { ActivityEntry, Hatchling } from "@egg/schema";
+import type { ActivityEntry, Hatchling, CloudAgent } from "@egg/schema";
 import type { Machine } from "./machine/machine.ts";
 import type { Appended, NewItem } from "./store/inbox.ts";
 import type { Sql } from "./store/sql.ts";
 
-export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string };
+/** `agent` is which agent thinks in the machine. `model` is that provider's model, or empty for its own default. */
+export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string; agent?: CloudAgent };
 
 export type Core = {
   id: string;
