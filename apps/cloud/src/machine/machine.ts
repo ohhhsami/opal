@@ -1,14 +1,19 @@
-// One hatchling's virtual computer: wake, restore, run commands, save, sleep. Stopping a machine clears its disk.
-import { DirectoryBackup, Files, type DirectoryBackupRecord } from "@cloudflare/sandbox";
+// One hatchling's virtual computer: wake, build or restore, run commands, save, sleep. Stopping a machine clears
+// its disk, so what matters is kept in a snapshot (the whole disk) and a backup (the workspace).
 import { errorText } from "../http.ts";
 import { INTERNAL_HOST } from "../net/policy.ts";
 import { getMeta, setMeta, type Sql } from "../store/sql.ts";
-import { BACKUP_EXCLUDE, EGG_DIR, ENTRYPOINT, LIBRARY, USER, WORKSPACE, machineEnv } from "./env.ts";
+import { archiveCommand, type BackupRecord, streamToR2, unpackCommand } from "./backup.ts";
+import { BACKUP_EXCLUDE, BIN, BOOTSTRAP, BUILD_LOG, EGG_DIR, ENTRYPOINT, FIRST_ENTRYPOINT, LIBRARY, MANAGED_IMAGE, USER, WORKSPACE, machineEnv } from "./env.ts";
+import { IMAGE_FILES, RECIPE } from "./image.ts";
 
 /** The platform's own idle stop, as a safety net. The object normally saves and stops the machine itself, sooner. */
 const SAFETY_MS = 30 * 60_000;
 export const IDLE_MS = 10 * 60_000;
 export const SNAPSHOT_EVERY_MS = 15 * 60_000;
+/** The plain image and the recipe a machine was built with. A snapshot only serves the same pair. */
+export const IMAGE_KEY = `${MANAGED_IMAGE}#${RECIPE}`;
+const BUILD_LIMIT_MS = 25 * 60_000;
 
 export type Origin = "running" | "snapshot" | "image+backup" | "image";
 export type MachineState = {
@@ -16,7 +21,7 @@ export type MachineState = {
   baseImage: string | null;
   snapshot: { id: string; size: number; at: string; image: string } | null;
   /** Workspace backups in R2, newest first. Two are kept. */
-  backups: (DirectoryBackupRecord & { at: string })[];
+  backups: (BackupRecord & { at: string })[];
   origin: Origin | null;
   activeAt: string | null;
 };
@@ -37,8 +42,6 @@ export class Machine {
   /** Runs once after each real start, before `wake` returns. */
   woke: (origin: Origin) => Promise<void> = async () => undefined;
   #waking: Promise<Origin> | null = null;
-  #files: Files | null = null;
-  #backups: DirectoryBackup | null = null;
   #disk: Promise<unknown> = Promise.resolve();
 
   constructor(ctx: DurableObjectState, env: Env, sql: Sql, id: string, model: () => string, note: Note) {
@@ -64,10 +67,6 @@ export class Machine {
     return { ...EMPTY, ...getMeta<MachineState>(this.#sql, "machine") };
   }
 
-  get files(): Files {
-    return (this.#files ??= new Files(this.container));
-  }
-
   touch(): void {
     this.#save({ activeAt: new Date().toISOString() });
   }
@@ -89,13 +88,14 @@ export class Machine {
 
   async #wake(): Promise<Origin> {
     const container = this.container;
+    const image = IMAGE_KEY;
     if (container.running) {
       await container.setInactivityTimeout(SAFETY_MS);
+      // The object restarted while its machine was still being built: finish that before anything uses it.
+      if (this.state.baseImage !== image) await this.#finish(image);
       this.touch();
       return "running";
     }
-    const image = container.images.base;
-    if (!image) throw new Error("The base image is missing from the container configuration");
     const state = this.state;
     const snapshot = state.snapshot?.image === image ? state.snapshot : null;
     let origin: Origin = "image";
@@ -110,15 +110,16 @@ export class Machine {
       }
     }
     if (origin !== "snapshot") {
-      await this.#boot({ image });
+      await this.#boot({ image: MANAGED_IMAGE });
+      await this.#build();
       const backup = state.backups[0];
       if (backup) {
-        await this.#store().restore(backup);
+        await this.#restore(backup);
         origin = "image+backup";
       }
       await this.run(["mkdir", "-p", LIBRARY, EGG_DIR]);
-      this.#save({ baseImage: image });
-      if (state.baseImage) this.#note("note", "Rebuilt from the base image and the workspace backup. Installed tools need reinstalling.");
+      if (state.baseImage) this.#note("note", "Rebuilt from the plain image and the workspace backup. Tools the hatchling installed itself need reinstalling.");
+      await this.#finish(image, false);
     }
     this.#save({ origin });
     this.touch();
@@ -126,16 +127,60 @@ export class Machine {
     return origin;
   }
 
+  /** Records that the machine is built, and snapshots it so the next start does not build again. */
+  async #finish(image: string, build = true): Promise<void> {
+    if (build) await this.#build();
+    this.#save({ baseImage: image });
+    await this.snapshot();
+  }
+
+  /**
+   * Turns the plain image into a hatchling's computer: writes Egg's own files, then runs the build script
+   * inside the machine. The script runs on its own there, so it survives this object restarting, and a
+   * second call joins the build already under way instead of starting another.
+   */
+  async #build(): Promise<void> {
+    // The plain image has no workspace yet, so nothing here may run from it.
+    const at = { root: true, cwd: "/" } as const;
+    const root = { cwd: "/", env: this.env(), stdout: "ignore", stderr: "ignore" } as const;
+    const built = async () => (await this.run(["cat", "/run/egg-built"], at)).out.trim();
+    if (!(await built())) {
+      this.#note("note", "Building the machine. The first time takes a few minutes.");
+      for (const [path, content] of Object.entries(IMAGE_FILES)) await this.write(path, content, { root: true });
+      const start = `[ -e /run/egg-building ] || { touch /run/egg-building; nohup setsid bash -c 'bash ${BOOTSTRAP} > ${BUILD_LOG} 2>&1; echo $? > /run/egg-built' > /dev/null 2>&1 & }`;
+      await (await this.container.exec(["bash", "-c", start], root)).exitCode;
+    }
+    const deadline = Date.now() + BUILD_LIMIT_MS;
+    let code = await built();
+    while (!code) {
+      if (Date.now() > deadline) throw new Error("The machine took too long to build");
+      await new Promise((r) => setTimeout(r, 5_000));
+      await this.container.setInactivityTimeout(SAFETY_MS);
+      code = await built();
+    }
+    if (code !== "0") {
+      const log = (await this.run(["tail", "-n", "40", BUILD_LOG], at)).out.trim();
+      // A failed build is tried again from the start next time.
+      await this.run(["rm", "-f", "/run/egg-building", "/run/egg-built"], at);
+      // The whole tail goes to the activity log. The error itself carries the lines that say why, since errors are kept short.
+      this.#note("error", `Machine build log, last lines:\n${log.slice(-1800)}`);
+      const why = log.split("\n").filter((l) => /^(E:|npm error|dpkg: error)|error|cannot|failed|denied|not found|No such/i.test(l)).slice(-3).join(" | ") || log.slice(-200);
+      throw new Error(`The machine could not be built (exit ${code}): ${why.slice(-220)}`);
+    }
+    const trusted = await this.run([`${BIN}/egg-trust`], at);
+    if (trusted.code !== 0) throw new Error(`The machine was built but could not be made ready: ${trusted.err.slice(-300)}`);
+  }
+
   async #boot(from: { image: string } | { containerSnapshot: { id: string } }): Promise<void> {
     const container = this.container;
     const outbound = this.#ctx.exports.Outbound({ props: { hatchling: this.#id } });
     // Registered before the start so the interception certificate exists when the entrypoint trusts it.
     await container.interceptOutboundHttps("*", outbound);
-    const common = { entrypoint: ENTRYPOINT, enableInternet: false, instance: this.#env.EGG_INSTANCE, env: this.env(), labels: { hatchling: this.#id } };
-    container.start("image" in from ? { ...common, image: from.image } : { ...common, containerSnapshot: from.containerSnapshot });
+    const common = { enableInternet: false, instance: this.#env.EGG_INSTANCE, env: this.env(), labels: { hatchling: this.#id } };
+    // The plain image has none of Egg's files yet, so it starts with a one-line entry point of its own.
+    container.start("image" in from ? { ...common, entrypoint: FIRST_ENTRYPOINT, image: from.image } : { ...common, entrypoint: ENTRYPOINT, containerSnapshot: from.containerSnapshot });
     // Named hosts first. The catch-all takes every host registered after it.
     await container.interceptOutboundHttp(INTERNAL_HOST, outbound);
-    await this.#store().intercept();
     await container.interceptAllOutboundHttp(outbound);
     // exec waits for a machine that is still starting. The entrypoint marks the moment its certificates are trusted.
     const ready = await container.exec(["bash", "-c", READY], { stdout: "ignore", stderr: "ignore" });
@@ -164,14 +209,52 @@ export class Machine {
     return process.exitCode;
   }
 
+  /** Writes a text file, creating its folder. As the hatchling's user unless `root`. */
+  async write(path: string, content: string, options: { root?: boolean } = {}): Promise<void> {
+    const process = await this.container.exec(["bash", "-c", 'mkdir -p "$(dirname "$1")" && cat > "$1"', "_", path], {
+      cwd: "/", stdin: new Blob([content]).stream(), stdout: "ignore", env: this.env(), ...(options.root ? {} : { user: USER }),
+    });
+    const output = await process.output();
+    if (output.exitCode !== 0) throw new Error(`${path} could not be written: ${text(output.stderr).slice(-200)}`);
+  }
+
+  /** Whether a path is a plain file, and how big. Null when there is nothing there. */
+  async stat(path: string): Promise<{ file: boolean; size: number } | null> {
+    const found = await this.run(["stat", "-c", "%F\t%s", path]);
+    if (found.code !== 0) return null;
+    const [kind, size] = found.out.trim().split("\t");
+    return { file: kind === "regular file" || kind === "regular empty file", size: Number(size) };
+  }
+
+  /** A file's bytes, as they are read. */
+  async read(path: string): Promise<ReadableStream<Uint8Array>> {
+    const process = await this.container.exec(["cat", path], { env: this.env(), user: USER, stderr: "ignore" });
+    if (!process.stdout) throw new Error(`${path} could not be read`);
+    return process.stdout as ReadableStream<Uint8Array>;
+  }
+
   /** Backs up /workspace to R2. This is the long-term copy and the floor when a snapshot is missing. */
   backup(): Promise<void> {
     return this.#exclusive(async () => {
-      const record = await this.#store().backup({ dir: WORKSPACE, name: this.#id, exclude: BACKUP_EXCLUDE });
-      const all = [{ ...record, at: new Date().toISOString() }, ...this.state.backups];
+      const key = `h/${this.#id}/backups/${Date.now()}.tar.zst`;
+      const process = await this.container.exec(archiveCommand(WORKSPACE, BACKUP_EXCLUDE), { env: this.env(), user: USER, stderr: "ignore" });
+      if (!process.stdout) throw new Error("The workspace could not be read");
+      const size = await streamToR2(this.#env.WORKSPACES, key, process.stdout as ReadableStream<Uint8Array>);
+      // tar exits 1 when a file changed while it was being read. The archive is still good.
+      const code = await process.exitCode;
+      if (code > 1) { await this.#env.WORKSPACES.delete(key).catch(() => undefined); throw new Error(`tar stopped with ${code}`); }
+      const all = [{ key, size, at: new Date().toISOString() }, ...this.state.backups];
       this.#save({ backups: all.slice(0, 2) });
-      for (const old of all.slice(2)) await this.#store().delete(old).catch(() => undefined);
+      for (const old of all.slice(2)) await this.#env.WORKSPACES.delete(old.key).catch(() => undefined);
     });
+  }
+
+  async #restore(backup: BackupRecord): Promise<void> {
+    const kept = await this.#env.WORKSPACES.get(backup.key);
+    if (!kept) { this.#note("error", "The workspace backup is missing from storage. Starting with an empty workspace."); return; }
+    const process = await this.container.exec(unpackCommand(WORKSPACE), { stdin: kept.body, stdout: "ignore", env: this.env(), user: USER });
+    const output = await process.output();
+    if (output.exitCode !== 0) throw new Error(`The workspace could not be restored: ${text(output.stderr).slice(-200)}`);
   }
 
   /** Snapshots the whole disk: installed software and browser sign-ins. Beta, so a failure is noted, not fatal. */
@@ -179,7 +262,7 @@ export class Machine {
     return this.#exclusive(async () => {
       try {
         const taken = await this.container.snapshotContainer({ name: this.#id });
-        const image = this.state.baseImage ?? this.container.images.base ?? "";
+        const image = this.state.baseImage ?? IMAGE_KEY;
         this.#save({ snapshot: { id: taken.id, size: taken.size, at: new Date().toISOString(), image } });
         return true;
       } catch (cause) {
@@ -236,10 +319,6 @@ export class Machine {
       if (page.objects.length) await bucket.delete(page.objects.map((o) => o.key));
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
-  }
-
-  #store(): DirectoryBackup {
-    return (this.#backups ??= new DirectoryBackup(this.container, this.#ctx.exports.DirectoryBackupGateway, { binding: "WORKSPACES", prefix: `h/${this.#id}/backups/` }));
   }
 
   #save(patch: Partial<MachineState>): void {

@@ -49,15 +49,15 @@ On its own computer a hatchling is free to do whatever its job needs. Toward the
 
 Stopping a machine clears its disk. Three things bring state back, in layers:
 
-1. **The base image.** The operating system, the desktop, Chromium, the agent, and common tools. Always there.
-2. **Snapshots.** The whole disk, restored on wake. Cloudflare does not take them by itself: the object takes one every 15 minutes while the machine is up and one before it sleeps. This is what keeps installed software.
-3. **The workspace backup.** The `/workspace` folder in R2. This is the long-term copy of the hatchling's actual work. The browser profile lives in it, so sign-ins survive even when a snapshot does not.
+1. **The plain image and the build.** A machine starts from Cloudflare's own managed image, `cloudflare/debian-trixie` (Node on Debian), and builds itself the first time it wakes: the worker writes Egg's files into it and runs `container/bootstrap.sh` inside it, which installs the desktop, Chromium, the agent and common tools. About five minutes, once. Nothing is built or pushed at deploy time, so a deploy needs no Docker.
+2. **Snapshots.** The whole disk, restored on wake. Cloudflare does not take them by itself: the object takes one as soon as the build finishes, one every 15 minutes while the machine is up, and one before it sleeps. This is what keeps the build and anything installed later, so a wake takes seconds.
+3. **The workspace backup.** The `/workspace` folder in R2, as one `tar` archive compressed with zstd, written and read by `tar` inside the machine and streamed through the worker in parts. This is the long-term copy of the hatchling's actual work. The browser profile lives in it, so sign-ins survive even when a snapshot does not.
 
 Limits to know:
 - Snapshots are a beta feature, hold at most 20 GB, and expire 30 days after last use. They cannot be listed or deleted.
-- A snapshot only restores onto the image it was taken from. After a base image update every machine is rebuilt from the new image and its workspace backup.
+- A snapshot only serves the build recipe it was taken with. The recipe is a hash of everything under `container/`, so after any change there every machine rebuilds on its next wake and restores its workspace backup.
 - Running programs do not survive sleep. A small supervisor restarts the ones a hatchling registered.
-- A reset rebuilds the machine from the base image and the workspace. Manually installed software is lost and the hatchling reinstalls what it needs.
+- A reset rebuilds the machine from the plain image and the workspace. Manually installed software is lost and the hatchling reinstalls what it needs.
 
 ## One computer per hatchling
 
@@ -138,12 +138,15 @@ The code is in `apps/cloud`. The HTTP contract is `CLOUD_ROUTES` in `packages/sc
 - Budget tokens are new input, cache writes and output. Cache reads are not counted. The call that crosses the budget is the last one.
 - Schedules are wall-clock time in the zone the local half sends as `X-Egg-Timezone` on provision. Without it, UTC.
 - A proposal's first risk is set by the object. A run can raise it to `ask`, never lower it.
-- Not yet proven on Cloudflare: the base image, the desktop stream, Chromium behind the worker's HTTPS interception, and snapshot restore.
+- The build is resumable: the script runs on its own inside the machine, so it survives the object leaving memory, and a second wake joins the build under way. A failed build puts its log in the activity log and is tried again from the start.
+- The worker uses the Container API directly for everything: commands, files (through `cat` and `stat`), backups. It does not use the Sandbox SDK, whose helper binary only ships inside a Docker image.
+- Proven on Cloudflare on 2026-11-24, in the owner's account: the deploy with no Docker, the worker's routes and token check, a machine building itself from the plain image (Debian packages, desktop, Chromium, the agent CLI, the `egg` user), commands through the terminal route, and the first snapshot.
+- Not yet proven on Cloudflare: an agent run (it needs the owner's Anthropic key on the worker), the desktop stream, Chromium behind the worker's HTTPS interception, and the local half pulling a real inbox.
 
 ## Limitations
 
 - **Blocked sites.** Some sites block cloud addresses. The local half handles those tasks.
-- **The screen.** The desktop stream has to be built and maintained as part of the base image.
+- **The screen.** The desktop stream has to be built and maintained as part of the machine's build script.
 - **Snapshots are beta.** If they prove unreliable, the workspace backup plus reinstalling on wake is the floor.
 
 ## Alternative, not chosen

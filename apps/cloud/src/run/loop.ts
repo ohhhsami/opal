@@ -143,11 +143,11 @@ export class RunLoop {
     }
     const dir = runDir(run.id);
     await machine.run(["mkdir", "-p", dir]);
-    await machine.files.writeFile(`${EGG_DIR}/digest.json`, JSON.stringify(files));
+    await machine.write(`${EGG_DIR}/digest.json`, JSON.stringify(files));
     await machine.run([`${BIN}/egg-unpack`, `${EGG_DIR}/digest.json`, `${EGG_DIR}/digest`]);
     const vault = browser ? await env.HUB.getByName("egg").listSecrets() : [];
-    await machine.files.writeFile(`${dir}/rules.md`, rules(hatchling));
-    await machine.files.writeFile(`${dir}/brief.md`, brief({
+    await machine.write(`${dir}/rules.md`, rules(hatchling));
+    await machine.write(`${dir}/brief.md`, brief({
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
       memory: getMeta<string>(sql, "memory") ?? "", vault,
     }));

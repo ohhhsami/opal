@@ -117,7 +117,7 @@ export class Runs {
     this.setStatus(run.id, "running");
 
     const tools = eggTools(this.s, { id: run.id, hatchling: h, tree });
-    const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "");
+    const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken));
     const network = Array.isArray(h.scope.internet) ? h.scope.internet : [];
     let prompt = [input.request, input.extra].filter(Boolean).join("\n\n");
     // The first hatchling's memory goes with the conversation: a new thread starts with a clear head.

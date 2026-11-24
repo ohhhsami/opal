@@ -91,7 +91,7 @@ Not adopted, and why:
 | Build tool | Vite 8 | Stable | |
 | Desktop wrapper | Electron, at a release carrying Chromium 157 or later | Stable | A Chrome window on localhost, which is how Egg starts |
 | Version control | The git command line with worktrees | Stable | |
-| Cloud | Cloudflare Workers, Durable Objects, Agents SDK 0.34, Sandbox SDK 1.0, Containers on the Durable Object scheduling policy. See file 09 | Stable, except that scheduling policy and snapshots, which are beta | Workspace backup to R2 and reinstalling on wake |
+| Cloud | Cloudflare Workers, Durable Objects, Agents SDK 0.34, Containers on the Durable Object scheduling policy, started from Cloudflare's managed image `cloudflare/debian-trixie` so no Docker is needed. No Sandbox SDK. See file 09 | Stable, except that scheduling policy and snapshots, which are beta | Workspace backup to R2 and reinstalling on wake |
 
 Not adopted, and why:
 - Bun as the daemon runtime: its engine was rewritten three months ago and its process handling does not yet fully match Node's.

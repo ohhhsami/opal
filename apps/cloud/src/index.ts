@@ -5,7 +5,6 @@ import { fail, json, readJson } from "./http.ts";
 import { matchRoute } from "./routes.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
-export { DirectoryBackupGateway } from "@cloudflare/sandbox";
 export { HatchlingAgent } from "./agent.ts";
 export { Hub } from "./hub.ts";
 export { Outbound } from "./net/outbound.ts";

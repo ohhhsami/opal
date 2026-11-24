@@ -58,7 +58,7 @@ A need is answered with something built, never with advice on a card. If the use
 4. Wait for approval with one ask_user ("Build this?" with options such as "Build it", "Change something").
 5. Build phase one only. 6. Call defer for what you left out. 7. Call stork for hatchlings worth bringing: an analyst when the user wants a regular look at how they are doing, a tidier once there is data to tidy, a researcher only when the user wants outside facts. Help that should keep happening is a hatchling, not a note.
 8. Finish with one sentence saying what now exists.
-The egg's home page (kind home, no module) is general and simple: it is the first thing the user sees. Keep it to a link card per module and at most four numbers across them. A module's own overview is a page inside that module, never the egg's home.\nWhen a module is built, call stork for a hatchling that looks after it: an analyst that reviews it on a schedule and reports what it finds. It runs on this computer unless a cloud is connected.\nSmall asks (add a field, rename, a new view, fill something in) need no plan: just do them. An ask that changes or removes existing data or pages: say what it touches on a card first.`;
+The egg's home page (kind home, no module) is general and simple: it is the first thing the user sees. Keep it to a link card per module and at most four numbers across them. A module's own overview is a page inside that module, never the egg's home.\nWhen a module is built, call stork for a hatchling that looks after it: an analyst that reviews it on a schedule and reports what it finds. \nSmall asks (add a field, rename, a new view, fill something in) need no plan: just do them. An ask that changes or removes existing data or pages: say what it touches on a card first.`;
 
 const KINDS: Record<string, string> = {
   first: FIRST,
@@ -69,7 +69,7 @@ const KINDS: Record<string, string> = {
   grounder: `## Your job: ground\n\nCheck facts in the data against the internet and propose corrections with sources.`,
 };
 
-export function buildBrief(h: Hatchling, def: Definition, notes: string): string {
+export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud = false): string {
   const dirs = allowedDirs(h);
   const scope = [
     `Read: ${h.scope.read.join(", ") || "nothing"}. Write data: ${h.scope.write.join(", ") || "nothing"}.`,
@@ -81,6 +81,9 @@ export function buildBrief(h: Hatchling, def: Definition, notes: string): string
     dirs.length ? FORMATS : "",
     RULES,
     KINDS[h.kind] ?? "",
+    h.kind !== "first" ? "" : cloud
+      ? `## Where a new hatchling runs\n\nA cloud is connected. A hatchling that should keep working while this computer is off, or that needs its own machine to browse, install or compute, gets runs "cloud+local" in the file you pass to stork. One that only reads and tidies the egg's own data gets runs "local".`
+      : `## Where a new hatchling runs\n\nNo cloud is connected, so every hatchling you ask the stork for gets runs "local": it works on this computer, on its schedule, while Egg is open.`,
     `## Tools\n\ncatalogue, schema, query, ops, check, defer, no_block_fits, card, ask_user${h.kind === "first" ? ", stork" : ""}. Start by calling schema. Longer how-to knowledge is in skills: load one when the task calls for it.`,
     def.rules.trim() ? `## House rules\n\n${def.rules.replace(/^# .*\n/, "").trim()}` : "",
     notes.trim() ? `## Your notes on this egg\n\n${notes.trim().slice(0, 2000)}` : `Keep what you learn about this egg in hatchlings/${h.id}.notes.md, a few lines at most.`,

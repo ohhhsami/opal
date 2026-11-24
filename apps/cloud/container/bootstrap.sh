@@ -1,0 +1,44 @@
+#!/bin/bash
+# Builds a hatchling's computer on a plain Debian image, from inside it: common tools, a desktop, Chromium and
+# the agent. It runs once as root on the first start. The result is snapshotted, so later starts take seconds.
+# Safe to run again: every step leaves things as they should be.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+apt-get update
+apt-get install -y --no-install-recommends \
+  bash ca-certificates coreutils curl wget git jq less procps psmisc ripgrep sudo tini unzip zip xz-utils zstd \
+  python3 python3-pip python3-venv build-essential \
+  chromium fonts-liberation fonts-noto-core fonts-noto-color-emoji libnss3-tools \
+  xvfb openbox x11vnc websockify x11-utils xdotool dbus-x11
+rm -rf /var/lib/apt/lists/*
+
+# The agent CLI and the browser tools it drives Chromium with.
+# npm runs a package's install script only when the package is allowed by name. The agent needs its own.
+npm install --global --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.331 @playwright/mcp@0.0.86
+npm cache clean --force
+
+# The hatchling works as "egg", user and group 1000. The image may already have a user or a group with that
+# number under another name, or neither, so each is renamed if it is there and made if it is not.
+if ! getent group egg >/dev/null; then
+  if getent group 1000 >/dev/null; then groupmod --new-name egg "$(getent group 1000 | cut -d: -f1)"; else groupadd --gid 1000 egg; fi
+fi
+if ! id egg >/dev/null 2>&1; then
+  if getent passwd 1000 >/dev/null; then
+    usermod --login egg --home /home/egg --move-home "$(getent passwd 1000 | cut -d: -f1)"
+  else
+    useradd --uid 1000 --gid egg --create-home --home-dir /home/egg --shell /bin/bash egg
+  fi
+fi
+usermod --gid egg --home /home/egg --shell /bin/bash egg
+mkdir -p /home/egg
+chown egg:egg /home/egg
+# sudo is open: the machine is the hatchling's own.
+echo "egg ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/egg
+mkdir -p /workspace/library /workspace/.egg /tmp/.X11-unix
+chmod 1777 /tmp/.X11-unix
+chown -R egg:egg /workspace
+
+chmod 755 /opt/egg/bin/*
+for tool in egg-propose egg-approve egg-remember egg-supervise; do ln -sf /opt/egg/bin/egg-tool.mjs "/usr/local/bin/$tool"; done
+ln -sf /opt/egg/bin/egg-browser /usr/local/bin/egg-browser

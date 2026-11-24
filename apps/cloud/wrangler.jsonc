@@ -7,14 +7,9 @@
   "upload_source_maps": true,
   "observability": { "enabled": true },
 
-  // One container application. Each HatchlingAgent object starts its own micro virtual machine from the base image.
-  "containers": [
-    {
-      "class_name": "HatchlingAgent",
-      "scheduling_policy": "durable_object",
-      "images": { "base": { "dockerfile": "./container/Dockerfile" } }
-    }
-  ],
+  // One container application. Each HatchlingAgent object starts its own micro virtual machine from Cloudflare's
+  // plain managed image and builds itself on first start, so nothing is built or pushed at deploy time.
+  "containers": [{ "class_name": "HatchlingAgent", "scheduling_policy": "durable_object" }],
   "durable_objects": {
     "bindings": [
       { "name": "HATCHLING", "class_name": "HatchlingAgent" },

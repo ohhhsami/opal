@@ -1,4 +1,4 @@
-// Fixed facts about the machine, shared by the worker and the base image in container/.
+// Fixed facts about the machine, shared by the worker and the files in container/ that a machine is built from.
 import { INTERNAL_HOST } from "../net/policy.ts";
 
 export const USER = "1000:1000";
@@ -7,13 +7,24 @@ export const WORKSPACE = "/workspace";
 export const LIBRARY = "/workspace/library";
 export const EGG_DIR = "/workspace/.egg";
 export const BIN = "/opt/egg/bin";
+/** How a built machine starts, from its snapshot. */
 export const ENTRYPOINT = ["/usr/bin/tini", "--", `${BIN}/egg-entry`];
+/**
+ * Cloudflare's own plain image: Node on Debian. Nothing is built or pushed, so a deploy needs no Docker. A
+ * machine starts from this once, builds itself with container/bootstrap.sh, and is snapshotted.
+ */
+export const MANAGED_IMAGE = "cloudflare/debian-trixie";
+/** How the plain image starts, before anything of Egg's is in it: ready at once, then idle for exec. */
+export const FIRST_ENTRYPOINT = ["bash", "-c", "cat /proc/sys/kernel/random/boot_id > /run/egg-ready; exec sleep infinity"];
+export const BOOTSTRAP = "/opt/egg/bootstrap.sh";
+export const BUILD_LOG = "/var/log/egg-build.log";
 /** The worker's interception certificate. It is new on every start, so the entrypoint trusts it each time. */
 export const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
 export const SCREEN_PORT = { control: 6080, view: 6081 } as const;
 
 /** Caches are not worth carrying to R2. Sign-ins (cookies, local storage) stay in. */
-export const BACKUP_EXCLUDE = [".egg/chromium/**/Cache/", ".egg/chromium/**/Code Cache/", ".egg/chromium/**/GPUCache/", ".egg/runs/", "node_modules/.cache/"];
+/** As tar patterns: a star crosses folders, and a pattern with no leading dot matches at any depth. */
+export const BACKUP_EXCLUDE = ["./.egg/chromium/*/Cache", "./.egg/chromium/*/Code Cache", "./.egg/chromium/*/GPUCache", "./.egg/runs", "node_modules/.cache"];
 
 /** exec passes only what it is given, so every command gets the same environment. The machine holds no keys. */
 export function machineEnv(hatchling: string, model: string): Record<string, string> {

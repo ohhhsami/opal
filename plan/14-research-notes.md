@@ -6,7 +6,9 @@ What this file is: outside facts the plan leans on, gathered by web research on 
 
 **Cloudflare Sandbox.** Sources: https://developers.cloudflare.com/sandbox/concepts/lifetime/ , https://developers.cloudflare.com/containers/guides/snapshots/ , https://developers.cloudflare.com/containers/platform/limits/ , https://developers.cloudflare.com/containers/configuration/outbound-traffic/ , https://developers.cloudflare.com/browser-run/features/live-view/
 - Commands, background processes and a browser terminal: available, through the Container API on the object (`ctx.container.exec`).
-- Sandbox SDK 1.0 no longer owns the container. The object starts it. The SDK only adds file access, bucket mounts and directory backups, and needs its `sandbox-shim` helper in the image.
+- Sandbox SDK 1.0 no longer owns the container. The object starts it. The SDK only adds file access, bucket mounts and directory backups, and needs its `sandbox-shim` helper in the image. That helper ships only inside a Docker image, so Egg does not use the SDK.
+- With the `durable_object` policy an object can start a Cloudflare-managed image, `cloudflare/debian-trixie`, by name, with nothing built or pushed. That policy does not pull from Docker Hub or other registries. Source: https://developers.cloudflare.com/containers/guides/image-management/ , read 2026-11-24.
+- `exec` takes a `ReadableStream` as standard input and gives standard output as a stream. A command cannot start in a working folder that does not exist. Source: https://developers.cloudflare.com/containers/guides/execute-commands/ , read 2026-11-24.
 - Per-object images, sizes and snapshots need the `durable_object` scheduling policy, which is beta.
 - Disk is cleared on stop. Snapshots (beta, 20 GB, 30-day life) and directory backups to R2 restore it.
 - Snapshots are taken by a call, not automatically. They hold the root file system only, are tied to the image they came from, and cannot be listed or deleted.

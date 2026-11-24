@@ -14,6 +14,7 @@
     "start": "node apps/daemon/src/main.ts --serve-web",
     "staging": "pnpm build && pnpm start",
     "release": "node scripts/release.ts",
+    "cloud:deploy": "bash apps/cloud/deploy.sh",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
     "catalogue": "node packages/blocks/scripts/build-catalogue.ts"

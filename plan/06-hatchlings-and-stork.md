@@ -79,7 +79,7 @@ The stork is a provisioning routine in the daemon. It is code, not an agent. A h
 3. The user sees an arrival card and approves or declines: who is coming, what it will do, what it may read and change, whether data leaves the machine, and the estimated cost.
 4. On approval the stork:
    - writes the hatchling file through the gate
-   - provisions the cloud half if there is one: creates its virtual computer from the base image
+   - provisions the cloud half if there is one: creates its virtual computer, which builds itself from a plain image the first time it wakes
    - registers the schedule
    - starts an introduction run, where the newcomer reports what it found on its first look
 5. The arrival plays as a short moment in the room ([15-spatial-shell.md](15-spatial-shell.md)).

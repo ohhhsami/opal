@@ -22,6 +22,7 @@ pnpm staging           # in Anegg: on 4318, with its own eggs
 pnpm release           # tests, builds, commits, tags, and moves the folder in use to that tag
 pnpm release --list    # the releases so far
 pnpm release --back    # the folder in use goes back one release
+pnpm cloud:deploy      # the cloud half, to the owner's Cloudflare account. No Docker
 ```
 
 Staging is a git repository and the folder in use is a clone of it. Commit work in progress on a branch if you like; a release commits whatever is uncommitted and tags it `release-<date>-<time>`.

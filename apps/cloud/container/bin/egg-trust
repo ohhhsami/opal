@@ -1,0 +1,19 @@
+#!/bin/bash
+# Trusts the worker's interception certificate and marks the machine ready. Runs as root on every start: the
+# certificate is new each time. Also run once at the end of the first build, when there is no entry point yet.
+CA=/etc/cloudflare/certs/cloudflare-containers-ca.crt
+if [ -f "$CA" ]; then
+  cp "$CA" /usr/local/share/ca-certificates/cloudflare-containers-ca.crt
+  update-ca-certificates >/dev/null 2>&1
+  # Chromium keeps its own trust store.
+  sudo -H -u egg bash -c '
+    db="sql:$HOME/.pki/nssdb"
+    mkdir -p "$HOME/.pki/nssdb"
+    certutil -d "$db" -L >/dev/null 2>&1 || certutil -d "$db" -N --empty-password
+    certutil -d "$db" -D -n egg-worker >/dev/null 2>&1
+    certutil -d "$db" -A -t "C,," -n egg-worker -i "$1"
+  ' _ "$CA"
+fi
+mkdir -p /workspace/library /workspace/.egg && chown egg:egg /workspace /workspace/library /workspace/.egg
+# The worker waits for this before it sends work. The boot id tells it apart from a marker inside a snapshot.
+cat /proc/sys/kernel/random/boot_id > /run/egg-ready

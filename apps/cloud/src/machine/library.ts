@@ -39,13 +39,12 @@ export async function listLibrary(machine: Machine, sql: Sql): Promise<LibraryFi
 /** Copies one Library file to R2 so the local half can fetch it without waking the machine. */
 export async function keepInR2(machine: Machine, bucket: R2Bucket, hatchling: string, key: string): Promise<{ size: number; mime?: string }> {
   const path = `${LIBRARY}/${key}`;
-  const stat = await machine.files.stat(path);
-  if (stat.type !== "file") throw new Error(`${key} is not a file in the Library`);
-  const size = Number(stat.size);
+  const stat = await machine.stat(path);
+  if (!stat?.file) throw new Error(`${key} is not a file in the Library`);
+  const size = stat.size;
   const mime = mimeOf(key);
   if (size <= MAX_R2_COPY) {
-    const body = (await machine.files.readFile(path)).body;
-    if (!body) throw new Error(`${key} could not be read`);
+    const body = await machine.read(path);
     await bucket.put(r2Key(hatchling, key), body.pipeThrough(new FixedLengthStream(size)), { httpMetadata: mime ? { contentType: mime } : undefined });
   }
   return { size, ...(mime ? { mime } : {}) };
@@ -63,6 +62,5 @@ export async function serveFile(machine: Machine, bucket: R2Bucket, hatchling: s
   }
   await machine.wake();
   machine.touch();
-  const live = await machine.files.readFile(`${LIBRARY}/${key}`);
-  return new Response(live.body, { headers });
+  return new Response(await machine.read(`${LIBRARY}/${key}`), { headers });
 }

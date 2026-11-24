@@ -4,24 +4,19 @@ Gives each automated hatchling its own computer, in your own Cloudflare account.
 
 ## Deploy
 
-Needs the Workers Paid plan, and Docker running (the deploy builds `container/Dockerfile`).
+Needs a Cloudflare account on the Workers Paid plan with R2 turned on, and an Anthropic API key. No Docker: nothing is built on your computer. Run this in a terminal, from the folder of the copy of Egg you use:
 
 ```sh
-cd apps/cloud
-npx wrangler login
-npx wrangler r2 bucket create egg-workspaces
-printf 'EGG_CLOUD_TOKEN=%s\nEGG_VAULT_KEY=%s\nANTHROPIC_API_KEY=%s\n' \
-  "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" "PASTE-YOUR-ANTHROPIC-KEY" > .secrets.env
-npx wrangler deploy --secrets-file .secrets.env
+pnpm cloud:deploy
 ```
 
-Paste two values into Egg's settings:
-1. **Worker URL**: printed by the deploy, like `https://egg-cloud.<you>.workers.dev`.
-2. **Token**: the `EGG_CLOUD_TOKEN` value in `.secrets.env`.
+It signs you in to Cloudflare in your browser, creates the workspace bucket, asks for your Anthropic key without showing it, makes the two secrets Egg needs, deploys, and saves the worker's address and token into that copy of Egg. Then restart Egg. Running it again deploys new code and leaves the secrets alone.
 
-Then delete `.secrets.env`. Change a secret later with `npx wrangler secret put NAME`. Never change `EGG_VAULT_KEY`: the vault cannot be read without it. Model, machine size and install hosts are `vars` in `wrangler.jsonc`.
+Each hatchling's machine starts from Cloudflare's plain managed image (`cloudflare/debian-trixie`) and builds itself the first time it wakes, with `container/bootstrap.sh`: a few minutes, once. It is then snapshotted, so later wakes take seconds. After changing anything under `container/`, run `pnpm --filter @egg/cloud embed`; the changed recipe makes every machine rebuild on its next wake.
 
-Local: `cp .dev.vars.example .dev.vars && npx wrangler dev` (Docker needed). Tests: `pnpm --filter @egg/cloud test`.
+Change a secret later with `npx wrangler secret put NAME` in this folder. Never change `EGG_VAULT_KEY`: the vault cannot be read without it. Model, machine size and install hosts are `vars` in `wrangler.jsonc`.
+
+Local: `cp .dev.vars.example .dev.vars && npx wrangler dev`. Machines only run in Cloudflare, so this is for the routes and stores. Tests: `pnpm --filter @egg/cloud test`.
 
 ## Cost
 
