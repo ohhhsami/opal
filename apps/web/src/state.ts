@@ -5,8 +5,11 @@ import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Act } from "./wisp/act.ts";
 
 export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands";
-/** `room` is the egg seen from outside: its modules and hatchlings as objects on the floor. */
-export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "side" | "full"; overlay: Overlay; subject: string | null };
+/**
+ * `room` is the egg seen from outside: its modules and hatchlings as objects on the floor. `stage` open puts the
+ * canvas where the page is. `chat` is the conversation thread, which opens only when asked for.
+ */
+export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; chat: boolean; overlay: Overlay; subject: string | null };
 
 export type State = {
   ready: boolean;
@@ -36,7 +39,7 @@ export type State = {
 
 let state: State = {
   ready: false, definition: emptyDefinition(), commit: null, bubbles: [], cards: [], arrangement: null, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, toasts: [],
-  moment: null, focus: null, nav: { room: false, page: null, record: null, stage: "closed", overlay: null, subject: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
+  moment: null, focus: null, nav: { room: false, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
 

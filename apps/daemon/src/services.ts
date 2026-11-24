@@ -43,12 +43,26 @@ export class Services {
     this.runs = new Runs(this);
     this.scheduler = new Scheduler(this);
     this.growth = new Growth(this);
+    // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
+    egg.stream.subscribe((ev) => {
+      const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
+      if (id) this.hatch(id);
+    });
     this.cloud = new LocalHalf(this, options.fetcher);
   }
 
   static driverFor(settings: Settings): AgentDriver {
     if (settings.agent === "acp") return new AcpDriver(settings.acpCommand);
     return settings.agent === "fake" ? new FakeDriver() : new ClaudeDriver();
+  }
+
+  private hatching = new Set<string>();
+  /** A hatchling is an egg until it first does something. Then it is reviewed, which makes it hatched. */
+  hatch(id: string): void {
+    const h = this.egg.definition.hatchlings[id];
+    if (!h || this.hatching.has(id) || this.growth.get(id)) return;
+    this.hatching.add(id);
+    void this.growth.review({ id, name: h.name ?? "Hatchling", kind: "hatchling" }, "first activity").catch(() => undefined).finally(() => this.hatching.delete(id));
   }
 
   reconfigure(): void {

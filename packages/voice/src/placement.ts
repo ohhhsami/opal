@@ -50,6 +50,18 @@ export function placeAround(size: Size, centre: Point, cards: Rect[]): Point {
   return origin;
 }
 
+/**
+ * Left to right in rows, like words on a line: beside the newest card while the row has room, otherwise at the
+ * start of a new row beneath everything. So a wide canvas fills across before it grows down.
+ */
+export function placeFlow(size: Size, cards: Rect[], maxWidth: number): Point {
+  const left = Math.min(...cards.map((c) => c.x));
+  const last = cards[cards.length - 1]!;
+  const beside = { x: last.x + last.w + GAP, y: last.y };
+  if (beside.x + size.w - left <= maxWidth && free({ ...beside, ...size }, cards, CLEAR)) return beside;
+  return { x: left, y: Math.max(...cards.map((c) => c.y + c.h)) + GAP };
+}
+
 export type PlaceRequest = {
   /** Measured from the content. */
   size: Size;
@@ -69,7 +81,9 @@ export function place(request: PlaceRequest): Point {
   const anchor = request.nextTo ? cards.find((c) => c.id === request.nextTo) : undefined;
   if (anchor) return placeBeside(size, anchor, request.side ?? "right", cards.filter((c) => c !== anchor));
   const fresh = pointer && now - pointer.at <= POINTER_MS;
-  return placeAround(size, fresh ? pointer : { x: view.x + view.w / 2, y: view.y + view.h / 2 }, cards);
+  if (fresh) return placeAround(size, pointer, cards);
+  // The first card goes to the middle of what is visible. The rest flow on from it.
+  return cards.length ? placeFlow(size, cards, Math.max(900, view.w)) : placeAround(size, { x: view.x + view.w / 2, y: view.y + view.h / 2 }, cards);
 }
 
 /** How far to pan the view so the card is visible. Zero when it already is. */

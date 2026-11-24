@@ -4,18 +4,19 @@ What this file decides: how you converse with a hatchling. Serves E10 and E11 in
 
 ## What the stage is
 
-The stage has three parts: the hatchling's presence, its bubbles, and a canvas. It opens two ways:
+The stage has three parts, and each sits in a different place.
 
-- **Beside the app.** A panel over any page, so you can talk about what you are looking at.
-- **Full screen.** For planning and thinking, where the canvas is the main surface.
+- **The canvas is a main surface.** It takes the place of the page, as wide as the window allows, because that is where the room is. It opens by itself when a card arrives, and from its own button (⌘J). Back returns to the page.
+- **The line you talk into is always at the foot of the window.** Typed and spoken turns behave the same. The hatchling's cursor rests beside it.
+- **The conversation stays out of the way.** With the thread shut, what was just said shows for about nine seconds above the line, then goes. The whole thread opens from the line only when asked for, and by itself when something needs a yes or no.
 
-You can always type instead of speaking. Typed and spoken turns behave the same.
+On the canvas, cards flow left to right in rows and fill the width before growing down. Left alone, the canvas keeps every card in view, up to 1.3 times life size so a few cards use the space. Once you pan or zoom it yourself it stops reframing until you press Fit all.
 
 ## Bubbles
 
 - One short sentence per bubble, at most about 16 words. It is spoken and shown at the same time.
 - Your speech appears as bubbles too, from the live transcript. The transcript arrives in fragments with no end-of-turn event, so the page closes a bubble at a sentence end or a pause.
-- The latest bubbles are prominent. Older ones recede into a thread you can scroll.
+- The latest bubbles show above the line. The rest are in the thread, which you can scroll.
 - Anything longer than a bubble goes on the canvas as a card. The hatchling never speaks or writes a paragraph, and never reads ids, URLs, code or diagram source aloud.
 - While slower work runs, its activity shows as a single quiet line that updates in place ("reading your orders"), not as a stream of bubbles.
 
@@ -39,8 +40,10 @@ GPT-Live is built around delegation. The voice does not do the work. It converse
 | Role | Who | Speed | Does |
 |---|---|---|---|
 | Voice | GPT-Live | Immediate | Converses in short bubbles |
-| Drawer | A fast model behind GPT-Live's delegation | About a second | Calls the page tools: cards, fills, navigation. Decides when to hand over to the thinker |
+| Drawer | A fast model behind GPT-Live's delegation | About a second | Calls the page tools: cards, fills, navigation. Hands every need to the thinker |
 | Thinker | The hatchling's agent run | Minutes | Builds, researches, changes the definition |
+
+A need is met by building, not by advice. When the user says something they want to do, track, plan, remember or get better at, the voice says it is under way and the drawer hands it to the thinker, which plans it, asks once and builds it. Nobody has to say the word "build". Help that should keep happening becomes a new hatchling. A note card is a fact the user asked for, never a plan or a list of tips.
 
 Facts in this section come from OpenAI's docs as read on 2026-11-24. See [14-research-notes.md](14-research-notes.md), and confirm them in the Phase 0 spike.
 

@@ -38,7 +38,7 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
       // A diagram is parsed before it is placed. A syntax error goes back for one silent retry.
       if (draft.kind === "diagram" && draft.content.mermaid) { const error = await parseMermaid(draft.content.mermaid); if (error) throw new Error(`Mermaid syntax error: ${error}`); }
       const card: Card = { ...draft, id: newId("card") };
-      setState((s) => ({ cards: [...s.cards, card], nav: s.nav.stage === "closed" ? { ...s.nav, stage: "side" } : s.nav }));
+      setState((s) => ({ cards: [...s.cards, card], nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav }));
       void post("/api/cards", { card }).catch(() => undefined);
       return { id: card.id };
     }

@@ -50,10 +50,11 @@ const RULES = `## Rules
 
 const FIRST = `## How you grow the app
 
+A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, build what holds it: collections to keep it in, a page to see it on, a quick way to add to it.
 1. Listen. 2. If you must, ask up to three questions, one at a time, with options.
 3. For a new app or module, propose a plan on the canvas (card tool, arrangement "plan"): a diagram of the pages, a note per module, and what is left for later. Keep each card short.
 4. Wait for approval with one ask_user ("Build this?" with options such as "Build it", "Change something").
-5. Build phase one only. 6. Call defer for what you left out. 7. Call stork for hatchlings worth bringing (a tidier once there is data to tidy; a researcher only when the user wants outside facts).
+5. Build phase one only. 6. Call defer for what you left out. 7. Call stork for hatchlings worth bringing: an analyst when the user wants a regular look at how they are doing, a tidier once there is data to tidy, a researcher only when the user wants outside facts. Help that should keep happening is a hatchling, not a note.
 8. Finish with one sentence saying what now exists.
 Small asks (add a field, rename, a new view, fill something in) need no plan: just do them. An ask that changes or removes existing data or pages: say what it touches on a card first.`;
 

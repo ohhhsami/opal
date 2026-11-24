@@ -57,13 +57,22 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 .talk-live[aria-pressed="true"] { color: var(--egg-accent); }
 .talk-live[data-status="connecting"], .talk-live[data-status="reconnecting"] { animation: egg-pulse 1.2s var(--egg-ease) infinite; }
 
-.stage-head { display: flex; align-items: center; height: 48px; padding: 0 var(--egg-3) 0 var(--egg-4); flex: none; }
-.stage-head-end { margin-left: auto; display: inline-flex; gap: 2px; }
-.stage-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.stage[data-full] .stage-body { flex-direction: row; }
-.stage-thread { display: flex; flex-direction: column; gap: var(--egg-2); padding: var(--egg-3) var(--egg-4) var(--egg-4); flex: none; max-height: 46%; min-height: 0; }
-.stage[data-full] .stage-thread { width: 340px; max-height: none; justify-content: flex-end; box-shadow: inset 1px 0 0 var(--egg-line); }
-.stage .talk { box-shadow: 0 0 0 1px var(--egg-line); background: var(--egg-surface-2); }
+.stage .canvas { margin: 6px 14px 14px; border-radius: 20px; }
+/* The foot of the window: the line you talk into, and above it what was just said or the whole thread. */
+.chrome-talk { flex-direction: column; align-items: stretch; gap: 10px; }
+.talk-chat { position: relative; }
+.talk-chat[aria-pressed="true"] { color: var(--egg-accent); background: var(--egg-accent-soft); }
+[data-dot]::after { content: ""; position: absolute; right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-surface); }
+.chrome-end .egg-icon-button { position: relative; }
+.captions { display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.captions:empty { display: none; }
+.caption { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; max-width: 100%; padding: 9px 16px; border-radius: 18px; font-size: 14.5px; line-height: 1.35; text-align: center; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-surface) 84%, transparent); backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 14px 34px -16px var(--egg-shadow); animation: bubble-in 240ms var(--egg-ease); }
+.caption[data-who="user"] { color: var(--egg-on-accent); background: var(--egg-accent); box-shadow: 0 14px 34px -16px var(--egg-accent); }
+.caption[data-draft] { opacity: 0.7; }
+.captions .egg-activity-line { pointer-events: none; padding: 4px 12px; border-radius: 12px; background: color-mix(in oklch, var(--egg-surface) 70%, transparent); backdrop-filter: blur(14px); }
+.thread { display: flex; flex-direction: column; gap: var(--egg-2); max-height: min(56vh, 540px); padding: 10px 14px 14px; border-radius: 26px; background: color-mix(in oklch, var(--egg-surface) 90%, transparent); backdrop-filter: blur(30px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 80px -30px var(--egg-shadow); animation: bubble-in 220ms var(--egg-ease); }
+.thread-head { display: flex; align-items: center; justify-content: space-between; flex: none; }
+.thread .bubbles { padding-bottom: 2px; }
 .presence { --level: 0; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--egg-ink); background: var(--egg-surface-2); box-shadow: 0 0 0 calc(var(--level) * 10px) var(--egg-accent-soft); transition: box-shadow 80ms linear; }
 .presence[data-busy] { animation: egg-pulse 1.6s var(--egg-ease) infinite; }
 .presence[data-speaking] { color: var(--egg-accent); }
@@ -165,4 +174,4 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 .setup-row { display: flex; gap: var(--egg-2); }
 
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; }
-@media (prefers-reduced-motion: reduce) { .setup-egg-body, .setup-egg-pool, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .caption, .thread, .setup-egg-body, .setup-egg-pool, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }

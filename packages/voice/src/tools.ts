@@ -43,8 +43,8 @@ export const APP_TOOLS: FunctionTool[] = [
 ];
 
 export const HANDOFF_TOOLS: FunctionTool[] = [
-  tool("ask_thinker", "Hand building, research or any change to the app's definition to the thinker. Returns an operation id at once.", {
-    task: str("What to do, in one or two sentences."),
+  tool("ask_thinker", "Hand the thinker anything the user needs built or changed: a way to track, plan or remember something, a new part of the app, a new hatchling for help that repeats, research. It plans, asks the user once, and builds. Returns an operation id at once.", {
+    task: str("The need, in the user's own words, in one or two sentences."),
     refs: optList({ type: "string" }, "Ids of the cards, pages or records it concerns."),
   }),
   tool("promote_card", "Turn a card into part of the app.", { id: cardId, target: str("\"page\" for a new page, or a dashboard page id to add it there.") }),

@@ -7,7 +7,7 @@ import { post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { toggleHands } from "../hands.ts";
 import { go, toast, useStore } from "../state.ts";
-import { Stage, TalkLine } from "../stage/Stage.tsx";
+import { CanvasPanel, TalkDock } from "../stage/Stage.tsx";
 import { screenChanged } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { Growth } from "./Growth.tsx";
@@ -60,6 +60,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const toasts = useStore((s) => s.toasts);
   const hands = useStore((s) => s.hands);
   const view = useViewport();
+  const cards = useStore((s) => s.cards.length);
   const accent = useAccent(`${definition.egg.theme.accent}:${dark}`);
 
   const home = homePage(definition);
@@ -87,9 +88,9 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       const mod = e.metaKey || e.ctrlKey;
       const typing = (e.target as Element | null)?.closest?.("input, textarea, [contenteditable]");
       if (mod && e.key === "k") { e.preventDefault(); go({ overlay: nav.overlay === "palette" ? null : "palette" }); }
-      else if (mod && e.key === "j") { e.preventDefault(); go({ stage: nav.stage === "closed" ? "side" : "closed" }); }
+      else if (mod && e.key === "j") { e.preventDefault(); go({ stage: nav.stage === "closed" ? "open" : "closed" }); }
       else if (mod && e.key === "z" && !typing && !e.shiftKey) { e.preventDefault(); void post<{ undone: boolean }>("/api/definition/undo").then((r) => { if (r.undone) toast("Undone"); }); }
-      else if (e.key === "Escape" && !typing) { if (nav.overlay) go({ overlay: null }); else if (nav.record) go({ record: null }); else if (nav.stage === "full") go({ stage: "side" }); else if (!atHome) go({ page: page?.parent ?? home?.id ?? null }); else if (!nav.room) go({ room: true }); }
+      else if (e.key === "Escape" && !typing) { if (nav.overlay) go({ overlay: null }); else if (nav.chat) go({ chat: false }); else if (nav.record) go({ record: null }); else if (nav.stage === "open") go({ stage: "closed" }); else if (!atHome) go({ page: page?.parent ?? home?.id ?? null }); else if (!nav.room) go({ room: true }); }
       else if (e.key === "/" && !typing && !mod) { e.preventDefault(); document.querySelector<HTMLInputElement>("[data-talk]")?.focus(); }
     };
     const action = (e: Event) => {
@@ -113,7 +114,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   ];
   const pick = (id: string) => {
     // Going into something moves you into it. An egg with nothing built yet opens the conversation instead.
-    if (id === "egg") return home ? go({ room: false, page: home.id, record: null }) : go({ stage: "side" });
+    if (id === "egg") { if (home) return go({ room: false, page: home.id, record: null }); go({ chat: true }); document.querySelector<HTMLInputElement>("[data-talk]")?.focus(); return; }
     if (id.startsWith("hatchling:")) return go({ overlay: "growth", subject: id.slice(10) });
     const mod = id.slice(7);
     const pages = Object.values(definition.pages).filter((p) => p.module === mod);
@@ -121,31 +122,33 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     if (target) go({ room: false, page: target.id, record: null });
   };
 
-  const stageW = nav.stage === "side" ? Math.min(440, Math.round(view.w * 0.34)) : 0;
-  const width = Math.max(560, Math.min(960, view.w - stageW - 120));
+  const width = Math.max(560, Math.min(960, view.w - 120));
   // Panels rest a little above centre, clear of the names at the top and the line you talk into at the bottom.
   const height = Math.max(420, Math.min(820, view.h - 172));
   const offsetY = -14;
   const room = nav.room || !page;
-  const level = nav.record ? "record" : room ? "room" : "page";
-  const full = nav.stage === "full";
+  // The canvas takes the place of the page: it is a main surface, not something beside one.
+  const canvas = nav.stage === "open";
+  const level = nav.record ? "record" : canvas ? "page" : room ? "room" : "page";
 
   return (
     <div className="app">
       <Backdrop accent={accent} dark={dark} />
-      <Room dark={dark} accent={accent} offsetY={nav.stage === "closed" ? offsetY : 0} objects={objects} level={level} focusKey={nav.record ?? (room ? "room" : page!.id)} onPick={pick} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
-        {page && <Panel id={`page:${page.id}`} slot={room || full ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !full} /></Panel>}
-        {!room && !atHome && !full && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><div className="panel-side" onClickCapture={() => go({ page: prev.id })}><PagePanel page={prev} live={false} /></div></Panel>}
-        {!room && !atHome && !full && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><div className="panel-side" onClickCapture={() => go({ page: next.id })}><PagePanel page={next} live={false} /></div></Panel>}
+      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
+        {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} /></Panel>}
+        {!room && !atHome && !canvas && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><div className="panel-side" onClickCapture={() => go({ page: prev.id })}><PagePanel page={prev} live={false} /></div></Panel>}
+        {!room && !atHome && !canvas && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><div className="panel-side" onClickCapture={() => go({ page: next.id })}><PagePanel page={next} live={false} /></div></Panel>}
         {nav.record && <Panel id={`record:${nav.record}`} slot="peek" width={Math.min(520, width - 80)} height={Math.min(620, height - 40)}><RecordPanel id={nav.record} /></Panel>}
-        {nav.stage !== "closed" && <Panel id="stage" slot={full ? "focus" : "beside"} width={full ? Math.min(1280, view.w - 80) : stageW} height={full ? view.h - 110 : height}><Stage full={full} /></Panel>}
+        {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - 96))} height={height}><CanvasPanel /></Panel>}
       </Room>
 
       <div className="chrome chrome-top egg-surface">
-        {room ? <span className="chrome-name">{definition.egg.name}</span> : page && atHome ? <button type="button" className="egg-icon-button" aria-label="Out" onClick={() => go({ room: true })}><Icon name="chevron-left" size={16} /></button> : null}
-        {room ? null : page && !atHome ? <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ page: page.parent ?? home?.id ?? null, record: null })}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></> : <span className="chrome-name">{definition.egg.name}</span>}
-        {page && firstChild(page.id) && atHome && !room && <nav className="chrome-pages">{Object.values(definition.pages).filter((p) => p.parent === page.id).sort((a, b) => (a.order < b.order ? -1 : 1)).slice(0, 7).map((p) => <button type="button" key={p.id} className="egg-bare chrome-page" data-chrome-page={p.id} onClick={() => go({ page: p.id })}><Icon name={p.icon} size={14} />{p.title}</button>)}</nav>}
+        {canvas && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button><span className="chrome-name">{definition.egg.name}</span></>}
+        {canvas ? null : room ? <span className="chrome-name">{definition.egg.name}</span> : page && atHome ? <button type="button" className="egg-icon-button" aria-label="Out" onClick={() => go({ room: true })}><Icon name="chevron-left" size={16} /></button> : null}
+        {canvas || room ? null : page && !atHome ? <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ page: page.parent ?? home?.id ?? null, record: null })}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></> : <span className="chrome-name">{definition.egg.name}</span>}
+        {page && firstChild(page.id) && atHome && !room && !canvas && <nav className="chrome-pages">{Object.values(definition.pages).filter((p) => p.parent === page.id).sort((a, b) => (a.order < b.order ? -1 : 1)).slice(0, 7).map((p) => <button type="button" key={p.id} className="egg-bare chrome-page" data-chrome-page={p.id} onClick={() => go({ page: p.id })}><Icon name={p.icon} size={14} />{p.title}</button>)}</nav>}
         <span className="chrome-end">
+          <button type="button" className="egg-icon-button" aria-label="Canvas" data-keys="⌘J" aria-pressed={canvas} data-dot={(!canvas && cards > 0) || undefined} onClick={() => go({ stage: canvas ? "closed" : "open" })}><Icon name="layout-dashboard" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Search" data-keys="⌘K" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Growth" onClick={() => go({ overlay: "growth", subject: page?.module ?? "egg" })}><Icon name="sprout" size={16} /></button>
@@ -154,7 +157,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
         </span>
       </div>
 
-      {nav.stage === "closed" && <div className="chrome chrome-talk egg-surface"><TalkLine /></div>}
+      <div className="chrome chrome-talk egg-surface"><TalkDock /></div>
       {nav.overlay === "palette" && <Palette />}
       {nav.overlay === "timeline" && <Timeline />}
       {nav.overlay === "settings" && <Settings status={status} onStatus={onStatus} />}

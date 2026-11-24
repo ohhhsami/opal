@@ -114,3 +114,20 @@ describe("arrangements", () => {
     expect(p.b2!.x).toBe(p.a2!.x);
   });
 });
+
+describe("flowing across a wide canvas", () => {
+  it("fills a row before starting the next", async () => {
+    const { place: put } = await import("../src/placement.ts");
+    const view = { x: 0, y: 0, w: 1400, h: 700 };
+    const size = { w: 400, h: 260 };
+    const cards: { id: string; x: number; y: number; w: number; h: number }[] = [];
+    for (let i = 0; i < 5; i++) cards.push({ id: `c${i}`, ...size, ...put({ size, cards, now: 0, view }) });
+    // Three fit across 1400, so the fourth starts a new row under the first.
+    expect(cards[1]!.y).toBe(cards[0]!.y);
+    expect(cards[2]!.y).toBe(cards[0]!.y);
+    expect(cards[2]!.x).toBeGreaterThan(cards[1]!.x);
+    expect(cards[3]!.x).toBe(cards[0]!.x);
+    expect(cards[3]!.y).toBeGreaterThan(cards[0]!.y + size.h);
+    expect(cards[4]!.y).toBe(cards[3]!.y);
+  });
+});

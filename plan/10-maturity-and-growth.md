@@ -16,11 +16,13 @@ Five stages. Names are a proposal, see [13-open-decisions.md](13-open-decisions.
 
 | Stage | Meaning for a module | Meaning for a hatchling |
 |---|---|---|
-| Egg | Planned, not built | Requested, not set up |
+| Egg | Planned, not built | Requested, has not done anything yet |
 | Hatched | Exists, minimal | Runs, with a narrow job |
 | Fledgling | Useful, with known gaps | Reliable, results get used |
 | Flying | Covers what was asked | Works without supervision |
 | Soaring | Maintains and improves itself | Improves other parts of the egg |
+
+A hatchling hatches the first time it does anything: says something, draws a card or starts a run. That first act triggers its first review, so the egg in the room cracks open the moment the first hatchling answers, not when an app exists.
 
 ## Signals
 

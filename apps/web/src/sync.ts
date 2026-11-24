@@ -86,8 +86,10 @@ async function refreshGrowth(): Promise<void> {
   const { growth } = await get<{ growth: GrowthRecord[] }>("/api/growth");
   const before = getState().growth;
   const next = Object.fromEntries(growth.map((g) => [g.subject, g]));
-  const grew = growth.find((g) => before[g.subject] && before[g.subject]!.stage !== g.stage);
-  setState({ growth: next, ...(grew ? { moment: { kind: "growth" as const, object: grew.subject, key: `${grew.subject}:${grew.stage}` } } : {}) });
+  // Something reviewed for the first time was an egg until now.
+  const grew = growth.find((g) => (before[g.subject]?.stage ?? "egg") !== g.stage);
+  const object = !grew ? "" : grew.subject === "h_first" ? "egg" : `${grew.subjectKind}:${grew.subject}`;
+  setState({ growth: next, ...(grew ? { moment: { kind: "growth" as const, object, key: `${grew.subject}:${grew.stage}` } } : {}) });
 }
 
 function onEvent(ev: StreamEvent): void {
@@ -98,9 +100,10 @@ function onEvent(ev: StreamEvent): void {
       break;
     case "definition": void refreshDefinition(); break;
     case "growth": void refreshGrowth(); break;
-    case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])] })); break;
+    // Something waiting for a yes or no is a reason to open the conversation.
+    case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])], ...(ev.proposal.status === "waiting" ? { nav: { ...s.nav, chat: true } } : {}) })); break;
     case "bubble": setState((s) => ({ bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
-    case "card": setState((s) => ({ cards: [...s.cards.filter((c) => c.id !== ev.card.id), ev.card], arrangement: ev.arrangement ?? s.arrangement, nav: s.nav.stage === "closed" ? { ...s.nav, stage: "side" } : s.nav })); break;
+    case "card": setState((s) => ({ cards: [...s.cards.filter((c) => c.id !== ev.card.id), ev.card], arrangement: ev.arrangement ?? s.arrangement, nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav })); break;
     case "card.remove": setState((s) => ({ cards: s.cards.filter((c) => c.id !== ev.id) })); break;
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
     case "run": {

@@ -122,3 +122,15 @@ describe("the local half of a cloud hatchling", () => {
     expect(acks).toHaveLength(1);
   });
 });
+
+describe("hatching", () => {
+  it("a hatchling stops being an egg the first time it says something", async () => {
+    const { s: services } = await start(new FakeDriver());
+    expect(services.growth.get("h_first")).toBeUndefined();
+    services.stage.bubble("user", "hello");
+    expect(services.growth.get("h_first")).toBeUndefined();
+    services.stage.bubble("hatchling", "Hello.", { hatchling: "h_first" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(services.growth.get("h_first")?.stage).toBe("hatched");
+  });
+});

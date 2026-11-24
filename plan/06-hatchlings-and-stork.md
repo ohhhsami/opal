@@ -49,6 +49,8 @@ A hatchling that needs the internet, or must work while the laptop is closed, ge
 
 ## How the first hatchling grows the app
 
+A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, the hatchling builds what holds it: collections to keep it in, a page to see it on, a quick way to add to it. Help that should keep happening (a regular look at how things are going, tidying, outside facts) is a hatchling it asks the stork for, not a note.
+
 1. **Listen.** The user says what they need, in any words.
 2. **Ask, if needed.** At most three questions, one at a time, each with options.
 3. **Propose a plan.** On the canvas, using the plan arrangement ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)):

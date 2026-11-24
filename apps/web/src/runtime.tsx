@@ -59,7 +59,6 @@ function useQuery(spec: QuerySpec | undefined) {
 export function ask(text: string, context?: string, hatchling?: string): void {
   const { focus, nav, definition } = getState();
   const where = [nav.page ? `The user is on the page "${definition.pages[nav.page]?.title}" (${nav.page}).` : "", nav.record ? `The record ${nav.record} is open.` : "", focus ? `They are pointing at ${focus.kind} "${focus.label}" (${focus.ref}).` : "", context ?? ""].filter(Boolean).join(" ");
-  if (nav.stage === "closed") go({ stage: "side" });
   void post("/api/chat", { text, hatchling, context: where }).catch((e: Error) => toast(e.message));
 }
 
@@ -74,7 +73,7 @@ export function EggProvider({ children, dark }: { children: ReactNode; dark: boo
     edit: async (changes, reason) => { await post("/api/definition", { changes, reason }); },
     structure: { preview: (action) => post("/api/structure/preview", action), apply: async (action) => { await post("/api/structure/apply", action); } },
     open: (t) => {
-      if (t.stage) return go({ stage: "side" });
+      if (t.stage) return go({ stage: "open" });
       if (t.growth) return go({ overlay: "growth", subject: t.growth });
       if (t.record) return go({ record: t.record });
       if (t.page) go({ room: false, page: t.page, record: null, overlay: null });
