@@ -34,7 +34,7 @@ const current = (): string | null => { try { return (JSON.parse(readFileSync(joi
 function apply(tag: string, tested: boolean): void {
   mkdirSync(target, { recursive: true });
   if (!existsSync(join(target, ".git"))) run("git", ["init", "-q", "-b", "main"], target);
-  try { read("git", ["remote", "set-url", "origin", ROOT], target); } catch { run("git", ["remote", "add", "origin", ROOT], target); }
+  run("git", ["remote", read("git", ["remote"], target).split("\n").includes("origin") ? "set-url" : "add", "origin", ROOT], target);
   run("git", ["fetch", "-q", "--tags", "--force", "origin"], target);
   // The copy in use is never edited, so there is nothing of its own to keep: it becomes exactly the release.
   run("git", ["reset", "-q", "--hard", tag], target);
