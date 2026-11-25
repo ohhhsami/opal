@@ -75,6 +75,7 @@ export function Slab({ entry, engine, handle, dark, accent }: Props) {
     face.fit.value.set((entry.w * engine.view.dpr) / face.source.width, (entry.h * engine.view.dpr) / face.source.height);
     face.opacity.value = cur.opacity;
     face.dim.value = cur.dim;
+    face.blur.value = cur.blur;
 
     // What the shader needs to light and flex the sheet, all in the panel's own axes.
     const now = performance.now();

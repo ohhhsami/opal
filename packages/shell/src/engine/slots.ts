@@ -42,6 +42,7 @@ export function slotTarget(out: Target, slot: Slot, w: number, h: number, c: Slo
   p.quat.copy(station.quat);
   p.opacity = 1;
   p.dim = 0;
+  p.blur = 0;
   out.facing = false;
 
   if (slot === "hidden") {
@@ -61,6 +62,8 @@ export function slotTarget(out: Target, slot: Slot, w: number, h: number, c: Slo
     p.quat.multiply(turn.setFromAxisAngle(Y, -sign * SIDE_ANGLE));
     p.scale = s;
     p.dim = c.level === "module" ? 0.18 : 0.5;
+    // Out of focus, more than a panel that only steps back: it is further off and turned away.
+    p.blur = BLUR_SIDE;
     return out;
   }
 
@@ -80,6 +83,7 @@ export function slotTarget(out: Target, slot: Slot, w: number, h: number, c: Slo
   p.pos.copy(station.pos).addScaledVector(fwd, d).addScaledVector(right, dx * s).addScaledVector(up, dy * s);
   p.scale = s;
   p.dim = stepBack ? 0.3 : 0;
+  p.blur = stepBack ? BLUR_BACK : 0;
   out.facing = !stepBack;
   return out;
 }

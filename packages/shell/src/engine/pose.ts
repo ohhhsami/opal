@@ -1,9 +1,9 @@
 import { Quaternion, Vector3 } from "three";
 
-/** Where a panel is: centre, facing, world units per CSS px, and how visible it is. */
-export type Pose = { pos: Vector3; quat: Quaternion; scale: number; opacity: number; dim: number };
+/** Where a panel is: centre, facing, world units per CSS px, how visible it is, and how out of focus (blur in CSS px). */
+export type Pose = { pos: Vector3; quat: Quaternion; scale: number; opacity: number; dim: number; blur: number };
 
-export const makePose = (): Pose => ({ pos: new Vector3(), quat: new Quaternion(), scale: 1, opacity: 0, dim: 0 });
+export const makePose = (): Pose => ({ pos: new Vector3(), quat: new Quaternion(), scale: 1, opacity: 0, dim: 0, blur: 0 });
 
 export function copyPose(out: Pose, from: Pose): Pose {
   out.pos.copy(from.pos);
@@ -11,6 +11,7 @@ export function copyPose(out: Pose, from: Pose): Pose {
   out.scale = from.scale;
   out.opacity = from.opacity;
   out.dim = from.dim;
+  out.blur = from.blur;
   return out;
 }
 
@@ -21,6 +22,7 @@ export function mixPose(out: Pose, a: Pose, b: Pose, move: number, fade: number)
   out.scale = a.scale + (b.scale - a.scale) * move;
   out.opacity = a.opacity + (b.opacity - a.opacity) * fade;
   out.dim = a.dim + (b.dim - a.dim) * fade;
+  out.blur = a.blur + (b.blur - a.blur) * fade;
   return out;
 }
 
@@ -32,4 +34,5 @@ export const samePose = (a: Pose, b: Pose): boolean =>
   Math.abs(a.quat.dot(b.quat)) > 1 - 1e-9 &&
   Math.abs(a.scale - b.scale) < 1e-9 &&
   a.opacity === b.opacity &&
-  a.dim === b.dim;
+  a.dim === b.dim &&
+  a.blur === b.blur;
