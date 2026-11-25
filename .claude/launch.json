@@ -76,15 +76,6 @@
       "port": 5197
     },
     {
-      "name": "teach-verify",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "export EGG_PORT=4368 EGG_HOME=$PWD/.staging/teach/eggs EGG_CONFIG_DIR=$PWD/.staging/teach/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5183 --strictPort"
-      ],
-      "port": 5183
-    },
-    {
       "name": "room-verify",
       "runtimeExecutable": "sh",
       "runtimeArgs": [

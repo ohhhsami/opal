@@ -48,11 +48,12 @@ export function makeMaterials() {
     if (!m) felts.set(color, (m = soft(color, 0.92)));
     return m;
   };
-  // The play mat: the accent, washed pale, with a deeper edge.
+  // The play mat: the accent, washed pale by day and sunk into ink by night, with a deeper edge.
+  const paper = uniform(new Color("#ffffff"));
   const mat = new MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
-  mat.colorNode = mix(accent, vec3(1, 1, 1), 0.8);
+  mat.colorNode = mix(accent, paper, 0.8);
   const matEdge = new MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
-  matEdge.colorNode = mix(accent, vec3(1, 1, 1), 0.42);
+  matEdge.colorNode = mix(accent, paper, 0.42);
   const ink = soft("#2b2b30", 0.5);
   const glyph = soft("#ffffff", 0.5);
 
@@ -101,6 +102,7 @@ export function makeMaterials() {
       look.dark = dark;
       strength.value = dark ? 0.45 : 0.32;
       lift.value = dark ? 0.03 : 0;
+      paper.value.set(dark ? "#17142e" : "#ffffff");
       // In the white room a contact shadow is colour too.
       if (dark) pool.value.set("#000000"); else shadowColour(look.accent, pool.value);
     },
