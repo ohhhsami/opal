@@ -3,14 +3,14 @@
 // work lands. A page that is being made is shown as far as it has been written, with a shimmer in the place of
 // each block still to come. The hatchling's cursor works on it as a dot.
 import { Surface } from "@egg/blocks";
-import { Component, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { EggProvider } from "../runtime.tsx";
 import { getState, go, setState, useStore } from "../state.ts";
 import { records } from "../sync.ts";
 import type { Target } from "../wisp/act.ts";
 import { locate } from "../wisp/Wisps.tsx";
 import { drafted, overlay } from "./drafts.ts";
-import { miniView } from "./view.ts";
+import { type MiniView, miniView } from "./view.ts";
 import "./mini.css";
 
 const BUSY = ["queued", "running", "checking", "waiting"];
@@ -68,7 +68,12 @@ export function Mini({ dark }: { dark: boolean }) {
     return () => { clearInterval(timer); removeEventListener("resize", size); };
   }, []);
   const over = useMemo(() => overlay(base, drafts), [base, drafts]);
-  const view = useMemo(() => (mini ? miniView(mini.target, base, over, (id) => records.get(id)?.collection) : null), [mini, base, over]);
+  const found = useMemo(() => (mini ? miniView(mini.target, base, over, (id) => records.get(id)?.collection) : null), [mini, base, over]);
+  // A collection or view that has only been named has nothing to show yet: what was there stays until it has.
+  const last = useRef<MiniView | null>(null);
+  const nothing = !!found && found.page.id === "p_mini" && !found.page.components.length;
+  const view = nothing && mini && last.current ? last.current : found;
+  last.current = mini ? view : null;
   const definition = useMemo(() => (view?.view ? { ...over, views: { ...over.views, [view.view.id]: view.view } } : over), [over, view]);
   if (!mini || !view) return null;
   const { page, missing } = view;

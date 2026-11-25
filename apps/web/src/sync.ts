@@ -133,7 +133,9 @@ function onEvent(ev: StreamEvent): void {
       if (ev.event.type === "status") {
         const status = ev.event.status;
         const over = ["done", "failed", "stopped", "over-budget"].includes(status);
-        setState((s) => ({ running: { ...s.running, [ev.hatchling]: status }, ...(over ? { live: { ...s.live, [ev.hatchling]: "" }, activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling), drafts: s.drafts.filter((d) => d.by !== ev.hatchling) } : {}) }));
+        setState((s) => ({ running: { ...s.running, [ev.hatchling]: status }, ...(over ? { live: { ...s.live, [ev.hatchling]: "" }, activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling) } : {}) }));
+        // Its drafts outlast it by a moment: what it made is still being taken into the app.
+        if (over) setTimeout(() => setState((s) => (["queued", "running", "checking", "waiting"].includes(s.running[ev.hatchling] ?? "") ? {} : { drafts: s.drafts.filter((d) => d.by !== ev.hatchling) })), 3000);
       }
       break;
     }

@@ -25,9 +25,12 @@ export class Stork {
     if (def.hatchlings[h.id]) throw new Error(`${h.id} already exists`);
     if (h.kind === "first") throw new Error("An egg has one first hatchling");
     if (!scopeWithin(h.scope, requester.scope) || h.scope.definition === true) throw new Error("Its scope is wider than yours. Narrow it");
-    const twin = Object.values(def.hatchlings).find((x) => x.kind === h.kind && similar(x.job, h.job));
+    // Hatchlings of different modules never duplicate each other. A module has one keeper.
+    const twin = Object.values(def.hatchlings).find((x) => x.kind === h.kind && x.module === h.module && (h.kind === "keeper" || similar(x.job, h.job)));
     if (twin) throw new Error(`${twin.name ?? twin.id} already does this job: "${twin.job}"`);
-    const taken = new Set(Object.values(def.hatchlings).map((x) => x.name));
+    // Names on arrival cards still waiting are taken too, so two newcomers never share one.
+    const waiting = this.s.proposals.list("waiting").filter((p) => p.kind === "stork").map((p) => (p.payload as { hatchling?: Hatchling }).hatchling?.name);
+    const taken = new Set([...Object.values(def.hatchlings).map((x) => x.name), ...waiting]);
     const named: Hatchling = { ...h, name: h.name ?? NAMES.find((n) => !taken.has(n)) ?? `H${Object.keys(def.hatchlings).length}`, createdBy: requester.id };
     const leaves = named.runs === "cloud+local" || named.scope.internet !== false;
     return this.s.proposals.create({

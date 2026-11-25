@@ -39,6 +39,7 @@ Each hatchling also has a short notes file it curates: what it has learned about
 | Kind | Job | Runs |
 |---|---|---|
 | First hatchling | Talks with the user, plans and builds the app | Local |
+| Keeper | Looks after one module: tidies it, studies its use, researches, offers something better. One per module | Cloud and local when a cloud is connected, else local |
 | Tidier | Cleans up structure: duplicates, unused fields, inconsistent values | Local |
 | Analyst | Studies the data and how it is used, proposes better dashboards | Local |
 | Reviewer | Sets growth stages and suggests growth paths | Local |
@@ -49,7 +50,7 @@ A hatchling that needs the internet, or must work while the laptop is closed, ge
 
 ## How the first hatchling grows the app
 
-A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, the hatchling builds what holds it: collections to keep it in, a page to see it on, a quick way to add to it. Help that should keep happening (a regular look at how things are going, tidying, outside facts) is a hatchling it asks the stork for, not a note. When a module is built, the first hatchling asks the stork for a hatchling that looks after it: an analyst that reviews it on a schedule. The user approves every arrival. It runs on this computer unless a cloud is connected; its own virtual computer needs the cloud worker deployed ([09-cloud-halves.md](09-cloud-halves.md)).
+A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, the hatchling builds what holds it: collections to keep it in, a page to see it on, a quick way to add to it. Help that should keep happening (a regular look at how things are going, tidying, outside facts) is a hatchling it asks the stork for, not a note. Keepers for modules are not its job: Egg brings them (below).
 
 1. **Listen.** The user says what they need, in any words.
 2. **Ask, if needed.** At most three questions, one at a time, each with options.
@@ -85,6 +86,16 @@ The stork is a provisioning routine in the daemon. It is code, not an agent. A h
 5. The arrival plays as a short moment in the room ([15-spatial-shell.md](15-spatial-shell.md)).
 
 Adding a hatchling always asks the user. Changing a hatchling's scope always asks the user.
+
+## Every module has a keeper
+
+Each module gets a hatchling of its own (E7). The daemon, not the first hatchling, asks the stork for it, the first time the module has a collection and again on launch for any module without one.
+
+- Its scope is the module's collections, plus its pages and views. It never reaches another module.
+- It runs daily. Each run it tidies, studies how the module is used, and offers one thing that would make it better. With a cloud connected it also researches outside facts there.
+- The user approves the arrival like any other. A declined keeper is not asked for again.
+- The stork treats hatchlings of different modules as never duplicating each other, and allows one keeper per module.
+- A collection added to the module later is outside the keeper's scope until a scope change is approved.
 
 ## Scheduling
 

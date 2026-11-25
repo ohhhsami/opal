@@ -29,6 +29,9 @@ export function drafted(drafts: Draft[], hatchling: string, event: RunEvent, def
   if (event.type === "tool_start") {
     const file = fileOf(event.hint?.path);
     if (!file || !event.hint?.text) return null;
+    // Only a new thing is shown as it is typed. One that exists, in the app or as a finished draft, stays as it
+    // is until its new text is whole: half of it would be less than what is already there.
+    if (definition[file.kind][file.id] || drafts.some((d) => d.kind === file.kind && d.id === file.id && d.done)) return null;
     return put(drafts, { ...file, text: event.hint.text, by: hatchling, done: false });
   }
   if (event.type !== "tool_use") return null;

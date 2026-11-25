@@ -24,6 +24,15 @@ describe("what a hatchling is writing", () => {
     expect(drafted([], "h_first", start("pages/p_orders.json"), emptyDefinition())).toBeNull();
     expect(drafted([], "h_first", { type: "tool_use", id: "t", name: "Read", input: { file_path: "RULES.md" }, label: "" }, emptyDefinition())).toBeNull();
   });
+  it("shows only a new thing as it is typed", () => {
+    const base = emptyDefinition();
+    const whole = drafted([], "h_first", { type: "tool_use", id: "t", name: "Write", input: { file_path: "pages/p_orders.json", content: page }, label: "" }, base)!;
+    // Written again: the finished draft stays until the new text is whole.
+    expect(drafted(whole, "h_first", start("pages/p_orders.json", page.slice(0, 40)), base)).toBeNull();
+    const has: Definition = { ...base, pages: { p_orders: overlay(base, whole).pages.p_orders! } };
+    expect(drafted([], "h_first", start("pages/p_orders.json", page.slice(0, 40)), has)).toBeNull();
+    expect(drafted([], "h_first", { type: "tool_use", id: "t", name: "Write", input: { file_path: "pages/p_orders.json", content: page }, label: "" }, has)).toHaveLength(1);
+  });
   it("takes the finished file, and a change to part of one", () => {
     const base = emptyDefinition();
     const whole = drafted([], "h_first", { type: "tool_use", id: "t", name: "Write", input: { file_path: "/w/pages/p_orders.json", content: page }, label: "" }, base)!;

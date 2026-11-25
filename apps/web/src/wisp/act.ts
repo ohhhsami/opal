@@ -8,7 +8,7 @@ export type Target = { page?: string; collection?: string; view?: string; record
 export type Act = { shape: ShapeName; target: Target | null };
 
 /** What each kind of hatchling looks like when it is simply at work. */
-const AT_WORK: Record<HatchlingKind, ShapeName> = { first: "think", tidier: "grid", analyst: "bars", reviewer: "eye", grounder: "link", researcher: "web" };
+const AT_WORK: Record<HatchlingKind, ShapeName> = { first: "think", keeper: "eye", tidier: "grid", analyst: "bars", reviewer: "eye", grounder: "link", researcher: "web" };
 
 const FILE = /(?:^|\/)(pages|collections|views)\/([\w-]+)\.json$/;
 export function fileTarget(input: unknown): Target | null {

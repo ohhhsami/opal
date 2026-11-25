@@ -41,7 +41,7 @@ Depth follows the navigation tree in [03-pages-and-views.md](03-pages-and-views.
 
 | Level | What you see |
 |---|---|
-| Room | Home. Modules as objects on the floor, hatchlings present, and a small tile per module with its stage and two numbers |
+| Room | Home. Modules as objects on the floor, hatchlings present, and a small tile per module with its stage, what wants the user now and its quick actions ([03-pages-and-views.md](03-pages-and-views.md)) |
 | Module | Its pages as panels arranged around you |
 | Page | One panel in focus, siblings dimmed at the sides |
 | Record | A panel that lifts out in front of its page |

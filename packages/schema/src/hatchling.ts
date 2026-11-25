@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { HatchlingId } from "./ids.ts";
 
-export const HATCHLING_KINDS = ["first", "tidier", "analyst", "reviewer", "grounder", "researcher"] as const;
+export const HATCHLING_KINDS = ["first", "keeper", "tidier", "analyst", "reviewer", "grounder", "researcher"] as const;
 export type HatchlingKind = (typeof HATCHLING_KINDS)[number];
 
 /** "c_orders" for a whole collection, "c_orders.f_price" for one field, "*" for everything. */
@@ -32,6 +32,7 @@ export const Hatchling = z.strictObject({
   budget: z.strictObject({ tokensPerRun: z.number().int().positive(), runsPerDay: z.number().int().positive() }),
   model: z.string().optional(),
   agent: z.enum(["claude", "acp"]).optional(),
+  /** The module it looks after. Every module has one keeper. */
   module: z.string().optional(),
   createdBy: z.string(),
   why: z.string().min(1).max(200),

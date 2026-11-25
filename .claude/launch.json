@@ -28,16 +28,16 @@
       "port": 5173
     },
     {
-      "name": "staging-verify",
+      "name": "focus-verify",
       "runtimeExecutable": "env",
       "runtimeArgs": [
-        "EGG_PORT=4328",
-        "EGG_HOME=./.staging/verify/eggs",
-        "EGG_CONFIG_DIR=./.staging/verify/config",
+        "EGG_PORT=4338",
+        "EGG_HOME=./.staging/focus/eggs",
+        "EGG_CONFIG_DIR=./.staging/focus/config",
         "pnpm",
         "start"
       ],
-      "port": 4328
+      "port": 4338
     }
   ]
 }

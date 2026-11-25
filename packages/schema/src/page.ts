@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { CollectionId, FieldId, PageId, ViewId } from "./ids.ts";
 import { Filter, QuerySpec, Sort } from "./query.ts";
+import { ModuleFocus } from "./focus.ts";
 
 export const EGG_CATALOG_ID = "https://egg.app/catalogs/egg/v1/catalog.json";
 export const A2UI_VERSION = "1.0";
@@ -90,6 +91,6 @@ export const EggFile = z.strictObject({
     density: z.enum(["cosy", "compact"]).default("cosy"),
     type: z.enum(["sans", "serif", "mono"]).default("sans"),
   }).default({ accent: "blue", mode: "auto", density: "cosy", type: "sans" }),
-  modules: z.array(z.strictObject({ id: z.string().regex(/^[a-z][a-z0-9_]*$/), name: z.string().max(40), icon: z.string().max(32).optional(), why: z.string().max(200).optional() })).default([]),
+  modules: z.array(z.strictObject({ id: z.string().regex(/^[a-z][a-z0-9_]*$/), name: z.string().max(40), icon: z.string().max(32).optional(), why: z.string().max(200).optional(), focus: ModuleFocus.optional() })).default([]),
 });
 export type EggFile = z.infer<typeof EggFile>;

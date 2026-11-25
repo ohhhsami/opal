@@ -4,6 +4,7 @@ import { LocalHalf } from "./cloud/local-half.ts";
 import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
 import type { Egg } from "./egg.ts";
 import { Growth } from "./growth/review.ts";
+import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
 import { Stork } from "./hatchlings/stork.ts";
@@ -25,6 +26,7 @@ export class Services {
   readonly stage: Stage;
   readonly proposals: Proposals;
   readonly stork: Stork;
+  readonly keepers: Keepers;
   readonly runs: Runs;
   readonly scheduler: Scheduler;
   readonly growth: Growth;
@@ -40,6 +42,7 @@ export class Services {
     this.stage = new Stage(egg);
     this.proposals = new Proposals(this);
     this.stork = new Stork(this);
+    this.keepers = new Keepers(this);
     this.runs = new Runs(this);
     this.scheduler = new Scheduler(this);
     this.growth = new Growth(this);
@@ -47,6 +50,8 @@ export class Services {
     egg.stream.subscribe((ev) => {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
       if (id) this.hatch(id);
+      // A module that gets its first collection gets a keeper.
+      if (ev.type === "definition") queueMicrotask(() => this.keepers.ensure());
     });
     this.cloud = new LocalHalf(this, options.fetcher);
   }
@@ -87,6 +92,6 @@ export class Services {
     void this.runs.start({ hatchling, request: text, origin: "chat", extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
-  start(): void { this.scheduler.start(); void this.cloud.sync().catch(() => undefined); }
+  start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); }
   async stop(): Promise<void> { this.scheduler.stop(); for (const r of this.runs.running()) await this.runs.stop(r.hatchling); }
 }

@@ -4,7 +4,7 @@ import { Icon, StageGlyph } from "@egg/blocks";
 import { moduleHome, type Page, pageModule } from "@egg/schema";
 import { go, talkTo, useStore } from "../state.ts";
 
-const KIND: Record<string, string> = { first: "Hatchling", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
+const KIND: Record<string, string> = { first: "Hatchling", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
 const byOrder = (a: Page, b: Page) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
 
 export function Rail({ slim }: { slim: boolean }) {

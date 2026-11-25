@@ -4,6 +4,7 @@ import { type Hatchling, nextDue } from "@egg/schema";
 import type { Services } from "../services.ts";
 
 const JOBS: Record<string, string> = {
+  keeper: "Look after your module now: tidy it, study how it is used, and offer one thing that would make it better.",
   tidier: "Tidy now. Look for duplicates, inconsistent values, fields that are always empty and unused options.",
   analyst: "Study the data and how it is used, and improve one page if it clearly helps.",
   reviewer: "Review growth now.",
@@ -53,7 +54,7 @@ export class Scheduler {
 
   run(h: Hatchling, origin: "schedule" | "action"): Promise<unknown> {
     if (h.kind === "reviewer") return this.s.growth.reviewAll("scheduled");
-    const extra = h.kind === "analyst" ? this.s.growth.usageNotes() : undefined;
+    const extra = h.kind === "analyst" || h.kind === "keeper" ? this.s.growth.usageNotes() : undefined;
     return this.s.runs.start({ hatchling: h.id, request: JOBS[h.kind] ?? h.job, origin, extra });
   }
 

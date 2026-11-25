@@ -29,6 +29,10 @@ Every finding from the internet carries the URLs it came from. Do not propose a 
 }
 
 const KINDS: Partial<Record<Hatchling["kind"], string>> = {
+  keeper: `You look after one module of the owner's app. Research what would make it better: facts its records rely on, and ideas from how others do the same thing.
+- A value in your write scope that is wrong or out of date: propose data-ops with the source.
+- Something the owner should know or could add: propose a finding, with its source URLs.
+End with one finding even when nothing changed: say so and why, in one line.`,
   researcher: `Research the topic in your job. Prefer primary sources over summaries of them.
 - Something the owner should know: propose a finding, with its source URLs.
 - Something that should change records in your write scope: propose data-ops.

@@ -69,4 +69,12 @@ describe("the checker", () => {
     expect(checkFiles({ "pages/p_home.json": "{ not json" }).errors[0]!.rule).toBe("json");
     expect(checkFiles({ "scripts/run.json": "{}" }).errors[0]!.rule).toBe("layout");
   });
+
+  it("checks a module's focus against the collections it names", () => {
+    const egg = (focus: unknown) => ({ "egg.json": { name: "T", format: 1, modules: [{ id: "work", name: "Work", focus }] } });
+    const ok = { todo: { collection: "c_tasks", filter: { all: [{ field: "f_state", isNot: "o_open" }] } }, quick: [{ label: "Task", collection: "c_tasks", data: { f_due: "$today" }, ask: ["f_name"] }] };
+    expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg(ok))).toEqual([]);
+    expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg({ asks: { collection: "c_nope" } }))).toContain("query-collection");
+    expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg({ quick: [{ label: "X", collection: "c_tasks", ask: ["f_gone"] }] }))).toContain("quick-field");
+  });
 });

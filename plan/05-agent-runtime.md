@@ -28,7 +28,9 @@ Notes:
 
 Events from either interface are normalised to the same set:
 
-`text_delta`, `thinking_delta`, `tool_use`, `tool_result`, `usage`, `status`, `error`
+`text_delta`, `thinking_delta`, `tool_start`, `tool_use`, `tool_result`, `usage`, `compacted`, `status`, `error`
+
+`tool_start` is sent the moment a model begins to write a tool call, and again as it grows: with a card's kind, title and topic ([18-canvas-sections.md](18-canvas-sections.md)), and with a page, collection or view file's place and text so far ([19-mini-window.md](19-mini-window.md)).
 
 Each event gets a sequence number, is appended to the run's log file, and is published on the egg's event stream ([01-architecture.md](01-architecture.md)). The app renders activity from these and never from an agent's own format.
 
