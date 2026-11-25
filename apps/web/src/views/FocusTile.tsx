@@ -22,7 +22,7 @@ export function FocusTile({ m, all, proposals }: { m: Module; all: EggRecord[]; 
   return (
     <div className="home-tile focus-tile egg-surface">
       <div className="home-tile-name">
-        <button type="button" className="egg-bare module-chip" style={{ "--swatch": m.color } as CSSProperties} aria-label="Colour and icon" onClick={() => go({ overlay: "module", subject: m.id })}><Icon name={m.icon ?? "box"} size={14} filled /></button>
+        <button type="button" className="egg-bare module-chip" style={{ "--swatch": m.color } as CSSProperties} aria-label="Colour and icon" onClick={() => go({ overlay: "module", subject: m.id })}><Icon name={m.icon ?? "box"} size={18} filled /></button>
         <button type="button" className="egg-bare home-tile-open" onClick={() => open()}><span>{m.name}</span></button>
       </div>
       {rows.length > 0 && (

@@ -9,7 +9,7 @@ export function PagePanel({ page, live }: { page: Page; live: boolean }) {
   return (
     <div className="panel egg-surface" data-egg-panel inert={!live || undefined} data-kind={page.kind}>
       <header className="panel-head">
-        <Icon name={page.icon} size={17} />
+        <button type="button" className="panel-icon" aria-label="Icon" disabled={!live} onClick={() => go({ overlay: "page", subject: page.id })}><Icon name={page.icon ?? "file-text"} size={30} /></button>
         <EditText className="panel-title" value={page.title} disabled={!live} onCommit={(title) => { if (title) void rt.edit([{ path: `pages/${page.id}.json`, content: serialise({ ...page, title }) }], `Rename ${page.title}`).catch((e: Error) => rt.toast(e.message)); }} />
         {subject && rt.growth[subject] && <Marker subject={subject} />}
       </header>

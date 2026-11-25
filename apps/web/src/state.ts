@@ -5,7 +5,7 @@ import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
 import type { Act, Target } from "./wisp/act.ts";
 
-export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands" | "module" | "usage";
+export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands" | "module" | "page" | "usage";
 /**
  * `room` is the egg seen from outside: its modules and hatchlings as objects on the floor. `stage` open puts the
  * canvas where the page is. `chat` is the conversation thread, which opens only when asked for.

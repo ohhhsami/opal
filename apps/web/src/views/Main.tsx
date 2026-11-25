@@ -14,6 +14,7 @@ import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
 import { Mini } from "../mini/Mini.tsx";
 import { ModuleLook } from "./ModuleLook.tsx";
+import { PageLook } from "./PageLook.tsx";
 import { HomeOverview } from "./HomeOverview.tsx";
 import { Hands } from "./Hands.tsx";
 import { Palette, Timeline } from "./overlays.tsx";
@@ -212,6 +213,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {nav.overlay === "growth" && nav.subject && <Growth subject={nav.subject} />}
       {nav.overlay === "hatchling" && nav.subject && <Hatchling id={nav.subject} />}
       {nav.overlay === "module" && nav.subject && <ModuleLook id={nav.subject} />}
+      {nav.overlay === "page" && nav.subject && <PageLook id={nav.subject} />}
       <Mini dark={dark} />
       <Wisps accent={accent} dark={dark} />
       {rail && <Rail slim={slim} />}

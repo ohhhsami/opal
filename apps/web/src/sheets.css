@@ -157,7 +157,7 @@
 .look-icon { all: unset; cursor: pointer; display: grid; place-items: center; height: 44px; border-radius: 30%; color: var(--egg-ink-2); transition: background 120ms, color 120ms; }
 .look-icon svg { width: 22px; height: 22px; display: block; }
 .look-icon:hover { background: var(--egg-hover); color: var(--egg-ink); }
-.look-icon[aria-pressed="true"] { background: var(--swatch); color: white; }
+.look-icon[aria-pressed="true"] { background: var(--swatch, var(--egg-accent)); color: white; }
 @media (prefers-reduced-motion: reduce) { .look-colour { transition: none; } }
 
 /* Usage: one figure, then a bar a day. A bar is made of colours, one for each hatchling, module or activity,
