@@ -286,7 +286,35 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .switch-pick { all: unset; flex: 1; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border-radius: 12px; font-size: 13.5px; font-weight: 550; cursor: pointer; }
 .switch-pick:hover { background: color-mix(in oklch, var(--egg-ink) 5%, transparent); }
 .switch-pick > svg { margin-left: auto; color: var(--egg-accent); }
-.switch-face { width: 28px; height: 28px; flex: none; }
-.switch-face img { width: 100%; height: 100%; object-fit: contain; }
-.switch-row[data-busy] .switch-face { animation: switch-busy 1.4s ease-in-out infinite; }
+.hface { display: inline-block; flex: none; }
+.hface img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.switch-row[data-busy] .hface { animation: switch-busy 1.4s ease-in-out infinite; }
 @keyframes switch-busy { 50% { transform: translateY(-2px); } }
+
+/* Every conversation: a filter by hatchling, three tabs, and rows that show by face whose each one is. */
+.convos { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.convo-only, .convo-make { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 4px; }
+.convo-face { all: unset; display: grid; place-items: center; padding: 3px; border-radius: 50%; cursor: pointer; opacity: 0.55; transition: opacity 140ms, background 140ms; }
+.convo-face:hover { opacity: 1; }
+.convo-face[aria-pressed="true"] { opacity: 1; background: var(--egg-accent-soft); box-shadow: 0 0 0 1.5px var(--egg-accent); }
+.convo-only:not(:has([aria-pressed="true"])) .convo-face { opacity: 1; }
+.convo-make { padding: 6px; border-radius: 14px; background: var(--egg-surface-2); }
+.convo-make .egg-icon-button { margin-left: auto; }
+.convo-tabs { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px; background: var(--egg-surface-2); }
+.convo-tabs [role="tab"] { all: unset; flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 6px; height: 28px; border-radius: 9px; font-size: 13px; font-weight: 550; color: var(--egg-ink-3); cursor: pointer; }
+.convo-tabs [role="tab"][aria-selected="true"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: 0 0 0 0.5px var(--egg-line), 0 4px 10px -6px var(--egg-shadow); }
+.convo-tabs small { font-size: 11px; color: var(--egg-ink-3); }
+.convo-pick { flex-direction: row; align-items: center; gap: 10px; padding: 6px 10px; }
+.convo-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.convo-text > span { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convo-text > small { font-size: 12px; color: var(--egg-ink-3); }
+.convo-who { display: inline-flex; align-items: center; flex: none; min-width: 30px; }
+.convo-you { display: grid; place-items: center; width: 22px; height: 22px; margin-right: -6px; z-index: 1; border-radius: 50%; color: var(--egg-ink-2); background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-surface-2); }
+/* A helper's conversation sits among the threads with the helper's own tint, so the two read apart. */
+.thread-row[data-helper] { background: color-mix(in oklch, var(--egg-accent) 6%, transparent); }
+.thread-row[data-helper]:hover { background: color-mix(in oklch, var(--egg-accent) 11%, transparent); }
+.hfaces { display: inline-flex; align-items: center; }
+.hfaces > .hface + .hface { margin-left: -9px; }
+.talk-faces { background: transparent; width: auto; min-width: 34px; }
+.said { display: flex; align-items: flex-end; gap: 6px; align-self: flex-start; max-width: 92%; }
+.said .bubble { max-width: 100%; }

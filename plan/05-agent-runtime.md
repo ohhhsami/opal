@@ -68,6 +68,7 @@ The server for ACP agents is built on `@modelcontextprotocol/sdk` 1.x, which sto
 | `egg.card` | Places a card on the stage canvas |
 | `egg.ask_user` | Asks one question with two to five options |
 | `egg.stork` | Requests a new hatchling |
+| `egg.message` | Talks to other hatchlings and waits for their replies ([17-conversation.md](17-conversation.md)) |
 
 For Claude the tools are bound to their run in Egg's own process and appear as `mcp__egg__catalogue`, `mcp__egg__schema` and so on: tool names cannot contain a dot. The run and hatchling ids are held by the daemon, not passed by the model.
 

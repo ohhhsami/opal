@@ -12,9 +12,10 @@ import { pageOutline } from "../definition/map.ts";
 import { labeller, query, readable } from "../data/query.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
+import type { Chain } from "../talks.ts";
 import type { EggTool } from "./driver.ts";
 
-export type RunContext = { id: string; hatchling: Hatchling; tree: string | null };
+export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; talk?: string; chain?: Chain };
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
@@ -185,6 +186,12 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         } catch (e) { return `Not saved: ${(e as Error).message}`; }
       },
     },
+    {
+      name: "message", label: (a) => `talking to ${(a.to as string[] | undefined)?.map((id) => s.talks.name(id)).join(", ") || "the others"}`,
+      description: `Talks to other hatchlings and waits for their replies. Pass to: their ids (one for a conversation between you two, several for a group), or talk: a conversation you are already in. Use it to ask another hatchling for something in its job, or to tell it what you changed in its area. One short message. The hatchlings: ${Object.values(egg.definition.hatchlings).filter((x) => x.id !== h.id).map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}: ${x.job.slice(0, 80)})`).join("; ") || "none yet"}.`,
+      shape: { to: z.array(z.string()).max(5).optional(), talk: z.string().optional(), text: z.string().min(1).max(1200) },
+      handler: async (a) => s.talks.send(h.id, { to: a.to as string[] | undefined, talk: (a.talk as string | undefined) ?? undefined, text: stripEmoji(String(a.text)).trim() }, run.chain ?? { depth: 0, waiting: [] }),
+    },
   ];
-  return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : true));
+  return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : true));
 }

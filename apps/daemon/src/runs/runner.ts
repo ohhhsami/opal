@@ -11,11 +11,13 @@ import { eggMap, mapChanges } from "../definition/map.ts";
 import { applyPendingMigrations } from "../definition/structure.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
+import type { Chain } from "../talks.ts";
 import { buildBrief } from "./brief.ts";
 import type { DriveResult } from "./driver.ts";
 import { eggTools } from "./tools.ts";
 
-export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action"; extra?: string; growthPath?: string; silent?: boolean };
+/** `talk` is the conversation the turn belongs to, when it is not a thread. `chain` is set for a turn another hatchling's message started. */
+export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain };
 export type Outcome = { run: Run; text: string; merged: boolean };
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills");
@@ -54,6 +56,8 @@ export class Runs {
   }
 
   private seq = new Map<string, number>();
+  /** The talk each run in flight belongs to, so a summary mark lands in it. */
+  private talkOf = new Map<string, string>();
   private event(run: Run, event: RunEvent): void {
     const n = (this.seq.get(run.id) ?? 0) + 1;
     this.seq.set(run.id, n);
@@ -61,7 +65,7 @@ export class Runs {
     try { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ seq: n, at: new Date().toISOString(), ...event }) + "\n"); } catch { /* the log is best effort */ }
     this.s.egg.stream.emit({ type: "run", run: run.id, hatchling: run.hatchling, event });
     if (event.type === "tool_use") this.s.egg.stream.emit({ type: "activity", run: run.id, hatchling: run.hatchling, line: event.label });
-    if (event.type === "compacted") this.s.stage.compacted(run.hatchling);
+    if (event.type === "compacted") this.s.stage.compacted(run.hatchling, this.talkOf.get(run.id));
   }
 
   /** Stops a run and everything it started, and resolves once it has really stopped. */
@@ -72,6 +76,17 @@ export class Runs {
     this.s.stage.dropAsks();
     await a.done.catch(() => undefined);
     return true;
+  }
+
+  /** Starts a run once the hatchling is free, waiting at most `waitMs`. Null if it stayed busy. */
+  async startWhenFree(input: StartInput, waitMs: number): Promise<Outcome | null> {
+    const until = Date.now() + waitMs;
+    for (let a = this.active.get(input.hatchling); a; a = this.active.get(input.hatchling)) {
+      const left = until - Date.now();
+      if (left <= 0) return null;
+      await Promise.race([a.done.catch(() => undefined), new Promise((r) => setTimeout(r, left))]);
+    }
+    return this.start(input);
   }
 
   /** Starts a run. Only one run per hatchling at a time: a new chat turn replaces the one in flight. */
@@ -87,7 +102,8 @@ export class Runs {
     this.s.egg.db.run("INSERT INTO runs (id, hatchling, request, status, started_at) VALUES (?, ?, ?, 'queued', ?)", id, h.id, input.request, now);
     const run = this.get(id)!;
     const abort = new AbortController();
-    const done = this.execute(run, h, input, abort).finally(() => { if (this.active.get(h.id)?.run === id) this.active.delete(h.id); });
+    if (input.talk) this.talkOf.set(id, input.talk);
+    const done = this.execute(run, h, input, abort).finally(() => { this.talkOf.delete(id); if (this.active.get(h.id)?.run === id) this.active.delete(h.id); });
     this.active.set(h.id, { run: id, abort, done });
     return done;
   }
@@ -104,7 +120,7 @@ export class Runs {
 
   private async execute(run: Run, h: Hatchling, input: StartInput, abort: AbortController): Promise<Outcome> {
     const { egg, stage } = this.s;
-    const say = (text: string) => { if (!input.silent && text.trim()) this.s.speak(text, h.id, run.id); };
+    const say = (text: string) => { if (!input.silent && text.trim()) this.s.speak(text, h.id, run.id, input.talk); };
     const finish = (status: RunStatus, text: string, merged = false, note?: string): Outcome => {
       this.setStatus(run.id, status, note);
       egg.stream.emit({ type: "activity", run: run.id, hatchling: h.id, line: null });
@@ -123,12 +139,13 @@ export class Runs {
     if (writes) cwd = tree = await egg.gate.open(run.id, h.id);
     this.setStatus(run.id, "running");
 
-    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree });
+    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] } });
     const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken));
     const network = Array.isArray(h.scope.internet) ? h.scope.internet : [];
     let prompt = [input.request, input.extra].filter(Boolean).join("\n\n");
-    // The first hatchling's memory goes with the conversation: a new thread starts with a clear head.
-    const sessionKey = h.kind === "first" ? `session:${h.id}:${this.s.stage.thread}` : `session:${h.id}`;
+    // The first hatchling's memory goes with the conversation: a new thread or talk starts with a clear head.
+    // Every other hatchling keeps one memory, whichever conversation it is in.
+    const sessionKey = h.kind === "first" ? `session:${h.id}:${input.talk ?? this.s.stage.thread}` : `session:${h.id}`;
     let session = egg.db.meta(sessionKey) ?? null;
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.
     const mapKey = `map:${sessionKey}`;

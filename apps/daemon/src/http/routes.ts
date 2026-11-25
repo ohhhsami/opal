@@ -45,7 +45,7 @@ export function routes(r: Router, app: App): void {
     const e = egg();
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
-      stage: s().stage.snapshot(), proposals: s().proposals.list("waiting"), growth: s().growth.all(), running: s().runs.running(),
+      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), growth: s().growth.all(), running: s().runs.running(),
       cloud: s().cloud.connected, voice: !!s().keys.openai,
     };
   });
@@ -126,8 +126,17 @@ export function routes(r: Router, app: App): void {
   r.post("/api/ink/remove", async (c) => { const ids = (await c.body<{ ids?: unknown }>()).ids; s().stage.removeInk(Array.isArray(ids) ? ids.map(String).slice(0, 2000) : []); });
 
   // Conversations: each has its own bubbles, canvas and agent memory.
-  r.get("/api/stage", () => s().stage.snapshot());
-  r.get("/api/talk/:hatchling", (c) => ({ bubbles: s().stage.talk(c.params.hatchling!) }));
+  r.get("/api/stage", () => ({ ...s().stage.snapshot(), talks: s().talks.list() }));
+  r.get("/api/talks", () => ({ talks: s().talks.list() }));
+  r.post("/api/talks", async (c) => {
+    const b = await c.body<{ members?: string[] }>();
+    const members = (b.members ?? []).filter((id) => egg().definition.hatchlings[id]);
+    if (members.length < 2) throw new HttpError(400, "Pick at least two hatchlings");
+    return { id: s().talks.between(members, true) };
+  });
+  r.get("/api/talks/:id", (c) => { const t = s().talks.get(c.params.id!); if (!t) throw new HttpError(404, "There is no such conversation"); return { talk: t, bubbles: s().talks.bubbles(t.id) }; });
+  r.post("/api/talks/:id/say", async (c) => { const b = await c.body<{ text: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().talks.say(c.params.id!, b.text.trim()); });
+  r.delete("/api/talks/:id", (c) => { s().talks.remove(c.params.id!); return { talks: s().talks.list() }; });
   r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
   r.post("/api/threads/:id/open", (c) => ({ threads: s().stage.openThread(c.params.id!) }));
   r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));

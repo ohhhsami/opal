@@ -16,6 +16,7 @@ import { FakeDriver } from "./runs/fake.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
 import { Stage } from "./stage.ts";
+import { Talks } from "./talks.ts";
 
 export class Services {
   readonly egg: Egg;
@@ -30,6 +31,7 @@ export class Services {
   readonly runs: Runs;
   readonly scheduler: Scheduler;
   readonly growth: Growth;
+  readonly talks: Talks;
   readonly cloud: LocalHalf;
   onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
 
@@ -52,6 +54,7 @@ export class Services {
     this.runs = new Runs(this);
     this.scheduler = new Scheduler(this);
     this.growth = new Growth(this);
+    this.talks = new Talks(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
@@ -86,7 +89,7 @@ export class Services {
   }
 
   /** Bubbles for the short part, cards for the rest. */
-  speak(text: string, hatchling: string, run?: string): void { speak(this.stage, text, hatchling, run); }
+  speak(text: string, hatchling: string, run?: string, talk?: string): void { speak(this.stage, text, hatchling, run, talk); }
 
   afterBuild(h: Hatchling, _run: string, _input: StartInput): void {
     if (h.kind === "first" || h.kind === "analyst") this.scheduler.afterBuild();
@@ -94,9 +97,10 @@ export class Services {
 
   /** A typed or spoken turn for a hatchling's thinker. */
   chat(text: string, hatchling = "h_first", context?: string): void {
-    this.stage.bubble("user", text, hatchling === "h_first" ? {} : { with: hatchling });
+    const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
+    this.stage.bubble("user", text, { talk });
     const extra = [context, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
-    void this.runs.start({ hatchling, request: text, origin: "chat", extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request: text, origin: "chat", talk, extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); }
