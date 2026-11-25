@@ -1,5 +1,5 @@
 // One module's tile in the room: what wants the user now, and the actions they take most. No counts.
-import { Icon, StageGlyph } from "@egg/blocks";
+import { Icon } from "@egg/blocks";
 import { type Collection, type Definition, type EggRecord, fieldOf, type FocusItem, focusItems, inferFocus, type ModuleFocus, needsPlace, newId, type Proposal, type QuickAction, quickData } from "@egg/schema";
 import { type CSSProperties, useMemo, useState } from "react";
 import { go, talkTo, toast, useStore } from "../state.ts";
@@ -13,7 +13,6 @@ type Module = { id: string; name: string; icon?: string; color: string; focus?: 
 
 export function FocusTile({ m, all, proposals }: { m: Module; all: EggRecord[]; proposals: Proposal[] }) {
   const definition = useStore((s) => s.definition);
-  const growth = useStore((s) => s.growth[m.id]);
   const focus = useMemo(() => m.focus ?? inferFocus(m.collections.map((id) => definition.collections[id]!).filter(Boolean)), [m, definition]);
   const items = useMemo(() => focusItems(focus, definition.collections, all), [focus, definition, all]);
   const [quick, setQuick] = useState<QuickAction | null>(null);
@@ -24,9 +23,7 @@ export function FocusTile({ m, all, proposals }: { m: Module; all: EggRecord[]; 
     <div className="home-tile focus-tile egg-surface">
       <div className="home-tile-name">
         <button type="button" className="egg-bare module-chip" style={{ "--swatch": m.color } as CSSProperties} aria-label="Colour and icon" onClick={() => go({ overlay: "module", subject: m.id })}><Icon name={m.icon ?? "box"} size={14} filled /></button>
-        <button type="button" className="egg-bare home-tile-open" onClick={() => open()}><span>{m.name}</span>
-          {growth && <StageGlyph stage={growth.stage} size={15} dot={growth.fresh} />}
-        </button>
+        <button type="button" className="egg-bare home-tile-open" onClick={() => open()}><span>{m.name}</span></button>
       </div>
       {rows.length > 0 && (
         <ul className="focus-rows">

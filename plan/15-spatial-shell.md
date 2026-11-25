@@ -41,7 +41,7 @@ Depth follows the navigation tree in [03-pages-and-views.md](03-pages-and-views.
 
 | Level | What you see |
 |---|---|
-| Room | Home. The hatchlings at home, in their pen, nest and at their board ([22-room-life.md](22-room-life.md)), and a small tile per module with its stage, what wants the user now and its quick actions ([03-pages-and-views.md](03-pages-and-views.md)). No module stands in the room: the rail is the way to them |
+| Room | Home. The hatchlings at home, in their pen, nest and at their board ([22-room-life.md](22-room-life.md)), and a small tile per module with what wants the user now and its quick actions ([03-pages-and-views.md](03-pages-and-views.md)). No module stands in the room: the rail is the way to them |
 | Module | Its pages as panels arranged around you |
 | Page | One panel in focus, siblings dimmed at the sides |
 | Record | A panel that lifts out in front of its page |
