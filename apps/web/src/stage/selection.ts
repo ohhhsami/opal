@@ -6,7 +6,7 @@ import { type BoardItem, type Card, type InkColour, type InkStroke, newId } from
 import { useSyncExternalStore } from "react";
 import { del, post } from "../api.ts";
 import { getState, setState, toast } from "../state.ts";
-import { canvas, dragCard, dropCard } from "./canvas-store.ts";
+import { canvas, dragCard, dropCard, landing } from "./canvas-store.ts";
 import { carried, removeItems, saveItems } from "./items.ts";
 import { inkBounds } from "./whiteboard.ts";
 
@@ -165,10 +165,16 @@ function saveCard(card: Card): void {
 
 /** Lets go: cards keep their new places and lines their new shape. */
 export function settleSelection(): void {
+  // One card let go of inside a section goes into it: back into its own, or into another, taking that topic.
+  // A whole section, or several cards, moved over another stay where they are put.
+  const one = sel.ids.filter((id) => !isInk(id) && !isItem(id)).length === 1;
   for (const id of sel.ids) if (!isInk(id) && !isItem(id)) {
+    const into = one ? landing(id) : null;
     const at = dropCard(id);
     const card = getState().cards.find((c) => c.id === id);
-    if (at && card && (card.at?.x !== at.x || card.at?.y !== at.y)) saveCard({ ...card, at });
+    if (!card) continue;
+    if (into) { const { at: _was, ...rest } = card; saveCard(into.join ? { ...rest, topic: into.join.slice(0, 40) } : rest); continue; }
+    if (at && (card.at?.x !== at.x || card.at?.y !== at.y)) saveCard({ ...card, at });
   }
   const l = sel.live;
   if (l && (l.dx || l.dy || l.k !== 1)) {

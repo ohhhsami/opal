@@ -77,6 +77,36 @@ export function layoutSections(cards: SectionCard[], maxWidth: number, avoid: Re
   return { positions, sections };
 }
 
+/** How near two placed cards on one topic must be to share a frame. */
+const NEAR = 80;
+
+/**
+ * Frames for the cards the owner placed by hand. A placed card keeps its topic's frame and heading around it, so
+ * moving a card never strips it of what it is about. Placed cards on one topic that sit near each other share
+ * one frame; one moved far away gets a frame of its own. Cards with no topic have no frame.
+ */
+export function placedFrames(cards: (Rect & { id: string; topic: string | null })[]): Section[] {
+  const near = (a: Rect, b: Rect) => a.x - NEAR < b.x + b.w && b.x - NEAR < a.x + a.w && a.y - NEAR < b.y + b.h && b.y - NEAR < a.y + a.h;
+  const frames: Section[] = [];
+  const byTopic = new Map<string, typeof cards>();
+  for (const c of cards) if (c.topic?.trim()) byTopic.set(topicKey(c.topic), [...(byTopic.get(topicKey(c.topic)) ?? []), c]);
+  for (const [key, group] of byTopic) {
+    // Clusters of cards that touch or nearly touch, grown until nothing more joins.
+    const left = [...group];
+    let n = 0;
+    while (left.length) {
+      const cluster = [left.shift()!];
+      for (let grew = true; grew;) {
+        grew = false;
+        for (let i = left.length - 1; i >= 0; i--) if (cluster.some((c) => near(c, left[i]!))) { cluster.push(...left.splice(i, 1)); grew = true; }
+      }
+      const x = Math.min(...cluster.map((c) => c.x)) - PAD, y = Math.min(...cluster.map((c) => c.y)) - PAD - HEADING;
+      frames.push({ key: `placed:${key}:${n++}`, topic: group[0]!.topic!.trim(), ids: cluster.map((c) => c.id), x, y, w: Math.max(...cluster.map((c) => c.x + c.w)) + PAD - x, h: Math.max(...cluster.map((c) => c.y + c.h)) + PAD - y });
+    }
+  }
+  return frames;
+}
+
 /** The section a card is in. */
 export const sectionOf = (sections: Section[], id: string): Section | undefined => sections.find((s) => s.ids.includes(id));
 

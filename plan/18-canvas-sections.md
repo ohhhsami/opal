@@ -9,7 +9,10 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 - Inside a section cards run left to right and wrap, so a wide canvas fills across before it grows down. Sections stack top to bottom in the order their topics first appeared.
 - Two topics are the same when they read the same, whatever the capitals and spaces. After placing a card the tool tells the model which topics are on the canvas, so it reuses the exact words.
 - A card that names no topic joins the card it was put `next_to`, or else the card before it. Cards with no topic at all form one section without a heading.
-- A card the owner drags leaves its section and stays where it was put, kept on the card (`at`), so it is there after a reload. A note the owner puts down has its place from the start. The others close up behind it, but never under it: a section that would land on a placed card moves down past it.
+- A section behaves like a frame on a whiteboard. Its heading takes the whole section: every card in it moves together and keeps that place.
+- A card the owner drags out of its section stays where it was put, kept on the card (`at`), so it is there after a reload, and keeps its topic's frame and heading around it. Placed cards on one topic near each other share a frame. A note the owner puts down has its place from the start, with no frame.
+- One card let go of inside a section goes into it: back into its own, or into another, taking that topic. A whole section or several cards moved over another stay where they are put.
+- The cards left behind close up, but never under anything placed: a section that would land on a placed frame moves down past it.
 - A press is a drag only once the hand has moved a few pixels, so a click on a card, or into its words, never moves or places it.
 - A hatchling's card the owner moved has a button that sends it back to its section.
 - Changing a card keeps its place in order; only a new card goes last.

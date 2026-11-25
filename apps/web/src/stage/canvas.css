@@ -138,3 +138,7 @@
 
 /* The tools and bars float over what is drawn, so each has its own solid ground. */
 .board-tools, .board-next, .board-bar, .board-pop { background: var(--egg-surface); }
+
+/* A section's heading takes the whole section. */
+.canvas-section-name { pointer-events: auto; cursor: grab; }
+.canvas[data-tool]:not([data-tool="move"]) .canvas-section-name { pointer-events: none; }

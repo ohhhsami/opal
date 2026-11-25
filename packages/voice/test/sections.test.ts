@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARD_GAP, HEADING, layoutSections, mentioned, PAD, resolveTopics, SECTION_GAP, sectionOf, topicKey } from "../src/sections.ts";
+import { CARD_GAP, HEADING, layoutSections, mentioned, PAD, placedFrames, resolveTopics, SECTION_GAP, sectionOf, topicKey } from "../src/sections.ts";
 
 const card = (id: string, topic: string | null, w = 300, h = 160) => ({ id, topic, w, h });
 
@@ -70,5 +70,18 @@ describe("cards the owner placed by hand", () => {
     expect(positions.a!.y).toBe(200 + SECTION_GAP + HEADING + PAD);
     // Something placed off to the side is not in the way.
     expect(layoutSections([{ id: "a", w: 200, h: 100, topic: "Nutrition" }], 900, [{ x: 2000, y: 0, w: 100, h: 100 }]).sections[0]!.y).toBe(0);
+  });
+});
+
+describe("frames around placed cards", () => {
+  it("keep a placed card's topic around it, share one frame when near, and give a far one its own", () => {
+    const frames = placedFrames([
+      { id: "a", x: 0, y: 100, w: 200, h: 100, topic: "Nutrition" },
+      { id: "b", x: 240, y: 100, w: 200, h: 100, topic: "nutrition " },
+      { id: "c", x: 2000, y: 100, w: 200, h: 100, topic: "Nutrition" },
+      { id: "d", x: 0, y: 900, w: 200, h: 100, topic: null },
+    ]);
+    expect(frames.map((f) => f.ids)).toEqual([["a", "b"], ["c"]]);
+    expect(frames[0]).toMatchObject({ topic: "Nutrition", x: -PAD, y: 100 - PAD - HEADING, w: 440 + PAD * 2, h: 100 + PAD * 2 + HEADING });
   });
 });

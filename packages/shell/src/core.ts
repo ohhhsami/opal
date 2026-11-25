@@ -12,8 +12,6 @@ export interface ShellCore {
   readonly path: ShellPath;
   reduced: boolean;
   onPick: ((id: string) => void) | undefined;
-  /** A right click on an object: its own settings. */
-  onMenu: ((id: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
   subscribe(fn: () => void): () => void;
   getSnapshot(): Snapshot;

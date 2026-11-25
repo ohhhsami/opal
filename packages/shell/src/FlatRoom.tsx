@@ -7,7 +7,8 @@ import { FlatEngine } from "./engine/flatEngine.ts";
 import { iconFor, iconSvg, loadIcon } from "./icons.ts";
 import type { RoomObject } from "./types.ts";
 
-export function FlatIcon({ name, color }: { name: string; color?: string }) {
+/** An icon from the tile set. `bare` draws only the glyph, in the current colour; otherwise it sits on its tile. */
+export function FlatIcon({ name, color, bare }: { name: string; color?: string; bare?: boolean }) {
   const [svg, setSvg] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -16,7 +17,7 @@ export function FlatIcon({ name, color }: { name: string; color?: string }) {
       live = false;
     };
   }, [name]);
-  return <span className="egg-flat-icon" style={color ? { color } : undefined} aria-hidden dangerouslySetInnerHTML={{ __html: svg ?? "" }} />;
+  return <span className={bare ? "egg-tile-glyph" : "egg-flat-icon"} style={color && !bare ? { background: color } : undefined} aria-hidden dangerouslySetInnerHTML={{ __html: svg ?? "" }} />;
 }
 
 function FlatObject({ object, engine }: { object: RoomObject; engine: FlatEngine }) {
@@ -28,10 +29,6 @@ function FlatObject({ object, engine }: { object: RoomObject; engine: FlatEngine
       data-stage={object.stage}
       data-busy={object.busy || undefined}
       onClick={() => engine.onPick?.(object.id)}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        engine.onMenu?.(object.id);
-      }}
     >
       <FlatIcon name={iconFor(object)} color={object.color} />
       {object.dot ? <span className="egg-flat-dot" /> : null}

@@ -59,15 +59,6 @@
         "pnpm build && EGG_PORT=4358 EGG_HOME=$PWD/.staging/board/eggs EGG_CONFIG_DIR=$PWD/.staging/board/config pnpm start"
       ],
       "port": 4358
-    },
-    {
-      "name": "pets-verify",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "pnpm build && EGG_PORT=4368 EGG_HOME=$PWD/.staging/pets/eggs EGG_CONFIG_DIR=$PWD/.staging/pets/config pnpm start"
-      ],
-      "port": 4368
     }
   ]
 }

@@ -2,6 +2,7 @@
 // they take most. A module's own numbers are on its overview page, one pick away.
 import { Icon } from "@egg/blocks";
 import { type EggRecord, moduleHome, modulesOf } from "@egg/schema";
+import { tileColour } from "@egg/shell";
 import { useLiveQuery } from "@tanstack/react-db";
 import { talkTo, useStore } from "../state.ts";
 import { records } from "../sync.ts";
@@ -13,7 +14,7 @@ export function HomeOverview() {
   const { data } = useLiveQuery((q) => q.from({ r: records }));
   const all = (data as EggRecord[] | undefined) ?? [];
   const moduleOf = (hatchling: string) => definition.hatchlings[hatchling]?.module;
-  const modules = modulesOf(definition).map((m) => ({ ...m, home: moduleHome(definition, m.id) })).filter((m) => m.home);
+  const modules = modulesOf(definition).map((m, i) => ({ ...m, color: tileColour(m.color, i), home: moduleHome(definition, m.id) })).filter((m) => m.home);
   const loose = proposals.filter((p) => !modules.some((m) => m.id === moduleOf(p.hatchling)));
   if (!modules.length && !loose.length) return null;
   return (

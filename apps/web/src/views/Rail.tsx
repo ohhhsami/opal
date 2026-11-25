@@ -35,7 +35,7 @@ export function Rail({ slim }: { slim: boolean }) {
         if (!first) return null;
         return (
           <div className="rail-group" key={m.id}>
-            <button type="button" className="rail-name" onClick={() => open(first.id)} onContextMenu={(e) => { e.preventDefault(); go({ overlay: "module", subject: m.id }); }}>{m.name}</button>
+            <button type="button" className="rail-name" onClick={() => open(first.id)}>{m.name}</button>
             {item(first, first.kind === "home" ? "Overview" : first.title)}
             {mine.map((p) => item(p))}
           </div>

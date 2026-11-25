@@ -93,15 +93,10 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
     e.stopPropagation();
     if (engine.level === "room") engine.onPick?.(object.id);
   };
-  const menu = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    e.nativeEvent.preventDefault();
-    if (engine.level === "room") engine.onMenu?.(object.id);
-  };
 
   return (
     <>
-      <group ref={group} onClick={pick} onContextMenu={menu} onPointerOver={over} onPointerOut={out}>
+      <group ref={group} onClick={pick} onPointerOver={over} onPointerOut={out}>
         {object.kind === "egg" ? (
           <Egg stage={object.stage} mats={mats} />
         ) : object.kind === "hatchling" ? (

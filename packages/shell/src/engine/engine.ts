@@ -38,7 +38,6 @@ export class Engine implements ShellCore {
   canvas: HTMLCanvasElement | null = null;
   roomEl: HTMLElement | null = null;
   onPick: ((id: string) => void) | undefined;
-  onMenu: ((id: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
   moment: RunningMoment | null = null;
   fps = 0;

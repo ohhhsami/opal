@@ -142,6 +142,10 @@ export function Canvas() {
         // The corner of the box around the picked set scales the lines in it.
         if (t.closest("[data-handle]") && box) { drag.current = { kind: "scale", x: e.clientX, y: e.clientY, box }; capture(); return; }
         if (t.closest('button, input, select, textarea, a, [contenteditable]:not([contenteditable="false"])') || (!head && t.closest(".card"))) return;
+        // A section's heading takes the whole section: every card in it moves together.
+        const heading = t.closest<HTMLElement>("[data-section]")?.dataset.section;
+        const whole = heading ? c.sections.find((x) => x.key === heading)?.ids.filter((id) => cards.some((x) => x.id === id)) : undefined;
+        if (whole?.length) { select(whole); drag.current = { kind: "move", x: e.clientX, y: e.clientY }; capture(); e.preventDefault(); return; }
         // A card is taken by its head or grip, a thing anywhere on it, a line by touching it. Each joins the
         // picked set, with its group, and moves with it. A section takes what is inside it along.
         const at = toCanvas(e.clientX, e.clientY);
@@ -181,7 +185,7 @@ export function Canvas() {
       <div className="canvas-plane" data-glide={c.glide || undefined} style={{ transform: `translate(${c.pan.x}px, ${c.pan.y}px) scale(${c.zoom})` }}>
         {c.sections.map((s, i) => s.topic && (
           <div key={s.key} className="canvas-section" data-hue={i % 5} style={{ transform: `translate(${s.x}px, ${s.y}px)`, width: s.w, height: s.h }}>
-            <span className="canvas-section-name">{s.topic}</span>
+            <span className="canvas-section-name" data-section={s.key}>{s.topic}</span>
           </div>
         ))}
         {/* Sections lie beneath everything; the rest of what was put down by hand lies above the cards. */}

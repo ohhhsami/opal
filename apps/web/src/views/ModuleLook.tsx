@@ -1,5 +1,5 @@
-// A module's look, set by hand: the colour of its tile and the icon it carries. Opened with a right click on the
-// tile in the room or on the module's name beside the page. Hatchlings name the icon; the user has the last word.
+// A module's look, set by hand: the colour of its tile and the icon it carries. Opened by tapping the module's icon
+// on its card in the room. Hatchlings name the icon; the user has the last word.
 import { useEgg } from "@egg/blocks";
 import { MODULE_COLOURS, type ModuleColour, serialise } from "@egg/schema";
 import { TILE_COLOURS, TileIcon, tileColour, tileIcons } from "@egg/shell";
@@ -27,7 +27,7 @@ export function ModuleLook({ id }: { id: string }) {
       <div className="look-icons" role="group" aria-label="Icon" style={{ "--swatch": shown } as React.CSSProperties}>
         {icons.map((n) => (
           <button type="button" key={n} className="look-icon" aria-label={n} title={n} aria-pressed={(mod.icon ?? "box") === n} onClick={() => set({ icon: n }, "Change a module's icon")}>
-            <TileIcon name={n} />
+            <TileIcon name={n} bare />
           </button>
         ))}
       </div>

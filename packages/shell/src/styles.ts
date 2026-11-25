@@ -112,6 +112,8 @@ export const shellCss = /* css */ `
   color: var(--egg-dim);
 }
 .egg-flat-object:focus-visible .egg-flat-icon { outline: 2px solid var(--egg-accent); outline-offset: 3px; }
+.egg-tile-glyph { display: grid; place-items: center; }
+.egg-tile-glyph svg { width: 100%; height: 100%; }
 .egg-flat-icon {
   display: grid;
   place-items: center;

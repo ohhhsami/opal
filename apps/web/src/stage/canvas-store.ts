@@ -2,7 +2,7 @@
 // nobody, model or user, ever supplies coordinates. Cards sit in sections by topic, and the view follows
 // whatever was just drawn or is being talked about, unless your own hand is on it.
 import type { Arrangement } from "@egg/schema";
-import { arrange, layoutSections, place, type PlacedCard, type Rect, type Section, sectionOf, type Side } from "@egg/voice";
+import { arrange, layoutSections, place, placedFrames, type PlacedCard, type Rect, type Section, sectionOf, type Side, topicKey } from "@egg/voice";
 import { useSyncExternalStore } from "react";
 
 export type CanvasState = {
@@ -73,10 +73,29 @@ function relayout(): void {
   const kept = Object.fromEntries(Object.entries(state.pos).filter(([id]) => pinned.has(id) && state.size[id]));
   // A card the owner put somewhere is where they put it, on every device and after a reload.
   for (const [id, m] of Object.entries(meta)) if (m.at && state.size[id] && !dragging.has(id)) kept[id] = m.at;
-  // The rest are laid out around those, never under them. A card still under the hand is not in the way yet.
-  const avoid = Object.entries(kept).filter(([id]) => !dragging.has(id)).map(([id, p]) => ({ ...p, ...state.size[id]! }));
+  // Placed cards keep their topic's frame around them. The rest are laid out around those frames, never under
+  // them. A card still under the hand is not in the way yet.
+  const frames = framesOf(kept);
+  const avoid = [...frames.filter((f) => !f.ids.some((id) => dragging.has(id))), ...Object.entries(kept).filter(([id]) => !dragging.has(id) && !meta[id]?.topic).map(([id, p]) => ({ ...p, ...state.size[id]! }))];
   const { positions, sections } = layoutSections(cards, Math.max(900, view.w), avoid);
-  set({ pos: { ...kept, ...positions }, sections });
+  set({ pos: { ...kept, ...positions }, sections: [...sections, ...frames] });
+}
+
+function framesOf(pos: Record<string, { x: number; y: number }>): Section[] {
+  return placedFrames(Object.entries(pos).filter(([id]) => state.size[id] && meta[id]).map(([id, p]) => ({ id, ...p, ...state.size[id]!, topic: meta[id]!.topic })));
+}
+
+/**
+ * Where a card let go of should go. Inside its own topic's section, back into it; inside another topic's
+ * section, into that one, taking its topic. Anywhere else, it stays where it was put.
+ */
+export function landing(id: string): { join: string | null } | null {
+  const p = state.pos[id], s = state.size[id];
+  if (!p || !s) return null;
+  const cx = p.x + s.w / 2, cy = p.y + s.h / 2;
+  const into = state.sections.find((x) => !x.key.startsWith("placed:") && x.topic && !x.ids.includes(id) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
+  if (!into) return null;
+  return { join: topicKey(into.topic) === topicKey(meta[id]?.topic) ? null : into.topic };
 }
 
 /** The page says what is on the canvas: each card's topic and its place in order. */
@@ -185,7 +204,11 @@ export function dragCard(id: string, dx: number, dy: number): void {
   // A card you take hold of leaves its section, and the others close up behind it.
   if (!pinned.has(id)) { pinned.add(id); relayout(); }
   const p = state.pos[id];
-  if (p) set({ pos: { ...state.pos, [id]: { x: p.x + dx / state.zoom, y: p.y + dy / state.zoom } } });
+  if (!p) return;
+  const pos = { ...state.pos, [id]: { x: p.x + dx / state.zoom, y: p.y + dy / state.zoom } };
+  // The frame goes with the card under the hand.
+  const placed = Object.fromEntries(Object.entries(pos).filter(([k]) => pinned.has(k)));
+  set({ pos, sections: [...state.sections.filter((x) => !x.key.startsWith("placed:")), ...framesOf(placed)] });
 }
 
 /** Lets go of a card that was being dragged. Returns where it now is, to be kept. */
