@@ -94,6 +94,8 @@ export const Card = z.strictObject({
   by: z.string().optional(),
   /** Where the owner put it on the canvas. A card with a place keeps it; the rest are laid out in sections. */
   at: z.strictObject({ x: z.number(), y: z.number() }).optional(),
+  /** The group the owner put it in: picked, moved and removed with the rest of the group. */
+  group: z.string().max(40).optional(),
 });
 export type Card = z.infer<typeof Card>;
 
@@ -109,6 +111,7 @@ export const InkStroke = z.strictObject({
   points: z.array(z.number()).min(2).max(8000),
   /** A straight line with a head at its end, from the first point to the last. */
   arrow: z.boolean().optional(),
+  group: z.string().max(40).optional(),
 });
 export type InkStroke = z.infer<typeof InkStroke>;
 
@@ -145,6 +148,7 @@ export const BoardItem = z.strictObject({
   icon: z.string().max(40).optional(),
   /** Higher sits above lower. Sections always sit beneath everything else. */
   z: z.number().optional(),
+  group: z.string().max(40).optional(),
 });
 export type BoardItem = z.infer<typeof BoardItem>;
 

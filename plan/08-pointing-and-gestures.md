@@ -84,7 +84,7 @@ Field-level precision from a laptop camera is the hard part. The answer is to st
 - "Clearly" means the other target is nearer by more than the hysteresis. A field inside a card takes over once the pointer is well inside it.
 - The attached target gets a ring and a small chip with its name. The chip shows the user exactly what the hatchling will hear.
 - Target changes are pushed to the voice model after 250 ms of stability. The ring moves at once. The chip waits for the 250 ms.
-- Targets are DOM elements with `data-egg-ref`, `data-egg-kind` and `data-egg-label`.
+- Targets are DOM elements with `data-egg-ref`, `data-egg-kind` and `data-egg-label`, and only those a person can see: not inert, not faded out, not covered by something else. A page set aside behind the canvas offers nothing.
 
 ## Calibration
 

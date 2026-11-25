@@ -89,7 +89,7 @@ Not adopted, and why:
 | Live data in the app | TanStack DB 1.0 over the daemon's event stream: live queries with optimistic updates | Preview (release candidate) | Re-query on each event |
 | App framework | React 19.3 with the React Compiler | Stable | |
 | Build tool | Vite 8 | Stable | |
-| Desktop wrapper | Electron, at a release carrying Chromium 157 or later | Stable | The default browser on localhost, which is how Egg starts. Outside Chrome 157+, the room falls back to CSS 3D or flat |
+| Desktop wrapper | Electron, at a release carrying Chromium 157 or later | Stable | A browser on localhost, which is how Egg starts: the default one if Chrome-based, else Chrome. Below Chromium 157 the room falls back to CSS 3D or flat |
 | Version control | The git command line with worktrees | Stable | |
 | Cloud | Cloudflare Workers, Durable Objects, Agents SDK 0.34, Containers on the Durable Object scheduling policy, started from Cloudflare's managed image `cloudflare/debian-trixie` so no Docker is needed. No Sandbox SDK. In the machine: Claude Code 2.1.331 for Anthropic keys and OpenAI's Codex CLI 0.172.0 (`codex exec --json`) for OpenAI keys, both checked on 2026-11-24. The owner's terminal in the app is xterm.js 6.0.0 with its fit and web-links add-ons, over the Container API's own pseudo-terminal. On the owner's own computer, the token terminal in Settings uses node-pty 1.1.0 (checked 2026-11-25): the system's `script` cannot be fed keys from a program on macOS. See file 09 | Stable, except that scheduling policy and snapshots, which are beta | Workspace backup to R2 and reinstalling on wake |
 

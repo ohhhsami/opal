@@ -5,18 +5,35 @@ import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { getState, setState, toast } from "../state.ts";
 
-export type Tool = "move" | "pen" | "marker" | "arrow" | "erase" | "note";
-export type Board = { tool: Tool; colour: InkColour };
+export type Tool = "move" | "pen" | "marker" | "arrow" | "erase" | "note" | "text" | "shape" | "section" | "table" | "badge" | "sticker";
+/** How the next thing made with a tool looks. Changing what is picked never changes this. */
+export type Style = { size: "s" | "m" | "l" | "xl"; shape: "rect" | "ellipse" | "diamond"; fill: "tint" | "solid" | "none"; width: number; icon: string };
+export type Board = { tool: Tool; colour: InkColour; style: Style };
 
-let board: Board = { tool: "move", colour: "ink" };
+/** The tools that make a thing where you press, rather than draw a line. */
+export const MAKES = ["text", "shape", "section", "table", "badge", "sticker"] as const;
+export type Making = (typeof MAKES)[number];
+export const makes = (tool: Tool): tool is Making => (MAKES as readonly string[]).includes(tool);
+
+const KEPT = "egg.board.style";
+const kept = (): Partial<Pick<Board, "colour" | "style">> => { try { return JSON.parse(localStorage.getItem(KEPT) ?? "{}"); } catch { return {}; } };
+const STYLE: Style = { size: "m", shape: "rect", fill: "tint", width: 3, icon: "star" };
+let board: Board = { tool: "move", colour: kept().colour ?? "ink", style: { ...STYLE, ...kept().style } };
 const listeners = new Set<() => void>();
 export const useBoard = (): Board => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => board);
-export const setBoard = (patch: Partial<Board>) => { board = { ...board, ...patch }; for (const l of listeners) l(); };
+/** Picks a tool or a style for what comes next. The style is remembered on this device. */
+export const setBoard = (patch: Partial<Omit<Board, "style">> & { style?: Partial<Style> }) => {
+  board = { ...board, ...patch, style: { ...board.style, ...patch.style } };
+  try { localStorage.setItem(KEPT, JSON.stringify({ colour: board.colour, style: board.style })); } catch { /* private mode keeps it for the session */ }
+  for (const l of listeners) l();
+};
 
-/** How wide each drawing tool is, on the canvas at life size. */
+/** How wide each drawing tool is, on the canvas at life size. The pen and the arrow take the chosen width. */
 export const WIDTH: Record<"pen" | "marker" | "arrow", number> = { pen: 3, marker: 18, arrow: 3 };
+export const WIDTHS = [2, 3, 5, 8] as const;
 export type Drawing = keyof typeof WIDTH;
 export const draws = (tool: Tool): tool is Drawing => tool in WIDTH;
+export const widthOf = (tool: Drawing): number => (tool === "marker" ? WIDTH.marker : board.style.width);
 
 /** An arrow: a straight line from the first point to the last, with an open head at its end. */
 export function arrowPath(p: readonly number[], width: number): string {
@@ -82,7 +99,7 @@ export function inkBounds(strokes: readonly InkStroke[]): { x: number; y: number
 export function keepStroke(points: number[], tool: Drawing, colour: InkColour): void {
   // An arrow keeps its two ends. One shorter than a flick is a slip, not an arrow.
   if (tool === "arrow" && Math.hypot(points.at(-2)! - points[0]!, points.at(-1)! - points[1]!) < 12) return;
-  const stroke: InkStroke = { id: newId("card").replace("card_", "ink_"), colour, width: WIDTH[tool], points: tool === "arrow" ? [points[0]!, points[1]!, points.at(-2)!, points.at(-1)!] : thin(points), ...(tool === "arrow" ? { arrow: true } : {}) };
+  const stroke: InkStroke = { id: newId("card").replace("card_", "ink_"), colour, width: widthOf(tool), points: tool === "arrow" ? [points[0]!, points[1]!, points.at(-2)!, points.at(-1)!] : thin(points), ...(tool === "arrow" ? { arrow: true } : {}) };
   mine.push(stroke.id);
   setState((s) => ({ ink: [...s.ink, stroke] }));
   void post("/api/ink", { stroke }).catch((e: Error) => { toast(e.message); setState((s) => ({ ink: s.ink.filter((k) => k.id !== stroke.id) })); });

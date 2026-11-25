@@ -8,7 +8,7 @@ import { useStore } from "../state.ts";
 import { applyArrangement, describe, dropCard, forget, hold, measured, panBy, setInkBox, settle, setView, toCanvas, useCanvas, zoomBy } from "./canvas-store.ts";
 import { CardView, PendingCardView } from "./CardView.tsx";
 import { INK_VAR, Toolbar } from "./Toolbar.tsx";
-import { addNote, arrowPath, draws, eraseStrokes, inkBounds, keepStroke, pathOf, strokePath, strokesNear, useBoard, WIDTH } from "./whiteboard.ts";
+import { addNote, arrowPath, draws, eraseStrokes, inkBounds, keepStroke, pathOf, strokePath, strokesNear, useBoard, WIDTH, widthOf } from "./whiteboard.ts";
 import { type Box, clearSelection, isInk, nudge, pick, scaleTo, select, selection, selectionBox, settleSelection, transformOf, useSelection, within } from "./selection.ts";
 import "./canvas.css";
 
@@ -34,7 +34,7 @@ export function Canvas() {
     addEventListener("keyup", up);
     return () => { removeEventListener("keydown", down); removeEventListener("keyup", up); };
   }, []);
-  const liveD = (p: number[]) => (board.tool === "arrow" ? arrowPath(p, WIDTH.arrow) : pathOf(p));
+  const liveD = (p: number[]) => (board.tool === "arrow" ? arrowPath(p, widthOf("arrow")) : pathOf(p));
   const ref = useRef<HTMLDivElement>(null);
   /** What a press on the canvas is doing: panning it, moving the picked set, drawing a box to pick with, or scaling. */
   const drag = useRef<{ kind: "pan" | "move" | "pick" | "scale"; x: number; y: number; moved?: boolean; from?: { x: number; y: number }; add?: boolean; box?: Box } | null>(null);
@@ -177,7 +177,7 @@ export function Canvas() {
             {ink.filter((k) => picked.ids.includes(k.id)).map((k) => <path key={`halo-${k.id}`} className="ink-halo" d={strokePath(k)} strokeWidth={k.width + 10 / c.zoom} />)}
             {ink.filter((k) => picked.ids.includes(k.id)).map((k) => <path key={k.id} d={strokePath(k)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} data-marker={k.width >= WIDTH.marker || undefined} />)}
           </g>
-          <path ref={live} stroke={INK_VAR[board.colour]} strokeWidth={draws(board.tool) ? WIDTH[board.tool] : WIDTH.pen} data-marker={board.tool === "marker" || undefined} />
+          <path ref={live} stroke={INK_VAR[board.colour]} strokeWidth={draws(board.tool) ? widthOf(board.tool) : WIDTH.pen} data-marker={board.tool === "marker" || undefined} />
         </svg>
         {box && <div className="board-box" style={{ transform: `translate(${box.x - 8 / c.zoom}px, ${box.y - 8 / c.zoom}px)`, width: box.w + 16 / c.zoom, height: box.h + 16 / c.zoom, borderWidth: 1.5 / c.zoom, borderRadius: 12 / c.zoom }} />}
         {box && picked.ids.some(isInk) && <div className="board-handle" data-handle aria-label="Scale" style={{ transform: `translate(${box.x + box.w + 8 / c.zoom}px, ${box.y + box.h + 8 / c.zoom}px) scale(${1 / c.zoom})` }} />}
