@@ -80,10 +80,11 @@ export class Stage {
   /** Marks the place where an agent replaced the earlier part of this conversation with a summary. */
   compacted(hatchling: string): Bubble { return this.bubble("hatchling", "", { hatchling, mark: "compacted" }); }
 
+  /** Puts a card on the canvas, or changes one. A changed card keeps its place in order: it is not new. */
   card(input: unknown, arrangement?: Arrangement): Card {
     const raw = input as Partial<Card>;
     const card = Card.parse({ ...raw, id: raw.id ?? newId("card") });
-    this.egg.db.run("INSERT OR REPLACE INTO stage (id, kind, at, json, thread) VALUES (?, 'card', ?, ?, ?)", card.id, new Date().toISOString(), JSON.stringify(card), this.thread);
+    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'card', ?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json", card.id, new Date().toISOString(), JSON.stringify(card), this.thread);
     this.egg.stream.emit({ type: "card", card, arrangement });
     return card;
   }
@@ -104,7 +105,7 @@ export class Stage {
   ink(input: unknown): InkStroke {
     const raw = input as Partial<InkStroke>;
     const stroke = InkStroke.parse({ ...raw, id: raw.id ?? newId("card").replace("card_", "ink_"), points: (raw.points ?? []).map((n) => Math.round(Number(n) * 10) / 10) });
-    this.egg.db.run("INSERT OR REPLACE INTO stage (id, kind, at, json, thread) VALUES (?, 'ink', ?, ?, ?)", stroke.id, new Date().toISOString(), JSON.stringify(stroke), this.thread);
+    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'ink', ?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json", stroke.id, new Date().toISOString(), JSON.stringify(stroke), this.thread);
     this.egg.stream.emit({ type: "ink", stroke });
     return stroke;
   }
@@ -112,7 +113,7 @@ export class Stage {
   /** Something else the owner put on the canvas by hand: words, a shape, a section, a table, a badge, a sticker. */
   item(input: unknown): BoardItem {
     const item = BoardItem.parse(input);
-    this.egg.db.run("INSERT OR REPLACE INTO stage (id, kind, at, json, thread) VALUES (?, 'item', ?, ?, ?)", item.id, new Date().toISOString(), JSON.stringify(item), this.thread);
+    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'item', ?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json", item.id, new Date().toISOString(), JSON.stringify(item), this.thread);
     this.egg.stream.emit({ type: "item", item });
     return item;
   }

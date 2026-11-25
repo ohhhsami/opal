@@ -8,7 +8,7 @@ const WAIT_MS = 380;
 const WARM_MS = 700;
 const GAP = 9;
 
-type Tip = { text: string; keys: string | null; x: number; y: number };
+type Tip = { text: string; keys: string | null; x: number; y: number; right: boolean };
 
 /** The thing under the pointer that has a name but does not show it. */
 function named(from: EventTarget | null): HTMLElement | null {
@@ -23,8 +23,11 @@ function named(from: EventTarget | null): HTMLElement | null {
 function place(el: HTMLElement): Tip {
   const r = el.getBoundingClientRect();
   const text = (el.dataset.tip ?? el.getAttribute("aria-label") ?? "").trim();
+  const keys = el.dataset.keys ?? null;
+  // Inside a side column (the rail), the name sits beside the icon, not under it.
+  if (el.closest("[data-tip-side='right']")) return { text, keys, x: r.right + GAP, y: r.top + r.height / 2 - 13, right: true };
   const below = r.bottom + GAP + 30 < innerHeight;
-  return { text, keys: el.dataset.keys ?? null, x: r.left + r.width / 2, y: below ? r.bottom + GAP : r.top - GAP - 26 };
+  return { right: false, text, keys: el.dataset.keys ?? null, x: r.left + r.width / 2, y: below ? r.bottom + GAP : r.top - GAP - 26 };
 }
 
 export function Tips() {
@@ -79,6 +82,7 @@ export function Tips() {
   // Centre it on the icon, then keep it inside the window.
   useEffect(() => {
     if (!tip || !box.current) return;
+    if (tip.right) { setLeft(tip.x); return; }
     const w = box.current.offsetWidth;
     setLeft(Math.max(8, Math.min(innerWidth - w - 8, tip.x - w / 2)));
   }, [tip]);

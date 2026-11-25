@@ -2,6 +2,7 @@
 // computer, which opens its screen full window. Talk below the sheet. In tabs: its routines, work in progress, runs,
 // activity, library, approvals, a terminal and its reach. With no computer yet, a tab gives it one.
 import { Icon, useEgg } from "@egg/blocks";
+import type { Species } from "@egg/shell";
 import type { ActivityEntry, Approval, CloudState, LibraryFile, Run } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
@@ -24,6 +25,7 @@ export function Hatchling({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>("routines");
   const [screen, setScreen] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [peek, setPeek] = useState<Species | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [state, setState] = useState<CloudState | null>(null);
@@ -59,11 +61,11 @@ export function Hatchling({ id }: { id: string }) {
     <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id)}><Icon name="message-circle" size={16} />Talk to {h.name ?? "Hatchling"}</button>}>
       <div className="hatchling">
         <header className="hatchling-head">
-          <PetFace id={id} open={choosing} onClick={() => setChoosing((v) => !v)} />
+          <PetFace id={id} open={choosing} peek={peek} onClick={() => setChoosing((v) => !v)} />
           <div className="hatchling-title"><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div></div>
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>
-        {choosing && <PetPicker id={id} picked={() => setChoosing(false)} />}
+        {choosing && <PetPicker id={id} peek={setPeek} picked={() => setChoosing(false)} />}
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}
         <div className="hatchling-body">
           {tab === "routines" && profile && <Routines id={id} p={profile} cloud={cloud} running={profile.work.running?.request ?? null} changed={changed} />}

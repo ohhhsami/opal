@@ -26,7 +26,7 @@ export function Rail({ slim }: { slim: boolean }) {
   const busy = (id: string) => ["queued", "running", "checking", "waiting"].includes(running[id] ?? "");
   const talking = (id: string) => nav.chat && (nav.to ?? "h_first") === id;
   return (
-    <nav className="rail egg-surface" aria-label="Pages" data-slim={slim || undefined}>
+    <nav className="rail egg-surface" aria-label="Pages" data-slim={slim || undefined} data-tip-side="right">
       <button type="button" className="rail-item" aria-current={atHome ? "page" : undefined} data-tip={slim ? "Home" : undefined} onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="home" size={16} /><span>Home</span></button>
       {pages.filter((p) => !pageModule(definition, p)).map((p) => item(p))}
       {definition.egg.modules.map((m) => {

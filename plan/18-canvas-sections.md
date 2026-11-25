@@ -9,7 +9,10 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 - Inside a section cards run left to right and wrap, so a wide canvas fills across before it grows down. Sections stack top to bottom in the order their topics first appeared.
 - Two topics are the same when they read the same, whatever the capitals and spaces. After placing a card the tool tells the model which topics are on the canvas, so it reuses the exact words.
 - A card that names no topic joins the card it was put `next_to`, or else the card before it. Cards with no topic at all form one section without a heading.
-- A card the owner drags leaves its section and stays where it was put, kept on the card (`at`), so it is there after a reload. A note the owner puts down has its place from the start. The others close up behind it.
+- A card the owner drags leaves its section and stays where it was put, kept on the card (`at`), so it is there after a reload. A note the owner puts down has its place from the start. The others close up behind it, but never under it: a section that would land on a placed card moves down past it.
+- A press is a drag only once the hand has moved a few pixels, so a click on a card, or into its words, never moves or places it.
+- A hatchling's card the owner moved has a button that sends it back to its section.
+- Changing a card keeps its place in order; only a new card goes last.
 - Topics come before templates: an arrangement from [07](07-stage-voice-canvas.md) lays the canvas out only when no card on it has a topic.
 - This replaces placing a new card at the pointer. `next_to` now means "same section", and `move_card` still puts one card beside another.
 

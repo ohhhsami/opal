@@ -61,3 +61,14 @@ describe("what a piece of speech is about", () => {
     expect(mentioned("asleep by eleven", cards)).toBeNull();
   });
 });
+
+describe("cards the owner placed by hand", () => {
+  it("are never covered: a section that would land on one moves down past it", () => {
+    const placed = { x: 0, y: 0, w: 300, h: 200 };
+    const { positions, sections } = layoutSections([{ id: "a", w: 200, h: 100, topic: "Nutrition" }], 900, [placed]);
+    expect(sections[0]!.y).toBe(200 + SECTION_GAP);
+    expect(positions.a!.y).toBe(200 + SECTION_GAP + HEADING + PAD);
+    // Something placed off to the side is not in the way.
+    expect(layoutSections([{ id: "a", w: 200, h: 100, topic: "Nutrition" }], 900, [{ x: 2000, y: 0, w: 100, h: 100 }]).sections[0]!.y).toBe(0);
+  });
+});

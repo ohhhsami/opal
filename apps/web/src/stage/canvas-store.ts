@@ -83,7 +83,8 @@ function relayout(): void {
 export function describe(items: { id: string; topic: string | null; order: number; at?: { x: number; y: number } }[]): void {
   const next = Object.fromEntries(items.map((i) => [i.id, { topic: i.topic, order: i.order, at: i.at }]));
   const same = Object.keys(next).length === Object.keys(meta).length && items.every((i) => meta[i.id]?.topic === i.topic && meta[i.id]?.order === i.order && meta[i.id]?.at?.x === i.at?.x && meta[i.id]?.at?.y === i.at?.y);
-  for (const i of items) if (i.at) pinned.add(i.id);
+  // A card given a place stays there; one whose place was taken away goes back into its section.
+  for (const i of items) if (i.at) pinned.add(i.id); else if (meta[i.id]?.at) pinned.delete(i.id);
   meta = next;
   if (!same) relayout();
 }

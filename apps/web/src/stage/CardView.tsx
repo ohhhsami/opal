@@ -4,7 +4,7 @@ import { EmbedFrame, GroupsChart, Icon, renderMermaid, useEgg, ViewBody } from "
 import type { Card, CardItem } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
-import { type PendingCard, toast } from "../state.ts";
+import { getState, type PendingCard, setState, toast } from "../state.ts";
 import { Editable, saveCard } from "./Editable.tsx";
 import { answer } from "./voice.ts";
 import { takeTypeInto } from "./whiteboard.ts";
@@ -123,6 +123,13 @@ export function PendingCardView({ pending, onMeasure }: { pending: PendingCard; 
   );
 }
 
+/** A hatchling's card the owner moved goes back to its place among the cards on its topic. */
+function unplace(card: Card): void {
+  const { at: _was, ...rest } = getState().cards.find((c) => c.id === card.id) ?? card;
+  setState((s) => ({ cards: s.cards.map((c) => (c.id === card.id ? rest : c)) }));
+  void post("/api/cards", { card: rest }).catch((e: Error) => toast(e.message));
+}
+
 export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: number, h: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -139,6 +146,7 @@ export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: numbe
         <Editable className="card-title" label="Title" value={card.content.title ?? ""} onSave={(title) => saveCard(card, { title: title.slice(0, 60) })} />
         {card.kind !== "choice" && <span className="card-tools">
           <span className="card-grip" aria-hidden><Icon name="grip-vertical" size={13} /></span>
+          {card.at && (card.by || card.topic) && <button type="button" className="egg-icon-button" aria-label="Back to its section" onClick={() => unplace(card)}><Icon name="corner-down-left" size={13} /></button>}
           {keepable && <button type="button" className="egg-icon-button" aria-label="Keep" onClick={keep}><Icon name="pin" size={13} /></button>}
           <button type="button" className="egg-icon-button" aria-label="Remove" onClick={() => void del(`/api/cards/${card.id}`)}><Icon name="x" size={13} /></button>
         </span>}
