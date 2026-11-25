@@ -46,14 +46,18 @@
 .egg-linkcard { border-radius: 16px; }
 .egg-tab { font-weight: 500; }
 
-/* A page that has a view lets it take the room that is left, so a panel is never half empty. */
+/* A page that has a view lets it take the room that is left, so a panel is never half empty. A view scrolls
+   inside itself, so on a short window it gives up height, down to five rows, before the page folds. */
 .egg-page-measure:not([data-hidden]) { flex: 1; min-height: 0; }
-.egg-page-measure > div:has(> .egg-block .egg-view), .egg-page-measure > div:has(> .egg-block .egg-columns .egg-view) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.egg-page-measure > div:has(.egg-view) > .egg-block, .egg-page-measure > div:has(.egg-view) > .egg-block > .egg-block-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.egg-page-measure > div:has(.egg-view) .egg-columns { flex: 1; min-height: 0; align-items: stretch; }
-.egg-page-measure > div:has(.egg-view) .egg-columns > .egg-block, .egg-page-measure > div:has(.egg-view) .egg-columns > .egg-block > .egg-block-body { min-height: 0; display: flex; flex-direction: column; height: 100%; }
-.egg-page-measure > div:has(.egg-view) .egg-view { flex: 1; height: auto; min-height: calc(var(--egg-row) * var(--rows, 10)); }
-.egg-page-measure > div:has(.egg-view) .egg-chart-block { flex: 1; height: auto; min-height: calc(var(--egg-row) * var(--rows, 8)); }
+:is(.egg-page-measure, .egg-page-fold) > div:has(> .egg-block .egg-view), :is(.egg-page-measure, .egg-page-fold) > div:has(> .egg-block .egg-columns .egg-view) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) > .egg-block, :is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) > .egg-block > .egg-block-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-columns { flex: 1; min-height: 0; align-items: stretch; }
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-columns > .egg-block, :is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-columns > .egg-block > .egg-block-body { min-height: 0; display: flex; flex-direction: column; height: 100%; }
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-view { flex: 1; height: auto; min-height: calc(var(--egg-row) * min(var(--rows, 10), 5)); }
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-chart-block { flex: 1; height: auto; min-height: calc(var(--egg-row) * min(var(--rows, 8), 5)); }
+/* Folded, a view has a fold to itself or shares one: it takes what is there and scrolls inside. */
+.egg-page-fold > div:has(.egg-view) :is(.egg-view, .egg-chart-block) { min-height: 0; }
+.egg-page[data-measuring] :is(.egg-view-body, .egg-chart-fit) { overflow: clip; }
 
 /* Scrolling inside a view is quiet: no bar until you reach for it. */
 .egg-board, .egg-board-cards { scrollbar-width: none; }

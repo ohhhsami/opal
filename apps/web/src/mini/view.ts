@@ -63,6 +63,6 @@ export function miniView(target: Target, base: Definition, over: Definition, col
   if (best) return { page: best, fresh: !base.pages[best.id], real: !!base.pages[best.id], missing: missingOf(best) };
   const made = Object.values(over.views).find((v) => v.collection === id) ? undefined : View.parse({ id: "v_mini", collection: id });
   const view = made?.id ?? (target.view && over.views[target.view] ? target.view : Object.values(over.views).find((v) => v.collection === id)!.id);
-  const page: Page = { id: "p_mini", title: collection.name, icon: collection.icon, order: "m", kind: "page", data: {}, components: [{ id: "root", component: "Page", children: ["v"] }, { id: "v", component: "CollectionView", view, size: "large", switcher: false }] };
+  const page: Page = { id: "p_mini", title: collection.name, icon: collection.icon, order: "m", kind: "page", data: {}, components: [{ id: "root", component: "Page", children: ["v"] }, { id: "v", component: "CollectionView", view, size: "large" }] };
   return { page, fresh, real: false, missing: [], view: made };
 }

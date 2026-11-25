@@ -27,14 +27,6 @@ export function move(list: Component[], id: string, by: -1 | 1): Component[] {
   return withChildren(list, parent.id, (ch) => { const i = ch.indexOf(id), j = i + by; if (j < 0 || j >= ch.length) return ch; const next = [...ch]; [next[i], next[j]] = [next[j]!, next[i]!]; return next; });
 }
 
-/** Moves a block to sit before another, possibly under a different parent. */
-export function moveBefore(list: Component[], id: string, beforeId: string): Component[] {
-  const from = parentOf(list, id), to = parentOf(list, beforeId);
-  if (!from || !to || id === beforeId) return list;
-  const removed = withChildren(list, from.id, (ch) => ch.filter((x) => x !== id));
-  return withChildren(removed, to.id, (ch) => { const next = ch.filter((x) => x !== id); next.splice(next.indexOf(beforeId), 0, id); return next; });
-}
-
 function descendants(list: Component[], id: string): string[] {
   const c = list.find((x) => x.id === id);
   return c ? [id, ...childIds(c).flatMap((ch) => descendants(list, ch))] : [];

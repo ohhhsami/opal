@@ -11,6 +11,8 @@
 .egg-columns { display: grid; gap: var(--egg-5); grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); align-items: start; }
 .egg-columns[data-ratio="wide-left"] { grid-template-columns: minmax(0, 2fr) repeat(calc(var(--n, 2) - 1), minmax(0, 1fr)); }
 .egg-columns[data-ratio="wide-right"] { grid-template-columns: repeat(calc(var(--n, 2) - 1), minmax(0, 1fr)) minmax(0, 2fr); }
+.egg-columns[data-ratio="fit"] { display: flex; flex-wrap: wrap; gap: var(--egg-3); align-items: center; }
+.egg-columns[data-ratio="fit"] > .egg-block { flex: none; max-width: 100%; }
 .egg-grid { display: grid; gap: var(--egg-3); grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
 .egg-tabs { display: flex; flex-direction: column; gap: var(--egg-3); min-width: 0; }
 .egg-tabs-strip { display: flex; gap: var(--egg-4); height: var(--egg-row); align-items: center; box-shadow: inset 0 -1px 0 var(--egg-line); }

@@ -110,6 +110,15 @@
         "export EGG_PORT=4398 EGG_HOME=$PWD/.staging/pins/eggs EGG_CONFIG_DIR=$PWD/.staging/pins/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5191 --strictPort"
       ],
       "port": 5191
+    },
+    {
+      "name": "drag-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4408 EGG_HOME=$PWD/.staging/drag/eggs EGG_CONFIG_DIR=$PWD/.staging/drag/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5192 --strictPort"
+      ],
+      "port": 5192
     }
   ]
 }

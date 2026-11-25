@@ -53,7 +53,7 @@ A page is a panel in the room, not an endless document. It fits its panel.
 - Too much content becomes **tabs** (parallel things) or **steps** (things done in order). Both are blocks in the library.
 - A collection view has a fixed height. A long list is handled inside the view, first by filtering, search and paging, and only then by scrolling within the view itself. The page around it never scrolls.
 - A record with many fields groups them into tabs.
-- At runtime the renderer measures real height. If a panel would still overflow on a small window, its lower sections fold into tabs automatically.
+- At runtime the renderer measures real height. On a small window a view first gives up height, down to five rows, and scrolls inside itself. If the panel would still overflow, its lower sections fold into tabs automatically. Nothing is ever cut off with no way to reach it.
 - The one exception is content that is genuinely a long read: an article, a report, a long note, a document a hatchling brought back. That may scroll, inside a reading block made for it. Nothing else scrolls. A page is never allowed to scroll just because a hatchling put too much on it.
 
 ## Vocabulary
@@ -145,7 +145,7 @@ The checker must fail closed. If it crashes, the spec is rejected.
 - Type: Geist for the interface and figures, Instrument Serif for titles, Geist Mono for code. Titles are large and serif, labels are small and quiet, and a figure is the biggest thing in its block.
 - Sheets (settings, hands, timeline) are built from the same few parts: a serif title with a close button, named groups, a segmented control for one choice out of a few, a typeface chosen by looking at it, and a row for each thing Egg is connected to, with its state and the one thing you can do about it. A form opens in place, only when asked for.
 - A chip that can be pressed fills with the accent when it is on. No control is grey, and none is outlined in ink.
-- Shape: soft cards with no outlines, a segmented switcher for a view's layouts, round bars filled with a gradient of the accent. A page with a view fills its panel.
+- Shape: soft cards with no outlines, a segmented switcher for the few layouts a view offers, round bars filled with a gradient of the accent. A page with a view fills its panel.
 - A theme only remaps tokens. The user can recolour and retype the whole egg from settings. Hatchlings cannot.
 - Light and dark from the start.
 

@@ -10,7 +10,7 @@ defineBlock({ name: "Page", family: "layout", oneLine: "The root of every page. 
 defineBlock({ name: "Section", family: "layout", oneLine: "A titled group of blocks", useWhen: "Grouping related blocks under a short title", props: { title: text({ role: "heading" }).optional(), children: children({ max: 8 }) }, editable: ["title"],
   rows: (p, c) => (p.title ? 1 : 0) + sum(p.children, c.rowsOf) });
 
-defineBlock({ name: "Columns", family: "layout", oneLine: "Blocks side by side", useWhen: "Two to four things worth seeing next to each other", props: { children: children({ max: 4 }), ratio: oneOf(["equal", "wide-left", "wide-right"]).optional() }, editable: [],
+defineBlock({ name: "Columns", family: "layout", oneLine: "Blocks side by side. They share the width, or with ratio fit each keeps its own", useWhen: "Two to four things worth seeing next to each other. Use ratio fit for small things such as link cards", props: { children: children({ max: 4 }), ratio: oneOf(["equal", "wide-left", "wide-right", "fit"]).optional() }, editable: [],
   rows: (p, c) => max(p.children, c.rowsOf) });
 
 defineBlock({ name: "Stack", family: "layout", oneLine: "Blocks one above another, without a title", useWhen: "Stacking inside a column", props: { children: children({ max: 8 }) }, editable: [], rows: (p, c) => sum(p.children, c.rowsOf) });

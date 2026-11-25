@@ -25,7 +25,7 @@ function settingsFor(layout: Layout, c: Collection): View["layouts"] | null {
   return {};
 }
 
-export function ViewBody({ view, collection, address, pinned, rows: size = "medium", switcher = true }: { view: View; collection: Collection; address: string; pinned?: Layout; rows?: keyof typeof VIEW_ROWS; switcher?: boolean }) {
+export function ViewBody({ view, collection, address, pinned, rows: size = "medium", offer = [] }: { view: View; collection: Collection; address: string; pinned?: Layout; rows?: keyof typeof VIEW_ROWS; /** The other layouts this view may be switched to. None by default: a view shows one way. */ offer?: readonly Layout[] }) {
   const rt = useEgg();
   const all = rt.useRecords(collection.id);
   const state = useViewState(view.id);
@@ -65,13 +65,16 @@ export function ViewBody({ view, collection, address, pinned, rows: size = "medi
     await rt.structure.apply({ action: "add", collection: collection.id, name: type === "date" ? "Date" : "Status", type });
     setMissing(null);
   };
+  // Any view can be drawn any way, but only the ways asked for are offered, and the one showing among them.
+  const offered = pinned ? [] : LAYOUTS.filter((l) => l === layout || offer.includes(l));
+  const switcher = offered.length > 1;
   const Layout = layoutOf(layout);
   const usable = layoutNeed(view, collection, layout) === null;
   return (
     <div className="egg-view" data-egg-collection={collection.id} data-size={size} style={{ ["--rows" as string]: VIEW_ROWS[size] }}>
-      {(switcher && !pinned) || searching ? (
+      {switcher || searching ? (
         <div className="egg-view-bar">
-          {switcher && !pinned && <div className="egg-switcher" role="tablist">{LAYOUTS.map((l) => <button type="button" key={l} role="tab" aria-selected={l === layout} aria-label={NAME[l]} className="egg-icon-button" aria-pressed={l === layout} onClick={() => change(l)}><Icon name={ICON[l]} size={14} filled={l === layout} /></button>)}</div>}
+          {switcher && <div className="egg-switcher" role="tablist">{offered.map((l) => <button type="button" key={l} role="tab" aria-selected={l === layout} aria-label={NAME[l]} className="egg-icon-button" aria-pressed={l === layout} onClick={() => change(l)}><Icon name={ICON[l]} size={14} filled={l === layout} /></button>)}</div>}
           {missing && <span className="egg-view-need"><span className="egg-ink-2">{NAME[missing.layout]} needs {missing.need === "date" ? "a date" : "options"}</span><button type="button" className="egg-button" onClick={() => void fix()}>Add</button></span>}
           <span className="egg-view-bar-end">
             {searching && <input className="egg-input egg-view-search" autoFocus value={state.search} onChange={(e) => setViewState(view.id, { search: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { setViewState(view.id, { search: "" }); setSearching(false); } }} />}
@@ -86,13 +89,13 @@ export function ViewBody({ view, collection, address, pinned, rows: size = "medi
   );
 }
 
-function CollectionView({ c, pinned }: BlockProps<{ view: string; size?: keyof typeof VIEW_ROWS; switcher?: boolean }> & { pinned?: Layout }) {
+function CollectionView({ c, pinned }: BlockProps<{ view: string; size?: keyof typeof VIEW_ROWS; offer?: Layout[] }> & { pinned?: Layout }) {
   const rt = useEgg();
   const s = useSurface();
   const view = rt.definition.views[c.view];
   const collection = view && rt.definition.collections[view.collection];
   if (!view || !collection) return null;
-  return <ViewBody view={view} collection={collection} address={s.address} pinned={pinned} rows={c.size} switcher={c.switcher !== false} />;
+  return <ViewBody view={view} collection={collection} address={s.address} pinned={pinned} rows={c.size} offer={c.offer} />;
 }
 
 function Chart({ c }: BlockProps<{ data: unknown; kind?: "bar" | "line" | "pie"; label?: string; format?: string; size?: "small" | "medium" | "large" }>) {

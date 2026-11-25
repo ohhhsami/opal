@@ -1,13 +1,15 @@
 import { defineBlock } from "../define.ts";
-import { bool, bound, oneOf, text, viewRef } from "../props.ts";
+import { LAYOUTS } from "@egg/schema";
+import { z } from "zod";
+import { bool, bound, oneOf, raw, text, viewRef } from "../props.ts";
 
 export const VIEW_ROWS = { small: 6, medium: 10, large: 14, fill: 16 } as const;
 const size = () => oneOf(["small", "medium", "large", "fill"]).optional();
 const rows = (p: Record<string, unknown>) => VIEW_ROWS[(p.size as keyof typeof VIEW_ROWS) ?? "medium"];
 
-defineBlock({ name: "CollectionView", family: "collection", oneLine: "A saved view of a collection, switchable between table, cards, board, calendar and more",
-  useWhen: "Showing records. The default way to show a collection", notFor: "A single number (use Stat)",
-  props: { view: viewRef(), size: size(), switcher: bool().optional() }, editable: [], rows });
+defineBlock({ name: "CollectionView", family: "collection", oneLine: "A saved view of a collection, drawn in the one layout the view names",
+  useWhen: "Showing records. The default way to show a collection. Leave offer out: the view shows one way. Set offer only when the user asked to switch, or the work truly needs a second way of seeing the same records", notFor: "A single number (use Stat)",
+  props: { view: viewRef(), size: size(), offer: raw(z.array(z.enum(LAYOUTS)).min(1).max(3), 'the few other layouts the user may switch to, e.g. ["board"]. Usually left out').optional(), switcher: bool().optional() }, editable: [], rows });
 
 const PINNED: [string, string, string][] = [
   ["Table", "table", "Rows and columns"], ["Cards", "cards", "A grid of cards"], ["Board", "board", "Columns grouped by a select or relation field"],

@@ -71,6 +71,7 @@ The user edits the same format the hatchling writes.
 - **Values.** A field component binds two-way to a path for one record's field. A2UI writes the change to the data model at once, and the app turns it into a data op.
 - **Text.** Click any text to edit it. The new text replaces that component's property.
 - **Structure.** Type `/` to insert a block, drag to reorder, or use a block's menu: turn into, duplicate, delete, ask a hatchling. Each is a patch to the component list by id.
+- **Where a dragged block lands.** The edge of the block under the pointer decides, and a line is drawn where the block will go before it is dropped. Top or bottom edge: above or below. Left or right edge: beside. Two small blocks (link cards, buttons, stats) put beside each other make a line, a `Columns` with `ratio: "fit"` where each keeps its own width; anything wider makes columns that share the width. A block's menu switches its row between the two. Above or below a block in a line means above or below the whole line; in columns it stacks inside that column. A row or stack left with one block is removed. A row is full at four. In a row a block's handle sits above it and the row's own is on the left. Dragging over a fold's dot shows that fold.
 - Which properties are editable is declared by each block's schema.
 
 A user edit and a hatchling edit produce the same change to the same file. The user's goes straight to the main tree. The hatchling's goes through the gate ([11-git-and-history.md](11-git-and-history.md)).
@@ -105,6 +106,8 @@ A view is a saved way of looking at a collection. It is Egg's own small format, 
 
 Switching presentation changes only `layout`. The data is untouched, and each layout's settings are remembered.
 
+**One way by default.** Any view can be drawn in any layout, but a `CollectionView` shows only the layout its view names, with no switcher. A switcher appears when the block names other layouts in `offer` (at most three), and shows those and the current one, never all eight. A hatchling sets `offer` only when the user asks to switch, or the module's work needs a second way to see the same records. The older `switcher` flag is accepted and does nothing.
+
 | Layout | Needs |
 |---|---|
 | table, list | Nothing |
@@ -114,7 +117,7 @@ Switching presentation changes only `layout`. The data is untouched, and each la
 | timeline | A date range, or two date fields |
 | chart | A number to measure or a count, and a field to group by |
 
-When a layout's need is not met, the switcher still shows it, with a one-click fix: "Calendar needs a date. Add a date field?" The fix is an ordinary definition change.
+When an offered layout's need is not met, the switcher still shows it, with a one-click fix: "Calendar needs a date. Add a date field?" The fix is an ordinary definition change.
 
 ## Fixing fields (E17)
 

@@ -13,40 +13,60 @@ function Page({ c }: BlockProps<{ children: string[] }>) {
   const ref = useRef<HTMLDivElement>(null);
   const [folds, setFolds] = useState<string[][] | null>(null);
   const [at, setAt] = useState(0);
-  const key = c.children.join(",");
+  // Moving a block inside a row or a column changes heights too, so the whole shape is the key, not the top level.
+  const key = [...s.components.values()].map((x) => `${x.id}:${Array.isArray(x.children) ? x.children.join(".") : ""}:${x.ratio ?? ""}`).join(",");
+  const [again, setAgain] = useState(0);
+  const folded = useRef(false);
+  folded.current = folds !== null;
+  // Heights are only real while everything is laid out, so a folded page unfolds first and is measured before it is painted.
+  const unfold = () => { setFolds(null); setAgain((n) => n + 1); };
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => {
-      const room = el.clientHeight;
-      const items = [...el.querySelectorAll<HTMLElement>(":scope > .egg-page-measure > *")];
-      if (!room || !items.length) return;
-      const gap = Number.parseFloat(getComputedStyle(el.firstElementChild!).rowGap) || 0;
-      const total = items.reduce((n, i) => n + i.offsetHeight, 0) + gap * (items.length - 1);
-      if (total <= room + 2) return setFolds(null);
-      const groups: string[][] = [[]];
-      let used = 0;
-      const budget = room - 34; // the strip of dots takes a row
-      items.forEach((item, i) => {
-        const h = item.offsetHeight + gap;
-        if (used + h > budget && groups.at(-1)!.length) { groups.push([]); used = 0; }
-        groups.at(-1)!.push(c.children[i]!);
-        used += h;
-      });
-      setFolds(groups.length > 1 ? groups : null);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
+    if (folded.current) return unfold();
+    const room = el.clientHeight;
+    const items = [...el.querySelectorAll<HTMLElement>(":scope > .egg-page-measure > *")];
+    if (!room || !items.length) return;
+    const gap = Number.parseFloat(getComputedStyle(el.firstElementChild!).rowGap) || 0;
+    // A view squeezed below its least height spills out of its own box: what it needs is the larger of the two.
+    // What is inside a view scrolls there and is sized a moment late, so it is left out while reading.
+    el.setAttribute("data-measuring", "");
+    const heights = items.map((i) => Math.max(i.offsetHeight, i.scrollHeight));
+    el.removeAttribute("data-measuring");
+    const total = heights.reduce((n, h) => n + h, 0) + gap * (items.length - 1);
+    if (total <= room + 2) return;
+    const groups: string[][] = [[]];
+    let used = 0;
+    const budget = room - 34; // the strip of dots takes a row
+    heights.forEach((height, i) => {
+      const h = height + gap;
+      if (used + h > budget && groups.at(-1)!.length) { groups.push([]); used = 0; }
+      groups.at(-1)!.push(c.children[i]!);
+      used += h;
+    });
+    if (groups.length > 1) setFolds(groups);
+  }, [key, again]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let w = el.clientWidth;
+    let h = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === w && el.clientHeight === h) return;
+      w = el.clientWidth;
+      h = el.clientHeight;
+      if (folded.current) unfold(); else setAgain((n) => n + 1);
+    });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [key]);
+  }, []);
   const current = folds ? folds[Math.min(at, folds.length - 1)]! : c.children;
   return (
     <div className="egg-page" ref={ref} data-folded={folds ? "" : undefined}>
       {/* Everything is laid out once, invisibly, so heights are real. Only the current fold is shown. */}
       <div className="egg-page-measure" aria-hidden={folds ? true : undefined} data-hidden={folds ? "" : undefined}>{c.children.map((id) => <div key={id}>{folds ? null : s.render(id)}{folds && <div style={{ height: 0 }} />}</div>)}</div>
       {folds && <div className="egg-page-fold">{current.map((id) => <div key={id}>{s.render(id)}</div>)}</div>}
-      {folds && <div className="egg-dots" role="tablist">{folds.map((_, i) => <button type="button" key={i} role="tab" aria-selected={i === at} aria-label={`${i + 1}`} onClick={() => setAt(i)} />)}</div>}
+      {folds && <div className="egg-dots" role="tablist">{folds.map((_, i) => <button type="button" key={i} role="tab" aria-selected={i === at} aria-label={`${i + 1}`} onClick={() => setAt(i)} onDragEnter={() => setAt(i)} />)}</div>}
     </div>
   );
 }

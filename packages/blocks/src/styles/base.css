@@ -76,5 +76,10 @@
 .egg-block-handle { position: absolute; left: -24px; top: 4px; opacity: 0; transition: opacity var(--egg-fast); z-index: 5; }
 .egg-block-edit:hover > .egg-block-handle, .egg-block-handle:focus-within, .egg-block-handle:has(.egg-pop-body) { opacity: 1; }
 .egg-block-body { min-width: 0; }
-.egg-block-body[data-drop] { box-shadow: 0 -2px 0 var(--egg-accent); }
+/* A row or a stack is held by the middle of its left side, so its handle never sits on its first block's. */
+.egg-block-edit:where(:has(> .egg-block-body > :is(.egg-columns, .egg-grid, .egg-stack))) > .egg-block-handle { top: calc(50% - 11px); }
+/* In a row a block's handle sits above it, so it never covers its neighbour and the row keeps the one on the left. */
+:is(.egg-columns, .egg-grid) > .egg-block > .egg-block-handle { left: calc(50% - 11px); top: -22px; }
+:is(.egg-columns, .egg-grid) > .egg-block > .egg-block-handle .egg-icon-button > svg { rotate: 90deg; }
+.egg-drop-line { position: fixed; z-index: 1000; pointer-events: none; border-radius: 2px; background: var(--egg-accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--egg-accent) 18%, transparent); }
 .egg-label { font-size: var(--egg-text-s); color: var(--egg-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

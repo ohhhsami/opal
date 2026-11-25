@@ -91,7 +91,7 @@ function Body({ card }: { card: Card }) {
     case "view": case "table": {
       const view = typeof c.view === "string" ? rt.definition.views[c.view] : c.view ?? (c.query ? { id: `v_card_${card.id.replace(/[^a-z0-9]/g, "")}`, collection: c.query.collection, layout: "table" as const, fields: c.fields ?? [], filter: c.query.filter ?? null, sort: c.query.sort, layouts: {} } : undefined);
       const collection = view && rt.definition.collections[view.collection];
-      if (view && collection) return <div className="card-view"><ViewBody view={view} collection={collection} address={address} rows="small" switcher={false} pinned={view.layout} /></div>;
+      if (view && collection) return <div className="card-view"><ViewBody view={view} collection={collection} address={address} rows="small" pinned={view.layout} /></div>;
       return c.rows ? <Rows columns={c.columns} rows={c.rows} /> : null;
     }
   }

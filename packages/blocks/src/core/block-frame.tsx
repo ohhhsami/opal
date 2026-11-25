@@ -6,7 +6,9 @@ import { Addr } from "./addr.tsx";
 import { Icon } from "./icon.tsx";
 import { Menu, Popover } from "./popover.tsx";
 import { useEgg, useSurface } from "./runtime.ts";
-import { duplicate, insertables, insertAfter, move, moveBefore, parentOf, remove } from "./structure-edit.ts";
+import { dropOnBlock, overBlock, startDrag } from "./block-drag.ts";
+import { duplicate, insertables, insertAfter, move, parentOf, remove } from "./structure-edit.ts";
+import { columnsOf, runsAcross } from "./structure-place.ts";
 
 const labelOf = (c: Component) => String(c.label ?? c.title ?? (typeof c.text === "string" && c.text.length < 40 ? c.text : "") ?? "") || c.component;
 
@@ -44,17 +46,20 @@ export function BlockFrame({ c, children }: { c: Component; children: ReactNode 
     if (id === "delete") s.restructure(remove(list(), c.id), "Delete a block");
     if (id === "ask") rt.ask(`About the ${c.component} "${labelOf(c)}" on this page: `, `The user is pointing at ${addr}.`);
     if (id === "insert") setInserting(true);
+    if (id === "widths" && row) s.patch(row.id, { ratio: row.ratio === "fit" ? "equal" : "fit" }, "Change a row's widths");
   };
+  const across = runsAcross(list(), c.id);
+  const row = columnsOf(list(), c.id);
   return (
     <Addr addr={addr} kind={c.component} label={labelOf(c)} why={whyOf(c)} className="egg-block egg-block-edit">
-      <div className="egg-block-handle" draggable
-        onDragStart={(e) => { e.dataTransfer.setData("text/egg-block", c.id); e.dataTransfer.effectAllowed = "move"; }}>
+      <div className="egg-block-handle" draggable onDragStart={(e) => { e.stopPropagation(); startDrag(e, c.id); }}>
         <Popover onClose={() => setInserting(false)} trigger={(open) => <button type="button" className="egg-icon-button" aria-label={c.component} onClick={open}><Icon name="grip-vertical" size={14} /></button>}>
           {(close) => inserting ? <InsertMenu afterId={c.id} close={close} /> : (
             <Menu onPick={(id) => { act(id); if (id !== "insert") close(); }} items={[
               { id: "insert", label: "Insert below", icon: <Icon name="plus" size={14} /> },
-              { id: "up", label: "Move up", icon: <Icon name="arrow-up" size={14} /> },
-              { id: "down", label: "Move down", icon: <Icon name="arrow-down" size={14} /> },
+              { id: "up", label: across ? "Move left" : "Move up", icon: <Icon name={across ? "chevron-left" : "arrow-up"} size={14} /> },
+              { id: "down", label: across ? "Move right" : "Move down", icon: <Icon name={across ? "chevron-right" : "arrow-down"} size={14} /> },
+              ...(row ? [{ id: "widths", label: row.ratio === "fit" ? "Equal widths" : "Own widths", icon: <Icon name="columns-3" size={14} /> }] : []),
               { id: "copy", label: "Duplicate", icon: <Icon name="copy" size={14} /> },
               { id: "ask", label: "Ask", icon: <Icon name="sparkles" size={14} /> },
               null,
@@ -63,9 +68,8 @@ export function BlockFrame({ c, children }: { c: Component; children: ReactNode 
           )}
         </Popover>
       </div>
-      <div className="egg-block-body" onDragOver={(e) => { if (e.dataTransfer.types.includes("text/egg-block")) { e.preventDefault(); e.currentTarget.dataset.drop = "1"; } }}
-        onDragLeave={(e) => { delete e.currentTarget.dataset.drop; }}
-        onDrop={(e) => { delete e.currentTarget.dataset.drop; const id = e.dataTransfer.getData("text/egg-block"); if (id) { e.preventDefault(); s.restructure(moveBefore(list(), id, c.id), "Move a block"); } }}>
+      <div className="egg-block-body" onDragOver={(e) => overBlock(e, list(), c.id)}
+        onDrop={(e) => { const next = dropOnBlock(e, list(), c.id); if (next) s.restructure(next, "Move a block"); }}>
         {children}
       </div>
     </Addr>

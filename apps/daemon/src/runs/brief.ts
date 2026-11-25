@@ -19,7 +19,7 @@ A formula field has "formula", e.g. "{Hours} * {Rate}". Ids never change and are
 views/v_<slug>.json — one collection, many presentations
 {"id":"v_orders_main","collection":"c_orders","layout":"table","fields":["f_name","f_status","f_due","f_total"],"filter":null,
  "sort":[{"field":"f_due","dir":"asc"}],"layouts":{"board":{"groupBy":"f_status"},"calendar":{"date":"f_due"}}}
-Layouts: table list cards gallery board calendar timeline chart. Fill "layouts" for every layout the data supports.
+Layouts: table list cards gallery board calendar timeline chart. Pick the one layout that suits the records and fill its "layouts" setting. A CollectionView shows that one way and no switcher. Give it "offer" (at most three other layouts) only when the user asks to switch, or the work needs a second way to see the same records, such as a board beside a table of tasks.
 
 pages/p_<slug>.json — A2UI 1.0: a flat list of components, children by id, one component with id "root" (a Page)
 {"id":"p_orders","title":"Orders","icon":"box","parent":"p_sales","order":"b","kind":"page","module":"sales","why":"open orders and what is due",
