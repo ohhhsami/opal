@@ -67,6 +67,7 @@ The server for ACP agents is built on `@modelcontextprotocol/sdk` 1.x, which sto
 | `egg.no_block_fits` | Records a missing block: what was wanted, what was used instead |
 | `egg.card` | Places a card on the stage canvas |
 | `egg.ask_user` | Asks one question with two to five options |
+| `egg.pin` | Pins a page to the top of the rail, or unpins one. Three between all hatchlings ([03-pages-and-views.md](03-pages-and-views.md)) |
 | `egg.stork` | Requests a new hatchling |
 | `egg.message` | Talks to other hatchlings and waits for their replies ([17-conversation.md](17-conversation.md)) |
 
@@ -97,7 +98,7 @@ These are in the base brief.
 2. Call `egg.defer` for everything left for later. The growth review depends on it ([10-maturity-and-growth.md](10-maturity-and-growth.md)).
 3. Use only blocks from the catalogue. If nothing fits, call `egg.no_block_fits` and use the nearest block.
 4. Call `egg.check` before finishing.
-5. Speak in one short sentence. Put anything longer on a card ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)).
+5. Answer in the conversation, in one to three short sentences. A card is never the answer ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)).
 6. Ask at most one question at a time, with options.
 
 ## Small jobs

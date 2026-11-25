@@ -1,4 +1,4 @@
-// A typed thinker reply into bubbles for the short part and cards for the rest.
+// A typed thinker reply into bubbles. Only what it wraps in a <canvas> tag becomes cards.
 import { MAX_WORDS, firstSentence, toBubbles } from "./bubbles.ts";
 import type { CardDraft } from "./to-card.ts";
 
@@ -6,6 +6,7 @@ export type ReplyPart = { type: "bubble"; text: string } | { type: "card"; card:
 export type TypedReply = { parts: ReplyPart[]; bubbles: string[]; cards: CardDraft[] };
 
 const NOTE_MAX = 1200;
+const SAID_MAX = 1200;
 const FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*(.*)$/;
 const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
@@ -70,7 +71,7 @@ function block(lang: string, info: string, body: string, title?: string): CardDr
   return code(lang, body, title);
 }
 
-/** Long prose into note cards, broken at paragraph ends. */
+/** Prose the hatchling asked to have on the canvas: note cards, broken at paragraph ends. */
 function notes(text: string, title?: string): CardDraft[] {
   const out: string[] = [];
   for (const para of text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)) {
@@ -81,28 +82,32 @@ function notes(text: string, title?: string): CardDraft[] {
   return out.map((t, i) => ({ kind: "note", content: { ...(title && i === 0 ? { title } : {}), text: t } }));
 }
 
-/** Prose: up to `maxBubbles` short bubbles, or one lead sentence and the rest on a note. */
-function prose(text: string, title: string | undefined, maxBubbles: number): ReplyPart[] {
-  const listed = text.split("\n").some((line) => LIST.test(line));
-  const all = toBubbles(plainText(text));
-  if (!listed && all.length <= maxBubbles) return all.map((t) => ({ type: "bubble", text: t }));
-  const [first = "", ...later] = text.split(/\n\s*\n/);
-  const [head, tail] = listed ? ["", first] : firstSentence(first);
-  const rest = [tail, ...later].filter((p) => p.trim()).join("\n\n");
-  const lead = toBubbles(plainText(head));
-  const short = lead.length === 1 && lead[0]!.split(/\s+/).length <= MAX_WORDS;
-  const body = short ? rest : text;
-  return [
-    ...(short ? [{ type: "bubble" as const, text: lead[0]! }] : []),
-    ...notes(body, title).map((card) => ({ type: "card" as const, card })),
-  ];
+/** One paragraph as the words of a bubble. A list or a table keeps its lines. */
+function said(para: string): string[] {
+  const lines = para.split("\n").filter((line) => !FENCE.test(line) && !TABLE_RULE.test(line));
+  const text = lines.some((line) => LIST.test(line) || line.includes("|")) ? lines.map(plainText).filter(Boolean).join("\n") : plainText(lines.join("\n"));
+  const out: string[] = [];
+  for (let rest = text; rest; rest = rest.slice(SAID_MAX)) out.push(rest.slice(0, SAID_MAX));
+  return out;
 }
 
-/** Parse a typed reply. Rich forms: a Markdown table, a `chart` block holding a table, `mermaid`, `html`. Other blocks stay as code. */
-export function parseTypedReply(text: string, options: { maxBubbles?: number } = {}): TypedReply {
-  const maxBubbles = options.maxBubbles ?? 2;
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const parts: ReplyPart[] = [];
+/** What is said stays in the conversation: up to `maxBubbles` short bubbles, or a lead sentence and then a bubble per paragraph. */
+function prose(text: string, maxBubbles: number): ReplyPart[] {
+  const plain = !text.split("\n").some((line) => LIST.test(line) || line.includes("|") || FENCE.test(line));
+  const all = plain ? toBubbles(plainText(text)) : [];
+  if (plain && all.length <= maxBubbles) return all.map((t) => ({ type: "bubble", text: t }));
+  const [first = "", ...later] = text.split(/\n\s*\n/);
+  const [head, tail] = plain ? firstSentence(first) : ["", first];
+  const lead = toBubbles(plainText(head));
+  const short = lead.length === 1 && lead[0]!.split(/\s+/).length <= MAX_WORDS;
+  const body = short ? [tail, ...later] : [first, ...later];
+  return [...(short ? [lead[0]!] : []), ...body.flatMap(said)].map((t) => ({ type: "bubble", text: t }));
+}
+
+/** What is inside a `<canvas>` tag, as cards. Rich forms: a Markdown table, a `chart` block holding a table, `mermaid`, `html`. Other blocks stay as code, and prose is a note. */
+function canvas(text: string): ReplyPart[] {
+  const lines = text.split("\n");
+  const cards: CardDraft[] = [];
   let buffer: string[] = [];
   let title: string | undefined;
   const takeTitle = (): string | undefined => {
@@ -113,10 +118,7 @@ export function parseTypedReply(text: string, options: { maxBubbles?: number } =
   const flush = () => {
     const body = buffer.join("\n").trim();
     buffer = [];
-    if (!body) return;
-    const made = prose(body, title, maxBubbles);
-    if (made.some((p) => p.type === "card")) title = undefined;
-    parts.push(...made);
+    if (body) cards.push(...notes(body, takeTitle()));
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -126,19 +128,40 @@ export function parseTypedReply(text: string, options: { maxBubbles?: number } =
       flush();
       const body: string[] = [];
       for (i++; i < lines.length && !lines[i]!.trim().startsWith(fence[1]!); i++) body.push(lines[i]!);
-      parts.push({ type: "card", card: block(fence[2]!.toLowerCase(), fence[3]!.toLowerCase(), body.join("\n").trim(), takeTitle()) });
+      cards.push(block(fence[2]!.toLowerCase(), fence[3]!.toLowerCase(), body.join("\n").trim(), takeTitle()));
     } else if (isTableAt(lines, i)) {
       flush();
       const rowsAt = i;
       while (i + 1 < lines.length && lines[i + 1]!.includes("|")) i++;
       const named = takeTitle();
-      parts.push({ type: "card", card: { kind: "table", content: { ...(named ? { title: named } : {}), ...table(lines.slice(rowsAt, i + 1)) } } });
+      cards.push({ kind: "table", content: { ...(named ? { title: named } : {}), ...table(lines.slice(rowsAt, i + 1)) } });
     } else if (HEADING.test(line)) {
       flush();
       title = clip(plainText(HEADING.exec(line)![1]!), 60);
     } else buffer.push(line);
   }
   flush();
+  return cards.map((card) => ({ type: "card", card }));
+}
+
+const CANVAS = /<canvas>([\s\S]*?)(?:<\/canvas>|$)/gi;
+
+/**
+ * Parse a typed reply. Its words are bubbles. A card is made only on purpose: what the hatchling wraps in
+ * `<canvas>…</canvas>` goes on the canvas, and nothing else does.
+ */
+export function parseTypedReply(text: string, options: { maxBubbles?: number } = {}): TypedReply {
+  const maxBubbles = options.maxBubbles ?? 2;
+  const whole = text.replace(/\r\n?/g, "\n");
+  const parts: ReplyPart[] = [];
+  const say = (words: string) => { if (words.trim()) parts.push(...prose(words.trim(), maxBubbles)); };
+  let at = 0;
+  for (const m of whole.matchAll(CANVAS)) {
+    say(whole.slice(at, m.index));
+    parts.push(...canvas(m[1]!));
+    at = m.index + m[0].length;
+  }
+  say(whole.slice(at));
   return {
     parts,
     bubbles: parts.flatMap((p) => (p.type === "bubble" ? [p.text] : [])),

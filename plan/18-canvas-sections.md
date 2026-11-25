@@ -40,8 +40,16 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 - It looks that card up every frame, so when the owner moves the canvas the cursor moves with it.
 - A card that has been moved out of sight is pointed at from the nearest edge of the canvas. The cursor never wanders over the rest of the app looking for it.
 
+## The small map and the list of sections
+
+- A small map sits at the lower right of the canvas, half see-through until the pointer is on it. It draws every section, card, thing and line, and the part in view as a frame. It is there whenever the canvas holds anything.
+- A press on the map puts that place in the middle of the view; dragging carries the view along. The zoom is kept.
+- Above it, one button opens the list of sections: each topic's section and each section the owner made, by name, with its colour. Choosing one glides the view to it, sized to fit, and following then leaves the view there as after any move of the owner's. Past eight names the list grows sideways; it never scrolls.
+- A pinch on the trackpad zooms the canvas about the pointer, anywhere on it but its tool column; two fingers pan.
+
 ## As built
 
-- Layout and the matcher are pure functions in `packages/voice/src/sections.ts`. The canvas state is `apps/web/src/stage/canvas-store.ts`. The owner's tools are `apps/web/src/stage/whiteboard.ts` and `Toolbar.tsx`; lines are `ink` rows in the stage table, beside the cards. The half-written input is read in `apps/daemon/src/runs/tool-hint.ts`.
+- Layout and the matcher are pure functions in `packages/voice/src/sections.ts`. The canvas state is `apps/web/src/stage/canvas-store.ts`. The owner's tools are `apps/web/src/stage/whiteboard.ts` and `Toolbar.tsx`; lines are `ink` rows in the stage table, beside the cards. The half-written input is read in `apps/daemon/src/runs/tool-hint.ts`. The small map is `Minimap.tsx`, its arithmetic `minimap.ts`.
 - Verified on 2026-11-25 in Chrome 158 with real runs of the first hatchling: a placeholder within about four seconds of asking, its title filling in a second later; four cards in two sections; the cursor on each placeholder in turn; the card named in the closing sentence lit; the cursor staying with a card through two drags of the canvas and waiting at the edge when it was dragged out of sight; framing clear of the captions.
+- The small map, the list and the pinch were verified on 2026-11-25 in the preview (Chrome 156, the css3d path) with three sections: a choice from the list framed its section, a drag on the map carried the view, and a pinch sent as wheel events zoomed. Not verified: a real trackpad pinch on drawn panels in Chrome 157; the map in dark mode.
 - Not verified: dark mode by eye; many sections at once; a canvas with dragged cards and new arrivals together; the voice drawer's cards, which have no placeholder.

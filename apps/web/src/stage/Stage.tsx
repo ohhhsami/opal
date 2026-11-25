@@ -38,7 +38,7 @@ function Presence() {
 function useDrafts() {
   const live = useStore((s) => s.live.h_first ?? "");
   const v = useVoice();
-  // A live reply is shown as it is typed, up to its first sentences; the rest goes on cards.
+  // A live reply is shown as it is typed, up to its first sentences; the whole of it lands in the thread as bubbles.
   const hatchling = v.draft.hatchling || live.replace(/```[\s\S]*$/, "").split(/(?<=[.!?])\s/).slice(0, 2).join(" ").slice(0, 160);
   return { user: v.draft.user, hatchling };
 }

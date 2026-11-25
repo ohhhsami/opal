@@ -158,6 +158,7 @@ Picking a hatchling other than the first in the room opens it. The first hatchli
 - **Cloud halves** keep each routine's clock in the cloud, whether or not the laptop is open.
 - **Local hatchlings** are run by the daemon's scheduler while the app is open. On launch, a routine that missed its time runs once to catch up. It never runs several missed runs in a row.
 - Only one run per hatchling at a time. A routine due while another runs waits for it.
+- **The look at the pins.** Once a day while the app is open, the first hatchling looks at whether a page has earned a place at the top of the rail, or lost it ([03-pages-and-views.md](03-pages-and-views.md)). It is told what is pinned and by whom, and how often each page was opened in the last 14 days, and checks dates itself. It is the first hatchling because it is always local and sees every module. The look is Egg's own, not a routine in its file; it says nothing in the conversation and keeps a memory apart from every thread. A day when no page was opened and no hatchling holds a pin has no look, so it costs nothing. Any hatchling can also pin with its `pin` tool in a turn; a pin the user asked for in chat is the user's own.
 
 ## What automated hatchlings produce
 

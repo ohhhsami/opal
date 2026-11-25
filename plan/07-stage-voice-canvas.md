@@ -22,7 +22,7 @@ The canvas is also the owner's whiteboard: drawing, notes, text, shapes, section
 - One short sentence per bubble, at most about 16 words. It is spoken and shown at the same time.
 - Your speech appears as bubbles too, from the live transcript. Sounds the transcriber marks in brackets ("[breath]") are dropped, and a bubble with nothing else in it is not kept. The transcript arrives in fragments with no end-of-turn event, so the page closes a bubble at a sentence end or a pause.
 - The latest bubbles show above the line. The rest are in the thread, which you can scroll.
-- Anything longer than a bubble goes on the canvas as a card. The hatchling never speaks or writes a paragraph, and never reads ids, URLs, code or diagram source aloud.
+- What a hatchling says to you stays in the conversation, however long: an answer, an apology or an explanation is never put on a card, so the thread always holds the reply. A card is made only on purpose: the hatchling places it with the card tool or marks it with a canvas tag. Nothing becomes a card because it was long. The hatchling never reads ids, URLs, code or diagram source aloud.
 - While slower work runs, its activity shows as a single quiet line that updates in place ("reading your orders"), not as a stream of bubbles.
 
 ## The voice engine: GPT-Live
@@ -189,4 +189,4 @@ Any card can be promoted. `promote_card` turns a view card into a page, or adds 
 
 ## Typed replies
 
-When a turn is typed and answered by the thinker in text, the same rule holds: bubbles for the short part, cards for the rest. In text, the thinker may use only these rich forms, in this order of preference: a Markdown table, a `chart` block whose body is a table, a `mermaid` block, an `html` block (which becomes an embed). Unknown blocks fall back to plain code on a note card. Prose that fits in two bubbles is spoken as bubbles. Longer prose gives one lead bubble and the rest on a note card.
+When a turn is typed and answered by the thinker in text, its words are bubbles. Only what it wraps in `<canvas>…</canvas>` goes on the canvas, and nothing outside the tag ever does. Inside the tag, the thinker may use only these rich forms, in this order of preference: a Markdown table, a `chart` block whose body is a table, a `mermaid` block, an `html` block (which becomes an embed). Unknown blocks fall back to plain code on a note card, and prose inside the tag is a note, titled by a heading above it. Outside the tag, prose is never a card. If it fits in two short bubbles it is those; longer prose is a lead sentence and then one bubble per paragraph, and a list or a table is one bubble that keeps its lines.

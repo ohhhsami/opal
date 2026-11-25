@@ -1,4 +1,4 @@
-// Typed replies: one short sentence per bubble, and anything longer on a card.
+// Typed replies: what a hatchling says stays in the conversation as bubbles. A card is made only on purpose, from what it wraps in a <canvas> tag.
 import type { Stage } from "./stage.ts";
 
 type Part = { kind: "bubble"; text: string } | { kind: "card"; card: { kind: string; content: Record<string, unknown> } };
@@ -10,15 +10,16 @@ export function setReplyParser(p: Parser): void { parser = p; }
 
 const WORDS = 16;
 
+/** Without the parser: short sentences are a bubble each, and anything longer is one more bubble. */
 function fallback(text: string): Part[] {
-  const sentences = text.replace(/```[\s\S]*?```/g, " ").split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
+  const sentences = text.replace(/```[\s\S]*?```/g, " ").replace(/<\/?canvas>/gi, " ").split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
   const parts: Part[] = [];
   const long: string[] = [];
   for (const s of sentences) {
     if (parts.length < 2 && s.split(/\s+/).length <= WORDS && !long.length) parts.push({ kind: "bubble", text: s });
     else long.push(s);
   }
-  if (long.length) parts.push({ kind: "card", card: { kind: "note", content: { text: long.join(" ").slice(0, 1200) } } });
+  if (long.length) parts.push({ kind: "bubble", text: long.join(" ").slice(0, 1200) });
   return parts;
 }
 

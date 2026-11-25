@@ -61,6 +61,18 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .rail[data-slim] .rail-pair { flex-direction: column; }
 .rail[data-slim] .rail-pair > .rail-item { width: 100%; flex: none; }
 .rail[data-slim] .rail-glyph { display: none; }
+.rail-row { position: relative; display: flex; }
+.rail-row > .rail-item { flex: 1; min-width: 0; }
+.rail-pin { all: unset; box-sizing: border-box; position: absolute; right: 3px; top: 3px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: var(--egg-ink-3); cursor: pointer; opacity: 0; transition: opacity 140ms, color 140ms, background 140ms; }
+.rail-row:hover > .rail-pin, .rail-pin:focus-visible, .rail-pins .rail-pin { opacity: 1; }
+.rail-row:hover > .rail-item, .rail-pins .rail-item { padding-right: 34px; }
+.rail-pin:hover { color: var(--egg-ink); background: var(--egg-hover); }
+.rail-pin:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.rail-pin[aria-pressed="true"], .rail-pin[data-by="hatchling"] { color: var(--egg-accent); }
+.rail-pins { display: flex; flex-direction: column; gap: 2px; }
+.rail[data-slim] .rail-pin { display: none; }
+.rail[data-slim] .rail-row > .rail-item { padding-right: 0; }
+.rail[data-slim] .rail-pins { padding-bottom: 6px; margin-bottom: 4px; box-shadow: inset 0 -1px 0 var(--egg-line); }
 /* Home: the room, with each module's few numbers along the top. */
 .home-overview { position: fixed; z-index: 19; top: 74px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: min(860px, calc(100vw - 560px)); }
 .home-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; min-width: 168px; padding: 14px 18px 14px 16px; border-radius: 20px; cursor: pointer; background: color-mix(in oklch, var(--egg-surface) 70%, transparent); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 0 0 0.5px var(--egg-line), 0 14px 32px -20px var(--egg-shadow); transition: transform 180ms var(--egg-ease), box-shadow 180ms, background 180ms; }
@@ -168,7 +180,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .presence[data-speaking] { color: var(--egg-accent); }
 
 .bubbles { display: flex; flex-direction: column; gap: var(--egg-2); overflow-y: auto; min-height: 0; scrollbar-width: none; mask-image: linear-gradient(transparent, black 28px); }
-.bubble { align-self: flex-start; max-width: 88%; padding: 9px 14px; border-radius: 18px; background: var(--egg-surface-2); line-height: 1.35; animation: bubble-in 220ms var(--egg-ease); }
+.bubble { align-self: flex-start; max-width: 88%; white-space: pre-line; padding: 9px 14px; border-radius: 18px; background: var(--egg-surface-2); line-height: 1.35; animation: bubble-in 220ms var(--egg-ease); }
 .bubble[data-who="user"] { align-self: flex-end; background: var(--egg-accent); color: var(--egg-on-accent); }
 .bubble[data-old] { opacity: 0.5; font-size: var(--egg-text-s); padding: 4px var(--egg-2); }
 .bubble[data-draft] { opacity: 0.6; }

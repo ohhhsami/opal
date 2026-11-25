@@ -46,6 +46,7 @@ Changing the structure means editing the definition. The stored records are not 
 | `search` | Full-text index over record text and page titles, plus a vector table for meaning search |
 | `files` | Attachment index. The files themselves live in `files/` |
 | `usage` | Light counters for the growth review |
+| `pins`, `visits` | What is pinned to the rail and by whom, and how often each page is opened per day ([03-pages-and-views.md](03-pages-and-views.md)) |
 | `growth` | Growth records and user feedback |
 | `proposals` | Changes waiting for approval, from local or cloud hatchlings |
 | `runs` | Hatchling runs: status, times, resulting commit |
