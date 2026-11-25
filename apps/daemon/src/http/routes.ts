@@ -49,7 +49,7 @@ export function routes(r: Router, app: App): void {
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
       stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(),
-      cloud: s().cloud.connected, voice: !!s().keys.openai, pins: s().pins.list(),
+      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, pins: s().pins.list(),
     };
   });
 
@@ -111,7 +111,7 @@ export function routes(r: Router, app: App): void {
   r.get("/api/catalogue", () => a2uiCatalogue());
 
   // Stage and hatchlings
-  r.post("/api/chat", async (c) => { const b = await c.body<{ text: string; hatchling?: string; context?: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().chat(b.text.trim(), b.hatchling, b.context); });
+  r.post("/api/chat", async (c) => { const b = await c.body<{ text: string; hatchling?: string; context?: string; heard?: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().chat(b.text.trim(), b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined); });
   r.post("/api/thinker", async (c) => {
     const b = await c.body<{ task: string; refs?: string[]; hatchling?: string }>();
     const hatchling = b.hatchling ?? "h_first";

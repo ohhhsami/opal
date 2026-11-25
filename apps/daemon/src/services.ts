@@ -107,11 +107,20 @@ export class Services {
     if (h.kind === "first" || h.kind === "analyst") this.scheduler.afterBuild();
   }
 
-  /** A typed or spoken turn for a hatchling's thinker. */
-  chat(text: string, hatchling = "h_first", context?: string): void {
+  /**
+   * A typed or spoken turn for a hatchling's thinker. `heard` is set when the user spoke over its reply: what of
+   * the reply they had been shown. The reply in flight ends there, and the new turn steers from that point.
+   */
+  chat(text: string, hatchling = "h_first", context?: string, heard?: string): void {
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
+    const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim().slice(-600) ?? "";
+    // The cut reply stays in the thread, up to where the user came in.
+    if (read && this.runs.running(hatchling).length) this.stage.bubble("hatchling", `${read} …`, { hatchling, talk });
     this.stage.bubble("user", text, { talk });
-    const extra = [context, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
+    const cut = heard === undefined ? "" : read
+      ? `The user spoke over your last reply and it was stopped. They had read this far: "${read}". Whatever came after that they did not see. Go on from what they say now, and do not repeat what they read.`
+      : "The user spoke over you before any of your reply was shown, and it was stopped. Go on from what they say now.";
+    const extra = [context, cut, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
     void this.runs.start({ hatchling, request: text, origin: "chat", talk, extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 

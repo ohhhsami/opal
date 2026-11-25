@@ -1,0 +1,148 @@
+// The local ears: a voice detector and a transcriber that run on this computer, in place of a hosted voice.
+// They hear the user, send what was said after a pause, and hold a reply the user talks over. Nothing is spoken.
+// The detector and the transcriber are passed in, so this file has no model in it and runs in a test.
+import type { VoiceStatus } from "./contract.ts";
+import { turnTaker, type TurnOut } from "./turn-taking.ts";
+
+export type EarsDetector = { start(): Promise<void>; pause(): Promise<void>; destroy(): Promise<void> };
+export type EarsHandlers = {
+  onSpeechStart(): void;
+  /** The whole stretch, 16 kHz mono. */
+  onSpeechEnd(audio: Float32Array): void;
+  onMisfire(): void;
+  /** Every frame heard, 16 kHz mono. The array may be reused: copy to keep. */
+  onFrame(frame: Float32Array): void;
+};
+
+export type EarsDeps = {
+  detector(handlers: EarsHandlers): Promise<EarsDetector>;
+  /** 16 kHz mono in, words out. */
+  transcribe(audio: Float32Array): Promise<string>;
+  now(): number;
+  every(ms: number, fn: () => void): () => void;
+};
+
+export type EarsEvent =
+  | { type: "status"; status: VoiceStatus }
+  | { type: "listening"; on: boolean }
+  | TurnOut
+  | { type: "error"; message: string };
+
+export type EarsOptions = {
+  replying: () => boolean;
+  shown: () => string;
+  onEvent: (event: EarsEvent) => void;
+  pauseMs?: number;
+  clearWords?: number;
+};
+
+export type EarsSession = { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number };
+
+const RATE = 16_000;
+/** How often the stretch being spoken is transcribed so far. */
+const INTERIM_MS = 900;
+/** Sound kept from before speech was noticed, so the first word is whole. */
+const LEAD_FRAMES = 12;
+/** A stretch is cut here, so one long monologue cannot grow without end. */
+const MAX_SAMPLES = RATE * 28;
+
+function join(frames: Float32Array[]): Float32Array {
+  const out = new Float32Array(frames.reduce((n, f) => n + f.length, 0));
+  let at = 0;
+  for (const f of frames) { out.set(f, at); at += f.length; }
+  return out;
+}
+
+export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise<EarsSession> {
+  const emit = options.onEvent;
+  const taker = turnTaker(options);
+  const out = (list: TurnOut[]) => { for (const o of list) emit(o); };
+  let lead: Float32Array[] = [];
+  let frames: Float32Array[] = [];
+  let samples = 0;
+  let speaking = false;
+  let stretch = 0;
+  let lastInterim = 0;
+  let busy = false;
+  let level = 0;
+  let muted = false;
+  let closed = false;
+
+  emit({ type: "status", status: "connecting" });
+
+  /** Transcribes the stretch so far, one at a time. A result for a stretch that has ended is dropped. */
+  function interim() {
+    if (busy || !speaking || samples < RATE * 0.5) return;
+    busy = true;
+    const of = stretch;
+    lastInterim = deps.now();
+    void deps.transcribe(join(frames)).then((text) => { if (of === stretch && speaking && !closed) out(taker.interim(text, deps.now())); }, () => undefined).finally(() => { busy = false; });
+  }
+
+  const detector = await deps.detector({
+    onSpeechStart() {
+      if (muted || closed) return;
+      speaking = true;
+      stretch++;
+      frames = [...lead];
+      samples = frames.reduce((n, f) => n + f.length, 0);
+      lastInterim = deps.now();
+      emit({ type: "listening", on: true });
+      out(taker.speechStart(deps.now()));
+    },
+    onSpeechEnd(audio) {
+      if (!speaking || closed) return;
+      speaking = false;
+      frames = [];
+      emit({ type: "listening", on: false });
+      out(taker.speechEnd(deps.now()));
+      const clip = audio.length > MAX_SAMPLES ? audio.subarray(audio.length - MAX_SAMPLES) : audio;
+      void deps.transcribe(clip).then((text) => text, () => "").then((text) => { if (!closed) out(taker.segment(text, deps.now())); });
+    },
+    onMisfire() {
+      if (!speaking) return;
+      speaking = false;
+      frames = [];
+      emit({ type: "listening", on: false });
+      out(taker.misfire(deps.now()));
+    },
+    onFrame(frame) {
+      let sum = 0;
+      for (const s of frame) sum += s * s;
+      level = muted ? 0 : Math.min(1, Math.sqrt(sum / frame.length) * 4);
+      const copy = frame.slice();
+      if (speaking) {
+        if (samples < MAX_SAMPLES) { frames.push(copy); samples += copy.length; }
+        if (deps.now() - lastInterim >= INTERIM_MS) interim();
+      } else {
+        lead.push(copy);
+        if (lead.length > LEAD_FRAMES) lead.shift();
+      }
+    },
+  });
+  await detector.start();
+  const stop = deps.every(150, () => out(taker.tick(deps.now())));
+  emit({ type: "status", status: "live" });
+
+  return {
+    setMuted(next) {
+      if (next === muted || closed) return;
+      muted = next;
+      if (next) {
+        speaking = false; frames = []; lead = []; stretch++;
+        emit({ type: "listening", on: false });
+        out(taker.reset());
+        void detector.pause();
+      } else void detector.start();
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      stop();
+      out(taker.reset());
+      await detector.destroy().catch(() => undefined);
+      emit({ type: "status", status: "closed" });
+    },
+    micLevel: () => level,
+  };
+}

@@ -50,6 +50,29 @@ Browsers: Cloudflare Browser Run includes 10 hours a month then $0.09 per hour. 
 
 No provider offers a durable inbox for a desktop that is often offline. Egg has to keep one. That is what [09-cloud-halves.md](09-cloud-halves.md) designs.
 
+## Chat channels
+
+Researched on 2026-11-26. How Egg uses this is in [23-channels.md](23-channels.md).
+
+**Telegram.**
+- Bot API 10.4 is current (2026-11-09). Webhooks, so nothing has to stay connected.
+- `sendMessageDraft` streams a reply as it is written. Open to all bots since 9.5 (2026-03-01). `sendRichMessageDraft` since June 2026.
+- Bot chats are not end-to-end encrypted.
+- Source: https://core.telegram.org/bots/api-changelog
+
+**WhatsApp.**
+- Since 2026-01-15 Meta bars providers from offering general-purpose AI assistants on the WhatsApp Business Platform. A business serving its own customers is not covered.
+- An exception for the EEA, Brazil and Italy is reported, with a charge per message, and an interim order from the European Commission in June 2026. Unsettled.
+- Running an unofficial client against a personal number breaks WhatsApp's terms. The number can be banned without warning.
+- Only third-party write-ups were read. Meta's own terms and price list were not. Whether a bot that serves only its owner counts as general-purpose is not known.
+- Sources: https://monochat.ai/blog/whatsapp-ai-chatbot-policy-2026 , https://socialmate.app/blog/whatsapp-general-purpose-chatbot-ban-self-hosted-alternative/ , https://whatsapp.checkleaked.cc/blog/avoid-whatsapp-ban
+
+**Chat SDK.**
+- One interface over many chat platforms. Adapters include Telegram and WhatsApp Business Cloud (`@chat-adapter/whatsapp`).
+- Cloudflare ships `agents/chat-sdk`, which keeps its state in Durable Object SQLite, and a Telegram example.
+- Versions were not checked. Check before installing.
+- Sources: https://developers.cloudflare.com/agents/runtime/communication/chat-sdk/ , https://github.com/cloudflare/agents/tree/main/examples/chat-sdk-messenger , https://chat-sdk.dev/adapters
+
 ## Sync engines
 
 Considered for the cloud to local hand-off and rejected in favour of a plain inbox.

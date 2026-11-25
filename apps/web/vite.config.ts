@@ -1,6 +1,7 @@
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -29,8 +30,40 @@ function handsAssets(): Plugin {
   };
 }
 
+// The voice detector's worklet, model and wasm ship with the app too, under a path that carries their version.
+const need = createRequire(import.meta.url);
+const VAD = dirname(need.resolve("@ricky0123/vad-web"));
+const ORT = dirname(createRequire(join(VAD, "x")).resolve("onnxruntime-web"));
+const EARS_BASE = `/ears/${(JSON.parse(readFileSync(join(VAD, "..", "package.json"), "utf8")) as { version: string }).version}/`;
+const EARS_FILES: Record<string, string> = {
+  "vad.worklet.bundle.min.js": VAD, "silero_vad_v6.onnx": VAD,
+  "ort-wasm-simd-threaded.mjs": ORT, "ort-wasm-simd-threaded.wasm": ORT,
+};
+
+function earsAssets(): Plugin {
+  return {
+    name: "egg-ears-assets",
+    configureServer(server) {
+      server.middlewares.use(EARS_BASE.slice(0, -1), (req, res, next) => {
+        const name = (req.url ?? "/").split("?")[0]!.slice(1);
+        const dir = EARS_FILES[name];
+        if (!dir) return next();
+        res.setHeader("content-type", name.endsWith(".wasm") ? "application/wasm" : /\.m?js$/.test(name) ? "text/javascript" : "application/octet-stream");
+        createReadStream(join(dir, name)).pipe(res);
+      });
+    },
+    async closeBundle() {
+      const { cpSync, mkdirSync } = await import("node:fs");
+      const out = join(dirname(fileURLToPath(import.meta.url)), "dist", EARS_BASE);
+      mkdirSync(out, { recursive: true });
+      for (const [name, dir] of Object.entries(EARS_FILES)) cpSync(join(dir, name), join(out, name));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), babel({ presets: [reactCompilerPreset()] }), handsAssets()],
+  define: { __EARS_BASE__: JSON.stringify(EARS_BASE) },
+  plugins: [react(), babel({ presets: [reactCompilerPreset()] }), handsAssets(), earsAssets()],
   server: { port: 5173, strictPort: true, host: "127.0.0.1", proxy: { "/api": { target: DAEMON, changeOrigin: false, ws: true } } },
   build: { target: "esnext", chunkSizeWarningLimit: 4000 },
   worker: { format: "es" },

@@ -62,6 +62,9 @@ export type State = {
   focus: Focus | null;
   nav: Nav;
   voice: boolean;
+  /** What hears the user: the hosted voice, or the ears on this computer. `hear` is the local words model. */
+  ears: "live" | "local";
+  hear: string;
   cloud: boolean;
   hands: boolean;
   /** What the camera is doing, for the hands sheet. */
@@ -70,7 +73,7 @@ export type State = {
 
 let state: State = {
   ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
-  moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
+  moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
 

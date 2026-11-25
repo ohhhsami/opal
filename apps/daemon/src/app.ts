@@ -48,6 +48,7 @@ export class App {
       cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),
       cloudSetup: this.cloudSetup.state,
       models: settings.models,
+      ears: settings.ears ?? "live",
     };
   }
 

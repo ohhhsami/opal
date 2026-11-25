@@ -6,7 +6,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { isClaudeToken, tokenIn } from "../claude-token.ts";
-import { go, toast, useStore } from "../state.ts";
+import { voiceChanged } from "../stage/voice.ts";
+import { go, setState, toast, useStore } from "../state.ts";
 import { Sheet } from "./overlays.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { TerminalView } from "./TerminalView.tsx";
@@ -93,6 +94,8 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     if (!can) return toast(agent === "claude" ? "Add a Claude subscription token or an Anthropic key first" : "Add an OpenAI key first");
     void send({ settings: { cloudAgent: agent } }, "Saved").catch(() => undefined);
   };
+  // What hears you: the hosted voice, which also speaks, or ears on this computer, which only listen.
+  const hears = (ears: "live" | "local") => void send({ settings: { ears } }).then(() => { setState({ ears, voice: ears === "local" || !!status.keys.openai }); voiceChanged(); }).catch(() => undefined);
   const keyRow = (id: "openai" | "anthropic", label: string) => (
     <Link icon="key-round" label={label} state={status.keys[id] ? "Key saved" : "No key"} ok={status.keys[id] ? true : null} action={open === id ? undefined : status.keys[id] ? "Replace" : "Add key"} onAction={() => { setKey(""); setOpen(id); }}>
       {open === id && (
@@ -125,6 +128,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
 
       <section className="group">
         <h3 className="group-name">Connected</h3>
+        <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={status.ears ?? "live"} onPick={hears} /></Field>
         <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? "Connected" : "Not found"} ok={status.agent.ok} />
         <Link icon="cloud" label="Cloud"
           state={cloud ? "Connected" : setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : "Not set up"}

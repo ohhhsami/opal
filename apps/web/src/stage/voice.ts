@@ -7,11 +7,15 @@ import { onFocus, whyOf } from "../focus.ts";
 import { ask } from "../runtime.tsx";
 import { getState, setState, toast } from "../state.ts";
 import { chime } from "./chime.ts";
+import { openEars } from "./ears.ts";
 import { runTool } from "./tools.ts";
 
-type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean };
-let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false };
+/** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held. */
+type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null };
+let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null };
 let session: VoiceSession | null = null;
+/** The ears on this computer, when they are what hears the user. They speak nothing: turns go to the thinker. */
+let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number } | null = null;
 let pusher: ContextPusher | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let stopFocus: (() => void) | null = null;
@@ -20,7 +24,7 @@ const set = (patch: Partial<Voice>) => { voice = { ...voice, ...patch }; for (co
 export const useVoice = (): Voice => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => voice);
 export const voiceLive = () => voice.status === "live" || voice.status === "standby";
 export const speechActive = () => voice.listening;
-export const levels = () => ({ mic: session?.micLevel() ?? 0, out: session?.outLevel() ?? 0 });
+export const levels = () => ({ mic: session?.micLevel() ?? ears?.micLevel() ?? 0, out: session?.outLevel() ?? 0 });
 
 // The voice is billed by the second. The service says how many seconds the session has used so far; the page
 // passes on the difference, told apart by whether the voice was conversing or standing by, a few times a minute.
@@ -84,16 +88,16 @@ function turnStarts(): void { pusher?.update(snapshot()); pusher?.flush(); }
 // Switching threads ends the session, so one thread's talk never leaks into another. A new one starts
 // in the new thread once it has loaded, with that thread's last bubbles.
 let reopen = false;
-addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(); } });
+addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(); } else if (ears) set({ held: null, draft: { user: "", hatchling: "" } }); });
 addEventListener("egg:thread-loaded", () => { if (reopen) { reopen = false; void startVoice(); } });
 
 /** Voice is on by default. Ending it with the cross keeps it off, on this device, until the mic is pressed. */
 const OFF = "egg.voice.off";
 let autoTried = false;
 export function autoVoice(): void {
-  if (autoTried || session || !getState().voice || localStorage.getItem(OFF)) return;
+  if (autoTried || session || ears || !getState().voice || localStorage.getItem(OFF)) return;
   autoTried = true;
-  const go = () => { removeEventListener("pointerdown", go, true); removeEventListener("keydown", go, true); if (!session && !localStorage.getItem(OFF)) void startVoice(); };
+  const go = () => { removeEventListener("pointerdown", go, true); removeEventListener("keydown", go, true); if (!session && !ears && !localStorage.getItem(OFF)) void startVoice(); };
   // With the microphone already allowed it starts at once; otherwise at the first touch, so the browser
   // asks for the microphone, and plays the voice, in answer to something the user did.
   void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => p.state, () => "prompt").then((state) => {
@@ -105,11 +109,37 @@ export function autoVoice(): void {
 /** The user ends the voice: it stays off until they turn it on again. */
 export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); }
 
+/** A reply is in flight while the first hatchling's run is writing. A run waiting on a question is not one. */
+const replying = () => ["running", "checking"].includes(getState().running.h_first ?? "");
+
+/** The local ears: what is said goes to the thinker after a pause, and talking over a reply holds it. */
+async function startEars(): Promise<void> {
+  try {
+    ears = await openEars({
+      replying, shown: () => getState().live.h_first ?? "",
+      onEvent: (e) => {
+        if (e.type === "status") { if (e.status === "live") chime(); if (e.status !== "closed") set({ status: e.status }); }
+        else if (e.type === "listening") set({ listening: e.on });
+        else if (e.type === "draft") set({ draft: { user: e.text, hatchling: "" } });
+        else if (e.type === "hold") set({ held: e.mark });
+        else if (e.type === "release") set({ held: null });
+        else if (e.type === "turn") { set({ held: null }); ask(e.text, undefined, undefined, e.heard); }
+        else if (e.type === "error") toast(e.message);
+      },
+    }, getState().hear);
+  } catch (e) {
+    ears = null;
+    set({ status: "off" });
+    toast((e as Error).name === "NotAllowedError" ? "Allow the microphone to talk" : (e as Error).message);
+  }
+}
+
 export async function startVoice(): Promise<void> {
-  if (session || voice.status === "connecting") return;
+  if (session || ears || voice.status === "connecting") return;
   if (!getState().voice) { toast("Add an OpenAI key in settings"); return; }
   localStorage.removeItem(OFF);
   set({ status: "connecting" });
+  if (getState().ears === "local") return startEars();
   const grouper = bubbler();
   const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };
   const drafts = () => set({ draft: { user: grouper.draft("user"), hatchling: grouper.draft("hatchling") } });
@@ -155,11 +185,21 @@ export function stopVoice(): void {
   pusher?.stop(); pusher = null;
   stopFocus?.(); stopFocus = null;
   if (ticker) clearInterval(ticker);
-  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false });
+  const e = ears;
+  ears = null;
+  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null });
   void s?.close().catch(() => undefined);
+  void e?.close().catch(() => undefined);
 }
 
-export function setMuted(muted: boolean): void { session?.setMuted(muted); set({ muted }); }
+/** The setting changed: what hears the user is swapped, if anything was listening. */
+export function voiceChanged(): void {
+  const on = !!session || !!ears;
+  stopVoice();
+  if (on && getState().voice) void startVoice();
+}
+
+export function setMuted(muted: boolean): void { session?.setMuted(muted); ears?.setMuted(muted); set({ muted }); }
 
 /** You can always type instead of speaking. Typed and spoken turns behave the same. */
 export function sendTurn(text: string): void {

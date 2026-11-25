@@ -28,3 +28,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | 9 | One computer per hatchling, or one shared | One each | Isolation, and sleeping machines cost nothing. | Phase 4 |
 | 10 | Sign-in for others | Not needed while the owner is the only user | Using a personal Claude subscription inside a distributed product needs Anthropic's approval, or each user's own API key. **Ask the owner before distributing Egg** | Before distribution |
 | 11 | Remote backup of the definition | Off. Optional private remote | The definition can reveal what the user tracks | Phase 6 |
+| 12 | First chat channel | Telegram | Official, free, webhook-based, streams replies. See [23-channels.md](23-channels.md) | Phase 7 |
+| 13 | WhatsApp | Not built. Official Cloud API only, never an unofficial client | Meta bars general-purpose assistants on its platform, and whether a bot for its owner alone is allowed is not known. **Ask the owner before building it** | Phase 7 |
+| 14 | Who answers on the phone | The first hatchling: itself when the Mac is awake, a cloud half of it when not | One voice, as in the room. The other choice is to pick a hatchling per chat | Phase 7 |
+| 15 | What the first hatchling's cloud half may see | The definition, its notes, and the collections the owner ticks on the pairing card. None ticked to start | The first hatchling sees the whole egg locally. Sending all of it to the cloud is the owner's call | Phase 7 |

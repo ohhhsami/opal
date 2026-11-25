@@ -11,7 +11,7 @@ import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "dist");
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".png": "image/png", ".woff2": "font/woff2", ".task": "application/octet-stream" };
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".png": "image/png", ".woff2": "font/woff2", ".task": "application/octet-stream" };
 
 /** Which build of the page this daemon serves: the name of its entry script, which changes with every build. */
 export function webBuild(dir = WEB): string | null {

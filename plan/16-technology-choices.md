@@ -94,8 +94,10 @@ Not adopted, and why:
 | Desktop wrapper | Electron, at a release carrying Chromium 157 or later | Stable | A browser on localhost, which is how Egg starts: the default one if Chrome-based, else Chrome. Below Chromium 157 the room falls back to CSS 3D or flat |
 | Version control | The git command line with worktrees | Stable | |
 | Cloud | Cloudflare Workers, Durable Objects, Agents SDK 0.34, Containers on the Durable Object scheduling policy, started from Cloudflare's managed image `cloudflare/debian-trixie` so no Docker is needed. No Sandbox SDK. In the machine: Claude Code 2.1.331 for Anthropic keys and OpenAI's Codex CLI 0.172.0 (`codex exec --json`) for OpenAI keys, both checked on 2026-11-24. The owner's terminal in the app is xterm.js 6.0.0 with its fit and web-links add-ons, over the Container API's own pseudo-terminal. On the owner's own computer, the token terminal in Settings uses node-pty 1.1.0 (checked 2026-11-25): the system's `script` cannot be fed keys from a program on macOS. See file 09 | Stable, except that scheduling policy and snapshots, which are beta | Workspace backup to R2 and reinstalling on wake |
+| Chat channels | Chat SDK with its Telegram adapter, state in Durable Object SQLite through `agents/chat-sdk`. Telegram Bot API 10.4, by webhook. Design in [23-channels.md](23-channels.md) | Not built. Versions not checked: check before installing | Egg's own thin adapter over the Bot API, which is a few HTTP calls |
 
 Not adopted, and why:
+- An unofficial WhatsApp client (Baileys): against WhatsApp's terms, the number can be banned, and it needs a socket held open.
 - Bun as the daemon runtime: its engine was rewritten three months ago and its process handling does not yet fully match Node's.
 - Tauri and other system-webview wrappers: HTML-in-Canvas exists only in Chromium, and WebGPU, camera and microphone are not reliably available in the macOS system webview.
 - Jujutsu in place of git: still before 1.0, with fixes for concurrent use landing this month. Revisit at 1.0.
@@ -119,3 +121,4 @@ Running Claude on the owner's own subscription login works through the Agent SDK
 - MediaPipe: https://github.com/google-ai-edge/mediapipe/releases
 - Node, SQLite, TanStack DB, React, Vite: https://nodejs.org/en/about/previous-releases , https://sqlite.org/releaselog/3_54_0.html , https://tanstack.com/blog/tanstack-db-1.0-rc1-going-all-in-on-oracles , https://react.dev/blog/2026/09/09/react-19-3 , https://vite.dev/blog/announcing-vite8
 - Electron: https://releases.electronjs.org/
+- Chat channels: https://developers.cloudflare.com/agents/runtime/communication/chat-sdk/ , https://chat-sdk.dev/adapters , https://core.telegram.org/bots/api-changelog

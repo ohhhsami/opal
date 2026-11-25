@@ -25,14 +25,18 @@ export type Settings = {
   acpCommand?: string;
   /** What cloud hatchlings think with. Unset means whichever provider has a key. */
   cloudAgent?: "claude" | "codex";
-  models: { voice: string; drawer: string; thinker: string | null; helper: string | null; judge: string };
+  /** What hears the user: the hosted voice, or a detector and a transcriber on this computer that speak nothing. */
+  ears: "live" | "local";
+  /** `hear` is the model that turns speech into words for the local ears. */
+  models: { voice: string; drawer: string; thinker: string | null; helper: string | null; judge: string; hear: string };
   sandbox: boolean;
 };
 
 const DEFAULTS: Settings = {
   egg: null,
   agent: (process.env.EGG_AGENT as Settings["agent"]) ?? "claude",
-  models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna" },
+  ears: "live",
+  models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna", hear: "onnx-community/moonshine-base-ONNX" },
   sandbox: true,
 };
 

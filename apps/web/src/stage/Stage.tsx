@@ -39,8 +39,9 @@ function useDrafts() {
   const live = useStore((s) => s.live.h_first ?? "");
   const v = useVoice();
   // A live reply is shown as it is typed, up to its first sentences; the whole of it lands in the thread as bubbles.
-  const hatchling = v.draft.hatchling || live.replace(/```[\s\S]*$/, "").split(/(?<=[.!?])\s/).slice(0, 2).join(" ").slice(0, 160);
-  return { user: v.draft.user, hatchling };
+  // A reply the user is talking over stays as it was when they came in, though it is still being written.
+  const hatchling = v.draft.hatchling || (v.held ?? live).replace(/```[\s\S]*$/, "").split(/(?<=[.!?])\s/).slice(0, 2).join(" ").slice(0, 160);
+  return { user: v.draft.user, hatchling, held: v.held !== null };
 }
 
 function Activity() {
@@ -80,7 +81,7 @@ function Thread() {
             ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div>
             : <div key={b.id} className="bubble" data-who={b.who}>{b.text}</div>)}
           {drafts.user && <div className="bubble" data-who="user" data-draft>{drafts.user}</div>}
-          {drafts.hatchling && <div className="bubble" data-who="hatchling" data-draft>{drafts.hatchling}</div>}
+          {drafts.hatchling && <div className="bubble" data-who="hatchling" data-draft data-held={drafts.held || undefined}>{drafts.hatchling}</div>}
           <Activity />
           <div ref={end} />
         </div>
@@ -117,7 +118,7 @@ function Captions() {
     <div className="captions">
       {fresh.map((b) => <Caption key={b.id} who={b.who} at={b.at} onClick={open}>{b.text}</Caption>)}
       {drafts.user && <button type="button" className="caption" data-who="user" data-draft onClick={open}>{drafts.user}</button>}
-      {drafts.hatchling && <button type="button" className="caption" data-who="hatchling" data-draft onClick={open}>{drafts.hatchling}</button>}
+      {drafts.hatchling && <button type="button" className="caption" data-who="hatchling" data-draft data-held={drafts.held || undefined} onClick={open}>{drafts.hatchling}</button>}
       <Activity />
     </div>
   );
