@@ -1,6 +1,6 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
 import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
-import type { InkStroke } from "@egg/schema";
+import type { BoardItem, InkStroke } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
@@ -23,12 +23,24 @@ export const speechActive = () => voice.listening;
 export const levels = () => ({ mic: session?.micLevel() ?? 0, out: session?.outLevel() ?? 0 });
 
 /** The user's hand-drawn lines, in a few words. */
-const drawingOf = (ink: InkStroke[]): string | null => {
-  if (!ink.length) return null;
+const drawingOf = (ink: InkStroke[], items: BoardItem[]): string | null => {
+  const things = thingsOf(items);
+  if (!ink.length) return things || null;
   const arrows = ink.filter((k) => k.arrow).length, lines = ink.length - arrows;
   const colours = [...new Set(ink.map((k) => k.colour))].map((c) => (c === "ink" ? "black" : c));
-  return [lines ? `${lines} line${lines === 1 ? "" : "s"}` : "", arrows ? `${arrows} arrow${arrows === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ") + ` in ${colours.join(", ")}`;
+  return [lines ? `${lines} line${lines === 1 ? "" : "s"}` : "", arrows ? `${arrows} arrow${arrows === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ") + ` in ${colours.join(", ")}` + (things ? `; ${things}` : "");
 };
+
+/** What else the user put down, by name: sections by title, words and shapes by what they say, badges by number. */
+function thingsOf(items: BoardItem[]): string {
+  const said = (i: BoardItem) => (i.text ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+  const count = (kind: BoardItem["kind"], one: string) => { const n = items.filter((i) => i.kind === kind).length; return n ? `${n} ${one}${n === 1 ? "" : "s"}` : ""; };
+  return [
+    ...items.filter((i) => i.kind === "section").map((i) => `section ${said(i) || "untitled"}`),
+    ...items.filter((i) => (i.kind === "text" || i.kind === "shape") && said(i)).slice(0, 6).map((i) => `${i.kind === "shape" ? i.shape ?? "box" : "text"} "${said(i)}"`),
+    count("table", "table"), count("badge", "numbered badge"), count("sticker", "sticker"),
+  ].filter(Boolean).join(", ");
+}
 
 const snapshot = () => {
   const s = getState();
@@ -38,7 +50,7 @@ const snapshot = () => {
     selection: s.nav.record ? [s.nav.record] : [],
     // A note the user wrote has no title: its words are what it is called.
     cards: s.cards.map((c) => ({ id: c.id, kind: c.kind, title: c.content.title || (c.at ? c.content.text : undefined) })),
-    drawing: drawingOf(s.ink),
+    drawing: drawingOf(s.ink, s.items),
   };
 };
 

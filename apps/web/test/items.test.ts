@@ -1,0 +1,61 @@
+import type { BoardItem, InkStroke } from "@egg/schema";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../src/api.ts", () => ({ post: vi.fn(async () => ({})), del: vi.fn(async () => ({})), get: vi.fn(async () => ({})) }));
+
+const { setState } = await import("../src/state.ts");
+const { carried, make, nextBadge, reshape } = await import("../src/stage/items.ts");
+const { clearSelection, goInside, pick, selection, stepOut, within } = await import("../src/stage/selection.ts");
+const { getState } = await import("../src/state.ts");
+
+const board = { tool: "move" as const, colour: "blue" as const, style: { size: "l" as const, shape: "diamond" as const, fill: "solid" as const, width: 3, icon: "star" } };
+const item = (id: string, kind: BoardItem["kind"], x: number, y: number, w: number, h: number, more: Partial<BoardItem> = {}): BoardItem => ({ id, kind, x, y, w, h, colour: "ink", ...more });
+const line = (id: string, points: number[], group?: string): InkStroke => ({ id, colour: "ink", width: 2, points, ...(group ? { group } : {}) });
+
+beforeEach(() => { setState({ items: [], ink: [], cards: [] }); clearSelection(); });
+
+describe("things put on the canvas by hand", () => {
+  it("makes each kind at its click size, or the size dragged, in the chosen look", () => {
+    setState({ items: [item("bi_b", "badge", 0, 0, 28, 28, { n: 4 })] });
+    expect(make("shape", board, { x: 100, y: 100 }, null)).toMatchObject({ kind: "shape", x: 0, y: 40, w: 200, h: 120, shape: "diamond", fill: "solid", size: "l", colour: "blue" });
+    expect(make("section", board, { x: 0, y: 0 }, { x: 10, y: 10, w: 400, h: 300 })).toMatchObject({ kind: "section", x: 10, y: 10, w: 400, h: 300, z: 0 });
+    // A drag smaller than a section can be was a slip: it is made at its click size.
+    expect(make("section", board, { x: 0, y: 0 }, { x: 0, y: 0, w: 50, h: 50 })).toMatchObject({ w: 880, h: 560 });
+    expect(make("table", board, { x: 0, y: 0 }, null).cells).toEqual([["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]);
+    expect(make("badge", board, { x: 0, y: 0 }, null).n).toBe(5);
+    expect(nextBadge([])).toBe(1);
+  });
+
+  it("grows and shrinks a table by its last row or column", () => {
+    setState({ items: [item("bi_t", "table", 0, 0, 300, 88, { cells: [["a", "b"], ["c", "d"]] })] });
+    reshape("bi_t", "col+");
+    expect(getState().items[0]).toMatchObject({ cells: [["a", "b", ""], ["c", "d", ""]], w: 450 });
+    reshape("bi_t", "row-");
+    expect(getState().items[0]).toMatchObject({ cells: [["a", "b", ""]], h: 44 });
+  });
+
+  it("a section carries what has its centre inside", () => {
+    const section = item("bi_s", "section", 0, 0, 400, 300);
+    expect(carried(section, [{ id: "a", box: { x: 350, y: 10, w: 100, h: 20 } }, { id: "b", box: { x: 380, y: 10, w: 100, h: 20 } }])).toEqual(["a"]);
+  });
+
+  it("a box drawn inside a section picks what is in it, not the section", () => {
+    const items = [item("bi_s", "section", 0, 0, 400, 300), item("bi_x", "text", 50, 50, 100, 30)];
+    setState({ items });
+    expect(within({ x: 20, y: 20, w: 200, h: 100 }, [])).toEqual(["bi_x"]);
+    expect(within({ x: -10, y: -10, w: 500, h: 400 }, [])).toEqual(["bi_s", "bi_x"]);
+  });
+
+  it("picks a group whole, goes one level in with a double-click, and comes back out with Escape", () => {
+    setState({ ink: [line("ink_a", [0, 0, 5, 5], "g_1"), line("ink_b", [9, 9, 12, 12], "g_1")], items: [item("bi_x", "text", 50, 50, 100, 30, { group: "g_1" })] });
+    pick("ink_a", false);
+    expect(selection().ids.sort()).toEqual(["bi_x", "ink_a", "ink_b"]);
+    expect(goInside("ink_b")).toBe(true);
+    expect(selection()).toMatchObject({ ids: ["ink_b"], inside: "g_1" });
+    pick("bi_x", false);
+    expect(selection()).toMatchObject({ ids: ["bi_x"], inside: "g_1" });
+    stepOut();
+    expect(selection().ids.sort()).toEqual(["bi_x", "ink_a", "ink_b"]);
+    expect(selection().inside).toBeNull();
+  });
+});

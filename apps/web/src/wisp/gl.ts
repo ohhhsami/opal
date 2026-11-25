@@ -43,10 +43,10 @@ void main() {
   float f = 0.0, halo = 0.0;
   vec2 g = vec2(0.0);
   vec3 cs = vec3(0.0), hc = vec3(0.0);
-  // As a creature the field reaches less far, so balls join with a tight crease and each part keeps its own
-  // shape. As liquid at work it reaches far and everything runs together. The threshold follows, so a lone
-  // ball's edge stays where it was.
-  float K = mix(5.3, 3.0, uPet);
+  // The field reaches only a little past each ball, so balls join with a tight crease and every shape keeps a
+  // crisp outline; neighbours still run together as they pass. A creature's is tighter still, so each part keeps
+  // its own form. The threshold follows, so a lone ball's edge stays where it is.
+  float K = mix(4.0, 3.0, uPet);
   float T = pow(1.0 - 1.53 / K, 3.0);
   for (int i = 0; i < ${BALLS}; i++) {
     vec2 d = p - uB[i].xy;
@@ -73,20 +73,19 @@ void main() {
   // Distance to the surface in pixels, for an edge one pixel soft at any size.
   float body = clamp((f - T) / slope / uPx * 0.8 + 0.5, 0.0, 1.0);
   vec3 col = cs / max(cw, 1e-4);
-  float depth = clamp((f - T) / mix(1.3, 0.6, uPet), 0.0, 1.0);
+  float depth = clamp((f - T) / mix(0.9, 0.6, uPet), 0.0, 1.0);
 
-  // Light it as a drop: the field is its height. A creature is lit as soft matte felt instead: its surface
-  // bends only near the edge, so the body reads as one form, not a ball under every part, and the highlight
-  // is broad and faint.
-  vec3 n = normalize(vec3(-g * mix(7.0, 2.2, uPet) * uPx * (1.0 - uPet * depth), 1.0));
+  // Lit as soft matte felt, not glossy liquid: the surface bends only near its edge, so a body reads as one
+  // form rather than a dome on every ball, and the highlight is broad and faint. Liquid keeps a little more.
+  vec3 n = normalize(vec3(-g * mix(3.2, 2.2, uPet) * uPx * (1.0 - mix(0.6, 1.0, uPet) * depth), 1.0));
   vec3 L = normalize(vec3(-0.5, -0.62, 0.6));
   float diff = clamp(dot(n, L), 0.0, 1.0);
-  float spec = pow(clamp(dot(n, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0, 1.0), mix(42.0, 10.0, uPet));
-  vec3 lit = col * mix(0.8 + 0.34 * diff, 0.86 + 0.2 * diff, uPet);
-  lit = mix(lit, vec3(1.0), depth * depth * mix(mix(0.34, 0.5, uDark), 0.0, uPet));
-  lit += spec * mix(0.75, 0.06, uPet);
-  // A thin brighter skin where the drop curves away.
-  lit += col * pow(1.0 - depth, 4.0) * mix(0.18, 0.08, uPet);
+  float spec = pow(clamp(dot(n, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0, 1.0), mix(18.0, 10.0, uPet));
+  vec3 lit = col * mix(0.84 + 0.26 * diff, 0.86 + 0.2 * diff, uPet);
+  lit = mix(lit, vec3(1.0), depth * depth * mix(mix(0.08, 0.2, uDark), 0.0, uPet));
+  lit += spec * mix(0.14, 0.06, uPet);
+  // A thin brighter skin where the surface curves away.
+  lit += col * pow(1.0 - depth, 4.0) * 0.08;
 
   // The face, drawn on the head: blush, a beak or a nose, and two eyes.
   float k = uFace.w;
@@ -106,7 +105,7 @@ void main() {
 
   vec3 glow = mix(hc / max(halo, 1e-4), vec3(1.0), 0.12);
   // A creature at rest glows less than liquid at work.
-  float ga = (1.0 - exp(-halo * 0.8)) * mix(0.3, 0.62, uDark) * (1.0 - body) * mix(1.0, 0.12, uPet);
+  float ga = (1.0 - exp(-halo * 0.8)) * mix(0.3, 0.62, uDark) * (1.0 - body) * mix(0.5, 0.12, uPet);
   vec3 rgb = lit * body + glow * ga;
   // By day the halo is a wash of colour. At night it is light, added to what is behind it.
   float alpha = body + ga * mix(1.0, 0.35, uDark);

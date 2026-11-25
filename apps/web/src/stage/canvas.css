@@ -94,3 +94,47 @@
 .board-marquee { position: absolute; left: 0; top: 0; pointer-events: none; border-style: solid; border-color: var(--egg-accent); background: color-mix(in oklab, var(--egg-accent) 8%, transparent); border-radius: 4px; }
 /* With Move, empty canvas picks: the arrow, not the open hand. */
 .canvas[data-tool="move"] { cursor: default; }
+
+/* The tool column now holds more tools: each in its own slot, with a rule between drawing and making. */
+.board-slot { display: contents; }
+.board-tools { max-height: calc(100% - 28px); overflow: visible; }
+
+/* The look of the next thing, beside the column. */
+.board-next { position: absolute; left: calc(100% + 8px); top: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 14px; box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); width: max-content; }
+
+/* The bar over a picked set. */
+.board-bar { position: absolute; z-index: 3; translate: 0 -100%; display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 13px; box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); white-space: nowrap; cursor: default; }
+.board-bar[data-below] { translate: 0 0; }
+.board-bar-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--egg-line); }
+.board-bar .board-colour { width: 18px; height: 18px; margin: 0 2px; }
+
+/* One control: a small square that shows its choice. */
+.ctl-row { display: inline-flex; align-items: center; gap: 2px; }
+.ctl-grid { display: grid; grid-template-columns: repeat(4, 30px); gap: 2px; }
+.ctl { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 9px; color: var(--egg-ink-2); cursor: pointer; transition: background 140ms var(--egg-ease), color 140ms; }
+.ctl:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.ctl[aria-pressed="true"], .ctl[aria-expanded="true"] { background: color-mix(in oklab, var(--egg-accent) 14%, transparent); color: var(--egg-accent); }
+.ctl:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.ctl svg { fill: currentColor; }
+.ctl svg rect, .ctl svg ellipse, .ctl svg polygon { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.ctl-text { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.ctl-swatch { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor; }
+.ctl-swatch[data-fill="tint"] { background: color-mix(in oklab, currentColor 22%, transparent); }
+.ctl-swatch[data-fill="solid"] { background: currentColor; }
+.ctl-width { display: block; width: 16px; border-radius: 4px; background: currentColor; }
+.ctl-align { display: grid; gap: 2px; width: 14px; }
+.ctl-align i { display: block; height: 1.5px; border-radius: 1px; background: currentColor; }
+.ctl-align i:nth-child(2) { width: 60%; }
+.ctl-align[data-align="center"] i { justify-self: center; }
+.ctl-align[data-align="right"] i { justify-self: end; }
+.board-pop-at { position: relative; display: inline-flex; }
+.board-pop { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% 0; padding: 6px; border-radius: 12px; box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); }
+
+/* Drawing, erasing or making: the hand goes to the canvas, not to what is already on it. */
+.canvas:is([data-tool="pen"], [data-tool="marker"], [data-tool="arrow"], [data-tool="erase"], [data-tool="text"], [data-tool="shape"], [data-tool="section"], [data-tool="table"], [data-tool="badge"], [data-tool="sticker"]) :is(.canvas-card, .item, .item-section-tab) { pointer-events: none; }
+.canvas:is([data-tool="text"]) { cursor: text; }
+.canvas:is([data-tool="shape"], [data-tool="section"], [data-tool="table"], [data-tool="badge"], [data-tool="sticker"]) { cursor: crosshair; }
+.canvas[data-panning] :is(.item, .item-section-tab) { pointer-events: none; }
+
+/* The tools and bars float over what is drawn, so each has its own solid ground. */
+.board-tools, .board-next, .board-bar, .board-pop { background: var(--egg-surface); }

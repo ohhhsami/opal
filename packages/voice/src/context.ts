@@ -77,7 +77,7 @@ export function describeChange(before: Snapshot | null, after: Snapshot, maxToke
     focusChange(b.focus, after.focus, first),
     change("The selection", few((b.selection ?? []).map((s) => clean(s, 40)), 5), few((after.selection ?? []).map((s) => clean(s, 40)), 5), first),
     ...cardChanges(b.cards ?? [], after.cards ?? [], first),
-    change("The user's drawing on the canvas", clean(b.drawing), clean(after.drawing), first),
+    change("The user's drawing on the canvas", clean(b.drawing, 220), clean(after.drawing, 220), first),
   ].filter((s): s is string => !!s);
   let out = "";
   for (const s of sentences) {

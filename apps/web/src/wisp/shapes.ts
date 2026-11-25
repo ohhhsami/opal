@@ -12,7 +12,7 @@ export type Shape = {
   body?: (t: number, out: Float32Array) => void;
 };
 
-export const BALLS = 24;
+export const BALLS = 30;
 const TAU = Math.PI * 2;
 const { sin, cos, abs, min, max } = Math;
 

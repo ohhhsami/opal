@@ -7,10 +7,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../state.ts";
 import { applyArrangement, describe, dropCard, forget, hold, measured, panBy, setInkBox, settle, setView, toCanvas, useCanvas, zoomBy } from "./canvas-store.ts";
 import { CardView, PendingCardView } from "./CardView.tsx";
-import { INK_VAR, Toolbar } from "./Toolbar.tsx";
-import { addNote, arrowPath, draws, eraseStrokes, inkBounds, keepStroke, pathOf, strokePath, strokesNear, useBoard, WIDTH, widthOf } from "./whiteboard.ts";
-import { type Box, clearSelection, isInk, nudge, pick, scaleTo, select, selection, selectionBox, settleSelection, transformOf, useSelection, within } from "./selection.ts";
+import { INK_VAR } from "./ink-colours.ts";
+import { SelectionBar } from "./SelectionBar.tsx";
+import { Toolbar } from "./Toolbar.tsx";
+import { addNote, arrowPath, draws, eraseStrokes, inkBounds, keepStroke, pathOf, strokePath, strokesNear, makes, setBoard, useBoard, WIDTH, widthOf } from "./whiteboard.ts";
+import { edit, place, sized } from "./items.ts";
+import { ItemView } from "./ItemView.tsx";
+import { beginMove, type Box, clearSelection, goInside, isInk, isItem, liveBox, nudge, pick, scaleTo, select, selection, selectionBox, settleSelection, transformOf, useSelection, within } from "./selection.ts";
 import "./canvas.css";
+import "./items.css";
 
 export function Canvas() {
   const cards = useStore((s) => s.cards);
@@ -18,6 +23,7 @@ export function Canvas() {
   const adopted = useStore((s) => s.adopted);
   const arrangement = useStore((s) => s.arrangement);
   const ink = useStore((s) => s.ink);
+  const things = useStore((s) => s.items);
   const board = useBoard();
   const c = useCanvas();
   /** The line being drawn, in canvas coordinates. Drawn straight into its path, not through React, so it keeps up with the hand. */
@@ -37,13 +43,13 @@ export function Canvas() {
   const liveD = (p: number[]) => (board.tool === "arrow" ? arrowPath(p, widthOf("arrow")) : pathOf(p));
   const ref = useRef<HTMLDivElement>(null);
   /** What a press on the canvas is doing: panning it, moving the picked set, drawing a box to pick with, or scaling. */
-  const drag = useRef<{ kind: "pan" | "move" | "pick" | "scale"; x: number; y: number; moved?: boolean; from?: { x: number; y: number }; add?: boolean; box?: Box } | null>(null);
+  const drag = useRef<{ kind: "pan" | "move" | "pick" | "scale" | "make"; x: number; y: number; moved?: boolean; from?: { x: number; y: number }; add?: boolean; box?: Box } | null>(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
   const picked = useSelection();
   // Something that left the canvas is no longer picked.
-  useEffect(() => { const there = new Set([...cards.map((x) => x.id), ...ink.map((k) => k.id)]); if (picked.ids.some((id) => !there.has(id))) select(picked.ids.filter((id) => there.has(id))); }, [cards, ink]);
+  useEffect(() => { const there = new Set([...cards.map((x) => x.id), ...ink.map((k) => k.id), ...things.map((i) => i.id)]); if (picked.ids.some((id) => !there.has(id))) select(picked.ids.filter((id) => there.has(id))); }, [cards, ink, things]);
   useEffect(() => () => clearSelection(), []);
-  const box = picked.ids.length ? selectionBox(picked.ids, ink, picked.live) : null;
+  const box = picked.ids.length ? selectionBox(picked.ids, ink, picked.live, things) : null;
   const known = useRef(new Set<string>());
 
   useEffect(() => {
@@ -65,12 +71,13 @@ export function Canvas() {
   }, []);
   // What is on the canvas, in order: the cards, then the ones still being written. Each has a topic, its own or
   // the one it follows on from, and the canvas lays them out in sections by it.
-  const items = useMemo(() => [...cards.map((x) => ({ id: x.id, topic: x.topic, nextTo: x.nextTo, at: x.at })), ...pending.map((p) => ({ id: p.id, topic: p.topic, at: undefined }))], [cards, pending]);
-  useEffect(() => { const topics = resolveTopics(items); describe(items.map((x, order) => ({ id: x.id, topic: topics[x.id] ?? null, order, at: x.at }))); }, [items]);
-  useEffect(() => { setInkBox(inkBounds(ink)); }, [ink]);
+  const placed = useMemo(() => [...cards.map((x) => ({ id: x.id, topic: x.topic, nextTo: x.nextTo, at: x.at })), ...pending.map((p) => ({ id: p.id, topic: p.topic, at: undefined }))], [cards, pending]);
+  useEffect(() => { const topics = resolveTopics(placed); describe(placed.map((x, order) => ({ id: x.id, topic: topics[x.id] ?? null, order, at: x.at }))); }, [placed]);
+  // Fit all takes in what was drawn and put down by hand, as well as the cards.
+  useEffect(() => { const boxes = [inkBounds(ink), ...things].filter((b): b is Box => !!b); setInkBox(boxes.length ? { x: Math.min(...boxes.map((b) => b.x)), y: Math.min(...boxes.map((b) => b.y)) - 40, w: Math.max(...boxes.map((b) => b.x + b.w)) - Math.min(...boxes.map((b) => b.x)), h: Math.max(...boxes.map((b) => b.y + b.h)) - Math.min(...boxes.map((b) => b.y)) + 40 } : null); }, [ink, things]);
   const eraseAt = (x: number, y: number) => { const at = toCanvas(x, y); eraseStrokes(strokesNear(ink, at.x, at.y, 10 / c.zoom)); };
   // Cards and placeholders that left the stage give up their place.
-  useEffect(() => { const ids = new Set(items.map((x) => x.id)); for (const id of known.current) if (!ids.has(id)) { forget(id); known.current.delete(id); } for (const id of ids) known.current.add(id); }, [items]);
+  useEffect(() => { const ids = new Set(placed.map((x) => x.id)); for (const id of known.current) if (!ids.has(id)) { forget(id); known.current.delete(id); } for (const id of ids) known.current.add(id); }, [placed]);
   // A card arrives at its place at once. Only later moves glide.
   const settled = useRef(new Set<string>());
   useEffect(() => { for (const id of Object.keys(c.pos)) settled.current.add(id); });
@@ -96,7 +103,7 @@ export function Canvas() {
         if (!d) return;
         if (d.kind === "pan") panBy(e.clientX - d.x, e.clientY - d.y);
         else if (d.kind === "move") nudge(e.clientX - d.x, e.clientY - d.y, c.zoom);
-        else if (d.kind === "pick") { const a = d.from!, b = toCanvas(e.clientX, e.clientY); setMarquee({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); }
+        else if (d.kind === "pick" || d.kind === "make") { const a = d.from!, b = toCanvas(e.clientX, e.clientY); setMarquee({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); }
         else if (d.kind === "scale" && d.box) { const at = toCanvas(e.clientX, e.clientY), b = d.box; scaleTo(Math.max((at.x - b.x) / b.w, (at.y - b.y) / b.h), b.x, b.y); }
         drag.current = { ...d, x: e.clientX, y: e.clientY, moved: true };
       }}
@@ -121,14 +128,22 @@ export function Canvas() {
         if (board.tool === "erase") { erasing.current = true; eraseAt(e.clientX, e.clientY); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); return; }
         if (board.tool === "note" && !t.closest(".card")) { addNote(toCanvas(e.clientX, e.clientY), board.colour); return; }
         const capture = () => (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        // A thing is made where it is pressed; a shape, section or table can be dragged out to its size.
+        if (makes(board.tool) && !t.closest(".card, .table-grow")) {
+          const at = toCanvas(e.clientX, e.clientY);
+          if (sized(board.tool)) { drag.current = { kind: "make", x: e.clientX, y: e.clientY, from: at }; capture(); }
+          else { const made = place(board.tool, board, at, null); select([made.id]); if (board.tool !== "badge" && board.tool !== "sticker") setBoard({ tool: "move" }); }
+          e.preventDefault();
+          return;
+        }
         // The corner of the box around the picked set scales the lines in it.
         if (t.closest("[data-handle]") && box) { drag.current = { kind: "scale", x: e.clientX, y: e.clientY, box }; capture(); return; }
-        if (t.closest("button, input, select, textarea, a, [contenteditable]") || (!head && t.closest(".card"))) return;
-        // A card is taken by its head or grip; a line by touching it. Either joins the picked set and moves with it.
+        if (t.closest('button, input, select, textarea, a, [contenteditable]:not([contenteditable="false"])') || (!head && t.closest(".card"))) return;
+        // A card is taken by its head or grip, a thing anywhere on it, a line by touching it. Each joins the
+        // picked set, with its group, and moves with it. A section takes what is inside it along.
         const at = toCanvas(e.clientX, e.clientY);
-        const hit = head ? head.closest<HTMLElement>("[data-card]")!.dataset.card! : strokesNear(ink, at.x, at.y, 6 / c.zoom).at(-1);
-        if (hit && board.tool === "move") { pick(hit, e.shiftKey); drag.current = { kind: "move", x: e.clientX, y: e.clientY }; capture(); return; }
-        if (hit) { drag.current = { kind: "move", x: e.clientX, y: e.clientY }; select([hit]); capture(); return; }
+        const hit = head ? head.closest<HTMLElement>("[data-card]")!.dataset.card! : t.closest<HTMLElement>("[data-item]")?.dataset.item ?? strokesNear(ink, at.x, at.y, 6 / c.zoom).at(-1);
+        if (hit) { pick(hit, e.shiftKey); if (!e.shiftKey) beginMove(); drag.current = { kind: "move", x: e.clientX, y: e.clientY }; capture(); e.preventDefault(); return; }
         // On empty canvas a finger pans; a mouse or pen draws a box to pick with.
         if (e.pointerType === "touch") { drag.current = { kind: "pan", x: e.clientX, y: e.clientY }; capture(); return; }
         if (!e.shiftKey) clearSelection();
@@ -143,17 +158,31 @@ export function Canvas() {
         const d = drag.current;
         // What you moved stays where you put it, here and on every device.
         if ((d?.kind === "move" || d?.kind === "scale") && d.moved) settleSelection();
+        if (d?.kind === "make" && makes(board.tool)) { const made = place(board.tool, board, d.from!, marquee); select([made.id]); setBoard({ tool: "move" }); }
         if (d?.kind === "pick" && marquee) { const got = within(marquee, ink); select(d.add ? [...selection().ids, ...got] : got); }
         setMarquee(null);
         drag.current = null; hold(false);
       }}
-      onPointerCancel={() => { line.current = null; live.current?.setAttribute("d", ""); erasing.current = false; if (drag.current?.kind === "move") for (const id of selection().ids) if (!isInk(id)) dropCard(id); setMarquee(null); drag.current = null; hold(false); }}>
+      // A double-click goes one level into a group; on words, a section's title or a table's cell, it types.
+      onDoubleClick={(e) => {
+        // The press was captured by the canvas, so the click is the canvas's: what is under the pointer is looked up.
+        const t = (document.elementFromPoint(e.clientX, e.clientY) ?? e.target) as HTMLElement;
+        const id = t.closest<HTMLElement>("[data-item]")?.dataset.item ?? t.closest<HTMLElement>("[data-card]")?.dataset.card;
+        if (!id || goInside(id)) return;
+        const item = things.find((i) => i.id === id);
+        if (!item) return;
+        const cell = t.closest<HTMLElement>("[data-cell]")?.dataset.cell?.split("-").map(Number) as [number, number] | undefined;
+        if (item.kind === "table") edit(id, cell ?? [0, 0]); else if (item.kind === "text" || item.kind === "shape" || item.kind === "section") edit(id);
+      }}
+      onPointerCancel={() => { line.current = null; live.current?.setAttribute("d", ""); erasing.current = false; if (drag.current?.kind === "move") for (const id of selection().ids) if (!isInk(id) && !isItem(id)) dropCard(id); setMarquee(null); drag.current = null; hold(false); }}>
       <div className="canvas-plane" data-glide={c.glide || undefined} style={{ transform: `translate(${c.pan.x}px, ${c.pan.y}px) scale(${c.zoom})` }}>
         {c.sections.map((s, i) => s.topic && (
           <div key={s.key} className="canvas-section" data-hue={i % 5} style={{ transform: `translate(${s.x}px, ${s.y}px)`, width: s.w, height: s.h }}>
             <span className="canvas-section-name">{s.topic}</span>
           </div>
         ))}
+        {/* Sections lie beneath everything; the rest of what was put down by hand lies above the cards. */}
+        {things.filter((i) => i.kind === "section").map((i) => { const on = picked.ids.includes(i.id); return <ItemView key={i.id} item={i} box={on ? liveBox(i, picked.live) : i} picked={on} />; })}
         <svg className="canvas-links" aria-hidden>
           {c.links.map((l) => {
             const a = c.pos[l.from], b = c.pos[l.to], sa = c.size[l.from], sb = c.size[l.to];
@@ -170,6 +199,7 @@ export function Canvas() {
             </div>
           );
         })}
+        {things.filter((i) => i.kind !== "section").sort((a, b) => (a.z ?? 0) - (b.z ?? 0)).map((i) => { const on = picked.ids.includes(i.id); return <ItemView key={i.id} item={i} box={on ? liveBox(i, picked.live) : i} picked={on} />; })}
         <svg className="canvas-ink" aria-hidden>
           {ink.filter((k) => !picked.ids.includes(k.id)).map((k) => <path key={k.id} d={strokePath(k)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} data-marker={k.width >= WIDTH.marker || undefined} />)}
           {/* Picked lines carry a soft halo, and move and scale together while your hand is on them. */}
@@ -180,7 +210,7 @@ export function Canvas() {
           <path ref={live} stroke={INK_VAR[board.colour]} strokeWidth={draws(board.tool) ? widthOf(board.tool) : WIDTH.pen} data-marker={board.tool === "marker" || undefined} />
         </svg>
         {box && <div className="board-box" style={{ transform: `translate(${box.x - 8 / c.zoom}px, ${box.y - 8 / c.zoom}px)`, width: box.w + 16 / c.zoom, height: box.h + 16 / c.zoom, borderWidth: 1.5 / c.zoom, borderRadius: 12 / c.zoom }} />}
-        {box && picked.ids.some(isInk) && <div className="board-handle" data-handle aria-label="Scale" style={{ transform: `translate(${box.x + box.w + 8 / c.zoom}px, ${box.y + box.h + 8 / c.zoom}px) scale(${1 / c.zoom})` }} />}
+        {box && picked.ids.some((id) => isInk(id) || isItem(id)) && <div className="board-handle" data-handle aria-label="Scale" style={{ transform: `translate(${box.x + box.w + 8 / c.zoom}px, ${box.y + box.h + 8 / c.zoom}px) scale(${1 / c.zoom})` }} />}
         {marquee && <div className="board-marquee" style={{ transform: `translate(${marquee.x}px, ${marquee.y}px)`, width: marquee.w, height: marquee.h, borderWidth: 1 / c.zoom }} />}
         {pending.map((one) => {
           const p = c.pos[one.id];
@@ -191,6 +221,7 @@ export function Canvas() {
           );
         })}
       </div>
+      {box && board.tool === "move" && <SelectionBar box={box} view={{ w: ref.current?.clientWidth ?? 800, h: ref.current?.clientHeight ?? 600 }} />}
       <Toolbar />
     </div>
   );

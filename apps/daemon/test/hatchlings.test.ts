@@ -169,8 +169,11 @@ describe("threads", () => {
     s.stage.newThread();
     expect(s.stage.snapshot().ink).toEqual([]);
     s.stage.ink({ colour: "ink", width: 18, points: [5, 5] });
+    s.stage.item({ id: "bi_t", kind: "table", x: 0, y: 0, w: 300, h: 88, cells: [["a", "b"]] });
+    expect(s.stage.snapshot().items).toEqual([{ id: "bi_t", kind: "table", x: 0, y: 0, w: 300, h: 88, colour: "ink", cells: [["a", "b"]] }]);
+    expect(() => s.stage.item({ id: "x_1", kind: "text", x: 0, y: 0, w: 10, h: 10 })).toThrow();
     s.stage.clearCards();
-    expect(s.stage.snapshot()).toMatchObject({ ink: [], cards: [] });
+    expect(s.stage.snapshot()).toMatchObject({ ink: [], cards: [], items: [] });
   });
   it("marks where a conversation was summarised", async () => {
     const { s } = await start(new FakeDriver());
