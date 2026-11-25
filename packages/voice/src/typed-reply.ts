@@ -85,7 +85,7 @@ function notes(text: string, title?: string): CardDraft[] {
 /** One paragraph as the words of a bubble. A list or a table keeps its lines. */
 function said(para: string): string[] {
   const lines = para.split("\n").filter((line) => !FENCE.test(line) && !TABLE_RULE.test(line));
-  const text = lines.some((line) => LIST.test(line) || line.includes("|")) ? lines.map(plainText).filter(Boolean).join("\n") : plainText(lines.join("\n"));
+  const text = lines.some((line) => LIST.test(line) || line.includes("|")) ? lines.map((line) => plainText(line).replace(/^\|\s*|\s*\|$/g, "")).filter(Boolean).join("\n") : plainText(lines.join("\n"));
   const out: string[] = [];
   for (let rest = text; rest; rest = rest.slice(SAID_MAX)) out.push(rest.slice(0, SAID_MAX));
   return out;
