@@ -149,4 +149,5 @@ export const INTERFACE: Record<string, string> = {
   eraser: "eraser",
   highlighter: "highlight",
   "sticky-note": "note",
+  "arrow-up-right": "arrow_up_right",
 };

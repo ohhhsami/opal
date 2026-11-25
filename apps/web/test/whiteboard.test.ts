@@ -1,6 +1,7 @@
 import type { InkStroke } from "@egg/schema";
 import { describe, expect, it } from "vitest";
-import { inkBounds, pathOf, strokesNear, thin } from "../src/stage/whiteboard.ts";
+import { describeChange } from "@egg/voice";
+import { arrowPath, inkBounds, pathOf, strokePath, strokesNear, thin } from "../src/stage/whiteboard.ts";
 
 const stroke = (id: string, points: number[], width = 3): InkStroke => ({ id, colour: "ink", width, points });
 
@@ -24,5 +25,17 @@ describe("drawing on the canvas", () => {
   it("knows the box around everything drawn", () => {
     expect(inkBounds([])).toBeNull();
     expect(inkBounds([stroke("a", [0, 0, 10, 20], 2)])).toEqual({ x: -1, y: -1, w: 12, h: 22 });
+  });
+
+  it("draws an arrow as a straight line with a head at its end", () => {
+    const d = arrowPath([0, 0, 100, 0], 3);
+    expect(d.startsWith("M0 0L100 0M")).toBe(true);
+    expect(d.endsWith("L100 0L83.9 7.4") || /L100 0L8\d\.\d -?\d/.test(d)).toBe(true);
+    expect(strokePath({ points: [0, 0, 100, 0], width: 3, arrow: true })).toBe(d);
+  });
+
+  it("tells the voice what was drawn, and when it changes", () => {
+    expect(describeChange(null, { drawing: "2 lines in red" })).toBe("The user's drawing on the canvas is 2 lines in red.");
+    expect(describeChange({ drawing: "2 lines in red" }, { drawing: null })).toContain("There is no user's drawing on the canvas now");
   });
 });

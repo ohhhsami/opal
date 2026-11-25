@@ -8,7 +8,7 @@ import { useStore } from "../state.ts";
 import { applyArrangement, describe, dragCard, dropCard, forget, hold, measured, panBy, setInkBox, settle, setView, toCanvas, useCanvas, zoomBy } from "./canvas-store.ts";
 import { CardView, PendingCardView } from "./CardView.tsx";
 import { INK_VAR, Toolbar } from "./Toolbar.tsx";
-import { addNote, eraseStrokes, inkBounds, keepPlace, keepStroke, pathOf, strokesNear, useBoard, WIDTH } from "./whiteboard.ts";
+import { addNote, arrowPath, draws, eraseStrokes, inkBounds, keepPlace, keepStroke, pathOf, strokePath, strokesNear, useBoard, WIDTH } from "./whiteboard.ts";
 import "./canvas.css";
 
 export function Canvas() {
@@ -23,6 +23,17 @@ export function Canvas() {
   const line = useRef<number[] | null>(null);
   const live = useRef<SVGPathElement>(null);
   const erasing = useRef(false);
+  /** Space held down: any tool pans while it is, as on any whiteboard. */
+  const space = useRef(false);
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
+    const down = (e: KeyboardEvent) => { if (e.code === "Space" && !typing(e.target)) { e.preventDefault(); space.current = true; ref.current?.setAttribute("data-panning", ""); } };
+    const up = (e: KeyboardEvent) => { if (e.code === "Space") { space.current = false; ref.current?.removeAttribute("data-panning"); } };
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    return () => { removeEventListener("keydown", down); removeEventListener("keyup", up); };
+  }, []);
+  const liveD = (p: number[]) => (board.tool === "arrow" ? arrowPath(p, WIDTH.arrow) : pathOf(p));
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string | null; x: number; y: number; moved?: boolean } | null>(null);
   const known = useRef(new Set<string>());
@@ -69,7 +80,7 @@ export function Canvas() {
         if (line.current) {
           const at = toCanvas(e.clientX, e.clientY);
           line.current.push(Math.round(at.x * 10) / 10, Math.round(at.y * 10) / 10);
-          live.current?.setAttribute("d", pathOf(line.current));
+          live.current?.setAttribute("d", liveD(line.current));
           return;
         }
         if (erasing.current) return eraseAt(e.clientX, e.clientY);
@@ -83,16 +94,21 @@ export function Canvas() {
         const head = t.closest("[data-drag]");
         // Working inside a card counts as your hand on the canvas: the view is not moved out from under you.
         hold(true);
-        if (e.button !== 0 && e.pointerType === "mouse") return;
-        if (board.tool === "pen" || board.tool === "marker") {
+        if (e.button !== 0 && e.button !== 1 && e.pointerType === "mouse") return;
+        if (space.current || e.button === 1) {
+          drag.current = { id: null, x: e.clientX, y: e.clientY };
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          return;
+        }
+        if (draws(board.tool)) {
           const at = toCanvas(e.clientX, e.clientY);
           line.current = [at.x, at.y];
-          live.current?.setAttribute("d", pathOf(line.current));
+          live.current?.setAttribute("d", board.tool === "arrow" ? "" : pathOf(line.current));
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
           return;
         }
         if (board.tool === "erase") { erasing.current = true; eraseAt(e.clientX, e.clientY); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); return; }
-        if (board.tool === "note" && !t.closest(".card")) { addNote(toCanvas(e.clientX, e.clientY)); return; }
+        if (board.tool === "note" && !t.closest(".card")) { addNote(toCanvas(e.clientX, e.clientY), board.colour); return; }
         if (t.closest("button, input, select, textarea, a, [contenteditable]") || (!head && t.closest(".card"))) return;
         drag.current = { id: head ? head.closest<HTMLElement>("[data-card]")!.dataset.card! : null, x: e.clientX, y: e.clientY };
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -100,7 +116,7 @@ export function Canvas() {
       // A drag moves the card or the canvas, never selects the text it passes over.
       onMouseDown={(e) => { if (drag.current) e.preventDefault(); }}
       onPointerUp={() => {
-        if (line.current) { if (board.tool === "pen" || board.tool === "marker") keepStroke(line.current, board.tool, board.colour); line.current = null; live.current?.setAttribute("d", ""); }
+        if (line.current) { if (draws(board.tool)) keepStroke(line.current, board.tool, board.colour); line.current = null; live.current?.setAttribute("d", ""); }
         erasing.current = false;
         const d = drag.current;
         // A card you moved stays where you put it, here and on every device.
@@ -131,8 +147,8 @@ export function Canvas() {
           );
         })}
         <svg className="canvas-ink" aria-hidden>
-          {ink.map((k) => <path key={k.id} d={pathOf(k.points)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} data-marker={k.width >= WIDTH.marker || undefined} />)}
-          <path ref={live} stroke={INK_VAR[board.colour]} strokeWidth={board.tool === "marker" ? WIDTH.marker : WIDTH.pen} data-marker={board.tool === "marker" || undefined} />
+          {ink.map((k) => <path key={k.id} d={strokePath(k)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} data-marker={k.width >= WIDTH.marker || undefined} />)}
+          <path ref={live} stroke={INK_VAR[board.colour]} strokeWidth={draws(board.tool) ? WIDTH[board.tool] : WIDTH.pen} data-marker={board.tool === "marker" || undefined} />
         </svg>
         {pending.map((one) => {
           const p = c.pos[one.id];

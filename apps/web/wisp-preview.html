@@ -1,0 +1,21 @@
+<!doctype html><html><body style="margin:0;background:#fff"><div id="r" style="display:flex;flex-wrap:wrap;gap:0"></div>
+<script type="module">
+import { createPainter } from "./src/wisp/gl.ts";
+import { wispPet } from "./src/wisp/pets.ts";
+import { BALLS } from "./src/wisp/shapes.ts";
+const q = new URLSearchParams(location.search);
+const species = (q.get("s") ?? "kitten,fox,hamster,puppy,bunny,owl").split(",");
+const Z = Number(q.get("z") ?? 3), SIZE = 130, px = Number(q.get("px") ?? 6);
+for (const s of species) {
+  const c = document.createElement("canvas"); c.width = c.height = SIZE * px; c.style.width = c.style.height = SIZE * px / 2 + "px";
+  document.getElementById("r").append(c);
+  const p = createPainter(c, px); const pet = wispPet(s);
+  p.setColours(["#f2a93b", "#ff7a59", "#7a6cff"], false); p.setLook(pet.look);
+  const pos = new Float32Array(BALLS * 3), balls = new Float32Array(BALLS * 3);
+  const sc = pet.shape.scale * Z;
+  const f = (now) => { const t = q.get("t") ? Number(q.get("t")) : now / 1000; pet.shape.body(t, pos);
+    for (let i = 0; i < BALLS; i++) { balls[i*3] = (SIZE/2 + pos[i*3] * sc) * px; balls[i*3+1] = (SIZE/2 + pos[i*3+1] * sc) * px; balls[i*3+2] = pos[i*3+2] * sc * px; }
+    p.draw(balls, t, 1, 1); requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+</script></body></html>

@@ -134,7 +134,7 @@ export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: numbe
   const keep = () => void post<{ page: string }>("/api/promote", { card, target: "home" }).then(() => toast("Kept")).catch((e: Error) => toast(e.message));
   const keepable = card.kind !== "choice" && (card.kind !== "table" || !!card.content.query || !!card.content.view) && (card.kind !== "chart" || !!card.content.query);
   return (
-    <div className="card egg-surface" data-kind={card.kind} data-mine={card.at ? "" : undefined} ref={ref} data-egg-ref={`card:${card.id}`} data-egg-kind="card" data-egg-label={card.content.title ?? card.kind}>
+    <div className="card egg-surface" data-kind={card.kind} data-mine={card.at ? "" : undefined} data-tint={card.content.tint} ref={ref} data-egg-ref={`card:${card.id}`} data-egg-kind="card" data-egg-label={card.content.title ?? card.kind}>
       <header className="card-head" data-drag>
         <Editable className="card-title" label="Title" value={card.content.title ?? ""} onSave={(title) => saveCard(card, { title: title.slice(0, 60) })} />
         {card.kind !== "choice" && <span className="card-tools">

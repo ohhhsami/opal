@@ -74,3 +74,14 @@
 /* Every card can be taken by its grip, even when its title fills the head. */
 .card-grip { display: grid; place-items: center; width: 26px; height: 26px; color: var(--egg-ink-3); cursor: grab; }
 .card-grip:active { cursor: grabbing; }
+
+/* Space held: every tool pans. */
+.canvas[data-panning], .canvas[data-panning] .canvas-card { cursor: grab; }
+.canvas[data-panning] .canvas-card { pointer-events: none; }
+
+/* A note the owner wrote in a colour is tinted like a sticky note. */
+.card[data-mine][data-tint] { --tint: var(--egg-tone-blue); background: color-mix(in oklab, var(--tint) 16%, var(--egg-surface)); box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--tint) 40%, transparent), 0 14px 30px -20px var(--egg-shadow); }
+.card[data-mine][data-tint="red"] { --tint: var(--egg-tone-red); }
+.card[data-mine][data-tint="green"] { --tint: var(--egg-tone-green); }
+.card[data-mine][data-tint="amber"] { --tint: var(--egg-tone-amber); }
+.card[data-mine][data-tint="violet"] { --tint: var(--egg-tone-violet); }

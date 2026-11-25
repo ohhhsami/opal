@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { getState, setState, toast } from "../state.ts";
 
-export type Tool = "move" | "pen" | "marker" | "erase" | "note";
+export type Tool = "move" | "pen" | "marker" | "arrow" | "erase" | "note";
 export type Board = { tool: Tool; colour: InkColour };
 
 let board: Board = { tool: "move", colour: "ink" };
@@ -14,7 +14,18 @@ export const useBoard = (): Board => useSyncExternalStore((l) => { listeners.add
 export const setBoard = (patch: Partial<Board>) => { board = { ...board, ...patch }; for (const l of listeners) l(); };
 
 /** How wide each drawing tool is, on the canvas at life size. */
-export const WIDTH: Record<"pen" | "marker", number> = { pen: 3, marker: 18 };
+export const WIDTH: Record<"pen" | "marker" | "arrow", number> = { pen: 3, marker: 18, arrow: 3 };
+export type Drawing = keyof typeof WIDTH;
+export const draws = (tool: Tool): tool is Drawing => tool in WIDTH;
+
+/** An arrow: a straight line from the first point to the last, with an open head at its end. */
+export function arrowPath(p: readonly number[], width: number): string {
+  const x1 = p[0]!, y1 = p[1]!, x2 = p.at(-2)!, y2 = p.at(-1)!;
+  const a = Math.atan2(y2 - y1, x2 - x1), head = 9 + width * 2.5, spread = 0.45;
+  const wing = (s: number) => `${(x2 - head * Math.cos(a + s)).toFixed(1)} ${(y2 - head * Math.sin(a + s)).toFixed(1)}`;
+  return `M${x1} ${y1}L${x2} ${y2}M${wing(spread)}L${x2} ${y2}L${wing(-spread)}`;
+}
+export const strokePath = (k: Pick<InkStroke, "points" | "width" | "arrow">): string => (k.arrow ? arrowPath(k.points, k.width) : pathOf(k.points));
 
 /** Lines this device drew, newest last, so the last one can be taken back. */
 const mine: string[] = [];
@@ -68,8 +79,10 @@ export function inkBounds(strokes: readonly InkStroke[]): { x: number; y: number
 }
 
 /** Keeps a finished line. It is shown at once and saved behind. */
-export function keepStroke(points: number[], tool: "pen" | "marker", colour: InkColour): void {
-  const stroke: InkStroke = { id: newId("card").replace("card_", "ink_"), colour, width: WIDTH[tool], points: thin(points) };
+export function keepStroke(points: number[], tool: Drawing, colour: InkColour): void {
+  // An arrow keeps its two ends. One shorter than a flick is a slip, not an arrow.
+  if (tool === "arrow" && Math.hypot(points.at(-2)! - points[0]!, points.at(-1)! - points[1]!) < 12) return;
+  const stroke: InkStroke = { id: newId("card").replace("card_", "ink_"), colour, width: WIDTH[tool], points: tool === "arrow" ? [points[0]!, points[1]!, points.at(-2)!, points.at(-1)!] : thin(points), ...(tool === "arrow" ? { arrow: true } : {}) };
   mine.push(stroke.id);
   setState((s) => ({ ink: [...s.ink, stroke] }));
   void post("/api/ink", { stroke }).catch((e: Error) => { toast(e.message); setState((s) => ({ ink: s.ink.filter((k) => k.id !== stroke.id) })); });
@@ -94,8 +107,8 @@ export const canUndoStroke = (ink: readonly InkStroke[]) => mine.some((id) => in
 let typeInto: string | null = null;
 export const takeTypeInto = (id: string): boolean => { if (typeInto !== id) return false; typeInto = null; return true; };
 
-export function addNote(at: { x: number; y: number }): void {
-  const card: Card = { id: newId("card"), kind: "note", content: { text: "" }, at: { x: Math.round(at.x), y: Math.round(at.y) } };
+export function addNote(at: { x: number; y: number }, colour: InkColour = "ink"): void {
+  const card: Card = { id: newId("card"), kind: "note", content: { text: "", ...(colour === "ink" ? {} : { tint: colour }) }, at: { x: Math.round(at.x), y: Math.round(at.y) } };
   typeInto = card.id;
   setState((s) => ({ cards: [...s.cards, card] }));
   void post("/api/cards", { card }).catch((e: Error) => toast(e.message));

@@ -4,12 +4,13 @@ import { Icon } from "@egg/blocks";
 import { INK_COLOURS, type InkColour } from "@egg/schema";
 import { useEffect } from "react";
 import { useStore } from "../state.ts";
-import { canUndoStroke, setBoard, type Tool, undoStroke, useBoard } from "./whiteboard.ts";
+import { canUndoStroke, draws, setBoard, type Tool, undoStroke, useBoard } from "./whiteboard.ts";
 
 const TOOLS: { id: Tool; icon: string; label: string; key: string }[] = [
   { id: "move", icon: "cursor", label: "Move", key: "v" },
   { id: "pen", icon: "pen", label: "Pen", key: "p" },
   { id: "marker", icon: "highlighter", label: "Marker", key: "m" },
+  { id: "arrow", icon: "arrow-up-right", label: "Arrow", key: "l" },
   { id: "erase", icon: "eraser", label: "Eraser", key: "e" },
   { id: "note", icon: "sticky-note", label: "Note", key: "n" },
 ];
@@ -25,14 +26,18 @@ export function Toolbar() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      // Escape puts the move tool back before it does anything else, such as closing the canvas.
+      if (e.key === "Escape" && board.tool !== "move") { e.preventDefault(); e.stopImmediatePropagation(); setBoard({ tool: "move" }); return; }
       const tool = TOOLS.find((t) => t.key === e.key.toLowerCase());
       if (tool) { e.preventDefault(); setBoard({ tool: tool.id }); }
     };
-    addEventListener("keydown", key);
+    addEventListener("keydown", key, true);
     // Leaving the canvas puts the move tool back, so the next visit starts as expected.
-    return () => { removeEventListener("keydown", key); setBoard({ tool: "move" }); };
-  }, []);
-  const drawing = board.tool === "pen" || board.tool === "marker";
+    return () => removeEventListener("keydown", key, true);
+  }, [board.tool]);
+  useEffect(() => () => setBoard({ tool: "move" }), []);
+  // Notes take the colour too, as sticky notes do.
+  const drawing = draws(board.tool) || board.tool === "note";
   return (
     <div className="board-tools chrome egg-surface" role="toolbar" aria-label="Canvas tools" onPointerDown={(e) => e.stopPropagation()}>
       {TOOLS.map((t) => (
