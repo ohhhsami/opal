@@ -17,6 +17,8 @@ rm -rf /var/lib/apt/lists/*
 # Anthropic's agent and the browser tools an agent drives Chromium with.
 # npm runs a package's install script only when the package is allowed by name. The agent needs its own.
 npm install --global --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.331 @playwright/mcp@0.0.86
+# Playwright itself, for playing back what the owner taught (egg-replay). It drives the Chromium already here.
+npm install --global playwright-core@1.65.1
 # OpenAI's agent, for hatchlings that think with an OpenAI key.
 npm install --global --allow-scripts=@openai/codex @openai/codex@0.172.0
 npm cache clean --force

@@ -1,9 +1,11 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import type { Level, Moment, RoomObject, ShellPath, Slot, TravelTarget } from "../types.ts";
+import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, TravelTarget } from "../types.ts";
 import type { PanelProps, ShellCore, Snapshot } from "../core.ts";
 import { DEPTH, DUR, D_FOCUS, FOV, MOMENT_MS } from "./constants.ts";
 import { syncLabels, syncPanels } from "./dom.ts";
 import { layoutObjects } from "./layout.ts";
+import type { Table } from "../life/areas.ts";
+import { Living, reachFor } from "./living.ts";
 import { makeEntry } from "./panels.ts";
 import type { PanelEntry } from "./panels.ts";
 import { copyPose, easeOut, makePose, mixPose, samePose } from "./pose.ts";
@@ -13,7 +15,8 @@ import { slotTarget, unitsPerPx } from "./slots.ts";
 import { Stations } from "./stations.ts";
 import type { Station } from "./stations.ts";
 
-export type SceneSnapshot = Snapshot & { panels: PanelEntry[] };
+/** `reach` is how far to either side the room's areas spread. `tip` is the board line pointed at, or -1. */
+export type SceneSnapshot = Snapshot & { panels: PanelEntry[]; reach: number; tip: number; tables: Table[] };
 
 type RunningMoment = Moment & { t0: number; dur: number };
 
@@ -33,12 +36,16 @@ export class Engine implements ShellCore {
   station: Station;
   readonly panels = new Map<string, PanelEntry>();
   readonly labels = new Map<string, HTMLElement>();
+  /** The hatchlings: where each is, what it is doing. */
+  readonly living = new Living();
+  tipEl: HTMLElement | null = null;
   readonly camVel = new Vector3();
   objectAt = new Map<string, Vector3>();
   canvas: HTMLCanvasElement | null = null;
   roomEl: HTMLElement | null = null;
   onPick: ((id: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
+  onBoardPick: ((row: BoardRow) => void) | undefined;
   moment: RunningMoment | null = null;
   fps = 0;
   /** Development only: lets a test step and time frames by hand. */
@@ -46,7 +53,7 @@ export class Engine implements ShellCore {
   /** Frames drawn since start. */
   frames = 0;
   camMoving = false;
-  snapshot: SceneSnapshot = { panels: [], objects: [], accent: "#f2b84b", dark: false, level: "room" };
+  snapshot: SceneSnapshot = { panels: [], objects: [], accent: "#f2b84b", dark: false, level: "room", board: [], reach: 2.6, tip: -1, tables: [] };
 
   private stations = new Stations();
   private camFrom = { pos: new Vector3(), quat: new Quaternion() };
@@ -106,9 +113,37 @@ export class Engine implements ShellCore {
 
   setLook(objects: RoomObject[], accent: string, dark: boolean): void {
     this.objectAt = layoutObjects(objects);
+    this.living.sync(objects, this.objectAt);
     this.labelsDirty = true;
     this.touch(600);
     this.emit({ objects, accent, dark });
+  }
+
+  setBoard(board: BoardRow[]): void {
+    this.touch(300);
+    this.emit({ board, tip: -1 });
+    this.living.point = null;
+  }
+
+  setMeetings(meetings: RoomMeeting[]): void {
+    this.living.life.meet(meetings);
+    const tables = this.living.life.tables;
+    if (JSON.stringify(tables) !== JSON.stringify(this.snapshot.tables)) this.emit({ tables });
+    this.touch(600);
+  }
+
+  /** The pointer is on a hatchling, or has left it. Its name shows while it is. */
+  hover(id: string | null): void {
+    this.living.hover = id;
+    this.labelsDirty = true;
+  }
+
+  /** The pointer is on a line of the board, or has left it: who does it lights up, and the line is spelled out. */
+  pointRow(index: number): void {
+    if (index === this.snapshot.tip) return;
+    this.living.point = this.snapshot.board[index]?.who ?? null;
+    this.labelsDirty = true;
+    this.emit({ tip: index });
   }
 
   setViewport(w: number, h: number, dpr: number): void {
@@ -119,6 +154,9 @@ export class Engine implements ShellCore {
     for (const p of this.panels.values()) this.applySize(p);
     this.relayout(performance.now(), 0);
     this.labelsDirty = true;
+    this.living.life.setReach(reachFor(w / h));
+    const reach = this.living.life.areas.reach;
+    if (reach !== this.snapshot.reach) this.emit({ reach, tables: this.living.life.tables });
   }
 
   // ---- travel --------------------------------------------------------------------------------
@@ -344,6 +382,10 @@ export class Engine implements ShellCore {
     this.lastPos.copy(this.camera.position);
     this.lastNow = now;
     if (this.moment && now - this.moment.t0 >= this.moment.dur) this.moment = null;
+    if (this.level === "room") {
+      this.living.step(dt, this.reduced, this.objectAt);
+      if (this.living.hover || this.living.point) this.labelsDirty = true;
+    }
 
     for (const p of this.panels.values()) {
       p.fresh = false;

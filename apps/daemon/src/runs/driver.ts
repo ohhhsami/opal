@@ -1,6 +1,6 @@
 // Egg does not own an agent loop. A driver starts a coding agent the user already has, gives it a job,
 // and turns its events into Egg's one event vocabulary.
-import type { RunEvent } from "@egg/schema";
+import type { RunEvent, SpendBilling } from "@egg/schema";
 import type { z } from "zod";
 
 export type EggTool = {
@@ -33,7 +33,10 @@ export type DriveOptions = {
   maxTokens: number;
 };
 
-export type DriveResult = { ok: boolean; text: string; tokens: number; session?: string | null; error?: string; overBudget?: boolean };
+/** What one model used in a drive. `usd` is the agent's own figure, when it gives one. `billed` says whether a subscription covered it. */
+export type DriveUsage = { model?: string | null; input: number; output: number; cacheRead: number; cacheWrite: number; usd?: number | null; billed: SpendBilling };
+
+export type DriveResult = { ok: boolean; text: string; tokens: number; session?: string | null; error?: string; overBudget?: boolean; usage?: DriveUsage[] };
 
 export interface AgentDriver {
   readonly name: string;

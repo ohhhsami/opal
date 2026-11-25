@@ -27,6 +27,8 @@ Status words:
 | Driving other agents | Agent Client Protocol (ACP) version 1, through `@agentclientprotocol/sdk` 2.9.1 (its default import is version 1). Gemini CLI and opencode speak it natively, Codex and Claude through adapters | Stable | Each CLI's own interface |
 | Tools offered to agents | Model Context Protocol, 2026-07-28 revision. In-process for Claude through the SDK. For ACP agents a loopback HTTP server on `@modelcontextprotocol/sdk` 1.32.2, which negotiates 2025-11-25 | New | |
 | Long tool operations | MCP Tasks extension | New | Plain polling tools |
+| A cloud hatchling's browser tools | Playwright MCP 0.0.86, attached to the machine's Chromium over CDP | Stable, fast-moving | |
+| Recording and playing back a taught routine | Playwright 1.65.1 (`playwright-core`, no browser download), attached the same way. Checked on npm on 2026-11-25 | Stable | The agent does every step with the browser tools |
 | Standing instructions | Agent Skills (a folder with `SKILL.md`, loaded when relevant) | Stable | The run brief |
 | Isolating a local run | Anthropic's sandbox-runtime around every agent process: file writes limited to the worktree, network limited to an allow list | Preview | The gate still rejects stray changes. A virtual machine per run is a later, stronger tier |
 

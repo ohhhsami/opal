@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect } from "react";
 import type { ShellCore } from "./core.ts";
-import type { Level, Moment, RoomObject, TravelTarget } from "./types.ts";
+import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, TravelTarget } from "./types.ts";
 
 export type DriveProps = {
   objects: RoomObject[];
@@ -13,6 +13,9 @@ export type DriveProps = {
   reduced: boolean;
   onPick: ((objectId: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
+  board: BoardRow[];
+  meetings: RoomMeeting[];
+  onBoardPick: ((row: BoardRow) => void) | undefined;
 };
 
 /**
@@ -24,7 +27,11 @@ export function useDrive(core: ShellCore, p: DriveProps): void {
   useLayoutEffect(() => {
     core.onPick = p.onPick;
     core.onTravel = p.onTravel;
+    core.onBoardPick = p.onBoardPick;
   });
+  useLayoutEffect(() => core.setBoard(p.board), [core, p.board]);
+  // After the objects, so the ones who talk are already in the room.
+  useLayoutEffect(() => core.setMeetings(p.meetings), [core, p.meetings, p.objects]);
   useLayoutEffect(() => core.setLook(p.objects, p.accent, p.dark), [core, p.objects, p.accent, p.dark]);
   useLayoutEffect(() => core.setOffset(p.offsetY), [core, p.offsetY]);
   useLayoutEffect(() => core.navigate(p.level, p.focusKey), [core, p.level, p.focusKey]);

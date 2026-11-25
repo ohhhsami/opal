@@ -14,7 +14,17 @@ A conversation is a thread. There can be many, and you choose which one you are 
 - **Voice.** A live voice session ends when you switch threads, so one thread's talk never leaks into another, and a new one starts in the new thread. Voice is given the last twelve bubbles of the thread when it starts.
 - Older eggs had one endless conversation. It becomes their first thread and keeps its memory.
 - Other hatchlings (the ones that run on a schedule) keep one memory each, not one per thread.
-- **A helper has its own conversation.** Picking a helper (from the blob by the line, its sheet, or a proposal) opens its conversation in place of the thread: its name at the top, everything ever said with it below. It matches its one memory, so it is not a thread and is not in the list. Nothing said with a helper, nor its "Earlier part summarised" line, goes into a thread, and its longer words stay in its conversation rather than on the thread's canvas. Shutting the conversation lets go of the helper: the line talks to the first hatchling again. Stored as bubbles with `with` set and `thread` = `with:<hatchling>`; `GET /api/talk/:hatchling`.
+- **A helper has its own conversation.** Picking a helper (from the blob by the line, its sheet, or a proposal) opens its conversation in place of the thread: its name at the top, everything ever said with it below. It matches its one memory, so there is one per helper. Nothing said with a helper, nor its "Earlier part summarised" line, goes into a thread, and its longer words stay in its conversation rather than on the thread's canvas. Shutting the conversation lets go of the helper: the line talks to the first hatchling again.
+
+## Talks
+
+A talk is any conversation that is not a thread: the user with one helper, two hatchlings on their own, or a group.
+
+- **Hatchlings talk to each other.** The `message` tool sends one short message to one hatchling (their pair talk) or several (a group), or into a talk the sender is already in, and waits for the replies. Each one reached takes a turn in that talk and its final words are posted there. A chain ends two messages deep, and a hatchling is never asked by one it is waiting on, so two cannot loop.
+- **Groups.** The user starts one by picking two or more hatchlings. What the user says in a group, or in a talk they join, is a turn for every hatchling in it. A talk the user has spoken in shows a small person beside its faces.
+- **Memory.** Each turn in a talk is given its last twelve bubbles. The first hatchling has a memory per thread and per talk; every other hatchling keeps its one memory.
+- **The list has three tabs** (E18): You (the threads and each helper's conversation), Hatchlings (pairs), Groups. Each row shows whose it is by face; a helper's conversation is tinted so it reads apart from the threads. Faces above the tabs keep only the conversations one hatchling is in. A pair or group can be deleted; a helper's conversation cannot, as its memory stays.
+- Stored as bubbles whose `thread` is the talk id (`w.<hatchling>`, `p.<a>.<b>`, `g_…`) in a `talks` table with kind, members and whether the user is in it. `GET/POST /api/talks`, `GET/DELETE /api/talks/:id`, `POST /api/talks/:id/say`. A `talks` event tells pages the list changed.
 
 In the daemon: a `threads` table, a `thread` column on every bubble and card, the current thread in `meta`, and the first hatchling's agent session stored per thread. `GET /api/stage`, `POST /api/threads`, `POST /api/threads/:id/open`, `DELETE /api/threads/:id`. A `thread` event on the stream tells every open page to load the new one.
 

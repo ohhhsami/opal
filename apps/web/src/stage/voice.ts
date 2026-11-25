@@ -22,6 +22,26 @@ export const voiceLive = () => voice.status === "live" || voice.status === "stan
 export const speechActive = () => voice.listening;
 export const levels = () => ({ mic: session?.micLevel() ?? 0, out: session?.outLevel() ?? 0 });
 
+// The voice is billed by the second. The service says how many seconds the session has used so far; the page
+// passes on the difference, told apart by whether the voice was conversing or standing by, a few times a minute.
+const onPage = () => { const n = getState().nav; return n.room ? null : n.page; };
+let heard = 0;
+const owed = { live: 0, standby: 0 };
+function settle(): void {
+  for (const mode of ["live", "standby"] as const) {
+    const seconds = owed[mode];
+    owed[mode] = 0;
+    if (seconds > 0) void post("/api/spend", { kind: "voice", seconds, standby: mode === "standby", page: onPage() }).catch(() => undefined);
+  }
+}
+function meter(seconds: number): void {
+  // A new session counts from nothing again.
+  if (seconds < heard) heard = 0;
+  owed[voice.status === "standby" ? "standby" : "live"] += seconds - heard;
+  heard = seconds;
+  if (owed.live + owed.standby >= 15) settle();
+}
+
 /** The user's hand-drawn lines, in a few words. */
 const drawingOf = (ink: InkStroke[], items: BoardItem[]): string | null => {
   const things = thingsOf(items);
@@ -97,6 +117,8 @@ export async function startVoice(): Promise<void> {
   try {
     session = await connectGptLive({
       sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: runTool, resume: recent,
+      onUsage: (u) => meter(u.seconds),
+      onBackendUsage: (u) => void post("/api/spend", { kind: "canvas", ...u, page: onPage() }).catch(() => undefined),
       onEvent: (e: VoiceEvent) => {
         if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); pusher?.reset(); screenChanged(); } if (e.status === "closed") stopVoice(); }
         else if (e.type === "user") { done(grouper.push("user", e.delta, Date.now())); drafts(); }
@@ -126,6 +148,8 @@ export async function startVoice(): Promise<void> {
 }
 
 export function stopVoice(): void {
+  settle();
+  heard = 0;
   const s = session;
   session = null;
   pusher?.stop(); pusher = null;

@@ -1,8 +1,8 @@
-import type { Level, Moment, RoomObject, ShellPath, Slot, TravelTarget } from "./types.ts";
+import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, TravelTarget } from "./types.ts";
 
 export type PanelProps = { slot: Slot; width?: number; height?: number };
 
-export type Snapshot = { objects: RoomObject[]; accent: string; dark: boolean; level: Level };
+export type Snapshot = { objects: RoomObject[]; accent: string; dark: boolean; level: Level; board: BoardRow[] };
 
 /**
  * What Room, Panel and useShell need from whichever engine runs the room. The flat path's engine
@@ -13,11 +13,16 @@ export interface ShellCore {
   reduced: boolean;
   onPick: ((id: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
+  onBoardPick: ((row: BoardRow) => void) | undefined;
   subscribe(fn: () => void): () => void;
   getSnapshot(): Snapshot;
   subscribeFps(fn: () => void): () => void;
   getFps(): number;
   setLook(objects: RoomObject[], accent: string, dark: boolean): void;
+  /** What the whiteboard lists. */
+  setBoard(rows: BoardRow[]): void;
+  /** Who has been talking to whom. */
+  setMeetings(meetings: RoomMeeting[]): void;
   /** Moves the centre the panels rest on, in CSS px, to leave room for what the app keeps on screen. */
   setOffset(y: number): void;
   navigate(level: Level, key: string): void;

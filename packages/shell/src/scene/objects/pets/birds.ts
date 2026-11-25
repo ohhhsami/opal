@@ -22,7 +22,6 @@ const chick = (): Form => {
     eyes: { x: 0.125, y: 0.69, r: 0.044 },
     wing: { at: [0.24, 0.42, -0.08], color: "#FFBE1A", tip: "#FFE680" },
     top: 0.93,
-    cap: true,
   };
 };
 
@@ -45,7 +44,6 @@ const duckling = (): Form => {
     eyes: { x: 0.12, y: 0.725, r: 0.041 },
     wing: { at: [0.23, 0.4, -0.1], color: "#FFCF1F", tip: "#FFF0A0" },
     top: 0.93,
-    cap: true,
   };
 };
 
@@ -67,7 +65,6 @@ const penguin = (): Form => {
     eyes: { x: 0.11, y: 0.765, r: 0.041 },
     wing: { at: [0.25, 0.5, -0.08], color: n, tip: "#6E86FF" },
     top: 1.0,
-    cap: true,
   };
 };
 
@@ -93,7 +90,6 @@ const owl = (): Form => {
     eyes: { x: 0.135, y: 0.735, r: 0.06 },
     wing: { at: [0.25, 0.45, -0.08], color: deep, tip: "#C3B0FF" },
     top: 0.98,
-    cap: false,
   };
 };
 
@@ -118,7 +114,6 @@ const bluebird = (): Form => {
     eyes: { x: 0.12, y: 0.68, r: 0.041 },
     wing: { at: [0.23, 0.42, -0.1], color: deep, tip: "#8FD0FF" },
     top: 0.9,
-    cap: true,
   };
 };
 

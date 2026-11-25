@@ -24,3 +24,16 @@
 .rt-add { display: flex; flex-wrap: wrap; gap: var(--egg-2); }
 .rt-foot { display: flex; align-items: center; gap: var(--egg-2); }
 
+
+/* What it was taught, and its dos and donts. In a card: the steps, then a chip per rule. In the editor: lines to reword. */
+.rt-more { list-style: none; font-size: var(--egg-text-s); }
+.rt-rule { gap: 5px; height: auto; min-height: 22px; white-space: normal; }
+.rt-rules { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rt-rules-head { display: flex; align-items: center; gap: 6px; min-height: var(--egg-row); font-weight: 600; font-size: var(--egg-text-s); }
+.rt-rules-head[data-tone="green"] { color: var(--egg-tone-green); }
+.rt-rules-head[data-tone="red"] { color: var(--egg-tone-red); }
+.rt-rules-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--egg-4); }
+.rt-line { display: flex; align-items: center; gap: var(--egg-1); }
+.rt-line-icon { display: inline-grid; place-items: center; width: 20px; flex: none; }
+.rt-taught { display: flex; flex-direction: column; max-height: 136px; overflow-y: auto; }
+.rt-edit[data-taught] .rt-do-input { min-height: 44px; }

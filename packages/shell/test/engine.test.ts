@@ -66,7 +66,9 @@ describe("space model", () => {
   it("nothing stands behind the egg", () => {
     const at = layoutObjects(objects);
     expect(at.get("egg")!.x).toBe(0);
-    for (const id of ["a", "b", "c"]) expect(Math.abs(at.get(id)!.x)).toBeGreaterThan(0.8);
+    // A hatchling is not placed here: it moves about, and the room's life says where it is.
+    expect(at.has("c")).toBe(false);
+    for (const id of ["a", "b"]) expect(Math.abs(at.get(id)!.x)).toBeGreaterThan(0.8);
   });
 
   it("deeper levels are further into the room, siblings are side by side", () => {

@@ -1,9 +1,9 @@
 // Claude, driven through the Claude Agent SDK: the same Claude Code the user has, with a permission callback
 // for every tool use, Egg's tools defined in this process, sessions with resume, and a given working folder.
 import { createSdkMcpServer, query, tool, type CanUseTool, type Options } from "@anthropic-ai/claude-agent-sdk";
-import type { RunEvent } from "@egg/schema";
+import type { RunEvent, SpendBilling } from "@egg/schema";
 import { basename, resolve, sep } from "node:path";
-import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.ts";
+import type { AgentDriver, DriveOptions, DriveResult, DriveUsage, EggTool } from "./driver.ts";
 import { prepareSpawner } from "./sandbox.ts";
 import { cardHint, fileHint, isCardTool, isWriteTool } from "./tool-hint.ts";
 
@@ -93,10 +93,15 @@ export class ClaudeDriver implements AgentDriver {
     let session: string | null = null;
     let error: string | undefined;
     let overBudget = false;
+    // What each model used, as the agent totals it at the end. Until then, and for a run cut short, the count is
+    // kept from each reply: one figure per message, since a message arrives once per block with the same usage.
+    let billed: SpendBilling = "plan";
+    let totals: DriveUsage[] | null = null;
+    const replies = new Map<string, DriveUsage>();
     const writing = new Map<number, { id: string; name: string; json: string; sent: string; at: number }>();
     try {
       for await (const m of query({ prompt: o.prompt, options })) {
-        if (m.type === "system" && m.subtype === "init") session = m.session_id;
+        if (m.type === "system" && m.subtype === "init") { session = m.session_id; billed = !m.apiKeySource || m.apiKeySource === "none" || m.apiKeySource === "oauth" ? "plan" : "key"; }
         else if (m.type === "system" && m.subtype === "compact_boundary") emit({ type: "compacted" });
         else if (m.type === "stream_event") {
           const ev = m.event as { type: string; index?: number; delta?: { type: string; text?: string; thinking?: string; partial_json?: string }; content_block?: { type: string; id?: string; name?: string } };
@@ -129,6 +134,8 @@ export class ClaudeDriver implements AgentDriver {
         } else if (m.type === "assistant") {
           const usage = m.message.usage as { input_tokens?: number; output_tokens?: number } | undefined;
           tokens += (usage?.output_tokens ?? 0) + (usage?.input_tokens ?? 0);
+          const u = m.message.usage as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null } | undefined;
+          if (u) replies.set(m.message.id, { model: m.message.model, input: u.input_tokens ?? 0, output: u.output_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, billed });
           for (const block of m.message.content) {
             if (block.type === "tool_use") emit({ type: "tool_use", id: block.id, name: block.name, input: block.input, label: label(block.name, block.input as Record<string, unknown>, o.tools) });
           }
@@ -143,11 +150,12 @@ export class ClaudeDriver implements AgentDriver {
           if (m.subtype === "success") text = m.result;
           else error = m.errors?.join("; ") || m.subtype;
           emit({ type: "usage", tokens, costUsd: m.total_cost_usd });
+          totals = Object.entries(m.modelUsage ?? {}).map(([model, u]) => ({ model, input: u.inputTokens, output: u.outputTokens, cacheRead: u.cacheReadInputTokens, cacheWrite: u.cacheCreationInputTokens, usd: u.costUSD, billed }));
         }
       }
     } catch (e) {
       if (!abort.signal.aborted) error = (e as Error).message;
     }
-    return { ok: !error && !overBudget && !o.signal.aborted, text, tokens, session, error, overBudget };
+    return { ok: !error && !overBudget && !o.signal.aborted, text, tokens, session, error, overBudget, usage: totals?.length ? totals : [...replies.values()].map((u) => ({ ...u, billed })) };
   }
 }

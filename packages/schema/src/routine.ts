@@ -79,10 +79,13 @@ export function webhookOf(h: Hatchling, id: string): { routine: Routine; trigger
   return null;
 }
 
-/** What a run of this routine is asked to do. */
+/** What a run of this routine is asked to do: the job, its steps, the owner's rules, and how to play what was taught. */
 export function routineTask(r: Routine): string {
-  const steps = r.steps?.length ? `\nSteps:\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : "";
-  return `Routine "${r.name}": ${r.do}${steps}`;
+  const list = (title: string, lines: string[] | undefined, mark: (i: number) => string) => (lines?.length ? `\n${title}:\n${lines.map((s, i) => `${mark(i)} ${s}`).join("\n")}` : "");
+  const taught = r.lesson
+    ? `\nThe owner showed you this in your browser, in ${r.lesson.steps.length} steps:\n${r.lesson.steps.map((s, i) => `${i + 1}. ${s.say}`).join("\n")}\nPlay them first: run \`egg-replay ${r.id}\`. It stops at the first step it cannot do and says which. Do that one step yourself with the browser tools, judging by what the page shows now, then run \`egg-replay ${r.id} --from <the next step>\` to carry on. Then finish the job.`
+    : "";
+  return `Routine "${r.name}": ${r.do}${list("Steps", r.steps, (i) => `${i + 1}.`)}${list("Always", r.dos, () => "-")}${list("Never", r.donts, () => "-")}${taught}`;
 }
 
 export function triggerText(t: Trigger | Watch, collectionName: (id: string) => string): string {

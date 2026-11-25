@@ -1,0 +1,99 @@
+import { useFrame } from "@react-three/fiber";
+import type { ThreeEvent } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import type { Group, Mesh } from "three/webgpu";
+import type { Engine } from "../../engine/engine.ts";
+import { speciesFor, STAGES } from "../../types.ts";
+import type { RoomObject } from "../../types.ts";
+import { GEO } from "./geometry.ts";
+import type { Materials } from "./materials.ts";
+import { momentPose } from "./moments.ts";
+import { makePet } from "./pets/pet.ts";
+
+const DREAMS = [0, 1, 2];
+/** Hatchlings share the room with each other now, so each is a little smaller than one standing alone was. */
+const SIZE = 0.88;
+
+/**
+ * A hatchling in the room. Where it is and what it is doing come from the room's life: it runs about the pen,
+ * sleeps in the nest, stands at the board when it has work. This draws it there, turned the way it is going.
+ */
+export function Roamer({ object, engine, mats }: { object: RoomObject; engine: Engine; mats: Materials }) {
+  const group = useRef<Group>(null);
+  const pool = useRef<Mesh>(null);
+  const dreams = useRef<Group>(null);
+  const s = useRef({ scale: 0, lift: 0 });
+  const seed = object.seed ?? object.id;
+  const species = object.species ?? speciesFor(seed);
+  const stage = Math.max(0, STAGES.indexOf(object.stage ?? "hatched"));
+  // Each one keeps its own time, so a room of them never moves in step.
+  const phase = useMemo(() => [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) / 40, [seed]);
+  const pet = useMemo(() => (stage === 0 ? null : makePet(species, stage, mats, phase)), [species, stage, mats, phase]);
+
+  useFrame(({ clock }, delta) => {
+    const g = group.current;
+    const at = engine.living.life.pose(object.id);
+    if (!g || !at) return;
+    const v = s.current;
+    const pointed = engine.living.hover === object.id || engine.living.point === object.id;
+    // Hatchlings live in the room and fold away when you travel into something.
+    const shown = engine.level === "room" ? 1 : 0;
+    const k = engine.reduced ? 1 : 1 - Math.exp(-delta * 9);
+    v.scale += (shown - v.scale) * k;
+    v.lift += ((pointed ? 1 : 0) - v.lift) * k;
+    if (Math.abs(shown - v.scale) > 0.002) engine.touch(120);
+
+    const m = momentPose(engine, object.id, performance.now());
+    const height = at.y + m.y + v.lift * 0.04;
+    g.position.set(at.x + m.dx, height, at.z);
+    g.rotation.y = at.heading + m.spin;
+    g.scale.setScalar(Math.max(0.0001, SIZE * v.scale * m.grow * (1 + v.lift * 0.04)));
+    g.visible = v.scale > 0.01;
+    pet?.tick(clock.elapsedTime, { busy: at.working || at.talking, hover: pointed, still: engine.reduced, pace: at.pace, asleep: at.asleep, down: at.seated });
+
+    const p = pool.current;
+    if (p) {
+      p.position.set(at.x + m.dx, 0.014, at.z);
+      p.scale.setScalar(0.62 * v.scale * Math.max(0.2, 1 - height * 0.55));
+      p.visible = g.visible && at.asleep < 0.5;
+    }
+    // Asleep, small pearls drift up from it, one after another.
+    const d = dreams.current;
+    if (d) {
+      d.visible = g.visible && !!pet && at.asleep > 0.6 && !engine.reduced;
+      d.position.set(at.x + 0.16, at.y + 0.42, at.z);
+      if (d.visible) d.children.forEach((bead, i) => {
+        const u = (clock.elapsedTime * 0.3 + phase + i / DREAMS.length) % 1;
+        bead.position.set(u * 0.2 + Math.sin(u * 7 + i) * 0.03, u * 0.55, 0);
+        bead.scale.setScalar((0.022 + u * 0.04) * Math.sin(Math.PI * Math.min(1, u * 1.15)) * at.asleep);
+      });
+    }
+  });
+
+  const over = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    engine.hover(object.id);
+    if (engine.canvas) engine.canvas.style.cursor = "pointer";
+  };
+  const out = () => {
+    if (engine.living.hover === object.id) engine.hover(null);
+    if (engine.canvas) engine.canvas.style.cursor = "";
+  };
+  const pick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    if (engine.level === "room") engine.onPick?.(object.id);
+  };
+
+  return (
+    <>
+      <group ref={group} onClick={pick} onPointerOver={over} onPointerOut={out}>
+        {pet ? <primitive object={pet.group} /> : <mesh geometry={GEO.egg} material={mats.shell} scale={0.5} castShadow />}
+        {object.dot ? <mesh geometry={GEO.sphere} material={mats.tint} position={[0.22, 0.62, 0.1]} scale={0.05} /> : null}
+      </group>
+      <group ref={dreams} visible={false}>
+        {DREAMS.map((i) => <mesh key={i} geometry={GEO.sphere} material={mats.shell} />)}
+      </group>
+      <mesh ref={pool} geometry={GEO.floor} material={mats.contact} renderOrder={1} />
+    </>
+  );
+}

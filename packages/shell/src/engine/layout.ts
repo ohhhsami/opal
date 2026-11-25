@@ -4,13 +4,14 @@ import type { RoomObject } from "../types.ts";
 const PER_SIDE = 4;
 
 /**
- * Floor positions at room level. The egg stands front and centre. Everything else stands on an arc
+ * Floor positions at room level of what stands still. The egg stands front and centre. Tiles stand on an arc
  * behind it, in order from left to right, leaving the middle clear so nothing hides behind the egg.
+ * Hatchlings are not placed here: they move about, and the room's life says where each one is.
  */
 export function layoutObjects(objects: RoomObject[]): Map<string, Vector3> {
   const out = new Map<string, Vector3>();
   const egg = objects.find((o) => o.kind === "egg");
-  const rest = objects.filter((o) => o !== egg);
+  const rest = objects.filter((o) => o !== egg && o.kind !== "hatchling");
   if (egg) out.set(egg.id, new Vector3(0, 0, rest.length ? 1.5 : 0.6));
   const perRow = PER_SIDE * 2;
   rest.forEach((o, i) => {

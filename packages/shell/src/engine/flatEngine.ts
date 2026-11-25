@@ -1,5 +1,5 @@
 import type { PanelProps, ShellCore, Snapshot } from "../core.ts";
-import type { Level, RoomObject, TravelTarget } from "../types.ts";
+import type { BoardRow, Level, RoomObject, TravelTarget } from "../types.ts";
 import { applyPanelSize, defaultWidth } from "./sizing.ts";
 import type { View } from "./sizing.ts";
 
@@ -14,12 +14,13 @@ export class FlatEngine implements ShellCore {
   reduced = false;
   onPick: ((id: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
+  onBoardPick: ((row: BoardRow) => void) | undefined;
   roomEl: HTMLElement | null = null;
   /** Nothing is drawn per frame on the flat path. */
   readonly fps = 0;
   private view: View = { w: 1, h: 1, dpr: 1 };
   private panels = new Map<string, FlatPanel>();
-  private snapshot: Snapshot = { objects: [], accent: "#f2b84b", dark: false, level: "room" };
+  private snapshot: Snapshot = { objects: [], accent: "#f2b84b", dark: false, level: "room", board: [] };
   private listeners = new Set<() => void>();
 
   subscribe = (fn: () => void): (() => void) => {
@@ -44,6 +45,12 @@ export class FlatEngine implements ShellCore {
 
   setLook(objects: RoomObject[], accent: string, dark: boolean): void {
     this.emit({ objects, accent, dark });
+  }
+
+  setMeetings(): void {}
+
+  setBoard(board: BoardRow[]): void {
+    this.emit({ board });
   }
 
   setViewport(w: number, h: number, dpr: number): void {

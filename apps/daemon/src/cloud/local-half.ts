@@ -94,7 +94,20 @@ export class LocalHalf {
 
   async pullAll(): Promise<void> {
     if (!this.connected) return;
-    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") await this.pull(h).catch(() => undefined);
+    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") { await this.pull(h).catch(() => undefined); await this.spent(h).catch(() => undefined); }
+  }
+
+  /**
+   * What the cloud half used today, as one row a day that is written again as the day goes on. The cloud keeps a
+   * single count of tokens, with no model and no split, so it has no price here.
+   */
+  private async spent(h: Hatchling): Promise<void> {
+    const { budget } = await this.state(h.id);
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const k = this.s.keys;
+    const plan = this.agent === "codex" ? false : !!k.claudeToken;
+    this.s.spend.add({ key: `cloud:${h.id}:${day}`, kind: "cloud", hatchling: h.id, module: h.module ?? null, billed: plan ? "plan" : "key", input: budget.tokensToday, usd: null });
   }
 
   /** Pull everything after the cursor, apply, hold or reject each item, then acknowledge. Safe to repeat. */

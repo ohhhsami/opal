@@ -67,6 +67,17 @@ export function FlatRoom({ drive, children }: { drive: DriveProps; children: Rea
             <FlatObject key={o.id} object={o} engine={engine} />
           ))}
         </div>
+        {snap.board.length > 0 && (
+          <div className="egg-flat-board">
+            {snap.board.slice(0, 6).map((row) => (
+              <button key={row.id} type="button" data-now={row.now || undefined} onClick={() => engine.onBoardPick?.(row)}>
+                <b>{snap.objects.find((o) => o.id === row.who)?.label}</b>
+                <span>{row.text}</span>
+                {row.when ? <small>{row.when}</small> : null}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="egg-layer">{children}</div>
       </div>
     </ShellContext>

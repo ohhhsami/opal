@@ -1,0 +1,55 @@
+// What one hatchling is in the room's life: what it wants, how it stands, what it is in the middle of.
+export type Want = "play" | "sleep" | "work";
+export type Resident = { id: string; want: Want; flies?: boolean; egg?: boolean };
+/** Where one hatchling is and how it holds itself. `y` is its height off the floor from hops, jumps and beds. */
+/** `working` is at its work. `seated` is at a table with others, and `talking` is its turn to speak there. */
+export type Pose = { x: number; z: number; y: number; heading: number; pace: number; asleep: number; working: boolean; seated: boolean; talking: boolean };
+/** Hatchlings who talked to each other lately: the talk, and who was in it. */
+export type Meeting = { id: string; who: string[] };
+
+export type Mode = "wander" | "chase" | "flee" | "catch" | "kick" | "bounce" | "lead" | "follow" | "nap" | "work" | "meet";
+/** The games the pen takes up in turn. */
+export const GAMES = ["catch", "tag", "football", "train"] as const;
+export type GameName = (typeof GAMES)[number];
+export type Body = Pose & Required<Resident> & {
+  mode: Mode;
+  tx: number;
+  tz: number;
+  speed: number;
+  /** When this activity ends. */
+  until: number;
+  /** When it next decides something. */
+  next: number;
+  since: number;
+  other: string | null;
+  there: boolean;
+  /** A heading to hold while standing, or null to keep the one it has. */
+  face: number | null;
+  tired: number;
+  naps: number;
+  gait: number;
+  jumpAt: number;
+  jumpH: number;
+  rest: number;
+};
+export type Game = { players: string[]; holder: number; to: number; state: "gather" | "hold" | "fly"; t0: number; dur: number; from: [number, number, number]; apex: number; until: number; leapt: boolean; home: { x: number; z: number } };
+
+export const RUN = 1.25;
+export const WALK = 0.55;
+export const NEAR = 0.07;
+
+
+export function mulberry(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const turn = (from: number, to: number, by: number): number => {
+  const d = ((to - from + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  return from + Math.sign(d) * Math.min(Math.abs(d), by);
+};

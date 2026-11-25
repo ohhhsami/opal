@@ -10,6 +10,7 @@ import { IDLE_MS, Machine } from "./machine/machine.ts";
 import { startSupervised, type Supervised } from "./machine/processes.ts";
 import { Screen } from "./machine/screen.ts";
 import { Shell } from "./machine/shell.ts";
+import { teaching } from "./machine/teach.ts";
 import { afterTerminal, decideThinking } from "./machine/sign-in.ts";
 import { matchRoute } from "./routes.ts";
 import { RunLoop } from "./run/loop.ts";
@@ -191,6 +192,8 @@ export class HatchlingAgent extends Agent<Env> {
     // Planned first, so a failed run never breaks the chain.
     await this.#plan();
     if (!routine || routine.paused) return;
+    // The owner has its browser. This time is skipped; the next one is already planned.
+    if (teaching(this.#core)) { this.#log("note", `Skipped "${routine.name}": it is being taught`); return; }
     const begun = await this.#loop.begin("schedule", routineTask(routine));
     if (begun.run && payload?.routine) setMeta(this.#sql, `routine.${routine.id}`, new Date().toISOString());
   }

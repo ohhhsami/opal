@@ -64,7 +64,7 @@ export function Hatchling({ id }: { id: string }) {
         </header>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}
         <div className="hatchling-body">
-          {tab === "routines" && profile && <Routines id={id} p={profile} cloud={cloud} running={profile.work.running?.request ?? null} changed={changed} />}
+          {tab === "routines" && profile && <Routines id={id} name={h.name ?? "Hatchling"} p={profile} cloud={cloud} teach={cloud ? "yes" : h.kind === "first" ? "no" : "computer"} needComputer={() => setTab("computer")} running={profile.work.running?.request ?? null} changed={changed} />}
           {tab === "work" && profile && <Work p={profile} />}
           {tab === "computer" && profile && <NoComputer id={id} p={profile} changed={changed} />}
           {tab === "runs" && runs.map((r) => <div className="timeline-row" key={r.id}><span className="egg-ink-3 timeline-when">{time(r.startedAt)}</span><span className="timeline-what"><span>{r.request}</span>{r.note && <span className="egg-ink-3">{r.note}</span>}</span><span className="egg-ink-2">{r.status}</span></div>)}

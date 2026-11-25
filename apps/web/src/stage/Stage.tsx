@@ -9,7 +9,8 @@ import { ask } from "../runtime.tsx";
 import { go, useStore } from "../state.ts";
 import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
-import { HelperThread } from "./HelperTalk.tsx";
+import { Conversations } from "./Conversations.tsx";
+import { TalkThread } from "./Talk.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { autoVoice, endVoice, levels, sendTurn, setMuted, startVoice, thinkerSaid, useVoice } from "./voice.ts";
 
@@ -50,25 +51,6 @@ function Activity() {
   return <div className="egg-activity-line"><span className="egg-pulse" /><span className="egg-ink-3">{rt.definition.hatchlings[line[0]]?.name ?? ""} {line[1]}</span></div>;
 }
 
-const day = (at: string) => { const d = new Date(at); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
-
-/** Which conversation this is, and the others. Each has its own canvas and its own memory. */
-function Threads({ onDone }: { onDone: () => void }) {
-  const threads = useStore((s) => s.threads);
-  const current = useStore((s) => s.thread);
-  const open = (id: string) => { void post(`/api/threads/${id}/open`).catch(() => undefined); onDone(); };
-  return (
-    <div className="thread-list">
-      {threads.map((t) => (
-        <div key={t.id} className="thread-row" aria-current={t.id === current || undefined}>
-          <button type="button" className="thread-pick" onClick={() => open(t.id)}><span>{t.title || "New conversation"}</span><small>{day(t.at)}{t.cards ? ` · ${t.cards} on canvas` : ""}</small></button>
-          <button type="button" className="egg-icon-button" aria-label="Delete conversation" onClick={() => void del(`/api/threads/${t.id}`).catch(() => undefined)}><Icon name="trash-2" size={13} /></button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The whole conversation, opened from the line. */
 function Thread() {
   const bubbles = useStore((s) => s.bubbles);
@@ -91,7 +73,7 @@ function Thread() {
         <button type="button" className="egg-icon-button" aria-label="New conversation" onClick={fresh}><Icon name="plus" size={16} /></button>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ chat: false })}><Icon name="x" size={15} /></button>
       </header>
-      {listing ? <Threads onDone={() => setListing(false)} /> : <>
+      {listing ? <Conversations onDone={() => setListing(false)} /> : <>
         {proposals.length > 0 && <div className="egg-proposals">{proposals.slice(0, 3).map((p) => <ProposalRow key={p.id} p={p} />)}</div>}
         <div className="bubbles">
           {recent.map((b) => b.mark === "compacted"
@@ -162,13 +144,22 @@ function TalkLine() {
   }, []);
   // When the voice is on, the line says whether it can hear you yet.
   const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" ? (v.muted ? "Muted" : "Listening") : undefined;
-  const send = () => { if (!text.trim()) return; if (to) ask(text.trim(), undefined, to); else sendTurn(text.trim()); setText(""); };
+  const talk = useStore((s) => (s.nav.chat ? s.nav.talk : null));
+  const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => s.definition.hatchlings[m]?.name ?? "Hatchling").join(" · ") : ""; });
+  const send = () => {
+    const words = text.trim();
+    if (!words) return;
+    if (talk) void post(`/api/talks/${talk}/say`, { text: words }).catch(() => undefined);
+    else if (to) ask(words, undefined, to);
+    else sendTurn(words);
+    setText("");
+  };
   // While the voice is on there is nothing to type into: the line is a small pill that opens when typed to ("/").
   const voiceOn = v.status !== "off";
   return (
     <div className="talk" data-voice={voiceOn || undefined} data-status={v.status} data-muted={v.muted || undefined}>
       <HatchlingSwitch />
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={voiceOn ? undefined : hint ?? (to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={voiceOn ? undefined : hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
       {voiceOn && <span className="talk-hint">{hint}</span>}
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
@@ -184,6 +175,7 @@ function TalkLine() {
 export function TalkDock() {
   const chat = useStore((s) => s.nav.chat);
   const helper = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
+  const talk = useStore((s) => s.nav.talk);
   const bubbles = useStore((s) => s.bubbles);
   const said = useRef<string | null>(null);
   // What the thinker reported is said by the voice, once.
@@ -191,7 +183,7 @@ export function TalkDock() {
     const last = bubbles.at(-1);
     if (last && last.who === "hatchling" && last.run && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
   }, [bubbles]);
-  return <>{chat ? (helper ? <HelperThread id={helper} /> : <Thread />) : <Captions />}<TalkLine /></>;
+  return <>{chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<TalkLine /></>;
 }
 
 /** The canvas as a main surface: cards on a sheet the size of a page. */

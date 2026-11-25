@@ -1,0 +1,25 @@
+#!/bin/bash
+# egg-teach start | stop
+# start: opens the browser on the desktop and begins noting what the owner does there, in the background.
+# stop: ends the noting. The steps are in /workspace/.egg/teach/steps.json either way.
+set -u
+dir=/workspace/.egg/teach
+mkdir -p "$dir"
+stop() {
+  [ -f "$dir/pid" ] && kill -TERM "$(cat "$dir/pid")" 2> /dev/null
+  rm -f "$dir/pid"
+  # The recorder writes its last step as it leaves.
+  for _ in 1 2 3 4 5 6 7 8; do pgrep -f "egg-lesson.mjs record" > /dev/null || break; sleep 0.25; done
+}
+case "${1:-}" in
+  start)
+    stop
+    /opt/egg/bin/egg-browser
+    echo "[]" > "$dir/steps.json"
+    setsid nohup node /opt/egg/bin/egg-lesson.mjs record > "$dir/record.log" 2>&1 < /dev/null &
+    echo $! > "$dir/pid"
+    ;;
+  stop) stop ;;
+  *) echo "egg-teach start|stop" >&2; exit 2 ;;
+esac
+exit 0

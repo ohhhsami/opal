@@ -1,0 +1,62 @@
+import type { Vector3 } from "three";
+import { Vector3 as V3 } from "three";
+import { Life } from "../life/life.ts";
+import type { RoomObject } from "../types.ts";
+import { ROOM_PITCH, TAN_HALF_FOV } from "./constants.ts";
+
+/** How far to either side the floor is clear at the back of the room, where the nest and the board stand. */
+export function reachFor(aspect: number): number {
+  const depth = Math.sin(ROOM_PITCH) * 2.15 + Math.cos(ROOM_PITCH) * 9;
+  return depth * TAN_HALF_FOV * aspect * 0.62;
+}
+
+/**
+ * The hatchlings as the engine knows them: who roams, where each one is this frame, and which one is
+ * pointed at. The life itself is in `life/`; this keeps the engine's map of places in step with it.
+ */
+export class Living {
+  readonly life = new Life();
+  readonly roamers = new Set<string>();
+  /** The hatchling under the pointer, and the one a line on the board is about. */
+  hover: string | null = null;
+  point: string | null = null;
+
+  get furnished(): boolean {
+    return this.roamers.size > 0;
+  }
+
+  /** True for an object whose name shows: one that stands still, or the hatchling pointed at. */
+  named(id: string): boolean {
+    return !this.roamers.has(id) || id === this.hover || id === this.point;
+  }
+
+  sync(objects: RoomObject[], at: Map<string, Vector3>): void {
+    this.roamers.clear();
+    for (const o of objects) if (o.kind === "hatchling") this.roamers.add(o.id);
+    this.life.sync(
+      objects.filter((o) => o.kind === "hatchling").map((o) => ({
+        id: o.id,
+        want: o.busy ? "work" : o.resting ? "sleep" : "play",
+        flies: o.stage === "flying" || o.stage === "soaring",
+        egg: o.stage === "egg",
+      })),
+    );
+    this.place(at);
+  }
+
+  step(dt: number, reduced: boolean, at: Map<string, Vector3>): void {
+    if (!this.furnished) return;
+    if (reduced) this.life.settle();
+    else this.life.step(dt);
+    this.place(at);
+  }
+
+  private place(at: Map<string, Vector3>): void {
+    for (const id of this.roamers) {
+      const p = this.life.pose(id);
+      if (!p) continue;
+      const v = at.get(id) ?? new V3();
+      at.set(id, v.set(p.x, 0, p.z));
+    }
+  }
+}

@@ -19,6 +19,8 @@ export const CLOUD_ROUTES = {
   terminal: "POST /h/:id/terminal",     // body { command } -> streamed output (text/event-stream)
   screen: "GET /h/:id/screen",          // WebSocket upgrade: the desktop stream. ?control=1 to take over.
   shell: "GET /h/:id/shell",            // WebSocket upgrade: a live terminal. ?cols=&rows=, and ?do=sign-in|sign-out&agent= for those.
+  teach: "POST /h/:id/teach",           // body { op: "start" | "stop" }. Records what the owner does in its browser. stop -> { steps: RawStep[] }
+  taught: "GET /h/:id/teach",           // -> { recording, steps: RawStep[] }. The steps so far.
   reset: "POST /h/:id/reset",           // rebuild the machine from the base image and the workspace
   remove: "DELETE /h/:id",
   hook: "POST /hook/:id/:watch/:sig", // a webhook. No bearer: :sig is an HMAC of "id/watch" with the cloud token. Body is data, up to 32 KB.

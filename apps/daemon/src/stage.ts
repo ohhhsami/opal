@@ -16,6 +16,12 @@ export class Stage {
     db.run("UPDATE stage SET thread = ? WHERE thread IS NULL", current);
     const old = db.meta("session:h_first");
     if (old && !db.meta(`session:h_first:${current}`) && this.threads().length === 1) db.setMeta(`session:h_first:${current}`, old);
+    // A helper's conversation was first kept as `with:<hatchling>`. It is a talk now.
+    for (const { thread } of db.all<{ thread: string }>("SELECT DISTINCT thread FROM stage WHERE thread LIKE 'with:%'")) {
+      const h = thread.slice(5);
+      db.run("UPDATE stage SET thread = ?, json = json_remove(json_set(json, '$.talk', ?), '$.with') WHERE thread = ?", `w.${h}`, `w.${h}`, thread);
+      db.run("INSERT OR IGNORE INTO talks (id, kind, members, user, created_at) VALUES (?, 'helper', ?, 1, ?)", `w.${h}`, JSON.stringify([h]), new Date().toISOString());
+    }
   }
 
   /** The conversation that everything said and drawn now belongs to. */
@@ -69,18 +75,21 @@ export class Stage {
     return this.switched(this.threads()[0]?.id ?? this.create());
   }
 
-  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; with?: string; run?: string; mark?: Bubble["mark"] } = {}): Bubble {
-    // A helper has one conversation of its own, apart from the threads. What it says always goes there.
-    const own = extra.with ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" ? extra.hatchling : undefined);
+  /** Where a helper's words go when they belong to no other talk: its own conversation with the user. Set by the talks. */
+  helperTalk: (hatchling: string) => string = (h) => `w.${h}`;
+
+  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; talk?: string; run?: string; mark?: Bubble["mark"] } = {}): Bubble {
+    // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
+    const talk = extra.talk ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" ? this.helperTalk(extra.hatchling) : undefined);
     // What a hatchling says never carries emoji. What the user says is theirs.
-    const bubble: Bubble = { id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(own ? { with: own } : {}) };
-    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), own ? `with:${own}` : this.thread);
+    const bubble: Bubble = { id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
+    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), talk ?? this.thread);
     this.egg.stream.emit({ type: "bubble", bubble });
     return bubble;
   }
 
   /** Marks the place where an agent replaced the earlier part of this conversation with a summary. */
-  compacted(hatchling: string): Bubble { return this.bubble("hatchling", "", { hatchling, mark: "compacted" }); }
+  compacted(hatchling: string, talk?: string): Bubble { return this.bubble("hatchling", "", { hatchling, talk, mark: "compacted" }); }
 
   /** Puts a card on the canvas, or changes one. A changed card keeps its place in order: it is not new. */
   card(input: unknown, arrangement?: Arrangement): Card {
@@ -137,11 +146,6 @@ export class Stage {
     const thread = this.thread;
     const rows = (kind: string, limit: number) => this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = ? AND thread = ? ORDER BY at DESC, rowid DESC LIMIT ?", kind, thread, limit).map((r) => JSON.parse(r.json)).reverse();
     return { thread, threads: this.threads(), bubbles: rows("bubble", 80), cards: rows("card", 60), ink: rows("ink", 1500), items: rows("item", 600) };
-  }
-
-  /** A helper's own conversation: everything said with it, wherever the owner was. */
-  talk(hatchling: string): Bubble[] {
-    return this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? ORDER BY at DESC, rowid DESC LIMIT 80", `with:${hatchling}`).map((r) => JSON.parse(r.json) as Bubble).reverse();
   }
 
   /** One question with two to five options, as a choice card. Resolves with the chosen option. */

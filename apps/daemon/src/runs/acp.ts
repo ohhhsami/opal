@@ -323,6 +323,9 @@ export class AcpDriver implements AgentDriver {
       await server.close();
     }
     count(true);
-    return { ok: !error && !overBudget && !o.signal.aborted, text: current.trim() ? current : earlier, tokens, session, error, overBudget };
+    // ACP gives one count, the size of the context, and sometimes a cost. Which account pays is the agent's own business:
+    // it is taken as a subscription, so the figure reads as what the API would ask.
+    const usage = [{ model: o.model, input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, usd: costUsd ?? null, billed: "plan" as const }];
+    return { ok: !error && !overBudget && !o.signal.aborted, text: current.trim() ? current : earlier, tokens, session, error, overBudget, usage };
   }
 }

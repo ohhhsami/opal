@@ -13,41 +13,6 @@ function eggGeometry(): BufferGeometry {
   return new LatheGeometry(points, 56);
 }
 
-/** Radius of the unit egg at height v (0 base, 1 top). */
-const eggRadius = (v: number): number => {
-  const t = Math.acos(1 - 2 * Math.min(1, Math.max(0, v)));
-  return Math.sin(t) * (1 + 0.2 * Math.cos(t)) * 0.37;
-};
-
-/** A piece of the unit egg broken along a jagged line: the base a newly hatched one sits in, or the cap left on its head. */
-function shellPiece(kind: "base" | "cap"): BufferGeometry {
-  const seg = 56;
-  const rows = 14;
-  const teeth = 7;
-  const pos: number[] = [];
-  const idx: number[] = [];
-  for (let i = 0; i <= seg; i++) {
-    const a = (i / seg) * Math.PI * 2;
-    const saw = Math.abs((((i / seg) * teeth) % 1) * 2 - 1) * 2 - 1;
-    const rim = kind === "base" ? 0.5 + 0.065 * saw : 0.74 + 0.05 * saw;
-    for (let j = 0; j <= rows; j++) {
-      const v = kind === "base" ? (rim * j) / rows : rim + ((1 - rim) * j) / rows;
-      const r = eggRadius(v);
-      pos.push(Math.cos(a) * r, kind === "base" ? v : v - 0.74, Math.sin(a) * r);
-    }
-  }
-  for (let i = 0; i < seg; i++) for (let j = 0; j < rows; j++) {
-    const a = i * (rows + 1) + j;
-    const b = a + rows + 1;
-    idx.push(a, a + 1, b, b, a + 1, b + 1);
-  }
-  const g = new Geometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
 /** A point on a superellipse |x|^n + |y|^n = 1, in the direction of angle a. */
 function superellipse(a: number, n: number): [number, number] {
   const c = Math.cos(a), s = Math.sin(a);
@@ -96,8 +61,6 @@ export const GEO = {
   band: new TorusGeometry(1, 0.13, 12, 48),
   /** Half a ring, arching upward: a closed happy eye, or turned over, a smile. */
   arc: new TorusGeometry(1, 0.26, 8, 20, Math.PI),
-  shellBase: shellPiece("base"),
-  shellCap: shellPiece("cap"),
   floor: new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
 };
 

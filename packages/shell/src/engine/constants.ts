@@ -31,6 +31,10 @@ export const DUR = {
 
 export const MOMENT_MS = { arrival: 1400, growth: 1100, "first-launch": 1800 } as const;
 
+/** The whiteboard: how many lines it holds, and its margin as a part of its height. */
+export const BOARD_ROWS = 6;
+export const BOARD_PAD = 0.1;
+
 export const PANEL_RADIUS = 28;
 export const PANEL_MARGIN = 48;
 

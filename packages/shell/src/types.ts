@@ -25,7 +25,25 @@ export type RoomObject = {
   /** Something that never changes for this hatchling, so it is always the same creature. */
   seed?: string;
   dot?: boolean;
+  /** A hatchling with work to do. It walks to the board and stays at it. */
   busy?: boolean;
+  /** A hatchling with nothing ahead of it. It sleeps in the nest. */
+  resting?: boolean;
+};
+
+/** Hatchlings who talked to each other lately. A table is set out for them, and they gather round it. */
+export type RoomMeeting = { id: string; who: string[] };
+
+/** One line on the room's whiteboard: something a hatchling is doing or will do. */
+export type BoardRow = {
+  id: string;
+  /** The room object that does it. */
+  who: string;
+  text: string;
+  /** When, already in words: "09:00", "Thu 07:00". */
+  when?: string;
+  /** It is being done now. */
+  now?: boolean;
 };
 
 export type Level = "room" | "module" | "page" | "record";

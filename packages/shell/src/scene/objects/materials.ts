@@ -41,6 +41,18 @@ export function makeMaterials() {
     }
     return m;
   };
+  // Soft things the hatchlings live among: felt in a colour of its own, one material per colour.
+  const felts = new Map<string, MeshStandardNodeMaterial>();
+  const felt = (color: string) => {
+    let m = felts.get(color);
+    if (!m) felts.set(color, (m = soft(color, 0.92)));
+    return m;
+  };
+  // The play mat: the accent, washed pale, with a deeper edge.
+  const mat = new MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
+  mat.colorNode = mix(accent, vec3(1, 1, 1), 0.8);
+  const matEdge = new MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
+  matEdge.colorNode = mix(accent, vec3(1, 1, 1), 0.42);
   const ink = soft("#2b2b30", 0.5);
   const glyph = soft("#ffffff", 0.5);
 
@@ -70,6 +82,9 @@ export function makeMaterials() {
     body,
     tint,
     tile,
+    felt,
+    mat,
+    matEdge,
     ink,
     glyph,
     clay,
@@ -89,6 +104,6 @@ export function makeMaterials() {
       // In the white room a contact shadow is colour too.
       if (dark) pool.value.set("#000000"); else shadowColour(look.accent, pool.value);
     },
-    dispose: () => [shell, body, tint, ink, glyph, clay, eye, glint, mouth, contact, ...tiles.values()].forEach((m) => m.dispose()),
+    dispose: () => [shell, body, tint, ink, glyph, clay, eye, glint, mouth, contact, mat, matEdge, ...tiles.values(), ...felts.values()].forEach((m) => m.dispose()),
   };
 }

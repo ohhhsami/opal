@@ -65,6 +65,27 @@ export const shellCss = /* css */ `
   opacity: 0;
   transition: opacity 0.25s ease-out;
 }
+/* A line of the whiteboard, spelled out: who, what, when. */
+.egg-room-tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: 340px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  background: color-mix(in srgb, var(--egg-panel) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 0 0 0.5px var(--egg-line), 0 12px 28px -16px color-mix(in srgb, var(--egg-accent, #4466dd) 60%, transparent);
+  opacity: 0;
+  transition: opacity 0.16s ease-out;
+}
+.egg-room-tip b { font-weight: 600; white-space: nowrap; }
+.egg-room-tip small { font-size: 11.5px; white-space: nowrap; color: var(--egg-dim); }
 
 /* Flat path: no 3D. The same panels, placed by CSS, with cross-fades. */
 .egg-room[data-path="flat"] .egg-panel {
@@ -100,7 +121,15 @@ export const shellCss = /* css */ `
   justify-content: center;
   transition: opacity 0.2s ease-out, visibility 0.2s;
 }
-.egg-room:not([data-level="room"]) .egg-flat-objects { opacity: 0; visibility: hidden; }
+.egg-room:not([data-level="room"]) .egg-flat-objects, .egg-room:not([data-level="room"]) .egg-flat-board { opacity: 0; visibility: hidden; }
+/* The whiteboard without a room: the same lines, as a list. */
+.egg-flat-board { position: absolute; right: 32px; top: 96px; display: grid; gap: 2px; width: 280px; padding: 10px; border-radius: 18px; background: var(--egg-panel); box-shadow: 0 0 0 1px var(--egg-line); transition: opacity 0.2s; }
+.egg-flat-board button { all: unset; display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 10px; font-size: 13px; cursor: pointer; }
+.egg-flat-board button:hover, .egg-flat-board button:focus-visible { background: color-mix(in srgb, var(--egg-accent) 12%, transparent); }
+.egg-flat-board b { font-weight: 600; }
+.egg-flat-board span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egg-flat-board small { font-size: 12px; color: var(--egg-dim); }
+.egg-flat-board [data-now] span { font-weight: 600; color: var(--egg-accent); }
 .egg-flat-object {
   all: unset;
   position: relative;

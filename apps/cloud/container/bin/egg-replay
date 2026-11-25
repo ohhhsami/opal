@@ -1,0 +1,6 @@
+#!/bin/bash
+# egg-replay <routine id> [--from N]
+# Plays the steps the owner taught for a routine, in the browser on the desktop. It stops at the first step it
+# cannot do and says which: the agent does that one itself, then carries on with --from.
+/opt/egg/bin/egg-browser
+exec node /opt/egg/bin/egg-lesson.mjs replay "$@"

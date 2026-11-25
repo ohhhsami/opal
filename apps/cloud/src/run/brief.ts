@@ -1,5 +1,5 @@
 // What a run is told. The rules go in the system prompt; the brief is the task. Both are written for the model.
-import type { Hatchling } from "@egg/schema";
+import { type Hatchling, routinesOf } from "@egg/schema";
 import type { DigestInfo } from "../store/digest.ts";
 import type { Rejection } from "../store/inbox.ts";
 import type { VaultEntry } from "../store/vault.ts";
@@ -20,6 +20,7 @@ You cannot change it. You propose with egg-propose, and the owner's own machine 
 Asking first
 Before you sign in anywhere, send or submit anything in the owner's name, spend money, or delete something outside /workspace, run: egg-approve "<action>" "<what and why>". Go on only if it prints "approved". If it prints "denied" or "expired", skip that step and say so in a finding.
 Never work around a CAPTCHA or bot check. Use egg-approve to ask the owner to take over the screen.
+Steps the owner taught you, the ones egg-replay plays, are already approved: playing them, or doing one of them yourself when egg-replay stops at it, needs no egg-approve. Anything beyond those steps still does. You never type a password: that step is the owner's.
 
 Secrets
 You never hold them. To use one, write {{vault:NAME}} in a request header. The network puts the value in, only for the hosts that secret is bound to.
@@ -55,6 +56,13 @@ function reach(internet: Hatchling["scope"]["internet"]): string {
   return internet === true ? browser : `${browser}\nThe network only reaches these hosts: ${internet.join(", ")}. Everything else is refused.`;
 }
 
+/** How to play back what the owner taught, for a hatchling that has been taught something. */
+function taught(h: Hatchling): string {
+  const lessons = routinesOf(h).filter((r) => r.lesson);
+  if (!lessons.length || h.scope.internet === false) return "";
+  return `egg-replay <routine id> [--from N]   plays the steps the owner taught for a routine, in your browser, without thinking. It stops at the first step it cannot do and says which and why: do that one yourself, then carry on with --from. Taught: ${lessons.map((r) => `${r.id} (${r.name})`).join(", ")}\n`;
+}
+
 export function brief(b: BriefInput): string {
   const h = b.hatchling;
   const parts = [
@@ -79,7 +87,7 @@ egg-propose definition-patch '{"summary":"...","files":[{"path":"...","content":
 egg-propose file <path under /workspace/library> --why "..."
 egg-remember "<a fact worth knowing on every later run>"
 egg-supervise add <name> "<command>"   keeps a program running across sleeps (also: rm, list)
-${reach(h.scope.internet)}
+${taught(h)}${reach(h.scope.internet)}
 ${b.vault.length ? `Vault names you may use: ${b.vault.map((v) => `${v.name} (${v.hosts.join(", ")})`).join("; ")}` : ""}`,
   ];
   return parts.filter(Boolean).join("\n\n");

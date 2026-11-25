@@ -1,6 +1,6 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, newId, type Proposal, QuerySpec, routinesOf, serialise } from "@egg/schema";
+import { Card, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod } from "@egg/schema";
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { App } from "../app.ts";
@@ -13,8 +13,11 @@ import { search } from "../data/search.ts";
 import { promoteCard } from "../definition/promote.ts";
 import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from "../definition/structure.ts";
 import { countUse, signal } from "../stage.ts";
+import { voicePrice } from "../spend/prices.ts";
 import { createVoiceSession } from "../voice/session.ts";
 import { giveComputer, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
+import { roomNow } from "../hatchlings/room.ts";
+import { teachRoutes } from "../hatchlings/teach.ts";
 import { HttpError, type Router } from "./router.ts";
 
 export function routes(r: Router, app: App): void {
@@ -45,7 +48,7 @@ export function routes(r: Router, app: App): void {
     const e = egg();
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
-      stage: s().stage.snapshot(), proposals: s().proposals.list("waiting"), growth: s().growth.all(), running: s().runs.running(),
+      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), growth: s().growth.all(), running: s().runs.running(),
       cloud: s().cloud.connected, voice: !!s().keys.openai,
     };
   });
@@ -126,8 +129,17 @@ export function routes(r: Router, app: App): void {
   r.post("/api/ink/remove", async (c) => { const ids = (await c.body<{ ids?: unknown }>()).ids; s().stage.removeInk(Array.isArray(ids) ? ids.map(String).slice(0, 2000) : []); });
 
   // Conversations: each has its own bubbles, canvas and agent memory.
-  r.get("/api/stage", () => s().stage.snapshot());
-  r.get("/api/talk/:hatchling", (c) => ({ bubbles: s().stage.talk(c.params.hatchling!) }));
+  r.get("/api/stage", () => ({ ...s().stage.snapshot(), talks: s().talks.list() }));
+  r.get("/api/talks", () => ({ talks: s().talks.list() }));
+  r.post("/api/talks", async (c) => {
+    const b = await c.body<{ members?: string[] }>();
+    const members = (b.members ?? []).filter((id) => egg().definition.hatchlings[id]);
+    if (members.length < 2) throw new HttpError(400, "Pick at least two hatchlings");
+    return { id: s().talks.between(members, true) };
+  });
+  r.get("/api/talks/:id", (c) => { const t = s().talks.get(c.params.id!); if (!t) throw new HttpError(404, "There is no such conversation"); return { talk: t, bubbles: s().talks.bubbles(t.id) }; });
+  r.post("/api/talks/:id/say", async (c) => { const b = await c.body<{ text: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().talks.say(c.params.id!, b.text.trim()); });
+  r.delete("/api/talks/:id", (c) => { s().talks.remove(c.params.id!); return { talks: s().talks.list() }; });
   r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
   r.post("/api/threads/:id/open", (c) => ({ threads: s().stage.openThread(c.params.id!) }));
   r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));
@@ -137,9 +149,11 @@ export function routes(r: Router, app: App): void {
   const owner = <T,>(work: Promise<T>) => work.catch((e: Error) => { throw e instanceof HttpError ? e : new HttpError(400, e.message); });
   // Runs one routine now, or the first one. The run itself goes on after the answer.
   r.post("/api/hatchlings/:id/run", async (c) => { const b = await c.body<{ routine?: string }>().catch(() => ({} as { routine?: string })); const h = hatchling(c.params.id!); const r = b.routine; if (r && !routinesOf(h).some((x) => x.id === r)) throw new HttpError(404, "No such routine"); void s().scheduler.run(h, "action", r).catch((e: Error) => egg().stream.emit({ type: "notice", text: e.message.slice(0, 120) })); return { ok: true }; });
+  r.get("/api/room", () => roomNow(s()));
   r.get("/api/hatchlings/:id/profile", (c) => profileOf(s(), hatchling(c.params.id!)));
   r.post("/api/hatchlings/:id/routines", async (c) => owner(saveRoutine(s(), hatchling(c.params.id!), await c.body<RoutineInput>())));
   r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
+  teachRoutes(r, s);
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
     const h = egg().definition.hatchlings[c.params.id!];
@@ -155,6 +169,19 @@ export function routes(r: Router, app: App): void {
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(species ? { ...rest, species: species as HatchlingSpecies } : rest) }], `Make ${h.name ?? "the hatchling"} a ${species || "creature of its own"}`);
   });
   r.post("/api/voice/session", async (c) => { const b = await c.body<{ sdp: string; resume?: { role: "user" | "assistant"; text: string }[]; delegation?: "responses" | "client" }>(); return createVoiceSession(s(), b.sdp, b.resume, b.delegation); });
+
+  // What the egg has used. The voice and its drawer run in the page, so the page tells what they used: seconds
+  // of voice, or the drawer's tokens. Both are paid for by the OpenAI key, and belong to the module on screen.
+  r.get("/api/spend", (c) => { const p = c.query.get("period") as SpendPeriod; return s().spend.report(SPEND_PERIODS.includes(p) ? p : "week"); });
+  r.post("/api/spend", async (c) => {
+    const b = await c.body<{ kind?: string; seconds?: number; standby?: boolean; model?: string; input?: number; output?: number; cached?: number; page?: string | null }>();
+    const page = b.page ? egg().definition.pages[b.page] : undefined;
+    const where = { hatchling: "h_first", module: (page && pageModule(egg().definition, page)) ?? null, billed: "key" as const };
+    const n = (v: unknown, max: number) => Math.min(max, Math.max(0, Number(v) || 0));
+    if (b.kind === "voice") { const seconds = n(b.seconds, 3600); s().spend.add({ ...where, kind: "voice", model: s().settings.models.voice, seconds, usd: voicePrice(seconds, !!b.standby) }); }
+    else if (b.kind === "canvas") { const cached = n(b.cached, 1e7); s().spend.add({ ...where, kind: "canvas", model: String(b.model || s().settings.models.drawer).slice(0, 60), input: Math.max(0, n(b.input, 1e7) - cached), output: n(b.output, 1e7), cacheRead: cached }); }
+    else throw new HttpError(400, "Unknown use");
+  });
 
   // Proposals
   r.get("/api/proposals", () => ({ proposals: s().proposals.list() }));

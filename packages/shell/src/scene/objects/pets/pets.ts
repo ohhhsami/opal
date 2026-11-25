@@ -36,7 +36,6 @@ const puppy = (): Form => {
     wing: { at: [0.16, 0.42, -0.14] },
     neck: 0.45,
     top: 0.95,
-    cap: true,
   };
 };
 
@@ -75,7 +74,6 @@ const kitten = (): Form => {
     wing: { at: [0.16, 0.42, -0.14] },
     neck: 0.45,
     top: 0.93,
-    cap: false,
   };
 };
 
@@ -103,7 +101,6 @@ const bunny = (): Form => {
     wing: { at: [0.16, 0.42, -0.14] },
     neck: 0.45,
     top: 0.91,
-    cap: false,
   };
 };
 
@@ -132,7 +129,6 @@ const hamster = (): Form => {
     mouth: 0.55,
     wing: { at: [0.22, 0.45, -0.14] },
     top: 0.88,
-    cap: true,
   };
 };
 
@@ -167,7 +163,6 @@ const fox = (): Form => {
     wing: { at: [0.16, 0.42, -0.14] },
     neck: 0.45,
     top: 0.91,
-    cap: false,
   };
 };
 

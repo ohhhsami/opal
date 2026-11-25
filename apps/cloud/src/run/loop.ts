@@ -6,6 +6,7 @@ import { errorText } from "../http.ts";
 import { BIN, EGG_DIR } from "../machine/env.ts";
 import { listLibrary } from "../machine/library.ts";
 import { decideThinking, findSignIns } from "../machine/sign-in.ts";
+import { lessonsOf, writeLessons } from "../machine/teach.ts";
 import { expireApprovals, expireForRun } from "../store/approvals.ts";
 import { digestInfo, readDigest } from "../store/digest.ts";
 import { rejections } from "../store/inbox.ts";
@@ -50,7 +51,7 @@ export class RunLoop {
       return { run: null, reason: "over-budget" };
     }
     const id = newId("run");
-    startRun(sql, { id, trigger, task: task?.slice(0, 2000) ?? null, base_commit: digestInfo(sql)?.commit ?? null }, now);
+    startRun(sql, { id, trigger, task: task?.slice(0, 12_000) ?? null, base_commit: digestInfo(sql)?.commit ?? null }, now);
     this.#core.log("note", `Run started (${trigger})`, id);
     await this.#core.after(TICK_SECONDS, "tickRun");
     await this.#core.after(HOUSEKEEP_SECONDS, "housekeep");
@@ -153,6 +154,7 @@ export class RunLoop {
     await machine.write(`${EGG_DIR}/digest.json`, JSON.stringify(files));
     await machine.run([`${BIN}/egg-unpack`, `${EGG_DIR}/digest.json`, `${EGG_DIR}/digest`]);
     const vault = browser ? await env.HUB.getByName("egg").listSecrets() : [];
+    if (browser) await writeLessons(machine, lessonsOf(hatchling));
     await machine.write(`${dir}/rules.md`, rules(hatchling));
     await machine.write(`${dir}/brief.md`, brief({
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),

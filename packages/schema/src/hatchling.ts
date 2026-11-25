@@ -1,6 +1,7 @@
 // A hatchling is a file: an agent with a job, a scope the daemon enforces, and a budget.
 import { z } from "zod";
 import { HatchlingId } from "./ids.ts";
+import { Lesson } from "./lesson.ts";
 
 export const HATCHLING_KINDS = ["first", "keeper", "tidier", "analyst", "reviewer", "grounder", "researcher"] as const;
 export type HatchlingKind = (typeof HATCHLING_KINDS)[number];
@@ -57,6 +58,11 @@ export const Routine = z.strictObject({
   steps: z.array(z.string().min(1).max(80)).max(8).optional(),
   when: z.array(Trigger).max(6).default([]),
   paused: z.boolean().optional(),
+  /** What it must always do, and what it must never do, in the owner's words. */
+  dos: z.array(z.string().min(1).max(120)).max(8).optional(),
+  donts: z.array(z.string().min(1).max(120)).max(8).optional(),
+  /** What the owner showed it in its browser. Only a hatchling with a computer in the cloud has one. */
+  lesson: Lesson.optional(),
 });
 export type Routine = z.infer<typeof Routine>;
 

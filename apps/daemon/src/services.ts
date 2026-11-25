@@ -15,7 +15,9 @@ import type { AgentDriver } from "./runs/driver.ts";
 import { FakeDriver } from "./runs/fake.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
+import { Spend } from "./spend/ledger.ts";
 import { Stage } from "./stage.ts";
+import { Talks } from "./talks.ts";
 
 export class Services {
   readonly egg: Egg;
@@ -30,7 +32,9 @@ export class Services {
   readonly runs: Runs;
   readonly scheduler: Scheduler;
   readonly growth: Growth;
+  readonly talks: Talks;
   readonly cloud: LocalHalf;
+  readonly spend: Spend;
   onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
 
   constructor(egg: Egg, options: { driver?: AgentDriver; settings?: Settings; keys?: Keys; fetcher?: typeof fetch } = {}) {
@@ -38,7 +42,8 @@ export class Services {
     this.settings = options.settings ?? loadSettings();
     this.keys = options.keys ?? loadKeys();
     this.driver = options.driver ?? Services.driverFor(this.settings);
-    this.judge = this.keys.judge || this.keys.openai ? openaiJudge((this.keys.judge || this.keys.openai)!, this.settings.models.judge) : noJudge;
+    this.judge = this.makeJudge();
+    this.spend = new Spend(egg.db);
     this.stage = new Stage(egg);
     // A taken offer is a turn the user gave with one click: the hatchling that offered does the work.
     this.stage.onOffer = (hatchling, task) => {
@@ -52,6 +57,7 @@ export class Services {
     this.runs = new Runs(this);
     this.scheduler = new Scheduler(this);
     this.growth = new Growth(this);
+    this.talks = new Talks(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
@@ -61,6 +67,12 @@ export class Services {
       if (ev.type === "data") this.scheduler.noteData(ev.actor, ev.upserts);
     });
     this.cloud = new LocalHalf(this, options.fetcher);
+  }
+
+  /** The judge is always paid for by a key, and looks after no module in particular. */
+  private makeJudge(): Judge {
+    const key = this.keys.judge || this.keys.openai;
+    return key ? openaiJudge(key, this.settings.models.judge, (u) => this.spend.add({ kind: "check", billed: "key", ...u })) : noJudge;
   }
 
   static driverFor(settings: Settings): AgentDriver {
@@ -80,13 +92,13 @@ export class Services {
   reconfigure(): void {
     this.settings = loadSettings();
     this.keys = loadKeys();
-    this.judge = this.keys.judge || this.keys.openai ? openaiJudge((this.keys.judge || this.keys.openai)!, this.settings.models.judge) : noJudge;
+    this.judge = this.makeJudge();
     // Keys and the choice of agent live in the app. Whenever they change, the cloud is told.
     void this.cloud.sync().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: `Cloud: ${e.message.slice(0, 120)}` }));
   }
 
   /** Bubbles for the short part, cards for the rest. */
-  speak(text: string, hatchling: string, run?: string): void { speak(this.stage, text, hatchling, run); }
+  speak(text: string, hatchling: string, run?: string, talk?: string): void { speak(this.stage, text, hatchling, run, talk); }
 
   afterBuild(h: Hatchling, _run: string, _input: StartInput): void {
     if (h.kind === "first" || h.kind === "analyst") this.scheduler.afterBuild();
@@ -94,9 +106,10 @@ export class Services {
 
   /** A typed or spoken turn for a hatchling's thinker. */
   chat(text: string, hatchling = "h_first", context?: string): void {
-    this.stage.bubble("user", text, hatchling === "h_first" ? {} : { with: hatchling });
+    const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
+    this.stage.bubble("user", text, { talk });
     const extra = [context, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
-    void this.runs.start({ hatchling, request: text, origin: "chat", extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request: text, origin: "chat", talk, extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); }

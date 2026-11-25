@@ -1,11 +1,11 @@
 // What the owner sees of a hatchling up close: its routines (what each does, what starts it, when it next runs),
 // the work it has in progress, and whether it has a computer of its own. Also the edits the owner makes there.
 import { randomBytes } from "node:crypto";
-import { type Hatchling, hookSig, type Proposal, Routine, routinesOf, type Run, serialise, type Trigger, triggerText, withRoutines } from "@egg/schema";
+import { type Hatchling, hookSig, LESSON_MAX, LessonStep, type Proposal, Routine, routinesOf, type Run, serialise, type Trigger, triggerText, withRoutines } from "@egg/schema";
 import type { Services } from "../services.ts";
 
 export type TriggerView = { id: string; kind: Trigger["kind"]; text: string; url: string | null; every?: string };
-export type RoutineView = { id: string; name: string; do: string; steps: string[]; paused: boolean; when: TriggerView[]; next: string | null; last: string | null };
+export type RoutineView = { id: string; name: string; do: string; steps: string[]; dos: string[]; donts: string[]; lesson: LessonStep[] | null; paused: boolean; when: TriggerView[]; next: string | null; last: string | null };
 export type Profile = {
   routines: RoutineView[];
   work: { running: Run | null; waiting: Proposal[]; deferred: { what: string; why: string }[] };
@@ -14,7 +14,8 @@ export type Profile = {
 
 /** A trigger as the owner writes it: no id yet for a new one. */
 export type TriggerInput = { id?: string; kind: "time"; every: string } | { id?: string; kind: "records"; collections?: string[] } | { id?: string; kind: "webhook"; name: string } | { id?: string; kind: "build" };
-export type RoutineInput = { id?: string; name: string; do: string; steps?: string[]; when: TriggerInput[]; paused?: boolean };
+/** `dos`, `donts` and `lesson` left out keep what the routine has. An empty list, or a null lesson, takes it away. */
+export type RoutineInput = { id?: string; name: string; do: string; steps?: string[]; when: TriggerInput[]; paused?: boolean; dos?: string[]; donts?: string[]; lesson?: LessonStep[] | null };
 
 export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
   const def = s.egg.definition;
@@ -26,7 +27,7 @@ export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
       url: t.kind === "webhook" && hooked ? `${s.keys.cloudUrl!.replace(/\/+$/, "")}/hook/${h.id}/${t.id}/${await hookSig(s.keys.cloudToken!, h.id, t.id)}` : null,
     })));
     const lastRun = s.egg.db.get<{ started_at: string }>("SELECT started_at FROM runs WHERE hatchling = ? AND request LIKE ? ORDER BY started_at DESC LIMIT 1", h.id, `Routine "${r.name}"%`);
-    return { id: r.id, name: r.name, do: r.do, steps: r.steps ?? [], paused: !!r.paused, when, next: s.scheduler.next(h, r)?.toISOString() ?? null, last: lastRun?.started_at ?? null };
+    return { id: r.id, name: r.name, do: r.do, steps: r.steps ?? [], dos: r.dos ?? [], donts: r.donts ?? [], lesson: r.lesson?.steps ?? null, paused: !!r.paused, when, next: s.scheduler.next(h, r)?.toISOString() ?? null, last: lastRun?.started_at ?? null };
   }));
   type Later = { what?: unknown; why?: unknown; module?: unknown };
   const deferred = Object.values(def.deferred).flatMap((v) => (Array.isArray(v) ? (v as Later[]) : [v as Later]))
@@ -66,6 +67,17 @@ export function shapeRoutine(h: Hatchling, input: RoutineInput, before?: Routine
     return { id, kind: "build" };
   });
   const steps = input.steps?.map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  const lines = (given: string[] | undefined, kept: string[] | undefined) => (given ? given.map((x) => String(x).trim().slice(0, 120)).filter(Boolean).slice(0, 8) : kept);
+  const dos = lines(input.dos, before?.dos);
+  const donts = lines(input.donts, before?.donts);
+  let lesson = before?.lesson;
+  if (input.lesson === null) lesson = undefined;
+  else if (input.lesson) {
+    if (h.runs !== "cloud+local") throw new Error("Teaching needs its computer in the cloud");
+    // The owner may reword a step or take one out. What a step does is kept as it was recorded.
+    const taught = input.lesson.slice(0, LESSON_MAX).flatMap((x) => { const step = LessonStep.safeParse({ ...x, say: String(x?.say ?? "").trim().slice(0, 120) }); return step.success ? [step.data] : []; });
+    lesson = taught.length ? { at: before?.lesson && JSON.stringify(before.lesson.steps) === JSON.stringify(taught) ? before.lesson.at : new Date().toISOString(), steps: taught } : undefined;
+  }
   const parsed = Routine.safeParse({
     id: before?.id ?? newId("r"),
     name: input.name.trim().slice(0, 40) || "Routine",
@@ -73,6 +85,9 @@ export function shapeRoutine(h: Hatchling, input: RoutineInput, before?: Routine
     ...(steps?.length ? { steps } : {}),
     when,
     ...(input.paused ? { paused: true } : {}),
+    ...(dos?.length ? { dos } : {}),
+    ...(donts?.length ? { donts } : {}),
+    ...(lesson ? { lesson } : {}),
   });
   if (!parsed.success) throw new Error(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).slice(0, 3).join("; "));
   return parsed.data;

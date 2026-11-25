@@ -1,10 +1,12 @@
 // Writing one routine: its name, what it does, and what starts it. A time, records changing, a build or a webhook,
-// as many as it needs; none means it runs when asked. Labels only (E16).
+// as many as it needs; none means it runs when asked. Also what it was taught, and its dos and donts. Labels only (E16).
 import { Icon } from "@egg/blocks";
+import type { LessonStep } from "@egg/schema";
 import { useState } from "react";
 import { del, post } from "../api.ts";
 import { toast } from "../state.ts";
 import type { RoutineView } from "./HatchlingRoutine.tsx";
+import { Lines, TaughtSteps } from "./RoutineRules.tsx";
 
 type Repeat = "hourly" | "daily" | "weekdays" | "weekly" | "once";
 type Draft =
@@ -42,10 +44,14 @@ function draftsOf(r: RoutineView | null): Draft[] {
   return r.when.map((t): Draft => (t.kind === "time" ? fromEvery(t.id, t.every ?? "daily 09:00") : t.kind === "webhook" ? { id: t.id, kind: "webhook", name: t.text.replace(/^Webhook: /, "") } : { id: t.id, kind: t.kind }));
 }
 
-export function RoutineEditor({ hatchling, routine, cloud, done }: { hatchling: string; routine: RoutineView | null; cloud: boolean; done: (saved: boolean) => void }) {
+/** `taught` is a lesson just recorded, not saved yet: it takes the place of the one the routine has. */
+export function RoutineEditor({ hatchling, routine, cloud, taught, done }: { hatchling: string; routine: RoutineView | null; cloud: boolean; taught?: LessonStep[]; done: (saved: boolean) => void }) {
   const [name, setName] = useState(routine?.name ?? "");
   const [does, setDoes] = useState(routine?.do ?? "");
   const [when, setWhen] = useState<Draft[]>(() => draftsOf(routine));
+  const [lesson, setLesson] = useState<LessonStep[] | null>(taught ?? routine?.lesson ?? null);
+  const [dos, setDos] = useState<string[]>(routine?.dos ?? []);
+  const [donts, setDonts] = useState<string[]>(routine?.donts ?? []);
   const [busy, setBusy] = useState(false);
   const set = (i: number, patch: Partial<Draft>) => setWhen((w) => w.map((d, j) => (j === i ? ({ ...d, ...patch } as Draft) : d)));
   const add = (d: Draft) => setWhen((w) => (w.length >= 6 ? w : [...w, d]));
@@ -53,14 +59,19 @@ export function RoutineEditor({ hatchling, routine, cloud, done }: { hatchling: 
   const ready = does.trim().length > 0 && when.every((d) => d.kind !== "webhook" || d.name.trim());
   const act = (work: Promise<unknown>) => { setBusy(true); void work.then(() => done(true)).catch((e: Error) => toast(e.message)).finally(() => setBusy(false)); };
   const save = () => act(post(`/api/hatchlings/${hatchling}/routines`, {
-    id: routine?.id, name: name.trim() || does.trim().split(/\s+/).slice(0, 3).join(" "), do: does, steps: routine?.steps, paused: routine?.paused,
+    id: routine?.id, name: name.trim() || does.trim().split(/\s+/).slice(0, 3).join(" "), do: does, steps: routine?.steps, paused: routine?.paused, dos, donts, lesson: cloud ? lesson : undefined,
     when: when.map((d) => (d.kind === "time" ? { id: d.id, kind: "time", every: toEvery(d) } : d)),
   }));
 
   return (
-    <div className="rt-card rt-edit">
+    <div className="rt-card rt-edit" data-taught={lesson ? "" : undefined}>
       <input className="egg-input rt-name-input" value={name} placeholder="Name" maxLength={40} onChange={(e) => setName(e.target.value)} autoFocus={!routine} />
-      <textarea className="egg-input rt-do-input" value={does} placeholder="What it does" maxLength={1000} rows={3} onChange={(e) => setDoes(e.target.value)} />
+      <textarea className="egg-input rt-do-input" value={does} placeholder="What it does" maxLength={1000} rows={lesson ? 2 : 3} onChange={(e) => setDoes(e.target.value)} />
+      {lesson && <TaughtSteps steps={lesson} change={setLesson} />}
+      <div className="rt-rules-pair">
+        <Lines label="Do" icon="check-circle" tone="green" lines={dos} change={setDos} />
+        <Lines label="Don't" icon="x" tone="red" lines={donts} change={setDonts} />
+      </div>
       <div className="rt-when-edit">
         {when.map((d, i) => (
           <div className="rt-trigger" key={d.id ?? `new-${i}`}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Panel, Room, SPECIES, tileColour } from "../src/index.ts";
-import type { Level, Moment, RoomObject, Slot, Stage } from "../src/index.ts";
+import { Panel, Room, SPECIES } from "../src/index.ts";
+import type { BoardRow, Level, Moment, RoomObject, Slot, Stage } from "../src/index.ts";
 import "./demo.css";
 import { installSpike } from "./spike.ts";
 
@@ -26,7 +26,9 @@ export function Demo() {
   const [record, setRecord] = useState(0);
   const [dark, setDark] = useState(false);
   const [stage, setStage] = useState(1);
-  const [birds, setBirds] = useState(Number(new URLSearchParams(location.search).get("birds") ?? 1));
+  const [birds, setBirds] = useState(Number(new URLSearchParams(location.search).get("birds") ?? 5));
+  const [working, setWorking] = useState(-1);
+  const [talking, setTalking] = useState(0);
   const [moment, setMoment] = useState<Moment | null>(() =>
     new URLSearchParams(location.search).has("launch") ? { kind: "first-launch", object: "egg", key: "launch" } : null,
   );
@@ -41,20 +43,24 @@ export function Demo() {
     return () => clearInterval(id);
   }, []);
 
-  const objects: RoomObject[] = [
-    { id: "egg", kind: "egg", label: "Egg", stage: STAGES[stage] },
-    { id: "people", kind: "module", icon: "users", label: "People", color: tileColour(undefined, 0), dot: true },
-    { id: "plans", kind: "module", icon: "calendar", label: "Plans", color: tileColour(undefined, 1) },
-    { id: "health", kind: "module", icon: "heart", label: "Health", color: tileColour(undefined, 2) },
-    ...Array.from({ length: birds }, (_, i): RoomObject => ({
-      id: `bird${i}`,
-      kind: "hatchling",
-      species: SPECIES[(i + 1) % SPECIES.length],
-      label: i === 0 ? "First" : `Hatchling ${i + 1}`,
-      stage: STAGES[Math.min(4, i + 1 + (i === 0 ? stage - 1 : 0))],
-      busy: i === 0,
-    })),
-  ];
+  // The room holds hatchlings only. The first stands where the egg was, and grows when picked.
+  const NAMES = ["First", "Pip", "Wren", "Moss", "Juno", "Olive", "Kit"];
+  const objects: RoomObject[] = Array.from({ length: birds }, (_, i): RoomObject => ({
+    id: i === 0 ? "egg" : `bird${i}`,
+    kind: i === 0 && stage === 0 ? "egg" : "hatchling",
+    species: SPECIES[(i + 2) % SPECIES.length],
+    label: NAMES[i] ?? `Hatchling ${i + 1}`,
+    stage: STAGES[i === 0 ? stage : 1 + (i % 4)],
+    busy: i === working,
+    resting: i === 5,
+  }));
+  const board: BoardRow[] = [
+    ...(working >= 0 ? [{ id: "now", who: objects[working]!.id, text: "Tidy what is new", now: true }] : []),
+    { id: "a", who: "bird1", text: "Check supplier prices", when: "09:00" },
+    { id: "b", who: "bird2", text: "Daily care", when: "09:00" },
+    { id: "c", who: "egg", text: "Review the week and offer one better layout", when: "Thu 07:00" },
+    { id: "d", who: "bird3", text: "Ground places", when: "Mon 08:30" },
+  ].filter((r) => objects.some((o) => o.id === r.who));
 
   const focusKey = level === "room" ? "" : level === "module" ? module : level === "page" ? PAGES[page]! : `r${record}`;
   const inside = level !== "room";
@@ -66,6 +72,9 @@ export function Demo() {
         accent="#f2a93b"
         dark={dark}
         objects={objects}
+        board={board}
+        meetings={talking ? [{ id: `talk${talking}`, who: ["egg", "bird1", "bird2"] }, ...(talking > 1 ? [{ id: `more${talking}`, who: ["bird3", "bird4"] }] : [])] : []}
+        onBoardPick={(row) => setHud(`picked ${row.text}`)}
         level={level}
         focusKey={focusKey}
         moment={moment}
@@ -73,10 +82,7 @@ export function Demo() {
           if (id === "egg") {
             setStage((s) => (s + 1) % 5);
             setMoment({ kind: "growth", object: "egg", key: `g${Date.now()}` });
-          } else if (id === "people" || id === "plans") {
-            setModule(id);
-            setLevel("module");
-          }
+          } else setWorking((w) => (objects[w]?.id === id ? -1 : objects.findIndex((o) => o.id === id)));
         }}
       >
         {!inside ? (
@@ -144,6 +150,8 @@ export function Demo() {
         <button onClick={() => (setPage((p) => Math.max(0, p - 1)), inside || setLevel("page"))}>‹</button>
         <button onClick={() => (setPage((p) => Math.min(2, p + 1)), inside || setLevel("page"))}>›</button>
         <button onClick={() => (setBirds((b) => b + 1), setMoment({ kind: "arrival", object: `bird${birds}`, key: `a${Date.now()}` }))}>stork</button>
+        <button onClick={() => setWorking((w) => (w + 2) % (birds + 1) - 1)}>work</button>
+        <button onClick={() => setTalking((t) => (t + 1) % 3)}>talk</button>
         <button onClick={() => setDark((d) => !d)}>dark</button>
         <output>{hud}</output>
       </nav>

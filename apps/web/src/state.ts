@@ -1,11 +1,11 @@
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
-import { type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run, type ThreadInfo } from "@egg/schema";
+import { type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run, type TalkInfo, type ThreadInfo } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
 import type { Act, Target } from "./wisp/act.ts";
 
-export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands" | "module";
+export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands" | "module" | "usage";
 /**
  * `room` is the egg seen from outside: its modules and hatchlings as objects on the floor. `stage` open puts the
  * canvas where the page is. `chat` is the conversation thread, which opens only when asked for.
@@ -13,7 +13,7 @@ export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "h
 /** A card that is still being written: its tool call's id, who is writing it, and what is known of it so far. */
 export type PendingCard = { id: string; hatchling: string; kind?: string; title?: string; topic?: string; at: number };
 /** `to` is the hatchling the line talks to, when it is not the first one. */
-export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; chat: boolean; overlay: Overlay; subject: string | null; to: string | null };
+export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
 
 export type State = {
   ready: boolean;
@@ -23,8 +23,10 @@ export type State = {
   thread: string | null;
   threads: ThreadInfo[];
   bubbles: Bubble[];
-  /** Each helper's own conversation, once opened. */
-  talk: Record<string, Bubble[]>;
+  /** Every conversation that is not a thread: with a helper, between hatchlings, or a group. */
+  talks: TalkInfo[];
+  /** What was said in each talk, once opened. */
+  talkBubbles: Record<string, Bubble[]>;
   cards: Card[];
   /** What the owner has drawn by hand on the canvas. */
   ink: InkStroke[];
@@ -59,8 +61,8 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talk: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [],
-  moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [],
+  moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
 
@@ -82,12 +84,19 @@ export function toast(text: string): void {
 
 /** Picking a hatchling talks to it: the conversation opens and the line is ready, with words in it if given. */
 export function talkTo(hatchling: string | null, text = ""): void {
-  go({ chat: true, overlay: null, to: hatchling && hatchling !== "h_first" ? hatchling : null });
+  go({ chat: true, overlay: null, talk: null, to: hatchling && hatchling !== "h_first" ? hatchling : null });
   setTimeout(() => dispatchEvent(new CustomEvent("egg:talk", { detail: text })), 0);
+}
+
+/** Opens a talk. One with a helper is that helper's conversation, so the line talks to it. */
+export function openTalk(id: string): void {
+  const t = state.talks.find((x) => x.id === id);
+  if (t?.kind === "helper") return talkTo(t.members[0] ?? null);
+  go({ chat: true, overlay: null, to: null, talk: id });
 }
 
 /** Navigation is movement: the shell reads these and travels. */
 export function go(patch: Partial<Nav>): void {
   // Shutting the conversation lets go of a helper: the line talks to the first hatchling again.
-  setState((s) => ({ nav: { ...s.nav, ...patch, ...(patch.chat === false ? { to: null } : {}) } }));
+  setState((s) => ({ nav: { ...s.nav, ...patch, ...(patch.chat === false ? { to: null, talk: null } : {}) } }));
 }

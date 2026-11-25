@@ -21,6 +21,8 @@ export type GptLiveOptions = ConnectOptions & {
   /** Client delegation: called for each `session.delegation.created` aimed at the client. */
   onDelegation?: (delegation: ClientDelegation) => void;
   onUsage?: (usage: { seconds: number; contextRatio?: number }) => void;
+  /** What the drawer's model used for one response, as its completion reports it. `input` includes `cached`. */
+  onBackendUsage?: (usage: { model?: string; input: number; output: number; cached: number }) => void;
 };
 
 export type GptLiveDeps = LinkDeps & { AudioContext?: new () => AudioContext; sleep: (ms: number) => Promise<void>; now: () => number };
@@ -70,6 +72,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
   let liveSince = 0;
   let seq = 0;
   let closedSeen: (() => void) | null = null;
+  const counted = new Set<string>();
 
   const setStatus = (next: VoiceStatus, extra: { sessionId?: string; reason?: string } = {}) => {
     if (next === status) return;
@@ -127,7 +130,15 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
       }
       case "response.event": {
         const inner = event.event as ServerEvent | undefined;
-        if (inner && typeof inner.type === "string") run.handle(String(event.delegation_id ?? ""), inner);
+        if (inner && typeof inner.type === "string") {
+          run.handle(String(event.delegation_id ?? ""), inner);
+          const r = inner.response as { id?: unknown; model?: unknown; usage?: { input_tokens?: unknown; output_tokens?: unknown; input_tokens_details?: { cached_tokens?: unknown } } } | undefined;
+          // A response ends once, but may say so with more than one event: its usage is counted once.
+          if (r?.usage && /^response\.(completed|done|incomplete)$/.test(inner.type) && !(typeof r.id === "string" && counted.has(r.id))) {
+            if (typeof r.id === "string") counted.add(r.id);
+            options.onBackendUsage?.({ model: typeof r.model === "string" ? r.model : undefined, input: num(r.usage.input_tokens) ?? 0, output: num(r.usage.output_tokens) ?? 0, cached: num(r.usage.input_tokens_details?.cached_tokens) ?? 0 });
+          }
+        }
         return;
       }
       case "session.closed":

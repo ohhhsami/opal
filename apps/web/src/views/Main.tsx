@@ -1,7 +1,7 @@
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
-import { moduleHome, type Page, pageModule, pageTree, type TreeNode } from "@egg/schema";
-import { Panel, Room, type RoomObject, tileColour } from "@egg/shell";
+import { type Page, pageModule, pageTree, type TreeNode } from "@egg/schema";
+import { Panel, Room, type RoomObject } from "@egg/shell";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import type { Status } from "../App.tsx";
@@ -20,7 +20,9 @@ import { Palette, Timeline } from "./overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { Settings } from "./Settings.tsx";
 import { seedOf, speciesOf } from "../species.ts";
+import { useRoom } from "./room.ts";
 import { Tips } from "./Tips.tsx";
+import { Usage } from "./Usage.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
 
@@ -132,6 +134,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       const id = (e as CustomEvent<string>).detail;
       if (id === "action:timeline") go({ overlay: "timeline" });
       if (id === "action:settings") go({ overlay: "settings" });
+      if (id === "action:usage") go({ overlay: "usage" });
       if (id === "action:growth") go({ overlay: "growth", subject: "egg" });
       if (id === "action:home" || id === "action:sitemap") go({ room: true, record: null, overlay: null, stage: "closed" });
       if (id === "action:hands") toggleHands();
@@ -141,6 +144,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     return () => { removeEventListener("keydown", key); removeEventListener("egg:action", action); };
   }, [nav, page?.id]);
 
+  // The hatchlings' day, for the room: the whiteboard's lines, who is at a table talking, who sleeps.
+  const life = useRoom(!page && nav.stage !== "open");
   const busy = (id: string) => ["running", "checking", "waiting"].includes(running[id] ?? "");
   const firstStage = (growth.h_first ?? growth.egg)?.stage ?? "egg";
   const hatched = firstStage !== "egg";
@@ -149,16 +154,13 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     hatched
       ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), species: speciesOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), dot: proposals > 0 }
       : { id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 },
-    ...definition.egg.modules.map((m, i): RoomObject => ({ id: `module:${m.id}`, kind: "module", icon: m.icon ?? "box", color: tileColour(m.color, i), label: m.name, stage: growth[m.id]?.stage, dot: growth[m.id]?.fresh })),
-    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), dot: growth[h.id]?.fresh })),
+    // Modules are not in the room: the rail is the way to them. The room is where the hatchlings live.
+    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), resting: life.resting.has(h.id), dot: growth[h.id]?.fresh })),
   ];
   const pick = (id: string) => {
     // Picking the first hatchling talks to it. Picking another opens it: its routine, its work, its computer.
-    // Picking a module goes into it, at its overview.
     if (id === "egg") return talkTo("h_first");
-    if (id.startsWith("hatchling:")) return go({ overlay: "hatchling", subject: id.slice(10) });
-    const target = moduleHome(definition, id.slice(7));
-    if (target) go({ room: false, page: target.id, record: null });
+    if (id.startsWith("hatchling:")) go({ overlay: "hatchling", subject: id.slice(10) });
   };
 
   // The way around sits beside the page once there is anything to go to. It narrows to icons when space is short.
@@ -177,7 +179,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   return (
     <div className="app">
       <Backdrop accent={accent} dark={dark} />
-      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
+      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
         {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} /></Panel>}
         {!room && !canvas && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
         {!room && !canvas && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}
@@ -193,6 +195,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
           <button type="button" className="egg-icon-button" aria-label="Search" data-keys="⌘K" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Growth" onClick={() => go({ overlay: "growth", subject: (page && pageModule(definition, page)) ?? definition.egg.modules[0]?.id ?? "egg" })}><Icon name="sprout" size={16} /></button>
+          <button type="button" className="egg-icon-button" aria-label="Usage" onClick={() => go({ overlay: "usage" })}><Icon name="chart-column" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Hands" aria-pressed={hands} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>
           <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
         </span>
@@ -203,6 +206,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {nav.overlay === "timeline" && <Timeline />}
       {nav.overlay === "settings" && <Settings status={status} onStatus={onStatus} />}
       {nav.overlay === "hands" && <Hands />}
+      {nav.overlay === "usage" && <Usage />}
       {nav.overlay === "growth" && nav.subject && <Growth subject={nav.subject} />}
       {nav.overlay === "hatchling" && nav.subject && <Hatchling id={nav.subject} />}
       {nav.overlay === "module" && nav.subject && <ModuleLook id={nav.subject} />}

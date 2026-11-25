@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import type { CanvasWithGeometry, Engine } from "./engine.ts";
+import { BOARD_PAD, BOARD_ROWS, ROOM_PITCH } from "./constants.ts";
 import { matrix3d, panelMatrix } from "./project.ts";
 
 const v = new Vector3();
@@ -46,7 +47,10 @@ export function syncPanels(engine: Engine): void {
   }
 }
 
-/** Labels sit on the floor in front of each object, and fade as the camera leaves the room. */
+/**
+ * Labels sit on the floor in front of each object, and fade as the camera leaves the room. A hatchling moves
+ * about, so its name shows only while it is pointed at, and follows it.
+ */
 export function syncLabels(engine: Engine): void {
   const { w, h } = engine.view;
   const away = engine.level === "room" ? 0 : 1;
@@ -56,10 +60,32 @@ export function syncLabels(engine: Engine): void {
       el.style.opacity = "0";
       continue;
     }
-    v.set(at.x, 0, at.z + 0.7).project(engine.camera);
+    const roams = engine.living.roamers.has(id);
+    v.set(at.x, 0, at.z + (roams ? 0.42 : 0.7)).project(engine.camera);
     const x = (v.x * 0.5 + 0.5) * w;
     const y = (-v.y * 0.5 + 0.5) * h;
     el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,0)`;
-    el.style.opacity = v.z < 1 && !away ? "1" : "0";
+    el.style.opacity = v.z < 1 && !away && engine.living.named(id) ? "1" : "0";
   }
+  syncTip(engine);
+}
+
+/** The line of the board pointed at is spelled out beside the board, level with it. */
+function syncTip(engine: Engine): void {
+  const el = engine.tipEl;
+  if (!el) return;
+  const row = engine.snapshot.tip;
+  if (row < 0 || engine.level !== "room") {
+    el.style.opacity = "0";
+    return;
+  }
+  const { w, h } = engine.view;
+  const b = engine.living.life.areas.board;
+  // The board leans back to face the camera, so its lines run down that slope.
+  const down = (BOARD_PAD + ((row + 0.5) / BOARD_ROWS) * (1 - 2 * BOARD_PAD) - 0.5) * b.h;
+  v.set(b.x - b.w / 2, b.y - down * Math.cos(ROOM_PITCH), b.z + down * Math.sin(ROOM_PITCH)).project(engine.camera);
+  const x = (v.x * 0.5 + 0.5) * w - 14;
+  const y = (-v.y * 0.5 + 0.5) * h;
+  el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-100%,-50%)`;
+  el.style.opacity = "1";
 }

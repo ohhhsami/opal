@@ -35,6 +35,7 @@ Do not read every file for every task.
 | [17-conversation.md](17-conversation.md) | Threads, each with its own canvas and memory. Where a thread was summarised. The hatchling's cursor | E10, E11, E16 |
 | [19-mini-window.md](19-mini-window.md) | A small live picture of the screen a hatchling is working on when it is not the one in front of you, a new page shown as it is written, the cursor as a dot on it | E1, E9, E11, E16 |
 | [20-whiteboard.md](20-whiteboard.md) | The owner's own hand on the canvas: drawing, notes, text, shapes, sections, tables, badges, stickers, picking, groups and the style bar | E10, E11, E16 |
+| [21-usage.md](21-usage.md) | The ledger of tokens and voice time, what they cost, who pays, and the usage sheet | E1, E16, E18 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences

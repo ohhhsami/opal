@@ -23,3 +23,13 @@
 .computer-window-mode button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; color: var(--egg-ink-2); font-weight: 500; font-size: var(--egg-text-s); transition: background var(--egg-fast) var(--egg-ease), color var(--egg-fast) var(--egg-ease); }
 .computer-window-mode button[aria-pressed="true"] { background: var(--egg-accent); color: var(--egg-on-accent); }
 .computer-window-mode button:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+
+/* Teaching: the screen with the owner at the controls, and the steps noted so far beside it. */
+.teach-window { grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: auto minmax(0, 1fr); column-gap: var(--egg-4); }
+.teach-window .computer-window-top { grid-column: 1 / -1; }
+.teach-window .computer-window-screen > .screen-frame { width: min(100%, calc((100vh - 120px) * 1.6)); }
+.teach-steps { margin: 0; padding: var(--egg-3); list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; border-radius: var(--egg-radius-l); background: var(--egg-surface); box-shadow: var(--egg-shadow); }
+.teach-steps li { display: flex; align-items: flex-start; gap: var(--egg-2); padding: 6px var(--egg-2); border-radius: var(--egg-radius-s); font-size: var(--egg-text-s); line-height: 1.35; animation: computer-in var(--egg-fast) var(--egg-ease); }
+.teach-steps li > svg { flex: none; margin-top: 2px; color: var(--egg-accent); }
+.teach-steps li:last-child:not(.egg-ink-3) { background: var(--egg-accent-soft); }
+.teach-window .egg-pulse[data-tone="red"] { background: var(--egg-tone-red); }

@@ -12,9 +12,10 @@ import { pageOutline } from "../definition/map.ts";
 import { labeller, query, readable } from "../data/query.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
+import type { Chain } from "../talks.ts";
 import type { EggTool } from "./driver.ts";
 
-export type RunContext = { id: string; hatchling: Hatchling; tree: string | null };
+export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; talk?: string; chain?: Chain };
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
@@ -168,10 +169,11 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "routine", label: (a) => (a.remove ? "removing a routine" : "setting up a routine"),
-      description: `Adds, changes or removes one routine: a job a hatchling does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, or on a webhook. Pass {name, do, steps?, when:[${TRIGGERS}]} to add one; add id to change one; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another hatchling's routine; without it, your own." : "Only your own routines."} Each routine shows in the hatchling's Routines tab.`,
+      description: `Adds, changes or removes one routine: a job a hatchling does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, or on a webhook. Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another hatchling's routine; without it, your own." : "Only your own routines."} Each routine shows in the hatchling's Routines tab.`,
       shape: {
         hatchling: z.string().optional(), id: z.string().optional(), remove: z.boolean().optional(),
         name: z.string().max(40).optional(), do: z.string().max(1000).optional(), steps: z.array(z.string().max(80)).max(8).optional(),
+        dos: z.array(z.string().max(120)).max(8).optional(), donts: z.array(z.string().max(120)).max(8).optional(),
         when: z.array(z.record(z.string(), z.unknown())).max(6).optional(), paused: z.boolean().optional(),
       },
       handler: async (a) => {
@@ -179,12 +181,18 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         if (!target) return "No such hatchling.";
         try {
           if (a.remove) { await removeRoutine(s, target, String(a.id ?? ""), h.id); return "Removed."; }
-          const saved = await saveRoutine(s, target, { id: a.id as string | undefined, name: String(a.name ?? ""), do: String(a.do ?? ""), steps: a.steps as string[] | undefined, when: (a.when ?? []) as RoutineInput["when"], paused: a.paused as boolean | undefined }, h.id);
+          const saved = await saveRoutine(s, target, { id: a.id as string | undefined, name: String(a.name ?? ""), do: String(a.do ?? ""), steps: a.steps as string[] | undefined, dos: a.dos as string[] | undefined, donts: a.donts as string[] | undefined, when: (a.when ?? []) as RoutineInput["when"], paused: a.paused as boolean | undefined }, h.id);
           const r = routinesOf(saved).find((x) => x.name === String(a.name ?? "").trim().slice(0, 40)) ?? routinesOf(saved).at(-1)!;
           return `Saved ${r.id}: ${r.when.map((t) => triggerText(t, (c) => egg.definition.collections[c]?.name ?? c)).join(", ") || "when asked"}.`;
         } catch (e) { return `Not saved: ${(e as Error).message}`; }
       },
     },
+    {
+      name: "message", label: (a) => `talking to ${(a.to as string[] | undefined)?.map((id) => s.talks.name(id)).join(", ") || "the others"}`,
+      description: `Talks to other hatchlings and waits for their replies. Pass to: their ids (one for a conversation between you two, several for a group), or talk: a conversation you are already in. Use it to ask another hatchling for something in its job, or to tell it what you changed in its area. One short message. The hatchlings: ${Object.values(egg.definition.hatchlings).filter((x) => x.id !== h.id).map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}: ${x.job.slice(0, 80)})`).join("; ") || "none yet"}.`,
+      shape: { to: z.array(z.string()).max(5).optional(), talk: z.string().optional(), text: z.string().min(1).max(1200) },
+      handler: async (a) => s.talks.send(h.id, { to: a.to as string[] | undefined, talk: (a.talk as string | undefined) ?? undefined, text: stripEmoji(String(a.text)).trim() }, run.chain ?? { depth: 0, waiting: [] }),
+    },
   ];
-  return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : true));
+  return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : true));
 }

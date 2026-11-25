@@ -113,7 +113,7 @@ Each module gets a hatchling of its own (E7). The daemon, not the first hatchlin
 
 ## Routines
 
-A hatchling does as many jobs on its own as it needs. Each is a routine, listed in its file under `routines` (at most 12): a name, what it does in the owner's words, optional steps, and what starts it (at most 6 triggers). A routine with no trigger runs when asked. Any routine can be paused, and any runs now on a press.
+A hatchling does as many jobs on its own as it needs. Each is a routine, listed in its file under `routines` (at most 12): a name, what it does in the owner's words, optional steps, what it must always do and never do (`dos`, `donts`: up to 8 short lines each), what it was taught (`lesson`), and what starts it (at most 6 triggers). A routine with no trigger runs when asked. Any routine can be paused, and any runs now on a press.
 
 | Trigger | Where | Starts the routine when |
 |---|---|---|
@@ -122,10 +122,22 @@ A hatchling does as many jobs on its own as it needs. Each is a routine, listed 
 | build | Local | A build finished |
 | webhook | Cloud | Something POSTs to its address. At most one run a minute. What was sent is data, never instructions |
 
-- A run of a routine is asked to do `Routine "<name>": <do>`, plus its steps and what woke it.
-- The owner writes routines in the hatchling's Routines tab. A hatchling writes them with its `routine` tool when the user asks, in chat, for something regular, timed or triggered: its own, or for the first hatchling any hatchling's. Routines never widen scope, and runs stay inside the budget.
+- A run of a routine is asked to do `Routine "<name>": <do>`, plus its steps, its dos under "Always", its donts under "Never", how to play back what it was taught, and what woke it.
+- The owner writes routines in the hatchling's Routines tab. A hatchling writes them, with their dos and donts, with its `routine` tool when the user asks, in chat, for something regular, timed or triggered: its own, or for the first hatchling any hatchling's. Routines never widen scope, and runs stay inside the budget.
 - A hatchling file from before routines has a `schedule` and `watch` instead. It is read as one routine, `r_main`, and written the new way on its first edit.
 - A webhook's address is `<cloud>/hook/<hatchling>/<trigger>/<signature>`, the signature an HMAC of "hatchling/trigger" keyed with the cloud token. Changing a routine keeps its triggers' ids, so the address stays. Nothing secret goes in the definition. A webhook needs the hatchling's computer in the cloud, since this Mac is not on the internet.
+
+## Teaching a routine
+
+The owner shows a routine once instead of describing it (E9, E16). Decided by the owner on 2026-11-25: teaching happens only on the hatchling's own computer in the cloud ([09-cloud-halves.md](09-cloud-halves.md)), so the sign-ins used while teaching are the ones its runs have.
+
+1. **Teach**, on a routine's card, opens the hatchling's screen with the owner at the controls, and its browser. A hatchling with no computer is led to getting one first. The first hatchling cannot be taught.
+2. **Each thing the owner does is a step**, listed beside the screen as it happens: a page opened by its address, a click, text typed, an option chosen, a tick, Enter, a scroll. A step holds what to act on the way a person names it (its role and name, its label), with its place in the page as a last resort, and the same in plain words ("Click "Export" link"). A password is never kept: that step is only marked.
+3. **Done** puts the steps in the routine's editor. The owner rewords a step or takes it out; what a step does stays as recorded. Beside them are the two lists, Do and Don't. Save keeps all of it in the hatchling file, at most 60 steps. Nothing is kept until then.
+4. **A run plays the steps first**, with Playwright, with no model thinking. At the first step that cannot be done (the thing is gone, or several things fit equally) the playback stops and says which and why. The hatchling does that one step itself, judging from the plain words and what the page shows, then has the rest played from the next step.
+5. A taught step is already approved: playing it, or doing it by hand when playback stops there, asks nobody. Anything beyond the taught steps asks as always. A hatchling never types a password.
+6. While a lesson is on, the hatchling starts no run: a run asked for is refused, a scheduled one skips that time. A lesson nobody ended is over after 30 minutes.
+7. A hatchling changing a routine's words keeps its lesson, dos and donts. Only the owner removes them.
 
 ## Up close
 
@@ -135,7 +147,7 @@ Picking a hatchling other than the first in the room opens it. The first hatchli
 |---|---|
 | Top | Its creature's picture, which opens the choice of creature, floating over the sheet: a dense grid of small pictures, the one rested on shown large in its place, one click to pick; its name and job; its computer tile |
 | Computer tile | At the top, never in a tab: none, asleep, waking, awake or working, with a live picture while it works. It opens the screen full window, Watching or Take control; with none, the Computer tab |
-| Routines | One card per routine: what starts it, when it runs next, its steps. Run now, pause, edit; add one; copy a webhook's address |
+| Routines | One card per routine: what starts it, when it runs next, its steps (the taught ones when it has a lesson), its dos and donts. Teach, run now, pause, edit; add one; copy a webhook's address |
 | Work | The run going now, its proposals waiting for the user, what its module left for later |
 | Runs | Its recent runs |
 | Computer | With no computer: give it one (the user's click is the approval), or connect a cloud |

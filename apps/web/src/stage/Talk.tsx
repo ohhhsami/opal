@@ -1,0 +1,52 @@
+// A talk: a conversation that is not a thread. The user with a helper, two hatchlings, or a group. With more than
+// one hatchling in it, each of their bubbles carries the face of the one who said it.
+import { Icon } from "@egg/blocks";
+import type { Bubble, TalkInfo } from "@egg/schema";
+import { useEffect, useRef, useState } from "react";
+import { get } from "../api.ts";
+import { go, setState, useStore } from "../state.ts";
+import { Conversations } from "./Conversations.tsx";
+import { Face, Faces, hatchlingName } from "./Face.tsx";
+
+const NONE: Bubble[] = [];
+const BUSY = ["running", "checking"];
+
+/** `members` is who is in it before the daemon has said: a helper's talk can be opened before anything is said in it. */
+export function TalkThread({ id, members: before = [] }: { id: string; members?: string[] }) {
+  const definition = useStore((s) => s.definition);
+  const bubbles = useStore((s) => s.talkBubbles[id] ?? NONE);
+  const [talk, setTalk] = useState<TalkInfo | null>(null);
+  const [listing, setListing] = useState(false);
+  const members = [...(talk?.members ?? before)].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0));
+  const speaker = useStore((s) => members.find((m) => s.live[m]) ?? null);
+  const text = useStore((s) => (speaker ? s.live[speaker] ?? "" : ""));
+  const live = speaker ? ([speaker, text] as const) : null;
+  const busy = useStore((s) => members.some((m) => BUSY.includes(s.running[m] ?? "")));
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setTalk(null);
+    void get<{ talk: TalkInfo; bubbles: Bubble[] }>(`/api/talks/${id}`).then((r) => { setTalk(r.talk); setState((s) => ({ talkBubbles: { ...s.talkBubbles, [id]: r.bubbles } })); }).catch(() => setState((s) => ({ talkBubbles: { ...s.talkBubbles, [id]: s.talkBubbles[id] ?? [] } })));
+  }, [id]);
+  const draft = live ? live[1].replace(/```[\s\S]*$/, "").split(/(?<=[.!?])\s/).slice(0, 2).join(" ").slice(0, 160) : "";
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [bubbles.length, draft, listing]);
+  const many = members.length > 1;
+  const said = (b: Bubble) => (many && b.who === "hatchling" && b.hatchling
+    ? <div key={b.id} className="said"><Face id={b.hatchling} size={22} /><div className="bubble" data-who="hatchling">{b.text}</div></div>
+    : <div key={b.id} className="bubble" data-who={b.who}>{b.text}</div>);
+  return (
+    <div className="thread egg-surface" data-egg-panel data-talk={id}>
+      <header className="thread-head">
+        <span className="presence talk-faces" data-busy={busy || undefined}>{members.length > 0 && <Faces ids={members} size={many ? 22 : 28} />}</span>
+        <button type="button" className="thread-title" aria-expanded={listing} aria-label="Conversations" onClick={() => setListing(!listing)}><span>{members.map((m) => hatchlingName(definition, m)).join(" · ")}</span><Icon name="chevron-down" size={14} /></button>
+        <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ chat: false })}><Icon name="x" size={15} /></button>
+      </header>
+      {listing ? <Conversations onDone={() => setListing(false)} /> : (
+        <div className="bubbles">
+          {bubbles.slice(-40).map((b) => (b.mark === "compacted" ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div> : said(b)))}
+          {draft && live && (many ? <div className="said"><Face id={live[0]} size={22} /><div className="bubble" data-who="hatchling" data-draft>{draft}</div></div> : <div className="bubble" data-who="hatchling" data-draft>{draft}</div>)}
+          <div ref={end} />
+        </div>
+      )}
+    </div>
+  );
+}

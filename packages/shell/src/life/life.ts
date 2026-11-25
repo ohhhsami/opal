@@ -1,0 +1,437 @@
+// The hatchlings' life at room level. They play in the pen, and the pen has a game of the moment that changes
+// every few minutes: catch, tag, football, follow the leader. Between bouts they wander or bounce on the pad.
+// They never walk through each other. One at a time tires and naps in the nest. One with work to do walks to
+// the board and stays there until it is done. No three.js here: the scene only draws what this says.
+import { areasFor, deskSpot, inPen, nestSpot, seatAt, tableFor, TABLES } from "./areas.ts";
+import type { Areas, Table } from "./areas.ts";
+import { Ball } from "./ball.ts";
+import { Catch } from "./catch.ts";
+import { GAMES, mulberry, NEAR, RUN, turn, WALK } from "./body.ts";
+import type { Body, GameName, Meeting, Mode, Pose, Resident } from "./body.ts";
+import { apart, around, BODY, ROAMING } from "./steer.ts";
+
+export { GAMES, RUN } from "./body.ts";
+export type { GameName, Meeting, Pose, Resident, Want } from "./body.ts";
+
+export class Life {
+  areas: Areas = areasFor(2.6);
+  readonly ball = new Ball();
+  t = 0;
+  readonly bodies = new Map<string, Body>();
+  /** Tables set out for those who are talking to each other. */
+  tables: Table[] = [];
+  private meetings: Meeting[] = [];
+  private inTheWay: { id: string; x: number; z: number; asleep: number }[] = [];
+  private catching = new Catch(this);
+  rand: () => number;
+  /** The game of the moment, and when the pen tires of it. */
+  playing: GameName = "catch";
+  private playingUntil = 0;
+
+  constructor(seed = 7) {
+    this.rand = mulberry(seed);
+    this.ball.drop(this.areas.pen.x + 0.3, this.areas.pen.z + 0.2);
+  }
+
+  /** How far the floor can be seen to either side. The areas keep inside it. */
+  setReach(reach: number): void {
+    const before = this.areas.reach;
+    this.areas = areasFor(reach);
+    if (this.areas.reach === before) return;
+    // The room is a different width: the tables move, and whoever was settled somewhere is settled there still.
+    this.tables = [];
+    this.setTables();
+    const settled = [...this.bodies.values()].filter((b) => b.there && (b.mode === "nap" || b.mode === "work" || b.mode === "meet"));
+    this.duties();
+    settled.forEach((b) => this.arrive(b));
+    const p = inPen(this.areas, this.ball.x, this.ball.z);
+    if (!this.ball.held) this.ball.drop(p.x, p.z);
+  }
+
+  /** Who lives here now, and what each has to do. Newcomers start where they belong. */
+  sync(residents: Resident[]): void {
+    const ids = new Set(residents.map((r) => r.id));
+    const fresh: string[] = [];
+    for (const b of [...this.bodies.values()]) if (!ids.has(b.id)) { this.release(b); this.bodies.delete(b.id); }
+    for (const r of residents) {
+      const b = this.bodies.get(r.id);
+      if (b) { b.want = r.want; b.flies = !!r.flies; b.egg = !!r.egg; continue; }
+      fresh.push(r.id);
+      const a = this.areas.pen;
+      const angle = this.rand() * Math.PI * 2;
+      const d = Math.sqrt(this.rand()) * 0.8;
+      this.bodies.set(r.id, {
+        id: r.id, want: r.want, flies: !!r.flies, egg: !!r.egg,
+        x: a.x + Math.cos(angle) * a.rx * d, z: a.z + Math.sin(angle) * a.rz * d, y: 0, heading: (this.rand() - 0.5) * 0.8, pace: 0, asleep: 0, working: false,
+        seated: false, talking: false, mode: "wander", tx: 0, tz: 0, speed: WALK, until: 0, next: this.rand() * 2.5, since: this.t, other: null, there: true, face: null,
+        tired: this.rand() * 40, naps: 55 + this.rand() * 60, gait: 0, jumpAt: -1, jumpH: 0, rest: 0,
+      });
+      const made = this.bodies.get(r.id)!;
+      made.tx = made.x;
+      made.tz = made.z;
+    }
+    this.duties();
+    // Whoever starts out asleep or at work is already there, not on the way.
+    for (const id of fresh) {
+      const b = this.bodies.get(id)!;
+      if (b.mode !== "wander") this.arrive(b);
+    }
+  }
+
+  /** Who has been talking to whom. Each talk gets a table outside the pen, and its hatchlings gather round it. */
+  meet(meetings: Meeting[]): void {
+    // A hatchling in two talks sits at the first. A talk needs two of them here to have a table.
+    const sat = new Set<string>();
+    this.meetings = [];
+    for (const m of meetings) {
+      const who = m.who.filter((id) => this.bodies.has(id) && !sat.has(id));
+      if (who.length < 2 || this.meetings.length === TABLES) continue;
+      who.forEach((id) => sat.add(id));
+      this.meetings.push({ id: m.id, who });
+    }
+    this.setTables();
+    this.duties();
+  }
+
+  private setTables(): void {
+    const kept: Table[] = [];
+    // A table stays where it was put for as long as its talk goes on.
+    for (const m of this.meetings) kept.push(this.tables.find((t) => t.id === m.id) ?? tableFor(this.areas, m.id, kept));
+    this.tables = kept;
+  }
+
+  /** Take up a game now, for this many seconds. */
+  play(game: GameName, seconds: number): void {
+    this.playing = game;
+    this.playingUntil = this.t + seconds;
+  }
+
+  pose(id: string): Pose | undefined {
+    return this.bodies.get(id);
+  }
+
+  /** Everyone goes straight to where they belong and holds still: for reduced motion. */
+  settle(): void {
+    this.duties();
+    for (const b of this.bodies.values()) this.arrive(b);
+  }
+
+  step(dt: number): void {
+    const d = Math.min(0.1, Math.max(0, dt));
+    if (d === 0) return;
+    this.t += d;
+    if (this.t >= this.playingUntil) {
+      // Every few minutes the pen takes up a different game.
+      const others = GAMES.filter((g) => g !== this.playing || this.playingUntil === 0);
+      this.playing = others[Math.floor(this.rand() * others.length)]!;
+      this.playingUntil = this.t + 130 + this.rand() * 90;
+    }
+    this.duties();
+    for (const b of this.bodies.values()) this.think(b, d);
+    this.catching.step();
+    // What a walker steers round: everyone else, and the tables.
+    this.inTheWay = [...this.bodies.values(), ...this.tables.map((t) => ({ id: "", x: t.x, z: t.z, asleep: 0 }))];
+    for (const b of this.bodies.values()) this.move(b, d);
+    this.apart();
+    this.ball.step(d, this.areas, this.catching.holder(), this.catching.game?.state === "fly");
+  }
+
+  // ---- what each one has to do ---------------------------------------------------------------
+
+  private duties(): void {
+    for (const b of this.bodies.values()) {
+      // Talking comes first: one who is answering another does it at the table, not at the board.
+      const duty: Mode | null = b.egg ? "nap" : this.meetings.some((m) => m.who.includes(b.id)) ? "meet" : b.want === "sleep" ? "nap" : b.want === "work" ? "work" : null;
+      if (duty && (b.mode !== duty || (duty === "nap" && b.until !== Infinity))) {
+        this.release(b);
+        if (b.mode !== duty) b.since = this.t;
+        b.mode = duty;
+        b.working = false;
+        b.until = Infinity;
+        b.speed = duty === "nap" ? WALK : RUN;
+        b.there = false;
+      } else if (!duty && (b.mode === "work" || b.mode === "meet" || (b.mode === "nap" && b.until === Infinity))) this.free(b, 0.4);
+    }
+    const queue = (mode: Mode) => [...this.bodies.values()].filter((b) => b.mode === mode).sort((p, q) => p.since - q.since || (p.id < q.id ? -1 : 1));
+    queue("nap").forEach((b, k) => {
+      const s = nestSpot(this.areas, k);
+      b.tx = s.x;
+      b.tz = s.z;
+      b.rest = s.y;
+      b.face = 0.35;
+    });
+    const seated = new Set<string>();
+    this.meetings.forEach((m, i) => {
+      const table = this.tables[i]!;
+      const sitting = m.who.filter((id) => !seated.has(id) && this.bodies.get(id)?.mode === "meet");
+      sitting.forEach((id, k) => {
+        const b = this.bodies.get(id)!;
+        const s = seatAt(table, k, sitting.length);
+        seated.add(id);
+        // A seat on the far side is reached round the end of the table, outside whoever sits there.
+        const wide = table.r + 0.95;
+        const round = s.z < table.z - 0.1 && b.z > s.z + 0.3 && Math.abs(b.x - table.x) < wide - 0.08;
+        const end = s.x !== table.x ? Math.sign(s.x - table.x) : b.x < table.x ? -1 : 1;
+        b.tx = round ? table.x + end * wide : s.x;
+        b.tz = round ? Math.min(b.z, table.z - 0.2) : s.z;
+        b.face = Math.atan2(table.x - s.x, table.z - s.z);
+        // They take turns to speak.
+        b.seated = b.there;
+        b.talking = b.there && Math.floor(this.t / 1.7 + i) % sitting.length === k;
+      });
+    });
+    for (const b of this.bodies.values()) if (b.mode !== "meet") b.seated = b.talking = false;
+    queue("work").forEach((b, k) => {
+      const s = deskSpot(this.areas, k);
+      b.tx = s.x;
+      b.tz = s.z;
+      b.face = Math.atan2(this.areas.board.x - s.x, this.areas.board.z - s.z) * 0.55;
+    });
+  }
+
+  private arrive(b: Body): void {
+    b.x = b.tx;
+    b.z = b.tz;
+    b.there = true;
+    b.pace = 0;
+    if (b.face !== null) b.heading = b.face;
+    b.asleep = b.mode === "nap" ? 1 : 0;
+    b.working = b.mode === "work";
+    b.y = b.mode === "nap" ? b.rest : 0;
+    if (b.mode === "meet") b.heading = b.face ?? 0;
+  }
+
+  /** Back to the pen with nothing in particular to do. */
+  free(b: Body, wait: number): void {
+    this.release(b);
+    b.mode = "wander";
+    b.other = null;
+    b.face = null;
+    b.next = this.t + wait;
+    const p = inPen(this.areas, b.x, b.z, 0.3);
+    b.tx = p.x;
+    b.tz = p.z;
+    b.speed = WALK;
+  }
+
+  /** Lets go of whatever it shared: the game it was in, the one it was chasing. */
+  private release(b: Body): void {
+    if (this.catching.game?.players.includes(b.id)) this.catching.end();
+    const o = b.other ? this.bodies.get(b.other) : null;
+    b.other = null;
+    if (o && (o.mode === "chase" || o.mode === "flee")) { o.other = null; this.free(o, 0.3); }
+    // Whoever was following it in a line is let go too.
+    for (const f of this.bodies.values()) if (f.mode === "follow" && f.other === b.id) { f.other = null; f.mode = "wander"; this.free(f, 0.3); }
+  }
+
+  private think(b: Body, dt: number): void {
+    if (b.mode !== "nap") b.tired += dt;
+    const o = b.other ? this.bodies.get(b.other) : undefined;
+    switch (b.mode) {
+      case "wander":
+        if (b.there && this.t >= b.next) this.choose(b);
+        break;
+      case "nap":
+        if (this.t >= b.until) { b.tired = 0; b.naps = 55 + this.rand() * 60; this.free(b, 1.2); }
+        break;
+      case "chase":
+        if (!o || this.t >= b.until) { this.free(b, 0.6); break; }
+        b.tx = o.x;
+        b.tz = o.z;
+        if (Math.hypot(o.x - b.x, o.z - b.z) < BODY * 2 + 0.09 && this.t >= b.next) {
+          // Tagged: they swap, and the new chaser gives the other a head start.
+          b.mode = "flee";
+          o.mode = "chase";
+          o.next = this.t + 0.9;
+          b.next = 0;
+          o.speed = RUN * 1.06;
+          this.jump(b, 0.16);
+          this.jump(o, 0.1);
+        }
+        break;
+      case "flee":
+        if (!o) { this.free(b, 0.6); break; }
+        if (this.t >= b.next || b.there) {
+          const away = Math.atan2(b.x - o.x, b.z - o.z) + (this.rand() - 0.5) * 1.6;
+          const p = inPen(this.areas, b.x + Math.sin(away) * 1.1, b.z + Math.cos(away) * 1.1, 0.2);
+          // Cornered at the edge: cut across the pen instead.
+          const stuck = Math.hypot(p.x - b.x, p.z - b.z) < 0.5;
+          b.tx = stuck ? this.areas.pen.x + (this.rand() - 0.5) * this.areas.pen.rx : p.x;
+          b.tz = stuck ? this.areas.pen.z + (this.rand() - 0.5) * this.areas.pen.rz : p.z;
+          b.next = this.t + 0.5 + this.rand() * 0.5;
+          b.speed = RUN;
+        }
+        break;
+      case "kick":
+        if (this.t >= b.until || this.ball.held || this.catching.game) { this.free(b, 0.5); break; }
+        b.tx = this.ball.x;
+        b.tz = this.ball.z;
+        if (Math.hypot(this.ball.x - b.x, this.ball.z - b.z) < 0.27 && this.ball.y < 0.3 && this.t >= b.next) {
+          const to = this.spot(0.35);
+          const a = Math.atan2(to.x - b.x, to.z - b.z);
+          const power = 1.5 + this.rand() * 1.1;
+          this.ball.kick(Math.sin(a) * power, 1 + this.rand() * 1.4, Math.cos(a) * power);
+          this.jump(b, 0.1);
+          b.next = this.t + 0.5;
+        }
+        break;
+      case "lead":
+        if (this.t >= b.until) { this.free(b, 0.5); break; }
+        if (b.there) {
+          const p = this.spot(0.3);
+          b.tx = p.x;
+          b.tz = p.z;
+          b.there = false;
+        }
+        break;
+      case "follow":
+        if (!o) { this.free(b, 0.5); break; }
+        // A place behind the one in front, kept at a body's length.
+        b.tx = o.x - Math.sin(o.heading) * (BODY * 2 + 0.12);
+        b.tz = o.z - Math.cos(o.heading) * (BODY * 2 + 0.12);
+        b.speed = Math.hypot(b.tx - b.x, b.tz - b.z) > 0.5 ? RUN : RUN * 0.72;
+        break;
+      case "bounce":
+        if (this.t >= b.until) { this.jump(b, 0.2); this.free(b, 0.2); }
+        break;
+      default:
+        break;
+    }
+  }
+
+  private choose(b: Body): void {
+    const all = [...this.bodies.values()];
+    const free = all.filter((o) => o !== b && o.mode === "wander" && !o.egg);
+    const r = this.rand();
+    if (b.tired > b.naps && !all.some((o) => o.mode === "nap" && o.until !== Infinity)) {
+      b.mode = "nap";
+      b.until = this.t + 26 + this.rand() * 22;
+      b.since = this.t;
+      b.speed = WALK;
+      b.there = false;
+      return;
+    }
+    const kickers = all.filter((o) => o.mode === "kick").length;
+    const ballFree = !this.catching.game && !this.ball.held;
+    // Mostly the game of the moment. Now and then something else, or nothing much.
+    const mood = r < 0.72 ? this.playing : r < 0.8 ? "bounce" : r < 0.87 ? GAMES[Math.floor(this.rand() * GAMES.length)]! : "roam";
+    if (mood === "catch" && free.length && ballFree && !kickers) return this.catching.start(b, free);
+    if (mood === "tag" && free.length) {
+      const o = free[Math.floor(this.rand() * free.length)]!;
+      const until = this.t + 12 + this.rand() * 10;
+      Object.assign(b, { mode: "chase", other: o.id, until, speed: RUN * 1.06, next: this.t + 0.4, there: false, face: null });
+      Object.assign(o, { mode: "flee", other: b.id, until, speed: RUN, next: 0, there: false, face: null });
+      return;
+    }
+    if (mood === "football" && ballFree && kickers < 3) {
+      Object.assign(b, { mode: "kick", speed: RUN, until: this.t + 10 + this.rand() * 10, next: 0, there: false, face: null });
+      return;
+    }
+    if (mood === "train" && free.length && !all.some((o) => o.mode === "lead")) {
+      const until = this.t + 16 + this.rand() * 12;
+      Object.assign(b, { mode: "lead", speed: RUN * 0.72, until, there: true, face: null, other: null });
+      let ahead = b;
+      for (const o of [...free].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z)).slice(0, 4)) {
+        Object.assign(o, { mode: "follow", other: ahead.id, speed: RUN, there: false, face: null });
+        ahead = o;
+      }
+      return;
+    }
+    if (mood === "bounce" && !all.some((o) => o.mode === "bounce")) {
+      Object.assign(b, { mode: "bounce", tx: this.areas.pad.x, tz: this.areas.pad.z, speed: RUN, until: this.t + 5 + this.rand() * 4, there: false, face: 0 });
+      return;
+    }
+    // Somewhere nobody else is standing or heading.
+    let p = this.spot(0.25);
+    for (let tries = 0; tries < 6 && all.some((o) => o !== b && (Math.hypot(o.x - p.x, o.z - p.z) < BODY * 3 || Math.hypot(o.tx - p.x, o.tz - p.z) < BODY * 3)); tries++) p = this.spot(0.25);
+    b.tx = p.x;
+    b.tz = p.z;
+    b.speed = this.rand() < 0.55 ? RUN * 0.8 : WALK;
+    b.there = false;
+    b.next = this.t + 0.7 + this.rand() * 2.4;
+    // Standing about, it mostly looks out at you.
+    b.face = this.rand() < 0.7 ? (this.rand() - 0.5) * 0.9 : null;
+  }
+
+  private spot(margin: number): { x: number; z: number } {
+    const a = this.areas.pen;
+    const angle = this.rand() * Math.PI * 2;
+    const d = Math.sqrt(this.rand());
+    return inPen(this.areas, a.x + Math.cos(angle) * a.rx * d, a.z + Math.sin(angle) * a.rz * d, margin);
+  }
+
+  jump(b: Body, height: number): void {
+    b.jumpAt = this.t;
+    b.jumpH = height;
+  }
+
+  // ---- moving --------------------------------------------------------------------------------
+
+  private move(b: Body, dt: number): void {
+    if (ROAMING.includes(b.mode)) {
+      const p = inPen(this.areas, b.tx, b.tz, 0.12);
+      b.tx = p.x;
+      b.tz = p.z;
+    }
+    if (b.mode === "wander" && !b.there && Math.hypot(b.tx - b.x, b.tz - b.z) < BODY * 3) {
+      // Someone is standing where it meant to go: near enough.
+      for (const o of this.bodies.values()) if (o !== b && Math.hypot(o.x - b.tx, o.z - b.tz) < BODY * 2) { b.tx = b.x; b.tz = b.z; break; }
+    }
+    const dx = b.tx - b.x;
+    const dz = b.tz - b.z;
+    const d = Math.hypot(dx, dz);
+    const holdsStill = b.asleep > 0.6 && b.mode === "nap";
+    const waits = (b.mode === "chase" || b.mode === "kick") && this.t < b.next;
+    let pace = 0;
+    if (d > NEAR && !holdsStill && !waits) {
+      const stepped = Math.min(d, b.speed * dt);
+      const [ux, uz] = around(this.inTheWay, b, dx / d, dz / d, d);
+      b.x += ux * stepped;
+      b.z += uz * stepped;
+      b.heading = turn(b.heading, Math.atan2(ux, uz), dt * 10);
+      pace = Math.min(1, b.speed / RUN) * Math.min(1, d / 0.2 + 0.4);
+      b.there = false;
+    } else {
+      if (d <= NEAR) b.there = true;
+      if (b.face !== null) b.heading = turn(b.heading, b.face, dt * 5);
+    }
+    b.pace += (pace - b.pace) * (1 - Math.exp(-dt * 10));
+    b.working = b.mode === "work" && b.there;
+    const sleeping = b.mode === "nap" && b.there && this.t < b.until - 0.8;
+    b.asleep += ((sleeping ? 1 : 0) - b.asleep) * (1 - Math.exp(-dt * 2.6));
+
+    // Height: a bounding gait, a jump, the pad's spring, the bed's cushion.
+    b.gait += dt * (7 + 6 * b.pace);
+    let y = b.flies ? 0 : Math.abs(Math.sin(b.gait)) * 0.075 * b.pace;
+    if (b.jumpAt >= 0) {
+      const u = (this.t - b.jumpAt) / 0.42;
+      if (u < 1) y += Math.sin(Math.PI * u) * b.jumpH;
+      else b.jumpAt = -1;
+    }
+    if (b.mode === "bounce" && b.there) y += Math.abs(Math.sin(this.t * 4.4)) * 0.5;
+    if (b.mode === "nap") y += b.rest * Math.max(0, 1 - d / 0.35);
+    b.y = y;
+  }
+
+  private apart(): void {
+    const all = [...this.bodies.values()];
+    apart(all, this.areas);
+    const loose = all.filter((b) => ROAMING.includes(b.mode));
+    // Nobody walks through a table.
+    for (const t of this.tables) for (const b of all) {
+      const dx = b.x - t.x;
+      const dz = b.z - t.z;
+      const d = Math.hypot(dx, dz) || 0.001;
+      const gap = t.r + BODY * 0.7;
+      if (d < gap) { b.x += (dx / d) * (gap - d); b.z += (dz / d) * (gap - d); }
+    }
+    // A loose ball rolls away from whoever runs into it.
+    if (this.catching.game || this.ball.held || this.ball.y > 0.25) return;
+    for (const b of loose) {
+      const dx = this.ball.x - b.x;
+      const dz = this.ball.z - b.z;
+      const d = Math.hypot(dx, dz) || 0.001;
+      if (d < 0.22 && b.pace > 0.3 && b.mode !== "kick") this.ball.kick((dx / d) * 1.2 * b.pace, 0.3, (dz / d) * 1.2 * b.pace);
+    }
+  }
+}

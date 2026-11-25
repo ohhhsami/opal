@@ -186,8 +186,14 @@ export type TimelineEntry = {
 };
 
 /** `mark` is a place in the thread rather than something said: where the earlier part was summarised. */
-/** `with` is set when the bubble belongs to a helper's own conversation, not to a thread. */
-export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; with?: string; text: string; at: string; run?: string; mark?: "compacted" };
+/** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with the first hatchling). */
+export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; mark?: "compacted" };
+
+/**
+ * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.
+ * `group`: several hatchlings, and the user when `user` is set.
+ */
+export type TalkInfo = { id: string; kind: "helper" | "pair" | "group"; members: string[]; user: boolean; at: string; bubbles: number };
 
 /** One conversation, with the canvas that belongs to it. */
 export type ThreadInfo = { id: string; title: string; at: string; bubbles: number; cards: number };
@@ -206,6 +212,7 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "item.remove"; ids: string[] }
   /** The current conversation changed: what is said and drawn now belongs to another thread. */
   | { type: "thread"; id: string }
+  | { type: "talks" }
   | { type: "activity"; run: string; hatchling: string; line: string | null }
   | { type: "proposal"; proposal: Proposal }
   | { type: "growth"; subject: string }

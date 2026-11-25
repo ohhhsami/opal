@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { AgentDriver, DriveOptions, DriveResult } from "./driver.ts";
 
-export type FakeStep = { files?: Record<string, string | object>; calls?: { tool: string; args: Record<string, unknown> }[]; say?: string; tokens?: number };
+export type FakeStep = { files?: Record<string, string | object>; calls?: { tool: string; args: Record<string, unknown> }[]; say?: string; tokens?: number; model?: string };
 
 export class FakeDriver implements AgentDriver {
   readonly name = "fake";
@@ -35,6 +35,6 @@ export class FakeDriver implements AgentDriver {
     const text = step.say ?? "Done.";
     o.onEvent({ type: "text_delta", text });
     const tokens = step.tokens ?? 100;
-    return { ok: tokens <= o.maxTokens, text, tokens, session: "fake", overBudget: tokens > o.maxTokens };
+    return { ok: tokens <= o.maxTokens, text, tokens, session: "fake", overBudget: tokens > o.maxTokens, usage: [{ model: step.model ?? "fake", input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, billed: "plan" }] };
   }
 }

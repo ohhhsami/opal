@@ -2,32 +2,27 @@ import { useFrame } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Group, Mesh } from "three/webgpu";
-import type { Snapshot } from "../../core.ts";
-import type { Engine } from "../../engine/engine.ts";
-import { easeOut } from "../../engine/pose.ts";
+import type { Engine, SceneSnapshot } from "../../engine/engine.ts";
 import { iconFor } from "../../icons.ts";
-import { speciesFor } from "../../types.ts";
 import type { RoomObject } from "../../types.ts";
 import { Egg } from "./Egg.tsx";
+import { Furniture } from "./Furniture.tsx";
 import { GEO } from "./geometry.ts";
-import { Hatchling } from "./Hatchling.tsx";
 import { makeMaterials } from "./materials.ts";
 import type { Materials } from "./materials.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
+import { momentPose } from "./moments.ts";
+import { Roamer } from "./Roamer.tsx";
 
 const FOOTPRINT = { egg: 0.95, module: 0.9, hatchling: 0.7 } as const;
 const DOT_AT = { egg: [0.3, 0.86, 0.12], module: [0.3, 0.76, 0.1], hatchling: [0.22, 0.62, 0.1] } as const;
 
-/** One object standing on the floor: placed, hoverable, pickable, and moved by moments. */
+/** One object standing still on the floor: the egg, or a tile. Placed, hoverable, pickable, and moved by moments. */
 function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; mats: Materials }) {
   const group = useRef<Group>(null);
   const pool = useRef<Mesh>(null);
   const [hover, setHover] = useState(false);
   const s = useRef({ x: 0, z: 0, scale: 0, lift: 0, placed: false });
-  const seed = object.seed ?? object.id;
-  const species = object.species ?? speciesFor(seed);
-  // Each one keeps its own time, so a room of them never moves in step.
-  const phase = useMemo(() => [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) / 40, [seed]);
 
   useFrame((_, delta) => {
     const g = group.current;
@@ -49,23 +44,7 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
     v.lift += ((hover ? 1 : 0) - v.lift) * k;
     if (Math.abs(shown - v.scale) > 0.002 || Math.abs(at.x - v.x) > 0.002 || Math.abs((hover ? 1 : 0) - v.lift) > 0.01) engine.touch(120);
 
-    let y = 0;
-    let dx = 0;
-    let grow = 1;
-    let spin = 0;
-    const t = engine.momentT(object.id, now);
-    if (t >= 0) {
-      const kind = engine.moment?.kind;
-      if (kind === "arrival") {
-        const e = easeOut(t / 0.75);
-        y = (1 - e) * 4.2;
-        dx = (1 - e) * -2.4;
-        grow = 0.6 + 0.4 * e;
-      } else if (kind === "growth") {
-        grow = 1 + 0.2 * Math.sin(Math.PI * t);
-        spin = easeOut(t) * Math.PI * 2;
-      } else grow = easeOut(t * 1.7);
-    }
+    const { y, dx, grow, spin } = momentPose(engine, object.id, now);
     const busy = object.busy && !engine.reduced;
     const bob = busy ? 0.03 + Math.sin(now / 260) * 0.03 : 0;
     g.position.set(v.x + dx, y + v.lift * 0.07 + bob, v.z);
@@ -99,8 +78,6 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
       <group ref={group} onClick={pick} onPointerOver={over} onPointerOut={out}>
         {object.kind === "egg" ? (
           <Egg stage={object.stage} mats={mats} />
-        ) : object.kind === "hatchling" ? (
-          <Hatchling stage={object.stage} species={species} mats={mats} phase={phase} busy={object.busy} hover={hover} still={engine.reduced} />
         ) : (
           <ModuleTile icon={iconFor(object)} color={object.color} mats={mats} />
         )}
@@ -111,8 +88,8 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
   );
 }
 
-/** Everything that stands on the floor at room level: the egg, modules, hatchlings. */
-export function RoomObjects({ engine, snap }: { engine: Engine; snap: Snapshot }) {
+/** Everything at room level: the egg at first, then the hatchlings and the pen, nest and board they live among. */
+export function RoomObjects({ engine, snap }: { engine: Engine; snap: SceneSnapshot }) {
   const mats = useMemo(makeMaterials, []);
   useEffect(() => () => mats.dispose(), [mats]);
   useEffect(() => {
@@ -121,9 +98,8 @@ export function RoomObjects({ engine, snap }: { engine: Engine; snap: Snapshot }
   }, [mats, snap.accent, snap.dark]);
   return (
     <>
-      {snap.objects.map((o) => (
-        <Placed key={o.id} object={o} engine={engine} mats={mats} />
-      ))}
+      {snap.objects.some((o) => o.kind === "hatchling") ? <Furniture engine={engine} snap={snap} mats={mats} /> : null}
+      {snap.objects.map((o) => (o.kind === "hatchling" ? <Roamer key={o.id} object={o} engine={engine} mats={mats} /> : <Placed key={o.id} object={o} engine={engine} mats={mats} />))}
     </>
   );
 }
