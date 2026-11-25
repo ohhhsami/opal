@@ -19,6 +19,8 @@ describe("things put on the canvas by hand", () => {
     setState({ items: [item("bi_b", "badge", 0, 0, 28, 28, { n: 4 })] });
     expect(make("shape", board, { x: 100, y: 100 }, null)).toMatchObject({ kind: "shape", x: 0, y: 40, w: 200, h: 120, shape: "diamond", fill: "solid", size: "l", colour: "blue" });
     expect(make("section", board, { x: 0, y: 0 }, { x: 10, y: 10, w: 400, h: 300 })).toMatchObject({ kind: "section", x: 10, y: 10, w: 400, h: 300, z: 0 });
+    // With black chosen, a section takes the next tone instead of a grey wash.
+    expect(make("section", { ...board, colour: "ink" }, { x: 0, y: 0 }, null).colour).toBe("blue");
     // A drag smaller than a section can be was a slip: it is made at its click size.
     expect(make("section", board, { x: 0, y: 0 }, { x: 0, y: 0, w: 50, h: 50 })).toMatchObject({ w: 880, h: 560 });
     expect(make("table", board, { x: 0, y: 0 }, null).cells).toEqual([["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]);

@@ -135,7 +135,7 @@ Card kinds are a small fixed set: `note`, `table`, `chart`, `diagram`, `image`, 
 - `chart` is a real chart block bound to a query. Charts are never drawn as diagrams.
 - `embed` is the sandboxed HTML escape hatch from [04-ui-library.md](04-ui-library.md).
 
-`ask_user` renders a choice card with two to five options. Questions are always a tool call, never markup inside spoken text.
+`ask_user` renders a choice card with two to five options. Questions are always a tool call, never markup inside spoken text. The thinker also has `offer`: a choice card of more it could do next, which waits for nobody and starts the picked task as a new turn ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)).
 
 The tools are strict function tools, defined in `packages/voice`. Content is flattened: every field is present and unused ones are null. A query is a collection plus conditions that must all hold. A `view` card takes a saved view id, or a query, fields and layout that the page turns into a view spec.
 

@@ -232,6 +232,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .growth-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--egg-4); }
 .growth-head-end { display: inline-flex; align-items: center; gap: var(--egg-2); }
 .growth-name { font-family: var(--egg-font-display); font-size: 34px; font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
+.hatchling-head { display: flex; align-items: center; gap: var(--egg-4); }
+.hatchling-title { flex: 1; min-width: 0; }
 .hatchling-about { display: flex; flex-direction: column; gap: var(--egg-4); align-items: flex-start; }
 .hatchling-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--egg-2) var(--egg-4); margin: 0; }
 .hatchling-facts dt { color: var(--egg-ink-3); }

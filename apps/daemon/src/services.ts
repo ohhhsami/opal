@@ -40,6 +40,12 @@ export class Services {
     this.driver = options.driver ?? Services.driverFor(this.settings);
     this.judge = this.keys.judge || this.keys.openai ? openaiJudge((this.keys.judge || this.keys.openai)!, this.settings.models.judge) : noJudge;
     this.stage = new Stage(egg);
+    // A taken offer is a turn the user gave with one click: the hatchling that offered does the work.
+    this.stage.onOffer = (hatchling, task) => {
+      if (!this.egg.definition.hatchlings[hatchling]) return;
+      void this.runs.start({ hatchling, request: task, origin: "chat", extra: "The user took your offer with one click: build it now, no plan card and no further question unless it changes or removes existing data." })
+        .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    };
     this.proposals = new Proposals(this);
     this.stork = new Stork(this);
     this.keepers = new Keepers(this);

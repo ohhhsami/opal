@@ -129,7 +129,7 @@ A pinch never zooms the browser page. On the canvas it zooms the canvas; anywher
 ## Hatchlings
 
 - A hatchling is a small cartoon creature of one of ten species: chick, duckling, penguin, owl, bluebird, puppy, kitten, bunny, hamster, fox. More are added by writing one more form.
-- The owner chooses its species: in Settings for the first hatchling, in its own sheet for the others. The choice is kept in the hatchling's file (`species`). Until one is chosen, it follows from the egg's name and the hatchling's id, so it is always the same creature and eggs differ.
+- The owner chooses its species from pictures of the creatures themselves, drawn from the same forms as the room (`creaturePortraits`): in Settings for the first hatchling, and for any hatchling by its picture at the top of its own sheet. The choice is kept in the hatchling's file (`species`). Until one is chosen, it follows from the egg's name and the hatchling's id, so it is always the same creature and eggs differ.
 - Each species is sculpted in code, not assembled from balls: soft solids melted into one surface, colour painted on, meshed once and shared (`packages/shell/src/scene/objects/pets`). Joins are kept tight so small parts read as forms, not bumps. The body is matte felt with a sheen in its own colour, no clear coat, so it never reads as plastic. Wet glossy eyes.
 - Stages: an egg, then peeking out of its broken shell, then standing on its own, then flying, then soaring on wide wings. Birds fly on their own wings, the others on pearl ones. Pets wear a collar in the egg's accent.
 - It is alive: it breathes, blinks, glances about, tilts its head, hops and wags. Pointed at, or at work, its eyes close into a smile and its mouth opens. Reduced motion holds it still.

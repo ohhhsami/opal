@@ -71,6 +71,17 @@ A need is answered with something built, never with advice on a card. If the use
 
 Later asks follow the same steps on a smaller scale. An ask that touches existing data or pages gets the impact arrangement before anything changes.
 
+### Look first, then grow
+
+Every turn, before acting, the first hatchling looks at the map and its notes: what the ask is really for, what the egg already has for it, what is missing for it to work day to day, and which hatchling should own it. Then it answers the ask with something real in the app, and grows by what it found (E2, E7):
+
+- **Small and additive** (a field, a view, a tab, a QuickAdd, seeded records, a routine on an existing hatchling): done in the same turn.
+- **Bigger, or changing what exists** (a module, a page, a tidy, a redesign): offered, never done unasked. An offer is a choice card with one to three things and "Not now". It does not wait: the run finishes, the card stays (across a restart, until the thread changes), and a pick starts that task as a new turn for the hatchling that offered.
+- **Help that should keep happening**: a routine on the hatchling it fits, or the stork, whose arrival card is the question.
+- At most one offer per turn. Something the user would want to decide is never only written in the hatchling's notes.
+
+A question about the user's life ("how do I get all my nutrition") is a need like any other: it goes to the thinker, not to a note card from the drawer.
+
 ## The stork
 
 The stork is a provisioning routine in the daemon. It is code, not an agent. A hatchling requests a newcomer and the stork sets it up.

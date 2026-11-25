@@ -25,6 +25,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   const { egg } = s;
   const h = run.hatchling;
   const name = (id: unknown) => egg.definition.collections[String(id)]?.name.toLowerCase() ?? "data";
+  let offered = false;
 
   const tools: EggTool[] = [
     {
@@ -144,6 +145,22 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
     },
     {
+      name: "offer", label: () => "offering more",
+      description: "Offers the user more than they asked for, without waiting: a choice card with one to three things you could do next, each with the task you would be given if they pick it, plus Not now. Picking one starts that work as a new turn. At most one offer per turn, as your last step.",
+      shape: {
+        question: z.string().max(120),
+        choices: z.array(z.object({ label: z.string().max(40), task: z.string().max(600) })).min(1).max(3),
+      },
+      handler: async (a) => {
+        if (offered) return "You already made an offer this turn.";
+        offered = true;
+        const choices = (a.choices as { label: string; task: string }[]).map((c) => ({ label: stripEmoji(c.label).trim(), task: c.task.trim() })).filter((c) => c.label && c.task);
+        if (!choices.length) return "Give each choice a label and a task.";
+        s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id);
+        return "Offer shown. Do not wait for it: finish your turn.";
+      },
+    },
+    {
       name: "stork", label: () => "calling the stork",
       description: "Requests a new hatchling. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: tidier|analyst|reviewer|grounder|researcher, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:\"r_…\", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. A hatchling may have several routines. The user approves every arrival.",
       shape: { hatchling: z.record(z.string(), z.unknown()) },
@@ -169,5 +186,5 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
     },
   ];
-  return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : true));
+  return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : true));
 }

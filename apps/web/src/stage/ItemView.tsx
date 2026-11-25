@@ -54,7 +54,13 @@ function Shape({ item }: { item: BoardItem }) {
   const form = item.shape === "ellipse" ? <ellipse cx={w / 2} cy={h / 2} rx={w / 2 - s} ry={h / 2 - s} />
     : item.shape === "diamond" ? <polygon points={`${w / 2},${s} ${w - s},${h / 2} ${w / 2},${h - s} ${s},${h / 2}`} strokeLinejoin="round" />
     : <rect x={s} y={s} width={w - 2 * s} height={h - 2 * s} rx={Math.min(14, w / 6, h / 6)} />;
-  return <svg className="item-shape" width={w} height={h} data-fill={item.fill ?? "tint"} aria-hidden>{form}</svg>;
+  const wash = `wash-${item.id}`;
+  return (
+    <svg className="item-shape" width={w} height={h} data-fill={item.fill ?? "tint"} aria-hidden>
+      <defs><linearGradient id={wash} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="wash-a" /><stop offset="1" className="wash-b" /></linearGradient></defs>
+      <g style={{ fill: item.fill === "none" ? "transparent" : `url(#${wash})` }}>{form}</g>
+    </svg>
+  );
 }
 
 function Table({ item }: { item: BoardItem }) {
@@ -123,7 +129,7 @@ function useTextHeight(item: BoardItem) {
 }
 
 export function ItemView({ item, box, picked }: { item: BoardItem; box: Box; picked: boolean }) {
-  const style = { transform: `translate(${box.x}px, ${box.y}px)`, width: box.w, height: item.kind === "text" ? undefined : box.h, minHeight: item.kind === "text" ? box.h : undefined, "--ink": INK_VAR[item.colour], "--font": `${FONT[item.size ?? "m"]}px` } as CSSProperties;
+  const style = { transform: `translate(${box.x}px, ${box.y}px)`, width: box.w, height: item.kind === "text" ? undefined : box.h, minHeight: item.kind === "text" ? box.h : undefined, "--ink": INK_VAR[item.colour], "--tint": item.colour === "ink" ? "var(--egg-accent)" : INK_VAR[item.colour], "--font": `${FONT[item.size ?? "m"]}px` } as CSSProperties;
   const textRef = useTextHeight(item);
   const common = { "data-item": item.id, "data-kind": item.kind, "data-picked": picked || undefined, "data-bold": item.bold || undefined, "data-align": item.align } as const;
   switch (item.kind) {

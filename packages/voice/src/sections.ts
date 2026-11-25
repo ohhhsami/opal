@@ -36,9 +36,10 @@ export function resolveTopics(cards: { id: string; topic?: string | null; nextTo
 /**
  * Sections stacked top to bottom in the order their topics first appeared. Inside one, cards run left to right
  * and wrap, like words on a line, so a wide canvas fills across before it grows down. Cards with no topic at
- * all form one section without a heading.
+ * all form one section without a heading. Whatever the owner placed by hand (`avoid`) is never covered: a
+ * section that would land on it moves down past it.
  */
-export function layoutSections(cards: SectionCard[], maxWidth: number): { positions: Record<string, Point>; sections: Section[] } {
+export function layoutSections(cards: SectionCard[], maxWidth: number, avoid: Rect[] = []): { positions: Record<string, Point>; sections: Section[] } {
   const groups = new Map<string, { topic: string | null; cards: SectionCard[] }>();
   for (const card of cards) {
     const key = topicKey(card.topic);
@@ -52,17 +53,26 @@ export function layoutSections(cards: SectionCard[], maxWidth: number): { positi
   let top = 0;
   for (const [key, group] of groups) {
     const heading = group.topic ? HEADING : 0;
+    const local: Record<string, Point> = {};
     let x = 0, y = 0, row = 0, widest = 0;
     for (const card of group.cards) {
       if (x > 0 && x + card.w > inner) { x = 0; y += row + CARD_GAP; row = 0; }
-      positions[card.id] = { x: PAD + x, y: top + heading + PAD + y };
+      local[card.id] = { x: PAD + x, y: heading + PAD + y };
       x += card.w + CARD_GAP;
       row = Math.max(row, card.h);
       widest = Math.max(widest, x - CARD_GAP);
     }
-    const section: Section = { key, topic: group.topic, ids: group.cards.map((c) => c.id), x: 0, y: top, w: widest + PAD * 2, h: heading + PAD + y + row + PAD };
+    const w = widest + PAD * 2, h = heading + PAD + y + row + PAD;
+    // Down past anything placed by hand that it would cover.
+    for (let tries = 0; tries < 50; tries++) {
+      const hit = avoid.filter((r) => r.x < w && r.x + r.w > 0 && r.y < top + h && r.y + r.h > top);
+      if (!hit.length) break;
+      top = Math.max(...hit.map((r) => r.y + r.h)) + SECTION_GAP;
+    }
+    for (const [id, p] of Object.entries(local)) positions[id] = { x: p.x, y: top + p.y };
+    const section: Section = { key, topic: group.topic, ids: group.cards.map((c) => c.id), x: 0, y: top, w, h };
     sections.push(section);
-    top += section.h + SECTION_GAP;
+    top += h + SECTION_GAP;
   }
   return { positions, sections };
 }

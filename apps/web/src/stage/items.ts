@@ -6,6 +6,8 @@ import { getState, setState, toast } from "../state.ts";
 import type { Box } from "./selection.ts";
 import type { Board, Making } from "./whiteboard.ts";
 
+const TONES = ["blue", "violet", "green", "amber", "red"] as const;
+
 /** The size a thing takes when it is made with a click instead of a drag. */
 const CLICK: Record<Making, { w: number; h: number }> = {
   text: { w: 260, h: 40 }, shape: { w: 200, h: 120 }, section: { w: 880, h: 560 }, table: { w: 600, h: 132 }, badge: { w: 28, h: 28 }, sticker: { w: 72, h: 72 },
@@ -30,7 +32,8 @@ export function make(tool: Making, board: Board, at: { x: number; y: number }, d
   switch (tool) {
     case "text": return { ...base, kind: "text", text: "", size: board.style.size };
     case "shape": return { ...base, kind: "shape", shape: board.style.shape, fill: board.style.fill, size: board.style.size, text: "" };
-    case "section": return { ...base, kind: "section", text: "", z: 0 };
+    // With no colour chosen, each new section takes the next tone, so two neighbours never look alike.
+    case "section": return { ...base, kind: "section", text: "", z: 0, colour: board.colour === "ink" ? TONES[items.filter((i) => i.kind === "section").length % TONES.length]! : board.colour };
     case "table": {
       const cols = dragged ? Math.max(2, Math.min(12, Math.round(box.w / 150))) : 4, rows = dragged ? Math.max(2, Math.min(40, Math.round(box.h / 44))) : 3;
       return { ...base, kind: "table", cells: Array.from({ length: rows }, () => Array.from({ length: cols }, () => "")), w: dragged ? base.w : cols * 150, h: rows * 44 };

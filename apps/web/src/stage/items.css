@@ -1,52 +1,66 @@
-/* What the owner puts on the canvas by hand. Each takes its colour from --ink, and its words' size from --font. */
+/* What the owner puts on the canvas by hand. --ink is the chosen colour, for words and outlines. --tint is the
+   colour every fill, frame and glow is made from: the chosen tone, or the egg's accent when black is chosen,
+   so nothing is ever washed grey. */
 .item { position: absolute; left: 0; top: 0; box-sizing: border-box; color: var(--egg-ink); }
-.item[data-picked] { outline: 1.5px solid var(--egg-accent); outline-offset: 3px; border-radius: 6px; }
+.item[data-picked] { outline: 1.5px solid var(--egg-accent); outline-offset: 3px; border-radius: 8px; }
 .item-words { width: 100%; font-size: var(--font); line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; cursor: inherit; }
 .item[data-bold] .item-words, .item[data-bold] .item-section-title { font-weight: 650; }
 .item[data-align="center"] .item-words { text-align: center; }
 .item[data-align="right"] .item-words { text-align: right; }
-.item-words[contenteditable="plaintext-only"] { cursor: text; caret-color: var(--egg-accent); }
+.item-words[contenteditable="plaintext-only"] { cursor: text; caret-color: var(--tint); }
 .item-words:empty::before { content: "\200b"; }
 
 /* Words alone: in the chosen colour, the height their lines need. */
 .item-text { padding: 4px 2px; }
 .item-text .item-words { color: var(--ink); }
 
-/* A shape, tinted, filled or outlined, with words centred in it. */
-.item-box { display: grid; place-items: center; padding: 12px 16px; text-align: center; }
-.item-box .item-words { position: relative; text-align: center; }
+/* A shape: a luminous wash of its colour, lit from the top left, with a coloured glow beneath; or solid; or
+   only its outline. Words centred in it. */
+.item-box { display: grid; place-items: center; padding: 12px 16px; text-align: center; filter: drop-shadow(0 10px 16px color-mix(in oklab, var(--tint) 22%, transparent)); }
+.item-box .item-words { position: relative; text-align: center; color: color-mix(in oklab, var(--tint) 55%, var(--egg-ink)); }
 .item-shape { position: absolute; inset: 0; overflow: visible; }
-.item-shape > * { stroke: var(--ink); stroke-width: 1.5; fill: color-mix(in oklab, var(--ink) 14%, var(--egg-surface)); }
-.item-shape[data-fill="solid"] > * { fill: var(--ink); }
-.item-shape[data-fill="none"] > * { fill: transparent; }
+.item-shape g > * { stroke: color-mix(in oklab, var(--tint) 70%, transparent); stroke-width: 1.5; }
+.item-shape .wash-a { stop-color: color-mix(in oklab, var(--tint) 10%, var(--egg-surface)); }
+.item-shape .wash-b { stop-color: color-mix(in oklab, var(--tint) 26%, var(--egg-surface)); }
+.item-shape[data-fill="solid"] g > * { stroke: none; }
+.item-shape[data-fill="solid"] .wash-a { stop-color: color-mix(in oklab, var(--tint) 78%, #fff); }
+.item-shape[data-fill="solid"] .wash-b { stop-color: var(--tint); }
 .item-box:has(.item-shape[data-fill="solid"]) .item-words { color: var(--egg-surface); }
+.item-shape[data-fill="none"] g > * { stroke: var(--tint); stroke-width: 2; }
+.item-box:has(.item-shape[data-fill="none"]) { filter: none; }
 
-/* A section: a soft frame beneath everything, with its title on a tab. Only the tab takes the hand; inside it,
-   a press picks what is there or draws a box. */
-.item-section { pointer-events: none; border-radius: 22px; background: color-mix(in oklab, var(--ink) 5%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 22%, transparent); }
-.item-section[data-picked] { outline: none; box-shadow: inset 0 0 0 2px var(--egg-accent); }
-.item-section-tab { pointer-events: auto; position: absolute; left: 14px; bottom: calc(100% + 6px); min-width: 64px; max-width: calc(100% - 28px); padding: 5px 12px; border-radius: 10px; background: color-mix(in oklab, var(--ink) 12%, var(--egg-surface)); cursor: grab; }
-.item-section-title { font-family: var(--egg-font-display); font-size: 17px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; color: color-mix(in oklab, var(--ink) 70%, var(--egg-ink)); }
+/* A section: a soft coloured field beneath everything, brighter at its top, with its title on a tab of the
+   same colour. Only the tab takes the hand; inside it, a press picks what is there or draws a box. */
+.item-section { pointer-events: none; border-radius: 26px; background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 11%, transparent), color-mix(in oklab, var(--tint) 4%, transparent) 70%); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tint) 26%, transparent); }
+.item-section[data-picked] { outline: none; box-shadow: inset 0 0 0 2px var(--egg-accent), 0 0 0 6px color-mix(in oklab, var(--egg-accent) 12%, transparent); }
+.item-section-tab { pointer-events: auto; position: absolute; left: 16px; bottom: calc(100% + 8px); display: inline-flex; align-items: center; gap: 8px; min-width: 72px; max-width: calc(100% - 32px); padding: 6px 14px 6px 11px; border-radius: 12px; background: color-mix(in oklab, var(--tint) 16%, var(--egg-surface)); box-shadow: 0 6px 16px -8px color-mix(in oklab, var(--tint) 50%, transparent); cursor: grab; }
+.item-section-tab::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 4px color-mix(in oklab, var(--tint) 22%, transparent); }
+.item-section-title { font-family: var(--egg-font-display); font-size: 19px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; color: color-mix(in oklab, var(--tint) 62%, var(--egg-ink)); }
 .item-section-title[contenteditable="plaintext-only"] { cursor: text; text-overflow: clip; }
 .item-section-title:empty::before { content: "\200b"; }
 
-/* A table: quiet rules, cells typed into in place. */
-.item-tablewrap { background: var(--egg-surface); border-radius: 10px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 30%, var(--egg-line)); }
+/* A table: white cells under a header row in its colour, with coloured rules and a coloured glow. */
+.item-tablewrap { background: var(--egg-surface); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in oklab, var(--tint) 30%, transparent), 0 14px 30px -18px color-mix(in oklab, var(--tint) 55%, transparent); }
+.item-tablewrap[data-picked] { overflow: visible; }
 .item-table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
-.item-table td { border: 1px solid color-mix(in oklab, var(--ink) 18%, var(--egg-line)); padding: 6px 9px; vertical-align: top; overflow: hidden; outline: none; overflow-wrap: anywhere; }
-.item-table tr:first-child td { font-weight: 600; background: color-mix(in oklab, var(--ink) 6%, transparent); }
-.item-table tr:first-child td:first-child { border-top-left-radius: 10px; }
+.item-table td { border: 1px solid color-mix(in oklab, var(--tint) 16%, transparent); padding: 6px 10px; vertical-align: top; overflow: hidden; outline: none; overflow-wrap: anywhere; }
+.item-table tr:first-child td { font-weight: 600; color: color-mix(in oklab, var(--tint) 60%, var(--egg-ink)); background: linear-gradient(180deg, color-mix(in oklab, var(--tint) 16%, var(--egg-surface)), color-mix(in oklab, var(--tint) 10%, var(--egg-surface))); }
+.item-table tr td:first-child { border-left: none; }
+.item-table tr td:last-child { border-right: none; }
+.item-table tr:first-child td { border-top: none; }
+.item-table tr:last-child td { border-bottom: none; }
 .item-table td[contenteditable="plaintext-only"] { cursor: text; }
-.item-table td:focus { box-shadow: inset 0 0 0 2px var(--egg-accent); }
-.table-grow { all: unset; position: absolute; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--egg-surface); color: var(--egg-ink-2); box-shadow: 0 0 0 1px var(--egg-line-strong), 0 4px 10px -6px var(--egg-shadow); cursor: pointer; }
-.table-grow:hover { color: var(--egg-accent); }
+.item-table td:focus { box-shadow: inset 0 0 0 2px var(--tint); }
+.table-grow { all: unset; position: absolute; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--egg-surface); color: var(--tint); box-shadow: 0 0 0 1px color-mix(in oklab, var(--tint) 35%, transparent), 0 4px 10px -6px color-mix(in oklab, var(--tint) 60%, transparent); cursor: pointer; }
+.table-grow:hover { background: color-mix(in oklab, var(--tint) 12%, var(--egg-surface)); }
 .table-grow[data-grow="col+"] { right: -34px; top: calc(50% - 25px); }
 .table-grow[data-grow="col-"] { right: -34px; top: calc(50% + 3px); }
 .table-grow[data-grow="row+"] { bottom: -34px; left: calc(50% - 25px); }
 .table-grow[data-grow="row-"] { bottom: -34px; left: calc(50% + 3px); }
 
-/* A numbered badge and an icon sticker: a disc in the colour, the number or icon in white. */
-.item-badge, .item-sticker { display: grid; place-items: center; border-radius: 50%; color: var(--egg-surface); background: var(--ink); box-shadow: 0 3px 10px -4px var(--egg-shadow); }
+/* A badge: a glossy disc of its colour with the number in white, and a glow of the same colour. */
+.item-badge { display: grid; place-items: center; border-radius: 50%; color: #fff; background: radial-gradient(circle at 32% 28%, color-mix(in oklab, var(--tint) 55%, #fff), var(--tint) 62%); box-shadow: 0 0 0 2.5px var(--egg-surface), 0 4px 12px -3px color-mix(in oklab, var(--tint) 70%, transparent); }
 .item-badge span { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.item-sticker { background: color-mix(in oklab, var(--ink) 16%, var(--egg-surface)); color: var(--ink); }
+/* A sticker: its icon in its colour on a lit disc of the same colour. */
+.item-sticker { display: grid; place-items: center; border-radius: 50%; color: var(--tint); background: radial-gradient(circle at 34% 28%, var(--egg-surface), color-mix(in oklab, var(--tint) 22%, var(--egg-surface)) 72%); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tint) 28%, transparent), 0 10px 22px -10px color-mix(in oklab, var(--tint) 70%, transparent); }
 .item[data-picked].item-badge, .item[data-picked].item-sticker { border-radius: 50%; }

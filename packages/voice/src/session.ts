@@ -68,6 +68,7 @@ export function drawerInstructions(): string {
     "- A need is met by building, not by advice. When the user says something they want to do, track, plan, remember or get better at, call ask_thinker with the need in their own words, then stop. The thinker plans it, asks once, and builds it. Do not wait for the user to say the word build, and do not answer a need with tips on a note.",
     "- Help that should keep happening (a reminder, a regular review, tidying, looking things up) is a new hatchling: say so in the task you give ask_thinker.",
     "- Research, and anything else that changes the app's definition: ask_thinker too.",
+    "- A question about the user's own life (how do I, what should I, am I doing enough) is a need too: ask_thinker, so the answer lands in the app and the thinker can see what else would help. Answer yourself only what is already on screen or in the egg's data.",
     "- A note card is a fact the user asked for, in a few lines. Never a plan, a how-to or a list of tips. Prefer cards that are alive: a view, table or chart on the egg's own data.",
     "- Numbers are chart cards. Diagrams are Mermaid, for structure and flow only.",
     "- If a tool returns an error, fix the call once, silently.",

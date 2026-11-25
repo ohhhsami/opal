@@ -131,9 +131,18 @@
 .idea-status[data-status="declined"] { color: var(--egg-ink-3); font-weight: 400; }
 .idea[data-status="declined"] .idea-main { opacity: 0.5; }
 
-/* The creature a hatchling is: every choice in view, wrapping onto a second row. */
-.seg.pet-picker { flex-wrap: wrap; width: auto; max-width: 100%; }
-.seg.pet-picker button { padding: 0 12px; }
+/* The creature a hatchling is: a picture of each, the chosen one lifted on a white card. */
+.pet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--egg-2); width: 100%; }
+.pet-choice { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 8px; border-radius: var(--egg-radius); font-size: var(--egg-text-s); color: var(--egg-ink-2); transition: background var(--egg-fast) var(--egg-ease), transform var(--egg-fast) var(--egg-ease); }
+.pet-choice:hover { background: color-mix(in oklch, var(--egg-accent) 7%, transparent); transform: translateY(-1px); }
+.pet-choice:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+.pet-choice[aria-pressed="true"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: var(--egg-shadow), inset 0 0 0 2px var(--egg-accent); }
+.pet-pic { width: 72px; height: 72px; display: grid; place-items: center; }
+.pet-pic img { width: 100%; height: 100%; object-fit: contain; }
+.pet-face { all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #ffffff, color-mix(in oklch, var(--egg-accent) 12%, white)); box-shadow: var(--egg-shadow); transition: transform var(--egg-fast) var(--egg-ease); }
+.pet-face:hover, .pet-face[aria-expanded="true"] { transform: scale(1.05); }
+.pet-face:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+.pet-face img { width: 88%; height: 88%; object-fit: contain; }
 
 /* A module's look: its tile colours, then every icon a tile can carry. */
 .look-colours { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 2px 18px; }

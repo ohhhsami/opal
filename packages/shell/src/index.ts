@@ -10,3 +10,4 @@ export type { Shell } from "./context.ts";
 export { TILE_COLOURS, tileColour, tileIcons } from "./tiles.ts";
 export type { TileColour } from "./tiles.ts";
 export { FlatIcon as TileIcon } from "./FlatRoom.tsx";
+export { creaturePortraits } from "./portraits.ts";

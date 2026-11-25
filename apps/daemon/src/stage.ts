@@ -45,6 +45,7 @@ export class Stage {
 
   private switched(id: string): ThreadInfo[] {
     this.dropAsks();
+    this.dropOffers();
     this.egg.db.setMeta("thread:current", id);
     this.egg.stream.emit({ type: "thread", id });
     return this.threads();
@@ -147,9 +148,43 @@ export class Stage {
     });
   }
 
+  /** What happens when an offer is taken: set by the services, which start the work. */
+  onOffer: (hatchling: string, task: string) => void = () => undefined;
+
+  /**
+   * An offer: a choice card that waits for nobody. Each option but the last carries the task it starts.
+   * It outlives the run that made it, and a restart, until it is answered or the thread changes.
+   */
+  offer(question: string, choices: { label: string; task: string }[], by: string): string {
+    const askId = newId("card").replace("card_", "ask_");
+    const options = [...choices.map((c) => c.label), "Not now"];
+    const card = this.card({ kind: "choice", content: { question, options, askId }, by });
+    this.egg.db.setMeta(`offer:${askId}`, JSON.stringify({ by, card: card.id, thread: this.thread, tasks: Object.fromEntries(choices.map((c) => [c.label, c.task])) }));
+    return askId;
+  }
+
+  private takeOffer(askId: string, option: string): boolean {
+    const raw = this.egg.db.meta(`offer:${askId}`);
+    if (!raw) return false;
+    const o = JSON.parse(raw) as { by: string; card: string; tasks: Record<string, string> };
+    this.egg.db.run("DELETE FROM meta WHERE key = ?", `offer:${askId}`);
+    this.removeCard(o.card);
+    this.bubble("user", option);
+    const task = o.tasks[option];
+    if (task) this.onOffer(o.by, task);
+    return true;
+  }
+
+  private dropOffers(): void {
+    for (const r of this.egg.db.all<{ key: string; value: string }>("SELECT key, value FROM meta WHERE key LIKE 'offer:%'")) {
+      this.egg.db.run("DELETE FROM meta WHERE key = ?", r.key);
+      this.removeCard((JSON.parse(r.value) as { card: string }).card);
+    }
+  }
+
   answer(askId: string, option: string): boolean {
     const waiting = this.asks.get(askId);
-    if (!waiting) return false;
+    if (!waiting) return this.takeOffer(askId, option);
     clearTimeout(waiting.timer);
     this.asks.delete(askId);
     this.removeCard(waiting.card);

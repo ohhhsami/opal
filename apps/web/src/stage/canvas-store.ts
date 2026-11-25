@@ -70,10 +70,12 @@ function relayout(): void {
   if (templated) return;
   const cards = Object.keys(state.size).filter((id) => meta[id] && !pinned.has(id)).sort((a, b) => meta[a]!.order - meta[b]!.order)
     .map((id) => ({ id, ...state.size[id]!, topic: meta[id]!.topic }));
-  const { positions, sections } = layoutSections(cards, Math.max(900, view.w));
   const kept = Object.fromEntries(Object.entries(state.pos).filter(([id]) => pinned.has(id) && state.size[id]));
   // A card the owner put somewhere is where they put it, on every device and after a reload.
   for (const [id, m] of Object.entries(meta)) if (m.at && state.size[id] && !dragging.has(id)) kept[id] = m.at;
+  // The rest are laid out around those, never under them. A card still under the hand is not in the way yet.
+  const avoid = Object.entries(kept).filter(([id]) => !dragging.has(id)).map(([id, p]) => ({ ...p, ...state.size[id]! }));
+  const { positions, sections } = layoutSections(cards, Math.max(900, view.w), avoid);
   set({ pos: { ...kept, ...positions }, sections });
 }
 

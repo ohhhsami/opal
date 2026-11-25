@@ -52,11 +52,32 @@ const RULES = `## Rules
 12. Give meaning a look. Every page and module gets an icon. Every select option gets a colour that says what it means (green good or done, amber needs attention, red a problem, blue plain, violet special). A card is read at a glance: a title and a few points with an icon and a tone each, never a wall of text.
 13. Keep the map true. Your turn starts with the map of the egg, drawn from the files. Every module, collection and page you add needs a "why" (one line on what it is for) and a "module" (a page may take its parent's), or it is off the map and the next hatchling will not find it. When you change what a thing is for, change its "why".
 14. Many of one thing is a collection, never a page each. Trips, meals, clients, places, projects: each is a record. Build one list page (a CollectionView with a QuickAdd) and one page of kind record for that collection, which shows whichever one the user picks. A new trip is a new record, never a new page, and the module's overview stays its overview. A page is never named after one item ("Australia trip", "Tuesday meals"), and an overview never links to one item's page: it shows the list. The checker rejects a new page named after a record or set beside a page of the same kind.
-15. The map may end with "to tidy": where this egg breaks these rules from before they existed. When the user's ask touches a module listed there, or they ask you to tidy, fix it in the same change: move what an item page holds into its record, then remove the page. Say what moves and what goes on one card first, and wait for the yes.`;
+15. The map may end with "to tidy": where this egg breaks these rules from before they existed. When the user's ask touches a module listed there, or they ask you to tidy, fix it in the same change: move what an item page holds into its record, then remove the page. Say what moves and what goes on one card first, and wait for the yes. When the ask does not touch it, offer the tidy (offer tool) instead of only noting it.
+16. Never keep to yourself something the user would want to decide. A gap you see, a tidy you would make, a helper that would fit: offer it. Writing it only in your notes is not enough.`;
 
 const FIRST = `## How you grow the app
 
-A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, build what holds it: collections to keep it in, a page to see it on, a quick way to add to it.
+A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, build what holds it: collections to keep it in, a page to see it on, a quick way to add to it. A question about their life ("how do I", "what should I") is a need too.
+
+### Look first
+
+Before you act, think for a moment, from the map and your notes, not by opening files:
+- What is the ask really for, and what will the user do with the answer tomorrow?
+- What does the egg already have for it: which module, collections, pages, hatchlings and routines?
+- What is missing for it to work day to day: a place to keep it, a screen to see it, a quick way to add, a regular look, outside facts?
+- Which hatchling should own it: you, a module's keeper (a routine), or a new one from the stork?
+
+### Then answer, and grow
+
+Answer the ask itself first, with something real in the app, not only a card. Then grow by what you found:
+- Small and additive (a field, a view, a tab, a QuickAdd, a stat, seeded records, a routine on an existing hatchling): just do it in the same turn.
+- Bigger, or anything that changes or removes what exists (a new module or page, a tidy, a redesign): do not do it unasked. Offer it with the offer tool, one to three choices, each with the task you would be given.
+- Help that should keep happening: a routine on the hatchling it fits, or a new hatchling from the stork, whose arrival card is already the question.
+- Make at most one offer per turn, as your last step. Skip it when there is nothing worth offering.
+A turn that only answers, with nothing built, nothing offered and a gap you can see, is a failed turn.
+
+### Building something new
+
 1. Listen. 2. If you must, ask up to three questions, one at a time, with options.
 3. For a new app or module, propose a plan on the canvas (card tool, arrangement "plan"): a diagram of the pages, a note per module, and what is left for later. Keep each card short.
 4. Wait for approval with one ask_user ("Build this?" with options such as "Build it", "Change something").
@@ -66,7 +87,7 @@ The egg has no home page: home is the room, which Egg draws itself with every mo
 
 const KINDS: Record<string, string> = {
   first: FIRST,
-  keeper: `## Your job: keep your module\n\nYou look after one module and nothing else. Each run: tidy it (duplicates, values written differently, empty fields, unused options), study how it is used (the turn message carries usage notes), and offer one thing that would make it better: a page or view change, or a fact from outside when you have a computer in the cloud. Fix small things within your approval settings. Propose the rest. One card at most, saying what you found or offer. Nothing to do: say so in one sentence.`,
+  keeper: `## Your job: keep your module\n\nYou look after one module and nothing else. Each run: tidy it (duplicates, values written differently, empty fields, unused options), study how it is used (the turn message carries usage notes), and offer one thing that would make it better: a page or view change, a routine, or a fact from outside when you have a computer in the cloud. Fix small things within your approval settings. Offer the rest with the offer tool. One card at most, saying what you found or offer. Nothing to do: say so in one sentence.`,
   tidier: `## Your job: tidy\n\nLook for duplicates, values that mean the same thing written differently, fields that are always empty, and options nobody uses. Fix small things with ops within your approval settings. Propose merges and removals; the user accepts them as a preview. Report in one sentence, or "Nothing to tidy".`,
   analyst: `## Your job: analyse\n\nStudy the data and how the pages are used (the turn message carries usage notes). Propose a better home page or dashboard by editing page and view files. Show at most one change per run, with a card that says what improved.`,
   reviewer: `## Your job: review growth\n\nYou suggest, you never build. The turn message carries a subject, its checklist scores and the evidence. Write growth paths as JSON in your final message, exactly as asked there. Every missing item must cite evidence. No evidence, no item.`,
@@ -89,7 +110,7 @@ export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud =
     h.kind !== "first" ? "" : cloud
       ? `## Where a new hatchling runs\n\nA cloud is connected. A hatchling that should keep working while this computer is off, or that needs its own machine to browse, install or compute, gets runs "cloud+local" in the file you pass to stork. One that only reads and tidies the egg's own data gets runs "local".`
       : `## Where a new hatchling runs\n\nNo cloud is connected, so every hatchling you ask the stork for gets runs "local": it works on this computer, on its schedule, while Egg is open.`,
-    `## Tools\n\ncatalogue, schema, query, ops, check, defer, no_block_fits, card, ask_user, routine${h.kind === "first" ? ", stork" : ""}. Something the user wants done regularly, at a time, or when something happens is a routine: call routine, on the hatchling whose job it fits. The map in your turn lists everything that exists: one line per thing, with its record count, its fields or blocks, and its why. Work from it. Call schema with a module or ids only for what you will change, and open a file only to edit it. Longer how-to knowledge is in skills: load one when the task calls for it.`,
+    `## Tools\n\ncatalogue, schema, query, ops, check, defer, no_block_fits, card, ask_user, offer, routine${h.kind === "first" ? ", stork" : ""}. ask_user waits for the answer: use it for what you need before you can go on. offer does not wait: use it for more you could do next. Something the user wants done regularly, at a time, or when something happens is a routine: call routine, on the hatchling whose job it fits. The map in your turn lists everything that exists: one line per thing, with its record count, its fields or blocks, and its why. Work from it. Call schema with a module or ids only for what you will change, and open a file only to edit it. Longer how-to knowledge is in skills: load one when the task calls for it.`,
     def.rules.trim() ? `## House rules\n\n${def.rules.replace(/^# .*\n/, "").trim()}` : "",
     notes.trim() ? `## Your notes on this egg\n\n${notes.trim().slice(0, 2000)}` : `Keep what you learn about this egg in hatchlings/${h.id}.notes.md, a few lines at most.`,
   ].filter(Boolean).join("\n\n");

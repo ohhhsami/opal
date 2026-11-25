@@ -1,13 +1,13 @@
-// A hatchling up close: its name and job on top, Talk below the sheet, and in tabs its reach, its routines, its work in progress, its runs, and its computer:
-// a tile that opens its screen full window, its activity, library, approvals and a terminal. With no computer yet,
-// the way to give it one.
+// A hatchling up close. On top: its creature (which opens the choice of creature), its name and job, and its
+// computer, which opens its screen full window. Talk below the sheet. In tabs: its routines, work in progress, runs,
+// activity, library, approvals, a terminal and its reach. With no computer yet, a tab gives it one.
 import { Icon, useEgg } from "@egg/blocks";
 import type { ActivityEntry, Approval, CloudState, LibraryFile, Run } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
 import { talkTo, toast, useStore } from "../state.ts";
 import { ComputerTile, ComputerWindow } from "./Computer.tsx";
-import { PetPicker } from "./PetPicker.tsx";
+import { PetFace, PetPicker } from "./PetPicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
 import { Sheet } from "./overlays.tsx";
 import { Terminal } from "./Terminal.tsx";
@@ -23,6 +23,7 @@ export function Hatchling({ id }: { id: string }) {
   const cloudOn = useStore((s) => s.cloud);
   const [tab, setTab] = useState<Tab>("routines");
   const [screen, setScreen] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [state, setState] = useState<CloudState | null>(null);
@@ -57,7 +58,12 @@ export function Hatchling({ id }: { id: string }) {
   return (
     <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id)}><Icon name="message-circle" size={16} />Talk to {h.name ?? "Hatchling"}</button>}>
       <div className="hatchling">
-        <header><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div></header>
+        <header className="hatchling-head">
+          <PetFace id={id} open={choosing} onClick={() => setChoosing((v) => !v)} />
+          <div className="hatchling-title"><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div></div>
+          {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
+        </header>
+        {choosing && <PetPicker id={id} picked={() => setChoosing(false)} />}
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}
         <div className="hatchling-body">
           {tab === "routines" && profile && <Routines id={id} p={profile} cloud={cloud} running={profile.work.running?.request ?? null} changed={changed} />}
@@ -76,12 +82,10 @@ export function Hatchling({ id }: { id: string }) {
           ))}
           {tab === "about" && (
             <div className="hatchling-about">
-              {cloud && <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} />}
               <dl className="hatchling-facts">
                 <dt>Reads</dt><dd>{names(h.scope.read)}</dd>
                 <dt>Changes</dt><dd>{names(h.scope.write)}</dd>
                 <dt>Why</dt><dd>{h.why}</dd>
-                <dt>Creature</dt><dd><PetPicker id={id} /></dd>
                 {think && <><dt>Thinks with</dt><dd><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : THINKER[think.agent][think.by]}</span></dd></>}
               </dl>
             </div>

@@ -1,4 +1,4 @@
-// A hatchling's computer: a tile on its page that says whether the machine is asleep, waking or at work, and opens
+// A hatchling's computer: a tile at the top of its page that says whether the machine is missing, asleep, waking or at work, and opens
 // the full window. The full window shows the screen as large as the room allows, with Watching and Take control.
 import { Icon } from "@egg/blocks";
 import type { CloudState } from "@egg/schema";
@@ -10,8 +10,14 @@ const STATE: Record<CloudState["status"], string> = {
   asleep: "Asleep", waking: "Waking", idle: "Awake", running: "Working", "waiting-approval": "Needs you", "over-budget": "Over budget", error: "Error",
 };
 
-export function ComputerTile({ hatchling, state, open }: { hatchling: string; state: CloudState | null; open: () => void }) {
+export function ComputerTile({ hatchling, state, open, missing = false }: { hatchling: string; state: CloudState | null; open: () => void; missing?: boolean }) {
   const status = state?.status ?? "asleep";
+  if (missing) return (
+    <button type="button" className="computer-tile" onClick={open} aria-label="Give it a computer">
+      <span className="computer-thumb"><Icon name="plus" size={22} /></span>
+      <span className="computer-text"><span>Computer</span><span className="egg-ink-3 computer-state">None</span></span>
+    </button>
+  );
   const awake = status !== "asleep" && status !== "error";
   return (
     <button type="button" className="computer-tile" data-awake={awake || undefined} onClick={open} aria-label="Open its computer">

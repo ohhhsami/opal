@@ -15,6 +15,12 @@ With Move, anything can be picked: a card by its head or grip, a thing anywhere 
 - A bar sits over the picked set, or under it when there is no room. It shows the controls for every kind of thing in the set, each showing how the first such thing looks, and changes all of them at once: colour, line width, word size, bold, alignment, shape and fill, sticker icon. Then group, to front (]) and to back ([), copy (⌘D) and remove (Delete). The bar never changes the look of the next thing, and the column never changes what is picked.
 - A corner handle scales the picked lines and things. Cards are never resized: their size comes from their content.
 
+## Colour, never grey
+
+- Black is for words and lines only. Every fill, frame, header, disc and shadow is made from a colour: the chosen tone, or the egg's accent when black is chosen. Mixing black into a fill makes grey, which Egg never shows.
+- With black chosen, each new section takes the next tone in turn, so neighbouring sections never look alike.
+- Fills are lit, not flat: a shape's wash brightens toward its top left, a badge and a sticker are lit discs, and each casts a glow of its own colour.
+
 ## As built
 
 - Tools and the look of the next thing: `apps/web/src/stage/whiteboard.ts`, `Toolbar.tsx`, `BoardControls.tsx`. Things: `items.ts`, `ItemView.tsx`, `items.css`. Picking, groups and the bar: `selection.ts`, `SelectionBar.tsx`.

@@ -101,6 +101,9 @@ export function Canvas() {
         if (erasing.current) return eraseAt(e.clientX, e.clientY);
         const d = drag.current;
         if (!d) return;
+        // A press becomes a move only once the hand has really moved: a click, or a click into a card's words,
+        // never shifts or pins anything.
+        if ((d.kind === "move" || d.kind === "scale") && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
         if (d.kind === "pan") panBy(e.clientX - d.x, e.clientY - d.y);
         else if (d.kind === "move") nudge(e.clientX - d.x, e.clientY - d.y, c.zoom);
         else if (d.kind === "pick" || d.kind === "make") { const a = d.from!, b = toCanvas(e.clientX, e.clientY); setMarquee({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); }
