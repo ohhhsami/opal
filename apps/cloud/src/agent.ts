@@ -1,8 +1,9 @@
 // One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget, approvals and machine.
 // It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
-import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type Hatchling, type Scope } from "@egg/schema";
+import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type ChannelName, type Hatchling, type Scope } from "@egg/schema";
 import { Agent } from "agents";
 import { handle, stateOf, type Hooks } from "./api.ts";
+import type { ChatBegun, Decided, Decision } from "./channels/phone.ts";
 import type { Core, Identity } from "./core.ts";
 import { errorText, fail, json, readJson } from "./http.ts";
 import { approvalStatus, askApproval, propose, remember, supervise, type Proposed } from "./inside.ts";
@@ -13,10 +14,11 @@ import { Shell } from "./machine/shell.ts";
 import { teaching } from "./machine/teach.ts";
 import { afterTerminal, decideThinking } from "./machine/sign-in.ts";
 import { matchRoute } from "./routes.ts";
+import { afterRun, beginChat, chatChannel, sayNow } from "./run/chat.ts";
 import { RunLoop } from "./run/loop.ts";
 import { nextRun, validZone } from "./run/schedule.ts";
 import { logActivity } from "./store/activity.ts";
-import { expireApprovals } from "./store/approvals.ts";
+import { decide, expireApprovals } from "./store/approvals.ts";
 import { appendItem } from "./store/inbox.ts";
 import { activeRun } from "./store/runs.ts";
 import { getMeta, migrate, setMeta, type Sql } from "./store/sql.ts";
@@ -82,6 +84,8 @@ export class HatchlingAgent extends Agent<Env> {
       after: (seconds, callback) => this.#after(seconds, callback),
       background: (work) => ctx.waitUntil(this.keepAliveWhile(work).catch((cause) => this.#log("error", errorText(cause)))),
       watched: () => this.#watched(),
+      say: (text) => env.HUB.getByName("egg").channelSay(chatChannel(sql), text),
+      ended: (run) => afterRun(this.#core, this.#loop, run),
     };
     this.#loop = new RunLoop(this.#core);
     this.#hooks = {
@@ -156,8 +160,33 @@ export class HatchlingAgent extends Agent<Env> {
 
   askApproval(action: string, detail: string): Approval | { error: string } {
     const card = this.#identity() ? askApproval(this.#core, action, detail) : { error: "not provisioned" };
-    if ("id" in card && card.status === "waiting") this.ctx.waitUntil(this.env.HUB.getByName("egg").nudge({ type: "approval", hatchling: this.name, id: card.id }));
+    if ("id" in card && card.status === "waiting") {
+      const hub = this.env.HUB.getByName("egg");
+      this.ctx.waitUntil(hub.nudge({ type: "approval", hatchling: this.name, id: card.id }));
+      // The owner may be away from the Mac: the card also goes to their chat, with its answers as buttons.
+      this.ctx.waitUntil(hub.channelApproval(chatChannel(this.#sql), this.name, this.#identity()?.hatchling.name ?? "Your hatchling", card));
+    }
     return card;
+  }
+
+  // The owner's chat. Called by the Hub, which has checked that the message came from the paired chat.
+
+  /** A message the local half did not take. It becomes a run; the run's last words are the reply. */
+  async chat(channel: ChannelName, text: string): Promise<ChatBegun> {
+    return this.#identity() ? beginChat(this.#core, this.#loop, channel, [text]) : { ok: false, reason: "not-provisioned" };
+  }
+
+  /** An approval answered with a button in the chat. The same store the app writes to. */
+  decideApproval(id: string, decision: Decision): Decided {
+    const result = decide(this.#sql, id, decision, new Date());
+    if (!result.ok) return { ok: false, reason: result.reason };
+    this.#log("approval", `${decision} (from the chat): ${result.approval.action}`, result.approval.run);
+    return { ok: true, action: result.approval.action };
+  }
+
+  /** A chat run telling the owner something before it is done. */
+  async say(text: string): Promise<{ ok: boolean; error?: string }> {
+    return this.#identity() ? sayNow(this.#core, text) : { ok: false, error: "not provisioned" };
   }
 
   approvalStatus(id: string): Approval | null {

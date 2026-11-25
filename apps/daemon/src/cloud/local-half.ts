@@ -62,7 +62,14 @@ export class LocalHalf {
     // Only keys this copy of Egg holds are sent. A copy with none must not wipe what another copy sent.
     const keys = this.held();
     if (Object.keys(keys).length) await this.call("PUT", "/keys", { keys });
-    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") await this.provision(h).catch(() => undefined);
+    for (const h of this.halves()) await this.provision(h).catch(() => undefined);
+  }
+
+  /** Every hatchling with a cloud half: those made with one, and the first hatchling once a chat channel is connected. */
+  halves(): Hatchling[] {
+    const made = Object.values(this.s.egg.definition.hatchlings).filter((h) => h.runs === "cloud+local");
+    const phone = this.s.phone?.half();
+    return phone && !made.some((h) => h.id === phone.id) ? [...made, phone] : made;
   }
 
   async call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
@@ -93,9 +100,10 @@ export class LocalHalf {
     const definition: Record<string, string> = {};
     for (const c of Object.values(def.collections)) {
       const fields = c.fields.filter((f) => !f.hidden && scopeAllows(h.scope.read, c.id, f.id));
-      if (!fields.length) continue;
-      definition[`collections/${c.id}.json`] = serialise({ ...c, fields });
-      extract[c.id] = recordsOf(egg.db, c.id).slice(0, 2000).map((r) => ({ id: r.id, ...Object.fromEntries(fields.map((f) => [f.id, r.data[f.id] ?? null])) }));
+      // The first hatchling knows the shape of the whole app wherever it is. Records still follow its read scope.
+      if (!fields.length && h.kind !== "first") continue;
+      definition[`collections/${c.id}.json`] = serialise({ ...c, fields: h.kind === "first" ? c.fields.filter((f) => !f.hidden) : fields });
+      if (fields.length) extract[c.id] = recordsOf(egg.db, c.id).slice(0, 2000).map((r) => ({ id: r.id, ...Object.fromEntries(fields.map((f) => [f.id, r.data[f.id] ?? null])) }));
     }
     return { commit: egg.store.commit, definition, extract, notes: def.notes[h.id] ?? "", hatchling: h, sentAt: new Date().toISOString() };
   }
@@ -110,7 +118,7 @@ export class LocalHalf {
 
   async pullAll(): Promise<void> {
     if (!this.connected) return;
-    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") { await this.pull(h).catch(() => undefined); await this.spent(h).then((status) => this.seeApprovals(h.id, status === "waiting-approval")).catch(() => undefined); }
+    for (const h of this.halves()) { await this.pull(h).catch(() => undefined); await this.spent(h).then((status) => this.seeApprovals(h.id, status === "waiting-approval")).catch(() => undefined); }
   }
 
   /**

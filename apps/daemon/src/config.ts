@@ -27,18 +27,28 @@ export type Settings = {
   cloudAgent?: "claude" | "codex";
   /** What hears the user: the hosted voice, or a detector and a transcriber on this computer that speak nothing. */
   ears: "live" | "local";
+  /** Do the local ears answer aloud. `speakVoice` is which of the speaking model's voices. */
+  speaks: boolean;
+  speakVoice: string;
   /** `hear` is the model that turns speech into words for the local ears. */
-  models: { voice: string; drawer: string; thinker: string | null; helper: string | null; judge: string; hear: string };
+  models: { voice: string; drawer: string; thinker: string | null; helper: string | null; judge: string; hear: string; speak: string };
   sandbox: boolean;
+  /** Talking to the first hatchling from a chat app. `on` once a bot is connected; `reads` are the collections its cloud half may see. */
+  phone?: { on: boolean; reads: string[] };
 };
 
 const DEFAULTS: Settings = {
   egg: null,
   agent: (process.env.EGG_AGENT as Settings["agent"]) ?? "claude",
   ears: "live",
-  models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna", hear: "onnx-community/moonshine-base-ONNX" },
+  speaks: true,
+  speakVoice: "af_heart",
+  models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna", hear: "onnx-community/moonshine-base-ONNX", speak: "onnx-community/Kokoro-82M-v1.0-ONNX" },
   sandbox: true,
 };
+
+/** What the local ears answer aloud with, or null when they answer in text only. */
+export const speaksOf = (s: Settings): { model: string; voice: string } | null => (s.speaks === false || !s.models.speak ? null : { model: s.models.speak, voice: s.speakVoice ?? "af_heart" });
 
 const file = (name: string) => join(CONFIG_DIR, name);
 

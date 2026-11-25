@@ -198,7 +198,7 @@ async function freshen(): Promise<void> {
   if (mine && build && mine !== build) location.reload();
 }
 
-type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; pins?: Pin[] };
+type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[] };
 let source: EventSource | null = null;
 let opens = 0;
 
@@ -207,7 +207,7 @@ export async function connect(): Promise<void> {
   const snap = await get<Snapshot>("/api/snapshot");
   applySnapshot(snap.records);
   setState({
-    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", cloud: snap.cloud,
+    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries(snap.running.map((r) => [r.hatchling, r.status])),
   });
   source?.close();

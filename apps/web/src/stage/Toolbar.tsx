@@ -4,7 +4,7 @@
 import { Icon } from "@egg/blocks";
 import { useEffect } from "react";
 import { getState, useStore } from "../state.ts";
-import { Colours, Fills, Forms, Sizes, Stickers, Widths } from "./BoardControls.tsx";
+import { Colours, Dashes, Fills, Forms, Heads, Sizes, Stickers, Widths } from "./BoardControls.tsx";
 import { duplicateSelection, groupSelection, removeSelection, restack, select, selection, stepOut } from "./selection.ts";
 import { canUndoStroke, setBoard, type Tool, undoStroke, useBoard } from "./whiteboard.ts";
 
@@ -33,9 +33,12 @@ function NextLook() {
     <div className="board-next chrome egg-surface" onPointerDown={(e) => e.stopPropagation()}>
       <Colours value={colour} onPick={(c) => setBoard({ colour: c })} />
       {(tool === "pen" || tool === "arrow") && <Widths value={style.width} onPick={(width) => setBoard({ style: { width } })} />}
-      {(tool === "text" || tool === "shape") && <Sizes value={style.size} onPick={(size) => setBoard({ style: { size } })} />}
+      {(tool === "pen" || tool === "arrow") && <Dashes value={style.dash} onPick={(dash) => setBoard({ style: { dash } })} />}
+      {tool === "arrow" && <Heads value={style.heads} onPick={(heads) => setBoard({ style: { heads } })} />}
+      {(tool === "text" || tool === "shape") && <Sizes value={style.size} onPick={(size) => { if (size !== "auto") setBoard({ style: { size } }); }} />}
       {tool === "shape" && <Forms value={style.shape} onPick={(shape) => setBoard({ style: { shape } })} />}
       {tool === "shape" && <Fills value={style.fill} onPick={(fill) => setBoard({ style: { fill } })} />}
+      {tool === "shape" && <Dashes value={style.stroke} onPick={(stroke) => setBoard({ style: { stroke } })} />}
       {tool === "sticker" && <Stickers value={style.icon} onPick={(icon) => setBoard({ style: { icon } })} />}
     </div>
   );

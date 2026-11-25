@@ -90,7 +90,13 @@
 .canvas-card[data-picked] > .card { box-shadow: 0 0 0 2px var(--egg-accent), 0 20px 44px -22px var(--egg-shadow); }
 .ink-halo { stroke: var(--egg-accent); opacity: 0.18; }
 .board-box { position: absolute; left: 0; top: 0; pointer-events: none; border-style: solid; border-color: color-mix(in oklab, var(--egg-accent) 55%, transparent); }
-.board-handle { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 5px; background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 2px 6px -2px var(--egg-shadow); cursor: nwse-resize; transform-origin: 7px 7px; }
+/* The handles: a square at each corner, a bar on each side. Each is larger to the hand than to the eye. */
+.board-handle { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 4px; background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 2px 6px -2px var(--egg-shadow); cursor: nwse-resize; transform-origin: 6px 6px; touch-action: none; }
+.board-handle::after { content: ""; position: absolute; inset: -7px; }
+.board-handle:hover { background: var(--egg-accent); }
+.board-handle:is([data-handle="ne"], [data-handle="sw"]) { cursor: nesw-resize; }
+.board-handle:is([data-handle="e"], [data-handle="w"]) { left: -3.5px; top: -11px; width: 7px; height: 22px; transform-origin: 3.5px 11px; cursor: ew-resize; }
+.board-handle:is([data-handle="n"], [data-handle="s"]) { left: -11px; top: -3.5px; width: 22px; height: 7px; transform-origin: 11px 3.5px; cursor: ns-resize; }
 .board-marquee { position: absolute; left: 0; top: 0; pointer-events: none; border-style: solid; border-color: var(--egg-accent); background: color-mix(in oklab, var(--egg-accent) 8%, transparent); border-radius: 4px; }
 /* With Move, empty canvas picks: the arrow, not the open hand. */
 .canvas[data-tool="move"] { cursor: default; }
@@ -128,12 +134,32 @@
 .ctl-align[data-align="center"] i { justify-self: center; }
 .ctl-align[data-align="right"] i { justify-self: end; }
 .board-pop-at { position: relative; display: inline-flex; }
-.board-pop { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50% 0; padding: 6px; border-radius: 12px; box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); }
+.board-pop { position: absolute; z-index: 1; top: calc(100% + 10px); left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px; border-radius: 14px; box-shadow: 0 0 0 0.5px var(--egg-line), 0 14px 34px -14px var(--egg-shadow); }
+.board-bar[data-pop="up"] .board-pop { top: auto; bottom: calc(100% + 10px); }
+/* Ten colours, five to a row. */
+.ctl-colours { display: grid; grid-template-columns: repeat(5, 22px); gap: 6px; padding: 2px; }
+.ctl-colours .board-colour { margin: 0; }
+.board-bar .ctl-colours .board-colour { width: 22px; height: 22px; margin: 0; }
+.ctl-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--egg-surface), 0 0 0 3.5px color-mix(in oklab, var(--ink) 45%, transparent); }
+.ctl-grid[data-wide] { grid-template-columns: repeat(8, 30px); }
+.ctl svg .ctl-form { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.ctl svg .ctl-dash { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ctl-aa { font-size: 13px; }
+.ctl-text[data-face="serif"] { font-family: var(--egg-font-display); font-size: 15px; font-weight: 400; }
+.ctl-text[data-face="mono"] { font-family: var(--egg-font-mono); }
+.ctl-text[data-mark="bold"] { font-weight: 800; }
+.ctl-text[data-mark="italic"] { font-style: italic; font-family: var(--egg-font-display); font-size: 15px; }
+.ctl-text[data-mark="underline"] { text-decoration: underline; text-underline-offset: 2px; }
+.ctl-text[data-mark="strike"] { text-decoration: line-through; }
+.ctl-valign { display: grid; gap: 2px; width: 14px; height: 14px; box-shadow: inset 0 1.5px 0 currentColor, inset 0 -1.5px 0 currentColor; align-content: center; }
+.ctl-valign i { display: block; height: 1.5px; width: 8px; justify-self: center; border-radius: 1px; background: currentColor; }
+.ctl-valign[data-valign="top"] { align-content: start; padding-top: 3.5px; box-shadow: inset 0 1.5px 0 currentColor; }
+.ctl-valign[data-valign="bottom"] { align-content: end; padding-bottom: 3.5px; box-shadow: inset 0 -1.5px 0 currentColor; }
 
 /* Drawing, erasing or making: the hand goes to the canvas, not to what is already on it. */
-.canvas:is([data-tool="pen"], [data-tool="marker"], [data-tool="arrow"], [data-tool="erase"], [data-tool="text"], [data-tool="shape"], [data-tool="section"], [data-tool="table"], [data-tool="badge"], [data-tool="sticker"]) :is(.canvas-card, .item, .item-section-tab) { pointer-events: none; }
+.canvas:is([data-tool="pen"], [data-tool="marker"], [data-tool="arrow"], [data-tool="erase"], [data-tool="note"], [data-tool="text"], [data-tool="shape"], [data-tool="section"], [data-tool="table"], [data-tool="badge"], [data-tool="sticker"]) :is(.canvas-card, .item, .item-section-tab) { pointer-events: none; }
 .canvas:is([data-tool="text"]) { cursor: text; }
-.canvas:is([data-tool="shape"], [data-tool="section"], [data-tool="table"], [data-tool="badge"], [data-tool="sticker"]) { cursor: crosshair; }
+.canvas:is([data-tool="note"], [data-tool="shape"], [data-tool="section"], [data-tool="table"], [data-tool="badge"], [data-tool="sticker"]) { cursor: crosshair; }
 .canvas[data-panning] :is(.item, .item-section-tab) { pointer-events: none; }
 
 /* The tools and bars float over what is drawn, so each has its own solid ground. */

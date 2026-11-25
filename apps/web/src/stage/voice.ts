@@ -1,13 +1,14 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
-import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
+import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, sameWords, sayer, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
 import type { BoardItem, InkStroke } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
 import { ask } from "../runtime.tsx";
-import { getState, setState, toast } from "../state.ts";
+import { getState, setState, toast, watchState } from "../state.ts";
 import { chime } from "./chime.ts";
 import { openEars } from "./ears.ts";
+import { type Mouth, openMouth } from "./mouth.ts";
 import { runTool } from "./tools.ts";
 
 /** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held. */
@@ -16,6 +17,9 @@ let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: 
 let session: VoiceSession | null = null;
 /** The ears on this computer, when they are what hears the user. They speak nothing: turns go to the thinker. */
 let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number } | null = null;
+/** The voice the local ears answer with, when they speak. */
+let mouth: Mouth | null = null;
+let voiceOf: { stop(): void; cut(): void } | null = null;
 let pusher: ContextPusher | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let stopFocus: (() => void) | null = null;
@@ -24,7 +28,7 @@ const set = (patch: Partial<Voice>) => { voice = { ...voice, ...patch }; for (co
 export const useVoice = (): Voice => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => voice);
 export const voiceLive = () => voice.status === "live" || voice.status === "standby";
 export const speechActive = () => voice.listening;
-export const levels = () => ({ mic: session?.micLevel() ?? ears?.micLevel() ?? 0, out: session?.outLevel() ?? 0 });
+export const levels = () => ({ mic: session?.micLevel() ?? ears?.micLevel() ?? 0, out: session?.outLevel() ?? mouth?.level() ?? 0 });
 
 // The voice is billed by the second. The service says how many seconds the session has used so far; the page
 // passes on the difference, told apart by whether the voice was conversing or standing by, a few times a minute.
@@ -61,7 +65,7 @@ function thingsOf(items: BoardItem[]): string {
   const count = (kind: BoardItem["kind"], one: string) => { const n = items.filter((i) => i.kind === kind).length; return n ? `${n} ${one}${n === 1 ? "" : "s"}` : ""; };
   return [
     ...items.filter((i) => i.kind === "section").map((i) => `section ${said(i) || "untitled"}`),
-    ...items.filter((i) => (i.kind === "text" || i.kind === "shape") && said(i)).slice(0, 6).map((i) => `${i.kind === "shape" ? i.shape ?? "box" : "text"} "${said(i)}"`),
+    ...items.filter((i) => (i.kind === "note" || i.kind === "text" || i.kind === "shape") && said(i)).slice(0, 8).map((i) => `${i.kind === "shape" ? i.shape ?? "box" : i.kind} "${said(i)}"`),
     count("table", "table"), count("badge", "numbered badge"), count("sticker", "sticker"),
   ].filter(Boolean).join(", ");
 }
@@ -109,24 +113,69 @@ export function autoVoice(): void {
 /** The user ends the voice: it stays off until they turn it on again. */
 export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); }
 
-/** A reply is in flight while the first hatchling's run is writing. A run waiting on a question is not one. */
-const replying = () => ["running", "checking"].includes(getState().running.h_first ?? "");
+/** A reply is in flight while the first hatchling's run is writing, or while it is still being said. A run waiting on a question is not one. */
+const replying = () => ["running", "checking"].includes(getState().running.h_first ?? "") || !!mouth?.busy();
+
+/**
+ * Says the first hatchling's reply aloud as it is written, a sentence at a time. Something it says that was never
+ * written a piece at a time, such as "I ran out of budget", is said when it lands in the thread.
+ */
+function saying(m: Mouth): { stop(): void; cut(): void } {
+  const feed = sayer();
+  /** Set when the user spoke over a reply: the rest of it, still arriving until its run stops, is not said. */
+  let skip = false;
+  let live = getState().live.h_first ?? "";
+  let bubbles = getState().bubbles;
+  const say = (list: string[]) => { for (const s of list) m.say(s); };
+  const stop = watchState(() => {
+    const s = getState();
+    const now = s.live.h_first ?? "";
+    if (now !== live) {
+      live = now;
+      if (skip) { if (!now) { skip = false; feed.end(); } }
+      else say(now ? feed.push(now) : feed.end());
+    }
+    if (s.bubbles !== bubbles) {
+      const known = new Set(bubbles.map((b) => b.id));
+      bubbles = s.bubbles;
+      for (const b of bubbles) {
+        if (known.has(b.id) || Date.now() - Date.parse(b.at) > 5000) continue;
+        // The user's turn starts a new reply: what was said before it no longer counts.
+        if (b.who === "user") feed.reset();
+        else if (!b.mark && !b.talk && (b.hatchling ?? "h_first") === "h_first" && !sameWords(b.text.replace(/…$/, ""), feed.given())) say(feed.push(`${b.text}\n`));
+      }
+    }
+  });
+  return { stop() { stop(); feed.reset(); }, cut() { m.stop(); if (live) skip = true; else feed.end(); } };
+}
 
 /** The local ears: what is said goes to the thinker after a pause, and talking over a reply holds it. */
 async function startEars(): Promise<void> {
   try {
     ears = await openEars({
-      replying, shown: () => getState().live.h_first ?? "",
+      // With a voice, the mark is what has been said. Without one, what has been written.
+      replying, shown: () => (mouth ? mouth.said() : getState().live.h_first ?? ""),
       onEvent: (e) => {
         if (e.type === "status") { if (e.status === "live") chime(); if (e.status !== "closed") set({ status: e.status }); }
         else if (e.type === "listening") set({ listening: e.on });
         else if (e.type === "draft") set({ draft: { user: e.text, hatchling: "" } });
-        else if (e.type === "hold") set({ held: e.mark });
-        else if (e.type === "release") set({ held: null });
-        else if (e.type === "turn") { set({ held: null }); ask(e.text, undefined, undefined, e.heard); }
+        else if (e.type === "hold") { mouth?.pause(); set({ held: mouth ? getState().live.h_first ?? "" : e.mark }); }
+        else if (e.type === "release") { mouth?.resume(); set({ held: null }); }
+        else if (e.type === "turn") {
+          ask(e.text, undefined, undefined, e.heard);
+          // A reply that was spoken over stays held until it has really stopped, so none of it shows again.
+          if (e.heard === undefined) return set({ held: null });
+          voiceOf?.cut();
+          const until = Date.now() + 8000;
+          const t = setInterval(() => { if (!getState().live.h_first || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
+        }
         else if (e.type === "error") toast(e.message);
       },
-    }, getState().hear);
+    }, getState().hear, () => mouth?.recent() ?? "");
+    // The voice loads behind the ears: listening does not wait for it.
+    const speaks = getState().speaks;
+    const mine = ears;
+    if (speaks) void openMouth(speaks.model, speaks.voice, (on) => set({ speaking: on })).then((m) => { if (ears !== mine) return m.close(); mouth = m; voiceOf = saying(m); }, (e: Error) => toast(e.message));
   } catch (e) {
     ears = null;
     set({ status: "off" });
@@ -190,6 +239,8 @@ export function stopVoice(): void {
   set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null });
   void s?.close().catch(() => undefined);
   void e?.close().catch(() => undefined);
+  voiceOf?.stop(); voiceOf = null;
+  mouth?.close(); mouth = null;
 }
 
 /** The setting changed: what hears the user is swapped, if anything was listening. */

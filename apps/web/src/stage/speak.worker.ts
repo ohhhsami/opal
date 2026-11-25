@@ -1,0 +1,21 @@
+// Turns words into speech, off the main thread. The model is fetched once and kept by the browser.
+import { KokoroTTS } from "kokoro-js";
+
+type Ask = { id: number; type: "load"; model: string } | { id: number; type: "say"; text: string; voice: string };
+
+let tts: KokoroTTS | null = null;
+
+async function load(model: string): Promise<void> {
+  const gpu = !!(navigator as { gpu?: unknown }).gpu && !!(await (navigator as unknown as { gpu: { requestAdapter(): Promise<unknown> } }).gpu.requestAdapter().catch(() => null));
+  // On the graphics card the model keeps its precision: shrunk, it speaks noise there.
+  const make = (device: "webgpu" | "wasm") => KokoroTTS.from_pretrained(model, { device, dtype: device === "webgpu" ? "fp32" : "q8" });
+  tts = await (gpu ? make("webgpu").catch(() => make("wasm")) : make("wasm"));
+}
+
+addEventListener("message", (e: MessageEvent<Ask>) => {
+  const ask = e.data;
+  const done = (body: Record<string, unknown>, move: Transferable[] = []) => (postMessage as (m: unknown, t: Transferable[]) => void)({ id: ask.id, ...body }, move);
+  if (ask.type === "load") return void load(ask.model).then(() => done({ ok: true }), (err: Error) => done({ error: err.message }));
+  if (!tts) return done({});
+  void tts.generate(ask.text, { voice: ask.voice as never }).then((out) => { const audio = out.audio as Float32Array; done({ audio, rate: out.sampling_rate }, [audio.buffer]); }, () => done({}));
+});

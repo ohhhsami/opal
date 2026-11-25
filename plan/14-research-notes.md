@@ -67,8 +67,11 @@ Researched on 2026-11-26. How Egg uses this is in [23-channels.md](23-channels.m
 - Only third-party write-ups were read. Meta's own terms and price list were not. Whether a bot that serves only its owner counts as general-purpose is not known.
 - Sources: https://monochat.ai/blog/whatsapp-ai-chatbot-policy-2026 , https://socialmate.app/blog/whatsapp-general-purpose-chatbot-ban-self-hosted-alternative/ , https://whatsapp.checkleaked.cc/blog/avoid-whatsapp-ban
 
+**Channel support.** See [24-channel-catalogue.md](24-channel-catalogue.md).
+- Discord: commands arrive by webhook, plain messages need its Gateway socket. Source: Chat SDK's adapter docs.
+
 **Chat SDK.**
-- One interface over many chat platforms. Adapters include Telegram and WhatsApp Business Cloud (`@chat-adapter/whatsapp`).
+- Vercel's. One interface over many chat platforms. Official adapters, `@chat-adapter/*`: Slack, Microsoft Teams, Google Chat, Discord, Telegram, WhatsApp Business Cloud, Messenger, Instagram, X, GitHub, GitLab, Linear, Notion, Gmail, Twilio, Twitch and a web one. Source: https://vercel.com/docs/chat-sdk/adapters
 - Cloudflare ships `agents/chat-sdk`, which keeps its state in Durable Object SQLite, and a Telegram example.
 - Versions were not checked. Check before installing.
 - Sources: https://developers.cloudflare.com/agents/runtime/communication/chat-sdk/ , https://github.com/cloudflare/agents/tree/main/examples/chat-sdk-messenger , https://chat-sdk.dev/adapters
@@ -104,6 +107,14 @@ Three hosted services ended or were absorbed within about a year. A simple log E
 - Price: $0.05 a minute active, $0.02 a minute standby, billed per second. Backend model and tool usage is billed separately.
 - Not stated in the pages read: a maximum session length, and the allowed `reasoning.effort` and `text.verbosity` values for each backend model. The voice spike must confirm these, and the latency targets.
 - Sources: https://developers.openai.com/api/docs/guides/live , https://developers.openai.com/api/docs/guides/live-delegation , https://developers.openai.com/api/docs/guides/live-conversations , https://developers.openai.com/api/docs/guides/voice-webrtc?api=live , https://developers.openai.com/api/docs/guides/live-migration
+
+**Open speech models that run in a browser.** Read on 2026-11-26, for [25-local-ears.md](25-local-ears.md).
+- Detecting speech: Silero VAD is what most voice agents use. `@ricky0123/vad-web` 0.0.31 ships v5 and v6 (512 samples a frame at 16 kHz) with a worklet, on `onnxruntime-web`. Its defaults are speech 0.3, not speech 0.25, 1,400 ms of quiet to end, 800 ms kept from before. TEN VAD claims to be lighter and more exact, by its makers' own tests, under Apache 2.0 with a non-compete clause.
+- Speech to words: Transformers.js 4.3.2 runs Whisper, Moonshine v1, Parakeet CTC and Voxtral Realtime. Moonshine is MIT, built for short live speech, about six tokens a second of sound. Moonshine v2 streaming (February 2026) has ONNX builds from the community only. Kyutai's streaming model has no ONNX build.
+- End of turn from the sound of it: Pipecat Smart Turn v3, BSD-2, 8 MB, a Transformers.js build exists.
+- Words to speech: Kokoro 82M, Apache 2.0, 24 kHz, a Transformers.js build with a million downloads. Kyutai Pocket TTS, MIT, 100M, about 200 ms to first sound and six times real time on a laptop CPU, no official browser build.
+- Measured here on 2026-11-26, Chrome, M-series Mac, WebGPU: Moonshine base takes about 0.1 s for a second of sound once warm. Loading and warming it takes about 16 s.
+- Sources: https://docs.vad.ricky0123.com/user-guide/algorithm/ , https://github.com/ten-framework/ten-vad , https://github.com/moonshine-ai/moonshine , https://huggingface.co/pipecat-ai/smart-turn-v3 , https://github.com/hexgrad/kokoro , https://github.com/kyutai-labs/pocket-tts
 
 **OpenAI Realtime.** The older voice API. Not used by Egg. Kept here for comparison.
 - Models: `gpt-realtime-2.1` and a mini variant. The voice model calls function tools itself.

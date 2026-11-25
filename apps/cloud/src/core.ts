@@ -2,6 +2,7 @@
 import type { ActivityEntry, Hatchling, CloudAgent } from "@egg/schema";
 import type { Machine } from "./machine/machine.ts";
 import type { Appended, NewItem } from "./store/inbox.ts";
+import type { Run } from "./store/runs.ts";
 import type { Sql } from "./store/sql.ts";
 
 /** `agent` is the agent chosen in Egg's settings, or null when none was. `model` is that provider's model, or empty for its own default. */
@@ -23,6 +24,10 @@ export type Core = {
   background(work: () => Promise<void>): void;
   /** Someone has the screen or a terminal open. */
   watched(): boolean;
+  /** Sends a line to the owner's paired chat. False when there is none. */
+  say(text: string): Promise<boolean>;
+  /** A run is over and saved. */
+  ended(run: Run): Promise<void>;
 };
 
 /** A note from the object itself: a stopped run, a spent budget. It needs no sources. */

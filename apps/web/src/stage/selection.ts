@@ -1,6 +1,6 @@
 // What the owner has picked on the canvas: cards, drawn lines and the other things put down by hand, together.
-// A picked set moves, is removed, is copied and is restyled as one. Lines and things can also be scaled from the
-// corner of the box around the set. A group is picked whole; a double-click goes one level in, to one member of
+// A picked set moves, is removed, is copied and is restyled as one. Lines and things are also resized from the
+// handles on the box around the set (resize.ts). A group is picked whole; a double-click goes one level in, to one member of
 // it, and Escape comes back out.
 import { type BoardItem, type Card, type InkColour, type InkStroke, newId } from "@egg/schema";
 import { useSyncExternalStore } from "react";
@@ -8,15 +8,13 @@ import { del, post } from "../api.ts";
 import { getState, setState, toast } from "../state.ts";
 import { canvas, dragCard, dropCard, landing } from "./canvas-store.ts";
 import { carried, removeItems, saveItems } from "./items.ts";
+import { apply, type Box, even, type Live, liveBox, resized, scaled, STILL } from "./resize.ts";
 import { inkBounds } from "./whiteboard.ts";
 
-export type Box = { x: number; y: number; w: number; h: number };
-/** How the picked lines are being moved or scaled right now, before it is kept. */
-export type Live = { dx: number; dy: number; k: number; ox: number; oy: number };
+export { apply, type Box, type Live, liveBox, transformOf } from "./resize.ts";
 /** `inside` is the group a double-click went into: its members are picked one by one until Escape. */
 export type Selection = { ids: string[]; live: Live | null; inside: string | null };
 
-const STILL: Live = { dx: 0, dy: 0, k: 1, ox: 0, oy: 0 };
 let sel: Selection = { ids: [], live: null, inside: null };
 const listeners = new Set<() => void>();
 const emit = (next: Partial<Selection>) => { sel = { ...sel, ...next }; for (const l of listeners) l(); };
@@ -79,10 +77,6 @@ export function restack(up: boolean): void {
   saveItems(picked.map((i, n) => ({ ...i, z: up ? edge + 1 + n : edge - picked.length + n })));
 }
 
-/** A point moved and scaled as the picked lines are being. */
-export const apply = (l: Live, x: number, y: number): [number, number] => [l.ox + (x - l.ox) * l.k + l.dx, l.oy + (y - l.oy) * l.k + l.dy];
-export const transformOf = (l: Live | null): string | undefined => (l ? `translate(${l.dx} ${l.dy}) translate(${l.ox} ${l.oy}) scale(${l.k}) translate(${-l.ox} ${-l.oy})` : undefined);
-
 const union = (boxes: Box[]): Box | null => {
   if (!boxes.length) return null;
   const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
@@ -90,9 +84,6 @@ const union = (boxes: Box[]): Box | null => {
 };
 
 /** The box around everything picked, as it is shown now. */
-/** A thing's box as it is shown while being moved or scaled. */
-export const liveBox = (b: Box, live: Live | null): Box => { if (!live) return b; const [x1, y1] = apply(live, b.x, b.y), [x2, y2] = apply(live, b.x + b.w, b.y + b.h); return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }; };
-
 export function selectionBox(ids: string[], ink: readonly InkStroke[], live: Live | null, items: readonly BoardItem[] = getState().items): Box | null {
   const c = canvas();
   const cards = ids.filter((id) => !isInk(id) && !isItem(id) && c.pos[id] && c.size[id]).map((id) => ({ ...c.pos[id]!, ...c.size[id]! }));
@@ -148,8 +139,8 @@ export function nudge(dx: number, dy: number, zoom: number): void {
   if (sel.ids.some((id) => isInk(id) || isItem(id))) { const l = sel.live ?? STILL; emit({ live: { ...l, dx: l.dx + dx / zoom, dy: l.dy + dy / zoom } }); }
 }
 
-/** Scales the picked lines from the top left of the box around them. */
-export function scaleTo(k: number, ox: number, oy: number): void { emit({ live: { dx: 0, dy: 0, k: Math.max(0.1, Math.min(10, k)), ox, oy } }); }
+/** Shows the picked lines and things as a handle is resizing them. Kept on release. */
+export function resizeTo(live: Live): void { emit({ live }); }
 
 function saveInk(strokes: InkStroke[]): void {
   if (!strokes.length) return;
@@ -177,14 +168,15 @@ export function settleSelection(): void {
     if (at && (card.at?.x !== at.x || card.at?.y !== at.y)) saveCard({ ...card, at });
   }
   const l = sel.live;
-  if (l && (l.dx || l.dy || l.k !== 1)) {
+  if (l && (l.dx || l.dy || scaled(l))) {
     const round = (n: number) => Math.round(n * 10) / 10;
     saveInk(getState().ink.filter((k) => sel.ids.includes(k.id)).map((k) => {
       const points: number[] = [];
       for (let i = 0; i < k.points.length; i += 2) { const [x, y] = apply(l, k.points[i]!, k.points[i + 1]!); points.push(round(x), round(y)); }
-      return { ...k, points, width: Math.max(1, Math.min(40, round(k.width * l.k))) };
+      // A line grows thicker only when the set keeps its proportions: stretched one way, it keeps its width.
+      return { ...k, points, width: even(l) ? Math.max(1, Math.min(40, round(k.width * l.kx))) : k.width };
     }));
-    saveItems(getState().items.filter((i) => sel.ids.includes(i.id)).map((i) => { const b = liveBox(i, l); return { ...i, x: Math.round(b.x), y: Math.round(b.y), w: Math.max(8, Math.round(b.w)), h: Math.max(8, Math.round(b.h)) }; }));
+    saveItems(getState().items.filter((i) => sel.ids.includes(i.id)).map((i) => resized(i, l)));
   }
   emit({ live: null });
 }
@@ -226,23 +218,44 @@ export function duplicateSelection(): void {
   select([...made, ...lines.map((k) => k.id), ...things.map((i) => i.id)]);
 }
 
-/** Gives the picked lines a colour, and tints the picked notes the owner wrote. */
+const CARD_TINTS = ["blue", "red", "green", "amber", "violet"] as const;
+
+/** Gives the picked lines and things a colour, and tints the picked notes that are cards. */
 export function recolour(colour: InkColour): void {
   saveInk(getState().ink.filter((k) => sel.ids.includes(k.id) && k.colour !== colour).map((k) => ({ ...k, colour })));
   saveItems(getState().items.filter((i) => sel.ids.includes(i.id) && i.colour !== colour).map((i) => ({ ...i, colour })));
-  for (const card of getState().cards) if (sel.ids.includes(card.id) && card.at && card.kind === "note") {
+  const tint = CARD_TINTS.find((t) => t === colour);
+  if (tint || colour === "ink") for (const card of getState().cards) if (sel.ids.includes(card.id) && card.at && card.kind === "note") {
     const { tint: _was, ...content } = card.content;
-    saveCard({ ...card, content: colour === "ink" ? content : { ...content, tint: colour } });
+    saveCard({ ...card, content: tint ? { ...content, tint } : content });
   }
 }
 
-/** Changes how the picked things look: words' size, weight and alignment, a shape's form and fill, a line's width. Only what applies to each is changed. */
-export function restyle(patch: Partial<Pick<BoardItem, "size" | "bold" | "align" | "shape" | "fill" | "icon">> & { width?: number }): void {
-  const { width, ...look } = patch;
-  if (width) saveInk(getState().ink.filter((k) => sel.ids.includes(k.id) && k.width < 18).map((k) => ({ ...k, width })));
-  const fits = (i: BoardItem, key: string) => ({ size: ["text", "shape"], bold: ["text", "shape", "section"], align: ["text", "shape"], shape: ["shape"], fill: ["shape"], icon: ["sticker"] })[key]?.includes(i.kind);
+type Kind = BoardItem["kind"];
+/** Which kinds of thing each part of a look belongs to. */
+const FITS: Record<string, readonly Kind[]> = {
+  size: ["note", "text", "shape", "table"], font: ["note", "text", "shape", "table"], face: ["note", "text", "shape", "section", "table"],
+  bold: ["note", "text", "shape", "section"], italic: ["note", "text", "shape", "section"], underline: ["note", "text", "shape"], strike: ["note", "text", "shape"],
+  align: ["note", "text", "shape", "table"], valign: ["note", "shape"], shape: ["shape"], fill: ["shape", "section", "badge", "sticker"],
+  stroke: ["shape", "section"], line: ["shape", "section"], header: ["table"], icon: ["sticker"],
+};
+export type Look = Partial<Pick<BoardItem, "size" | "font" | "face" | "bold" | "italic" | "underline" | "strike" | "align" | "valign" | "shape" | "fill" | "stroke" | "line" | "header" | "icon">>;
+export type LineLook = { width?: number; dash?: "solid" | "dashed" | "dotted"; heads?: "end" | "both" | "none" };
+
+/** Changes how the picked things look. Only what applies to each is changed. A part given as undefined goes back to how it is by default. */
+export function restyle(look: Look, line: LineLook = {}): void {
+  const { width, dash, heads } = line;
+  if (width || dash || heads) saveInk(getState().ink.filter((k) => sel.ids.includes(k.id)).flatMap((k) => {
+    const { dash: _d, heads: _h, ...rest } = k;
+    const next: InkStroke = { ...rest, ...(k.dash ? { dash: k.dash } : {}), ...(k.heads ? { heads: k.heads } : {}) };
+    // The highlighter keeps its own width.
+    if (width && k.width < 18) next.width = width;
+    if (dash) { delete next.dash; if (dash !== "solid") next.dash = dash; }
+    if (heads && k.arrow) { delete next.heads; if (heads !== "end") next.heads = heads; }
+    return [next];
+  }));
   saveItems(getState().items.filter((i) => sel.ids.includes(i.id)).flatMap((i) => {
-    const own = Object.fromEntries(Object.entries(look).filter(([k]) => fits(i, k)));
+    const own = Object.fromEntries(Object.entries(look).filter(([k]) => FITS[k]?.includes(i.kind)));
     return Object.keys(own).length ? [{ ...i, ...own }] : [];
   }));
 }

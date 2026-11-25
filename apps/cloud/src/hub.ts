@@ -3,21 +3,38 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import type { ModelCredential } from "@egg/schema";
+import type { Approval, ChannelName, ChannelState, ChannelTaken, ModelCredential, Nudge } from "@egg/schema";
+import { Phone, type Decision } from "./channels/phone.ts";
+import { Telegram } from "./channels/telegram.ts";
+import { migrateChannels } from "./store/channels.ts";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
 import { deleteEntry, listEntries, migrateVault, putEntry, sealedFor, type VaultEntry } from "./store/vault.ts";
 import { open, seal } from "./vault-crypto.ts";
 
-export type Nudge = { type: "inbox"; hatchling: string; seq: number } | { type: "approval"; hatchling: string; id: string };
+export type { Nudge };
 
 export class Hub extends DurableObject<Env> {
   #sql: Sql;
+  #phone: Phone;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
     migrateVault(this.#sql);
     migrateModelKeys(this.#sql);
+    migrateChannels(this.#sql);
+    this.#phone = new Phone({
+      sql: this.#sql,
+      seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
+      open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
+      bot: (token) => new Telegram(token),
+      listeners: () => ctx.getWebSockets().length,
+      nudge: (message) => this.nudge(message),
+      wakeAt: (ms) => ctx.storage.setAlarm(ms),
+      chat: (hatchling, channel, text) => env.HATCHLING.getByName(hatchling).chat(channel, text),
+      decide: (hatchling, approval, decision) => env.HATCHLING.getByName(hatchling).decideApproval(approval, decision),
+      now: () => new Date(),
+    });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
@@ -43,6 +60,24 @@ export class Hub extends DurableObject<Env> {
 
   override webSocketClose(socket: WebSocket, code: number): void {
     socket.close(code === 1005 || code === 1006 ? 1000 : code);
+  }
+
+  // Chat channels. The token is sealed like a model key and is only ever opened to call the platform.
+
+  channel(channel: ChannelName): ChannelState { return this.#phone.state(channel); }
+  channelConnect(channel: ChannelName, token: string, origin: string): Promise<ChannelState> { return this.#phone.connect(channel, token, origin); }
+  channelPair(channel: ChannelName): ChannelState | null { return this.#phone.pair(channel); }
+  channelRemove(channel: ChannelName): Promise<boolean> { return this.#phone.remove(channel); }
+  channelHook(channel: ChannelName, secret: string | null, update: unknown): Promise<boolean> { return this.#phone.hook(channel, secret, update); }
+  channelTake(id: string): ChannelTaken { return this.#phone.take(id); }
+  channelSay(channel: ChannelName, text: string): Promise<boolean> { return this.#phone.say(channel, text); }
+  channelApproval(channel: ChannelName, hatchling: string, name: string, card: Approval): Promise<void> { return this.#phone.approval(channel, hatchling, name, card); }
+  /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */
+  listening(): boolean { return this.ctx.getWebSockets().length > 0; }
+
+  /** A message the local half did not take in time goes to the cloud half. */
+  override async alarm(): Promise<void> {
+    await this.#phone.due();
   }
 
   /** The keys in the app's settings. A null removes that provider's key. */

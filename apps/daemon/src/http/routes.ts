@@ -4,7 +4,7 @@ import { Card, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { App } from "../app.ts";
-import { loadKeys, saveKeys, saveSettings } from "../config.ts";
+import { loadKeys, saveKeys, saveSettings, speaksOf } from "../config.ts";
 import { applyOps } from "../data/ops.ts";
 import { matchRelations, parseLine } from "../data/quickadd.ts";
 import { labeller, query } from "../data/query.ts";
@@ -18,6 +18,7 @@ import { createVoiceSession } from "../voice/session.ts";
 import { giveComputer, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
+import { phoneRoutes } from "../cloud/phone.ts";
 import { HttpError, type Router } from "./router.ts";
 
 export function routes(r: Router, app: App): void {
@@ -49,7 +50,7 @@ export function routes(r: Router, app: App): void {
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
       stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(),
-      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, pins: s().pins.list(),
+      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(),
     };
   });
 
@@ -157,6 +158,7 @@ export function routes(r: Router, app: App): void {
   r.post("/api/hatchlings/:id/routines", async (c) => owner(saveRoutine(s(), hatchling(c.params.id!), await c.body<RoutineInput>())));
   r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
   teachRoutes(r, s);
+  phoneRoutes(r, s);
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
     const h = egg().definition.hatchlings[c.params.id!];
@@ -239,7 +241,7 @@ export function routes(r: Router, app: App): void {
   r.post("/api/cloud/:hatchling/:what", async (c) => {
     const { hatchling, what } = c.params as { hatchling: string; what: string };
     const b = await c.body<Record<string, unknown>>();
-    if (what === "pull") { const h = egg().definition.hatchlings[hatchling]; return { results: h ? await s().cloud.pull(h) : [] }; }
+    if (what === "pull") { const h = s().cloud.halves().find((x) => x.id === hatchling); return { results: h ? await s().cloud.pull(h) : [] }; }
     if (what === "approve") {
       const done = await s().cloud.call("POST", `/h/${hatchling}/approvals/${b.approval}`, { decision: b.decision });
       await s().cloud.seeApprovals(hatchling).catch(() => undefined);

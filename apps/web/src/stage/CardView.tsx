@@ -7,7 +7,6 @@ import { del, post } from "../api.ts";
 import { getState, type PendingCard, setState, toast } from "../state.ts";
 import { Editable, saveCard } from "./Editable.tsx";
 import { answer } from "./voice.ts";
-import { takeTypeInto } from "./whiteboard.ts";
 
 function Diagram({ source }: { source: string }) {
   const rt = useEgg();
@@ -41,8 +40,7 @@ function pointsFrom(text: string): { lead: string; items: CardItem[] } {
 function Note({ card }: { card: Card }) {
   const { text, items } = card.content;
   const parsed = items?.length ? { lead: text ?? "", items } : pointsFrom(text ?? "");
-  // A note the owner just put down is typed into at once, and goes again if it is left empty.
-  const [fresh] = useState(() => takeTypeInto(card.id));
+  // A note left empty goes.
   const leave = (next: string) => { if (!next && !parsed.items.length && !card.content.title) void del(`/api/cards/${card.id}`); };
   const point = (i: number, patch: Partial<CardItem>) => {
     const next = parsed.items.map((it, j) => (j === i ? { ...it, ...patch } : it)).filter((it) => it.label);
@@ -50,7 +48,7 @@ function Note({ card }: { card: Card }) {
   };
   return (
     <div className="card-note">
-      {(parsed.lead || !parsed.items.length) && <Editable className="card-lead" multiline label="Text" focus={fresh} onLeave={leave} value={parsed.lead} onSave={(lead) => saveCard(card, parsed.items.length ? { text: lead.slice(0, 1200), items: parsed.items } : { text: lead.slice(0, 1200) })} />}
+      {(parsed.lead || !parsed.items.length) && <Editable className="card-lead" multiline label="Text" onLeave={leave} value={parsed.lead} onSave={(lead) => saveCard(card, parsed.items.length ? { text: lead.slice(0, 1200), items: parsed.items } : { text: lead.slice(0, 1200) })} />}
       {parsed.items.length > 0 && (
         <ul className="card-points">
           {parsed.items.map((it, i) => (

@@ -26,8 +26,10 @@ describe("picking on the canvas", () => {
   });
 
   it("moves and scales points from the corner, and boxes what is picked", () => {
-    expect(apply({ dx: 5, dy: 0, k: 2, ox: 10, oy: 10 }, 20, 20)).toEqual([35, 30]);
+    expect(apply({ dx: 5, dy: 0, kx: 2, ky: 2, ox: 10, oy: 10 }, 20, 20)).toEqual([35, 30]);
     select(["ink_a"]);
-    expect(selectionBox(["ink_a"], [line("ink_a", [0, 0, 10, 10])], { dx: 0, dy: 0, k: 2, ox: -1, oy: -1 })).toEqual({ x: -1, y: -1, w: 24, h: 24 });
+    expect(selectionBox(["ink_a"], [line("ink_a", [0, 0, 10, 10])], { dx: 0, dy: 0, kx: 2, ky: 2, ox: -1, oy: -1 })).toEqual({ x: -1, y: -1, w: 24, h: 24 });
+    // Wider only: the height stays.
+    expect(selectionBox(["ink_a"], [line("ink_a", [0, 0, 10, 10])], { dx: 0, dy: 0, kx: 2, ky: 1, ox: -1, oy: -1 })).toEqual({ x: -1, y: -1, w: 24, h: 12 });
   });
 });

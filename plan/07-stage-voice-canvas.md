@@ -8,7 +8,7 @@ The stage has three parts, and each sits in a different place.
 
 - **The canvas is a main surface.** It takes the place of the page, as wide as the window allows, because that is where the room is. It opens by itself when a card arrives, and from its own button (⌘J). Back returns to the page.
 - **The line you talk into is always at the foot of the window.** Typed and spoken turns behave the same. The hatchling's cursor rests beside it.
-- **Voice is on by default.** It starts by itself once there is an OpenAI key: at once if the microphone is already allowed, else at the first click or key press. While it is on there is no box to type into: the line is a small pill with the status ("Listening", "Muted", "Connecting"), mute, end and the thread. Typing to it ("/") opens the box. Ending it with the cross keeps it off on that device until the mic is pressed.
+- **Voice is on by default.** It starts by itself once there is an OpenAI key, or with the ears on this computer ([25-local-ears.md](25-local-ears.md)): at once if the microphone is already allowed, else at the first click or key press. While it is on there is no box to type into: the line is a small pill with the status ("Listening", "Muted", "Connecting"), mute, end and the thread. Typing to it ("/") opens the box. Ending it with the cross keeps it off on that device until the mic is pressed.
 - **The conversation stays out of the way.** With the thread shut, what was just said shows for five seconds above the line, then fades. The whole thread opens when the line is selected, from its button, and by itself when something needs a yes or no. A press anywhere else shuts it and lets go of the line. Threads, and the hatchling's cursor, are in [17-conversation.md](17-conversation.md).
 
 On the canvas, cards flow left to right in rows and fill the width before growing down. Left alone, the canvas keeps every card in view, up to 1.3 times life size so a few cards use the space. Once you pan or zoom it yourself it stops reframing until you press Fit all. Fit all shows every card, however small that makes them.
@@ -104,7 +104,7 @@ connect({ sessionUrl, micDeviceId, instructions, tools, onToolCall, onEvent })
 
 `user` and `assistant` events are transcript fragments. `instructions` and `tools` are set by the daemon when the session is created. The page's `instructions` are appended after the start, and its `tools` list is what the page agrees to run.
 
-Another engine can sit behind the same contract later.
+Another engine can sit behind the same contract later. The ears on this computer are not one: they only listen, so they have their own smaller contract in [25-local-ears.md](25-local-ears.md).
 
 ## Why the canvas draws fast
 

@@ -1,6 +1,7 @@
 // Everything that runs around one open egg, wired together.
 import type { Hatchling, Proposal } from "@egg/schema";
 import { LocalHalf } from "./cloud/local-half.ts";
+import { Phone } from "./cloud/phone.ts";
 import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
 import type { Egg } from "./egg.ts";
 import { Growth } from "./growth/review.ts";
@@ -35,6 +36,9 @@ export class Services {
   readonly growth: Growth;
   readonly talks: Talks;
   readonly cloud: LocalHalf;
+  readonly phone: Phone;
+  /** False under test, where the cloud is a stand-in and no socket should be opened to it. */
+  private readonly live: boolean;
   readonly spend: Spend;
   readonly pins: Pins;
   onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
@@ -70,6 +74,8 @@ export class Services {
       if (ev.type === "data") this.scheduler.noteData(ev.actor, ev.upserts);
     });
     this.cloud = new LocalHalf(this, options.fetcher);
+    this.phone = new Phone(this);
+    this.live = !options.fetcher;
   }
 
   /** The judge is always paid for by a key, and looks after no module in particular. */
@@ -113,17 +119,20 @@ export class Services {
    */
   chat(text: string, hatchling = "h_first", context?: string, heard?: string): void {
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
-    const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim().slice(-600) ?? "";
-    // The cut reply stays in the thread, up to where the user came in.
-    if (read && this.runs.running(hatchling).length) this.stage.bubble("hatchling", `${read} …`, { hatchling, talk });
-    this.stage.bubble("user", text, { talk });
+    const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
     const cut = heard === undefined ? "" : read
-      ? `The user spoke over your last reply and it was stopped. They had read this far: "${read}". Whatever came after that they did not see. Go on from what they say now, and do not repeat what they read.`
+      ? `The user spoke over your last reply and it was stopped. It had got this far: "${read.length > 600 ? "… " : ""}${read.slice(-600)}". Nothing after that was written. Go on from what they say now, and do not repeat what they read.`
       : "The user spoke over you before any of your reply was shown, and it was stopped. Go on from what they say now.";
     const extra = [context, cut, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
-    void this.runs.start({ hatchling, request: text, origin: "chat", talk, extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    const go = () => {
+      this.stage.bubble("user", text, { talk });
+      void this.runs.start({ hatchling, request: text, origin: "chat", talk, extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    };
+    if (heard === undefined || !this.runs.running(hatchling).length) return go();
+    // The reply in flight ends first, so none of it arrives after the user's words. What was shown of it stays in the thread.
+    void this.runs.stop(hatchling).then(() => { if (read) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); go(); });
   }
 
-  start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); }
-  async stop(): Promise<void> { this.scheduler.stop(); for (const r of this.runs.running()) await this.runs.stop(r.hatchling); }
+  start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); }
+  async stop(): Promise<void> { this.scheduler.stop(); this.phone.close(); for (const r of this.runs.running()) await this.runs.stop(r.hatchling); }
 }

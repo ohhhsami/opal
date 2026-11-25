@@ -4,9 +4,19 @@
 .item { position: absolute; left: 0; top: 0; box-sizing: border-box; color: var(--egg-ink); }
 .item[data-picked] { outline: 1.5px solid var(--egg-accent); outline-offset: 3px; border-radius: 8px; }
 .item-words { width: 100%; font-size: var(--font); line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; cursor: inherit; }
-.item[data-bold] .item-words, .item[data-bold] .item-section-title { font-weight: 650; }
+.item[data-bold] :is(.item-words, .item-section-title) { font-weight: 650; }
+.item[data-italic] :is(.item-words, .item-section-title) { font-style: italic; }
+.item[data-underline] .item-words { text-decoration-line: underline; }
+.item[data-strike] .item-words { text-decoration-line: line-through; }
+.item[data-underline][data-strike] .item-words { text-decoration-line: underline line-through; }
+.item[data-face="serif"] :is(.item-words, .item-table) { font-family: var(--egg-font-display); }
+.item[data-face="mono"] :is(.item-words, .item-section-title, .item-table) { font-family: var(--egg-font-mono); }
+.item[data-face="sans"] .item-section-title { font-family: var(--egg-font); }
+.item[data-align="left"] .item-words { text-align: left; }
 .item[data-align="center"] .item-words { text-align: center; }
 .item[data-align="right"] .item-words { text-align: right; }
+/* Words on a solid colour: white on a deep one, dark on a light one such as yellow. */
+.item { --on-tint: oklch(from var(--tint) calc((0.74 - l) * 1000) 0.03 h); }
 .item-words[contenteditable="plaintext-only"] { cursor: text; caret-color: var(--tint); }
 .item-words:empty::before { content: "\200b"; }
 
@@ -19,19 +29,29 @@
 .item-box { display: grid; place-items: center; padding: 12px 16px; text-align: center; filter: drop-shadow(0 10px 16px color-mix(in oklab, var(--tint) 22%, transparent)); }
 .item-box .item-words { position: relative; text-align: center; color: color-mix(in oklab, var(--tint) 55%, var(--egg-ink)); }
 .item-shape { position: absolute; inset: 0; overflow: visible; }
-.item-shape g > * { stroke: color-mix(in oklab, var(--tint) 70%, transparent); stroke-width: 1.5; }
+.item-shape path { stroke: color-mix(in oklab, var(--tint) 70%, transparent); }
+.item-box[data-valign="top"] { align-items: start; }
+.item-box[data-valign="bottom"] { align-items: end; }
+.item-box[data-shape="bubble"] { padding-bottom: 28px; }
+.item-box[data-shape="triangle"] { padding-top: 34%; }
 .item-shape .wash-a { stop-color: color-mix(in oklab, var(--tint) 10%, var(--egg-surface)); }
 .item-shape .wash-b { stop-color: color-mix(in oklab, var(--tint) 26%, var(--egg-surface)); }
-.item-shape[data-fill="solid"] g > * { stroke: none; }
+.item-shape[data-fill="solid"] path { stroke: color-mix(in oklab, var(--tint) 80%, var(--egg-ink)); }
+.item-box:not([data-stroke]) .item-shape[data-fill="solid"] path { stroke: none; }
 .item-shape[data-fill="solid"] .wash-a { stop-color: color-mix(in oklab, var(--tint) 78%, #fff); }
 .item-shape[data-fill="solid"] .wash-b { stop-color: var(--tint); }
-.item-box:has(.item-shape[data-fill="solid"]) .item-words { color: var(--egg-surface); }
-.item-shape[data-fill="none"] g > * { stroke: var(--tint); stroke-width: 2; }
+.item-box:has(.item-shape[data-fill="solid"]) .item-words { color: var(--on-tint); }
+.item-shape[data-fill="none"] path { stroke: var(--tint); }
 .item-box:has(.item-shape[data-fill="none"]) { filter: none; }
 
 /* A section: a soft coloured field beneath everything, brighter at its top, with its title on a tab of the
    same colour. Only the tab takes the hand; inside it, a press picks what is there or draws a box. */
-.item-section { pointer-events: none; border-radius: 26px; background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 11%, transparent), color-mix(in oklab, var(--tint) 4%, transparent) 70%); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tint) 26%, transparent); }
+.item-section { pointer-events: none; border-radius: 26px; background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 11%, transparent), color-mix(in oklab, var(--tint) 4%, transparent) 70%); box-shadow: inset 0 0 0 var(--line) color-mix(in oklab, var(--tint) 26%, transparent); }
+.item-section[data-fill="solid"] { background: linear-gradient(170deg, color-mix(in oklab, var(--tint) 26%, transparent), color-mix(in oklab, var(--tint) 16%, transparent) 70%); }
+.item-section[data-fill="none"] { background: none; box-shadow: inset 0 0 0 var(--line) color-mix(in oklab, var(--tint) 60%, transparent); }
+/* A broken frame is a border, which a shadow cannot be. */
+.item-section[data-stroke] { box-shadow: none; border: var(--line) dashed color-mix(in oklab, var(--tint) 55%, transparent); }
+.item-section[data-stroke="dotted"] { border-style: dotted; }
 .item-section[data-picked] { outline: none; box-shadow: inset 0 0 0 2px var(--egg-accent), 0 0 0 6px color-mix(in oklab, var(--egg-accent) 12%, transparent); }
 .item-section-tab { pointer-events: auto; position: absolute; left: 16px; bottom: calc(100% + 8px); display: inline-flex; align-items: center; gap: 8px; min-width: 72px; max-width: calc(100% - 32px); padding: 6px 14px 6px 11px; border-radius: 12px; background: color-mix(in oklab, var(--tint) 16%, var(--egg-surface)); box-shadow: 0 6px 16px -8px color-mix(in oklab, var(--tint) 50%, transparent); cursor: grab; }
 .item-section-tab::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 4px color-mix(in oklab, var(--tint) 22%, transparent); }
@@ -42,9 +62,11 @@
 /* A table: white cells under a header row in its colour, with coloured rules and a coloured glow. */
 .item-tablewrap { background: var(--egg-surface); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in oklab, var(--tint) 30%, transparent), 0 14px 30px -18px color-mix(in oklab, var(--tint) 55%, transparent); }
 .item-tablewrap[data-picked] { overflow: visible; }
-.item-table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+.item-table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--font); }
+.item-tablewrap[data-align="center"] td { text-align: center; }
+.item-tablewrap[data-align="right"] td { text-align: right; }
 .item-table td { border: 1px solid color-mix(in oklab, var(--tint) 16%, transparent); padding: 6px 10px; vertical-align: top; overflow: hidden; outline: none; overflow-wrap: anywhere; }
-.item-table tr:first-child td { font-weight: 600; color: color-mix(in oklab, var(--tint) 60%, var(--egg-ink)); background: linear-gradient(180deg, color-mix(in oklab, var(--tint) 16%, var(--egg-surface)), color-mix(in oklab, var(--tint) 10%, var(--egg-surface))); }
+.item-tablewrap:not([data-header="off"]) .item-table tr:first-child td { font-weight: 600; color: color-mix(in oklab, var(--tint) 60%, var(--egg-ink)); background: linear-gradient(180deg, color-mix(in oklab, var(--tint) 16%, var(--egg-surface)), color-mix(in oklab, var(--tint) 10%, var(--egg-surface))); }
 .item-table tr td:first-child { border-left: none; }
 .item-table tr td:last-child { border-right: none; }
 .item-table tr:first-child td { border-top: none; }
@@ -58,9 +80,31 @@
 .table-grow[data-grow="row+"] { bottom: -34px; left: calc(50% - 25px); }
 .table-grow[data-grow="row-"] { bottom: -34px; left: calc(50% + 3px); }
 
-/* A badge: a glossy disc of its colour with the number in white, and a glow of the same colour. */
-.item-badge { display: grid; place-items: center; border-radius: 50%; color: #fff; background: radial-gradient(circle at 32% 28%, color-mix(in oklab, var(--tint) 55%, #fff), var(--tint) 62%); box-shadow: 0 0 0 2.5px var(--egg-surface), 0 4px 12px -3px color-mix(in oklab, var(--tint) 70%, transparent); }
-.item-badge span { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* A sticker: its icon in its colour on a lit disc of the same colour. */
+/* A badge: a glossy disc of its colour with its number, and a glow of the same colour. The number grows with it. */
+.item-badge { display: grid; place-items: center; border-radius: 50%; color: var(--on-tint); background: radial-gradient(circle at 32% 28%, color-mix(in oklab, var(--tint) 55%, #fff), var(--tint) 62%); box-shadow: 0 0 0 max(2px, calc(var(--h) * 0.08)) var(--egg-surface), 0 4px 12px -3px color-mix(in oklab, var(--tint) 70%, transparent); }
+.item-badge-n { font-size: calc(var(--h) * 0.5); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; outline: none; white-space: nowrap; }
+.item-badge[data-long] .item-badge-n { font-size: calc(var(--h) * 0.36); }
+.item-badge-n[contenteditable="plaintext-only"] { cursor: text; min-width: 0.5em; text-align: center; }
+.item-badge[data-fill="tint"] { color: color-mix(in oklab, var(--tint) 70%, var(--egg-ink)); background: radial-gradient(circle at 32% 28%, var(--egg-surface), color-mix(in oklab, var(--tint) 24%, var(--egg-surface)) 72%); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tint) 34%, transparent), 0 4px 12px -3px color-mix(in oklab, var(--tint) 60%, transparent); }
+.item-badge[data-fill="none"] { color: var(--tint); background: var(--egg-surface); box-shadow: inset 0 0 0 max(2px, calc(var(--h) * 0.07)) var(--tint); }
+/* A sticker: its icon in its colour on a lit disc of the same colour; or white on the solid colour; or the icon alone. */
 .item-sticker { display: grid; place-items: center; border-radius: 50%; color: var(--tint); background: radial-gradient(circle at 34% 28%, var(--egg-surface), color-mix(in oklab, var(--tint) 22%, var(--egg-surface)) 72%); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tint) 28%, transparent), 0 10px 22px -10px color-mix(in oklab, var(--tint) 70%, transparent); }
+.item-sticker[data-fill="solid"] { color: var(--on-tint); background: radial-gradient(circle at 32% 28%, color-mix(in oklab, var(--tint) 55%, #fff), var(--tint) 62%); box-shadow: 0 10px 22px -10px color-mix(in oklab, var(--tint) 80%, transparent); }
+.item-sticker[data-fill="none"] { background: none; box-shadow: none; filter: drop-shadow(0 6px 8px color-mix(in oklab, var(--tint) 34%, transparent)); }
 .item[data-picked].item-badge, .item[data-picked].item-sticker { border-radius: 50%; }
+
+/* A sticky note: a square of bright paper in its colour, a shade deeper along the top where the glue is, its
+   lower right corner folded up, lifted off the canvas so its shadow falls below it. Words in the deep of the
+   same colour. */
+.item-note { --paper: oklch(from var(--tint) 0.935 0.115 h); --deep: oklch(from var(--tint) 0.3 0.075 h); filter: drop-shadow(0 1px 1px oklch(from var(--tint) 0.5 0.12 h / 0.3)) drop-shadow(0 16px 14px oklch(from var(--tint) 0.5 0.14 h / 0.2)); }
+.item-note[data-picked] { border-radius: 3px; }
+.note-paper { position: absolute; inset: 0; box-sizing: border-box; display: grid; align-items: center; padding: 10% 9% 9%; border-radius: 2px; color: var(--deep);
+  background: linear-gradient(180deg, oklch(from var(--paper) calc(l - 0.045) calc(c + 0.02) h) 0, var(--paper) 16%, oklch(from var(--paper) calc(l + 0.02) calc(c - 0.01) h) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%); }
+.note-paper .item-words { text-align: center; font-weight: 500; line-height: 1.22; caret-color: var(--deep); }
+.item-note[data-align="left"] .item-words { text-align: left; }
+.item-note[data-align="right"] .item-words { text-align: right; }
+.item-note[data-valign="top"] .note-paper { align-items: start; }
+.item-note[data-valign="bottom"] .note-paper { align-items: end; }
+.note-fold { position: absolute; right: 0; bottom: 0; width: var(--fold); height: var(--fold); border-top-left-radius: 3px; pointer-events: none;
+  background: linear-gradient(135deg, oklch(from var(--paper) calc(l - 0.05) calc(c + 0.01) h) 0, oklch(from var(--paper) calc(l - 0.14) calc(c + 0.03) h) 50%, transparent 50%); }

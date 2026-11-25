@@ -7,6 +7,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | Decision | Choice | Recorded in |
 |---|---|---|
 | Voice engine | OpenAI GPT-Live. The owner named it and wants the latest technology | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) |
+| Voice with nothing hosted | An alternative to GPT-Live, picked in settings: open models on this computer that listen and do not speak | [25-local-ears.md](25-local-ears.md) |
 | Virtual computers | Each helper can keep files, run commands, install software and browse the web | [09-cloud-halves.md](09-cloud-halves.md) |
 | Who hosts the cloud halves | The owner's own Cloudflare account, for now | [09-cloud-halves.md](09-cloud-halves.md) |
 | Git | Automatic and invisible | [11-git-and-history.md](11-git-and-history.md) |
@@ -21,6 +22,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 |---|---|---|---|---|
 | 1 | Language | TypeScript end to end | One schema package shared by the daemon, the app and the cloud half | Phase 0 |
 | 2 | GPT-Live delegation mode | Responses delegation, with Egg's page tools as the drawer's function tools | Least to build. Client delegation gives more control and lets the drawer run on any provider. The engine in `packages/voice` handles both. The voice spike measures both against the latency targets in file 07 | Phase 0 spike |
+| 12 | Local ears speak | No. Kokoro or Pocket TTS could, see file 25 | The owner asked for listening first | When the owner asks |
 | 4 | Where eggs live | `~/Eggs/<name>/` | Separate from Egg's own code | Phase 1 |
 | 5 | One egg or several | The folder layout allows several. The interface shows one | E2 describes a single egg. Nothing in the design prevents more | Phase 1 |
 | 7 | Growth stage names | Egg, Hatched, Fledgling, Flying, Soaring | Fits the vocabulary. Easy to rename | Phase 3 |

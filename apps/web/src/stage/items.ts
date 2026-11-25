@@ -1,4 +1,4 @@
-// Things the owner puts on the canvas by hand, other than lines: words, shapes, sections, tables, numbered badges
+// Things the owner puts on the canvas by hand, other than lines: sticky notes, words, shapes, sections, tables, numbered badges
 // and icon stickers. Each is made where it is pressed, or to the size it is dragged, and saved behind.
 import { type BoardItem, newId } from "@egg/schema";
 import { post } from "../api.ts";
@@ -6,11 +6,11 @@ import { getState, setState, toast } from "../state.ts";
 import type { Box } from "./selection.ts";
 import type { Board, Making } from "./whiteboard.ts";
 
-const TONES = ["blue", "violet", "green", "amber", "red"] as const;
+const TONES = ["blue", "violet", "green", "amber", "pink", "teal", "orange", "red"] as const;
 
 /** The size a thing takes when it is made with a click instead of a drag. */
 const CLICK: Record<Making, { w: number; h: number }> = {
-  text: { w: 260, h: 40 }, shape: { w: 200, h: 120 }, section: { w: 880, h: 560 }, table: { w: 600, h: 132 }, badge: { w: 28, h: 28 }, sticker: { w: 72, h: 72 },
+  note: { w: 200, h: 200 }, text: { w: 260, h: 40 }, shape: { w: 200, h: 120 }, section: { w: 880, h: 560 }, table: { w: 600, h: 132 }, badge: { w: 28, h: 28 }, sticker: { w: 72, h: 72 },
 };
 /** The least a dragged thing can be. Below this a drag was a slip, and it is made at its click size. */
 const LEAST: Partial<Record<Making, { w: number; h: number }>> = { shape: { w: 24, h: 24 }, section: { w: 200, h: 140 }, table: { w: 300, h: 88 } };
@@ -30,8 +30,10 @@ export function make(tool: Making, board: Board, at: { x: number; y: number }, d
   const box = dragged ?? { x: at.x - (tool === "text" ? 0 : size.w / 2), y: at.y - (tool === "text" ? size.h / 2 : size.h / 2), ...size };
   const base = { id: newId("card").replace("card_", "bi_"), x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.w), h: Math.round(box.h), colour: board.colour, z: top(items) + 1 };
   switch (tool) {
+    // A note with no colour chosen is the yellow of a sticky note.
+    case "note": return { ...base, kind: "note", text: "", colour: board.colour === "ink" ? "yellow" : board.colour };
     case "text": return { ...base, kind: "text", text: "", size: board.style.size };
-    case "shape": return { ...base, kind: "shape", shape: board.style.shape, fill: board.style.fill, size: board.style.size, text: "" };
+    case "shape": return { ...base, kind: "shape", shape: board.style.shape, fill: board.style.fill, size: board.style.size, text: "", ...(board.style.stroke !== "solid" ? { stroke: board.style.stroke } : {}) };
     // With no colour chosen, each new section takes the next tone, so two neighbours never look alike.
     case "section": return { ...base, kind: "section", text: "", z: 0, colour: board.colour === "ink" ? TONES[items.filter((i) => i.kind === "section").length % TONES.length]! : board.colour };
     case "table": {
@@ -69,17 +71,18 @@ export function removeItems(ids: string[]): void {
 export function place(tool: Making, board: Board, at: { x: number; y: number }, drag: Box | null): BoardItem {
   const item = make(tool, board, at, drag);
   saveItems([item]);
-  if (item.kind === "text" || item.kind === "shape") edit(item.id);
+  if (item.kind === "note" || item.kind === "text" || item.kind === "shape") edit(item.id);
   if (item.kind === "table") edit(item.id, [0, 0]);
   return item;
 }
 
-/** A text that was left empty goes, as an empty note does. */
-export function leaveText(id: string, text: string): void {
+/** Keeps what was typed. A text or a note left empty goes; a badge left as its number keeps counting. */
+export function leaveText(id: string, typed: string): void {
   const item = getState().items.find((i) => i.id === id);
   if (!item) return;
-  if (item.kind === "text" && !text.trim()) return removeItems([id]);
-  if ((item.text ?? "") !== text) saveItem(id, { text: text.slice(0, 2000) });
+  if ((item.kind === "text" || item.kind === "note") && !typed.trim()) return removeItems([id]);
+  const text = item.kind === "badge" ? (typed.trim() === String(item.n) ? "" : typed.trim().slice(0, 3)) : typed.slice(0, 2000);
+  if ((item.text ?? "") !== text) saveItem(id, { text });
 }
 
 /** A table grows by a row at the bottom or a column at the right, and shrinks by its last. */

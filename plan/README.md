@@ -37,6 +37,9 @@ Do not read every file for every task.
 | [20-whiteboard.md](20-whiteboard.md) | The owner's own hand on the canvas: drawing, notes, text, shapes, sections, tables, badges, stickers, picking, groups and the style bar | E10, E11, E16 |
 | [21-usage.md](21-usage.md) | The ledger of tokens and voice time, what they cost, who pays, and the usage sheet | E1, E16, E18 |
 | [22-room-life.md](22-room-life.md) | What the room shows at home: hatchlings playing in a pen, sleeping in a nest, working at a whiteboard that lists what is ahead, and sitting at a table when they talk | E7, E14, E16 |
+| [23-channels.md](23-channels.md) | Talking to a hatchling from a phone through a chat app, who answers when the Mac is asleep, pairing, approvals in the chat | E8, E16 |
+| [25-local-ears.md](25-local-ears.md) | Voice with nothing hosted: a detector and a transcriber on this computer, the pause that sends a turn, holding a reply you talk over and steering from the mark | E10, E15 |
+| [24-channel-catalogue.md](24-channel-catalogue.md) | Chat channels considered for Opal, how each connects, which fit Egg and in what order | E8, E15 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences

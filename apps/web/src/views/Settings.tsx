@@ -8,6 +8,7 @@ import type { Status } from "../App.tsx";
 import { isClaudeToken, tokenIn } from "../claude-token.ts";
 import { voiceChanged } from "../stage/voice.ts";
 import { go, setState, toast, useStore } from "../state.ts";
+import { Channels } from "./Channels.tsx";
 import { Sheet } from "./overlays.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { TerminalView } from "./TerminalView.tsx";
@@ -23,7 +24,7 @@ export function Seg<T extends string>({ options, value, onPick }: { options: rea
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <div className="field"><span className="field-name">{label}</span>{children}</div>;
 
 /** Something Egg is connected to. Its form opens in place, and only when you ask for it. */
-function Link({ icon, label, state, ok, action, onAction, children }: { icon: string; label: string; state: string; ok: boolean | null; action?: string; onAction?: () => void; children?: ReactNode }) {
+export function Link({ icon, label, state, ok, action, onAction, children }: { icon: string; label: string; state: string; ok: boolean | null; action?: string; onAction?: () => void; children?: ReactNode }) {
   return (
     <div className="link">
       <div className="link-row">
@@ -78,7 +79,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const theme = (patch: Partial<typeof egg.theme>) => void rt.edit([{ path: "egg.json", content: serialise({ ...egg, theme: { ...egg.theme, ...patch } }) }], "Change the theme");
   const shut = () => { setOpen(null); setKey(""); };
   const send = async (body: { keys?: Record<string, string>; settings?: Record<string, unknown> }, said = "Saved") => {
-    try { onStatus(await post<Status>("/api/settings", body)); shut(); toast(said); } catch (e) { toast((e as Error).message); throw e; }
+    try { const st = await post<Status>("/api/settings", body); onStatus(st); shut(); toast(said); return st; } catch (e) { toast((e as Error).message); throw e; }
   };
   // Setting the cloud up runs in the background. While it does, ask how it is going.
   const setup = status.cloudSetup ?? { status: "idle", step: "", detail: "" };
@@ -95,7 +96,8 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     void send({ settings: { cloudAgent: agent } }, "Saved").catch(() => undefined);
   };
   // What hears you: the hosted voice, which also speaks, or ears on this computer, which only listen.
-  const hears = (ears: "live" | "local") => void send({ settings: { ears } }).then(() => { setState({ ears, voice: ears === "local" || !!status.keys.openai }); voiceChanged(); }).catch(() => undefined);
+  const hears = (ears: "live" | "local") => void send({ settings: { ears } }).then((st) => { setState({ ears, voice: ears === "local" || !!status.keys.openai, speaks: st.speaks ?? null }); voiceChanged(); }).catch(() => undefined);
+  const talks = (on: boolean) => void send({ settings: { speaks: on } }).then((st) => { setState({ speaks: on ? st.speaks ?? null : null }); voiceChanged(); }).catch(() => undefined);
   const keyRow = (id: "openai" | "anthropic", label: string) => (
     <Link icon="key-round" label={label} state={status.keys[id] ? "Key saved" : "No key"} ok={status.keys[id] ? true : null} action={open === id ? undefined : status.keys[id] ? "Replace" : "Add key"} onAction={() => { setKey(""); setOpen(id); }}>
       {open === id && (
@@ -129,6 +131,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
       <section className="group">
         <h3 className="group-name">Connected</h3>
         <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={status.ears ?? "live"} onPick={hears} /></Field>
+        {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={status.speaks ? "on" : "off"} onPick={(v) => talks(v === "on")} /></Field>}
         <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? "Connected" : "Not found"} ok={status.agent.ok} />
         <Link icon="cloud" label="Cloud"
           state={cloud ? "Connected" : setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : "Not set up"}
@@ -142,6 +145,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
             </div>
           )}
         </Link>
+        <Channels />
         <Link icon="hand" label="Hands" state={hands ? "On" : "Off"} ok={hands ? true : null} action="Set up" onAction={() => go({ overlay: "hands" })} />
       </section>
     </Sheet>

@@ -9,6 +9,7 @@ import { startTeaching, stopTeaching, taughtSoFar, teaching } from "./machine/te
 import { terminal } from "./machine/terminal.ts";
 import { getMeta, setMeta } from "./store/sql.ts";
 import { safeKey, type Match } from "./routes.ts";
+import { ackSummary } from "./run/chat.ts";
 import type { RunLoop } from "./run/loop.ts";
 import { decide, expireApprovals, listApprovals } from "./store/approvals.ts";
 import { listActivity } from "./store/activity.ts";
@@ -68,7 +69,12 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       return json(pull(sql, core.id, after(url)));
     case "ack": {
       const body = InboxAck.safeParse(await readJson(request));
-      return body.success ? json(ack(sql, body.data, new Date())) : bad(body.error);
+      if (!body.success) return bad(body.error);
+      const recorded = ack(sql, body.data, new Date());
+      // Changes a chat run proposed have now reached the egg, or not. The owner is told where they asked.
+      const said = ackSummary(sql, body.data.results);
+      if (said) core.background(async () => void (await core.say(said)));
+      return json(recorded);
     }
     case "activity":
       return json({ entries: listActivity(sql, after(url)) });

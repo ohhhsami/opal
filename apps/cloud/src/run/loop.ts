@@ -253,5 +253,6 @@ export class RunLoop {
     }
     endRun(sql, id, new Date());
     this.#core.log(outcome.startsWith("done") ? "note" : "error", `Run ended. ${outcome} (${getRun(sql, id)?.tokens ?? 0} tokens)`, id);
+    await this.#core.ended(getRun(sql, id)!).catch((cause) => this.#core.log("error", `After the run: ${errorText(cause)}`, id));
   }
 }

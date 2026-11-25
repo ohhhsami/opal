@@ -1,6 +1,7 @@
 // The canvas surface: cards in sections by topic, panned and zoomed by the camera of the stage. Cards that are
 // still being written hold their place as shimmering placeholders. The owner can draw on it, erase, and put
-// notes down, with the tools at its edge, and pick cards and lines to move, copy, recolour or remove together.
+// things down, with the tools at its edge, and pick cards, lines and things to move, resize, copy, restyle or
+// remove together.
 import type { Arrangement } from "@egg/schema";
 import { resolveTopics } from "@egg/voice";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,10 +12,12 @@ import { CardView, PendingCardView } from "./CardView.tsx";
 import { INK_VAR } from "./ink-colours.ts";
 import { SelectionBar } from "./SelectionBar.tsx";
 import { Toolbar } from "./Toolbar.tsx";
-import { addNote, arrowPath, draws, eraseStrokes, inkBounds, keepStroke, pathOf, strokePath, strokesNear, makes, setBoard, useBoard, WIDTH, widthOf } from "./whiteboard.ts";
+import { arrowPath, dashOf, draws, eraseStrokes, inkBounds, keepStroke, pathOf, strokePath, strokesNear, makes, setBoard, useBoard, WIDTH, widthOf } from "./whiteboard.ts";
+import { Handles } from "./Handles.tsx";
+import { even, type Handle, handlesFor, keeps, type Kind, scaled, scaleFrom } from "./resize.ts";
 import { edit, place, sized } from "./items.ts";
 import { ItemView } from "./ItemView.tsx";
-import { beginMove, type Box, clearSelection, goInside, isInk, isItem, liveBox, nudge, pick, scaleTo, select, selection, selectionBox, settleSelection, transformOf, useSelection, within } from "./selection.ts";
+import { beginMove, type Box, clearSelection, goInside, isInk, isItem, liveBox, nudge, pick, resizeTo, select, selection, selectionBox, settleSelection, transformOf, useSelection, within } from "./selection.ts";
 import "./canvas.css";
 import "./items.css";
 
@@ -41,16 +44,21 @@ export function Canvas() {
     addEventListener("keyup", up);
     return () => { removeEventListener("keydown", down); removeEventListener("keyup", up); };
   }, []);
-  const liveD = (p: number[]) => (board.tool === "arrow" ? arrowPath(p, widthOf("arrow")) : pathOf(p));
+  const liveD = (p: number[]) => (board.tool === "arrow" ? arrowPath(p, widthOf("arrow"), board.style.heads) : pathOf(p));
   const ref = useRef<HTMLDivElement>(null);
-  /** What a press on the canvas is doing: panning it, moving the picked set, drawing a box to pick with, or scaling. */
-  const drag = useRef<{ kind: "pan" | "move" | "pick" | "scale" | "make"; x: number; y: number; moved?: boolean; from?: { x: number; y: number }; add?: boolean; box?: Box } | null>(null);
+  /** What a press on the canvas is doing: panning it, moving the picked set, drawing a box to pick with, or resizing by a handle. */
+  const drag = useRef<{ kind: "pan" | "move" | "pick" | "scale" | "make"; x: number; y: number; moved?: boolean; from?: { x: number; y: number }; add?: boolean; box?: Box; handle?: Handle } | null>(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
   const picked = useSelection();
   // Something that left the canvas is no longer picked.
   useEffect(() => { const there = new Set([...cards.map((x) => x.id), ...ink.map((k) => k.id), ...things.map((i) => i.id)]); if (picked.ids.some((id) => !there.has(id))) select(picked.ids.filter((id) => there.has(id))); }, [cards, ink, things]);
   useEffect(() => () => clearSelection(), []);
   const box = picked.ids.length ? selectionBox(picked.ids, ink, picked.live, things) : null;
+  /** What kinds of thing are picked: it decides which handles the box has, and which keep proportions. */
+  const kinds: Kind[] = picked.ids.map((id) => (isInk(id) ? "ink" : things.find((i) => i.id === id)?.kind ?? "card"));
+  const handles = board.tool === "move" || makes(board.tool) ? handlesFor(kinds) : [];
+  /** Words alone grow with a corner: shown at their new size while it is dragged. */
+  const growing = !!picked.live && scaled(picked.live) && even(picked.live);
   const known = useRef(new Set<string>());
   /** How big the canvas is on screen, for the small map. */
   const [size, setSize] = useState({ w: 800, h: 600 });
@@ -110,7 +118,7 @@ export function Canvas() {
         if (d.kind === "pan") panBy(e.clientX - d.x, e.clientY - d.y);
         else if (d.kind === "move") nudge(e.clientX - d.x, e.clientY - d.y, c.zoom);
         else if (d.kind === "pick" || d.kind === "make") { const a = d.from!, b = toCanvas(e.clientX, e.clientY); setMarquee({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); }
-        else if (d.kind === "scale" && d.box) { const at = toCanvas(e.clientX, e.clientY), b = d.box; scaleTo(Math.max((at.x - b.x) / b.w, (at.y - b.y) / b.h), b.x, b.y); }
+        else if (d.kind === "scale" && d.box && d.handle) resizeTo(scaleFrom(d.handle, d.box, toCanvas(e.clientX, e.clientY), e.shiftKey || keeps(kinds, d.handle)));
         drag.current = { ...d, x: e.clientX, y: e.clientY, moved: true };
       }}
       onPointerDown={(e) => {
@@ -132,8 +140,11 @@ export function Canvas() {
           return;
         }
         if (board.tool === "erase") { erasing.current = true; eraseAt(e.clientX, e.clientY); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); return; }
-        if (board.tool === "note" && !t.closest(".card")) { addNote(toCanvas(e.clientX, e.clientY), board.colour); return; }
         const capture = () => (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        // A handle on the box around the picked set resizes it. It comes before making, so a badge or a sticker
+        // just put down can be resized while its tool is still in hand.
+        const handle = t.closest<HTMLElement>("[data-handle]")?.dataset.handle as Handle | undefined;
+        if (handle && box) { drag.current = { kind: "scale", x: e.clientX, y: e.clientY, box, handle }; capture(); e.preventDefault(); return; }
         // A thing is made where it is pressed; a shape, section or table can be dragged out to its size.
         if (makes(board.tool) && !t.closest(".card, .table-grow")) {
           const at = toCanvas(e.clientX, e.clientY);
@@ -142,8 +153,6 @@ export function Canvas() {
           e.preventDefault();
           return;
         }
-        // The corner of the box around the picked set scales the lines in it.
-        if (t.closest("[data-handle]") && box) { drag.current = { kind: "scale", x: e.clientX, y: e.clientY, box }; capture(); return; }
         if (t.closest('button, input, select, textarea, a, [contenteditable]:not([contenteditable="false"])') || (!head && t.closest(".card"))) return;
         // A section's heading takes the whole section: every card in it moves together.
         const heading = t.closest<HTMLElement>("[data-section]")?.dataset.section;
@@ -182,7 +191,7 @@ export function Canvas() {
         const item = things.find((i) => i.id === id);
         if (!item) return;
         const cell = t.closest<HTMLElement>("[data-cell]")?.dataset.cell?.split("-").map(Number) as [number, number] | undefined;
-        if (item.kind === "table") edit(id, cell ?? [0, 0]); else if (item.kind === "text" || item.kind === "shape" || item.kind === "section") edit(id);
+        if (item.kind === "table") edit(id, cell ?? [0, 0]); else if (item.kind !== "sticker") edit(id);
       }}
       onPointerCancel={() => { line.current = null; live.current?.setAttribute("d", ""); erasing.current = false; if (drag.current?.kind === "move") for (const id of selection().ids) if (!isInk(id) && !isItem(id)) dropCard(id); setMarquee(null); drag.current = null; hold(false); }}>
       <div className="canvas-plane" data-glide={c.glide || undefined} style={{ transform: `translate(${c.pan.x}px, ${c.pan.y}px) scale(${c.zoom})` }}>
@@ -209,18 +218,18 @@ export function Canvas() {
             </div>
           );
         })}
-        {things.filter((i) => i.kind !== "section").sort((a, b) => (a.z ?? 0) - (b.z ?? 0)).map((i) => { const on = picked.ids.includes(i.id); return <ItemView key={i.id} item={i} box={on ? liveBox(i, picked.live) : i} picked={on} />; })}
+        {things.filter((i) => i.kind !== "section").sort((a, b) => (a.z ?? 0) - (b.z ?? 0)).map((i) => { const on = picked.ids.includes(i.id); return <ItemView key={i.id} item={i} box={on ? liveBox(i, picked.live) : i} picked={on} resizing={on && growing} />; })}
         <svg className="canvas-ink" aria-hidden>
-          {ink.filter((k) => !picked.ids.includes(k.id)).map((k) => <path key={k.id} d={strokePath(k)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} data-marker={k.width >= WIDTH.marker || undefined} />)}
+          {ink.filter((k) => !picked.ids.includes(k.id)).map((k) => <path key={k.id} d={strokePath(k)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} strokeDasharray={dashOf(k)} data-marker={k.width >= WIDTH.marker || undefined} />)}
           {/* Picked lines carry a soft halo, and move and scale together while your hand is on them. */}
           <g transform={transformOf(picked.live)}>
             {ink.filter((k) => picked.ids.includes(k.id)).map((k) => <path key={`halo-${k.id}`} className="ink-halo" d={strokePath(k)} strokeWidth={k.width + 10 / c.zoom} />)}
-            {ink.filter((k) => picked.ids.includes(k.id)).map((k) => <path key={k.id} d={strokePath(k)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} data-marker={k.width >= WIDTH.marker || undefined} />)}
+            {ink.filter((k) => picked.ids.includes(k.id)).map((k) => <path key={k.id} d={strokePath(k)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} strokeDasharray={dashOf(k)} data-marker={k.width >= WIDTH.marker || undefined} />)}
           </g>
-          <path ref={live} stroke={INK_VAR[board.colour]} strokeWidth={draws(board.tool) ? widthOf(board.tool) : WIDTH.pen} data-marker={board.tool === "marker" || undefined} />
+          <path ref={live} stroke={INK_VAR[board.colour]} strokeWidth={draws(board.tool) ? widthOf(board.tool) : WIDTH.pen} strokeDasharray={draws(board.tool) && board.tool !== "marker" ? dashOf({ width: widthOf(board.tool), dash: board.style.dash }) : undefined} data-marker={board.tool === "marker" || undefined} />
         </svg>
         {box && <div className="board-box" style={{ transform: `translate(${box.x - 8 / c.zoom}px, ${box.y - 8 / c.zoom}px)`, width: box.w + 16 / c.zoom, height: box.h + 16 / c.zoom, borderWidth: 1.5 / c.zoom, borderRadius: 12 / c.zoom }} />}
-        {box && picked.ids.some((id) => isInk(id) || isItem(id)) && <div className="board-handle" data-handle aria-label="Scale" style={{ transform: `translate(${box.x + box.w + 8 / c.zoom}px, ${box.y + box.h + 8 / c.zoom}px) scale(${1 / c.zoom})` }} />}
+        {box && handles.length > 0 && <Handles box={box} zoom={c.zoom} handles={handles} />}
         {marquee && <div className="board-marquee" style={{ transform: `translate(${marquee.x}px, ${marquee.y}px)`, width: marquee.w, height: marquee.h, borderWidth: 1 / c.zoom }} />}
         {pending.map((one) => {
           const p = c.pos[one.id];

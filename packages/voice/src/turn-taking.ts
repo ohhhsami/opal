@@ -32,7 +32,8 @@ export type TurnTaker = {
   reset(): TurnOut[];
 };
 
-const count = (text: string) => text.split(/\s+/).filter(Boolean).length;
+/** Different words, so a transcriber stuck on one word ("make make make") does not count as several. */
+const count = (text: string) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean)).size;
 
 export function turnTaker(options: {
   /** Is a hatchling's reply in flight. */

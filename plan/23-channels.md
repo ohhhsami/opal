@@ -79,7 +79,7 @@ No command line (the rule in [09-cloud-halves.md](09-cloud-halves.md)).
 | WhatsApp | Second, only if the owner asks | Official Cloud API, webhook | Meta bars general-purpose assistants on it outside a contested exception. Ask the owner first: [13-open-decisions.md](13-open-decisions.md) |
 | WhatsApp by an unofficial client | Never | | Against WhatsApp's terms, the number can be banned, and it needs a socket held open, which keeps a machine awake and billed |
 
-Adapters are the same shape, so a later channel is a new adapter and a Settings row. Technology is in [16-technology-choices.md](16-technology-choices.md).
+Adapters are the same shape, so a later channel is a new adapter and a Settings row. The order for adding channels is in [24-channel-catalogue.md](24-channel-catalogue.md). Technology is in [16-technology-choices.md](16-technology-choices.md).
 
 ## Writing in a chat
 

@@ -102,7 +102,7 @@ export const Card = z.strictObject({
 export type Card = z.infer<typeof Card>;
 
 /** The colours the owner draws in on the canvas: the ink of the page, or one of the tones. */
-export const INK_COLOURS = ["ink", "blue", "red", "green", "amber", "violet"] as const;
+export const INK_COLOURS = ["ink", "red", "orange", "amber", "yellow", "green", "teal", "blue", "violet", "pink"] as const;
 export type InkColour = (typeof INK_COLOURS)[number];
 
 /** One line drawn by hand on the canvas, in the canvas's own coordinates: x, y, x, y and so on. */
@@ -113,16 +113,22 @@ export const InkStroke = z.strictObject({
   points: z.array(z.number()).min(2).max(8000),
   /** A straight line with a head at its end, from the first point to the last. */
   arrow: z.boolean().optional(),
+  /** arrow: a head at both ends, or at neither. Left out, one head at the end. */
+  heads: z.enum(["none", "both"]).optional(),
+  /** Left out, the line is unbroken. */
+  dash: z.enum(["dashed", "dotted"]).optional(),
   group: z.string().max(40).optional(),
 });
 export type InkStroke = z.infer<typeof InkStroke>;
 
-export const BOARD_ITEM_KINDS = ["text", "shape", "section", "table", "badge", "sticker"] as const;
+export const BOARD_ITEM_KINDS = ["note", "text", "shape", "section", "table", "badge", "sticker"] as const;
+export const BOARD_SHAPES = ["rect", "pill", "ellipse", "diamond", "triangle", "hexagon", "star", "bubble"] as const;
+export type BoardShape = (typeof BOARD_SHAPES)[number];
 export type BoardItemKind = (typeof BOARD_ITEM_KINDS)[number];
 
 /**
- * Something the owner put on the canvas by hand, other than a line: words, a shape, a section that holds what
- * is inside it, a table, a numbered badge, or an icon sticker. In the canvas's own coordinates.
+ * Something the owner put on the canvas by hand, other than a line: a sticky note, words, a shape, a section
+ * that holds what is inside it, a table, a numbered badge, or an icon sticker. In the canvas's own coordinates.
  */
 export const BoardItem = z.strictObject({
   id: z.string().regex(/^bi_/),
@@ -132,16 +138,29 @@ export const BoardItem = z.strictObject({
   w: z.number().min(8).max(8000),
   h: z.number().min(8).max(8000),
   colour: z.enum(INK_COLOURS).default("ink"),
-  /** text, shape, section: the words on it, the section's title. */
+  /** note, text, shape, section: the words on it, the section's title. badge: what it shows instead of its number. */
   text: z.string().max(2000).optional(),
-  /** text and shape: how large the words are. */
+  /** How large the words are. A note with neither this nor `font` fits its words to its paper. */
   size: z.enum(["s", "m", "l", "xl"]).optional(),
+  /** The words' size in pixels, when a corner was dragged: it wins over `size`. */
+  font: z.number().min(6).max(400).optional(),
+  face: z.enum(["sans", "serif", "mono"]).optional(),
   bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
+  strike: z.boolean().optional(),
   align: z.enum(["left", "center", "right"]).optional(),
+  /** note and shape: where the words sit from top to bottom. */
+  valign: z.enum(["top", "middle", "bottom"]).optional(),
   /** shape */
-  shape: z.enum(["rect", "ellipse", "diamond"]).optional(),
-  /** shape: filled with a tint of its colour, or only outlined. */
+  shape: z.enum(BOARD_SHAPES).optional(),
+  /** shape, section, badge, sticker: filled with a tint of its colour, solid, or only outlined. */
   fill: z.enum(["tint", "solid", "none"]).optional(),
+  /** shape and section: the outline, unbroken when left out, and how wide it is. */
+  stroke: z.enum(["dashed", "dotted"]).optional(),
+  line: z.number().min(0).max(12).optional(),
+  /** table: false when its first row is not a header. */
+  header: z.boolean().optional(),
   /** table: the cells, row by row. */
   cells: z.array(z.array(z.string().max(200)).max(12)).max(40).optional(),
   /** badge: its number. */

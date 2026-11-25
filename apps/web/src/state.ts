@@ -65,6 +65,8 @@ export type State = {
   /** What hears the user: the hosted voice, or the ears on this computer. `hear` is the local words model. */
   ears: "live" | "local";
   hear: string;
+  /** The model and voice the local ears answer aloud with. Null when they answer in text only. */
+  speaks: { model: string; voice: string } | null;
   cloud: boolean;
   hands: boolean;
   /** What the camera is doing, for the hands sheet. */
@@ -73,7 +75,7 @@ export type State = {
 
 let state: State = {
   ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
-  moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", cloud: false, hands: false, handsLive: HANDS_OFF,
+  moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
 
@@ -82,6 +84,8 @@ export function setState(patch: Partial<State> | ((s: State) => Partial<State>))
   state = { ...state, ...(typeof patch === "function" ? patch(state) : patch) };
   for (const l of listeners) l();
 }
+/** Calls back after every change, for code outside the views. Returns how to stop. */
+export const watchState = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
 export function useStore<T>(select: (s: State) => T): T {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => select(state));
 }

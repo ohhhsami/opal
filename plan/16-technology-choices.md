@@ -14,6 +14,8 @@ Status words:
 | Job | Choice | Status | Fallback |
 |---|---|---|---|
 | Voice | OpenAI GPT-Live, `gpt-live-1.1` | New | None planned. The engine contract in file 07 allows another |
+| Hearing speech start and stop, locally | Silero VAD v6 through `@ricky0123/vad-web` 0.0.31, on `onnxruntime-web` 1.31.1 | Stable | Silero v5, in the same package. TEN VAD is newer but its licence has a non-compete clause |
+| Speech to words, locally | Moonshine base (`onnx-community/moonshine-base-ONNX`, MIT, English) through Transformers.js 4.3.2 on WebGPU | Stable | `onnx-community/whisper-large-v3-turbo` for other languages. Moonshine v2 streaming has no Transformers.js build yet: revisit when it does |
 | Drawer (fast tool calls behind the voice) | `gpt-6-luna` through GPT-Live's Responses delegation | Stable | `gpt-6.1-terra` if luna is not capable enough. Measure in the spike |
 | Thinker (the hatchling's agent) | Claude, at the newest model the user's Claude Code offers. `claude-fable-5-2` is the most capable today, `claude-opus-5-5` the default | Stable | Any agent reachable over ACP |
 | Judges | OpenAI Decisions API (`POST /v1/decisions`). Yes or no, choice and score answers with probabilities, about $0.10 per million input tokens | Stable | The owner's other judge providers. A local classifier for offline use |
@@ -110,6 +112,7 @@ Running Claude on the owner's own subscription login works through the Agent SDK
 ## Sources
 
 - GPT-Live, Decisions API, model prices: https://developers.openai.com/api/docs/guides/live , https://developers.openai.com/api/docs/guides/decisions.md , https://developers.openai.com/api/docs/pricing
+- Local ears, checked 2026-11-26: https://docs.vad.ricky0123.com/user-guide/api/ , https://github.com/moonshine-ai/moonshine , https://huggingface.co/onnx-community/moonshine-base-ONNX , https://huggingface.co/docs/transformers.js/index
 - Claude Agent SDK and sign-in terms: https://code.claude.com/docs/en/agent-sdk/overview.md , https://code.claude.com/docs/en/agent-sdk/typescript.md
 - ACP: https://agentclientprotocol.com/updates.md
 - MCP revision: https://modelcontextprotocol.io/specification/2026-07-28/changelog.md

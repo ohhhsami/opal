@@ -1,0 +1,178 @@
+// The owner talking to the first hatchling from a chat app. The channel lives in the cloud worker. This side keeps
+// the nudge socket open, takes a message while Egg is running so the first hatchling itself answers, and looks
+// after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
+import { type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, PHONE_HATCHLING } from "@egg/schema";
+import { saveSettings } from "../config.ts";
+import { HttpError, type Router } from "../http/router.ts";
+import type { Services } from "../services.ts";
+
+// Node's own WebSocket takes request headers. The browser typing that is in scope does not know that.
+const Socket = WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket;
+const PING_MS = 30_000;
+const FROM_PHONE = "The user sent this from their phone, through a chat app. They cannot see the app or the canvas now. Answer in short plain sentences that hold what they need to read. No emoji, no markdown. Make no canvas card unless they ask for something to find later.";
+
+export type PhoneStatus = { cloud: boolean; channels: ChannelState[]; reads: string[]; collections: { id: string; name: string }[] };
+
+/** What a typed reply reads as in a chat: no canvas blocks, no code fences. */
+export function plain(text: string): string {
+  return text.replace(/<canvas[\s\S]*?(<\/canvas>|$)/gi, " ").replace(/```[\s\S]*?(```|$)/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export class Phone {
+  private s: Services;
+  private socket: WebSocket | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private ping: ReturnType<typeof setInterval> | null = null;
+  private heard = 0;
+  private wait = 2000;
+  private closed = true;
+  constructor(services: Services) { this.s = services; }
+
+  get on(): boolean { return !!this.s.settings.phone?.on; }
+  get reads(): string[] { return (this.s.settings.phone?.reads ?? []).filter((c) => !!this.s.egg.definition.collections[c]); }
+
+  /**
+   * The first hatchling as its cloud half knows it: the same hatchling, able to browse, and able to see only the
+   * collections the owner ticked. null until a channel is connected. It only ever proposes, like any cloud half.
+   */
+  half(): Hatchling | null {
+    const first = this.s.egg.definition.hatchlings[PHONE_HATCHLING];
+    if (!first || !this.on) return null;
+    if (first.runs === "cloud+local") return first;
+    return { ...first, runs: "cloud+local", scope: { ...first.scope, read: this.reads, write: this.reads, internet: true } };
+  }
+
+  async status(): Promise<PhoneStatus> {
+    const collections = Object.values(this.s.egg.definition.collections).map((c) => ({ id: c.id, name: c.name }));
+    if (!this.s.cloud.connected) return { cloud: false, channels: [], reads: this.reads, collections };
+    const { channels } = await this.s.cloud.call<{ channels: ChannelState[] }>("GET", "/channels");
+    return { cloud: true, channels, reads: this.reads, collections };
+  }
+
+  /** Hands the bot's token to the worker, which keeps it, and gives the first hatchling its cloud half. */
+  async connect(channel: ChannelName, token: string): Promise<PhoneStatus> {
+    await this.s.cloud.call("PUT", `/channels/${channel}`, { token: token.trim() });
+    this.save({ on: true, reads: this.reads });
+    await this.provision();
+    await this.s.cloud.call("POST", `/channels/${channel}/pair`);
+    this.listen();
+    return this.status();
+  }
+
+  async pair(channel: ChannelName): Promise<PhoneStatus> {
+    await this.s.cloud.call("POST", `/channels/${channel}/pair`);
+    return this.status();
+  }
+
+  async remove(channel: ChannelName): Promise<PhoneStatus> {
+    await this.s.cloud.call("DELETE", `/channels/${channel}`);
+    this.save({ on: false, reads: this.reads });
+    return this.status();
+  }
+
+  /** Which collections the cloud half may see. The digest goes up again at once. */
+  async allow(collections: string[]): Promise<PhoneStatus> {
+    this.save({ on: this.on, reads: collections.filter((c) => !!this.s.egg.definition.collections[c]) });
+    await this.provision().catch(() => undefined);
+    return this.status();
+  }
+
+  private save(phone: { on: boolean; reads: string[] }): void {
+    this.s.settings = { ...this.s.settings, phone };
+    saveSettings({ phone });
+  }
+
+  private async provision(): Promise<void> {
+    const half = this.half();
+    if (half) await this.s.cloud.provision(half);
+  }
+
+  /** Keeps one socket to the worker open while Egg runs. It carries nudges only: each is followed by a pull or a take. */
+  listen(): void {
+    this.closed = false;
+    if (this.socket || !this.s.cloud.connected) return;
+    const url = `${this.s.keys.cloudUrl!.replace(/\/$/, "").replace(/^http/, "ws")}/nudge`;
+    let socket: WebSocket;
+    try { socket = new Socket(url, { headers: { authorization: `Bearer ${this.s.keys.cloudToken}` } }); } catch { return this.retry(); }
+    this.socket = socket;
+    socket.addEventListener("open", () => {
+      this.wait = 2000;
+      this.heard = Date.now();
+      // Whatever was proposed while this Mac slept is waiting. This is the wake.
+      void this.s.cloud.pullAll().catch(() => undefined);
+      this.ping = setInterval(() => {
+        // A Mac that slept comes back to a socket that is gone without a word. Silence for two pings means that.
+        if (Date.now() - this.heard > PING_MS * 2.5) return socket.close();
+        try { socket.send("ping"); } catch { socket.close(); }
+      }, PING_MS);
+    });
+    socket.addEventListener("message", (e) => {
+      this.heard = Date.now();
+      if (typeof e.data !== "string" || e.data === "pong") return;
+      try { void this.nudged(JSON.parse(e.data) as Nudge).catch(() => undefined); } catch { /* not a nudge */ }
+    });
+    const gone = () => { if (this.socket !== socket) return; this.socket = null; if (this.ping) clearInterval(this.ping); this.ping = null; this.retry(); };
+    socket.addEventListener("close", gone);
+    socket.addEventListener("error", () => { try { socket.close(); } catch { /* already closed */ } gone(); });
+  }
+
+  private retry(): void {
+    if (this.closed || this.timer) return;
+    this.timer = setTimeout(() => { this.timer = null; this.listen(); }, this.wait);
+    this.wait = Math.min(this.wait * 2, 60_000);
+  }
+
+  close(): void {
+    this.closed = true;
+    if (this.timer) clearTimeout(this.timer);
+    if (this.ping) clearInterval(this.ping);
+    this.timer = this.ping = null;
+    const socket = this.socket;
+    this.socket = null;
+    try { socket?.close(1000); } catch { /* already closed */ }
+  }
+
+  /** A nudge says something is new. What is new is always fetched, never trusted from the nudge. */
+  async nudged(n: Nudge): Promise<void> {
+    if (n.type === "chat") return this.take(n.channel, n.id);
+    const h = n.hatchling === PHONE_HATCHLING ? this.half() : this.s.egg.definition.hatchlings[n.hatchling];
+    if (!h || h.runs !== "cloud+local") return;
+    if (n.type === "inbox") await this.s.cloud.pull(h);
+    else await this.s.cloud.seeApprovals(h.id);
+  }
+
+  /** Egg is running, so the first hatchling answers itself. The worker gives the message to one side only. */
+  async take(channel: ChannelName, id: string): Promise<void> {
+    const taken = await this.s.cloud.call<ChannelTaken>("POST", `/channels/${channel}/take/${id}`);
+    if (!taken.ok) return;
+    const say = (text: string) => this.s.cloud.call("POST", `/channels/${channel}/say`, { text: text.slice(0, 12_000) }).catch(() => undefined);
+    this.s.stage.bubble("user", taken.text);
+    try {
+      const extra = [FROM_PHONE, this.s.growth.commentsFor()].filter(Boolean).join("\n\n");
+      const out = await this.s.runs.start({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", extra });
+      // A newer turn replaced this one: its own reply is the answer.
+      if (!out) return;
+      await say(plain(out.text) || (out.run.status === "done" ? "Done." : "That did not work."));
+    } catch (e) {
+      await say(`That did not work. ${(e as Error).message.slice(0, 160)}`);
+    }
+  }
+}
+
+const CHANNEL: ChannelName = "telegram";
+
+export function phoneRoutes(r: Router, services: () => Services): void {
+  const phone = () => services().phone;
+  /** What the cloud says, in the owner's words. */
+  const said = (e: Error): HttpError => {
+    let text = e.message;
+    try { text = (JSON.parse(/\{.*\}/s.exec(e.message)?.[0] ?? "") as { error?: string }).error ?? text; } catch { /* Not the worker's own answer. */ }
+    return new HttpError(409, text.slice(0, 160) || "The cloud did not answer");
+  };
+  const connected = () => { if (!services().cloud.connected) throw new HttpError(400, "Set up the cloud first"); };
+  r.get("/api/channels", () => phone().status().catch((e: Error) => { throw said(e); }));
+  r.post("/api/channels/telegram", async (c) => { connected(); const { token } = await c.body<{ token?: string }>(); return phone().connect(CHANNEL, String(token ?? "")).catch((e: Error) => { throw said(e); }); });
+  r.post("/api/channels/telegram/pair", () => { connected(); return phone().pair(CHANNEL).catch((e: Error) => { throw said(e); }); });
+  r.delete("/api/channels/telegram", () => { connected(); return phone().remove(CHANNEL).catch((e: Error) => { throw said(e); }); });
+  r.post("/api/channels/reads", async (c) => { const { collections } = await c.body<{ collections?: unknown }>(); return phone().allow(Array.isArray(collections) ? collections.map(String) : []).catch((e: Error) => { throw said(e); }); });
+}

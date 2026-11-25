@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../src/api.ts", () => ({ post: vi.fn(async () => ({})), del: vi.fn(async () => ({})), get: vi.fn(async () => ({})) }));
 
 const { setState } = await import("../src/state.ts");
-const { carried, make, nextBadge, reshape } = await import("../src/stage/items.ts");
-const { clearSelection, goInside, pick, selection, stepOut, within } = await import("../src/stage/selection.ts");
+const { carried, leaveText, make, nextBadge, reshape } = await import("../src/stage/items.ts");
+const { clearSelection, goInside, pick, restyle, select, selection, stepOut, within } = await import("../src/stage/selection.ts");
 const { getState } = await import("../src/state.ts");
 
-const board = { tool: "move" as const, colour: "blue" as const, style: { size: "l" as const, shape: "diamond" as const, fill: "solid" as const, width: 3, icon: "star" } };
+const board = { tool: "move" as const, colour: "blue" as const, style: { size: "l" as const, shape: "diamond" as const, fill: "solid" as const, stroke: "solid" as const, width: 3, dash: "solid" as const, heads: "end" as const, icon: "star" } };
 const item = (id: string, kind: BoardItem["kind"], x: number, y: number, w: number, h: number, more: Partial<BoardItem> = {}): BoardItem => ({ id, kind, x, y, w, h, colour: "ink", ...more });
 const line = (id: string, points: number[], group?: string): InkStroke => ({ id, colour: "ink", width: 2, points, ...(group ? { group } : {}) });
 
@@ -26,6 +26,37 @@ describe("things put on the canvas by hand", () => {
     expect(make("table", board, { x: 0, y: 0 }, null).cells).toEqual([["", "", "", ""], ["", "", "", ""], ["", "", "", ""]]);
     expect(make("badge", board, { x: 0, y: 0 }, null).n).toBe(5);
     expect(nextBadge([])).toBe(1);
+    // A sticky note is a square, yellow unless a colour is chosen.
+    expect(make("note", { ...board, colour: "ink" }, { x: 100, y: 100 }, null)).toMatchObject({ kind: "note", x: 0, y: 0, w: 200, h: 200, colour: "yellow" });
+    expect(make("note", board, { x: 100, y: 100 }, null).colour).toBe("blue");
+  });
+
+  it("keeps what was typed: an empty note goes, a badge left as its number keeps counting", () => {
+    setState({ items: [item("bi_n", "note", 0, 0, 200, 200, { text: "" }), item("bi_b", "badge", 0, 0, 28, 28, { n: 4 })] });
+    leaveText("bi_n", "  ");
+    expect(getState().items.map((i) => i.id)).toEqual(["bi_b"]);
+    leaveText("bi_b", "4");
+    expect(getState().items[0]!.text ?? "").toBe("");
+    leaveText("bi_b", "A12345");
+    expect(getState().items[0]!.text).toBe("A12");
+  });
+
+  it("restyles only what each part of a look belongs to, and puts a part back when it is given as undefined", () => {
+    setState({ items: [item("bi_s", "shape", 0, 0, 100, 100, { stroke: "dashed" }), item("bi_k", "sticker", 0, 0, 72, 72)], ink: [{ id: "ink_a", colour: "ink", width: 3, points: [0, 0, 9, 9], arrow: true }, { id: "ink_m", colour: "ink", width: 18, points: [0, 0, 9, 9] }] });
+    select(["bi_s", "bi_k", "ink_a", "ink_m"]);
+    restyle({ shape: "star", italic: true, fill: "solid", stroke: undefined }, { width: 8, dash: "dotted", heads: "both" });
+    const by = (id: string) => getState().items.find((i) => i.id === id)!;
+    expect(by("bi_s")).toMatchObject({ shape: "star", italic: true, fill: "solid" });
+    expect(by("bi_s").stroke).toBeUndefined();
+    expect(by("bi_k")).toMatchObject({ fill: "solid" });
+    expect(by("bi_k").shape).toBeUndefined();
+    const ink = getState().ink;
+    expect(ink.find((k) => k.id === "ink_a")).toMatchObject({ width: 8, dash: "dotted", heads: "both" });
+    // The highlighter keeps its width and has no heads.
+    expect(ink.find((k) => k.id === "ink_m")).toMatchObject({ width: 18, dash: "dotted" });
+    expect(ink.find((k) => k.id === "ink_m")!.heads).toBeUndefined();
+    restyle({}, { dash: "solid", heads: "end" });
+    expect(getState().ink.find((k) => k.id === "ink_a")).toEqual({ id: "ink_a", colour: "ink", width: 8, points: [0, 0, 9, 9], arrow: true });
   });
 
   it("grows and shrinks a table by its last row or column", () => {

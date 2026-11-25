@@ -74,6 +74,12 @@ describe("turn-taking", () => {
     expect(out).toEqual([{ type: "draft", text: "" }]);
   });
 
+  it("does not hold for one word heard several times", () => {
+    const { t } = setup(true, "A reply");
+    t.speechStart(0);
+    expect(kinds(t.interim("make make make make", 600))).toEqual(["draft"]);
+  });
+
   it("takes a short answer when no reply is in flight", () => {
     const { t } = setup(false);
     t.speechStart(0);

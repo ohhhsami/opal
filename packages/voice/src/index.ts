@@ -6,6 +6,7 @@ export * from "./gpt-live-drawer.ts";
 export * from "./levels.ts";
 export * from "./turn-taking.ts";
 export * from "./ears.ts";
+export * from "./speaking.ts";
 export * from "./turns.ts";
 export * from "./tools.ts";
 export * from "./session.ts";

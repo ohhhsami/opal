@@ -40,7 +40,7 @@ export type EarsSession = { setMuted(muted: boolean): void; close(): Promise<voi
 
 const RATE = 16_000;
 /** How often the stretch being spoken is transcribed so far. */
-const INTERIM_MS = 900;
+const INTERIM_MS = 600;
 /** Sound kept from before speech was noticed, so the first word is whole. */
 const LEAD_FRAMES = 12;
 /** A stretch is cut here, so one long monologue cannot grow without end. */

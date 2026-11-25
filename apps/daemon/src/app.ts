@@ -2,7 +2,7 @@
 import { CloudSetup } from "./cloud/setup.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings } from "./config.ts";
+import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings, speaksOf } from "./config.ts";
 import { Egg } from "./egg.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { Services } from "./services.ts";
@@ -49,6 +49,7 @@ export class App {
       cloudSetup: this.cloudSetup.state,
       models: settings.models,
       ears: settings.ears ?? "live",
+      speaks: speaksOf(settings),
     };
   }
 

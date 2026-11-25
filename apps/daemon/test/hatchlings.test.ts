@@ -195,7 +195,7 @@ describe("threads", () => {
     s.stage.card({ id: "card_later", kind: "note", content: { text: "Later" } });
     s.stage.card({ id: "card_mine", kind: "note", content: { text: "Edited" }, at: { x: 120, y: -40 } });
     expect(s.stage.snapshot().cards.map((c) => c.id)).toEqual(["card_mine", "card_later"]);
-    expect(() => s.stage.ink({ colour: "pink", width: 3, points: [0, 0] })).toThrow();
+    expect(() => s.stage.ink({ colour: "grey", width: 3, points: [0, 0] })).toThrow();
     s.stage.newThread();
     expect(s.stage.snapshot().ink).toEqual([]);
     s.stage.ink({ colour: "ink", width: 18, points: [5, 5] });

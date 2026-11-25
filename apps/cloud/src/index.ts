@@ -3,7 +3,8 @@ import { getAgentByName } from "agents";
 import { checkBearer, sameSecret } from "./auth.ts";
 import { fail, json, readJson } from "./http.ts";
 import { matchRoute } from "./routes.ts";
-import { hookSig, ModelKeys } from "@egg/schema";
+import { CHANNELS, ChannelPut, ChannelSay, hookSig, ModelKeys, type ChannelName } from "@egg/schema";
+import { errorText } from "./http.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
 export { HatchlingAgent } from "./agent.ts";
@@ -23,6 +24,13 @@ export default {
       if (!(await sameSecret(route.params.sig ?? "", expected))) return fail(404, "unknown route");
       return (await getAgentByName(env.HATCHLING, route.id!)).fetch(request);
     }
+    const channel = route.params.channel as ChannelName | undefined;
+    if (channel !== undefined && !CHANNELS.includes(channel)) return fail(404, "unknown route");
+    // The platform's webhook carries no bearer either: it sends back the secret the worker gave it.
+    if (route.name === "channelHook") {
+      const known = await env.HUB.getByName("egg").channelHook(channel!, request.headers.get("x-telegram-bot-api-secret-token"), await readJson(request, 1024 * 1024));
+      return known ? json({ ok: true }) : fail(404, "unknown route");
+    }
     const auth = await checkBearer(request.headers.get("Authorization"), env.EGG_CLOUD_TOKEN);
     if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
     if (auth !== "ok") return fail(401, "unauthorized");
@@ -37,6 +45,30 @@ export default {
         const body = ModelKeys.safeParse(await readJson(request, 16 * 1024));
         if (!body.success) return fail(400, "invalid keys", body.error.issues.map((i) => i.message));
         return json({ providers: await hub.putModelKeys(body.data.keys) });
+      }
+      case "channels":
+        return json({ channels: await Promise.all(CHANNELS.map((c) => hub.channel(c))) });
+      case "channelPut": {
+        const body = ChannelPut.safeParse(await readJson(request, 4096));
+        if (!body.success) return fail(400, "That is not a bot token");
+        try {
+          return json(await hub.channelConnect(channel!, body.data.token, url.origin));
+        } catch (cause) {
+          return fail(400, errorText(cause));
+        }
+      }
+      case "channelPair": {
+        const state = await hub.channelPair(channel!);
+        return state ? json(state) : fail(409, "Connect a bot first");
+      }
+      case "channelDelete":
+        return json({ removed: await hub.channelRemove(channel!) });
+      case "channelTake":
+        return json(await hub.channelTake(route.params.message ?? ""));
+      case "channelSay": {
+        const body = ChannelSay.safeParse(await readJson(request, 64 * 1024));
+        if (!body.success) return fail(400, "invalid body");
+        return json({ sent: await hub.channelSay(channel!, body.data.text) });
       }
       case "vaultList":
         return json({ names: await hub.listSecrets() });

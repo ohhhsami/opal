@@ -128,6 +128,15 @@
         "export EGG_PORT=4418 EGG_HOME=$PWD/.staging/ears/eggs EGG_CONFIG_DIR=$PWD/.staging/ears/config; exec node apps/daemon/src/main.ts --serve-web"
       ],
       "port": 4418
+    },
+    {
+      "name": "channels-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4428 EGG_HOME=$PWD/.staging/channels/eggs EGG_CONFIG_DIR=$PWD/.staging/channels/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5194 --strictPort"
+      ],
+      "port": 5194
     }
   ]
 }

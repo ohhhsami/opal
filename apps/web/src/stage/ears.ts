@@ -1,5 +1,5 @@
 // The local ears in the page: Silero's voice detector on the microphone, and a transcriber in a worker.
-import { connectEars, type EarsDeps, type EarsOptions, type EarsSession } from "@egg/voice";
+import { connectEars, type EarsDeps, type EarsOptions, type EarsSession, isEcho } from "@egg/voice";
 
 declare const __EARS_BASE__: string;
 
@@ -8,7 +8,8 @@ type Reply = { id: number; ok?: boolean; error?: string; text?: string };
 /** Sounds a transcriber writes for silence or noise, which nobody said. */
 const NOISE = /^\W*(thank you|thanks for watching|you|uh|um|hmm|\(.*\)|\[.*\])?\W*$/i;
 
-export async function openEars(options: EarsOptions, model: string): Promise<EarsSession> {
+/** `spoken` is what the voice is saying right now, if it speaks: hearing that back is not the user. */
+export async function openEars(options: EarsOptions, model: string, spoken: () => string = () => ""): Promise<EarsSession> {
   const worker = new Worker(new URL("./hear.worker.ts", import.meta.url), { type: "module" });
   const waiting = new Map<number, (r: Reply) => void>();
   let seq = 0;
@@ -28,7 +29,7 @@ export async function openEars(options: EarsOptions, model: string): Promise<Ear
     async transcribe(audio) {
       const copy = audio.slice();
       const text = ((await call({ type: "hear", audio: copy }, [copy.buffer])).text ?? "").trim();
-      return NOISE.test(text) ? "" : text;
+      return NOISE.test(text) || isEcho(text, spoken()) ? "" : text;
     },
     now: () => performance.now(),
     every: (ms, fn) => { const t = setInterval(fn, ms); return () => clearInterval(t); },
