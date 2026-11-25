@@ -33,10 +33,12 @@ export function makeMaterials() {
   const ink = soft("#2b2b30", 0.5);
   const glyph = soft("#ffffff", 0.5);
 
-  // A hatchling: soft clay in its own colours, with a pale rim where the light wraps round it.
-  const clay = new MeshPhysicalNodeMaterial({ roughness: 0.58, metalness: 0, sheen: 0.7, sheenRoughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.5 });
+  // A hatchling: velvety felt in its own colours, not plastic. No clear coat and a weak, broad specular, so the
+  // light sits in the form rather than on it. The sheen is the coat's own colour, lifted, where the light grazes.
+  const clay = new MeshPhysicalNodeMaterial({ roughness: 0.82, metalness: 0, specularIntensity: 0.35, sheen: 1, sheenRoughness: 0.6 });
   const coat = attribute("color", "vec3");
-  clay.colorNode = mix(coat, vec3(1, 1, 1), fresnel.pow(3).mul(0.28));
+  clay.colorNode = mix(coat, vec3(1, 1, 1), fresnel.pow(3).mul(0.12));
+  clay.sheenNode = mix(coat, vec3(1, 1, 1), 0.45);
   // Eyes are wet: deep, glossy, with a bright glint.
   const eye = new MeshPhysicalNodeMaterial({ roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
   eye.color.set("#2a1b3d");

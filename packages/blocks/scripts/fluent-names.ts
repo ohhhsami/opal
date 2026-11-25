@@ -144,4 +144,9 @@ export const INTERFACE: Record<string, string> = {
   "layout-dashboard": "board",
   // Fluent has no closed hand. The fist gesture drags, so it takes the drag mark.
   grab: "drag",
+  // The owner's tools on the canvas.
+  cursor: "cursor",
+  eraser: "eraser",
+  highlighter: "highlight",
+  "sticky-note": "note",
 };

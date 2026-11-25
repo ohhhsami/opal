@@ -18,7 +18,7 @@ import { Hands } from "./Hands.tsx";
 import { Palette, Timeline } from "./overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { Settings } from "./Settings.tsx";
-import { seedOf } from "../species.ts";
+import { seedOf, speciesOf } from "../species.ts";
 import { Tips } from "./Tips.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
@@ -146,10 +146,10 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const objects: RoomObject[] = [
     // The egg is only the beginning. Once the first hatchling has done anything, it is a hatchling in the room.
     hatched
-      ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), dot: proposals > 0 }
+      ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), species: speciesOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), dot: proposals > 0 }
       : { id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 },
     ...definition.egg.modules.map((m): RoomObject => ({ id: `module:${m.id}`, kind: "module", icon: m.icon ?? "box", label: m.name, stage: growth[m.id]?.stage, dot: growth[m.id]?.fresh })),
-    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), dot: growth[h.id]?.fresh })),
+    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), dot: growth[h.id]?.fresh })),
   ];
   const pick = (id: string) => {
     // Picking the first hatchling talks to it. Picking another opens it: its routine, its work, its computer.

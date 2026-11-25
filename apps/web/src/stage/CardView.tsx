@@ -2,11 +2,12 @@
 // which is why a card can be promoted into the app.
 import { EmbedFrame, GroupsChart, Icon, renderMermaid, useEgg, ViewBody } from "@egg/blocks";
 import type { Card, CardItem } from "@egg/schema";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
 import { type PendingCard, toast } from "../state.ts";
 import { Editable, saveCard } from "./Editable.tsx";
 import { answer } from "./voice.ts";
+import { takeTypeInto } from "./whiteboard.ts";
 
 function Diagram({ source }: { source: string }) {
   const rt = useEgg();
@@ -40,13 +41,16 @@ function pointsFrom(text: string): { lead: string; items: CardItem[] } {
 function Note({ card }: { card: Card }) {
   const { text, items } = card.content;
   const parsed = items?.length ? { lead: text ?? "", items } : pointsFrom(text ?? "");
+  // A note the owner just put down is typed into at once, and goes again if it is left empty.
+  const [fresh] = useState(() => takeTypeInto(card.id));
+  const leave = (next: string) => { if (!next && !parsed.items.length && !card.content.title) void del(`/api/cards/${card.id}`); };
   const point = (i: number, patch: Partial<CardItem>) => {
     const next = parsed.items.map((it, j) => (j === i ? { ...it, ...patch } : it)).filter((it) => it.label);
     saveCard(card, { text: parsed.lead, items: next });
   };
   return (
     <div className="card-note">
-      {(parsed.lead || !parsed.items.length) && <Editable className="card-lead" multiline label="Text" value={parsed.lead} onSave={(lead) => saveCard(card, parsed.items.length ? { text: lead.slice(0, 1200), items: parsed.items } : { text: lead.slice(0, 1200) })} />}
+      {(parsed.lead || !parsed.items.length) && <Editable className="card-lead" multiline label="Text" focus={fresh} onLeave={leave} value={parsed.lead} onSave={(lead) => saveCard(card, parsed.items.length ? { text: lead.slice(0, 1200), items: parsed.items } : { text: lead.slice(0, 1200) })} />}
       {parsed.items.length > 0 && (
         <ul className="card-points">
           {parsed.items.map((it, i) => (
@@ -130,7 +134,7 @@ export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: numbe
   const keep = () => void post<{ page: string }>("/api/promote", { card, target: "home" }).then(() => toast("Kept")).catch((e: Error) => toast(e.message));
   const keepable = card.kind !== "choice" && (card.kind !== "table" || !!card.content.query || !!card.content.view) && (card.kind !== "chart" || !!card.content.query);
   return (
-    <div className="card egg-surface" data-kind={card.kind} ref={ref} data-egg-ref={`card:${card.id}`} data-egg-kind="card" data-egg-label={card.content.title ?? card.kind}>
+    <div className="card egg-surface" data-kind={card.kind} data-mine={card.at ? "" : undefined} ref={ref} data-egg-ref={`card:${card.id}`} data-egg-kind="card" data-egg-label={card.content.title ?? card.kind}>
       <header className="card-head" data-drag>
         <Editable className="card-title" label="Title" value={card.content.title ?? ""} onSave={(title) => saveCard(card, { title: title.slice(0, 60) })} />
         {card.kind !== "choice" && <span className="card-tools">

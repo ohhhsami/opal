@@ -1,5 +1,5 @@
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
-import { type Bubble, type Card, type Definition, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run, type ThreadInfo } from "@egg/schema";
+import { type Bubble, type Card, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run, type ThreadInfo } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
@@ -24,6 +24,8 @@ export type State = {
   threads: ThreadInfo[];
   bubbles: Bubble[];
   cards: Card[];
+  /** What the owner has drawn by hand on the canvas. */
+  ink: InkStroke[];
   arrangement: string | null;
   /** Cards an agent has begun to write and not yet placed. Each holds a place on the canvas and shimmers there. */
   pending: PendingCard[];
@@ -53,7 +55,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], cards: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [],
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], cards: [], ink: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [],
   moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

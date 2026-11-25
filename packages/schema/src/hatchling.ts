@@ -5,6 +5,10 @@ import { HatchlingId } from "./ids.ts";
 export const HATCHLING_KINDS = ["first", "keeper", "tidier", "analyst", "reviewer", "grounder", "researcher"] as const;
 export type HatchlingKind = (typeof HATCHLING_KINDS)[number];
 
+/** The creatures a hatchling can be. The same list as the shell's, which draws them. */
+export const HATCHLING_SPECIES = ["chick", "puppy", "kitten", "duckling", "bunny", "penguin", "fox", "owl", "hamster", "bluebird"] as const;
+export type HatchlingSpecies = (typeof HATCHLING_SPECIES)[number];
+
 /** "c_orders" for a whole collection, "c_orders.f_price" for one field, "*" for everything. */
 const ScopeRef = z.string().regex(/^(\*|c_[a-z0-9_]+(\.f_[a-z0-9_]+)?)$/);
 
@@ -61,6 +65,8 @@ export const OP_KINDS = ["record.create", "record.update", "record.delete", "rec
 export const Hatchling = z.strictObject({
   id: HatchlingId,
   name: z.string().max(24).nullable().default(null),
+  /** The creature it is, chosen by the owner. Left out, it follows from the egg's name and the id. */
+  species: z.enum(HATCHLING_SPECIES).optional(),
   job: z.string().min(1).max(120),
   kind: z.enum(HATCHLING_KINDS),
   runs: z.enum(["local", "cloud+local"]).default("local"),

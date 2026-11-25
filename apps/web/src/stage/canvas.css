@@ -41,3 +41,32 @@
 .shim-picture { height: 150px; border-radius: 12px; }
 
 @media (prefers-reduced-motion: reduce) { .canvas-plane[data-glide], .canvas-section { transition: none; animation: none; } .shim { animation: none; } .canvas-card[data-spot] > .card { animation: none; box-shadow: 0 0 0 2px var(--egg-accent), 0 20px 44px -22px var(--egg-shadow); } }
+
+/* What the owner draws by hand. It lies over the cards, as ink on a whiteboard would. */
+.canvas-ink { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.canvas-ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.canvas-ink path[data-marker] { opacity: 0.32; mix-blend-mode: multiply; }
+[data-egg-mode="dark"] .canvas-ink path[data-marker] { mix-blend-mode: screen; opacity: 0.4; }
+
+/* While drawing, erasing or putting a note down, the hand goes to the canvas, not to the cards under it. */
+.canvas[data-tool="pen"], .canvas[data-tool="marker"] { cursor: crosshair; }
+.canvas[data-tool="erase"] { cursor: cell; }
+.canvas[data-tool="note"] { cursor: copy; }
+.canvas[data-tool="pen"] .canvas-card, .canvas[data-tool="marker"] .canvas-card, .canvas[data-tool="erase"] .canvas-card { pointer-events: none; }
+
+/* The tools, at the left edge of the canvas, in a column that never covers the middle. */
+.board-tools { position: absolute; left: 12px; top: 50%; translate: 0 -50%; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px; border-radius: 16px; box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); cursor: default; }
+.board-tool { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: var(--egg-ink-2); cursor: pointer; transition: background 140ms var(--egg-ease), color 140ms; }
+.board-tool:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.board-tool[aria-pressed="true"] { background: color-mix(in oklch, var(--egg-accent) 14%, transparent); color: var(--egg-accent); }
+.board-tool:disabled { opacity: 0.35; cursor: default; background: none; }
+.board-tool:focus-visible, .board-colour:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.board-sep { width: 20px; height: 1px; margin: 4px 0; background: var(--egg-line); }
+.board-colour { all: unset; box-sizing: border-box; width: 22px; height: 22px; margin: 3px 0; border-radius: 50%; background: var(--ink); cursor: pointer; box-shadow: 0 0 0 0.5px var(--egg-line-strong); transition: box-shadow 140ms var(--egg-ease); }
+.board-colour[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--egg-surface), 0 0 0 4px var(--ink); }
+
+/* A note the owner wrote: an empty one still has a line to type on. */
+.card[data-mine] .card-lead:empty { display: block; min-height: 1.4em; }
+.card[data-mine] .card-note { width: 260px; }
+
+@media (prefers-reduced-motion: reduce) { .board-tool, .board-colour { transition: none; } }

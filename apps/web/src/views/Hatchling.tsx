@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
 import { talkTo, toast, useStore } from "../state.ts";
 import { ComputerTile, ComputerWindow } from "./Computer.tsx";
+import { PetPicker } from "./PetPicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
 import { Sheet } from "./overlays.tsx";
 import { Terminal } from "./Terminal.tsx";
@@ -66,6 +67,7 @@ export function Hatchling({ id }: { id: string }) {
         <div className="hatchling-facts">
           <span><span className="egg-ink-3">Reads</span>{names(h.scope.read)}</span><span><span className="egg-ink-3">Changes</span>{names(h.scope.write)}</span>
           <span><span className="egg-ink-3">Why</span>{h.why}</span>
+          <span><span className="egg-ink-3">Creature</span><PetPicker id={id} /></span>
           {think && <span><span className="egg-ink-3">Thinks with</span><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : `${THINKER[think.agent][think.by]}`}</span></span>}
         </div>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}

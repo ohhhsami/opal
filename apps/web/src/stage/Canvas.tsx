@@ -1,11 +1,14 @@
 // The canvas surface: cards in sections by topic, panned and zoomed by the camera of the stage. Cards that are
-// still being written hold their place as shimmering placeholders.
+// still being written hold their place as shimmering placeholders. The owner can draw on it, erase, and put
+// notes down, with the tools at its edge.
 import type { Arrangement } from "@egg/schema";
 import { resolveTopics } from "@egg/voice";
 import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "../state.ts";
-import { applyArrangement, describe, dragCard, forget, hold, measured, panBy, settle, setView, useCanvas, zoomBy } from "./canvas-store.ts";
+import { applyArrangement, describe, dragCard, dropCard, forget, hold, measured, panBy, setInkBox, settle, setView, toCanvas, useCanvas, zoomBy } from "./canvas-store.ts";
 import { CardView, PendingCardView } from "./CardView.tsx";
+import { INK_VAR, Toolbar } from "./Toolbar.tsx";
+import { addNote, eraseStrokes, inkBounds, keepPlace, keepStroke, pathOf, strokesNear, useBoard, WIDTH } from "./whiteboard.ts";
 import "./canvas.css";
 
 export function Canvas() {
@@ -13,9 +16,15 @@ export function Canvas() {
   const pending = useStore((s) => s.pending);
   const adopted = useStore((s) => s.adopted);
   const arrangement = useStore((s) => s.arrangement);
+  const ink = useStore((s) => s.ink);
+  const board = useBoard();
   const c = useCanvas();
+  /** The line being drawn, in canvas coordinates. Drawn straight into its path, not through React, so it keeps up with the hand. */
+  const line = useRef<number[] | null>(null);
+  const live = useRef<SVGPathElement>(null);
+  const erasing = useRef(false);
   const ref = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: string | null; x: number; y: number } | null>(null);
+  const drag = useRef<{ id: string | null; x: number; y: number; moved?: boolean } | null>(null);
   const known = useRef(new Set<string>());
 
   useEffect(() => {
@@ -37,8 +46,10 @@ export function Canvas() {
   }, []);
   // What is on the canvas, in order: the cards, then the ones still being written. Each has a topic, its own or
   // the one it follows on from, and the canvas lays them out in sections by it.
-  const items = useMemo(() => [...cards.map((x) => ({ id: x.id, topic: x.topic, nextTo: x.nextTo })), ...pending.map((p) => ({ id: p.id, topic: p.topic }))], [cards, pending]);
-  useEffect(() => { const topics = resolveTopics(items); describe(items.map((x, order) => ({ id: x.id, topic: topics[x.id] ?? null, order }))); }, [items]);
+  const items = useMemo(() => [...cards.map((x) => ({ id: x.id, topic: x.topic, nextTo: x.nextTo, at: x.at })), ...pending.map((p) => ({ id: p.id, topic: p.topic, at: undefined }))], [cards, pending]);
+  useEffect(() => { const topics = resolveTopics(items); describe(items.map((x, order) => ({ id: x.id, topic: topics[x.id] ?? null, order, at: x.at }))); }, [items]);
+  useEffect(() => { setInkBox(inkBounds(ink)); }, [ink]);
+  const eraseAt = (x: number, y: number) => { const at = toCanvas(x, y); eraseStrokes(strokesNear(ink, at.x, at.y, 10 / c.zoom)); };
   // Cards and placeholders that left the stage give up their place.
   useEffect(() => { const ids = new Set(items.map((x) => x.id)); for (const id of known.current) if (!ids.has(id)) { forget(id); known.current.delete(id); } for (const id of ids) known.current.add(id); }, [items]);
   // A card arrives at its place at once. Only later moves glide.
@@ -53,25 +64,50 @@ export function Canvas() {
   useEffect(() => { if (allMeasured && !arrangement && !framed.current) { framed.current = true; requestAnimationFrame(settle); } }, [allMeasured, arrangement]);
 
   return (
-    <div className="canvas" ref={ref}
+    <div className="canvas" ref={ref} data-tool={board.tool}
       onPointerMove={(e) => {
+        if (line.current) {
+          const at = toCanvas(e.clientX, e.clientY);
+          line.current.push(Math.round(at.x * 10) / 10, Math.round(at.y * 10) / 10);
+          live.current?.setAttribute("d", pathOf(line.current));
+          return;
+        }
+        if (erasing.current) return eraseAt(e.clientX, e.clientY);
         const d = drag.current;
         if (!d) return;
         if (d.id) dragCard(d.id, e.clientX - d.x, e.clientY - d.y); else panBy(e.clientX - d.x, e.clientY - d.y);
-        drag.current = { ...d, x: e.clientX, y: e.clientY };
+        drag.current = { ...d, x: e.clientX, y: e.clientY, moved: true };
       }}
       onPointerDown={(e) => {
         const t = e.target as HTMLElement;
         const head = t.closest("[data-drag]");
         // Working inside a card counts as your hand on the canvas: the view is not moved out from under you.
         hold(true);
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        if (board.tool === "pen" || board.tool === "marker") {
+          const at = toCanvas(e.clientX, e.clientY);
+          line.current = [at.x, at.y];
+          live.current?.setAttribute("d", pathOf(line.current));
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          return;
+        }
+        if (board.tool === "erase") { erasing.current = true; eraseAt(e.clientX, e.clientY); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); return; }
+        if (board.tool === "note" && !t.closest(".card")) { addNote(toCanvas(e.clientX, e.clientY)); return; }
         if (t.closest("button, input, select, textarea, a, [contenteditable]") || (!head && t.closest(".card"))) return;
         drag.current = { id: head ? head.closest<HTMLElement>("[data-card]")!.dataset.card! : null, x: e.clientX, y: e.clientY };
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       }}
       // A drag moves the card or the canvas, never selects the text it passes over.
       onMouseDown={(e) => { if (drag.current) e.preventDefault(); }}
-      onPointerUp={() => { drag.current = null; hold(false); }} onPointerCancel={() => { drag.current = null; hold(false); }}>
+      onPointerUp={() => {
+        if (line.current) { if (board.tool === "pen" || board.tool === "marker") keepStroke(line.current, board.tool, board.colour); line.current = null; live.current?.setAttribute("d", ""); }
+        erasing.current = false;
+        const d = drag.current;
+        // A card you moved stays where you put it, here and on every device.
+        if (d?.id && d.moved) { const at = dropCard(d.id); if (at) keepPlace(d.id, at); }
+        drag.current = null; hold(false);
+      }}
+      onPointerCancel={() => { line.current = null; live.current?.setAttribute("d", ""); erasing.current = false; if (drag.current?.id) dropCard(drag.current.id); drag.current = null; hold(false); }}>
       <div className="canvas-plane" data-glide={c.glide || undefined} style={{ transform: `translate(${c.pan.x}px, ${c.pan.y}px) scale(${c.zoom})` }}>
         {c.sections.map((s, i) => s.topic && (
           <div key={s.key} className="canvas-section" data-hue={i % 5} style={{ transform: `translate(${s.x}px, ${s.y}px)`, width: s.w, height: s.h }}>
@@ -94,6 +130,10 @@ export function Canvas() {
             </div>
           );
         })}
+        <svg className="canvas-ink" aria-hidden>
+          {ink.map((k) => <path key={k.id} d={pathOf(k.points)} stroke={INK_VAR[k.colour]} strokeWidth={k.width} data-marker={k.width >= WIDTH.marker || undefined} />)}
+          <path ref={live} stroke={INK_VAR[board.colour]} strokeWidth={board.tool === "marker" ? WIDTH.marker : WIDTH.pen} data-marker={board.tool === "marker" || undefined} />
+        </svg>
         {pending.map((one) => {
           const p = c.pos[one.id];
           return (
@@ -103,6 +143,7 @@ export function Canvas() {
           );
         })}
       </div>
+      <Toolbar />
     </div>
   );
 }

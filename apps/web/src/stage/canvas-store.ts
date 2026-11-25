@@ -32,9 +32,11 @@ let holding = false;
 let following = 0;
 let unspot: ReturnType<typeof setTimeout> | null = null;
 /** What each card is about and where it comes in order. The page tells the canvas; the canvas lays out. */
-let meta: Record<string, { topic: string | null; order: number }> = {};
+let meta: Record<string, { topic: string | null; order: number; at?: { x: number; y: number } }> = {};
 /** Cards you dragged stay where you put them. */
 const pinned = new Set<string>();
+/** Cards under your hand right now: their stored place is not put back while you move them. */
+const dragging = new Set<string>();
 /** A template the model chose is in charge of positions, for a canvas with no topics. */
 let templated = false;
 const history: CanvasState[] = [];
@@ -51,9 +53,13 @@ const visible = () => ({ x: -state.pan.x / state.zoom, y: -state.pan.y / state.z
 const rectOf = (id: string): Rect | null => (state.pos[id] && state.size[id] ? { ...state.pos[id]!, ...state.size[id]! } : null);
 const hasTopics = () => Object.values(meta).some((m) => m.topic);
 
-/** Everything on the canvas, headings included. */
+/** The box around everything drawn by hand, so Fit all shows it too. */
+let inkBox: Rect | null = null;
+export const setInkBox = (box: Rect | null) => { inkBox = box; };
+
+/** Everything on the canvas, headings and drawing included. */
 function bounds(): Rect | null {
-  const rects: Rect[] = [...placed(), ...state.sections];
+  const rects: Rect[] = [...placed(), ...state.sections, ...(inkBox ? [inkBox] : [])];
   if (!rects.length) return null;
   const x = Math.min(...rects.map((r) => r.x)), y = Math.min(...rects.map((r) => r.y));
   return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y };
@@ -66,13 +72,16 @@ function relayout(): void {
     .map((id) => ({ id, ...state.size[id]!, topic: meta[id]!.topic }));
   const { positions, sections } = layoutSections(cards, Math.max(900, view.w));
   const kept = Object.fromEntries(Object.entries(state.pos).filter(([id]) => pinned.has(id) && state.size[id]));
+  // A card the owner put somewhere is where they put it, on every device and after a reload.
+  for (const [id, m] of Object.entries(meta)) if (m.at && state.size[id] && !dragging.has(id)) kept[id] = m.at;
   set({ pos: { ...kept, ...positions }, sections });
 }
 
 /** The page says what is on the canvas: each card's topic and its place in order. */
-export function describe(items: { id: string; topic: string | null; order: number }[]): void {
-  const next = Object.fromEntries(items.map((i) => [i.id, { topic: i.topic, order: i.order }]));
-  const same = Object.keys(next).length === Object.keys(meta).length && items.every((i) => meta[i.id]?.topic === i.topic && meta[i.id]?.order === i.order);
+export function describe(items: { id: string; topic: string | null; order: number; at?: { x: number; y: number } }[]): void {
+  const next = Object.fromEntries(items.map((i) => [i.id, { topic: i.topic, order: i.order, at: i.at }]));
+  const same = Object.keys(next).length === Object.keys(meta).length && items.every((i) => meta[i.id]?.topic === i.topic && meta[i.id]?.order === i.order && meta[i.id]?.at?.x === i.at?.x && meta[i.id]?.at?.y === i.at?.y);
+  for (const i of items) if (i.at) pinned.add(i.id);
   meta = next;
   if (!same) relayout();
 }
@@ -166,10 +175,24 @@ export function moveCard(id: string, nextTo: string, side: Side): void {
 
 export function dragCard(id: string, dx: number, dy: number): void {
   touched = Date.now();
+  dragging.add(id);
   // A card you take hold of leaves its section, and the others close up behind it.
   if (!pinned.has(id)) { pinned.add(id); relayout(); }
   const p = state.pos[id];
   if (p) set({ pos: { ...state.pos, [id]: { x: p.x + dx / state.zoom, y: p.y + dy / state.zoom } } });
+}
+
+/** Lets go of a card that was being dragged. Returns where it now is, to be kept. */
+export function dropCard(id: string): { x: number; y: number } | null {
+  dragging.delete(id);
+  const p = state.pos[id];
+  return p ? { x: Math.round(p.x), y: Math.round(p.y) } : null;
+}
+
+/** Turns a point in the window into a point on the canvas. */
+export function toCanvas(clientX: number, clientY: number): { x: number; y: number } {
+  const area = document.querySelector(".canvas")?.getBoundingClientRect();
+  return { x: (clientX - (area?.left ?? 0) - state.pan.x) / state.zoom, y: (clientY - (area?.top ?? 0) - state.pan.y) / state.zoom };
 }
 
 /** A layout template the page owns. The model picks a template; it never positions anything. Topics come first: a canvas that has them keeps its sections. */

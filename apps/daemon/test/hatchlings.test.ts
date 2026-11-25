@@ -158,6 +158,20 @@ describe("threads", () => {
     expect(s.stage.thread).toBe(second);
     expect(s.stage.threads().length).toBe(1);
   });
+
+  it("keeps what the owner drew and where they put a card, per conversation, until the canvas is cleared", async () => {
+    const { s } = await start(new FakeDriver());
+    const line = s.stage.ink({ colour: "blue", width: 3, points: [0, 0, 10.04, 20, 30, 40] });
+    s.stage.card({ id: "card_mine", kind: "note", content: { text: "" }, at: { x: 120, y: -40 } });
+    expect(s.stage.snapshot().ink).toEqual([{ ...line, points: [0, 0, 10, 20, 30, 40] }]);
+    expect(s.stage.snapshot().cards[0]?.at).toEqual({ x: 120, y: -40 });
+    expect(() => s.stage.ink({ colour: "pink", width: 3, points: [0, 0] })).toThrow();
+    s.stage.newThread();
+    expect(s.stage.snapshot().ink).toEqual([]);
+    s.stage.ink({ colour: "ink", width: 18, points: [5, 5] });
+    s.stage.clearCards();
+    expect(s.stage.snapshot()).toMatchObject({ ink: [], cards: [] });
+  });
   it("marks where a conversation was summarised", async () => {
     const { s } = await start(new FakeDriver());
     s.stage.bubble("user", "hello");

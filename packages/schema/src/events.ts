@@ -90,8 +90,23 @@ export const Card = z.strictObject({
   nextTo: z.string().optional(),
   side: z.enum(["right", "left", "below", "above"]).optional(),
   by: z.string().optional(),
+  /** Where the owner put it on the canvas. A card with a place keeps it; the rest are laid out in sections. */
+  at: z.strictObject({ x: z.number(), y: z.number() }).optional(),
 });
 export type Card = z.infer<typeof Card>;
+
+/** The colours the owner draws in on the canvas: the ink of the page, or one of the tones. */
+export const INK_COLOURS = ["ink", "blue", "red", "green", "amber", "violet"] as const;
+export type InkColour = (typeof INK_COLOURS)[number];
+
+/** One line drawn by hand on the canvas, in the canvas's own coordinates: x, y, x, y and so on. */
+export const InkStroke = z.strictObject({
+  id: z.string(),
+  colour: z.enum(INK_COLOURS),
+  width: z.number().min(1).max(40),
+  points: z.array(z.number()).min(2).max(8000),
+});
+export type InkStroke = z.infer<typeof InkStroke>;
 
 export const ARRANGEMENTS = ["answer", "plan", "impact", "review", "compare", "timeline", "interview"] as const;
 export type Arrangement = (typeof ARRANGEMENTS)[number];
@@ -140,6 +155,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "bubble"; bubble: Bubble }
   | { type: "card"; card: Card; arrangement?: Arrangement }
   | { type: "card.remove"; id: string }
+  | { type: "ink"; stroke: InkStroke }
+  | { type: "ink.remove"; ids: string[] }
   /** The current conversation changed: what is said and drawn now belongs to another thread. */
   | { type: "thread"; id: string }
   | { type: "activity"; run: string; hatchling: string; line: string | null }

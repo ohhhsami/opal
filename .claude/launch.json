@@ -50,6 +50,15 @@
         "start"
       ],
       "port": 4348
+    },
+    {
+      "name": "board-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "pnpm build && EGG_PORT=4358 EGG_HOME=$PWD/.staging/board/eggs EGG_CONFIG_DIR=$PWD/.staging/board/config pnpm start"
+      ],
+      "port": 4358
     }
   ]
 }

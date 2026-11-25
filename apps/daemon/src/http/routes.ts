@@ -1,6 +1,6 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type EggRecord, fieldOf, newId, type Proposal, QuerySpec, routinesOf, serialise } from "@egg/schema";
+import { Card, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, newId, type Proposal, QuerySpec, routinesOf, serialise } from "@egg/schema";
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { App } from "../app.ts";
@@ -120,6 +120,8 @@ export function routes(r: Router, app: App): void {
   r.post("/api/cards", async (c) => { const b = await c.body<{ card: unknown; arrangement?: never }>(); return s().stage.card(b.card, b.arrangement); });
   r.delete("/api/cards/:id", (c) => s().stage.removeCard(c.params.id!));
   r.post("/api/cards/clear", () => s().stage.clearCards());
+  r.post("/api/ink", async (c) => s().stage.ink((await c.body<{ stroke: unknown }>()).stroke));
+  r.post("/api/ink/remove", async (c) => { const ids = (await c.body<{ ids?: unknown }>()).ids; s().stage.removeInk(Array.isArray(ids) ? ids.map(String).slice(0, 2000) : []); });
 
   // Conversations: each has its own bubbles, canvas and agent memory.
   r.get("/api/stage", () => s().stage.snapshot());
@@ -141,6 +143,13 @@ export function routes(r: Router, app: App): void {
     if (!h) throw new HttpError(404, "No such hatchling");
     const name = String((await c.body()).name ?? "").trim().slice(0, 24);
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise({ ...h, name: name || null }) }], `Name ${name}`);
+  });
+  r.post("/api/hatchlings/:id/species", async (c) => {
+    const h = hatchling(c.params.id!);
+    const species = String((await c.body()).species ?? "");
+    if (species && !(HATCHLING_SPECIES as readonly string[]).includes(species)) throw new HttpError(400, "No such creature");
+    const { species: _was, ...rest } = h;
+    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(species ? { ...rest, species: species as HatchlingSpecies } : rest) }], `Make ${h.name ?? "the hatchling"} a ${species || "creature of its own"}`);
   });
   r.post("/api/voice/session", async (c) => { const b = await c.body<{ sdp: string; resume?: { role: "user" | "assistant"; text: string }[]; delegation?: "responses" | "client" }>(); return createVoiceSession(s(), b.sdp, b.resume, b.delegation); });
 

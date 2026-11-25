@@ -1,0 +1,111 @@
+// The owner's own hand on the canvas: drawing, erasing and putting down notes. Lines are kept in the canvas's
+// own coordinates, so they stay with the cards when the view is panned or zoomed.
+import { type Card, type InkColour, type InkStroke, newId } from "@egg/schema";
+import { useSyncExternalStore } from "react";
+import { post } from "../api.ts";
+import { getState, setState, toast } from "../state.ts";
+
+export type Tool = "move" | "pen" | "marker" | "erase" | "note";
+export type Board = { tool: Tool; colour: InkColour };
+
+let board: Board = { tool: "move", colour: "ink" };
+const listeners = new Set<() => void>();
+export const useBoard = (): Board => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => board);
+export const setBoard = (patch: Partial<Board>) => { board = { ...board, ...patch }; for (const l of listeners) l(); };
+
+/** How wide each drawing tool is, on the canvas at life size. */
+export const WIDTH: Record<"pen" | "marker", number> = { pen: 3, marker: 18 };
+
+/** Lines this device drew, newest last, so the last one can be taken back. */
+const mine: string[] = [];
+
+/** A smooth path through the points: a curve through the midpoints, so a hand-drawn line has no corners. */
+export function pathOf(p: readonly number[]): string {
+  if (p.length < 4) return p.length >= 2 ? `M${p[0]} ${p[1]}l0.01 0` : "";
+  let d = `M${p[0]} ${p[1]}`;
+  for (let i = 2; i < p.length - 2; i += 2) {
+    const mx = (p[i]! + p[i + 2]!) / 2, my = (p[i + 1]! + p[i + 3]!) / 2;
+    d += `Q${p[i]} ${p[i + 1]} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+  }
+  return `${d}L${p.at(-2)} ${p.at(-1)}`;
+}
+
+/** Drops points closer than a pixel or so to the last kept one: the line looks the same and weighs far less. */
+export function thin(p: readonly number[], min = 1.2): number[] {
+  const out = p.slice(0, 2);
+  for (let i = 2; i < p.length; i += 2) {
+    const dx = p[i]! - out.at(-2)!, dy = p[i + 1]! - out.at(-1)!;
+    if (dx * dx + dy * dy >= min * min || i === p.length - 2) out.push(p[i]!, p[i + 1]!);
+  }
+  return out;
+}
+
+/** Distance from a point to the segment a–b. */
+function toSegment(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+  const t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+  return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+}
+
+/** The lines that pass within reach of a point. */
+export function strokesNear(strokes: readonly InkStroke[], x: number, y: number, reach: number): string[] {
+  return strokes.filter((s) => {
+    const p = s.points, r = reach + s.width / 2;
+    if (p.length === 2) return Math.hypot(x - p[0]!, y - p[1]!) <= r;
+    for (let i = 0; i < p.length - 2; i += 2) if (toSegment(x, y, p[i]!, p[i + 1]!, p[i + 2]!, p[i + 3]!) <= r) return true;
+    return false;
+  }).map((s) => s.id);
+}
+
+/** The box around every line, or null when nothing is drawn. */
+export function inkBounds(strokes: readonly InkStroke[]): { x: number; y: number; w: number; h: number } | null {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of strokes) for (let i = 0; i < s.points.length; i += 2) {
+    const x = s.points[i]!, y = s.points[i + 1]!, r = s.width / 2;
+    x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r);
+  }
+  return x0 === Infinity ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** Keeps a finished line. It is shown at once and saved behind. */
+export function keepStroke(points: number[], tool: "pen" | "marker", colour: InkColour): void {
+  const stroke: InkStroke = { id: newId("card").replace("card_", "ink_"), colour, width: WIDTH[tool], points: thin(points) };
+  mine.push(stroke.id);
+  setState((s) => ({ ink: [...s.ink, stroke] }));
+  void post("/api/ink", { stroke }).catch((e: Error) => { toast(e.message); setState((s) => ({ ink: s.ink.filter((k) => k.id !== stroke.id) })); });
+}
+
+export function eraseStrokes(ids: string[]): void {
+  if (!ids.length) return;
+  const gone = new Set(ids);
+  setState((s) => ({ ink: s.ink.filter((k) => !gone.has(k.id)) }));
+  void post("/api/ink/remove", { ids }).catch((e: Error) => toast(e.message));
+}
+
+/** Takes back the last line drawn here that is still there. */
+export function undoStroke(): boolean {
+  const there = new Set(getState().ink.map((k) => k.id));
+  while (mine.length) { const id = mine.pop()!; if (there.has(id)) { eraseStrokes([id]); return true; } }
+  return false;
+}
+export const canUndoStroke = (ink: readonly InkStroke[]) => mine.some((id) => ink.some((k) => k.id === id));
+
+/** A note the owner wants to write, put down where they clicked. Its text opens for typing at once. */
+let typeInto: string | null = null;
+export const takeTypeInto = (id: string): boolean => { if (typeInto !== id) return false; typeInto = null; return true; };
+
+export function addNote(at: { x: number; y: number }): void {
+  const card: Card = { id: newId("card"), kind: "note", content: { text: "" }, at: { x: Math.round(at.x), y: Math.round(at.y) } };
+  typeInto = card.id;
+  setState((s) => ({ cards: [...s.cards, card] }));
+  void post("/api/cards", { card }).catch((e: Error) => toast(e.message));
+}
+
+/** Keeps the place the owner dragged a card to. */
+export function keepPlace(id: string, at: { x: number; y: number }): void {
+  const card = getState().cards.find((c) => c.id === id);
+  if (!card || (card.at?.x === at.x && card.at?.y === at.y)) return;
+  const next = { ...card, at };
+  setState((s) => ({ cards: s.cards.map((c) => (c.id === id ? next : c)) }));
+  void post("/api/cards", { card: next }).catch((e: Error) => toast(e.message));
+}

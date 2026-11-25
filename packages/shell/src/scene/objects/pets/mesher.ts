@@ -12,16 +12,31 @@ export function surface(dist: Shape, min: V3, max: V3, cell: number): Surface {
   const nz = Math.ceil((max[2] - min[2]) / cell) + 1;
   const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
   const value = new Float32Array(nx * ny * nz);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) value[at(i, j, k)] = dist(min[0] + i * cell, min[1] + j * cell, min[2] + k * cell);
+  // Only cells near the surface need the field. Blocks whose centre is far from it take its value as is,
+  // which lets the grid be fine without costing a full fine pass.
+  const B = 4;
+  const reach = B * cell * 1.5;
+  for (let bk = 0; bk < nz; bk += B) for (let bj = 0; bj < ny; bj += B) for (let bi = 0; bi < nx; bi += B) {
+    const centre = dist(min[0] + (bi + B / 2) * cell, min[1] + (bj + B / 2) * cell, min[2] + (bk + B / 2) * cell);
+    const far = Math.abs(centre) > reach;
+    for (let k = bk; k < Math.min(nz, bk + B + 1); k++) for (let j = bj; j < Math.min(ny, bj + B + 1); j++) for (let i = bi; i < Math.min(nx, bi + B + 1); i++) {
+      value[at(i, j, k)] = far ? centre : dist(min[0] + i * cell, min[1] + j * cell, min[2] + k * cell);
+    }
+  }
 
   const vertexOf = new Int32Array(nx * ny * nz).fill(-1);
   const pos: number[] = [];
   const nor: number[] = [];
   const e = cell * 0.5;
   const grad = (x: number, y: number, z: number): [number, number, number] => {
-    const gx = dist(x + e, y, z) - dist(x - e, y, z);
-    const gy = dist(x, y + e, z) - dist(x, y - e, z);
-    const gz = dist(x, y, z + e) - dist(x, y, z - e);
+    // Four samples on a tetrahedron: as smooth as six on the axes, for two thirds of the cost.
+    const a = dist(x + e, y - e, z - e);
+    const b = dist(x - e, y - e, z + e);
+    const c = dist(x - e, y + e, z - e);
+    const d = dist(x + e, y + e, z + e);
+    const gx = a - b - c + d;
+    const gy = -a - b + c + d;
+    const gz = -a + b - c + d;
     const l = Math.hypot(gx, gy, gz) || 1;
     return [gx / l, gy / l, gz / l];
   };
@@ -53,9 +68,9 @@ export function surface(dist: Shape, min: V3, max: V3, cell: number): Surface {
     let x = min[0] + (i + sx / n) * cell;
     let y = min[1] + (j + sy / n) * cell;
     let z = min[2] + (k + sz / n) * cell;
-    // Two steps down the gradient put the vertex on the true surface, which is what makes it read as smooth.
+    // A step down the gradient puts the vertex on the true surface, which is what makes it read as smooth.
     let g = grad(x, y, z);
-    for (let step = 0; step < 2; step++) {
+    for (let step = 0; step < 1; step++) {
       const d = Math.max(-cell, Math.min(cell, dist(x, y, z)));
       x -= g[0] * d;
       y -= g[1] * d;

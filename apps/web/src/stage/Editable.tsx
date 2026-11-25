@@ -1,5 +1,6 @@
 // Text on a card that you can change where it is. Click, type, then Enter or click away to keep it; Escape puts it back.
 import type { Card, CardContent } from "@egg/schema";
+import { useEffect, useRef } from "react";
 import { post } from "../api.ts";
 import { getState, setState, toast } from "../state.ts";
 
@@ -12,14 +13,17 @@ export function saveCard(card: Card, patch: Partial<CardContent>): void {
   void post("/api/cards", { card: next }).catch((e: Error) => toast(e.message));
 }
 
-export function Editable({ value, onSave, className, multiline = false, label }: { value: string; onSave: (next: string) => void; className?: string; multiline?: boolean; label: string }) {
+export function Editable({ value, onSave, className, multiline = false, label, focus = false, onLeave }: { value: string; onSave: (next: string) => void; className?: string; multiline?: boolean; label: string; focus?: boolean; onLeave?: (next: string) => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  // A note just put down opens for typing at once.
+  useEffect(() => { if (focus) requestAnimationFrame(() => ref.current?.focus()); }, [focus]);
   return (
-    <span key={value} className={className} data-editable contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} role="textbox" aria-label={label} aria-multiline={multiline || undefined}
+    <span ref={ref} key={value} className={className} data-editable contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} role="textbox" aria-label={label} aria-multiline={multiline || undefined}
       onKeyDown={(e) => {
         if (e.key === "Escape") { e.currentTarget.textContent = value; e.currentTarget.blur(); e.stopPropagation(); }
         else if (e.key === "Enter" && (!multiline || !e.shiftKey)) { e.preventDefault(); e.currentTarget.blur(); }
       }}
-      onBlur={(e) => { const next = (e.currentTarget.textContent ?? "").trim(); if (next !== value.trim()) onSave(next); }}>
+      onBlur={(e) => { const next = (e.currentTarget.textContent ?? "").trim(); if (next !== value.trim()) onSave(next); onLeave?.(next); }}>
       {value}
     </span>
   );

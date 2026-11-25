@@ -36,8 +36,8 @@ export function sculpt(species: Species): Sculpt {
   const made: Sculpt = {
     form,
     dist: field(form.parts),
-    body: solid(form.parts, form.paints, [-0.62, -0.06, -0.72], [0.62, 1.44, 0.58], 0.02),
-    tail: form.tail ? solid(form.tail.parts, form.tail.paints, [-0.3, -0.2, -0.45], [0.5, 0.62, 0.3], 0.018) : null,
+    body: solid(form.parts, form.paints, [-0.62, -0.06, -0.72], [0.62, 1.44, 0.58], 0.013),
+    tail: form.tail ? solid(form.tail.parts, form.tail.paints, [-0.3, -0.2, -0.45], [0.5, 0.62, 0.3], 0.013) : null,
   };
   sculpts.set(species, made);
   return made;

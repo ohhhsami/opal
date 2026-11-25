@@ -130,3 +130,7 @@
 .idea-status { flex: none; font-size: var(--egg-text-s); font-weight: 600; color: var(--egg-accent); }
 .idea-status[data-status="declined"] { color: var(--egg-ink-3); font-weight: 400; }
 .idea[data-status="declined"] .idea-main { opacity: 0.5; }
+
+/* The creature a hatchling is: every choice in view, wrapping onto a second row. */
+.seg.pet-picker { flex-wrap: wrap; width: auto; max-width: 100%; }
+.seg.pet-picker button { padding: 0 12px; }

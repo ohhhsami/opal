@@ -1,5 +1,5 @@
 // The stage's state in the daemon: bubbles, canvas cards and open questions. Kept so a reload loses nothing.
-import { type Arrangement, type Bubble, Card, type CardContent, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
+import { type Arrangement, type Bubble, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
 import type { Egg } from "./egg.ts";
 
 type Waiting = { resolve: (answer: string) => void; timer: NodeJS.Timeout; card: string };
@@ -92,15 +92,32 @@ export class Stage {
     this.egg.stream.emit({ type: "card.remove", id });
   }
 
+  /** Clears the canvas: its cards and everything drawn on it. */
   clearCards(): void {
     for (const { id } of this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'card' AND thread = ?", this.thread)) this.removeCard(id);
+    this.removeInk(this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'ink' AND thread = ?", this.thread).map((r) => r.id));
+  }
+
+  /** A line the owner drew on the canvas. */
+  ink(input: unknown): InkStroke {
+    const raw = input as Partial<InkStroke>;
+    const stroke = InkStroke.parse({ ...raw, id: raw.id ?? newId("card").replace("card_", "ink_"), points: (raw.points ?? []).map((n) => Math.round(Number(n) * 10) / 10) });
+    this.egg.db.run("INSERT OR REPLACE INTO stage (id, kind, at, json, thread) VALUES (?, 'ink', ?, ?, ?)", stroke.id, new Date().toISOString(), JSON.stringify(stroke), this.thread);
+    this.egg.stream.emit({ type: "ink", stroke });
+    return stroke;
+  }
+
+  removeInk(ids: string[]): void {
+    if (!ids.length) return;
+    for (const id of ids) this.egg.db.run("DELETE FROM stage WHERE id = ? AND kind = 'ink'", id);
+    this.egg.stream.emit({ type: "ink.remove", ids });
   }
 
   /** The current conversation: what was said, what is on its canvas, and the other conversations there are. */
-  snapshot(): { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[] } {
+  snapshot(): { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink: InkStroke[] } {
     const thread = this.thread;
     const rows = (kind: string, limit: number) => this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = ? AND thread = ? ORDER BY at DESC, rowid DESC LIMIT ?", kind, thread, limit).map((r) => JSON.parse(r.json)).reverse();
-    return { thread, threads: this.threads(), bubbles: rows("bubble", 80), cards: rows("card", 60) };
+    return { thread, threads: this.threads(), bubbles: rows("bubble", 80), cards: rows("card", 60), ink: rows("ink", 1500) };
   }
 
   /** One question with two to five options, as a choice card. Resolves with the chosen option. */

@@ -76,6 +76,12 @@ export const pair = (shape: Shape, color: string, k = 0.05): Part => ({ shape, c
 export const paint = (shape: Shape, color: string, soft = 0.02): Paint => ({ shape, color, soft, mirror: false });
 export const paintPair = (shape: Shape, color: string, soft = 0.02): Paint => ({ shape, color, soft, mirror: true });
 
+/**
+ * How much of each solid's melt is kept. Below 1 the joins tighten, so a small solid reads as a defined form
+ * instead of a swelling under the skin.
+ */
+export const CRISP = 0.6;
+
 /** All the solids as one surface. */
 export function field(parts: Part[]): Shape {
   return (x, y, z) => {
@@ -83,8 +89,9 @@ export function field(parts: Part[]): Shape {
     const ax = Math.abs(x);
     for (const p of parts) {
       const e = p.shape(p.mirror ? ax : x, y, z);
-      const h = Math.max(p.k - Math.abs(d - e), 0) / p.k;
-      d = Math.min(d, e) - h * h * p.k * 0.25;
+      const k = p.k * CRISP;
+      const h = Math.max(k - Math.abs(d - e), 0) / k;
+      d = Math.min(d, e) - h * h * k * 0.25;
     }
     return d;
   };
@@ -112,14 +119,15 @@ export function colourer(parts: Part[], paints: Paint[]): (x: number, y: number,
     const ax = Math.abs(x);
     parts.forEach((p, i) => {
       const e = p.shape(p.mirror ? ax : x, y, z);
-      const h = Math.max(p.k - Math.abs(d - e), 0) / p.k;
+      const k = p.k * CRISP;
+      const h = Math.max(k - Math.abs(d - e), 0) / k;
       const half = h * h * 0.5;
       const m = e < d ? 1 - half : half;
       const c = solid[i]!;
       r += (c[0] - r) * m;
       g += (c[1] - g) * m;
       b += (c[2] - b) * m;
-      d = Math.min(d, e) - half * p.k * 0.5;
+      d = Math.min(d, e) - half * k * 0.5;
     });
     paints.forEach((p, i) => {
       const e = p.shape(p.mirror ? ax : x, y, z);
