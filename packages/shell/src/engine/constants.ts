@@ -9,6 +9,9 @@ export const D_PEEK = 4.2;
 export const D_STAGE = 6.2;
 
 export const SIDE_ANGLE = (26 * Math.PI) / 180;
+/** Blur, in CSS px, of a panel at the side, and of the focus panel while another is opened over it. */
+export const BLUR_SIDE = 14;
+export const BLUR_BACK = 6;
 export const SIDE_GAP = 0.28;
 
 export const ROOM_PITCH = (10 * Math.PI) / 180;

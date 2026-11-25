@@ -76,18 +76,18 @@ export const shellCss = /* css */ `
   box-shadow: 0 0 0 1px var(--egg-line), 0 26px 52px -24px color-mix(in srgb, var(--egg-accent, #000) 48%, transparent);
   /* Slots set --egg-o, never opacity, so every panel fades in from this one starting style. */
   opacity: var(--egg-o, 1);
-  transition: opacity 0.2s ease-out, visibility 0.2s;
+  transition: opacity 0.2s ease-out, filter 0.2s ease-out, visibility 0.2s;
   @starting-style { opacity: 0; }
 }
 .egg-room[data-path="flat"][data-level="room"] .egg-panel[data-slot="focus"] { top: auto; bottom: 40px; translate: -50% 0; }
-.egg-room[data-path="flat"] .egg-panel[data-slot="left"] { left: calc(50% - var(--egg-focus-w) / 2 - 24px); translate: -100% -50%; --egg-o: 0.45; z-index: 0; }
-.egg-room[data-path="flat"] .egg-panel[data-slot="right"] { left: calc(50% + var(--egg-focus-w) / 2 + 24px); translate: 0 -50%; --egg-o: 0.45; z-index: 0; }
+.egg-room[data-path="flat"] .egg-panel[data-slot="left"] { left: calc(50% - var(--egg-focus-w) / 2 - 24px); translate: -100% -50%; --egg-o: 0.45; z-index: 0; filter: blur(14px); }
+.egg-room[data-path="flat"] .egg-panel[data-slot="right"] { left: calc(50% + var(--egg-focus-w) / 2 + 24px); translate: 0 -50%; --egg-o: 0.45; z-index: 0; filter: blur(14px); }
 .egg-room[data-path="flat"] .egg-panel[data-slot="stage"] { z-index: 0; }
 .egg-room[data-path="flat"] .egg-panel[data-slot="beside"] { left: auto; right: 32px; translate: 0 -50%; z-index: 2; }
 .egg-room[data-path="flat"] .egg-layer:has([data-slot="beside"]) .egg-panel[data-slot="focus"] { left: 32px; translate: 0 -50%; }
 .egg-room[data-path="flat"] .egg-panel[data-slot="peek"],
 .egg-room[data-path="flat"] .egg-panel[data-peek] { z-index: 3; --egg-o: 1; left: 50%; translate: -50% -50%; }
-.egg-room[data-path="flat"] .egg-layer:has([data-slot="peek"], [data-peek]) .egg-panel[data-slot="focus"]:not([data-peek]) { --egg-o: 0.5; }
+.egg-room[data-path="flat"] .egg-layer:has([data-slot="peek"], [data-peek]) .egg-panel[data-slot="focus"]:not([data-peek]) { --egg-o: 0.5; filter: blur(6px); }
 .egg-room[data-path="flat"] .egg-panel[data-slot="hidden"] { --egg-o: 0; visibility: hidden; pointer-events: none; }
 .egg-flat-objects {
   position: absolute;

@@ -53,8 +53,8 @@ Each level is a place the camera rests. A module's place is at its object on the
 | Slot | Where |
 |---|---|
 | `focus` | Square to the camera, centred, 1:1. At room level it sits at the bottom, clear of the objects |
-| `left`, `right` | Either side of the focus panel, turned inward, dimmed |
-| `peek` | In front of the focus panel, 1:1. The focus panel steps back and dims |
+| `left`, `right` | Either side of the focus panel, turned inward, dimmed and blurred (14 px) |
+| `peek` | In front of the focus panel, 1:1. The focus panel steps back, dims and blurs (6 px) |
 | `beside` | Square to the camera at the right of the focus panel, 1:1. The focus panel moves over to make room. The stage uses it |
 | `stage` | Behind the focus plane, wide, 1:1 |
 | `hidden` | Folded into the object it came from |

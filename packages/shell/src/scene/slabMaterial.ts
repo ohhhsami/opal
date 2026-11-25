@@ -15,6 +15,8 @@ const FLEX_PX = 54;
 const PILLOW = 0.3;
 /** Radius in CSS px of the pool of light under the pointer. */
 const POOL_PX = 210;
+/** Samples for an out-of-focus panel. */
+const BLUR_TAPS = 24;
 
 export function faceMaterial(source: ElementTexture) {
   const size = uniform(new Vector2(1, 1));
@@ -58,7 +60,21 @@ export function faceMaterial(source: ElementTexture) {
   // Row 0 of the texture is the element's top edge, so v is flipped.
   // The texture is a whole number of device pixels; the element may not be. `fit` keeps texels 1:1.
   const fit = uniform(new Vector2(1, 1));
-  const map = texture(source.texture, vec2(uv().x, uv().y.oneMinus()).mul(fit));
+  const at = vec2(uv().x, uv().y.oneMinus());
+  const map = texture(source.texture, at.mul(fit));
+  // Out of focus: taps on a golden-angle disc, weighted toward the centre. At zero blur every tap is the centre.
+  const blur = uniform(0);
+  const reach = vec2(blur, blur).div(size);
+  let sum: Node = map.rgb;
+  let total = 1;
+  for (let i = 1; i < BLUR_TAPS; i++) {
+    const r = Math.sqrt(i / (BLUR_TAPS - 1));
+    const a = i * 2.39996;
+    const w = Math.exp(-2 * r * r);
+    sum = (sum as never as ReturnType<typeof vec3>).add(map.sample(at.add(reach.mul(vec2(Math.cos(a) * r, Math.sin(a) * r))).mul(fit)).rgb.mul(w));
+    total += w;
+  }
+  const focused = (sum as never as ReturnType<typeof vec3>).div(total);
   const p = uv().sub(0.5).mul(size);
   const q = abs(p).sub(size.mul(0.5).sub(PANEL_RADIUS));
   const d = length(max(q, 0)).add(min(max(q.x, q.y), 0)).sub(PANEL_RADIUS);
@@ -88,7 +104,7 @@ export function faceMaterial(source: ElementTexture) {
 
   // Shade is colour, never grey: where the light falls off, the surface takes the egg's accent.
   const tinted = mix(vec3(1, 1, 1), accent, shade.add(flex.mul(0.22)));
-  const surface = map.rgb.mul(mix(tinted, vec3(1, 1, 1), bright)).add(accent.mul(glint).mul(flex).mul(0.35));
+  const surface = focused.mul(mix(tinted, vec3(1, 1, 1), bright)).add(accent.mul(glint).mul(flex).mul(0.35));
 
   // The rim is the edge of a sheet of glass. Toward the light it is a clean white highlight. Away from it the
   // edge splits the light into a thin run of spectrum, which drifts as the view moves. No outline is drawn.
@@ -106,7 +122,7 @@ export function faceMaterial(source: ElementTexture) {
   material.fog = false;
   // Pixels outside the rounded corners are dropped, so they never hide the coloured shadow behind them.
   material.alphaTest = 0.02;
-  return { material, map, size, fit, opacity, dim, room, edge, accent, unit, flex, bend, clock, eye, light, pointer, pointerOn, shade, spectral };
+  return { material, map, size, fit, opacity, dim, blur, room, edge, accent, unit, flex, bend, clock, eye, light, pointer, pointerOn, shade, spectral };
 }
 
 export type Face = ReturnType<typeof faceMaterial>;

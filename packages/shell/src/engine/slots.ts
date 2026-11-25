@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import type { Level, Slot } from "../types.ts";
-import { D_FOCUS, D_PEEK, D_STAGE, SIDE_ANGLE, SIDE_GAP, TAN_HALF_FOV } from "./constants.ts";
+import { BLUR_BACK, BLUR_SIDE, D_FOCUS, D_PEEK, D_STAGE, SIDE_ANGLE, SIDE_GAP, TAN_HALF_FOV } from "./constants.ts";
 import type { Pose } from "./pose.ts";
 import type { View } from "./sizing.ts";
 import type { Station } from "./stations.ts";

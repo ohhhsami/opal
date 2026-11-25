@@ -41,7 +41,7 @@ export function syncPanels(engine: Engine): void {
     s.visibility = "";
     s.transform = transform;
     s.opacity = String(+(p.cur.opacity * (1 - p.cur.dim * 0.55)).toFixed(3));
-    s.filter = p.cur.blur > 0.1 ? `blur(${(p.cur.blur * 0.6).toFixed(1)}px)` : "";
+    s.filter = p.cur.blur > 0.1 ? `blur(${p.cur.blur.toFixed(1)}px)` : "";
     s.zIndex = String(Math.round(1000 - engine.camera.position.distanceTo(p.cur.pos) * 20));
   }
 }
