@@ -41,7 +41,7 @@ Depth follows the navigation tree in [03-pages-and-views.md](03-pages-and-views.
 
 | Level | What you see |
 |---|---|
-| Room | Home. Modules as objects on the floor, hatchlings present, and a small tile per module with its stage, what wants the user now and its quick actions ([03-pages-and-views.md](03-pages-and-views.md)) |
+| Room | Home. The hatchlings at home, in their pen, nest and at their board ([22-room-life.md](22-room-life.md)), and a small tile per module with its stage, what wants the user now and its quick actions ([03-pages-and-views.md](03-pages-and-views.md)). No module stands in the room: the rail is the way to them |
 | Module | Its pages as panels arranged around you |
 | Page | One panel in focus, siblings dimmed at the sides |
 | Record | A panel that lifts out in front of its page |
@@ -59,7 +59,7 @@ Each level is a place the camera rests. A module's place is at its object on the
 | `stage` | Behind the focus plane, wide, 1:1 |
 | `hidden` | Folded into the object it came from |
 
-Objects stand at room level only: the egg front and centre, the rest on an arc behind it, in order. They fold away when you travel into something.
+The egg stands front and centre at first launch. After that the room holds the hatchlings and what they live among, at room level only. It all folds away when you travel into something.
 
 ## Motion grammar
 
@@ -131,8 +131,8 @@ A pinch never zooms the browser page. On the canvas it zooms the canvas; anywher
 - A hatchling is a small cartoon creature of one of ten species: chick, duckling, penguin, owl, bluebird, puppy, kitten, bunny, hamster, fox. More are added by writing one more form.
 - The owner chooses its species in a panel that floats over the page, so nothing below moves, holding a dense grid of small pictures of the creatures themselves, all in view, one click to pick, the one rested on shown large; past two dozen species a Find field filters it; each picture is drawn from the same forms as the room the first time it is shown (`creaturePortrait`): in Settings for the first hatchling, and for any hatchling by its picture at the top of its own sheet. The choice is kept in the hatchling's file (`species`). Until one is chosen, it follows from the egg's name and the hatchling's id, so it is always the same creature and eggs differ.
 - Each species is sculpted in code, not assembled from balls: soft solids melted into one surface, colour painted on, meshed once and shared (`packages/shell/src/scene/objects/pets`). Joins are kept tight so small parts read as forms, not bumps. The body is matte felt with a sheen in its own colour, no clear coat, so it never reads as plastic. Wet glossy eyes.
-- Stages: an egg, then peeking out of its broken shell, then standing on its own, then flying, then soaring on wide wings. Birds fly on their own wings, the others on pearl ones. Pets wear a collar in the egg's accent.
-- It is alive: it breathes, blinks, glances about, tilts its head, hops and wags. Pointed at, or at work, its eyes close into a smile and its mouth opens. Reduced motion holds it still.
+- Stages: an egg, then small and standing on its own, then grown, then flying, then soaring on wide wings. No shell is left on a hatched one. Birds fly on their own wings, the others on pearl ones. Pets wear a collar in the egg's accent.
+- It is alive: it breathes, blinks, glances about, tilts its head, hops and wags, leans into a run, and sinks into itself asleep with its eyes shut. Pointed at, or at work, its eyes close into a smile and its mouth opens. Reduced motion holds it still.
 - Every species at every stage: `pnpm --filter @egg/shell demo`, then `/pets.html`.
 
 ## Moments
@@ -152,7 +152,7 @@ Each is under two seconds, can be skipped, and never blocks work.
 - The rest of the app talks to the shell through a small API in `packages/shell` and never touches the camera:
 
 ```tsx
-<Room objects level focusKey onPick moment accent dark path>   // a change of level or focusKey is travel
+<Room objects board meetings level focusKey onPick moment accent dark path>   // a change of level or focusKey is travel
   <Panel id slot width height>real, editable DOM</Panel>      // slot places it; height defaults to the content's
 </Room>
 useShell()   // { path, travel(target), peek(panelId), fps }
