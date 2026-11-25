@@ -9,7 +9,7 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 - Inside a section cards run left to right and wrap, so a wide canvas fills across before it grows down. Sections stack top to bottom in the order their topics first appeared.
 - Two topics are the same when they read the same, whatever the capitals and spaces. After placing a card the tool tells the model which topics are on the canvas, so it reuses the exact words.
 - A card that names no topic joins the card it was put `next_to`, or else the card before it. Cards with no topic at all form one section without a heading.
-- A card the owner drags leaves its section and stays where it was put. The others close up behind it.
+- A card the owner drags leaves its section and stays where it was put, kept on the card (`at`), so it is there after a reload. A note the owner puts down has its place from the start. The others close up behind it.
 - Topics come before templates: an arrangement from [07](07-stage-voice-canvas.md) lays the canvas out only when no card on it has a topic.
 - This replaces placing a new card at the pointer. `next_to` now means "same section", and `move_card` still puts one card beside another.
 
@@ -36,6 +36,6 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 
 ## As built
 
-- Layout and the matcher are pure functions in `packages/voice/src/sections.ts`. The canvas state is `apps/web/src/stage/canvas-store.ts`. The half-written input is read in `apps/daemon/src/runs/tool-hint.ts`.
+- Layout and the matcher are pure functions in `packages/voice/src/sections.ts`. The canvas state is `apps/web/src/stage/canvas-store.ts`. The owner's tools are `apps/web/src/stage/whiteboard.ts` and `Toolbar.tsx`; lines are `ink` rows in the stage table, beside the cards. The half-written input is read in `apps/daemon/src/runs/tool-hint.ts`.
 - Verified on 2026-11-25 in Chrome 158 with real runs of the first hatchling: a placeholder within about four seconds of asking, its title filling in a second later; four cards in two sections; the cursor on each placeholder in turn; the card named in the closing sentence lit; the cursor staying with a card through two drags of the canvas and waiting at the edge when it was dragged out of sight; framing clear of the captions.
 - Not verified: dark mode by eye; many sections at once; a canvas with dragged cards and new arrivals together; the voice drawer's cards, which have no placeholder.

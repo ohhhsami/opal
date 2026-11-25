@@ -1,11 +1,12 @@
 // A run: one hatchling doing one job. The daemon opens its worktree, drives the agent, reads its events,
 // takes the result through the gate, and sends errors back at most three times.
-import { formatErrors } from "@egg/checker";
+import { formatErrors, tidyList } from "@egg/checker";
 import type { Hatchling, Run, RunEvent, RunStatus } from "@egg/schema";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allowedDirs } from "../definition/classify.ts";
+import { itemTitles } from "../definition/items.ts";
 import { eggMap, mapChanges } from "../definition/map.ts";
 import { applyPendingMigrations } from "../definition/structure.ts";
 import type { Services } from "../services.ts";
@@ -131,7 +132,9 @@ export class Runs {
     let session = egg.db.meta(sessionKey) ?? null;
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.
     const mapKey = `map:${sessionKey}`;
-    const map = eggMap(egg.definition, this.recordCounts(), { module: h.module });
+    // What an egg built before the way-around rules still breaks travels with the map, so the hatchling tidies it.
+    const tidy = tidyList(egg.definition, itemTitles(egg.db, egg.definition)).filter((t) => !h.module || t.module === h.module);
+    const map = eggMap(egg.definition, this.recordCounts(), { module: h.module }) + (writes && tidy.length ? `\n\nto tidy:\n${tidy.map((t) => `- ${t.line}`).join("\n")}` : "");
     const before = session ? egg.db.meta(mapKey) : undefined;
     const whole = `## The map\n\n${map}`;
     const changes = before === undefined ? null : mapChanges(before, map);

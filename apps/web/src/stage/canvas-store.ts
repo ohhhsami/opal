@@ -93,6 +93,9 @@ export function measured(id: string, w: number, h: number): void {
   const fresh = !state.pos[id];
   if (fresh) history.push(state);
   set({ size: { ...state.size, [id]: { w, h } } });
+  // A card the owner put down goes where they put it.
+  const at = meta[id]?.at;
+  if (at && !state.pos[id]) return set({ pos: { ...state.pos, [id]: at } });
   if (pinned.has(id)) return;
   relayout();
   // Something new is the thing to look at.

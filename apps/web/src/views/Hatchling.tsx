@@ -1,4 +1,4 @@
-// A hatchling up close: what it is for, its reach, its routines, its work in progress, its runs, and its computer:
+// A hatchling up close: its name and job on top, Talk below the sheet, and in tabs its reach, its routines, its work in progress, its runs, and its computer:
 // a tile that opens its screen full window, its activity, library, approvals and a terminal. With no computer yet,
 // the way to give it one.
 import { Icon, useEgg } from "@egg/blocks";
@@ -15,7 +15,7 @@ import { Terminal } from "./Terminal.tsx";
 /** What a cloud hatchling thinks with, by how it pays: a sign-in made on its own machine, the subscription token that serves every hatchling, or a key. */
 const THINKER = { claude: { "sign-in": "Claude, signed in here", token: "Claude, by subscription", key: "Claude, by key" }, codex: { "sign-in": "ChatGPT, signed in here", token: "ChatGPT", key: "OpenAI, by key" } } as const;
 
-type Tab = "routines" | "work" | "runs" | "computer" | "activity" | "library" | "approvals" | "terminal";
+type Tab = "routines" | "work" | "runs" | "computer" | "activity" | "library" | "approvals" | "terminal" | "about";
 
 export function Hatchling({ id }: { id: string }) {
   const rt = useEgg();
@@ -50,26 +50,14 @@ export function Hatchling({ id }: { id: string }) {
   const think = cloud ? state?.machine.thinksWith : undefined;
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const working = (profile?.work.waiting.length ?? 0) + (profile?.work.running ? 1 : 0);
-  const tabs: Tab[] = cloud ? ["routines", "work", "runs", "activity", "library", "approvals", "terminal"] : h.kind === "first" ? ["routines", "work", "runs"] : ["routines", "work", "runs", "computer"];
+  const tabs: Tab[] = cloud ? ["routines", "work", "runs", "activity", "library", "approvals", "terminal", "about"] : h.kind === "first" ? ["routines", "work", "runs", "about"] : ["routines", "work", "runs", "computer", "about"];
   const changed = () => setFresh((n) => n + 1);
   const act = (what: string, body: Record<string, unknown> = {}) => post(`/api/cloud/${id}/${what}`, body).catch((e: Error) => toast(e.message));
   const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
-    <Sheet wide>
+    <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id)}><Icon name="message-circle" size={16} />Talk to {h.name ?? "Hatchling"}</button>}>
       <div className="hatchling">
-        <header className="growth-head">
-          <div><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div></div>
-          <span className="growth-head-end">
-            {cloud && <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} />}
-            <button type="button" className="egg-button" onClick={() => talkTo(id)}><Icon name="chat_empty" size={13} />Talk</button>
-          </span>
-        </header>
-        <div className="hatchling-facts">
-          <span><span className="egg-ink-3">Reads</span>{names(h.scope.read)}</span><span><span className="egg-ink-3">Changes</span>{names(h.scope.write)}</span>
-          <span><span className="egg-ink-3">Why</span>{h.why}</span>
-          <span><span className="egg-ink-3">Creature</span><PetPicker id={id} /></span>
-          {think && <span><span className="egg-ink-3">Thinks with</span><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : `${THINKER[think.agent][think.by]}`}</span></span>}
-        </div>
+        <header><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div></header>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}
         <div className="hatchling-body">
           {tab === "routines" && profile && <Routines id={id} p={profile} cloud={cloud} running={profile.work.running?.request ?? null} changed={changed} />}
@@ -86,6 +74,18 @@ export function Hatchling({ id }: { id: string }) {
               <button type="button" className="egg-button" data-tone="accent" onClick={() => void act("approve", { approval: a.id, decision: "once" })}>Once</button>
             </div>
           ))}
+          {tab === "about" && (
+            <div className="hatchling-about">
+              {cloud && <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} />}
+              <dl className="hatchling-facts">
+                <dt>Reads</dt><dd>{names(h.scope.read)}</dd>
+                <dt>Changes</dt><dd>{names(h.scope.write)}</dd>
+                <dt>Why</dt><dd>{h.why}</dd>
+                <dt>Creature</dt><dd><PetPicker id={id} /></dd>
+                {think && <><dt>Thinks with</dt><dd><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : THINKER[think.agent][think.by]}</span></dd></>}
+              </dl>
+            </div>
+          )}
           {tab === "terminal" && <Terminal hatchling={id} machine={state?.machine} onEnded={() => setTimeout(() => setFresh((n) => n + 1), 2500)} />}
         </div>
       </div>

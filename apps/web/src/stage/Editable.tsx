@@ -16,7 +16,14 @@ export function saveCard(card: Card, patch: Partial<CardContent>): void {
 export function Editable({ value, onSave, className, multiline = false, label, focus = false, onLeave }: { value: string; onSave: (next: string) => void; className?: string; multiline?: boolean; label: string; focus?: boolean; onLeave?: (next: string) => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   // A note just put down opens for typing at once.
-  useEffect(() => { if (focus) requestAnimationFrame(() => ref.current?.focus()); }, [focus]);
+  // It is hidden until the canvas has measured and placed it, so focus is tried again for a few frames.
+  useEffect(() => {
+    if (!focus) return;
+    let tries = 0, raf = 0;
+    const tryFocus = () => { const el = ref.current; if (!el) return; el.focus(); if (document.activeElement !== el && ++tries < 30) raf = requestAnimationFrame(tryFocus); };
+    raf = requestAnimationFrame(tryFocus);
+    return () => cancelAnimationFrame(raf);
+  }, [focus]);
   return (
     <span ref={ref} key={value} className={className} data-editable contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} role="textbox" aria-label={label} aria-multiline={multiline || undefined}
       onKeyDown={(e) => {

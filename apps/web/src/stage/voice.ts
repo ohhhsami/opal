@@ -1,5 +1,6 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
 import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
+import type { InkStroke } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
@@ -21,13 +22,23 @@ export const voiceLive = () => voice.status === "live" || voice.status === "stan
 export const speechActive = () => voice.listening;
 export const levels = () => ({ mic: session?.micLevel() ?? 0, out: session?.outLevel() ?? 0 });
 
+/** The user's hand-drawn lines, in a few words. */
+const drawingOf = (ink: InkStroke[]): string | null => {
+  if (!ink.length) return null;
+  const arrows = ink.filter((k) => k.arrow).length, lines = ink.length - arrows;
+  const colours = [...new Set(ink.map((k) => k.colour))].map((c) => (c === "ink" ? "black" : c));
+  return [lines ? `${lines} line${lines === 1 ? "" : "s"}` : "", arrows ? `${arrows} arrow${arrows === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ") + ` in ${colours.join(", ")}`;
+};
+
 const snapshot = () => {
   const s = getState();
   return {
     page: s.nav.page && !s.nav.room ? s.definition.pages[s.nav.page]?.title ?? null : null,
     focus: s.focus ? { kind: s.focus.kind, label: s.focus.label, ref: s.focus.ref, source: s.focus.source } : null,
     selection: s.nav.record ? [s.nav.record] : [],
-    cards: s.cards.map((c) => ({ id: c.id, kind: c.kind, title: c.content.title })),
+    // A note the user wrote has no title: its words are what it is called.
+    cards: s.cards.map((c) => ({ id: c.id, kind: c.kind, title: c.content.title || (c.at ? c.content.text : undefined) })),
+    drawing: drawingOf(s.ink),
   };
 };
 

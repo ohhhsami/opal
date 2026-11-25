@@ -77,6 +77,8 @@ export const CardContent = z.strictObject({
   question: z.string().max(160).optional(),
   options: z.array(z.string().max(60)).min(2).max(5).optional(),
   askId: z.string().optional(),
+  /** note: the colour of a note the owner put down, as a sticky note is coloured. */
+  tint: z.enum(["blue", "red", "green", "amber", "violet"]).optional(),
   sources: z.array(z.string()).optional(),
 });
 export type CardContent = z.infer<typeof CardContent>;
@@ -105,6 +107,8 @@ export const InkStroke = z.strictObject({
   colour: z.enum(INK_COLOURS),
   width: z.number().min(1).max(40),
   points: z.array(z.number()).min(2).max(8000),
+  /** A straight line with a head at its end, from the first point to the last. */
+  arrow: z.boolean().optional(),
 });
 export type InkStroke = z.infer<typeof InkStroke>;
 

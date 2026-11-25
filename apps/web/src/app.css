@@ -232,7 +232,12 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .growth-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--egg-4); }
 .growth-head-end { display: inline-flex; align-items: center; gap: var(--egg-2); }
 .growth-name { font-family: var(--egg-font-display); font-size: 34px; font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
-.hatchling-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--egg-5); font-size: var(--egg-text-s); }
+.hatchling-about { display: flex; flex-direction: column; gap: var(--egg-4); align-items: flex-start; }
+.hatchling-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--egg-2) var(--egg-4); margin: 0; }
+.hatchling-facts dt { color: var(--egg-ink-3); }
+.hatchling-facts dd { margin: 0; overflow-wrap: anywhere; }
+.sheet-after { margin-top: var(--egg-4); animation: bubble-in 240ms var(--egg-ease); }
+.sheet-cta { height: 48px; padding: 0 26px; border-radius: 999px; font-size: 16px; gap: var(--egg-2); box-shadow: 0 16px 40px -14px var(--egg-shadow); }
 .routine { display: flex; flex-direction: column; gap: var(--egg-4); }
 .routine section { display: flex; flex-direction: column; gap: var(--egg-2); }
 .routine-label { display: flex; align-items: center; gap: var(--egg-2); font-size: var(--egg-text-s); color: var(--egg-ink-3); }
@@ -241,7 +246,6 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .routine-input { width: 160px; }
 .routine-empty { padding: var(--egg-4) 0; }
 .routine-count { margin-left: var(--egg-1); padding: 0 6px; border-radius: 999px; background: var(--egg-accent); color: white; font-size: 11px; }
-.hatchling-facts > span { display: flex; gap: var(--egg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .screen { width: 100%; aspect-ratio: 16 / 10; border: 0; border-radius: var(--egg-radius); background: var(--egg-surface-2); }
 
 .toasts { position: fixed; z-index: 60; bottom: 76px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: var(--egg-2); align-items: center; pointer-events: none; }

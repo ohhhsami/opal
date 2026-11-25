@@ -114,11 +114,12 @@ export function pageTree(definition: Definition): TreeNode[] {
 }
 
 /**
- * The module a page belongs to. Home is the room, so an egg has no home page of its own: a home page made
- * without a module, from before that, counts as the first module's overview.
+ * The module a page belongs to. Home is the room, so an egg has no home page of its own. A home page made without
+ * a module, from before that, is the overview of an egg's only module. With several modules it belongs to none:
+ * it was about everything, and giving it to the first one put other modules' pages inside it.
  */
 export function pageModule(definition: Definition, page: Page): string | undefined {
-  return page.module ?? (page.kind === "home" ? definition.egg.modules[0]?.id : undefined);
+  return page.module ?? (page.kind === "home" && definition.egg.modules.length === 1 ? definition.egg.modules[0]!.id : undefined);
 }
 
 /** The page a module opens on: its overview (kind home), else its first page. */

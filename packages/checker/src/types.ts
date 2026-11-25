@@ -14,6 +14,8 @@ export type CheckOptions = {
   base?: Definition;
   /** Anti-slop rules apply to what a hatchling writes. The user's own words are never blocked. */
   author: "user" | "hatchling";
+  /** Record titles by collection, so a page named after one item is caught. The daemon reads them; tests pass them. */
+  items?: Record<string, string[]>;
 };
 
 export type Report = (file: string, path: string, rule: string, message: string, code?: CheckError["code"]) => void;

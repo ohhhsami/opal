@@ -55,7 +55,7 @@
 .canvas[data-tool="pen"] .canvas-card, .canvas[data-tool="marker"] .canvas-card, .canvas[data-tool="erase"] .canvas-card { pointer-events: none; }
 
 /* The tools, at the left edge of the canvas, in a column that never covers the middle. */
-.board-tools { position: absolute; left: 12px; top: 50%; translate: 0 -50%; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px; border-radius: 16px; box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); cursor: default; }
+.board-tools { position: absolute; left: 12px; top: 14px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px; border-radius: 16px; box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); cursor: default; }
 .board-tool { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: var(--egg-ink-2); cursor: pointer; transition: background 140ms var(--egg-ease), color 140ms; }
 .board-tool:hover { background: var(--egg-hover); color: var(--egg-ink); }
 .board-tool[aria-pressed="true"] { background: color-mix(in oklch, var(--egg-accent) 14%, transparent); color: var(--egg-accent); }
@@ -70,3 +70,7 @@
 .card[data-mine] .card-note { width: 260px; }
 
 @media (prefers-reduced-motion: reduce) { .board-tool, .board-colour { transition: none; } }
+
+/* Every card can be taken by its grip, even when its title fills the head. */
+.card-grip { display: grid; place-items: center; width: 26px; height: 26px; color: var(--egg-ink-3); cursor: grab; }
+.card-grip:active { cursor: grabbing; }

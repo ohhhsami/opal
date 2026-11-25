@@ -3,6 +3,7 @@ import { checkFiles, type CheckError, formatErrors } from "@egg/checker";
 import { type Definition, emptyDefinition, loadDefinition } from "@egg/schema";
 import type { Db } from "../data/db.ts";
 import { indexDefinition } from "../data/search.ts";
+import { itemTitles } from "./items.ts";
 import type { Stream } from "../stream.ts";
 import { readTree, writeFiles } from "./files.ts";
 import { commitMessage, type Git } from "./git.ts";
@@ -46,7 +47,7 @@ export class DefinitionStore {
   async userEdit(changes: FileChange[], reason: string, actor = "user"): Promise<void> {
     const next = { ...this.files };
     for (const c of changes) { if (c.content === null) delete next[c.path]; else next[c.path] = c.content; }
-    const { errors } = checkFiles(next, { author: actor === "user" ? "user" : "hatchling", base: this.current });
+    const { errors } = checkFiles(next, { author: actor === "user" ? "user" : "hatchling", base: this.current, items: actor === "user" ? undefined : itemTitles(this.db, this.current) });
     if (errors.length) throw new DefinitionError(errors);
     this.undoStack.push(changes.map((c) => ({ path: c.path, content: this.files[c.path] ?? null })));
     if (this.undoStack.length > 100) this.undoStack.shift();

@@ -8,6 +8,7 @@ import { applyOps, OpsError } from "../data/ops.ts";
 import { recordsOf } from "../data/records.ts";
 import { destructiveReasons, outsideScope } from "../definition/classify.ts";
 import { safePath, writeFiles } from "../definition/files.ts";
+import { itemTitles } from "../definition/items.ts";
 import type { Services } from "../services.ts";
 
 type Outcome = InboxAck["results"][number];
@@ -145,7 +146,7 @@ export class LocalHalf {
         if (outside.length) return { seq, outcome: "rejected", note: `Outside scope: ${outside.join(", ")}` };
         const next = { ...egg.store.files };
         for (const f of patch.files) { safePath(f.path); if (f.content === null) delete next[f.path]; else next[f.path] = f.content; }
-        const { definition, errors } = checkFiles(next, { author: "hatchling", base: egg.definition });
+        const { definition, errors } = checkFiles(next, { author: "hatchling", base: egg.definition, items: itemTitles(egg.db, egg.definition) });
         if (errors.length) return { seq, outcome: stale ? "stale" : "rejected", note: errors.slice(0, 3).map((e) => `${e.file} ${e.message}`).join("; ").slice(0, 280) };
         // It goes through the gate like any hatchling change: in a worktree, held when destructive.
         const runId = `run_cloud_${h.id.slice(2)}_${seq}`;

@@ -138,6 +138,7 @@ export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: numbe
       <header className="card-head" data-drag>
         <Editable className="card-title" label="Title" value={card.content.title ?? ""} onSave={(title) => saveCard(card, { title: title.slice(0, 60) })} />
         {card.kind !== "choice" && <span className="card-tools">
+          <span className="card-grip" aria-hidden><Icon name="grip-vertical" size={13} /></span>
           {keepable && <button type="button" className="egg-icon-button" aria-label="Keep" onClick={keep}><Icon name="pin" size={13} /></button>}
           <button type="button" className="egg-icon-button" aria-label="Remove" onClick={() => void del(`/api/cards/${card.id}`)}><Icon name="x" size={13} /></button>
         </span>}

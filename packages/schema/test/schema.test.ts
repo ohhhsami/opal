@@ -6,14 +6,15 @@ const rec = (id: string, data: Record<string, unknown>): EggRecord => ({ id, col
 const rows = [rec("r_1", { f_name: "b", f_n: 2, f_rate: 50, f_s: "o_a", f_d: "2026-11-25" }), rec("r_2", { f_name: "a", f_n: 4, f_rate: 10, f_s: "o_b" }), rec("r_3", { f_name: "c", f_n: "n/a", f_s: "o_a" })];
 
 describe("navigation", () => {
-  it("opens a module on its overview, and gives an old egg-wide home page to the first module", () => {
+  it("opens a module on its overview, and gives an old egg-wide home page only to an egg's only module", () => {
     const def = emptyDefinition();
     def.egg.modules = [{ id: "health", name: "Health" }, { id: "money", name: "Money" }];
     const page = (id: string, extra: object) => ({ id, title: id, order: "m", kind: "page" as const, data: {}, components: [{ id: "root", component: "Page" }], ...extra });
     def.pages = { p_old: page("p_old", { kind: "home" }), p_log: page("p_log", { module: "health", order: "a" }), p_spend: page("p_spend", { module: "money", order: "b" }), p_money: page("p_money", { module: "money", kind: "home", order: "z" }) } as never;
-    expect(pageModule(def, def.pages.p_old!)).toBe("health");
-    expect(moduleHome(def, "health")!.id).toBe("p_old");
+    expect(pageModule(def, def.pages.p_old!)).toBeUndefined();
+    expect(moduleHome(def, "health")!.id).toBe("p_log");
     expect(moduleHome(def, "money")!.id).toBe("p_money");
+    expect(pageModule({ ...def, egg: { ...def.egg, modules: [def.egg.modules[0]!] } }, def.pages.p_old!)).toBe("health");
     def.pages.p_health = page("p_health", { module: "health", kind: "home" }) as never;
     expect(moduleHome(def, "health")!.id).toBe("p_health");
   });

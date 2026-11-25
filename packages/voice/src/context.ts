@@ -10,6 +10,8 @@ export type Snapshot = {
   /** Labels of what is selected. */
   selection?: string[];
   cards?: ContextCard[];
+  /** What the user has drawn by hand on the canvas, in a few words: "3 lines in red and blue". */
+  drawing?: string | null;
 };
 
 export const CONTEXT_MAX_TOKENS = 300;
@@ -75,6 +77,7 @@ export function describeChange(before: Snapshot | null, after: Snapshot, maxToke
     focusChange(b.focus, after.focus, first),
     change("The selection", few((b.selection ?? []).map((s) => clean(s, 40)), 5), few((after.selection ?? []).map((s) => clean(s, 40)), 5), first),
     ...cardChanges(b.cards ?? [], after.cards ?? [], first),
+    change("The user's drawing on the canvas", clean(b.drawing), clean(after.drawing), first),
   ].filter((s): s is string => !!s);
   let out = "";
   for (const s of sentences) {

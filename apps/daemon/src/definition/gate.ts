@@ -8,6 +8,7 @@ import type { Db } from "../data/db.ts";
 import type { Stream } from "../stream.ts";
 import { destructiveReasons, outsideScope } from "./classify.ts";
 import { readTree } from "./files.ts";
+import { itemTitles } from "./items.ts";
 import { commitMessage, type Git, type Trailers } from "./git.ts";
 import type { DefinitionStore } from "./store.ts";
 
@@ -77,7 +78,7 @@ export class Gate {
       const committed = (await this.git.exclusive(() => this.changed(runId))).files;
       const outside = outsideScope([...new Set([...status, ...committed])], hatchling);
       const confined: CheckError[] = outside.map((file) => ({ code: "VALIDATION_FAILED", file, path: "/", rule: "confined", message: `This file is outside your scope. Remove the change` }));
-      return [...confined, ...checkFiles(readTree(tree), { author: "hatchling", base: this.store.current }).errors];
+      return [...confined, ...checkFiles(readTree(tree), { author: "hatchling", base: this.store.current, items: itemTitles(this.db, this.store.current) }).errors];
     } catch (e) { return crashed(e); }
   }
 
@@ -107,7 +108,7 @@ export class Gate {
           ({ base, files } = await this.changed(runId));
         }
 
-        const { definition, errors } = checkFiles(readTree(tree), { author: "hatchling", base: this.store.current });
+        const { definition, errors } = checkFiles(readTree(tree), { author: "hatchling", base: this.store.current, items: itemTitles(this.db, this.store.current) });
         if (errors.length) return { status: "rejected", errors };
 
         const reasons = info.approved ? [] : destructiveReasons(this.store.current, definition, files);

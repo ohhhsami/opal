@@ -15,6 +15,8 @@ On the canvas, cards flow left to right in rows and fill the width before growin
 
 A card's title, a note's text and each of its points are changed in place: click, type, Enter or click away to keep it, Escape to put it back. Tables on a card edit like tables on a page. Clicking inside a card counts as your hand on the canvas, so the view does not move under you.
 
+The canvas is also a whiteboard for the owner. Tools sit in a column at its left edge, each with one letter: Move (V), Pen (P), Marker (M), Eraser (E) and Note (N), the colour to draw in (the ink, or one of the five tones), and Undo line. Lines are kept per conversation in the canvas's own coordinates, so they stay with the cards when the view moves, and Fit all and Clear include them. A note goes down where you click and is typed into at once; left empty, it goes. A card you drag, by its grip or its head, keeps that place on every device and after a reload. The voice and the agents are not yet told what was drawn.
+
 ## Bubbles
 
 - One short sentence per bubble, at most about 16 words. It is spoken and shown at the same time.

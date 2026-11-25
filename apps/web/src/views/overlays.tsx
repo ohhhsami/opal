@@ -5,7 +5,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { get, post } from "../api.ts";
 import { go, toast, useStore } from "../state.ts";
 
-export function Sheet({ children, wide, title, onClose }: { children: ReactNode; wide?: boolean; title?: string; onClose?: () => void }) {
+/** `after` sits below the sheet, outside it: room for the one action that matters most. */
+export function Sheet({ children, wide, title, onClose, after }: { children: ReactNode; wide?: boolean; title?: string; onClose?: () => void; after?: ReactNode }) {
   const close = onClose ?? (() => go({ overlay: null }));
   return (
     <div className="sheet-back" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
@@ -13,6 +14,7 @@ export function Sheet({ children, wide, title, onClose }: { children: ReactNode;
         {title && <header className="sheet-head"><h2 className="sheet-title">{title}</h2><button type="button" className="egg-icon-button" aria-label="Close" data-keys="esc" onClick={close}><Icon name="x" size={16} /></button></header>}
         {title ? <div className="sheet-body">{children}</div> : children}
       </div>
+      {after && <div className="sheet-after">{after}</div>}
     </div>
   );
 }
