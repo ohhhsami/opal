@@ -229,3 +229,14 @@ export function recolour(colour: InkColour): void {
     saveCard({ ...card, content: colour === "ink" ? content : { ...content, tint: colour } });
   }
 }
+
+/** Changes how the picked things look: words' size, weight and alignment, a shape's form and fill, a line's width. Only what applies to each is changed. */
+export function restyle(patch: Partial<Pick<BoardItem, "size" | "bold" | "align" | "shape" | "fill" | "icon">> & { width?: number }): void {
+  const { width, ...look } = patch;
+  if (width) saveInk(getState().ink.filter((k) => sel.ids.includes(k.id) && k.width < 18).map((k) => ({ ...k, width })));
+  const fits = (i: BoardItem, key: string) => ({ size: ["text", "shape"], bold: ["text", "shape", "section"], align: ["text", "shape"], shape: ["shape"], fill: ["shape"], icon: ["sticker"] })[key]?.includes(i.kind);
+  saveItems(getState().items.filter((i) => sel.ids.includes(i.id)).flatMap((i) => {
+    const own = Object.fromEntries(Object.entries(look).filter(([k]) => fits(i, k)));
+    return Object.keys(own).length ? [{ ...i, ...own }] : [];
+  }));
+}
