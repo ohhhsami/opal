@@ -4,7 +4,13 @@
 export type Pt = readonly [number, number];
 /** A polyline and its share of the balls. The share is fixed, so balls do not jump strokes as a shape moves. */
 export type Stroke = { pts: Pt[]; w: number };
-export type Shape = { /** Half the icon's size, in pixels. */ scale: number; /** A ball's radius, in pixels. */ r: number; strokes: (t: number) => Stroke[] };
+export type Shape = {
+  /** Half the icon's size, in pixels. */ scale: number;
+  /** A ball's radius, in pixels. */ r: number;
+  strokes: (t: number) => Stroke[];
+  /** A body instead of strokes: every ball's own place and size (x, y, radius, in the same square). Writes BALLS triples. */
+  body?: (t: number, out: Float32Array) => void;
+};
 
 export const BALLS = 18;
 const TAU = Math.PI * 2;

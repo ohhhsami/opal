@@ -3,9 +3,11 @@
 // moves to it.
 import type { Definition } from "@egg/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { speciesOf } from "../species.ts";
 import { getState, setState, useStore } from "../state.ts";
 import { glowPalette } from "../views/Backdrop.tsx";
 import { type Act, isOver, LINGER_MS, type Target } from "./act.ts";
+import { wispPet } from "./pets.ts";
 import type { ShapeName } from "./shapes.ts";
 import type { Rect } from "./sim.ts";
 import { Wisp } from "./Wisp.tsx";
@@ -86,6 +88,9 @@ function useDwell(latest: Timed | undefined): Timed | undefined {
 function One({ id, index, act: latest, accent, dark }: { id: string; index: number; act: Timed | undefined; accent: string; dark: boolean }) {
   const definition = useStore((s) => s.definition);
   const act = useDwell(latest);
+  // Once hatched, it rests as the creature it is in the room. Before that it is still a loose pool.
+  const egg = useStore((s) => id === "h_first" && ((s.growth.h_first ?? s.growth.egg)?.stage ?? "egg") === "egg");
+  const pet = useMemo(() => (egg ? null : wispPet(speciesOf(definition, id))), [egg, definition, id]);
   // A finished mark fades back to rest on its own.
   const [, wake] = useState(0);
   useEffect(() => {
@@ -104,7 +109,7 @@ function One({ id, index, act: latest, accent, dark }: { id: string; index: numb
     const every = target?.card ? 0 : 180;
     return () => { const now = performance.now(); if (now - at >= every) { at = now; rect = locate(target, definition); } return rect; };
   }, [target, definition]);
-  return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} />;
+  return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} pet={pet} />;
 }
 
 export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {

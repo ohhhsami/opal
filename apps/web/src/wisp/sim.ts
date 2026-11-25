@@ -10,18 +10,21 @@ export type Sim = {
   /** The cursor itself. */
   cx: number; cy: number; cvx: number; cvy: number;
   scale: number; rad: number;
+  /** How much it is a creature (1, at rest) or loose liquid at work (0). */
+  pet: number;
   /** Where in its goal it is heading, and when it picks somewhere new. */
   tx: number; ty: number; next: number; goalKey: string;
   seed: number; t: number;
 };
 
 const target = new Float32Array(BALLS * 2);
+const bodied = new Float32Array(BALLS * 3);
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
 export function createSim(x: number, y: number, seed = 1): Sim {
   const s: Sim = {
     x: new Float32Array(BALLS).fill(x), y: new Float32Array(BALLS).fill(y), vx: new Float32Array(BALLS), vy: new Float32Array(BALLS), r: new Float32Array(BALLS).fill(5),
-    cx: x, cy: y, cvx: 0, cvy: 0, scale: 15, rad: 6, tx: x, ty: y, next: 0, goalKey: "", seed, t: seed * 10,
+    cx: x, cy: y, cvx: 0, cvy: 0, scale: 15, rad: 6, pet: 0, tx: x, ty: y, next: 0, goalKey: "", seed, t: seed * 10,
   };
   for (let i = 0; i < BALLS; i++) { s.x[i] = x + (hash(i + seed) - 0.5) * 8; s.y[i] = y + (hash(i * 3 + seed) - 0.5) * 8; }
   return s;
@@ -64,8 +67,13 @@ export function step(s: Sim, dt: number, shape: Shape, goal: Rect | null, home: 
   const ease = 1 - Math.exp(-dt * 7);
   s.scale += (shape.scale - s.scale) * ease;
   s.rad += (shape.r - s.rad) * ease;
-  sample(shape.strokes(s.t), BALLS, target);
-  const wobble = still ? 0 : shape.r > 6 ? 2.2 : 0.7;
+  // A creature comes together quickly and lets go a little slower, so it breaks up rather than vanishing.
+  s.pet += ((shape.body ? 1 : 0) - s.pet) * (1 - Math.exp(-dt * (shape.body ? 6 : 9)));
+  if (shape.body) {
+    shape.body(still ? 0 : s.t, bodied);
+    for (let i = 0; i < BALLS; i++) { target[i * 2] = bodied[i * 3]!; target[i * 2 + 1] = bodied[i * 3 + 1]!; }
+  } else sample(shape.strokes(s.t), BALLS, target);
+  const wobble = still ? 0 : shape.body ? 0.25 : shape.r > 6 ? 2.2 : 0.7;
   for (let i = 0; i < BALLS; i++) {
     const gx = s.cx + target[i * 2]! * s.scale + Math.sin(s.t * 1.7 + i * 2.4 + s.seed) * wobble;
     const gy = s.cy + target[i * 2 + 1]! * s.scale + Math.cos(s.t * 1.3 + i * 1.9 + s.seed) * wobble;
@@ -78,7 +86,8 @@ export function step(s: Sim, dt: number, shape: Shape, goal: Rect | null, home: 
       s.x[i]! += s.vx[i]! * h;
       s.y[i]! += s.vy[i]! * h;
     }
-    s.r[i] = s.rad * (0.86 + 0.28 * hash(i + 11));
+    const want = shape.body ? bodied[i * 3 + 2]! * shape.scale : s.rad * (0.86 + 0.28 * hash(i + 11));
+    s.r[i]! += (want - s.r[i]!) * (1 - Math.exp(-dt * 10));
   }
 }
 

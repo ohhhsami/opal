@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { actOf } from "../src/wisp/act.ts";
 import { BALLS, sample, SHAPES } from "../src/wisp/shapes.ts";
+import { SPECIES } from "@egg/shell";
+import { wispPet } from "../src/wisp/pets.ts";
 import { centre, createSim, step } from "../src/wisp/sim.ts";
 
 describe("cursor shapes", () => {
@@ -81,5 +83,34 @@ describe("reading a run", () => {
     expect(actOf({ type: "status", status: "done" })?.shape).toBe("done");
     expect(actOf({ type: "status", status: "failed" })?.shape).toBe("fail");
     expect(actOf({ type: "usage", tokens: 10 })).toBeNull();
+  });
+});
+
+describe("the cursor as a creature", () => {
+  it("every species gathers all its balls into a body near the middle", () => {
+    const out = new Float32Array(BALLS * 3);
+    for (const species of SPECIES) {
+      const pet = wispPet(species);
+      expect(pet.look.paint.length, species).toBe(BALLS * 4);
+      for (const t of [0, 1.3, 5.7]) {
+        pet.shape.body!(t, out);
+        for (let i = 0; i < BALLS; i++) {
+          expect(Math.abs(out[i * 3]!), species).toBeLessThan(1);
+          expect(Math.abs(out[i * 3 + 1]!), species).toBeLessThan(1.4);
+          expect(out[i * 3 + 2]!, species).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it("is a creature at rest and lets go when it works", () => {
+    const sim = createSim(100, 100);
+    const home = { x: 100, y: 100 };
+    for (let i = 0; i < 90; i++) step(sim, 1 / 60, wispPet("puppy").shape, null, home);
+    expect(sim.pet).toBeGreaterThan(0.95);
+    // The head is the first ball and the biggest.
+    expect(sim.r[0]).toBeGreaterThan(sim.r[2]!);
+    for (let i = 0; i < 60; i++) step(sim, 1 / 60, SHAPES.bash, null, home);
+    expect(sim.pet).toBeLessThan(0.05);
   });
 });

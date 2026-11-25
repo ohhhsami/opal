@@ -18,6 +18,14 @@
         "demo"
       ],
       "port": 5199
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "web"
+      ],
+      "port": 5173
     }
   ]
 }

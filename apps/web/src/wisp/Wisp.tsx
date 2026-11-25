@@ -1,6 +1,7 @@
 // One hatchling's cursor on screen: a small canvas that follows its balls around the window.
 import { useEffect, useRef } from "react";
 import { createPainter } from "./gl.ts";
+import type { WispPet } from "./pets.ts";
 import { BALLS, SHAPES, type ShapeName } from "./shapes.ts";
 import { centre, createSim, type Rect, step } from "./sim.ts";
 
@@ -15,18 +16,21 @@ export type WispProps = {
   colours: readonly string[];
   dark: boolean;
   seed?: number;
+  /** The creature it is at rest. Without one it rests as a loose pool. */
+  pet?: WispPet | null;
 };
 
-export function Wisp({ shape, goal, home, colours, dark, seed = 1 }: WispProps) {
+export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }: WispProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // The loop reads the newest props without restarting, so a change of shape pours instead of popping.
-  const live = useRef({ shape, goal, home });
-  live.current = { shape, goal, home };
+  const live = useRef({ shape, goal, home, pet });
+  live.current = { shape, goal, home, pet };
   const look = useRef({ colours, dark });
   look.current = { colours, dark };
   const painter = useRef<ReturnType<typeof createPainter>>(null);
 
   useEffect(() => { painter.current?.setColours(colours, dark); }, [colours, dark]);
+  useEffect(() => { painter.current?.setLook(pet?.look ?? null); }, [pet]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -40,6 +44,7 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1 }: WispProps) 
     el.addEventListener("webglcontextlost", lost);
     painter.current = paint;
     paint.setColours(look.current.colours, look.current.dark);
+    paint.setLook(live.current.pet?.look ?? null);
     const start = live.current.home();
     const sim = createSim(start.x, start.y, seed);
     const balls = new Float32Array(BALLS * 3);
@@ -51,8 +56,8 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1 }: WispProps) 
       const dt = (now - last) / 1000;
       last = now;
       if (document.hidden) return;
-      const { shape: name, goal: g, home: h } = live.current;
-      step(sim, dt, SHAPES[name], g(), h(), still);
+      const { shape: name, goal: g, home: h, pet: creature } = live.current;
+      step(sim, dt, name === "rest" && creature ? creature.shape : SHAPES[name], g(), h(), still);
       const c = centre(sim);
       const left = Math.round(c.x - SIZE / 2), top = Math.round(c.y - SIZE / 2);
       el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
@@ -61,7 +66,10 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1 }: WispProps) 
         balls[i * 3 + 1] = (sim.y[i]! - top) * px;
         balls[i * 3 + 2] = sim.r[i]! * px;
       }
-      paint.draw(balls, sim.t);
+      // It blinks, sometimes twice.
+      const b = sim.t % 3.7;
+      const lid = (x: number) => (x > 0 && x < 0.16 ? Math.abs(1 - x / 0.08) : 1);
+      paint.draw(balls, sim.t, sim.pet, still ? 1 : Math.min(lid(b), Math.floor(sim.t / 3.7) % 3 === 0 ? lid(b - 0.3) : 1));
     };
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); el.removeEventListener("webglcontextlost", lost); paint.dispose(); painter.current = null; };

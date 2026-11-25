@@ -20,7 +20,8 @@ export function layoutObjects(objects: RoomObject[]): Map<string, Vector3> {
     const leftCount = Math.ceil(inRow / 2);
     const gap = egg || inRow % 2 === 0 ? 0.42 : 0;
     // Left side counts in from the far left; right side counts out from the middle.
-    const a = k < leftCount ? -(gap + (leftCount - 1 - k) * 0.4) : gap + (k - leftCount) * 0.4;
+    // With an odd row and no egg, one object stands in the middle, so the right side starts one place out.
+    const a = k < leftCount ? -(gap + (leftCount - 1 - k) * 0.4) : gap + (k - leftCount + (gap ? 0 : 1)) * 0.4;
     const r = 3.1 + row * 1.5;
     out.set(o.id, new Vector3(Math.sin(a) * r, 0, 2.6 - Math.cos(a) * r));
   });
