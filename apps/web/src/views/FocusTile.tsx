@@ -1,7 +1,7 @@
 // One module's tile in the room: what wants the user now, and the actions they take most. No counts.
 import { Icon } from "@egg/blocks";
 import { type Collection, type Definition, type EggRecord, fieldOf, type FocusItem, focusItems, inferFocus, type ModuleFocus, needsPlace, newId, type Proposal, type QuickAction, quickData } from "@egg/schema";
-import { type CSSProperties, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { go, talkTo, toast, useStore } from "../state.ts";
 import { ops } from "../sync.ts";
 
@@ -22,7 +22,6 @@ export function FocusTile({ m, all, proposals }: { m: Module; all: EggRecord[]; 
   return (
     <div className="home-tile focus-tile egg-surface">
       <div className="home-tile-name">
-        <button type="button" className="egg-bare module-chip" style={{ "--swatch": m.color } as CSSProperties} aria-label="Colour and icon" onClick={() => go({ overlay: "module", subject: m.id })}><Icon name={m.icon ?? "box"} size={14} filled /></button>
         <button type="button" className="egg-bare home-tile-open" onClick={() => open()}><span>{m.name}</span></button>
       </div>
       {rows.length > 0 && (
