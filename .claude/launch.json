@@ -83,6 +83,15 @@
         "export EGG_PORT=4368 EGG_HOME=$PWD/.staging/room/eggs EGG_CONFIG_DIR=$PWD/.staging/room/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5188 --strictPort"
       ],
       "port": 5188
+    },
+    {
+      "name": "waiting-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4378 EGG_HOME=$PWD/.staging/waiting/eggs EGG_CONFIG_DIR=$PWD/.staging/waiting/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5189 --strictPort"
+      ],
+      "port": 5189
     }
   ]
 }

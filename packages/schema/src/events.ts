@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { QuerySpec, type EggRecord } from "./query.ts";
 import { View } from "./page.ts";
+import type { Approval } from "./cloud.ts";
 
 /** One event vocabulary for every agent interface. */
 export type RunEvent =
@@ -215,6 +216,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "talks" }
   | { type: "activity"; run: string; hatchling: string; line: string | null }
   | { type: "proposal"; proposal: Proposal }
+  /** What one hatchling's cloud computer is waiting on the owner for, whole each time. Empty when nothing is. */
+  | { type: "approvals"; hatchling: string; approvals: Approval[] }
   | { type: "growth"; subject: string }
   | { type: "arrival"; hatchling: string }
   | { type: "open"; target: string }

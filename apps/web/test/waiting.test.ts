@@ -1,0 +1,34 @@
+import type { Approval, Card, Proposal } from "@egg/schema";
+import { describe, expect, it } from "vitest";
+import { waitingFor } from "../src/waiting.ts";
+
+const proposal = (id: string, status: Proposal["status"] = "waiting"): Proposal => ({ id, at: "2026-11-25T10:00:00Z", hatchling: "h_first", kind: "data-ops", title: id, why: id, payload: null, status });
+const choice: Card = { id: "card_1", kind: "choice", content: { question: "Which?", options: ["A", "B"], askId: "ask_1" } };
+const note: Card = { id: "card_2", kind: "note", content: { text: "x" } };
+const away = { chat: false, talk: null, to: null, stage: "closed" as const };
+const keys = (s: Parameters<typeof waitingFor>[0]) => waitingFor(s).map((w) => w.key);
+
+describe("what gets a toast that stays", () => {
+  it("is every waiting proposal and choice card when neither can be seen", () => {
+    expect(keys({ proposals: [proposal("pr_1"), proposal("pr_2", "accepted")], cards: [choice, note], dismissed: [], nav: away })).toEqual(["pr_1", "card_1"]);
+  });
+  it("leaves out what the open thread already lists, and no more", () => {
+    const proposals = ["pr_1", "pr_2", "pr_3", "pr_4"].map((id) => proposal(id));
+    expect(keys({ proposals, cards: [], dismissed: [], nav: { ...away, chat: true } })).toEqual(["pr_4"]);
+    // A helper's conversation lists none of them.
+    expect(keys({ proposals, cards: [], dismissed: [], nav: { ...away, chat: true, to: "h_tidy" } })).toHaveLength(4);
+  });
+  it("leaves out a choice while the canvas is open", () => {
+    expect(keys({ proposals: [], cards: [choice], dismissed: [], nav: { ...away, stage: "open" } })).toEqual([]);
+  });
+  it("stays away once put away", () => {
+    expect(keys({ proposals: [proposal("pr_1"), proposal("pr_2")], cards: [choice], dismissed: ["pr_1", "card_1"], nav: away })).toEqual(["pr_2"]);
+  });
+  it("shows what a cloud computer asks first, until it runs out of time", () => {
+    const now = Date.parse("2026-11-25T10:05:00Z");
+    const ask = (id: string, expiresAt: string, status: Approval["status"] = "waiting"): Approval => ({ id, at: "2026-11-25T10:00:00Z", run: "r1", action: "Send an email", detail: "", expiresAt, status });
+    const approvals = { h_coach: [ask("ap_1", "2026-11-25T10:15:00Z"), ask("ap_2", "2026-11-25T10:01:00Z"), ask("ap_3", "2026-11-25T10:15:00Z", "once")] };
+    expect(waitingFor({ proposals: [proposal("pr_1")], cards: [], approvals, dismissed: [], nav: { ...away, chat: true, stage: "open" } }, now).map((w) => w.key)).toEqual(["ap_1"]);
+    expect(waitingFor({ proposals: [proposal("pr_1")], cards: [], approvals, dismissed: [], nav: away }, now).map((w) => w.key)).toEqual(["ap_1", "pr_1"]);
+  });
+});

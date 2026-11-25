@@ -28,6 +28,15 @@ A talk is any conversation that is not a thread: the user with one helper, two h
 
 In the daemon: a `threads` table, a `thread` column on every bubble and card, the current thread in `meta`, and the first hatchling's agent session stored per thread. `GET /api/stage`, `POST /api/threads`, `POST /api/threads/:id/open`, `DELETE /api/threads/:id`. A `thread` event on the stream tells every open page to load the new one.
 
+## What waits for you
+
+Anything that needs your yes or no shows as a toast that stays, under the top bar, wherever you are (`apps/web/src/views/Waiting.tsx`). It never opens the conversation by itself.
+
+- **What gets one.** A proposal waiting to be accepted, an arrival included, a choice card a hatchling asked, and an approval a hatchling's cloud computer is paused on ([09-cloud-halves.md](09-cloud-halves.md)). Not what you can already see: a proposal the open thread lists, or a choice while the canvas is open.
+- **What it holds** (E16). Who asks, the proposal's title and facts or the question, and the answers: Accept and Decline, the choice's options, or Deny, Always and Once for a cloud approval. Pressing the name opens where it was raised.
+- **It stays** until answered or dismissed. Dismissing puts the toast away, across reloads, and leaves the thing waiting in the conversation or on the canvas; the dot on the conversation button still says so.
+- **No scrolling** (E18). Three show, and a count says how many more.
+
 ## The hatchling's cursor
 
 A hatchling's presence is a cursor made of glowing liquid (`apps/web/src/wisp/`). You see where it is and what it is doing without reading anything (E16).

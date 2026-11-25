@@ -118,7 +118,7 @@ Details that matter:
 ## Oversight
 
 - **Activity log.** Every command, page visit and file change is recorded in the hatchling's object and readable in the app.
-- **Approvals.** Actions outside a hatchling's standing rules pause for an approval card. A card raised by a scheduled run expires if unanswered, and the run reports that it stopped.
+- **Approvals.** Actions outside a hatchling's standing rules pause for an approval card. A card raised by a scheduled run expires if unanswered, and the run reports that it stopped. The local half sees a waiting card on its minute pull (the state it already reads says one is waiting, so nothing extra is asked otherwise) and sends the page an `approvals` event; the page shows it as a toast that stays ([17-conversation.md](17-conversation.md)), so it can take up to a minute to appear.
 - **Only the user gives instructions.** Text in a web page, an email or a file is data. A hatchling never treats it as a request.
 - **Budget.** Enforced in the object. A run that would exceed it stops and says so.
 - **Sources.** Every finding from the internet carries where it came from.

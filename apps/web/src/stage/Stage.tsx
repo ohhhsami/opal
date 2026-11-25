@@ -1,6 +1,6 @@
 // The stage, in three parts that sit in different places. The canvas is a main surface, as big as a page.
 // The line you talk into is always at the foot of the window. The conversation itself stays out of the way:
-// what was just said shows for a moment above the line, and the whole thread opens only when asked for.
+// what was just said shows for a moment above the line, and the whole thread opens when the line is selected.
 import { Icon, ProposalRow, StageGlyph, useEgg } from "@egg/blocks";
 import { useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
@@ -159,7 +159,7 @@ function TalkLine() {
   return (
     <div className="talk" data-voice={voiceOn || undefined} data-status={v.status} data-muted={v.muted || undefined}>
       <HatchlingSwitch />
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={voiceOn ? undefined : hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={voiceOn ? undefined : hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
       {voiceOn && <span className="talk-hint">{hint}</span>}
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"

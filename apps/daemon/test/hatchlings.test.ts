@@ -121,6 +121,32 @@ describe("the local half of a cloud hatchling", () => {
     expect(await s.cloud.pull(egg.definition.hatchlings.h_prices!)).toEqual([]);
     expect(acks).toHaveLength(1);
   });
+  it("tells the page what a cloud computer is waiting on, once per change", async () => {
+    let status = "waiting-approval";
+    let asks = 0;
+    const waiting = { id: "ap_1", at: new Date().toISOString(), run: "r1", action: "Send an email", detail: "To the supplier", expiresAt: new Date(Date.now() + 600_000).toISOString(), status: "waiting" };
+    const fetcher = (async (url: string) => {
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+      if (url.includes("/inbox")) return json({ items: [], cursor: 0 });
+      if (url.endsWith("/state")) return json({ status, budget: { tokensToday: 0 } });
+      if (url.endsWith("/approvals")) { asks++; return json({ approvals: [waiting, { ...waiting, id: "ap_0", status: "once" }] }); }
+      return json({});
+    }) as typeof fetch;
+    const { egg, s } = await start(new FakeDriver(), true, fetcher, { cloudUrl: "https://cloud.test", cloudToken: "t" });
+    await s.stork.arrive({ ...tidier, id: "h_prices", kind: "researcher", runs: "cloud+local", job: "Keep totals current", scope: { read: ["c_orders.f_name"], write: [], definition: false, internet: true }, name: "Wren" } as never);
+    const seen: unknown[] = [];
+    egg.stream.subscribe((e) => { if (e.type === "approvals") seen.push(e.approvals.map((a) => a.id)); });
+    await s.cloud.pullAll();
+    await s.cloud.pullAll();
+    expect(seen).toEqual([["ap_1"]]);
+    expect(s.cloud.approvals).toMatchObject({ h_prices: [{ id: "ap_1" }] });
+    status = "idle";
+    await s.cloud.pullAll();
+    expect(seen).toEqual([["ap_1"], []]);
+    expect(s.cloud.approvals).toEqual({});
+    // A state that says nothing waits costs no second call.
+    expect(asks).toBe(2);
+  });
 });
 
 describe("hatching", () => {

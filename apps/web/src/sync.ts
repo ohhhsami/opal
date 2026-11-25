@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo } from "@egg/schema";
+import { type Approval, type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -104,8 +104,9 @@ function onEvent(ev: StreamEvent): void {
       break;
     case "definition": void refreshDefinition(); break;
     case "growth": void refreshGrowth(); break;
-    // Something waiting for a yes or no is a reason to open the conversation.
-    case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])], ...(ev.proposal.status === "waiting" ? { nav: { ...s.nav, chat: true } } : {}) })); break;
+    // Something waiting for a yes or no shows as a toast that stays (views/Waiting.tsx), wherever the owner is.
+    case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])] })); break;
+    case "approvals": setState((s) => ({ approvals: { ...s.approvals, [ev.hatchling]: ev.approvals } })); break;
     case "bubble": if (ev.bubble.who === "hatchling" && ev.bubble.hatchling) said(ev.bubble.hatchling, ev.bubble.text, true); setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: [...s.talkBubbles[ev.bubble.talk]!.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) } : s.talkBubbles } : { bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) }), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
     case "card": {
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
@@ -196,7 +197,7 @@ async function freshen(): Promise<void> {
   if (mine && build && mine !== build) location.reload();
 }
 
-type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean };
+type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean };
 let source: EventSource | null = null;
 let opens = 0;
 
@@ -205,7 +206,7 @@ export async function connect(): Promise<void> {
   const snap = await get<Snapshot>("/api/snapshot");
   applySnapshot(snap.records);
   setState({
-    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, voice: snap.voice, cloud: snap.cloud,
+    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, approvals: snap.approvals ?? {}, voice: snap.voice, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries(snap.running.map((r) => [r.hatchling, r.status])),
   });
   source?.close();

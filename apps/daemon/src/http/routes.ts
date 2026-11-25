@@ -48,7 +48,7 @@ export function routes(r: Router, app: App): void {
     const e = egg();
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
-      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), growth: s().growth.all(), running: s().runs.running(),
+      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(),
       cloud: s().cloud.connected, voice: !!s().keys.openai,
     };
   });
@@ -237,7 +237,11 @@ export function routes(r: Router, app: App): void {
     const { hatchling, what } = c.params as { hatchling: string; what: string };
     const b = await c.body<Record<string, unknown>>();
     if (what === "pull") { const h = egg().definition.hatchlings[hatchling]; return { results: h ? await s().cloud.pull(h) : [] }; }
-    if (what === "approve") return s().cloud.call("POST", `/h/${hatchling}/approvals/${b.approval}`, { decision: b.decision });
+    if (what === "approve") {
+      const done = await s().cloud.call("POST", `/h/${hatchling}/approvals/${b.approval}`, { decision: b.decision });
+      await s().cloud.seeApprovals(hatchling).catch(() => undefined);
+      return done;
+    }
     if (["run", "stop", "reset", "terminal"].includes(what)) return s().cloud.call("POST", `/h/${hatchling}/${what}`, b);
     throw new HttpError(404, "Unknown");
   });

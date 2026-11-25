@@ -121,20 +121,28 @@ function ActivityLine({ c }: BlockProps<{ hatchling?: string }>) {
 
 type Arrival = { name: string; job: string; reads: string[]; changes: string[]; dataLeaves: string[] | null; tokensPerDay: number; schedule: string; runs: string };
 
-/** A change waiting for the user. An arrival card says who is coming, what it may read and change, and the cost. */
-export function ProposalRow({ p }: { p: Proposal }) {
+/** What a waiting change says: its title, then an arrival's facts, the reasons it was held, or why it was made. */
+export function ProposalMain({ p }: { p: Proposal }) {
   const rt = useEgg();
   const a = p.kind === "stork" ? (p.preview as Arrival) : null;
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const reasons = (p.payload as { reasons?: string[] } | undefined)?.reasons;
   return (
+    <div className="egg-proposal-main">
+      <span className="egg-proposal-title">{p.title}</span>
+      {a ? <div className="egg-proposal-facts"><span><span className="egg-ink-3">Does</span>{a.job}</span><span><span className="egg-ink-3">Reads</span>{names(a.reads)}</span><span><span className="egg-ink-3">Changes</span>{names(a.changes)}</span><span><span className="egg-ink-3">Leaves this Mac</span>{a.dataLeaves ? names(a.dataLeaves) || "Yes" : "Nothing"}</span><span><span className="egg-ink-3">Up to</span>{Math.round(a.tokensPerDay / 1000)}k tokens a day</span></div>
+        : reasons?.length ? <span className="egg-ink-2">{reasons.slice(0, 2).join(" · ")}</span> : p.why !== p.title ? <span className="egg-ink-2">{p.why}</span> : null}
+      {p.sources?.length ? <span className="egg-ink-3">{p.sources.map((u) => { try { return new URL(u).hostname; } catch { return u; } }).join(" · ")}</span> : null}
+    </div>
+  );
+}
+
+/** A change waiting for the user. An arrival card says who is coming, what it may read and change, and the cost. */
+export function ProposalRow({ p }: { p: Proposal }) {
+  const rt = useEgg();
+  return (
     <div className="egg-proposal">
-      <div className="egg-proposal-main">
-        <span className="egg-proposal-title">{p.title}</span>
-        {a ? <div className="egg-proposal-facts"><span><span className="egg-ink-3">Does</span>{a.job}</span><span><span className="egg-ink-3">Reads</span>{names(a.reads)}</span><span><span className="egg-ink-3">Changes</span>{names(a.changes)}</span><span><span className="egg-ink-3">Leaves this Mac</span>{a.dataLeaves ? names(a.dataLeaves) || "Yes" : "Nothing"}</span><span><span className="egg-ink-3">Up to</span>{Math.round(a.tokensPerDay / 1000)}k tokens a day</span></div>
-          : reasons?.length ? <span className="egg-ink-2">{reasons.slice(0, 2).join(" · ")}</span> : p.why !== p.title ? <span className="egg-ink-2">{p.why}</span> : null}
-        {p.sources?.length ? <span className="egg-ink-3">{p.sources.map((u) => { try { return new URL(u).hostname; } catch { return u; } }).join(" · ")}</span> : null}
-      </div>
+      <ProposalMain p={p} />
       <button type="button" className="egg-icon-button" aria-label="Decline" onClick={() => void rt.decide(p.id, false)}><Icon name="x" size={15} /></button>
       <button type="button" className="egg-icon-button egg-accept" aria-label="Accept" onClick={() => void rt.decide(p.id, true)}><Icon name="check" size={15} /></button>
     </div>

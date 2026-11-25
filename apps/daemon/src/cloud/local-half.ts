@@ -1,7 +1,7 @@
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
 import { checkFiles } from "@egg/checker";
-import { CLAUDE_TOKEN, type CloudAgent, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
+import { type Approval, CLAUDE_TOKEN, type CloudAgent, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyOps, OpsError } from "../data/ops.ts";
@@ -16,7 +16,23 @@ type Outcome = InboxAck["results"][number];
 export class LocalHalf {
   private s: Services;
   private fetcher: typeof fetch;
+  /** What each cloud computer is waiting on the owner for, as last seen. */
+  private asked = new Map<string, Approval[]>();
   constructor(services: Services, fetcher: typeof fetch = fetch) { this.s = services; this.fetcher = fetcher; }
+
+  get approvals(): Record<string, Approval[]> { return Object.fromEntries(this.asked); }
+
+  /**
+   * Looks at what one cloud computer is waiting on and tells the page when that changed, so it can show a toast.
+   * `waiting` false means its state already says nothing is, which saves the call.
+   */
+  async seeApprovals(hatchling: string, waiting = true): Promise<void> {
+    const now = Date.now();
+    const list = waiting ? (await this.call<{ approvals: Approval[] }>("GET", `/h/${hatchling}/approvals`)).approvals.filter((a) => a.status === "waiting" && Date.parse(a.expiresAt) > now) : [];
+    if (JSON.stringify(list) === JSON.stringify(this.asked.get(hatchling) ?? [])) return;
+    if (list.length) this.asked.set(hatchling, list); else this.asked.delete(hatchling);
+    this.s.egg.stream.emit({ type: "approvals", hatchling, approvals: list });
+  }
 
   get connected(): boolean { return !!(this.s.keys.cloudUrl && this.s.keys.cloudToken); }
 
@@ -94,20 +110,21 @@ export class LocalHalf {
 
   async pullAll(): Promise<void> {
     if (!this.connected) return;
-    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") { await this.pull(h).catch(() => undefined); await this.spent(h).catch(() => undefined); }
+    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") { await this.pull(h).catch(() => undefined); await this.spent(h).then((status) => this.seeApprovals(h.id, status === "waiting-approval")).catch(() => undefined); }
   }
 
   /**
    * What the cloud half used today, as one row a day that is written again as the day goes on. The cloud keeps a
-   * single count of tokens, with no model and no split, so it has no price here.
+   * single count of tokens, with no model and no split, so it has no price here. Answers with the state it read.
    */
-  private async spent(h: Hatchling): Promise<void> {
-    const { budget } = await this.state(h.id);
+  private async spent(h: Hatchling): Promise<CloudState["status"]> {
+    const { budget, status } = await this.state(h.id);
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const k = this.s.keys;
     const plan = this.agent === "codex" ? false : !!k.claudeToken;
     this.s.spend.add({ key: `cloud:${h.id}:${day}`, kind: "cloud", hatchling: h.id, module: h.module ?? null, billed: plan ? "plan" : "key", input: budget.tokensToday, usd: null });
+    return status;
   }
 
   /** Pull everything after the cursor, apply, hold or reject each item, then acknowledge. Safe to repeat. */

@@ -23,6 +23,7 @@ import { seedOf, speciesOf } from "../species.ts";
 import { useRoom } from "./room.ts";
 import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
+import { Waiting } from "./Waiting.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
 
@@ -87,7 +88,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   useEffect(() => {
     if (!nav.record) return;
     const down = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], .chrome, .sheet-back, .toasts')) return;
+      if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], .chrome, .sheet-back, .toasts, .waiting')) return;
       go({ record: null });
     };
     addEventListener("pointerdown", down, true);
@@ -215,6 +216,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {rail && <Rail slim={slim} />}
       {rail && room && !canvas && !nav.record && <HomeOverview />}
       <Tips />
+      <Waiting />
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
     </div>
   );

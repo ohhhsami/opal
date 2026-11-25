@@ -9,7 +9,7 @@ import "./content-index.ts";
 
 export { ViewBody } from "./collection.tsx";
 export { RecordBody, Properties } from "./record.tsx";
-export { Crumbs, Marker, openHit, ProposalRow, SearchBox } from "./app-blocks.tsx";
+export { Crumbs, Marker, openHit, ProposalMain, ProposalRow, SearchBox } from "./app-blocks.tsx";
 export { formatNumber } from "./summary.tsx";
 export { GroupsChart } from "./layouts/groups-chart.tsx";
 export { StageGlyph } from "../core/stage-glyph.tsx";
