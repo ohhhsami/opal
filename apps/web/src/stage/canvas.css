@@ -85,3 +85,12 @@
 .card[data-mine][data-tint="green"] { --tint: var(--egg-tone-green); }
 .card[data-mine][data-tint="amber"] { --tint: var(--egg-tone-amber); }
 .card[data-mine][data-tint="violet"] { --tint: var(--egg-tone-violet); }
+
+/* What is picked: a card is ringed in the accent, a line gets a soft halo, and a box goes round the whole set. */
+.canvas-card[data-picked] > .card { box-shadow: 0 0 0 2px var(--egg-accent), 0 20px 44px -22px var(--egg-shadow); }
+.ink-halo { stroke: var(--egg-accent); opacity: 0.18; }
+.board-box { position: absolute; left: 0; top: 0; pointer-events: none; border-style: solid; border-color: color-mix(in oklab, var(--egg-accent) 55%, transparent); }
+.board-handle { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 5px; background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 2px 6px -2px var(--egg-shadow); cursor: nwse-resize; transform-origin: 7px 7px; }
+.board-marquee { position: absolute; left: 0; top: 0; pointer-events: none; border-style: solid; border-color: var(--egg-accent); background: color-mix(in oklab, var(--egg-accent) 8%, transparent); border-radius: 4px; }
+/* With Move, empty canvas picks: the arrow, not the open hand. */
+.canvas[data-tool="move"] { cursor: default; }

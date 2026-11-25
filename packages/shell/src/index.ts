@@ -7,3 +7,6 @@ export { Panel } from "./Panel.tsx";
 export type { PanelProps } from "./Panel.tsx";
 export { useShell } from "./context.ts";
 export type { Shell } from "./context.ts";
+export { TILE_COLOURS, tileColour, tileIcons } from "./tiles.ts";
+export type { TileColour } from "./tiles.ts";
+export { FlatIcon as TileIcon } from "./FlatRoom.tsx";

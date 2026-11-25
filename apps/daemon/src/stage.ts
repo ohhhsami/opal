@@ -1,5 +1,5 @@
 // The stage's state in the daemon: bubbles, canvas cards and open questions. Kept so a reload loses nothing.
-import { type Arrangement, type Bubble, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
+import { type Arrangement, BoardItem, type Bubble, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
 import type { Egg } from "./egg.ts";
 
 type Waiting = { resolve: (answer: string) => void; timer: NodeJS.Timeout; card: string };
@@ -96,6 +96,7 @@ export class Stage {
   clearCards(): void {
     for (const { id } of this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'card' AND thread = ?", this.thread)) this.removeCard(id);
     this.removeInk(this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'ink' AND thread = ?", this.thread).map((r) => r.id));
+    this.removeItems(this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'item' AND thread = ?", this.thread).map((r) => r.id));
   }
 
   /** A line the owner drew on the canvas. */
@@ -107,6 +108,20 @@ export class Stage {
     return stroke;
   }
 
+  /** Something else the owner put on the canvas by hand: words, a shape, a section, a table, a badge, a sticker. */
+  item(input: unknown): BoardItem {
+    const item = BoardItem.parse(input);
+    this.egg.db.run("INSERT OR REPLACE INTO stage (id, kind, at, json, thread) VALUES (?, 'item', ?, ?, ?)", item.id, new Date().toISOString(), JSON.stringify(item), this.thread);
+    this.egg.stream.emit({ type: "item", item });
+    return item;
+  }
+
+  removeItems(ids: string[]): void {
+    if (!ids.length) return;
+    for (const id of ids) this.egg.db.run("DELETE FROM stage WHERE id = ? AND kind = 'item'", id);
+    this.egg.stream.emit({ type: "item.remove", ids });
+  }
+
   removeInk(ids: string[]): void {
     if (!ids.length) return;
     for (const id of ids) this.egg.db.run("DELETE FROM stage WHERE id = ? AND kind = 'ink'", id);
@@ -114,10 +129,10 @@ export class Stage {
   }
 
   /** The current conversation: what was said, what is on its canvas, and the other conversations there are. */
-  snapshot(): { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink: InkStroke[] } {
+  snapshot(): { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink: InkStroke[]; items: BoardItem[] } {
     const thread = this.thread;
     const rows = (kind: string, limit: number) => this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = ? AND thread = ? ORDER BY at DESC, rowid DESC LIMIT ?", kind, thread, limit).map((r) => JSON.parse(r.json)).reverse();
-    return { thread, threads: this.threads(), bubbles: rows("bubble", 80), cards: rows("card", 60), ink: rows("ink", 1500) };
+    return { thread, threads: this.threads(), bubbles: rows("bubble", 80), cards: rows("card", 60), ink: rows("ink", 1500), items: rows("item", 600) };
   }
 
   /** One question with two to five options, as a choice card. Resolves with the chosen option. */

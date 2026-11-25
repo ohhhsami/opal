@@ -112,6 +112,42 @@ export const InkStroke = z.strictObject({
 });
 export type InkStroke = z.infer<typeof InkStroke>;
 
+export const BOARD_ITEM_KINDS = ["text", "shape", "section", "table", "badge", "sticker"] as const;
+export type BoardItemKind = (typeof BOARD_ITEM_KINDS)[number];
+
+/**
+ * Something the owner put on the canvas by hand, other than a line: words, a shape, a section that holds what
+ * is inside it, a table, a numbered badge, or an icon sticker. In the canvas's own coordinates.
+ */
+export const BoardItem = z.strictObject({
+  id: z.string().regex(/^bi_/),
+  kind: z.enum(BOARD_ITEM_KINDS),
+  x: z.number(),
+  y: z.number(),
+  w: z.number().min(8).max(8000),
+  h: z.number().min(8).max(8000),
+  colour: z.enum(INK_COLOURS).default("ink"),
+  /** text, shape, section: the words on it, the section's title. */
+  text: z.string().max(2000).optional(),
+  /** text and shape: how large the words are. */
+  size: z.enum(["s", "m", "l", "xl"]).optional(),
+  bold: z.boolean().optional(),
+  align: z.enum(["left", "center", "right"]).optional(),
+  /** shape */
+  shape: z.enum(["rect", "ellipse", "diamond"]).optional(),
+  /** shape: filled with a tint of its colour, or only outlined. */
+  fill: z.enum(["tint", "solid", "none"]).optional(),
+  /** table: the cells, row by row. */
+  cells: z.array(z.array(z.string().max(200)).max(12)).max(40).optional(),
+  /** badge: its number. */
+  n: z.number().int().min(1).max(999).optional(),
+  /** sticker: an icon name from the fixed set. Never emoji. */
+  icon: z.string().max(40).optional(),
+  /** Higher sits above lower. Sections always sit beneath everything else. */
+  z: z.number().optional(),
+});
+export type BoardItem = z.infer<typeof BoardItem>;
+
 export const ARRANGEMENTS = ["answer", "plan", "impact", "review", "compare", "timeline", "interview"] as const;
 export type Arrangement = (typeof ARRANGEMENTS)[number];
 
@@ -161,6 +197,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "card.remove"; id: string }
   | { type: "ink"; stroke: InkStroke }
   | { type: "ink.remove"; ids: string[] }
+  | { type: "item"; item: BoardItem }
+  | { type: "item.remove"; ids: string[] }
   /** The current conversation changed: what is said and drawn now belongs to another thread. */
   | { type: "thread"; id: string }
   | { type: "activity"; run: string; hatchling: string; line: string | null }

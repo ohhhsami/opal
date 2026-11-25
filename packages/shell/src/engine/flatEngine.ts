@@ -13,6 +13,7 @@ export class FlatEngine implements ShellCore {
   readonly path = "flat" as const;
   reduced = false;
   onPick: ((id: string) => void) | undefined;
+  onMenu: ((id: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
   roomEl: HTMLElement | null = null;
   /** Nothing is drawn per frame on the flat path. */

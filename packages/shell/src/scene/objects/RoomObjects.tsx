@@ -93,18 +93,23 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
     e.stopPropagation();
     if (engine.level === "room") engine.onPick?.(object.id);
   };
+  const menu = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    e.nativeEvent.preventDefault();
+    if (engine.level === "room") engine.onMenu?.(object.id);
+  };
 
   return (
     <>
-      <group ref={group} onClick={pick} onPointerOver={over} onPointerOut={out}>
+      <group ref={group} onClick={pick} onContextMenu={menu} onPointerOver={over} onPointerOut={out}>
         {object.kind === "egg" ? (
           <Egg stage={object.stage} mats={mats} />
         ) : object.kind === "hatchling" ? (
           <Hatchling stage={object.stage} species={species} mats={mats} phase={phase} busy={object.busy} hover={hover} still={engine.reduced} />
         ) : (
-          <ModuleTile icon={iconFor(object)} mats={mats} />
+          <ModuleTile icon={iconFor(object)} color={object.color} mats={mats} />
         )}
-        {object.dot ? <mesh geometry={GEO.sphere} material={mats.tint} position={[...DOT_AT[object.kind]]} scale={0.05} /> : null}
+        {object.dot ? <mesh geometry={GEO.sphere} material={object.color ? mats.tile(object.color) : mats.tint} position={[...DOT_AT[object.kind]]} scale={0.05} /> : null}
       </group>
       <mesh ref={pool} geometry={GEO.floor} material={mats.contact} renderOrder={1} />
     </>

@@ -134,3 +134,15 @@
 /* The creature a hatchling is: every choice in view, wrapping onto a second row. */
 .seg.pet-picker { flex-wrap: wrap; width: auto; max-width: 100%; }
 .seg.pet-picker button { padding: 0 12px; }
+
+/* A module's look: its tile colours, then every icon a tile can carry. */
+.look-colours { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 2px 18px; }
+.look-colour { all: unset; cursor: pointer; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 32% 26%, color-mix(in oklch, var(--swatch) 45%, white), var(--swatch) 62%); transition: transform 160ms var(--egg-ease); }
+.look-colour:hover { transform: scale(1.1); }
+.look-colour[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--egg-surface), 0 0 0 5px var(--swatch), 0 6px 14px -4px var(--swatch); }
+.look-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; max-height: 320px; overflow-y: auto; padding: 2px; }
+.look-icon { all: unset; cursor: pointer; display: grid; place-items: center; height: 44px; border-radius: 30%; color: var(--egg-ink-2); transition: background 120ms, color 120ms; }
+.look-icon svg { width: 22px; height: 22px; display: block; }
+.look-icon:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.look-icon[aria-pressed="true"] { background: var(--swatch); color: white; }
+@media (prefers-reduced-motion: reduce) { .look-colour { transition: none; } }

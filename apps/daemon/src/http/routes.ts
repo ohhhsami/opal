@@ -121,6 +121,8 @@ export function routes(r: Router, app: App): void {
   r.delete("/api/cards/:id", (c) => s().stage.removeCard(c.params.id!));
   r.post("/api/cards/clear", () => s().stage.clearCards());
   r.post("/api/ink", async (c) => s().stage.ink((await c.body<{ stroke: unknown }>()).stroke));
+  r.post("/api/items", async (c) => s().stage.item((await c.body<{ item: unknown }>()).item));
+  r.post("/api/items/remove", async (c) => { const ids = (await c.body<{ ids?: unknown }>()).ids; s().stage.removeItems(Array.isArray(ids) ? ids.map(String).slice(0, 1000) : []); });
   r.post("/api/ink/remove", async (c) => { const ids = (await c.body<{ ids?: unknown }>()).ids; s().stage.removeInk(Array.isArray(ids) ? ids.map(String).slice(0, 2000) : []); });
 
   // Conversations: each has its own bubbles, canvas and agent memory.

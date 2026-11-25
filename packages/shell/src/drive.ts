@@ -12,6 +12,7 @@ export type DriveProps = {
   moment: Moment | null | undefined;
   reduced: boolean;
   onPick: ((objectId: string) => void) | undefined;
+  onMenu?: ((objectId: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
 };
 
@@ -23,6 +24,7 @@ export function useDrive(core: ShellCore, p: DriveProps): void {
   core.reduced = p.reduced;
   useLayoutEffect(() => {
     core.onPick = p.onPick;
+    core.onMenu = p.onMenu;
     core.onTravel = p.onTravel;
   });
   useLayoutEffect(() => core.setLook(p.objects, p.accent, p.dark), [core, p.objects, p.accent, p.dark]);

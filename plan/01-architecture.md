@@ -45,7 +45,7 @@ TypeScript end to end, so the daemon, the app and the cloud half share one schem
 | Cloud | Cloudflare Workers, Durable Objects with the Agents SDK, Sandbox SDK |
 | Hatchling brain | A coding agent the user already has. Claude first, through the Claude Agent SDK. Others through the Agent Client Protocol |
 | Voice | OpenAI GPT-Live |
-| Wrapper | A Chrome window at first. Electron later |
+| Wrapper | The default browser at first. Electron later |
 
 Exact versions, how settled each one is, and the fallbacks are in [16-technology-choices.md](16-technology-choices.md). The primary 3D path needs a Chromium-based browser at version 157 or later.
 

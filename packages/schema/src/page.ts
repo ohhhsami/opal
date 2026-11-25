@@ -83,6 +83,10 @@ export const Recipe = z.strictObject({
 });
 export type Recipe = z.infer<typeof Recipe>;
 
+/** A module tile's colours. Left unset, modules take them in turn, in this order. */
+export const MODULE_COLOURS = ["blue", "orange", "green", "pink", "violet", "amber", "teal", "red"] as const;
+export type ModuleColour = (typeof MODULE_COLOURS)[number];
+
 export const EggFile = z.strictObject({
   name: z.string().min(1).max(40),
   format: z.literal(1),
@@ -93,6 +97,6 @@ export const EggFile = z.strictObject({
     density: z.enum(["cosy", "compact"]).default("cosy"),
     type: z.enum(["sans", "serif", "mono"]).default("sans"),
   }).default({ accent: "blue", mode: "auto", density: "cosy", type: "sans" }),
-  modules: z.array(z.strictObject({ id: z.string().regex(/^[a-z][a-z0-9_]*$/), name: z.string().max(40), icon: z.string().max(32).optional(), why: z.string().max(200).optional(), focus: ModuleFocus.optional() })).default([]),
+  modules: z.array(z.strictObject({ id: z.string().regex(/^[a-z][a-z0-9_]*$/), name: z.string().max(40), icon: z.string().max(32).optional(), color: z.enum(MODULE_COLOURS).optional(), why: z.string().max(200).optional(), focus: ModuleFocus.optional() })).default([]),
 });
 export type EggFile = z.infer<typeof EggFile>;

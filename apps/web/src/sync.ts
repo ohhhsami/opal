@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type ThreadInfo } from "@egg/schema";
+import { type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type ThreadInfo } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -122,6 +122,8 @@ function onEvent(ev: StreamEvent): void {
     case "thread": window.dispatchEvent(new Event("egg:thread")); void loadStage().finally(() => window.dispatchEvent(new Event("egg:thread-loaded"))); break;
     case "card.remove": setState((s) => ({ cards: s.cards.filter((c) => c.id !== ev.id) })); break;
     case "ink": setState((s) => ({ ink: [...s.ink.filter((k) => k.id !== ev.stroke.id), ev.stroke] })); break;
+    case "item": setState((s) => ({ items: s.items.some((k) => k.id === ev.item.id) ? s.items.map((k) => (k.id === ev.item.id ? ev.item : k)) : [...s.items, ev.item] })); break;
+    case "item.remove": { const gone = new Set(ev.ids); setState((s) => ({ items: s.items.filter((k) => !gone.has(k.id)) })); break; }
     case "ink.remove": { const gone = new Set(ev.ids); setState((s) => ({ ink: s.ink.filter((k) => !gone.has(k.id)) })); break; }
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
     case "run": {
@@ -178,12 +180,12 @@ function said(hatchling: string, text: string, whole = false): void {
   if (id && id !== before.card) follow(id);
 }
 
-type StageNow = { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink?: InkStroke[] };
+type StageNow = { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink?: InkStroke[]; items?: BoardItem[] };
 
 /** Loads the conversation the daemon says is current: after a switch, a new one, or a removal. */
 export async function loadStage(): Promise<void> {
   const now = await get<StageNow>("/api/stage");
-  setState({ thread: now.thread, threads: now.threads, bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], arrangement: null, live: {}, pending: [], adopted: {} });
+  setState({ thread: now.thread, threads: now.threads, bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, pending: [], adopted: {} });
 }
 
 /** A page left open across a release would go on running the old code. It loads itself again when the build is new. */
@@ -202,7 +204,7 @@ export async function connect(): Promise<void> {
   const snap = await get<Snapshot>("/api/snapshot");
   applySnapshot(snap.records);
   setState({
-    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], proposals: snap.proposals, voice: snap.voice, cloud: snap.cloud,
+    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, voice: snap.voice, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries(snap.running.map((r) => [r.hatchling, r.status])),
   });
   source?.close();

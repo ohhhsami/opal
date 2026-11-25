@@ -7,7 +7,7 @@ import { FlatEngine } from "./engine/flatEngine.ts";
 import { iconFor, iconSvg, loadIcon } from "./icons.ts";
 import type { RoomObject } from "./types.ts";
 
-function FlatIcon({ name }: { name: string }) {
+export function FlatIcon({ name, color }: { name: string; color?: string }) {
   const [svg, setSvg] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -16,7 +16,7 @@ function FlatIcon({ name }: { name: string }) {
       live = false;
     };
   }, [name]);
-  return <span className="egg-flat-icon" aria-hidden dangerouslySetInnerHTML={{ __html: svg ?? "" }} />;
+  return <span className="egg-flat-icon" style={color ? { color } : undefined} aria-hidden dangerouslySetInnerHTML={{ __html: svg ?? "" }} />;
 }
 
 function FlatObject({ object, engine }: { object: RoomObject; engine: FlatEngine }) {
@@ -28,8 +28,12 @@ function FlatObject({ object, engine }: { object: RoomObject; engine: FlatEngine
       data-stage={object.stage}
       data-busy={object.busy || undefined}
       onClick={() => engine.onPick?.(object.id)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        engine.onMenu?.(object.id);
+      }}
     >
-      <FlatIcon name={iconFor(object)} />
+      <FlatIcon name={iconFor(object)} color={object.color} />
       {object.dot ? <span className="egg-flat-dot" /> : null}
       <span>{object.label}</span>
     </button>

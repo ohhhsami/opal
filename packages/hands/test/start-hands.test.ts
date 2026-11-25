@@ -42,6 +42,20 @@ describe("target collection", () => {
     const offscreen = { ...page[1], ref: "off", top: view.height + 50 };
     expect(collectTargets(fakeRoot([hidden, offscreen, page[2]]), view).map((t) => t.ref)).toEqual([page[2].ref]);
   });
+
+  it("skips targets set aside, faded out or covered by something else", () => {
+    const [a, b, c, d] = page.map(fakeElement);
+    const topAt = new Map<Element, Element>([[a, a], [b, b], [c, c], [d, {} as Element]]);
+    const live = (el: Element, over: Partial<Record<"inert" | "faded", boolean>> = {}) => Object.assign(el, {
+      closest: () => (over.inert ? el : null),
+      checkVisibility: () => !over.faded,
+      contains: (other: Element) => other === el,
+      ownerDocument: { elementFromPoint: () => topAt.get(el) },
+    });
+    live(a); live(b, { inert: true }); live(c, { faded: true }); live(d);
+    const root = { querySelectorAll: () => [a, b, c, d] } as unknown as ParentNode;
+    expect(collectTargets(root, view).map((t) => t.ref)).toEqual([page[0].ref]);
+  });
 });
 
 describe("URL flag", () => {

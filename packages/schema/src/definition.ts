@@ -92,7 +92,7 @@ export function loadDefinition(files: Record<string, string>): { definition: Def
 export const serialise = (entity: unknown): string => JSON.stringify(entity, null, 2) + "\n";
 
 /** Modules are named in egg.json; anything unassigned belongs to the egg's own "home" module. */
-export function modulesOf(definition: Definition): { id: string; name: string; icon?: string; focus?: ModuleFocus; collections: string[]; pages: string[] }[] {
+export function modulesOf(definition: Definition): { id: string; name: string; icon?: string; color?: string; focus?: ModuleFocus; collections: string[]; pages: string[] }[] {
   const out = definition.egg.modules.map((m) => ({ ...m, collections: [] as string[], pages: [] as string[] }));
   for (const c of Object.values(definition.collections)) out.find((m) => m.id === c.module)?.collections.push(c.id);
   for (const p of Object.values(definition.pages)) out.find((m) => m.id === p.module)?.pages.push(p.id);

@@ -30,6 +30,17 @@ export function makeMaterials() {
   // A module's tile: gloss over the accent, lighter toward the top, like a lacquered object.
   const tint = new MeshPhysicalNodeMaterial({ roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.16 });
   tint.colorNode = mix(accent, vec3(1, 1, 1), fresnel.pow(3).mul(0.35));
+  // Each module's tile is lacquered in its own colour. One material per colour, made on first use.
+  const tiles = new Map<string, MeshPhysicalNodeMaterial>();
+  const tile = (color: string) => {
+    let m = tiles.get(color);
+    if (!m) {
+      m = new MeshPhysicalNodeMaterial({ roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12 });
+      m.colorNode = mix(uniform(new Color(color)), vec3(1, 1, 1), fresnel.pow(3).mul(0.35));
+      tiles.set(color, m);
+    }
+    return m;
+  };
   const ink = soft("#2b2b30", 0.5);
   const glyph = soft("#ffffff", 0.5);
 
@@ -58,6 +69,7 @@ export function makeMaterials() {
     shell,
     body,
     tint,
+    tile,
     ink,
     glyph,
     clay,
@@ -77,6 +89,6 @@ export function makeMaterials() {
       // In the white room a contact shadow is colour too.
       if (dark) pool.value.set("#000000"); else shadowColour(look.accent, pool.value);
     },
-    dispose: () => [shell, body, tint, ink, glyph, clay, eye, glint, mouth, contact].forEach((m) => m.dispose()),
+    dispose: () => [shell, body, tint, ink, glyph, clay, eye, glint, mouth, contact, ...tiles.values()].forEach((m) => m.dispose()),
   };
 }

@@ -16,6 +16,8 @@ export type RoomObject = {
   id: string;
   kind: "egg" | "module" | "hatchling";
   icon?: string;
+  /** A module tile's colour, as CSS hex. Left out, it takes the accent. */
+  color?: string;
   label: string;
   stage?: Stage;
   /** What kind of creature a hatchling is. Left out, it follows from the id. */

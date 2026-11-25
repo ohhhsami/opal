@@ -1,4 +1,4 @@
-import { BufferGeometry as Geometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, PlaneGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from "three/webgpu";
+import { BufferGeometry as Geometry, Float32BufferAttribute, LatheGeometry, PlaneGeometry, SphereGeometry, TorusGeometry, Vector2 } from "three/webgpu";
 import type { BufferGeometry } from "three/webgpu";
 
 /** An egg of height 1 standing on y = 0: fuller at the base, narrower at the top. */
@@ -48,22 +48,41 @@ function shellPiece(kind: "base" | "cap"): BufferGeometry {
   return g;
 }
 
-/** A soft rounded tile, centred, facing +z. */
-function tileGeometry(size = 0.64, radius = 0.17, depth = 0.1, bevel = 0.045): BufferGeometry {
-  const h = size / 2 - bevel;
-  const r = radius - bevel;
-  const s = new Shape();
-  s.moveTo(-h + r, -h);
-  s.lineTo(h - r, -h);
-  s.quadraticCurveTo(h, -h, h, -h + r);
-  s.lineTo(h, h - r);
-  s.quadraticCurveTo(h, h, h - r, h);
-  s.lineTo(-h + r, h);
-  s.quadraticCurveTo(-h, h, -h, h - r);
-  s.lineTo(-h, -h + r);
-  s.quadraticCurveTo(-h, -h, -h + r, -h);
-  const g = new ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 6, curveSegments: 10 });
-  g.translate(0, 0, -depth / 2);
+/** A point on a superellipse |x|^n + |y|^n = 1, in the direction of angle a. */
+function superellipse(a: number, n: number): [number, number] {
+  const c = Math.cos(a), s = Math.sin(a);
+  const k = (Math.abs(c) ** n + Math.abs(s) ** n) ** (-1 / n);
+  return [c * k, s * k];
+}
+
+/**
+ * A squircle tile, centred, facing +z. Its outline is a superellipse, so the curve of a corner never jumps, and
+ * its edge is a second superellipse swept round that outline: one smooth surface from the face over the rim to
+ * the back, with no flat bevel and no crease for the light to catch.
+ */
+function tileGeometry(size = 0.64, depth = 0.19, corner = 4.6, rim = 7): BufferGeometry {
+  const around = 160;
+  const across = 72;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const half = size / 2;
+  for (let j = 0; j <= across; j++) {
+    // From the back's centre, over the rim, to the face's centre.
+    const [r, z] = superellipse(-Math.PI / 2 + (Math.PI * j) / across, rim);
+    for (let i = 0; i < around; i++) {
+      const [x, y] = superellipse((Math.PI * 2 * i) / around, corner);
+      pos.push(x * r * half, y * r * half, (z * depth) / 2);
+    }
+  }
+  for (let j = 0; j < across; j++) for (let i = 0; i < around; i++) {
+    const a = j * around + i;
+    const b = j * around + ((i + 1) % around);
+    idx.push(a, b, a + around, b, b + around, a + around);
+  }
+  const g = new Geometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
   return g;
 }
 
@@ -82,4 +101,4 @@ export const GEO = {
   floor: new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
 };
 
-export const TILE_FRONT = 0.1 / 2 + 0.045;
+export const TILE_FRONT = 0.19 / 2;

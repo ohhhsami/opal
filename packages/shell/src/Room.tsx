@@ -21,6 +21,7 @@ export type RoomProps = {
   level: Level;
   focusKey: string;
   onPick?: (objectId: string) => void;
+  onMenu?: (objectId: string) => void;
   /** Called when something inside the shell asks to travel, so the app can follow. */
   onTravel?: (target: TravelTarget) => void;
   moment?: Moment | null;
@@ -48,7 +49,7 @@ export function Room(props: RoomProps) {
   const objectsKey = JSON.stringify(objects);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stableObjects = useMemo(() => objects, [objectsKey]);
-  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, reduced, onPick: props.onPick, onTravel: props.onTravel };
+  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, reduced, onPick: props.onPick, onMenu: props.onMenu, onTravel: props.onTravel };
 
   return (
     <>

@@ -1,7 +1,7 @@
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
 import { moduleHome, type Page, pageModule, pageTree, type TreeNode } from "@egg/schema";
-import { Panel, Room, type RoomObject } from "@egg/shell";
+import { Panel, Room, type RoomObject, tileColour } from "@egg/shell";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import type { Status } from "../App.tsx";
@@ -13,6 +13,7 @@ import { Backdrop } from "./Backdrop.tsx";
 import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
 import { Mini } from "../mini/Mini.tsx";
+import { ModuleLook } from "./ModuleLook.tsx";
 import { HomeOverview } from "./HomeOverview.tsx";
 import { Hands } from "./Hands.tsx";
 import { Palette, Timeline } from "./overlays.tsx";
@@ -148,9 +149,11 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     hatched
       ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), species: speciesOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), dot: proposals > 0 }
       : { id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 },
-    ...definition.egg.modules.map((m): RoomObject => ({ id: `module:${m.id}`, kind: "module", icon: m.icon ?? "box", label: m.name, stage: growth[m.id]?.stage, dot: growth[m.id]?.fresh })),
+    ...definition.egg.modules.map((m, i): RoomObject => ({ id: `module:${m.id}`, kind: "module", icon: m.icon ?? "box", color: tileColour(m.color, i), label: m.name, stage: growth[m.id]?.stage, dot: growth[m.id]?.fresh })),
     ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), dot: growth[h.id]?.fresh })),
   ];
+  // A right click on a module sets its look by hand.
+  const menu = (id: string) => { if (id.startsWith("module:")) go({ overlay: "module", subject: id.slice(7) }); };
   const pick = (id: string) => {
     // Picking the first hatchling talks to it. Picking another opens it: its routine, its work, its computer.
     // Picking a module goes into it, at its overview.
@@ -176,7 +179,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   return (
     <div className="app">
       <Backdrop accent={accent} dark={dark} />
-      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
+      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} onMenu={menu} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
         {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} /></Panel>}
         {!room && !canvas && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
         {!room && !canvas && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}
@@ -204,6 +207,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {nav.overlay === "hands" && <Hands />}
       {nav.overlay === "growth" && nav.subject && <Growth subject={nav.subject} />}
       {nav.overlay === "hatchling" && nav.subject && <Hatchling id={nav.subject} />}
+      {nav.overlay === "module" && nav.subject && <ModuleLook id={nav.subject} />}
       <Mini dark={dark} />
       <Wisps accent={accent} dark={dark} />
       {rail && <Rail slim={slim} />}

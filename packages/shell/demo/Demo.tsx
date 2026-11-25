@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Panel, Room, SPECIES } from "../src/index.ts";
+import { Panel, Room, SPECIES, tileColour } from "../src/index.ts";
 import type { Level, Moment, RoomObject, Slot, Stage } from "../src/index.ts";
 import "./demo.css";
 import { installSpike } from "./spike.ts";
@@ -43,8 +43,9 @@ export function Demo() {
 
   const objects: RoomObject[] = [
     { id: "egg", kind: "egg", label: "Egg", stage: STAGES[stage] },
-    { id: "people", kind: "module", icon: "users", label: "People", dot: true },
-    { id: "plans", kind: "module", icon: "calendar", label: "Plans" },
+    { id: "people", kind: "module", icon: "users", label: "People", color: tileColour(undefined, 0), dot: true },
+    { id: "plans", kind: "module", icon: "calendar", label: "Plans", color: tileColour(undefined, 1) },
+    { id: "health", kind: "module", icon: "heart", label: "Health", color: tileColour(undefined, 2) },
     ...Array.from({ length: birds }, (_, i): RoomObject => ({
       id: `bird${i}`,
       kind: "hatchling",
