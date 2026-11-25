@@ -5,6 +5,7 @@ import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { getState, go, type PendingCard, setState, toast } from "./state.ts";
 import { mentioned } from "@egg/voice";
+import { drafted } from "./mini/drafts.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
 import { actOf, isCardTool } from "./wisp/act.ts";
 
@@ -116,7 +117,7 @@ function onEvent(ev: StreamEvent): void {
       }));
       break;
     }
-    case "thread": void loadStage(); window.dispatchEvent(new Event("egg:thread")); break;
+    case "thread": window.dispatchEvent(new Event("egg:thread")); void loadStage().finally(() => window.dispatchEvent(new Event("egg:thread-loaded"))); break;
     case "card.remove": setState((s) => ({ cards: s.cards.filter((c) => c.id !== ev.id) })); break;
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
     case "run": {
@@ -126,10 +127,13 @@ function onEvent(ev: StreamEvent): void {
       if (act && (was?.shape !== act.shape || JSON.stringify(was.target) !== JSON.stringify(act.target))) setState((s) => ({ acts: { ...s.acts, [ev.hatchling]: { ...act, at: Date.now() } } }));
       if (ev.event.type === "text_delta") { const t = ev.event.text; setState((s) => ({ live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
       drawing(ev.hatchling, ev.event);
+      // What it writes is kept as a draft, so the work can be watched before it is part of the app.
+      const drafts = drafted(getState().drafts, ev.hatchling, ev.event, getState().definition);
+      if (drafts) setState({ drafts });
       if (ev.event.type === "status") {
         const status = ev.event.status;
         const over = ["done", "failed", "stopped", "over-budget"].includes(status);
-        setState((s) => ({ running: { ...s.running, [ev.hatchling]: status }, ...(over ? { live: { ...s.live, [ev.hatchling]: "" }, activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling) } : {}) }));
+        setState((s) => ({ running: { ...s.running, [ev.hatchling]: status }, ...(over ? { live: { ...s.live, [ev.hatchling]: "" }, activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling), drafts: s.drafts.filter((d) => d.by !== ev.hatchling) } : {}) }));
       }
       break;
     }

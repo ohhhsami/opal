@@ -38,8 +38,11 @@ function onCanvas(card: Element | null): Rect | null {
 }
 const shownRect = (r: Rect): Rect | null => (r.x + r.w < 0 || r.y + r.h < 0 || r.x > innerWidth || r.y > innerHeight ? null : r);
 
-/** The place on screen a target is, if it is on screen. */
-export function locate(target: Target | null, definition: Definition): Rect | null {
+/**
+ * The place on screen a target is, if it is on screen. A page that is not open is pointed at where it is listed,
+ * unless `itself` is asked for: then only the page counts.
+ */
+export function locate(target: Target | null, definition: Definition, itself = false): Rect | null {
   if (!target) return null;
   const q = (sel: string) => shown(document.querySelector(sel));
   const stage = () => q('.egg-panel[data-panel="stage"]:not([data-slot="hidden"])') ?? q(".canvas");
@@ -48,8 +51,20 @@ export function locate(target: Target | null, definition: Definition): Rect | nu
   if (target.record) return q(`.egg-panel[data-slot="focus"] [data-egg-ref$="/record:${CSS.escape(target.record)}"]`) ?? q(`.egg-panel[data-panel="record:${CSS.escape(target.record)}"]`);
   const collection = target.collection ?? (target.view ? definition.views[target.view]?.collection : undefined);
   if (collection) return q(`.egg-panel[data-slot="focus"] [data-egg-collection="${CSS.escape(collection)}"]`);
-  if (target.page) return q(`.egg-panel[data-panel="page:${CSS.escape(target.page)}"][data-slot="focus"]`) ?? q(`[data-rail-page="${CSS.escape(target.page)}"]`);
+  if (target.page) return q(`.egg-panel[data-panel="page:${CSS.escape(target.page)}"][data-slot="focus"]`) ?? (itself ? null : q(`[data-rail-page="${CSS.escape(target.page)}"]`));
   return null;
+}
+
+/**
+ * The place a target has in the mini window: the block being written, the record, the collection, or else the
+ * whole of it. The cursor works there as a dot.
+ */
+function inMini(target: Target | null): Rect | null {
+  const mini = document.querySelector(".mini");
+  if (!mini) return null;
+  const find = (sel: string) => shown(mini.querySelector(sel));
+  const r = find("[data-writing]") ?? (target?.record ? find(`[data-egg-ref$="/record:${CSS.escape(target.record)}"]`) : null) ?? (target?.collection ? find(`[data-egg-collection="${CSS.escape(target.collection)}"]`) : null) ?? find("[data-egg-collection]") ?? shown(mini);
+  return r && { ...r, dot: true };
 }
 
 /** Just left of the line you talk into, one place further out for each extra hatchling. */
@@ -102,13 +117,15 @@ function One({ id, index, act: latest, accent, dark }: { id: string; index: numb
   const shape: ShapeName = resting ? "rest" : act.shape;
   const target = resting ? null : act.target;
   const colours = useMemo(() => glowPalette(accent, index * 70), [accent, index]);
+  // While the mini window shows this hatchling's work, that is where it is.
+  const away = useStore((s) => s.mini?.hatchling === id);
   const where = useMemo(() => {
     // Looking an element up is cheap, but not every frame: a few times a second is as fast as anything moves.
     let at = 0, rect: Rect | null = null;
     // A card moves with the canvas under your hand, so it is looked up every frame. It is one element: that is cheap.
     const every = target?.card ? 0 : 180;
-    return () => { const now = performance.now(); if (now - at >= every) { at = now; rect = locate(target, definition); } return rect; };
-  }, [target, definition]);
+    return () => { const now = performance.now(); if (now - at >= every) { at = now; rect = away && !resting ? locate(target, definition, true) ?? inMini(target) : locate(target, definition); } return rect; };
+  }, [target, definition, away, resting]);
   return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} pet={pet} />;
 }
 

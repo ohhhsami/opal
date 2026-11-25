@@ -9,10 +9,11 @@ import { ask } from "../runtime.tsx";
 import { go, useStore } from "../state.ts";
 import { Canvas } from "./Canvas.tsx";
 import { fitAll } from "./canvas-store.ts";
-import { levels, sendTurn, setMuted, startVoice, stopVoice, thinkerSaid, useVoice } from "./voice.ts";
+import { autoVoice, endVoice, levels, sendTurn, setMuted, startVoice, thinkerSaid, useVoice } from "./voice.ts";
 
-/** How long something just said stays above the line while the thread is shut. */
-const CAPTION_MS = 9000;
+/** How long something just said stays above the line while the thread is shut. It fades over the last part. */
+const CAPTION_MS = 5000;
+const FADE_MS = 700;
 
 function Presence() {
   const v = useVoice();
@@ -104,6 +105,17 @@ function Thread() {
   );
 }
 
+/** One thing just said. It fades out over the end of its time, counted from when it was said. */
+function Caption({ who, at, onClick, children }: { who: string; at: string; onClick: () => void; children: string }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const wait = Math.max(0, CAPTION_MS - FADE_MS - (Date.now() - Date.parse(at)));
+    const a = ref.current?.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-6px)", filter: "blur(3px)" }], { duration: FADE_MS, delay: wait, easing: "ease-in", fill: "forwards" });
+    return () => a?.cancel();
+  }, [at]);
+  return <button ref={ref} type="button" className="caption" data-who={who} onClick={onClick}>{children}</button>;
+}
+
 /** With the thread shut, the last thing said still shows for a moment, so you are never talking into nothing. */
 function Captions() {
   const bubbles = useStore((s) => s.bubbles);
@@ -119,7 +131,7 @@ function Captions() {
   const open = () => go({ chat: true });
   return (
     <div className="captions">
-      {fresh.map((b) => <button type="button" key={b.id} className="caption" data-who={b.who} onClick={open}>{b.text}</button>)}
+      {fresh.map((b) => <Caption key={b.id} who={b.who} at={b.at} onClick={open}>{b.text}</Caption>)}
       {drafts.user && <button type="button" className="caption" data-who="user" data-draft onClick={open}>{drafts.user}</button>}
       {drafts.hatchling && <button type="button" className="caption" data-who="hatchling" data-draft onClick={open}>{drafts.hatchling}</button>}
       <Activity />
@@ -140,6 +152,7 @@ function TalkLine() {
   const running = useStore((s) => s.running[who]);
   const busy = running === "running" || running === "checking" || running === "waiting";
   const line = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (canSpeak) autoVoice(); }, [canSpeak]);
   useEffect(() => {
     const on = (e: Event) => { const words = (e as CustomEvent<string>).detail; if (words) setText(words); line.current?.focus(); };
     addEventListener("egg:talk", on);
@@ -148,15 +161,18 @@ function TalkLine() {
   // When the voice is on, the line says whether it can hear you yet.
   const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" ? (v.muted ? "Muted" : "Listening") : undefined;
   const send = () => { if (!text.trim()) return; if (to) ask(text.trim(), undefined, to); else sendTurn(text.trim()); setText(""); };
+  // While the voice is on there is nothing to type into: the line is a small pill that opens when typed to ("/").
+  const voiceOn = v.status !== "off";
   return (
-    <div className="talk">
+    <div className="talk" data-voice={voiceOn || undefined} data-status={v.status} data-muted={v.muted || undefined}>
       {to && <button type="button" className="egg-chip talk-to" aria-label="Talk to the first hatchling instead" onClick={() => go({ to: null })}>{toName}<Icon name="x" size={11} /></button>}
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); if (e.key === "Backspace" && !text && to) go({ to: null }); }} placeholder={hint} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); if (e.key === "Backspace" && !text && to) go({ to: null }); }} placeholder={voiceOn ? undefined : hint} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      {voiceOn && <span className="talk-hint">{hint}</span>}
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button" aria-label="Talk" onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>
         : <><button type="button" className="egg-icon-button talk-live" aria-label={v.muted ? "Unmute" : "Mute"} aria-pressed={!v.muted} data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
-            <button type="button" className="egg-icon-button" aria-label="End voice" onClick={stopVoice}><Icon name="x" size={14} /></button></>)}
+            <button type="button" className="egg-icon-button" aria-label="End voice" onClick={endVoice}><Icon name="x" size={14} /></button></>)}
       <button type="button" className="egg-icon-button talk-chat" aria-label="Conversation" aria-pressed={chat} data-dot={(!chat && waiting > 0) || undefined} onClick={() => go({ chat: !chat })}><Icon name="message-circle" size={16} filled={chat} /></button>
     </div>
   );

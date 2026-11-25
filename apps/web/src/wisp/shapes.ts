@@ -49,6 +49,8 @@ const pulse = (t: number, period: number) => { const p = (t % period) / period; 
 const draw = (t: number, period: number, part = 0.7) => min(1, (t % period) / period / part);
 
 export const SHAPES = {
+  /** Small enough to work on a small picture of a screen: one bright dot, breathing. */
+  dot: { scale: 3, r: 3.1, strokes: (t) => [ring(0, 0, 0.5 + 0.18 * sin(t * 3), 1, t * 0.8)] },
   /** Nothing in particular: a small pool of liquid that never quite holds a shape. */
   rest: { scale: 15, r: 6.4, strokes: (t) => [{ w: 1, pts: Array.from({ length: 18 }, (_, i): Pt => {
     const a = (i / 18) * TAU + t * 0.25;

@@ -1,0 +1,27 @@
+/* The mini window: another screen, small, at the lower left. It is a picture you can press to go there. */
+.mini { all: unset; box-sizing: border-box; position: fixed; z-index: 22; left: 22px; bottom: 26px; display: block; overflow: hidden; border-radius: 18px; cursor: pointer; background: var(--egg-surface);
+  box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 0 0 4px color-mix(in oklch, var(--egg-accent) 12%, transparent), 0 24px 56px -22px var(--egg-shadow); animation: mini-in 320ms var(--egg-ease); transition: box-shadow 180ms, transform 180ms var(--egg-ease); }
+.mini:disabled { cursor: default; }
+.mini:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 0 0 5px color-mix(in oklch, var(--egg-accent) 16%, transparent), 0 30px 60px -22px var(--egg-shadow); }
+.mini:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+/* A screen that is still being made wears the accent, as a card being written does. */
+.mini[data-fresh] { box-shadow: 0 0 0 1px color-mix(in oklch, var(--egg-accent) 34%, transparent), 0 0 0 5px color-mix(in oklch, var(--egg-accent) 14%, transparent), 0 24px 56px -22px var(--egg-shadow); }
+.mini-view { transform-origin: 0 0; pointer-events: none; }
+.mini-view .panel { border-radius: 0; box-shadow: none; }
+.mini-view * { view-transition-name: none !important; }
+.mini-title { width: 38%; height: 30px; border-radius: 12px; }
+.mini-blank { display: flex; flex-direction: column; gap: 22px; }
+/* The place of a block that is named and not written yet. The one being written is the brightest. */
+.mini-shim { display: flex; flex-direction: column; gap: 14px; padding: 22px; margin: 8px 0; border-radius: 18px; background: color-mix(in oklab, var(--egg-accent) 4%, var(--egg-surface)); opacity: 0.55; }
+.mini-shim .shim { height: 20px; border-radius: 10px; }
+.mini-shim[data-writing] { opacity: 1; box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--egg-accent) 30%, transparent); }
+/* A block that has just been written arrives, so the eye sees which one is new. */
+.mini[data-fresh] .egg-block { animation: mini-block 420ms var(--egg-ease); }
+@keyframes mini-in { from { opacity: 0; transform: translateY(14px) scale(0.94); } }
+@keyframes mini-block { from { opacity: 0; transform: translateY(10px); } }
+/* In a narrow window it sits above the line you talk into, not beside it. */
+@media (max-width: 1280px) { .mini { bottom: 96px; } }
+/* The way around ends above it. */
+.app:has(.mini) .rail { max-height: calc(100vh - 370px); }
+@media (max-width: 1280px) { .app:has(.mini) .rail { max-height: calc(100vh - 440px); } }
+@media (prefers-reduced-motion: reduce) { .mini, .mini[data-fresh] .egg-block { animation: none; } }

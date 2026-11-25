@@ -29,7 +29,6 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 .panel-kind { font-size: var(--egg-text-s); }
 .panel-head-end { margin-left: auto; display: inline-flex; gap: 2px; }
 .panel-body { flex: 1; min-height: 0; padding: 14px 40px 32px; }
-.panel-side { width: 100%; height: 100%; cursor: pointer; }
 .panel-record .panel-body { padding-top: 0; }
 /* A page takes the whole of its panel. */
 .panel-body > .egg-block, .panel-body > .egg-block > .egg-block-body { height: 100%; }
@@ -93,6 +92,14 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .talk .egg-input:hover, .talk .egg-input:focus { background: transparent; box-shadow: none; }
 .talk-live[aria-pressed="true"] { color: var(--egg-accent); }
 .talk-live[data-status="live"][aria-pressed="true"] { background: var(--egg-accent-soft); }
+/* Voice on: no box to type into, a small pill with the status and the controls. It opens when typed to. */
+.talk[data-voice] { width: auto; align-self: center; gap: 2px; padding: 0 7px 0 18px; transition: background 160ms; }
+.talk[data-voice] .egg-input { flex: 0 0 0; width: 0; min-width: 0; padding: 0; opacity: 0; }
+.talk[data-voice]:focus-within { align-self: stretch; gap: var(--egg-3); }
+.talk[data-voice]:focus-within .egg-input { flex: 1 1 auto; width: auto; padding: 0 var(--egg-1); opacity: 1; }
+.talk[data-voice]:focus-within .talk-hint { display: none; }
+.talk-hint { min-width: 70px; padding-right: 8px; font-size: 14px; font-weight: 500; color: var(--egg-accent); }
+.talk[data-status="connecting"] .talk-hint, .talk[data-status="reconnecting"] .talk-hint, .talk[data-muted] .talk-hint, .talk[data-status="standby"] .talk-hint { color: var(--egg-ink-3); }
 .talk-live[data-status="connecting"], .talk-live[data-status="reconnecting"] { color: var(--egg-ink-3); animation: egg-pulse 1.2s var(--egg-ease) infinite; }
 
 .stage .canvas { margin: 6px 14px 14px; border-radius: 20px; }

@@ -3,7 +3,8 @@
 // behaves like liquid: it stretches when it travels, and pours from one shape into the next.
 import { BALLS, sample, type Shape } from "./shapes.ts";
 
-export type Rect = { x: number; y: number; w: number; h: number };
+/** `dot` is set when the place is a small picture of a screen: the cursor works there as a dot. */
+export type Rect = { x: number; y: number; w: number; h: number; dot?: boolean };
 export type Sim = {
   /** Ball positions, velocities and radii, in screen pixels. */
   x: Float32Array; y: Float32Array; vx: Float32Array; vy: Float32Array; r: Float32Array;

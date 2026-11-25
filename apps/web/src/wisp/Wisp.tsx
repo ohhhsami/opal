@@ -57,7 +57,9 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }:
       last = now;
       if (document.hidden) return;
       const { shape: name, goal: g, home: h, pet: creature } = live.current;
-      step(sim, dt, name === "rest" && creature ? creature.shape : SHAPES[name], g(), h(), still);
+      const place = g();
+      // On the small picture of another screen it is a dot, whatever it is doing there.
+      step(sim, dt, place?.dot && name !== "rest" ? SHAPES.dot : name === "rest" && creature ? creature.shape : SHAPES[name], place, h(), still);
       const c = centre(sim);
       const left = Math.round(c.x - SIZE / 2), top = Math.round(c.y - SIZE / 2);
       el.style.transform = `translate3d(${left}px, ${top}px, 0)`;

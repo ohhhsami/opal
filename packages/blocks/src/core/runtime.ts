@@ -62,6 +62,8 @@ export type SurfaceCtx = {
   /** Replaces the component list: insert, move, duplicate, delete. */
   restructure: (components: Component[], reason: string, extra?: { path: string; content: string | null }[], data?: Page["data"]) => void;
   render: (id: string) => React.ReactNode;
+  /** Drawn in the place of a block that is named but not written yet. */
+  placeholder?: (id: string) => React.ReactNode;
 };
 
 const SurfaceContext = createContext<SurfaceCtx | null>(null);

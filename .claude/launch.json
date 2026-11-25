@@ -26,6 +26,18 @@
         "web"
       ],
       "port": 5173
+    },
+    {
+      "name": "staging-verify",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EGG_PORT=4328",
+        "EGG_HOME=./.staging/verify/eggs",
+        "EGG_CONFIG_DIR=./.staging/verify/config",
+        "pnpm",
+        "start"
+      ],
+      "port": 4328
     }
   ]
 }

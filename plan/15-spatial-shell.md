@@ -105,6 +105,8 @@ Inside a panel, the tokens follow the same rule ([04-ui-library.md](04-ui-librar
 
 A panel opened over another (a record over its page) is the only one that can be touched: the one underneath takes no clicks, and clicking outside the top one closes it. On the HTML-in-Canvas path this is required, not polish: without it the panel underneath receives the clicks and nothing on the top one works.
 
+A panel at the side takes no clicks either. Its drawn edge runs under the focus panel, and on the HTML-in-Canvas path it took the clicks meant for the first 60 px of the focus panel (found 2026-11-25). A click on a side panel reaches the room, and the app goes to that page by where the click landed.
+
 A pinch never zooms the browser page. On the canvas it zooms the canvas; anywhere else it does nothing.
 
 ## Particles

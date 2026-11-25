@@ -12,6 +12,7 @@ import { screenChanged } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
+import { Mini } from "../mini/Mini.tsx";
 import { HomeOverview } from "./HomeOverview.tsx";
 import { Hands } from "./Hands.tsx";
 import { Palette, Timeline } from "./overlays.tsx";
@@ -89,6 +90,20 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     addEventListener("pointerdown", down, true);
     return () => removeEventListener("pointerdown", down, true);
   }, [nav.record]);
+  // A click on the page beside this one goes to it. Side panels take no clicks themselves, so that the edge of
+  // the page in front is never theirs: the click arrives at the room, and is matched by where it landed.
+  useEffect(() => {
+    if (!prev && !next) return;
+    const click = (e: MouseEvent) => {
+      if (!(e.target as Element | null)?.matches?.(".egg-room, .egg-canvas, .egg-layer")) return;
+      for (const [slot, to] of [["left", prev], ["right", next]] as const) {
+        const r = to && document.querySelector(`.egg-panel[data-slot="${slot}"]`)?.getBoundingClientRect();
+        if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return go({ page: to.id });
+      }
+    };
+    addEventListener("click", click);
+    return () => removeEventListener("click", click);
+  }, [prev?.id, next?.id]);
   // The pointer is a light. Panels read where it is, relative to themselves.
   useEffect(() => {
     const move = (e: PointerEvent) => {
@@ -162,8 +177,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       <Backdrop accent={accent} dark={dark} />
       <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
         {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} /></Panel>}
-        {!room && !canvas && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><div className="panel-side" onClickCapture={() => go({ page: prev.id })}><PagePanel page={prev} live={false} /></div></Panel>}
-        {!room && !canvas && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><div className="panel-side" onClickCapture={() => go({ page: next.id })}><PagePanel page={next} live={false} /></div></Panel>}
+        {!room && !canvas && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
+        {!room && !canvas && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}
         {nav.record && <Panel id={`record:${nav.record}`} slot="peek" width={Math.min(520, width - 80)} height={Math.min(620, height - 40)}><RecordPanel id={nav.record} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
       </Room>
@@ -188,6 +203,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {nav.overlay === "hands" && <Hands />}
       {nav.overlay === "growth" && nav.subject && <Growth subject={nav.subject} />}
       {nav.overlay === "hatchling" && nav.subject && <Hatchling id={nav.subject} />}
+      <Mini dark={dark} />
       <Wisps accent={accent} dark={dark} />
       {rail && <Rail slim={slim} />}
       {rail && room && !canvas && !nav.record && <HomeOverview />}

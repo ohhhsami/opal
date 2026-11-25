@@ -16,3 +16,4 @@ export * from "./structure.ts";
 export * from "./cloud.ts";
 export * from "./views.ts";
 export * from "./text.ts";
+export * from "./partial-json.ts";

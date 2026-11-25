@@ -9,6 +9,15 @@ export type BubbleText = { who: Who; text: string };
 const END = /[.!?…]+["')\]»”’]*(?=\s)/;
 const CLAUSE = /[,;:—–]$/;
 
+/** Sounds the transcriber marks in brackets ("[breath]", "[exhale]") are not words. */
+const TAG = /\[[^\][]*\]/g;
+const OPEN_TAG = /\[[^\]]*$/;
+/** A bubble's text with every bracketed sound taken out, or "" if nothing said is left. */
+export function speech(text: string): string {
+  const out = text.replace(TAG, " ").replace(OPEN_TAG, "").replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
+  return /[\p{L}\p{N}]/u.test(out) ? out : "";
+}
+
 const words = (text: string): string[] => text.trim().split(/\s+/).filter(Boolean);
 
 /** Where to cut `list` so the first part has at most `max` words, preferring a clause break near `target`. */
@@ -68,7 +77,7 @@ export function bubbler(options: { maxWords?: number; pauseMs?: number } = {}): 
   const pause = options.pauseMs ?? PAUSE_MS;
   const text: Record<Who, string> = { user: "", hatchling: "" };
   const last: Record<Who, number> = { user: 0, hatchling: 0 };
-  const emit = (who: Who, pieces: string[]): BubbleText[] => pieces.filter(Boolean).map((piece) => ({ who, text: piece }));
+  const emit = (who: Who, pieces: string[]): BubbleText[] => pieces.map(speech).filter(Boolean).map((piece) => ({ who, text: piece }));
 
   function flush(who?: Who): BubbleText[] {
     if (!who) return [...flush("user"), ...flush("hatchling")];
@@ -79,7 +88,7 @@ export function bubbler(options: { maxWords?: number; pauseMs?: number } = {}): 
 
   return {
     push(who, delta, now) {
-      text[who] += delta;
+      text[who] = (text[who] + delta).replace(TAG, " ");
       last[who] = now;
       const out: string[] = [];
       for (let m = END.exec(text[who]); m; m = END.exec(text[who])) {
@@ -88,7 +97,8 @@ export function bubbler(options: { maxWords?: number; pauseMs?: number } = {}): 
         text[who] = text[who].slice(end);
       }
       // A run with no sentence end: close a bubble once it is clearly over the limit.
-      for (let list = words(text[who]); list.length > max + 4; list = words(text[who])) {
+      // Never while a bracketed sound is still open, so it is not cut in half.
+      for (let list = words(text[who]); list.length > max + 4 && !OPEN_TAG.test(text[who]); list = words(text[who])) {
         const at = cut(list, max, max);
         out.push(list.slice(0, at).join(" "));
         text[who] = list.slice(at).join(" ") + (/\s$/.test(text[who]) ? " " : "");
@@ -101,6 +111,6 @@ export function bubbler(options: { maxWords?: number; pauseMs?: number } = {}): 
       return out;
     },
     flush,
-    draft: (who) => text[who].trim(),
+    draft: (who) => speech(text[who]),
   };
 }

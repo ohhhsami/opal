@@ -9,8 +9,9 @@ import { SurfaceProvider, type SurfaceCtx, useEgg, useSurface } from "./runtime.
 function Block({ id }: { id: string }) {
   const s = useSurface();
   const c = s.components.get(id);
-  // A child that has not arrived yet renders nothing: components may stream in one at a time.
-  if (!c) return null;
+  // A child that has not arrived yet renders nothing, or what the surface holds its place with: components
+  // may stream in one at a time.
+  if (!c) return <>{s.placeholder?.(id) ?? null}</>;
   const Renderer = rendererOf(c.component);
   if (!Renderer) return null;
   return <BlockFrame c={c}><Renderer c={c} /></BlockFrame>;
@@ -25,10 +26,12 @@ type Props = {
   record?: EggRecord | null;
   collection?: Collection | null;
   editable?: boolean;
+  /** Drawn in the place of a block that is named but not written yet. */
+  placeholder?: (id: string) => ReactNode;
   children?: ReactNode;
 };
 
-export function Surface({ page, components, data, address, record = null, collection = null, editable = false }: Props) {
+export function Surface({ page, components, data, address, record = null, collection = null, editable = false, placeholder }: Props) {
   const rt = useEgg();
   const values = rt.useData(data);
   const map = useMemo(() => new Map(components.map((c) => [c.id, c])), [components]);
@@ -43,6 +46,7 @@ export function Surface({ page, components, data, address, record = null, collec
     patch: (id, props, reason = "Edit") => save(components.map((c) => (c.id === id ? ({ ...c, ...props } as Component) : c)), reason),
     restructure: save,
     render: (id) => <Block key={id} id={id} />,
+    placeholder,
   };
   return <SurfaceProvider value={ctx}><Block id="root" /></SurfaceProvider>;
 }

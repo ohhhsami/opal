@@ -5,7 +5,7 @@ import type { RunEvent } from "@egg/schema";
 import { basename, resolve, sep } from "node:path";
 import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.ts";
 import { prepareSpawner } from "./sandbox.ts";
-import { cardHint, isCardTool } from "./tool-hint.ts";
+import { cardHint, fileHint, isCardTool, isWriteTool } from "./tool-hint.ts";
 
 const READ_TOOLS = ["Read", "Glob", "Grep"];
 const WRITE_TOOLS = ["Write", "Edit", "MultiEdit"];
@@ -93,7 +93,7 @@ export class ClaudeDriver implements AgentDriver {
     let session: string | null = null;
     let error: string | undefined;
     let overBudget = false;
-    const writing = new Map<number, { id: string; name: string; json: string; sent: string }>();
+    const writing = new Map<number, { id: string; name: string; json: string; sent: string; at: number }>();
     try {
       for await (const m of query({ prompt: o.prompt, options })) {
         if (m.type === "system" && m.subtype === "init") session = m.session_id;
@@ -103,7 +103,7 @@ export class ClaudeDriver implements AgentDriver {
           // A tool call is announced as soon as the agent starts writing it, and again as a card's first facts appear.
           if (ev.type === "message_start") writing.clear();
           if (ev.type === "content_block_start" && ev.content_block?.type === "tool_use" && ev.content_block.id && ev.content_block.name) {
-            writing.set(ev.index ?? 0, { id: ev.content_block.id, name: ev.content_block.name, json: "", sent: "" });
+            writing.set(ev.index ?? 0, { id: ev.content_block.id, name: ev.content_block.name, json: "", sent: "", at: 0 });
             emit({ type: "tool_start", id: ev.content_block.id, name: ev.content_block.name });
           }
           if (ev.type === "content_block_delta" && ev.delta?.type === "input_json_delta") {
@@ -113,6 +113,15 @@ export class ClaudeDriver implements AgentDriver {
               const hint = cardHint(call.json);
               const now = JSON.stringify(hint);
               if (now !== "{}" && now !== call.sent) { call.sent = now; emit({ type: "tool_start", id: call.id, name: call.name, hint }); }
+            }
+            // A page, collection or view being written is told of as it grows, a few times a second at most.
+            if (call && isWriteTool(call.name)) {
+              call.json += ev.delta.partial_json ?? "";
+              if (Date.now() - call.at >= 250) {
+                const hint = fileHint(call.json, call.name);
+                const now = hint ? JSON.stringify(hint) : "";
+                if (hint && now !== call.sent) { call.sent = now; call.at = Date.now(); emit({ type: "tool_start", id: call.id, name: call.name, hint }); }
+              }
             }
           }
           if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) emit({ type: "text_delta", text: ev.delta.text });

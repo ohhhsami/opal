@@ -38,11 +38,34 @@ export function screenChanged(): void { pusher?.update(snapshot()); if (voice.li
 /** The user is taking a turn, spoken or typed: now the voice learns what is on screen and what is pointed at. */
 function turnStarts(): void { pusher?.update(snapshot()); pusher?.flush(); }
 
-addEventListener("egg:thread", () => { if (session) stopVoice(); });
+// Switching threads ends the session, so one thread's talk never leaks into another. A new one starts
+// in the new thread once it has loaded, with that thread's last bubbles.
+let reopen = false;
+addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(); } });
+addEventListener("egg:thread-loaded", () => { if (reopen) { reopen = false; void startVoice(); } });
+
+/** Voice is on by default. Ending it with the cross keeps it off, on this device, until the mic is pressed. */
+const OFF = "egg.voice.off";
+let autoTried = false;
+export function autoVoice(): void {
+  if (autoTried || session || !getState().voice || localStorage.getItem(OFF)) return;
+  autoTried = true;
+  const go = () => { removeEventListener("pointerdown", go, true); removeEventListener("keydown", go, true); if (!session && !localStorage.getItem(OFF)) void startVoice(); };
+  // With the microphone already allowed it starts at once; otherwise at the first touch, so the browser
+  // asks for the microphone, and plays the voice, in answer to something the user did.
+  void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => p.state, () => "prompt").then((state) => {
+    if (state === "granted" || navigator.userActivation?.hasBeenActive) go();
+    else if (state !== "denied") { addEventListener("pointerdown", go, true); addEventListener("keydown", go, true); }
+  });
+}
+
+/** The user ends the voice: it stays off until they turn it on again. */
+export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); }
 
 export async function startVoice(): Promise<void> {
   if (session || voice.status === "connecting") return;
   if (!getState().voice) { toast("Add an OpenAI key in settings"); return; }
+  localStorage.removeItem(OFF);
   set({ status: "connecting" });
   const grouper = bubbler();
   const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };

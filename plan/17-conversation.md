@@ -11,7 +11,7 @@ A conversation is a thread. There can be many, and you choose which one you are 
 - **Names.** A thread is called by the first thing you said in it.
 - **The canvas says whose it is.** The canvas header shows the thread's name beside the title.
 - **When it was summarised.** An agent that runs out of room replaces the earlier part of its conversation with a summary. When that happens the thread shows a line across it, "Earlier part summarised", at the place it happened. Nothing is hidden: what you said is still above the line. If that line worries you, start a new thread.
-- **Voice.** A live voice session ends when you switch threads, so one thread's talk never leaks into another. Voice is given the last twelve bubbles of the thread when it starts.
+- **Voice.** A live voice session ends when you switch threads, so one thread's talk never leaks into another, and a new one starts in the new thread. Voice is given the last twelve bubbles of the thread when it starts.
 - Older eggs had one endless conversation. It becomes their first thread and keeps its memory.
 - Other hatchlings (the ones that run on a schedule) keep one memory each, not one per thread.
 

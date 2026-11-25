@@ -1,15 +1,22 @@
 // The runtime blocks render against, built from the live stores.
 import { type EggRuntime, RuntimeProvider } from "@egg/blocks";
-import { display, type EggRecord, fieldOf, type QuerySpec, runQuery } from "@egg/schema";
+import { type Definition, display, type EggRecord, fieldOf, type QuerySpec, runQuery } from "@egg/schema";
 import { eq } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
-import { type ReactNode, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { get, post, upload } from "./api.ts";
 import { setFocus } from "./focus.ts";
 import { getState, go, talkTo, toast, useStore } from "./state.ts";
 import { ops, records } from "./sync.ts";
 
 const NONE: EggRecord[] = [];
+
+/** The definition blocks read: the app's own, or one given for a part of the screen (the mini window's drafts). */
+const Given = createContext<Definition | null>(null);
+function useDefinition(): Definition {
+  const own = useStore((s) => s.definition);
+  return useContext(Given) ?? own;
+}
 
 function useRecords(collection: string): EggRecord[] {
   const { data } = useLiveQuery((q) => (collection ? q.from({ r: records }).where(({ r }) => eq(r.collection, collection)) : null));
@@ -36,7 +43,7 @@ export function labelOf(id: string): string {
 
 function useData(specs: Record<string, QuerySpec>): Record<string, unknown> {
   const all = useAll();
-  const definition = useStore((s) => s.definition);
+  const definition = useDefinition();
   return useMemo(() => {
     const out: Record<string, unknown> = {};
     for (const [name, spec] of Object.entries(specs)) {
@@ -51,7 +58,7 @@ function useData(specs: Record<string, QuerySpec>): Record<string, unknown> {
 
 function useQuery(spec: QuerySpec | undefined) {
   const all = useAll();
-  const definition = useStore((s) => s.definition);
+  const definition = useDefinition();
   return useMemo(() => { const c = spec && definition.collections[spec.collection]; return spec && c ? runQuery(spec, all, { collection: c, labelOf }) : undefined; }, [all, definition, spec]);
 }
 
@@ -62,8 +69,10 @@ export function ask(text: string, context?: string, hatchling?: string): void {
   void post("/api/chat", { text, hatchling, context: where }).catch((e: Error) => toast(e.message));
 }
 
-export function EggProvider({ children, dark }: { children: ReactNode; dark: boolean }) {
-  const definition = useStore((s) => s.definition);
+/** `definition` shows another definition than the app's own. `quiet` is for a picture of a screen: nothing in it is counted as use. */
+export function EggProvider({ children, dark, definition: given, quiet }: { children: ReactNode; dark: boolean; definition?: Definition; quiet?: boolean }) {
+  const own = useStore((s) => s.definition);
+  const definition = given ?? own;
   const proposals = useStore((s) => s.proposals);
   const growth = useStore((s) => s.growth);
   const activity = useStore((s) => s.activity);
@@ -79,10 +88,10 @@ export function EggProvider({ children, dark }: { children: ReactNode; dark: boo
       if (t.record) return go({ record: t.record, overlay: null });
       if (t.page) go({ room: false, page: t.page, record: null, overlay: null, stage: "closed" });
     },
-    use: (key) => void post("/api/use", { key }).catch(() => undefined),
+    use: (key) => { if (!quiet) void post("/api/use", { key }).catch(() => undefined); },
     search: async (text) => (await get<{ hits: never[] }>(`/api/search?q=${encodeURIComponent(text)}`)).hits,
     fileUrl: (id) => `/api/files/${encodeURIComponent(id)}`,
     decide: async (id, accept, comment) => { await post(`/api/proposals/${id}`, { accept, comment }); },
   };
-  return <RuntimeProvider value={rt}>{children}</RuntimeProvider>;
+  return <Given.Provider value={given ?? null}><RuntimeProvider value={rt}>{children}</RuntimeProvider></Given.Provider>;
 }

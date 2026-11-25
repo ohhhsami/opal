@@ -42,6 +42,9 @@ export const shellCss = /* css */ `
 /* A panel opened over another is the only one you can touch. Without this, on the canvas path the panel
    underneath takes the clicks, and nothing on the top one works. */
 .egg-room:has(.egg-panel[data-slot="peek"]) .egg-panel:not([data-slot="peek"]) { pointer-events: none; }
+/* A panel at the side takes no clicks of its own. Its drawn edge runs under the focus panel, and on the canvas
+   path it took the clicks meant for the focus panel's edge. The app listens on the room for a click on a side panel. */
+.egg-room .egg-panel[data-slot="left"], .egg-room .egg-panel[data-slot="right"] { pointer-events: none; }
 .egg-room[data-path="css3d"] .egg-panel {
   will-change: transform;
   backface-visibility: hidden;

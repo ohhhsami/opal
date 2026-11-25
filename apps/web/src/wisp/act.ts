@@ -11,7 +11,7 @@ export type Act = { shape: ShapeName; target: Target | null };
 const AT_WORK: Record<HatchlingKind, ShapeName> = { first: "think", tidier: "grid", analyst: "bars", reviewer: "eye", grounder: "link", researcher: "web" };
 
 const FILE = /(?:^|\/)(pages|collections|views)\/([\w-]+)\.json$/;
-function fileTarget(input: unknown): Target | null {
+export function fileTarget(input: unknown): Target | null {
   const path = (input as { file_path?: unknown; path?: unknown } | null)?.file_path ?? (input as { path?: unknown } | null)?.path;
   const m = typeof path === "string" ? FILE.exec(path) : null;
   if (!m) return null;
@@ -55,7 +55,8 @@ export function actOf(event: RunEvent, kind: HatchlingKind = "first"): Act | nul
     case "thinking_delta": return { shape: AT_WORK[kind], target: null };
     case "text_delta": return { shape: "speak", target: null };
     // The cursor goes to a card's own place as soon as the agent begins to write it, and stays with it.
-    case "tool_start": return isCardTool(event.name) ? { shape: "draw", target: { card: event.id } } : null;
+    // A file goes the same way: the cursor is at the page or collection while it is still being written.
+    case "tool_start": return isCardTool(event.name) ? { shape: "draw", target: { card: event.id } } : event.hint?.path ? { shape: "write", target: fileTarget({ file_path: event.hint.path }) } : null;
     case "tool_use": return tool(event.name, event.input, event.id);
     case "error": return { shape: "fail", target: null };
     case "status":

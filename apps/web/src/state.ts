@@ -2,7 +2,8 @@
 import { type Bubble, type Card, type Definition, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run, type ThreadInfo } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
-import type { Act } from "./wisp/act.ts";
+import type { Draft } from "./mini/drafts.ts";
+import type { Act, Target } from "./wisp/act.ts";
 
 export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands";
 /**
@@ -36,6 +37,10 @@ export type State = {
   running: Record<string, Run["status"]>;
   /** What each hatchling is doing right now, for its cursor. */
   acts: Record<string, Act & { at: number }>;
+  /** Pages, collections and views a run is writing, before they are part of the app. */
+  drafts: Draft[];
+  /** The work the mini window shows: something a hatchling is doing that is not on the screen in front of you. */
+  mini: { hatchling: string; target: Target } | null;
   toasts: { id: number; text: string }[];
   moment: { kind: "arrival" | "growth" | "first-launch"; object: string; key: string } | null;
   focus: Focus | null;
@@ -48,7 +53,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], cards: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, toasts: [],
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], cards: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [],
   moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

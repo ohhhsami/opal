@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_WORDS, bubbler, splitLong, toBubbles } from "../src/bubbles.ts";
+import { MAX_WORDS, bubbler, speech, splitLong, toBubbles } from "../src/bubbles.ts";
 
 const count = (text: string) => text.split(/\s+/).length;
 
@@ -10,6 +10,16 @@ describe("bubbles", () => {
     expect(b.draft("hatchling")).toBe("Here is your");
     expect(b.push("hatchling", " week. Three things", 10)).toEqual([{ who: "hatchling", text: "Here is your week." }]);
     expect(b.push("hatchling", " are due! ", 20)).toEqual([{ who: "hatchling", text: "Three things are due!" }]);
+  });
+
+  it("drops bracketed sounds, even when they arrive in pieces", () => {
+    const b = bubbler();
+    expect(b.push("user", "[inhale] [bre", 0)).toEqual([]);
+    expect(b.draft("user")).toBe("");
+    expect(b.push("user", "ath] [exhale]", 10)).toEqual([]);
+    expect(b.flush("user")).toEqual([]);
+    expect(b.push("user", "Add [cough] milk. ", 20)).toEqual([{ who: "user", text: "Add milk." }]);
+    expect(speech("] [breath] [exhale")).toBe("");
   });
 
   it("does not split inside a number", () => {
