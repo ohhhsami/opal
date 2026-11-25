@@ -1,5 +1,5 @@
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
-import { type Approval, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Proposal, type Run, type TalkInfo, type ThreadInfo } from "@egg/schema";
+import { type Approval, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Pin, type Proposal, type Run, type TalkInfo, type ThreadInfo } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
@@ -40,6 +40,8 @@ export type State = {
   /** Text streaming from a run, per hatchling, until its bubbles arrive. */
   live: Record<string, string>;
   proposals: Proposal[];
+  /** Pages kept at the top of the rail, the owner's first. */
+  pins: Pin[];
   /** What each hatchling's cloud computer is waiting on the owner for. */
   approvals: Record<string, Approval[]>;
   growth: Record<string, GrowthRecord>;
@@ -54,6 +56,8 @@ export type State = {
   toasts: { id: number; text: string }[];
   /** Things waiting for the owner whose toast was put away. They still wait where they were raised. */
   dismissed: string[];
+  /** The bell is open: everything waiting is listed, put away or not. */
+  bell: boolean;
   moment: { kind: "arrival" | "growth" | "first-launch"; object: string; key: string } | null;
   focus: Focus | null;
   nav: Nav;
@@ -65,7 +69,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], approvals: {}, growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [],
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
   moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

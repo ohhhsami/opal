@@ -92,6 +92,15 @@
         "export EGG_PORT=4378 EGG_HOME=$PWD/.staging/waiting/eggs EGG_CONFIG_DIR=$PWD/.staging/waiting/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5189 --strictPort"
       ],
       "port": 5189
+    },
+    {
+      "name": "canvas-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4388 EGG_HOME=$PWD/.staging/board/eggs EGG_CONFIG_DIR=$PWD/.staging/board/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5190 --strictPort"
+      ],
+      "port": 5190
     }
   ]
 }

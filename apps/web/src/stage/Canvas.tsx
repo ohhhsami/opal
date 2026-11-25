@@ -5,6 +5,7 @@ import type { Arrangement } from "@egg/schema";
 import { resolveTopics } from "@egg/voice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../state.ts";
+import { Minimap } from "./Minimap.tsx";
 import { applyArrangement, describe, dropCard, forget, hold, measured, panBy, setInkBox, settle, setView, toCanvas, useCanvas, zoomBy } from "./canvas-store.ts";
 import { CardView, PendingCardView } from "./CardView.tsx";
 import { INK_VAR } from "./ink-colours.ts";
@@ -51,11 +52,13 @@ export function Canvas() {
   useEffect(() => () => clearSelection(), []);
   const box = picked.ids.length ? selectionBox(picked.ids, ink, picked.live, things) : null;
   const known = useRef(new Set<string>());
+  /** How big the canvas is on screen, for the small map. */
+  const [size, setSize] = useState({ w: 800, h: 600 });
 
   useEffect(() => {
     const el = ref.current!;
     let seen = 0;
-    const ro = new ResizeObserver(() => { setView(el.clientWidth, el.clientHeight); if (seen && Math.abs(seen - el.clientWidth) > 120) settle(); seen = el.clientWidth; });
+    const ro = new ResizeObserver(() => { setView(el.clientWidth, el.clientHeight); setSize({ w: el.clientWidth, h: el.clientHeight }); if (seen && Math.abs(seen - el.clientWidth) > 120) settle(); seen = el.clientWidth; });
     ro.observe(el);
     // Listened for on the window, and matched by position: inside a drawn panel the wheel does not always
     // arrive at this element, and a pinch that is not stopped here zooms the whole browser page instead.
@@ -230,6 +233,7 @@ export function Canvas() {
       </div>
       {box && board.tool === "move" && <SelectionBar box={box} view={{ w: ref.current?.clientWidth ?? 800, h: ref.current?.clientHeight ?? 600 }} />}
       <Toolbar />
+      <Minimap view={size} />
     </div>
   );
 }

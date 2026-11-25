@@ -17,8 +17,8 @@ import { buildBrief } from "./brief.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
 import { eggTools } from "./tools.ts";
 
-/** `talk` is the conversation the turn belongs to, when it is not a thread. `chain` is set for a turn another hatchling's message started. */
-export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain };
+/** `talk` is the conversation the turn belongs to, when it is not a thread. `chain` is set for a turn another hatchling's message started. `memory` names a session of its own, for work that is no part of any conversation. */
+export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string };
 export type Outcome = { run: Run; text: string; merged: boolean };
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills");
@@ -140,13 +140,13 @@ export class Runs {
     if (writes) cwd = tree = await egg.gate.open(run.id, h.id);
     this.setStatus(run.id, "running");
 
-    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] } });
+    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] } });
     const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken));
     const network = Array.isArray(h.scope.internet) ? h.scope.internet : [];
     let prompt = [input.request, input.extra].filter(Boolean).join("\n\n");
     // The first hatchling's memory goes with the conversation: a new thread or talk starts with a clear head.
     // Every other hatchling keeps one memory, whichever conversation it is in.
-    const sessionKey = h.kind === "first" ? `session:${h.id}:${input.talk ?? this.s.stage.thread}` : `session:${h.id}`;
+    const sessionKey = input.memory ? `session:${h.id}:${input.memory}` : h.kind === "first" ? `session:${h.id}:${input.talk ?? this.s.stage.thread}` : `session:${h.id}`;
     let session = egg.db.meta(sessionKey) ?? null;
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.
     const mapKey = `map:${sessionKey}`;

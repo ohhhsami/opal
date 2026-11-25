@@ -49,7 +49,7 @@ export function routes(r: Router, app: App): void {
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
       stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(),
-      cloud: s().cloud.connected, voice: !!s().keys.openai,
+      cloud: s().cloud.connected, voice: !!s().keys.openai, pins: s().pins.list(),
     };
   });
 
@@ -88,7 +88,10 @@ export function routes(r: Router, app: App): void {
     if (q.trim().length > 2 && !hits.length) signal(egg(), "search-empty", null, { q });
     return { hits };
   });
-  r.post("/api/use", async (c) => { countUse(egg(), String((await c.body()).key).slice(0, 80)); });
+  r.post("/api/use", async (c) => { const key = String((await c.body()).key).slice(0, 80); countUse(egg(), key); if (key.startsWith("page:")) s().pins.visit(key.slice(5)); });
+  // The owner's own pins on the rail. A hatchling pins with its tool.
+  r.get("/api/pins", () => ({ pins: s().pins.list() }));
+  r.post("/api/pins", async (c) => { const b = await c.body<{ page?: string; on?: boolean }>(); try { return { pins: s().pins.set(String(b.page ?? ""), !!b.on) }; } catch (e) { throw new HttpError(404, (e as Error).message); } });
 
   // Definition
   r.get("/api/definition", () => ({ definition: egg().definition, commit: egg().store.commit, problems: egg().store.problems }));

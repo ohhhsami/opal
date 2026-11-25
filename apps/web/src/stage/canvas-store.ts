@@ -269,6 +269,22 @@ export function zoomBy(factor: number, cx: number, cy: number): void {
   set({ glide: false, zoom, pan: { x: cx - (cx - state.pan.x) * k, y: cy - (cy - state.pan.y) * k } });
 }
 
+/** Brings the view to a place the owner chose from the list of sections. It glides, and following leaves it there. */
+export function goTo(target: Rect): void {
+  if (view.w < 40) return;
+  manual = true;
+  touched = Date.now();
+  const zoom = Math.max(0.2, Math.min(1.1, fitOf(target)));
+  set({ zoom, pan: centred(target, zoom), glide: true });
+}
+
+/** Puts a point of the canvas in the middle of the view, at the zoom it has: a press on the small map. */
+export function centreOn(x: number, y: number): void {
+  manual = true;
+  touched = Date.now();
+  set({ glide: false, pan: { x: view.w / 2 - x * state.zoom, y: view.h / 2 - y * state.zoom } });
+}
+
 export function undoCanvas(): boolean {
   const before = history.pop();
   if (!before) return false;

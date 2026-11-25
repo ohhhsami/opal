@@ -31,4 +31,9 @@ describe("what gets a toast that stays", () => {
     expect(waitingFor({ proposals: [proposal("pr_1")], cards: [], approvals, dismissed: [], nav: { ...away, chat: true, stage: "open" } }, now).map((w) => w.key)).toEqual(["ap_1"]);
     expect(waitingFor({ proposals: [proposal("pr_1")], cards: [], approvals, dismissed: [], nav: away }, now).map((w) => w.key)).toEqual(["ap_1", "pr_1"]);
   });
+  it("is all collected by the bell, put away or seen elsewhere or not", () => {
+    const s = { proposals: [proposal("pr_1"), proposal("pr_2", "declined")], cards: [choice, note], dismissed: ["pr_1", "card_1"], nav: { ...away, chat: true, stage: "open" as const } };
+    expect(waitingFor(s)).toEqual([]);
+    expect(waitingFor(s, Date.now(), true).map((w) => w.key)).toEqual(["pr_1", "card_1"]);
+  });
 });

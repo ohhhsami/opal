@@ -6,6 +6,7 @@ import type { Egg } from "./egg.ts";
 import { Growth } from "./growth/review.ts";
 import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
+import { Pins } from "./pins.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
 import { Stork } from "./hatchlings/stork.ts";
 import { type Judge, noJudge, openaiJudge } from "./judges/index.ts";
@@ -35,6 +36,7 @@ export class Services {
   readonly talks: Talks;
   readonly cloud: LocalHalf;
   readonly spend: Spend;
+  readonly pins: Pins;
   onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
 
   constructor(egg: Egg, options: { driver?: AgentDriver; settings?: Settings; keys?: Keys; fetcher?: typeof fetch } = {}) {
@@ -58,6 +60,7 @@ export class Services {
     this.scheduler = new Scheduler(this);
     this.growth = new Growth(this);
     this.talks = new Talks(this);
+    this.pins = new Pins(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;

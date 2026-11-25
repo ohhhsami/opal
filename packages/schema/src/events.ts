@@ -3,6 +3,7 @@ import { z } from "zod";
 import { QuerySpec, type EggRecord } from "./query.ts";
 import { View } from "./page.ts";
 import type { Approval } from "./cloud.ts";
+import type { Pin } from "./pins.ts";
 
 /** One event vocabulary for every agent interface. */
 export type RunEvent =
@@ -222,6 +223,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "arrival"; hatchling: string }
   | { type: "open"; target: string }
   | { type: "notice"; text: string }
+  /** What is pinned to the rail, whole each time. */
+  | { type: "pins"; pins: Pin[] }
 );
 export type StreamEventBody = StreamEvent extends infer E ? (E extends { seq: number } ? Omit<E, "seq" | "at"> : never) : never;
 

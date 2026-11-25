@@ -9,10 +9,11 @@ import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
 import "./waiting.css";
 
-/** No scrolling (E18): a few show, and a count says how many more there are. */
+/** No scrolling (E18): a few show, and a count says how many more there are. The bell's list holds more. */
 const SHOWN = 3;
+const LISTED = 5;
 
-function One({ w }: { w: Item }) {
+function One({ w, listed }: { w: Item; listed?: boolean }) {
   const rt = useEgg();
   const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.card.by;
   const name = by ? rt.definition.hatchlings[by]?.name ?? "Hatchling" : "Hatchling";
@@ -31,7 +32,7 @@ function One({ w }: { w: Item }) {
       <header className="waiting-head">
         <span className="egg-pulse" />
         <button type="button" className="egg-bare waiting-who" onClick={open}>{name}</button>
-        <button type="button" className="egg-icon-button" aria-label="Dismiss" onClick={() => dismiss(w.key)}><Icon name="x" size={14} /></button>
+        {!listed && <button type="button" className="egg-icon-button" aria-label="Dismiss" onClick={() => dismiss(w.key)}><Icon name="x" size={14} /></button>}
       </header>
       {w.kind === "proposal" ? <>
         <ProposalMain p={w.proposal} />
@@ -54,19 +55,42 @@ function One({ w }: { w: Item }) {
   );
 }
 
-export function Waiting() {
+function useWaiting(all: boolean): Item[] {
   const proposals = useStore((s) => s.proposals);
   const cards = useStore((s) => s.cards);
   const approvals = useStore((s) => s.approvals);
   const dismissed = useStore((s) => s.dismissed);
   const nav = useStore((s) => s.nav);
+  return waitingFor({ proposals, cards, approvals, dismissed, nav }, Date.now(), all);
+}
+
+/** The bell in the top bar collects everything that waits, including what was put away. Its dot says there is some. */
+export function WaitingBell() {
+  const count = useWaiting(true).length;
+  const open = useStore((s) => s.bell);
+  useEffect(() => { if (!count && open) setState({ bell: false }); }, [count, open]);
+  return <button type="button" className="egg-icon-button waiting-bell" aria-label="Waiting for you" aria-pressed={open} disabled={!count} data-dot={(count > 0 && !open) || undefined} onClick={() => setState({ bell: !open })}><Icon name="bell" size={16} filled={open} /></button>;
+}
+
+/** With the bell open its list takes the toasts' place. Pressing anywhere else shuts it. */
+export function Waiting() {
+  const bell = useStore((s) => s.bell);
+  const all = useWaiting(bell);
   useEffect(loadDismissed, []);
-  const all = waitingFor({ proposals, cards, approvals, dismissed, nav });
+  useEffect(() => {
+    if (!bell) return;
+    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".waiting, .waiting-bell")) setState({ bell: false }); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setState({ bell: false }); };
+    addEventListener("mousedown", down, true);
+    addEventListener("keydown", key, true);
+    return () => { removeEventListener("mousedown", down, true); removeEventListener("keydown", key, true); };
+  }, [bell]);
   if (!all.length) return null;
+  const shown = bell ? LISTED : SHOWN;
   return (
-    <div className="waiting">
-      {all.slice(0, SHOWN).map((w) => <One key={w.key} w={w} />)}
-      {all.length > SHOWN && <span className="waiting-more egg-num">+{all.length - SHOWN}</span>}
+    <div className="waiting" data-list={bell || undefined}>
+      {all.slice(0, shown).map((w) => <One key={w.key} w={w} listed={bell} />)}
+      {all.length > shown && <span className="waiting-more egg-num">+{all.length - shown}</span>}
     </div>
   );
 }

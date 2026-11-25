@@ -23,7 +23,7 @@ import { seedOf, speciesOf } from "../species.ts";
 import { useRoom } from "./room.ts";
 import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
-import { Waiting } from "./Waiting.tsx";
+import { Waiting, WaitingBell } from "./Waiting.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
 
@@ -193,6 +193,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
         {!canvas && (page ? <><button type="button" className="egg-icon-button" aria-label="Back" onClick={up}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></> : <span className="chrome-name">{definition.egg.name}</span>)}
         <span className="chrome-end">
           <button type="button" className="egg-icon-button" aria-label="Canvas" data-keys="⌘J" aria-pressed={canvas} data-dot={(!canvas && cards > 0) || undefined} onClick={() => go({ stage: canvas ? "closed" : "open" })}><Icon name="layout-dashboard" size={16} filled={canvas} /></button>
+          <WaitingBell />
           <button type="button" className="egg-icon-button" aria-label="Search" data-keys="⌘K" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
           <button type="button" className="egg-icon-button" aria-label="Growth" onClick={() => go({ overlay: "growth", subject: (page && pageModule(definition, page)) ?? definition.egg.modules[0]?.id ?? "egg" })}><Icon name="sprout" size={16} /></button>

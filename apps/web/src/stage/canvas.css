@@ -142,3 +142,22 @@
 /* A section's heading takes the whole section. */
 .canvas-section-name { pointer-events: auto; cursor: grab; }
 .canvas[data-tool]:not([data-tool="move"]) .canvas-section-name { pointer-events: none; }
+
+/* The small map, at the lower right: half see-through until the hand is on it. Its button lists the sections. */
+.board-nav { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; cursor: default; }
+.board-map { display: block; border-radius: 14px; background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); opacity: 0.5; cursor: pointer; touch-action: none; transition: opacity 160ms var(--egg-ease); }
+.board-map:hover, .board-map[data-held] { opacity: 0.92; }
+.map-section { fill: color-mix(in oklab, var(--tone) 16%, transparent); stroke: color-mix(in oklab, var(--tone) 55%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.map-card { fill: color-mix(in oklab, var(--egg-accent) 34%, var(--egg-surface)); }
+.map-thing { fill: color-mix(in oklab, var(--tone) 40%, var(--egg-surface)); }
+.map-ink { fill: none; stroke-width: 1; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.map-view { fill: color-mix(in oklab, var(--egg-accent) 10%, transparent); stroke: var(--egg-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.board-nav-button { background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); }
+.board-nav-button svg path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+/* The list grows sideways past eight names: nothing here scrolls. */
+.board-sections { display: grid; grid-auto-flow: column; grid-template-rows: repeat(8, auto); gap: 2px; padding: 6px; border-radius: 14px; background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 10px 28px -14px var(--egg-shadow); }
+.board-section-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; max-width: 220px; padding: 7px 12px 7px 10px; border-radius: 9px; font-size: var(--egg-text-s); color: color-mix(in oklab, var(--tone) 62%, var(--egg-ink)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: background 140ms var(--egg-ease); }
+.board-section-row::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); }
+.board-section-row:hover { background: color-mix(in oklab, var(--tone) 12%, transparent); }
+.board-section-row:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+@media (prefers-reduced-motion: reduce) { .board-map, .board-section-row { transition: none; } }

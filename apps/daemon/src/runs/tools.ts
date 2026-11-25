@@ -2,7 +2,7 @@
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
 import { formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
-import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, stripEmoji, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
+import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -15,7 +15,7 @@ import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
 import type { EggTool } from "./driver.ts";
 
-export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; talk?: string; chain?: Chain };
+export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; origin?: string; talk?: string; chain?: Chain };
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
@@ -185,6 +185,19 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
           const r = routinesOf(saved).find((x) => x.name === String(a.name ?? "").trim().slice(0, 40)) ?? routinesOf(saved).at(-1)!;
           return `Saved ${r.id}: ${r.when.map((t) => triggerText(t, (c) => egg.definition.collections[c]?.name ?? c)).join(", ") || "when asked"}.`;
         } catch (e) { return `Not saved: ${(e as Error).message}`; }
+      },
+    },
+    {
+      name: "pin", label: (a) => (a.remove ? "unpinning a page" : "pinning a page"),
+      description: `Pins a page to the top of the rail, or unpins one ({page, remove:true}). Hatchlings share ${MAX_HATCHLING_PINS} pins between them; the user's own pins are unlimited and never yours to remove. Pin only what has earned it: something on the page is due or happening in the next few days (give "until": the last day it matters, YYYY-MM-DD), or the user opens it far more often than the rest. "why" is a few words the user sees on the pin, such as "Flight on Friday". Pass asked:true only when the user asked for this pin or unpin in so many words: then it is theirs.${h.module ? " Only pages of your module." : ""}`,
+      shape: { page: z.string(), remove: z.boolean().optional(), why: z.string().max(60).optional(), until: z.string().optional(), asked: z.boolean().optional() },
+      handler: async (a) => {
+        // Only a turn the user gave can speak for them. A routine's pin is always the hatchling's.
+        if (a.asked && run.origin === "chat") {
+          try { s.pins.set(String(a.page), !a.remove); return a.remove ? "Unpinned, as the user asked." : "Pinned as the user's own."; }
+          catch (e) { return `Not pinned: ${(e as Error).message}`; }
+        }
+        return s.pins.fromHatchling(h, { page: String(a.page), remove: !!a.remove, why: a.why as string | undefined, until: a.until as string | undefined });
       },
     },
     {
