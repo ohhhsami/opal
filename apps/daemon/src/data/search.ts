@@ -7,10 +7,10 @@ export type SearchHit = { ref: string; kind: "record" | "page" | "hatchling" | "
 export type Embedder = { dims: number; embed(texts: string[]): Promise<Float32Array[]> };
 
 const ACTIONS: SearchHit[] = [
+  { ref: "action:home", kind: "action", title: "Home" },
   { ref: "action:stage", kind: "action", title: "Talk to the hatchling" },
   { ref: "action:timeline", kind: "action", title: "Timeline" },
   { ref: "action:growth", kind: "action", title: "Growth" },
-  { ref: "action:sitemap", kind: "action", title: "Sitemap" },
   { ref: "action:settings", kind: "action", title: "Settings" },
   { ref: "action:hands", kind: "action", title: "Hand pointing" },
 ];
@@ -40,7 +40,16 @@ export function search(db: Db, text: string, limit = 20): SearchHit[] {
   const rows = db.all<{ ref: string; kind: SearchHit["kind"]; collection: string | null; title: string; snip: string }>(
     `SELECT ref, kind, collection, title, snippet(search, 4, '', '', '…', 8) AS snip FROM search WHERE search MATCH ?
      ORDER BY bm25(search, 0, 0, 0, 6.0, 1.0), CASE kind WHEN 'page' THEN 0 WHEN 'hatchling' THEN 1 ELSE 2 END LIMIT ?`, q, limit);
-  const hits: SearchHit[] = rows.map((r) => ({ ref: r.ref, kind: r.kind, collection: r.collection ?? undefined, title: r.title, snippet: r.snip && r.snip !== r.title ? r.snip : undefined }));
+  const hit = (r: (typeof rows)[number]): SearchHit => ({ ref: r.ref, kind: r.kind, collection: r.collection ?? undefined, title: r.title, snippet: r.snip && r.snip !== r.title ? r.snip : undefined });
+  const hits = rows.map(hit);
+  // The index matches from the start of a word. Letters from the middle of one ("alth" in Health) are found by a plain look.
+  if (hits.length < limit && needle.length >= 2) {
+    const like = `%${needle.replace(/[\\%_]/g, "\\$&")}%`;
+    const more = db.all<(typeof rows)[number]>(
+      `SELECT ref, kind, collection, title, substr(text, 1, 60) AS snip FROM search WHERE lower(title) LIKE ? ESCAPE '\\' OR lower(text) LIKE ? ESCAPE '\\'
+       ORDER BY CASE WHEN lower(title) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, CASE kind WHEN 'page' THEN 0 WHEN 'hatchling' THEN 1 ELSE 2 END LIMIT ?`, like, like, like, limit);
+    for (const r of more) if (!hits.some((h) => h.ref === r.ref)) hits.push(hit(r));
+  }
   return [...hits, ...ACTIONS.filter((a) => a.title.toLowerCase().includes(needle))].slice(0, limit);
 }
 

@@ -96,3 +96,37 @@
 .hands-foot > span { display: inline-flex; gap: 8px; margin-left: auto; }
 
 @media (prefers-reduced-motion: reduce) { .tip, .seg button, .swatch, .face, .hands-move { transition: none; } }
+
+/* Growth. Where it stands and what could be built next are separate parts: an idea is not a step to a stage. */
+.growth-part { display: flex; flex-direction: column; gap: var(--egg-3); }
+.growth-label { display: flex; align-items: baseline; justify-content: space-between; gap: var(--egg-3); font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--egg-ink-2); }
+.growth-label > span + span { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; font-size: var(--egg-text-xs); }
+.growth-key { display: inline-block; width: 14px; height: 2px; border-radius: 2px; background: var(--egg-ink); }
+.growth-path { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--egg-2); position: relative; }
+.growth-path::before { content: ""; position: absolute; left: 30px; right: 30px; top: 22px; height: 2px; background: var(--egg-line); }
+.growth-stop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--egg-1); height: 66px; font-size: var(--egg-text-xs); color: var(--egg-ink-3); }
+.growth-stop .egg-stage { display: grid; place-items: center; width: 32px; height: 32px; margin: 6px 0; border-radius: 50%; background: var(--egg-surface); box-shadow: inset 0 0 0 1.5px var(--egg-line); color: var(--egg-ink-3); }
+.growth-stop[data-reached] .egg-stage { box-shadow: inset 0 0 0 1.5px var(--egg-accent); color: var(--egg-accent); }
+.growth-stop[data-here] .egg-stage { width: 44px; height: 44px; margin: 0; background: var(--egg-accent); color: var(--egg-on-accent); box-shadow: 0 10px 24px -10px var(--egg-accent); animation: growth-pop 600ms var(--egg-ease); }
+.growth-stop[data-here] { color: var(--egg-ink); font-weight: 600; }
+@keyframes growth-pop { from { transform: scale(0.7); } }
+.growth-scores { display: flex; gap: var(--egg-3); justify-content: space-between; padding: 0 var(--egg-2); }
+.growth-score { display: flex; flex-direction: column; align-items: center; gap: var(--egg-1); font-size: var(--egg-text-xs); flex: 1; color: var(--egg-ink-3); }
+.growth-score[data-short] { color: var(--egg-ink); font-weight: 600; }
+.growth-score[data-overall] { padding-right: var(--egg-3); box-shadow: inset -1px 0 0 var(--egg-line); }
+.growth-bar { position: relative; display: flex; align-items: flex-end; width: 12px; height: 64px; border-radius: 99px; background: var(--egg-hover); }
+.growth-bar > span { width: 100%; min-height: 12px; border-radius: 99px; background: color-mix(in oklch, var(--egg-accent) 38%, var(--egg-surface)); transition: height 500ms var(--egg-ease); }
+.growth-score[data-short] .growth-bar > span { background: var(--egg-accent); }
+.growth-bar > i { position: absolute; left: -6px; right: -6px; height: 2px; border-radius: 2px; background: var(--egg-ink); }
+.growth-missing { display: flex; flex-direction: column; gap: 2px; font-size: var(--egg-text-s); }
+.ideas { display: flex; flex-direction: column; }
+.idea { display: flex; align-items: center; gap: var(--egg-4); padding: var(--egg-3) 0; box-shadow: inset 0 -1px 0 var(--egg-line); }
+.idea:last-child { box-shadow: none; }
+.idea-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.idea-title { font-weight: 600; }
+.idea-why { font-size: var(--egg-text-s); }
+.idea-meta { display: flex; flex-wrap: wrap; gap: var(--egg-3); font-size: var(--egg-text-xs); }
+.idea-actions { display: inline-flex; align-items: center; gap: var(--egg-2); flex: none; }
+.idea-status { flex: none; font-size: var(--egg-text-s); font-weight: 600; color: var(--egg-accent); }
+.idea-status[data-status="declined"] { color: var(--egg-ink-3); font-weight: 400; }
+.idea[data-status="declined"] .idea-main { opacity: 0.5; }

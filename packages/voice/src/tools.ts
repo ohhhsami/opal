@@ -21,6 +21,7 @@ export const CANVAS_TOOLS: FunctionTool[] = [
   tool("add_card", "Put one card on the canvas. The page places and sizes it.", {
     kind: pick(DRAWER_CARD_KINDS, "note: short text. table and chart: data by query. diagram: Mermaid. image. view: a live view. embed: HTML."),
     content: CONTENT,
+    topic: optStr("The subject this card belongs to, in one to three words, like Sleep or Meal plan. Cards on one topic sit together under that heading; a new topic starts a new section. Reuse the exact words for the same subject."),
     next_to: optStr("Card id to place it beside."),
     side: optPick(SIDES, "Which side of next_to."),
   }),

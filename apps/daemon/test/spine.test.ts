@@ -7,7 +7,7 @@ import { parseLine } from "../src/data/quickadd.ts";
 import { query } from "../src/data/query.ts";
 import { recordsOf } from "../src/data/records.ts";
 import { search } from "../src/data/search.ts";
-import { applyStructure, previewStructure, timeline, undoEntry } from "../src/definition/structure.ts";
+import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from "../src/definition/structure.ts";
 import { first, newEgg, orders, page } from "./fixture.ts";
 
 describe("ops", () => {
@@ -23,6 +23,9 @@ describe("ops", () => {
     expect(query(egg.db, egg.definition, page.data.open)).toEqual({ kind: "value", value: 1 });
     expect(query(egg.db, egg.definition, { collection: "c_orders", aggregate: { fn: "sum", field: "f_total" }, group: "f_status" })).toMatchObject({ kind: "groups", groups: [{ key: "o_open", value: 1200 }, { key: "o_done", value: 300 }] });
     expect(search(egg.db, "chai")[0]).toMatchObject({ ref: "r_a", kind: "record" });
+    expect(search(egg.db, "hai").map((h) => h.ref)).toContain("r_a");
+    expect(search(egg.db, "rder").some((h) => h.kind === "page")).toBe(true);
+    expect(search(egg.db, "100%")).toEqual([]);
 
     expect(() => applyOps(egg.data, { actor: "user", ops: [
       { op: "record.update", id: "r_a", set: { f_name: "Changed" } },
@@ -70,6 +73,33 @@ describe("fixing fields", () => {
     expect(egg.definition.collections.c_orders!.fields.map((f) => f.id)).toEqual(orders.fields.map((f) => f.id));
     expect(egg.definition.views.v_orders_main!.fields).toContain("f_contact");
     expect(recordsOf(egg.db, "c_orders")[0]!.data.f_first).toBeUndefined();
+    expect(egg.definition.pages.p_home!.title).toBe("Mine");
+  });
+
+  it("redoes what was undone: data, a definition change, and a structure change", async () => {
+    const egg = await newEgg();
+    const made = applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", collection: "c_orders", id: "r_a", data: { f_name: "Chai", f_contact: "Dana Lee" } }] });
+    await undoEntry(egg, `t_b${made.batch}`);
+    expect(recordsOf(egg.db, "c_orders")).toHaveLength(0);
+    await redoEntry(egg, `t_b${made.batch}`);
+    expect(recordsOf(egg.db, "c_orders")[0]!.data.f_name).toBe("Chai");
+    expect(timeline(egg).find((t) => t.id === `t_b${made.batch}`)!.undone).toBe(0);
+
+    const split = await applyStructure(egg, { action: "split", collection: "c_orders", field: "f_contact", names: ["First", "Last"], separator: " " });
+    await undoEntry(egg, split.timeline);
+    expect(egg.definition.collections.c_orders!.fields.some((f) => f.id === "f_first")).toBe(false);
+    await redoEntry(egg, split.timeline);
+    expect(egg.definition.collections.c_orders!.fields.some((f) => f.id === "f_first")).toBe(true);
+    expect(recordsOf(egg.db, "c_orders")[0]!.data).toMatchObject({ f_first: "Dana", f_last: "Lee" });
+    await expect(redoEntry(egg, split.timeline)).rejects.toThrow("Not undone");
+    // And it can be undone again.
+    await undoEntry(egg, split.timeline);
+    expect(recordsOf(egg.db, "c_orders")[0]!.data.f_first).toBeUndefined();
+
+    await egg.store.userEdit([{ path: "pages/p_home.json", content: JSON.stringify({ ...egg.definition.pages.p_home, title: "Mine" }) }], "Rename");
+    expect(await egg.store.undoLastEdit()).toBe(true);
+    expect(egg.definition.pages.p_home!.title).toBe("Orders");
+    expect(await egg.store.redoLastEdit()).toBe(true);
     expect(egg.definition.pages.p_home!.title).toBe("Mine");
   });
 

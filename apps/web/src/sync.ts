@@ -1,10 +1,12 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type StreamEvent, type Bubble, type Card, type ThreadInfo } from "@egg/schema";
+import { type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type RunEvent, type StreamEvent, type Bubble, type Card, type ThreadInfo } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
-import { getState, go, setState, toast } from "./state.ts";
-import { actOf } from "./wisp/act.ts";
+import { getState, go, type PendingCard, setState, toast } from "./state.ts";
+import { mentioned } from "@egg/voice";
+import { adopt, follow } from "./stage/canvas-store.ts";
+import { actOf, isCardTool } from "./wisp/act.ts";
 
 type Writer = { begin: (o?: { snapshot?: boolean }) => void; write: (m: { type: "insert" | "update"; value: EggRecord } | { type: "delete"; key: string }) => void; commit: () => unknown; markReady: () => void };
 let writer: Writer | null = null;
@@ -102,8 +104,18 @@ function onEvent(ev: StreamEvent): void {
     case "growth": void refreshGrowth(); break;
     // Something waiting for a yes or no is a reason to open the conversation.
     case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])], ...(ev.proposal.status === "waiting" ? { nav: { ...s.nav, chat: true } } : {}) })); break;
-    case "bubble": setState((s) => ({ bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
-    case "card": setState((s) => ({ cards: [...s.cards.filter((c) => c.id !== ev.card.id), ev.card], arrangement: ev.arrangement ?? s.arrangement, nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav })); break;
+    case "bubble": if (ev.bubble.who === "hatchling" && ev.bubble.hatchling) said(ev.bubble.hatchling, ev.bubble.text, true); setState((s) => ({ bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
+    case "card": {
+      // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
+      const held = ev.card.by ? getState().pending.find((p) => p.hatchling === ev.card.by) : undefined;
+      if (held) adopt(held.id, ev.card.id);
+      setState((s) => ({
+        cards: [...s.cards.filter((c) => c.id !== ev.card.id), ev.card], arrangement: ev.arrangement ?? s.arrangement,
+        pending: held ? s.pending.filter((p) => p.id !== held.id) : s.pending, adopted: held ? { ...s.adopted, [ev.card.id]: held.id } : s.adopted,
+        nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav,
+      }));
+      break;
+    }
     case "thread": void loadStage(); window.dispatchEvent(new Event("egg:thread")); break;
     case "card.remove": setState((s) => ({ cards: s.cards.filter((c) => c.id !== ev.id) })); break;
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
@@ -112,11 +124,12 @@ function onEvent(ev: StreamEvent): void {
       const was = getState().acts[ev.hatchling];
       // Deltas arrive many times a second. Only a change of act is worth a render.
       if (act && (was?.shape !== act.shape || JSON.stringify(was.target) !== JSON.stringify(act.target))) setState((s) => ({ acts: { ...s.acts, [ev.hatchling]: { ...act, at: Date.now() } } }));
-      if (ev.event.type === "text_delta") { const t = ev.event.text; setState((s) => ({ live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); }
+      if (ev.event.type === "text_delta") { const t = ev.event.text; setState((s) => ({ live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
+      drawing(ev.hatchling, ev.event);
       if (ev.event.type === "status") {
         const status = ev.event.status;
         const over = ["done", "failed", "stopped", "over-budget"].includes(status);
-        setState((s) => ({ running: { ...s.running, [ev.hatchling]: status }, ...(over ? { live: { ...s.live, [ev.hatchling]: "" }, activity: { ...s.activity, [ev.hatchling]: null } } : {}) }));
+        setState((s) => ({ running: { ...s.running, [ev.hatchling]: status }, ...(over ? { live: { ...s.live, [ev.hatchling]: "" }, activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling) } : {}) }));
       }
       break;
     }
@@ -126,12 +139,41 @@ function onEvent(ev: StreamEvent): void {
   }
 }
 
+/** A placeholder appears the moment an agent begins to write a card, and fills in as its first facts arrive. */
+function drawing(hatchling: string, event: RunEvent): void {
+  if (event.type === "tool_start" && isCardTool(event.name)) {
+    const { id, hint } = event;
+    // The card may already be there: its placeholder is not brought back.
+    if (Object.values(getState().adopted).includes(id)) return;
+    setState((s) => {
+      const before = s.pending.find((p) => p.id === id);
+      const next: PendingCard = { ...(before ?? { id, hatchling, at: Date.now() }), ...hint };
+      return { pending: [...s.pending.filter((p) => p.id !== id && Date.now() - p.at < 90_000), next], nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav };
+    });
+  }
+  // The call is over. If no card came of it, the placeholder goes.
+  if (event.type === "tool_result" && getState().pending.some((p) => p.id === event.id)) setState((s) => ({ pending: s.pending.filter((p) => p.id !== event.id) }));
+}
+
+/** The view goes to the card being talked about: the last one named in what a hatchling is saying. */
+const heard: Record<string, { length: number; card: string | null }> = {};
+function said(hatchling: string, text: string, whole = false): void {
+  const before = heard[hatchling] ?? { length: 0, card: null };
+  // Speech arrives a few letters at a time. It is looked at again once a few more words are in.
+  if (!whole && text.length >= before.length && text.length - before.length < 14) return;
+  const cards = getState().cards;
+  const topics = Object.fromEntries(cards.map((c) => [c.id, c.topic]));
+  const id = mentioned(text.slice(-260), cards.map((c) => ({ id: c.id, title: c.content.title, topic: topics[c.id] })));
+  heard[hatchling] = { length: whole ? 0 : text.length, card: whole ? null : id ?? before.card };
+  if (id && id !== before.card) follow(id);
+}
+
 type StageNow = { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[] };
 
 /** Loads the conversation the daemon says is current: after a switch, a new one, or a removal. */
 export async function loadStage(): Promise<void> {
   const now = await get<StageNow>("/api/stage");
-  setState({ thread: now.thread, threads: now.threads, bubbles: now.bubbles, cards: now.cards, arrangement: null, live: {} });
+  setState({ thread: now.thread, threads: now.threads, bubbles: now.bubbles, cards: now.cards, arrangement: null, live: {}, pending: [], adopted: {} });
 }
 
 type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean };

@@ -1,0 +1,41 @@
+# 18 The canvas: sections, placeholders and following
+
+What this file is: how cards are grouped on the canvas, what is shown while a card is still being written, and how the view and the cursor follow the work. It builds on [07-stage-voice-canvas.md](07-stage-voice-canvas.md) (the cards and the tools) and [17-conversation.md](17-conversation.md) (the cursor). It serves E10, E11 and E16: the owner sees what is being drawn, where it belongs and which thing is being talked about, without reading for it.
+
+## Sections by topic
+
+- Every card has a **topic**: the subject it belongs to, in one to three words. The model names it; the page does the rest. A topic is never a position.
+- Cards on one topic sit together in a **section**: a tinted frame with the topic as its heading. A new topic starts a new section beneath. Sections take the next colour in turn, so two neighbours never look alike.
+- Inside a section cards run left to right and wrap, so a wide canvas fills across before it grows down. Sections stack top to bottom in the order their topics first appeared.
+- Two topics are the same when they read the same, whatever the capitals and spaces. After placing a card the tool tells the model which topics are on the canvas, so it reuses the exact words.
+- A card that names no topic joins the card it was put `next_to`, or else the card before it. Cards with no topic at all form one section without a heading.
+- A card the owner drags leaves its section and stays where it was put. The others close up behind it.
+- Topics come before templates: an arrangement from [07](07-stage-voice-canvas.md) lays the canvas out only when no card on it has a topic.
+- This replaces placing a new card at the pointer. `next_to` now means "same section", and `move_card` still puts one card beside another.
+
+## A card that is still being written
+
+- The agent's driver announces a tool call the moment the model begins to write it (`tool_start`), not when its input is complete. For a card it sends the event again as the kind, the title and the topic are finished, read from the half-written input.
+- The page shows a **placeholder** at once: a card in the shape of what is coming (points, bars, rows or a picture) with light passing across it, in the accent's own tint. Its title appears as soon as it is known. It sits in its section, in the place the card will take.
+- When the card arrives it takes over the placeholder's place, so nothing jumps. If the call fails, or the run ends, the placeholder goes.
+- Only the Claude driver sends `tool_start` today. The ACP driver and the voice drawer do not, so their cards appear without a placeholder.
+
+## The view follows the work
+
+- The view is brought to a card when it is **drawn** (from its placeholder on) and when it is **talked about**: the last card whose title, or whose section's topic, is named in what a hatchling is saying. So the model is told to name a card by its title when it speaks about it. Names shorter than five letters (four for a topic) do not count: a word like "Plan" turns up in talk about anything.
+- How it frames: the whole canvas while that stays readable; else the card's section; else the card. A move made for the owner glides; the owner's own pan and zoom are instant.
+- The card is **lit** for about two seconds, so the eye finds it even when the view did not need to move.
+- The owner's hand comes first. While the pointer is down on the canvas, and for 2.5 seconds after a pan, zoom or drag, the view is left alone; the card is still lit. Once the owner has set a zoom, following keeps it and only pans.
+- What is being said is shown over the lower edge of the canvas. Framing leaves that part clear, so a card is not hidden by the words about it.
+
+## The cursor on the canvas
+
+- A hatchling's cursor goes to the **card's own place** from the moment the card is begun, not to the canvas as a whole, and stays with it when the card arrives.
+- It looks that card up every frame, so when the owner moves the canvas the cursor moves with it.
+- A card that has been moved out of sight is pointed at from the nearest edge of the canvas. The cursor never wanders over the rest of the app looking for it.
+
+## As built
+
+- Layout and the matcher are pure functions in `packages/voice/src/sections.ts`. The canvas state is `apps/web/src/stage/canvas-store.ts`. The half-written input is read in `apps/daemon/src/runs/tool-hint.ts`.
+- Verified on 2026-11-25 in Chrome 158 with real runs of the first hatchling: a placeholder within about four seconds of asking, its title filling in a second later; four cards in two sections; the cursor on each placeholder in turn; the card named in the closing sentence lit; the cursor staying with a card through two drags of the canvas and waiting at the edge when it was dragged out of sight; framing clear of the captions.
+- Not verified: dark mode by eye; many sections at once; a canvas with dragged cards and new arrivals together; the voice drawer's cards, which have no placeholder.

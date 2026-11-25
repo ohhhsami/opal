@@ -153,3 +153,23 @@ export function undoBatch(ctx: DataCtx, batchId: number, actor = "user"): void {
   void actor;
   ctx.stream.emit({ type: "data", batch: batchId, actor, upserts: [...restored.values()].filter((r) => !r.deletedAt), removed: [...restored.values()].filter((r) => r.deletedAt).map((r) => r.id) });
 }
+
+/** Redo puts an undone batch back: every record it touched becomes what the batch made it. */
+export function redoBatch(ctx: DataCtx, batchId: number, actor = "user"): void {
+  const rows = ctx.db.all<{ target: string; after: string | null }>("SELECT target, after FROM journal WHERE batch = ? ORDER BY seq ASC", batchId);
+  if (!rows.length) return;
+  const now = new Date().toISOString();
+  const restored = new Map<string, EggRecord>();
+  ctx.db.transaction(() => {
+    for (const row of rows) {
+      if (!row.after) continue;
+      const after: EggRecord = JSON.parse(row.after);
+      const next: EggRecord = { ...after, updatedAt: now, deletedAt: after.deletedAt ? now : null };
+      persist(ctx, next);
+      restored.set(row.target, next);
+    }
+    ctx.db.run("UPDATE batches SET undone = 0 WHERE id = ?", batchId);
+    ctx.db.run("UPDATE timeline SET undone = 0 WHERE batch = ?", batchId);
+  });
+  ctx.stream.emit({ type: "data", batch: batchId, actor, upserts: [...restored.values()].filter((r) => !r.deletedAt), removed: [...restored.values()].filter((r) => r.deletedAt).map((r) => r.id) });
+}

@@ -179,20 +179,25 @@ export class Gate {
     if (!keepBranch) await this.git.run(["branch", "-q", "-D", this.branch(runId)]).catch(() => undefined);
   }
 
-  /** Undo of a definition change is a revert, made as a new commit. History is never rewritten. */
-  async revert(commit: string, actor = "user"): Promise<string> {
+  /**
+   * Undo of a definition change is a revert, made as a new commit. History is never rewritten. Redo is the same
+   * thing once more: a revert of the commit that undid it.
+   */
+  async revert(commit: string, actor = "user", redo = false): Promise<string> {
     await this.store.flush();
+    const blocked = redo ? "Later changes are in the way. Undo those first" : "Later changes build on this one. Undo those first";
     const done = await this.git.exclusive(async () => {
       const subject = (await this.git.raw(["log", "-1", "--format=%s", commit])).trim();
-      try { await this.git.raw(["revert", "--no-commit", commit]); }
-      catch { await this.git.raw(["revert", "--abort"]).catch(() => undefined); await this.git.raw(["reset", "-q", "--hard", "HEAD"]); throw new Error("Later changes build on this one. Undo those first"); }
+      const back = async () => { await this.git.raw(["revert", "--abort"]).catch(() => undefined); await this.git.raw(["reset", "-q", "--hard", "HEAD"]); throw new Error(blocked); };
+      try { await this.git.raw(["revert", "--no-commit", commit]); } catch { await back(); }
       const { errors } = checkFiles(readTree(this.store.dir), { author: "user" });
-      if (errors.length) { await this.git.raw(["revert", "--abort"]).catch(() => undefined); await this.git.raw(["reset", "-q", "--hard", "HEAD"]); throw new Error("Later changes build on this one. Undo those first"); }
-      await this.git.raw(["commit", "-q", "-m", commitMessage(`Undo: ${subject}`, { Actor: actor, Reverts: commit, "Data-Seq": this.store.dataSeq() })]);
+      if (errors.length) await back();
+      await this.git.raw(["commit", "-q", "-m", commitMessage(redo ? `Redo: ${subject.replace(/^Undo: /, "")}` : `Undo: ${subject}`, { Actor: actor, Reverts: commit, "Data-Seq": this.store.dataSeq() })]);
       return (await this.git.raw(["rev-parse", "HEAD"])).trim();
     });
-    this.db.run("UPDATE timeline SET undone = 1 WHERE commit_id = ?", commit);
-    await this.store.reload("Undo");
+    if (redo) this.db.run("UPDATE timeline SET undone = 0, undo_commit = NULL WHERE undo_commit = ?", commit);
+    else this.db.run("UPDATE timeline SET undone = 1, undo_commit = ? WHERE commit_id = ?", done, commit);
+    await this.store.reload(redo ? "Redo" : "Undo");
     return done;
   }
 }

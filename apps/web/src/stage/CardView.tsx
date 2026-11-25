@@ -4,7 +4,7 @@ import { EmbedFrame, GroupsChart, Icon, renderMermaid, useEgg, ViewBody } from "
 import type { Card, CardItem } from "@egg/schema";
 import { useEffect, useRef } from "react";
 import { del, post } from "../api.ts";
-import { toast } from "../state.ts";
+import { type PendingCard, toast } from "../state.ts";
 import { answer } from "./voice.ts";
 
 function Diagram({ source }: { source: string }) {
@@ -82,6 +82,32 @@ function Body({ card }: { card: Card }) {
       return c.rows ? <Rows columns={c.columns} rows={c.rows} /> : null;
     }
   }
+}
+
+/**
+ * A card that is still being written. It holds the card's place and shimmers in the shape of what is coming,
+ * so the wait is seen and nothing appears from nowhere. The title shows as soon as the agent has written it.
+ */
+export function PendingCardView({ pending, onMeasure }: { pending: PendingCard; onMeasure: (w: number, h: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const ro = new ResizeObserver(() => { const el = ref.current; if (el) onMeasure(el.offsetWidth, el.offsetHeight); });
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  const shape = pending.kind === "chart" ? "chart" : pending.kind === "table" || pending.kind === "view" ? "table" : pending.kind === "diagram" || pending.kind === "image" || pending.kind === "embed" ? "picture" : "note";
+  return (
+    <div className="card egg-surface" data-pending data-kind={pending.kind ?? "note"} ref={ref} aria-busy="true" aria-label={pending.title ?? "Drawing"}>
+      <header className="card-head">{pending.title ? <span className="card-title">{pending.title}</span> : <span className="shim shim-title" />}</header>
+      <div className="card-skeleton" data-shape={shape}>
+        {shape === "note" && [0, 1, 2].map((i) => <div key={i} className="shim-point"><span className="shim shim-icon" /><span className="shim-lines"><span className="shim" style={{ width: `${[62, 78, 54][i]}%` }} /><span className="shim" style={{ width: `${[88, 70, 80][i]}%` }} /></span></div>)}
+        {shape === "chart" && <div className="shim-bars">{[46, 78, 58, 92, 66, 38].map((h, i) => <span key={i} className="shim" style={{ height: `${h}%` }} />)}</div>}
+        {shape === "table" && [0, 1, 2, 3].map((i) => <div key={i} className="shim-row"><span className="shim" /><span className="shim" /><span className="shim" /></div>)}
+        {shape === "picture" && <span className="shim shim-picture" />}
+      </div>
+    </div>
+  );
 }
 
 export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: number, h: number) => void }) {

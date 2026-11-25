@@ -1,6 +1,6 @@
 // Navigation, hatchling and feedback blocks.
 import { breadcrumbs, pageTree, type Proposal, STAGE_NAMES, type TreeNode } from "@egg/schema";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { runAction } from "../core/actions.ts";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
@@ -35,9 +35,9 @@ export function Crumbs({ pageId }: { pageId: string }) {
 export function openHit(rt: ReturnType<typeof useEgg>, hit: SearchHit): void {
   if (hit.kind === "page") rt.open({ page: hit.ref });
   else if (hit.kind === "record") rt.open({ record: hit.ref });
-  else if (hit.kind === "hatchling") rt.open({ growth: hit.ref });
+  else if (hit.kind === "hatchling") rt.open({ talk: hit.ref });
   else if (hit.kind === "collection") { const page = Object.values(rt.definition.pages).find((p) => p.components.some((c) => c.collection === hit.ref || rt.definition.views[String(c.view)]?.collection === hit.ref)); if (page) rt.open({ page: page.id }); }
-  else if (hit.ref === "action:stage") rt.open({ stage: true });
+  else if (hit.ref === "action:stage") rt.open({ talk: "h_first" });
   else window.dispatchEvent(new CustomEvent("egg:action", { detail: hit.ref }));
 }
 
@@ -48,8 +48,11 @@ export function SearchBox({ placeholder, autoFocus, onDone }: { placeholder?: st
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [at, setAt] = useState(0);
-  const run = (text: string) => { setQ(text); setAt(0); void rt.search(text).then(setHits).catch(() => setHits([])); };
-  const go = (hit: SearchHit | undefined) => { if (!hit) return; openHit(rt, hit); setQ(""); setHits([]); onDone?.(); };
+  // Answers can come back out of order while typing: only the answer to the latest text is shown.
+  const asked = useRef(0);
+  const run = (text: string) => { setQ(text); setAt(0); const n = ++asked.current; void rt.search(text).then((h) => { if (n === asked.current) setHits(h); }).catch(() => { if (n === asked.current) setHits([]); }); };
+  // The box closes first, then the hit opens: a hit that opens a sheet of its own must not be closed with the box.
+  const go = (hit: SearchHit | undefined) => { if (!hit) return; setQ(""); setHits([]); onDone?.(); openHit(rt, hit); };
   return (
     <div className="egg-search">
       <div className="egg-search-line"><Icon name="search" size={15} /><input className="egg-input" autoFocus={autoFocus} value={q} placeholder={placeholder} onChange={(e) => run(e.target.value)} onFocus={() => { if (!q) run(""); }}
@@ -105,7 +108,7 @@ function HatchlingChip({ c }: BlockProps<{ hatchling: string }>) {
   const h = rt.definition.hatchlings[c.hatchling];
   if (!h) return null;
   const line = rt.activity[h.id];
-  return <span className="egg-hatchling-chip"><Icon name="bird" size={15} /><button type="button" className="egg-bare" onClick={() => rt.open({ growth: h.id })}>{h.name ?? "Hatchling"}</button>{line && <span className="egg-ink-3 egg-activity">{line}</span>}<Marker subject={h.id} /></span>;
+  return <span className="egg-hatchling-chip"><Icon name="bird" size={15} /><button type="button" className="egg-bare" onClick={() => rt.open({ talk: h.id })}>{h.name ?? "Hatchling"}</button>{line && <span className="egg-ink-3 egg-activity">{line}</span>}<Marker subject={h.id} /></span>;
 }
 
 /** One quiet line that updates in place, not a stream of bubbles. */

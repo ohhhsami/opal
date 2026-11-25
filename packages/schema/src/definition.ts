@@ -112,6 +112,21 @@ export function pageTree(definition: Definition): TreeNode[] {
   return roots;
 }
 
+/**
+ * The module a page belongs to. Home is the room, so an egg has no home page of its own: a home page made
+ * without a module, from before that, counts as the first module's overview.
+ */
+export function pageModule(definition: Definition, page: Page): string | undefined {
+  return page.module ?? (page.kind === "home" ? definition.egg.modules[0]?.id : undefined);
+}
+
+/** The page a module opens on: its overview (kind home), else its first page. */
+export function moduleHome(definition: Definition, moduleId: string): Page | undefined {
+  const mine = Object.values(definition.pages).filter((p) => p.kind !== "record" && pageModule(definition, p) === moduleId).sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : a.id < b.id ? -1 : 1));
+  return mine.find((p) => p.kind === "home" && p.module) ?? mine.find((p) => p.kind === "home") ?? mine[0];
+}
+
+/** Where a kept card goes when no page is named: an overview page. It is not where the app opens; that is the room. */
 export function homePage(definition: Definition): Page | undefined {
   const pages = Object.values(definition.pages);
   return pages.find((p) => p.kind === "home" && !p.module) ?? pages.find((p) => p.kind === "home") ?? pageTree(definition)[0]?.page;

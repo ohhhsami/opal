@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { type Collection, coerce, evalFormula, type EggRecord, findDate, guessSeparator, migrateData, nextDue, orderBetween, planStructure, emptyDefinition, runQuery, scopeWithin, stageFor } from "../src/index.ts";
+import { type Collection, coerce, evalFormula, type EggRecord, findDate, guessSeparator, migrateData, nextDue, orderBetween, moduleHome, nextStage, pageModule, planStructure, emptyDefinition, runQuery, scopeWithin, stageFor } from "../src/index.ts";
 
 const c: Collection = { id: "c_x", name: "X", title: "f_name", fields: [{ id: "f_name", name: "Name", type: "text" }, { id: "f_n", name: "Hours", type: "number" }, { id: "f_rate", name: "Rate", type: "money", currency: "USD" }, { id: "f_total", name: "Total", type: "formula", formula: "{Hours} * {Rate}" }, { id: "f_s", name: "State", type: "select", options: [{ id: "o_a", name: "A" }, { id: "o_b", name: "B" }] }, { id: "f_d", name: "Due", type: "date" }] };
 const rec = (id: string, data: Record<string, unknown>): EggRecord => ({ id, collection: "c_x", data, createdAt: id, updatedAt: id, createdBy: "user" });
 const rows = [rec("r_1", { f_name: "b", f_n: 2, f_rate: 50, f_s: "o_a", f_d: "2026-11-25" }), rec("r_2", { f_name: "a", f_n: 4, f_rate: 10, f_s: "o_b" }), rec("r_3", { f_name: "c", f_n: "n/a", f_s: "o_a" })];
+
+describe("navigation", () => {
+  it("opens a module on its overview, and gives an old egg-wide home page to the first module", () => {
+    const def = emptyDefinition();
+    def.egg.modules = [{ id: "health", name: "Health" }, { id: "money", name: "Money" }];
+    const page = (id: string, extra: object) => ({ id, title: id, order: "m", kind: "page" as const, data: {}, components: [{ id: "root", component: "Page" }], ...extra });
+    def.pages = { p_old: page("p_old", { kind: "home" }), p_log: page("p_log", { module: "health", order: "a" }), p_spend: page("p_spend", { module: "money", order: "b" }), p_money: page("p_money", { module: "money", kind: "home", order: "z" }) } as never;
+    expect(pageModule(def, def.pages.p_old!)).toBe("health");
+    expect(moduleHome(def, "health")!.id).toBe("p_old");
+    expect(moduleHome(def, "money")!.id).toBe("p_money");
+    def.pages.p_health = page("p_health", { module: "health", kind: "home" }) as never;
+    expect(moduleHome(def, "health")!.id).toBe("p_health");
+  });
+});
 
 describe("queries", () => {
   it("filters, sorts, groups and aggregates, with formulas computed on read", () => {
@@ -49,6 +63,9 @@ describe("hatchlings and growth", () => {
     expect(nextDue("manual", new Date())).toBeNull();
     const s = (v: number) => ({ purposeFit: v, dataCompleteness: v, views: v, inputEase: v, automation: v, freshness: v, reliability: v });
     expect([stageFor(s(0.9), false), stageFor(s(0.2), true), stageFor(s(0.5), true), stageFor(s(0.75), true), stageFor(s(0.9), true)]).toEqual(["egg", "hatched", "fledgling", "flying", "soaring"]);
+    // What the next stage takes comes from the same thresholds, and names only what falls short.
+    expect(nextStage({ ...s(0.5), purposeFit: 0.9 }, true)).toMatchObject({ stage: "flying", gaps: [{ part: "overall" }, { part: "reliability" }] });
+    expect(nextStage(s(0.9), true)).toBeNull();
     expect(orderBetween("a", "c")).toBe("b");
     expect(orderBetween("a", "b") > "a" && orderBetween("a", "b") < "b").toBe(true);
   });

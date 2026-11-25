@@ -28,7 +28,7 @@ const when = (at: string) => {
   return sameDay ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 };
 
-/** One timeline that merges both histories: what changed, who did it, and why. Undo is one step. */
+/** One timeline that merges both histories: what changed, who did it, and why. Undo is one step, and so is redo. */
 export function Timeline() {
   const rt = useEgg();
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
@@ -36,7 +36,7 @@ export function Timeline() {
   const load = () => void get<{ entries: TimelineEntry[] }>("/api/timeline").then((r) => setEntries(r.entries));
   useEffect(load, [commit]);
   const who = (actor: string) => (actor === "user" ? "You" : rt.definition.hatchlings[actor]?.name ?? (actor === "h_first" ? "Hatchling" : actor === "egg" ? "Egg" : actor));
-  const undo = (id: string) => void post(`/api/timeline/${id}/undo`).then(load).catch((e: Error) => toast(e.message));
+  const turn = (id: string, way: "undo" | "redo") => void post(`/api/timeline/${id}/${way}`).then(load).catch((e: Error) => toast(e.message));
   return (
     <Sheet wide title="Timeline">
       <div className="timeline">
@@ -45,7 +45,9 @@ export function Timeline() {
             <span className="egg-ink-3 egg-num timeline-when">{when(e.at)}</span>
             <span className="timeline-what"><span>{e.summary}</span>{e.reason && e.reason !== e.summary && <span className="egg-ink-3">{e.reason}</span>}</span>
             <span className="egg-ink-2">{who(e.actor)}</span>
-            {!e.undone && <button type="button" className="egg-icon-button" aria-label="Undo" onClick={() => undo(e.id)}><Icon name="undo-2" size={14} /></button>}
+            {e.undone
+              ? <button type="button" className="egg-icon-button" aria-label="Redo" onClick={() => turn(e.id, "redo")}><Icon name="redo-2" size={14} /></button>
+              : <button type="button" className="egg-icon-button" aria-label="Undo" onClick={() => turn(e.id, "undo")}><Icon name="undo-2" size={14} /></button>}
           </div>
         ))}
       </div>

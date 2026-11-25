@@ -19,8 +19,13 @@ export function checkDefinition(definition: Definition, opts: CheckOptions = { a
     checkViews(definition, report);
     checkHatchlings(definition, report);
     for (const page of Object.values(definition.pages)) checkPage(page, definition, report, opts);
-    const homes = Object.values(definition.pages).filter((p) => p.kind === "home" && !p.module);
-    if (homes.length > 1) report(`pages/${homes[1]!.id}.json`, "/kind", "one-home", `An egg has one home page, and ${homes[0]!.id} is already it`);
+    // Home is the room. A module has one overview, and a home page outside any module is from before that: one at most.
+    const homes = new Map<string, string>();
+    for (const p of Object.values(definition.pages).filter((x) => x.kind === "home").sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      const first = homes.get(p.module ?? "");
+      if (first) report(`pages/${p.id}.json`, "/kind", "one-home", p.module ? `A module has one overview, and ${first} is already it` : `An egg has one home page, and ${first} is already it`);
+      else homes.set(p.module ?? "", p.id);
+    }
   } catch (e) {
     errors.push({ code: "VALIDATION_FAILED", file: "", path: "/", rule: "checker-crashed", message: `The checker failed, so the change is rejected: ${(e as Error).message}` });
   }

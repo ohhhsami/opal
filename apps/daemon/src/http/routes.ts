@@ -11,7 +11,7 @@ import { labeller, query } from "../data/query.ts";
 import { allRecords, getRecord, recordsOf } from "../data/records.ts";
 import { search } from "../data/search.ts";
 import { promoteCard } from "../definition/promote.ts";
-import { applyStructure, previewStructure, timeline, undoEntry } from "../definition/structure.ts";
+import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from "../definition/structure.ts";
 import { countUse, signal } from "../stage.ts";
 import { createVoiceSession } from "../voice/session.ts";
 import { HttpError, type Router } from "./router.ts";
@@ -92,11 +92,13 @@ export function routes(r: Router, app: App): void {
     return { commit: egg().store.commit };
   });
   r.post("/api/definition/undo", async () => ({ undone: await egg().store.undoLastEdit() }));
+  r.post("/api/definition/redo", async () => ({ redone: await egg().store.redoLastEdit() }));
   r.post("/api/definition/flush", async () => ({ commit: await egg().store.flush() }));
   r.post("/api/structure/preview", async (c) => previewStructure(egg(), await c.body()));
   r.post("/api/structure/apply", async (c) => applyStructure(egg(), await c.body()));
   r.get("/api/timeline", () => ({ entries: timeline(egg()).map((t) => ({ id: t.id, at: t.at, kind: t.kind, actor: t.actor, summary: t.summary, reason: t.reason, run: t.run, batch: t.batch, commit: t.commit_id, undone: !!t.undone })) }));
   r.post("/api/timeline/:id/undo", async (c) => { await egg().store.flush(); await undoEntry(egg(), c.params.id!); });
+  r.post("/api/timeline/:id/redo", async (c) => { await egg().store.flush(); await redoEntry(egg(), c.params.id!); });
   r.get("/api/catalogue", () => a2uiCatalogue());
 
   // Stage and hatchlings

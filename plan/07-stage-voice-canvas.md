@@ -110,11 +110,7 @@ Four rules. Together they are the difference between a hatchling that draws whil
 
 Targets to measure in the spike: the first card within about 1.5 seconds of the end of speech, and a single field filled within about 1 second. If Responses delegation cannot meet them, try client delegation with Egg's own fast drawer.
 
-Placement, done by the page:
-- With `next_to`: beside that card with a 56 px gap, stepping 48 px along that side until nothing overlaps. Other cards are kept 16 px clear.
-- Without: at the pointer if it was seen in the last 1.5 seconds, else the centre of the view, searching outward in rings.
-- Then pan or zoom so the new card is visible.
-- Sizes come from measuring the content, never from the model.
+Placement, done by the page, is in [18-canvas-sections.md](18-canvas-sections.md): cards sit in sections by topic, a card still being written holds its place as a placeholder, and the view follows what is drawn and what is talked about. Sizes come from measuring the content, never from the model. `move_card` still puts one card beside another, with a 56 px gap.
 
 ## The page tools
 

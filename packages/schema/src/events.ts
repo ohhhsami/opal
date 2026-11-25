@@ -7,6 +7,11 @@ import { View } from "./page.ts";
 export type RunEvent =
   | { type: "text_delta"; text: string }
   | { type: "thinking_delta"; text: string }
+  /**
+   * The agent has begun writing a tool call. Its input is not complete yet. For a card, `hint` carries what has
+   * been written so far that is worth showing early; the event is sent again when the hint grows.
+   */
+  | { type: "tool_start"; id: string; name: string; hint?: { kind?: string; title?: string; topic?: string } }
   | { type: "tool_use"; id: string; name: string; input: unknown; label: string }
   | { type: "tool_result"; id: string; ok: boolean; summary?: string }
   | { type: "usage"; tokens: number; costUsd?: number }
@@ -78,6 +83,8 @@ export const Card = z.strictObject({
   id: z.string(),
   kind: z.enum(CARD_KINDS),
   content: CardContent,
+  /** The subject the card belongs to, in a few words. Cards on one topic sit together in a section of the canvas. */
+  topic: z.string().max(40).optional(),
   nextTo: z.string().optional(),
   side: z.enum(["right", "left", "below", "above"]).optional(),
   by: z.string().optional(),

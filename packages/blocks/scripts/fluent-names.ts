@@ -101,6 +101,7 @@ export const INTERFACE: Record<string, string> = {
   mic: "mic",
   "mic-off": "mic_off",
   "undo-2": "arrow_undo",
+  "redo-2": "arrow_redo",
   history: "history",
   hand: "hand_right",
   "arrow-up": "arrow_up",

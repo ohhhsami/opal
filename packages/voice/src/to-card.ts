@@ -81,6 +81,7 @@ export function toCard(args: unknown): CardDraft {
   const problem = cardProblem(kind, content);
   if (problem) throw new Error(problem);
   const draft: CardDraft = { kind, content };
+  if (typeof a.topic === "string" && a.topic.trim()) draft.topic = a.topic.trim().slice(0, 40);
   if (typeof a.next_to === "string" && a.next_to) {
     draft.nextTo = a.next_to;
     const side = SIDES.find((s) => s === a.side);

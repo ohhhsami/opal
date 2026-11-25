@@ -3,7 +3,8 @@
 import type { HatchlingKind, RunEvent } from "@egg/schema";
 import type { ShapeName } from "./shapes.ts";
 
-export type Target = { page?: string; collection?: string; view?: string; record?: string; stage?: true };
+/** `card` is a card on the canvas, or the placeholder of one still being written, by the id of the call that draws it. */
+export type Target = { page?: string; collection?: string; view?: string; record?: string; stage?: true; card?: string };
 export type Act = { shape: ShapeName; target: Target | null };
 
 /** What each kind of hatchling looks like when it is simply at work. */
@@ -25,13 +26,16 @@ function opsTarget(input: unknown): Target | null {
   return record ? { record } : null;
 }
 
-function tool(name: string, input: unknown): Act {
+/** The tool that draws a card, under whatever prefix the agent knows it by. */
+export const isCardTool = (name: string): boolean => name === "card" || name.endsWith("__card");
+
+function tool(name: string, input: unknown, id?: string): Act {
   const egg = name.startsWith("mcp__egg__") ? name.slice(10) : null;
   switch (egg) {
     case "query": { const c = (input as { spec?: { collection?: string } } | null)?.spec?.collection; return { shape: "read", target: c ? { collection: c } : null }; }
     case "ops": return { shape: "data", target: opsTarget(input) };
     case "check": return { shape: "check", target: null };
-    case "card": return { shape: "draw", target: { stage: true } };
+    case "card": return { shape: "draw", target: id ? { card: id } : { stage: true } };
     case "ask_user": return { shape: "ask", target: null };
     case "stork": return { shape: "stork", target: null };
     case "schema": case "catalogue": return { shape: "read", target: null };
@@ -50,7 +54,9 @@ export function actOf(event: RunEvent, kind: HatchlingKind = "first"): Act | nul
   switch (event.type) {
     case "thinking_delta": return { shape: AT_WORK[kind], target: null };
     case "text_delta": return { shape: "speak", target: null };
-    case "tool_use": return tool(event.name, event.input);
+    // The cursor goes to a card's own place as soon as the agent begins to write it, and stays with it.
+    case "tool_start": return isCardTool(event.name) ? { shape: "draw", target: { card: event.id } } : null;
+    case "tool_use": return tool(event.name, event.input, event.id);
     case "error": return { shape: "fail", target: null };
     case "status":
       if (event.status === "queued" || event.status === "running") return { shape: AT_WORK[kind], target: null };

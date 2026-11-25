@@ -1,8 +1,8 @@
-// The way around, beside the page: home first, then each module with its pages, then the hatchlings. It is
-// always there, so nothing is ever reached by going out to the room first.
+// The way around, beside the page: home first, then each module with its pages, then the hatchlings. Home is
+// the room. A module opens on its overview. A hatchling's name talks to it, and its glyph shows how it has grown.
 import { Icon, StageGlyph } from "@egg/blocks";
-import { homePage, type Page } from "@egg/schema";
-import { go, useStore } from "../state.ts";
+import { moduleHome, type Page, pageModule } from "@egg/schema";
+import { go, talkTo, useStore } from "../state.ts";
 
 const KIND: Record<string, string> = { first: "Hatchling", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
 const byOrder = (a: Page, b: Page) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
@@ -12,9 +12,10 @@ export function Rail({ slim }: { slim: boolean }) {
   const nav = useStore((s) => s.nav);
   const growth = useStore((s) => s.growth);
   const running = useStore((s) => s.running);
-  const home = homePage(definition);
-  const pages = Object.values(definition.pages).filter((p) => p.kind !== "record" && p.id !== home?.id).sort(byOrder);
-  const here = nav.room || nav.stage === "open" ? null : nav.page ?? home?.id ?? null;
+  const pages = Object.values(definition.pages).filter((p) => p.kind !== "record").sort(byOrder);
+  const canvas = nav.stage === "open";
+  const here = nav.room || canvas ? null : nav.page;
+  const atHome = !canvas && (nav.room || !nav.page || !definition.pages[nav.page]);
   const open = (id: string) => go({ room: false, page: id, record: null, stage: "closed", overlay: null });
   const item = (p: Page, label = p.title) => (
     <button type="button" key={p.id} className="rail-item" aria-current={here === p.id ? "page" : undefined} data-rail-page={p.id} data-tip={slim ? label : undefined} onClick={() => open(p.id)}>
@@ -23,26 +24,39 @@ export function Rail({ slim }: { slim: boolean }) {
   );
   const hatchlings = Object.values(definition.hatchlings);
   const busy = (id: string) => ["queued", "running", "checking", "waiting"].includes(running[id] ?? "");
+  const talking = (id: string) => nav.chat && (nav.to ?? "h_first") === id;
   return (
     <nav className="rail egg-surface" aria-label="Pages" data-slim={slim || undefined}>
-      {home && item(home, "Home")}
-      {pages.filter((p) => !p.module).map((p) => item(p))}
+      <button type="button" className="rail-item" aria-current={atHome ? "page" : undefined} data-tip={slim ? "Home" : undefined} onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="home" size={16} /><span>Home</span></button>
+      {pages.filter((p) => !pageModule(definition, p)).map((p) => item(p))}
       {definition.egg.modules.map((m) => {
-        const mine = pages.filter((p) => p.module === m.id);
-        if (!mine.length) return null;
-        return <div className="rail-group" key={m.id}><span className="rail-name">{m.name}</span>{mine.map((p) => item(p))}</div>;
+        const first = moduleHome(definition, m.id);
+        const mine = pages.filter((p) => pageModule(definition, p) === m.id && p.id !== first?.id);
+        if (!first) return null;
+        return (
+          <div className="rail-group" key={m.id}>
+            <button type="button" className="rail-name" onClick={() => open(first.id)}>{m.name}</button>
+            {item(first, first.kind === "home" ? "Overview" : first.title)}
+            {mine.map((p) => item(p))}
+          </div>
+        );
       })}
       {hatchlings.length > 0 && (
         <div className="rail-group">
           <span className="rail-name">Hatchlings</span>
-          {hatchlings.map((h) => (
-            <button type="button" key={h.id} className="rail-item" data-busy={busy(h.id) || undefined} data-tip={slim ? h.name ?? KIND[h.kind] ?? "Hatchling" : undefined} onClick={() => go({ overlay: "growth", subject: h.id })}>
-              <StageGlyph stage={growth[h.id]?.stage ?? "egg"} size={16} dot={growth[h.id]?.fresh} /><span>{h.name ?? KIND[h.kind] ?? "Hatchling"}</span>
-            </button>
-          ))}
+          {hatchlings.map((h) => {
+            const name = h.name ?? KIND[h.kind] ?? "Hatchling";
+            return (
+              <div className="rail-pair" key={h.id}>
+                <button type="button" className="rail-item" aria-current={talking(h.id) ? "true" : undefined} data-busy={busy(h.id) || undefined} data-tip={slim ? name : undefined} onClick={() => talkTo(h.id)}>
+                  <Icon name="bird" size={16} /><span>{name}</span>
+                </button>
+                <button type="button" className="rail-item rail-glyph" aria-label="Growth" data-busy={busy(h.id) || undefined} onClick={() => go({ overlay: "growth", subject: h.id })}><StageGlyph stage={growth[h.id]?.stage ?? "egg"} size={16} dot={growth[h.id]?.fresh} /></button>
+              </div>
+            );
+          })}
         </div>
       )}
-      <button type="button" className="rail-item rail-room" aria-current={nav.room ? "page" : undefined} data-tip={slim ? "Room" : undefined} onClick={() => go({ room: true, record: null, stage: "closed" })}><Icon name="box" size={16} /><span>Room</span></button>
     </nav>
   );
 }

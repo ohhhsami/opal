@@ -5,6 +5,7 @@ import { Icon, ProposalRow, StageGlyph, useEgg } from "@egg/blocks";
 import { useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
 import { loadStage } from "../sync.ts";
+import { ask } from "../runtime.tsx";
 import { go, useStore } from "../state.ts";
 import { Canvas } from "./Canvas.tsx";
 import { fitAll } from "./canvas-store.ts";
@@ -132,13 +133,24 @@ function TalkLine() {
   const canSpeak = useStore((s) => s.voice);
   const chat = useStore((s) => s.nav.chat);
   const waiting = useStore((s) => s.proposals.length);
-  const running = useStore((s) => s.running.h_first);
+  // The line talks to the first hatchling unless another was picked. That one is named on the line until let go.
+  const to = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
+  const toName = useStore((s) => (to ? s.definition.hatchlings[to]?.name ?? "Hatchling" : ""));
+  const who = to ?? "h_first";
+  const running = useStore((s) => s.running[who]);
   const busy = running === "running" || running === "checking" || running === "waiting";
-  const send = () => { if (text.trim()) { sendTurn(text.trim()); setText(""); } };
+  const line = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const on = (e: Event) => { const words = (e as CustomEvent<string>).detail; if (words) setText(words); line.current?.focus(); };
+    addEventListener("egg:talk", on);
+    return () => removeEventListener("egg:talk", on);
+  }, []);
+  const send = () => { if (!text.trim()) return; if (to) ask(text.trim(), undefined, to); else sendTurn(text.trim()); setText(""); };
   return (
     <div className="talk">
-      <input className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} data-talk aria-label="Talk to your hatchling" />
-      {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: "h_first" })}><Icon name="square" size={13} /></button>}
+      {to && <button type="button" className="egg-chip talk-to" aria-label="Talk to the first hatchling instead" onClick={() => go({ to: null })}>{toName}<Icon name="x" size={11} /></button>}
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); if (e.key === "Backspace" && !text && to) go({ to: null }); }} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button" aria-label="Talk" onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>
         : <><button type="button" className="egg-icon-button talk-live" aria-label={v.muted ? "Unmute" : "Mute"} aria-pressed={!v.muted} data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>

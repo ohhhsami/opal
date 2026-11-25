@@ -21,11 +21,28 @@ function shown(el: Element | null): Rect | null {
   return { x, y, w: Math.min(r.right, innerWidth - 12) - x, h: Math.min(r.bottom, innerHeight - 12) - y };
 }
 
+/**
+ * Where a card is, as far as the canvas shows it. A card that has been moved out of sight is pointed at from the
+ * nearest edge, so the cursor follows the canvas as it moves and never wanders off over the rest of the app.
+ */
+function onCanvas(card: Element | null): Rect | null {
+  const area = card?.closest(".canvas")?.getBoundingClientRect();
+  if (!card || !area || area.width < 8) return null;
+  const r = card.getBoundingClientRect();
+  const left = Math.max(r.left, area.left), top = Math.max(r.top, area.top), right = Math.min(r.right, area.right), bottom = Math.min(r.bottom, area.bottom);
+  if (right - left >= 24 && bottom - top >= 24) return shownRect({ x: left, y: top, w: right - left, h: bottom - top });
+  const x = Math.min(Math.max(r.left + r.width / 2, area.left + 30), area.right - 30), y = Math.min(Math.max(r.top + r.height / 2, area.top + 30), area.bottom - 30);
+  return shownRect({ x: x - 22, y: y - 22, w: 44, h: 44 });
+}
+const shownRect = (r: Rect): Rect | null => (r.x + r.w < 0 || r.y + r.h < 0 || r.x > innerWidth || r.y > innerHeight ? null : r);
+
 /** The place on screen a target is, if it is on screen. */
 export function locate(target: Target | null, definition: Definition): Rect | null {
   if (!target) return null;
   const q = (sel: string) => shown(document.querySelector(sel));
-  if (target.stage) return q('.egg-panel[data-panel="stage"]:not([data-slot="hidden"])');
+  const stage = () => q('.egg-panel[data-panel="stage"]:not([data-slot="hidden"])') ?? q(".canvas");
+  if (target.card) return onCanvas(document.querySelector(`[data-card="${CSS.escape(target.card)}"], [data-card-from="${CSS.escape(target.card)}"]`)) ?? stage();
+  if (target.stage) return stage();
   if (target.record) return q(`.egg-panel[data-slot="focus"] [data-egg-ref$="/record:${CSS.escape(target.record)}"]`) ?? q(`.egg-panel[data-panel="record:${CSS.escape(target.record)}"]`);
   const collection = target.collection ?? (target.view ? definition.views[target.view]?.collection : undefined);
   if (collection) return q(`.egg-panel[data-slot="focus"] [data-egg-collection="${CSS.escape(collection)}"]`);
@@ -83,7 +100,9 @@ function One({ id, index, act: latest, accent, dark }: { id: string; index: numb
   const where = useMemo(() => {
     // Looking an element up is cheap, but not every frame: a few times a second is as fast as anything moves.
     let at = 0, rect: Rect | null = null;
-    return () => { const now = performance.now(); if (now - at > 180) { at = now; rect = locate(target, definition); } return rect; };
+    // A card moves with the canvas under your hand, so it is looked up every frame. It is one element: that is cheap.
+    const every = target?.card ? 0 : 180;
+    return () => { const now = performance.now(); if (now - at >= every) { at = now; rect = locate(target, definition); } return rect; };
   }, [target, definition]);
   return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} />;
 }

@@ -1,11 +1,11 @@
 // What sits inside the room's panels: a page, a record. Content stays flat and quiet; depth belongs to the room.
 import { EditText, Icon, Marker, RecordBody, Surface, useEgg } from "@egg/blocks";
-import { type Page, serialise } from "@egg/schema";
+import { type Page, pageModule, serialise } from "@egg/schema";
 import { go, useStore } from "../state.ts";
 
 export function PagePanel({ page, live }: { page: Page; live: boolean }) {
   const rt = useEgg();
-  const subject = page.module ?? (page.kind === "home" ? "egg" : null);
+  const subject = pageModule(rt.definition, page) ?? null;
   return (
     <div className="panel egg-surface" data-egg-panel inert={!live || undefined} data-kind={page.kind}>
       <header className="panel-head">

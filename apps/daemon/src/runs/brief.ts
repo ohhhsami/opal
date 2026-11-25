@@ -22,7 +22,7 @@ views/v_<slug>.json — one collection, many presentations
 Layouts: table list cards gallery board calendar timeline chart. Fill "layouts" for every layout the data supports.
 
 pages/p_<slug>.json — A2UI 1.0: a flat list of components, children by id, one component with id "root" (a Page)
-{"id":"p_orders","title":"Orders","icon":"box","parent":"p_home","order":"b","kind":"page","module":"sales",
+{"id":"p_orders","title":"Orders","icon":"box","parent":"p_sales","order":"b","kind":"page","module":"sales",
  "data":{"open":{"collection":"c_orders","aggregate":{"fn":"count"},"filter":{"all":[{"field":"f_status","is":"o_open"}]}}},
  "components":[
   {"id":"root","component":"Page","children":["stats","orders","add"]},
@@ -31,13 +31,13 @@ pages/p_<slug>.json — A2UI 1.0: a flat list of components, children by id, one
   {"id":"orders","component":"CollectionView","view":"v_orders_main","size":"medium"},
   {"id":"add","component":"QuickAdd","collection":"c_orders","fields":["f_name","f_due"]}]}
 "data" holds named queries; components bind to them with {"@path":"/data/<name>"}. Filters: is, isNot, in, contains, gt, gte, lt, lte, empty, within (today, this-week, this-month, next-7-days, last-30-days, past, future…).
-Page kinds: home (one per egg, the page the user returns to), page, sheet, deck, folder, record (needs "collection"; binds /record/<field id>).
+Page kinds: home (a module's overview: one per module, always with "module", the page that opens when the user picks the module), page, sheet, deck, folder, record (needs "collection"; binds /record/<field id>).
 Modules are listed in egg.json under "modules": [{"id":"sales","name":"Sales","icon":"wallet"}]. Add a module there before using its id.
 Record why each block and field exists in "@metadata".extensions.why or the field's "why". It is never drawn; it is read out when the user points and asks.`;
 
 const RULES = `## Rules
 
-1. Build the smallest thing that serves the ask. Build in phases. Phase one is: the collections, a home page, one way to put data in.
+1. Build the smallest thing that serves the ask. Build in phases. Phase one is: the collections, the module's overview page, one way to put data in.
 2. Call defer for everything you leave for later.
 3. Use only blocks from the catalogue (call catalogue). If nothing fits, call no_block_fits and use the nearest block.
 4. Labels and data only. No introductions, instructions or descriptions on a page. Labels are at most 3 words, headings 6. Text blocks are for the user's own writing: place them empty.
@@ -58,7 +58,7 @@ A need is answered with something built, never with advice on a card. If the use
 4. Wait for approval with one ask_user ("Build this?" with options such as "Build it", "Change something").
 5. Build phase one only. 6. Call defer for what you left out. 7. Call stork for hatchlings worth bringing: an analyst when the user wants a regular look at how they are doing, a tidier once there is data to tidy, a researcher only when the user wants outside facts. Help that should keep happening is a hatchling, not a note.
 8. Finish with one sentence saying what now exists.
-The egg's home page (kind home, no module) is general and simple: it is the first thing the user sees. Keep it to a link card per module and at most four numbers across them. A module's own overview is a page inside that module, never the egg's home.\nWhen a module is built, call stork for a hatchling that looks after it: an analyst that reviews it on a schedule and reports what it finds. \nSmall asks (add a field, rename, a new view, fill something in) need no plan: just do them. An ask that changes or removes existing data or pages: say what it touches on a card first.`;
+The egg has no home page: home is the room, which Egg draws itself with every module in it. Never make a page of kind home without "module". Each module has one overview (kind home, with its "module"): it opens first when the user picks the module, and its other pages name it as "parent".\nWhen a module is built, call stork for a hatchling that looks after it: an analyst that reviews it on a schedule and reports what it finds. \nSmall asks (add a field, rename, a new view, fill something in) need no plan: just do them. An ask that changes or removes existing data or pages: say what it touches on a card first.`;
 
 const KINDS: Record<string, string> = {
   first: FIRST,

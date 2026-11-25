@@ -24,6 +24,7 @@ export class DefinitionStore {
   private timer: NodeJS.Timeout | null = null;
   /** Instant undo for the user's own edits comes from memory, not from git. */
   private undoStack: FileChange[][] = [];
+  private redoStack: FileChange[][] = [];
   readonly dir: string;
   private git: Git;
   private db: Db;
@@ -49,6 +50,7 @@ export class DefinitionStore {
     if (errors.length) throw new DefinitionError(errors);
     this.undoStack.push(changes.map((c) => ({ path: c.path, content: this.files[c.path] ?? null })));
     if (this.undoStack.length > 100) this.undoStack.shift();
+    this.redoStack = [];
     writeFiles(this.dir, changes);
     this.pending.push(reason);
     await this.reload(reason);
@@ -60,9 +62,20 @@ export class DefinitionStore {
   async undoLastEdit(): Promise<boolean> {
     const previous = this.undoStack.pop();
     if (!previous) return false;
+    this.redoStack.push(previous.map((c) => ({ path: c.path, content: this.files[c.path] ?? null })));
     writeFiles(this.dir, previous);
     this.pending.push("Undo");
     await this.reload("Undo");
+    return true;
+  }
+
+  async redoLastEdit(): Promise<boolean> {
+    const next = this.redoStack.pop();
+    if (!next) return false;
+    this.undoStack.push(next.map((c) => ({ path: c.path, content: this.files[c.path] ?? null })));
+    writeFiles(this.dir, next);
+    this.pending.push("Redo");
+    await this.reload("Redo");
     return true;
   }
 

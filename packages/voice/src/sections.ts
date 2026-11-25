@@ -1,0 +1,94 @@
+// The canvas as sections: cards on the same topic sit together under a heading, and a new topic starts a new
+// section beneath. So what belongs together is seen before anything is read. Like placement, this is the
+// page's work: the model names a topic and never a position.
+import type { Point, Rect, Size } from "./placement.ts";
+
+export type SectionCard = Size & { id: string; topic: string | null };
+export type Section = Rect & { key: string; topic: string | null; ids: string[] };
+
+/** Between cards of one section. */
+export const CARD_GAP = 28;
+/** Between one section and the next. */
+export const SECTION_GAP = 76;
+/** Room above a section's cards for its heading. */
+export const HEADING = 46;
+/** Room around a section's cards inside its frame. */
+export const PAD = 22;
+
+/** Two topics are the same when they read the same, whatever the capitals and spaces. */
+export const topicKey = (topic: string | null | undefined): string => (topic ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * A card that names no topic belongs with the one it was put beside, or else with the card before it: someone
+ * adding to a subject does not start a new one by saying nothing.
+ */
+export function resolveTopics(cards: { id: string; topic?: string | null; nextTo?: string }[]): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  let previous: string | null = null;
+  for (const card of cards) {
+    const named = card.topic?.trim() || null;
+    const beside = card.nextTo !== undefined && card.nextTo in out ? out[card.nextTo]! : null;
+    previous = out[card.id] = named ?? beside ?? previous;
+  }
+  return out;
+}
+
+/**
+ * Sections stacked top to bottom in the order their topics first appeared. Inside one, cards run left to right
+ * and wrap, like words on a line, so a wide canvas fills across before it grows down. Cards with no topic at
+ * all form one section without a heading.
+ */
+export function layoutSections(cards: SectionCard[], maxWidth: number): { positions: Record<string, Point>; sections: Section[] } {
+  const groups = new Map<string, { topic: string | null; cards: SectionCard[] }>();
+  for (const card of cards) {
+    const key = topicKey(card.topic);
+    const group = groups.get(key) ?? { topic: card.topic?.trim() || null, cards: [] };
+    group.cards.push(card);
+    groups.set(key, group);
+  }
+  const positions: Record<string, Point> = {};
+  const sections: Section[] = [];
+  const inner = Math.max(240, maxWidth - PAD * 2);
+  let top = 0;
+  for (const [key, group] of groups) {
+    const heading = group.topic ? HEADING : 0;
+    let x = 0, y = 0, row = 0, widest = 0;
+    for (const card of group.cards) {
+      if (x > 0 && x + card.w > inner) { x = 0; y += row + CARD_GAP; row = 0; }
+      positions[card.id] = { x: PAD + x, y: top + heading + PAD + y };
+      x += card.w + CARD_GAP;
+      row = Math.max(row, card.h);
+      widest = Math.max(widest, x - CARD_GAP);
+    }
+    const section: Section = { key, topic: group.topic, ids: group.cards.map((c) => c.id), x: 0, y: top, w: widest + PAD * 2, h: heading + PAD + y + row + PAD };
+    sections.push(section);
+    top += section.h + SECTION_GAP;
+  }
+  return { positions, sections };
+}
+
+/** The section a card is in. */
+export const sectionOf = (sections: Section[], id: string): Section | undefined => sections.find((s) => s.ids.includes(id));
+
+/**
+ * Which card a piece of speech is about: the last one whose title, or whose section's topic, is named in it.
+ * Short names are skipped: a word like "Plan" turns up in talk about anything.
+ */
+export function mentioned(text: string, cards: { id: string; title?: string | null; topic?: string | null }[]): string | null {
+  const said = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  let best: { id: string; at: number } | null = null;
+  const consider = (name: string | null | undefined, id: string, least: number): void => {
+    const words = (name ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (words.length < least) return;
+    const at = said.lastIndexOf(` ${words} `);
+    if (at >= 0 && (!best || at > best.at)) best = { id, at };
+  };
+  const topics = new Set<string>();
+  for (const card of cards) {
+    consider(card.title, card.id, 5);
+    // A topic stands for its first card: that is where its section starts.
+    const key = topicKey(card.topic);
+    if (key && !topics.has(key)) { topics.add(key); consider(card.topic, card.id, 4); }
+  }
+  return (best as { id: string } | null)?.id ?? null;
+}

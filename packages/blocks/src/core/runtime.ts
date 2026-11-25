@@ -21,7 +21,7 @@ export type EggRuntime = {
   /** Whole-file changes to the definition, as the user. */
   edit: (changes: { path: string; content: string | null }[], reason: string) => Promise<void>;
   structure: { preview: (action: unknown) => Promise<StructurePreview>; apply: (action: unknown) => Promise<void> };
-  open: (target: { page?: string; record?: string; growth?: string; stage?: boolean }) => void;
+  open: (target: { page?: string; record?: string; growth?: string; talk?: string; stage?: boolean }) => void;
   /** Sends a turn to the hatchling. */
   ask: (text: string, context?: string, hatchling?: string) => void;
   setFocus: (focus: Omit<Focus, "at"> | null) => void;

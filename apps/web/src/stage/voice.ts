@@ -23,7 +23,7 @@ export const levels = () => ({ mic: session?.micLevel() ?? 0, out: session?.outL
 const snapshot = () => {
   const s = getState();
   return {
-    page: s.nav.page ? s.definition.pages[s.nav.page]?.title ?? null : null,
+    page: s.nav.page && !s.nav.room ? s.definition.pages[s.nav.page]?.title ?? null : null,
     focus: s.focus ? { kind: s.focus.kind, label: s.focus.label, ref: s.focus.ref, source: s.focus.source } : null,
     selection: s.nav.record ? [s.nav.record] : [],
     cards: s.cards.map((c) => ({ id: c.id, kind: c.kind, title: c.content.title })),

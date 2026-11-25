@@ -9,7 +9,10 @@ export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "h
  * `room` is the egg seen from outside: its modules and hatchlings as objects on the floor. `stage` open puts the
  * canvas where the page is. `chat` is the conversation thread, which opens only when asked for.
  */
-export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; chat: boolean; overlay: Overlay; subject: string | null };
+/** A card that is still being written: its tool call's id, who is writing it, and what is known of it so far. */
+export type PendingCard = { id: string; hatchling: string; kind?: string; title?: string; topic?: string; at: number };
+/** `to` is the hatchling the line talks to, when it is not the first one. */
+export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; chat: boolean; overlay: Overlay; subject: string | null; to: string | null };
 
 export type State = {
   ready: boolean;
@@ -21,6 +24,10 @@ export type State = {
   bubbles: Bubble[];
   cards: Card[];
   arrangement: string | null;
+  /** Cards an agent has begun to write and not yet placed. Each holds a place on the canvas and shimmers there. */
+  pending: PendingCard[];
+  /** For a card that took over a placeholder: the placeholder it was, so the cursor that went there stays with it. */
+  adopted: Record<string, string>;
   /** Text streaming from a run, per hatchling, until its bubbles arrive. */
   live: Record<string, string>;
   proposals: Proposal[];
@@ -41,8 +48,8 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], cards: [], arrangement: null, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, toasts: [],
-  moment: null, focus: null, nav: { room: false, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], cards: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, toasts: [],
+  moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
 
@@ -60,6 +67,12 @@ export function toast(text: string): void {
   const id = ++toastId;
   setState((s) => ({ toasts: [...s.toasts.slice(-2), { id, text: text.slice(0, 90) }] }));
   setTimeout(() => setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 3600);
+}
+
+/** Picking a hatchling talks to it: the conversation opens and the line is ready, with words in it if given. */
+export function talkTo(hatchling: string | null, text = ""): void {
+  go({ chat: true, overlay: null, to: hatchling && hatchling !== "h_first" ? hatchling : null });
+  setTimeout(() => dispatchEvent(new CustomEvent("egg:talk", { detail: text })), 0);
 }
 
 /** Navigation is movement: the shell reads these and travels. */

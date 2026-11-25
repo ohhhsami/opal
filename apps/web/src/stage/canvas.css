@@ -1,0 +1,43 @@
+/* The canvas beyond its cards: sections by topic, placeholders for cards still being written, the light on the
+   card the view was brought to, and the glide of the view when it is moved for you. */
+
+/* Your own pan and zoom are instant. A move made for you glides, so the eye can follow where it went. */
+.canvas-plane[data-glide] { transition: transform 520ms var(--egg-ease); }
+
+/* A section: a tinted frame around the cards on one topic, with the topic as its heading. Each takes the next
+   colour in turn, so two neighbours never look alike. */
+.canvas-section { --tone: var(--egg-accent); position: absolute; left: 0; top: 0; border-radius: 30px; pointer-events: none; background: color-mix(in oklch, var(--tone) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tone) 16%, transparent); transition: transform 320ms var(--egg-ease), width 320ms var(--egg-ease), height 320ms var(--egg-ease); animation: section-in 360ms var(--egg-ease); }
+.canvas-section[data-hue="1"] { --tone: var(--egg-tone-violet); }
+.canvas-section[data-hue="2"] { --tone: var(--egg-tone-green); }
+.canvas-section[data-hue="3"] { --tone: var(--egg-tone-amber); }
+.canvas-section[data-hue="4"] { --tone: var(--egg-tone-blue); }
+.canvas-section-name { position: absolute; left: 24px; top: 16px; display: inline-flex; align-items: center; gap: 10px; font-family: var(--egg-font-display); font-size: 27px; line-height: 1; letter-spacing: -0.01em; color: color-mix(in oklch, var(--tone) 62%, var(--egg-ink)); white-space: nowrap; }
+.canvas-section-name::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 4px color-mix(in oklch, var(--tone) 18%, transparent); }
+@keyframes section-in { from { opacity: 0; } }
+
+/* The card the view was brought to is lit for a moment: this is the one being drawn or talked about. */
+.canvas-card[data-spot] > .card { animation: card-spot 2400ms var(--egg-ease); }
+@keyframes card-spot {
+  0%, 55% { box-shadow: 0 0 0 2px var(--egg-accent), 0 0 0 9px color-mix(in oklch, var(--egg-accent) 20%, transparent), 0 20px 44px -22px var(--egg-shadow); }
+  100% { box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 0 0 0 transparent, 0 20px 44px -22px var(--egg-shadow); }
+}
+
+/* A card still being written. Its shape is the shape of what is coming, in the accent's own tint, and light
+   passes across it for as long as the wait lasts. */
+.card[data-pending] { min-width: 300px; box-shadow: 0 0 0 1px color-mix(in oklch, var(--egg-accent) 26%, transparent), 0 20px 44px -22px var(--egg-shadow); }
+.card[data-pending][data-kind="view"], .card[data-pending][data-kind="table"], .card[data-pending][data-kind="chart"], .card[data-pending][data-kind="diagram"], .card[data-pending][data-kind="embed"] { width: 400px; }
+.card[data-pending] .card-head { cursor: default; padding-right: var(--egg-3); }
+.card[data-pending] .card-title { color: var(--egg-accent); }
+.shim { display: block; height: 10px; border-radius: 6px; /* Mixed in oklab: mixing a colour with white by hue would swing it towards pink. */ background: linear-gradient(100deg, color-mix(in oklab, var(--egg-accent) 12%, var(--egg-surface)) 30%, color-mix(in oklab, var(--egg-accent) 32%, var(--egg-surface)) 50%, color-mix(in oklab, var(--egg-accent) 12%, var(--egg-surface)) 70%); background-size: 300% 100%; animation: shimmer 1500ms linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.shim-title { width: 46%; height: 11px; }
+.card-skeleton { display: flex; flex-direction: column; gap: 12px; padding: 6px var(--egg-3) var(--egg-3); }
+.shim-point { display: flex; align-items: center; gap: 10px; }
+.shim-icon { flex: none; width: 30px; height: 30px; border-radius: 10px; }
+.shim-lines { flex: 1; display: flex; flex-direction: column; gap: 7px; }
+.shim-bars { display: flex; align-items: flex-end; gap: 12px; height: 150px; padding-top: 6px; }
+.shim-bars .shim { flex: 1; border-radius: 8px 8px 3px 3px; }
+.shim-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 14px; }
+.shim-picture { height: 150px; border-radius: 12px; }
+
+@media (prefers-reduced-motion: reduce) { .canvas-plane[data-glide], .canvas-section { transition: none; animation: none; } .shim { animation: none; } .canvas-card[data-spot] > .card { animation: none; box-shadow: 0 0 0 2px var(--egg-accent), 0 20px 44px -22px var(--egg-shadow); } }

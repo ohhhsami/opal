@@ -1,12 +1,17 @@
-// The canvas surface: cards as slabs, panned and zoomed by the camera of the stage.
+// The canvas surface: cards in sections by topic, panned and zoomed by the camera of the stage. Cards that are
+// still being written hold their place as shimmering placeholders.
 import type { Arrangement } from "@egg/schema";
-import { useEffect, useRef } from "react";
+import { resolveTopics } from "@egg/voice";
+import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "../state.ts";
-import { applyArrangement, dragCard, fitAll, forget, measured, panBy, seePointer, setView, useCanvas, zoomBy } from "./canvas-store.ts";
-import { CardView } from "./CardView.tsx";
+import { applyArrangement, describe, dragCard, fitAll, forget, hold, measured, panBy, setView, useCanvas, zoomBy } from "./canvas-store.ts";
+import { CardView, PendingCardView } from "./CardView.tsx";
+import "./canvas.css";
 
 export function Canvas() {
   const cards = useStore((s) => s.cards);
+  const pending = useStore((s) => s.pending);
+  const adopted = useStore((s) => s.adopted);
   const arrangement = useStore((s) => s.arrangement);
   const c = useCanvas();
   const ref = useRef<HTMLDivElement>(null);
@@ -30,20 +35,26 @@ export function Canvas() {
     addEventListener("wheel", wheel, { passive: false, capture: true });
     return () => { ro.disconnect(); removeEventListener("wheel", wheel, { capture: true }); };
   }, []);
-  // Cards that left the stage give up their place.
-  useEffect(() => { const ids = new Set(cards.map((x) => x.id)); for (const id of known.current) if (!ids.has(id)) { forget(id); known.current.delete(id); } for (const id of ids) known.current.add(id); }, [cards]);
+  // What is on the canvas, in order: the cards, then the ones still being written. Each has a topic, its own or
+  // the one it follows on from, and the canvas lays them out in sections by it.
+  const items = useMemo(() => [...cards.map((x) => ({ id: x.id, topic: x.topic, nextTo: x.nextTo })), ...pending.map((p) => ({ id: p.id, topic: p.topic }))], [cards, pending]);
+  useEffect(() => { const topics = resolveTopics(items); describe(items.map((x, order) => ({ id: x.id, topic: topics[x.id] ?? null, order }))); }, [items]);
+  // Cards and placeholders that left the stage give up their place.
+  useEffect(() => { const ids = new Set(items.map((x) => x.id)); for (const id of known.current) if (!ids.has(id)) { forget(id); known.current.delete(id); } for (const id of ids) known.current.add(id); }, [items]);
+  // A card arrives at its place at once. Only later moves glide.
+  const settled = useRef(new Set<string>());
+  useEffect(() => { for (const id of Object.keys(c.pos)) settled.current.add(id); });
   // A template arranges once every card it covers has been measured.
   const allMeasured = cards.length > 0 && cards.every((x) => c.size[x.id]);
   useEffect(() => { if (arrangement && allMeasured) applyArrangement(arrangement as Arrangement); }, [arrangement, allMeasured, cards.length]);
   // Cards that were already there when the stage opened are framed once, so none starts out of sight.
-  const framed = useRef(false);
+  // A canvas that opened empty has nothing to frame: what arrives later is followed as it comes, and never against your own hand.
+  const framed = useRef(cards.length === 0);
   useEffect(() => { if (allMeasured && !arrangement && !framed.current) { framed.current = true; requestAnimationFrame(fitAll); } }, [allMeasured, arrangement]);
 
   return (
     <div className="canvas" ref={ref}
       onPointerMove={(e) => {
-        const r = ref.current!.getBoundingClientRect();
-        seePointer(e.clientX - r.left, e.clientY - r.top);
         const d = drag.current;
         if (!d) return;
         if (d.id) dragCard(d.id, e.clientX - d.x, e.clientY - d.y); else panBy(e.clientX - d.x, e.clientY - d.y);
@@ -54,10 +65,16 @@ export function Canvas() {
         const head = t.closest("[data-drag]");
         if (t.closest("button, input, a, [contenteditable]") || (!head && t.closest(".card"))) return;
         drag.current = { id: head ? head.closest<HTMLElement>("[data-card]")!.dataset.card! : null, x: e.clientX, y: e.clientY };
+        hold(true);
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       }}
-      onPointerUp={() => { drag.current = null; }}>
-      <div className="canvas-plane" style={{ transform: `translate(${c.pan.x}px, ${c.pan.y}px) scale(${c.zoom})` }}>
+      onPointerUp={() => { drag.current = null; hold(false); }} onPointerCancel={() => { drag.current = null; hold(false); }}>
+      <div className="canvas-plane" data-glide={c.glide || undefined} style={{ transform: `translate(${c.pan.x}px, ${c.pan.y}px) scale(${c.zoom})` }}>
+        {c.sections.map((s, i) => s.topic && (
+          <div key={s.key} className="canvas-section" data-hue={i % 5} style={{ transform: `translate(${s.x}px, ${s.y}px)`, width: s.w, height: s.h }}>
+            <span className="canvas-section-name">{s.topic}</span>
+          </div>
+        ))}
         <svg className="canvas-links" aria-hidden>
           {c.links.map((l) => {
             const a = c.pos[l.from], b = c.pos[l.to], sa = c.size[l.from], sb = c.size[l.to];
@@ -69,8 +86,16 @@ export function Canvas() {
         {cards.map((card) => {
           const p = c.pos[card.id];
           return (
-            <div key={card.id} data-card={card.id} className="canvas-card" style={{ transform: `translate(${p?.x ?? 0}px, ${p?.y ?? 0}px)`, visibility: p ? "visible" : "hidden" }}>
-              <CardView card={card} onMeasure={(w, h) => measured(card.id, w, h, { nextTo: card.nextTo, side: card.side })} />
+            <div key={card.id} data-card={card.id} data-card-from={adopted[card.id]} data-spot={c.spot === card.id || undefined} className="canvas-card" style={{ transform: `translate(${p?.x ?? 0}px, ${p?.y ?? 0}px)`, visibility: p ? "visible" : "hidden", transition: settled.current.has(card.id) ? undefined : "none" }}>
+              <CardView card={card} onMeasure={(w, h) => measured(card.id, w, h)} />
+            </div>
+          );
+        })}
+        {pending.map((one) => {
+          const p = c.pos[one.id];
+          return (
+            <div key={one.id} data-card={one.id} data-spot={c.spot === one.id || undefined} className="canvas-card" style={{ transform: `translate(${p?.x ?? 0}px, ${p?.y ?? 0}px)`, visibility: p ? "visible" : "hidden", transition: settled.current.has(one.id) ? undefined : "none" }}>
+              <PendingCardView pending={one} onMeasure={(w, h) => measured(one.id, w, h)} />
             </div>
           );
         })}

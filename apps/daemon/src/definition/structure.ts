@@ -2,7 +2,7 @@
 import { type Collection, coerce, display, type EggRecord, type Field, fieldOf, guessSeparator, migrateData, type Migration, MigrationFile, newId, type Op, planStructure, serialise, slug, StructureAction, type StructurePlan, toText } from "@egg/schema";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { applyOps, undoBatch } from "../data/ops.ts";
+import { applyOps, redoBatch, undoBatch } from "../data/ops.ts";
 import { recordsOf } from "../data/records.ts";
 import type { Egg } from "../egg.ts";
 
@@ -109,7 +109,7 @@ export async function applyStructure(egg: Egg, input: unknown, actor = "user"): 
   return { timeline: id, summary: p.summary };
 }
 
-export type TimelineRow = { id: string; at: string; kind: "data" | "definition" | "structure"; actor: string; summary: string; reason: string | null; run: string | null; batch: number | null; commit_id: string | null; undone: number };
+export type TimelineRow = { id: string; at: string; kind: "data" | "definition" | "structure"; actor: string; summary: string; reason: string | null; run: string | null; batch: number | null; commit_id: string | null; undo_commit: string | null; undone: number };
 
 /** One timeline that merges both histories by time: what changed, who did it, and why. */
 export function timeline(egg: Egg, limit = 100): TimelineRow[] {
@@ -128,4 +128,21 @@ export async function undoEntry(egg: Egg, id: string): Promise<void> {
   }
   egg.db.run("UPDATE timeline SET undone = 1 WHERE id = ?", id);
   egg.stream.emit({ type: "notice", text: "Undone" });
+}
+
+/** Redo in one step: what an undo took away comes back, definition and data together. */
+export async function redoEntry(egg: Egg, id: string): Promise<void> {
+  const row = egg.db.get<TimelineRow>("SELECT * FROM timeline WHERE id = ?", id);
+  if (!row) throw new Error("No such change");
+  if (!row.undone) throw new Error("Not undone");
+  if (row.commit_id && !row.undo_commit) throw new Error("This one was undone before redo existed");
+  // The definition first: if later changes are in the way it refuses, and the data has not moved.
+  if (row.commit_id) await egg.gate.revert(row.undo_commit!, "user", true);
+  if (row.batch !== null) {
+    redoBatch(egg.data, row.batch);
+  }
+  // The migration file is back with the definition. Its values are back too, so it must not run a second time.
+  if (row.kind === "structure") for (const m of Object.keys(egg.definition.migrations)) egg.db.run("INSERT OR IGNORE INTO migrations_applied (id, at, batch) VALUES (?, ?, ?)", m, new Date().toISOString(), row.batch);
+  egg.db.run("UPDATE timeline SET undone = 0 WHERE id = ?", id);
+  egg.stream.emit({ type: "notice", text: "Redone" });
 }

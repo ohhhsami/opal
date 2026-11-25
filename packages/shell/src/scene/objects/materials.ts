@@ -1,4 +1,4 @@
-import { cos, dot, float, length, mix, normalView, positionViewDirection, smoothstep, time, uniform, uv, vec3 } from "three/tsl";
+import { attribute, cos, dot, float, length, mix, normalView, positionViewDirection, smoothstep, time, uniform, uv, vec3 } from "three/tsl";
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
 import { shadowColour } from "../Studio.tsx";
 
@@ -33,6 +33,17 @@ export function makeMaterials() {
   const ink = soft("#2b2b30", 0.5);
   const glyph = soft("#ffffff", 0.5);
 
+  // A hatchling: soft clay in its own colours, with a pale rim where the light wraps round it.
+  const clay = new MeshPhysicalNodeMaterial({ roughness: 0.58, metalness: 0, sheen: 0.7, sheenRoughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.5 });
+  const coat = attribute("color", "vec3");
+  clay.colorNode = mix(coat, vec3(1, 1, 1), fresnel.pow(3).mul(0.28));
+  // Eyes are wet: deep, glossy, with a bright glint.
+  const eye = new MeshPhysicalNodeMaterial({ roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
+  eye.color.set("#2a1b3d");
+  const glint = new MeshBasicNodeMaterial();
+  glint.color.set("#ffffff");
+  const mouth = soft("#f0507a", 0.5);
+
   // Contact shadow: a soft dark pool where an object meets the floor.
   const contact = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const pool = uniform(new Color("#000000"));
@@ -47,6 +58,10 @@ export function makeMaterials() {
     tint,
     ink,
     glyph,
+    clay,
+    eye,
+    glint,
+    mouth,
     contact,
     setAccent: (color: string) => {
       accent.value.set(color);
@@ -60,6 +75,6 @@ export function makeMaterials() {
       // In the white room a contact shadow is colour too.
       if (dark) pool.value.set("#000000"); else shadowColour(look.accent, pool.value);
     },
-    dispose: () => [shell, body, tint, ink, glyph, contact].forEach((m) => m.dispose()),
+    dispose: () => [shell, body, tint, ink, glyph, clay, eye, glint, mouth, contact].forEach((m) => m.dispose()),
   };
 }

@@ -2,7 +2,7 @@
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
 import { formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
-import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, type Hatchling, modulesOf, Op, pageTree, QuerySpec, serialise, type TreeNode } from "@egg/schema";
+import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, stripEmoji, type Hatchling, modulesOf, Op, pageTree, QuerySpec, serialise, type TreeNode } from "@egg/schema";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -110,15 +110,17 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "card", label: () => "drawing",
-      description: `Places a card on the stage canvas. Anything longer than one sentence goes on a card. A card is read at a glance, never a wall of text, and never has emoji. Kinds: note {title?, text?: one or two short sentences, items?: up to 8 points of {label: a few words, icon?: an icon name such as check-circle, target, heart, activity, dumbbell, utensils, leaf, clock, calendar, flag, star, lightbulb, list-checks, book, wallet, users, bell, shield, rocket, trophy, tone?: green good | amber attention | red problem | blue information | violet idea, text?: one short line}}. Several things to say are items or several cards. Also: table {title?, query, fields?} or {columns, rows} for things not in the egg, chart {title?, query with aggregate and group, chart: bar|line|pie}, diagram {title?, mermaid}, view {view: a view id}, image {url}, embed {html}. For a plan pass arrangement "plan".`,
-      shape: { kind: z.enum(CARD_KINDS.filter((k) => k !== "choice") as [string, ...string[]]), content: CardContent, next_to: z.string().optional(), side: z.enum(["right", "left", "below", "above"]).optional(), arrangement: z.enum(ARRANGEMENTS).optional() },
+      description: `Places a card on the stage canvas. Anything longer than one sentence goes on a card. A card is read at a glance, never a wall of text, and never has emoji. Kinds: note {title?, text?: one or two short sentences, items?: up to 8 points of {label: a few words, icon?: an icon name such as check-circle, target, heart, activity, dumbbell, utensils, leaf, clock, calendar, flag, star, lightbulb, list-checks, book, wallet, users, bell, shield, rocket, trophy, tone?: green good | amber attention | red problem | blue information | violet idea, text?: one short line}}. Several things to say are items or several cards. Also: table {title?, query, fields?} or {columns, rows} for things not in the egg, chart {title?, query with aggregate and group, chart: bar|line|pie}, diagram {title?, mermaid}, view {view: a view id}, image {url}, embed {html}. Give every card a topic: the subject it belongs to, in one to three words, such as Sleep or Meal plan. Cards on one topic sit together under that heading and a new topic starts a new section, so reuse the exact words while the subject is the same and change them when it changes. When you then talk about a card, name it by its title, so the canvas can bring it into view.`,
+      shape: { kind: z.enum(CARD_KINDS.filter((k) => k !== "choice") as [string, ...string[]]), content: CardContent, topic: z.string().max(40).optional(), next_to: z.string().optional(), side: z.enum(["right", "left", "below", "above"]).optional(), arrangement: z.enum(ARRANGEMENTS).optional() },
       handler: async (a) => {
         const content = a.content as CardContent;
         const problem = cardProblem(String(a.kind), content);
         if (problem) return `Not placed. ${problem}`;
         if (content.query) query(egg.db, egg.definition, content.query, h.scope);
-        const card = s.stage.card({ kind: a.kind, content, nextTo: a.next_to, side: a.side, by: h.id }, a.arrangement as never);
-        return `Placed as ${card.id}.`;
+        const topic = typeof a.topic === "string" && a.topic.trim() ? stripEmoji(a.topic).trim() : undefined;
+        const card = s.stage.card({ kind: a.kind, content, ...(topic ? { topic } : {}), nextTo: a.next_to, side: a.side, by: h.id }, a.arrangement as never);
+        const topics = [...new Set(s.stage.snapshot().cards.map((c) => c.topic).filter(Boolean))];
+        return `Placed as ${card.id}${card.topic ? ` under "${card.topic}"` : ""}.${topics.length ? ` Topics on the canvas: ${topics.join(", ")}.` : ""}`;
       },
     },
     {
