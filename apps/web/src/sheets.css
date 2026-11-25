@@ -132,6 +132,8 @@
 .idea[data-status="declined"] .idea-main { opacity: 0.5; }
 
 /* The creature a hatchling is: a dense grid of small pictures, all in view, the chosen one ringed. */
+.pet-pop { inset: auto; margin: 8px 0 0; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline; width: min(520px, calc(100vw - 32px)); max-height: min(70vh, 640px); overflow-y: auto; padding: var(--egg-3); border: 0; border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 28px 64px -20px var(--egg-shadow); }
+.pet-pop:popover-open { animation: bubble-in 160ms var(--egg-ease); }
 .pet-picker { display: flex; flex-direction: column; gap: var(--egg-2); width: 100%; }
 .pet-find { max-width: 240px; }
 .pet-grid { display: grid; grid-template-columns: repeat(auto-fill, 52px); gap: 4px; }
@@ -140,10 +142,11 @@
 .pet-choice:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
 .pet-choice[aria-pressed="true"] { background: var(--egg-surface); box-shadow: inset 0 0 0 2px var(--egg-accent); }
 .pet-choice img { width: 46px; height: 46px; object-fit: contain; }
-.pet-face { all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #ffffff, color-mix(in oklch, var(--egg-accent) 12%, white)); box-shadow: var(--egg-shadow); transition: transform var(--egg-fast) var(--egg-ease); }
+.pet-face { all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #ffffff, color-mix(in oklch, var(--egg-accent) 12%, white)); box-shadow: 0 10px 26px -10px var(--egg-shadow); transition: transform var(--egg-fast) var(--egg-ease); }
 .pet-face:hover, .pet-face[aria-expanded="true"] { transform: scale(1.05); }
 .pet-face:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
 .pet-face img { width: 88%; height: 88%; object-fit: contain; }
+.pet-face[data-size="small"] { width: 48px; height: 48px; }
 
 /* A module's look: its tile colours, then every icon a tile can carry. */
 .look-colours { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 2px 18px; }

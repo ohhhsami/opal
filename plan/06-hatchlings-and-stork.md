@@ -133,7 +133,7 @@ Picking a hatchling other than the first in the room opens it. The first hatchli
 
 | Part | Shows |
 |---|---|
-| Top | Its creature's picture, which opens the choice of creature: a dense grid of small pictures, the one rested on shown large in its place, one click to pick; its name and job; its computer tile |
+| Top | Its creature's picture, which opens the choice of creature, floating over the sheet: a dense grid of small pictures, the one rested on shown large in its place, one click to pick; its name and job; its computer tile |
 | Computer tile | At the top, never in a tab: none, asleep, waking, awake or working, with a live picture while it works. It opens the screen full window, Watching or Take control; with none, the Computer tab |
 | Routines | One card per routine: what starts it, when it runs next, its steps. Run now, pause, edit; add one; copy a webhook's address |
 | Work | The run going now, its proposals waiting for the user, what its module left for later |

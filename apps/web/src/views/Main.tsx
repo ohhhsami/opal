@@ -125,7 +125,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       else if (mod && e.key === "j") { e.preventDefault(); go({ stage: nav.stage === "closed" ? "open" : "closed" }); }
       else if (mod && e.key.toLowerCase() === "z" && !typing && e.shiftKey) { e.preventDefault(); void post<{ redone: boolean }>("/api/definition/redo").then((r) => { if (r.redone) toast("Redone"); }); }
       else if (mod && e.key === "z" && !typing && !e.shiftKey) { e.preventDefault(); void post<{ undone: boolean }>("/api/definition/undo").then((r) => { if (r.undone) toast("Undone"); }); }
-      else if (e.key === "Escape" && !typing) { if (nav.overlay) go({ overlay: null }); else if (nav.chat) go({ chat: false }); else if (nav.record) go({ record: null }); else if (nav.stage === "open") go({ stage: "closed" }); else if (page) up(); }
+      else if (e.key === "Escape" && !typing && !document.querySelector(":popover-open")) { if (nav.overlay) go({ overlay: null }); else if (nav.chat) go({ chat: false }); else if (nav.record) go({ record: null }); else if (nav.stage === "open") go({ stage: "closed" }); else if (page) up(); }
       else if (e.key === "/" && !typing && !mod) { e.preventDefault(); document.querySelector<HTMLInputElement>("[data-talk]")?.focus(); }
     };
     const action = (e: Event) => {

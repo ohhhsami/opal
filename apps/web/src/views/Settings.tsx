@@ -8,7 +8,7 @@ import type { Status } from "../App.tsx";
 import { isClaudeToken, tokenIn } from "../claude-token.ts";
 import { go, toast, useStore } from "../state.ts";
 import { Sheet } from "./overlays.tsx";
-import { PetPicker } from "./PetPicker.tsx";
+import { PetChooser } from "./PetPicker.tsx";
 import { TerminalView } from "./TerminalView.tsx";
 
 const ACCENTS = ["blue", "violet", "green", "amber", "red", "ink"] as const;
@@ -113,7 +113,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Field label="Mode"><Seg options={[{ id: "auto", label: "Auto", icon: "sun-moon" }, { id: "light", label: "Light", icon: "sun" }, { id: "dark", label: "Dark", icon: "moon" }] as const} value={egg.theme.mode} onPick={(mode) => theme({ mode })} /></Field>
         <Field label="Type"><span className="faces">{(["sans", "serif", "mono"] as const).map((t) => <button type="button" key={t} className="face" data-face={t} aria-pressed={t === egg.theme.type} onClick={() => theme({ type: t })}><b>Ag</b><span>{name(t)}</span></button>)}</span></Field>
         <Field label="Density"><Seg options={[{ id: "cosy", label: "Cosy", icon: "rows-3" }, { id: "compact", label: "Compact", icon: "rows-4" }] as const} value={egg.theme.density} onPick={(density) => theme({ density })} /></Field>
-        {rt.definition.hatchlings.h_first && <Field label="Hatchling"><PetPicker id="h_first" /></Field>}
+        {rt.definition.hatchlings.h_first && <Field label="Hatchling"><PetChooser id="h_first" size="small" /></Field>}
       </section>
 
       <section className="group">

@@ -1,10 +1,11 @@
-// Which creature a hatchling is, chosen by the owner by looking at the creatures themselves: a dense grid of small
-// pictures, all in view, one click to pick. Resting on one shows it large in the hatchling's own picture. Past a
-// couple of dozen species a filter appears. Kept in the hatchling's file, so the room, the cursor and every device agree.
+// Which creature a hatchling is. Its picture opens a panel floating over the page (nothing below moves), with a dense
+// grid of small pictures of the creatures themselves, one click to pick. Resting on one shows it large in the
+// hatchling's picture. Past a couple of dozen species a filter appears. Escape or a click outside closes it.
+// Kept in the hatchling's file, so the room, the cursor and every device agree.
 import { useEgg } from "@egg/blocks";
 import { HATCHLING_SPECIES } from "@egg/schema";
 import { creaturePortrait, type Species } from "@egg/shell";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { speciesOf } from "../species.ts";
 import { toast } from "../state.ts";
@@ -20,15 +21,24 @@ function usePortrait(s: Species): string | undefined {
   return pic?.s === s ? pic.url : undefined;
 }
 
-/** The hatchling's own picture, which opens the choice. While choosing, it shows the creature rested on. */
-export function PetFace({ id, open, peek, onClick }: { id: string; open: boolean; peek?: Species | null; onClick: () => void }) {
+/** The hatchling's picture, and the floating choice of creature it opens. */
+export function PetChooser({ id, size = "large" }: { id: string; size?: "large" | "small" }) {
   const rt = useEgg();
+  const pop = useId().replace(/:/g, "");
+  const panel = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [peek, setPeek] = useState<Species | null>(null);
   const shown = peek ?? speciesOf(rt.definition, id);
   const pic = usePortrait(shown);
   return (
-    <button type="button" className="pet-face" aria-expanded={open} aria-label={`Creature: ${label(shown)}`} title="Change creature" onClick={onClick}>
-      {pic && <img src={pic} alt="" />}
-    </button>
+    <>
+      <button type="button" className="pet-face" data-size={size} popoverTarget={pop} aria-expanded={open} aria-label={`Creature: ${label(shown)}`} title="Change creature">
+        {pic && <img src={pic} alt="" />}
+      </button>
+      <div ref={panel} id={pop} popover="auto" className="pet-pop" onToggle={(e) => { const o = (e as unknown as ToggleEvent).newState === "open"; setOpen(o); if (!o) setPeek(null); }}>
+        {open && <PetPicker id={id} peek={setPeek} picked={() => panel.current?.hidePopover()} />}
+      </div>
+    </>
   );
 }
 
