@@ -15,6 +15,7 @@ export function keeperFor(m: Module, cloud: boolean, taken: Set<string>): Hatchl
     runs: cloud ? "cloud+local" : "local",
     schedule: "daily 09:00",
     scope: { read: m.collections, write: m.collections, definition: ["pages", "views"], internet: cloud },
+    watch: [{ id: "w_records", kind: "records", collections: m.collections }],
     approval: { auto: ["record.update", "link.set"], ask: ["record.delete"] },
     budget: { tokensPerRun: 80000, runsPerDay: 2 },
     createdBy: "h_first",

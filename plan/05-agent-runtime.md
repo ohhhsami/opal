@@ -39,9 +39,16 @@ Each event gets a sequence number, is appended to the run's log file, and is pub
 - **A working folder.** Its own worktree of the definition repo ([11-git-and-history.md](11-git-and-history.md)).
 - **A short brief.** Under about 4k tokens: who it is, its job, the house rules, how to use the Egg tools. The brief does not change during a session. Extra instructions for one turn travel with that turn's message.
 - **Skills.** Longer how-to knowledge (how to design a dashboard, how to plan a module, how to write a migration) is packaged as Agent Skills: folders the agent loads only when the task calls for them. This is an open format the major agents support.
+- **The map.** The first turn of a session starts with the egg map; later turns carry only the lines that changed, or nothing.
 - **The Egg tools.** Everything else is fetched on demand through them.
 
 There is no large "everything the app can do" preamble.
+
+## The egg map
+
+Few things in an egg are fixed: the graph of ids, module to collection to view, page and keeper. Everything inside them is free. The map is that graph, one line per thing, and the free part shows only as a signature (field names, block types and what they point at) plus its `why`. The daemon draws it from the definition and the record counts (`definition/map.ts`); a keeper sees only its module. A hatchling works from the map, zooms with `schema` into a module or ids it will change, and opens a file only to edit it. It costs about one line per thing, so ten modules are about 2k tokens and no tool call.
+
+The map is only as good as the `why` lines. The gate's `on-the-map` rule sends back any module, collection or page a hatchling adds without a `why`, and any collection or page outside a module (a page may take its parent's). Things the user made, and things already there, are not judged.
 
 ## The Egg tools
 
@@ -52,7 +59,7 @@ The server for ACP agents is built on `@modelcontextprotocol/sdk` 1.x, which sto
 | Tool | Does |
 |---|---|
 | `egg.catalogue` | Returns the block catalogue, or one family of it |
-| `egg.schema` | Returns collections and fields |
+| `egg.schema` | Zooms into the map: full fields, option ids, views and page outlines for a module or ids |
 | `egg.query` | Reads data with a query spec |
 | `egg.ops` | Changes data, within the hatchling's scope |
 | `egg.check` | Validates the worktree now and returns precise errors |

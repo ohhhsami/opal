@@ -52,6 +52,7 @@ export class Services {
       if (id) this.hatch(id);
       // A module that gets its first collection gets a keeper.
       if (ev.type === "definition") queueMicrotask(() => this.keepers.ensure());
+      if (ev.type === "data") this.scheduler.noteData(ev.actor, ev.upserts);
     });
     this.cloud = new LocalHalf(this, options.fetcher);
   }

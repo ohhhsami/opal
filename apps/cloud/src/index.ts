@@ -1,9 +1,9 @@
 // The cloud worker. It checks the daemon's token and routes each request in CLOUD_ROUTES to the object that owns it.
 import { getAgentByName } from "agents";
-import { checkBearer } from "./auth.ts";
+import { checkBearer, sameSecret } from "./auth.ts";
 import { fail, json, readJson } from "./http.ts";
 import { matchRoute } from "./routes.ts";
-import { ModelKeys } from "@egg/schema";
+import { hookSig, ModelKeys } from "@egg/schema";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
 export { HatchlingAgent } from "./agent.ts";
@@ -16,6 +16,13 @@ export default {
     if (url.pathname === "/" && request.method === "GET") return json({ egg: "cloud", ok: true });
     const route = matchRoute(request.method, url.pathname);
     if (!route) return fail(404, "unknown route");
+    // A webhook carries no bearer: its address holds the signature instead.
+    if (route.name === "hook") {
+      if (!env.EGG_CLOUD_TOKEN) return fail(503, "EGG_CLOUD_TOKEN is not set");
+      const expected = await hookSig(env.EGG_CLOUD_TOKEN, route.id!, route.params.watch ?? "");
+      if (!(await sameSecret(route.params.sig ?? "", expected))) return fail(404, "unknown route");
+      return (await getAgentByName(env.HATCHLING, route.id!)).fetch(request);
+    }
     const auth = await checkBearer(request.headers.get("Authorization"), env.EGG_CLOUD_TOKEN);
     if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
     if (auth !== "ok") return fail(401, "unauthorized");

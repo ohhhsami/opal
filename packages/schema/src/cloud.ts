@@ -21,6 +21,7 @@ export const CLOUD_ROUTES = {
   shell: "GET /h/:id/shell",            // WebSocket upgrade: a live terminal. ?cols=&rows=, and ?do=sign-in|sign-out&agent= for those.
   reset: "POST /h/:id/reset",           // rebuild the machine from the base image and the workspace
   remove: "DELETE /h/:id",
+  hook: "POST /hook/:id/:watch/:sig", // a webhook. No bearer: :sig is an HMAC of "id/watch" with the cloud token. Body is data, up to 32 KB.
   vaultPut: "PUT /vault/:name",         // body { value, hosts: string[] }. The model never sees the value.
   vaultList: "GET /vault",              // -> { names: { name, hosts }[] }
   keysPut: "PUT /keys",                 // body ModelKeys. The app sends what is in its settings. Null removes one.

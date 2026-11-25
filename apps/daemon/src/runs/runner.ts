@@ -6,6 +6,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allowedDirs } from "../definition/classify.ts";
+import { eggMap, mapChanges } from "../definition/map.ts";
 import { applyPendingMigrations } from "../definition/structure.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
@@ -90,6 +91,11 @@ export class Runs {
     return done;
   }
 
+  private recordCounts(): Record<string, number> {
+    const rows = this.s.egg.db.all<{ collection: string; n: number }>("SELECT collection, COUNT(*) AS n FROM records WHERE deleted_at IS NULL GROUP BY collection");
+    return Object.fromEntries(rows.map((r) => [r.collection, r.n]));
+  }
+
   private runsToday(hatchling: string): number {
     const day = new Date().toISOString().slice(0, 10);
     return this.s.egg.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM runs WHERE hatchling = ? AND substr(started_at, 1, 10) = ? AND status != 'over-budget'", hatchling, day)?.n ?? 0;
@@ -123,6 +129,16 @@ export class Runs {
     // The first hatchling's memory goes with the conversation: a new thread starts with a clear head.
     const sessionKey = h.kind === "first" ? `session:${h.id}:${this.s.stage.thread}` : `session:${h.id}`;
     let session = egg.db.meta(sessionKey) ?? null;
+    // The map travels with the turn: whole when the session is new, only what changed when it resumes.
+    const mapKey = `map:${sessionKey}`;
+    const map = eggMap(egg.definition, this.recordCounts(), { module: h.module });
+    const before = session ? egg.db.meta(mapKey) : undefined;
+    const whole = `## The map\n\n${map}`;
+    const changes = before === undefined ? null : mapChanges(before, map);
+    const fresh = (p: string) => [whole, p].join("\n\n");
+    prompt = changes === null ? fresh(prompt) : changes ? `## The map, changed since your last turn\n\n${changes}\n\n${prompt}` : prompt;
+    const opening = prompt;
+    egg.db.setMeta(mapKey, map);
     let tokens = 0;
     let result: DriveResult = { ok: false, text: "", tokens: 0 };
     let merged = false;
@@ -134,8 +150,11 @@ export class Runs {
           skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: h.budget.tokensPerRun - tokens, onEvent: (e) => this.event(run, e),
         });
         result = await drive(session);
-        // A session that can no longer be resumed must not stop the conversation.
-        if (!result.ok && session && !abort.signal.aborted && !result.overBudget && result.tokens === 0) result = await drive(null);
+        // A session that can no longer be resumed must not stop the conversation. A new session needs the whole map.
+        if (!result.ok && session && !abort.signal.aborted && !result.overBudget && result.tokens === 0) {
+          if (prompt === opening && changes !== null) prompt = fresh([input.request, input.extra].filter(Boolean).join("\n\n"));
+          result = await drive(null);
+        }
         tokens += result.tokens;
         egg.db.run("UPDATE runs SET tokens = ?, session = ? WHERE id = ?", tokens, result.session ?? null, run.id);
         if (result.session) { session = result.session; egg.db.setMeta(sessionKey, result.session); }

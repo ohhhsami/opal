@@ -152,9 +152,10 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), dot: growth[h.id]?.fresh })),
   ];
   const pick = (id: string) => {
-    // Picking a hatchling talks to it. Picking a module goes into it, at its overview.
+    // Picking the first hatchling talks to it. Picking another opens it: its routine, its work, its computer.
+    // Picking a module goes into it, at its overview.
     if (id === "egg") return talkTo("h_first");
-    if (id.startsWith("hatchling:")) return talkTo(id.slice(10));
+    if (id.startsWith("hatchling:")) return go({ overlay: "hatchling", subject: id.slice(10) });
     const target = moduleHome(definition, id.slice(7));
     if (target) go({ room: false, page: target.id, record: null });
   };

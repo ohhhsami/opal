@@ -1,4 +1,4 @@
-import { CLOUD_ROUTES } from "@egg/schema";
+import { CLOUD_ROUTES, hookSig } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import { checkBearer, sameSecret } from "../src/auth.ts";
 import { matchRoute, safeKey } from "../src/routes.ts";
@@ -22,6 +22,17 @@ describe("auth", () => {
   it("compares secrets of different lengths without throwing", async () => {
     expect(await sameSecret("a", "a")).toBe(true);
     expect(await sameSecret("a", "a".repeat(500))).toBe(false);
+  });
+});
+
+describe("webhooks", () => {
+  it("signs each hatchling's watch apart, and only with the token", async () => {
+    const sig = await hookSig("tok-1", "h_health", "w_hook");
+    expect(sig).toMatch(/^[0-9a-f]{40}$/);
+    expect(await hookSig("tok-1", "h_health", "w_hook")).toBe(sig);
+    expect(await hookSig("tok-2", "h_health", "w_hook")).not.toBe(sig);
+    expect(await hookSig("tok-1", "h_travel", "w_hook")).not.toBe(sig);
+    expect(matchRoute("POST", `/hook/h_health/w_hook/${sig}`)).toEqual({ name: "hook", id: "h_health", params: { id: "h_health", watch: "w_hook", sig } });
   });
 });
 

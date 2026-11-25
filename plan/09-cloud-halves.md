@@ -37,7 +37,7 @@ On its own computer a hatchling is free to do whatever its job needs. Toward the
 | A screen the user can watch live | A desktop inside the machine, streamed to the app as VNC over WebSocket | Must be built into the base image. Cloudflare removed its ready-made one |
 | Taking over for sign-in, passkeys, CAPTCHAs | The same screen on a second, interactive port. The worker picks the port | Hatchlings never try to bypass a CAPTCHA |
 | Sleeps when idle, wakes for work | The object saves the machine and stops it after 10 idle minutes, or right after a scheduled run. A stopped machine is not billed. The object wakes it on schedule or when the user opens it | Wake is a few seconds plus restoring the snapshot |
-| Schedules and triggers | The Agents SDK scheduler: delays, dates, recurring times. Webhooks and email triggers later | |
+| Schedules and triggers | The Agents SDK scheduler: delays, dates, recurring times. Webhooks, each at its own signed address ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)). Email triggers later | |
 | A library of files and results | A Library view per hatchling in the app, listing what it produced, with download and "add to the egg" | |
 | Shared skills | Agent Skills folders, kept in a shared store for the egg | |
 | Secrets the model never sees | A vault in the cloud worker. Outbound requests pass through the worker, which injects credentials | The machine writes `{{vault:NAME}}` in a header. The worker swaps it in for the bound hosts only |

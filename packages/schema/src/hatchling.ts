@@ -17,6 +17,17 @@ export const Scope = z.strictObject({
 });
 export type Scope = z.infer<typeof Scope>;
 
+/**
+ * What wakes a hatchling besides its schedule.
+ * "records": its collections changed (local, at most hourly, a few minutes after the last change).
+ * "webhook": a POST to its address in the cloud. Needs a cloud half. The address is derived from the cloud token.
+ */
+export const Watch = z.discriminatedUnion("kind", [
+  z.strictObject({ id: z.string().regex(/^w_[a-z0-9_]{1,32}$/), kind: z.literal("records"), collections: z.array(z.string().regex(/^c_[a-z0-9_]+$/)).default([]) }),
+  z.strictObject({ id: z.string().regex(/^w_[a-z0-9_]{1,32}$/), kind: z.literal("webhook"), name: z.string().min(1).max(40) }),
+]);
+export type Watch = z.infer<typeof Watch>;
+
 export const OP_KINDS = ["record.create", "record.update", "record.delete", "record.restore", "link.set", "file.attach"] as const;
 
 export const Hatchling = z.strictObject({
@@ -34,6 +45,7 @@ export const Hatchling = z.strictObject({
   agent: z.enum(["claude", "acp"]).optional(),
   /** The module it looks after. Every module has one keeper. */
   module: z.string().optional(),
+  watch: z.array(Watch).max(8).optional(),
   createdBy: z.string(),
   why: z.string().min(1).max(200),
 });

@@ -3,6 +3,7 @@ import { type Definition, loadDefinition } from "@egg/schema";
 import "@egg/blocks/defs";
 import { checkCollections, checkHatchlings, checkViews } from "./data.ts";
 import { checkFocus } from "./focus.ts";
+import { checkMapped } from "./map.ts";
 import { checkNames } from "./names.ts";
 import { checkPage } from "./pages.ts";
 import type { CheckError, CheckOptions, Report } from "./types.ts";
@@ -16,7 +17,7 @@ export function checkDefinition(definition: Definition, opts: CheckOptions = { a
   const report: Report = (file, path, rule, message, code = "VALIDATION_FAILED") => { errors.push({ code, file, path, rule, message }); };
   try {
     checkCollections(definition, report);
-    if (opts.author === "hatchling") checkNames(definition, opts.base, report);
+    if (opts.author === "hatchling") { checkNames(definition, opts.base, report); checkMapped(definition, opts.base, report); }
     checkViews(definition, report);
     checkHatchlings(definition, report);
     checkFocus(definition, report);

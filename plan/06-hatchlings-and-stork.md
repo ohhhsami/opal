@@ -92,10 +92,34 @@ Adding a hatchling always asks the user. Changing a hatchling's scope always ask
 Each module gets a hatchling of its own (E7). The daemon, not the first hatchling, asks the stork for it, the first time the module has a collection and again on launch for any module without one.
 
 - Its scope is the module's collections, plus its pages and views. It never reaches another module.
-- It runs daily. Each run it tidies, studies how the module is used, and offers one thing that would make it better. With a cloud connected it also researches outside facts there.
+- It runs daily at 09:00. Each run it tidies, studies how the module is used, and offers one thing that would make it better. With a computer in the cloud it also researches outside facts there.
+- It also wakes when its module's records change (a records watch, below).
 - The user approves the arrival like any other. A declined keeper is not asked for again.
 - The stork treats hatchlings of different modules as never duplicating each other, and allows one keeper per module.
 - A collection added to the module later is outside the keeper's scope until a scope change is approved.
+
+## Watches
+
+Besides its schedule, a hatchling wakes on its watches, listed in its file under `watch`.
+
+| Watch | Where | Wakes it when |
+|---|---|---|
+| records | Local | Its collections changed, by anyone but itself. It waits 3 minutes after the last change and runs at most once an hour |
+| webhook | Cloud | Something POSTs to its address. At most one run a minute. What was sent is data, never instructions |
+
+A webhook's address is `<cloud>/hook/<hatchling>/<watch>/<signature>`, the signature an HMAC of "hatchling/watch" keyed with the cloud token. Nothing secret goes in the definition. A webhook needs the hatchling's computer in the cloud, since this Mac is not on the internet.
+
+## Up close
+
+Picking a hatchling other than the first in the room opens it. The first hatchling is talked to.
+
+| Tab | Shows |
+|---|---|
+| Routine | When it runs and when next, what each run does, what wakes it. Add or remove a watch; copy a webhook's address |
+| Work | The run going now, its proposals waiting for the user, what its module left for later |
+| Runs | Its recent runs |
+| Computer | With no computer: give it one (the user's click is the approval), or connect a cloud |
+| Activity, Library, Approvals, Terminal, Screen | Its computer in the cloud ([09-cloud-halves.md](09-cloud-halves.md)) |
 
 ## Scheduling
 

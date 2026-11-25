@@ -14,6 +14,7 @@ import { promoteCard } from "../definition/promote.ts";
 import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from "../definition/structure.ts";
 import { countUse, signal } from "../stage.ts";
 import { createVoiceSession } from "../voice/session.ts";
+import { addWatch, giveComputer, profileOf, removeWatch } from "../hatchlings/profile.ts";
 import { HttpError, type Router } from "./router.ts";
 
 export function routes(r: Router, app: App): void {
@@ -126,6 +127,11 @@ export function routes(r: Router, app: App): void {
   r.post("/api/promote", async (c) => { const b = await c.body<{ card: unknown; target?: string }>(); return promoteCard(egg(), Card.parse(b.card), b.target ?? "home"); });
   r.get("/api/runs", () => ({ runs: s().runs.list() }));
   r.post("/api/hatchlings/:id/run", (c) => { const h = egg().definition.hatchlings[c.params.id!]; if (!h) throw new HttpError(404, "No such hatchling"); void s().scheduler.run(h, "action"); });
+  const hatchling = (id: string) => { const h = egg().definition.hatchlings[id]; if (!h) throw new HttpError(404, "No such hatchling"); return h; };
+  r.get("/api/hatchlings/:id/profile", (c) => profileOf(s(), hatchling(c.params.id!)));
+  r.post("/api/hatchlings/:id/watch", async (c) => { const b = await c.body<{ kind: "records" | "webhook"; name?: string }>(); return addWatch(s(), hatchling(c.params.id!), b.kind === "webhook" ? { kind: "webhook", name: String(b.name ?? "") } : { kind: "records" }).catch((e: Error) => { throw new HttpError(400, e.message); }); });
+  r.delete("/api/hatchlings/:id/watch/:watch", (c) => removeWatch(s(), hatchling(c.params.id!), c.params.watch!));
+  r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
     const h = egg().definition.hatchlings[c.params.id!];
     if (!h) throw new HttpError(404, "No such hatchling");

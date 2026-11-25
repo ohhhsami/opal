@@ -2,11 +2,12 @@
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
 import { formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
-import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, stripEmoji, type Hatchling, modulesOf, Op, pageTree, QuerySpec, serialise, type TreeNode } from "@egg/schema";
+import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, stripEmoji, type Hatchling, Op, QuerySpec, serialise } from "@egg/schema";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { applyOps, OpsError } from "../data/ops.ts";
+import { pageOutline } from "../definition/map.ts";
 import { labeller, query, readable } from "../data/query.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
@@ -30,16 +31,20 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "schema", readOnly: true, label: () => "looking at your app",
-      description: "What exists now: modules, collections with their fields and option ids, views, the page tree and hatchlings.",
-      shape: {},
-      handler: async () => {
+      description: "Zoom into the map: full detail (field and option ids, views, page outlines) for a module or for given ids. The map in your turn already lists everything that exists, so zoom only into what you will change.",
+      shape: { module: z.string().optional(), ids: z.array(z.string()).max(30).optional() },
+      handler: async (a) => {
         const def = egg.definition;
-        const tree = (nodes: TreeNode[], depth = 0): string => nodes.map((n) => `${"  ".repeat(depth)}${n.page.id} "${n.page.title}" (${n.page.kind})\n${tree(n.children, depth + 1)}`).join("");
-        const collections = Object.values(def.collections).map((c) => `${c.id} "${c.name}" title=${c.title}${c.module ? ` module=${c.module}` : ""}\n` + c.fields.filter((f) => !f.hidden).map((f) =>
+        const mod = (a.module as string | undefined) ?? (a.ids ? undefined : h.module);
+        const want = new Set((a.ids as string[] | undefined) ?? []);
+        const pick = (id: string, module?: string) => want.has(id) || (!!mod && module === mod) || (!mod && !want.size);
+        const cols = Object.values(def.collections).filter((c) => pick(c.id, c.module));
+        const colIds = new Set(cols.map((c) => c.id));
+        const collections = cols.map((c) => `${c.id} "${c.name}" title=${c.title}${c.module ? ` module=${c.module}` : ""}\n` + c.fields.filter((f) => !f.hidden).map((f) =>
           `  ${f.id} "${f.name}" ${f.type}${f.options ? ` [${f.options.map((o) => `${o.id}=${o.name}`).join(", ")}]` : ""}${f.to ? ` -> ${f.to}` : ""}${f.currency ? ` ${f.currency}` : ""}${f.formula ? ` = ${f.formula}` : ""}`).join("\n")).join("\n");
-        const views = Object.values(def.views).map((v) => `${v.id} ${v.collection} ${v.layout} [${v.fields.join(", ")}]`).join("\n");
-        const hatchlings = Object.values(def.hatchlings).map((x) => `${x.id} ${x.kind} "${x.job}" ${x.schedule}`).join("\n");
-        return `# modules\n${modulesOf(def).map((m) => `${m.id} "${m.name}"`).join("\n") || "(none)"}\n\n# collections\n${collections || "(none)"}\n\n# views\n${views || "(none)"}\n\n# pages\n${tree(pageTree(def)) || "(none)"}\n# hatchlings\n${hatchlings}`;
+        const views = Object.values(def.views).filter((v) => want.has(v.id) || colIds.has(v.collection)).map((v) => `${v.id} ${v.collection} ${v.layout} [${v.fields.join(", ")}]${v.filter ? ` filter=${JSON.stringify(v.filter)}` : ""}`).join("\n");
+        const pages = Object.values(def.pages).filter((p) => pick(p.id, p.module)).map(pageOutline).join("\n\n");
+        return `# collections\n${collections || "(none)"}\n\n# views\n${views || "(none)"}\n\n# pages\n${pages || "(none)"}`;
       },
     },
     {
@@ -136,7 +141,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "stork", label: () => "calling the stork",
-      description: "Requests a new hatchling. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: tidier|analyst|reviewer|grounder|researcher, runs: local|cloud+local, schedule: manual|after-build|hourly|daily HH:MM|weekly mon HH:MM, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, createdBy, why}. The user approves every arrival.",
+      description: "Requests a new hatchling. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: tidier|analyst|reviewer|grounder|researcher, runs: local|cloud+local, schedule: manual|after-build|hourly|daily HH:MM|weekly mon HH:MM, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, watch?:[{id:\"w_…\",kind:\"records\",collections:[]}], createdBy, why}. The user approves every arrival.",
       shape: { hatchling: z.record(z.string(), z.unknown()) },
       handler: async (a) => { const p = s.stork.request(a.hatchling, h, run.id); return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`; },
     },

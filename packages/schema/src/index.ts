@@ -8,6 +8,7 @@ export * from "./query-eval.ts";
 export * from "./ops.ts";
 export * from "./page.ts";
 export * from "./hatchling.ts";
+export * from "./routine.ts";
 export * from "./growth.ts";
 export * from "./inbox.ts";
 export * from "./events.ts";

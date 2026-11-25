@@ -36,6 +36,8 @@ export const Page = z.strictObject({
   collection: CollectionId.optional(),
   data: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9]*$/), QuerySpec).default({}),
   components: z.array(Component).min(1),
+  /** One line on what the page is for. Never drawn; it is the page's line on the egg map. */
+  why: z.string().max(200).optional(),
 });
 export type Page = z.infer<typeof Page>;
 

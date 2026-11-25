@@ -119,7 +119,7 @@ describe("the gate", () => {
   it("rejects an invalid page with precise errors, then merges the fix as one commit with trailers", async () => {
     const egg = await newEgg();
     const tree = await egg.gate.open("run_1");
-    write(tree, "pages/p_report.json", { id: "p_report", title: "Report", parent: "p_home", order: "b", kind: "page", data: {}, components: [
+    write(tree, "pages/p_report.json", { id: "p_report", title: "Report", parent: "p_home", order: "b", kind: "page", why: "orders in full", data: {}, components: [
       { id: "root", component: "Page", children: ["intro", "big"] },
       { id: "intro", component: "Heading", text: "Welcome to your report where you can easily manage everything" },
       { id: "big", component: "Marquee", color: "#ff0000" },
@@ -130,7 +130,7 @@ describe("the gate", () => {
     expect(rules).toEqual(expect.arrayContaining(["word-budget", "no-filler", "known-component"]));
     expect(egg.definition.pages.p_report).toBeUndefined();
 
-    write(tree, "pages/p_report.json", { id: "p_report", title: "Report", parent: "p_home", order: "b", kind: "page", data: {}, components: [
+    write(tree, "pages/p_report.json", { id: "p_report", title: "Report", parent: "p_home", order: "b", kind: "page", why: "orders in full", data: {}, components: [
       { id: "root", component: "Page", children: ["table"] }, { id: "table", component: "Table", view: "v_orders_main", size: "large" },
     ] });
     const ok = await egg.gate.land("run_1", { hatchling: first(egg), request: "a report", subject: "Add a report page" });
