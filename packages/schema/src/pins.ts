@@ -1,6 +1,5 @@
-// Pins: pages kept at the top of the rail. The owner pins as many as they like. Hatchlings share a few places.
+// Pins: pages, and single records opened as a page, kept at the top of the rail. The owner pins as many as they like. Hatchlings share a few places.
 import { z } from "zod";
-import { PageId } from "./ids.ts";
 
 /** How many pages hatchlings may keep pinned between them. The owner's pins are not counted. */
 export const MAX_HATCHLING_PINS = 3;
@@ -8,7 +7,8 @@ export const MAX_HATCHLING_PINS = 3;
 export const PIN_REST_DAYS = 30;
 
 export const Pin = z.strictObject({
-  page: PageId,
+  /** A page's id, or a record's: a record opens as a page and is pinned the same way. */
+  page: z.string().regex(/^[pr]_[a-z0-9_]{1,48}$/),
   /** "user", or the id of the hatchling that pinned it. */
   by: z.string(),
   /** A hatchling's reason, in a few words. Shown when the pin is pointed at. */

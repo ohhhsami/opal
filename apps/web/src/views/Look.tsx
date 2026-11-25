@@ -1,10 +1,19 @@
 // A look set by hand: a module's colour and icon, a page's icon. One set of icons and one grid for both, opened by
 // pressing the icon itself. Hatchlings name the icon; the owner has the last word.
 import { ICONS, Icon, useEgg } from "@egg/blocks";
-import { MODULE_COLOURS, type ModuleColour, serialise } from "@egg/schema";
+import { type Definition, MODULE_COLOURS, type ModuleColour, moduleHome, type Page, pageModule, serialise } from "@egg/schema";
 import { TILE_COLOURS, tileColour } from "@egg/shell";
 import type { CSSProperties } from "react";
 import { Sheet } from "./overlays.tsx";
+
+/** The icon a page shows. A module's overview has none of its own: it is the module, so it shows the module's icon in the module's colour. */
+export function lookOf(definition: Definition, page: Page): { icon: string; module?: string; colour?: string } {
+  const id = page.kind === "home" ? pageModule(definition, page) : undefined;
+  const index = definition.egg.modules.findIndex((m) => m.id === id);
+  const mod = definition.egg.modules[index];
+  if (!mod || moduleHome(definition, mod.id)?.id !== page.id) return { icon: page.icon ?? "file-text" };
+  return { icon: mod.icon ?? "box", module: mod.id, colour: tileColour(mod.color, index) };
+}
 
 function Icons({ value, swatch, pick }: { value: string; swatch?: string; pick: (icon: string) => void }) {
   return (

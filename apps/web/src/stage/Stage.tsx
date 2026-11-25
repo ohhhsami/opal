@@ -183,6 +183,18 @@ export function TalkDock() {
     const last = bubbles.at(-1);
     if (last && last.who === "hatchling" && last.run && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
   }, [bubbles]);
+  // A press anywhere else shuts the thread and lets go of the line, even where the room keeps the press to itself.
+  useEffect(() => {
+    if (!chat) return;
+    const away = (e: PointerEvent) => {
+      if ((e.target as Element | null)?.closest?.(".chrome-talk")) return;
+      const at = document.activeElement;
+      if (at instanceof HTMLElement && at.closest(".chrome-talk")) at.blur();
+      go({ chat: false });
+    };
+    addEventListener("pointerdown", away, true);
+    return () => removeEventListener("pointerdown", away, true);
+  }, [chat]);
   return <>{chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<TalkLine /></>;
 }
 

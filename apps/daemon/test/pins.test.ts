@@ -56,7 +56,7 @@ describe("pins on the rail", () => {
     s.pins.set("p_stock", true);
     expect(s.pins.fromHatchling(h, { page: "p_health" })).toMatch(/^Pinned/);
     expect(s.pins.fromHatchling(h, { page: "p_health", remove: true })).toBe("Unpinned.");
-    expect(s.pins.fromHatchling(h, { page: "p_order" })).toMatch(/No such page/);
+    expect(s.pins.fromHatchling(h, { page: "p_order" })).toMatch(/Nothing to pin/);
   });
 
   it("a pin the owner took off a hatchling stays off", async () => {
@@ -91,6 +91,24 @@ describe("pins on the rail", () => {
     expect(s.pins.fromHatchling(keeper, { page: "p_health" })).toMatch(/^Pinned/);
     s.pins.fromHatchling(h, { page: "p_due" });
     expect(s.pins.fromHatchling(keeper, { page: "p_due", remove: true })).toMatch(/your own module/);
+  });
+
+  it("one record is pinned like a page, and its pin goes when it does", async () => {
+    const { s, h, egg } = await setup();
+    const { applyOps } = await import("../src/data/ops.ts");
+    const made = applyOps(egg.data, { actor: "user", reason: "Add", ops: [{ op: "record.create", collection: "c_orders", data: { f_name: "Protein at breakfast" } }] });
+    const id = made.created[0]!;
+    s.pins.set(id, true);
+    expect(shown(s)).toEqual([[id, "user"]]);
+    s.pins.visit(id);
+    expect(s.pins.notes()).toContain(`- ${id} "Protein at breakfast" (a record) by the user`);
+    expect(s.pins.notes()).toContain(`- ${id} "Protein at breakfast" (a record) 1 times`);
+    s.pins.set(id, false);
+    expect(s.pins.fromHatchling(h, { page: id, why: "Every morning" })).toMatch(/^Pinned/);
+    expect(s.pins.fromHatchling({ ...h, id: "h_health", module: "health" } as Hatchling, { page: id, remove: true })).toMatch(/your own module/);
+    expect(() => s.pins.set("r_nothing", true)).toThrow();
+    applyOps(egg.data, { actor: "user", reason: "Delete", ops: [{ op: "record.delete", id }] });
+    expect(shown(s)).toEqual([]);
   });
 
   it("a pin the user asked for in chat is theirs, and a routine cannot claim that", async () => {

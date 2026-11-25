@@ -1,7 +1,7 @@
 // What the egg has used, and what it cost. One chart: a bar a day, each made of colours for the hatchlings,
 // the modules or the activities it went on, whichever is chosen. Resting on a bar says what each colour is.
 // A subscription is not charged by the token, so its figure is what the API would have asked, and says so.
-import { type SpendKind, type SpendPeriod, type SpendReport, type SpendRow, type SpendSplit, type SpendSum } from "@egg/schema";
+import { emptySum, type SpendKind, type SpendPeriod, type SpendReport, type SpendRow, type SpendSplit, type SpendSum } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { useStore } from "../state.ts";
@@ -53,7 +53,7 @@ export function Usage() {
   const partsOf = (rows: SpendRow[]): Part[] => {
     const named = rows.map((r) => ({ ...r, colour: Math.min(rank.get(r.id) ?? COLOURS, COLOURS), name: nameOf(r.id) })).sort((a, b) => a.colour - b.colour);
     const rest = named.filter((p) => p.colour === COLOURS);
-    return rest.length > 1 ? [...named.filter((p) => p.colour < COLOURS), { ...rest.reduce(plus), colour: COLOURS, name: "More" }] : named;
+    return rest.length > 1 ? [...named.filter((p) => p.colour < COLOURS), { ...rest.reduce<SpendSum>(plus, emptySum()), colour: COLOURS, name: "More" }] : named;
   };
   const top = Math.max(...report.buckets.map(size), 0);
   const hours = report.period === "day";
