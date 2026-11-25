@@ -23,6 +23,8 @@ export type State = {
   thread: string | null;
   threads: ThreadInfo[];
   bubbles: Bubble[];
+  /** Each helper's own conversation, once opened. */
+  talk: Record<string, Bubble[]>;
   cards: Card[];
   /** What the owner has drawn by hand on the canvas. */
   ink: InkStroke[];
@@ -57,7 +59,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [],
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talk: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [],
   moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null }, voice: false, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
@@ -86,5 +88,6 @@ export function talkTo(hatchling: string | null, text = ""): void {
 
 /** Navigation is movement: the shell reads these and travels. */
 export function go(patch: Partial<Nav>): void {
-  setState((s) => ({ nav: { ...s.nav, ...patch } }));
+  // Shutting the conversation lets go of a helper: the line talks to the first hatchling again.
+  setState((s) => ({ nav: { ...s.nav, ...patch, ...(patch.chat === false ? { to: null } : {}) } }));
 }

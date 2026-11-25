@@ -100,7 +100,7 @@ function useDwell(latest: Timed | undefined): Timed | undefined {
   return showing;
 }
 
-function One({ id, index, act: latest, accent, dark }: { id: string; index: number; act: Timed | undefined; accent: string; dark: boolean }) {
+function One({ id, index, hue, act: latest, accent, dark }: { id: string; index: number; hue: number; act: Timed | undefined; accent: string; dark: boolean }) {
   const definition = useStore((s) => s.definition);
   const act = useDwell(latest);
   // Once hatched, it rests as the creature it is in the room. Before that it is still a loose pool.
@@ -116,7 +116,7 @@ function One({ id, index, act: latest, accent, dark }: { id: string; index: numb
   const resting = !act || (isOver(act.shape) && Date.now() - act.at >= LINGER_MS);
   const shape: ShapeName = resting ? "rest" : act.shape;
   const target = resting ? null : act.target;
-  const colours = useMemo(() => glowPalette(accent, index * 70), [accent, index]);
+  const colours = useMemo(() => glowPalette(accent, hue * 70), [accent, hue]);
   // While the mini window shows this hatchling's work, that is where it is.
   const away = useStore((s) => s.mini?.hatchling === id);
   const where = useMemo(() => {
@@ -133,8 +133,12 @@ export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {
   const acts = useStore((s) => s.acts);
   const running = useStore((s) => s.running);
   const hatchlings = useStore((s) => s.definition.hatchlings);
-  const ids = ["h_first", ...Object.keys(hatchlings).filter((id) => id !== "h_first" && (BUSY.includes(running[id] ?? "") || (acts[id] && Date.now() - acts[id]!.at < 4000)))].slice(0, 4);
-  return <div className="wisps" aria-hidden>{ids.map((id, i) => <One key={id} id={id} index={i} act={acts[id]} accent={accent} dark={dark} />)}</div>;
+  // The one resting by the line is the hatchling you are talking to. Others show while they work.
+  const to = useStore((s) => (s.nav.chat && s.nav.to && hatchlings[s.nav.to] ? s.nav.to : "h_first"));
+  const order = ["h_first", ...Object.keys(hatchlings).filter((id) => id !== "h_first")];
+  const ids = [to, ...order.filter((id) => id !== to && (BUSY.includes(running[id] ?? "") || (acts[id] && Date.now() - acts[id]!.at < 4000)))].slice(0, 4);
+  // Each keeps its own hue wherever it stands.
+  return <div className="wisps" aria-hidden>{ids.map((id, i) => <One key={id} id={id} index={i} hue={Math.min(order.indexOf(id), 3)} act={acts[id]} accent={accent} dark={dark} />)}</div>;
 }
 
 // For looking at a shape by hand: __eggWisp("bash"), __eggWisp("data", { collection: "c_projects" }, "h_tidy").

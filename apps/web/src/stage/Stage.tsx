@@ -8,6 +8,8 @@ import { loadStage } from "../sync.ts";
 import { ask } from "../runtime.tsx";
 import { go, useStore } from "../state.ts";
 import { Canvas } from "./Canvas.tsx";
+import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
+import { HelperThread } from "./HelperTalk.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { autoVoice, endVoice, levels, sendTurn, setMuted, startVoice, thinkerSaid, useVoice } from "./voice.ts";
 
@@ -145,7 +147,7 @@ function TalkLine() {
   const canSpeak = useStore((s) => s.voice);
   const chat = useStore((s) => s.nav.chat);
   const waiting = useStore((s) => s.proposals.length);
-  // The line talks to the first hatchling unless another was picked. That one is named on the line until let go.
+  // The line talks to the first hatchling unless a helper was picked. Its own conversation is open until shut.
   const to = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
   const toName = useStore((s) => (to ? s.definition.hatchlings[to]?.name ?? "Hatchling" : ""));
   const who = to ?? "h_first";
@@ -165,8 +167,8 @@ function TalkLine() {
   const voiceOn = v.status !== "off";
   return (
     <div className="talk" data-voice={voiceOn || undefined} data-status={v.status} data-muted={v.muted || undefined}>
-      {to && <button type="button" className="egg-chip talk-to" aria-label="Talk to the first hatchling instead" onClick={() => go({ to: null })}>{toName}<Icon name="x" size={11} /></button>}
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); if (e.key === "Backspace" && !text && to) go({ to: null }); }} placeholder={voiceOn ? undefined : hint} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      <HatchlingSwitch />
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={voiceOn ? undefined : hint ?? (to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
       {voiceOn && <span className="talk-hint">{hint}</span>}
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
@@ -181,6 +183,7 @@ function TalkLine() {
 /** The foot of the window: the line, and above it either the thread or what was just said. */
 export function TalkDock() {
   const chat = useStore((s) => s.nav.chat);
+  const helper = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
   const bubbles = useStore((s) => s.bubbles);
   const said = useRef<string | null>(null);
   // What the thinker reported is said by the voice, once.
@@ -188,7 +191,7 @@ export function TalkDock() {
     const last = bubbles.at(-1);
     if (last && last.who === "hatchling" && last.run && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
   }, [bubbles]);
-  return <>{chat ? <Thread /> : <Captions />}<TalkLine /></>;
+  return <>{chat ? (helper ? <HelperThread id={helper} /> : <Thread />) : <Captions />}<TalkLine /></>;
 }
 
 /** The canvas as a main surface: cards on a sheet the size of a page. */

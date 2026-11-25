@@ -127,6 +127,7 @@ export function routes(r: Router, app: App): void {
 
   // Conversations: each has its own bubbles, canvas and agent memory.
   r.get("/api/stage", () => s().stage.snapshot());
+  r.get("/api/talk/:hatchling", (c) => ({ bubbles: s().stage.talk(c.params.hatchling!) }));
   r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
   r.post("/api/threads/:id/open", (c) => ({ threads: s().stage.openThread(c.params.id!) }));
   r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));

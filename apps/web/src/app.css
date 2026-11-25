@@ -101,7 +101,6 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .focus-form { flex-wrap: nowrap; }
 .focus-input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 28px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-ink) 5%, transparent); }
 .focus-input::placeholder { color: var(--egg-ink-3); }
-.talk-to { all: unset; display: inline-flex; align-items: center; gap: 5px; flex: none; height: 26px; padding: 0 9px 0 11px; border-radius: 13px; font-size: 12.5px; font-weight: 550; color: var(--egg-accent); background: var(--egg-accent-soft); cursor: pointer; }
 .rail[data-slim] { width: 54px; }
 .rail[data-slim] .rail-item { justify-content: center; padding: 0; }
 .rail[data-slim] .rail-item > span:last-child, .rail[data-slim] .rail-name { display: none; }
@@ -276,3 +275,18 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; }
 @media (prefers-reduced-motion: reduce) { .caption, .thread, .setup-egg-body, .setup-egg-pool, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }
+
+/* The blob by the line is a button: it lists the hatchlings to talk to. It sits over the blob's resting place. */
+.blob-switch { all: unset; position: absolute; left: -62px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; cursor: pointer; }
+.blob-switch:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.switch-pop { inset: auto; margin: 0 0 10px; position-area: top span-right; position-try-fallbacks: flip-block; min-width: 220px; padding: 6px; border: 0; border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 28px 64px -20px var(--egg-shadow); }
+.switch-pop:popover-open { display: flex; flex-direction: column; gap: 2px; animation: bubble-in 160ms var(--egg-ease); }
+.switch-row { display: flex; align-items: center; gap: 4px; border-radius: 12px; }
+.switch-row[aria-current] { background: var(--egg-accent-soft); }
+.switch-pick { all: unset; flex: 1; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; border-radius: 12px; font-size: 13.5px; font-weight: 550; cursor: pointer; }
+.switch-pick:hover { background: color-mix(in oklch, var(--egg-ink) 5%, transparent); }
+.switch-pick > svg { margin-left: auto; color: var(--egg-accent); }
+.switch-face { width: 28px; height: 28px; flex: none; }
+.switch-face img { width: 100%; height: 100%; object-fit: contain; }
+.switch-row[data-busy] .switch-face { animation: switch-busy 1.4s ease-in-out infinite; }
+@keyframes switch-busy { 50% { transform: translateY(-2px); } }

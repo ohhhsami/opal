@@ -106,7 +106,7 @@ function onEvent(ev: StreamEvent): void {
     case "growth": void refreshGrowth(); break;
     // Something waiting for a yes or no is a reason to open the conversation.
     case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])], ...(ev.proposal.status === "waiting" ? { nav: { ...s.nav, chat: true } } : {}) })); break;
-    case "bubble": if (ev.bubble.who === "hatchling" && ev.bubble.hatchling) said(ev.bubble.hatchling, ev.bubble.text, true); setState((s) => ({ bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
+    case "bubble": if (ev.bubble.who === "hatchling" && ev.bubble.hatchling) said(ev.bubble.hatchling, ev.bubble.text, true); setState((s) => ({ ...(ev.bubble.with ? { talk: s.talk[ev.bubble.with] ? { ...s.talk, [ev.bubble.with]: [...s.talk[ev.bubble.with]!.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) } : s.talk } : { bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) }), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
     case "card": {
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
       const held = ev.card.by && !getState().cards.some((c) => c.id === ev.card.id) ? getState().pending.find((p) => p.hatchling === ev.card.by) : undefined;

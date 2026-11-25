@@ -94,7 +94,7 @@ export class Services {
 
   /** A typed or spoken turn for a hatchling's thinker. */
   chat(text: string, hatchling = "h_first", context?: string): void {
-    this.stage.bubble("user", text);
+    this.stage.bubble("user", text, hatchling === "h_first" ? {} : { with: hatchling });
     const extra = [context, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
     void this.runs.start({ hatchling, request: text, origin: "chat", extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }

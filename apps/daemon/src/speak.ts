@@ -25,8 +25,11 @@ function fallback(text: string): Part[] {
 export function speak(stage: Stage, text: string, hatchling: string, run?: string): void {
   let parts: Part[];
   try { parts = (parser ?? fallback)(text); } catch { parts = fallback(text); }
+  // A helper talks in its own conversation, not on the thread's canvas, so its longer words stay with it there.
+  const helper = hatchling !== "h_first";
   for (const part of parts) {
     if (part.kind === "bubble") stage.bubble("hatchling", part.text, { hatchling, run });
+    else if (helper && part.card.kind === "note" && typeof part.card.content.text === "string") stage.bubble("hatchling", part.card.content.text, { hatchling, run });
     else { try { stage.card({ ...part.card, by: hatchling }); } catch { /* a malformed card is dropped, never shown raw */ } }
   }
 }
