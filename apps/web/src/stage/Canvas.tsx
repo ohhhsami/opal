@@ -4,7 +4,7 @@ import type { Arrangement } from "@egg/schema";
 import { resolveTopics } from "@egg/voice";
 import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "../state.ts";
-import { applyArrangement, describe, dragCard, fitAll, forget, hold, measured, panBy, setView, useCanvas, zoomBy } from "./canvas-store.ts";
+import { applyArrangement, describe, dragCard, forget, hold, measured, panBy, settle, setView, useCanvas, zoomBy } from "./canvas-store.ts";
 import { CardView, PendingCardView } from "./CardView.tsx";
 import "./canvas.css";
 
@@ -21,7 +21,7 @@ export function Canvas() {
   useEffect(() => {
     const el = ref.current!;
     let seen = 0;
-    const ro = new ResizeObserver(() => { setView(el.clientWidth, el.clientHeight); if (seen && Math.abs(seen - el.clientWidth) > 120) fitAll(); seen = el.clientWidth; });
+    const ro = new ResizeObserver(() => { setView(el.clientWidth, el.clientHeight); if (seen && Math.abs(seen - el.clientWidth) > 120) settle(); seen = el.clientWidth; });
     ro.observe(el);
     // Listened for on the window, and matched by position: inside a drawn panel the wheel does not always
     // arrive at this element, and a pinch that is not stopped here zooms the whole browser page instead.
@@ -50,7 +50,7 @@ export function Canvas() {
   // Cards that were already there when the stage opened are framed once, so none starts out of sight.
   // A canvas that opened empty has nothing to frame: what arrives later is followed as it comes, and never against your own hand.
   const framed = useRef(cards.length === 0);
-  useEffect(() => { if (allMeasured && !arrangement && !framed.current) { framed.current = true; requestAnimationFrame(fitAll); } }, [allMeasured, arrangement]);
+  useEffect(() => { if (allMeasured && !arrangement && !framed.current) { framed.current = true; requestAnimationFrame(settle); } }, [allMeasured, arrangement]);
 
   return (
     <div className="canvas" ref={ref}
@@ -63,11 +63,14 @@ export function Canvas() {
       onPointerDown={(e) => {
         const t = e.target as HTMLElement;
         const head = t.closest("[data-drag]");
-        if (t.closest("button, input, a, [contenteditable]") || (!head && t.closest(".card"))) return;
-        drag.current = { id: head ? head.closest<HTMLElement>("[data-card]")!.dataset.card! : null, x: e.clientX, y: e.clientY };
+        // Working inside a card counts as your hand on the canvas: the view is not moved out from under you.
         hold(true);
+        if (t.closest("button, input, select, textarea, a, [contenteditable]") || (!head && t.closest(".card"))) return;
+        drag.current = { id: head ? head.closest<HTMLElement>("[data-card]")!.dataset.card! : null, x: e.clientX, y: e.clientY };
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       }}
+      // A drag moves the card or the canvas, never selects the text it passes over.
+      onMouseDown={(e) => { if (drag.current) e.preventDefault(); }}
       onPointerUp={() => { drag.current = null; hold(false); }} onPointerCancel={() => { drag.current = null; hold(false); }}>
       <div className="canvas-plane" data-glide={c.glide || undefined} style={{ transform: `translate(${c.pan.x}px, ${c.pan.y}px) scale(${c.zoom})` }}>
         {c.sections.map((s, i) => s.topic && (

@@ -104,6 +104,7 @@ Egg's code lives in two folders, so a change is tried before it reaches real dat
 - **Going back** is the same move to an older tag: `pnpm release --back` for one release, `pnpm release --to <tag>` for any. It changes code only. Eggs keep their own history ([11-git-and-history.md](11-git-and-history.md)).
 - A folder knows which it is by one file, `.egg-in-use`, which the release writes. Without it, a copy is staging. So a fresh checkout can never touch real eggs by accident, and both can run at once.
 - A staging copy says "staging" in its browser tab, and nowhere else (E16).
+- **A page left open across a release loads itself again.** The page is named by its build (the name of its entry script). When its event stream opens a second time, the daemon has been away and come back: the page asks `GET /api/build`, and reloads if the build is no longer its own. The page shell is never cached; its scripts are.
 
 ## Live updates
 

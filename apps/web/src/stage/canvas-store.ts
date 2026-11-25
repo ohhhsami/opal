@@ -186,13 +186,21 @@ export function applyArrangement(template: Arrangement, groups: Record<string, s
   set({ pos, zoom, sections: [], glide: true, pan: { x: (view.w - out.size.w * zoom) / 2, y: Math.max(24, (view.h - out.size.h * zoom) / 2) } });
 }
 
-/** Frames the cards. Cards are never shrunk until their text is too small to read: past that, the newest is shown. */
+/** Fit all: every card and heading in view, however small that makes them. */
 export function fitAll(): void {
   manual = false;
   const all = bounds();
   if (!all || view.w < 40) return;
-  const fit = Math.min(MAX_FIT, fitOf(all));
-  if (fit >= READABLE) return set({ zoom: fit, pan: centred(all, fit), glide: true });
+  const zoom = Math.max(0.05, Math.min(MAX_FIT, fitOf(all)));
+  set({ zoom, pan: centred(all, zoom), glide: true });
+}
+
+/** Frames the cards when the canvas opens or is resized. Cards are never shrunk until their text is too small to read: past that, the newest is shown. */
+export function settle(): void {
+  manual = false;
+  const all = bounds();
+  if (!all || view.w < 40) return;
+  if (fitOf(all) >= READABLE) return fitAll();
   const last = Object.keys(state.size).filter((id) => meta[id]).sort((a, b) => meta[a]!.order - meta[b]!.order).at(-1) ?? placed().at(-1)?.id;
   if (last) frame(last);
 }

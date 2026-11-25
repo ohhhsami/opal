@@ -54,6 +54,8 @@ export function routes(r: Router, app: App): void {
     const e = egg();
     const since = Number(c.query.get("since") ?? c.req.headers["last-event-id"] ?? e.stream.head);
     c.res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "x-accel-buffering": "no" });
+    // A first line at once, so the page knows the stream is open before anything happens.
+    c.res.write(": open\n\n");
     const send = (ev: { seq: number }) => c.res.write(`id: ${ev.seq}\ndata: ${JSON.stringify(ev)}\n\n`);
     for (const ev of e.stream.since(since)) send(ev);
     const off = e.stream.subscribe(send);

@@ -38,6 +38,18 @@
         "start"
       ],
       "port": 4338
+    },
+    {
+      "name": "trips-verify",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EGG_PORT=4348",
+        "EGG_HOME=./.staging/trips/eggs",
+        "EGG_CONFIG_DIR=./.staging/trips/config",
+        "pnpm",
+        "start"
+      ],
+      "port": 4348
     }
   ]
 }

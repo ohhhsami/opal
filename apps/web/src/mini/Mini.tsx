@@ -23,14 +23,21 @@ const W = 880, H = 600;
  * hatchling thinks between acts, and closes when the work is over or you go to the place yourself.
  */
 let seen = 0;
+/** A target is in front of you when it is on screen itself, or when the page the mini window would show is. */
+function there(t: Target, s: ReturnType<typeof getState>): boolean {
+  if (locate(t, s.definition, true)) return true;
+  const v = miniView(t, s.definition, overlay(s.definition, s.drafts), (id) => records.get(id)?.collection);
+  return !!v?.real && !!locate({ page: v.page.id }, s.definition, true);
+}
 function watch(): void {
   const s = getState();
   const now = Date.now();
   let best: { hatchling: string; target: Target; at: number } | null = null;
   for (const [hatchling, act] of Object.entries(s.acts)) {
     const t = act.target;
-    if (!t || t.card || t.stage || now - act.at > 20_000 || !BUSY.includes(s.running[hatchling] ?? "")) continue;
-    if (locate(t, s.definition, true)) continue;
+    // One act lasts as long as its write does, so its age is not asked: a busy hatchling's newest act is current.
+    if (!t || t.card || t.stage || !BUSY.includes(s.running[hatchling] ?? "")) continue;
+    if (there(t, s)) continue;
     if (!best || act.at > best.at) best = { hatchling, target: t, at: act.at };
   }
   const cur = s.mini;
@@ -42,7 +49,7 @@ function watch(): void {
   if (!cur) return;
   const busy = BUSY.includes(s.running[cur.hatchling] ?? "");
   const elsewhere = !!s.acts[cur.hatchling]?.target && now - seen > 1200;
-  if (locate(cur.target, s.definition, true) || elsewhere || now - seen > (busy ? 15_000 : 2500)) setState({ mini: null });
+  if (there(cur.target, s) || elsewhere || now - seen > (busy ? 15_000 : 2500)) setState({ mini: null });
 }
 
 /** A block that does not draw is left out of the picture; the rest of it stays. */

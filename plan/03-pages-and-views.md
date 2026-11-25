@@ -152,13 +152,14 @@ All are component lists. The kind changes the frame. No page scrolls: content th
 | sheet | A full-width table view with formulas and summary rows |
 | deck | Components grouped into slides, shown one at a time, with a present mode |
 | folder | A container that lists other things |
-| record | A record opened as a page: its fields, then its body |
+| record | A record opened as a page: its fields, its body, then the records that link to it, one tab per collection, with a line to add one already linked |
 
 ## Navigation
 
 - **Home is the room.** Opening Egg shows the room ([15-spatial-shell.md](15-spatial-shell.md)): every module and hatchling as an object, and one small tile per module. Egg draws this itself. No hatchling writes a home page for the egg.
 - **A tile shows what wants the user now, never counts.** Up to three rows, in this order: what someone asked of the user (the module's `asks` query, plus waiting proposals from its hatchlings), things to actually do (`todo`, late first, with a check that marks them done), and things suggested (`ideas`). Below them, up to three quick actions the user takes often, such as logging a meal or saving the place they are at: each adds a record, asks only its `ask` fields inline in the tile, and fills `$today`, `$now` and `$here` itself (E16). These live in the module's `focus` in `egg.json`, written by the hatchling that builds the module and checked like any query. A module with no `focus` gets one inferred: open records of a collection that can be done, due within a week or undated, and adding to its first collection. Proposals from hatchlings outside any module stay on one Waiting tile.
 - **A module opens on its overview.** Picking a module, in the room, on its tile or by its name in the rail, shows its overview first: its one page of kind `home`. Its other pages follow. A home page with no module, from an egg made before this rule, is treated as the first module's overview. Nothing is rewritten.
+- **Many of one thing is a list, then one.** Trips, meals, clients, places: each is a record, never a page. The module lists them on a page, picking one opens its record page, and that page shows what belongs to it (a trip's bookings and places). So a new trip is a row, the rail stays one line per page, and the module still opens on its overview. The hatchling is told this, and the checker enforces it (rule 9 in [04-ui-library.md](04-ui-library.md)).
 - **The way around sits beside the page.** A rail on the left lists Home, then each module with its overview and pages, then the hatchlings. It is always there once the egg has a page, and narrows to icons when space is short or the canvas is open.
 - **Picking a hatchling talks to it.** In the rail, in the room and from search, a hatchling's name opens the conversation with the line ready. A hatchling other than the first is named on the line until let go. Its stage glyph, beside the name, opens its growth view.
 - **The tree.** Each page names its `parent` and has an `order` key. The sidebar and the sitemap are derived from that. There is no navigation file for everyone to edit.

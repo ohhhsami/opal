@@ -126,6 +126,7 @@ These are checked deterministically and they block. They exist because generated
 6. **No filler phrases.** A banned list is matched: "Welcome to", "Here you can", "Easily manage", "Get started by", "This page shows", and similar.
 7. **Nothing outside the vocabulary.** No raw HTML, CSS, class names, colours or emoji in any prop. The only free-form surface is the `embed` block.
 8. **Fits the panel.** The page's row budget is not exceeded, and no form step has more than five fields.
+9. **Items are records, not pages.** A new page with the same blocks as another page of its module (four or more blocks, 80 percent the same, counting which collection a list shows) is an item made into a page, and is rejected with the instruction to make records. A module whose pages change keeps one overview. Pages that were already there are not judged.
 
 One flag-only check on top: a small typed-judgment model answers "does this text explain the interface, or name the thing?" for each text prop. A flag is shown in the growth review. It never blocks. See [05-agent-runtime.md](05-agent-runtime.md).
 

@@ -77,4 +77,17 @@ describe("the checker", () => {
     expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg({ asks: { collection: "c_nope" } }))).toContain("query-collection");
     expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg({ quick: [{ label: "X", collection: "c_tasks", ask: ["f_gone"] }] }))).toContain("quick-field");
   });
+
+  it("tells a hatchling that many of one thing is a collection, not a page each", () => {
+    const trip = (id: string, title: string) => ({ id, title, kind: "page", module: "travel", data: {}, components: [root("h", "d", "s", "n"), { id: "h", component: "Heading", text: title }, { id: "d", component: "Text", text: "" }, { id: "s", component: "StatRow", children: ["s1"] }, { id: "s1", component: "Stat", label: "Days", value: 4 }, { id: "n", component: "Text", text: "" }] });
+    const home = { id: "p_travel", title: "Travel", kind: "home", module: "travel", data: {}, components: [root("v"), { id: "v", component: "CollectionView", view: "v_tasks" }] };
+    const egg = { "egg.json": { name: "T", format: 1, modules: [{ id: "travel", name: "Travel" }] }, "pages/p_travel.json": home };
+    const base = checkFiles(files(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), { ...egg, "pages/p_valencia.json": trip("p_valencia", "Valencia") }), { author: "user" }).definition;
+    const next = files(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), { ...egg, "pages/p_valencia.json": trip("p_valencia", "Valencia"), "pages/p_lisbon.json": trip("p_lisbon", "Lisbon") });
+    const errors = checkFiles(next, { author: "hatchling", base }).errors;
+    expect(errors.map((e) => `${e.file} ${e.rule}`)).toContain("pages/p_lisbon.json one-page-per-item");
+    expect(errors.filter((e) => e.file === "pages/p_valencia.json" && e.rule === "one-page-per-item")).toEqual([]);
+    const noHome = files(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }], { kind: "page" }), { "egg.json": egg["egg.json"], "pages/p_valencia.json": trip("p_valencia", "Valencia") });
+    expect(checkFiles(noHome, { author: "hatchling" }).errors.map((e) => e.rule)).toContain("module-overview");
+  });
 });

@@ -1,0 +1,26 @@
+// Text on a card that you can change where it is. Click, type, then Enter or click away to keep it; Escape puts it back.
+import type { Card, CardContent } from "@egg/schema";
+import { post } from "../api.ts";
+import { getState, setState, toast } from "../state.ts";
+
+/** Saves a change to a card's content. The daemon replaces the card, and the stream brings it back. */
+export function saveCard(card: Card, patch: Partial<CardContent>): void {
+  // Built on the newest copy and shown at once, so a second change made before the first comes back keeps both.
+  const latest = getState().cards.find((c) => c.id === card.id) ?? card;
+  const next = { ...latest, content: { ...latest.content, ...patch } };
+  setState((s) => ({ cards: s.cards.map((c) => (c.id === next.id ? next : c)) }));
+  void post("/api/cards", { card: next }).catch((e: Error) => toast(e.message));
+}
+
+export function Editable({ value, onSave, className, multiline = false, label }: { value: string; onSave: (next: string) => void; className?: string; multiline?: boolean; label: string }) {
+  return (
+    <span key={value} className={className} data-editable contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} role="textbox" aria-label={label} aria-multiline={multiline || undefined}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") { e.currentTarget.textContent = value; e.currentTarget.blur(); e.stopPropagation(); }
+        else if (e.key === "Enter" && (!multiline || !e.shiftKey)) { e.preventDefault(); e.currentTarget.blur(); }
+      }}
+      onBlur={(e) => { const next = (e.currentTarget.textContent ?? "").trim(); if (next !== value.trim()) onSave(next); }}>
+      {value}
+    </span>
+  );
+}

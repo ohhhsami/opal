@@ -9,6 +9,7 @@ import { FieldValue } from "../core/field-value.tsx";
 import { type BlockProps, registerBlock } from "../core/registry.ts";
 import { useEgg, useSurface } from "../core/runtime.ts";
 import { resolve } from "../core/surface-model.ts";
+import { Linked } from "./linked.tsx";
 
 const PER_TAB = 6;
 
@@ -49,7 +50,7 @@ function RecordPage({ c }: BlockProps<{ collection: string; fields?: string[]; b
   const s = useSurface();
   const collection = rt.definition.collections[c.collection];
   if (!s.record || !collection) return null;
-  return <RecordBody record={s.record} collection={collection} fieldIds={c.fields} body={c.body !== false} address={s.address} />;
+  return <><RecordBody record={s.record} collection={collection} fieldIds={c.fields} body={c.body !== false} address={s.address} /><Linked record={s.record} collection={collection} /></>;
 }
 
 function RecordPeek({ c }: BlockProps<{ collection: string; record: unknown; fields?: string[] }>) {

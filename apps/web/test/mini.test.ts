@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { drafted, overlay, type Draft } from "../src/mini/drafts.ts";
 import { miniView, missingOf } from "../src/mini/view.ts";
 import { actOf } from "../src/wisp/act.ts";
+import { buildOf } from "../src/build.ts";
 
 const collection = '{"id":"c_orders","name":"Orders","title":"f_name","fields":[{"id":"f_name","name":"Order","type":"text"},{"id":"f_due","name":"Due","type":"date"}]}';
 const view = '{"id":"v_orders","collection":"c_orders","layout":"table","fields":["f_name","f_due"]}';
@@ -95,5 +96,13 @@ describe("a file as it begins", () => {
     expect(actOf(start("pages/p_orders.json"))).toEqual({ shape: "write", target: { page: "p_orders" } });
     expect(actOf(start("collections/c_orders.json", "{"))).toEqual({ shape: "write", target: { collection: "c_orders" } });
     expect(actOf({ type: "tool_start", id: "t", name: "Write" })).toBeNull();
+  });
+});
+
+describe("a page left open across a release", () => {
+  it("knows which build it is from its entry script", () => {
+    expect(buildOf("http://127.0.0.1:4317/assets/index-D-3DlvjZ.js")).toBe("index-D-3DlvjZ");
+    expect(buildOf("http://localhost:5173/src/main.tsx")).toBeNull();
+    expect(buildOf(null)).toBeNull();
   });
 });

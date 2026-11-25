@@ -11,7 +11,9 @@ The stage has three parts, and each sits in a different place.
 - **Voice is on by default.** It starts by itself once there is an OpenAI key: at once if the microphone is already allowed, else at the first click or key press. While it is on there is no box to type into: the line is a small pill with the status ("Listening", "Muted", "Connecting"), mute, end and the thread. Typing to it ("/") opens the box. Ending it with the cross keeps it off on that device until the mic is pressed.
 - **The conversation stays out of the way.** With the thread shut, what was just said shows for five seconds above the line, then fades. The whole thread opens from the line only when asked for, and by itself when something needs a yes or no. Threads, and the hatchling's cursor, are in [17-conversation.md](17-conversation.md).
 
-On the canvas, cards flow left to right in rows and fill the width before growing down. Left alone, the canvas keeps every card in view, up to 1.3 times life size so a few cards use the space. Once you pan or zoom it yourself it stops reframing until you press Fit all.
+On the canvas, cards flow left to right in rows and fill the width before growing down. Left alone, the canvas keeps every card in view, up to 1.3 times life size so a few cards use the space. Once you pan or zoom it yourself it stops reframing until you press Fit all. Fit all shows every card, however small that makes them.
+
+A card's title, a note's text and each of its points are changed in place: click, type, Enter or click away to keep it, Escape to put it back. Tables on a card edit like tables on a page. Clicking inside a card counts as your hand on the canvas, so the view does not move under you.
 
 ## Bubbles
 

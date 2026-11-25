@@ -5,6 +5,7 @@ import type { Card, CardItem } from "@egg/schema";
 import { useEffect, useRef } from "react";
 import { del, post } from "../api.ts";
 import { type PendingCard, toast } from "../state.ts";
+import { Editable, saveCard } from "./Editable.tsx";
 import { answer } from "./voice.ts";
 
 function Diagram({ source }: { source: string }) {
@@ -35,18 +36,26 @@ function pointsFrom(text: string): { lead: string; items: CardItem[] } {
   return items.length >= 2 ? { lead: lead.join(" "), items } : { lead: text, items: [] };
 }
 
-/** A note is read at a glance: a short lead, then points, each with an icon and a colour that say what it means. */
-function Note({ text, items }: { text?: string; items?: CardItem[] }) {
+/** A note is read at a glance: a short lead, then points, each with an icon and a colour that say what it means. Every word of it can be changed in place. */
+function Note({ card }: { card: Card }) {
+  const { text, items } = card.content;
   const parsed = items?.length ? { lead: text ?? "", items } : pointsFrom(text ?? "");
+  const point = (i: number, patch: Partial<CardItem>) => {
+    const next = parsed.items.map((it, j) => (j === i ? { ...it, ...patch } : it)).filter((it) => it.label);
+    saveCard(card, { text: parsed.lead, items: next });
+  };
   return (
     <div className="card-note">
-      {parsed.lead && <p className="card-lead">{parsed.lead}</p>}
+      {(parsed.lead || !parsed.items.length) && <Editable className="card-lead" multiline label="Text" value={parsed.lead} onSave={(lead) => saveCard(card, parsed.items.length ? { text: lead.slice(0, 1200), items: parsed.items } : { text: lead.slice(0, 1200) })} />}
       {parsed.items.length > 0 && (
         <ul className="card-points">
           {parsed.items.map((it, i) => (
             <li key={i} data-tone={it.tone ?? "blue"}>
               <span className="card-point-icon"><Icon name={it.icon} size={16} /></span>
-              <span className="card-point-what"><b>{it.label}</b>{it.text && <span>{it.text}</span>}</span>
+              <span className="card-point-what">
+                <Editable label="Point" value={it.label} onSave={(label) => point(i, { label: label.slice(0, 48) })} className="card-point-label" />
+                {(it.text || it.text === "") && <Editable label="Detail" value={it.text} onSave={(t) => point(i, { text: t.slice(0, 110) || undefined })} />}
+              </span>
             </li>
           ))}
         </ul>
@@ -61,7 +70,7 @@ function Body({ card }: { card: Card }) {
   const result = rt.useQuery(c.query);
   const address = `card:${card.id}`;
   switch (card.kind) {
-    case "note": return <Note text={c.text} items={c.items} />;
+    case "note": return <Note card={card} />;
     case "choice": return (
       <div className="card-choice">
         <div className="card-question">{c.question}</div>
@@ -123,7 +132,7 @@ export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: numbe
   return (
     <div className="card egg-surface" data-kind={card.kind} ref={ref} data-egg-ref={`card:${card.id}`} data-egg-kind="card" data-egg-label={card.content.title ?? card.kind}>
       <header className="card-head" data-drag>
-        <span className="card-title">{card.content.title}</span>
+        <Editable className="card-title" label="Title" value={card.content.title ?? ""} onSave={(title) => saveCard(card, { title: title.slice(0, 60) })} />
         {card.kind !== "choice" && <span className="card-tools">
           {keepable && <button type="button" className="egg-icon-button" aria-label="Keep" onClick={keep}><Icon name="pin" size={13} /></button>}
           <button type="button" className="egg-icon-button" aria-label="Remove" onClick={() => void del(`/api/cards/${card.id}`)}><Icon name="x" size={13} /></button>

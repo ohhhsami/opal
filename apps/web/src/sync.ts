@@ -3,6 +3,7 @@
 import { type EggRecord, type GrowthRecord, newId, type Op, type Proposal, type RunEvent, type StreamEvent, type Bubble, type Card, type ThreadInfo } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
+import { buildOf } from "./build.ts";
 import { getState, go, type PendingCard, setState, toast } from "./state.ts";
 import { mentioned } from "@egg/voice";
 import { drafted } from "./mini/drafts.ts";
@@ -108,10 +109,11 @@ function onEvent(ev: StreamEvent): void {
     case "bubble": if (ev.bubble.who === "hatchling" && ev.bubble.hatchling) said(ev.bubble.hatchling, ev.bubble.text, true); setState((s) => ({ bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
     case "card": {
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
-      const held = ev.card.by ? getState().pending.find((p) => p.hatchling === ev.card.by) : undefined;
+      const held = ev.card.by && !getState().cards.some((c) => c.id === ev.card.id) ? getState().pending.find((p) => p.hatchling === ev.card.by) : undefined;
       if (held) adopt(held.id, ev.card.id);
       setState((s) => ({
-        cards: [...s.cards.filter((c) => c.id !== ev.card.id), ev.card], arrangement: ev.arrangement ?? s.arrangement,
+        // A changed card keeps its place in order; a new one goes last.
+        cards: s.cards.some((c) => c.id === ev.card.id) ? s.cards.map((c) => (c.id === ev.card.id ? ev.card : c)) : [...s.cards, ev.card], arrangement: ev.arrangement ?? s.arrangement,
         pending: held ? s.pending.filter((p) => p.id !== held.id) : s.pending, adopted: held ? { ...s.adopted, [ev.card.id]: held.id } : s.adopted,
         nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav,
       }));
@@ -182,8 +184,16 @@ export async function loadStage(): Promise<void> {
   setState({ thread: now.thread, threads: now.threads, bubbles: now.bubbles, cards: now.cards, arrangement: null, live: {}, pending: [], adopted: {} });
 }
 
+/** A page left open across a release would go on running the old code. It loads itself again when the build is new. */
+async function freshen(): Promise<void> {
+  const mine = buildOf(document.querySelector<HTMLScriptElement>('script[src*="assets/index-"]')?.src);
+  const { build } = await get<{ build: string | null }>("/api/build").catch(() => ({ build: null }));
+  if (mine && build && mine !== build) location.reload();
+}
+
 type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean };
 let source: EventSource | null = null;
+let opens = 0;
 
 /** Loads everything once, then follows the stream. */
 export async function connect(): Promise<void> {
@@ -195,5 +205,8 @@ export async function connect(): Promise<void> {
   });
   source?.close();
   source = new EventSource(`/api/events?since=${snap.seq}`);
+  // The stream opening a second time, on this connection or a new one, means the daemon went away and came
+  // back, as it does after a release.
+  source.onopen = () => { if (opens++) void freshen(); };
   source.onmessage = (m) => { try { onEvent(JSON.parse(m.data)); } catch { /* one bad event never stops the stream */ } };
 }

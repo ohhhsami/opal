@@ -6,8 +6,9 @@ What this file decides: what you see when a hatchling works on something that is
 
 - A hatchling's act has a **place**: a page, a collection, a view or a record. When that place is on the screen, the cursor goes to it, as before. When it is not (you are on the canvas, on another page, or at home), a **mini window** opens at the lower left and shows that place.
 - It shows one thing: the newest act, of any hatchling, whose place is off screen.
-- It stays while that hatchling thinks between acts, so it does not blink. It closes when the run is over (2.5 seconds after), when the hatchling moves on to something that is on screen, when you go to the place yourself, or after 15 seconds with nothing new.
+- It stays for as long as one write lasts, however long, and while that hatchling thinks between acts, so it does not blink. It closes when the run is over (2.5 seconds after), when the hatchling moves on to something that is on screen, when you go to the place yourself, or after 15 seconds with nothing new.
 - Pressing it takes you there. A screen that is not part of the app yet cannot be pressed.
+- It is never shown while the page it would show is the one open, whether or not the very record or collection being worked on is in sight there. Leave that page and it comes back.
 - The canvas is never shown in it. A card opens the canvas, as before.
 
 ## What it shows
