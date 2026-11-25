@@ -1,14 +1,25 @@
-/* A hatchling's screen: the remote desktop scaled to fit, with a mode switch and a status dot above it. */
-.screen-pane { display: flex; flex-direction: column; gap: var(--egg-2); }
-.screen-bar { display: flex; align-items: center; justify-content: flex-end; gap: var(--egg-3); height: var(--egg-row); font-size: var(--egg-text-s); }
-.screen-mode { display: inline-flex; gap: var(--egg-3); }
-.screen-mode button { all: unset; cursor: pointer; color: var(--egg-ink-3); font-weight: 500; }
-.screen-mode button[aria-pressed="true"] { color: var(--egg-ink); }
-.screen-dot { all: unset; width: 8px; height: 8px; border-radius: 50%; background: var(--egg-tone-neutral); transition: background var(--egg-fast) var(--egg-ease); }
-.screen-dot[data-status="connecting"] { background: var(--egg-tone-amber); }
-.screen-dot[data-status="live"] { background: var(--egg-tone-green); }
-.screen-dot:enabled { cursor: pointer; }
-.screen-mode button:focus-visible, .screen-dot:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; border-radius: var(--egg-radius-s); }
-.screen-dot:focus-visible { border-radius: 50%; }
-.screen-frame { position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--egg-radius); background: var(--egg-surface-2); }
+/* A hatchling's computer: the tile on its page, and the full window with the screen as large as it fits. */
+.screen-frame { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .screen-view { position: absolute; inset: 0; }
+
+.computer-tile { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: var(--egg-3); padding: 6px var(--egg-3) 6px 6px; border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: var(--egg-shadow); transition: transform var(--egg-fast) var(--egg-ease); }
+.computer-tile:hover { transform: translateY(-1px); }
+.computer-tile:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+.computer-thumb { position: relative; width: 96px; aspect-ratio: 16 / 10; border-radius: var(--egg-radius-s); overflow: hidden; display: grid; place-items: center; color: var(--egg-ink-3); background: linear-gradient(135deg, #ffffff, #eef0ff 55%, #fff4ec); }
+.computer-tile[data-awake] .computer-thumb { color: var(--egg-accent); }
+.computer-text { display: flex; flex-direction: column; font-size: var(--egg-text-s); line-height: 1.3; }
+.computer-state { display: inline-flex; align-items: center; gap: 6px; }
+
+.computer-window { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto 1fr auto; gap: var(--egg-3); padding: var(--egg-4) var(--egg-5) var(--egg-5);
+  background: radial-gradient(120% 90% at 15% 10%, rgba(255, 255, 255, 0.96), rgba(238, 240, 255, 0.94) 60%, rgba(255, 244, 236, 0.94)); backdrop-filter: blur(18px); animation: computer-in var(--egg-fast) var(--egg-ease); }
+@keyframes computer-in { from { opacity: 0; transform: scale(0.985); } }
+.computer-window-top { display: flex; align-items: center; gap: var(--egg-3); min-height: var(--egg-row); }
+.computer-window-name { font-weight: 600; }
+.computer-window-screen { position: relative; min-height: 0; display: grid; place-items: center; }
+.computer-window-screen > .screen-frame { width: min(100%, calc((100vh - 170px) * 1.6)); height: auto; aspect-ratio: 16 / 10; border-radius: var(--egg-radius-l); background: linear-gradient(135deg, #ffffff, #eef0ff 55%, #fff4ec); box-shadow: 0 30px 80px -30px rgba(60, 60, 140, 0.35), 0 0 0 1px rgba(91, 91, 240, 0.08); }
+.computer-window-wait { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.computer-window-wait > * { pointer-events: auto; }
+.computer-window-mode { justify-self: center; display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--egg-surface); box-shadow: var(--egg-shadow); }
+.computer-window-mode button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; color: var(--egg-ink-2); font-weight: 500; font-size: var(--egg-text-s); transition: background var(--egg-fast) var(--egg-ease), color var(--egg-fast) var(--egg-ease); }
+.computer-window-mode button[aria-pressed="true"] { background: var(--egg-accent); color: var(--egg-on-accent); }
+.computer-window-mode button:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }

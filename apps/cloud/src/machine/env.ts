@@ -22,7 +22,8 @@ export const BOOTSTRAP = "/opt/egg/bootstrap.sh";
 export const BUILD_LOG = "/var/log/egg-build.log";
 /** The worker's interception certificate. It is new on every start, so the entrypoint trusts it each time. */
 export const CA = "/etc/cloudflare/certs/cloudflare-containers-ca.crt";
-export const SCREEN_PORT = { control: 6080, view: 6081 } as const;
+/** The VNC ports in the machine, local to it. The worker reaches them through a process, never over the network. */
+export const SCREEN_PORT = { control: 5900, view: 5901 } as const;
 
 /** Caches are not worth carrying to R2. Sign-ins (cookies, local storage) stay in. */
 /** As tar patterns: a star crosses folders, and a pattern with no leading dot matches at any depth. */

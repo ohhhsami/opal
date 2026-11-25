@@ -1,10 +1,23 @@
-// The desktop stream. The machine serves its screen as VNC over WebSocket on two ports: one to watch, one to control.
-// The worker picks the port, so a viewer cannot promote itself.
+// The desktop stream. The machine serves its screen as VNC on two local ports: one to watch, one to control. The
+// worker picks the port, so a viewer cannot promote itself. The bytes travel the way the terminal's do: a small
+// process in the machine joins that port to its own input and output, and the object joins those to the socket.
+// A WebSocket opened to a container port was cut by the platform about two seconds in; this path is not.
 import type { Scope } from "@egg/schema";
 import type { DurableObjectCapability } from "agents/lifecycle";
 import { errorText, fail } from "../http.ts";
-import { BIN, SCREEN_PORT } from "./env.ts";
+import { BIN, SCREEN_PORT, USER, WORKSPACE } from "./env.ts";
 import type { Machine } from "./machine.ts";
+
+const MAX_OPEN = 4;
+
+/** Joins stdin and stdout to a local TCP port, once the port listens. Bash only, so it needs nothing installed. */
+const BRIDGE = `port="$1"
+for _ in $(seq 80); do (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && break; sleep 0.25; done
+exec 3<>"/dev/tcp/127.0.0.1/$port" || exit 1
+cat <&3 &
+reader=$!
+cat >&3
+kill "$reader" 2>/dev/null`;
 
 /** Claims the screen upgrade before the Agents SDK treats it as one of its own client connections. */
 export class Screen implements DurableObjectCapability {
@@ -30,72 +43,61 @@ export class Screen implements DurableObjectCapability {
     if (!/^\/h\/[^/]+\/screen\/?$/.test(url.pathname)) return undefined;
     const internet = this.#internet();
     if (internet === null) return fail(404, "not provisioned");
+    if (this.#open >= MAX_OPEN) return fail(429, "too many screens are open");
     const port = url.searchParams.get("control") === "1" ? SCREEN_PORT.control : SCREEN_PORT.view;
-    try {
-      await this.#machine.wake();
-      await this.#woke();
-      // A hatchling with internet gets its browser on the desktop, ready for the owner to sign in.
-      await this.#machine.detach([`${BIN}/${internet === false ? "egg-desktop" : "egg-browser"}`]);
-      const upstream = await this.#connect(port, request);
-      return upstream?.webSocket ? this.#bridge(upstream) : fail(502, "the screen did not start");
-    } catch (cause) {
-      return fail(503, "the machine is not available", errorText(cause));
-    }
-  }
-
-  /** The desktop takes a moment to listen after it starts. */
-  async #connect(port: number, request: Request): Promise<Response | null> {
-    const headers = new Headers({ Upgrade: "websocket", Connection: "Upgrade" });
-    const protocol = request.headers.get("Sec-WebSocket-Protocol");
-    if (protocol) headers.set("Sec-WebSocket-Protocol", protocol);
-    for (let attempt = 0; attempt < 20; attempt++) {
-      try {
-        const response = await this.#machine.container.getTcpPort(port).fetch("http://container/websockify", { headers, signal: AbortSignal.timeout(2_000) });
-        if (response.webSocket) return response;
-        await response.body?.cancel();
-      } catch {
-        // Not listening yet.
-      }
-      await scheduler.wait(500);
-    }
-    return null;
-  }
-
-  #bridge(upstream: Response): Response {
-    const inner = upstream.webSocket!;
+    // The socket opens at once and the machine wakes behind it, as for the terminal: a wake or a first build takes
+    // longer than a connection may wait to be answered. The viewer just waits for the first bytes.
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
-    inner.binaryType = "arraybuffer";
     server.binaryType = "arraybuffer";
-    inner.accept();
     server.accept();
     this.#open++;
     let counted = true;
-    const relay = (from: WebSocket, to: WebSocket): void => {
-      from.addEventListener("message", (event) => {
-        try {
-          to.send(event.data);
-        } catch {
-          from.close(1011, "The other side closed");
-        }
-      });
-      from.addEventListener("close", (event) => {
-        if (counted) {
-          counted = false;
-          this.#open--;
-          this.#machine.touch();
-        }
-        try {
-          to.close(event.code === 1005 || event.code === 1006 ? 1000 : event.code, event.reason);
-        } catch {
-          // Already closed.
-        }
-      });
+    let gone = false;
+    const done = (): void => {
+      if (!counted) return;
+      counted = false;
+      this.#open--;
+      this.#machine.touch();
     };
-    relay(server, inner);
-    relay(inner, server);
+    server.addEventListener("close", () => { gone = true; done(); });
+    void this.#start(server, port, internet, () => gone, done);
     const headers = new Headers();
-    const protocol = upstream.headers.get("Sec-WebSocket-Protocol");
-    if (protocol) headers.set("Sec-WebSocket-Protocol", protocol);
+    // noVNC may offer "binary". The stream is binary either way.
+    if ((request.headers.get("Sec-WebSocket-Protocol") ?? "").split(",").map((p) => p.trim()).includes("binary")) headers.set("Sec-WebSocket-Protocol", "binary");
     return new Response(null, { status: 101, webSocket: client, headers });
+  }
+
+  async #start(socket: WebSocket, port: number, internet: Scope["internet"], gone: () => boolean, done: () => void): Promise<void> {
+    const machine = this.#machine;
+    try {
+      await machine.wake();
+      await this.#woke();
+      if (gone()) return;
+      // A hatchling with internet gets its browser on the desktop, ready for the owner to sign in.
+      await machine.detach([`${BIN}/${internet === false ? "egg-desktop" : "egg-browser"}`]);
+      const program = await machine.container.exec(["bash", "-c", BRIDGE, "egg-vnc", String(port)], { cwd: WORKSPACE, env: machine.env(), user: USER, stdin: "pipe" });
+      if (gone()) { program.kill(15); return; }
+      const keys = (program.stdin as WritableStream<Uint8Array>).getWriter();
+      socket.addEventListener("message", (event: MessageEvent) => {
+        machine.touch();
+        if (typeof event.data !== "string") void keys.write(new Uint8Array(event.data as ArrayBuffer)).catch(() => undefined);
+      });
+      socket.addEventListener("close", () => { void keys.close().catch(() => undefined); program.kill(15); });
+      const reader = (program.stdout as ReadableStream<Uint8Array>).getReader();
+      try {
+        for (;;) {
+          const { done: ended, value } = await reader.read();
+          if (ended) break;
+          socket.send(value);
+        }
+      } catch {
+        // The socket closed under us, or the machine stopped.
+      }
+      try { socket.close(1000, "the screen ended"); } catch { /* Already closed. */ }
+      done();
+    } catch (cause) {
+      try { socket.close(1011, `the machine is not available: ${errorText(cause)}`.slice(0, 120)); } catch { /* Already closed. */ }
+      done();
+    }
   }
 }

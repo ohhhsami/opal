@@ -1,6 +1,6 @@
 // One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget, approvals and machine.
 // It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
-import { Provision, type ActivityEntry, type Approval, type Hatchling, type Scope } from "@egg/schema";
+import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type Hatchling, type Scope } from "@egg/schema";
 import { Agent } from "agents";
 import { handle, stateOf, type Hooks } from "./api.ts";
 import type { Core, Identity } from "./core.ts";
@@ -131,7 +131,7 @@ export class HatchlingAgent extends Agent<Env> {
     const identity = this.#core.identity();
     if (JSON.stringify(identity.hatchling) === JSON.stringify(hatchling)) return;
     setMeta(this.#sql, "identity", { ...identity, hatchling });
-    if (identity.hatchling.schedule !== hatchling.schedule) await this.#plan();
+    if (JSON.stringify(routinesOf(identity.hatchling)) !== JSON.stringify(routinesOf(hatchling))) await this.#plan();
   }
 
   // The machine's side. Called by the worker's outbound handler, which knows which machine is asking.
@@ -182,11 +182,17 @@ export class HatchlingAgent extends Agent<Env> {
 
   // Scheduled callbacks. Each is short: long work is detached and watched from the next tick.
 
-  async scheduledRun(): Promise<void> {
-    if (!this.#identity()) return;
+  /** A routine's time came. Without a routine named (a schedule queued before routines), the first one. */
+  async scheduledRun(payload?: { routine?: string } | null): Promise<void> {
+    const identity = this.#identity();
+    if (!identity) return;
+    const routines = routinesOf(identity.hatchling);
+    const routine = payload?.routine ? routines.find((r) => r.id === payload.routine) : routines[0];
     // Planned first, so a failed run never breaks the chain.
     await this.#plan();
-    await this.#loop.begin("schedule", null);
+    if (!routine || routine.paused) return;
+    const begun = await this.#loop.begin("schedule", routineTask(routine));
+    if (begun.run && payload?.routine) setMeta(this.#sql, `routine.${routine.id}`, new Date().toISOString());
   }
 
   async tickRun(_payload: unknown, fired?: Fired): Promise<void> {
@@ -231,13 +237,24 @@ export class HatchlingAgent extends Agent<Env> {
     logActivity(this.#sql, { run, kind, text }, new Date());
   }
 
-  /** Replaces the pending scheduled run with the next one due in the owner's time zone. */
+  /** Replaces the pending scheduled runs with the next one of each routine, due in the owner's time zone. */
   async #plan(): Promise<void> {
     const { hatchling, tz } = this.#core.identity();
     for (const pending of await this.listSchedules()) if (pending.callback === "scheduledRun") await this.cancelSchedule(pending.id);
-    const next = nextRun(hatchling.schedule, new Date(), tz);
-    setMeta(this.#sql, "nextRun", next ? next.toISOString() : null);
-    if (next) await this.schedule(next, "scheduledRun");
+    const now = new Date();
+    let soonest: Date | null = null;
+    for (const routine of routinesOf(hatchling)) {
+      if (routine.paused) continue;
+      // A "once" counts from when it was made or last ran here, so it never fires twice.
+      const since = new Date(getMeta<string>(this.#sql, `routine.${routine.id}`) ?? now.toISOString());
+      const after = since > now ? since : now;
+      const due = routine.when.flatMap((t) => (t.kind === "time" ? [nextRun(t.every, t.every.startsWith("once") ? since : after, tz)] : [])).filter((d): d is Date => !!d && d > now);
+      if (!due.length) continue;
+      const next = new Date(Math.min(...due.map((d) => d.getTime())));
+      await this.schedule(next, "scheduledRun", { routine: routine.id });
+      if (!soonest || next < soonest) soonest = next;
+    }
+    setMeta(this.#sql, "nextRun", soonest ? soonest.toISOString() : null);
   }
 
   /** Queues a self-repeating callback once. A second ask while one is pending does nothing. */

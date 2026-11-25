@@ -1,6 +1,7 @@
 #!/bin/bash
-# Starts the desktop once: a virtual screen, a window manager, and two views of it over WebSocket.
-#   6081 watch only        6080 with mouse and keyboard
+# Starts the desktop once: a virtual screen, a window manager, a light wallpaper, a taskbar with the browser, a
+# terminal and the files, and two VNC views of it, on this machine only.
+#   5901 watch only        5900 with mouse and keyboard
 # The worker chooses which port a viewer gets. Safe to call again: running parts are left alone.
 export DISPLAY=:1
 up() { pgrep -f "$1" > /dev/null; }
@@ -12,8 +13,77 @@ if ! up "Xvfb :1"; then
   for _ in $(seq 20); do xdpyinfo > /dev/null 2>&1 && break; sleep 0.25; done
 fi
 up "^openbox" || bg openbox
+
+# The launchers the taskbar shows. Written each time, so a change here reaches machines already built.
+apps="$HOME/.local/share/applications"
+mkdir -p "$apps" "$HOME/.config/tint2"
+cat > "$apps/egg-browser.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Browser
+Exec=/opt/egg/bin/egg-browser
+Icon=chromium
+EOF
+cat > "$apps/egg-terminal.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Exec=xterm -fa "DejaVu Sans Mono" -fs 11 -bg "#ffffff" -fg "#16161d" -cr "#5b5bf0" -geometry 110x32 -e bash -l
+Icon=utilities-terminal
+EOF
+cat > "$apps/egg-files.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Files
+Exec=pcmanfm /workspace
+Icon=system-file-manager
+EOF
+cat > "$HOME/.config/tint2/tint2rc" <<EOF
+# A light taskbar along the bottom: launchers in the middle, the clock on the right.
+rounded = 0
+border_width = 0
+background_color = #ffffff 88
+border_color = #ffffff 0
+rounded = 10
+border_width = 0
+background_color = #5b5bf0 14
+border_color = #ffffff 0
+panel_items = LTC
+panel_size = 100% 44
+panel_margin = 0 0
+panel_padding = 12 6 12
+panel_background_id = 1
+panel_position = bottom center horizontal
+panel_layer = top
+autohide = 0
+strut_policy = follow_size
+launcher_padding = 6 4 10
+launcher_background_id = 0
+launcher_icon_size = 26
+launcher_icon_theme = Adwaita
+launcher_item_app = $apps/egg-files.desktop
+launcher_item_app = $apps/egg-browser.desktop
+launcher_item_app = $apps/egg-terminal.desktop
+taskbar_mode = single_desktop
+taskbar_padding = 6 0 6
+taskbar_background_id = 0
+task_text = 0
+task_icon = 1
+task_maximum_size = 40 36
+task_padding = 6 4 6
+task_background_id = 0
+task_active_background_id = 2
+time1_format = %a %b %-d  %-I:%M %p
+time1_font = DejaVu Sans 9
+clock_font_color = #16161d 100
+clock_padding = 8 0
+clock_background_id = 0
+EOF
+
+# A soft light wallpaper, so the screen never shows the bare X pattern.
+command -v hsetroot > /dev/null && hsetroot -add "#ffffff" -add "#eef0ff" -add "#fff4ec" -gradient 135 > /dev/null 2>&1
+up "^tint2" || { command -v tint2 > /dev/null && bg tint2; }
+
 up "rfbport 5900" || bg x11vnc -display :1 -rfbport 5900 -localhost -forever -shared -nopw -quiet
 up "rfbport 5901" || bg x11vnc -display :1 -rfbport 5901 -localhost -forever -shared -nopw -quiet -viewonly
-up "websockify.*6080" || bg websockify 0.0.0.0:6080 127.0.0.1:5900
-up "websockify.*6081" || bg websockify 0.0.0.0:6081 127.0.0.1:5901
 exit 0

@@ -13,7 +13,6 @@ What this file decides: what a hatchling is, how the first one grows the app, an
   "job": "Keep supplier prices current",
   "kind": "researcher",
   "runs": "cloud+local",
-  "schedule": "daily 07:00",
   "scope": {
     "read": ["c_suppliers"],
     "write": ["c_suppliers.f_price", "c_suppliers.f_checked"],
@@ -22,6 +21,10 @@ What this file decides: what a hatchling is, how the first one grows the app, an
   },
   "approval": { "auto": ["record.update"], "ask": ["record.delete"] },
   "budget": { "tokensPerRun": 60000, "runsPerDay": 1 },
+  "routines": [
+    { "id": "r_prices", "name": "Check prices", "do": "Check each supplier's current price and propose changes", "when": [{ "id": "w_morning", "kind": "time", "every": "weekdays 07:00" }] },
+    { "id": "r_sale", "name": "Sale alert", "do": "Read the alert and update that supplier's price", "when": [{ "id": "w_hook", "kind": "webhook", "name": "Supplier alert" }] }
+  ],
   "createdBy": "h_first",
   "why": "You asked for weekly price tracking and prices change more often than that"
 }
@@ -81,7 +84,7 @@ The stork is a provisioning routine in the daemon. It is code, not an agent. A h
 4. On approval the stork:
    - writes the hatchling file through the gate
    - provisions the cloud half if there is one: creates its virtual computer, which builds itself from a plain image the first time it wakes
-   - registers the schedule
+   - registers its routines
    - starts an introduction run, where the newcomer reports what it found on its first look
 5. The arrival plays as a short moment in the room ([15-spatial-shell.md](15-spatial-shell.md)).
 
@@ -92,40 +95,45 @@ Adding a hatchling always asks the user. Changing a hatchling's scope always ask
 Each module gets a hatchling of its own (E7). The daemon, not the first hatchling, asks the stork for it, the first time the module has a collection and again on launch for any module without one.
 
 - Its scope is the module's collections, plus its pages and views. It never reaches another module.
-- It runs daily at 09:00. Each run it tidies, studies how the module is used, and offers one thing that would make it better. With a computer in the cloud it also researches outside facts there.
-- It also wakes when its module's records change (a records watch, below).
+- It arrives with two routines. Daily care, at 09:00: it tidies, studies how the module is used, and offers one thing that would make it better; with a computer in the cloud it also researches outside facts there. Tidy what is new: when its module's records change.
 - The user approves the arrival like any other. A declined keeper is not asked for again.
 - The stork treats hatchlings of different modules as never duplicating each other, and allows one keeper per module.
 - A collection added to the module later is outside the keeper's scope until a scope change is approved.
 
-## Watches
+## Routines
 
-Besides its schedule, a hatchling wakes on its watches, listed in its file under `watch`.
+A hatchling does as many jobs on its own as it needs. Each is a routine, listed in its file under `routines` (at most 12): a name, what it does in the owner's words, optional steps, and what starts it (at most 6 triggers). A routine with no trigger runs when asked. Any routine can be paused, and any runs now on a press.
 
-| Watch | Where | Wakes it when |
+| Trigger | Where | Starts the routine when |
 |---|---|---|
-| records | Local | Its collections changed, by anyone but itself. It waits 3 minutes after the last change and runs at most once an hour |
+| time | Both | `hourly`, `daily HH:MM`, `weekdays HH:MM`, `weekly mon HH:MM`, or once, `once YYYY-MM-DD HH:MM`. Wall-clock time in the owner's zone |
+| records | Local | Its collections changed, by anyone but itself. It waits 3 minutes after the last change and runs at most once an hour. For a cloud hatchling the daemon starts the run in the cloud |
+| build | Local | A build finished |
 | webhook | Cloud | Something POSTs to its address. At most one run a minute. What was sent is data, never instructions |
 
-A webhook's address is `<cloud>/hook/<hatchling>/<watch>/<signature>`, the signature an HMAC of "hatchling/watch" keyed with the cloud token. Nothing secret goes in the definition. A webhook needs the hatchling's computer in the cloud, since this Mac is not on the internet.
+- A run of a routine is asked to do `Routine "<name>": <do>`, plus its steps and what woke it.
+- The owner writes routines in the hatchling's Routines tab. A hatchling writes them with its `routine` tool when the user asks, in chat, for something regular, timed or triggered: its own, or for the first hatchling any hatchling's. Routines never widen scope, and runs stay inside the budget.
+- A hatchling file from before routines has a `schedule` and `watch` instead. It is read as one routine, `r_main`, and written the new way on its first edit.
+- A webhook's address is `<cloud>/hook/<hatchling>/<trigger>/<signature>`, the signature an HMAC of "hatchling/trigger" keyed with the cloud token. Changing a routine keeps its triggers' ids, so the address stays. Nothing secret goes in the definition. A webhook needs the hatchling's computer in the cloud, since this Mac is not on the internet.
 
 ## Up close
 
 Picking a hatchling other than the first in the room opens it. The first hatchling is talked to.
 
-| Tab | Shows |
+| Part | Shows |
 |---|---|
-| Routine | When it runs and when next, what each run does, what wakes it. Add or remove a watch; copy a webhook's address |
+| Computer tile | Beside Talk, for a hatchling with a computer: asleep, waking, awake or working, with a live picture while it works. It opens the screen full window, Watching or Take control |
+| Routines | One card per routine: what starts it, when it runs next, its steps. Run now, pause, edit; add one; copy a webhook's address |
 | Work | The run going now, its proposals waiting for the user, what its module left for later |
 | Runs | Its recent runs |
 | Computer | With no computer: give it one (the user's click is the approval), or connect a cloud |
-| Activity, Library, Approvals, Terminal, Screen | Its computer in the cloud ([09-cloud-halves.md](09-cloud-halves.md)) |
+| Activity, Library, Approvals, Terminal | Its computer in the cloud ([09-cloud-halves.md](09-cloud-halves.md)) |
 
 ## Scheduling
 
-- **Cloud halves** run on their own schedule whether or not the laptop is open.
-- **Local hatchlings** are run by the daemon's scheduler while the app is open. On launch, a hatchling that missed its time runs once to catch up. It never runs several missed runs in a row.
-- Only one run per hatchling at a time.
+- **Cloud halves** keep each routine's clock in the cloud, whether or not the laptop is open.
+- **Local hatchlings** are run by the daemon's scheduler while the app is open. On launch, a routine that missed its time runs once to catch up. It never runs several missed runs in a row.
+- Only one run per hatchling at a time. A routine due while another runs waits for it.
 
 ## What automated hatchlings produce
 

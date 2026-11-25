@@ -1,25 +1,27 @@
-// A hatchling up close: what it is for, its reach, its routine, its work in progress, its runs, and its computer:
-// activity, library, approvals, a terminal and its screen. With no computer yet, the way to give it one.
+// A hatchling up close: what it is for, its reach, its routines, its work in progress, its runs, and its computer:
+// a tile that opens its screen full window, its activity, library, approvals and a terminal. With no computer yet,
+// the way to give it one.
 import { Icon, useEgg } from "@egg/blocks";
 import type { ActivityEntry, Approval, CloudState, LibraryFile, Run } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { get, post } from "../api.ts";
 import { talkTo, toast, useStore } from "../state.ts";
-import { NoComputer, type Profile, Routine, Work } from "./HatchlingRoutine.tsx";
+import { ComputerTile, ComputerWindow } from "./Computer.tsx";
+import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
 import { Sheet } from "./overlays.tsx";
-import { Screen } from "./Screen.tsx";
 import { Terminal } from "./Terminal.tsx";
 
 /** What a cloud hatchling thinks with, by how it pays: a sign-in made on its own machine, the subscription token that serves every hatchling, or a key. */
 const THINKER = { claude: { "sign-in": "Claude, signed in here", token: "Claude, by subscription", key: "Claude, by key" }, codex: { "sign-in": "ChatGPT, signed in here", token: "ChatGPT", key: "OpenAI, by key" } } as const;
 
-type Tab = "routine" | "work" | "runs" | "computer" | "activity" | "library" | "approvals" | "terminal" | "screen";
+type Tab = "routines" | "work" | "runs" | "computer" | "activity" | "library" | "approvals" | "terminal";
 
 export function Hatchling({ id }: { id: string }) {
   const rt = useEgg();
   const h = rt.definition.hatchlings[id];
   const cloudOn = useStore((s) => s.cloud);
-  const [tab, setTab] = useState<Tab>("routine");
+  const [tab, setTab] = useState<Tab>("routines");
+  const [screen, setScreen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [state, setState] = useState<CloudState | null>(null);
@@ -47,7 +49,7 @@ export function Hatchling({ id }: { id: string }) {
   const think = cloud ? state?.machine.thinksWith : undefined;
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const working = (profile?.work.waiting.length ?? 0) + (profile?.work.running ? 1 : 0);
-  const tabs: Tab[] = cloud ? ["routine", "work", "runs", "activity", "library", "approvals", "terminal", "screen"] : h.kind === "first" ? ["routine", "work", "runs"] : ["routine", "work", "runs", "computer"];
+  const tabs: Tab[] = cloud ? ["routines", "work", "runs", "activity", "library", "approvals", "terminal"] : h.kind === "first" ? ["routines", "work", "runs"] : ["routines", "work", "runs", "computer"];
   const changed = () => setFresh((n) => n + 1);
   const act = (what: string, body: Record<string, unknown> = {}) => post(`/api/cloud/${id}/${what}`, body).catch((e: Error) => toast(e.message));
   const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -57,9 +59,8 @@ export function Hatchling({ id }: { id: string }) {
         <header className="growth-head">
           <div><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div></div>
           <span className="growth-head-end">
-            {state && <span className="egg-chip" data-tone={state.status === "running" ? "green" : state.status === "error" || state.status === "over-budget" ? "red" : "neutral"}>{state.status.replace("-", " ")}</span>}
+            {cloud && <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} />}
             <button type="button" className="egg-button" onClick={() => talkTo(id)}><Icon name="chat_empty" size={13} />Talk</button>
-            <button type="button" className="egg-button" onClick={() => void (cloud ? act("run") : post(`/api/hatchlings/${id}/run`))}><Icon name="play" size={13} />Run</button>
           </span>
         </header>
         <div className="hatchling-facts">
@@ -69,7 +70,7 @@ export function Hatchling({ id }: { id: string }) {
         </div>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}
         <div className="hatchling-body">
-          {tab === "routine" && profile && <Routine id={id} p={profile} cloud={cloud} changed={changed} />}
+          {tab === "routines" && profile && <Routines id={id} p={profile} cloud={cloud} running={profile.work.running?.request ?? null} changed={changed} />}
           {tab === "work" && profile && <Work p={profile} />}
           {tab === "computer" && profile && <NoComputer id={id} p={profile} changed={changed} />}
           {tab === "runs" && runs.map((r) => <div className="timeline-row" key={r.id}><span className="egg-ink-3 timeline-when">{time(r.startedAt)}</span><span className="timeline-what"><span>{r.request}</span>{r.note && <span className="egg-ink-3">{r.note}</span>}</span><span className="egg-ink-2">{r.status}</span></div>)}
@@ -84,9 +85,9 @@ export function Hatchling({ id }: { id: string }) {
             </div>
           ))}
           {tab === "terminal" && <Terminal hatchling={id} machine={state?.machine} onEnded={() => setTimeout(() => setFresh((n) => n + 1), 2500)} />}
-          {tab === "screen" && <Screen hatchling={id} />}
         </div>
       </div>
+      {screen && <ComputerWindow hatchling={id} name={h.name ?? "Hatchling"} close={() => setScreen(false)} />}
     </Sheet>
   );
 }

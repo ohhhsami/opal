@@ -17,16 +17,44 @@ export const Scope = z.strictObject({
 });
 export type Scope = z.infer<typeof Scope>;
 
+/** A trigger's id. Also the last part of a webhook's address, so it never changes once made. */
+const TriggerId = z.string().regex(/^w_[a-z0-9_]{1,32}$/);
+
+/** A clock time a routine runs at: "hourly", "daily 07:00", "weekdays 07:00", "weekly mon 09:00", or once, "once 2026-12-01 15:00". */
+export const EVERY = /^(hourly|(daily|weekdays) \d{2}:\d{2}|weekly (mon|tue|wed|thu|fri|sat|sun) \d{2}:\d{2}|once \d{4}-\d{2}-\d{2} \d{2}:\d{2})$/;
+
 /**
- * What wakes a hatchling besides its schedule.
+ * What wakes a hatchling besides its schedule. Kept for hatchling files written before routines.
  * "records": its collections changed (local, at most hourly, a few minutes after the last change).
  * "webhook": a POST to its address in the cloud. Needs a cloud half. The address is derived from the cloud token.
  */
 export const Watch = z.discriminatedUnion("kind", [
-  z.strictObject({ id: z.string().regex(/^w_[a-z0-9_]{1,32}$/), kind: z.literal("records"), collections: z.array(z.string().regex(/^c_[a-z0-9_]+$/)).default([]) }),
-  z.strictObject({ id: z.string().regex(/^w_[a-z0-9_]{1,32}$/), kind: z.literal("webhook"), name: z.string().min(1).max(40) }),
+  z.strictObject({ id: TriggerId, kind: z.literal("records"), collections: z.array(z.string().regex(/^c_[a-z0-9_]+$/)).default([]) }),
+  z.strictObject({ id: TriggerId, kind: z.literal("webhook"), name: z.string().min(1).max(40) }),
 ]);
 export type Watch = z.infer<typeof Watch>;
+
+/** What starts a routine: a time, its records changing, a webhook, or a build. A routine with none runs when asked. */
+export const Trigger = z.discriminatedUnion("kind", [
+  z.strictObject({ id: TriggerId, kind: z.literal("time"), every: z.string().regex(EVERY) }),
+  z.strictObject({ id: TriggerId, kind: z.literal("records"), collections: z.array(z.string().regex(/^c_[a-z0-9_]+$/)).default([]) }),
+  z.strictObject({ id: TriggerId, kind: z.literal("webhook"), name: z.string().min(1).max(40) }),
+  z.strictObject({ id: TriggerId, kind: z.literal("build") }),
+]);
+export type Trigger = z.infer<typeof Trigger>;
+
+/** One job a hatchling does on its own: what it does, and what starts it. A hatchling has as many as it needs. */
+export const Routine = z.strictObject({
+  id: z.string().regex(/^r_[a-z0-9_]{1,32}$/),
+  name: z.string().min(1).max(40),
+  /** The instructions for each run, in the owner's words. */
+  do: z.string().min(1).max(1000),
+  /** The same as a few short steps, for the owner to read. Optional. */
+  steps: z.array(z.string().min(1).max(80)).max(8).optional(),
+  when: z.array(Trigger).max(6).default([]),
+  paused: z.boolean().optional(),
+});
+export type Routine = z.infer<typeof Routine>;
 
 export const OP_KINDS = ["record.create", "record.update", "record.delete", "record.restore", "link.set", "file.attach"] as const;
 
@@ -36,7 +64,7 @@ export const Hatchling = z.strictObject({
   job: z.string().min(1).max(120),
   kind: z.enum(HATCHLING_KINDS),
   runs: z.enum(["local", "cloud+local"]).default("local"),
-  /** "manual", "after-build", "hourly", "daily 07:00", "weekly mon 09:00". */
+  /** Before routines: "manual", "after-build", "hourly", "daily 07:00", "weekly mon 09:00". Read through `routinesOf`. */
   schedule: z.string().regex(/^(manual|after-build|hourly|daily \d{2}:\d{2}|weekly (mon|tue|wed|thu|fri|sat|sun) \d{2}:\d{2})$/).default("manual"),
   scope: Scope,
   approval: z.strictObject({ auto: z.array(z.enum(OP_KINDS)).default([]), ask: z.array(z.enum(OP_KINDS)).default([]) }).default({ auto: [], ask: [] }),
@@ -45,7 +73,10 @@ export const Hatchling = z.strictObject({
   agent: z.enum(["claude", "acp"]).optional(),
   /** The module it looks after. Every module has one keeper. */
   module: z.string().optional(),
+  /** Before routines. Read through `routinesOf`. */
   watch: z.array(Watch).max(8).optional(),
+  /** Its jobs. When absent, one is made from `schedule` and `watch`. */
+  routines: z.array(Routine).max(12).optional(),
   createdBy: z.string(),
   why: z.string().min(1).max(200),
 });
@@ -78,14 +109,20 @@ export function scopeWithin(inner: Scope, outer: Scope): boolean {
     defs(inner).every((d) => defs(outer).includes(d as never));
 }
 
-/** When a schedule is next due after `after`. null for manual and after-build. */
+/** When a schedule is next due after `after`. null for manual and after-build, and for a "once" already past. */
 export function nextDue(schedule: string, after: Date): Date | null {
   const days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
   if (schedule === "hourly") return new Date(after.getTime() + 3600_000);
-  let m = /^daily (\d{2}):(\d{2})$/.exec(schedule);
+  let m = /^once (\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(schedule);
   if (m) {
-    const d = new Date(after.getFullYear(), after.getMonth(), after.getDate(), Number(m[1]), Number(m[2]));
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+    return d > after ? d : null;
+  }
+  m = /^(daily|weekdays) (\d{2}):(\d{2})$/.exec(schedule);
+  if (m) {
+    const d = new Date(after.getFullYear(), after.getMonth(), after.getDate(), Number(m[2]), Number(m[3]));
     if (d <= after) d.setDate(d.getDate() + 1);
+    if (m[1] === "weekdays") while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
     return d;
   }
   m = /^weekly (\w{3}) (\d{2}):(\d{2})$/.exec(schedule);

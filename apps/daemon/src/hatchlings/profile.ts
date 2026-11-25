@@ -1,53 +1,100 @@
-// What the owner sees of a hatchling up close: its routine (when it runs, what each run does, what wakes it),
+// What the owner sees of a hatchling up close: its routines (what each does, what starts it, when it next runs),
 // the work it has in progress, and whether it has a computer of its own. Also the edits the owner makes there.
 import { randomBytes } from "node:crypto";
-import { type Hatchling, hookSig, nextDue, type Proposal, type Run, scheduleText, serialise, stepsOf, type Watch, watchText } from "@egg/schema";
+import { type Hatchling, hookSig, type Proposal, Routine, routinesOf, type Run, serialise, type Trigger, triggerText, withRoutines } from "@egg/schema";
 import type { Services } from "../services.ts";
 
+export type TriggerView = { id: string; kind: Trigger["kind"]; text: string; url: string | null; every?: string };
+export type RoutineView = { id: string; name: string; do: string; steps: string[]; paused: boolean; when: TriggerView[]; next: string | null; last: string | null };
 export type Profile = {
-  routine: { every: string; next: string | null; steps: string[]; watches: { id: string; kind: Watch["kind"]; text: string; url: string | null }[] };
+  routines: RoutineView[];
   work: { running: Run | null; waiting: Proposal[]; deferred: { what: string; why: string }[] };
   computer: "yes" | "possible" | "no-cloud";
 };
 
+/** A trigger as the owner writes it: no id yet for a new one. */
+export type TriggerInput = { id?: string; kind: "time"; every: string } | { id?: string; kind: "records"; collections?: string[] } | { id?: string; kind: "webhook"; name: string } | { id?: string; kind: "build" };
+export type RoutineInput = { id?: string; name: string; do: string; steps?: string[]; when: TriggerInput[]; paused?: boolean };
+
 export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
   const def = s.egg.definition;
-  const last = s.egg.db.meta(`lastrun:${h.id}`);
-  const next = h.runs === "local" && last ? nextDue(h.schedule, new Date(last)) : null;
   const name = (id: string) => def.collections[id]?.name ?? id;
-  const watches = await Promise.all((h.watch ?? []).map(async (w) => ({
-    id: w.id, kind: w.kind, text: watchText(w, name),
-    url: w.kind === "webhook" && s.cloud.connected && h.runs === "cloud+local" ? `${s.keys.cloudUrl!.replace(/\/+$/, "")}/hook/${h.id}/${w.id}/${await hookSig(s.keys.cloudToken!, h.id, w.id)}` : null,
-  })));
+  const hooked = s.cloud.connected && h.runs === "cloud+local";
+  const routines = await Promise.all(routinesOf(h).map(async (r) => {
+    const when = await Promise.all(r.when.map(async (t): Promise<TriggerView> => ({
+      id: t.id, kind: t.kind, text: triggerText(t, name), ...(t.kind === "time" ? { every: t.every } : {}),
+      url: t.kind === "webhook" && hooked ? `${s.keys.cloudUrl!.replace(/\/+$/, "")}/hook/${h.id}/${t.id}/${await hookSig(s.keys.cloudToken!, h.id, t.id)}` : null,
+    })));
+    const lastRun = s.egg.db.get<{ started_at: string }>("SELECT started_at FROM runs WHERE hatchling = ? AND request LIKE ? ORDER BY started_at DESC LIMIT 1", h.id, `Routine "${r.name}"%`);
+    return { id: r.id, name: r.name, do: r.do, steps: r.steps ?? [], paused: !!r.paused, when, next: s.scheduler.next(h, r)?.toISOString() ?? null, last: lastRun?.started_at ?? null };
+  }));
   type Later = { what?: unknown; why?: unknown; module?: unknown };
   const deferred = Object.values(def.deferred).flatMap((v) => (Array.isArray(v) ? (v as Later[]) : [v as Later]))
     .filter((d) => typeof d?.what === "string" && (!h.module || d.module === h.module))
     .slice(0, 8).map((d) => ({ what: String(d.what), why: String(d.why ?? "") }));
   return {
-    routine: { every: scheduleText(h.schedule), next: next?.toISOString() ?? null, steps: stepsOf(h), watches },
+    routines,
     work: { running: s.runs.running(h.id).find((r) => ["queued", "running", "checking", "waiting"].includes(r.status)) ?? null, waiting: s.proposals.list("waiting").filter((p) => p.hatchling === h.id), deferred: h.kind === "keeper" ? deferred : [] },
     computer: h.runs === "cloud+local" ? "yes" : s.cloud.connected ? "possible" : "no-cloud",
   };
 }
 
-async function save(s: Services, h: Hatchling, reason: string): Promise<Hatchling> {
-  await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(h) }], reason);
+async function save(s: Services, h: Hatchling, reason: string, author?: string): Promise<Hatchling> {
+  await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(h) }], reason, author);
   await s.egg.store.flush();
+  s.scheduler.register(h);
   if (h.runs === "cloud+local") await s.cloud.provision(h);
   return h;
 }
 
-/** The owner adds a watch. A webhook needs a cloud half, since this computer is not on the internet. */
-export async function addWatch(s: Services, h: Hatchling, w: { kind: "records" } | { kind: "webhook"; name: string }): Promise<Hatchling> {
-  if ((h.watch ?? []).length >= 8) throw new Error("At most 8 watches");
-  if (w.kind === "webhook" && h.runs !== "cloud+local") throw new Error("A webhook needs its computer in the cloud");
-  const id = `w_${randomBytes(5).toString("hex")}`;
-  const watch: Watch = w.kind === "webhook" ? { id, kind: "webhook", name: w.name.trim().slice(0, 40) || "Webhook" } : { id, kind: "records", collections: h.scope.read.filter((r) => r.startsWith("c_") && !r.includes(".")) };
-  return save(s, { ...h, watch: [...(h.watch ?? []), watch] }, `${h.name ?? h.id} watches ${watch.kind === "webhook" ? watch.name : "its records"}`);
+const newId = (prefix: "r" | "w") => `${prefix}_${randomBytes(5).toString("hex")}`;
+
+/** A routine as the owner or a hatchling wrote it, checked and given ids. Records default to what the hatchling reads. */
+export function shapeRoutine(h: Hatchling, input: RoutineInput, before?: Routine): Routine {
+  const reads = h.scope.read.filter((r) => r.startsWith("c_") && !r.includes("."));
+  const when: Trigger[] = input.when.slice(0, 6).map((t) => {
+    const id = t.id && before?.when.some((x) => x.id === t.id) ? t.id : newId("w");
+    if (t.kind === "webhook") {
+      if (h.runs !== "cloud+local") throw new Error("A webhook needs its computer in the cloud");
+      return { id, kind: "webhook", name: t.name.trim().slice(0, 40) || "Webhook" };
+    }
+    if (t.kind === "records") {
+      const collections = (t.collections?.length ? t.collections : reads).filter((c) => reads.includes(c) || h.scope.read.includes("*"));
+      return { id, kind: "records", collections };
+    }
+    if (t.kind === "time") return { id, kind: "time", every: t.every };
+    return { id, kind: "build" };
+  });
+  const steps = input.steps?.map((x) => x.trim()).filter(Boolean).slice(0, 8);
+  const parsed = Routine.safeParse({
+    id: before?.id ?? newId("r"),
+    name: input.name.trim().slice(0, 40) || "Routine",
+    do: input.do.trim().slice(0, 1000),
+    ...(steps?.length ? { steps } : {}),
+    when,
+    ...(input.paused ? { paused: true } : {}),
+  });
+  if (!parsed.success) throw new Error(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).slice(0, 3).join("; "));
+  return parsed.data;
 }
 
-export async function removeWatch(s: Services, h: Hatchling, id: string): Promise<Hatchling> {
-  return save(s, { ...h, watch: (h.watch ?? []).filter((w) => w.id !== id) }, `${h.name ?? h.id} stops a watch`);
+/** Adds a routine, or replaces the one with the same id. */
+export async function saveRoutine(s: Services, h: Hatchling, input: RoutineInput, author?: string): Promise<Hatchling> {
+  const routines = routinesOf(h);
+  const before = input.id ? routines.find((r) => r.id === input.id) : undefined;
+  if (input.id && !before) throw new Error("No such routine");
+  if (!before && routines.length >= 12) throw new Error("At most 12 routines");
+  if (!input.do?.trim()) throw new Error("Say what it does");
+  const routine = shapeRoutine(h, input, before);
+  const next = before ? routines.map((r) => (r.id === before.id ? routine : r)) : [...routines, routine];
+  return save(s, withRoutines(h, next), `${h.name ?? h.id}: ${before ? "changes" : "adds"} the routine ${routine.name}`, author);
+}
+
+export async function removeRoutine(s: Services, h: Hatchling, id: string, author?: string): Promise<Hatchling> {
+  const routines = routinesOf(h);
+  const gone = routines.find((r) => r.id === id);
+  if (!gone) throw new Error("No such routine");
+  return save(s, withRoutines(h, routines.filter((r) => r.id !== id)), `${h.name ?? h.id}: removes the routine ${gone.name}`, author);
 }
 
 /** The owner gives a hatchling its own computer in the cloud: it then also browses and researches there. */

@@ -1,0 +1,26 @@
+/* A hatchling's routines: one card each, its triggers as chips, and the editor in place of a card. */
+.rt-list { display: flex; flex-direction: column; gap: var(--egg-3); }
+.rt-card { display: flex; flex-direction: column; gap: var(--egg-2); padding: var(--egg-3) var(--egg-4); border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line); }
+.rt-card[data-paused] { opacity: 0.6; }
+.rt-head { display: flex; align-items: center; gap: var(--egg-3); min-height: var(--egg-row); }
+.rt-name { font-weight: 600; }
+.rt-next { display: inline-flex; align-items: center; gap: 6px; font-size: var(--egg-text-s); }
+.rt-grow { flex: 1; }
+.rt-when { display: flex; flex-wrap: wrap; gap: var(--egg-2); }
+.rt-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--egg-accent-soft); color: var(--egg-ink); font-size: var(--egg-text-s); }
+.rt-chip-act { all: unset; cursor: pointer; display: inline-grid; place-items: center; color: var(--egg-ink-3); }
+.rt-chip-act:hover { color: var(--egg-accent); }
+.rt-chip-act:focus-visible { outline: 2px solid var(--egg-accent); border-radius: 4px; }
+.rt-steps { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 2px; }
+.rt-do { font-size: var(--egg-text-s); }
+.rt-new { align-self: flex-start; }
+
+.rt-edit { gap: var(--egg-3); box-shadow: 0 0 0 1.5px var(--egg-accent); }
+.rt-name-input { font-weight: 600; }
+.rt-do-input { resize: vertical; min-height: 64px; font: inherit; }
+.rt-when-edit { display: flex; flex-direction: column; gap: var(--egg-2); }
+.rt-trigger { display: flex; align-items: center; gap: var(--egg-2); min-height: var(--egg-row); flex-wrap: wrap; }
+.rt-trigger .egg-input { width: auto; }
+.rt-add { display: flex; flex-wrap: wrap; gap: var(--egg-2); }
+.rt-foot { display: flex; align-items: center; gap: var(--egg-2); }
+

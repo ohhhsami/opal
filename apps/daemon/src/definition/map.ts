@@ -1,7 +1,7 @@
 // The egg map: one line per thing that exists, so a hatchling knows the whole app without reading it.
 // The fixed part is the graph of ids (module, collection, view, page, keeper). The free part, what is inside
 // a collection or on a page, shows as a short signature and its "why". Full detail is one zoom away.
-import { type Component, type Definition, modulesOf, type Page, pageTree, type TreeNode } from "@egg/schema";
+import { type Component, type Definition, modulesOf, type Page, pageTree, routinesOf, type TreeNode } from "@egg/schema";
 
 export type MapScope = { module?: string };
 type Counts = Record<string, number>;
@@ -65,7 +65,7 @@ export function eggMap(def: Definition, counts: Counts = {}, scope: MapScope = {
       for (const c of loose) out.push(...collectionLine(def, c.id, counts));
       out.push(...loosePages);
     }
-    const others = Object.values(def.hatchlings).filter((h) => !h.module).map((h) => `${h.id} ${h.kind} ${h.schedule}`);
+    const others = Object.values(def.hatchlings).filter((h) => !h.module).map((h) => `${h.id} ${h.kind} ${routinesOf(h).map((r) => r.name).join("/") || "when asked"}`);
     if (others.length) out.push(`hatchlings: ${others.join(", ")}`);
   }
   return out.join("\n") || "(empty: nothing built yet)";

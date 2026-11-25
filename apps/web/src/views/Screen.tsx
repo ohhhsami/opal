@@ -1,10 +1,10 @@
-// A hatchling's screen: the desktop of its cloud computer, live. Watching by default. Taking over hands it the
-// keyboard and pointer, to sign in somewhere or pass a check a hatchling must not pass itself.
+// A hatchling's screen: the desktop of its cloud computer, live. Watching by default. Taking control hands it the
+// keyboard and pointer, to sign in somewhere or pass a check a hatchling must not pass itself. A machine that is
+// asleep takes a while to wake, and one being built longer: the screen keeps trying until it answers.
 import { useEffect, useRef, useState } from "react";
 import "./screen.css";
 
-type Status = "connecting" | "live" | "asleep";
-const LABEL: Record<Status, string> = { connecting: "Connecting", live: "Live", asleep: "Asleep" };
+export type ScreenStatus = "waking" | "live" | "asleep";
 
 // noVNC ships no types. This is the part of its RFB class the screen uses.
 type Rfb = {
@@ -21,49 +21,52 @@ type RfbClass = new (target: HTMLElement, url: string) => Rfb;
 // @ts-expect-error noVNC ships no types.
 const loadRfb = (): Promise<RfbClass> => import("@novnc/novnc").then((m) => m.default as RfbClass);
 
-export function Screen({ hatchling }: { hatchling: string }) {
+/** How long the screen keeps trying a machine that does not answer yet. A first build takes about five minutes. */
+const KEEP_TRYING_MS = 8 * 60_000;
+
+export function Screen({ hatchling, control, attempt = 0, onStatus }: { hatchling: string; control: boolean; attempt?: number; onStatus?: (s: ScreenStatus) => void }) {
   const host = useRef<HTMLDivElement>(null);
-  const [control, setControl] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const session = `${hatchling}:${control}:${attempt}`;
-  const [seen, setSeen] = useState<{ session: string; status: Status }>({ session, status: "connecting" });
-  const status = seen.session === session ? seen.status : "connecting";
+  const report = useRef(onStatus);
+  report.current = onStatus;
 
   useEffect(() => {
     if (!host.current) return;
-    // Each connection draws into its own element, so an old one never lingers under a new one.
-    const view = document.createElement("div");
-    view.className = "screen-view";
-    host.current.append(view);
+    const frame = host.current;
     let rfb: Rfb | null = null;
+    let view: HTMLDivElement | null = null;
     let over = false;
-    const report = (next: Status) => { if (!over) setSeen({ session, status: next }); };
-    void loadRfb().then((RFB) => {
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const began = Date.now();
+    const say = (s: ScreenStatus) => { if (!over) report.current?.(s); };
+    const connect = (RFB: RfbClass) => {
       if (over) return;
+      // Each connection draws into its own element, so an old one never lingers under a new one.
+      view?.remove();
+      view = document.createElement("div");
+      view.className = "screen-view";
+      frame.append(view);
       // The daemon relays this to the cloud and adds the token. `control` picks the interactive port there.
       const scheme = location.protocol === "https:" ? "wss" : "ws";
       const made = new RFB(view, `${scheme}://${location.host}/api/cloud/${encodeURIComponent(hatchling)}/screen${control ? "?control=1" : ""}`);
       rfb = made;
+      let live = false;
       made.viewOnly = !control;
       made.scaleViewport = true;
-      made.background = "none";
-      made.addEventListener("connect", () => { report("live"); if (control && !over) made.focus(); });
+      made.background = "transparent";
+      made.addEventListener("connect", () => { live = true; say("live"); if (control && !over) made.focus(); });
       made.addEventListener("credentialsrequired", () => made.disconnect());
-      made.addEventListener("disconnect", () => { rfb = null; report("asleep"); });
-    }).catch(() => report("asleep"));
-    return () => { over = true; rfb?.disconnect(); view.remove(); };
-  }, [hatchling, control, attempt, session]);
+      made.addEventListener("disconnect", () => {
+        rfb = null;
+        if (over) return;
+        // Never answered, or dropped: try again while the machine may still be waking.
+        if (Date.now() - began < KEEP_TRYING_MS) { say("waking"); retry = setTimeout(() => connect(RFB), live ? 1000 : 2500); }
+        else say("asleep");
+      });
+    };
+    say("waking");
+    void loadRfb().then(connect).catch(() => say("asleep"));
+    return () => { over = true; if (retry) clearTimeout(retry); rfb?.disconnect(); view?.remove(); };
+  }, [hatchling, control, attempt]);
 
-  return (
-    <div className="screen-pane">
-      <div className="screen-bar">
-        <span className="screen-mode" role="group">
-          <button type="button" aria-pressed={!control} onClick={() => setControl(false)}>Watching</button>
-          <button type="button" aria-pressed={control} onClick={() => setControl(true)}>Take over</button>
-        </span>
-        <button type="button" className="screen-dot" data-status={status} aria-label={LABEL[status]} title={LABEL[status]} disabled={status !== "asleep"} onClick={() => setAttempt((n) => n + 1)} />
-      </div>
-      <div className="screen-frame" ref={host} />
-    </div>
-  );
+  return <div className="screen-frame" ref={host} />;
 }

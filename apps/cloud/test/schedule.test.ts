@@ -9,6 +9,17 @@ describe("schedule", () => {
     expect(iso("after-build", "2026-11-24T10:00:00Z")).toBeNull();
   });
 
+  it("runs on weekdays only, skipping the weekend", () => {
+    // 2026-11-27 is a Friday.
+    expect(iso("weekdays 07:00", "2026-11-27T06:00:00Z")).toBe("2026-11-27T07:00:00.000Z");
+    expect(iso("weekdays 07:00", "2026-11-27T08:00:00Z")).toBe("2026-11-30T07:00:00.000Z");
+  });
+
+  it("runs a one-off once, in the owner's zone, and never after it passed", () => {
+    expect(iso("once 2026-12-01 15:00", "2026-11-24T10:00:00Z", "Asia/Singapore")).toBe("2026-12-01T07:00:00.000Z");
+    expect(iso("once 2026-12-01 15:00", "2026-12-01T08:00:00Z", "Asia/Singapore")).toBeNull();
+  });
+
   it("runs hourly an hour on", () => {
     expect(iso("hourly", "2026-11-24T10:20:00Z")).toBe("2026-11-24T11:20:00.000Z");
   });

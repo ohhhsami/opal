@@ -1,7 +1,7 @@
 // Every module has a keeper: a hatchling of its own that tidies it, studies how it is used, researches when it
 // has a cloud half, and offers something better. Egg asks the stork for one when a module first has a collection.
 // The user still approves the arrival; a declined keeper is not asked for again.
-import { type Hatchling, modulesOf, type Proposal } from "@egg/schema";
+import { DEFAULT_TASK, type Hatchling, modulesOf, type Proposal, stepsOf } from "@egg/schema";
 import type { Services } from "../services.ts";
 
 type Module = ReturnType<typeof modulesOf>[number];
@@ -13,9 +13,12 @@ export function keeperFor(m: Module, cloud: boolean, taken: Set<string>): Hatchl
     id, name: null, kind: "keeper", module: m.id,
     job: `Look after ${m.name}: tidy it, study its use, offer something better`.slice(0, 120),
     runs: cloud ? "cloud+local" : "local",
-    schedule: "daily 09:00",
+    schedule: "manual",
     scope: { read: m.collections, write: m.collections, definition: ["pages", "views"], internet: cloud },
-    watch: [{ id: "w_records", kind: "records", collections: m.collections }],
+    routines: [
+      { id: "r_daily", name: "Daily care", do: DEFAULT_TASK.keeper!, steps: stepsOf({ kind: "keeper", runs: cloud ? "cloud+local" : "local" }), when: [{ id: "w_daily", kind: "time", every: "daily 09:00" }] },
+      { id: "r_new", name: "Tidy what is new", do: "Look at the records that just changed: fix stray values and duplicates among them. Nothing to do: say so in one sentence.", when: [{ id: "w_records", kind: "records", collections: m.collections }] },
+    ],
     approval: { auto: ["record.update", "link.set"], ask: ["record.delete"] },
     budget: { tokensPerRun: 80000, runsPerDay: 2 },
     createdBy: "h_first",

@@ -1,6 +1,6 @@
 // The stork: a provisioning routine, not an agent. A hatchling requests a newcomer and the stork sets it up.
 // Adding a hatchling always asks the user.
-import { Hatchling, type Proposal, scopeWithin, serialise } from "@egg/schema";
+import { Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
 import type { Services } from "../services.ts";
 
 const NAMES = ["Pip", "Wren", "Kit", "Juno", "Fig", "Moss", "Nib", "Tuck", "Bea", "Otis", "Lark", "Sol", "Dot", "Quill", "Rue", "Finn", "Io", "Peck"];
@@ -36,7 +36,7 @@ export class Stork {
     return this.s.proposals.create({
       hatchling: requester.id, run, kind: "stork", title: `${named.name} would like to join`, why: named.why, payload: { hatchling: named },
       preview: {
-        name: named.name, job: named.job, kind: named.kind, schedule: named.schedule, runs: named.runs,
+        name: named.name, job: named.job, kind: named.kind, routines: routinesOf(named).map((r) => r.name), runs: named.runs,
         reads: named.scope.read, changes: named.scope.write, definition: named.scope.definition,
         dataLeaves: leaves ? (named.runs === "cloud+local" ? named.scope.read : []) : null,
         tokensPerDay: named.budget.tokensPerRun * named.budget.runsPerDay,

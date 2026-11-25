@@ -1,50 +1,52 @@
-// A hatchling's routine and its work in progress: when it runs, what each run does, what wakes it, and what
-// it has waiting for the owner. Labels and data only (E16).
+// A hatchling's routines and its work in progress. Each routine is one job: what it does, what starts it, when it
+// next runs; any of them runs now on a press. Also what it has waiting for the owner. Labels and data only (E16).
 import { Icon, ProposalRow } from "@egg/blocks";
 import type { Proposal, Run } from "@egg/schema";
 import { useState } from "react";
-import { del, post } from "../api.ts";
+import { post } from "../api.ts";
 import { go, toast } from "../state.ts";
+import { RoutineEditor } from "./RoutineEditor.tsx";
+import "./routines.css";
 
+export type TriggerView = { id: string; kind: "time" | "records" | "webhook" | "build"; text: string; url: string | null; every?: string };
+export type RoutineView = { id: string; name: string; do: string; steps: string[]; paused: boolean; when: TriggerView[]; next: string | null; last: string | null };
 export type Profile = {
-  routine: { every: string; next: string | null; steps: string[]; watches: { id: string; kind: "records" | "webhook"; text: string; url: string | null }[] };
+  routines: RoutineView[];
   work: { running: Run | null; waiting: Proposal[]; deferred: { what: string; why: string }[] };
   computer: "yes" | "possible" | "no-cloud";
 };
 
-const when = (at: string) => new Date(at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+const ICON: Record<TriggerView["kind"], string> = { time: "clock", records: "database", webhook: "link", build: "hammer" };
+const when = (at: string) => new Date(at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-export function Routine({ id, p, cloud, changed }: { id: string; p: Profile; cloud: boolean; changed: () => void }) {
-  const [hook, setHook] = useState("");
-  const act = (work: Promise<unknown>) => void work.then(changed).catch((e: Error) => toast(e.message));
+export function Routines({ id, p, cloud, running, changed }: { id: string; p: Profile; cloud: boolean; running: string | null; changed: () => void }) {
+  const [editing, setEditing] = useState<string | "new" | null>(null);
+  const act = (work: Promise<unknown>, said?: string) => void work.then(() => { if (said) toast(said); changed(); }).catch((e: Error) => toast(e.message));
+  const save = (r: RoutineView, patch: Partial<RoutineView>) => post(`/api/hatchlings/${id}/routines`, { id: r.id, name: r.name, do: r.do, steps: r.steps, paused: r.paused, when: r.when.map((t) => ({ id: t.id, kind: t.kind, every: t.every, name: t.text.replace(/^Webhook: /, "") })), ...patch });
+  const closed = (saved: boolean) => { setEditing(null); if (saved) changed(); };
   return (
-    <div className="routine">
-      <section>
-        <div className="routine-label"><Icon name="clock" size={14} />Runs</div>
-        <div className="routine-line"><span>{p.routine.every}</span>{p.routine.next && <span className="egg-ink-3">Next {when(p.routine.next)}</span>}</div>
-      </section>
-      <section>
-        <div className="routine-label"><Icon name="list" size={14} />Each run</div>
-        <ol className="routine-steps">{p.routine.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-      </section>
-      <section>
-        <div className="routine-label"><Icon name="bell" size={14} />Wakes when</div>
-        {p.routine.watches.map((w) => (
-          <div className="routine-line" key={w.id}>
-            <Icon name={w.kind === "webhook" ? "link" : "database"} size={14} />
-            <span>{w.text}</span>
-            {w.url && <button type="button" className="egg-button" onClick={() => void navigator.clipboard.writeText(w.url!).then(() => toast("Copied"))}><Icon name="copy" size={13} />Address</button>}
-            <button type="button" className="egg-icon-button" aria-label="Remove" onClick={() => act(del(`/api/hatchlings/${id}/watch/${w.id}`))}><Icon name="x" size={14} /></button>
+    <div className="rt-list">
+      {p.routines.map((r) => editing === r.id ? <RoutineEditor key={r.id} hatchling={id} routine={r} cloud={cloud} done={closed} /> : (
+        <div className="rt-card" key={r.id} data-paused={r.paused || undefined}>
+          <div className="rt-head">
+            <span className="rt-name">{r.name}</span>
+            <span className="egg-ink-3 rt-next">{r.paused ? "Paused" : running?.startsWith(`Routine "${r.name}"`) ? <><span className="egg-pulse" />Running</> : r.next ? `Next ${when(r.next)}` : r.when.length ? null : "When asked"}</span>
+            <span className="rt-grow" />
+            <button type="button" className="egg-icon-button" aria-label="Run now" title="Run now" onClick={() => act(post(`/api/hatchlings/${id}/run`, { routine: r.id }), "Started")}><Icon name="play" size={14} /></button>
+            <button type="button" className="egg-icon-button" aria-label={r.paused ? "Resume" : "Pause"} title={r.paused ? "Resume" : "Pause"} onClick={() => act(save(r, { paused: !r.paused }))}><Icon name={r.paused ? "refresh-cw" : "square"} size={13} /></button>
+            <button type="button" className="egg-icon-button" aria-label="Edit" title="Edit" onClick={() => setEditing(r.id)}><Icon name="pen" size={13} /></button>
           </div>
-        ))}
-        <div className="routine-line">
-          {!p.routine.watches.some((w) => w.kind === "records") && <button type="button" className="egg-button" onClick={() => act(post(`/api/hatchlings/${id}/watch`, { kind: "records" }))}><Icon name="database" size={13} />Its records change</button>}
-          {cloud && <>
-            <input className="egg-input routine-input" value={hook} placeholder="Webhook name" onChange={(e) => setHook(e.target.value)} />
-            <button type="button" className="egg-button" disabled={!hook.trim()} onClick={() => { act(post(`/api/hatchlings/${id}/watch`, { kind: "webhook", name: hook })); setHook(""); }}><Icon name="plus" size={13} />Webhook</button>
-          </>}
+          {r.when.length > 0 && <div className="rt-when">{r.when.map((t) => (
+            <span className="rt-chip" key={t.id}>
+              <Icon name={ICON[t.kind]} size={13} />{t.text}
+              {t.url && <button type="button" className="rt-chip-act" aria-label="Copy address" title="Copy address" onClick={() => void navigator.clipboard.writeText(t.url!).then(() => toast("Copied"))}><Icon name="copy" size={12} /></button>}
+            </span>
+          ))}</div>}
+          {r.steps.length ? <ol className="rt-steps">{r.steps.map((s) => <li key={s}>{s}</li>)}</ol> : <div className="egg-ink-2 rt-do">{r.do}</div>}
         </div>
-      </section>
+      ))}
+      {editing === "new" ? <RoutineEditor hatchling={id} routine={null} cloud={cloud} done={closed} />
+        : <button type="button" className="egg-button rt-new" onClick={() => setEditing("new")}><Icon name="plus" size={13} />Routine</button>}
     </div>
   );
 }

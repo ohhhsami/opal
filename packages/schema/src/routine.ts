@@ -1,7 +1,9 @@
-// A hatchling's routine, in the owner's words: when it runs, what it does each time, and what wakes it.
-import type { Hatchling, Watch } from "./hatchling.ts";
+// A hatchling's routines, in the owner's words: each one's job, what starts it, and the steps it takes.
+// A hatchling file from before routines has one schedule and some watches; `routinesOf` reads it as one routine.
+import type { Hatchling, HatchlingKind, Routine, Trigger, Watch } from "./hatchling.ts";
 
 const DAYS: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function scheduleText(schedule: string): string {
   if (schedule === "manual") return "When asked";
@@ -9,10 +11,28 @@ export function scheduleText(schedule: string): string {
   if (schedule === "hourly") return "Every hour";
   let m = /^daily (\d{2}:\d{2})$/.exec(schedule);
   if (m) return `Every day, ${m[1]}`;
+  m = /^weekdays (\d{2}:\d{2})$/.exec(schedule);
+  if (m) return `Weekdays, ${m[1]}`;
   m = /^weekly (\w{3}) (\d{2}:\d{2})$/.exec(schedule);
   if (m) return `Every ${DAYS[m[1]!] ?? m[1]}, ${m[2]}`;
+  m = /^once (\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})$/.exec(schedule);
+  if (m) return `Once, ${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[4]}`;
   return schedule;
 }
+
+/** The instructions a routine made from an old hatchling file runs with. */
+export const DEFAULT_TASK: Partial<Record<HatchlingKind, string>> = {
+  keeper: "Look after your module now: tidy it, study how it is used, and offer one thing that would make it better.",
+  tidier: "Tidy now. Look for duplicates, inconsistent values, fields that are always empty and unused options.",
+  analyst: "Study the data and how it is used, and improve one page if it clearly helps.",
+  reviewer: "Review growth now.",
+  researcher: "Do your research job now.",
+  grounder: "Check the facts in your scope now.",
+};
+
+const DEFAULT_NAME: Partial<Record<HatchlingKind, string>> = {
+  keeper: "Look after", tidier: "Tidy", analyst: "Study", reviewer: "Review growth", researcher: "Research", grounder: "Check facts",
+};
 
 /** What one run does, step by step. The cloud adds the steps that need a computer and the internet. */
 export function stepsOf(h: Pick<Hatchling, "kind" | "runs">): string[] {
@@ -28,8 +48,50 @@ export function stepsOf(h: Pick<Hatchling, "kind" | "runs">): string[] {
   }
 }
 
-export function watchText(w: Watch, collectionName: (id: string) => string): string {
-  return w.kind === "records" ? `${w.collections.map(collectionName).join(", ") || "Its records"} change` : `Webhook: ${w.name}`;
+/** The routine an old hatchling file stands for. Its id is fixed, so its last run is still known. */
+export const LEGACY_ROUTINE = "r_main";
+
+/** A hatchling's routines. The first hatchling has none until the owner adds one: it works when talked to. */
+export function routinesOf(h: Hatchling): Routine[] {
+  if (h.routines) return h.routines;
+  if (h.kind === "first") return [];
+  const when: Trigger[] = [];
+  if (h.schedule === "after-build") when.push({ id: "w_build", kind: "build" });
+  else if (h.schedule !== "manual") when.push({ id: "w_time", kind: "time", every: h.schedule });
+  for (const w of h.watch ?? []) when.push(w);
+  return [{ id: LEGACY_ROUTINE, name: DEFAULT_NAME[h.kind] ?? "Its job", do: DEFAULT_TASK[h.kind] ?? h.job, steps: stepsOf(h), when }];
+}
+
+/** The hatchling with these routines, written the new way: the old schedule and watches are folded in. */
+export function withRoutines(h: Hatchling, routines: Routine[]): Hatchling {
+  const { watch: _old, ...rest } = h;
+  return { ...rest, schedule: "manual", routines };
+}
+
+/** Does anything start this hatchling on its own? */
+export function runsOnItsOwn(h: Hatchling): boolean {
+  return routinesOf(h).some((r) => !r.paused && r.when.length > 0);
+}
+
+/** The webhook trigger with this id, and the routine it starts. */
+export function webhookOf(h: Hatchling, id: string): { routine: Routine; trigger: Extract<Trigger, { kind: "webhook" }> } | null {
+  for (const routine of routinesOf(h)) for (const t of routine.when) if (t.kind === "webhook" && t.id === id) return { routine, trigger: t };
+  return null;
+}
+
+/** What a run of this routine is asked to do. */
+export function routineTask(r: Routine): string {
+  const steps = r.steps?.length ? `\nSteps:\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` : "";
+  return `Routine "${r.name}": ${r.do}${steps}`;
+}
+
+export function triggerText(t: Trigger | Watch, collectionName: (id: string) => string): string {
+  switch (t.kind) {
+    case "time": return scheduleText(t.every);
+    case "records": return `${t.collections.map(collectionName).join(", ") || "Its records"} change`;
+    case "webhook": return `Webhook: ${t.name}`;
+    case "build": return "After each build";
+  }
 }
 
 /** The secret part of a webhook's address: an HMAC of "id/watch" keyed with the cloud token. Same in the app and the worker. */

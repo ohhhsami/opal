@@ -1,6 +1,6 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type EggRecord, fieldOf, newId, type Proposal, QuerySpec, serialise } from "@egg/schema";
+import { Card, type EggRecord, fieldOf, newId, type Proposal, QuerySpec, routinesOf, serialise } from "@egg/schema";
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { App } from "../app.ts";
@@ -14,7 +14,7 @@ import { promoteCard } from "../definition/promote.ts";
 import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from "../definition/structure.ts";
 import { countUse, signal } from "../stage.ts";
 import { createVoiceSession } from "../voice/session.ts";
-import { addWatch, giveComputer, profileOf, removeWatch } from "../hatchlings/profile.ts";
+import { giveComputer, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { HttpError, type Router } from "./router.ts";
 
 export function routes(r: Router, app: App): void {
@@ -128,11 +128,13 @@ export function routes(r: Router, app: App): void {
   r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));
   r.post("/api/promote", async (c) => { const b = await c.body<{ card: unknown; target?: string }>(); return promoteCard(egg(), Card.parse(b.card), b.target ?? "home"); });
   r.get("/api/runs", () => ({ runs: s().runs.list() }));
-  r.post("/api/hatchlings/:id/run", (c) => { const h = egg().definition.hatchlings[c.params.id!]; if (!h) throw new HttpError(404, "No such hatchling"); void s().scheduler.run(h, "action"); });
   const hatchling = (id: string) => { const h = egg().definition.hatchlings[id]; if (!h) throw new HttpError(404, "No such hatchling"); return h; };
+  const owner = <T,>(work: Promise<T>) => work.catch((e: Error) => { throw e instanceof HttpError ? e : new HttpError(400, e.message); });
+  // Runs one routine now, or the first one. The run itself goes on after the answer.
+  r.post("/api/hatchlings/:id/run", async (c) => { const b = await c.body<{ routine?: string }>().catch(() => ({} as { routine?: string })); const h = hatchling(c.params.id!); const r = b.routine; if (r && !routinesOf(h).some((x) => x.id === r)) throw new HttpError(404, "No such routine"); void s().scheduler.run(h, "action", r).catch((e: Error) => egg().stream.emit({ type: "notice", text: e.message.slice(0, 120) })); return { ok: true }; });
   r.get("/api/hatchlings/:id/profile", (c) => profileOf(s(), hatchling(c.params.id!)));
-  r.post("/api/hatchlings/:id/watch", async (c) => { const b = await c.body<{ kind: "records" | "webhook"; name?: string }>(); return addWatch(s(), hatchling(c.params.id!), b.kind === "webhook" ? { kind: "webhook", name: String(b.name ?? "") } : { kind: "records" }).catch((e: Error) => { throw new HttpError(400, e.message); }); });
-  r.delete("/api/hatchlings/:id/watch/:watch", (c) => removeWatch(s(), hatchling(c.params.id!), c.params.watch!));
+  r.post("/api/hatchlings/:id/routines", async (c) => owner(saveRoutine(s(), hatchling(c.params.id!), await c.body<RoutineInput>())));
+  r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
     const h = egg().definition.hatchlings[c.params.id!];

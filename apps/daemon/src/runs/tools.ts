@@ -2,11 +2,12 @@
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
 import { formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
-import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, stripEmoji, type Hatchling, Op, QuerySpec, serialise } from "@egg/schema";
+import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, stripEmoji, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { applyOps, OpsError } from "../data/ops.ts";
+import { removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { pageOutline } from "../definition/map.ts";
 import { labeller, query, readable } from "../data/query.ts";
 import type { Services } from "../services.ts";
@@ -14,6 +15,9 @@ import { signal } from "../stage.ts";
 import type { EggTool } from "./driver.ts";
 
 export type RunContext = { id: string; hatchling: Hatchling; tree: string | null };
+
+/** How a routine's triggers are written, for the tools that take them. */
+const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
 
 const FAMILIES = ["text", "field", "collection", "summary", "record", "input", "layout", "navigation", "sheet", "presentation", "media", "hatchling", "feedback"] as const;
 
@@ -141,9 +145,28 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "stork", label: () => "calling the stork",
-      description: "Requests a new hatchling. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: tidier|analyst|reviewer|grounder|researcher, runs: local|cloud+local, schedule: manual|after-build|hourly|daily HH:MM|weekly mon HH:MM, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, watch?:[{id:\"w_…\",kind:\"records\",collections:[]}], createdBy, why}. The user approves every arrival.",
+      description: "Requests a new hatchling. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: tidier|analyst|reviewer|grounder|researcher, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:\"r_…\", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. A hatchling may have several routines. The user approves every arrival.",
       shape: { hatchling: z.record(z.string(), z.unknown()) },
       handler: async (a) => { const p = s.stork.request(a.hatchling, h, run.id); return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`; },
+    },
+    {
+      name: "routine", label: (a) => (a.remove ? "removing a routine" : "setting up a routine"),
+      description: `Adds, changes or removes one routine: a job a hatchling does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, or on a webhook. Pass {name, do, steps?, when:[${TRIGGERS}]} to add one; add id to change one; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another hatchling's routine; without it, your own." : "Only your own routines."} Each routine shows in the hatchling's Routines tab.`,
+      shape: {
+        hatchling: z.string().optional(), id: z.string().optional(), remove: z.boolean().optional(),
+        name: z.string().max(40).optional(), do: z.string().max(1000).optional(), steps: z.array(z.string().max(80)).max(8).optional(),
+        when: z.array(z.record(z.string(), z.unknown())).max(6).optional(), paused: z.boolean().optional(),
+      },
+      handler: async (a) => {
+        const target = h.kind === "first" && a.hatchling ? egg.definition.hatchlings[String(a.hatchling)] : egg.definition.hatchlings[h.id];
+        if (!target) return "No such hatchling.";
+        try {
+          if (a.remove) { await removeRoutine(s, target, String(a.id ?? ""), h.id); return "Removed."; }
+          const saved = await saveRoutine(s, target, { id: a.id as string | undefined, name: String(a.name ?? ""), do: String(a.do ?? ""), steps: a.steps as string[] | undefined, when: (a.when ?? []) as RoutineInput["when"], paused: a.paused as boolean | undefined }, h.id);
+          const r = routinesOf(saved).find((x) => x.name === String(a.name ?? "").trim().slice(0, 40)) ?? routinesOf(saved).at(-1)!;
+          return `Saved ${r.id}: ${r.when.map((t) => triggerText(t, (c) => egg.definition.collections[c]?.name ?? c)).join(", ") || "when asked"}.`;
+        } catch (e) { return `Not saved: ${(e as Error).message}`; }
+      },
     },
   ];
   return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : true));

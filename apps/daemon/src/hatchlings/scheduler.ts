@@ -1,20 +1,16 @@
-// Local hatchlings are run by the daemon while the app is open. A hatchling that missed its time runs once
-// to catch up, never several missed runs in a row.
-import { type EggRecord, type Hatchling, nextDue } from "@egg/schema";
+// Routines are started by the daemon while the app is open: at their times, when their records change, after a
+// build, or when the owner asks. A routine that missed its time runs once to catch up, never several in a row.
+// A hatchling with a cloud half keeps its clock there; the daemon still starts its records and build routines.
+import { type EggRecord, type Hatchling, LEGACY_ROUTINE, nextDue, type Routine, routinesOf, routineTask } from "@egg/schema";
 import type { Services } from "../services.ts";
 
-const JOBS: Record<string, string> = {
-  keeper: "Look after your module now: tidy it, study how it is used, and offer one thing that would make it better.",
-  tidier: "Tidy now. Look for duplicates, inconsistent values, fields that are always empty and unused options.",
-  analyst: "Study the data and how it is used, and improve one page if it clearly helps.",
-  reviewer: "Review growth now.",
-  researcher: "Do your research job now.",
-  grounder: "Check the facts in your scope now.",
-};
-
-/** A records watch waits this long after the last change, and runs at most this often. */
+/** A records trigger waits this long after the last change, and starts its routine at most this often. */
 export const WATCH_SETTLE_MS = 3 * 60_000;
 export const WATCH_GAP_MS = 60 * 60_000;
+
+/** Where a routine's last start is kept. The routine made from an old file keeps the hatchling's own key. */
+const lastKey = (h: string, r: string) => (r === LEGACY_ROUTINE ? `lastrun:${h}` : `lastrun:${h}:${r}`);
+const watchKey = (h: string, r: string) => (r === LEGACY_ROUTINE ? `watchrun:${h}` : `watchrun:${h}:${r}`);
 
 export class Scheduler {
   private timer: NodeJS.Timeout | null = null;
@@ -28,63 +24,88 @@ export class Scheduler {
   }
   stop(): void { if (this.timer) clearInterval(this.timer); }
 
-  private last(h: Hatchling): Date {
-    const at = this.s.egg.db.meta(`lastrun:${h.id}`);
+  /** When this routine last started. Unknown means now: a new routine waits for its first time. */
+  last(h: string, r: string): Date {
+    const at = this.s.egg.db.meta(lastKey(h, r));
     return at ? new Date(at) : new Date();
   }
 
-  /** Collections changed, by hatchling, and when: what the records watches have seen since their last run. */
-  private changed = new Map<string, { at: number; collections: Set<string> }>();
+  /** When this routine next starts on its clock. null when no time starts it, or it is paused. */
+  next(h: Hatchling, r: Routine): Date | null {
+    if (r.paused) return null;
+    const last = this.last(h.id, r.id);
+    const due = r.when.flatMap((t) => (t.kind === "time" ? [nextDue(t.every, last)] : [])).filter((d): d is Date => !!d);
+    return due.length ? new Date(Math.min(...due.map((d) => d.getTime()))) : null;
+  }
 
-  /** Records changed. Each hatchling watching one of those collections notes it, unless it made the change itself. */
+  /** Collections changed, by hatchling and routine, and when: what the records triggers have seen since their last start. */
+  private changed = new Map<string, { h: string; r: string; at: number; collections: Set<string> }>();
+
+  /** Records changed. Each routine watching one of those collections notes it, unless its hatchling made the change. */
   noteData(actor: string, upserts: EggRecord[]): void {
     const touched = new Set(upserts.map((r) => r.collection));
     for (const h of Object.values(this.s.egg.definition.hatchlings)) {
-      if (h.id === actor || h.runs !== "local") continue;
-      const seen = (h.watch ?? []).flatMap((w) => (w.kind === "records" ? w.collections : [])).filter((c) => touched.has(c));
-      if (!seen.length) continue;
-      const entry = this.changed.get(h.id) ?? { at: 0, collections: new Set<string>() };
-      entry.at = Date.now();
-      for (const c of seen) entry.collections.add(c);
-      this.changed.set(h.id, entry);
+      if (h.id === actor) continue;
+      for (const r of routinesOf(h)) {
+        if (r.paused) continue;
+        const seen = r.when.flatMap((t) => (t.kind === "records" ? t.collections : [])).filter((c) => touched.has(c));
+        if (!seen.length) continue;
+        const key = `${h.id}/${r.id}`;
+        const entry = this.changed.get(key) ?? { h: h.id, r: r.id, at: 0, collections: new Set<string>() };
+        entry.at = Date.now();
+        for (const c of seen) entry.collections.add(c);
+        this.changed.set(key, entry);
+      }
     }
   }
 
-  /** Hatchlings whose watched records have settled, and whose last watch run is long enough ago. */
-  private watchDue(now: number): { h: Hatchling; collections: string[] }[] {
-    const due: { h: Hatchling; collections: string[] }[] = [];
-    for (const [id, entry] of this.changed) {
-      const h = this.s.egg.definition.hatchlings[id];
-      if (!h) { this.changed.delete(id); continue; }
-      const last = Number(this.s.egg.db.meta(`watchrun:${id}`) ?? 0);
+  /** Routines whose watched records have settled, and whose last records start is long enough ago. */
+  private watchDue(now: number): { h: Hatchling; r: Routine; collections: string[] }[] {
+    const due: { h: Hatchling; r: Routine; collections: string[] }[] = [];
+    for (const [key, entry] of this.changed) {
+      const h = this.s.egg.definition.hatchlings[entry.h];
+      const r = h && routinesOf(h).find((x) => x.id === entry.r);
+      if (!h || !r) { this.changed.delete(key); continue; }
+      const last = Number(this.s.egg.db.meta(watchKey(h.id, r.id)) ?? 0);
       // A run going now waits: the change stays noted for the next tick.
-      if (now - entry.at < WATCH_SETTLE_MS || now - last < WATCH_GAP_MS || this.s.runs.running(id).length) continue;
-      this.changed.delete(id);
-      this.s.egg.db.setMeta(`watchrun:${id}`, String(now));
-      due.push({ h, collections: [...entry.collections] });
+      if (now - entry.at < WATCH_SETTLE_MS || now - last < WATCH_GAP_MS || this.s.runs.running(h.id).length) continue;
+      this.changed.delete(key);
+      this.s.egg.db.setMeta(watchKey(h.id, r.id), String(now));
+      due.push({ h, r, collections: [...entry.collections] });
     }
     return due;
   }
 
+  /** Notes a hatchling's routines, so each new one waits for its first time instead of running at once. */
   register(h: Hatchling): void {
-    if (!this.s.egg.db.meta(`lastrun:${h.id}`)) this.s.egg.db.setMeta(`lastrun:${h.id}`, new Date().toISOString());
+    const now = new Date().toISOString();
+    for (const r of routinesOf(h)) if (!this.s.egg.db.meta(lastKey(h.id, r.id))) this.s.egg.db.setMeta(lastKey(h.id, r.id), now);
   }
 
   async tick(now = new Date()): Promise<string[]> {
     const started: string[] = [];
     for (const h of Object.values(this.s.egg.definition.hatchlings)) {
       this.register(h);
-      const due = nextDue(h.schedule, this.last(h));
-      if (!due || due > now) continue;
-      this.s.egg.db.setMeta(`lastrun:${h.id}`, now.toISOString());
-      started.push(h.id);
-      if (h.runs === "cloud+local") void this.s.cloud.pull(h).catch(() => undefined); // the cloud half keeps its own schedule
-      else void this.run(h, "schedule");
+      for (const r of routinesOf(h)) {
+        const due = this.next(h, r);
+        if (!due || due > now) continue;
+        if (h.runs === "cloud+local") {
+          // The cloud half keeps its own clock. This only notes the time passed and fetches what it made.
+          this.s.egg.db.setMeta(lastKey(h.id, r.id), now.toISOString());
+          void this.s.cloud.pull(h).catch(() => undefined);
+          continue;
+        }
+        // One run per hatchling at a time. A routine due while another runs waits for the next tick.
+        if (this.s.runs.running(h.id).length) continue;
+        this.s.egg.db.setMeta(lastKey(h.id, r.id), now.toISOString());
+        started.push(`${h.id}/${r.id}`);
+        void this.fire(h, r, "schedule");
+      }
     }
-    for (const { h, collections } of this.watchDue(now.getTime())) {
-      started.push(h.id);
+    for (const { h, r, collections } of this.watchDue(now.getTime())) {
+      started.push(`${h.id}/${r.id}`);
       const names = collections.map((c) => this.s.egg.definition.collections[c]?.name ?? c).join(", ");
-      void this.s.runs.start({ hatchling: h.id, request: `${names} changed. Look at what is new, tidy it, and offer something only if it clearly helps. Nothing to do: say so in one sentence.`, origin: "schedule", extra: this.s.growth.usageNotes() });
+      void this.fire(h, r, "schedule", `${names} changed. Look at what is new first. Nothing to do: say so in one sentence.`);
     }
     if (now.getTime() - Number(this.s.egg.db.meta("cloud:pulled") ?? 0) > 60_000) {
       this.s.egg.db.setMeta("cloud:pulled", String(now.getTime()));
@@ -94,15 +115,31 @@ export class Scheduler {
     return started;
   }
 
-  run(h: Hatchling, origin: "schedule" | "action"): Promise<unknown> {
-    if (h.kind === "reviewer") return this.s.growth.reviewAll("scheduled");
+  /** Starts one routine now, here or on the hatchling's own computer. `why` says what woke it, when not its clock. */
+  fire(h: Hatchling, r: Routine, origin: "schedule" | "action", why?: string): Promise<unknown> {
+    if (h.kind === "reviewer" && r.id === LEGACY_ROUTINE) return this.s.growth.reviewAll("scheduled");
+    const task = why ? `${routineTask(r)}\n${why}` : routineTask(r);
+    if (h.runs === "cloud+local") return this.s.cloud.call("POST", `/h/${h.id}/run`, { task });
     const extra = h.kind === "analyst" || h.kind === "keeper" ? this.s.growth.usageNotes() : undefined;
-    return this.s.runs.start({ hatchling: h.id, request: JOBS[h.kind] ?? h.job, origin, extra });
+    return this.s.runs.start({ hatchling: h.id, request: task, origin, extra });
   }
 
-  /** After a build: hatchlings scheduled "after-build" run, and growth is reviewed. */
+  /** The owner starts a routine by hand. With no routine named, the hatchling's first one, or its job. */
+  run(h: Hatchling, origin: "schedule" | "action", routine?: string): Promise<unknown> {
+    const routines = routinesOf(h);
+    const r = routine ? routines.find((x) => x.id === routine) : routines[0];
+    if (routine && !r) return Promise.reject(new Error("No such routine"));
+    if (r) return this.fire(h, r, origin);
+    if (h.runs === "cloud+local") return this.s.cloud.call("POST", `/h/${h.id}/run`, { task: h.job });
+    return this.s.runs.start({ hatchling: h.id, request: h.job, origin });
+  }
+
+  /** After a build: routines started by a build run, and growth is reviewed. */
   afterBuild(): void {
-    for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.schedule === "after-build" && h.kind !== "reviewer") void this.run(h, "schedule");
+    for (const h of Object.values(this.s.egg.definition.hatchlings)) {
+      if (h.kind === "reviewer") continue;
+      for (const r of routinesOf(h)) if (!r.paused && r.when.some((t) => t.kind === "build")) void this.fire(h, r, "schedule");
+    }
     void this.s.growth.reviewAll("after-build").catch(() => undefined);
   }
 }

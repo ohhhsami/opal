@@ -1,7 +1,7 @@
 // Evidence the egg already collects. The review reads it; nothing here needs extra work from a hatchling
 // beyond logging what it deferred.
 import { blockOf } from "@egg/blocks/defs";
-import { type Component, type Definition, modulesOf, visibleFields } from "@egg/schema";
+import { type Component, type Definition, modulesOf, routinesOf, runsOnItsOwn, visibleFields } from "@egg/schema";
 import { recordsOf } from "../data/records.ts";
 import type { Egg } from "../egg.ts";
 
@@ -71,7 +71,7 @@ export function moduleEvidence(egg: Egg, moduleId: string, comments: string[]): 
     numbers: {
       collections: collections.length, pages: pages.length, records, fill: cells ? filled / cells : 0, inputCover: collections.length ? 1 - noInput.length / collections.length : 0,
       layouts: views.length ? Math.min(1, layouts / (views.length * 3)) : 0, viewsOpened: views.length ? 1 - unopened.length / views.length : 0,
-      helpers: helpers.length, scheduled: helpers.filter((h) => h.schedule !== "manual").length, days, fallbacks, deferred: deferred.length, emptySearches,
+      helpers: helpers.length, scheduled: helpers.filter(runsOnItsOwn).length, days, fallbacks, deferred: deferred.length, emptySearches,
     },
   };
 }
@@ -88,10 +88,10 @@ export function hatchlingEvidence(egg: Egg, id: string, comments: string[]): Evi
   if (!runs.length) facts.push("It has not run yet");
   if (failed) facts.push(`${failed} of its last ${runs.length} runs failed`);
   if (declined) facts.push(`You declined ${declined} of its proposals`);
-  if (h.schedule === "manual" && h.kind !== "first") facts.push("It only runs when asked");
+  if (!runsOnItsOwn(h) && h.kind !== "first") facts.push("It only runs when asked");
   const days = runs[0] ? (Date.now() - new Date(runs[0].started_at).getTime()) / 86400000 : Infinity;
   return {
     subject: id, kind: "hatchling", built: true, facts, deferred: [], missingBlocks: [], comments,
-    numbers: { runs: runs.length, done, failed, accepted, declined, scheduled: h.schedule === "manual" ? 0 : 1, days, wide: h.scope.definition ? 1 : 0 },
+    numbers: { runs: runs.length, done, failed, accepted, declined, scheduled: routinesOf(h).filter((r) => !r.paused && r.when.length > 0).length, days, wide: h.scope.definition ? 1 : 0 },
   };
 }

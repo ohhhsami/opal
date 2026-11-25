@@ -10,7 +10,8 @@ apt-get install -y --no-install-recommends \
   bash ca-certificates coreutils curl wget git jq less procps psmisc ripgrep sudo tini unzip zip xz-utils zstd \
   python3 python3-pip python3-venv build-essential \
   chromium fonts-liberation fonts-noto-core fonts-noto-color-emoji libnss3-tools \
-  xvfb openbox x11vnc websockify x11-utils xdotool dbus-x11
+  xvfb openbox x11vnc x11-utils xdotool dbus-x11 \
+  hsetroot tint2 xterm pcmanfm adwaita-icon-theme fonts-dejavu-core
 rm -rf /var/lib/apt/lists/*
 
 # Anthropic's agent and the browser tools an agent drives Chromium with.
