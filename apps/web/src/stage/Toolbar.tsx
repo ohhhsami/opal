@@ -67,7 +67,7 @@ export function Toolbar() {
   // Leaving the canvas puts the move tool back, so the next visit starts as expected.
   useEffect(() => () => setBoard({ tool: "move" }), []);
   return (
-    <div className="board-tools chrome egg-surface" role="toolbar" aria-label="Canvas tools" onPointerDown={(e) => e.stopPropagation()}>
+    <div className="board-tools chrome egg-surface" role="toolbar" aria-label="Canvas tools" data-tip-side="right" onPointerDown={(e) => e.stopPropagation()}>
       {TOOLS.map((t, i) => (
         <span key={t.id} className="board-slot">
           {i === 6 && <span className="board-sep" />}
