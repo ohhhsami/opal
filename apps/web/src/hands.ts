@@ -49,7 +49,8 @@ export function stopHands(): void {
 export function startHandsNow(deviceId?: string): void {
   if (running) stopHands();
   setState({ handsLive: { ...HANDS_OFF, status: "starting" } });
-  overlay = createHandsOverlay(document.body);
+  // The top bar keeps the hand lit, with a dot, while the camera is on.
+  overlay = createHandsOverlay(document.body, { indicator: false });
   const o = overlay;
   let last = { x: 0, y: 0 };
   running = startHands({

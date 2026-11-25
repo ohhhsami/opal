@@ -35,7 +35,7 @@ Anything that needs your yes or no shows as a toast that stays, under the top ba
 - **What gets one.** A proposal waiting to be accepted, an arrival included, a choice card a hatchling asked, and an approval a hatchling's cloud computer is paused on ([09-cloud-halves.md](09-cloud-halves.md)). Not what you can already see: a proposal the open thread lists, or a choice while the canvas is open.
 - **What it holds** (E16). Who asks, the proposal's title and facts or the question, and the answers: Accept and Decline, the choice's options, or Deny, Always and Once for a cloud approval. Pressing the name opens where it was raised.
 - **It stays** until answered or dismissed. Dismissing puts the toast away, across reloads, and leaves the thing waiting in the conversation or on the canvas; the dot on the conversation button still says so.
-- **The bell collects them.** A bell in the top bar has a dot while anything waits. Pressing it lists everything that waits in the toasts' place, including what was dismissed or can be seen elsewhere, each with its answers. Pressing elsewhere shuts it. With nothing waiting the bell is dimmed.
+- **The bell collects them.** A bell at the right end of the top bar is there, with a dot, while anything waits. Pressing it lists everything that waits in the toasts' place, including what was dismissed or can be seen elsewhere, each with its answers. Pressing elsewhere shuts it. With nothing waiting there is no bell.
 - **No scrolling** (E18). Three toasts show, five in the bell's list, and a count says how many more.
 
 ## The hatchling's cursor

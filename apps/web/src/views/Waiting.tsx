@@ -64,12 +64,13 @@ function useWaiting(all: boolean): Item[] {
   return waitingFor({ proposals, cards, approvals, dismissed, nav }, Date.now(), all);
 }
 
-/** The bell in the top bar collects everything that waits, including what was put away. Its dot says there is some. */
+/** The bell in the top bar collects everything that waits, including what was put away. It is there only while something does. */
 export function WaitingBell() {
   const count = useWaiting(true).length;
   const open = useStore((s) => s.bell);
   useEffect(() => { if (!count && open) setState({ bell: false }); }, [count, open]);
-  return <button type="button" className="egg-icon-button waiting-bell" aria-label="Waiting for you" aria-pressed={open} disabled={!count} data-dot={(count > 0 && !open) || undefined} onClick={() => setState({ bell: !open })}><Icon name="bell" size={16} filled={open} /></button>;
+  if (!count) return null;
+  return <button type="button" className="egg-icon-button waiting-bell" aria-label="Waiting for you" aria-pressed={open} data-dot={(count > 0 && !open) || undefined} onClick={() => setState({ bell: !open })}><Icon name="bell" size={16} filled={open} /></button>;
 }
 
 /** With the bell open its list takes the toasts' place. Pressing anywhere else shuts it. */

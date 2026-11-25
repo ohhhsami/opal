@@ -1,6 +1,6 @@
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
-import { type Page, pageModule, pageTree, type TreeNode } from "@egg/schema";
+import { type Page, pageTree, type TreeNode } from "@egg/schema";
 import { Panel, Room, type RoomObject } from "@egg/shell";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
@@ -67,6 +67,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const proposals = useStore((s) => s.proposals.length);
   const toasts = useStore((s) => s.toasts);
   const hands = useStore((s) => s.hands);
+  const camera = useStore((s) => s.hands || ["starting", "on", "lost"].includes(s.handsLive.status));
+  const [more, setMore] = useState(false);
   const view = useViewport();
   const cards = useStore((s) => s.cards.length);
   const accent = useAccent(`${definition.egg.theme.accent}:${dark}`);
@@ -177,6 +179,12 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const canvas = nav.stage === "open";
   const level = nav.record ? "record" : canvas ? "page" : room ? "room" : "page";
 
+  // The top bar shows only what is live: the canvas when it is open or holds something, the camera while it is on,
+  // and the bell while anything waits. The rest is behind the arrow.
+  const canvasPinned = canvas || cards > 0;
+  const canvasButton = <button type="button" className="egg-icon-button" aria-label="Canvas" data-keys="⌘J" aria-pressed={canvas} data-dot={(!canvas && cards > 0) || undefined} onClick={() => go({ stage: canvas ? "closed" : "open" })}><Icon name="layout-dashboard" size={16} filled={canvas} /></button>;
+  const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
+
   return (
     <div className="app">
       <Backdrop accent={accent} dark={dark} />
@@ -191,15 +199,19 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       <div className="chrome chrome-top egg-surface">
         {canvas && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button><span className="chrome-name">{definition.egg.name}</span></>}
         {!canvas && (page ? <><button type="button" className="egg-icon-button" aria-label="Back" onClick={up}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></> : <span className="chrome-name">{definition.egg.name}</span>)}
-        <span className="chrome-end">
-          <button type="button" className="egg-icon-button" aria-label="Canvas" data-keys="⌘J" aria-pressed={canvas} data-dot={(!canvas && cards > 0) || undefined} onClick={() => go({ stage: canvas ? "closed" : "open" })}><Icon name="layout-dashboard" size={16} filled={canvas} /></button>
+        <span className="chrome-end" data-open={more || undefined} onMouseLeave={() => setMore(false)}>
+          <button type="button" className="egg-icon-button chrome-more-toggle" aria-label="More" onClick={() => setMore(!more)}><Icon name="chevron-left" size={16} /></button>
+          <span className="chrome-more" onClick={() => setMore(false)}>
+            <button type="button" className="egg-icon-button" aria-label="Search" data-keys="⌘K" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
+            <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
+            <button type="button" className="egg-icon-button" aria-label="Usage" onClick={() => go({ overlay: "usage" })}><Icon name="chart-column" size={16} /></button>
+            {!camera && handsButton}
+            <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
+            {!canvasPinned && canvasButton}
+          </span>
+          {camera && handsButton}
+          {canvasPinned && canvasButton}
           <WaitingBell />
-          <button type="button" className="egg-icon-button" aria-label="Search" data-keys="⌘K" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
-          <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
-          <button type="button" className="egg-icon-button" aria-label="Growth" onClick={() => go({ overlay: "growth", subject: (page && pageModule(definition, page)) ?? definition.egg.modules[0]?.id ?? "egg" })}><Icon name="sprout" size={16} /></button>
-          <button type="button" className="egg-icon-button" aria-label="Usage" onClick={() => go({ overlay: "usage" })}><Icon name="chart-column" size={16} /></button>
-          <button type="button" className="egg-icon-button" aria-label="Hands" aria-pressed={hands} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>
-          <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
         </span>
       </div>
 

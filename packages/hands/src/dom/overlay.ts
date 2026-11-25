@@ -35,7 +35,8 @@ function make(doc: Document, parent: Element, css: string): HTMLDivElement {
   return el;
 }
 
-export function createHandsOverlay(parent: Element = document.body): HandsOverlay {
+/** `indicator: false` when the host shows that the camera is on in its own chrome. */
+export function createHandsOverlay(parent: Element = document.body, { indicator = true }: { indicator?: boolean } = {}): HandsOverlay {
   const doc = parent.ownerDocument;
   const layer = make(doc, parent, "position:fixed;inset:0;pointer-events:none;z-index:2147483000;contain:layout style");
   layer.setAttribute("data-egg-hands-overlay", "");
@@ -104,7 +105,7 @@ export function createHandsOverlay(parent: Element = document.body): HandsOverla
       layout();
     },
     camera(on) {
-      cam.style.display = on ? "flex" : "none";
+      cam.style.display = on && indicator ? "flex" : "none";
     },
     handlers: {
       onPointer: (p) => overlay.pointer(p),

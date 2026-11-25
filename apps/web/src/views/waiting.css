@@ -16,7 +16,6 @@
 .waiting[data-list] { gap: 6px; }
 .waiting[data-list] .waiting-toast { padding: 8px 10px 10px 12px; gap: 6px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 20px 44px -22px var(--egg-shadow); animation-duration: 140ms; }
 .waiting[data-list] .egg-proposal-facts { display: none; }
-.waiting-bell[disabled] { opacity: 0.35; cursor: default; }
 .waiting-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .waiting-more { align-self: flex-end; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 550; color: var(--egg-accent); background: var(--egg-accent-soft); }
 @media (prefers-reduced-motion: reduce) { .waiting-toast { animation: none; } }

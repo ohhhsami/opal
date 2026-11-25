@@ -46,7 +46,7 @@ Tokens shown are new work: input, output and cache writes. Cache reads are re-se
 
 ## The sheet
 
-Opened from the top bar, beside Growth. `GET /api/spend?period=day|week|month`.
+Opened from the top bar, behind its arrow. `GET /api/spend?period=day|week|month`.
 
 One chart, not two.
 

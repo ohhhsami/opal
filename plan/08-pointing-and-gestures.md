@@ -34,7 +34,7 @@ A destructive action through pointing and voice needs a spoken yes or a real cli
 
 - **Model.** MediaPipe Tasks Vision, version 1.2 or later: hand landmarks with the gesture classifier, two hands. It is actively maintained, and no browser hand model with better published accuracy was found. Bundle the library and model files with the app. Do not load them from a CDN.
 - **Where it runs.** In a worker if the browser allows it, so the UI thread stays free. Use the GPU, and fall back to CPU.
-- **Camera.** 1280 by 720, mirrored. A camera indicator is always visible while it is on. Frames never leave the machine. Off by default.
+- **Camera.** 1280 by 720, mirrored. A camera indicator is always visible while it is on: in the app, the hand in the top bar stays out of the arrow, lit, with a dot. Frames never leave the machine. Off by default.
 - **Rate.** Detect at most every 28 ms.
 
 Starting constants. Begin from these and tune them by feel:
