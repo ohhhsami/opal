@@ -20,9 +20,9 @@ describe("cursor shapes", () => {
     const out = new Float32Array(BALLS * 2);
     sample([{ pts: [[-1, 0], [1, 0]], w: 2 }, { pts: [[0, 1]], w: 1 }], BALLS, out);
     const onDot = Array.from({ length: BALLS }, (_, i) => out[i * 2 + 1]).filter((y) => y === 1).length;
-    expect(onDot).toBe(6);
+    expect(onDot).toBe(BALLS / 3);
     expect(out[0]).toBe(-1);
-    expect(out[22]).toBe(1);
+    expect(out[(BALLS * 2 / 3 - 1) * 2]).toBe(1);
   });
 });
 
