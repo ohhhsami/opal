@@ -30,7 +30,8 @@ Follow the specification at a2ui.org for exact syntax. The examples below match 
   "id": "p_orders",
   "title": "Orders",
   "icon": "box",
-  "parent": "p_home",
+  "parent": "p_sales",
+  "module": "sales",
   "order": "a3",
   "kind": "page",
   "data": {
@@ -52,7 +53,7 @@ Follow the specification at a2ui.org for exact syntax. The examples below match 
 
 - `components` is A2UI: a flat list, one component with the id `root`, children by id, bindings as `{"@path": ...}`.
 - `data` is Egg's addition: named queries in the query format of [02-data-model.md](02-data-model.md).
-- The rest (`title`, `parent`, `order`, `kind`) is Egg's page metadata.
+- The rest (`title`, `parent`, `order`, `kind`, `module`) is Egg's page metadata.
 
 ## How a page renders
 
@@ -147,7 +148,7 @@ All are component lists. The kind changes the frame. No page scrolls: content th
 | Kind | Frame |
 |---|---|
 | page | A panel that fits without scrolling |
-| home | The command centre: the page you return to. One per egg, and one per module |
+| home | A module's overview: the page the module opens on. One per module. The egg has none, because its home is the room |
 | sheet | A full-width table view with formulas and summary rows |
 | deck | Components grouped into slides, shown one at a time, with a present mode |
 | folder | A container that lists other things |
@@ -155,13 +156,14 @@ All are component lists. The kind changes the frame. No page scrolls: content th
 
 ## Navigation
 
-- **Home is where you start.** Opening Egg shows the egg's home page. Nothing is reached by going somewhere else first. The egg's home is general and simple: a link to each module and a few numbers across them. A module's own overview is a page inside that module.
-- **The way around sits beside the page.** A rail on the left lists Home, then each module with its pages, then the hatchlings, then the room. It is always there once the egg has a page, and narrows to icons when space is short or the canvas is open.
-- **The room is optional.** It is one more place in the rail, where modules and hatchlings stand as objects ([15-spatial-shell.md](15-spatial-shell.md)). It is not a step on the way to anything.
+- **Home is the room.** Opening Egg shows the room ([15-spatial-shell.md](15-spatial-shell.md)): every module and hatchling as an object, and one small tile per module with its stage and two numbers, how much is in it and how much is new this week. Egg draws this itself. No hatchling writes a home page for the egg.
+- **A module opens on its overview.** Picking a module, in the room, on its tile or by its name in the rail, shows its overview first: its one page of kind `home`. Its other pages follow. A home page with no module, from an egg made before this rule, is treated as the first module's overview. Nothing is rewritten.
+- **The way around sits beside the page.** A rail on the left lists Home, then each module with its overview and pages, then the hatchlings. It is always there once the egg has a page, and narrows to icons when space is short or the canvas is open.
+- **Picking a hatchling talks to it.** In the rail, in the room and from search, a hatchling's name opens the conversation with the line ready. A hatchling other than the first is named on the line until let go. Its stage glyph, beside the name, opens its growth view.
 - **The tree.** Each page names its `parent` and has an `order` key. The sidebar and the sitemap are derived from that. There is no navigation file for everyone to edit.
-- **Sitemap.** A page that draws the whole tree. In the spatial shell this is the room seen from above ([15-spatial-shell.md](15-spatial-shell.md)).
+- **Sitemap.** The room is the sitemap: the whole egg seen at once.
 - **Breadcrumbs.** Always present, always the true path.
-- **Search palette.** One shortcut opens it. It searches pages, records, hatchlings and actions, and it is the fastest way to move.
+- **Search palette.** One shortcut opens it. It searches pages, records, hatchlings and actions, and it is the fastest way to move. It matches from the start of a word first, then letters anywhere in one. Picking a hit closes the palette and then opens the hit, so a hit that is itself a sheet stays open.
 - **Explorer.** A folder page holds references to anything: pages, views, single records, files. The user arranges folders freely. The same item can sit in several folders, because a folder holds references, not the items.
 
 ## What a hatchling may do here

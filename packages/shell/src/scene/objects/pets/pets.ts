@@ -129,7 +129,6 @@ const hamster = (): Form => {
     eyes: { x: 0.13, y: 0.67, r: 0.041 },
     mouth: 0.55,
     wing: { at: [0.22, 0.45, -0.14] },
-    neck: 0.45,
     top: 0.88,
     cap: true,
   };

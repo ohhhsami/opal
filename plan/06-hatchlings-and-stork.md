@@ -55,15 +55,15 @@ A need is answered with something built, never with advice on a card. If the use
 2. **Ask, if needed.** At most three questions, one at a time, each with options.
 3. **Propose a plan.** On the canvas, using the plan arrangement ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)):
    - the modules
-   - the home page the user will come back to
+   - each module's overview, the page it opens on
    - the setup the app needs: forms, flows, quick adjustments
    - which hatchlings the stork should bring
    - what is deliberately left for later
 4. **Wait for approval.** One choice card.
-5. **Build phase one only.** The thinnest useful version: the collections, a home page, one way to put data in.
+5. **Build phase one only.** The thinnest useful version: the collections, the module's overview, one way to put data in.
 6. **Record what was deferred.**
 7. **Call the stork** for the hatchlings in the plan.
-8. **Hand over.** The app opens on the new home. The reviewer sets the first growth stage.
+8. **Hand over.** The app opens on the new module's overview. The reviewer sets the first growth stage.
 
 Later asks follow the same steps on a smaller scale. An ask that touches existing data or pages gets the impact arrangement before anything changes.
 

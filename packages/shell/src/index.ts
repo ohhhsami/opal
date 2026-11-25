@@ -1,4 +1,5 @@
-export type { Level, Moment, RoomObject, ShellPath, Slot, Stage, TravelTarget } from "./types.ts";
+export type { Level, Moment, RoomObject, ShellPath, Slot, Species, Stage, TravelTarget } from "./types.ts";
+export { SPECIES, speciesFor } from "./types.ts";
 export { detectPath, prefersReducedMotion, supportsHtmlInCanvas } from "./detect.ts";
 export { Room } from "./Room.tsx";
 export type { RoomProps } from "./Room.tsx";

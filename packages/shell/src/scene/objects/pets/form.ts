@@ -14,8 +14,8 @@ export type Form = {
   tail?: { pivot: V3; parts: Part[]; paints: Paint[]; speed: number; swing: number };
   /** Where a wing joins the right side. A colour means the species has wings of its own; without one they are pearl. */
   wing: { at: V3; color?: string; tip?: string };
-  /** Height of the neck, where the scarf in the egg's accent colour goes. */
-  neck: number;
+  /** Height of the neck, for those that wear a collar in the egg's accent colour. */
+  neck?: number;
   /** The top of the head, and whether a piece of shell can rest there on a newly hatched one. */
   top: number;
   cap: boolean;

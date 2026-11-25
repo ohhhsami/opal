@@ -23,8 +23,9 @@ The owner's requirement: git in Egg is automatic. It is not a panel the user ope
 | Where | Small text files in a git repo | SQLite |
 | Unit of history | One commit per hatchling run or accepted change | One journal batch per action |
 | Undo | A revert, made as a new commit | Reversing the batch |
+| Redo | A revert of that revert | Putting back what the batch made |
 
-The app shows one timeline that merges both by time: what changed, who did it, and why.
+The app shows one timeline that merges both by time: what changed, who did it, and why. Each entry has undo, and an undone entry has redo in the same place. Redo refuses, and says so, when later changes are in the way.
 
 ## What git is used for
 
@@ -38,7 +39,7 @@ The app shows one timeline that merges both by time: what changed, who did it, a
 ## What git is not used for
 
 - **Data, attachments, run logs, worktrees, anything generated.** Ignored from the first commit.
-- **Every small edit.** When the user edits the definition in place (renames a label, reorders columns, switches a layout), the daemon writes the file on the main tree and commits once, after 30 idle seconds or on leaving the page. Instant undo comes from an in-memory stack, not from git. A change made from the field menu is the exception: pending edits are committed first and the change gets a commit of its own, so its undo reverses that change and nothing else.
+- **Every small edit.** When the user edits the definition in place (renames a label, reorders columns, switches a layout), the daemon writes the file on the main tree and commits once, after 30 idle seconds or on leaving the page. Instant undo and redo (Cmd+Z, Cmd+Shift+Z) come from in-memory stacks, not from git. A change made from the field menu is the exception: pending edits are committed first and the change gets a commit of its own, so its undo reverses that change and nothing else.
 - **Merging large shared files.** The definition is one entity per file ([02-data-model.md](02-data-model.md)), so two changes rarely touch the same file.
 
 ## The gate

@@ -32,7 +32,7 @@ The review uses evidence the egg already collects. Nothing here needs extra inst
 2. **Missing blocks.** The "no block fits" log from [04-ui-library.md](04-ui-library.md).
 3. **Use.** Views opened and never opened. Fields that are always empty. The same manual edit repeated. Searches with no result. Spoken questions the data could not answer.
 4. **Health.** Checker fallbacks, failed runs, proposals the user rejected, data not refreshed for a long time.
-5. **Intent.** The original ask, and every growth comment since.
+5. **Intent.** The original ask, and what the user has said about the subject since.
 
 ## The review
 
@@ -67,19 +67,19 @@ Every `missing` item must cite evidence from the signals. No evidence, no item.
 
 ## The detail view
 
-Clicking a marker opens the growth view for that subject. It is the one deliberately playful place in the app.
+Clicking a marker opens the growth view for that subject. It keeps two things apart, because they are not the same thing:
 
-- A path map: the stages reached, what each unlocked, and the branches ahead.
-- Each branch is a card: what it grows into, why the reviewer thinks so, what it needs, and the estimated cost.
-- Three actions on a card:
-  - **Grow this.** Approves the path. It becomes a build task for the first hatchling.
-  - **Not this.** Declines it.
-  - **Comment.** Typed or spoken: "this is the wrong direction, I actually need...".
-- A comment box for the subject as a whole, for correcting what it is for.
+- **Now.** The five stages, with the one reached.
+- **What the next stage takes.** One bar per dimension and one for the overall level. The bars that fall short of the next stage are marked, with a line at the level needed. This is read from the same thresholds that compute the stage, so it is always true.
+- **Ideas.** What the reviewer suggests building: what it is, why, what it needs, and the estimated cost. Two actions: **Build** approves it as a task for the first hatchling, **Not this** declines it.
+
+An idea is not a step to a stage. Building one changes the evidence, the review runs again, and the stage follows from the new scores. The view must never draw ideas as steps along the stage path.
+
+There is no comment box. To change direction, the user talks to the hatchling: **Talk** on the view, or on an idea, opens the conversation with the subject already named on the line. What the user says there reaches the next build directly.
 
 ## Rules
 
 - The reviewer suggests. It never builds. Growth costs tokens, and the user sees the estimate before approving.
-- User comments outrank every other signal in the next review and in the next build.
+- What the user says about a subject outranks every other signal in the next review and in the next build.
 - A declined path is not suggested again unless the evidence changes.
-- Comments, approvals and declines are stored with the growth record, so the reasoning behind the egg's shape is never lost.
+- Approvals and declines are stored with the growth record, and what was said is in the conversation, so the reasoning behind the egg's shape is never lost.

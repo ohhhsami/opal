@@ -130,10 +130,10 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const objects: RoomObject[] = [
     // The egg is only the beginning. Once the first hatchling has done anything, it is a hatchling in the room.
     hatched
-      ? { id: "egg", kind: "hatchling", label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), dot: proposals > 0 }
+      ? { id: "egg", kind: "hatchling", seed: `${definition.egg.name}:h_first`, label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), dot: proposals > 0 }
       : { id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 },
     ...definition.egg.modules.map((m): RoomObject => ({ id: `module:${m.id}`, kind: "module", icon: m.icon ?? "box", label: m.name, stage: growth[m.id]?.stage, dot: growth[m.id]?.fresh })),
-    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), dot: growth[h.id]?.fresh })),
+    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: `${definition.egg.name}:${h.id}`, label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), dot: growth[h.id]?.fresh })),
   ];
   const pick = (id: string) => {
     // Picking a hatchling talks to it. Picking a module goes into it, at its overview.

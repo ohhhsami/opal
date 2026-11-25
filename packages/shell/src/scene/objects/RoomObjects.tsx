@@ -6,6 +6,7 @@ import type { Snapshot } from "../../core.ts";
 import type { Engine } from "../../engine/engine.ts";
 import { easeOut } from "../../engine/pose.ts";
 import { iconFor } from "../../icons.ts";
+import { speciesFor } from "../../types.ts";
 import type { RoomObject } from "../../types.ts";
 import { Egg } from "./Egg.tsx";
 import { GEO } from "./geometry.ts";
@@ -14,7 +15,7 @@ import { makeMaterials } from "./materials.ts";
 import type { Materials } from "./materials.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
 
-const FOOTPRINT = { egg: 0.95, module: 0.9, hatchling: 0.6 } as const;
+const FOOTPRINT = { egg: 0.95, module: 0.9, hatchling: 0.7 } as const;
 const DOT_AT = { egg: [0.3, 0.86, 0.12], module: [0.3, 0.76, 0.1], hatchling: [0.22, 0.62, 0.1] } as const;
 
 /** One object standing on the floor: placed, hoverable, pickable, and moved by moments. */
@@ -23,6 +24,10 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
   const pool = useRef<Mesh>(null);
   const [hover, setHover] = useState(false);
   const s = useRef({ x: 0, z: 0, scale: 0, lift: 0, placed: false });
+  const seed = object.seed ?? object.id;
+  const species = object.species ?? speciesFor(seed);
+  // Each one keeps its own time, so a room of them never moves in step.
+  const phase = useMemo(() => [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) / 40, [seed]);
 
   useFrame((_, delta) => {
     const g = group.current;
@@ -95,7 +100,7 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
         {object.kind === "egg" ? (
           <Egg stage={object.stage} mats={mats} />
         ) : object.kind === "hatchling" ? (
-          <Hatchling stage={object.stage} mats={mats} />
+          <Hatchling stage={object.stage} species={species} mats={mats} phase={phase} busy={object.busy} hover={hover} still={engine.reduced} />
         ) : (
           <ModuleTile icon={iconFor(object)} mats={mats} />
         )}

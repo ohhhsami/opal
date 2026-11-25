@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Panel, Room } from "../src/index.ts";
+import { Panel, Room, SPECIES } from "../src/index.ts";
 import type { Level, Moment, RoomObject, Slot, Stage } from "../src/index.ts";
 import "./demo.css";
 import { installSpike } from "./spike.ts";
@@ -26,7 +26,7 @@ export function Demo() {
   const [record, setRecord] = useState(0);
   const [dark, setDark] = useState(false);
   const [stage, setStage] = useState(1);
-  const [birds, setBirds] = useState(1);
+  const [birds, setBirds] = useState(Number(new URLSearchParams(location.search).get("birds") ?? 1));
   const [moment, setMoment] = useState<Moment | null>(() =>
     new URLSearchParams(location.search).has("launch") ? { kind: "first-launch", object: "egg", key: "launch" } : null,
   );
@@ -48,6 +48,7 @@ export function Demo() {
     ...Array.from({ length: birds }, (_, i): RoomObject => ({
       id: `bird${i}`,
       kind: "hatchling",
+      species: SPECIES[(i + 1) % SPECIES.length],
       label: i === 0 ? "First" : `Hatchling ${i + 1}`,
       stage: STAGES[Math.min(4, i + 1 + (i === 0 ? stage - 1 : 0))],
       busy: i === 0,

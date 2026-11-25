@@ -21,7 +21,6 @@ const chick = (): Form => {
     paints: [paint(ball([0, 0.27, 0.22], [0.19, 0.2, 0.14]), "#FFEC9A", 0.06), paintPair(ball([0.2, 0.59, 0.22], 0.062), PINK, 0.035)],
     eyes: { x: 0.125, y: 0.69, r: 0.044 },
     wing: { at: [0.24, 0.42, -0.08], color: "#FFBE1A", tip: "#FFE680" },
-    neck: 0.48,
     top: 0.93,
     cap: true,
   };
@@ -45,7 +44,6 @@ const duckling = (): Form => {
     paints: [paint(ball([0, 0.28, 0.24], [0.18, 0.2, 0.14]), "#FFF3B0", 0.06), paintPair(ball([0.19, 0.61, 0.24], 0.058), PINK, 0.035)],
     eyes: { x: 0.12, y: 0.725, r: 0.041 },
     wing: { at: [0.23, 0.4, -0.1], color: "#FFCF1F", tip: "#FFF0A0" },
-    neck: 0.49,
     top: 0.93,
     cap: true,
   };
@@ -68,7 +66,6 @@ const penguin = (): Form => {
     ],
     eyes: { x: 0.11, y: 0.765, r: 0.041 },
     wing: { at: [0.25, 0.5, -0.08], color: n, tip: "#6E86FF" },
-    neck: 0.56,
     top: 1.0,
     cap: true,
   };
@@ -89,13 +86,12 @@ const owl = (): Form => {
     paints: [
       paintPair(ball([0.135, 0.725, 0.25], [0.155, 0.155, 0.13]), CREAM, 0.012),
       paint(ball([0, 0.28, 0.25], [0.19, 0.22, 0.14]), CREAM, 0.025),
-      paintPair(ball([0.07, 0.36, 0.3], [0.03, 0.022, 0.05]), p, 0.012),
-      paint(ball([0, 0.27, 0.32], [0.03, 0.022, 0.05]), p, 0.012),
-      paintPair(ball([0.07, 0.19, 0.29], [0.03, 0.022, 0.05]), p, 0.012),
+      paintPair(ball([0.07, 0.36, 0.3], [0.036, 0.02, 0.05]), p, 0.012),
+      paint(ball([0, 0.27, 0.32], [0.036, 0.02, 0.05]), p, 0.012),
+      paintPair(ball([0.07, 0.19, 0.29], [0.036, 0.02, 0.05]), p, 0.012),
     ],
     eyes: { x: 0.135, y: 0.735, r: 0.06 },
     wing: { at: [0.25, 0.45, -0.08], color: deep, tip: "#C3B0FF" },
-    neck: 0.5,
     top: 0.98,
     cap: false,
   };
@@ -121,7 +117,6 @@ const bluebird = (): Form => {
     ],
     eyes: { x: 0.12, y: 0.68, r: 0.041 },
     wing: { at: [0.23, 0.42, -0.1], color: deep, tip: "#8FD0FF" },
-    neck: 0.48,
     top: 0.9,
     cap: true,
   };
