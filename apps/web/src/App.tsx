@@ -6,7 +6,7 @@ import { connect } from "./sync.ts";
 import { Main } from "./views/Main.tsx";
 import { Setup } from "./views/Setup.tsx";
 
-export type Status = { egg: string | null; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean }; models: Record<string, string | null>; cloudAgent?: "claude" | "codex" | null; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string } };
+export type Status = { egg: string | null; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean }; models: Record<string, string | null>; cloudAgent?: "claude" | "codex" | null; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string } };
 
 function useDark(mode: "light" | "dark" | "auto"): boolean {
   const [system, setSystem] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);

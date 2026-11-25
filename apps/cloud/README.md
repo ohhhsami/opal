@@ -10,9 +10,13 @@ In Egg: Settings, Cloud, Set up. Egg signs you in to Cloudflare in your browser,
 
 From a terminal, the same thing: `pnpm cloud:deploy`, in the folder of the copy of Egg you use. Running it again deploys new code and leaves the secrets alone.
 
-## Signing in instead of a key
+## A subscription instead of a key
 
-A hatchling's page in Egg has a Terminal tab: a real terminal on its machine. The Claude and ChatGPT buttons there run that agent's own sign-in. Open the link it prints, type the code back, and that machine thinks with your subscription from then on. A sign-in on a machine wins over a key.
+**Claude, once for every hatchling.** In Egg: Settings, Claude subscription, Get token. A terminal there runs Anthropic's own `claude setup-token`. Approve in your browser, and when the token is on the screen choose Use this token. Every cloud hatchling then thinks with your subscription. The token is kept in the worker and never enters a machine.
+
+**On one machine only.** A hatchling's page has a Terminal tab: a real terminal on its machine. The Claude and ChatGPT buttons there run that agent's own sign-in for that machine alone. ChatGPT on a personal plan can only be done this way: OpenAI does not allow one sign-in to be shared across machines.
+
+A sign-in on a machine comes first, then the subscription token, then a key.
 
 Each hatchling's machine starts from Cloudflare's plain managed image (`cloudflare/debian-trixie`) and builds itself the first time it wakes, with `container/bootstrap.sh`: a few minutes, once. It is then snapshotted, so later wakes take seconds. After changing anything under `container/`, run `pnpm --filter @egg/cloud embed`; the changed recipe makes every machine rebuild on its next wake.
 

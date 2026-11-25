@@ -1,7 +1,7 @@
-// Signing in to an agent inside a machine, with the owner's own subscription. The owner does it in the live
-// terminal; the agent keeps what it saved in the workspace. A machine that is signed in thinks with that, and
-// a model key from Egg's settings is the fallback.
-import { AGENT_PROVIDER, type CloudAgent, type CloudState } from "@egg/schema";
+// What a machine thinks with, and how it pays. Three ways, in this order: a sign-in the owner made inside that
+// machine, in its live terminal; the owner's Claude subscription token, which serves every hatchling; a model
+// key from Egg's settings.
+import { AGENT_PROVIDER, CLAUDE_TOKEN, type CloudAgent, type CloudState } from "@egg/schema";
 import type { Core } from "../core.ts";
 import { errorText } from "../http.ts";
 import { BIN, CONFIG_DIR } from "./env.ts";
@@ -16,16 +16,26 @@ export const SIGN_IN: Record<CloudAgent, { name: string; in: string[]; out: stri
 };
 const AGENTS = Object.keys(SIGN_IN) as CloudAgent[];
 
+/** The subscription token that serves every hatchling, by the agent that can use it. Only Claude has one. */
+const TOKEN: Partial<Record<CloudAgent, string>> = { claude: CLAUDE_TOKEN };
+
 /**
- * A sign-in on the machine wins over a key, because the owner did it on purpose and it costs nothing more.
- * Within each, the agent chosen in Egg's settings comes first.
+ * A sign-in on the machine wins, because the owner did it there on purpose. After that the agent chosen in
+ * Egg's settings comes first, by subscription before key: a subscription costs nothing more per run. With no
+ * agent chosen, any subscription comes before any key. `held` is the names of what Egg's settings sent.
  */
-export function thinksWith(preferred: CloudAgent, signedIn: readonly CloudAgent[], keyed: readonly string[]): ThinksWith {
-  const order = [preferred, ...AGENTS.filter((a) => a !== preferred)];
+export function thinksWith(preferred: CloudAgent | null, signedIn: readonly CloudAgent[], held: readonly string[]): ThinksWith {
+  const order = preferred ? [preferred, ...AGENTS.filter((a) => a !== preferred)] : AGENTS;
   const signed = order.find((a) => signedIn.includes(a));
   if (signed) return { agent: signed, by: "sign-in" };
-  const key = order.find((a) => keyed.includes(AGENT_PROVIDER[a]));
-  return key ? { agent: key, by: "key" } : { agent: preferred, by: "nothing" };
+  const token = (a: CloudAgent): boolean => held.includes(TOKEN[a] ?? "");
+  const key = (a: CloudAgent): boolean => held.includes(AGENT_PROVIDER[a]);
+  if (preferred && token(preferred)) return { agent: preferred, by: "token" };
+  if (preferred && key(preferred)) return { agent: preferred, by: "key" };
+  const byToken = order.find(token);
+  if (byToken) return { agent: byToken, by: "token" };
+  const byKey = order.find(key);
+  return byKey ? { agent: byKey, by: "key" } : { agent: preferred ?? "claude", by: "nothing" };
 }
 
 export const signedIn = (core: Core): CloudAgent[] => getMeta<CloudAgent[]>(core.sql, "signedIn") ?? [];
@@ -43,8 +53,8 @@ export async function findSignIns(core: Core): Promise<CloudAgent[]> {
   return now;
 }
 
-/** Which providers have a key the app sent. An Anthropic key set on the worker itself still counts. */
-export async function keyedProviders(env: Env): Promise<string[]> {
+/** The names of what the app sent: keys by provider, and the subscription token. An Anthropic key set on the worker itself still counts. */
+export async function heldCredentials(env: Env): Promise<string[]> {
   const sent = await env.HUB.getByName("egg").modelProviders();
   const own = (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY;
   return own && own !== "not-set-yet" && !sent.includes("anthropic") ? [...sent, "anthropic"] : sent;
@@ -52,7 +62,7 @@ export async function keyedProviders(env: Env): Promise<string[]> {
 
 /** Works out what the next run will think with, from what is known now, and keeps it for the state the app reads. */
 export async function decideThinking(core: Core): Promise<ThinksWith> {
-  const chosen = thinksWith(core.identity().agent ?? "claude", signedIn(core), await keyedProviders(core.env));
+  const chosen = thinksWith(core.identity().agent ?? null, signedIn(core), await heldCredentials(core.env));
   setMeta(core.sql, "thinksWith", chosen);
   return chosen;
 }

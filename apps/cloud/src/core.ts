@@ -4,8 +4,8 @@ import type { Machine } from "./machine/machine.ts";
 import type { Appended, NewItem } from "./store/inbox.ts";
 import type { Sql } from "./store/sql.ts";
 
-/** `agent` is which agent thinks in the machine. `model` is that provider's model, or empty for its own default. */
-export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string; agent?: CloudAgent };
+/** `agent` is the agent chosen in Egg's settings, or null when none was. `model` is that provider's model, or empty for its own default. */
+export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string; agent?: CloudAgent | null };
 
 export type Core = {
   id: string;

@@ -51,6 +51,10 @@
 .link-form { display: flex; gap: 8px; padding: 0 14px 12px 64px; }
 .link-form[data-stack] { flex-direction: column; }
 .link-form > span { display: flex; gap: 8px; justify-content: flex-end; }
+/* A terminal opened under a row: the program's own screen, then the form that keeps what it showed. */
+.link-term { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 0; }
+.link-term .link-form { padding: 0 0 12px; }
+.link-term .link-form .well { flex: 1; min-width: 0; }
 .link-busy { display: flex; align-items: center; gap: 10px; padding: 0 14px 12px 64px; font-size: 12.5px; color: var(--egg-ink-3); }
 .link-busy > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .link-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px 12px 64px; font-size: 13px; color: var(--egg-ink-2); }

@@ -24,7 +24,7 @@ export const CLOUD_ROUTES = {
   vaultPut: "PUT /vault/:name",         // body { value, hosts: string[] }. The model never sees the value.
   vaultList: "GET /vault",              // -> { names: { name, hosts }[] }
   keysPut: "PUT /keys",                 // body ModelKeys. The app sends what is in its settings. Null removes one.
-  keysList: "GET /keys",                // -> { providers: string[] }. Names only; a key never comes back.
+  keysList: "GET /keys",                // -> { providers: string[] }. Names only, from MODEL_CREDENTIALS; a key never comes back.
   nudge: "GET /nudge",                  // WebSocket: a message whenever any inbox grows. Only a nudge.
 } as const;
 
@@ -35,8 +35,15 @@ export const CLOUD_AGENTS = ["claude", "codex"] as const;
 export type CloudAgent = (typeof CLOUD_AGENTS)[number];
 export const AGENT_PROVIDER: Record<CloudAgent, ModelProvider> = { claude: "anthropic", codex: "openai" };
 export const PROVIDER_AGENT: Record<ModelProvider, CloudAgent> = { anthropic: "claude", openai: "codex" };
-/** The keys in the app's settings, by provider. They live in the worker, sealed, and never enter a machine. */
-export const ModelKeys = z.strictObject({ keys: z.partialRecord(z.enum(MODEL_PROVIDERS), z.string().min(8).max(400).nullable()) });
+/**
+ * The owner's Claude subscription, as the one-year token Anthropic's own `claude setup-token` prints for
+ * unattended use of Claude Code. One token serves every hatchling. It is held like a key and only Claude Code uses it.
+ */
+export const CLAUDE_TOKEN = "claude-token";
+export const MODEL_CREDENTIALS = [...MODEL_PROVIDERS, CLAUDE_TOKEN] as const;
+export type ModelCredential = (typeof MODEL_CREDENTIALS)[number];
+/** What the app's settings hold, by name. They live in the worker, sealed, and never enter a machine. */
+export const ModelKeys = z.strictObject({ keys: z.partialRecord(z.enum(MODEL_CREDENTIALS), z.string().min(8).max(4000).nullable()) });
 export type ModelKeys = z.infer<typeof ModelKeys>;
 
 /**
@@ -59,8 +66,11 @@ export type CloudState = {
   inboxSeq: number;
   ackedSeq: number;
   budget: { tokensToday: number; runsToday: number; tokensPerRun: number; runsPerDay: number };
-  /** `signedIn`: agents the owner signed in to inside this machine. `thinksWith`: what its next run will use, and how it pays. */
-  machine: { exists: boolean; snapshotAt: string | null; workspaceBackupAt: string | null; signedIn?: CloudAgent[]; thinksWith?: { agent: CloudAgent; by: "sign-in" | "key" | "nothing" } };
+  /**
+   * `signedIn`: agents the owner signed in to inside this machine. `thinksWith`: what its next run will use, and how
+   * it pays: a sign-in on this machine, the subscription token that serves every hatchling, or a key.
+   */
+  machine: { exists: boolean; snapshotAt: string | null; workspaceBackupAt: string | null; signedIn?: CloudAgent[]; thinksWith?: { agent: CloudAgent; by: "sign-in" | "token" | "key" | "nothing" } };
 };
 
 export type ActivityEntry = { seq: number; at: string; run: string | null; kind: "command" | "visit" | "file" | "model" | "approval" | "note" | "error"; text: string };

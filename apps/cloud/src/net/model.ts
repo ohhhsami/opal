@@ -1,6 +1,6 @@
 // Model calls leave through the worker, which counts their tokens. The machine never holds a model key: the worker
 // adds it. An agent the owner signed in to inside the machine sends its own sign-in, and that is passed on as it is.
-import type { ModelProvider } from "@egg/schema";
+import { CLAUDE_TOKEN, type ModelProvider } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
 import { UsageMeter, usageOfJson } from "./usage.ts";
 
@@ -34,6 +34,12 @@ export function directModelPath(url: URL): string | null {
   return null;
 }
 
+/**
+ * Claude Code sends a subscription token as a bearer and a key as x-api-key. So a stand-in bearer with no
+ * x-api-key means it was started to use the owner's subscription token, which the worker holds.
+ */
+export const holdsStandInToken = (headers: Headers): boolean => headers.get("authorization") === `Bearer ${STAND_IN}` && !headers.get("x-api-key");
+
 /** The machine's own sign-in, if this request carries one. */
 export function ownSignIn(headers: Headers): string | null {
   const bearer = /^Bearer\s+(\S+)$/i.exec(headers.get("authorization") ?? "")?.[1];
@@ -51,7 +57,12 @@ export async function modelProxy(request: Request, path: string, search: string,
   const upstreamOf = PROVIDERS[provider];
   const signIn = ownSignIn(request.headers);
   let key: string | null = null;
-  if (!signIn) {
+  let token: string | null = null;
+  if (!signIn && provider === "anthropic" && holdsStandInToken(request.headers)) {
+    // Claude Code was started with the stand-in for the owner's subscription token. The real one is kept here.
+    token = await env.HUB.getByName("egg").modelKey(CLAUDE_TOKEN);
+    if (!token) return refuse("no Claude subscription token is in Egg's settings");
+  } else if (!signIn) {
     if (!upstreamOf.auth) return refuse("this machine is not signed in to ChatGPT. Sign in from its terminal");
     // The key the app sent. An Anthropic key set on the worker itself still works, for older setups.
     key = (await env.HUB.getByName("egg").modelKey(provider)) ?? (provider === "anthropic" ? (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY || null : null);
@@ -64,7 +75,8 @@ export async function modelProxy(request: Request, path: string, search: string,
   }
   const headers = new Headers(request.headers);
   for (const name of STRIP) headers.delete(name);
-  if (key) {
+  if (token) headers.set("authorization", `Bearer ${token}`);
+  else if (key) {
     headers.delete("authorization");
     upstreamOf.auth!(headers, key);
   }

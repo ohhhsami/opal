@@ -7,17 +7,18 @@
     ".": "./src/main.ts"
   },
   "dependencies": {
-    "@egg/schema": "workspace:*",
+    "@agentclientprotocol/sdk": "2.9.1",
+    "@anthropic-ai/claude-agent-sdk": "0.3.331",
+    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@egg/blocks": "workspace:*",
     "@egg/checker": "workspace:*",
-    "zod": "4.6.7",
-    "@anthropic-ai/claude-agent-sdk": "0.3.331",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "@agentclientprotocol/sdk": "2.9.1",
-    "sqlite-vec": "0.1.9",
-    "@anthropic-ai/sandbox-runtime": "0.0.83",
+    "@egg/schema": "workspace:*",
     "@egg/voice": "workspace:*",
-    "ws": "8.23.0"
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "node-pty": "1.1.0",
+    "sqlite-vec": "0.1.9",
+    "ws": "8.23.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/ws": "8.18.2"

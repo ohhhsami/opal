@@ -25,7 +25,12 @@ export function routes(r: Router, app: App): void {
   r.get("/api/settings", async () => ({ settings: s().settings, keys: Object.fromEntries(Object.entries(loadKeys()).map(([k, v]) => [k, k === "cloudUrl" ? v : !!v])) }));
   r.post("/api/settings", async (c) => {
     const b = await c.body<{ keys?: Record<string, string>; settings?: Record<string, unknown> }>();
+    // A token copied from a terminal can carry the line break it was wrapped at.
+    if (b.keys?.claudeToken) b.keys.claudeToken = b.keys.claudeToken.replace(/\s+/g, "");
+    if (b.keys?.claudeToken && !/^sk-ant-oat[\w-]{20,}$/.test(b.keys.claudeToken)) throw new HttpError(400, "That is not a Claude subscription token. It starts with sk-ant-oat");
     if (b.keys) saveKeys(b.keys);
+    // An empty token is the owner taking it away, here and in the cloud.
+    if (b.keys?.claudeToken === "") await app.services?.cloud.forget("claude-token").catch(() => undefined);
     if (b.settings) saveSettings(b.settings as never);
     app.services?.reconfigure();
     return app.status();

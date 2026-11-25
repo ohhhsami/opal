@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import type { ModelProvider } from "@egg/schema";
+import type { ModelCredential } from "@egg/schema";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
 import { deleteEntry, listEntries, migrateVault, putEntry, sealedFor, type VaultEntry } from "./store/vault.ts";
 import { open, seal } from "./vault-crypto.ts";
@@ -46,8 +46,8 @@ export class Hub extends DurableObject<Env> {
   }
 
   /** The keys in the app's settings. A null removes that provider's key. */
-  async putModelKeys(keys: Partial<Record<ModelProvider, string | null>>): Promise<string[]> {
-    for (const [provider, value] of Object.entries(keys) as [ModelProvider, string | null][]) {
+  async putModelKeys(keys: Partial<Record<ModelCredential, string | null>>): Promise<string[]> {
+    for (const [provider, value] of Object.entries(keys) as [ModelCredential, string | null][]) {
       if (value) putModelKey(this.#sql, provider, await seal(this.env.EGG_VAULT_KEY, `model:${provider}`, value), new Date());
       else dropModelKey(this.#sql, provider);
     }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { WebSocket } from "ws";
 import { CloudSetup } from "../src/cloud/setup.ts";
+import { attachTokenTerminal, bundledClaude } from "../src/cloud/token-terminal.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
@@ -35,18 +39,74 @@ describe("model keys go from the app to the cloud", () => {
 });
 
 describe("what a cloud hatchling thinks with", () => {
-  it("is whichever provider has a key, unless settings choose one that has a key too", async () => {
-    expect((await world({ openai: "sk-o" })).s.cloud.agent).toBe("codex");
-    expect((await world({ anthropic: "sk-a" })).s.cloud.agent).toBe("claude");
-    expect((await world({ anthropic: "sk-a", openai: "sk-o" })).s.cloud.agent).toBe("claude");
+  it("is the owner's choice, sent as it is; with no choice nothing is sent and the cloud half picks", async () => {
+    expect((await world({ openai: "sk-o" })).s.cloud.agent).toBeUndefined();
     expect((await world({ anthropic: "sk-a", openai: "sk-o" }, { cloudAgent: "codex" })).s.cloud.agent).toBe("codex");
-    // A choice whose key is gone falls back to the provider that still has one.
-    expect((await world({ openai: "sk-o" }, { cloudAgent: "claude" })).s.cloud.agent).toBe("codex");
+    const chosen = await world({ openai: "sk-o" }, { cloudAgent: "codex" });
+    await chosen.s.cloud.provision(cloudHatchling as never);
+    expect(chosen.calls[0]).toMatchObject({ method: "POST", path: "/h/h_prices/provision", body: { agent: "codex" } });
+    const open = await world({ openai: "sk-o" });
+    await open.s.cloud.provision(cloudHatchling as never);
+    expect(open.calls[0]!.body).not.toHaveProperty("agent");
   });
-  it("is sent when a hatchling is provisioned", async () => {
-    const { s, calls } = await world({ openai: "sk-o" });
-    await s.cloud.provision(cloudHatchling as never);
-    expect(calls[0]).toMatchObject({ method: "POST", path: "/h/h_prices/provision", body: { agent: "codex" } });
+});
+
+describe("one Claude subscription for every cloud hatchling", () => {
+  it("goes to the cloud with the keys, under its own name", async () => {
+    const { s, calls } = await world({ openai: "sk-test-openai-key", claudeToken: "sk-ant-oat01-a-token-from-setup-token" });
+    await s.cloud.sync();
+    expect(calls[0]).toEqual({ method: "PUT", path: "/keys", body: { keys: { openai: "sk-test-openai-key", "claude-token": "sk-ant-oat01-a-token-from-setup-token" } } });
+  });
+  it("is taken away from the cloud only when the owner removes it", async () => {
+    const { s, calls } = await world({});
+    await s.cloud.sync();
+    expect(calls).toEqual([]);
+    await s.cloud.forget("claude-token");
+    expect(calls[0]).toEqual({ method: "PUT", path: "/keys", body: { keys: { "claude-token": null } } });
+  });
+});
+
+describe("the terminal that shows Anthropic's token command", () => {
+  const listen = (server: Server) => new Promise<number>((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as AddressInfo).port)));
+  async function terminal(command: string[] | null) {
+    const server = createServer((_req, res) => res.writeHead(404).end());
+    const close = attachTokenTerminal(server, () => command);
+    const port = await listen(server);
+    const open = (origin = "http://localhost:5173") => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/api/claude-token/terminal?cols=120&rows=30`, { origin });
+      const frames: string[] = [];
+      let bytes = "";
+      ws.on("message", (data, binary) => { if (binary) bytes += data.toString(); else frames.push(data.toString()); });
+      return { ws, frames, text: () => bytes, closed: new Promise<void>((r) => ws.on("close", () => r())), refused: new Promise<number>((r) => ws.on("unexpected-response", (_q, res) => r(res.statusCode ?? 0))) };
+    };
+    return { open, stop: () => { close(); server.close(); } };
+  }
+
+  it("runs the fixed command on a real terminal of the asked size, and carries keys in and the screen out", async () => {
+    const t = await terminal(["/bin/sh", "-c", 'test -t 1 && printf "on a terminal "; stty size; read answer; printf "got %s at " "$answer"; stty size']);
+    const page = t.open();
+    await new Promise<void>((r) => page.ws.on("open", () => r()));
+    for (let i = 0; i < 200 && !page.text().includes("30 120"); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(page.text()).toContain("on a terminal");
+    expect(page.text()).toContain("30 120");
+    page.ws.send(JSON.stringify({ type: "resize", cols: 90, rows: 20 }));
+    page.ws.send(Buffer.from("a code\r"));
+    await page.closed;
+    expect(page.text()).toContain("got a code at 20 90");
+    expect(page.frames[0]).toBe('{"type":"ready"}');
+    expect(page.frames.at(-1)).toBe('{"type":"exit","code":0}');
+    t.stop();
+  });
+  it("says so when this computer cannot run it, and answers only this machine", async () => {
+    const t = await terminal(null);
+    const page = t.open();
+    await page.closed;
+    expect(page.frames[0]).toContain("not available");
+    expect(await t.open("https://elsewhere.example").refused).toBe(403);
+    t.stop();
+  });
+  it("finds the Claude Code that ships with Egg", () => {
+    expect(bundledClaude()).toMatch(/claude-agent-sdk-[a-z0-9]+-[a-z0-9]+\/claude$/);
   });
 });
 

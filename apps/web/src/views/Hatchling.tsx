@@ -9,8 +9,8 @@ import { Sheet } from "./overlays.tsx";
 import { Screen } from "./Screen.tsx";
 import { Terminal } from "./Terminal.tsx";
 
-/** What a cloud hatchling thinks with, by how it pays: the owner's own sign-in on its machine, or a key from Settings. */
-const THINKER = { claude: { "sign-in": "Claude, signed in", key: "Claude, by key" }, codex: { "sign-in": "ChatGPT, signed in", key: "OpenAI, by key" } } as const;
+/** What a cloud hatchling thinks with, by how it pays: a sign-in made on its own machine, the subscription token that serves every hatchling, or a key. */
+const THINKER = { claude: { "sign-in": "Claude, signed in here", token: "Claude, by subscription", key: "Claude, by key" }, codex: { "sign-in": "ChatGPT, signed in here", token: "ChatGPT", key: "OpenAI, by key" } } as const;
 
 type Tab = "runs" | "activity" | "library" | "approvals" | "terminal" | "screen";
 

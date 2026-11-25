@@ -2,11 +2,13 @@
 // and retype the whole egg; hatchlings cannot.
 import { Icon, useEgg } from "@egg/blocks";
 import { serialise } from "@egg/schema";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
+import { isClaudeToken, tokenIn } from "../claude-token.ts";
 import { go, toast, useStore } from "../state.ts";
 import { Sheet } from "./overlays.tsx";
+import { TerminalView } from "./TerminalView.tsx";
 
 const ACCENTS = ["blue", "violet", "green", "amber", "red", "ink"] as const;
 const name = (s: string) => s[0]!.toUpperCase() + s.slice(1);
@@ -32,6 +34,39 @@ function Link({ icon, label, state, ok, action, onAction, children }: { icon: st
   );
 }
 
+/**
+ * The owner's Claude subscription for cloud hatchlings: one token, kept like a key, used by every one of them.
+ * Getting one runs Anthropic's own `claude setup-token` in a terminal here. The owner approves in their browser,
+ * the program shows the token, and the owner chooses to keep it.
+ */
+function ClaudeToken({ saved, onSave }: { saved: boolean; onSave: (token: string, said: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [typed, setTyped] = useState("");
+  const [shown, setShown] = useState<string | null>(null);
+  const shut = () => { setOpen(false); setTyped(""); setShown(null); };
+  const token = typed.trim() || shown || "";
+  // The terminal opens under the row, further down than the sheet shows. It and its buttons are brought into view.
+  const well = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) well.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [open, shown]);
+  const keep = (value: string, said: string) => void onSave(value, said).then(shut, () => undefined);
+  return (
+    <Link icon="sparkles" label="Claude subscription" state={saved ? "Every cloud hatchling uses it" : "One token for every cloud hatchling"} ok={saved ? true : null} action={open ? undefined : saved ? "Replace" : "Get token"} onAction={() => { setAttempt((n) => n + 1); setOpen(true); }}>
+      {open && (
+        <div className="link-term" ref={well}>
+          <TerminalView url="/api/claude-token/terminal" session={`token:${attempt}`} small onScreen={(lines) => setShown(tokenIn(lines))} />
+          <form className="link-form" onSubmit={(e) => { e.preventDefault(); if (isClaudeToken(token)) keep(token.replace(/\s+/g, ""), "Saved"); }}>
+            <input className="well" type="password" autoComplete="off" placeholder={shown ? "Token found above" : "Or paste a token"} value={typed} onChange={(e) => setTyped(e.target.value)} />
+            {saved && <button type="button" className="egg-button" onClick={() => keep("", "Removed")}>Remove</button>}
+            <button type="button" className="egg-button" onClick={shut}>Cancel</button>
+            <button type="submit" className="egg-button" data-tone="accent" disabled={!isClaudeToken(token)}>{shown && !typed.trim() ? "Use this token" : "Save"}</button>
+          </form>
+        </div>
+      )}
+    </Link>
+  );
+}
+
 export function Settings({ status, onStatus }: { status: Status; onStatus: (s: Status) => void }) {
   const rt = useEgg();
   const egg = rt.definition.egg;
@@ -41,7 +76,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const theme = (patch: Partial<typeof egg.theme>) => void rt.edit([{ path: "egg.json", content: serialise({ ...egg, theme: { ...egg.theme, ...patch } }) }], "Change the theme");
   const shut = () => { setOpen(null); setKey(""); };
   const send = async (body: { keys?: Record<string, string>; settings?: Record<string, unknown> }, said = "Saved") => {
-    try { onStatus(await post<Status>("/api/settings", body)); shut(); toast(said); } catch (e) { toast((e as Error).message); }
+    try { onStatus(await post<Status>("/api/settings", body)); shut(); toast(said); } catch (e) { toast((e as Error).message); throw e; }
   };
   // Setting the cloud up runs in the background. While it does, ask how it is going.
   const setup = status.cloudSetup ?? { status: "idle", step: "", detail: "" };
@@ -53,13 +88,14 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const connect = () => void post<Status>("/api/cloud/setup").then(onStatus).catch((e: Error) => toast(e.message));
   const cloud = status.keys.cloud;
   const thinks = (agent: "claude" | "codex") => {
-    if (!status.keys[agent === "claude" ? "anthropic" : "openai"]) return toast(agent === "claude" ? "Add an Anthropic key first" : "Add an OpenAI key first");
-    void send({ settings: { cloudAgent: agent } }, "Saved");
+    const can = agent === "claude" ? status.keys.anthropic || status.keys.claudeToken : status.keys.openai;
+    if (!can) return toast(agent === "claude" ? "Add a Claude subscription token or an Anthropic key first" : "Add an OpenAI key first");
+    void send({ settings: { cloudAgent: agent } }, "Saved").catch(() => undefined);
   };
   const keyRow = (id: "openai" | "anthropic", label: string) => (
     <Link icon="key-round" label={label} state={status.keys[id] ? "Key saved" : "No key"} ok={status.keys[id] ? true : null} action={open === id ? undefined : status.keys[id] ? "Replace" : "Add key"} onAction={() => { setKey(""); setOpen(id); }}>
       {open === id && (
-        <form className="link-form" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void send({ keys: { [id]: key.trim() } }); }}>
+        <form className="link-form" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void send({ keys: { [id]: key.trim() } }).catch(() => undefined); }}>
           <input className="well" type="password" autoComplete="off" autoFocus placeholder={`${label} key`} value={key} onChange={(e) => setKey(e.target.value)} />
           <button type="button" className="egg-button" onClick={shut}>Cancel</button>
           <button type="submit" className="egg-button" data-tone="accent" disabled={!key.trim()}>Save</button>
@@ -82,6 +118,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <h3 className="group-name">Model keys</h3>
         {keyRow("openai", "OpenAI")}
         {keyRow("anthropic", "Anthropic")}
+        <ClaudeToken saved={!!status.keys.claudeToken} onSave={(claudeToken, said) => send({ keys: { claudeToken } }, said)} />
       </section>
 
       <section className="group">

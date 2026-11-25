@@ -42,9 +42,10 @@ export class App {
       egg: this.services?.egg.name ?? null,
       staging: !IN_USE,
       agent: { name: driver.name, ...(await driver.available()) },
-      keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic },
+      keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken },
       // What cloud hatchlings think with, and how setting the cloud up is going.
-      cloudAgent: settings.cloudAgent ?? (keys.anthropic ? "claude" : keys.openai ? "codex" : null),
+      // What a cloud hatchling will think with: the owner's choice, else a subscription before a key.
+      cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),
       cloudSetup: this.cloudSetup.state,
       models: settings.models,
     };

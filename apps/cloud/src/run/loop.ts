@@ -114,7 +114,7 @@ export class RunLoop {
 
   async #start(id: string): Promise<void> {
     const { sql, machine } = this.#core;
-    const { hatchling, model, agent: chosen = "claude" } = this.#core.identity();
+    const { hatchling, model, agent: chosen } = this.#core.identity();
     const run = getRun(sql, id);
     if (run?.status !== "starting") return;
     setRun(sql, id, { attempts: run.attempts + 1 });
@@ -127,10 +127,10 @@ export class RunLoop {
     const reach = hatchling.scope.internet === true ? "open" : browser ? "listed" : "offline";
     await findSignIns(this.#core);
     const { agent, by } = await decideThinking(this.#core);
-    if (by === "nothing") throw new Error("Nothing to think with. Sign in from this machine's terminal, or add a model key in Settings");
+    if (by === "nothing") throw new Error("Nothing to think with. Add a Claude subscription token or a model key in Settings, or sign in from this machine's terminal");
     setMeta(sql, "run.agent", agent);
     // Each provider has its own model names, so a model chosen for one agent is not handed to the other.
-    const named = agent === chosen ? model : agent === "claude" ? this.#core.env.EGG_MODEL : "";
+    const named = agent === (chosen ?? "claude") ? model : agent === "claude" ? this.#core.env.EGG_MODEL : "";
     const code = await machine.detach([`${BIN}/egg-run`, id, named, reach, agent, by]);
     if (code !== 0) throw new Error(`The agent did not start (exit ${code})`);
     setRun(sql, id, { status: "running" });
@@ -196,7 +196,7 @@ export class RunLoop {
     // A single line longer than one read is skipped rather than waited for forever.
     const used = lines.used || (bytes.length >= READ_BYTES ? bytes.length : 0);
     if (!used) return null;
-    const parsed = parseStream(lines.text, getMeta<CloudAgent>(sql, "run.agent") ?? this.#core.identity().agent);
+    const parsed = parseStream(lines.text, getMeta<CloudAgent>(sql, "run.agent") ?? this.#core.identity().agent ?? "claude");
     for (const entry of parsed.entries) this.#core.log(entry.kind, entry.text, run.id);
     setRun(sql, run.id, { log_offset: run.log_offset + used });
     if (parsed.result) setMeta(sql, "run.result", { ...parsed.result, run: run.id });

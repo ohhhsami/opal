@@ -15,7 +15,8 @@ export const EGGS_HOME = process.env.EGG_HOME ?? (IN_USE ? join(homedir(), "Eggs
 export const CONFIG_DIR = process.env.EGG_CONFIG_DIR ?? (IN_USE ? join(homedir(), ".egg") : join(STAGING_DIR, "config"));
 export const PORT = Number(process.env.EGG_PORT ?? (IN_USE ? 4317 : 4318));
 
-export type Keys = { openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; anthropic?: string };
+/** `claudeToken` is the owner's Claude subscription, as the one-year token `claude setup-token` prints. Cloud hatchlings use it. */
+export type Keys = { openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; anthropic?: string; claudeToken?: string };
 
 /** Which model does which job is configuration, not code. */
 export type Settings = {

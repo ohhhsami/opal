@@ -1,7 +1,7 @@
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
 import { checkFiles } from "@egg/checker";
-import { AGENT_PROVIDER, type CloudAgent, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
+import { CLAUDE_TOKEN, type CloudAgent, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyOps, OpsError } from "../data/ops.ts";
@@ -19,22 +19,31 @@ export class LocalHalf {
 
   get connected(): boolean { return !!(this.s.keys.cloudUrl && this.s.keys.cloudToken); }
 
-  /** Which agent a cloud hatchling thinks with: what settings say, else whichever provider has a key. */
-  get agent(): CloudAgent {
+  /**
+   * Which agent the owner chose for cloud hatchlings, if they chose. With no choice the cloud half picks for each
+   * run from what there is to think with: a subscription before a key.
+   */
+  get agent(): CloudAgent | undefined { return this.s.settings.cloudAgent; }
+
+  /** What settings hold that a cloud hatchling can think with, by the name the worker knows it by. */
+  private held(): Partial<Record<ModelCredential, string>> {
     const k = this.s.keys;
-    const chosen = this.s.settings.cloudAgent;
-    if (chosen && k[AGENT_PROVIDER[chosen]]) return chosen;
-    return k.anthropic ? "claude" : k.openai ? "codex" : chosen ?? "claude";
+    return { ...(k.anthropic ? { anthropic: k.anthropic } : {}), ...(k.openai ? { openai: k.openai } : {}), ...(k.claudeToken ? { [CLAUDE_TOKEN]: k.claudeToken } : {}) };
+  }
+
+  /** Takes one thing away from the worker, for every copy of Egg. Only when the owner removed it by hand. */
+  async forget(name: ModelCredential): Promise<void> {
+    if (this.connected) await this.call("PUT", "/keys", { keys: { [name]: null } });
   }
 
   /**
-   * Sends the model keys in Egg's settings to the worker, and brings every cloud hatchling in line with the
+   * Sends the model keys and the Claude subscription token in Egg's settings to the worker, and brings every cloud hatchling in line with the
    * agent chosen there. This is the only way a key reaches the cloud: nobody types one into a terminal.
    */
   async sync(): Promise<void> {
     if (!this.connected) return;
     // Only keys this copy of Egg holds are sent. A copy with none must not wipe what another copy sent.
-    const keys = Object.fromEntries((["anthropic", "openai"] as const).filter((p) => this.s.keys[p]).map((p) => [p, this.s.keys[p]]));
+    const keys = this.held();
     if (Object.keys(keys).length) await this.call("PUT", "/keys", { keys });
     for (const h of Object.values(this.s.egg.definition.hatchlings)) if (h.runs === "cloud+local") await this.provision(h).catch(() => undefined);
   }
@@ -76,7 +85,7 @@ export class LocalHalf {
 
   async provision(h: Hatchling): Promise<void> {
     // Schedules such as "daily 07:00" mean the user's own time, so the cloud half is told the zone.
-    await this.call("POST", `/h/${h.id}/provision`, { hatchling: h, egg: this.s.egg.name, agent: this.agent }, { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone });
+    await this.call("POST", `/h/${h.id}/provision`, { hatchling: h, egg: this.s.egg.name, ...(this.agent ? { agent: this.agent } : {}) }, { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone });
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
   }
 

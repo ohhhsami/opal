@@ -5,6 +5,7 @@ import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { App } from "./app.ts";
 import { attachScreenProxy } from "./cloud/screen-proxy.ts";
+import { attachTokenTerminal } from "./cloud/token-terminal.ts";
 import { EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
@@ -32,9 +33,10 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
     createReadStream(file).pipe(res);
   });
   const closeScreens = attachScreenProxy(server, app);
+  const closeTokenTerminal = attachTokenTerminal(server);
   const port = options.port ?? PORT;
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
-  return { app, port, close: async () => { closeScreens(); await new Promise((r) => server.close(r)); await app.close(); } };
+  return { app, port, close: async () => { closeScreens(); closeTokenTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

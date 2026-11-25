@@ -99,6 +99,18 @@ describe("what a machine thinks with", () => {
     expect(thinksWith("claude", [], ["openai", "anthropic"])).toEqual({ agent: "claude", by: "key" });
     expect(thinksWith("claude", [], [])).toEqual({ agent: "claude", by: "nothing" });
   });
+  it("uses the one subscription token for any machine that has no sign-in of its own", () => {
+    // No agent chosen in settings: a subscription comes before a key, whoever's key it is.
+    expect(thinksWith(null, [], ["openai", "claude-token"])).toEqual({ agent: "claude", by: "token" });
+    expect(thinksWith(null, [], ["anthropic", "claude-token"])).toEqual({ agent: "claude", by: "token" });
+    expect(thinksWith(null, [], ["openai"])).toEqual({ agent: "codex", by: "key" });
+    // The owner's choice is kept when it can be: OpenAI by key, though Claude has a subscription.
+    expect(thinksWith("codex", [], ["openai", "claude-token"])).toEqual({ agent: "codex", by: "key" });
+    expect(thinksWith("codex", [], ["claude-token"])).toEqual({ agent: "claude", by: "token" });
+    // A sign-in made on this machine still comes first.
+    expect(thinksWith("claude", ["codex"], ["claude-token"])).toEqual({ agent: "codex", by: "sign-in" });
+    expect(thinksWith(null, [], [])).toEqual({ agent: "claude", by: "nothing" });
+  });
   it("lets every machine reach the sign-in hosts, even one kept off the internet", () => {
     for (const host of ["platform.claude.com", "auth.openai.com"]) expect(mayReach(host, false, SIGN_IN_HOSTS).allow).toBe(true);
     expect(mayReach("example.com", false, SIGN_IN_HOSTS).allow).toBe(false);
@@ -106,8 +118,9 @@ describe("what a machine thinks with", () => {
 });
 
 describe("model calls from a signed-in machine", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  const env = { MODEL_BASE_URL: "https://api.anthropic.com", HUB: { getByName: () => ({ modelKey: async (p: string) => (p === "openai" ? "sk-from-settings" : null) }) } } as unknown as Env;
+  afterEach(() => { vi.unstubAllGlobals(); held = { openai: "sk-from-settings" }; });
+  let held: Record<string, string> = { openai: "sk-from-settings" };
+  const env = { MODEL_BASE_URL: "https://api.anthropic.com", HUB: { getByName: () => ({ modelKey: async (p: string) => held[p] ?? null }) } } as unknown as Env;
   const agent = { modelGate: async () => ({ ok: true }), spend: vi.fn(async () => undefined) } as never;
   const upstream = () => {
     const seen: { url: string; headers: Headers }[] = [];
@@ -147,6 +160,24 @@ describe("model calls from a signed-in machine", () => {
     expect(seen[0]!.headers.get("chatgpt-account-id")).toBe("acc");
     expect((await modelProxy(post({ authorization: `Bearer ${STAND_IN}` }), "/chatgpt/responses", "", agent, env)).status).toBe(400);
     expect(seen).toHaveLength(1);
+  });
+  it("gives Claude Code the owner's subscription token in place of the stand-in it holds", async () => {
+    held["claude-token"] = "sk-ant-oat01-the-real-one";
+    const seen = upstream();
+    // What Claude Code 2.1.331 sends when it is started with a stand-in token: a bearer, its OAuth capability, no key.
+    const res = await modelProxy(post({ authorization: `Bearer ${STAND_IN}`, "anthropic-beta": "claude-code-20250219,oauth-2025-04-20" }), "/anthropic/v1/messages", "?beta=true", agent, env);
+    expect(res.status).toBe(200);
+    expect(seen[0]!.url).toBe("https://api.anthropic.com/v1/messages?beta=true");
+    expect(seen[0]!.headers.get("authorization")).toBe("Bearer sk-ant-oat01-the-real-one");
+    expect(seen[0]!.headers.get("anthropic-beta")).toBe("claude-code-20250219,oauth-2025-04-20");
+    expect(seen[0]!.headers.get("x-api-key")).toBeNull();
+  });
+  it("refuses when Claude Code asks for a token that Egg does not hold, and never sends the stand-in on", async () => {
+    const seen = upstream();
+    const res = await modelProxy(post({ authorization: `Bearer ${STAND_IN}` }), "/anthropic/v1/messages", "", agent, env);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("subscription token");
+    expect(seen).toHaveLength(0);
   });
   it("says so when there is neither a key nor a sign-in", async () => {
     upstream();
