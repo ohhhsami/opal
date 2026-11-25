@@ -79,6 +79,10 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .home-tile:hover { transform: translateY(-2px); background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 20px 40px -20px var(--egg-shadow); }
 .home-tile:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .home-tile-name { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--egg-ink); }
+/* A module's icon on its card, a small squircle in the tile's own colour. A tap sets its colour and icon. */
+.module-chip { display: grid; place-items: center; width: 24px; height: 24px; flex: none; color: white; background: var(--swatch, var(--egg-accent)); border-radius: 32%; cursor: pointer; transition: transform 140ms var(--egg-ease); }
+.module-chip:hover { transform: scale(1.12); }
+@media (prefers-reduced-motion: reduce) { .module-chip { transition: none; } }
 .home-tile-open { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; font: inherit; color: inherit; cursor: pointer; }
 .home-tile-stats { display: flex; gap: 22px; }
 .home-tile-stats > span { display: flex; flex-direction: column; gap: 1px; }
