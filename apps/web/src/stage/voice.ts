@@ -5,6 +5,7 @@ import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
 import { ask } from "../runtime.tsx";
 import { getState, setState, toast } from "../state.ts";
+import { chime } from "./chime.ts";
 import { runTool } from "./tools.ts";
 
 type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean };
@@ -30,8 +31,12 @@ const snapshot = () => {
   };
 };
 
-/** After any change the voice did not cause, the page sends a silent context update, debounced. */
-export function screenChanged(): void { pusher?.update(snapshot()); }
+/** The screen changed. The page keeps the newest state and sends nothing: the voice hears it with the user's turn.
+ *  A change while the user is speaking is part of that turn ("what is ... this"), so it goes at once. */
+export function screenChanged(): void { pusher?.update(snapshot()); if (voice.listening) pusher?.flush(); }
+
+/** The user is taking a turn, spoken or typed: now the voice learns what is on screen and what is pointed at. */
+function turnStarts(): void { pusher?.update(snapshot()); pusher?.flush(); }
 
 addEventListener("egg:thread", () => { if (session) stopVoice(); });
 
@@ -47,22 +52,25 @@ export async function startVoice(): Promise<void> {
     session = await connectGptLive({
       sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: runTool, resume: recent,
       onEvent: (e: VoiceEvent) => {
-        if (e.type === "status") { set({ status: e.status }); if (e.status === "live") { pusher?.reset(); screenChanged(); } if (e.status === "closed") stopVoice(); }
+        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); pusher?.reset(); screenChanged(); } if (e.status === "closed") stopVoice(); }
         else if (e.type === "user") { done(grouper.push("user", e.delta, Date.now())); drafts(); }
         else if (e.type === "assistant") { done(grouper.push("hatchling", e.delta, Date.now())); drafts(); }
-        else if (e.type === "listening") set({ listening: e.on });
+        else if (e.type === "listening") { if (e.on) turnStarts(); set({ listening: e.on }); }
         else if (e.type === "speaking") set({ speaking: e.on });
         else if (e.type === "error" && e.fatal) toast(e.message);
       },
     });
-    pusher = contextPusher((text) => session?.pushContext(text));
-    ticker = setInterval(() => { const closed = grouper.tick(Date.now()); if (closed.length) { done(closed); drafts(); } }, 300);
-    // Target changes reach the voice after they settle. "This", "that" and "here" resolve to the focus signal.
-    stopFocus = onFocus((f) => {
-      screenChanged();
-      const why = f ? whyOf(f.ref) : null;
-      if (f && why) session?.pushContext(`"${f.label}" is there because: ${why}`.slice(0, 600));
+    let whyTold: string | null = null;
+    pusher = contextPusher((text, shot) => {
+      // "What is this?" is answered from the reason recorded for the target, told once per target.
+      const ref = shot.focus?.ref ?? null;
+      const why = ref && ref !== whyTold ? whyOf(ref) : null;
+      whyTold = ref;
+      session?.pushContext(why ? `${text} "${shot.focus!.label}" is there because: ${why}`.slice(0, 1200) : text);
     });
+    ticker = setInterval(() => { const closed = grouper.tick(Date.now()); if (closed.length) { done(closed); drafts(); } }, 300);
+    // "This", "that" and "here" resolve to the focus signal, as it stands when the user speaks.
+    stopFocus = onFocus(() => screenChanged());
     set({ status: "live" });
   } catch (e) {
     session = null;
@@ -85,7 +93,7 @@ export function setMuted(muted: boolean): void { session?.setMuted(muted); set({
 
 /** You can always type instead of speaking. Typed and spoken turns behave the same. */
 export function sendTurn(text: string): void {
-  if (session && voiceLive()) { void post("/api/bubbles", { who: "user", text }).catch(() => undefined); session.sendText(text); }
+  if (session && voiceLive()) { void post("/api/bubbles", { who: "user", text }).catch(() => undefined); turnStarts(); session.sendText(text); }
   else ask(text);
 }
 

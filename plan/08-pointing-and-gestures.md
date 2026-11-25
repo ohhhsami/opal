@@ -12,7 +12,7 @@ The app keeps one focus signal: what the user is indicating right now.
 
 - Every rendered block and field carries a stable address, for example `page:orders/view:main/record:r_123/field:status`. Egg renders all UI from specs, so every element has one for free.
 - Mouse hover, keyboard focus and the hand pointer all set the same signal.
-- The voice model receives the signal as silent context. "This", "that" and "here" resolve to it.
+- The voice model receives the signal as silent context when the user takes a turn, never when the pointer moves ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)). "This", "that" and "here" resolve to it.
 
 Mouse plus voice ships first and already delivers "point and talk". The hand is a third source added later. Nothing else in the app knows which source was used.
 

@@ -92,7 +92,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .talk .egg-input { height: 100%; }
 .talk .egg-input:hover, .talk .egg-input:focus { background: transparent; box-shadow: none; }
 .talk-live[aria-pressed="true"] { color: var(--egg-accent); }
-.talk-live[data-status="connecting"], .talk-live[data-status="reconnecting"] { animation: egg-pulse 1.2s var(--egg-ease) infinite; }
+.talk-live[data-status="live"][aria-pressed="true"] { background: var(--egg-accent-soft); }
+.talk-live[data-status="connecting"], .talk-live[data-status="reconnecting"] { color: var(--egg-ink-3); animation: egg-pulse 1.2s var(--egg-ease) infinite; }
 
 .stage .canvas { margin: 6px 14px 14px; border-radius: 20px; }
 /* The foot of the window: the line you talk into, and above it what was just said or the whole thread. */

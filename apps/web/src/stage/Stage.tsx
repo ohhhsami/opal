@@ -145,11 +145,13 @@ function TalkLine() {
     addEventListener("egg:talk", on);
     return () => removeEventListener("egg:talk", on);
   }, []);
+  // When the voice is on, the line says whether it can hear you yet.
+  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" ? (v.muted ? "Muted" : "Listening") : undefined;
   const send = () => { if (!text.trim()) return; if (to) ask(text.trim(), undefined, to); else sendTurn(text.trim()); setText(""); };
   return (
     <div className="talk">
       {to && <button type="button" className="egg-chip talk-to" aria-label="Talk to the first hatchling instead" onClick={() => go({ to: null })}>{toName}<Icon name="x" size={11} /></button>}
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); if (e.key === "Backspace" && !text && to) go({ to: null }); }} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); if (e.key === "Backspace" && !text && to) go({ to: null }); }} placeholder={hint} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button" aria-label="Talk" onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>

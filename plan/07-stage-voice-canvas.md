@@ -34,7 +34,7 @@ GPT-Live is built around delegation. The voice does not do the work. It converse
 
 A need is met by building, not by advice. When the user says something they want to do, track, plan, remember or get better at, the voice says it is under way and the drawer hands it to the thinker, which plans it, asks once and builds it. Nobody has to say the word "build". Help that should keep happening becomes a new hatchling. A note card is a fact the user asked for, never a plan or a list of tips.
 
-What is on screen is for the voice to know, not to say. Every silent context update is marked as not to be answered. The voice never describes the screen, never speaks because the screen or the pointer changed, and never explains how to use the app unless asked.
+What is on screen is for the voice to know, not to say. A change on screen or of the pointer sends the voice nothing: the page keeps the newest state and sends it with the user's next turn. Every silent context update is also marked as not to be answered. The voice never describes the screen and never explains how to use the app unless asked.
 
 Facts in this section come from OpenAI's docs as read on 2026-11-24. See [14-research-notes.md](14-research-notes.md), and confirm them in the Phase 0 spike.
 
@@ -46,6 +46,8 @@ There is no client token. The API key stays in the daemon.
 2. The page posts `{ sdp, resume? }` to the daemon at `POST /api/voice/session`.
 3. The daemon calls OpenAI `POST /v1/live/sessions` with the key and `{ session, transport: { type: "webrtc", sdp } }`. It returns `{ sdp, sessionId }` to the page.
 4. The page applies the answer and waits for `session.started` on the data channel. It never sends `session.start`. Audio travels on the media track.
+
+Until `session.started`, the mic button is grey and pulses and the line reads "Connecting". On `session.started` a short rising tone plays, the button turns accent and the line reads "Listening" (E16: a label, no prose). The same after a reconnect.
 
 To end: send `session.close`, wait for `session.closed`, then close the connection and the microphone.
 
@@ -134,7 +136,7 @@ The tools are strict function tools, defined in `packages/voice`. Content is fla
 
 ## Keeping the voice in the picture
 
-The voice must not have to ask what is on screen. After any change it did not cause, the page sends a silent context update, debounced by one second:
+The voice must not have to ask what is on screen. The page keeps the newest state after every change. It sends the difference from what the voice was last told as one silent context update when the user takes a turn: when they start to speak, when something changes while they are speaking, and before a typed turn. Nothing is sent between turns, because GPT-Live may answer a thinking append and has no way to forbid it ([14-research-notes.md](14-research-notes.md)). The update carries:
 
 - current page and view
 - what the user is pointing at or has focused ([08-pointing-and-gestures.md](08-pointing-and-gestures.md))
@@ -145,6 +147,7 @@ Rules:
 - Send short summaries with explicit corrections: "The focused field is now Due date. Before it was Status."
 - Never send markup, large JSON or page content. Those stay with the drawer and the thinker.
 - Keep each update under 300 tokens.
+- The reason recorded for the target ("what is this?") rides on the same update, once per target.
 
 ## Handing work to the thinker
 

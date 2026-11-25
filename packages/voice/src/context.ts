@@ -1,4 +1,5 @@
 // The silent context push: short, plain summaries of what changed on screen, with explicit corrections.
+// It goes out with the user's turn, never because the screen changed.
 import type { Focus } from "@egg/schema";
 
 export type ContextCard = { id: string; kind: string; title?: string };
@@ -11,7 +12,6 @@ export type Snapshot = {
   cards?: ContextCard[];
 };
 
-export const CONTEXT_DELAY_MS = 1000;
 export const CONTEXT_MAX_TOKENS = 300;
 const CARD_LIST_MAX = 12;
 
@@ -86,51 +86,40 @@ export function describeChange(before: Snapshot | null, after: Snapshot, maxToke
 }
 
 export type ContextPusher = {
-  /** The screen changed. Sends one summary after things settle. */
+  /** The screen changed. Kept, not sent: a change on screen is never a reason for the voice to hear anything. */
   update(snapshot: Snapshot): void;
   /** The voice or drawer caused these parts of the state, so they are not news. */
   seen(part: Partial<Snapshot>): void;
-  /** Send now, if anything is waiting. */
+  /** The user is taking a turn. Sends the difference from what the voice was last told, if there is one. */
   flush(): void;
-  /** Forget what was sent, so the next update describes everything. Use after a reconnect. */
+  /** Forget what was sent, so the next flush describes everything. Use after a reconnect. */
   reset(): void;
   stop(): void;
 };
 
-type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (handle: unknown) => void };
-const realTimers: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
-
-/** Debounces snapshots and pushes the difference from what the voice was last told. */
-export function contextPusher(push: (text: string) => void, options: { delayMs?: number; maxTokens?: number; timers?: Timers } = {}): ContextPusher {
-  const { delayMs = CONTEXT_DELAY_MS, maxTokens = CONTEXT_MAX_TOKENS, timers = realTimers } = options;
+/** Holds the newest snapshot and pushes the difference from what the voice was last told, only when asked. */
+export function contextPusher(push: (text: string, snapshot: Snapshot) => void, options: { maxTokens?: number } = {}): ContextPusher {
+  const { maxTokens = CONTEXT_MAX_TOKENS } = options;
   let sent: Snapshot | null = null;
   let latest: Snapshot | null = null;
-  let timer: unknown = null;
-  const cancel = () => {
-    if (timer !== null) timers.clear(timer);
-    timer = null;
-  };
-  const flush = () => {
-    cancel();
-    if (!latest) return;
-    const text = describeChange(sent, latest, maxTokens);
-    sent = latest;
-    latest = null;
-    if (text) push(text);
-  };
   return {
     update(snapshot) {
       latest = snapshot;
-      cancel();
-      timer = timers.set(flush, delayMs);
     },
     seen(part) {
       if (sent) sent = { ...sent, ...part };
     },
-    flush,
+    flush() {
+      if (!latest) return;
+      const text = describeChange(sent, latest, maxTokens);
+      sent = latest;
+      if (text) push(text, latest);
+    },
     reset() {
       sent = null;
     },
-    stop: cancel,
+    stop() {
+      latest = null;
+    },
   };
 }

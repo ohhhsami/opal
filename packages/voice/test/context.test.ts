@@ -48,48 +48,46 @@ describe("context summaries", () => {
 describe("context pusher", () => {
   const setup = () => {
     const sent: string[] = [];
-    let pending: (() => void) | null = null;
-    let delay = 0;
-    const timers = { set: (fn: () => void, ms: number) => ((pending = fn), (delay = ms), 1), clear: () => (pending = null) };
-    const pusher = contextPusher((text) => sent.push(text), { timers });
-    return { sent, pusher, fire: () => pending?.(), delay: () => delay, waiting: () => pending !== null };
+    const pusher = contextPusher((text) => sent.push(text));
+    return { sent, pusher };
   };
 
-  it("debounces by one second and sends the difference", () => {
+  it("sends nothing until the user takes a turn, then the difference", () => {
     const t = setup();
     t.pusher.update(base);
-    expect(t.delay()).toBe(1000);
-    t.fire();
+    expect(t.sent).toHaveLength(0);
+    t.pusher.flush();
     expect(t.sent).toHaveLength(1);
     t.pusher.update({ ...base, view: "Table" });
     t.pusher.update({ ...base, view: "Calendar" });
-    t.fire();
+    expect(t.sent).toHaveLength(1);
+    t.pusher.flush();
     expect(t.sent[1]).toBe("The view is now Calendar. Before it was Board.");
+    t.pusher.flush();
+    expect(t.sent).toHaveLength(2);
   });
 
-  it("sends nothing when a change is undone within the delay", () => {
+  it("sends nothing when a change is undone before the turn", () => {
     const t = setup();
     t.pusher.update(base);
-    t.fire();
+    t.pusher.flush();
     t.pusher.update({ ...base, page: "Home" });
     t.pusher.update(base);
-    t.fire();
+    t.pusher.flush();
     expect(t.sent).toHaveLength(1);
   });
 
   it("skips what the drawer caused, and re-describes after a reset", () => {
     const t = setup();
     t.pusher.update(base);
-    t.fire();
+    t.pusher.flush();
     const cards = [...base.cards!, { id: "card_9", kind: "note", title: "Idea" }];
     t.pusher.seen({ cards });
     t.pusher.update({ ...base, cards });
-    t.fire();
+    t.pusher.flush();
     expect(t.sent).toHaveLength(1);
     t.pusher.reset();
-    t.pusher.update({ ...base, cards });
     t.pusher.flush();
     expect(t.sent[1]).toContain("The page is Orders.");
-    expect(t.waiting()).toBe(false);
   });
 });
