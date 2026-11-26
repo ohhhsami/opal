@@ -23,12 +23,6 @@
 .egg-search-line .egg-input:hover, .egg-search-line .egg-input:focus { background: transparent; box-shadow: none; }
 .egg-search-hits { display: flex; flex-direction: column; }
 .egg-search-snippet { flex: 0 1 45% !important; text-align: right; font-size: var(--egg-text-s); }
-.egg-folder { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--egg-2); align-content: start; }
-.egg-folder-item { display: flex; align-items: center; justify-content: space-between; height: var(--egg-row); padding: 0 var(--egg-2); border-radius: var(--egg-radius-s); }
-.egg-folder-item:hover { background: var(--egg-hover); }
-.egg-folder-item .egg-bare { gap: var(--egg-2); }
-.egg-folder-remove { opacity: 0; }
-.egg-folder-item:hover .egg-folder-remove { opacity: 1; }
 .egg-linkcard { all: unset; cursor: pointer; display: flex; align-items: center; gap: var(--egg-3); height: calc(var(--egg-row) * 1.6); padding: 0 var(--egg-3); border-radius: var(--egg-radius); background: var(--egg-surface-2); font-weight: 500; }
 .egg-linkcard:hover { background: var(--egg-hover); }
 .egg-linkcard svg { color: var(--egg-accent); }

@@ -4,6 +4,7 @@ import { coerce, type Collection, display, type EggRecord, type Field, toText, v
 import { useState } from "react";
 import { Addr } from "./addr.tsx";
 import { Chip, FieldEditor, PICKS } from "./field-editor.tsx";
+import { inlineInput, inputOf } from "./field-inputs.tsx";
 import { Icon } from "./icon.tsx";
 import { Popover } from "./popover.tsx";
 import { useEgg } from "./runtime.ts";
@@ -22,7 +23,7 @@ export function Rest({ field, value }: { field: Field; value: unknown }) {
     case "image": return <span className="egg-thumbs">{(value as { id: string; name: string }[]).map((f) => <img key={f.id} src={rt.fileUrl(f.id)} alt={f.name} />)}</span>;
     case "file": return <span className="egg-chips">{(value as { id: string; name: string }[]).map((f) => <a key={f.id} className="egg-link" href={rt.fileUrl(f.id)} target="_blank" rel="noreferrer">{f.name}</a>)}</span>;
     case "money": case "number": return <span className="egg-num">{display(value, field)}</span>;
-    default: return <span>{display(value, field, rt.labelOf)}</span>;
+    default: return <span data-long={field.input === "long" || undefined}>{display(value, field, rt.labelOf)}</span>;
   }
 }
 
@@ -41,6 +42,9 @@ export function FieldValue({ field, record, collection, address, title }: Props)
   // A value that could not convert is kept as it was and marked. Nothing is dropped.
   const mark = coerced.attention ? <span className="egg-attention" title="" /> : null;
 
+  // A field whose input is drawn in place is edited where it stands, with no popover.
+  const inline = !readOnly && !coerced.attention ? inlineInput(field, value, save, inputOf(field, false)) : null;
+  if (inline) return <Addr addr={addr} kind="field" label={field.name} why={field.why} className={`${cls} egg-value-inline`}>{inline}</Addr>;
   if (readOnly) return <Addr addr={addr} kind="field" label={field.name} why={field.why} className={cls}><Rest field={field} value={value} /></Addr>;
   if (field.type === "checkbox") {
     return <Addr addr={addr} kind="field" label={field.name} why={field.why} className={cls}><button type="button" className="egg-bare" onClick={() => save(value !== true)}><Rest field={field} value={value === true ? true : false} /></button></Addr>;

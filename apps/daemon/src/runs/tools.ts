@@ -47,7 +47,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         const cols = Object.values(def.collections).filter((c) => pick(c.id, c.module));
         const colIds = new Set(cols.map((c) => c.id));
         const collections = cols.map((c) => `${c.id} "${c.name}" title=${c.title}${c.module ? ` module=${c.module}` : ""}\n` + c.fields.filter((f) => !f.hidden).map((f) =>
-          `  ${f.id} "${f.name}" ${f.type}${f.options ? ` [${f.options.map((o) => `${o.id}=${o.name}`).join(", ")}]` : ""}${f.to ? ` -> ${f.to}` : ""}${f.currency ? ` ${f.currency}` : ""}${f.formula ? ` = ${f.formula}` : ""}`).join("\n")).join("\n");
+          `  ${f.id} "${f.name}" ${f.type}${f.options ? ` [${f.options.map((o) => `${o.id}=${o.name}`).join(", ")}]` : ""}${f.to ? ` -> ${f.to}` : ""}${f.currency ? ` ${f.currency}` : ""}${f.unit ? ` unit ${f.unit}` : ""}${f.decimals !== undefined ? ` ${f.decimals} places` : ""}${f.input ? ` input ${f.input}` : ""}${f.formula ? ` = ${f.formula}` : ""}`).join("\n")).join("\n");
         const views = Object.values(def.views).filter((v) => want.has(v.id) || colIds.has(v.collection)).map((v) => `${v.id} ${v.collection} ${v.layout} [${v.fields.join(", ")}]${v.filter ? ` filter=${JSON.stringify(v.filter)}` : ""}`).join("\n");
         const pages = Object.values(def.pages).filter((p) => pick(p.id, p.module)).map(pageOutline).join("\n\n");
         return `# collections\n${collections || "(none)"}\n\n# views\n${views || "(none)"}\n\n# pages\n${pages || "(none)"}`;

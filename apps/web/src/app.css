@@ -33,6 +33,17 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 .panel-head-end { margin-left: auto; display: inline-flex; gap: 2px; }
 .panel-body { flex: 1; min-height: 0; padding: 14px 40px 32px; }
 .panel-record .panel-body { padding-top: 0; }
+.panel { position: relative; }
+.panel-head-gap { width: 10px; }
+/* A record at the side, resized from its left edge. A full record or page uses its room for content. */
+.panel-edge { position: absolute; left: 0; top: 24px; bottom: 24px; width: 10px; z-index: 5; cursor: col-resize; touch-action: none; }
+.panel-edge::after { content: ""; position: absolute; left: 3px; top: 50%; height: 44px; translate: 0 -50%; width: 3px; border-radius: 2px; background: var(--egg-line-strong); opacity: 0; transition: opacity 140ms, background 140ms; }
+.panel-edge:hover::after, .panel-edge:active::after { opacity: 1; background: var(--egg-accent); }
+.panel-record[data-size="side"] .panel-head { padding: 24px 28px 0; height: 66px; }
+.panel-record[data-size="side"] .panel-body { padding: 0 28px 24px; }
+.panel-record[data-size="full"] .panel-body { padding: 0 56px 40px; }
+/* At the side in the flat room, the pair keeps clear of the rail. */
+.egg-room[data-path="flat"] .egg-layer:has([data-slot="beside"]) .egg-panel[data-slot="focus"] { left: calc(var(--rail-space, 32px) + 8px); }
 /* A page takes the whole of its panel. */
 .panel-body > .egg-block, .panel-body > .egg-block > .egg-block-body { height: 100%; }
 

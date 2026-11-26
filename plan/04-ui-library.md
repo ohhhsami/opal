@@ -5,7 +5,7 @@ What this file decides: the block vocabulary all generated UI is made from, how 
 ## Three properties
 
 1. **Quiet.** Content looks like content. Controls appear when you reach for them.
-2. **Wide.** 81 blocks as built, so a hatchling can always name the right thing and never has to improvise.
+2. **Wide.** 87 blocks as built, so a hatchling can always name the right thing and never has to improvise.
 3. **Governed.** A hatchling can only place blocks and fill typed props. It never writes CSS, classes, colours, HTML or JavaScript. A checker rejects anything else in the same turn.
 
 Wide and quiet work together: the breadth is what makes governing possible, and the quiet rendering is what keeps a wide vocabulary from looking busy.
@@ -53,6 +53,7 @@ A page is a panel in the room, not an endless document. It fits its panel.
 - Too much content becomes **tabs** (parallel things) or **steps** (things done in order). Both are blocks in the library.
 - A collection view has a fixed height. A long list is handled inside the view, first by filtering, search and paging, and only then by scrolling within the view itself. The page around it never scrolls.
 - A record with many fields groups them into tabs.
+- Secondary content opens over the page instead of lengthening it: a drawer, a dialog, a popover, a fold. Panel sizes, nesting and those blocks are in [27-room-to-work.md](27-room-to-work.md).
 - At runtime the renderer measures real height. On a small window a view first gives up height, down to five rows, and scrolls inside itself. If the panel would still overflow, its lower sections fold into tabs automatically. Nothing is ever cut off with no way to reach it.
 - The one exception is content that is genuinely a long read: an article, a report, a long note, a document a hatchling brought back. That may scroll, inside a reading block made for it. Nothing else scrolls. A page is never allowed to scroll just because a hatchling put too much on it.
 
@@ -66,9 +67,9 @@ Families and their blocks. Names are final enough to build against; props are de
 | Field (an editable value) | text, number, money, date, date-range, select, multi-select, checkbox, rating, progress, person, url, email, phone, file, image, relation, formula |
 | Collection view | table, cards, board, calendar, timeline, list, gallery, chart |
 | Summary | stat, stat-row, sparkline, meter, trend, leaderboard |
-| Record | record-page, record-peek, property-list |
+| Record | record-page, record-peek, property-list, linked-table, status-path |
 | Input flow | form, step-flow, quick-add, filter-bar, bulk-edit, button |
-| Layout | page, section, columns, stack, grid, tabs, split |
+| Layout | page, section, columns, stack, grid, tabs, split, accordion, drawer, dialog, popover |
 | Navigation | sidebar-tree, breadcrumbs, search-palette, folder-view, link-card |
 | Sheet | sheet (a grid with formulas) |
 | Presentation | deck, slide, speaker-notes |

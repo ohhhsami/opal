@@ -4,7 +4,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { AgentDriver, DriveOptions, DriveResult } from "./driver.ts";
 
-export type FakeStep = { files?: Record<string, string | object>; calls?: { tool: string; args: Record<string, unknown> }[]; say?: string; tokens?: number; model?: string };
+export type FakeStep = { files?: Record<string, string | object>; calls?: { tool: string; args: Record<string, unknown> }[]; say?: string; tokens?: number; model?: string; cacheRead?: number; usd?: number;
+  /** Report usage as the session's running total, the way Claude does. */
+  sessionTotals?: boolean };
 
 export class FakeDriver implements AgentDriver {
   readonly name = "fake";
@@ -35,6 +37,6 @@ export class FakeDriver implements AgentDriver {
     const text = step.say ?? "Done.";
     o.onEvent({ type: "text_delta", text });
     const tokens = step.tokens ?? 100;
-    return { ok: tokens <= o.maxTokens, text, tokens, session: "fake", overBudget: tokens > o.maxTokens, usage: [{ model: step.model ?? "fake", input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, billed: "plan" }] };
+    return { ok: tokens <= o.maxTokens, text, tokens, session: "fake", overBudget: tokens > o.maxTokens, sessionTotals: step.sessionTotals, usage: [{ model: step.model ?? "fake", input: tokens, output: 0, cacheRead: step.cacheRead ?? 0, cacheWrite: 0, usd: step.usd, billed: "plan" }] };
   }
 }

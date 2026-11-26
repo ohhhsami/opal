@@ -3,13 +3,14 @@
 import { aggregate, display, type EggRecord, type Field, type View } from "@egg/schema";
 import { type ColumnDef, columnResizingFeature, columnSizingFeature, tableFeatures, useTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Addr } from "../../core/addr.tsx";
 import { FieldLabel } from "../../core/field-label.tsx";
 import { FieldValue } from "../../core/field-value.tsx";
 import { Icon } from "../../core/icon.tsx";
 import { type LayoutProps, useEgg } from "../../core/runtime.ts";
 import { titleField, titleOf, useBox } from "./shared.tsx";
+import { Linked, linkedSources } from "../linked.tsx";
 
 const features = tableFeatures({ columnSizingFeature, columnResizingFeature });
 type Column = ColumnDef<typeof features, EggRecord, unknown>;
@@ -52,15 +53,18 @@ export function Table({ view, collection, rows, fields, height, address, saveVie
   const model = table.getRowModel().rows;
   const rowHeight = box.row + 6;
   const headHeight = box.row + 2;
+  // A row whose collection has links unfolds them under it, one row at a time: a table inside the table.
+  const nests = linkedSources(rt.definition.collections, collection.id).length > 0;
+  const [open, setOpen] = useState<string | null>(null);
   const virtualizer = useVirtualizer({
     count: model.length,
     getScrollElement: () => scroll.current,
-    estimateSize: () => rowHeight,
+    estimateSize: (i) => rowHeight + (model[i]?.id === open ? 260 : 0),
     getItemKey: (i) => model[i]!.id,
     scrollMargin: headHeight,
     overscan: 8,
   });
-  useLayoutEffect(() => virtualizer.measure(), [rowHeight]);
+  useLayoutEffect(() => virtualizer.measure(), [rowHeight, open]);
 
   // The click that ends a column drag is not a request to sort.
   const resizing = useRef(false);
@@ -100,16 +104,20 @@ export function Table({ view, collection, rows, fields, height, address, saveVie
           {virtualizer.getVirtualItems().map((item) => {
             const row = model[item.index]!;
             const record = row.original;
+            const unfolded = open === record.id;
             return (
-              <Addr key={row.id} addr={`${address}/record:${record.id}`} kind="record" label={titleOf(record, collection, rt.labelOf, title)} className="egg-tr"
-                style={{ height: item.size, top: item.start - headHeight }}>
-                {row.getAllCells().map((cell, i) => (
-                  <div key={cell.id} className="egg-td" role="cell" data-first={i === 0 || undefined} style={{ width: cell.column.getSize() }}>
-                    <table.FlexRender cell={cell} />
-                    {i === 0 && <button type="button" className="egg-icon-button egg-row-open" aria-label="Open" onClick={() => rt.open({ record: record.id })}><Icon name="maximize-2" size={12} /></button>}
-                  </div>
-                ))}
-              </Addr>
+              <div key={row.id} className="egg-tr-slot" data-index={item.index} ref={virtualizer.measureElement} style={{ top: item.start - headHeight }} data-open={unfolded || undefined}>
+                <Addr addr={`${address}/record:${record.id}`} kind="record" label={titleOf(record, collection, rt.labelOf, title)} className="egg-tr" style={{ height: rowHeight }}>
+                  {row.getAllCells().map((cell, i) => (
+                    <div key={cell.id} className="egg-td" role="cell" data-first={i === 0 || undefined} style={{ width: cell.column.getSize() }}>
+                      {i === 0 && nests && <button type="button" className="egg-icon-button egg-row-fold" aria-label={unfolded ? "Fold" : "Unfold"} aria-expanded={unfolded} onClick={() => setOpen(unfolded ? null : record.id)}><Icon name="chevron-right" size={12} /></button>}
+                      <table.FlexRender cell={cell} />
+                      {i === 0 && <button type="button" className="egg-icon-button egg-row-open" aria-label="Open" onClick={() => rt.open({ record: record.id })}><Icon name="maximize-2" size={12} /></button>}
+                    </div>
+                  ))}
+                </Addr>
+                {unfolded && <div className="egg-tr-nest" style={{ width: box.width || undefined }}><Linked record={record} collection={collection} depth={1} /></div>}
+              </div>
             );
           })}
         </div>

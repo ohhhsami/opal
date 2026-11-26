@@ -155,7 +155,7 @@ All are component lists. The kind changes the frame. No page scrolls: content th
 | sheet | A full-width table view with formulas and summary rows |
 | deck | Components grouped into slides, shown one at a time, with a present mode |
 | folder | A container that lists other things |
-| record | A record opened as a page: its fields, its body, then the records that link to it, one tab per collection, with a line to add one already linked |
+| record | A record opened as a page: its fields, its body, then its linked records, one table per linked collection in either direction, with a line to add one already linked. It opens centred, at the side or full ([27-room-to-work.md](27-room-to-work.md)) |
 
 ## Navigation
 
@@ -171,7 +171,7 @@ All are component lists. The kind changes the frame. No page scrolls: content th
 - **Sitemap.** The rail is the sitemap: every module and page, always beside the page.
 - **Breadcrumbs.** Always present, always the true path.
 - **Search palette.** One shortcut opens it. It searches pages, records, hatchlings and actions, and it is the fastest way to move. It matches from the start of a word first, then letters anywhere in one. Picking a hit closes the palette and then opens the hit, so a hit that is itself a sheet stays open.
-- **Explorer.** A folder page holds references to anything: pages, views, single records, files. The user arranges folders freely. The same item can sit in several folders, because a folder holds references, not the items.
+- **Explorer.** A folder page is a file browser: the folder tree beside what the open folder holds, as a list or a grid, with the path above. Folders sit inside folders as deep as the owner likes, and hold references to anything: pages, views, records of any collection, files. The same item can sit in several folders, because a folder holds references, not the items. Dragging an item onto a folder moves it; dropping files from the computer adds them; removing a folder moves what it held up one level. The items are one flat list in `FolderView`, each naming the folder it is `in`, the way pages name their parent.
 
 ## What a hatchling may do here
 

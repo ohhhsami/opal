@@ -150,12 +150,13 @@ export class ClaudeDriver implements AgentDriver {
           if (m.subtype === "success") text = m.result;
           else error = m.errors?.join("; ") || m.subtype;
           emit({ type: "usage", tokens, costUsd: m.total_cost_usd });
+          // A running total for the session: a resumed one starts from what its earlier turns used.
           totals = Object.entries(m.modelUsage ?? {}).map(([model, u]) => ({ model, input: u.inputTokens, output: u.outputTokens, cacheRead: u.cacheReadInputTokens, cacheWrite: u.cacheCreationInputTokens, usd: u.costUSD, billed }));
         }
       }
     } catch (e) {
       if (!abort.signal.aborted) error = (e as Error).message;
     }
-    return { ok: !error && !overBudget && !o.signal.aborted, text, tokens, session, error, overBudget, usage: totals?.length ? totals : [...replies.values()].map((u) => ({ ...u, billed })) };
+    return { ok: !error && !overBudget && !o.signal.aborted, text, tokens, session, error, overBudget, usage: totals?.length ? totals : [...replies.values()].map((u) => ({ ...u, billed })), sessionTotals: !!totals?.length };
   }
 }

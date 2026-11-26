@@ -1,6 +1,6 @@
 import { defineBlock } from "../define.ts";
 import { action } from "../actions.ts";
-import { collectionRef, fieldRef, fieldRefs, items, oneOf, text, viewRef } from "../props.ts";
+import { bool, collectionRef, fieldRef, fieldRefs, items, oneOf, text, viewRef } from "../props.ts";
 
 defineBlock({ name: "QuickAdd", family: "input", oneLine: "One line that creates a record. The typed or spoken line is sorted into fields", useWhen: "The main way to add records. Put one on every page that lists a collection", notFor: "Editing existing records",
   props: { collection: collectionRef(), fields: fieldRefs({ max: 6 }).optional(), placeholder: text({ role: "placeholder" }).optional() }, editable: ["placeholder"], rows: 2 });
@@ -13,7 +13,7 @@ defineBlock({ name: "StepFlow", family: "input", oneLine: "A form split into ste
   props: { collection: collectionRef(), steps: items({ label: text({ maxWords: 3 }), fields: fieldRefs({ max: 5 }) }, { min: 2, max: 6 }), submit: text({ role: "button" }).optional() }, editable: ["submit"],
   rows: (p) => 3 + Math.max(...(p.steps as { fields: unknown[] }[]).map((s) => s.fields.length)) });
 
-defineBlock({ name: "FilterBar", family: "input", oneLine: "Quick filters for a view, by chosen fields", useWhen: "A long view the user narrows often", props: { view: viewRef(), fields: fieldRefs({ max: 4 }) }, editable: [], rows: 1 });
+defineBlock({ name: "FilterBar", family: "input", oneLine: "A search box and one filter chip per chosen field over a view. One select field of five options or fewer becomes a segmented scope", useWhen: "A long view the user narrows often", props: { view: viewRef(), fields: fieldRefs({ max: 4 }), search: bool().optional() }, editable: [], rows: 1 });
 
 defineBlock({ name: "BulkEdit", family: "input", oneLine: "Set one field on every record a view shows", useWhen: "The user regularly changes many records at once", props: { view: viewRef(), field: fieldRef() }, editable: [], rows: 1 });
 

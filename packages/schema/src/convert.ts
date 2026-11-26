@@ -98,13 +98,20 @@ export function formatMoney(n: number, currency = "USD"): string {
   }
 }
 
+/** A number as the field wants it shown: its places, then its unit. A formula's number shows at most two places. */
+export function formatNumber(n: number, field: Pick<Field, "decimals" | "unit" | "type">): string {
+  const places = field.decimals ?? (field.type === "formula" ? 2 : undefined);
+  const text = new Intl.NumberFormat(undefined, places === undefined ? undefined : { minimumFractionDigits: field.decimals ?? 0, maximumFractionDigits: places }).format(n);
+  return field.unit ? `${text} ${field.unit}` : text;
+}
+
 /** A short human label for a value, for cells, chips and search. */
 export function display(value: unknown, field: Field, labelOf?: (recordId: string) => string): string {
   const c = coerce(value, field).value;
   if (c === null || c === undefined) return "";
   switch (field.type) {
     case "money": return typeof c === "number" ? formatMoney(c, field.currency) : toText(c);
-    case "number": case "rating": return typeof c === "number" ? new Intl.NumberFormat().format(c) : toText(c);
+    case "number": case "rating": case "formula": return typeof c === "number" ? formatNumber(c, field) : toText(c);
     case "progress": return typeof c === "number" ? `${Math.round(c)}%` : toText(c);
     case "checkbox": return c === true ? "Yes" : c === false ? "No" : toText(c);
     case "select": return field.options?.find((o) => o.id === c)?.name ?? toText(c);

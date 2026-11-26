@@ -4,11 +4,15 @@ import "./summary.tsx";
 import "./collection.tsx";
 import "./record.tsx";
 import "./input.tsx";
+import "./overlays.tsx";
+import "./filter-bar.tsx";
+import "./folder.tsx";
 import "./app-blocks.tsx";
 import "./content-index.ts";
 
 export { ViewBody } from "./collection.tsx";
-export { RecordBody, Properties } from "./record.tsx";
+export { RecordBody, RecordWhole, Properties } from "./record.tsx";
+export { Linked } from "./linked.tsx";
 export { Crumbs, Marker, openHit, ProposalMain, ProposalRow, SearchBox } from "./app-blocks.tsx";
 export { formatNumber } from "./summary.tsx";
 export { GroupsChart } from "./layouts/groups-chart.tsx";

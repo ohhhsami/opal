@@ -1,7 +1,8 @@
 // The frame around every block on an editable surface: its address, and the controls that appear when you
 // reach for them. Insert, move, duplicate, delete, or ask a hatchling. Each is a patch to the component list.
 import { type Component, whyOf } from "@egg/schema";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { Layer } from "./layer.tsx";
 import { Addr } from "./addr.tsx";
 import { Icon } from "./icon.tsx";
 import { Menu, Popover } from "./popover.tsx";
@@ -31,13 +32,31 @@ export function InsertMenu({ afterId, close }: { afterId: string; close: () => v
   );
 }
 
-export function BlockFrame({ c, children }: { c: Component; children: ReactNode }) {
+/** Blocks big enough to want the whole panel, and then the whole screen. */
+const EXPANDS = new Set(["CollectionView", "Table", "Cards", "Board", "Calendar", "Timeline", "List", "Gallery", "Chart", "Sheet", "Diagram", "Reading", "LinkedTable", "Embed", "Tabs", "Split"]);
+
+/** A big block can be made full: it fills its panel, over the other blocks, until Escape. Its place keeps its height. */
+function Expandable({ c, children }: { c: Component; children: ReactNode }) {
+  const [full, setFull] = useState<number | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  if (!EXPANDS.has(c.component)) return <>{children}</>;
+  return (
+    <div className="egg-expandable" ref={ref} data-full={full !== null || undefined}>
+      <button type="button" className="egg-icon-button egg-expand" aria-label="Full screen" onClick={() => setFull(ref.current?.offsetHeight ?? 0)}><Icon name="full-screen" size={13} /></button>
+      {full === null ? children : <div style={{ height: full }} />}
+      {full !== null && <Layer kind="full" title={labelOf(c) === c.component ? undefined : labelOf(c)} from={ref.current} onClose={() => setFull(null)}><div className="egg-full-block">{children}</div></Layer>}
+    </div>
+  );
+}
+
+export function BlockFrame({ c, children: inner }: { c: Component; children: ReactNode }) {
   const rt = useEgg();
   const s = useSurface();
   const [inserting, setInserting] = useState(false);
   const addr = `${s.address}/block:${c.id}`;
   const list = () => [...s.components.values()];
   const inList = !!parentOf(list(), c.id);
+  const children = <Expandable c={c}>{inner}</Expandable>;
   if (!s.editable || !inList) return <Addr addr={addr} kind={c.component} label={labelOf(c)} why={whyOf(c)} className="egg-block" style={{ viewTransitionName: `b-${c.id}` }}>{children}</Addr>;
   const act = (id: string) => {
     if (id === "up") s.restructure(move(list(), c.id, -1), "Move a block");

@@ -12,6 +12,7 @@ import { eggMap, mapChanges } from "../definition/map.ts";
 import { applyPendingMigrations } from "../definition/structure.ts";
 import type { Services } from "../services.ts";
 import { moduleSigs, modulesTouched } from "../spend/modules.ts";
+import { forgetSeen, turnUsage } from "../spend/session.ts";
 import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
 import { buildBrief } from "./brief.ts";
@@ -218,6 +219,7 @@ export class Runs {
     let tokens = 0;
     // Everything the run used goes in the ledger when it ends, however it ends, against what it turned out to be.
     const used: DriveUsage[] = [];
+    const spent = (r: DriveResult): DriveUsage[] => (r.sessionTotals && r.session ? turnUsage(egg.db, r.session, r.usage ?? []) : r.usage ?? []);
     const modulesBefore = moduleSigs(egg.definition);
     let result: DriveResult = { ok: false, text: "", tokens: 0 };
     let merged = false;
@@ -239,10 +241,10 @@ export class Runs {
           // A session that can no longer be resumed must not stop the conversation. A new session needs the whole map.
           if (!result.ok && session && !leg.signal.aborted && !result.overBudget && result.tokens === 0) {
             if (prompt === opening && changes !== null) prompt = fresh([input.request, input.extra].filter(Boolean).join("\n\n"));
-            used.push(...(result.usage ?? []));
+            used.push(...spent(result));
             result = await drive(null);
           }
-          used.push(...(result.usage ?? []));
+          used.push(...spent(result));
           tokens += result.tokens;
           egg.db.run("UPDATE runs SET tokens = ?, session = ? WHERE id = ?", tokens, result.session ?? null, run.id);
           if (result.session) { session = result.session; egg.db.setMeta(sessionKey, result.session); }
@@ -305,7 +307,7 @@ export class Runs {
       stage.dropAsks(run.id);
       if (tree) await egg.gate.close(run.id, keepBranch).catch(() => undefined);
       // A run beside another had a memory for that one job only.
-      if (side) egg.db.run("DELETE FROM meta WHERE key IN (?, ?)", sessionKey, mapKey);
+      if (side) { egg.db.run("DELETE FROM meta WHERE key IN (?, ?)", sessionKey, mapKey); if (session) forgetSeen(egg.db, session); }
       // A keeper's work is its module's. Anyone else's is put against the modules the change touched, or none.
       const kind: SpendKind = input.origin === "schedule" || input.origin === "action" ? "routine" : input.origin === "review" || input.origin === "stork" ? "review" : merged ? "build" : "think";
       const modules = h.module ? [h.module] : merged ? modulesTouched(modulesBefore, egg.definition) : [];

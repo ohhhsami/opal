@@ -12,11 +12,11 @@ export type SpendPeriod = (typeof SPEND_PERIODS)[number];
 export type SpendBilling = "plan" | "key";
 
 /**
- * `tokens` is new work: input, output and cache writes. Cache reads are re-sent context and are left out of the
- * count, though they are in the cost. `paid` was charged to a key. `plan` is the same sum at API rates for use a
+ * `tokens` is new work: input, output and cache writes. `cached` is cache reads, re-sent context, counted apart
+ * and in the cost. `paid` was charged to a key. `plan` is the same sum at API rates for use a
  * subscription covered. `unpriced` is tokens whose price is not known, so they are in neither.
  */
-export type SpendSum = { tokens: number; seconds: number; paid: number; plan: number; unpriced: number };
+export type SpendSum = { tokens: number; cached: number; seconds: number; paid: number; plan: number; unpriced: number };
 
 /** One row of a breakdown. `id` is null for what belongs to none: use outside any module. */
 export type SpendRow = SpendSum & { id: string | null };
@@ -37,4 +37,4 @@ export type SpendReport = {
   kinds: (SpendSum & { id: SpendKind })[];
 };
 
-export const emptySum = (): SpendSum => ({ tokens: 0, seconds: 0, paid: 0, plan: 0, unpriced: 0 });
+export const emptySum = (): SpendSum => ({ tokens: 0, cached: 0, seconds: 0, paid: 0, plan: 0, unpriced: 0 });

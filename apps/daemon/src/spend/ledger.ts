@@ -2,6 +2,7 @@
 // Runs, the voice, the drawer, the judge and the cloud halves all write here. The app reads one report.
 import { emptySum, type SpendBilling, type SpendKind, type SpendPeriod, type SpendReport, type SpendSplit, type SpendSum } from "@egg/schema";
 import type { Db } from "../data/db.ts";
+import { correctRunningTotals } from "./correct.ts";
 import { priceOf, type Tokens } from "./prices.ts";
 
 export type SpendEntry = Partial<Tokens> & {
@@ -19,7 +20,7 @@ export type SpendEntry = Partial<Tokens> & {
   at?: Date;
 };
 
-type Row = { at: string; kind: SpendKind; hatchling: string | null; module: string | null; billed: SpendBilling; input: number; output: number; cache_write: number; seconds: number; usd: number | null };
+type Row = { at: string; kind: SpendKind; hatchling: string | null; module: string | null; billed: SpendBilling; input: number; output: number; cache_read: number; cache_write: number; seconds: number; usd: number | null };
 
 const DAY = 86_400_000;
 const whole = (n: unknown) => Math.max(0, Math.round(Number(n) || 0));
@@ -35,6 +36,7 @@ function span(period: SpendPeriod, now: Date): { starts: Date[]; step: "hour" | 
 function add(sum: SpendSum, r: Row): void {
   const tokens = r.input + r.output + r.cache_write;
   sum.tokens += tokens;
+  sum.cached += r.cache_read;
   sum.seconds += r.seconds;
   if (r.usd === null) sum.unpriced += tokens;
   else if (r.billed === "key") sum.paid += r.usd;
@@ -46,7 +48,7 @@ const most = <T extends SpendSum>(rows: T[]): T[] => rows.sort((a, b) => worth(b
 
 export class Spend {
   private db: Db;
-  constructor(db: Db) { this.db = db; }
+  constructor(db: Db) { this.db = db; correctRunningTotals(db); }
 
   add(e: SpendEntry): void {
     const t: Tokens = { input: whole(e.input), output: whole(e.output), cacheRead: whole(e.cacheRead), cacheWrite: whole(e.cacheWrite) };
@@ -69,7 +71,7 @@ export class Spend {
 
   report(period: SpendPeriod, now = new Date()): SpendReport {
     const { starts, step } = span(period, now);
-    const rows = this.db.all<Row>("SELECT at, kind, hatchling, module, billed, input, output, cache_write, seconds, usd FROM spend WHERE at >= ? ORDER BY at", starts[0]!.toISOString());
+    const rows = this.db.all<Row>("SELECT at, kind, hatchling, module, billed, input, output, cache_read, cache_write, seconds, usd FROM spend WHERE at >= ? ORDER BY at", starts[0]!.toISOString());
     const total = emptySum();
     type Maps = Record<SpendSplit, Map<string | null, SpendSum>>;
     const maps = (): Maps => ({ hatchlings: new Map(), modules: new Map(), kinds: new Map() });

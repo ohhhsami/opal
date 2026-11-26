@@ -15,6 +15,8 @@ collections/c_<slug>.json
  {"id":"f_client","name":"Client","type":"relation","to":"c_clients"}]}
 Field types: text number money date date-range select multi-select checkbox rating progress person url email phone file image relation formula.
 A formula field has "formula", e.g. "{Hours} * {Rate}". Ids never change and are never reused. Removing a field means "hidden": true.
+A number or formula may have "unit" ("kg", "cm", "%") and "decimals" (0 to 6): name the field "Weight" with "unit":"kg", never "Weight kg". "input" says how a field is entered: select menu|segmented|radio, multi-select menu|chips, number/money/progress stepper|slider, checkbox switch, text long. Leave it out unless asked: forms pick for themselves.
+A record page shows what belongs to the record: a LinkedTable per linked collection, a StatusPath for a status that moves forward. Keep secondary content one press away with Drawer, Dialog, Popover, Accordion or Tabs (look "side" for five or more sections) rather than a longer page.
 
 views/v_<slug>.json — one collection, many presentations
 {"id":"v_orders_main","collection":"c_orders","layout":"table","fields":["f_name","f_status","f_due","f_total"],"filter":null,

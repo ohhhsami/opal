@@ -26,6 +26,7 @@ import { Usage } from "./Usage.tsx";
 import { Waiting, WaitingBell } from "./Waiting.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
+import { getSizes, setSizes, useSizes } from "../sizes.ts";
 
 /** The egg's one accent colour, resolved to a form the 3D scene can read. It appears on objects, never on the room. */
 function useAccent(key: string): string {
@@ -48,10 +49,10 @@ function useViewport() {
 }
 
 /** The pages beside a page: its siblings in the tree, in order. */
-function neighbours(roots: TreeNode[], id: string): { prev?: Page; next?: Page } {
+function neighbours(roots: TreeNode[], id: string, keep: (p: Page) => boolean = () => true): { prev?: Page; next?: Page } {
   const walk = (nodes: TreeNode[]): { prev?: Page; next?: Page } | null => {
     const i = nodes.findIndex((n) => n.page.id === id);
-    if (i >= 0) return { prev: nodes[i - 1]?.page, next: nodes[i + 1]?.page };
+    if (i >= 0) return { prev: nodes.slice(0, i).reverse().find((n) => keep(n.page))?.page, next: nodes.slice(i + 1).find((n) => keep(n.page))?.page };
     for (const n of nodes) { const hit = walk(n.children); if (hit) return hit; }
     return null;
   };
@@ -70,6 +71,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const camera = useStore((s) => s.hands || ["starting", "on", "lost"].includes(s.handsLive.status));
   const [more, setMore] = useState(false);
   const view = useViewport();
+  const sizes = useSizes();
   const cards = useStore((s) => s.cards.length);
   const accent = useAccent(`${definition.egg.theme.accent}:${dark}`);
 
@@ -77,7 +79,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const page = (!nav.room && nav.page && definition.pages[nav.page]) || null;
   const up = () => go(page?.parent && definition.pages[page.parent] ? { page: page.parent, record: null } : { room: true, record: null });
   const tree = pageTree(definition);
-  const { prev, next } = page ? neighbours(tree, page.id) : {};
+  // A record page is how one record looks, not somewhere to go: it never sits beside a page.
+  const { prev, next } = page ? neighbours(tree, page.id, (p) => p.kind !== "record") : {};
 
   useEffect(() => { screenChanged(); }, [nav.page, nav.record]);
   // A pinch never zooms the browser page: Egg is one fixed surface. The canvas takes pinches for itself.
@@ -86,16 +89,17 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     addEventListener("wheel", pinch, { passive: false });
     return () => removeEventListener("wheel", pinch);
   }, []);
-  // A record opened over its page closes when you click anywhere that is not the record.
+  // A record opened over its page closes when you click anywhere that is not the record. At the side, the page
+  // beside it is live, so a click there is for the page.
   useEffect(() => {
-    if (!nav.record) return;
+    if (!nav.record || sizes.record === "side") return;
     const down = (e: PointerEvent) => {
       if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], .chrome, .sheet-back, .toasts, .waiting')) return;
       go({ record: null });
     };
     addEventListener("pointerdown", down, true);
     return () => removeEventListener("pointerdown", down, true);
-  }, [nav.record]);
+  }, [nav.record, sizes.record]);
   // A click on the page beside this one goes to it. Side panels take no clicks themselves, so that the edge of
   // the page in front is never theirs: the click arrives at the room, and is matched by where it landed.
   useEffect(() => {
@@ -130,7 +134,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       else if (mod && e.key === "j") { e.preventDefault(); go({ stage: nav.stage === "closed" ? "open" : "closed" }); }
       else if (mod && e.key.toLowerCase() === "z" && !typing && e.shiftKey) { e.preventDefault(); void post<{ redone: boolean }>("/api/definition/redo").then((r) => { if (r.redone) toast("Redone"); }); }
       else if (mod && e.key === "z" && !typing && !e.shiftKey) { e.preventDefault(); void post<{ undone: boolean }>("/api/definition/undo").then((r) => { if (r.undone) toast("Undone"); }); }
-      else if (e.key === "Escape" && !typing && !document.querySelector(":popover-open")) { if (nav.overlay) go({ overlay: null }); else if (nav.chat) go({ chat: false }); else if (nav.record) go({ record: null }); else if (nav.stage === "open") go({ stage: "closed" }); else if (page) up(); }
+      else if (mod && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); if (nav.record) setSizes({ record: getSizes().record === "full" ? "centre" : "full" }); else if (page) setSizes({ page: !getSizes().page }); }
+      else if (e.key === "Escape" && !typing && !document.querySelector(":popover-open")) { if (nav.overlay) go({ overlay: null }); else if (nav.chat) go({ chat: false }); else if (nav.record && getSizes().record === "full") setSizes({ record: "centre" }); else if (nav.record) go({ record: null }); else if (page && getSizes().page) setSizes({ page: false }); else if (nav.stage === "open") go({ stage: "closed" }); else if (page) up(); }
       else if (e.key === "/" && !typing && !mod) { e.preventDefault(); document.querySelector<HTMLInputElement>("[data-talk]")?.focus(); }
     };
     const action = (e: Event) => {
@@ -168,16 +173,26 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
 
   // The way around sits beside the page once there is anything to go to. It narrows to icons when space is short.
   const rail = Object.keys(definition.pages).length > 0;
-  const slim = view.w < 1180 || nav.stage === "open";
+  // A panel made full takes the screen inside the rail and the top bar; the rail narrows to icons for it.
+  const recordSize = nav.record ? sizes.record : null;
+  const full = recordSize === "full" || (!!page && sizes.page && !nav.record);
+  const slim = view.w < 1180 || nav.stage === "open" || full || recordSize === "side";
   const side = rail ? (slim ? 104 : 254) : 60;
-  const width = Math.max(560, Math.min(960, view.w - side * 2));
+  const fullWidth = Math.max(560, view.w - side * 2);
+  const fullHeight = Math.max(420, view.h - 132);
+  // At the side, the record and the page share the width between the rails: the page gives up what the record takes.
+  const sideWidth = Math.min(sizes.side, Math.max(360, view.w - side * 2 - 24 - 480));
+  const width = recordSize === "side" ? Math.max(400, Math.min(960, view.w - side * 2 - 24 - sideWidth)) : sizes.page && page ? fullWidth : Math.max(560, Math.min(960, view.w - side * 2));
   // Panels rest a little above centre, clear of the names at the top and the line you talk into at the bottom.
-  const height = Math.max(420, Math.min(820, view.h - 172));
+  const height = sizes.page && page ? fullHeight : Math.max(420, Math.min(820, view.h - 172));
   const offsetY = -14;
   const room = !page;
   // The canvas takes the place of the page: it is a main surface, not something beside one.
   const canvas = nav.stage === "open";
-  const level = nav.record ? "record" : canvas ? "page" : room ? "room" : "page";
+  const level = nav.record && recordSize !== "side" ? "record" : canvas ? "page" : room ? "room" : "page";
+  const recordPanel = recordSize === "side" ? { slot: "beside" as const, width: sideWidth, height: page ? height : Math.max(420, view.h - 132) }
+    : recordSize === "full" ? { slot: "peek" as const, width: fullWidth, height: fullHeight }
+    : { slot: "peek" as const, width: Math.min(680, width - 40), height: Math.min(720, height - 20) };
 
   // The top bar shows only what is live: the canvas when it is open or holds something, the camera while it is on,
   // and the bell while anything waits. The rest is behind the arrow.
@@ -186,13 +201,13 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
-    <div className="app">
+    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined}>
       <Backdrop accent={accent} dark={dark} />
       <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
-        {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} /></Panel>}
-        {!room && !canvas && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
-        {!room && !canvas && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}
-        {nav.record && <Panel id={`record:${nav.record}`} slot="peek" width={Math.min(520, width - 80)} height={Math.min(620, height - 40)}><RecordPanel id={nav.record} /></Panel>}
+        {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} full={sizes.page} /></Panel>}
+        {!room && !canvas && !full && recordSize !== "side" && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
+        {!room && !canvas && !full && recordSize !== "side" && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}
+        {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={sizes.record} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
       </Room>
 

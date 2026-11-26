@@ -18,8 +18,8 @@ const usd = (n: number) => (n > 0 && n < 0.01 ? "<$0.01" : `$${n.toFixed(n >= 10
 const count = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n)));
 const minutes = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : `${Math.max(1, Math.round(s / 60))} min`);
 /** What a line used, in its own unit: tokens, or time for the voice. */
-const amount = (s: SpendSum) => [s.tokens ? count(s.tokens) : "", s.seconds ? minutes(s.seconds) : ""].filter(Boolean).join(" · ");
-const plus = (a: SpendSum, b: SpendSum): SpendSum => ({ tokens: a.tokens + b.tokens, seconds: a.seconds + b.seconds, paid: a.paid + b.paid, plan: a.plan + b.plan, unpriced: a.unpriced + b.unpriced });
+const amount = (s: SpendSum) => [s.tokens ? count(s.tokens) : "", s.cached ? `${count(s.cached)} cached` : "", s.seconds ? minutes(s.seconds) : ""].filter(Boolean).join(" · ");
+const plus = (a: SpendSum, b: SpendSum): SpendSum => ({ tokens: a.tokens + b.tokens, cached: a.cached + b.cached, seconds: a.seconds + b.seconds, paid: a.paid + b.paid, plan: a.plan + b.plan, unpriced: a.unpriced + b.unpriced });
 
 function Seg<T extends string>({ value, options, onPick }: { value: T; options: readonly { id: T; label: string }[]; onPick: (id: T) => void }) {
   return <span className="seg" role="group">{options.map((o) => <button type="button" key={o.id} aria-pressed={o.id === value} onClick={() => onPick(o.id)}>{o.label}</button>)}</span>;
@@ -74,6 +74,7 @@ export function Usage() {
             {t.paid > 0 && <span>Paid {usd(t.paid)}</span>}
             {t.plan > 0 && <span>Plan, at API rates {usd(t.plan)}</span>}
             {t.tokens > 0 && <span>{count(t.tokens)} tokens</span>}
+            {t.cached > 0 && <span>{count(t.cached)} cached</span>}
             {t.seconds > 0 && <span>{minutes(t.seconds)} voice</span>}
             {t.unpriced > 0 && priced && <span>{count(t.unpriced)} unpriced</span>}
           </span>

@@ -150,4 +150,11 @@ export const INTERFACE: Record<string, string> = {
   highlighter: "highlight",
   "sticky-note": "note",
   "arrow-up-right": "arrow_up_right",
+  // Panel sizes and what opens over a page.
+  "panel-right": "panel_right",
+  "panel-centre": "square_multiple",
+  "full-screen": "full_screen_maximize",
+  "full-screen-exit": "full_screen_minimize",
+  minus: "subtract",
+  "chevron-up": "chevron_up",
 };

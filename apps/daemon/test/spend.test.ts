@@ -85,3 +85,49 @@ describe("a run in the ledger", () => {
     expect(r.total.paid).toBe(0);
   });
 });
+
+describe("a resumed session", () => {
+  it("writes what each turn added, not the session's running total", async () => {
+    const egg = await newEgg(false);
+    const model = "claude-opus-5-5";
+    const driver = new FakeDriver([
+      { say: "One.", tokens: 1000, cacheRead: 5000, usd: 1, model, sessionTotals: true },
+      { say: "Two.", tokens: 1500, cacheRead: 9000, usd: 1.5, model, sessionTotals: true },
+      { say: "Three.", tokens: 2500, cacheRead: 20000, usd: 2.5, model, sessionTotals: true },
+    ]);
+    const s = new Services(egg, { driver, settings, keys: {} });
+    for (const request of ["a", "b", "c"]) await s.runs.start({ hatchling: "h_first", request, origin: "chat" });
+    const r = s.spend.report("day");
+    expect(r.total.tokens).toBe(2500);
+    expect(r.total.cached).toBe(20000);
+    expect(r.total.plan).toBeCloseTo(2.5);
+  });
+
+  it("corrects rows written with running totals, once, and carries on from the last total", async () => {
+    const egg = await newEgg(false);
+    const db = egg.db;
+    const model = "claude-opus-5-5";
+    const run = (id: string, session: string) => db.run("INSERT INTO runs (id, hatchling, request, status, started_at, session) VALUES (?, 'h_first', 'x', 'done', ?, ?)", id, new Date().toISOString(), session);
+    run("r1", "s1"); run("r2", "s1"); run("r3", "s1"); run("r4", "s2");
+    const row = (runId: string, input: number, cacheRead: number, usd: number, module: string | null = null) =>
+      db.run("INSERT INTO spend (at, kind, hatchling, module, run, model, billed, input, cache_read, usd) VALUES (?, 'think', 'h_first', ?, ?, ?, 'plan', ?, ?, ?)", new Date().toISOString(), module, runId, model, input, cacheRead, usd);
+    row("r1", 100, 1000, 1);
+    row("r2", 250, 3000, 2.5);
+    row("r3", 150, 2000, 1.5, "a"); row("r3", 150, 2000, 1.5, "b");
+    row("r4", 40, 0, 0.4);
+    const spend = new Spend(db);
+    let t = spend.report("day").total;
+    expect([t.tokens, t.cached]).toEqual([340, 4000]);
+    expect(t.plan).toBeCloseTo(3.4);
+    new Spend(db);
+    t = spend.report("day").total;
+    expect(t.tokens).toBe(340);
+    const s = new Services(egg, { driver: new FakeDriver([{ say: "Four.", tokens: 400, cacheRead: 5000, usd: 4, model, sessionTotals: true }]), settings, keys: {} });
+    egg.db.setMeta(`session:h_first:${s.stage.thread}`, "fake");
+    egg.db.setMeta("spent:fake", egg.db.meta("spent:s1")!);
+    await s.runs.start({ hatchling: "h_first", request: "d", origin: "chat" });
+    t = s.spend.report("day").total;
+    expect(t.tokens).toBe(440);
+    expect(t.plan).toBeCloseTo(4.4);
+  });
+});

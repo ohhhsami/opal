@@ -1,5 +1,5 @@
 // Reference integrity for collections, views and queries: every field named exists and supports the operation.
-import { type Collection, type Definition, DATED, fieldOf, type Filter, formulaRefs, layoutNeed, NUMERIC, parseFormula, type QuerySpec } from "@egg/schema";
+import { type Collection, type Definition, DATED, fieldOf, INPUTS_FOR, type Filter, formulaRefs, layoutNeed, NUMERIC, parseFormula, type QuerySpec } from "@egg/schema";
 import type { Report } from "./types.ts";
 
 export function checkCollections(def: Definition, report: Report): void {
@@ -15,6 +15,8 @@ export function checkCollections(def: Definition, report: Report): void {
       const optionIds = new Set<string>();
       for (const o of f.options ?? []) { if (optionIds.has(o.id)) report(file, `${at}/options`, "unique-option-id", `Option id ${o.id} is used twice`, "INTEGRITY_ERROR"); optionIds.add(o.id); }
       if (f.type === "relation" && (!f.to || !def.collections[f.to])) report(file, `${at}/to`, "relation-target", `${f.name} must link to an existing collection`, "INTEGRITY_ERROR");
+      if (f.input && !INPUTS_FOR[f.type]?.includes(f.input)) report(file, `${at}/input`, "field-input", `${f.name} is ${f.type}: input may be ${INPUTS_FOR[f.type]?.join(", ") ?? "left out"}`);
+      if ((f.unit || f.decimals !== undefined) && !["number", "formula", "rating", "progress"].includes(f.type)) report(file, at, "field-unit", `unit and decimals are for numbers. ${f.name} is ${f.type}`);
       if (f.type === "money" && !f.currency) report(file, `${at}/currency`, "money-has-currency", `${f.name} needs a currency`);
       if (f.type === "formula") {
         try {

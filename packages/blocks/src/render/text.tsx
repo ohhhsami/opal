@@ -24,7 +24,7 @@ export function Quote({ c }: BlockProps<{ text: string }>) {
   );
 }
 
-export function Callout({ c }: BlockProps<{ text: string; tone?: "neutral" | "info" | "warn" }>) {
+export function Callout({ c }: BlockProps<{ text: string; tone?: "neutral" | "info" | "good" | "warn" | "bad" }>) {
   const s = useSurface();
   return (
     <div className="egg-callout" data-tone={c.tone ?? "neutral"}>
@@ -37,9 +37,9 @@ export function Divider() {
   return <div className="egg-divider" role="separator" />;
 }
 
-export function Toggle({ c }: BlockProps<{ title: string; child: string }>) {
+export function Toggle({ c }: BlockProps<{ title: string; child: string; open?: boolean }>) {
   const s = useSurface();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(c.open === true);
   return (
     <div className="egg-toggle">
       <div className="egg-toggle-head">

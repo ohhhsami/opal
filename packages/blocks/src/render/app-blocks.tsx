@@ -62,33 +62,6 @@ export function SearchBox({ placeholder, autoFocus, onDone }: { placeholder?: st
   );
 }
 
-function FolderView({ c }: BlockProps<{ items: { kind: "page" | "view" | "record" | "file"; ref: string; label?: string }[] }>) {
-  const rt = useEgg();
-  const s = useSurface();
-  const name = (i: (typeof c.items)[number]) => i.label ?? (i.kind === "page" ? rt.definition.pages[i.ref]?.title : i.kind === "view" ? rt.definition.views[i.ref]?.name ?? rt.definition.collections[rt.definition.views[i.ref]?.collection ?? ""]?.name : i.kind === "record" ? rt.labelOf(i.ref) : i.ref) ?? i.ref;
-  const open = (i: (typeof c.items)[number]) => { if (i.kind === "page") rt.open({ page: i.ref }); else if (i.kind === "record") rt.open({ record: i.ref }); else if (i.kind === "file") window.open(rt.fileUrl(i.ref), "_blank", "noopener"); };
-  const save = (items: typeof c.items) => s.patch(c.id, { items }, "Arrange a folder");
-  const add = (h: SearchHit) => { if (h.kind === "page" || h.kind === "record") save([...c.items, { kind: h.kind, ref: h.ref }]); };
-  return (
-    <div className="egg-folder">
-      {c.items.map((i, n) => (
-        <div className="egg-folder-item" key={`${i.kind}:${i.ref}:${n}`}>
-          <button type="button" className="egg-bare" onClick={() => open(i)}><Icon name={{ page: "file-text", view: "table", record: "circle-dot", file: "file" }[i.kind]} size={15} /><span>{name(i)}</span></button>
-          {s.editable && <button type="button" className="egg-icon-button egg-folder-remove" aria-label="Remove" onClick={() => save(c.items.filter((_, j) => j !== n))}><Icon name="x" size={12} /></button>}
-        </div>
-      ))}
-      {s.editable && <Popover trigger={(open2) => <button type="button" className="egg-icon-button" aria-label="Add" onClick={open2}><Icon name="plus" size={14} /></button>}>{(close) => <FolderAdd onPick={(h) => { add(h); close(); }} />}</Popover>}
-    </div>
-  );
-}
-
-function FolderAdd({ onPick }: { onPick: (h: SearchHit) => void }) {
-  const rt = useEgg();
-  const [hits, setHits] = useState<SearchHit[]>([]);
-  return <div className="egg-pick"><input className="egg-input" autoFocus onChange={(e) => void rt.search(e.target.value).then((h) => setHits(h.filter((x) => x.kind === "page" || x.kind === "record")))} />
-    <div className="egg-pick-list">{hits.slice(0, 8).map((h) => <button type="button" key={h.ref} className="egg-menu-item" onClick={() => onPick(h)}><span>{h.title}</span></button>)}</div></div>;
-}
-
 function LinkCard({ c }: BlockProps<{ page: string; label?: string; icon?: string }>) {
   const rt = useEgg();
   const page = rt.definition.pages[c.page];
@@ -176,7 +149,6 @@ function Confirm({ c }: BlockProps<{ text: string; label: string; action: never 
 registerBlock("SidebarTree", SidebarTree);
 registerBlock("Breadcrumbs", () => { const s = useSurface(); return s.page ? <Crumbs pageId={s.page.id} /> : null; });
 registerBlock("SearchPalette", ({ c }: BlockProps<{ placeholder?: string }>) => <SearchBox placeholder={c.placeholder} />);
-registerBlock("FolderView", FolderView);
 registerBlock("LinkCard", LinkCard);
 registerBlock("HatchlingChip", HatchlingChip);
 registerBlock("ActivityLine", ActivityLine);

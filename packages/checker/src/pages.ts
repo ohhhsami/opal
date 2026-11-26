@@ -32,6 +32,18 @@ function collectionFor(c: Component, ctx: Ctx): Collection | undefined {
   return ctx.page.collection ? ctx.def.collections[ctx.page.collection] : undefined;
 }
 
+/** A LinkedTable's relation joins its collection and the record page's collection, from either side. */
+function checkJoin(c: Component, id: string, ctx: Ctx, at: string): void {
+  const { def, page, report, file } = ctx;
+  const other = def.collections[c.collection as string];
+  const own = page.collection ? def.collections[page.collection] : undefined;
+  if (!own) return report(file, at, "field-context", `LinkedTable belongs on a page of kind "record"`, "INTEGRITY_ERROR");
+  if (!other) return;
+  const there = fieldOf(other, id), here = fieldOf(own, id);
+  const joins = (there?.type === "relation" && there.to === own.id) || (here?.type === "relation" && here.to === other.id);
+  if (!joins) report(file, at, "ref-resolves", `${id} must be a relation field of ${other.name} pointing to ${own.name}, or of ${own.name} pointing to ${other.name}`, "INTEGRITY_ERROR");
+}
+
 function checkText(value: string, prop: Extract<Prop["meta"], { kind: "text" }>, block: BlockDef, at: string, ctx: Ctx): void {
   const { report, file } = ctx;
   if (!value) return;
@@ -53,11 +65,15 @@ function checkProp(c: Component, key: string, prop: Prop, value: unknown, block:
     case "page": if (!def.pages[value as string]) report(file, at, "ref-resolves", `No page ${value}`, "INTEGRITY_ERROR"); return;
     case "hatchling": if (!def.hatchlings[value as string] && value !== "h_first") report(file, at, "ref-resolves", `No hatchling ${value}`, "INTEGRITY_ERROR"); return;
     case "field": {
+      // The relation that joins a LinkedTable to its record may sit on either collection.
+      if (block.name === "LinkedTable" && key === "field") return checkJoin(c, value as string, ctx, at);
       const col = collectionFor(c, ctx);
       if (!col) return report(file, at, "field-context", `${block.name} names fields but no collection is in context`, "INTEGRITY_ERROR");
       const ids = m.many ? (value as string[]) : [value as string];
       ids.forEach((id, i) => {
-        if (!fieldOf(col, id)) report(file, m.many ? `${at}/${i}` : at, "ref-resolves", `${id} is not a field of ${col.name} (${col.id})`, "INTEGRITY_ERROR");
+        const f = fieldOf(col, id);
+        if (!f) report(file, m.many ? `${at}/${i}` : at, "ref-resolves", `${id} is not a field of ${col.name} (${col.id})`, "INTEGRITY_ERROR");
+        else if (m.types && !m.types.includes(f.type)) report(file, m.many ? `${at}/${i}` : at, "field-type", `${block.name}.${key} needs a ${m.types.join(" or ")} field, and ${f.name} is ${f.type}`);
         if (ids.indexOf(id) !== i) report(file, `${at}/${i}`, "no-repeats", `${id} appears twice`);
       });
       return;

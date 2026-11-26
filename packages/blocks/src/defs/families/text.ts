@@ -19,9 +19,9 @@ defineBlock({ name: "Todo", family: "text", oneLine: "A checklist the user ticks
 defineBlock({ name: "Quote", family: "text", oneLine: "A quoted passage", useWhen: "The user keeps a quotation", props: { text: text({ role: "body", maxWords: 120 }) }, editable: ["text"], tags: ["user-text"], rows: (p) => Math.max(1, Math.ceil(words(p.text) / 14)) });
 
 defineBlock({ name: "Callout", family: "text", oneLine: "One highlighted line", useWhen: "A single thing that needs attention right now", notFor: "Explaining the interface",
-  props: { text: text({ role: "body", maxWords: 20 }), tone: oneOf(["neutral", "info", "warn"]).optional() }, editable: ["text"], tags: ["explains"], rows: 2 });
+  props: { text: text({ role: "body", maxWords: 20 }), tone: oneOf(["neutral", "info", "good", "warn", "bad"]).optional() }, editable: ["text"], tags: ["explains"], rows: 2 });
 
-defineBlock({ name: "Toggle", family: "text", oneLine: "A title that folds its content away", useWhen: "Secondary content the user opens on demand", props: { title: text({ role: "heading" }), child: child() }, editable: ["title"], rows: 1 });
+defineBlock({ name: "Toggle", family: "text", oneLine: "A title that folds its content away", useWhen: "Secondary content the user opens on demand", props: { title: text({ role: "heading" }), child: child(), open: bool().optional() }, editable: ["title"], rows: (p, c) => 1 + (p.open ? c.rowsOf(p.child as string) : 0) });
 
 defineBlock({ name: "Code", family: "text", oneLine: "A block of code", useWhen: "The user keeps a snippet", props: { code: raw(z.string().max(8000), "source text"), language: oneOf(["text", "js", "ts", "python", "json", "sql", "shell", "html", "css"]).optional() }, editable: ["code"], tags: ["user-text"], rows: (p) => Math.min(12, String(p.code ?? "").split("\n").length + 1) });
 

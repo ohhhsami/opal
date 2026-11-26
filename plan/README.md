@@ -41,6 +41,7 @@ Do not read every file for every task.
 | [25-local-ears.md](25-local-ears.md) | Voice with nothing hosted: a detector and a transcriber on this computer, the pause that sends a turn, holding a reply you talk over and steering from the mark | E10, E15 |
 | [26-several-at-once.md](26-several-at-once.md) | Asking for something while a hatchling works: stop, pause or run beside. Who has the floor, the faces of those waiting, calling a hatchling by name | E9, E10, E11, E16 |
 | [24-channel-catalogue.md](24-channel-catalogue.md) | Chat channels considered for Opal, how each connects, which fit Egg and in what order | E8, E15 |
+| [27-room-to-work.md](27-room-to-work.md) | Panel sizes (centre, side, full), nesting tables in records and rows, drawers, dialogs and popovers, the ways a field is entered, the filter bar | E3, E5, E16, E17, E18 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences

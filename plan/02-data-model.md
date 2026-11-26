@@ -35,6 +35,7 @@ Changing the structure means editing the definition. The stored records are not 
 - Ids are stable and never reused. Names are free to change.
 - Field types match the Field family in [04-ui-library.md](04-ui-library.md).
 - Select options have ids too, so renaming an option touches no record.
+- A field may carry how it looks: `unit` (`"kg"`), `decimals` (0 to 6) and `input` (how it is entered). None changes what is stored ([27-room-to-work.md](27-room-to-work.md)).
 
 ## Data: SQLite tables
 

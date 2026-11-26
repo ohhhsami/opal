@@ -83,13 +83,13 @@ function Section({ c }: BlockProps<{ title?: string; children: string[] }>) {
   );
 }
 
-function Tabs({ c }: BlockProps<{ tabs: { label: string; child: string }[] }>) {
+function Tabs({ c }: BlockProps<{ tabs: { label: string; child: string }[]; look?: "line" | "pills" | "side" }>) {
   const s = useSurface();
   const [at, setAt] = useState(0);
   const tab = c.tabs[Math.min(at, c.tabs.length - 1)];
   const rename = (i: number, label: string) => s.patch(c.id, { tabs: c.tabs.map((t, j) => (j === i ? { ...t, label } : t)) }, "Rename a tab");
   return (
-    <div className="egg-tabs">
+    <div className="egg-tabs" data-look={c.look ?? "line"}>
       <div className="egg-tabs-strip" role="tablist">
         {c.tabs.map((t, i) => (
           <button type="button" key={t.child} role="tab" aria-selected={i === at} className="egg-tab" onClick={() => { if (document.startViewTransition) document.startViewTransition(() => setAt(i)); else setAt(i); }}>
@@ -102,6 +102,38 @@ function Tabs({ c }: BlockProps<{ tabs: { label: string; child: string }[] }>) {
   );
 }
 
+const START = { equal: 0.5, "wide-left": 0.64, "wide-right": 0.36 } as const;
+
+/** Two panes and a handle between them. Dragging resizes; the share is remembered on this computer, not in the page. */
+function Split({ c }: BlockProps<{ left: string; right: string; ratio?: keyof typeof START }>) {
+  const s = useSurface();
+  const key = `egg.split.${s.address}/${c.id}`;
+  const [share, setShare] = useState(() => Number(localStorage.getItem(key)) || START[c.ratio ?? "equal"]);
+  const box = useRef<HTMLDivElement>(null);
+  const drag = (e: React.PointerEvent) => {
+    const el = box.current;
+    if (!el) return;
+    e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    const r = el.getBoundingClientRect();
+    let last = share;
+    const move = (m: PointerEvent) => { last = Math.min(0.8, Math.max(0.2, (m.clientX - r.left) / r.width)); setShare(last); };
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); localStorage.setItem(key, String(last)); };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  };
+  const nudge = (by: number) => setShare((v) => { const n = Math.min(0.8, Math.max(0.2, v + by)); localStorage.setItem(key, String(n)); return n; });
+  return (
+    <div className="egg-split" ref={box} style={{ ["--share" as string]: share }}>
+      <div className="egg-split-pane">{s.render(c.left)}</div>
+      <div className="egg-split-handle" role="separator" aria-orientation="vertical" aria-label="Resize" tabIndex={0} aria-valuenow={Math.round(share * 100)}
+        onPointerDown={drag} onDoubleClick={() => { localStorage.removeItem(key); setShare(START[c.ratio ?? "equal"]); }}
+        onKeyDown={(e) => { if (e.key === "ArrowLeft") nudge(-0.04); if (e.key === "ArrowRight") nudge(0.04); }} />
+      <div className="egg-split-pane">{s.render(c.right)}</div>
+    </div>
+  );
+}
+
 const wrap = (render: (c: any, children: (ids: string[]) => ReactNode) => ReactNode) => ({ c }: BlockProps<any>) => { const s = useSurface(); return <>{render(c, (ids) => ids.map((id) => s.render(id)))}</>; };
 
 registerBlock("Page", Page);
@@ -110,4 +142,4 @@ registerBlock("Tabs", Tabs);
 registerBlock("Stack", ({ c }: BlockProps<{ children: string[] }>) => <Stack ids={c.children} className="egg-stack" />);
 registerBlock("Columns", wrap((c, kids) => <div className="egg-columns" data-ratio={c.ratio ?? "equal"} style={{ ["--n" as string]: c.children.length }}>{kids(c.children)}</div>));
 registerBlock("Grid", wrap((c, kids) => <div className="egg-grid" style={{ ["--n" as string]: c.columns ?? 3 }}>{kids(c.children)}</div>));
-registerBlock("Split", wrap((c, kids) => <div className="egg-columns" data-ratio={c.ratio ?? "equal"} style={{ ["--n" as string]: 2 }}>{kids([c.left, c.right])}</div>));
+registerBlock("Split", Split);

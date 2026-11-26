@@ -35,7 +35,9 @@ The voice is billed by the second: five cents a minute conversing, two standing 
 
 Not priced today: a cloud half, which keeps one count of tokens with no model and no split. An ACP agent that gives no cost is priced on the size of its context as input, which is rough.
 
-Tokens shown are new work: input, output and cache writes. Cache reads are re-sent context. They are left out of the count and kept in the cost.
+Tokens shown are new work: input, output and cache writes. Cache reads are re-sent context: shown apart, as cached, and kept in the cost.
+
+Claude reports a session's usage as a running total, and a resumed session carries on from the total its earlier turns saved. The runner keeps the last total seen for each session (`spent:<session>` in `meta`) and writes only what the turn added (`apps/daemon/src/spend/session.ts`). Rows written before 2026-11-26 counted earlier turns again; each egg corrects them once when it opens (`spend/correct.ts`).
 
 ## Which module
 
@@ -52,7 +54,7 @@ One chart, not two.
 
 - A choice of Day, Week or Month. Day is today by the hour. Week and Month are the last 7 and 30 days, a bar each, in the owner's own time.
 - A choice of Hatchlings, Modules or Activity. It changes what the colours of the bars stand for.
-- One figure, then Paid, Plan at API rates, tokens and voice time.
+- One figure, then Paid, Plan at API rates, tokens, cached and voice time.
 - Each bar is made of colours, one per hatchling, module or activity. A colour means the same thing in every bar: the most costly over the whole period takes the accent and sits at the bottom, the next four take a tone each, and the rest share one tint as "More".
 - Resting on a bar shows what each colour is, what it used and what it cost, for that day or hour. There is no legend and no list (E16, E18).
 

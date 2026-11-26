@@ -4,7 +4,7 @@ import { bound, children, number, oneOf, text } from "../props.ts";
 const format = () => oneOf(["number", "money", "percent", "duration"]).optional();
 
 defineBlock({ name: "Stat", family: "summary", oneLine: "One number with a label", useWhen: "A single figure the user checks often", notFor: "Several figures side by side (use StatRow)",
-  allowedParents: ["StatRow", "Section", "Columns", "Grid", "Stack", "Slide"],
+  allowedParents: ["StatRow", "Section", "Columns", "Grid", "Stack", "Slide", "Popover", "Drawer", "Dialog", "Accordion", "Toggle", "Tabs"],
   props: { label: text({ maxWords: 3 }), value: bound("number"), format: format(), trend: bound("number").optional() }, editable: ["label"], tags: ["summary"], rows: 2 });
 
 defineBlock({ name: "StatRow", family: "summary", oneLine: "Up to four Stats in a row", useWhen: "The few figures that sum up a page. At most one per page", notFor: "More than four figures",

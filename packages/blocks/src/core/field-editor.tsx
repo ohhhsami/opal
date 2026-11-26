@@ -44,7 +44,7 @@ export function FieldEditor({ field, value, onChange, onDone, autoFocus, collect
       onBlur={(e) => { const v = e.target.value; if (v !== String(value ?? "")) onChange(v === "" ? null : parse(v)); onDone?.(); }} />
   );
   switch (field.type) {
-    case "number": case "money": case "progress": return text("number", Number);
+    case "number": case "money": case "progress": return field.unit ? <span className="egg-affix">{text("number", Number)}<span className="egg-unit">{field.unit}</span></span> : text("number", Number);
     case "date": return text("date");
     case "url": return text("url");
     case "email": return text("email");
@@ -60,14 +60,29 @@ export function FieldEditor({ field, value, onChange, onDone, autoFocus, collect
     case "multi-select": { const list = Array.isArray(value) ? (value as string[]) : []; return <PickList many items={(field.options ?? []).map((o, i) => ({ id: o.id, label: o.name, tone: toneOf(o, i) }))} picked={list} onPick={(id) => onChange(list.includes(id) ? list.filter((x) => x !== id) : [...list, id])} />; }
     case "relation": { const list = Array.isArray(value) ? (value as string[]) : []; return <PickList many items={related.map((r) => ({ id: r.id, label: rt.labelOf(r.id) }))} picked={list} onPick={(id) => onChange(list.includes(id) ? list.filter((x) => x !== id) : [...list, id])} />; }
     case "person": { const names = [...new Set(peers.map((r) => toText(r.data[field.id])).filter(Boolean))]; return <PickList items={names.map((n) => ({ id: n, label: n }))} picked={value ? [String(value)] : []} onPick={(n) => { onChange(n); onDone?.(); }} onCreate={(n) => { onChange(n); onDone?.(); }} />; }
-    case "file": case "image": {
-      const list = Array.isArray(value) ? (value as { id: string; name: string }[]) : [];
-      return <label className="egg-upload"><Icon name="upload" size={14} /><input type="file" hidden multiple accept={field.type === "image" ? "image/*" : undefined}
-        onChange={async (e) => { const added = await Promise.all([...(e.target.files ?? [])].map((f) => rt.upload(f))); onChange([...list, ...added]); onDone?.(); }} /></label>;
-    }
+    case "file": case "image": return <Drop field={field} value={value} onChange={onChange} onDone={onDone} />;
     case "formula": return <span className="egg-ink-2">{toText(value)}</span>;
-    default: return text("text");
+    default:
+      if (field.input === "long") return <textarea className="egg-input egg-long" autoFocus={autoFocus} rows={4} defaultValue={value === null || value === undefined ? "" : String(value)}
+        onKeyDown={(e) => { if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); (e.target as HTMLElement).blur(); } }}
+        onBlur={(e) => { const v = e.target.value; if (v !== String(value ?? "")) onChange(v === "" ? null : v); onDone?.(); }} />;
+      return text("text");
   }
+}
+
+/** Files and images: press to pick, or drop them here. */
+function Drop({ field, value, onChange, onDone }: Pick<EditorProps, "field" | "value" | "onChange" | "onDone">) {
+  const rt = useEgg();
+  const [over, setOver] = useState(false);
+  const list = Array.isArray(value) ? (value as { id: string; name: string }[]) : [];
+  const take = async (files: File[]) => { if (!files.length) return; const added = await Promise.all(files.map((f) => rt.upload(f))); onChange([...list, ...added]); onDone?.(); };
+  return (
+    <label className="egg-upload" data-over={over || undefined} aria-label={field.type === "image" ? "Add images" : "Add files"}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]); }}>
+      <Icon name="upload" size={14} />
+      <input type="file" hidden multiple accept={field.type === "image" ? "image/*" : undefined} onChange={(e) => void take([...(e.target.files ?? [])])} />
+    </label>
+  );
 }
 
 /** Types whose editor is a list to pick from, shown in a popover instead of in place. */

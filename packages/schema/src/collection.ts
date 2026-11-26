@@ -8,6 +8,15 @@ export const FIELD_TYPES = [
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
+/** How a field is entered. Unset, Egg picks by type and place. It never changes what is stored. */
+export const FIELD_INPUTS = ["menu", "segmented", "radio", "chips", "stepper", "slider", "switch", "long"] as const;
+export type FieldInput = (typeof FIELD_INPUTS)[number];
+/** Which inputs suit which type. */
+export const INPUTS_FOR: Partial<Record<FieldType, readonly FieldInput[]>> = {
+  select: ["menu", "segmented", "radio"], "multi-select": ["menu", "chips"], number: ["stepper", "slider"], money: ["stepper", "slider"],
+  progress: ["stepper", "slider"], checkbox: ["switch"], text: ["long"],
+};
+
 export const Option = z.strictObject({
   id: OptionId,
   name: z.string().min(1).max(40),
@@ -24,6 +33,11 @@ export const Field = z.strictObject({
   to: CollectionId.optional(),
   formula: z.string().max(400).optional(),
   max: z.number().optional(),
+  /** A few letters drawn after a number: "kg", "cm", "%". */
+  unit: z.string().min(1).max(8).optional(),
+  /** How many places a number shows. */
+  decimals: z.number().int().min(0).max(6).optional(),
+  input: z.enum(FIELD_INPUTS).optional(),
   /** One line on why this field exists. Never drawn; read out when the user points and asks. */
   why: z.string().max(200).optional(),
   /** Set when removed: the values stay in the records, hidden. */
