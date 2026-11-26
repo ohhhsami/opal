@@ -154,6 +154,9 @@ export function Canvas() {
           return;
         }
         if (t.closest('button, input, select, textarea, a, [contenteditable]:not([contenteditable="false"])') || (!head && t.closest(".card"))) return;
+        // A press anywhere else ends the typing: the canvas keeps the press, so the words would never lose focus by themselves.
+        const typed = document.activeElement as HTMLElement | null;
+        if (typed?.isContentEditable && e.currentTarget.contains(typed)) typed.blur();
         // A section's heading takes the whole section: every card in it moves together.
         const heading = t.closest<HTMLElement>("[data-section]")?.dataset.section;
         const whole = heading ? c.sections.find((x) => x.key === heading)?.ids.filter((id) => cards.some((x) => x.id === id)) : undefined;

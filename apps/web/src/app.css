@@ -311,6 +311,16 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .hface img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .switch-row[data-busy] .hface { animation: switch-busy 1.4s ease-in-out infinite; }
 @keyframes switch-busy { 50% { transform: translateY(-2px); } }
+/* A hatchling with something for you, while another has the floor: its face waits above the blob, ringed and calling. */
+.raised { position: absolute; left: -54px; bottom: calc(50% + 32px); display: flex; flex-direction: column-reverse; gap: 8px; }
+.raised-face { all: unset; position: relative; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; background: var(--egg-surface); box-shadow: 0 0 0 2px var(--egg-accent), 0 8px 20px -8px var(--egg-shadow); animation: bubble-in 200ms var(--egg-ease), raised-call 1.8s ease-in-out 200ms infinite; }
+.raised-face::after { content: ""; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-surface); }
+.raised-face:hover { transform: scale(1.08); }
+.raised-face:focus-visible { box-shadow: 0 0 0 2px var(--egg-surface), 0 0 0 4px var(--egg-accent); }
+@keyframes raised-call { 0%, 100% { box-shadow: 0 0 0 2px var(--egg-accent), 0 0 0 2px color-mix(in oklch, var(--egg-accent) 40%, transparent); } 50% { box-shadow: 0 0 0 2px var(--egg-accent), 0 0 0 9px transparent; } }
+.switch-row[data-raised] .switch-pick .hface { position: relative; }
+.switch-row[data-raised] .switch-pick .hface::after { content: ""; position: absolute; top: -1px; right: -1px; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-surface); }
+@media (prefers-reduced-motion: reduce) { .raised-face { animation: none; } }
 
 /* Every conversation: a filter by hatchling, three tabs, and rows that show by face whose each one is. */
 .convos { display: flex; flex-direction: column; gap: 8px; min-height: 0; }

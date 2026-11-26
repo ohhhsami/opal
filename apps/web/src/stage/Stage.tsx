@@ -6,13 +6,16 @@ import { useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
 import { loadStage } from "../sync.ts";
 import { ask } from "../runtime.tsx";
-import { go, useStore } from "../state.ts";
+import type { Bubble } from "@egg/schema";
+import { getState, go, useStore } from "../state.ts";
 import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
 import { fitAll } from "./canvas-store.ts";
-import { autoVoice, endVoice, levels, sendTurn, setMuted, startVoice, thinkerSaid, useVoice } from "./voice.ts";
+import { named } from "./floor.ts";
+import "./floor-watch.ts";
+import { autoVoice, endVoice, giveFloor, levels, sendTurn, setMuted, startVoice, thinkerSaid, useVoice } from "./voice.ts";
 
 /** How long something just said stays above the line while the thread is shut. It fades over the last part. */
 const CAPTION_MS = 5000;
@@ -34,9 +37,15 @@ function Presence() {
   return <span className="presence" ref={ref} data-speaking={v.speaking || undefined} data-listening={v.listening || undefined} data-busy={busy || undefined}><StageGlyph stage={stage} size={22} /></span>;
 }
 
+const NONE: Bubble[] = [];
+/** The hatchling with the floor, and what it has said to you: the thread for the first, its own conversation for a helper. */
+const useFloor = () => useStore((s) => (!s.nav.talk && s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : "h_first"));
+const useSaid = (who: string) => useStore((s) => (who === "h_first" ? s.bubbles : s.talkBubbles[`w.${who}`] ?? NONE));
+
 /** What is being said right now, before it settles into a bubble. */
 function useDrafts() {
-  const live = useStore((s) => s.live.h_first ?? "");
+  const who = useFloor();
+  const live = useStore((s) => s.live[who] ?? "");
   const v = useVoice();
   // A live reply is shown as it is typed, up to its first sentences; the whole of it lands in the thread as bubbles.
   // A reply the user is talking over stays as it was when they came in, though it is still being written.
@@ -103,7 +112,7 @@ function Caption({ who, at, onClick, children }: { who: string; at: string; onCl
 
 /** With the thread shut, the last thing said still shows for a moment, so you are never talking into nothing. */
 function Captions() {
-  const bubbles = useStore((s) => s.bubbles);
+  const bubbles = useSaid(useFloor());
   const drafts = useDrafts();
   const [, tick] = useState(0);
   const now = Date.now();
@@ -150,7 +159,10 @@ function TalkLine() {
   const send = () => {
     const words = text.trim();
     if (!words) return;
-    if (talk) void post(`/api/talks/${talk}/say`, { text: words }).catch(() => undefined);
+    // A hatchling called by name is given the floor, and hears what came after its name.
+    const call = talk ? null : named(words, getState().definition);
+    if (call) { giveFloor(call.hatchling); if (call.rest) { if (call.hatchling === "h_first") sendTurn(call.rest); else ask(call.rest, undefined, call.hatchling); } }
+    else if (talk) void post(`/api/talks/${talk}/say`, { text: words }).catch(() => undefined);
     else if (to) ask(words, undefined, to);
     else sendTurn(words);
     setText("");
@@ -177,7 +189,7 @@ export function TalkDock() {
   const chat = useStore((s) => s.nav.chat);
   const helper = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
   const talk = useStore((s) => s.nav.talk);
-  const bubbles = useStore((s) => s.bubbles);
+  const bubbles = useSaid(useFloor());
   const said = useRef<string | null>(null);
   // What the thinker reported is said by the voice, once.
   useEffect(() => {

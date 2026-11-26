@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry } from "three/webgpu";
 import type { Species } from "../../../types.ts";
 import { BIRDS } from "./birds.ts";
-import type { Form } from "./form.ts";
+import type { Form, Limb } from "./form.ts";
 import { surface } from "./mesher.ts";
 import { PETS } from "./pets.ts";
 import { ball, colourer, field, paint, part } from "./sdf.ts";
@@ -9,7 +9,7 @@ import type { Paint, Part, Shape, V3 } from "./sdf.ts";
 
 export const FORMS: Record<Species, () => Form> = { ...BIRDS, ...PETS };
 
-export type Sculpt = { form: Form; dist: Shape; body: BufferGeometry; tail: BufferGeometry | null };
+export type Sculpt = { form: Form; dist: Shape; body: BufferGeometry; tail: BufferGeometry | null; head: BufferGeometry | null; arm: BufferGeometry; foot: BufferGeometry };
 
 /** Meshes the solids and paints the result. */
 function solid(parts: Part[], paints: Paint[], min: V3, max: V3, cell: number): BufferGeometry {
@@ -26,6 +26,12 @@ function solid(parts: Part[], paints: Paint[], min: V3, max: V3, cell: number): 
   return g;
 }
 
+/** A right limb, with the body's paint where it crosses it, set about its own pivot so it can turn there. */
+function limbOf(l: Limb, paints: Paint[]): BufferGeometry {
+  const [x, y, z] = l.pivot;
+  return solid(l.parts, paints, [x - 0.32, y - 0.5, z - 0.4], [x + 0.36, y + 0.3, z + 0.44], 0.013).translate(-x, -y, -z);
+}
+
 const sculpts = new Map<Species, Sculpt>();
 
 /** A species' sculpture. Made the first time it is needed, then shared by every hatchling of that species. */
@@ -35,9 +41,12 @@ export function sculpt(species: Species): Sculpt {
   const form = FORMS[species]();
   const made: Sculpt = {
     form,
-    dist: field(form.parts),
+    dist: field([...form.parts, ...(form.head?.parts ?? [])]),
     body: solid(form.parts, form.paints, [-0.62, -0.06, -0.72], [0.62, 1.44, 0.58], 0.013),
     tail: form.tail ? solid(form.tail.parts, form.tail.paints, [-0.3, -0.2, -0.45], [0.5, 0.62, 0.3], 0.013) : null,
+    head: form.head ? solid(form.head.parts, form.paints, [-0.62, 0.2, -0.72], [0.62, 1.44, 0.58], 0.013) : null,
+    arm: limbOf(form.arms, form.paints),
+    foot: limbOf(form.feet, form.paints),
   };
   sculpts.set(species, made);
   return made;

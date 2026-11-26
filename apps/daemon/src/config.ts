@@ -43,7 +43,7 @@ const DEFAULTS: Settings = {
   ears: "live",
   speaks: true,
   speakVoice: "af_heart",
-  models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna", hear: "onnx-community/moonshine-base-ONNX", speak: "onnx-community/Kokoro-82M-v1.0-ONNX" },
+  models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna", hear: "onnx-community/cohere-transcribe-03-2026-ONNX", speak: "onnx-community/Kokoro-82M-v1.0-ONNX" },
   sandbox: true,
 };
 
@@ -64,7 +64,13 @@ function write(name: string, value: unknown): void {
 
 export const loadKeys = (): Keys => ({ ...read<Keys>("keys.json", {}), ...(process.env.OPENAI_API_KEY ? { openai: process.env.OPENAI_API_KEY } : {}) });
 export const saveKeys = (keys: Keys): void => write("keys.json", { ...read<Keys>("keys.json", {}), ...keys });
-export const loadSettings = (): Settings => { const s = read<Settings>("settings.json", DEFAULTS); return { ...s, models: { ...DEFAULTS.models, ...s.models } }; };
+/** The words model Egg began with. A save wrote it into every settings file, so there it means "the default", not a choice. */
+const FIRST_HEAR = "onnx-community/moonshine-base-ONNX";
+export const loadSettings = (): Settings => {
+  const s = read<Settings>("settings.json", DEFAULTS);
+  const models = { ...DEFAULTS.models, ...s.models };
+  return { ...s, models: models.hear === FIRST_HEAR ? { ...models, hear: DEFAULTS.models.hear } : models };
+};
 export const saveSettings = (patch: Partial<Settings>): Settings => { const next = { ...loadSettings(), ...patch }; write("settings.json", next); return next; };
 
 export const eggDir = (name: string) => join(EGGS_HOME, name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "Egg");

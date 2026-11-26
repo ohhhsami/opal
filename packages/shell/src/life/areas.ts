@@ -34,9 +34,14 @@ export function nestSpot(a: Areas, k: number): { x: number; z: number; y: number
   return { x: a.nest.x + Math.cos(angle) * 0.82, z: a.nest.z + Math.sin(angle) * 0.6, y: 0 };
 }
 
-/** Where the k-th worker stands: at the board's near corner, so the list stays readable. */
+/** How high the step at the board is: for one who walks, and for one who flies and is taller. */
+export const STEP = { walker: 0.32, flyer: 0.16 };
+/** Which way one at the board faces: square to it, turned a little so its pen hand shows. */
+export const AT_BOARD = Math.PI - 0.5;
+
+/** Where the k-th worker stands: on a step under the board's near end, pen to it, clear of the lines. Later ones to its left. */
 export function deskSpot(a: Areas, k: number): { x: number; z: number } {
-  return { x: a.board.x - a.board.w / 2 - 0.12 - k * 0.5, z: a.board.z + 0.62 + (k % 2) * 0.3 };
+  return { x: a.board.x - a.board.w / 2 + 0.26 - k * 0.52, z: a.board.z + 0.44 };
 }
 
 /** A table set out for hatchlings who are talking: where it stands, how big, and which of its looks it has. */

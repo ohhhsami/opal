@@ -7,7 +7,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | Decision | Choice | Recorded in |
 |---|---|---|
 | Voice engine | OpenAI GPT-Live. The owner named it and wants the latest technology | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) |
-| Voice with nothing hosted | An alternative to GPT-Live, picked in settings: open models on this computer that listen and do not speak | [25-local-ears.md](25-local-ears.md) |
+| Voice with nothing hosted | An alternative to GPT-Live, picked in settings: open models on this computer that listen, and speak with Kokoro | [25-local-ears.md](25-local-ears.md) |
 | Virtual computers | Each helper can keep files, run commands, install software and browse the web | [09-cloud-halves.md](09-cloud-halves.md) |
 | Who hosts the cloud halves | The owner's own Cloudflare account, for now | [09-cloud-halves.md](09-cloud-halves.md) |
 | Git | Automatic and invisible | [11-git-and-history.md](11-git-and-history.md) |
@@ -22,7 +22,6 @@ What this file is: decisions the owner has not made. Each has a default. A build
 |---|---|---|---|---|
 | 1 | Language | TypeScript end to end | One schema package shared by the daemon, the app and the cloud half | Phase 0 |
 | 2 | GPT-Live delegation mode | Responses delegation, with Egg's page tools as the drawer's function tools | Least to build. Client delegation gives more control and lets the drawer run on any provider. The engine in `packages/voice` handles both. The voice spike measures both against the latency targets in file 07 | Phase 0 spike |
-| 12 | Local ears speak | No. Kokoro or Pocket TTS could, see file 25 | The owner asked for listening first | When the owner asks |
 | 4 | Where eggs live | `~/Eggs/<name>/` | Separate from Egg's own code | Phase 1 |
 | 5 | One egg or several | The folder layout allows several. The interface shows one | E2 describes a single egg. Nothing in the design prevents more | Phase 1 |
 | 7 | Growth stage names | Egg, Hatched, Fledgling, Flying, Soaring | Fits the vocabulary. Easy to rename | Phase 3 |
@@ -30,7 +29,9 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | 9 | One computer per hatchling, or one shared | One each | Isolation, and sleeping machines cost nothing. | Phase 4 |
 | 10 | Sign-in for others | Not needed while the owner is the only user | Using a personal Claude subscription inside a distributed product needs Anthropic's approval, or each user's own API key. **Ask the owner before distributing Egg** | Before distribution |
 | 11 | Remote backup of the definition | Off. Optional private remote | The definition can reveal what the user tracks | Phase 6 |
-| 12 | First chat channel | Telegram | Official, free, webhook-based, streams replies. See [23-channels.md](23-channels.md) | Phase 7 |
-| 13 | WhatsApp | Not built. Official Cloud API only, never an unofficial client | Meta bars general-purpose assistants on its platform, and whether a bot for its owner alone is allowed is not known. **Ask the owner before building it** | Phase 7 |
-| 14 | Who answers on the phone | The first hatchling: itself when the Mac is awake, a cloud half of it when not | One voice, as in the room. The other choice is to pick a hatchling per chat | Phase 7 |
-| 15 | What the first hatchling's cloud half may see | The definition, its notes, and the collections the owner ticks on the pairing card. None ticked to start | The first hatchling sees the whole egg locally. Sending all of it to the cloud is the owner's call | Phase 7 |
+| 13 | Chat channels | Telegram first, then email, Slack, Teams, Google Chat, LINE and SMS. The owner asked for many on 2026-11-26 | Each is an official webhook into the worker. See [23-channels.md](23-channels.md) | Phase 7 |
+| 14 | WhatsApp | Not built. Official Cloud API only, never an unofficial client | Meta bars general-purpose assistants on its platform, and whether a bot for its owner alone is allowed is not known. **Ask the owner before building it** | Phase 7 |
+| 15 | Who answers on the phone | The first hatchling: itself when the Mac is awake, a cloud half of it when not | One voice, as in the room. The other choice is to pick a hatchling per chat | Phase 7 |
+| 16 | What the first hatchling's cloud half may see | The definition, its notes, and the collections the owner ticks on the pairing card. None ticked to start | The first hatchling sees the whole egg locally. Sending all of it to the cloud is the owner's call | Phase 7 |
+| 17 | Who decides what a turn does to work in flight | The hatchling: a judge picks stop, pause or beside, and a few words decide without one. The owner asked for it to be a decision on 2026-11-26 and did not say whose | The other choice is a card asking the owner each time, which E16 argues against. See [26-several-at-once.md](26-several-at-once.md) | Built |
+| 18 | Whether a helper keeps the floor when its conversation is shut | It keeps it, so it can talk and show things while you look at the app | Before, shutting the conversation went back to the first hatchling | Built |

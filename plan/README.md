@@ -39,6 +39,7 @@ Do not read every file for every task.
 | [22-room-life.md](22-room-life.md) | What the room shows at home: hatchlings playing in a pen, sleeping in a nest, working at a whiteboard that lists what is ahead, and sitting at a table when they talk | E7, E14, E16 |
 | [23-channels.md](23-channels.md) | Talking to a hatchling from a phone through a chat app, who answers when the Mac is asleep, pairing, approvals in the chat | E8, E16 |
 | [25-local-ears.md](25-local-ears.md) | Voice with nothing hosted: a detector and a transcriber on this computer, the pause that sends a turn, holding a reply you talk over and steering from the mark | E10, E15 |
+| [26-several-at-once.md](26-several-at-once.md) | Asking for something while a hatchling works: stop, pause or run beside. Who has the floor, the faces of those waiting, calling a hatchling by name | E9, E10, E11, E16 |
 | [24-channel-catalogue.md](24-channel-catalogue.md) | Chat channels considered for Opal, how each connects, which fit Egg and in what order | E8, E15 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 

@@ -2,7 +2,7 @@
 import { type Arrangement, BoardItem, type Bubble, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
 import type { Egg } from "./egg.ts";
 
-type Waiting = { resolve: (answer: string) => void; timer: NodeJS.Timeout; card: string };
+type Waiting = { resolve: (answer: string) => void; timer: NodeJS.Timeout; card: string; run?: string };
 
 export class Stage {
   private asks = new Map<string, Waiting>();
@@ -149,14 +149,14 @@ export class Stage {
   }
 
   /** One question with two to five options, as a choice card. Resolves with the chosen option. */
-  ask(question: string, options: string[], by?: string, timeoutMs = 15 * 60_000): Promise<string> {
+  ask(question: string, options: string[], by?: string, timeoutMs = 15 * 60_000, run?: string): Promise<string> {
     const askId = newId("card").replace("card_", "ask_");
     const content: CardContent = { question, options, askId };
     const card = this.card({ kind: "choice", content, by });
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.asks.delete(askId); this.removeCard(card.id); resolve(""); }, timeoutMs);
       timer.unref();
-      this.asks.set(askId, { resolve, timer, card: card.id });
+      this.asks.set(askId, { resolve, timer, card: card.id, run });
     });
   }
 
@@ -187,6 +187,29 @@ export class Stage {
     return true;
   }
 
+  /** The offers still open, each with when it was made. */
+  offers(): { askId: string; by: string; thread: string; question: string; options: string[]; at: string }[] {
+    return this.egg.db.all<{ key: string; value: string }>("SELECT key, value FROM meta WHERE key LIKE 'offer:%'").flatMap((r) => {
+      const o = JSON.parse(r.value) as { by: string; card: string; thread: string; tasks: Record<string, string> };
+      const row = this.egg.db.get<{ at: string; json: string }>("SELECT at, json FROM stage WHERE id = ? AND kind = 'card'", o.card);
+      return row ? [{ askId: r.key.slice("offer:".length), by: o.by, thread: o.thread, question: (JSON.parse(row.json) as Card).content.question ?? "", options: Object.keys(o.tasks), at: row.at }] : [];
+    });
+  }
+
+  /** Takes one offer back, unanswered. */
+  dropOffer(askId: string): void {
+    const raw = this.egg.db.meta(`offer:${askId}`);
+    if (!raw) return;
+    this.egg.db.run("DELETE FROM meta WHERE key = ?", `offer:${askId}`);
+    this.removeCard((JSON.parse(raw) as { card: string }).card);
+  }
+
+  /** What was said after a moment, in these conversations, oldest first. */
+  since(at: string, threads: string[]): Bubble[] {
+    const marks = threads.map(() => "?").join(", ");
+    return this.egg.db.all<{ json: string }>(`SELECT json FROM stage WHERE kind = 'bubble' AND at > ? AND thread IN (${marks}) ORDER BY at, rowid`, at, ...threads).map((r) => JSON.parse(r.json) as Bubble).filter((b) => b.text && !b.mark);
+  }
+
   private dropOffers(): void {
     for (const r of this.egg.db.all<{ key: string; value: string }>("SELECT key, value FROM meta WHERE key LIKE 'offer:%'")) {
       this.egg.db.run("DELETE FROM meta WHERE key = ?", r.key);
@@ -205,8 +228,8 @@ export class Stage {
     return true;
   }
 
-  /** Abandons open questions, e.g. when a run is stopped. */
-  dropAsks(): void { for (const [id, w] of this.asks) { clearTimeout(w.timer); this.removeCard(w.card); w.resolve(""); this.asks.delete(id); } }
+  /** Abandons open questions: one run's when it ends or is stopped, or all of them when the thread changes. */
+  dropAsks(run?: string): void { for (const [id, w] of this.asks) { if (run && w.run !== run) continue; clearTimeout(w.timer); this.removeCard(w.card); w.resolve(""); this.asks.delete(id); } }
 }
 
 export function signal(egg: Egg, kind: string, subject: string | null, detail: unknown): void {

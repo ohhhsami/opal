@@ -12,6 +12,8 @@ import { GEO } from "./geometry.ts";
 import type { Materials } from "./materials.ts";
 
 const NEST = { rim: new TorusGeometry(0.4, 0.13, 18, 56).rotateX(Math.PI / 2), leg: new CapsuleGeometry(0.028, 0.56, 6, 12), prop: new CapsuleGeometry(0.024, 1.2, 6, 12), tray: new CapsuleGeometry(0.03, 0.7, 6, 12).rotateZ(Math.PI / 2), pen: new CapsuleGeometry(0.02, 0.12, 6, 10).rotateZ(Math.PI / 2) };
+const STEP = { base: new CylinderGeometry(0.2, 0.22, 1, 40).translate(0, 0.5, 0), top: new CylinderGeometry(0.21, 0.21, 0.1, 40) };
+const STEPS = [0, 1, 2, 3];
 const PAD = { base: new CylinderGeometry(1, 1, 0.07, 56), top: new CylinderGeometry(0.8, 0.8, 0.02, 56) };
 const LOOKS = ["#ff7a2f", "#21c26b", "#f2489b", "#8c5cf5", "#f7b52c", "#14b8b0", "#f0464f", "#4d6bfa"];
 const v = new Vector3();
@@ -81,6 +83,7 @@ function frame(w: number, h: number): ExtrudeGeometry {
 export function Furniture({ engine, snap, mats }: { engine: Engine; snap: SceneSnapshot; mats: Materials }) {
   const root = useRef<Group>(null);
   const ball = useRef<Mesh>(null);
+  const steps = useRef<Group>(null);
   const shown = useRef(0);
   const drawn = useRef("");
   const areas = useMemo(() => engine.living.life.areas, [engine, snap.reach]);
@@ -108,6 +111,19 @@ export function Furniture({ engine, snap, mats }: { engine: Engine; snap: SceneS
     const b = engine.living.life.ball;
     ball.current?.position.set(b.x, b.y, b.z);
     ball.current?.rotation.set(b.spin, b.roll, 0, "YXZ");
+    // A step under each one at the board. It pops up when work starts and goes when it ends.
+    const under = engine.living.life.steps();
+    steps.current?.children.forEach((step, i) => {
+      const at = under[i];
+      const k = engine.reduced ? 1 : 1 - Math.exp(-delta * 9);
+      const size = step.scale.x + ((at ? 1 : 0) - step.scale.x) * k;
+      if (at) {
+        step.position.set(at.x, 0, at.z);
+        step.userData.h = at.h;
+      }
+      step.scale.set(Math.max(0.0001, size), Math.max(0.0001, size * (step.userData.h ?? 0.2)), Math.max(0.0001, size));
+      step.visible = size > 0.01;
+    });
 
     // The list is drawn at the size it is seen, so it is as sharp as a page. Redrawn only when something changed.
     if (engine.camMoving || !g.visible) return;
@@ -160,6 +176,15 @@ export function Furniture({ engine, snap, mats }: { engine: Engine; snap: SceneS
       <group position={[nest.x, 0, nest.z]} scale={nest.r / 0.46}>
         <mesh geometry={NEST.rim} material={mats.felt("#9a6bff")} position={[0, 0.11, 0]} scale={[1, 0.85, 1]} castShadow />
         <mesh geometry={GEO.sphere} material={mats.felt("#e4d6ff")} position={[0, 0.04, 0]} scale={[0.4, 0.1, 0.4]} />
+      </group>
+
+      <group ref={steps}>
+        {STEPS.map((i) => (
+          <group key={i} visible={false} scale={0.0001}>
+            <mesh geometry={STEP.base} material={mats.tile("#f7b52c")} castShadow />
+            <mesh geometry={STEP.top} material={mats.felt("#fff3dc")} position={[0, 1, 0]} />
+          </group>
+        ))}
       </group>
 
       {snap.tables.map((t) => <TalkTable key={t.id} table={t} engine={engine} mats={mats} />)}

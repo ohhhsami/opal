@@ -3,11 +3,10 @@ import type { Definition } from "@egg/schema";
 import { creaturePortrait, type Species } from "@egg/shell";
 import { useEffect, useState } from "react";
 import { speciesOf } from "../species.ts";
+import { nameOf } from "./floor.ts";
 import { useStore } from "../state.ts";
 
-const KIND: Record<string, string> = { first: "Hatchling", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
-
-export const hatchlingName = (d: Definition, id: string): string => { const h = d.hatchlings[id]; return h ? h.name ?? KIND[h.kind] ?? "Hatchling" : "Hatchling"; };
+export const hatchlingName = (d: Definition, id: string): string => nameOf(d, id);
 
 export function Face({ id, size = 28 }: { id: string; size?: number }) {
   const species = useStore((s) => speciesOf(s.definition, id)) as Species;

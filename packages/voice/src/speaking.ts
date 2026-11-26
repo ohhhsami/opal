@@ -1,5 +1,9 @@
 // What of a reply is said aloud, sentence by sentence as it is written, and how to tell the voice's own sound
 // coming back through the microphone from the user. Pure: text in, sentences out.
+import { splitLong } from "./bubbles.ts";
+
+/** A long sentence is said in pieces of about this many words, so the first sound comes soon and a pause lands close. */
+const SAY_WORDS = 20;
 
 const END = /[.!?…]+["')\]»”’]*(?=\s)|\n+/;
 
@@ -30,6 +34,8 @@ export function plain(sentence: string): string {
 export type Sayer = {
   /** The whole reply so far. Returns the sentences that have just been finished. */
   push(reply: string): string[];
+  /** The writing has stopped for a moment, as before a tool is used: a last sentence that is whole is given out. */
+  settle(): string[];
   /** The reply is over: what is left of it. */
   end(): string[];
   reset(): void;
@@ -41,7 +47,7 @@ export function sayer(): Sayer {
   let text = "";
   let taken = 0;
   let given = "";
-  const give = (list: string[]) => { const out = list.map(plain).filter(Boolean); given += ` ${out.join(" ")}`; return out; };
+  const give = (list: string[]) => { const out = list.map(plain).filter(Boolean).flatMap((s) => splitLong(s, SAY_WORDS)); given += ` ${out.join(" ")}`; return out; };
   return {
     push(reply) {
       const next = forEar(reply);
@@ -55,6 +61,12 @@ export function sayer(): Sayer {
         taken = end;
       }
       return give(out);
+    },
+    settle() {
+      const rest = text.slice(taken);
+      if (!/[.!?…]["')\]»”’]*\s*$/.test(rest)) return [];
+      taken = text.length;
+      return give([rest]);
     },
     end() {
       const rest = text.slice(taken);

@@ -73,6 +73,55 @@ describe("the hatchlings' life in the room", () => {
     expect(inside(life, life.pose("b")!.x, life.pose("b")!.z, 0.3)).toBe(true);
   });
 
+  it("flies in arcs with momentum: no sudden turns or stops, and it still gets where it is going", () => {
+    const life = new Life(9);
+    const flock: Resident[] = four.map((r, i) => ({ ...r, flies: i < 2 }));
+    life.sync(flock);
+    let before = { ...life.pose("a")! };
+    let swung = 0;
+    let jolt = 0;
+    let speed = 0;
+    run(life, 120, () => {
+      const p = life.pose("a")!;
+      const v = Math.hypot(p.x - before.x, p.z - before.z) * 30;
+      swung = Math.max(swung, Math.abs(((p.heading - before.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 30);
+      // Being moved off someone else is not its own doing, so only its own pace is held to account.
+      jolt = Math.max(jolt, Math.abs(p.pace - before.pace) * 30);
+      speed = Math.max(speed, v);
+      before = { ...p };
+    });
+    expect(swung).toBeLessThan(6.5);
+    expect(jolt).toBeLessThan(4);
+    expect(speed).toBeGreaterThan(0.8);
+    // It has the air of the whole room, not just the pen, and a height of its own for each flight.
+    let out = 0;
+    const heights = new Set<number>();
+    run(life, 120, () => {
+      const p = life.pose("a")!;
+      if (p.aloft && !inside(life, p.x, p.z, 0.2)) out++;
+      heights.add(p.alt);
+      expect(Math.abs(p.x)).toBeLessThanOrEqual(life.areas.reach);
+      if (p.aloft && p.z < 0.3) expect(p.x).toBeLessThan(life.areas.board.x - life.areas.board.w / 2);
+    });
+    expect(out).toBeGreaterThan(200);
+    // Two on the wing are hardly ever level with each other.
+    let level = 0;
+    let both = 0;
+    run(life, 240, () => {
+      const p = life.pose("a")!;
+      const q = life.pose("b")!;
+      if (!p.aloft || !q.aloft) return;
+      both++;
+      if (Math.abs(p.alt - q.alt) < 0.12) level++;
+    });
+    expect(both).toBeGreaterThan(1000);
+    expect(level / both).toBeLessThan(0.15);
+    expect(heights.size).toBeGreaterThan(5);
+    life.sync(flock.map((r) => (r.id === "a" ? { ...r, want: "work" } : r)));
+    run(life, 14);
+    expect(life.pose("a")!.working).toBe(true);
+  });
+
   it("starts one that should sleep in the nest, asleep, and an egg beside it", () => {
     const life = new Life(2);
     life.sync([...four, { id: "s", want: "sleep" }, { id: "e", want: "play", egg: true }]);
@@ -104,6 +153,8 @@ describe("the hatchlings' life in the room", () => {
           const p = life.pose(six[i]!.id)!;
           const q = life.pose(six[j]!.id)!;
           const d = Math.hypot(p.x - q.x, p.z - q.z);
+          // One in the air passes over one on the floor.
+          if (p.aloft !== q.aloft) continue;
           if (d < worst) { worst = d; why = `${(p as any).mode}/${(p as any).there} ${(q as any).mode}/${(q as any).there} ${life.playing} t=${life.t.toFixed(1)}`; }
         }
       });

@@ -3,6 +3,7 @@ import { type Approval, type Bubble, type Card, type BoardItem, type Definition,
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
+import type { Raised } from "./stage/floor.ts";
 import type { Act, Target } from "./wisp/act.ts";
 
 export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands" | "module" | "page" | "usage";
@@ -47,6 +48,10 @@ export type State = {
   growth: Record<string, GrowthRecord>;
   activity: Record<string, string | null>;
   running: Record<string, Run["status"]>;
+  /** Every run in flight, by hatchling: one may have several at once. `running` is what they come to. */
+  runsOf: Record<string, Record<string, Run["status"]>>;
+  /** Hatchlings without the floor that have something for the owner (stage/floor.ts). */
+  raised: Record<string, Raised>;
   /** What each hatchling is doing right now, for its cursor. */
   acts: Record<string, Act & { at: number }>;
   /** Pages, collections and views a run is writing, before they are part of the app. */
@@ -74,7 +79,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, growth: {}, activity: {}, running: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, growth: {}, activity: {}, running: {}, runsOf: {}, raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
   moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
@@ -99,7 +104,10 @@ export function toast(text: string): void {
 
 /** Picking a hatchling talks to it: the conversation opens and the line is ready, with words in it if given. */
 export function talkTo(hatchling: string | null, text = ""): void {
-  go({ chat: true, overlay: null, talk: null, to: hatchling && hatchling !== "h_first" ? hatchling : null });
+  const to = hatchling && hatchling !== "h_first" ? hatchling : null;
+  // Its conversation is kept from now on, so what it says while the thread is shut is not lost.
+  if (to) setState((s) => (s.talkBubbles[`w.${to}`] ? {} : { talkBubbles: { ...s.talkBubbles, [`w.${to}`]: [] } }));
+  go({ chat: true, overlay: null, talk: null, to });
   setTimeout(() => dispatchEvent(new CustomEvent("egg:talk", { detail: text })), 0);
 }
 
@@ -112,6 +120,6 @@ export function openTalk(id: string): void {
 
 /** Navigation is movement: the shell reads these and travels. */
 export function go(patch: Partial<Nav>): void {
-  // Shutting the conversation lets go of a helper: the line talks to the first hatchling again.
-  setState((s) => ({ nav: { ...s.nav, ...patch, ...(patch.chat === false ? { to: null, talk: null } : {}) } }));
+  // Shutting the conversation leaves a talk between several. A helper keeps the floor until another is given it.
+  setState((s) => ({ nav: { ...s.nav, ...patch, ...(patch.chat === false ? { talk: null } : {}) } }));
 }

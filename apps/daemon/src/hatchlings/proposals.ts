@@ -34,6 +34,15 @@ export class Proposals {
     return next;
   }
 
+  /** Takes a waiting proposal back because the talk moved past it. Nobody declined it, so nothing is learned from it. */
+  async withdraw(id: string): Promise<Proposal | undefined> {
+    const p = this.get(id);
+    if (!p || p.status !== "waiting") return p;
+    if (p.kind === "definition" || p.kind === "conflict") await this.s.egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);
+    signal(this.s.egg, "proposal-withdrawn", p.hatchling, { title: p.title });
+    return this.settle(p, "stale");
+  }
+
   async decide(id: string, accept: boolean, comment?: string): Promise<Proposal> {
     const p = this.get(id);
     if (!p) throw new Error("No such proposal");

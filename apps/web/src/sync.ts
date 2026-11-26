@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type Approval, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo } from "@egg/schema";
+import { type Approval, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -8,6 +8,7 @@ import { getState, go, type PendingCard, setState, toast } from "./state.ts";
 import { mentioned } from "@egg/voice";
 import { drafted } from "./mini/drafts.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
+import { hasFloor, raise } from "./stage/floor.ts";
 import { actOf, isCardTool } from "./wisp/act.ts";
 
 type Writer = { begin: (o?: { snapshot?: boolean }) => void; write: (m: { type: "insert" | "update"; value: EggRecord } | { type: "delete"; key: string }) => void; commit: () => unknown; markReady: () => void };
@@ -96,6 +97,10 @@ async function refreshGrowth(): Promise<void> {
   setState({ growth: next, ...(grew ? { moment: { kind: "growth" as const, object, key: `${grew.subject}:${grew.stage}` } } : {}) });
 }
 
+const OVER = ["done", "failed", "stopped", "over-budget"];
+/** What several runs come to: the busiest of them. A run put down counts only when nothing else is in flight. */
+const busiest = (list: string[]): Run["status"] | undefined => (["running", "checking", "waiting", "queued", "paused"] as const).find((s) => list.includes(s));
+
 function onEvent(ev: StreamEvent): void {
   switch (ev.type) {
     case "data":
@@ -107,16 +112,24 @@ function onEvent(ev: StreamEvent): void {
     // Something waiting for a yes or no shows as a toast that stays (views/Waiting.tsx), wherever the owner is.
     case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])] })); break;
     case "approvals": setState((s) => ({ approvals: { ...s.approvals, [ev.hatchling]: ev.approvals } })); break;
-    case "bubble": if (ev.bubble.who === "hatchling" && ev.bubble.hatchling) said(ev.bubble.hatchling, ev.bubble.text, true); setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: [...s.talkBubbles[ev.bubble.talk]!.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) } : s.talkBubbles } : { bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) }), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
+    case "bubble":
+      if (ev.bubble.who === "hatchling" && ev.bubble.hatchling && hasFloor(ev.bubble.hatchling)) said(ev.bubble.hatchling, ev.bubble.text, true);
+      // What a hatchling without the floor says to the owner waits with it.
+      else if (ev.bubble.who === "hatchling" && !ev.bubble.mark && ev.bubble.text && (ev.bubble.talk ? ev.bubble.talk === `w.${ev.bubble.hatchling}` : true)) raise(ev.bubble.hatchling ?? "h_first", { said: ev.bubble.text });
+      setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: [...s.talkBubbles[ev.bubble.talk]!.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) } : s.talkBubbles } : { bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) }), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
     case "card": {
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
       const held = ev.card.by && !getState().cards.some((c) => c.id === ev.card.id) ? getState().pending.find((p) => p.hatchling === ev.card.by) : undefined;
       if (held) adopt(held.id, ev.card.id);
+      // Only the hatchling with the floor brings the canvas forward. Another's card is there, and it waits to show it.
+      const fresh = !getState().cards.some((c) => c.id === ev.card.id);
+      const mine = !ev.card.by || hasFloor(ev.card.by);
+      if (fresh && !mine) raise(ev.card.by!, { card: ev.card.id });
       setState((s) => ({
         // A changed card keeps its place in order; a new one goes last.
         cards: s.cards.some((c) => c.id === ev.card.id) ? s.cards.map((c) => (c.id === ev.card.id ? ev.card : c)) : [...s.cards, ev.card], arrangement: ev.arrangement ?? s.arrangement,
         pending: held ? s.pending.filter((p) => p.id !== held.id) : s.pending, adopted: held ? { ...s.adopted, [ev.card.id]: held.id } : s.adopted,
-        nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav,
+        nav: mine && s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav,
       }));
       break;
     }
@@ -133,15 +146,23 @@ function onEvent(ev: StreamEvent): void {
       const was = getState().acts[ev.hatchling];
       // Deltas arrive many times a second. Only a change of act is worth a render.
       if (act && (was?.shape !== act.shape || JSON.stringify(was.target) !== JSON.stringify(act.target))) setState((s) => ({ acts: { ...s.acts, [ev.hatchling]: { ...act, at: Date.now() } } }));
-      if (ev.event.type === "text_delta") { const t = ev.event.text; setState((s) => ({ live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
+      // A run beside another writes in the background: only its finished words are shown, so two replies never mix.
+      if (ev.event.type === "text_delta" && !ev.beside) { const t = ev.event.text; setState((s) => ({ live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); if (hasFloor(ev.hatchling)) said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
       drawing(ev.hatchling, ev.event);
       // What it writes is kept as a draft, so the work can be watched before it is part of the app.
       const drafts = drafted(getState().drafts, ev.hatchling, ev.event, getState().definition);
       if (drafts) setState({ drafts });
       if (ev.event.type === "status") {
         const status = ev.event.status;
-        const over = ["done", "failed", "stopped", "over-budget"].includes(status);
-        setState((s) => ({ running: { ...s.running, [ev.hatchling]: status }, ...(over ? { live: { ...s.live, [ev.hatchling]: "" }, activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling) } : {}) }));
+        const over = OVER.includes(status);
+        // A hatchling may have several runs in flight. It is as busy as the busiest, and done when the last is.
+        const runs = { ...(getState().runsOf[ev.hatchling] ?? {}) };
+        if (over) delete runs[ev.run]; else runs[ev.run] = status;
+        const left = busiest(Object.values(runs));
+        const idle = over && !left;
+        // Its own run's words end with that run, or when it is put down, whatever goes on beside it.
+        const quiet = !ev.beside && (over || status === "paused");
+        setState((s) => ({ runsOf: { ...s.runsOf, [ev.hatchling]: runs }, running: { ...s.running, [ev.hatchling]: left ?? status }, ...(quiet ? { live: { ...s.live, [ev.hatchling]: "" } } : {}), ...(idle ? { activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling) } : {}) }));
         // Its drafts outlast it by a moment: what it made is still being taken into the app.
         if (over) setTimeout(() => setState((s) => (["queued", "running", "checking", "waiting"].includes(s.running[ev.hatchling] ?? "") ? {} : { drafts: s.drafts.filter((d) => d.by !== ev.hatchling) })), 3000);
       }
@@ -163,7 +184,7 @@ function drawing(hatchling: string, event: RunEvent): void {
     setState((s) => {
       const before = s.pending.find((p) => p.id === id);
       const next: PendingCard = { ...(before ?? { id, hatchling, at: Date.now() }), ...hint };
-      return { pending: [...s.pending.filter((p) => p.id !== id && Date.now() - p.at < 90_000), next], nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav };
+      return { pending: [...s.pending.filter((p) => p.id !== id && Date.now() - p.at < 90_000), next], nav: hasFloor(hatchling) && s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav };
     });
   }
   // The call is over. If no card came of it, the placeholder goes.
@@ -198,7 +219,7 @@ async function freshen(): Promise<void> {
   if (mine && build && mine !== build) location.reload();
 }
 
-type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { hatchling: string; status: never }[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[] };
+type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[] };
 let source: EventSource | null = null;
 let opens = 0;
 
@@ -208,7 +229,8 @@ export async function connect(): Promise<void> {
   applySnapshot(snap.records);
   setState({
     ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
-    growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries(snap.running.map((r) => [r.hatchling, r.status])),
+    growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, busiest(snap.running.filter((r) => r.hatchling === h).map((r) => r.status)) ?? "running"])),
+    runsOf: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, Object.fromEntries(snap.running.filter((r) => r.hatchling === h).map((r) => [r.id, r.status]))])),
   });
   source?.close();
   source = new EventSource(`/api/events?since=${snap.seq}`);

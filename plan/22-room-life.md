@@ -12,7 +12,7 @@ What this file decides: what the room shows at home, now that the rail is the wa
 |---|---|---|
 | Pen | Front and centre: a mat with a ball and a springy pad | Everyone with nothing else to do |
 | Nest | Back left: a round bed | One with nothing ahead of it (no routine with a time, no run). One at a time of the others, when it tires. An egg |
-| Board | Back right: a whiteboard on an easel, leaning back to face you squarely | One with a run going. It walks there when the run starts and stays until it ends |
+| Board | Back right: a whiteboard on an easel, leaning back to face you squarely | One with a run going. It walks there when the run starts, hops up on a step, and writes on it until the run ends |
 | Table | Outside the pen: behind it, or on the floor in front of the board | Those who talked to each other in the last minute |
 
 ## Play
@@ -22,6 +22,15 @@ What this file decides: what the room shows at home, now that the rail is the wa
 - **They never share the floor.** Each takes a circle of floor. A walker steers round whoever is ahead of it. Where two would still overlap they are moved apart, and one standing at its place (asleep, at the board, at a table, in a ring) holds it while the other gives way. Pressed against the pen's edge, one slides along it. Tables are walked round, never through. Tested over ten minutes of six at play: never closer than a body.
 - **Naps.** Each tires after a minute or two of play and naps for about half a minute. Only one naps of its own accord at a time.
 - **Reduced motion.** Everyone stands where they belong and holds still.
+
+## How they move
+
+- **Legs of their own.** Arms and feet are separate from the body and turn at the shoulder and hip. Legs keep time with the floor covered, not with the clock, so feet do not slide.
+- **A gait for each kind.** Puppy, kitten and fox sit when they stop and get up on all fours to go: the body tips forward, the head stays up, the legs move in diagonal pairs, and at a run they bound. Birds rock from foot to foot with their wings out for balance. The bunny hops: gather, push off, stretch, land. The hamster scurries low on quick small steps.
+- **On the wing** (the two grown stages) it flies, it does not float. It has the air of the whole room, not just the pen, and each flight picks a height of its own, from just over everyone's heads to well above the board. No two fly level: one chasing or following another keeps a little above or below it, and it noses up as it climbs and down as it sinks. It gathers speed and sheds it, swings round in arcs and banks into them, and slows to turn back on itself. Going along it lies forward into the air with its feet trailing and its wings laid back and beating; hanging in one place it is upright on quick beats. One with no neck leans only as far as still shows its face.
+- **Air and floor are apart.** One in the air passes over those on the floor and over the tables: neither gives way. Two in the air still keep clear of each other. Those on the wing have games of their own up there (a chase, a line behind a leader) and leave the ball and the pad to the walkers. Nobody flies across the face of the board. It comes down to sleep, to sit at a table and to write.
+- **Standing about**, something small every few seconds: a paw washed, a flutter, sitting up to sniff. No hopping on the spot.
+- **At the board** it stands on a step under the near end, its back to you, and writes with a pen in its hand, a line at a time. Every ten seconds or so it lowers the pen, looks round at you, nods, and goes on. The lines stay clear of it.
 
 ## The board
 
@@ -37,7 +46,8 @@ What this file decides: what the room shows at home, now that the rail is the wa
 
 ## How it is built
 
-- `packages/shell/src/life/`: the life itself, with no three.js in it. `life.ts` decides who does what, `steer.ts` keeps them apart, `catch.ts` and `ball.ts` are the ball game, `areas.ts` places the areas and tables. It is seeded, so it is tested as it runs.
-- The engine steps it each frame at room level and nowhere else. The scene only draws it: `Roamer.tsx` a hatchling, `Furniture.tsx` the mat, nest, board and tables.
+- `packages/shell/src/life/`: the life itself, with no three.js in it. `life.ts` decides who does what, `steer.ts` keeps them apart, `wing.ts` is flight, `catch.ts` and `ball.ts` are the ball game, `areas.ts` places the areas and tables. It is seeded, so it is tested as it runs.
+- The engine steps it each frame at room level and nowhere else. The scene only draws it: `Roamer.tsx` a hatchling, `Furniture.tsx` the mat, nest, board, steps and tables.
+- `scene/objects/pets/motion.ts` is how a hatchling holds itself: the gaits, the round at the board, the fidgets. Plain numbers, tested without a GPU. `pet.ts` puts them on the limbs. `demo/pets.html?species=kitten&strip=6&pace=0.45&t=3` shows a gait frame by frame, and `&work` the round at the board.
 - `Room` takes `objects` (with `busy` and `resting`), `board` (the lines) and `meetings` (who talked). The app fills them from `GET /api/room`: runs going, routines' next times, talks with a word in the last minute. It asks again when a run starts or ends, the egg changes, a talk is made, and every 15 seconds while the room is in view.
 - The flat path shows the hatchlings as a row and the board as a list.

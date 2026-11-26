@@ -55,10 +55,20 @@ No provider offers a durable inbox for a desktop that is often offline. Egg has 
 Researched on 2026-11-26. How Egg uses this is in [23-channels.md](23-channels.md).
 
 **Telegram.**
-- Bot API 10.4 is current (2026-11-09). Webhooks, so nothing has to stay connected.
+- Bot API 10.5 is current (2026-11-22). Webhooks, so nothing has to stay connected. `setWebhook` takes a `secret_token` that Telegram sends back in `X-Telegram-Bot-Api-Secret-Token`.
+- A link `t.me/<bot>?start=<code>` reaches the bot as `/start <code>`. Up to 64 characters of letters, digits, `_` and `-`.
+- `getMe` returns `BotFullInfo` since 10.5. `id` and `username` are still there.
 - `sendMessageDraft` streams a reply as it is written. Open to all bots since 9.5 (2026-03-01). `sendRichMessageDraft` since June 2026.
 - Bot chats are not end-to-end encrypted.
 - Source: https://core.telegram.org/bots/api-changelog
+
+**The six after Telegram.** Read in each platform's own docs on 2026-11-26.
+- Slack: calls are signed `v0=` HMAC-SHA256 of `v0:<timestamp>:<body>` with the signing secret, five minutes of tolerance. The address is checked with a `url_verification` challenge. `message.im` needs `im:history`, replies need `chat:write`. An app manifest in a link pre-fills all of it. No rule against assistants. https://docs.slack.dev/authentication/verifying-requests-from-slack , https://docs.slack.dev/app-manifests/configuring-apps-with-app-manifests
+- LINE: `x-line-signature` is base64 HMAC-SHA256 of the body with the channel secret. A reply token is free, works once, for a minute. A push counts: 200 a month on Japan's free plan. A 15-minute token comes from the channel ID and secret. The webhook address can be set by API, the "Use webhook" switch cannot. https://developers.line.biz/en/reference/messaging-api/ , https://developers.line.biz/en/docs/messaging-api/pricing/
+- Teams: each activity carries a token from `https://api.botframework.com`, keys at `https://login.botframework.com/v1/.well-known/keys`, audience the app ID, with a `serviceUrl` claim. Replies are `POST {serviceUrl}/v3/conversations/{id}/activities` with a client-credentials token. New bots are single tenant. Work or school accounts only, and the app must be installed for the person. A registration made in the Developer Portal alone is reported to fail on replies. https://learn.microsoft.com/en-us/azure/bot-service/rest-api/bot-framework-rest-connector-authentication
+- Google Chat: Google signs each call for the endpoint URL. A new app is a Workspace add-on unless unticked, with a different event shape and caller. Replies use a service account and the `chat.bot` scope. Business or Enterprise Workspace only. No link opens a chat with an app. https://developers.google.com/workspace/chat/verify-requests-from-chat , https://developers.google.com/workspace/add-ons/chat/build
+- Twilio: `X-Twilio-Signature` is base64 HMAC-SHA1, with the auth token, of the address followed by every field's name and value sorted by name. An empty TwiML answer sends nothing. The number's webhook can be set by API. A trial sends only templates. A US local number needs A2P 10DLC registration. About $0.008 a segment in the US. https://www.twilio.com/docs/usage/security , https://www.twilio.com/docs/usage/trials
+- Cloudflare Email Service: Email Routing in, Email Sending out (beta). The domain must use Cloudflare DNS: there is no address without one. Mail failing SPF and DKIM, or DMARC, is rejected before the worker, and the result is in the first `Authentication-Results: mx.cloudflare.net` header. Sending to any address needs Workers Paid: 3,000 a month included. `Message-ID` cannot be set, `In-Reply-To` and `References` can. https://developers.cloudflare.com/email-service/
 
 **WhatsApp.**
 - Since 2026-01-15 Meta bars providers from offering general-purpose AI assistants on the WhatsApp Business Platform. A business serving its own customers is not covered.
@@ -113,7 +123,8 @@ Three hosted services ended or were absorbed within about a year. A simple log E
 - Speech to words: Transformers.js 4.3.2 runs Whisper, Moonshine v1, Parakeet CTC and Voxtral Realtime. Moonshine is MIT, built for short live speech, about six tokens a second of sound. Moonshine v2 streaming (February 2026) has ONNX builds from the community only. Kyutai's streaming model has no ONNX build.
 - End of turn from the sound of it: Pipecat Smart Turn v3, BSD-2, 8 MB, a Transformers.js build exists.
 - Words to speech: Kokoro 82M, Apache 2.0, 24 kHz, a Transformers.js build with a million downloads. Kyutai Pocket TTS, MIT, 100M, about 200 ms to first sound and six times real time on a laptop CPU, no official browser build.
-- Measured here on 2026-11-26, Chrome, M-series Mac, WebGPU: Moonshine base takes about 0.1 s for a second of sound once warm. Loading and warming it takes about 16 s.
+- Measured here on 2026-11-26, Chrome, M-series Mac, WebGPU: Moonshine base takes about 0.1 s for a second of sound once warm. Loading and warming it takes 4 to 16 s. Kokoro at full precision makes 3.5 s of speech in about 1 s once warm, and its first sound takes 5 s. Making speech while transcribing slowed the transcripts from under a second to several, which is why no speech is made while the user speaks.
+- Measured here on 2026-11-26, the app's browser pane, M-series Mac, WebGPU, the same 12.8 s of speech cut to three lengths. Cohere Transcribe at four bits: 0.64 s for 2 s of sound, 0.69 s for 4 s, 1.2 s for 12.8 s. Moonshine base in the same pane: 0.42, 0.45 and 1.2 s. On the 2 s cut Moonshine wrote "Insects were the first to find the insects" and on 4 s ended "to the A."; Cohere wrote both as said. Cohere's first fetch is 2.1 GB (167 s here) and it takes 92 to 105 s to start from the browser's own copy, every time. On the Open ASR leaderboard its makers and others report it first for English; Parakeet TDT v3 is about 6.3% word error and Whisper large v3 turbo about 7.8%, from secondary write-ups, not checked against the leaderboard.
 - Sources: https://docs.vad.ricky0123.com/user-guide/algorithm/ , https://github.com/ten-framework/ten-vad , https://github.com/moonshine-ai/moonshine , https://huggingface.co/pipecat-ai/smart-turn-v3 , https://github.com/hexgrad/kokoro , https://github.com/kyutai-labs/pocket-tts
 
 **OpenAI Realtime.** The older voice API. Not used by Egg. Kept here for comparison.

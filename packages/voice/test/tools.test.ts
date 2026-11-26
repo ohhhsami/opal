@@ -29,7 +29,7 @@ describe("page tools", () => {
     expect(PAGE_TOOL_NAMES).toEqual([
       "add_card", "update_card", "connect", "move_card", "remove_card", "arrange", "undo",
       "open", "find", "read", "fill_field", "select_option",
-      "ask_thinker", "promote_card", "ask_user",
+      "ask_thinker", "give_floor", "promote_card", "ask_user",
     ]);
     for (const tool of PAGE_TOOLS) {
       expect(tool.type).toBe("function");

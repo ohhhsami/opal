@@ -154,7 +154,8 @@ Details that matter:
 
 The code is in `apps/cloud`. The HTTP contract is `CLOUD_ROUTES` in `packages/schema/src/cloud.ts`.
 
-- One object class, `HatchlingAgent`, is both the identity and the owner of the machine. A second object, `Hub`, holds the vault and the nudge sockets for the whole egg.
+- One object class, `HatchlingAgent`, is both the identity and the owner of the machine. A second object, `Hub`, holds the vault, the nudge sockets for the whole egg, and the chat channels ([23-channels.md](23-channels.md)).
+- The daemon keeps a nudge socket open while Egg runs and pulls an inbox the moment it is nudged. The minute pull stays as the floor.
 - A run is a detached agent process in the machine. The object watches it from 10-second ticks, so a run survives the object leaving memory.
 - Inside the machine the worker is `http://egg.internal/h/<id>/`: `model/*`, `propose`, `approval`, `memory`, `supervise`. No public route reaches these.
 - Budget tokens are new input, cache writes and output. Cache reads are not counted. The call that crosses the budget is the last one.

@@ -7,6 +7,7 @@ import type { Egg } from "./egg.ts";
 import { Growth } from "./growth/review.ts";
 import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
+import { Withdraw } from "./hatchlings/withdraw.ts";
 import { Pins } from "./pins.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
 import { Stork } from "./hatchlings/stork.ts";
@@ -15,6 +16,7 @@ import { AcpDriver } from "./runs/acp.ts";
 import { ClaudeDriver } from "./runs/claude.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { FakeDriver } from "./runs/fake.ts";
+import { whileBusy } from "./runs/busy.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
 import { Spend } from "./spend/ledger.ts";
@@ -41,6 +43,7 @@ export class Services {
   private readonly live: boolean;
   readonly spend: Spend;
   readonly pins: Pins;
+  readonly withdraw: Withdraw;
   onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
 
   constructor(egg: Egg, options: { driver?: AgentDriver; settings?: Settings; keys?: Keys; fetcher?: typeof fetch } = {}) {
@@ -65,6 +68,7 @@ export class Services {
     this.growth = new Growth(this);
     this.talks = new Talks(this);
     this.pins = new Pins(this);
+    this.withdraw = new Withdraw(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
@@ -115,24 +119,32 @@ export class Services {
 
   /**
    * A typed or spoken turn for a hatchling's thinker. `heard` is set when the user spoke over its reply: what of
-   * the reply they had been shown. The reply in flight ends there, and the new turn steers from that point.
+   * the reply they had been shown. While the hatchling is working, the turn ends that work, puts it down or runs
+   * beside it (`runs/busy.ts`). `quiet` is for words already in the thread. Resolves once the turn's run has begun.
    */
-  chat(text: string, hatchling = "h_first", context?: string, heard?: string): void {
+  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false): Promise<void> {
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
-    const cut = heard === undefined ? "" : read
+    const front = this.runs.front(hatchling);
+    // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
+    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk }); };
+    if (!(front && read)) say();
+    const how = !front ? "stop" : this.runs.putDown(hatchling) ? "beside" : await whileBusy(this.judge, front, text, heard !== undefined);
+    const ends = how === "stop" && !!this.runs.front(hatchling);
+    const cut = heard === undefined || (front && !ends) ? "" : read
       ? `The user spoke over your last reply and it was stopped. It had got this far: "${read.length > 600 ? "… " : ""}${read.slice(-600)}". Nothing after that was written. Go on from what they say now, and do not repeat what they read.`
       : "The user spoke over you before any of your reply was shown, and it was stopped. Go on from what they say now.";
     const extra = [context, cut, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
-    const go = () => {
-      this.stage.bubble("user", text, { talk });
-      void this.runs.start({ hatchling, request: text, origin: "chat", talk, extra: extra || undefined }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
-    };
-    if (heard === undefined || !this.runs.running(hatchling).length) return go();
     // The reply in flight ends first, so none of it arrives after the user's words. What was shown of it stays in the thread.
-    void this.runs.stop(hatchling).then(() => { if (read) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); go(); });
+    if (ends) await this.runs.stop(hatchling, "front");
+    if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
+    void this.runs.start({ hatchling, request: text, origin: "chat", talk, extra: extra || undefined, busy: how }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
-  start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); }
-  async stop(): Promise<void> { this.scheduler.stop(); this.phone.close(); for (const r of this.runs.running()) await this.runs.stop(r.hatchling); }
+  chat(text: string, hatchling = "h_first", context?: string, heard?: string): void {
+    void this.turn(text, hatchling, context, heard).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+  }
+
+  start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
+  async stop(): Promise<void> { this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); }
 }

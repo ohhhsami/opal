@@ -27,7 +27,7 @@ export function Demo() {
   const [dark, setDark] = useState(false);
   const [stage, setStage] = useState(1);
   const [birds, setBirds] = useState(Number(new URLSearchParams(location.search).get("birds") ?? 5));
-  const [working, setWorking] = useState(-1);
+  const [working, setWorking] = useState(Number(new URLSearchParams(location.search).get("work") ?? -1));
   const [talking, setTalking] = useState(0);
   const [moment, setMoment] = useState<Moment | null>(() =>
     new URLSearchParams(location.search).has("launch") ? { kind: "first-launch", object: "egg", key: "launch" } : null,

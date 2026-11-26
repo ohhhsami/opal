@@ -26,6 +26,25 @@ describe("what is said aloud", () => {
     expect(s.given()).toContain("One. Two. Another reply.");
   });
 
+  it("gives out a whole last sentence when the writing stops for a moment", () => {
+    const s = sayer();
+    expect(s.push("Building the page now.")).toEqual([]);
+    expect(s.settle()).toEqual(["Building the page now."]);
+    expect(s.settle()).toEqual([]);
+    expect(s.push("Building the page now. It has two")).toEqual([]);
+    expect(s.settle()).toEqual([]);
+    expect(s.push("Building the page now. It has two views. ")).toEqual(["It has two views."]);
+  });
+
+  it("says a long sentence in pieces", () => {
+    const s = sayer();
+    const long = "In Mesopotamia those tokens were later sealed in clay envelopes and marked on the outside, a habit that grew into cuneiform writing around 3300 BCE, so the first scribes were in effect bookkeepers. ";
+    const out = s.push(long);
+    expect(out.length).toBeGreaterThan(1);
+    expect(out.every((p) => p.split(" ").length <= 20)).toBe(true);
+    expect(out.join(" ")).toBe(long.trim());
+  });
+
   it("says words only", () => {
     expect(plain("## The **plan** for `orders`")).toBe("The plan for orders");
     expect(plain("- See [the docs](https://x.y/z) or https://a.b")).toBe("See the docs or");

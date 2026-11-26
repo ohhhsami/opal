@@ -134,7 +134,7 @@ export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {
   const running = useStore((s) => s.running);
   const hatchlings = useStore((s) => s.definition.hatchlings);
   // The one resting by the line is the hatchling you are talking to. Others show while they work.
-  const to = useStore((s) => (s.nav.chat && s.nav.to && hatchlings[s.nav.to] ? s.nav.to : "h_first"));
+  const to = useStore((s) => (!s.nav.talk && s.nav.to && hatchlings[s.nav.to] ? s.nav.to : "h_first"));
   const order = ["h_first", ...Object.keys(hatchlings).filter((id) => id !== "h_first")];
   const ids = [to, ...order.filter((id) => id !== to && (BUSY.includes(running[id] ?? "") || (acts[id] && Date.now() - acts[id]!.at < 4000)))].slice(0, 4);
   // Each keeps its own hue wherever it stands.

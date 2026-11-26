@@ -136,10 +136,12 @@ Where Egg uses judges:
 - The "does this text over-explain" flag in [04-ui-library.md](04-ui-library.md).
 - House-rule flags at the gate.
 - Matching duplicates during clean-up.
+- Taking back a waiting proposal or offer the talk has left behind ([17-conversation.md](17-conversation.md)).
+- Deciding what a turn does to the work in flight: stop it, put it down, or run beside it ([26-several-at-once.md](26-several-at-once.md)).
 
 Rules for using them:
 
-- **A judge flags or routes. It never blocks and never removes a finding.** If the judge is off or fails, the caller carries on without it.
+- **A judge flags or routes. It never blocks and never removes a finding.** If the judge is off or fails, the caller carries on without it. The one thing a judge takes away is a waiting proposal or offer the user has talked past, in the act band only: the owner asked for that.
 - One clause per question. Judges read literally.
 - No counting, no arithmetic, no dates. Compute those in code.
 - No colour judgments.

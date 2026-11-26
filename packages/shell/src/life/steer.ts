@@ -8,14 +8,15 @@ export const BODY = 0.25;
 /** What a hatchling is doing while it is loose in the pen. */
 export const ROAMING = ["wander", "chase", "flee", "kick", "lead", "follow"];
 
-export type Mover = { id: string; x: number; z: number; tx: number; tz: number; asleep: number; other: string | null; mode: string; there: boolean };
+export type Mover = { id: string; x: number; z: number; tx: number; tz: number; asleep: number; other: string | null; mode: string; there: boolean; aloft?: boolean };
 
 /** The way to go, bent round whoever stands in it, so nobody has to be shoved aside. */
-export function around(bodies: Iterable<Pick<Mover, "id" | "x" | "z" | "asleep">>, b: Mover, ux: number, uz: number, left: number): [number, number] {
+export function around(bodies: Iterable<Pick<Mover, "id" | "x" | "z" | "asleep" | "aloft">>, b: Mover, ux: number, uz: number, left: number): [number, number] {
   let x = ux;
   let z = uz;
   for (const o of bodies) {
-    if (o === b || o.id === b.other || o.asleep > 0.5) continue;
+    // One in the air and one on the floor are not in each other's way.
+    if (o === b || o.id === b.other || o.asleep > 0.5 || !!o.aloft !== !!b.aloft) continue;
     const ox = o.x - b.x;
     const oz = o.z - b.z;
     const d = Math.hypot(ox, oz);
@@ -36,7 +37,7 @@ export function around(bodies: Iterable<Pick<Mover, "id" | "x" | "z" | "asleep">
 export function apart(bodies: Mover[], areas: Areas): void {
   const up = bodies;
   const fixed = (b: Mover) => b.asleep > 0.5 || (b.there && (b.mode === "work" || b.mode === "catch" || b.mode === "bounce" || b.mode === "nap" || b.mode === "meet"));
-  const loose = up.filter((b) => ROAMING.includes(b.mode));
+  const loose = up.filter((b) => ROAMING.includes(b.mode) && !b.aloft);
   // One pressed against the pen's edge cannot give way outward, so it slides along the edge instead.
   const pinned = new Set<Mover>();
   const slide = (b: Mover, dx: number, dz: number, by: number) => {
@@ -54,7 +55,7 @@ export function apart(bodies: Mover[], areas: Areas): void {
       let dx = q.x - p.x;
       let dz = q.z - p.z;
       let d = Math.hypot(dx, dz);
-      if (d >= BODY * 2) continue;
+      if (d >= BODY * 2 || !!p.aloft !== !!q.aloft) continue;
       if (d < 0.001) { dx = Math.cos(i * 2.4 + j); dz = Math.sin(i * 2.4 + j); d = 1; }
       const over = BODY * 2 - d;
       const pf = fixed(p);

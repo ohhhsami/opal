@@ -5,6 +5,8 @@ type Reply = { id: number; ok?: boolean; error?: string; audio?: Float32Array; r
 
 export type Mouth = {
   say(sentence: string): void;
+  /** While the user is speaking, no new sound is made, so hearing them is never slowed. What is made already plays on. */
+  hush(on: boolean): void;
   /** Stops where it is, keeping what was to come. */
   pause(): void;
   resume(): void;
@@ -48,6 +50,8 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   let said: string[] = [];
   let last = { text: "", until: 0 };
   let speaking = false;
+  let hushed = false;
+  let wake: (() => void) | null = null;
   const busy = () => !!playing || sounds.length > 0 || texts.length > 0 || making;
   const tell = () => { const on = !!playing && !paused; if (on !== speaking) { speaking = on; onSpeaking(on); } };
 
@@ -74,7 +78,9 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
     if (making) return;
     making = true;
     while (texts.length) {
-      const text = texts.shift()!;
+      while (hushed) await new Promise<void>((r) => { wake = r; });
+      const text = texts.shift();
+      if (!text) break;
       const of = round;
       const out = await call({ type: "say", text, voice });
       if (of !== round || !out.audio?.length) continue;
@@ -88,6 +94,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
 
   return {
     say(sentence) { texts.push(sentence); void context.resume(); void make(); },
+    hush(on) { hushed = on; if (!on) { wake?.(); wake = null; } },
     pause() { if (paused) return; paused = true; void context.suspend(); tell(); },
     resume() { if (!paused) return; paused = false; void context.resume(); play(); tell(); },
     stop() {
@@ -110,6 +117,6 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       for (const s of samples) sum += s * s;
       return Math.min(1, Math.sqrt(sum / samples.length) * 4);
     },
-    close() { round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); void context.close(); },
+    close() { hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); void context.close(); },
   };
 }

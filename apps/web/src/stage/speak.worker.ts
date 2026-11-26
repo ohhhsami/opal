@@ -10,6 +10,8 @@ async function load(model: string): Promise<void> {
   // On the graphics card the model keeps its precision: shrunk, it speaks noise there.
   const make = (device: "webgpu" | "wasm") => KokoroTTS.from_pretrained(model, { device, dtype: device === "webgpu" ? "fp32" : "q8" });
   tts = await (gpu ? make("webgpu").catch(() => make("wasm")) : make("wasm"));
+  // The first sound compiles the model. Making one now keeps the first sentence quick.
+  await tts.generate("Hello.", { voice: "af_heart" }).catch(() => undefined);
 }
 
 addEventListener("message", (e: MessageEvent<Ask>) => {

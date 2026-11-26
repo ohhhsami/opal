@@ -127,7 +127,7 @@ These are the drawer's function tools.
 |---|---|
 | Canvas | `add_card(kind, content, next_to?, side?)`, `update_card(id, content)`, `connect(from, to, label?)`, `move_card(id, next_to, side)`, `remove_card(id)`, `arrange(template)`, `undo()` |
 | App | `open(target)`, `find(text)`, `read(query)`, `fill_field(ref, value)`, `select_option(ref, value)` |
-| Hand-off | `ask_thinker(task, refs?)`, `promote_card(id, target)`, `ask_user(question, options)` |
+| Hand-off | `ask_thinker(task, refs?, hatchling?)`, `give_floor(hatchling)`, `promote_card(id, target)`, `ask_user(question, options)` |
 
 Card kinds are a small fixed set: `note`, `table`, `chart`, `diagram`, `image`, `view`, `embed`.
 - `view` is a live view spec, the same format the app uses ([03-pages-and-views.md](03-pages-and-views.md)).
@@ -164,7 +164,7 @@ Building, research and anything that changes the app's definition goes to the ha
 4. Results arrive as changes in the app and as cards on the canvas. The page then sends one sentence for the voice to say, and the detail as silent context.
 
 Rules, which the GPT-Live docs also stress:
-- Interrupting the conversation does not stop backend work. If you redirect, Egg cancels the run in the daemon and confirms the cancellation before telling you.
+- Interrupting the conversation does not stop backend work. A new need while the thinker works ends that work, puts it down or runs beside it; the daemon decides which ([26-several-at-once.md](26-several-at-once.md)). When work is ended, Egg confirms the cancellation before telling you.
 - A result for a cancelled or replaced operation is dropped.
 - Before retrying anything, check whether it already happened.
 - The hatchling says something is done only after the daemon confirms it.

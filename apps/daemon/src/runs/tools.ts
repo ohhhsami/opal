@@ -140,7 +140,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       shape: { question: z.string().max(160), options: z.array(z.string().max(60)).min(2).max(5) },
       handler: async (a) => {
         s.runs.setStatus(run.id, "waiting");
-        const answer = await s.stage.ask(String(a.question), a.options as string[], h.id);
+        const answer = await s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id);
         s.runs.setStatus(run.id, "running");
         return answer ? `The user chose: ${answer}` : "No answer yet. Carry on with the safest default and say what you assumed.";
       },

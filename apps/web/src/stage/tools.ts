@@ -7,6 +7,8 @@ import { del, get, post } from "../api.ts";
 import { parseRef } from "../focus.ts";
 import { getState, go, setState } from "../state.ts";
 import { applyArrangement, link, moveCard, undoCanvas } from "./canvas-store.ts";
+import { floor, nameOf } from "./floor.ts";
+import { giveFloor } from "./voice.ts";
 
 type Args = Record<string, unknown>;
 type Hit = { ref: string; kind: string; title: string };
@@ -81,7 +83,16 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
       return result.kind === "rows" ? { rows: result.rows!.slice(0, 20).map((r) => ({ id: r.id, ...r.data })) } : result;
     }
     case "fill_field": case "select_option": return fill(String(a.ref ?? getState().focus?.ref ?? ""), a.value);
-    case "ask_thinker": return post("/api/thinker", { task: String(a.task), refs: a.refs ?? [] });
+    // Work goes to the hatchling the drawer names, or the one with the floor.
+    case "ask_thinker": return post("/api/thinker", { task: String(a.task), refs: a.refs ?? [], hatchling: typeof a.hatchling === "string" && a.hatchling ? a.hatchling : floor() ?? "h_first" });
+    case "give_floor": {
+      const d = getState().definition;
+      const said = String(a.hatchling ?? "").trim().toLowerCase();
+      const id = d.hatchlings[String(a.hatchling)] ? String(a.hatchling) : Object.keys(d.hatchlings).find((h) => nameOf(d, h).toLowerCase() === said);
+      if (!id) throw new Error(`No hatchling called "${String(a.hatchling)}". Hatchlings: ${Object.keys(d.hatchlings).map((h) => `${nameOf(d, h)} (${h})`).join(", ")}`);
+      giveFloor(id);
+      return { floor: id, name: nameOf(d, id) };
+    }
     case "promote_card": return post("/api/promote", { card: cardOf(a.id), target: a.target === "page" ? "new" : String(a.target ?? "home") });
     case "ask_user": {
       const card: Card = { id: newId("card"), kind: "choice", content: { question: String(a.question), options: (a.options as string[]).slice(0, 5), askId: `local_${newId("card")}` } };

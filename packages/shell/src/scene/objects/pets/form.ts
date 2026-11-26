@@ -2,10 +2,23 @@ import type { Paint, Part, V3 } from "./sdf.ts";
 
 /**
  * One species, sculpted about one unit tall, standing on y = 0 and facing +z.
- * The body is one melted solid. A tail that wags and the eyes are separate so they can move.
+ * The body is one melted solid. Its limbs, a tail that wags and the eyes are separate so they can move.
  */
+/**
+ * A pair of limbs that move on their own, sculpted on the right (+x) and mirrored. `pivot` is the shoulder or
+ * hip, `tip` the paw. `reach` is how an arm is held up to write: forward and outward, in radians.
+ */
+export type Limb = { pivot: V3; tip: V3; parts: Part[]; reach?: readonly [number, number] };
+/** How a species gets about: on four legs, rocking on two, in hops, or low and quick. */
+export type Gait = "trot" | "waddle" | "hop" | "scurry";
+
 export type Form = {
   parts: Part[];
+  gait: Gait;
+  arms: Limb;
+  feet: Limb;
+  /** A head that turns on its neck, for those that go on all fours: the body tips forward and the head stays up. */
+  head?: { pivot: V3; parts: Part[] };
   paints: Paint[];
   /** Where the eyes sit, seen from the front. They are placed on the surface. */
   eyes: { x: number; y: number; r: number };

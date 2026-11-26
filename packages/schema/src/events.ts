@@ -24,7 +24,8 @@ export type RunEvent =
   | { type: "status"; status: RunStatus; note?: string }
   | { type: "error"; message: string };
 
-export type RunStatus = "queued" | "running" | "checking" | "waiting" | "done" | "failed" | "stopped" | "over-budget";
+/** `paused` is work put down so that a newer turn can be done first. It is picked up again when that turn ends. */
+export type RunStatus = "queued" | "running" | "checking" | "waiting" | "paused" | "done" | "failed" | "stopped" | "over-budget";
 
 export type Run = {
   id: string;
@@ -223,7 +224,8 @@ export type ThreadInfo = { id: string; title: string; at: string; bubbles: numbe
 export type StreamEvent = { seq: number; at: string } & (
   | { type: "data"; batch: number; actor: string; upserts: EggRecord[]; removed: string[] }
   | { type: "definition"; commit: string | null; reason: string }
-  | { type: "run"; run: string; hatchling: string; event: RunEvent }
+  /** `beside` marks a run that a hatchling started beside the one it was already in. */
+  | { type: "run"; run: string; hatchling: string; event: RunEvent; beside?: boolean }
   | { type: "bubble"; bubble: Bubble }
   | { type: "card"; card: Card; arrangement?: Arrangement }
   | { type: "card.remove"; id: string }

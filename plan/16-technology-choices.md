@@ -15,7 +15,8 @@ Status words:
 |---|---|---|---|
 | Voice | OpenAI GPT-Live, `gpt-live-1.1` | New | None planned. The engine contract in file 07 allows another |
 | Hearing speech start and stop, locally | Silero VAD v6 through `@ricky0123/vad-web` 0.0.31, on `onnxruntime-web` 1.31.1 | Stable | Silero v5, in the same package. TEN VAD is newer but its licence has a non-compete clause |
-| Speech to words, locally | Moonshine base (`onnx-community/moonshine-base-ONNX`, MIT, English) through Transformers.js 4.3.2 on WebGPU | Stable | `onnx-community/whisper-large-v3-turbo` for other languages. Moonshine v2 streaming has no Transformers.js build yet: revisit when it does |
+| Speech to words, locally | Cohere Transcribe 03-2026 (`onnx-community/cohere-transcribe-03-2026-ONNX`, Apache 2.0, 14 languages) through Transformers.js 4.3.2 on WebGPU at four bits. Moonshine base (`onnx-community/moonshine-base-ONNX`, MIT, English) hears while it starts | New, released March 2026 | Moonshine base alone, which is also what runs without WebGPU. Parakeet TDT v3 and Moonshine v2 have no Transformers.js build yet: revisit when they do |
+| Words to speech, locally | Kokoro 82M v1.0 (`onnx-community/Kokoro-82M-v1.0-ONNX`, Apache 2.0) through `kokoro-js` 1.2.1, which brings its own Transformers.js 3 | Stable. The package is from May 2025 and is still the maintained browser build | Kyutai Pocket TTS, faster to first sound, once it has an official browser build |
 | Drawer (fast tool calls behind the voice) | `gpt-6-luna` through GPT-Live's Responses delegation | Stable | `gpt-6.1-terra` if luna is not capable enough. Measure in the spike |
 | Thinker (the hatchling's agent) | Claude, at the newest model the user's Claude Code offers. `claude-fable-5-2` is the most capable today, `claude-opus-5-5` the default | Stable | Any agent reachable over ACP |
 | Judges | OpenAI Decisions API (`POST /v1/decisions`). Yes or no, choice and score answers with probabilities, about $0.10 per million input tokens | Stable | The owner's other judge providers. A local classifier for offline use |
@@ -96,9 +97,10 @@ Not adopted, and why:
 | Desktop wrapper | Electron, at a release carrying Chromium 157 or later | Stable | A browser on localhost, which is how Egg starts: the default one if Chrome-based, else Chrome. Below Chromium 157 the room falls back to CSS 3D or flat |
 | Version control | The git command line with worktrees | Stable | |
 | Cloud | Cloudflare Workers, Durable Objects, Agents SDK 0.34, Containers on the Durable Object scheduling policy, started from Cloudflare's managed image `cloudflare/debian-trixie` so no Docker is needed. No Sandbox SDK. In the machine: Claude Code 2.1.331 for Anthropic keys and OpenAI's Codex CLI 0.172.0 (`codex exec --json`) for OpenAI keys, both checked on 2026-11-24. The owner's terminal in the app is xterm.js 6.0.0 with its fit and web-links add-ons, over the Container API's own pseudo-terminal. On the owner's own computer, the token terminal in Settings uses node-pty 1.1.0 (checked 2026-11-25): the system's `script` cannot be fed keys from a program on macOS. See file 09 | Stable, except that scheduling policy and snapshots, which are beta | Workspace backup to R2 and reinstalling on wake |
-| Chat channels | Chat SDK with its Telegram adapter, state in Durable Object SQLite through `agents/chat-sdk`. Telegram Bot API 10.4, by webhook. Design in [23-channels.md](23-channels.md) | Not built. Versions not checked: check before installing | Egg's own thin adapter over the Bot API, which is a few HTTP calls |
+| Chat channels | Each by its official webhook, through Egg's own adapter: plain HTTPS calls and the runtime's own crypto, no SDK. Telegram Bot API 10.5. Slack Events API over HTTP. Microsoft's bot connector protocol (the Bot Framework SDK is archived; the protocol is still documented). Google Chat app with an HTTP endpoint and a service account. LINE Messaging API. Twilio for SMS. Email by Cloudflare Email Service: the worker's `email` handler in, the `send_email` binding out, `postal-mime` 4.2.1 to read a mail. All checked 2026-11-26. Design in [23-channels.md](23-channels.md) | Built 2026-11-26. None run against its platform yet. Cloudflare Email Sending is in beta | The Agents SDK's own Telegram channel, once it is no longer experimental. Chat SDK, if its adapters come to take a token at run time |
 
 Not adopted, and why:
+- The Agents SDK's experimental Telegram channel and Chat SDK: both want the bot's token fixed when the worker starts and bring a chat-agent message model. Egg's token is typed in Settings and sealed in the Hub, and its hatchling object drives a machine.
 - An unofficial WhatsApp client (Baileys): against WhatsApp's terms, the number can be banned, and it needs a socket held open.
 - Bun as the daemon runtime: its engine was rewritten three months ago and its process handling does not yet fully match Node's.
 - Tauri and other system-webview wrappers: HTML-in-Canvas exists only in Chromium, and WebGPU, camera and microphone are not reliably available in the macOS system webview.
@@ -112,7 +114,7 @@ Running Claude on the owner's own subscription login works through the Agent SDK
 ## Sources
 
 - GPT-Live, Decisions API, model prices: https://developers.openai.com/api/docs/guides/live , https://developers.openai.com/api/docs/guides/decisions.md , https://developers.openai.com/api/docs/pricing
-- Local ears, checked 2026-11-26: https://docs.vad.ricky0123.com/user-guide/api/ , https://github.com/moonshine-ai/moonshine , https://huggingface.co/onnx-community/moonshine-base-ONNX , https://huggingface.co/docs/transformers.js/index
+- Local ears, checked 2026-11-26: https://huggingface.co/onnx-community/cohere-transcribe-03-2026-ONNX , https://docs.vad.ricky0123.com/user-guide/api/ , https://github.com/moonshine-ai/moonshine , https://huggingface.co/onnx-community/moonshine-base-ONNX , https://huggingface.co/docs/transformers.js/index
 - Claude Agent SDK and sign-in terms: https://code.claude.com/docs/en/agent-sdk/overview.md , https://code.claude.com/docs/en/agent-sdk/typescript.md
 - ACP: https://agentclientprotocol.com/updates.md
 - MCP revision: https://modelcontextprotocol.io/specification/2026-07-28/changelog.md
@@ -124,4 +126,4 @@ Running Claude on the owner's own subscription login works through the Agent SDK
 - MediaPipe: https://github.com/google-ai-edge/mediapipe/releases
 - Node, SQLite, TanStack DB, React, Vite: https://nodejs.org/en/about/previous-releases , https://sqlite.org/releaselog/3_54_0.html , https://tanstack.com/blog/tanstack-db-1.0-rc1-going-all-in-on-oracles , https://react.dev/blog/2026/09/09/react-19-3 , https://vite.dev/blog/announcing-vite8
 - Electron: https://releases.electronjs.org/
-- Chat channels: https://developers.cloudflare.com/agents/runtime/communication/chat-sdk/ , https://chat-sdk.dev/adapters , https://core.telegram.org/bots/api-changelog
+- Chat channels: https://developers.cloudflare.com/agents/runtime/communication/chat-sdk/ , https://chat-sdk.dev/adapters , https://core.telegram.org/bots/api-changelog , and the sources under "The six after Telegram" in file 14

@@ -1,9 +1,11 @@
 // What one hatchling is in the room's life: what it wants, how it stands, what it is in the middle of.
 export type Want = "play" | "sleep" | "work";
 export type Resident = { id: string; want: Want; flies?: boolean; egg?: boolean };
-/** Where one hatchling is and how it holds itself. `y` is its height off the floor from hops, jumps and beds. */
+/** Where one hatchling is and how it holds itself. `y` is its height off the floor from jumps, beds and the step at the board. */
+/** `aloft` is up in the air, clear of those on the floor, and `alt` is how high it means to fly. */
+/** `walked` is how far it has gone on the floor in all: its legs keep time with it. */
 /** `working` is at its work. `seated` is at a table with others, and `talking` is its turn to speak there. */
-export type Pose = { x: number; z: number; y: number; heading: number; pace: number; asleep: number; working: boolean; seated: boolean; talking: boolean };
+export type Pose = { x: number; z: number; y: number; heading: number; pace: number; walked: number; aloft: boolean; alt: number; asleep: number; working: boolean; seated: boolean; talking: boolean };
 /** Hatchlings who talked to each other lately: the talk, and who was in it. */
 export type Meeting = { id: string; who: string[] };
 
@@ -27,7 +29,19 @@ export type Body = Pose & Required<Resident> & {
   face: number | null;
   tired: number;
   naps: number;
-  gait: number;
+  /** How fast it is going on the wing: it gathers speed and sheds it, where a walker just goes. */
+  vel: number;
+  /** Where it likes to fly next to another: a little above or a little below, never level. */
+  tier: number;
+  /** It is flying on through the place it is heading for, not stopping there. */
+  through: boolean;
+  /** A circle it is flying: stretches left, its centre, how wide, which way round, and how far round it is. */
+  loop: number;
+  cx: number;
+  cz: number;
+  wide: number;
+  dir: number;
+  turn: number;
   jumpAt: number;
   jumpH: number;
   rest: number;

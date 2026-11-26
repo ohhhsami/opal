@@ -1,6 +1,6 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
 import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, sameWords, sayer, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
-import type { BoardItem, InkStroke } from "@egg/schema";
+import type { BoardItem, Bubble, InkStroke } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
@@ -8,6 +8,7 @@ import { ask } from "../runtime.tsx";
 import { getState, setState, toast, watchState } from "../state.ts";
 import { chime } from "./chime.ts";
 import { openEars } from "./ears.ts";
+import { floor, named, nameOf } from "./floor.ts";
 import { type Mouth, openMouth } from "./mouth.ts";
 import { runTool } from "./tools.ts";
 
@@ -113,61 +114,81 @@ export function autoVoice(): void {
 /** The user ends the voice: it stays off until they turn it on again. */
 export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); }
 
-/** A reply is in flight while the first hatchling's run is writing, or while it is still being said. A run waiting on a question is not one. */
-const replying = () => ["running", "checking"].includes(getState().running.h_first ?? "") || !!mouth?.busy();
+/** The hatchling that is heard and answered aloud: the one with the floor. */
+const speaker = (): string => floor() ?? "h_first";
+const NOTHING: Bubble[] = [];
+/** What the speaker has said to the owner: the thread for the first hatchling, its own conversation for a helper. */
+const saidBy = (who: string): Bubble[] => (who === "h_first" ? getState().bubbles : getState().talkBubbles[`w.${who}`] ?? NOTHING);
+
+/** A reply is in flight while the speaker's run is writing, or while it is still being said. A run waiting on a question is not one. */
+const replying = () => ["running", "checking"].includes(getState().running[speaker()] ?? "") || !!mouth?.busy();
 
 /**
- * Says the first hatchling's reply aloud as it is written, a sentence at a time. Something it says that was never
+ * Says the reply of the hatchling with the floor aloud as it is written, a sentence at a time. Something it says that was never
  * written a piece at a time, such as "I ran out of budget", is said when it lands in the thread.
  */
 function saying(m: Mouth): { stop(): void; cut(): void } {
   const feed = sayer();
   /** Set when the user spoke over a reply: the rest of it, still arriving until its run stops, is not said. */
   let skip = false;
-  let live = getState().live.h_first ?? "";
-  let bubbles = getState().bubbles;
+  let who = speaker();
+  let live = getState().live[who] ?? "";
+  let bubbles = saidBy(who);
   const say = (list: string[]) => { for (const s of list) m.say(s); };
+  // A last sentence has no space after it to show it is over. A moment with nothing more written does.
+  let lull: ReturnType<typeof setTimeout> | null = null;
   const stop = watchState(() => {
     const s = getState();
-    const now = s.live.h_first ?? "";
+    // The floor went to another hatchling: the one before stops being said, and the new one is said from here on.
+    if (speaker() !== who) { who = speaker(); m.stop(); feed.reset(); skip = false; live = s.live[who] ?? ""; bubbles = saidBy(who); if (lull) clearTimeout(lull); lull = null; return; }
+    const now = s.live[who] ?? "";
     if (now !== live) {
       live = now;
       if (skip) { if (!now) { skip = false; feed.end(); } }
       else say(now ? feed.push(now) : feed.end());
+      if (lull) clearTimeout(lull);
+      lull = now && !skip ? setTimeout(() => { if (!skip) say(feed.settle()); }, 700) : null;
     }
-    if (s.bubbles !== bubbles) {
+    if (saidBy(who) !== bubbles) {
       const known = new Set(bubbles.map((b) => b.id));
-      bubbles = s.bubbles;
+      bubbles = saidBy(who);
       for (const b of bubbles) {
         if (known.has(b.id) || Date.now() - Date.parse(b.at) > 5000) continue;
-        // The user's turn starts a new reply: what was said before it no longer counts.
-        if (b.who === "user") feed.reset();
-        else if (!b.mark && !b.talk && (b.hatchling ?? "h_first") === "h_first" && !sameWords(b.text.replace(/…$/, ""), feed.given())) say(feed.push(`${b.text}\n`));
+        // The user's turn ends the reply before it: what is left of that is not said, nor counted.
+        if (b.who === "user") { m.stop(); if (live) skip = true; feed.reset(); }
+        else if (!b.mark && (b.hatchling ?? "h_first") === who && !sameWords(b.text.replace(/…$/, ""), feed.given())) say(feed.push(`${b.text}\n`));
       }
     }
   });
-  return { stop() { stop(); feed.reset(); }, cut() { m.stop(); if (live) skip = true; else feed.end(); } };
+  return { stop() { stop(); if (lull) clearTimeout(lull); feed.reset(); }, cut() { m.stop(); if (live) skip = true; else feed.end(); } };
 }
+
+/** Goes to the thinker with every spoken turn: the words came from a transcriber, which gets names and terms wrong. */
+const MISHEARD = "This turn was spoken, and transcribed on this computer. The transcriber mishears names, rare words and technical terms. Read it for what was most likely said: match names against the egg's data and this thread before taking a strange word as given. Ask only when a wrong guess would change something that matters.";
 
 /** The local ears: what is said goes to the thinker after a pause, and talking over a reply holds it. */
 async function startEars(): Promise<void> {
   try {
     ears = await openEars({
       // With a voice, the mark is what has been said. Without one, what has been written.
-      replying, shown: () => (mouth ? mouth.said() : getState().live.h_first ?? ""),
+      replying, shown: () => (mouth ? mouth.said() : getState().live[speaker()] ?? ""),
       onEvent: (e) => {
         if (e.type === "status") { if (e.status === "live") chime(); if (e.status !== "closed") set({ status: e.status }); }
-        else if (e.type === "listening") set({ listening: e.on });
+        else if (e.type === "listening") { mouth?.hush(e.on); set({ listening: e.on }); }
         else if (e.type === "draft") set({ draft: { user: e.text, hatchling: "" } });
-        else if (e.type === "hold") { mouth?.pause(); set({ held: mouth ? getState().live.h_first ?? "" : e.mark }); }
+        else if (e.type === "hold") { mouth?.pause(); set({ held: mouth ? getState().live[speaker()] ?? "" : e.mark }); }
         else if (e.type === "release") { mouth?.resume(); set({ held: null }); }
         else if (e.type === "turn") {
-          ask(e.text, undefined, undefined, e.heard);
+          // A hatchling called by name is given the floor, and hears what was said after its name.
+          const call = named(e.text, getState().definition);
+          if (call) { giveFloor(call.hatchling); voiceOf?.cut(); set({ held: null }); if (call.rest) ask(call.rest, MISHEARD, call.hatchling === "h_first" ? undefined : call.hatchling); return; }
+          const to = speaker();
+          ask(e.text, MISHEARD, to === "h_first" ? undefined : to, e.heard);
           // A reply that was spoken over stays held until it has really stopped, so none of it shows again.
           if (e.heard === undefined) return set({ held: null });
           voiceOf?.cut();
           const until = Date.now() + 8000;
-          const t = setInterval(() => { if (!getState().live.h_first || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
+          const t = setInterval(() => { if (!getState().live[to] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
         }
         else if (e.type === "error") toast(e.message);
       },
@@ -260,6 +281,25 @@ export function sendTurn(text: string): void {
 
 /** Results from the thinker: one sentence for the voice to say. The hatchling says done only once it is confirmed. */
 export function thinkerSaid(text: string): void { if (session && voiceLive()) session.say(text); }
+
+/** Says what a hatchling held until it was given the floor, with whichever voice is on. */
+export function sayHeld(texts: string[]): void {
+  if (mouth) for (const t of texts) mouth.say(t);
+  else if (session && voiceLive()) for (const t of texts) session.say(t);
+}
+
+/**
+ * The floor goes to a hatchling: the line talks to it, it is the one heard, and it says and shows what it held
+ * (floor-watch.ts). The hosted voice is one voice: it is told whose words it now carries.
+ */
+export function giveFloor(hatchling: string): void {
+  const d = getState().definition;
+  if (!d.hatchlings[hatchling]) return;
+  const to = hatchling === "h_first" ? null : hatchling;
+  if (to) setState((s) => (s.talkBubbles[`w.${to}`] ? {} : { talkBubbles: { ...s.talkBubbles, [`w.${to}`]: [] } }));
+  setState((s) => ({ nav: { ...s.nav, to, talk: null } }));
+  if (session && voiceLive()) session.instruct(to ? `The user is now talking with ${nameOf(d, to)} (${to}). Until they name another hatchling, hand every turn to it: ask_thinker with hatchling "${to}". Say only what it reports.` : "The user is talking with you again. Take their turns yourself.");
+}
 
 /** An answer to a choice card: to the daemon if a run asked, else to the voice as the user's turn. */
 export function answer(askId: string, option: string): void {

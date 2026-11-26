@@ -9,6 +9,7 @@ import { attachTokenTerminal } from "./cloud/token-terminal.ts";
 import { EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
+import { onRelease } from "./release-watch.ts";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "dist");
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".png": "image/png", ".woff2": "font/woff2", ".task": "application/octet-stream" };
@@ -48,8 +49,14 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { port } = await startDaemon();
+  const { app, port, close } = await startDaemon();
   console.log(`Egg ${IN_USE ? "in use" : "staging"} on http://127.0.0.1:${port} · eggs in ${EGGS_HOME}`);
+  // A release changed the code this daemon runs on: become the new daemon, in the same terminal. The page reloads itself.
+  const BUSY = ["queued", "running", "checking"];
+  onRelease(join(WEB, "..", "..", "..", "release.json"), () => !app.services?.runs.running().some((r) => BUSY.includes(r.status)), () => {
+    console.log("A release arrived. Starting again on it.");
+    void Promise.race([close(), new Promise((r) => setTimeout(r, 5000))]).finally(() => process.execve?.(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], process.env));
+  });
   const quit = () => process.exit(0);
   process.on("SIGINT", quit);
   process.on("SIGTERM", quit);

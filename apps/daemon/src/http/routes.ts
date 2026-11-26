@@ -113,13 +113,14 @@ export function routes(r: Router, app: App): void {
 
   // Stage and hatchlings
   r.post("/api/chat", async (c) => { const b = await c.body<{ text: string; hatchling?: string; context?: string; heard?: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().chat(b.text.trim(), b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined); });
+  // The voice's drawer hands work over. It is a turn like any other: if the hatchling is working, the turn ends that, puts it down or runs beside it.
   r.post("/api/thinker", async (c) => {
     const b = await c.body<{ task: string; refs?: string[]; hatchling?: string }>();
-    const hatchling = b.hatchling ?? "h_first";
-    const started = s().runs.start({ hatchling, request: b.task, origin: "chat", extra: [b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : "", s().growth.commentsFor()].filter(Boolean).join("\n") || undefined });
-    void started.catch(() => undefined);
+    const hatchling = b.hatchling && egg().definition.hatchlings[b.hatchling] ? b.hatchling : "h_first";
+    const before = new Set(s().runs.running(hatchling).map((r) => r.id));
+    await s().turn(b.task, hatchling, b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : undefined, undefined, true);
     await new Promise((res) => setTimeout(res, 50));
-    return { operation: s().runs.running(hatchling)[0]?.id ?? null };
+    return { operation: s().runs.running(hatchling).find((r) => !before.has(r.id))?.id ?? null };
   });
   r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first")) }));
   r.post("/api/answer", async (c) => { const b = await c.body<{ askId: string; option: string }>(); return { ok: s().stage.answer(b.askId, b.option) }; });

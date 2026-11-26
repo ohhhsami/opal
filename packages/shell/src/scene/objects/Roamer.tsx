@@ -16,13 +16,13 @@ const SIZE = 0.88;
 
 /**
  * A hatchling in the room. Where it is and what it is doing come from the room's life: it runs about the pen,
- * sleeps in the nest, stands at the board when it has work. This draws it there, turned the way it is going.
+ * sleeps in the nest, writes at the board when it has work. This draws it there, turned the way it is going.
  */
 export function Roamer({ object, engine, mats }: { object: RoomObject; engine: Engine; mats: Materials }) {
   const group = useRef<Group>(null);
   const pool = useRef<Mesh>(null);
   const dreams = useRef<Group>(null);
-  const s = useRef({ scale: 0, lift: 0 });
+  const s = useRef({ scale: 0, lift: 0, heading: 0, turn: 0 });
   const seed = object.seed ?? object.id;
   const species = object.species ?? speciesFor(seed);
   const stage = Math.max(0, STAGES.indexOf(object.stage ?? "hatched"));
@@ -49,13 +49,18 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
     g.rotation.y = at.heading + m.spin;
     g.scale.setScalar(Math.max(0.0001, SIZE * v.scale * m.grow * (1 + v.lift * 0.04)));
     g.visible = v.scale > 0.01;
-    pet?.tick(clock.elapsedTime, { busy: at.working || at.talking, hover: pointed, still: engine.reduced, pace: at.pace, asleep: at.asleep, down: at.seated });
+    // How fast it is turning, for one on the wing to bank into.
+    const swung = ((at.heading - v.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    v.heading = at.heading;
+    v.turn += ((delta > 0 ? Math.max(-6, Math.min(6, swung / delta)) : 0) - v.turn) * Math.min(1, delta * 8);
+    const own = pet?.tick(clock.elapsedTime, { busy: at.talking, working: at.working, hover: pointed, still: engine.reduced, pace: at.pace, walked: at.walked, asleep: at.asleep, down: at.seated, air: at.working ? 0 : at.y, turn: v.turn, alt: at.alt }) ?? 0;
 
     const p = pool.current;
     if (p) {
       p.position.set(at.x + m.dx, 0.014, at.z);
-      p.scale.setScalar(0.62 * v.scale * Math.max(0.2, 1 - height * 0.55));
-      p.visible = g.visible && at.asleep < 0.5;
+      p.scale.setScalar(0.62 * v.scale * Math.max(0.2, 1 - (height + own) * 0.55));
+      // On the step at the board it has no shadow on the floor: the step has it.
+      p.visible = g.visible && at.asleep < 0.5 && !at.working;
     }
     // Asleep, small pearls drift up from it, one after another.
     const d = dreams.current;

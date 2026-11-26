@@ -4,6 +4,8 @@
 import type { Arrangement } from "@egg/schema";
 import { arrange, layoutSections, place, placedFrames, type PlacedCard, type Rect, type Section, sectionOf, type Side, topicKey } from "@egg/voice";
 import { useSyncExternalStore } from "react";
+import { getState } from "../state.ts";
+import { hasFloor } from "./floor.ts";
 
 export type CanvasState = {
   pos: Record<string, { x: number; y: number }>; size: Record<string, { w: number; h: number }>; pan: { x: number; y: number }; zoom: number;
@@ -120,8 +122,9 @@ export function measured(id: string, w: number, h: number): void {
   if (at && !state.pos[id]) return set({ pos: { ...state.pos, [id]: at } });
   if (pinned.has(id)) return;
   relayout();
-  // Something new is the thing to look at.
-  if (fresh) follow(id);
+  // Something new is the thing to look at, unless a hatchling without the floor put it there.
+  const by = getState().cards.find((c) => c.id === id)?.by;
+  if (fresh && (!by || hasFloor(by))) follow(id);
 }
 
 /** A card takes over the place a placeholder was holding for it. */

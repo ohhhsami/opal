@@ -1,4 +1,6 @@
-// Every species at every stage, close up. ?species=puppy shows one; ?turn=0.6 turns them; ?busy and ?hover set the mood.
+// Every species at every stage, close up. ?species=puppy shows one; ?turn=0.6 turns them; ?busy, ?hover and ?work set
+// the mood; ?pace=0.5 walks them on the spot, or flies those
+// with wings, and ?bank=2 turns them as they fly.
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { AmbientLight, DirectionalLight, Mesh, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShadowNodeMaterial, VSMShadowMap, WebGPURenderer } from "three/webgpu";
 import { makeMaterials } from "../src/scene/objects/materials.ts";
@@ -10,7 +12,9 @@ import type { Species } from "../src/types.ts";
 const q = new URLSearchParams(location.search);
 const only = q.get("species")?.split(",") as Species[] | undefined;
 const turn = Number(q.get("turn") ?? 0);
-const species = only ?? [...SPECIES];
+// ?strip=6 shows one species six times over, each a moment further on: a walk or a round at the board, frame by frame.
+const strip = Number(q.get("strip") ?? 0);
+const species = strip && only ? Array.from({ length: strip }, () => only[0]!) : (only ?? [...SPECIES]);
 const stages = q.get("stage") ? [Number(q.get("stage"))] : [1, 2, 3, 4];
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -45,7 +49,7 @@ const pets: Pet[] = [];
 const gapX = 1.05;
 const gapZ = 1.5;
 species.forEach((s, col) => stages.forEach((stage, row) => {
-  const pet = makePet(s, stage, mats, col * 1.7 + row * 0.9);
+  const pet = makePet(s, stage, mats, strip ? 0 : col * 1.7 + row * 0.9);
   pet.group.position.set((col - (species.length - 1) / 2) * gapX, 0, (row - (stages.length - 1) / 2) * gapZ);
   pet.group.rotation.y = turn;
   scene.add(pet.group);
@@ -66,10 +70,19 @@ const fit = () => {
 addEventListener("resize", fit);
 fit();
 
-const mood = { busy: q.has("busy"), hover: q.has("hover"), still: q.has("still") };
+const pace = Number(q.get("pace") ?? 0);
+const mood = { busy: q.has("busy"), hover: q.has("hover"), still: q.has("still"), working: q.has("work"), pace, walked: 0, down: q.has("work"), turn: Number(q.get("bank") ?? 0) };
 const freeze = q.get("t");
 renderer.setAnimationLoop((now) => {
   const t = freeze ? Number(freeze) : now / 1000;
-  for (const p of pets) p.tick(t, mood);
+  const span = Number(q.get("span") ?? (mood.working ? 9.8 : 0.8));
+  pets.forEach((p, i) => {
+    const at = t + (strip ? (i / strip) * span : 0);
+    // A frozen moment is run up to, so what eases in has eased in.
+    for (let k = freeze ? 40 : 0; k >= 0; k--) {
+      mood.walked = (at - k / 30) * (0.55 + 0.7 * pace) * (pace > 0 ? 1 : 0);
+      p.tick(at - k / 30, mood);
+    }
+  });
   renderer.render(scene, camera);
 });

@@ -43,7 +43,7 @@ function apply(tag: string, tested: boolean): void {
   run("pnpm", ["build"], target);
   writeFileSync(join(target, "release.json"), JSON.stringify({ tag, commit: read("git", ["rev-parse", "--short", tag]), at: new Date().toISOString(), from: ROOT, tested }, null, 2) + "\n");
   console.log(`\nThe copy in use is now ${tag}: ${target}`);
-  console.log("If Egg is running there, stop it and start it again to pick this up.");
+  console.log("If Egg is running there, it starts itself again on this release once no hatchling is working.");
 }
 
 if (flag("--list")) {
