@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ShellContext } from "./context.ts";
 import { useDrive } from "./drive.ts";
 import type { DriveProps } from "./drive.ts";
+import { shownRows } from "./engine/constants.ts";
 import { FlatEngine } from "./engine/flatEngine.ts";
 import { iconFor, iconSvg, loadIcon } from "./icons.ts";
 import type { RoomObject } from "./types.ts";
@@ -69,13 +70,14 @@ export function FlatRoom({ drive, children }: { drive: DriveProps; children: Rea
         </div>
         {snap.board.length > 0 && (
           <div className="egg-flat-board">
-            {snap.board.slice(0, 6).map((row) => (
+            {snap.board.slice(0, shownRows(snap.board.length)).map((row) => (
               <button key={row.id} type="button" data-now={row.now || undefined} onClick={() => engine.onBoardPick?.(row)}>
                 <b>{snap.objects.find((o) => o.id === row.who)?.label}</b>
                 <span>{row.text}</span>
                 {row.when ? <small>{row.when}</small> : null}
               </button>
             ))}
+            {snap.board.length > shownRows(snap.board.length) && <small className="egg-flat-more">+{snap.board.length - shownRows(snap.board.length)}</small>}
           </div>
         )}
         <div className="egg-layer">{children}</div>

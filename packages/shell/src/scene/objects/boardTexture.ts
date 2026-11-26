@@ -1,11 +1,10 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from "three/webgpu";
-import { BOARD_PAD, BOARD_ROWS } from "../../engine/constants.ts";
+import { BOARD_PAD, BOARD_ROWS, shownRows } from "../../engine/constants.ts";
 import type { BoardRow } from "../../types.ts";
 
 export type BoardLook = { rows: BoardRow[]; hover: number; dark: boolean; accent: string; font: string };
 
-/** How many lines of `count` the board shows: all of them, or one fewer with the rest as a number. */
-export const shownRows = (count: number): number => (count > BOARD_ROWS ? BOARD_ROWS - 1 : count);
+export { shownRows };
 
 /** The line of the board at a height on its face, 0 at the top to 1 at the bottom, or -1. */
 export function rowAt(fromTop: number, count: number): number {
@@ -104,7 +103,7 @@ export function makeBoardTexture() {
         ctx.font = `500 ${(line * 0.36).toFixed(1)}px ${look.font}`;
         ctx.fillStyle = soft;
         ctx.textAlign = "left";
-        ctx.fillText(`+${look.rows.length - shown}`, pad, pad + (shown + 0.5) * line);
+        ctx.fillText(`+${look.rows.length - shown}`, pad + box + line * 0.3, pad + (shown + 0.5) * line);
       }
       texture.needsUpdate = true;
       return fresh;

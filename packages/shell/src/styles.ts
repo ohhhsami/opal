@@ -123,13 +123,14 @@ export const shellCss = /* css */ `
 }
 .egg-room:not([data-level="room"]) .egg-flat-objects, .egg-room:not([data-level="room"]) .egg-flat-board { opacity: 0; visibility: hidden; }
 /* The whiteboard without a room: the same lines, as a list. */
-.egg-flat-board { position: absolute; right: 32px; top: 96px; display: grid; gap: 2px; width: 280px; padding: 10px; border-radius: 18px; background: var(--egg-panel); box-shadow: 0 0 0 1px var(--egg-line); transition: opacity 0.2s; }
-.egg-flat-board button { all: unset; display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: 10px; font-size: 13px; cursor: pointer; }
+.egg-flat-board { position: absolute; right: 32px; top: 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 280px; padding: 10px; border-radius: 18px; background: var(--egg-panel); box-shadow: 0 0 0 1px var(--egg-line); transition: opacity 0.2s; }
+.egg-flat-board button { all: unset; display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 6px 8px; border-radius: 10px; font-size: 13px; cursor: pointer; }
 .egg-flat-board button:hover, .egg-flat-board button:focus-visible { background: color-mix(in srgb, var(--egg-accent) 12%, transparent); }
 .egg-flat-board b { font-weight: 600; }
 .egg-flat-board span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.egg-flat-board small { font-size: 12px; color: var(--egg-dim); }
+.egg-flat-board small { flex: none; font-size: 12px; color: var(--egg-dim); white-space: nowrap; }
 .egg-flat-board [data-now] span { font-weight: 600; color: var(--egg-accent); }
+.egg-flat-board .egg-flat-more { padding: 6px 8px; }
 .egg-flat-object {
   all: unset;
   position: relative;

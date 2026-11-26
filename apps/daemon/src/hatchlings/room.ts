@@ -30,8 +30,7 @@ export function roomNow(s: Services, at = new Date()): RoomNow {
   const next = hatchlings
     .flatMap((h) => routinesOf(h).map((r) => ({ hatchling: h.id, routine: r.id, text: r.name, at: s.scheduler.next(h, r)?.toISOString() ?? null })))
     .filter((x): x is RoomNow["next"][number] => !!x.at)
-    .sort((a, b) => (a.at < b.at ? -1 : 1))
-    .slice(0, 12);
+    .sort((a, b) => (a.at < b.at ? -1 : 1));
   const talks = s.talks.list()
     .filter((t) => t.kind !== "helper" && at.getTime() - new Date(t.at).getTime() < TALK_FRESH_MS)
     .map((t) => ({ id: t.id, members: t.members.filter((m) => here.has(m)) }))

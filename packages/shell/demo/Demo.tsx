@@ -60,6 +60,8 @@ export function Demo() {
     { id: "b", who: "bird2", text: "Daily care", when: "09:00" },
     { id: "c", who: "egg", text: "Review the week and offer one better layout", when: "Thu 07:00" },
     { id: "d", who: "bird3", text: "Ground places", when: "Mon 08:30" },
+    // `?rows=20` adds lines, to see the board past what it holds.
+    ...Array.from({ length: Number(new URLSearchParams(location.search).get("rows") ?? 0) }, (_, i) => ({ id: `x${i}`, who: "bird1", text: `Routine ${i + 1}`, when: "Fri 10:00" })),
   ].filter((r) => objects.some((o) => o.id === r.who));
 
   const focusKey = level === "room" ? "" : level === "module" ? module : level === "page" ? PAGES[page]! : `r${record}`;

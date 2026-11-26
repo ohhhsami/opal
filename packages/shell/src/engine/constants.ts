@@ -34,6 +34,8 @@ export const MOMENT_MS = { arrival: 1400, growth: 1100, "first-launch": 1800 } a
 /** The whiteboard: how many lines it holds, and its margin as a part of its height. */
 export const BOARD_ROWS = 6;
 export const BOARD_PAD = 0.1;
+/** How many lines of `count` the board shows: all of them, or one fewer with the rest as a number. */
+export const shownRows = (count: number): number => (count > BOARD_ROWS ? BOARD_ROWS - 1 : count);
 
 export const PANEL_RADIUS = 28;
 export const PANEL_MARGIN = 48;
