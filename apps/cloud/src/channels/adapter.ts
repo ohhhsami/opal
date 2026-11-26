@@ -1,0 +1,78 @@
+// The one shape every chat channel has. An adapter knows its platform: how to prove a call came from it, what a
+// message looks like, and how to send one. Pairing, who answers and approvals are shared: channels/phone.ts.
+
+export type Button = { text: string; data: string };
+/** What the owner typed in Settings, plus what connecting added. Sealed as one value. */
+export type Creds = Record<string, string>;
+/** What an adapter needs besides the chat's id to reach it again: a thread, a service address. Not secret. */
+export type Ref = Record<string, string>;
+export type To = { chat: string; ref: Ref };
+
+/** What a platform's call means to Egg. Anything that is not a private text or a button press is "other". */
+export type Incoming =
+  | { kind: "text"; id: string; chat: string; text: string; ref?: Ref }
+  | { kind: "button"; id: string; chat: string; data: string; ref?: Ref; press?: Ref }
+  | { kind: "other"; id: string; chat: string | null };
+
+/** A call to the channel's address, as it arrived. The body is kept as text: signatures are over the bytes. */
+export type Hooked = { url: string; headers: Record<string, string>; body: string };
+export type Answer = { status: number; body: string; type: string };
+/** `answer` is what the platform wants back, when it is not a plain ok. */
+export type Received = { events: Incoming[]; answer?: Answer };
+/** `shown` is public: the bot's name and what a link to it needs. `creds` is sealed. */
+export type Connected = { bot: string; creds: Creds; shown?: Ref };
+
+export interface Adapter {
+  /** False when the platform has no buttons: an approval is then answered with 1, 2 or 3. */
+  readonly buttons: boolean;
+  /** The longest `data` a button can carry, in bytes. */
+  readonly buttonBytes: number;
+  /** Checks what the owner typed with the platform. Throws in the owner's words when it is wrong. */
+  connect(fields: Creds, hook: string): Promise<Connected>;
+  remove?(creds: Creds): Promise<void>;
+  /** null means the caller is not the platform. `creds` is null before a bot is connected. */
+  receive(hooked: Hooked, creds: Creds | null): Promise<Received | null>;
+  send(creds: Creds, to: To, text: string, buttons?: Button[]): Promise<void>;
+  typing?(creds: Creds, to: To): Promise<void>;
+  /** After a button was pressed: puts `text` where the buttons were. Without it the text is sent as a message. */
+  settle?(creds: Creds, to: To, press: Ref, text: string): Promise<void>;
+  /** A link that opens the chat with the code in it, when the platform has one. */
+  link?(bot: string, shown: Ref, code: string): string | null;
+}
+
+export const OK: Answer = { status: 200, body: `{"ok":true}`, type: "application/json" };
+
+export class ChannelError extends Error {}
+
+/** Cuts a long reply at a paragraph, a line or a space, so no piece passes the platform's limit. */
+export function splitText(text: string, max: number): string[] {
+  const parts: string[] = [];
+  let rest = text.trim();
+  while (rest.length > max) {
+    const window = rest.slice(0, max);
+    const cut = [window.lastIndexOf("\n\n"), window.lastIndexOf("\n"), window.lastIndexOf(" ")].find((i) => i > max / 2) ?? max;
+    parts.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
+export const asRecord = (value: unknown): Record<string, unknown> | null => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
+export const asText = (value: unknown): string | null => (typeof value === "string" && value ? value : null);
+export function parseJson(text: string): Record<string, unknown> | null {
+  try { return asRecord(JSON.parse(text)); } catch { return null; }
+}
+
+/** One call to a platform. The answer's own words go in the error, never the address or a header. */
+export async function call(fetcher: typeof fetch, platform: string, url: string, init: RequestInit): Promise<Record<string, unknown>> {
+  const response = await fetcher(url, init);
+  const text = await response.text().catch(() => "");
+  const data = parseJson(text) ?? {};
+  if (!response.ok) {
+    const error = asRecord(data.error);
+    const said = asText(data.message) ?? asText(error?.message) ?? asText(data.error) ?? asText(data.error_description) ?? String(response.status);
+    throw new ChannelError(`${platform}: ${said}`.slice(0, 200));
+  }
+  return data;
+}

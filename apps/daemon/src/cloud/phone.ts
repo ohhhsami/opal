@@ -1,7 +1,7 @@
 // The owner talking to the first hatchling from a chat app. The channel lives in the cloud worker. This side keeps
 // the nudge socket open, takes a message while Egg is running so the first hatchling itself answers, and looks
 // after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
-import { type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, PHONE_HATCHLING } from "@egg/schema";
+import { CHANNELS, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, PHONE_HATCHLING } from "@egg/schema";
 import { saveSettings } from "../config.ts";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
@@ -11,7 +11,8 @@ const Socket = WebSocket as unknown as new (url: string, init: { headers: Record
 const PING_MS = 30_000;
 const FROM_PHONE = "The user sent this from their phone, through a chat app. They cannot see the app or the canvas now. Answer in short plain sentences that hold what they need to read. No emoji, no markdown. Make no canvas card unless they ask for something to find later.";
 
-export type PhoneStatus = { cloud: boolean; channels: ChannelState[]; reads: string[]; collections: { id: string; name: string }[] };
+/** `hook` is the address a platform calls: some are pasted into the platform's own console by the owner. */
+export type PhoneStatus = { cloud: boolean; channels: (ChannelState & { hook: string })[]; reads: string[]; collections: { id: string; name: string }[] };
 
 /** What a typed reply reads as in a chat: no canvas blocks, no code fences. */
 export function plain(text: string): string {
@@ -45,13 +46,17 @@ export class Phone {
   async status(): Promise<PhoneStatus> {
     const collections = Object.values(this.s.egg.definition.collections).map((c) => ({ id: c.id, name: c.name }));
     if (!this.s.cloud.connected) return { cloud: false, channels: [], reads: this.reads, collections };
-    const { channels } = await this.s.cloud.call<{ channels: ChannelState[] }>("GET", "/channels");
-    return { cloud: true, channels, reads: this.reads, collections };
+    const { channels = [] } = await this.s.cloud.call<{ channels?: ChannelState[] }>("GET", "/channels");
+    const origin = this.s.keys.cloudUrl!.replace(/\/$/, "");
+    // The cloud half is kept for as long as any channel is connected.
+    const on = channels.some((c) => !!c.bot);
+    if (on !== this.on && (on || this.on)) this.save({ on, reads: this.reads });
+    return { cloud: true, channels: channels.map((c) => ({ ...c, hook: `${origin}/channel/${c.channel}` })), reads: this.reads, collections };
   }
 
-  /** Hands the bot's token to the worker, which keeps it, and gives the first hatchling its cloud half. */
-  async connect(channel: ChannelName, token: string): Promise<PhoneStatus> {
-    await this.s.cloud.call("PUT", `/channels/${channel}`, { token: token.trim() });
+  /** Hands what the owner typed to the worker, which keeps it, and gives the first hatchling its cloud half. */
+  async connect(channel: ChannelName, fields: Record<string, string>): Promise<PhoneStatus> {
+    await this.s.cloud.call("PUT", `/channels/${channel}`, { fields });
     this.save({ on: true, reads: this.reads });
     await this.provision();
     await this.s.cloud.call("POST", `/channels/${channel}/pair`);
@@ -66,7 +71,6 @@ export class Phone {
 
   async remove(channel: ChannelName): Promise<PhoneStatus> {
     await this.s.cloud.call("DELETE", `/channels/${channel}`);
-    this.save({ on: false, reads: this.reads });
     return this.status();
   }
 
@@ -159,8 +163,6 @@ export class Phone {
   }
 }
 
-const CHANNEL: ChannelName = "telegram";
-
 export function phoneRoutes(r: Router, services: () => Services): void {
   const phone = () => services().phone;
   /** What the cloud says, in the owner's words. */
@@ -171,8 +173,14 @@ export function phoneRoutes(r: Router, services: () => Services): void {
   };
   const connected = () => { if (!services().cloud.connected) throw new HttpError(400, "Set up the cloud first"); };
   r.get("/api/channels", () => phone().status().catch((e: Error) => { throw said(e); }));
-  r.post("/api/channels/telegram", async (c) => { connected(); const { token } = await c.body<{ token?: string }>(); return phone().connect(CHANNEL, String(token ?? "")).catch((e: Error) => { throw said(e); }); });
-  r.post("/api/channels/telegram/pair", () => { connected(); return phone().pair(CHANNEL).catch((e: Error) => { throw said(e); }); });
-  r.delete("/api/channels/telegram", () => { connected(); return phone().remove(CHANNEL).catch((e: Error) => { throw said(e); }); });
+  const channel = (name: string | undefined): ChannelName => {
+    if (!(CHANNELS as readonly string[]).includes(name ?? "")) throw new HttpError(404, "No such channel");
+    return name as ChannelName;
+  };
+  const trimmed = (fields: unknown): Record<string, string> => Object.fromEntries(Object.entries(fields && typeof fields === "object" ? fields : {}).map(([k, v]) => [k, String(v ?? "").trim()]));
   r.post("/api/channels/reads", async (c) => { const { collections } = await c.body<{ collections?: unknown }>(); return phone().allow(Array.isArray(collections) ? collections.map(String) : []).catch((e: Error) => { throw said(e); }); });
+  // After "reads", which is not a channel.
+  r.post("/api/channels/:channel", async (c) => { connected(); const { fields } = await c.body<{ fields?: unknown }>(); return phone().connect(channel(c.params.channel), trimmed(fields)).catch((e: Error) => { throw said(e); }); });
+  r.post("/api/channels/:channel/pair", (c) => { connected(); return phone().pair(channel(c.params.channel)).catch((e: Error) => { throw said(e); }); });
+  r.delete("/api/channels/:channel", (c) => { connected(); return phone().remove(channel(c.params.channel)).catch((e: Error) => { throw said(e); }); });
 }

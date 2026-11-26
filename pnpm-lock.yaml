@@ -38,6 +38,9 @@ importers:
       agents:
         specifier: 0.34.0
         version: 0.34.0(@babel/core@8.1.3)(@babel/runtime@7.29.15)(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(react@19.3.1)(rolldown@1.2.19)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(yaml@2.9.1))(zod@4.6.7)
+      postal-mime:
+        specifier: 4.2.1
+        version: 4.2.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -3063,6 +3066,10 @@ packages:
 
   postal-mime@2.7.6:
     resolution: {integrity: sha512-UUlyE2KlxmvwMGq060onF/VWU3zD6dVW31FwokQ5v26jWd35fbs2MoTFzh+jXnPwAyV2MULMKXcBInGOl5TO6Q==}
+
+  postal-mime@4.2.1:
+    resolution: {integrity: sha512-uFQnu6TPJe5IGzj3ZIjzAYCk7qnVYM3KFvo0JpRFftJKtxJcUSMgTaWsIXDakTKfN71fUULhjNNVbNonim5f0Q==}
+    engines: {node: '>=20'}
 
   postcss@8.5.33:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
@@ -6175,6 +6182,8 @@ snapshots:
       points-on-curve: 0.2.0
 
   postal-mime@2.7.6: {}
+
+  postal-mime@4.2.1: {}
 
   postcss@8.5.33:
     dependencies:

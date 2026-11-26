@@ -98,3 +98,25 @@ describe("a nudge about an inbox", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("several channels", () => {
+  it("hands what was typed to the worker for that channel, and shows where each platform must call", async () => {
+    const { s, calls } = await world(undefined);
+    const status = await s.phone.connect("slack", { token: "xoxb-1", secret: "abc" });
+    expect(calls[0]).toEqual({ method: "PUT", path: "/channels/slack", body: { fields: { token: "xoxb-1", secret: "abc" } } });
+    expect(calls.some((c) => c.method === "POST" && c.path === "/channels/slack/pair")).toBe(true);
+    expect(status.cloud).toBe(true);
+  });
+
+  it("keeps the cloud half for as long as any channel is connected", async () => {
+    const { s } = await world({ on: true, reads: [] });
+    const channels = [{ channel: "telegram", bot: null }, { channel: "sms", bot: "+15550100" }];
+    s.cloud.call = (async () => ({ channels })) as never;
+    expect((await s.phone.status()).channels[1]).toMatchObject({ channel: "sms", hook: "https://cloud.test/channel/sms" });
+    expect(s.phone.on).toBe(true);
+    channels[1]!.bot = null;
+    await s.phone.status();
+    expect(s.phone.on).toBe(false);
+  });
+});
+

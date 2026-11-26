@@ -63,7 +63,12 @@
 .link-pick[data-wrap] { flex-direction: column; align-items: flex-start; gap: 8px; }
 .link-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { all: unset; box-sizing: border-box; cursor: pointer; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; color: var(--egg-ink-2); background: var(--egg-surface); box-shadow: inset 0 0 0 1px var(--egg-line-strong); transition: background 140ms, color 140ms, box-shadow 140ms; }
-.chip[aria-pressed="true"] { color: var(--egg-accent); background: color-mix(in oklch, var(--egg-accent) 12%, var(--egg-surface)); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--egg-accent) 55%, transparent); }
+.chip[aria-pressed="true"] { color: var(--egg-on-accent); background: var(--egg-accent); box-shadow: none; }
+/* A channel that is paired carries a small green mark, picked or not. */
+.chip[data-on]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--egg-tone-green); vertical-align: middle; }
+.link-form[data-stack] > .well { flex: none; }
+.link-form[data-stack] textarea.well { height: 76px; padding: 9px 12px; white-space: pre-wrap; overflow: auto; resize: none; font-family: var(--egg-font-mono, ui-monospace, monospace); font-size: 12px; }
+.link-busy > button + button { margin-left: 0; }
 .chip:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
 .link-busy > button { margin-left: auto; flex: none; }
 a.egg-button { text-decoration: none; flex: none; }

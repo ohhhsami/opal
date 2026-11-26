@@ -1,6 +1,7 @@
 // The contract between the local half (the daemon) and a hatchling's cloud half (the Cloudflare worker).
 // Every request carries "Authorization: Bearer <token>". Paths are under /h/<hatchling id>.
 import { z } from "zod";
+import type { ChannelName } from "./channels.ts";
 import { Hatchling } from "./hatchling.ts";
 
 export const CLOUD_ROUTES = {
@@ -30,25 +31,18 @@ export const CLOUD_ROUTES = {
   keysList: "GET /keys",                // -> { providers: string[] }. Names only, from MODEL_CREDENTIALS; a key never comes back.
   nudge: "GET /nudge",                  // WebSocket: a message whenever any inbox grows. Only a nudge.
   channels: "GET /channels",            // -> { channels: ChannelState[] }
-  channelPut: "PUT /channels/:channel", // body ChannelPut. Keeps the bot's token and points its webhook here. -> ChannelState
+  channelPut: "PUT /channels/:channel", // body ChannelPut. Checks what the owner typed with the platform and keeps it sealed. -> ChannelState
   channelPair: "POST /channels/:channel/pair", // -> ChannelState with a code, good for ten minutes
   channelDelete: "DELETE /channels/:channel",  // removes the webhook, the token and the paired chat
   channelTake: "POST /channels/:channel/take/:message", // the local half takes a message it was nudged about. -> ChannelTaken
   channelSay: "POST /channels/:channel/say",   // body ChannelSay. The local half's reply, sent to the paired chat.
-  channelHook: "POST /channel/:channel", // the platform's webhook. No bearer: the platform sends the secret the worker gave it.
+  channelHook: "POST /channel/:channel", // the platform's webhook. No bearer: each platform signs its calls its own way.
 } as const;
 
-/** Chat apps the owner can talk to a hatchling through. Each is a webhook into the worker. */
-export const CHANNELS = ["telegram"] as const;
-export type ChannelName = (typeof CHANNELS)[number];
 /** Who answers on a channel: the first hatchling. Its cloud half answers when the local half does not take the message. */
 export const PHONE_HATCHLING = "h_first";
 /** How long the local half has to take a message before the cloud half answers it. */
 export const CHANNEL_TAKE_MS = 5000;
-export const ChannelPut = z.strictObject({ token: z.string().regex(/^\d{5,16}:[\w-]{30,80}$/, "That is not a bot token") });
-export const ChannelSay = z.strictObject({ text: z.string().min(1).max(12_000) });
-export type ChannelState = { channel: ChannelName; bot: string | null; paired: boolean; code: string | null; codeExpiresAt: string | null };
-export type ChannelTaken = { ok: true; text: string } | { ok: false };
 /** What the nudge socket carries. Only a nudge: each is followed by a pull or a take. */
 export type Nudge =
   | { type: "inbox"; hatchling: string; seq: number }

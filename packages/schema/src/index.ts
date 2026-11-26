@@ -15,6 +15,7 @@ export * from "./inbox.ts";
 export * from "./events.ts";
 export * from "./definition.ts";
 export * from "./structure.ts";
+export * from "./channels.ts";
 export * from "./cloud.ts";
 export * from "./views.ts";
 export * from "./text.ts";

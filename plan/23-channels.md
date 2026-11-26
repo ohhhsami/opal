@@ -1,6 +1,6 @@
 # 23 Channels
 
-What this file decides: how the owner talks to a hatchling from a phone, through a chat app they already have, and what happens when the Mac is asleep. Serves E8 and E16 in [00-brief.md](00-brief.md). It builds on the cloud halves and the inbox in [09-cloud-halves.md](09-cloud-halves.md). Outside facts and sources are in [14-research-notes.md](14-research-notes.md). Nothing here is built yet.
+What this file decides: how the owner talks to a hatchling from a phone, through a chat app they already have, and what happens when the Mac is asleep. Serves E8 and E16 in [00-brief.md](00-brief.md). It builds on the cloud halves and the inbox in [09-cloud-halves.md](09-cloud-halves.md). Outside facts and sources are in [14-research-notes.md](14-research-notes.md). Seven channels are built: Telegram, email, Slack, Microsoft Teams, Google Chat, LINE and SMS. What is proven and what is not: the last section.
 
 ## The commitment
 
@@ -20,13 +20,12 @@ A channel adds no way to change the egg. Everything still goes through the inbox
 
 ## Who answers
 
-The owner talks to the first hatchling, as in the room. They can name another hatchling to talk to it instead.
+The owner talks to the first hatchling, as in the room. Talking to another hatchling from the chat is not built.
 
 | Mac | Who answers | What it can do |
 |---|---|---|
 | Awake, Egg running | The first hatchling itself, on the Mac. The worker passes the message down the nudge socket and relays the reply | Everything, at once |
 | Asleep or Egg closed | The first hatchling's cloud half | Answer from the last digest, research, browse, draft, and propose into the inbox |
-| A named hatchling | That hatchling's cloud half | The same, within its scope |
 
 - The worker treats the Mac as awake only while a nudge socket is open and the daemon takes the message within 5 seconds. Otherwise the cloud half answers.
 - The first hatchling has no cloud half today ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)). Pairing a channel provisions one. It is a cloud half like any other: it only proposes.
@@ -34,9 +33,9 @@ The owner talks to the first hatchling, as in the room. They can name another ha
 
 ## When the Mac is asleep
 
-1. The message arrives. The cloud half wakes its machine if the work needs one. A plain question about the egg is answered from the digest without a machine.
+1. The message arrives. It becomes a run on the cloud half's machine, which wakes for it. A message that arrives during a run waits and is answered next.
 2. It works, and writes what would change the egg as proposals in its inbox.
-3. It replies with the result and one short line: the change is waiting for the Mac.
+3. The run's last words are the reply. The worker adds one line when a change is waiting for the Mac, and how many.
 4. The Mac wakes. The local half pulls, applies or holds, and acknowledges.
 5. On the acknowledgement the worker sends one message to the chat: applied, held for a choice, or returned as stale.
 
@@ -50,36 +49,58 @@ Rules:
 ## Approvals and questions in the chat
 
 - An approval card raised by a cloud run is also sent to the chat, with buttons: once, always, deny. The answer goes to the same store the app writes to.
-- A `question` proposal is sent as buttons. The answer is kept with the proposal and applied when the Mac wakes.
+- A mail and a text have no buttons. There the card ends "Reply 1 for once, 2 for always, 3 to deny", and a bare 1, 2 or 3 is the answer.
+- Replies and cards go to the channel the owner last wrote from.
+- A question is asked in plain words in the reply. The owner's answer is the next message.
 - Signing in, passkeys and CAPTCHAs are not done from the chat. The message says to open the hatchling's screen.
 
 ## Pairing
 
-No command line (the rule in [09-cloud-halves.md](09-cloud-halves.md)).
+No command line (the rule in [09-cloud-halves.md](09-cloud-halves.md)). The same three steps on every channel.
 
-1. Settings, Channels, Telegram. The owner creates a bot with Telegram's BotFather and pastes its token. The token is sealed in the vault. The worker sets the webhook, with a secret Telegram sends back on every call.
+1. Settings, Chat, then the channel. The owner types what that platform gives them. The worker checks it with the platform and seals it in the vault. Where the platform lets it, the worker points the platform at itself. Where it does not, Settings gives the address to copy.
 2. Egg shows a six-character code, good for 10 minutes.
-3. The owner sends the code to the bot. That chat is paired.
+3. The owner opens the link Egg shows, or sends the code. That chat is paired.
 
 - One paired chat per channel. Private chats only: no groups.
 - Every message from any other chat is dropped, with no reply.
-- Unpairing in Settings removes the webhook and the token.
+- Removing a channel in Settings forgets what was typed, and removes the webhook where the worker set it.
+- The first hatchling keeps its cloud half for as long as any channel is connected.
+
+| Channel | The owner types | Who sets the address | The link |
+|---|---|---|---|
+| Telegram | Bot token, from BotFather | The worker | Opens the bot with the code |
+| Email | The hatchling's address, on a domain of theirs on Cloudflare | The owner routes the address to the worker `egg-cloud` | A new mail with the code as subject |
+| Slack | Bot token and signing secret | Egg's link makes the Slack app with the address in it | Opens the app's messages |
+| Teams | App ID, tenant ID, client secret | The owner pastes it as the bot's endpoint | Opens the chat with the code typed |
+| Google Chat | A service account's key file | The owner pastes it as the app's HTTP endpoint, audience "HTTP endpoint URL" | None: find the app by name |
+| LINE | Channel ID and channel secret | The worker | Adds the account as a friend |
+| SMS | Twilio account SID, auth token, and the Twilio number | The worker | A new text with the code |
+
+The fields are `CHANNEL_INFO` in `packages/schema/src/channels.ts`. The worker checks them and the form is drawn from them.
 
 ## Only the owner gives instructions
 
 - A message from the paired chat is the owner speaking, as in the room.
 - A forwarded message, a file, a link or a quoted text inside it is data.
-- Voice notes are transcribed and treated as typed text. Photos and files go to the hatchling's workspace.
+- Text only. Anything else gets one line saying so. Voice notes, photos and files are not built.
+- A mail counts only when Cloudflare's own check says the sender is who it claims (`dmarc=pass`). A mail from a machine is never answered.
 
 ## Which channels
 
-| Channel | Order | How | Why |
+| Channel | State | How | To know |
 |---|---|---|---|
-| Telegram | First | Official Bot API, webhook | Free, official, no socket to hold, replies stream as they are written |
-| WhatsApp | Second, only if the owner asks | Official Cloud API, webhook | Meta bars general-purpose assistants on it outside a contested exception. Ask the owner first: [13-open-decisions.md](13-open-decisions.md) |
-| WhatsApp by an unofficial client | Never | | Against WhatsApp's terms, the number can be banned, and it needs a socket held open, which keeps a machine awake and billed |
+| Telegram | Built | Bot API, webhook | Free |
+| Email | Built | Cloudflare Email Service into the worker, replies by its mail binding | Needs a domain on Cloudflare. Slow for chat |
+| Slack | Built | Events API over HTTP | Needs a workspace the owner can add an app to |
+| Microsoft Teams | Built | Bot connector protocol over HTTPS | Work or school tenant. The app must be installed for the owner |
+| Google Chat | Built | Chat app with an HTTP endpoint | Workspace account. Both event shapes are read |
+| LINE | Built | Messaging API, webhook | A reply within a minute is free. Later ones count against the account's monthly messages |
+| SMS | Built | Twilio, webhook | Paid per 160 characters. A trial account cannot carry a conversation |
+| WhatsApp | Only if the owner asks | Official Cloud API, webhook | Meta bars general-purpose assistants on it outside a contested exception: [13-open-decisions.md](13-open-decisions.md) |
+| WhatsApp by an unofficial client | Never | | Against WhatsApp's terms, the number can be banned, and it needs a socket held open |
 
-Adapters are the same shape, so a later channel is a new adapter and a Settings row. The order for adding channels is in [24-channel-catalogue.md](24-channel-catalogue.md). Technology is in [16-technology-choices.md](16-technology-choices.md).
+Every adapter has one shape (`apps/cloud/src/channels/adapter.ts`), so a later channel is a new adapter, a row in `CHANNEL_INFO` and nothing else. The order for adding channels is in [24-channel-catalogue.md](24-channel-catalogue.md). Technology is in [16-technology-choices.md](16-technology-choices.md).
 
 ## Writing in a chat
 
@@ -89,12 +110,42 @@ Adapters are the same shape, so a later channel is a new adapter and a Settings 
 
 ## Privacy and cost
 
-- Telegram bot chats are not end-to-end encrypted. Messages pass through Telegram's servers. The pairing card says so in one line.
+- No channel here is end-to-end encrypted to Egg. Messages pass through the platform's servers.
 - A chat turn is a run: its tokens count against the hatchling's budget ([21-usage.md](21-usage.md)).
-- A turn answered from the digest starts no machine.
+- Every turn the cloud half answers starts its machine. Answering a plain question with no machine would need a model key: the Claude subscription token is for Claude Code alone ([09-cloud-halves.md](09-cloud-halves.md)). Not built.
 
 ## Limits
 
 - With the Mac asleep nothing in the egg changes, by design.
 - The cloud half sees only its digest, which is as old as the last time Egg was open.
 - Sites that block cloud addresses still need the Mac ([09-cloud-halves.md](09-cloud-halves.md)).
+
+## As built
+
+2026-11-26. The contract is the `channel*` routes in `packages/schema/src/cloud.ts` and the fields in `channels.ts` beside it.
+
+- Worker: `apps/cloud/src/channels/`. `adapter.ts` is the shape. One file per platform, each Egg's own code over plain HTTPS calls: no SDK. `phone.ts` is pairing, who answers and approvals, shared by all and held by `Hub`. `sign.ts` is the keyed hashes and signed tokens platforms use. `run/chat.ts` is the cloud half's turn.
+- How each call is known to be the platform's: Telegram sends back a secret header. Slack and LINE sign the body with the app's secret. Twilio signs the address and the fields. Teams and Google send a token signed with keys they publish, for this app or this address. Anything else gets a 404.
+- Slack checks the address before Egg has the signing secret. That one call is answered unsigned: the answer is the caller's own word back.
+- A mail does not come to the channel's address. It reaches the worker's `email` handler, and the reply leaves by the `EMAIL` binding in `wrangler.jsonc`, in the same thread. The parser is `postal-mime`.
+- What the owner typed is sealed with the vault key as one value, like a model key. A row made when Telegram was the only channel still opens.
+- A call already seen is dropped: `chat_seen` in the Hub, kept a day.
+- A message waits up to 5 seconds for the local half. The Hub's alarm hands it to the cloud half after that. One side gets it, never both.
+- Daemon: `apps/daemon/src/cloud/phone.ts` keeps the nudge socket open while Egg runs, and takes any channel. An inbox nudge is pulled at once, for every cloud half. Opening the socket pulls everything: that is the wake.
+- The first hatchling's cloud half is the same hatchling file with `runs: "cloud+local"`, the internet, and read and write limited to the ticked collections. The local file is unchanged.
+- Settings, Connected, Chat: a chip for each channel, its form, the code and link, the collections it may see, Remove.
+- A chat run may send up to four lines before its reply, with `$EGG_API/say`. Nothing was added to the machine's image, so no machine rebuilds.
+- Replies are plain text, sent whole. Streaming a reply as it is written is not built.
+- Messages that wait while a run is in flight are answered on the channel written from last.
+
+Proven:
+- By tests: for every channel, the signature or token check, what a message and a pressed button look like, pairing, the reply call, and approvals by button or by number (`apps/cloud/test/channel-adapters.test.ts`). Twilio's signing matches the worked example on Twilio's own page. For Telegram also local or cloud by the 5 second rule, the waiting line, the message after an acknowledgement and the queue (`channels.test.ts`, `chat.test.ts`). The daemon's take, reply and several channels (`apps/daemon/test/phone.test.ts`).
+- In the app in the Browser pane, against a stand-in cloud running the worker's real channel code: the seven chips, each form, a refused token, connecting Slack, the code and link, light and dark.
+- The worker bundles with the mail binding (`wrangler deploy --dry-run`).
+- On the owner's deployed worker, 2026-11-26, with all seven and the `EMAIL` binding: the deploy goes through, the seven are listed, a call with no bearer is refused, an unsigned call to each channel's address gets a 404, Slack's address check is answered, wrong fields are refused, and pairing with nothing connected is refused. Before the six were added, the nudge socket opened through Cloudflare and answered a ping.
+
+Not proven:
+- Anything against a real platform, on any of the seven: connecting, pairing, a message in and a reply out. The owner makes each account.
+- A mail in or out: Email Routing and Email Sending on the owner's domain are not set up.
+- Teams with a bot registered in the Developer Portal alone: one report says its replies are refused. An Azure Bot registration is the documented path.
+- A real cloud run answering a message, and the wake message after it.

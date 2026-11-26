@@ -5,7 +5,8 @@ import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
 import type { Approval, ChannelName, ChannelState, ChannelTaken, ModelCredential, Nudge } from "@egg/schema";
 import { Phone, type Decision } from "./channels/phone.ts";
-import { Telegram } from "./channels/telegram.ts";
+import { adapters } from "./channels/all.ts";
+import type { Answer, Creds, Hooked, Incoming } from "./channels/adapter.ts";
 import { migrateChannels } from "./store/channels.ts";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
 import { deleteEntry, listEntries, migrateVault, putEntry, sealedFor, type VaultEntry } from "./store/vault.ts";
@@ -23,11 +24,13 @@ export class Hub extends DurableObject<Env> {
     migrateVault(this.#sql);
     migrateModelKeys(this.#sql);
     migrateChannels(this.#sql);
+    const all = adapters(env);
     this.#phone = new Phone({
       sql: this.#sql,
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
       open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
-      bot: (token) => new Telegram(token),
+      adapter: (channel) => all[channel],
+      background: (work) => ctx.waitUntil(work),
       listeners: () => ctx.getWebSockets().length,
       nudge: (message) => this.nudge(message),
       wakeAt: (ms) => ctx.storage.setAlarm(ms),
@@ -62,13 +65,15 @@ export class Hub extends DurableObject<Env> {
     socket.close(code === 1005 || code === 1006 ? 1000 : code);
   }
 
-  // Chat channels. The token is sealed like a model key and is only ever opened to call the platform.
+  // Chat channels. What the owner typed is sealed like a model key and is only ever opened to call the platform.
 
   channel(channel: ChannelName): ChannelState { return this.#phone.state(channel); }
-  channelConnect(channel: ChannelName, token: string, origin: string): Promise<ChannelState> { return this.#phone.connect(channel, token, origin); }
+  channelConnect(channel: ChannelName, fields: Creds, origin: string): Promise<ChannelState> { return this.#phone.connect(channel, fields, origin); }
   channelPair(channel: ChannelName): ChannelState | null { return this.#phone.pair(channel); }
   channelRemove(channel: ChannelName): Promise<boolean> { return this.#phone.remove(channel); }
-  channelHook(channel: ChannelName, secret: string | null, update: unknown): Promise<boolean> { return this.#phone.hook(channel, secret, update); }
+  channelHook(channel: ChannelName, hooked: Hooked): Promise<Answer | null> { return this.#phone.hook(channel, hooked); }
+  /** Something that reached the worker another way than the channel's address: a mail. */
+  channelEvent(channel: ChannelName, event: Incoming): Promise<void> { return this.#phone.event(channel, event); }
   channelTake(id: string): ChannelTaken { return this.#phone.take(id); }
   channelSay(channel: ChannelName, text: string): Promise<boolean> { return this.#phone.say(channel, text); }
   channelApproval(channel: ChannelName, hatchling: string, name: string, card: Approval): Promise<void> { return this.#phone.approval(channel, hatchling, name, card); }

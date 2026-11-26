@@ -18,13 +18,13 @@ A channel fits when its messages arrive at the worker as a webhook from an offic
 
 | # | Channel | Chat SDK adapter | Connects by | Checked | Note |
 |---|---|---|---|---|---|
-| 1 | Telegram | Yes | Bot API webhook | Yes | Free. Streams replies |
-| 2 | Email | Gmail only | Cloudflare Email Service, straight into the worker | No | Free, everyone has it, no app to pair. Slow for chat |
-| 3 | Slack | Yes | Events API over HTTP | Yes | Needs a workspace the owner can add an app to |
-| 4 | Microsoft Teams | Yes | Bot webhook | No | Needs a work tenant and its admin |
-| 5 | Google Chat | Yes | HTTP endpoint, service account | Yes | Needs a Workspace account |
-| 6 | LINE | No | Messaging API webhook | No | Popular in Japan, Taiwan, Thailand |
-| 7 | SMS | Yes (Twilio) | Twilio webhook | Yes | Paid per message. Works on any phone |
+| 1 | Telegram | Yes | Bot API webhook | Yes | Built. Free. Streams replies |
+| 2 | Email | Gmail only | Cloudflare Email Service, straight into the worker | Yes | Built. Needs a domain on Cloudflare. Slow for chat |
+| 3 | Slack | Yes | Events API over HTTP | Yes | Built. Needs a workspace the owner can add an app to |
+| 4 | Microsoft Teams | Yes | Bot connector protocol, HTTPS | Yes | Built. Needs a work tenant where custom apps may be uploaded |
+| 5 | Google Chat | Yes | HTTP endpoint, service account | Yes | Built. Needs a Workspace account |
+| 6 | LINE | No | Messaging API webhook | Yes | Built. Popular in Japan, Taiwan, Thailand |
+| 7 | SMS | Yes (Twilio) | Twilio webhook | Yes | Built. Paid per message. Works on any phone |
 | 8 | WhatsApp | Yes (Cloud API) | Cloud API webhook | Yes | Ask the owner first: [13-open-decisions.md](13-open-decisions.md) |
 | 9 | Messenger | Yes | Meta webhook | No | Whether Meta's assistant rule applies is not known |
 | 10 | Instagram | Yes | Meta webhook | No | The same |
@@ -60,6 +60,6 @@ A channel fits when its messages arrive at the worker as a webhook from an offic
 ## Rules for adding one
 
 - Only fit A is built without asking the owner.
-- Each channel is one adapter in the worker and one row in Settings, Channels. Pairing, the asleep flow and approvals are shared ([23-channels.md](23-channels.md)).
+- Each channel is one adapter in the worker and one row in `CHANNEL_INFO`, which draws its form in Settings. Pairing, the asleep flow and approvals are shared ([23-channels.md](23-channels.md)).
 - Before building one, read its current docs and set its "Checked" to yes with the date.
 - A channel with no buttons shows approvals as numbered replies.

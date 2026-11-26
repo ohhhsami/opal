@@ -2,11 +2,10 @@
 // pair one chat, and pass each message to the local half if it takes it in time, else to the cloud half.
 // A channel adds no way to change the egg. Design: plan/23-channels.md.
 import { CHANNEL_TAKE_MS, PHONE_HATCHLING, shortId, type Approval, type ChannelName, type ChannelState, type ChannelTaken, type Nudge } from "@egg/schema";
-import { sameSecret } from "../auth.ts";
-import { addPending, claim, dropChannel, firstSight, getChannel, newCode, nextDue, overdue, pairChat, putChannel, stateOf, type ChannelRow, type Pending } from "../store/channels.ts";
+import { addPending, claim, dropChannel, firstSight, getChannel, jsonOf, newCode, nextDue, overdue, pairChat, putChannel, setAsked, setRef, stateOf, type Asked, type ChannelRow, type Pending } from "../store/channels.ts";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
-import { parseUpdate, type Button, type Telegram } from "./telegram.ts";
+import { OK, type Adapter, type Answer, type Button, type Creds, type Hooked, type Incoming, type Ref, type To } from "./adapter.ts";
 
 export type Decision = "once" | "always" | "deny";
 /** What a hatchling's object answers when handed a message. */
@@ -17,7 +16,9 @@ export type PhoneDeps = {
   sql: Sql;
   seal(name: string, value: string): Promise<Sealed>;
   open(name: string, sealed: Sealed): Promise<string | null>;
-  bot(token: string): Telegram;
+  adapter(channel: ChannelName): Adapter;
+  /** Work that goes on after the platform has its answer. Without it the answer waits for the work. */
+  background?(work: Promise<void>): void;
   /** Nudge sockets open now. A local half may be behind one. */
   listeners(): number;
   nudge(message: Nudge): void;
@@ -35,7 +36,9 @@ const SAID = {
   "over-budget": "Today's budget is spent. Back tomorrow.",
   failed: "That did not reach me. Try again.",
 } as const;
-const DECISIONS: Record<string, Decision> = { o: "once", a: "always", d: "deny" };
+const DECISIONS: Record<string, Decision> = { o: "once", a: "always", d: "deny", "1": "once", "2": "always", "3": "deny" };
+/** For a platform with no buttons. */
+const NUMBERED = "Reply 1 for once, 2 for always, 3 to deny.";
 const DECIDED: Record<Decision, string> = { once: "allowed once", always: "always allowed", deny: "denied" };
 const sealName = (channel: ChannelName): string => `channel:${channel}`;
 
@@ -47,16 +50,15 @@ export class Phone {
   }
 
   state(channel: ChannelName): ChannelState {
-    return stateOf(getChannel(this.#d.sql, channel), channel, this.#d.now());
+    const row = getChannel(this.#d.sql, channel);
+    const link = row?.code ? (this.#d.adapter(channel).link?.(row.bot, shownOf(row), row.code) ?? null) : null;
+    return stateOf(row, channel, this.#d.now(), link);
   }
 
-  /** Checks the token with Telegram, keeps it sealed, and points the bot's webhook at this worker. */
-  async connect(channel: ChannelName, token: string, origin: string): Promise<ChannelState> {
-    const bot = this.#d.bot(token);
-    const me = await bot.me();
-    const secret = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
-    await bot.setWebhook(`${origin}/channel/${channel}`, secret);
-    putChannel(this.#d.sql, channel, me.username, secret, await this.#d.seal(sealName(channel), token), this.#d.now());
+  /** Checks what the owner typed with the platform, keeps it sealed, and points the platform at this worker where it can. */
+  async connect(channel: ChannelName, fields: Creds, origin: string): Promise<ChannelState> {
+    const made = await this.#d.adapter(channel).connect(fields, `${origin}/channel/${channel}`);
+    putChannel(this.#d.sql, channel, made.bot, made.shown ?? {}, await this.#d.seal(sealName(channel), JSON.stringify(made.creds)), this.#d.now());
     return this.state(channel);
   }
 
@@ -67,31 +69,46 @@ export class Phone {
   }
 
   async remove(channel: ChannelName): Promise<boolean> {
-    const bot = await this.#bot(channel);
-    await bot?.bot.deleteWebhook().catch(() => undefined);
+    const held = await this.#held(channel);
+    if (held) await this.#d.adapter(channel).remove?.(held.creds).catch(() => undefined);
     return dropChannel(this.#d.sql, channel);
   }
 
-  /** The platform's webhook. False means the caller is not the platform: the worker answers 404. */
-  async hook(channel: ChannelName, secret: string | null, raw: unknown): Promise<boolean> {
-    const row = getChannel(this.#d.sql, channel);
-    if (!row || !secret || !(await sameSecret(secret, row.secret))) return false;
-    const update = parseUpdate(raw);
-    if (!update || !firstSight(this.#d.sql, channel, update.update)) return true;
-    const bot = await this.#bot(channel);
-    if (!bot || !update.chat) return true;
-    if (update.chat !== row.chat) {
+  /** The platform's call. null means the caller is not the platform: the worker answers 404. */
+  async hook(channel: ChannelName, hooked: Hooked): Promise<Answer | null> {
+    const adapter = this.#d.adapter(channel);
+    const held = await this.#held(channel);
+    const got = await adapter.receive(hooked, held?.creds ?? null);
+    if (!got) return null;
+    const work = (async () => { for (const event of got.events) await this.event(channel, event).catch(() => undefined); })();
+    if (this.#d.background) this.#d.background(work);
+    else await work;
+    return got.answer ?? OK;
+  }
+
+  /** One thing that arrived on a channel, already known to be from the platform. */
+  async event(channel: ChannelName, e: Incoming): Promise<void> {
+    const adapter = this.#d.adapter(channel);
+    const held = await this.#held(channel);
+    if (!held || !firstSight(this.#d.sql, channel, e.id, this.#d.now()) || !e.chat) return;
+    const { row, creds } = held;
+    const ref = (e.kind !== "other" && e.ref) || jsonOf<Ref>(row.chat_ref) || {};
+    const to: To = { chat: e.chat, ref };
+    if (e.chat !== row.chat) {
       // An unpaired chat gets an answer to one thing only: the code on the owner's screen.
-      if (update.kind === "text" && this.#isCode(row, update.text)) {
-        pairChat(this.#d.sql, channel, update.chat);
-        await bot.bot.send(update.chat, SAID.paired);
+      if (e.kind === "text" && this.#isCode(row, e.text)) {
+        pairChat(this.#d.sql, channel, e.chat, ref);
+        await adapter.send(creds, to, SAID.paired);
       }
-      return true;
+      return;
     }
-    if (update.kind === "button") await this.#pressed(bot.bot, update.chat, update.data, update.query, update.message);
-    else if (update.kind === "other") await bot.bot.send(update.chat, SAID.textOnly);
-    else if (!/^\/start\b/.test(update.text)) await this.#heard(channel, bot.bot, update.chat, update.text);
-    return true;
+    if (JSON.stringify(ref) !== row.chat_ref) setRef(this.#d.sql, channel, ref);
+    if (e.kind === "button") return this.#decided(channel, adapter, creds, to, e.data, e.press ?? null);
+    if (e.kind === "other") return adapter.send(creds, to, SAID.textOnly);
+    if (/^\/start\b/.test(e.text)) return;
+    const asked = jsonOf<Asked>(row.asked);
+    if (asked && /^[123]$/.test(e.text.trim())) return this.#decided(channel, adapter, creds, to, `ap|${asked.hatchling}|${asked.approval}|${e.text.trim()}`, null);
+    await this.#heard(channel, adapter, creds, to, e.text);
   }
 
   /** The local half takes a message it was nudged about. Only one side ever gets it. */
@@ -109,32 +126,35 @@ export class Phone {
 
   /** Something a hatchling says to the owner. False when no chat is paired. */
   async say(channel: ChannelName, text: string, buttons: Button[] = []): Promise<boolean> {
-    const bot = await this.#bot(channel);
-    if (!bot?.row.chat || !text.trim()) return false;
-    await bot.bot.send(bot.row.chat, text, buttons);
+    const held = await this.#held(channel);
+    if (!held?.row.chat || !text.trim()) return false;
+    await this.#d.adapter(channel).send(held.creds, { chat: held.row.chat, ref: jsonOf<Ref>(held.row.chat_ref) ?? {} }, text, buttons);
     return true;
   }
 
-  /** An approval card, with its three answers as buttons when they fit Telegram's 64 bytes. */
+  /** An approval card. Its three answers are buttons where the platform has them and they fit, else numbers. */
   async approval(channel: ChannelName, hatchling: string, name: string, card: Approval): Promise<void> {
+    const adapter = this.#d.adapter(channel);
     const data = (letter: string): string => `ap|${hatchling}|${card.id}|${letter}`;
-    const fits = new TextEncoder().encode(data("o")).length <= 64;
+    const fits = adapter.buttons && new TextEncoder().encode(data("o")).length <= adapter.buttonBytes;
     const buttons = fits ? [{ text: "Once", data: data("o") }, { text: "Always", data: data("a") }, { text: "Deny", data: data("d") }] : [];
-    await this.say(channel, `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}${fits ? "" : "\nAnswer in Egg."}`, buttons).catch(() => false);
+    const how = fits ? "" : adapter.buttons ? "\nAnswer in Egg." : `\n${NUMBERED}`;
+    const sent = await this.say(channel, `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}${how}`, buttons).catch(() => false);
+    if (sent && !adapter.buttons) setAsked(this.#d.sql, channel, { hatchling, approval: card.id });
   }
 
   #isCode(row: ChannelRow, text: string): boolean {
     if (!row.code || !row.code_expires || Date.parse(row.code_expires) <= this.#d.now().getTime()) return false;
-    // Typed as it is, or carried by the link Egg shows: t.me/<bot>?start=<code> arrives as "/start <code>".
-    return text.replace(/^\/start\s+/, "").trim().toUpperCase() === row.code;
+    // Typed as it is, or carried by the link Egg shows. Its first word is the code, whatever a mail or a phone adds after.
+    return text.replace(/^\/start\s+/, "").trim().split(/\s+/)[0]!.toUpperCase() === row.code;
   }
 
-  async #heard(channel: ChannelName, bot: Telegram, chat: string, text: string): Promise<void> {
+  async #heard(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, text: string): Promise<void> {
     const now = this.#d.now();
     const local = this.#d.listeners() > 0;
     const pending: Pending = { id: `msg_${shortId()}`, channel, text, at: now.toISOString(), due: now.getTime() + (local ? CHANNEL_TAKE_MS : 0), state: "waiting" };
     addPending(this.#d.sql, pending);
-    await bot.typing(chat);
+    await adapter.typing?.(creds, to).catch(() => undefined);
     if (!local) return this.#toCloud(pending);
     this.#d.nudge({ type: "chat", channel, id: pending.id });
     await this.#d.wakeAt(pending.due);
@@ -146,20 +166,24 @@ export class Phone {
     if (!begun.ok) await this.say(p.channel, SAID[begun.reason]).catch(() => false);
   }
 
-  async #pressed(bot: Telegram, chat: string, data: string, query: string, message: number | null): Promise<void> {
+  async #decided(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, data: string, press: Ref | null): Promise<void> {
     const [kind, hatchling, approval, letter] = data.split("|");
     const decision = DECISIONS[letter ?? ""];
-    if (kind !== "ap" || !hatchling || !approval || !decision) return bot.answer(query);
+    if (kind !== "ap" || !hatchling || !approval || !decision) return;
     const result = await this.#d.decide(hatchling, approval, decision).catch((): Decided => ({ ok: false, reason: "failed" }));
     const text = result.ok ? `${result.action}: ${DECIDED[decision]}` : result.reason === "expired" ? "This one has expired." : result.reason === "answered" ? "Already answered." : "That did not work. Answer in Egg.";
-    await bot.answer(query);
-    if (message !== null) await bot.edit(chat, message, text);
-    else await bot.send(chat, text);
+    setAsked(this.#d.sql, channel, null);
+    if (press && adapter.settle) await adapter.settle(creds, to, press, text);
+    else await adapter.send(creds, to, text);
   }
 
-  async #bot(channel: ChannelName): Promise<{ bot: Telegram; row: ChannelRow } | null> {
+  /** The row and what was sealed with it. A row from before there were several channels holds the bare token. */
+  async #held(channel: ChannelName): Promise<{ row: ChannelRow; creds: Creds } | null> {
     const row = getChannel(this.#d.sql, channel);
-    const token = row ? await this.#d.open(sealName(channel), { iv: row.iv, ct: row.ct }) : null;
-    return row && token ? { bot: this.#d.bot(token), row } : null;
+    const opened = row ? await this.#d.open(sealName(channel), { iv: row.iv, ct: row.ct }) : null;
+    if (!row || !opened) return null;
+    return { row, creds: jsonOf<Creds>(opened.startsWith("{") ? opened : null) ?? { token: opened, secret: row.secret } };
   }
 }
+
+const shownOf = (row: ChannelRow): Ref => jsonOf<Ref>(row.shown) ?? (row.channel === "telegram" ? { username: row.bot.replace(/^@/, "") } : {});

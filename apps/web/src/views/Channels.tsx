@@ -1,22 +1,41 @@
-// Talking to the first hatchling from a chat app. The bot's token is typed here once and goes to the owner's own
-// cloud, which keeps it. Pairing is a code: open the link on the phone, or send the six characters to the bot.
+// Talking to the first hatchling from a chat app. There are several: one row holds them all, and a chip picks one.
+// What the owner types goes once to their own cloud, which keeps it. Pairing is a code sent from the phone.
+import { CHANNEL_INFO, CHANNELS, type ChannelName, type ChannelState } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { del, get, post } from "../api.ts";
 import { toast } from "../state.ts";
 import { Link } from "./Settings.tsx";
 
-type Channel = { channel: "telegram"; bot: string | null; paired: boolean; code: string | null; codeExpiresAt: string | null };
+type Channel = ChannelState & { hook: string };
 type Phone = { cloud: boolean; channels: Channel[]; reads: string[]; collections: { id: string; name: string }[] };
+
+/** The one line a form cannot say for itself. */
+const NOTE: Partial<Record<ChannelName, string>> = {
+  email: "Route the address to the worker egg-cloud",
+  teams: "Give the bot this address",
+  "google-chat": "Give the app this address",
+  sms: "Each text is billed by Twilio",
+};
+
+/** Slack makes the whole app from this: the scopes, the events and where to send them. */
+const slackApp = (hook: string): string => `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(JSON.stringify({
+  display_information: { name: "Egg" },
+  features: { bot_user: { display_name: "Egg", always_online: true }, app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false } },
+  oauth_config: { scopes: { bot: ["chat:write", "im:history"] } },
+  settings: { event_subscriptions: { request_url: hook, bot_events: ["message.im"] }, interactivity: { is_enabled: true, request_url: hook }, socket_mode_enabled: false, token_rotation_enabled: false, org_deploy_enabled: false },
+}))}`;
 
 export function Channels() {
   const [phone, setPhone] = useState<Phone | null>(null);
-  const [open, setOpen] = useState(false);
-  const [token, setToken] = useState("");
+  const [picked, setPicked] = useState<ChannelName | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const load = () => void get<Phone>("/api/channels").then(setPhone).catch(() => undefined);
   useEffect(load, []);
-  const telegram = phone?.channels.find((c) => c.channel === "telegram");
-  const waiting = !!telegram?.bot && !telegram.paired;
+  const of = (name: ChannelName) => phone?.channels.find((c) => c.channel === name);
+  const channel = picked ? of(picked) : undefined;
+  const info = picked ? CHANNEL_INFO[picked] : null;
+  const waiting = !!channel?.bot && !channel.paired;
   // While a code is on the screen, look for the chat that used it.
   useEffect(() => {
     if (!waiting) return;
@@ -26,7 +45,7 @@ export function Channels() {
 
   const ask = (work: Promise<Phone>, said?: string) => {
     setBusy(true);
-    void work.then((next) => { setPhone(next); setOpen(false); setToken(""); if (said) toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(false));
+    void work.then((next) => { setPhone(next); setFields({}); if (said) toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(false));
   };
   const tick = (id: string) => {
     if (!phone) return;
@@ -34,37 +53,47 @@ export function Channels() {
     setPhone({ ...phone, reads });
     void post<Phone>("/api/channels/reads", { collections: reads }).then(setPhone).catch((e: Error) => { toast(e.message); load(); });
   };
+  const pick = (name: ChannelName) => { setPicked(picked === name ? null : name); setFields({}); };
+  const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast("Copied"), () => toast("Could not copy"));
 
-  const state = !phone ? "" : !phone.cloud ? "Set up the cloud first" : !telegram?.bot ? "Not connected" : telegram.paired ? `@${telegram.bot}` : telegram.code ? "Waiting for your phone" : "Code ran out";
-  const action = !phone?.cloud || open || busy ? undefined : !telegram?.bot ? "Connect" : telegram.paired ? "Remove" : telegram.code ? undefined : "New code";
-  const onAction = () => {
-    if (!telegram?.bot) return setOpen(true);
-    if (telegram.paired) return ask(del<Phone>("/api/channels/telegram"), "Removed");
-    ask(post<Phone>("/api/channels/telegram/pair"));
-  };
+  const paired = phone?.channels.filter((c) => c.paired) ?? [];
+  const state = !phone ? "" : !phone.cloud ? "Set up the cloud first" : paired.length ? paired.map((c) => CHANNEL_INFO[c.channel].name).join(", ") : "Not connected";
+  const filled = !!info && info.fields.every((f) => (fields[f.key] ?? "").trim());
 
   return (
-    <Link icon="message-circle" label="Telegram" state={state} ok={telegram?.paired ? true : null} action={action} onAction={onAction}>
-      {open && (
-        <form className="link-form" onSubmit={(e) => { e.preventDefault(); if (token.trim()) ask(post<Phone>("/api/channels/telegram", { token: token.trim() })); }}>
-          <input className="well" type="password" autoComplete="off" autoFocus placeholder="Bot token" value={token} onChange={(e) => setToken(e.target.value)} />
-          <a className="egg-button" href="https://t.me/BotFather" target="_blank" rel="noreferrer">Get one</a>
-          <button type="button" className="egg-button" onClick={() => { setOpen(false); setToken(""); }}>Cancel</button>
-          <button type="submit" className="egg-button" data-tone="accent" disabled={!token.trim() || busy}>Connect</button>
+    <Link icon="message-circle" label="Chat" state={state} ok={paired.length ? true : null}>
+      {phone?.cloud && (
+        <div className="link-pick" data-wrap>
+          <span className="link-chips">{CHANNELS.map((name) => <button type="button" key={name} className="chip" data-on={of(name)?.paired || undefined} aria-pressed={picked === name} onClick={() => pick(name)}>{CHANNEL_INFO[name].name}</button>)}</span>
+        </div>
+      )}
+      {picked && info && channel && !channel.bot && (
+        <form className="link-form" data-stack onSubmit={(e) => { e.preventDefault(); if (filled) ask(post<Phone>(`/api/channels/${picked}`, { fields })); }}>
+          {info.fields.map((f, i) => f.long
+            ? <textarea key={f.key} className="well" rows={3} autoComplete="off" spellCheck={false} autoFocus={i === 0} placeholder={f.label} aria-label={f.label} value={fields[f.key] ?? ""} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />
+            : <input key={f.key} className="well" type={f.secret ? "password" : "text"} autoComplete="off" spellCheck={false} autoFocus={i === 0} placeholder={f.label} aria-label={f.label} value={fields[f.key] ?? ""} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />)}
+          <span>
+            {info.hook && picked !== "slack" && <button type="button" className="egg-button" onClick={() => copy(channel.hook)}>Copy address</button>}
+            <a className="egg-button" href={picked === "slack" ? slackApp(channel.hook) : info.setup} target="_blank" rel="noreferrer">{picked === "slack" ? "Make the app" : "Get them"}</a>
+            <button type="submit" className="egg-button" data-tone="accent" disabled={!filled || busy}>Connect</button>
+          </span>
         </form>
       )}
-      {waiting && telegram?.code && (
+      {picked && channel && !channel.bot && NOTE[picked] && <div className="link-busy"><span>{NOTE[picked]}</span></div>}
+      {picked && waiting && channel?.code && (
         <div className="link-pick">
-          <span className="link-code" aria-label="Pairing code">{telegram.code}</span>
-          <a className="egg-button" data-tone="accent" href={`https://t.me/${telegram.bot}?start=${telegram.code}`} target="_blank" rel="noreferrer">Open Telegram</a>
+          <span className="link-code" aria-label="Pairing code">{channel.code}</span>
+          {channel.link && <a className="egg-button" data-tone="accent" href={channel.link} target="_blank" rel="noreferrer">Open {info!.name}</a>}
         </div>
       )}
-      {waiting && (
-        <div className="link-busy"><span>Messages pass through Telegram</span>
-          <button type="button" className="egg-button" onClick={() => ask(del<Phone>("/api/channels/telegram"), "Removed")}>Remove</button>
+      {picked && channel?.bot && (
+        <div className="link-busy">
+          <span>{channel.paired ? channel.bot : channel.code ? `Send the code to ${channel.bot}` : "Code ran out"}</span>
+          {waiting && !channel.code && <button type="button" className="egg-button" disabled={busy} onClick={() => ask(post<Phone>(`/api/channels/${picked}/pair`))}>New code</button>}
+          <button type="button" className="egg-button" disabled={busy} onClick={() => ask(del<Phone>(`/api/channels/${picked}`), "Removed")}>Remove</button>
         </div>
       )}
-      {telegram?.paired && phone && phone.collections.length > 0 && (
+      {paired.length > 0 && phone && phone.collections.length > 0 && (
         <div className="link-pick" data-wrap>
           <span>It may see, away from this Mac</span>
           <span className="link-chips">{phone.collections.map((c) => <button type="button" key={c.id} className="chip" aria-pressed={phone.reads.includes(c.id)} onClick={() => tick(c.id)}>{c.name}</button>)}</span>

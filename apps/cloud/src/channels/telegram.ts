@@ -1,27 +1,28 @@
 // Telegram, through its Bot API (10.5, checked 2026-11-26). A webhook brings updates in; plain HTTPS calls send replies.
 // Nothing stays connected. The token is only ever in the address of a call to api.telegram.org.
 
+import { sameSecret } from "../auth.ts";
+import { ChannelError, splitText, type Adapter, type Button, type Incoming } from "./adapter.ts";
+
 const API = "https://api.telegram.org";
 /** Telegram's limit for one message. */
 export const MAX_TEXT = 4096;
 
-export type Button = { text: string; data: string };
-
 /** What an update means to Egg. Anything that is not a private text or a button press is "other". */
-export type Incoming =
+export type Update =
   | { kind: "text"; update: number; chat: string; text: string }
   | { kind: "button"; update: number; chat: string; data: string; query: string; message: number | null }
   | { kind: "other"; update: number; chat: string | null };
 
 type Chat = { id?: unknown; type?: unknown };
 type Message = { message_id?: unknown; chat?: Chat; text?: unknown };
-type Update = { update_id?: unknown; message?: Message; callback_query?: { id?: unknown; data?: unknown; message?: Message } };
+type Raw = { update_id?: unknown; message?: Message; callback_query?: { id?: unknown; data?: unknown; message?: Message } };
 
 const privateChat = (chat: Chat | undefined): string | null => (chat && chat.type === "private" && (typeof chat.id === "number" || typeof chat.id === "string") ? String(chat.id) : null);
 
 /** null for something that is not an update at all. A group, a channel or an edit is "other" with no chat. */
-export function parseUpdate(raw: unknown): Incoming | null {
-  const u = raw as Update | null;
+export function parseUpdate(raw: unknown): Update | null {
+  const u = raw as Raw | null;
   if (!u || typeof u !== "object" || typeof u.update_id !== "number") return null;
   const update = u.update_id;
   if (u.callback_query) {
@@ -38,21 +39,7 @@ export function parseUpdate(raw: unknown): Incoming | null {
   return { kind: "other", update, chat };
 }
 
-/** Cuts a long reply at a paragraph, a line or a space, so no piece passes Telegram's limit. */
-export function splitText(text: string, max = MAX_TEXT): string[] {
-  const parts: string[] = [];
-  let rest = text.trim();
-  while (rest.length > max) {
-    const window = rest.slice(0, max);
-    const cut = [window.lastIndexOf("\n\n"), window.lastIndexOf("\n"), window.lastIndexOf(" ")].find((i) => i > max / 2) ?? max;
-    parts.push(rest.slice(0, cut).trim());
-    rest = rest.slice(cut).trim();
-  }
-  if (rest) parts.push(rest);
-  return parts;
-}
-
-export class TelegramError extends Error {}
+export class TelegramError extends ChannelError {}
 
 export class Telegram {
   readonly #token: string;
@@ -87,7 +74,7 @@ export class Telegram {
 
   /** Plain text. Buttons, when given, go under the last piece, one row. */
   async send(chat: string, text: string, buttons: Button[] = []): Promise<void> {
-    const parts = splitText(text);
+    const parts = splitText(text, MAX_TEXT);
     for (const [i, part] of parts.entries()) {
       const last = i === parts.length - 1 && buttons.length > 0;
       await this.call("sendMessage", { chat_id: chat, text: part, ...(last ? { reply_markup: { inline_keyboard: [buttons.map((b) => ({ text: b.text, callback_data: b.data }))] } } : {}) });
@@ -108,4 +95,45 @@ export class Telegram {
   async edit(chat: string, message: number, text: string): Promise<void> {
     await this.call("editMessageText", { chat_id: chat, message_id: message, text: text.slice(0, MAX_TEXT) }).catch(() => undefined);
   }
+}
+
+const toIncoming = (u: Update): Incoming => {
+  const id = String(u.update);
+  if (u.kind === "text") return { kind: "text", id, chat: u.chat, text: u.text };
+  if (u.kind === "button") return { kind: "button", id, chat: u.chat, data: u.data, press: u.message === null ? {} : { message: String(u.message) } };
+  return { kind: "other", id, chat: u.chat };
+};
+
+export function telegram(fetcher: typeof fetch = fetch): Adapter {
+  const bot = (creds: { token?: string }) => new Telegram(creds.token ?? "", fetcher);
+  return {
+    buttons: true,
+    buttonBytes: 64,
+    async connect(fields, hook) {
+      const me = await bot(fields).me();
+      const secret = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+      await bot(fields).setWebhook(hook, secret);
+      return { bot: `@${me.username}`, creds: { token: fields.token!, secret }, shown: { username: me.username } };
+    },
+    remove: (creds) => bot(creds).deleteWebhook(),
+    async receive(hooked, creds) {
+      const sent = hooked.headers["x-telegram-bot-api-secret-token"];
+      if (!creds?.secret || !sent || !(await sameSecret(sent, creds.secret))) return null;
+      let raw: unknown = null;
+      try { raw = JSON.parse(hooked.body); } catch { /* Not an update. */ }
+      const update = parseUpdate(raw);
+      if (!update) return { events: [] };
+      // The spinner on a pressed button ends now, whatever the press turns out to mean.
+      if (update.kind === "button") await bot(creds).answer(update.query);
+      return { events: [toIncoming(update)] };
+    },
+    send: (creds, to, text, buttons) => bot(creds).send(to.chat, text, buttons),
+    typing: (creds, to) => bot(creds).typing(to.chat),
+    async settle(creds, to, press, text) {
+      if (press.message) await bot(creds).edit(to.chat, Number(press.message), text);
+      else await bot(creds).send(to.chat, text);
+    },
+    // t.me/<bot>?start=<code> arrives as "/start <code>".
+    link: (_bot, shown, code) => (shown.username ? `https://t.me/${shown.username}?start=${code}` : null),
+  };
 }

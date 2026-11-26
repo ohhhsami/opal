@@ -1,9 +1,10 @@
 // The cloud worker. It checks the daemon's token and routes each request in CLOUD_ROUTES to the object that owns it.
 import { getAgentByName } from "agents";
 import { checkBearer, sameSecret } from "./auth.ts";
-import { fail, json, readJson } from "./http.ts";
+import { readMail } from "./channels/email.ts";
+import { fail, json, readJson, readText } from "./http.ts";
 import { matchRoute } from "./routes.ts";
-import { CHANNELS, ChannelPut, ChannelSay, hookSig, ModelKeys, type ChannelName } from "@egg/schema";
+import { channelFieldsError, CHANNELS, ChannelPut, ChannelSay, hookSig, ModelKeys, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
@@ -28,8 +29,9 @@ export default {
     if (channel !== undefined && !CHANNELS.includes(channel)) return fail(404, "unknown route");
     // The platform's webhook carries no bearer either: it sends back the secret the worker gave it.
     if (route.name === "channelHook") {
-      const known = await env.HUB.getByName("egg").channelHook(channel!, request.headers.get("x-telegram-bot-api-secret-token"), await readJson(request, 1024 * 1024));
-      return known ? json({ ok: true }) : fail(404, "unknown route");
+      const hooked = { url: request.url, headers: Object.fromEntries(request.headers), body: await readText(request, 1024 * 1024) };
+      const answer = await env.HUB.getByName("egg").channelHook(channel!, hooked);
+      return answer ? new Response(answer.body, { status: answer.status, headers: { "content-type": answer.type } }) : fail(404, "unknown route");
     }
     const auth = await checkBearer(request.headers.get("Authorization"), env.EGG_CLOUD_TOKEN);
     if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
@@ -49,17 +51,18 @@ export default {
       case "channels":
         return json({ channels: await Promise.all(CHANNELS.map((c) => hub.channel(c))) });
       case "channelPut": {
-        const body = ChannelPut.safeParse(await readJson(request, 4096));
-        if (!body.success) return fail(400, "That is not a bot token");
+        const body = ChannelPut.safeParse(await readJson(request, 32 * 1024));
+        const wrong = body.success ? channelFieldsError(channel!, body.data.fields) : "Fill it in";
+        if (!body.success || wrong) return fail(400, wrong ?? "Fill it in");
         try {
-          return json(await hub.channelConnect(channel!, body.data.token, url.origin));
+          return json(await hub.channelConnect(channel!, body.data.fields, url.origin));
         } catch (cause) {
           return fail(400, errorText(cause));
         }
       }
       case "channelPair": {
         const state = await hub.channelPair(channel!);
-        return state ? json(state) : fail(409, "Connect a bot first");
+        return state ? json(state) : fail(409, "Connect it first");
       }
       case "channelDelete":
         return json({ removed: await hub.channelRemove(channel!) });
@@ -87,5 +90,11 @@ export default {
         return agent.fetch(request);
       }
     }
+  },
+
+  /** A mail to the hatchling's address, routed here by the owner's domain. Anything not trusted is dropped unanswered. */
+  async email(message: ForwardableEmailMessage, env: Env): Promise<void> {
+    const event = await readMail(message.raw);
+    if (event) await env.HUB.getByName("egg").channelEvent("email", event);
   },
 } satisfies ExportedHandler<Env>;

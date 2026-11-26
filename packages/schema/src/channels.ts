@@ -1,0 +1,61 @@
+// The chat channels the owner can talk to a hatchling through, and what each asks the owner for.
+// Shared by the worker, which checks what was typed, and the app, which draws the form. Design: plan/23-channels.md.
+import { z } from "zod";
+
+export const CHANNELS = ["telegram", "email", "slack", "teams", "google-chat", "line", "sms"] as const;
+export type ChannelName = (typeof CHANNELS)[number];
+
+export type ChannelField = { key: string; label: string; pattern: RegExp; secret?: boolean; long?: boolean };
+export type ChannelInfo = {
+  name: string;
+  fields: ChannelField[];
+  /** True when the owner gives the platform the worker's address themselves. Otherwise the worker sets it. */
+  hook: boolean;
+  /** Where the owner gets what the form asks for. */
+  setup: string;
+};
+
+const GUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+export const CHANNEL_INFO: Record<ChannelName, ChannelInfo> = {
+  telegram: { name: "Telegram", hook: false, setup: "https://t.me/BotFather", fields: [{ key: "token", label: "Bot token", pattern: /^\d{5,16}:[\w-]{30,80}$/, secret: true }] },
+  email: { name: "Email", hook: false, setup: "https://dash.cloudflare.com/?to=/:account/:zone/email/routing/routes", fields: [{ key: "address", label: "Its address", pattern: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/ }] },
+  slack: {
+    name: "Slack", hook: true, setup: "https://api.slack.com/apps",
+    fields: [{ key: "token", label: "Bot token", pattern: /^xoxb-[A-Za-z0-9-]{20,}$/, secret: true }, { key: "secret", label: "Signing secret", pattern: /^[A-Za-z0-9]{20,64}$/, secret: true }],
+  },
+  teams: {
+    name: "Teams", hook: true, setup: "https://dev.teams.microsoft.com/tools/bots",
+    fields: [{ key: "app", label: "App ID", pattern: GUID }, { key: "tenant", label: "Tenant ID", pattern: GUID }, { key: "secret", label: "Client secret", pattern: /^\S{8,200}$/, secret: true }],
+  },
+  "google-chat": { name: "Google Chat", hook: true, setup: "https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat", fields: [{ key: "key", label: "Service account key", pattern: /"private_key"\s*:/, secret: true, long: true }] },
+  line: {
+    name: "LINE", hook: false, setup: "https://developers.line.biz/console/",
+    fields: [{ key: "id", label: "Channel ID", pattern: /^\d{8,12}$/ }, { key: "secret", label: "Channel secret", pattern: /^[a-f0-9]{32}$/i, secret: true }],
+  },
+  sms: {
+    name: "SMS", hook: false, setup: "https://console.twilio.com/",
+    fields: [{ key: "sid", label: "Account SID", pattern: /^AC[0-9a-f]{32}$/i }, { key: "token", label: "Auth token", pattern: /^\S{16,64}$/, secret: true }, { key: "number", label: "Twilio number", pattern: /^\+[1-9]\d{6,14}$/ }],
+  },
+};
+
+export const ChannelPut = z.strictObject({ fields: z.record(z.string().max(20), z.string().max(8000)) });
+export const ChannelSay = z.strictObject({ text: z.string().min(1).max(12_000) });
+
+/** What is wrong with what the owner typed, in a few words, or null. Fields the channel does not have are dropped. */
+export function channelFieldsError(channel: ChannelName, fields: Record<string, string>): string | null {
+  for (const key of Object.keys(fields)) if (!CHANNEL_INFO[channel].fields.some((f) => f.key === key)) delete fields[key];
+  for (const field of CHANNEL_INFO[channel].fields) {
+    const value = (fields[field.key] ?? "").trim();
+    if (!value) return `${field.label} is missing`;
+    if (!field.pattern.test(value)) return `${field.label} does not look right`;
+    // The secret has an ID beside it in the portal, which is the easy one to copy by mistake.
+    if (channel === "teams" && field.key === "secret" && GUID.test(value)) return "That is the secret's ID. Paste its value";
+    fields[field.key] = value;
+  }
+  return null;
+}
+
+/** `link` opens the chat on the platform while a code is live, when the platform has such a link. */
+export type ChannelState = { channel: ChannelName; bot: string | null; paired: boolean; code: string | null; codeExpiresAt: string | null; link: string | null };
+export type ChannelTaken = { ok: true; text: string } | { ok: false };
