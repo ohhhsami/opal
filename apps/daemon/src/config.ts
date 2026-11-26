@@ -31,7 +31,8 @@ export type Settings = {
   speaks: boolean;
   speakVoice: string;
   /** `hear` is the model that turns speech into words for the local ears. */
-  models: { voice: string; drawer: string; thinker: string | null; helper: string | null; judge: string; hear: string; speak: string };
+  /** `reader` is the small model that reads the talk for what it has left behind. Unset means the agent's own small one. */
+  models: { voice: string; drawer: string; thinker: string | null; helper: string | null; reader?: string | null; judge: string; hear: string; speak: string };
   sandbox: boolean;
   /** Talking to the first hatchling from a chat app. `on` once a bot is connected; `reads` are the collections its cloud half may see. */
   phone?: { on: boolean; reads: string[] };

@@ -1,29 +1,37 @@
-import type { JudgeAnswer } from "@egg/schema";
 import { describe, expect, it } from "vitest";
-import { FakeDriver } from "../src/runs/fake.ts";
+import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
 
 const settings = { egg: "Test", agent: "fake" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "" }, sandbox: false };
 
-/** A judge that answers yes, with this confidence, when the talk it is shown contains the word and the item is the one named. */
-async function setup(word: string, probability = 0.95, only = "") {
+/** A reader that answers what `reply` makes of the prompt it is shown, and keeps every call it got. */
+class Reader implements AgentDriver {
+  readonly name = "claude";
+  calls: DriveOptions[] = [];
+  constructor(private reply: (prompt: string) => string, private ok = true) {}
+  async available() { return { ok: true, detail: "scripted" }; }
+  async drive(o: DriveOptions): Promise<DriveResult> {
+    this.calls.push(o);
+    return { ok: this.ok, text: this.reply(o.prompt), tokens: 50, usage: [{ model: "haiku", input: 40, output: 10, cacheRead: 0, cacheWrite: 0, billed: "plan" }] };
+  }
+}
+const idOf = (prompt: string, title: string) => prompt.match(new RegExp(`- id (\\S+), raised \\S+ ${title}`))?.[1] ?? "";
+
+/** The reader takes back the item with this title, once the talk it is shown contains the word. */
+async function setup(word: string, title = "", reply?: (prompt: string) => string, ok = true) {
   const egg = await newEgg();
-  const s = new Services(egg, { driver: new FakeDriver(), settings, keys: {} });
-  const asked: string[] = [];
-  s.judge = async (state, questions) => {
-    asked.push(state);
-    return questions.map((q): JudgeAnswer => ({ type: "yesno", name: q.name, probability: q.name === "unwanted" && state.includes(word) && state.includes(`Waiting item: ${only}`) ? probability : 0.05 }));
-  };
-  const propose = (title: string) => s.proposals.create({ hatchling: "h_first", kind: "question", title, why: "asked for", payload: {} });
-  return { s, asked, propose };
+  const driver = new Reader(reply ?? ((p) => (p.includes(word) ? `{"withdraw": ["${idOf(p, title)}"]}` : `{"withdraw": []}`)), ok);
+  const s = new Services(egg, { driver, settings, keys: {} });
+  const propose = (t: string) => s.proposals.create({ hatchling: "h_first", kind: "question", title: t, why: "asked for", payload: {} });
+  return { s, driver, propose };
 }
 // Bubbles are ordered by their time, to the millisecond.
 const tick = () => new Promise((r) => setTimeout(r, 3));
 
 describe("withdrawing what the talk has left behind", () => {
   it("takes back a proposal the user has since turned away from, and leaves the others", async () => {
-    const { s, propose } = await setup("forget the budget", 0.95, "Add a budget page");
+    const { s, driver, propose } = await setup("forget the budget", "Add a budget page");
     const budget = propose("Add a budget page");
     const meals = propose("Add a meal log");
     await tick();
@@ -31,44 +39,43 @@ describe("withdrawing what the talk has left behind", () => {
     expect(await s.withdraw.check()).toEqual(["Add a budget page"]);
     expect(s.proposals.get(budget.id)?.status).toBe("stale");
     expect(s.proposals.get(meals.id)?.status).toBe("waiting");
+    // One read for everything that waits, on the agent's small model, with no tools and nothing to write.
+    expect(driver.calls).toHaveLength(1);
+    expect(driver.calls[0]).toMatchObject({ model: "haiku", tools: [], writes: false, network: [], resume: null });
+    expect(driver.calls[0]!.prompt).toContain("Add a meal log");
+    expect(s.spend.report("day").total.tokens).toBe(50);
   });
 
-  it("asks nothing until the user has said something since, and never twice about the same talk", async () => {
-    const { s, asked, propose } = await setup("never");
+  it("reads nothing until the user has said something since, and never the same talk twice", async () => {
+    const { s, driver, propose } = await setup("never");
     const p = propose("Add a budget page");
     await tick();
     expect(await s.withdraw.check()).toEqual([]);
     s.stage.bubble("hatchling", "Here is the plan", { hatchling: "h_first" });
     await s.withdraw.check();
-    expect(asked).toEqual([]);
+    expect(driver.calls).toEqual([]);
     s.stage.bubble("user", "Looks good");
     await s.withdraw.check();
     await s.withdraw.check();
-    expect(asked).toHaveLength(1);
-    expect(asked[0]).toContain("Waiting item: Add a budget page");
-    expect(asked[0]).toContain("User: Looks good");
+    expect(driver.calls).toHaveLength(1);
+    expect(driver.calls[0]!.prompt).toContain("Add a budget page (asked for)");
+    expect(driver.calls[0]!.prompt).toContain("User: Looks good");
     expect(s.proposals.get(p.id)?.status).toBe("waiting");
   });
 
-  it("keeps what the judge is unsure about, and everything when there is no judge", async () => {
-    const unsure = await setup("drop it", 0.7);
-    const p = unsure.propose("Add a budget page");
-    await tick();
-    unsure.s.stage.bubble("user", "maybe drop it");
-    expect(await unsure.s.withdraw.check()).toEqual([]);
-    expect(unsure.s.proposals.get(p.id)?.status).toBe("waiting");
-
-    const none = await setup("drop it");
-    none.s.judge = async () => null;
-    const q = none.propose("Add a budget page");
-    await tick();
-    none.s.stage.bubble("user", "drop it");
-    expect(await none.s.withdraw.check()).toEqual([]);
-    expect(none.s.proposals.get(q.id)?.status).toBe("waiting");
+  it("keeps everything when the reader fails, rambles, or names something that is not waiting", async () => {
+    for (const [reply, ok] of [[`{"withdraw": ["pr_other"]}`, true], ["I think the budget one could go.", true], [`{"withdraw": ["ID"]}`, false]] as const) {
+      const { s, propose } = await setup("", "", (p) => reply.replace("ID", idOf(p, "Add a budget page")), ok);
+      const p = propose("Add a budget page");
+      await tick();
+      s.stage.bubble("user", "drop it");
+      expect(await s.withdraw.check()).toEqual([]);
+      expect(s.proposals.get(p.id)?.status).toBe("waiting");
+    }
   });
 
   it("takes back an offer too", async () => {
-    const { s } = await setup("no meals");
+    const { s } = await setup("no meals", "Track meals too\\?");
     const started: string[] = [];
     s.stage.onOffer = (_h, task) => started.push(task);
     const askId = s.stage.offer("Track meals too?", [{ label: "Add a meal log", task: "Add a meal log" }], "h_first");

@@ -101,7 +101,7 @@ describe("the hatchlings' life in the room", () => {
       if (p.aloft && !inside(life, p.x, p.z, 0.2)) out++;
       heights.add(p.alt);
       expect(Math.abs(p.x)).toBeLessThanOrEqual(life.areas.reach);
-      if (p.aloft && p.z < 0.3) expect(p.x).toBeLessThan(life.areas.board.x - life.areas.board.w / 2);
+      if (p.aloft) expect(p.x).toBeLessThan(life.areas.board.x - life.areas.board.w / 2);
     });
     expect(out).toBeGreaterThan(200);
     // Two on the wing are hardly ever level with each other.
@@ -115,11 +115,51 @@ describe("the hatchlings' life in the room", () => {
       if (Math.abs(p.alt - q.alt) < 0.12) level++;
     });
     expect(both).toBeGreaterThan(1000);
+    // The air is each one's own: they are not found flying along together.
+    let together = 0;
+    let flown = 0;
+    run(life, 300, () => {
+      const p = life.pose("a")!;
+      const q = life.pose("b")!;
+      if (!p.aloft || !q.aloft || p.pace < 0.3 || q.pace < 0.3) return;
+      flown++;
+      const same = Math.cos(p.heading - q.heading) > 0.9;
+      if (same && Math.hypot(p.x - q.x, p.z - q.z) < 0.9) together++;
+    });
+    expect(flown).toBeGreaterThan(1500);
+    expect(together / flown).toBeLessThan(0.12);
     expect(level / both).toBeLessThan(0.15);
     expect(heights.size).toBeGreaterThan(5);
     life.sync(flock.map((r) => (r.id === "a" ? { ...r, want: "work" } : r)));
     run(life, 14);
     expect(life.pose("a")!.working).toBe(true);
+  });
+
+  it("keeps those on the wing well clear of each other, in place or in height", () => {
+    const flock: Resident[] = ["a", "b", "c", "d"].map((id) => ({ id, want: "play", flies: true }));
+    for (const seed of [2, 7]) {
+      const life = new Life(seed);
+      life.sync(flock);
+      run(life, 20);
+      let close = 0;
+      let seen = 0;
+      let sum = 0;
+      run(life, 400, () => {
+        for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+          const p = life.pose(flock[i]!.id)!;
+          const q = life.pose(flock[j]!.id)!;
+          if (!p.aloft || !q.aloft) continue;
+          const d = Math.hypot(p.x - q.x, p.z - q.z);
+          seen++;
+          sum += d;
+          // Near each other on the floor plan and level too: that is what they shy from.
+          if (d < 0.8 && Math.abs(p.alt - q.alt) < 0.3) close++;
+        }
+      });
+      expect(seen).toBeGreaterThan(20000);
+      expect(close / seen, `seed ${seed}`).toBeLessThan(0.03);
+      expect(sum / seen).toBeGreaterThan(1.5);
+    }
   });
 
   it("starts one that should sleep in the nest, asleep, and an egg beside it", () => {

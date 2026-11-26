@@ -9,7 +9,7 @@ import { Catch } from "./catch.ts";
 import { GAMES, mulberry, NEAR, RUN, turn, WALK } from "./body.ts";
 import type { Body, GameName, Meeting, Mode, Pose, Resident } from "./body.ts";
 import { apart, around, BODY, ROAMING } from "./steer.ts";
-import { aloft, beside, drift, flyStep, HEIGHTS, inSky, skySpot, own, PASS, soar } from "./wing.ts";
+import { aloft, beside, drift, flyStep, HEIGHTS, inSky, skySpot, nearest, own, PASS, shy, soar } from "./wing.ts";
 
 export { GAMES, RUN } from "./body.ts";
 export type { GameName, Meeting, Pose, Resident, Want } from "./body.ts";
@@ -239,6 +239,11 @@ export class Life {
     const o = b.other ? this.bodies.get(b.other) : undefined;
     switch (b.mode) {
       case "wander":
+        // One hanging in the air moves off as soon as another comes near, and one hemmed in gives up where it was going.
+        if (b.aloft) {
+          const crowd = nearest(this.bodies.values(), b);
+          if (b.there ? crowd < 1.1 : crowd < 0.7 && this.t >= b.next + 1.2) { b.loop = 0; b.next = this.t; this.choose(b); break; }
+        }
         if (b.there && this.t >= b.next) this.choose(b);
         break;
       case "nap":
@@ -403,9 +408,16 @@ export class Life {
     const waits = (b.mode === "chase" || b.mode === "kick") && this.t < b.next;
     let pace = 0;
     // One flying on through a place has reached it once it is near, and is already on its way to the next.
-    if (b.aloft && b.through && b.mode === "wander" && d < PASS) b.there = true;
-    else if (d > NEAR && !holdsStill && !waits) {
-      const [ux, uz] = around(this.inTheWay, b, dx / d, dz / d, d);
+    if (b.aloft && b.through && b.mode === "wander" && d < PASS) {
+      b.there = true;
+      b.x += Math.sin(b.heading) * b.vel * dt;
+      b.z += Math.cos(b.heading) * b.vel * dt;
+      b.walked += b.vel * dt;
+      pace = Math.min(1, b.vel / RUN);
+    } else if (d > NEAR && !holdsStill && !waits) {
+      const way = around(this.inTheWay, b, dx / d, dz / d, d);
+      // In the air, keeping clear of the others comes before getting anywhere.
+      const [ux, uz] = b.aloft && b.mode !== "chase" ? shy(this.bodies.values(), b, way[0], way[1], dt) : way;
       let stepped = Math.min(d, b.speed * dt);
       if (b.flies) {
         stepped = flyStep(b, ux, uz, d, dt);

@@ -9,17 +9,16 @@ export const PASS = 0.4;
 /** How high it flies, lowest to highest. Each stretch of flight picks a height of its own. */
 export const HEIGHTS = [0.95, 2] as const;
 
-/** A point kept inside the room's air: as wide as the floor that can be seen, and out of the way of the board's face. */
+/**
+ * A point kept inside the room's air: as wide as the floor that can be seen, and never over to the board's side,
+ * where from anywhere in the room it would come between you and the list.
+ */
 export function inSky(a: Areas, x: number, z: number): { x: number; z: number } {
   const wide = a.reach - 0.35;
-  let px = Math.min(wide, Math.max(-wide, x));
-  const pz = Math.min(2.15, Math.max(-0.95, z));
-  const edge = a.board.x - a.board.w / 2 - 0.35;
-  if (pz < 0.45 && px > edge) px = edge;
-  return { x: px, z: pz };
+  const edge = a.board.x - a.board.w / 2 - 0.45;
+  return { x: Math.min(edge, Math.max(-wide, x)), z: Math.min(2.15, Math.max(-0.95, z)) };
 }
 
-/** Somewhere in the room's air, and how high to fly there. */
 /** A number from 0 to 1 that is this hatchling's own, the same every time: what sets it apart in the air. */
 export function own(id: string, salt: number): number {
   let h = 2166136261 ^ salt;
@@ -63,6 +62,45 @@ export function flyStep(b: Body, ux: number, uz: number, d: number, dt: number):
   return stepped;
 }
 
+/** How near another on the wing has to be before it starts to veer off, and how near in height before it rises or sinks away. */
+export const SHY = { reach: 1.9, height: 0.6 };
+
+/**
+ * The way to go, bent away from everyone else in the air: the nearer they are, the harder it veers, until being
+ * clear of them matters more than where it was going. It moves off in height too, up from one below it and down
+ * from one above.
+ */
+export function shy(others: Iterable<Body>, b: Body, ux: number, uz: number, dt: number): [number, number] {
+  let x = ux;
+  let z = uz;
+  for (const o of others) {
+    if (o === b || !o.aloft || o.id === b.other) continue;
+    const dx = b.x - o.x;
+    const dz = b.z - o.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= SHY.reach) continue;
+    const near = 1 - d / SHY.reach;
+    const push = near * near * 5;
+    // Dead level with it and right on top of it, there is no way that is away: its own side will do.
+    const ax = d > 0.01 ? dx / d : Math.cos(b.tier * 9);
+    const az = d > 0.01 ? dz / d : Math.sin(b.tier * 9);
+    x += ax * push;
+    z += az * push;
+    const gap = b.alt - o.alt;
+    if (Math.abs(gap) < SHY.height) b.alt += (gap === 0 ? Math.sign(b.tier) : Math.sign(gap)) * near * 1.4 * dt;
+  }
+  b.alt = Math.min(HEIGHTS[1], Math.max(HEIGHTS[0], b.alt));
+  const n = Math.hypot(x, z) || 1;
+  return [x / n, z / n];
+}
+
+/** How close the nearest other one in the air is. */
+export function nearest(others: Iterable<Body>, b: Body): number {
+  let least = 9;
+  for (const o of others) if (o !== b && o.aloft) least = Math.min(least, Math.hypot(o.x - b.x, o.z - b.z));
+  return least;
+}
+
 /** It does not stop dead: it drifts on a little as its speed runs out. */
 export function drift(b: Body, dt: number): void {
   b.vel *= Math.exp(-dt * 6);
@@ -72,8 +110,8 @@ export function drift(b: Body, dt: number): void {
 }
 
 /**
- * What one on the wing does next. The air is its own: it goes where the others are not, by a route nobody else
- * is on. A long sweep across the room, a few places strung together without stopping, a lazy circle, a hang in
+ * What one on the wing does next. The air is its own: it heads for wherever is clearest of the others, and on
+ * the way it veers off from any that come near (`shy`). A long sweep across the room, a few places strung together without stopping, a lazy circle, a hang in
  * one place. Now and then two chase. Nobody flies in a line behind another.
  */
 export function soar(life: { bodies: Map<string, Body>; t: number; rand: () => number; areas: Areas }, b: Body): void {
@@ -111,6 +149,13 @@ export function soar(life: { bodies: Map<string, Body>; t: number; rand: () => n
     // Far enough to be a flight, not a hop.
     const far = Math.min(1.2, Math.hypot(p.x - b.x, p.z - b.z));
     if (clear + far > room) { room = clear + far; best = p; }
+  }
+  // And of a few heights, the one furthest from theirs.
+  let apart = -1;
+  for (let i = 0; i < 4; i++) {
+    const alt = HEIGHTS[0] + life.rand() * (HEIGHTS[1] - HEIGHTS[0]);
+    const gap = Math.min(9, ...others.map((o) => Math.abs(o.alt - alt)));
+    if (gap > apart) { apart = gap; best = { ...best, alt }; }
   }
   if (r < 0.3) {
     // A circle about that place, one way or the other.

@@ -1,19 +1,23 @@
-// What waits for the owner can stop mattering as the talk goes on. After each exchange a judge reads what was said
-// since a waiting proposal or offer was raised, and takes back the ones the talk has left behind.
-// The judge is the cheap one. With none configured, or when it is unsure or fails, everything stays waiting.
-import { type Bubble, judgeBand, type JudgeQuestion } from "@egg/schema";
+// What waits for the owner can stop mattering as the talk goes on. After each exchange a small model reads what was
+// said since the waiting proposals and offers were raised, and takes back the ones the talk has left behind.
+// It is the agent the hatchlings already think with, on its small model, with no tools: no key of its own.
+// When it is unsure, fails or says nothing readable, everything stays waiting.
+import type { Bubble } from "@egg/schema";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import type { Services } from "../services.ts";
 
-/** The talk settles before it is read: one check per exchange, not one per bubble. */
+/** The talk settles before it is read: one read per exchange, not one per bubble. */
 const QUIET_MS = 4000;
-/** Only the small piece of state the question is about. */
-const LAST = 12;
-const CLIP = 300;
+/** Only the small piece of the talk the question is about. */
+const LAST = 16;
+const CLIP = 400;
+const MAX_TOKENS = 30_000;
 
-const QUESTIONS: JudgeQuestion[] = [
-  { type: "yesno", name: "unwanted", instructions: "What was said since shows the user no longer wants the waiting item." },
-  { type: "yesno", name: "done", instructions: "What was said since shows the waiting item was already done or settled another way." },
-];
+const BRIEF = `You keep a short list of things waiting for the user's yes or no in a personal app. You are given the list and what was said after the oldest of them was raised.
+Decide which waiting items the conversation has left behind: the user said they no longer want it, changed their mind to something that replaces it, or it has plainly been done or settled another way.
+Read in context. A waiting item the user has not addressed stays. An item the user is still discussing, or might still want, stays. When in doubt, it stays.
+Answer with one JSON object and nothing else: {"withdraw": ["<id>", ...]}. Use only ids from the list. An empty list is the usual answer.`;
 
 type Item = { key: string; title: string; detail: string; at: string; by: string; drop: () => Promise<void> | void };
 
@@ -46,20 +50,26 @@ export class Withdraw {
     ];
   }
 
-  /** Reads each waiting item against the talk since it was raised. Returns the titles it took back. */
+  /** Reads the waiting items against the talk since they were raised. Returns the titles it took back. */
   async check(): Promise<string[]> {
     if (this.busy) return [];
     this.busy = true;
     const gone: string[] = [];
     try {
-      for (const item of this.items()) {
-        const said = this.s.stage.since(item.at, [this.s.stage.thread, this.s.stage.helperTalk(item.by)]);
-        // Only the user's own words can leave something behind, so with none since there is nothing to ask.
+      const { stage } = this.s;
+      // Only the user's own words can leave something behind, so an item with none since is not asked about,
+      // and the same talk is never read twice for the same item.
+      const due = this.items().flatMap((item) => {
+        const said = stage.since(item.at, [stage.thread, stage.helperTalk(item.by)]);
         const last = said.at(-1);
-        if (!last || !said.some((b) => b.who === "user") || this.judged.get(item.key) === last.id) continue;
-        this.judged.set(item.key, last.id);
-        const answers = await this.s.judge(state(item, said), QUESTIONS);
-        if (!answers?.some((a) => a.type === "yesno" && judgeBand(a.probability) === "act")) continue;
+        return last && said.some((b) => b.who === "user") && this.judged.get(item.key) !== last.id ? [{ item, said, last: last.id }] : [];
+      });
+      if (!due.length) return [];
+      for (const d of due) this.judged.set(d.item.key, d.last);
+      const oldest = due.reduce((a, b) => (a.item.at <= b.item.at ? a : b));
+      const ids = await this.read(due.map((d) => d.item), oldest.said);
+      for (const { item } of due) {
+        if (!ids.includes(item.key)) continue;
         await item.drop();
         this.judged.delete(item.key);
         gone.push(item.title);
@@ -68,9 +78,26 @@ export class Withdraw {
     } finally { this.busy = false; }
     return gone;
   }
+
+  /** One short turn of the agent, with no tools and nothing to write. Its answer is a list of ids, or nothing. */
+  private async read(items: Item[], said: Bubble[]): Promise<string[]> {
+    const { driver, settings, egg, spend } = this.s;
+    const cwd = join(egg.dir, "runs", "scratch", "reader");
+    mkdirSync(cwd, { recursive: true });
+    const model = settings.models.reader ?? (driver.name === "claude" ? "haiku" : null);
+    const result = await driver.drive({ run: "reader", cwd, brief: BRIEF, prompt: state(items, said), tools: [], model, resume: null, signal: new AbortController().signal, writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+    for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
+    if (!result.ok) return [];
+    try {
+      const parsed = JSON.parse(result.text.slice(result.text.indexOf("{"), result.text.lastIndexOf("}") + 1)) as { withdraw?: unknown };
+      return Array.isArray(parsed.withdraw) ? parsed.withdraw.filter((x): x is string => typeof x === "string") : [];
+    } catch { return []; }
+  }
 }
 
-function state(item: Item, said: Bubble[]): string {
-  const lines = said.slice(-LAST).map((b) => `${b.who === "user" ? "User" : "Hatchling"}: ${b.text.length > CLIP ? `${b.text.slice(0, CLIP)}…` : b.text}`);
-  return [`Waiting item: ${item.title}`, item.detail && `About it: ${item.detail.slice(0, CLIP)}`, "Said since:", ...lines].filter(Boolean).join("\n");
+function state(items: Item[], said: Bubble[]): string {
+  const clip = (t: string) => (t.length > CLIP ? `${t.slice(0, CLIP)}…` : t);
+  const waiting = items.map((i) => `- id ${i.key}, raised ${i.at}: ${i.title}${i.detail ? ` (${clip(i.detail)})` : ""}`);
+  const lines = said.slice(-LAST).map((b) => `[${b.at}] ${b.who === "user" ? "User" : "Hatchling"}: ${clip(b.text)}`);
+  return ["Waiting:", ...waiting, "", "Said since:", ...lines].join("\n");
 }
