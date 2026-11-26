@@ -136,12 +136,11 @@ Where Egg uses judges:
 - The "does this text over-explain" flag in [04-ui-library.md](04-ui-library.md).
 - House-rule flags at the gate.
 - Matching duplicates during clean-up.
-- Taking back a waiting proposal or offer the talk has left behind ([17-conversation.md](17-conversation.md)).
 - Deciding what a turn does to the work in flight: stop it, put it down, or run beside it ([26-several-at-once.md](26-several-at-once.md)).
 
 Rules for using them:
 
-- **A judge flags or routes. It never blocks and never removes a finding.** If the judge is off or fails, the caller carries on without it. The one thing a judge takes away is a waiting proposal or offer the user has talked past, in the act band only: the owner asked for that.
+- **A judge flags or routes. It never blocks and never removes a finding.** If the judge is off or fails, the caller carries on without it.
 - One clause per question. Judges read literally.
 - No counting, no arithmetic, no dates. Compute those in code.
 - No colour judgments.
@@ -149,4 +148,4 @@ Rules for using them:
 
 ## Model choice
 
-Which model does which job is configuration, not code: one setting each for the voice, the drawer, the thinker, helpers and judges. Hatchlings can override the thinker in their own file. Current defaults are in [16-technology-choices.md](16-technology-choices.md).
+Which model does which job is configuration, not code: one setting each for the voice, the drawer, the thinker, helpers, the reader and judges. The reader is the small model that reads the talk for what it has left behind ([17-conversation.md](17-conversation.md)): unset, it is the agent's own small one (Haiku with Claude). Hatchlings can override the thinker in their own file. Current defaults are in [16-technology-choices.md](16-technology-choices.md).
