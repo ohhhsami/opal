@@ -1,5 +1,6 @@
 // The weather where the owner is, for the greeting at home. The place comes from the browser, rounded to about a
 // kilometre before it leaves the machine, and goes only to Open-Meteo (free, no key). Kept for twenty minutes.
+// Degrees are always Celsius.
 import { useEffect, useState } from "react";
 
 export type Weather = { temp: number; icon: string; label: string; at: number };
@@ -40,16 +41,10 @@ function where(): Promise<{ lat: number; lon: number } | null> {
   });
 }
 
-/** Degrees as the owner's region reads them: Fahrenheit in the few places that use it. */
-function fahrenheit(): boolean {
-  const region = new Intl.Locale(navigator.language).maximize().region ?? "";
-  return ["US", "LR", "MM", "BS", "BZ", "KY", "PW"].includes(region);
-}
-
 async function fetchWeather(): Promise<Weather | null> {
   const at = await where();
   if (!at) return null;
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&current=temperature_2m,weather_code,wind_speed_10m,is_day&timezone=auto${fahrenheit() ? "&temperature_unit=fahrenheit" : ""}`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}&current=temperature_2m,weather_code,wind_speed_10m,is_day&timezone=auto`;
   const res = await fetch(url);
   if (!res.ok) return null;
   const { current: c } = (await res.json()) as { current: { temperature_2m: number; weather_code: number; wind_speed_10m: number; is_day: number } };

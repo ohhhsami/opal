@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { isClaudeToken, tokenIn } from "../claude-token.ts";
+import { setFormats, useFormats } from "../formats.ts";
 import { voiceChanged } from "../stage/voice.ts";
 import { go, setState, toast, useStore } from "../state.ts";
 import { Channels } from "./Channels.tsx";
@@ -75,6 +76,7 @@ function ClaudeToken({ saved, onSave }: { saved: boolean; onSave: (token: string
 export function Settings({ status, onStatus }: { status: Status; onStatus: (s: Status) => void }) {
   const rt = useEgg();
   const egg = rt.definition.egg;
+  const formats = useFormats();
   const hands = useStore((s) => s.hands);
   const [open, setOpen] = useState<null | "openai" | "anthropic">(null);
   const [key, setKey] = useState("");
@@ -120,6 +122,8 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Field label="Mode"><Seg options={[{ id: "auto", label: "Auto", icon: "sun-moon" }, { id: "light", label: "Light", icon: "sun" }, { id: "dark", label: "Dark", icon: "moon" }] as const} value={egg.theme.mode} onPick={(mode) => theme({ mode })} /></Field>
         <Field label="Type"><span className="faces">{(["sans", "serif", "mono"] as const).map((t) => <button type="button" key={t} className="face" data-face={t} aria-pressed={t === egg.theme.type} onClick={() => theme({ type: t })}><b>Ag</b><span>{name(t)}</span></button>)}</span></Field>
         <Field label="Density"><Seg options={[{ id: "cosy", label: "Cosy", icon: "rows-3" }, { id: "compact", label: "Compact", icon: "rows-4" }] as const} value={egg.theme.density} onPick={(density) => theme({ density })} /></Field>
+        <Field label="Time"><Seg options={[{ id: "12", label: "11:30am" }, { id: "24", label: "23:30" }] as const} value={formats.clock} onPick={(clock) => setFormats({ clock })} /></Field>
+        <Field label="Degrees"><Seg options={[{ id: "c", label: "°C" }, { id: "f", label: "°F" }] as const} value={formats.degrees} onPick={(degrees) => setFormats({ degrees })} /></Field>
         {rt.definition.hatchlings.h_first && <Field label="Hatchling"><PetChooser id="h_first" size="small" /></Field>}
       </section>
 

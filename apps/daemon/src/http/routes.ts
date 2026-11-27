@@ -20,6 +20,8 @@ import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
 import { ownerName } from "../you.ts";
+import { Greeting } from "../hatchlings/greeting.ts";
+import type { Services } from "../services.ts";
 import { HttpError, type Router } from "./router.ts";
 
 export function routes(r: Router, app: App): void {
@@ -28,6 +30,15 @@ export function routes(r: Router, app: App): void {
 
   r.get("/api/status", async () => app.status());
   r.get("/api/you", async () => ({ name: await ownerName() }));
+  // The first hatchling's one line at home. `sky` is the weather in a word or two, when the page knows it.
+  const greetings = new WeakMap<Services, Greeting>();
+  r.get("/api/greeting", async (c) => {
+    const sv = s();
+    let g = greetings.get(sv);
+    if (!g) greetings.set(sv, (g = new Greeting(sv)));
+    const sky = (c.query.get("sky") ?? "").slice(0, 40) || null;
+    return { text: await g.line(sky) };
+  });
   r.post("/api/setup", async (c) => app.setup(await c.body()));
   r.get("/api/settings", async () => ({ settings: s().settings, keys: Object.fromEntries(Object.entries(loadKeys()).map(([k, v]) => [k, k === "cloudUrl" ? v : !!v])) }));
   r.post("/api/settings", async (c) => {

@@ -64,7 +64,7 @@ export function inferFocus(collections: Collection[]): ModuleFocus {
   return { todo, quick: first ? [{ label: first.name, collection: first.id, data: {}, ask: [first.title] }] : [] };
 }
 
-const titleOf = (r: EggRecord, c: Collection) => {
+export const titleOf = (r: EggRecord, c: Collection) => {
   const v = r.data[c.title];
   return typeof v === "string" && v.trim() ? v.trim() : c.name;
 };

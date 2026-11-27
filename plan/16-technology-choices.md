@@ -76,6 +76,7 @@ Licence notes that shaped these choices:
 | Transitions inside a panel | View Transitions through React 19.3 | Stable | |
 | Main 3D icons | Prepared 3D files, starting from a public-domain set | Stable | |
 | Icons | Fluent UI System Icons (`@fluentui/svg-icons` 1.1.347, MIT, checked on 2026-11-24). Path data for Egg's fixed list of names is copied into the source at build time, regular and filled, on the 20 px grid. In the room the filled form is extruded at runtime. Egg's own egg mark is the one drawing not from the set: Fluent has only a fried egg | Stable | |
+| Weather in the greeting | Open-Meteo forecast API, `current=temperature_2m,weather_code,wind_speed_10m,is_day` (free, no key, open to the browser; checked on 2026-11-27). The place comes from the browser's location, rounded to two decimals before it is sent, and the reading is kept for twenty minutes, in Celsius; Fahrenheit is converted on the page | Stable | Without a place, the greeting shows no weather |
 | Hand tracking | MediaPipe Tasks Vision 1.2 | Stable | |
 
 Not adopted, and why:
