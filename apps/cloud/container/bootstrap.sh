@@ -7,6 +7,9 @@ export DEBIAN_FRONTEND=noninteractive
 
 # A mirror caught mid-sync, or one bad download, fails a package with "Hash Sum mismatch". apt retries each file and
 # asks caches for fresh copies; if a whole pass still fails, the lists and downloads are thrown away and it starts over.
+# A pass installs everything or nothing it could not fetch: no --fix-missing, which installs the part that arrived and
+# leaves the rest broken. A pass cut short, or a machine the hatchling changed, may still hold half-installed
+# packages, so each pass first finishes or repairs what is there, or apt refuses everything with "Unmet dependencies".
 cat > /etc/apt/apt.conf.d/80-egg <<'EOF'
 Acquire::Retries "5";
 Acquire::http::No-Cache "true";
@@ -20,7 +23,8 @@ packages=(
   hsetroot tint2 xterm pcmanfm adwaita-icon-theme fonts-dejavu-core
 )
 for try in 1 2 3; do
-  if apt-get update && apt-get install -y --no-install-recommends --fix-missing "${packages[@]}"; then break; fi
+  dpkg --configure -a || true
+  if apt-get update && apt-get install -y --no-install-recommends --fix-broken && apt-get install -y --no-install-recommends "${packages[@]}"; then break; fi
   [ "$try" = 3 ] && exit 100
   echo "apt pass $try failed, starting over"
   apt-get clean

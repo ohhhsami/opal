@@ -5,6 +5,7 @@ import { INTERNAL_HOST } from "../net/policy.ts";
 import { getMeta, setMeta, type Sql } from "../store/sql.ts";
 import { archiveCommand, type BackupRecord, streamToR2, unpackCommand } from "./backup.ts";
 import { BACKUP_EXCLUDE, BIN, BOOTSTRAP, BUILD_LOG, EGG_DIR, ENTRYPOINT, FIRST_ENTRYPOINT, LIBRARY, MANAGED_IMAGE, USER, WORKSPACE, machineEnv } from "./env.ts";
+import { buildFailure } from "./build-log.ts";
 import { IMAGE_FILES, RECIPE } from "./image.ts";
 
 /** The platform's own idle stop, as a safety net. The object normally saves and stops the machine itself, sooner. */
@@ -181,8 +182,7 @@ export class Machine {
       await this.run(["rm", "-f", "/run/egg-building", "/run/egg-built"], at);
       // The whole tail goes to the activity log. The error itself carries the lines that say why, since errors are kept short.
       this.#note("error", `Machine build log, last lines:\n${log.slice(-1800)}`);
-      const why = log.split("\n").filter((l) => /^(E:|npm error|dpkg: error)|error|cannot|failed|denied|not found|No such/i.test(l)).slice(-3).join(" | ") || log.slice(-200);
-      throw new Error(`The machine could not be built (exit ${code}): ${why.slice(-220)}`);
+      throw new Error(`The machine could not be built (exit ${code}): ${buildFailure(log)}`);
     }
     const trusted = await this.run([`${BIN}/egg-trust`], at);
     if (trusted.code !== 0) throw new Error(`The machine was built but could not be made ready: ${trusted.err.slice(-300)}`);
