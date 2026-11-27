@@ -115,3 +115,11 @@
   .egg-slide[data-art] .egg-visual { order: -1; aspect-ratio: auto; height: 150px; border-radius: 20px; }
   .egg-visual-icon { width: 76px; height: 76px; border-radius: 24px; }
 }
+
+/* A delivered document reads like an editorial page: room between its parts, serif headings, pictures full width. */
+.egg-record[data-format="document"] > .egg-value-title, .egg-record[data-format="action"] > .egg-value-title { font-family: var(--egg-font-display); font-size: calc(var(--egg-text-2xl) * 1.1); font-weight: 400; line-height: 1.05; }
+.egg-composed[data-format="document"] .egg-page[data-flow] { height: auto; gap: var(--egg-5); padding-block: var(--egg-3) var(--egg-6); }
+.egg-composed[data-format="document"] .egg-heading { font-family: var(--egg-font-display); font-weight: 400; font-size: var(--egg-text-2xl); letter-spacing: -0.01em; margin-top: var(--egg-4); }
+.egg-composed[data-format="document"] .egg-section { gap: var(--egg-4); }
+.egg-composed .egg-image { height: auto !important; }
+.egg-composed .egg-image img { width: 100%; height: auto; max-height: 420px; object-fit: cover; object-position: center; border-radius: 24px; box-shadow: 0 30px 60px -32px color-mix(in oklch, var(--egg-accent) 45%, transparent); }

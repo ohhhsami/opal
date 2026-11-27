@@ -63,6 +63,10 @@ export function Deck({ c }: BlockProps<{ children: string[] }>) {
     return () => el.removeEventListener("wheel", onWheel);
   }, [count]);
 
+  // A record that is a presentation takes the keys as it opens, so the arrows turn its pages at once.
+  const fills = !!s.deck?.fill;
+  useEffect(() => { if (fills && !document.activeElement?.closest("input, textarea, [contenteditable]")) deck.current?.focus({ preventScroll: true }); }, [fills]);
+
   useEffect(() => {
     const onChange = () => { if (document.fullscreenElement !== deck.current) setPresenting(false); };
     document.addEventListener("fullscreenchange", onChange);
