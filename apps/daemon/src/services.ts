@@ -138,6 +138,8 @@ export class Services {
    */
   async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false): Promise<void> {
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
+    // The same words again a moment later are one turn heard twice, not a second request.
+    if (!quiet && this.stage.echo(text, talk)) return;
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
     const front = this.runs.front(hatchling);
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.

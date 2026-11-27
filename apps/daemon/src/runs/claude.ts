@@ -160,6 +160,8 @@ export class ClaudeDriver implements AgentDriver {
       }
     } catch (e) {
       if (!abort.signal.aborted) error = (e as Error).message;
+    } finally {
+      spawner.release();
     }
     return { ok: !error && !overBudget && !o.signal.aborted, text, tokens, session, error, overBudget, usage: totals?.length ? totals : [...replies.values()].map((u) => ({ ...u, billed })), sessionTotals: !!totals?.length };
   }

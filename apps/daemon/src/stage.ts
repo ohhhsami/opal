@@ -2,6 +2,17 @@
 import { type Arrangement, BoardItem, type Bubble, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
 import type { Egg } from "./egg.ts";
 
+/** A turn heard twice: two windows listening at once each send it, each in its own transcription. */
+const ECHO_MS = 8000;
+const wordSet = (text: string) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean));
+/** Most of the same words. Short turns ("yes") are never taken for one another. */
+export function sameTurn(a: string, b: string): boolean {
+  const x = wordSet(a), y = wordSet(b);
+  if (x.size < 4 || y.size < 4) return false;
+  const both = [...x].filter((w) => y.has(w)).length;
+  return both / (x.size + y.size - both) >= 0.75;
+}
+
 type Waiting = { resolve: (answer: string) => void; timer: NodeJS.Timeout; card: string; run?: string };
 
 export class Stage {
@@ -78,7 +89,16 @@ export class Stage {
   /** Where a helper's words go when they belong to no other talk: its own conversation with the user. Set by the talks. */
   helperTalk: (hatchling: string) => string = (h) => `w.${h}`;
 
+  /** The user's bubble of a moment ago that says nearly the same as `text`, when this is that turn heard again. */
+  echo(text: string, talk?: string): Bubble | undefined {
+    const since = new Date(Date.now() - ECHO_MS).toISOString();
+    return this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? AND at >= ? ORDER BY at DESC LIMIT 6", talk ?? this.thread, since)
+      .map((r) => JSON.parse(r.json) as Bubble).find((b) => b.who === "user" && sameTurn(b.text, text));
+  }
+
   bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; talk?: string; run?: string; mark?: Bubble["mark"] } = {}): Bubble {
+    const again = who === "user" && !extra.mark ? this.echo(text, extra.talk) : undefined;
+    if (again) return again;
     // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
     const talk = extra.talk ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" ? this.helperTalk(extra.hatchling) : undefined);
     // What a hatchling says never carries emoji. What the user says is theirs.

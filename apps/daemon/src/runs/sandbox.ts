@@ -41,33 +41,58 @@ class Pending extends EventEmitter {
 
 type Wrap = (command: string) => Promise<string>;
 
-/** `anyHost`: the hatchling may read the whole web, so a host off the list is let through rather than refused. */
-async function startSandbox(cwd: string, network: string[], anyHost: boolean): Promise<Wrap> {
-  const { SandboxManager } = await import("@anthropic-ai/sandbox-runtime");
+/** What one run may reach. `anyHost`: the hatchling may read the whole web, so a host off the list is let through. */
+type Reach = { network: string[]; anyHost: boolean };
+const live = new Set<Reach>();
+let ready: Promise<typeof import("@anthropic-ai/sandbox-runtime").SandboxManager> | null = null;
+
+const matches = (host: string, pattern: string) => pattern.startsWith("*.") ? host.endsWith(pattern.slice(1)) || host === pattern.slice(2) : host === pattern;
+
+const fsRules = (cwd: string) => {
   const home = homedir();
-  await SandboxManager.initialize({
-    network: { allowedDomains: [...MODEL_HOSTS, ...network], deniedDomains: [] },
-    filesystem: {
-      denyRead: [join(home, ".ssh"), join(home, ".aws"), join(home, ".gnupg"), join(home, ".config", "gh"), join(home, ".egg")],
-      allowWrite: [cwd, tmpdir(), "/tmp", "/private/tmp", join(home, ".claude"), join(home, ".claude.json"), join(home, "Library", "Caches")],
-      denyWrite: [],
-    },
-  } as never, anyHost ? async () => true : undefined);
-  const wrap: Wrap = (command) => SandboxManager.wrapWithSandbox(command);
+  return {
+    denyRead: [join(home, ".ssh"), join(home, ".aws"), join(home, ".gnupg"), join(home, ".config", "gh"), join(home, ".egg")],
+    allowWrite: [cwd, tmpdir(), "/tmp", "/private/tmp", join(home, ".claude"), join(home, ".claude.json"), join(home, "Library", "Caches")],
+    denyWrite: [],
+  };
+};
+
+/**
+ * Starts the sandbox once. Its network proxy is shared: a host past the model's is let through while some run in
+ * flight may reach it. Writes are set per command, so a run writes only its own folder, whichever run came first.
+ */
+function sandbox(): NonNullable<typeof ready> {
+  ready ??= (async () => {
+    const { SandboxManager } = await import("@anthropic-ai/sandbox-runtime");
+    const ask = async ({ host }: { host: string }) => [...live].some((r) => r.anyHost || r.network.some((p) => matches(host, p)));
+    await SandboxManager.initialize({ network: { allowedDomains: MODEL_HOSTS, deniedDomains: [] }, filesystem: fsRules(tmpdir()) } as never, ask);
+    return SandboxManager;
+  })().catch((e) => { ready = null; throw e; });
+  return ready;
+}
+
+async function startSandbox(cwd: string, reach: Reach): Promise<Wrap> {
+  const manager = await sandbox();
+  const wrap: Wrap = (command) => manager.wrapWithSandbox(command, undefined, { filesystem: fsRules(cwd) } as never);
+  live.add(reach);
   // Probe once: a sandbox that cannot run anything must not take the run down with it.
-  const probe = await wrap("true");
-  await new Promise<void>((resolve, reject) => {
-    const c = spawn(probe, { shell: true, stdio: "ignore" });
-    c.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`probe exited ${code}`))));
-    c.on("error", reject);
-  });
+  try {
+    const probe = await wrap("true");
+    await new Promise<void>((resolve, reject) => {
+      const c = spawn(probe, { shell: true, stdio: "ignore" });
+      c.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`probe exited ${code}`))));
+      c.on("error", reject);
+    });
+  } catch (e) { live.delete(reach); throw e; }
   return wrap;
 }
 
-export async function prepareSpawner(cwd: string, network: string[], sandbox: boolean, onNote: (note: string) => void, anyHost = false): Promise<{ spawn: (o: SpawnRequest) => Pending; sandboxed: boolean }> {
+/** `release` ends the run's claim on the network once its agent is done. */
+export async function prepareSpawner(cwd: string, network: string[], sandboxed: boolean, onNote: (note: string) => void, anyHost = false): Promise<{ spawn: (o: SpawnRequest) => Pending; sandboxed: boolean; release: () => void }> {
   let wrap: Wrap | null = null;
-  if (sandbox) {
-    try { wrap = await startSandbox(cwd, network, anyHost); }
+  const reach: Reach = { network, anyHost };
+  if (sandboxed) {
+    try { wrap = await startSandbox(cwd, reach); }
     catch (e) { onNote(`running without the sandbox: ${(e as Error).message.slice(0, 160)}`); }
   }
   const start = (o: SpawnRequest): Pending => {
@@ -81,5 +106,5 @@ export async function prepareSpawner(cwd: string, network: string[], sandbox: bo
     o.signal.addEventListener("abort", () => pending.kill("SIGTERM"), { once: true });
     return pending;
   };
-  return { spawn: start, sandboxed: wrap !== null };
+  return { spawn: start, sandboxed: wrap !== null, release: () => live.delete(reach) };
 }

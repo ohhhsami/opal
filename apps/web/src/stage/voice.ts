@@ -24,6 +24,8 @@ let voiceOf: { stop(): void; cut(): void } | null = null;
 let pusher: ContextPusher | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let stopFocus: (() => void) | null = null;
+/** Counts starts and stops. A start that resolves after a stop, or after a newer start, closes what it opened. */
+let gen = 0;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Voice>) => { voice = { ...voice, ...patch }; for (const l of listeners) l(); };
 export const useVoice = (): Voice => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => voice);
@@ -163,16 +165,29 @@ function saying(m: Mouth): { stop(): void; cut(): void } {
   return { stop() { stop(); if (lull) clearTimeout(lull); feed.reset(); }, cut() { m.stop(); if (live) skip = true; else feed.end(); } };
 }
 
+// One window listens. Two would each hear the user and send each turn twice, in two transcriptions. The newest
+// start takes the microphone; a window it was taken from starts again when the user comes back to it.
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("egg.voice") : null;
+let yielded = false;
+const taken = () => channel?.postMessage("taken");
+channel?.addEventListener("message", (e) => {
+  if (e.data !== "taken" || (!session && !ears && voice.status !== "connecting")) return;
+  stopVoice();
+  yielded = true;
+});
+addEventListener("focus", () => { if (yielded && !localStorage.getItem(OFF)) void startVoice(); });
+
 /** Goes to the thinker with every spoken turn: the words came from a transcriber, which gets names and terms wrong. */
 const MISHEARD = "This turn was spoken, and transcribed on this computer. The transcriber mishears names, rare words and technical terms. Read it for what was most likely said: match names against the egg's data and this thread before taking a strange word as given. Ask only when a wrong guess would change something that matters.";
 
 /** The local ears: what is said goes to the thinker after a pause, and talking over a reply holds it. */
-async function startEars(): Promise<void> {
+async function startEars(mine: number): Promise<void> {
   try {
-    ears = await openEars({
+    const opened = await openEars({
       // With a voice, the mark is what has been said. Without one, what has been written.
       replying, shown: () => (mouth ? mouth.said() : getState().live[speaker()] ?? ""),
       onEvent: (e) => {
+        if (mine !== gen) return;
         if (e.type === "status") { if (e.status === "live") chime(); if (e.status !== "closed") set({ status: e.status }); }
         else if (e.type === "listening") { mouth?.hush(e.on); set({ listening: e.on }); }
         else if (e.type === "draft") set({ draft: { user: e.text, hatchling: "" } });
@@ -193,11 +208,14 @@ async function startEars(): Promise<void> {
         else if (e.type === "error") toast(e.message);
       },
     }, getState().hear, () => mouth?.recent() ?? "");
+    if (mine !== gen) return void opened.close().catch(() => undefined);
+    ears = opened;
+    taken();
     // The voice loads behind the ears: listening does not wait for it.
     const speaks = getState().speaks;
-    const mine = ears;
-    if (speaks) void openMouth(speaks.model, speaks.voice, (on) => set({ speaking: on })).then((m) => { if (ears !== mine) return m.close(); mouth = m; voiceOf = saying(m); }, (e: Error) => toast(e.message));
+    if (speaks) void openMouth(speaks.model, speaks.voice, (on) => set({ speaking: on })).then((m) => { if (ears !== opened) return m.close(); mouth = m; voiceOf = saying(m); }, (e: Error) => toast(e.message));
   } catch (e) {
+    if (mine !== gen) return;
     ears = null;
     set({ status: "off" });
     toast((e as Error).name === "NotAllowedError" ? "Allow the microphone to talk" : (e as Error).message);
@@ -208,18 +226,21 @@ export async function startVoice(): Promise<void> {
   if (session || ears || voice.status === "connecting") return;
   if (!getState().voice) { toast("Add an OpenAI key in settings"); return; }
   localStorage.removeItem(OFF);
+  yielded = false;
+  const mine = ++gen;
   set({ status: "connecting" });
-  if (getState().ears === "local") return startEars();
+  if (getState().ears === "local") return startEars(mine);
   const grouper = bubbler();
   const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };
   const drafts = () => set({ draft: { user: grouper.draft("user"), hatchling: grouper.draft("hatchling") } });
   const recent = getState().bubbles.slice(-12).map((b) => ({ role: b.who === "user" ? ("user" as const) : ("assistant" as const), text: b.text }));
   try {
-    session = await connectGptLive({
+    const opened = await connectGptLive({
       sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: runTool, resume: recent,
       onUsage: (u) => meter(u.seconds),
       onBackendUsage: (u) => void post("/api/spend", { kind: "canvas", ...u, page: onPage() }).catch(() => undefined),
       onEvent: (e: VoiceEvent) => {
+        if (mine !== gen) return;
         if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); pusher?.reset(); screenChanged(); } if (e.status === "closed") stopVoice(); }
         else if (e.type === "user") { done(grouper.push("user", e.delta, Date.now())); drafts(); }
         else if (e.type === "assistant") { done(grouper.push("hatchling", e.delta, Date.now())); drafts(); }
@@ -228,6 +249,9 @@ export async function startVoice(): Promise<void> {
         else if (e.type === "error" && e.fatal) toast(e.message);
       },
     });
+    if (mine !== gen) return void opened.close().catch(() => undefined);
+    session = opened;
+    taken();
     let whyTold: string | null = null;
     pusher = contextPusher((text, shot) => {
       // "What is this?" is answered from the reason recorded for the target, told once per target.
@@ -241,6 +265,7 @@ export async function startVoice(): Promise<void> {
     stopFocus = onFocus(() => screenChanged());
     set({ status: "live" });
   } catch (e) {
+    if (mine !== gen) return;
     session = null;
     set({ status: "off" });
     toast((e as Error).message);
@@ -248,6 +273,7 @@ export async function startVoice(): Promise<void> {
 }
 
 export function stopVoice(): void {
+  gen++;
   settle();
   heard = 0;
   const s = session;
