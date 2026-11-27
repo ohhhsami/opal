@@ -1,9 +1,12 @@
 // Home is the room, and this is the little it says: for each module, what wants the user now and the actions
 // they take most. A module's own numbers are on its overview page, one pick away.
+// The tiles live below the room. Scrolling snaps between the two: the room lifts away, and once the scroll has
+// settled the tiles float in one by one. The room keeps the pointer, so a scroll over it is passed on here.
 import { Icon } from "@egg/blocks";
 import { type EggRecord, moduleHome, modulesOf } from "@egg/schema";
 import { tileColour } from "@egg/shell";
 import { useLiveQuery } from "@tanstack/react-db";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { talkTo, useStore } from "../state.ts";
 import { records } from "../sync.ts";
 import { FocusTile } from "./FocusTile.tsx";
@@ -16,16 +19,62 @@ export function HomeOverview() {
   const moduleOf = (hatchling: string) => definition.hatchlings[hatchling]?.module;
   const modules = modulesOf(definition).map((m, i) => ({ ...m, color: tileColour(m.color, i), home: moduleHome(definition, m.id) })).filter((m) => m.home);
   const loose = proposals.filter((p) => !modules.some((m) => m.id === moduleOf(p.hatchling)));
-  if (!modules.length && !loose.length) return null;
+  const any = modules.length > 0 || loose.length > 0;
+  const { scroller, below } = useBelowTheRoom(any);
+  if (!any) return null;
+  const order = (i: number) => ({ "--i": i }) as CSSProperties;
   return (
-    <div className="home-overview">
-      {modules.map((m) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} />)}
-      {loose.length > 0 && (
-        <button type="button" className="home-tile egg-surface" onClick={() => talkTo("h_first")}>
-          <span className="home-tile-name"><Icon name="bell" size={16} /><span>Waiting</span></span>
-          <span className="home-tile-stats"><span><b className="egg-num">{loose.length}</b><small>To approve</small></span></span>
-        </button>
-      )}
+    <div className="home-scroll" ref={scroller}>
+      <div className="home-stop" aria-hidden />
+      <section className="home-stop home-overview" data-in={below || undefined} aria-label="Modules">
+        {modules.map((m, i) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} style={order(i)} />)}
+        {loose.length > 0 && (
+          <button type="button" className="home-tile egg-surface" style={order(modules.length)} onClick={() => talkTo("h_first")}>
+            <span className="home-tile-name"><Icon name="bell" size={16} /><span>Waiting</span></span>
+            <span className="home-tile-stats"><span><b className="egg-num">{loose.length}</b><small>To approve</small></span></span>
+          </button>
+        )}
+      </section>
     </div>
   );
+}
+
+// Over the room, the scroll goes to whatever is under the pointer: the room's own canvas. So one flick there goes
+// to the stop above or below; over the tiles the scroll is the page's own. `below` turns true once the scroll has
+// come to rest on the tiles, and false as soon as it starts back up.
+function useBelowTheRoom(on: boolean) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!on || !el) return;
+    let quietUntil = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
+      if (!(e.target as Element | null)?.matches?.(".egg-room, .egg-room *, .backdrop *, .app, .greeting, .greeting *")) return;
+      if ((e.target as Element).closest(".egg-panel")) return;
+      if (performance.now() < quietUntil) return;
+      const down = e.deltaY > 0;
+      const atTop = el.scrollTop < el.clientHeight / 2;
+      if (down !== atTop) return;
+      quietUntil = performance.now() + 700;
+      el.scrollTo({ top: down ? el.clientHeight : 0, behavior: "smooth" });
+    };
+    const settle = () => setBelow(el.scrollTop > el.clientHeight / 2);
+    // Once past halfway the room is gone, so the scroll takes the pointer itself and a scroll anywhere moves it.
+    const leave = () => {
+      el.toggleAttribute("data-away", el.scrollTop > el.clientHeight / 2);
+      if (el.scrollTop < el.clientHeight * 0.9) setBelow(false);
+    };
+    leave();
+    addEventListener("wheel", onWheel, { passive: true });
+    el.addEventListener("scrollend", settle);
+    el.addEventListener("scroll", leave, { passive: true });
+    return () => {
+      removeEventListener("wheel", onWheel);
+      el.removeEventListener("scrollend", settle);
+      el.removeEventListener("scroll", leave);
+    };
+  }, [on]);
+  return { scroller, below };
 }

@@ -55,6 +55,12 @@
 :is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-columns > .egg-block, :is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-columns > .egg-block > .egg-block-body { min-height: 0; display: flex; flex-direction: column; height: 100%; }
 :is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-view { flex: 1; height: auto; min-height: calc(var(--egg-row) * min(var(--rows, 10), 5)); }
 :is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-chart-block { flex: 1; height: auto; min-height: calc(var(--egg-row) * min(var(--rows, 8), 5)); }
+/* The room passes on through Tabs, Stack and Section, so a view in a tab fills the panel too. */
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) .egg-tabs:has(.egg-view) { flex: 1; min-height: 0; }
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) :is(.egg-tab-body, .egg-stack, .egg-section):has(.egg-view),
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) :is(.egg-tab-body, .egg-stack, .egg-section) > .egg-block:has(.egg-view),
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) :is(.egg-tab-body, .egg-stack, .egg-section) > .egg-block:has(.egg-view) > :is(.egg-block-body, .egg-expandable),
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-view) :is(.egg-tab-body, .egg-stack, .egg-section) > .egg-block:has(.egg-view) > .egg-block-body > .egg-expandable { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* Folded, a view has a fold to itself or shares one: it takes what is there and scrolls inside. */
 .egg-page-fold > div:has(.egg-view) :is(.egg-view, .egg-chart-block) { min-height: 0; }
 .egg-page[data-measuring] :is(.egg-view-body, .egg-chart-fit) { overflow: clip; }

@@ -19,6 +19,7 @@ import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveR
 import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
+import { ownerName } from "../you.ts";
 import { HttpError, type Router } from "./router.ts";
 
 export function routes(r: Router, app: App): void {
@@ -26,6 +27,7 @@ export function routes(r: Router, app: App): void {
   const egg = () => s().egg;
 
   r.get("/api/status", async () => app.status());
+  r.get("/api/you", async () => ({ name: await ownerName() }));
   r.post("/api/setup", async (c) => app.setup(await c.body()));
   r.get("/api/settings", async () => ({ settings: s().settings, keys: Object.fromEntries(Object.entries(loadKeys()).map(([k, v]) => [k, k === "cloudUrl" ? v : !!v])) }));
   r.post("/api/settings", async (c) => {

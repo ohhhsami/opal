@@ -25,7 +25,7 @@ Wide and quiet work together: the breadth is what makes governing possible, and 
 The app asks for as little as it can.
 
 - **Ask only what cannot be worked out.** A form shows the fields that need a human. Everything with a default, or that a hatchling can derive, is filled in and tucked behind "more".
-- **One line is enough.** Quick-add takes a single line, typed or spoken, and the hatchling sorts it into fields: "lunch with Dana Friday, 40 dollars" becomes a name, a date and an amount.
+- **One line is enough.** Quick-add takes a single line, typed or spoken, and the hatchling sorts it into fields: "lunch with Dana Friday, 40 dollars" becomes a name, a date and an amount. When the collection has an image field, the bar also takes a picture (picked, pasted or dropped), shows it as a thumbnail and saves it with the line.
 - **Pick, do not type.** Options, dates, people and relations are chosen, never typed out.
 - **Take anything.** Pasting or dropping text, a file or a link onto a collection creates records from it.
 - **Never ask twice.** A value the egg already holds is reused.
@@ -146,7 +146,7 @@ The checker must fail closed. If it crashes, the spec is rejected.
 - Type: Geist for the interface and figures, Instrument Serif for titles, Geist Mono for code. Titles are large and serif, labels are small and quiet, and a figure is the biggest thing in its block.
 - Sheets (settings, hands, timeline) are built from the same few parts: a serif title with a close button, named groups, a segmented control for one choice out of a few, a typeface chosen by looking at it, and a row for each thing Egg is connected to, with its state and the one thing you can do about it. A form opens in place, only when asked for.
 - A chip that can be pressed fills with the accent when it is on. No control is grey, and none is outlined in ink.
-- Shape: soft cards with no outlines, a segmented switcher for the few layouts a view offers, round bars filled with a gradient of the accent. A page with a view fills its panel.
+- Shape: soft cards with no outlines, a segmented switcher for the few layouts a view offers, round bars filled with a gradient of the accent. A page with a view fills its panel, also when the view sits in Tabs, a Stack or a Section.
 - A theme only remaps tokens. The user can recolour and retype the whole egg from settings. Hatchlings cannot.
 - Light and dark from the start.
 

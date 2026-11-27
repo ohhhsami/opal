@@ -1,8 +1,8 @@
-// The calendar layout: a month of records placed by a date field. FullCalendar draws the grid with no theme
+// The calendar layout: a month, or a week, of records placed by a date field. FullCalendar draws the grid with no theme
 // of its own: every class it uses is one of Egg's, styled from tokens. Dragging a record to another day sets
 // the date.
 import { type Field, fieldOf, iso, parseDate, valueOf } from "@egg/schema";
-import FullCalendar, { type ButtonInfo, type DayCellInfo, type EventClickInfo, type EventDisplayInfo, type EventDropInfo, type EventInput, type MoreLinkHandler } from "@fullcalendar/react";
+import FullCalendar, { type ButtonInfo, type DatesSetInfo, type DayCellInfo, type EventClickInfo, type EventDisplayInfo, type EventDropInfo, type EventInput, type MoreLinkHandler } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,14 +12,17 @@ import { type LayoutProps, useEgg } from "../../core/runtime.ts";
 import { titleField, titleOf } from "./shared.tsx";
 
 const PLUGINS = [dayGridPlugin, interactionPlugin];
-const TOOLBAR = { start: "title", end: "today prev,next" };
+const TOOLBAR = { start: "title", end: "dayGridWeek,dayGridMonth today prev,next" };
+const SPANS = { week: "dayGridWeek", month: "dayGridMonth" } as const;
 const BUTTONS = {
   today: { text: "Today" },
+  dayGridWeek: { text: "Week" },
+  dayGridMonth: { text: "Month" },
   prev: { iconContent: () => <Icon name="chevron-left" size={14} /> },
   next: { iconContent: () => <Icon name="chevron-right" size={14} /> },
 };
-const TITLE_FORMAT = { month: "long", year: "numeric" } as const;
-const buttonClass = (info: ButtonInfo) => (info.isIconOnly ? "egg-icon-button" : "egg-button egg-cal-button");
+const VIEWS = { dayGridMonth: { titleFormat: { month: "long", year: "numeric" } }, dayGridWeek: { titleFormat: { month: "short", day: "numeric" } } } as const;
+const buttonClass = (info: ButtonInfo) => (info.isIconOnly ? "egg-icon-button" : `egg-button egg-cal-button${info.isSelected ? " egg-cal-on" : ""}`);
 const dayClass = (info: DayCellInfo) => `egg-cal-day${info.isToday ? " egg-cal-today" : ""}${info.isOther ? " egg-cal-other" : ""}`;
 const eventClass = (info: EventDisplayInfo) => `egg-cal-event${info.isDragging ? " egg-cal-dragging" : ""}${info.isStart ? " egg-cal-start" : ""}${info.isEnd ? " egg-cal-end" : ""}`;
 // FullCalendar opens its own popover, in a portal on the page, unless the handler returns something that is
@@ -51,12 +54,13 @@ function offsetIn(el: HTMLElement, root: HTMLElement): { left: number; top: numb
   return { left, top };
 }
 
-export function Calendar({ view, collection, rows, height, address }: LayoutProps) {
+export function Calendar({ view, collection, rows, height, address, saveView }: LayoutProps) {
   const rt = useEgg();
   const wrap = useRef<HTMLDivElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState<More | null>(null);
   const chosen = view.layouts.calendar?.date;
+  const shownSpan = view.layouts.calendar?.span ?? "month";
   const field = (chosen ? fieldOf(collection, chosen) : undefined) ?? collection.fields.find((f) => !f.hidden && (f.type === "date" || f.type === "date-range"));
   const title = titleField(collection);
   const events = useMemo<EventInput[]>(() => {
@@ -85,6 +89,11 @@ export function Calendar({ view, collection, rows, height, address }: LayoutProp
     rt.use("calendar:move");
     void rt.ops([{ op: "record.update", id: info.event.id, set: { [field.id]: field.type === "date-range" ? { start, end } : start } }]).catch(() => info.revert());
   };
+  // Week or month is kept on the view, so it opens the way it was left.
+  const shown = (info: DatesSetInfo) => {
+    const next = info.view.type === SPANS.week ? "week" : "month";
+    if (next !== shownSpan) saveView({ layouts: { ...view.layouts, calendar: { ...view.layouts.calendar, date: field.id, span: next } } }, next === "week" ? "Show a week" : "Show a month");
+  };
   const content = (info: EventDisplayInfo) => (
     <Addr as="span" addr={`${address}/record:${info.event.id}`} kind="record" label={info.event.title} className="egg-cal-event-text">{info.event.title}</Addr>
   );
@@ -104,9 +113,9 @@ export function Calendar({ view, collection, rows, height, address }: LayoutProp
   return (
     <div className="egg-cal-wrap" ref={wrap} style={{ height }}>
       <FullCalendar
-        plugins={PLUGINS} initialView="dayGridMonth" height={height} events={events} firstDay={1} fixedWeekCount={false} expandRows dayMaxEvents
+        plugins={PLUGINS} initialView={SPANS[shownSpan]} views={VIEWS} datesSet={shown} height={height} events={events} firstDay={1} fixedWeekCount={false} expandRows dayMaxEvents
         editable={field.type !== "formula"} eventDurationEditable={false} dragRevertDuration={0}
-        headerToolbar={TOOLBAR} buttons={BUTTONS} titleFormat={TITLE_FORMAT}
+        headerToolbar={TOOLBAR} buttons={BUTTONS}
         eventContent={content} eventDrop={drop} eventClick={(info: EventClickInfo) => open(info.event.id)} moreLinkClick={showMore}
         className="egg-cal" viewClass="egg-cal-view" toolbarClass="egg-cal-bar" toolbarSectionClass="egg-cal-bar-part" toolbarTitleClass="egg-cal-title"
         buttonGroupClass="egg-cal-buttons" buttonClass={buttonClass}

@@ -43,6 +43,7 @@
 .egg-expandable:hover > .egg-expand, .egg-expand:focus-visible { opacity: 1; }
 .egg-expandable:has(> .egg-expand) .egg-view-search-float { right: 28px; }
 .egg-expandable:has(> .egg-expand) .egg-view-bar-end { padding-right: 28px; }
+.egg-expandable:has(> .egg-expand) .egg-cal-bar { padding-right: 28px; }
 
 /* Folds. */
 .egg-accordion { display: flex; flex-direction: column; }

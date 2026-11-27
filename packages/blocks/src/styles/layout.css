@@ -67,6 +67,8 @@
 .egg-linked-input { all: unset; box-sizing: border-box; width: 100%; height: var(--egg-row); padding: 0 var(--egg-1); color: var(--egg-ink); }
 .egg-linked-input::placeholder { color: var(--egg-ink-3); }
 .egg-quickadd .egg-input { color: var(--egg-ink); height: 100%; }
+.egg-quickadd-thumb { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; cursor: pointer; background: var(--egg-surface); }
+.egg-quickadd-thumb > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .egg-quickadd .egg-input:hover, .egg-quickadd .egg-input:focus { background: transparent; box-shadow: none; }
 .egg-form { display: flex; flex-direction: column; max-width: 460px; }
 .egg-form-end { display: flex; justify-content: space-between; margin-top: var(--egg-3); }

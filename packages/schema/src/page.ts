@@ -55,7 +55,7 @@ export const View = z.strictObject({
   summary: z.record(FieldId, z.enum(["count", "sum", "avg", "min", "max"])).optional(),
   layouts: z.strictObject({
     board: z.strictObject({ groupBy: FieldId }).optional(),
-    calendar: z.strictObject({ date: FieldId }).optional(),
+    calendar: z.strictObject({ date: FieldId, span: z.enum(["month", "week"]).optional() }).optional(),
     cards: z.strictObject({ title: FieldId.optional(), cover: FieldId.nullable().optional() }).optional(),
     gallery: z.strictObject({ cover: FieldId.nullable().optional() }).optional(),
     timeline: z.strictObject({ start: FieldId, end: FieldId.optional() }).optional(),

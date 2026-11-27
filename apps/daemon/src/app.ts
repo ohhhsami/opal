@@ -48,6 +48,8 @@ export class App {
       cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),
       cloudSetup: this.cloudSetup.state,
       models: settings.models,
+      // What the hatchlings think with: the setting, else what the agent itself chose last time.
+      thinker: settings.models.thinker ?? this.services?.spend.thinker() ?? null,
       ears: settings.ears ?? "live",
       speaks: speaksOf(settings),
     };

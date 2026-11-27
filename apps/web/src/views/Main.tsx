@@ -15,6 +15,7 @@ import { Hatchling } from "./Hatchling.tsx";
 import { Mini } from "../mini/Mini.tsx";
 import { ModuleLook, PageLook } from "./Look.tsx";
 import { HomeOverview } from "./HomeOverview.tsx";
+import { Greeting } from "./Greeting.tsx";
 import { Hands } from "./Hands.tsx";
 import { Palette, Timeline } from "./overlays.tsx";
 import { Rail } from "./Rail.tsx";
@@ -248,6 +249,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       <Mini dark={dark} />
       <Wisps accent={accent} dark={dark} />
       {rail && <Rail slim={slim} />}
+      {room && !canvas && !nav.record && <Greeting />}
       {rail && room && !canvas && !nav.record && <HomeOverview />}
       <Tips />
       <Waiting />

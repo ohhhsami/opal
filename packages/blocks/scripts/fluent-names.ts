@@ -85,6 +85,19 @@ export const PICKABLE: Record<string, string> = {
 
 /** Icons the interface itself uses. */
 export const INTERFACE: Record<string, string> = {
+  // The weather, for the greeting at home.
+  "weather-sun": "weather_sunny",
+  "weather-moon": "weather_moon",
+  "weather-partly-day": "weather_partly_cloudy_day",
+  "weather-partly-night": "weather_partly_cloudy_night",
+  "weather-cloud": "weather_cloudy",
+  "weather-fog": "weather_fog",
+  "weather-drizzle": "weather_drizzle",
+  "weather-rain": "weather_rain",
+  "weather-showers": "weather_rain_showers_day",
+  "weather-snow": "weather_snow",
+  "weather-storm": "weather_thunderstorm",
+  "weather-wind": "weather_squalls",
   plus: "add",
   x: "dismiss",
   check: "checkmark",

@@ -11,7 +11,7 @@ const INLINE = ["text", "number", "money", "url", "email", "phone", "person"];
 
 type Module = { id: string; name: string; icon?: string; color: string; focus?: ModuleFocus; collections: string[]; home: { id: string } };
 
-export function FocusTile({ m, all, proposals }: { m: Module; all: EggRecord[]; proposals: Proposal[] }) {
+export function FocusTile({ m, all, proposals, style }: { m: Module; all: EggRecord[]; proposals: Proposal[]; style?: CSSProperties }) {
   const definition = useStore((s) => s.definition);
   const focus = useMemo(() => m.focus ?? inferFocus(m.collections.map((id) => definition.collections[id]!).filter(Boolean)), [m, definition]);
   const items = useMemo(() => focusItems(focus, definition.collections, all), [focus, definition, all]);
@@ -20,7 +20,7 @@ export function FocusTile({ m, all, proposals }: { m: Module; all: EggRecord[]; 
   const rows = [...proposals.map((p) => ({ kind: "proposal" as const, p })), ...items.map((i) => ({ kind: "item" as const, i }))];
   const more = rows.length - SHOWN;
   return (
-    <div className="home-tile focus-tile egg-surface">
+    <div className="home-tile focus-tile egg-surface" style={style}>
       <div className="home-tile-name">
         <button type="button" className="egg-bare module-chip" style={{ "--swatch": m.color } as CSSProperties} aria-label="Colour and icon" onClick={() => go({ overlay: "module", subject: m.id })}><Icon name={m.icon ?? "box"} size={18} /></button>
         <button type="button" className="egg-bare home-tile-open" onClick={() => open()}><span>{m.name}</span></button>

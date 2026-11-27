@@ -106,14 +106,16 @@ A view is a saved way of looking at a collection. It is Egg's own small format, 
 
 Switching presentation changes only `layout`. The data is untouched, and each layout's settings are remembered.
 
+**Which way.** Things planned on days (a schedule, sessions, bookings, a meal plan) are a calendar, a week for a weekly plan. Things that move through stages are a board, spans of days a timeline, things with a picture cards or a gallery, a log read back or compared a table, a list or a chart. The brief gives the hatchling these.
+
 **One way by default.** Any view can be drawn in any layout, but a `CollectionView` shows only the layout its view names, with no switcher. A switcher appears when the block names other layouts in `offer` (at most three), and shows those and the current one, never all eight. A hatchling sets `offer` only when the user asks to switch, or the module's work needs a second way to see the same records. The older `switcher` flag is accepted and does nothing.
 
 | Layout | Needs |
 |---|---|
 | table, list | Nothing |
-| cards, gallery | Nothing. A cover image field is optional |
+| cards, gallery | Nothing. The cover is the first image field unless the view names another, or none |
 | board | A select or relation field to group by |
-| calendar | A date field |
+| calendar | A date field. `span` is `month` or `week`: the calendar switches between them itself and the view keeps the last one |
 | timeline | A date range, or two date fields |
 | chart | A number to measure or a count, and a field to group by |
 

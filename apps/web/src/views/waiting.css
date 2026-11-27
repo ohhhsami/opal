@@ -11,7 +11,7 @@
 .waiting-toast .egg-proposal-facts { grid-template-columns: 1fr; margin-top: 4px; }
 .waiting-toast .egg-proposal-facts > span { white-space: normal; }
 /* Home's tiles keep clear of it. */
-.app:has(.waiting) .home-overview { max-width: min(860px, calc(100vw - 700px)); }
+.app:has(.waiting-toast) .home-overview { padding-inline: max(calc(var(--rail-space) + 24px), 350px); }
 /* The bell's list: the same things, quieter and closer, as one column of what waits. */
 .waiting[data-list] { gap: 6px; }
 .waiting[data-list] .waiting-toast { padding: 8px 10px 10px 12px; gap: 6px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 20px 44px -22px var(--egg-shadow); animation-duration: 140ms; }

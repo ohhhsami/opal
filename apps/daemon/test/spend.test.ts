@@ -22,6 +22,16 @@ describe("prices", () => {
 });
 
 describe("the ledger", () => {
+  it("names the model the latest run thought with, not its small helper", async () => {
+    const spend = new Spend((await newEgg(false)).db);
+    expect(spend.thinker()).toBeNull();
+    spend.add({ kind: "build", billed: "plan", run: "run_1", model: "claude-sonnet-5-5", input: 10, output: 900 });
+    spend.add({ kind: "build", billed: "plan", run: "run_2", model: "claude-haiku-5-5", input: 400, output: 6 });
+    spend.add({ kind: "build", billed: "plan", run: "run_2", model: "claude-opus-5-5", input: 12, output: 7000 });
+    spend.add({ kind: "check", billed: "key", model: "gpt-6-luna", input: 200 });
+    expect(spend.thinker()).toBe("claude-opus-5-5");
+  });
+
   it("tells paid from plan, and counts what has no price apart", async () => {
     const spend = new Spend((await newEgg(false)).db);
     spend.add({ kind: "build", billed: "plan", hatchling: "h_first", module: "shop", model: "claude-opus-5-5", input: 1e6, output: 1e5, at: at(0) });

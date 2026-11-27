@@ -15,6 +15,8 @@ import { TerminalView } from "./TerminalView.tsx";
 
 const ACCENTS = ["blue", "violet", "green", "amber", "red", "ink"] as const;
 const name = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+/** A model id as a person says it: claude-opus-5-5 is Opus 5.5. Anything else stays as it is. */
+export const modelName = (id: string) => { const m = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id); return m ? `${name(m[1]!)} ${m[2]}.${m[3]}` : id; };
 
 /** One choice out of a few, each with its own small picture. */
 export function Seg<T extends string>({ options, value, onPick }: { options: readonly { id: T; label: string; icon?: string }[]; value: T; onPick: (v: T) => void }) {
@@ -132,7 +134,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <h3 className="group-name">Connected</h3>
         <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={status.ears ?? "live"} onPick={hears} /></Field>
         {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={status.speaks ? "on" : "off"} onPick={(v) => talks(v === "on")} /></Field>}
-        <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? "Connected" : "Not found"} ok={status.agent.ok} />
+        <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.thinker ? modelName(status.thinker) : "Connected") : "Not found"} ok={status.agent.ok} />
         <Link icon="cloud" label="Cloud"
           state={cloud ? "Connected" : setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : "Not set up"}
           ok={cloud ? true : setup.status === "failed" ? false : null}

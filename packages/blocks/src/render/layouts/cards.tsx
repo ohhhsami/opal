@@ -57,6 +57,7 @@ export function CardGrid({ collection, rows, fields, height, address, title, cov
 
 export function Cards({ view, collection, rows, fields, height, address }: LayoutProps) {
   const settings = view.layouts.cards;
-  const cover = settings?.cover ? fieldOf(collection, settings.cover) : undefined;
+  // Unset means the first image field, as in the gallery. Null means the user chose no cover.
+  const cover = settings?.cover === null ? undefined : (settings?.cover ? fieldOf(collection, settings.cover) : undefined) ?? collection.fields.find((f) => f.type === "image" && !f.hidden);
   return <CardGrid collection={collection} rows={rows} fields={fields} height={height} address={address} title={titleField(collection, settings?.title)} cover={cover?.type === "image" ? cover : undefined} max={4} />;
 }

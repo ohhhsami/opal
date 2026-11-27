@@ -1,7 +1,7 @@
 // Input flows. The app asks for as little as it can: one line is enough, pick instead of typing,
 // and a form step shows at most five fields.
 import { type Collection, type Field, fieldOf, runQuery, viewQuery, visibleFields } from "@egg/schema";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { runAction } from "../core/actions.ts";
 import { EditText } from "../core/edit-text.tsx";
 import { Chip, FieldEditor, PICKS } from "../core/field-editor.tsx";
@@ -18,23 +18,49 @@ function QuickAdd({ c }: BlockProps<{ collection: string; fields?: string[]; pla
   const s = useSurface();
   const [line, setLine] = useState("");
   const [over, setOver] = useState(false);
+  // A picture waiting for the line it goes with, shown as a thumbnail in the bar.
+  const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
+  const pick = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (picture) URL.revokeObjectURL(picture.url); }, [picture]);
   const collection = rt.definition.collections[c.collection];
   if (!collection) return null;
+  const visible = visibleFields(collection);
+  const image = c.fields?.map((id) => fieldOf(collection, id)).find((f) => f?.type === "image") ?? visible.find((f) => f.type === "image");
   const add = (text: string, data?: Record<string, unknown>) => rt.quickAdd(collection.id, text, c.fields, data).catch((e: Error) => rt.toast(e.message));
+  const named = (file: File) => file.name.replace(/\.[^.]+$/, "");
   /** Take anything: pasted lines become records, and so does a dropped file or link. */
   const takeFiles = async (files: File[]) => {
-    const target = visibleFields(collection).find((f) => f.type === "file" || f.type === "image");
-    for (const file of files) { const up = await rt.upload(file); await add(file.name.replace(/\.[^.]+$/, ""), target ? { [target.id]: [up] } : undefined); }
+    const target = image ?? visible.find((f) => f.type === "file");
+    for (const file of files) { const up = await rt.upload(file); await add(named(file), target ? { [target.id]: [up] } : undefined); }
+  };
+  const hold = (file: File | undefined) => { if (file?.type.startsWith("image/")) setPicture({ file, url: URL.createObjectURL(file) }); };
+  const submit = async () => {
+    const text = line.trim() || (picture ? named(picture.file) : "");
+    if (!text) return;
+    const held = picture;
+    setLine("");
+    setPicture(null);
+    const data = held && image ? { [image.id]: [await rt.upload(held.file)] } : undefined;
+    await add(text, data);
   };
   return (
     <div className="egg-quickadd" data-over={over || undefined}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const files = [...e.dataTransfer.files]; if (files.length) void takeFiles(files); else { const text = e.dataTransfer.getData("text/plain"); if (text) void add(text); } }}>
-      <Icon name="plus" size={15} />
+      {picture ? (
+        <button type="button" className="egg-quickadd-thumb" aria-label="Remove picture" onClick={() => setPicture(null)}><img src={picture.url} alt="" draggable={false} /></button>
+      ) : <Icon name="plus" size={15} />}
       <input className="egg-input" value={line} placeholder={c.placeholder ?? collection.name} data-egg-ref={`${s.address}/block:${c.id}/input`} data-egg-kind="quick-add" data-egg-label={collection.name}
         onChange={(e) => setLine(e.target.value)}
-        onPaste={(e) => { const lines = e.clipboardData.getData("text/plain").split(/\r?\n/).map((l) => l.trim()).filter(Boolean); if (lines.length > 1) { e.preventDefault(); void (async () => { for (const l of lines.slice(0, 200)) await add(l); })(); } }}
-        onKeyDown={(e) => { if (e.key === "Enter" && line.trim()) { void add(line.trim()); setLine(""); } }} />
+        onPaste={(e) => {
+          const file = image && [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+          if (file) { e.preventDefault(); hold(file); return; }
+          const lines = e.clipboardData.getData("text/plain").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          if (lines.length > 1) { e.preventDefault(); void (async () => { for (const l of lines.slice(0, 200)) await add(l); })(); }
+        }}
+        onKeyDown={(e) => { if (e.key === "Enter" && (line.trim() || picture)) void submit(); }} />
+      {image && !picture && <button type="button" className="egg-icon-button" aria-label={image.name} onClick={() => pick.current?.click()}><Icon name="image" size={15} /></button>}
+      {image && <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => { hold(e.target.files?.[0]); e.target.value = ""; }} />}
     </div>
   );
 }

@@ -62,6 +62,14 @@ export class Spend {
     );
   }
 
+  /** The model a hatchling last thought with: in its latest run, the one that wrote the most. Null before any run. */
+  thinker(): string | null {
+    return this.db.get<{ model: string }>(
+      `SELECT model FROM spend WHERE model IS NOT NULL AND run = (SELECT run FROM spend WHERE run IS NOT NULL AND kind IN ('think', 'build', 'routine', 'review') ORDER BY id DESC LIMIT 1)
+       GROUP BY model ORDER BY SUM(output) DESC LIMIT 1`,
+    )?.model ?? null;
+  }
+
   /** One use shared evenly between several modules, or given whole to one, or to none. */
   share(e: SpendEntry, modules: string[]): void {
     if (modules.length < 2) return this.add({ ...e, module: modules[0] ?? e.module ?? null });
