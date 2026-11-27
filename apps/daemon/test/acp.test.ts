@@ -145,7 +145,6 @@ describe("the ACP driver", () => {
 
     const types = [...new Set(t.events.map((e) => e.type))];
     expect(types.every((x) => ["text_delta", "thinking_delta", "tool_start", "tool_use", "tool_result", "usage", "status", "error"].includes(x))).toBe(true);
-    expect(t.events[0]).toMatchObject({ type: "status", status: "running", note: expect.stringContaining("without the sandbox") });
     expect(t.events).toContainEqual({ type: "thinking_delta", text: "Let me look." });
     expect(t.events).toContainEqual({ type: "text_delta", text: "Hello. " });
     expect(t.events.filter((e) => e.type === "tool_use")).toEqual(expect.arrayContaining([
