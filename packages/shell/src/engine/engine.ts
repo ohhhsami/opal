@@ -5,6 +5,8 @@ import { DEPTH, DUR, D_FOCUS, FOV, MOMENT_MS } from "./constants.ts";
 import { syncLabels, syncPanels } from "./dom.ts";
 import { layoutObjects } from "./layout.ts";
 import type { Table } from "../life/areas.ts";
+import { arrivalAt } from "./arrival.ts";
+import type { ArrivalFrame } from "./arrival.ts";
 import { Living, reachFor } from "./living.ts";
 import { makeEntry } from "./panels.ts";
 import type { PanelEntry } from "./panels.ts";
@@ -247,7 +249,9 @@ export class Engine implements ShellCore {
   startMoment(m: Moment, now = performance.now()): void {
     if (this.reduced) return;
     const dur = MOMENT_MS[m.kind];
+    if (this.moment?.kind === "arrival") this.living.letGo();
     this.moment = { ...m, t0: now, dur };
+    if (m.kind === "arrival") this.living.hold = m.object;
     if (m.kind === "first-launch" && this.level === "room") {
       this.camFrom.pos.copy(this.station.pos).add(new Vector3(0, 1.6, 7));
       this.camFrom.quat.copy(this.station.quat);
@@ -269,7 +273,20 @@ export class Engine implements ShellCore {
   skipMoment(): void {
     if (!this.moment) return;
     if (this.moment.kind === "first-launch") this.camDur = 0;
+    this.endMoment();
+  }
+
+  private endMoment(): void {
+    if (this.moment?.kind === "arrival") this.living.letGo();
     this.moment = null;
+  }
+
+  /** Where the stork, the egg and the newcomer are this frame, while one is arriving. */
+  arrival(now: number): { object: string; land: { x: number; z: number }; frame: ArrivalFrame } | null {
+    const m = this.moment;
+    if (!m || m.kind !== "arrival") return null;
+    const land = this.living.landing();
+    return { object: m.object, land, frame: arrivalAt((now - m.t0) / 1000, land) };
   }
 
   // ---- panels --------------------------------------------------------------------------------
@@ -408,7 +425,7 @@ export class Engine implements ShellCore {
     if (dt > 0.2) this.camVel.set(0, 0, 0);
     this.lastPos.copy(this.camera.position);
     this.lastNow = now;
-    if (this.moment && now - this.moment.t0 >= this.moment.dur) this.moment = null;
+    if (this.moment && now - this.moment.t0 >= this.moment.dur) this.endMoment();
     if (this.level === "room") {
       this.living.step(dt, this.reduced, this.objectAt);
       const f = this.filled();

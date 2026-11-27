@@ -46,7 +46,7 @@ export function eggMap(def: Definition, counts: Counts = {}, scope: MapScope = {
     for (let x: Page | undefined = p, i = 0; x && i < 20; x = x.parent ? def.pages[x.parent] : undefined, i++) if (x.module) return x.module;
     return undefined;
   };
-  const keepers = Object.values(def.hatchlings).filter((h) => h.module);
+  const keepers = Object.values(def.hatchlings).filter((h) => h.kind === "keeper" && h.module);
   const out: string[] = [];
   for (const m of modulesOf(def)) {
     if (scope.module && m.id !== scope.module) continue;
@@ -65,7 +65,8 @@ export function eggMap(def: Definition, counts: Counts = {}, scope: MapScope = {
       for (const c of loose) out.push(...collectionLine(def, c.id, counts));
       out.push(...loosePages);
     }
-    const others = Object.values(def.hatchlings).filter((h) => !h.module).map((h) => `${h.id} ${h.kind} ${routinesOf(h).map((r) => r.name).join("/") || "when asked"}`);
+    // Every hatchling but the keepers named above, with its job, so a need is grown onto the one that has it.
+    const others = Object.values(def.hatchlings).filter((h) => !keepers.includes(h)).map((h) => `${h.id} ${h.kind}${h.module ? ` in ${h.module}` : ""} "${h.job}" ${routinesOf(h).map((r) => r.name).join("/") || "when asked"}`);
     if (others.length) out.push(`hatchlings: ${others.join(", ")}`);
   }
   return out.join("\n") || "(empty: nothing built yet)";

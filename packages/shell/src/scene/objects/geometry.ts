@@ -51,9 +51,45 @@ function tileGeometry(size = 0.64, depth = 0.19, corner = 4.6, rim = 7): BufferG
   return g;
 }
 
+/**
+ * Half an egg's shell, broken along a zigzag round its middle: the base, or the cap. It is the same egg as
+ * `eggGeometry`, so the two halves together are the whole egg the moment before it hatches.
+ */
+function shellHalf(top: boolean): BufferGeometry {
+  const around = 54;
+  const up = 16;
+  const crack = (a: number) => 0.58 + 0.07 * (Math.abs(((a / (Math.PI * 2)) * 9) % 1 - 0.5) * 4 - 1);
+  const pos: number[] = [];
+  const index: number[] = [];
+  for (let j = 0; j <= up; j++) {
+    for (let i = 0; i <= around; i++) {
+      const a = (i / around) * Math.PI * 2;
+      const c = crack(a);
+      const v = top ? c + (1 - c) * (j / up) : c * (j / up);
+      const t = Math.acos(1 - 2 * v);
+      const r = Math.max(0.0001, Math.sin(t) * (1 + 0.2 * Math.cos(t)) * 0.37);
+      pos.push(Math.cos(a) * r, v, -Math.sin(a) * r);
+    }
+  }
+  for (let j = 0; j < up; j++) {
+    for (let i = 0; i < around; i++) {
+      const a = j * (around + 1) + i;
+      const b = a + around + 1;
+      index.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  const g = new Geometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Built once and shared. */
 export const GEO = {
   egg: eggGeometry(),
+  shellBase: shellHalf(false),
+  shellCap: shellHalf(true),
   tile: tileGeometry(),
   sphere: new SphereGeometry(1, 32, 20),
   bowl: new SphereGeometry(1, 32, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),

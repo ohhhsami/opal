@@ -2,15 +2,10 @@
 // Adding a hatchling always asks the user.
 import { Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
 import type { Services } from "../services.ts";
+import { twinOf } from "./grow.ts";
 
 const NAMES = ["Pip", "Wren", "Kit", "Juno", "Fig", "Moss", "Nib", "Tuck", "Bea", "Otis", "Lark", "Sol", "Dot", "Quill", "Rue", "Finn", "Io", "Peck"];
 
-const tokens = (s: string) => new Set(s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3));
-function similar(a: string, b: string): boolean {
-  const x = tokens(a), y = tokens(b);
-  const shared = [...x].filter((w) => y.has(w)).length;
-  return shared > 0 && shared / Math.min(x.size, y.size) >= 0.75;
-}
 
 export class Stork {
   private s: Services;
@@ -25,11 +20,13 @@ export class Stork {
     if (def.hatchlings[h.id]) throw new Error(`${h.id} already exists`);
     if (h.kind === "first") throw new Error("An egg has one first hatchling");
     if (!scopeWithin(h.scope, requester.scope) || h.scope.definition === true) throw new Error("Its scope is wider than yours. Narrow it");
-    // Hatchlings of different modules never duplicate each other. A module has one keeper.
-    const twin = Object.values(def.hatchlings).find((x) => x.kind === h.kind && x.module === h.module && (h.kind === "keeper" || similar(x.job, h.job)));
-    if (twin) throw new Error(`${twin.name ?? twin.id} already does this job: "${twin.job}"`);
+    // One hatchling per job: one of each kind in each place, and none beside a module's keeper in its module.
+    // A need an existing one could meet grows that one (grow, merge, a routine) instead.
+    const coming = this.s.proposals.list("waiting").filter((p) => p.kind === "stork").flatMap((p) => { const x = (p.payload as { hatchling?: Hatchling }).hatchling; return x ? [x] : []; });
+    const twin = twinOf(def, h, coming);
+    if (twin) throw new Error(`${twin.name ?? twin.id} already does this job: "${twin.job}". ${def.hatchlings[twin.id] ? `Grow it instead: a routine on it, or grow for more reach` : "It is on its way"}`);
     // Names on arrival cards still waiting are taken too, so two newcomers never share one.
-    const waiting = this.s.proposals.list("waiting").filter((p) => p.kind === "stork").map((p) => (p.payload as { hatchling?: Hatchling }).hatchling?.name);
+    const waiting = coming.map((x) => x.name);
     const taken = new Set([...Object.values(def.hatchlings).map((x) => x.name), ...waiting]);
     const named: Hatchling = { ...h, name: h.name ?? NAMES.find((n) => !taken.has(n)) ?? `H${Object.keys(def.hatchlings).length}`, createdBy: requester.id };
     const leaves = named.runs === "cloud+local" || named.scope.internet !== false;

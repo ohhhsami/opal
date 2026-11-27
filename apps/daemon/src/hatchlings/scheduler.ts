@@ -121,7 +121,7 @@ export class Scheduler {
   fire(h: Hatchling, r: Routine, origin: "schedule" | "action", why?: string): Promise<unknown> {
     if (h.kind === "reviewer" && r.id === LEGACY_ROUTINE) return this.s.growth.reviewAll("scheduled");
     const task = why ? `${routineTask(r)}\n${why}` : routineTask(r);
-    if (h.runs === "cloud+local") return this.s.cloud.runNow(h, task);
+    if (h.runs === "cloud+local") return this.s.cloud.runNow(h, task, origin === "schedule");
     const extra = h.kind === "analyst" || h.kind === "keeper" ? this.s.growth.usageNotes() : undefined;
     return this.s.runs.start({ hatchling: h.id, request: task, origin, extra });
   }

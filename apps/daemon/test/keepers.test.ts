@@ -42,7 +42,7 @@ describe("keepers", () => {
     expect(s.keepers.ensure()).toEqual([]);
   });
 
-  it("the stork refuses a second keeper for one module, not one for another", async () => {
+  it("the stork refuses a second keeper, or anyone beside a keeper in its module, and brings one for the whole egg", async () => {
     const { egg, s } = await twoModules();
     const first = egg.definition.hatchlings.h_first!;
     const [health] = keeperCards(s).filter((p) => (p.payload as { hatchling: { module: string } }).hatchling.module === "health");
@@ -50,8 +50,9 @@ describe("keepers", () => {
     const keeper = Object.values(egg.definition.hatchlings).find((h) => h.module === "health")!;
     expect(() => s.stork.request({ ...keeper, id: "h_health_2", name: null }, first)).toThrow(/already does/);
     const analyst = { ...keeper, kind: "analyst" as const, job: "Review the Health module weekly and report what it finds", name: null };
-    s.stork.request({ ...analyst, id: "h_a1" }, first);
-    await s.stork.arrive({ ...analyst, id: "h_a1", name: "Fig" });
-    expect(() => s.stork.request({ ...analyst, id: "h_a2", module: "travel", job: "Review the Travel module weekly and report what it finds", scope: { ...analyst.scope, read: ["c_trips"], write: ["c_trips"] } }, first)).not.toThrow();
+    expect(() => s.stork.request({ ...analyst, id: "h_a1" }, first)).toThrow(/already does.*Grow it/);
+    const { module: _m, ...wide } = { ...analyst, job: "Review how the whole week went", scope: { ...analyst.scope, read: ["c_weigh", "c_trips"], write: [] } };
+    expect(() => s.stork.request({ ...wide, id: "h_a2" }, first)).not.toThrow();
+    expect(() => s.stork.request({ ...wide, id: "h_a3", job: "Something else entirely" }, first)).toThrow(/on its way/);
   });
 });

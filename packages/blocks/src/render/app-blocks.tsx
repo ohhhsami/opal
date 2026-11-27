@@ -92,18 +92,19 @@ function ActivityLine({ c }: BlockProps<{ hatchling?: string }>) {
   return <div className="egg-activity-line"><span className="egg-pulse" /><span className="egg-ink-2">{rt.definition.hatchlings[id]?.name ?? "Hatchling"}</span><span className="egg-ink-3">{line}</span></div>;
 }
 
-type Arrival = { name: string; job: string; reads: string[]; changes: string[]; dataLeaves: string[] | null; tokensPerDay: number; schedule: string; runs: string };
+type Arrival = { name: string; job: string; reads: string[]; changes: string[]; dataLeaves: string[] | null; tokensPerDay?: number; routines?: string[] };
 
 /** What a waiting change says: its title, then an arrival's facts, the reasons it was held, or why it was made. */
 export function ProposalMain({ p }: { p: Proposal }) {
   const rt = useEgg();
-  const a = p.kind === "stork" ? (p.preview as Arrival) : null;
+  // An arrival, a hatchling growing, or two becoming one: what it does, the reach it gains, the cost.
+  const a = p.kind === "stork" || p.kind === "grow" || p.kind === "merge" ? (p.preview as Arrival) : null;
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const reasons = (p.payload as { reasons?: string[] } | undefined)?.reasons;
   return (
     <div className="egg-proposal-main">
       <span className="egg-proposal-title">{p.title}</span>
-      {a ? <div className="egg-proposal-facts"><span><span className="egg-ink-3">Does</span>{a.job}</span><span><span className="egg-ink-3">Reads</span>{names(a.reads)}</span><span><span className="egg-ink-3">Changes</span>{names(a.changes)}</span><span><span className="egg-ink-3">Leaves this Mac</span>{a.dataLeaves ? names(a.dataLeaves) || "Yes" : "Nothing"}</span><span><span className="egg-ink-3">Up to</span>{Math.round(a.tokensPerDay / 1000)}k tokens a day</span></div>
+      {a ? <div className="egg-proposal-facts"><span><span className="egg-ink-3">Does</span>{a.job}</span><span><span className="egg-ink-3">Reads</span>{names(a.reads)}</span><span><span className="egg-ink-3">Changes</span>{names(a.changes)}</span><span><span className="egg-ink-3">Leaves this Mac</span>{a.dataLeaves ? names(a.dataLeaves) || "Yes" : "Nothing"}</span>{p.kind === "merge" && a.routines?.length ? <span><span className="egg-ink-3">Routines</span>{a.routines.join(", ")}</span> : null}{a.tokensPerDay ? <span><span className="egg-ink-3">Up to</span>{Math.round(a.tokensPerDay / 1000)}k tokens a day</span> : null}</div>
         : reasons?.length ? <span className="egg-ink-2">{reasons.slice(0, 2).join(" · ")}</span> : p.why !== p.title ? <span className="egg-ink-2">{p.why}</span> : null}
       {p.sources?.length ? <span className="egg-ink-3">{p.sources.map((u) => { try { return new URL(u).hostname; } catch { return u; } }).join(" · ")}</span> : null}
     </div>

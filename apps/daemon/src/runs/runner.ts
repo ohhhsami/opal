@@ -26,6 +26,8 @@ export type WhileBusy = "stop" | "pause" | "beside";
 export const MAX_BESIDE = 2;
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
 export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy };
+/** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
+const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. */
 type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; done: Promise<Outcome> };
 export type Outcome = { run: Run; text: string; merged: boolean };
@@ -154,7 +156,7 @@ export class Runs {
     }
     const id = `run_${stamp()}_${++this.counter}`;
     const now = new Date().toISOString();
-    this.s.egg.db.run("INSERT INTO runs (id, hatchling, request, status, started_at) VALUES (?, ?, ?, 'queued', ?)", id, h.id, input.request, now);
+    this.s.egg.db.run("INSERT INTO runs (id, hatchling, request, status, started_at, origin) VALUES (?, ?, ?, 'queued', ?, ?)", id, h.id, input.request, now, input.origin);
     const run = this.get(id)!;
     if (input.talk) this.talkOf.set(id, input.talk);
     if (slot !== h.id) input = { ...input, memory: `beside:${id}`, extra: [input.extra, other ? this.besideNote(other, pause, input.talk) : ""].filter(Boolean).join("\n\n") || undefined };
@@ -171,24 +173,29 @@ export class Runs {
     return Object.fromEntries(rows.map((r) => [r.collection, r.n]));
   }
 
+  /** Runs today of work nobody asked for in words. A run from before origins were kept counts too. */
   private runsToday(hatchling: string): number {
     const day = new Date().toISOString().slice(0, 10);
-    return this.s.egg.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM runs WHERE hatchling = ? AND substr(started_at, 1, 10) = ? AND status != 'over-budget'", hatchling, day)?.n ?? 0;
+    const owners = OWNER_ASKED.map((o) => `'${o}'`).join(", ");
+    return this.s.egg.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM runs WHERE hatchling = ? AND substr(started_at, 1, 10) = ? AND status != 'over-budget' AND (origin IS NULL OR origin NOT IN (${owners}))`, hatchling, day)?.n ?? 0;
   }
 
   private async execute(run: Run, h: Hatchling, input: StartInput, a: Active): Promise<Outcome> {
     const { egg, stage } = this.s;
     const abort = a.abort;
     const side = a.slot !== h.id;
-    const say = (text: string) => { if (!input.silent && text.trim()) this.s.speak(text, h.id, run.id, input.talk); };
+    // What the run last said: it is also what it answers, so one that asked it (a hatchling, a phone) hears the same.
+    let spoken = "";
+    const say = (text: string) => { if (!text.trim()) return; spoken = text.trim(); if (!input.silent) this.s.speak(text, h.id, run.id, input.talk); };
     const finish = (status: RunStatus, text: string, merged = false, note?: string): Outcome => {
       this.setStatus(run.id, status, note);
       egg.stream.emit({ type: "activity", run: run.id, hatchling: h.id, line: null });
-      return { run: this.get(run.id)!, text, merged };
+      return { run: this.get(run.id)!, text: text.trim() ? text : spoken, merged };
     };
 
-    // A run that would exceed its budget stops and says so.
-    if (this.runsToday(h.id) > h.budget.runsPerDay) {
+    // The daily run count caps work nobody asked for (routines, reviews, messages between hatchlings). What the
+    // owner asks is never refused by it: each run still stops at its token budget.
+    if (!OWNER_ASKED.includes(input.origin) && this.runsToday(h.id) > h.budget.runsPerDay) {
       say("I have used today's budget.");
       return finish("over-budget", "", false, "Daily run budget reached");
     }
@@ -294,7 +301,7 @@ export class Runs {
           keepBranch = true;
           signal(egg, "checker-fallback", h.module ?? null, { run: run.id, errors: landed.errors.slice(0, 10) });
           say("That did not pass my own checks, so nothing changed.");
-          return finish("failed", result.text, false, formatErrors(landed.errors, 5));
+          return finish("failed", "", false, formatErrors(landed.errors, 5));
         }
         this.setStatus(run.id, "running", "fixing");
         prompt = `The gate rejected your change, so nothing was applied. Fix every error below in your working folder, call check until it returns OK, then finish with one short sentence.\n\n${formatErrors(landed.errors)}`;

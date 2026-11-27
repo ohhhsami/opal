@@ -109,7 +109,9 @@ export class Talks {
     const replies = await Promise.all(t.members.filter((m) => m !== from).map(async (m) => {
       if (waiting.includes(m)) return `${this.name(m)} is waiting on you: answer it in your final words.`;
       const out = await this.s.runs.startWhenFree({ hatchling: m, request: `${this.name(from)} says: ${message.text}`, origin: "message", talk: t.id, chain: { depth: chain.depth + 1, waiting }, extra: this.brief(t, m) }, WAIT_MS).catch(() => null);
-      return out?.text.trim() ? `${this.name(m)}: ${out.text.trim()}` : `${this.name(m)} did not answer.`;
+      // Only what is true: its words, or why there are none.
+      if (!out) return `${this.name(m)} was busy the whole time, so it was not asked.`;
+      return out.text.trim() ? `${this.name(m)}: ${out.text.trim()}` : `${this.name(m)} ended without a word (${out.run.status}).`;
     }));
     return replies.join("\n");
   }

@@ -93,6 +93,9 @@ export class ClaudeDriver implements AgentDriver {
     };
 
     let text = "";
+    // The last words the agent wrote. The result holds only its final message, which is empty when the turn ends
+    // on a tool call: then what it said before that, which the owner already saw stream in, is its answer.
+    let said = "";
     let tokens = 0;
     let session: string | null = null;
     let error: string | undefined;
@@ -141,6 +144,7 @@ export class ClaudeDriver implements AgentDriver {
           const u = m.message.usage as { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null } | undefined;
           if (u) replies.set(m.message.id, { model: m.message.model, input: u.input_tokens ?? 0, output: u.output_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, billed });
           for (const block of m.message.content) {
+            if (block.type === "text" && block.text.trim()) said = block.text;
             if (block.type === "tool_use") emit({ type: "tool_use", id: block.id, name: block.name, input: block.input, label: label(block.name, block.input as Record<string, unknown>, o.tools) });
           }
           emit({ type: "usage", tokens });
@@ -151,7 +155,7 @@ export class ClaudeDriver implements AgentDriver {
           }
         } else if (m.type === "result") {
           session = m.session_id;
-          if (m.subtype === "success") text = m.result;
+          if (m.subtype === "success") text = m.result.trim() ? m.result : said;
           else error = m.errors?.join("; ") || m.subtype;
           emit({ type: "usage", tokens, costUsd: m.total_cost_usd });
           // A running total for the session: a resumed one starts from what its earlier turns used.

@@ -48,7 +48,7 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
     g.position.set(at.x + m.dx, height, at.z);
     g.rotation.y = at.heading + m.spin;
     g.scale.setScalar(Math.max(0.0001, SIZE * v.scale * m.grow * (1 + v.lift * 0.04)));
-    g.visible = v.scale > 0.01;
+    g.visible = v.scale > 0.01 && m.grow > 0.001;
     // How fast it is turning, for one on the wing to bank into.
     const swung = ((at.heading - v.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     v.heading = at.heading;
@@ -59,9 +59,9 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
     const p = pool.current;
     if (p) {
       p.position.set(at.x + m.dx, 0.014, at.z);
-      p.scale.setScalar(0.62 * v.scale * Math.max(0.2, 1 - (height + own) * 0.55));
+      p.scale.setScalar(0.62 * v.scale * m.shadow * Math.max(0.2, 1 - (height + own) * 0.55));
       // On the step at the board it has no shadow on the floor: the step has it.
-      p.visible = g.visible && at.asleep < 0.5 && !at.working;
+      p.visible = v.scale > 0.01 && m.shadow > 0.01 && at.asleep < 0.5 && !at.working;
     }
     // Asleep, small pearls drift up from it, one after another.
     const d = dreams.current;

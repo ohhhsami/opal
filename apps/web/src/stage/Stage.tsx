@@ -20,6 +20,8 @@ import { autoVoice, endVoice, giveFloor, levels, sendTurn, setMuted, startVoice,
 /** How long something just said stays above the line while the thread is shut. It fades over the last part. */
 const CAPTION_MS = 5000;
 const FADE_MS = 700;
+/** A reply still being said aloud stays up until the voice ends, and this long after. */
+const AFTER_VOICE_MS = 1500;
 
 function Presence() {
   const v = useVoice();
@@ -99,14 +101,15 @@ function Thread() {
   );
 }
 
-/** One thing just said. It fades out over the end of its time, counted from when it was said. */
-function Caption({ who, at, onClick, children }: { who: string; at: string; onClick: () => void; children: string }) {
+/** One thing just said. It fades out over the end of its time: `end`, or never while it is being said. */
+function Caption({ who, end, onClick, children }: { who: string; end: number; onClick: () => void; children: string }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const wait = Math.max(0, CAPTION_MS - FADE_MS - (Date.now() - Date.parse(at)));
+    if (end === Infinity) return;
+    const wait = Math.max(0, end - FADE_MS - Date.now());
     const a = ref.current?.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-6px)", filter: "blur(3px)" }], { duration: FADE_MS, delay: wait, easing: "ease-in", fill: "forwards" });
     return () => a?.cancel();
-  }, [at]);
+  }, [end]);
   return <button ref={ref} type="button" className="caption" data-who={who} onClick={onClick}>{children}</button>;
 }
 
@@ -114,18 +117,26 @@ function Caption({ who, at, onClick, children }: { who: string; at: string; onCl
 function Captions() {
   const bubbles = useSaid(useFloor());
   const drafts = useDrafts();
+  const v = useVoice();
   const [, tick] = useState(0);
   const now = Date.now();
-  const fresh = bubbles.filter((b) => !b.mark).slice(-2).filter((b) => now - Date.parse(b.at) < CAPTION_MS);
+  // What the hatchling said that was up while the voice was saying it stays up until the voice is done.
+  const kept = useRef(new Set<string>());
+  const voiceEnd = v.saying ? Infinity : v.saidAt + AFTER_VOICE_MS;
+  if (voiceEnd <= now) kept.current.clear();
+  const endOf = (b: Bubble) => Math.max(Date.parse(b.at) + CAPTION_MS, kept.current.has(b.id) ? voiceEnd : 0);
+  const fresh = bubbles.filter((b) => !b.mark).slice(-2).filter((b) => endOf(b) > now);
+  if (v.saying) for (const b of fresh) if (b.who !== "user") kept.current.add(b.id);
+  const next = Math.min(...fresh.map(endOf));
   useEffect(() => {
-    if (!fresh.length) return;
-    const t = setTimeout(() => tick((n) => n + 1), CAPTION_MS - (Date.now() - Date.parse(fresh[0]!.at)) + 30);
+    if (!fresh.length || next === Infinity) return;
+    const t = setTimeout(() => tick((n) => n + 1), next - Date.now() + 30);
     return () => clearTimeout(t);
-  }, [fresh.map((b) => b.id).join()]);
+  }, [fresh.map((b) => b.id).join(), next]);
   const open = () => go({ chat: true });
   return (
     <div className="captions">
-      {fresh.map((b) => <Caption key={b.id} who={b.who} at={b.at} onClick={open}>{b.text}</Caption>)}
+      {fresh.map((b) => <Caption key={b.id} who={b.who} end={endOf(b)} onClick={open}>{b.text}</Caption>)}
       {drafts.user && <button type="button" className="caption" data-who="user" data-draft onClick={open}>{drafts.user}</button>}
       {drafts.hatchling && <button type="button" className="caption" data-who="hatchling" data-draft data-held={drafts.held || undefined} onClick={open}>{drafts.hatchling}</button>}
       <Activity />

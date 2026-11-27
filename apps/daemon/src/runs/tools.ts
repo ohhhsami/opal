@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { applyOps, OpsError } from "../data/ops.ts";
+import { grow, mergeCard } from "../hatchlings/grow.ts";
 import { removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { pageOutline } from "../definition/map.ts";
 import { labeller, query, readable } from "../data/query.ts";
@@ -168,6 +169,31 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       handler: async (a) => { const p = s.stork.request(a.hatchling, h, run.id); return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`; },
     },
     {
+      name: "grow", label: () => "growing a hatchling",
+      description: "Grows a hatchling that is already here instead of bringing a new one: a new job wording, and more it may read, change or fetch. {hatchling:\"h_…\", job?, read?:[\"c_…\"], write?:[\"c_…\"], internet?, why}. Only additions. A new job wording alone is saved at once; more reach raises a card the user decides. For a new regular job, add a routine to it with routine.",
+      shape: { hatchling: z.string(), job: z.string().max(120).optional(), read: z.array(z.string()).max(20).optional(), write: z.array(z.string()).max(20).optional(), internet: z.union([z.boolean(), z.array(z.string()).max(20)]).optional(), why: z.string().max(200) },
+      handler: async (a) => {
+        const target = egg.definition.hatchlings[String(a.hatchling)];
+        if (!target) return "No such hatchling.";
+        try {
+          const out = await grow(s, h, target, { job: a.job as string | undefined, read: a.read as string[] | undefined, write: a.write as string[] | undefined, internet: a.internet as boolean | string[] | undefined }, String(a.why), run.id);
+          return "kind" in out && out.kind === "grow" ? `Card raised (${out.id}). The user decides. Do not wait for it.` : "Saved.";
+        } catch (e) { return `Not grown: ${(e as Error).message}`; }
+      },
+    },
+    {
+      name: "merge", label: () => "merging two hatchlings",
+      description: "Two hatchlings that do much the same job become one: \"into\" stays and takes over the routines, reach and notes of \"from\", which leaves. {into:\"h_…\", from:\"h_…\", job: what the one that stays does now, why}. Raises a card the user decides.",
+      shape: { into: z.string(), from: z.string(), job: z.string().max(120), why: z.string().max(200) },
+      handler: async (a) => {
+        const into = egg.definition.hatchlings[String(a.into)], from = egg.definition.hatchlings[String(a.from)];
+        if (!into || !from || into.id === from.id) return "Name two hatchlings that are here.";
+        if (into.kind === "first" || from.kind === "first") return "The first hatchling is never merged.";
+        try { const p = mergeCard(s, into, from, String(a.job), String(a.why), run.id); return `Card raised (${p.id}). The user decides. Do not wait for it.`; }
+        catch (e) { return `Not merged: ${(e as Error).message}`; }
+      },
+    },
+    {
       name: "routine", label: (a) => (a.remove ? "removing a routine" : "setting up a routine"),
       description: `Adds, changes or removes one routine: a job a hatchling does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, or on a webhook. Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another hatchling's routine; without it, your own." : "Only your own routines."} Each routine shows in the hatchling's Routines tab.`,
       shape: {
@@ -213,5 +239,5 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       handler: async (a) => s.talks.send(h.id, { to: a.to as string[] | undefined, talk: (a.talk as string | undefined) ?? undefined, text: stripEmoji(String(a.text)).trim() }, run.chain ?? { depth: 0, waiting: [] }),
     },
   ];
-  return tools.filter((t) => (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : true));
+  return tools.filter((t) => (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" || t.name === "grow" || t.name === "merge" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : true));
 }

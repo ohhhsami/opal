@@ -66,7 +66,7 @@ Both halves are one hatchling, and the link runs both ways. The local half gives
 
 Stopping a machine clears its disk. Three things bring state back, in layers:
 
-1. **The plain image and the build.** A machine starts from Cloudflare's own managed image, `cloudflare/debian-trixie` (Node on Debian), and builds itself the first time it wakes: the worker writes Egg's files into it and runs `container/bootstrap.sh` inside it, which installs the desktop, Chromium, the agent and common tools. About five minutes, once. Nothing is built or pushed at deploy time, so a deploy needs no Docker.
+1. **The plain image and the build.** A machine starts from Cloudflare's own managed image, `cloudflare/debian-trixie` (Node on Debian), and builds itself the first time it wakes: the worker writes Egg's files into it and runs `container/bootstrap.sh` inside it, which installs the desktop, Chromium, the agent and common tools. A bad download from the Debian mirror is retried, and a failed package pass starts over from fresh lists, up to three times. About five minutes, once. Nothing is built or pushed at deploy time, so a deploy needs no Docker.
 2. **Snapshots.** The whole disk, restored on wake. Cloudflare does not take them by itself: the object takes one as soon as the build finishes, one every 15 minutes while the machine is up, and one before it sleeps. This is what keeps the build and anything installed later, so a wake takes seconds.
 3. **The workspace backup.** The `/workspace` folder in R2, as one `tar` archive compressed with zstd, written and read by `tar` inside the machine and streamed through the worker in parts. This is the long-term copy of the hatchling's actual work. The browser profile lives in it, so sign-ins survive even when a snapshot does not.
 
@@ -143,7 +143,7 @@ Details that matter:
 - **Activity log.** Every command, page visit and file change is recorded in the hatchling's object and readable in the app.
 - **Approvals.** Actions outside a hatchling's standing rules pause for an approval card. A card raised by a scheduled run expires if unanswered, and the run reports that it stopped. The local half sees a waiting card on its minute pull (the state it already reads says one is waiting, so nothing extra is asked otherwise) and sends the page an `approvals` event; the page shows it as a toast that stays ([17-conversation.md](17-conversation.md)), so it can take up to a minute to appear.
 - **Only the user gives instructions.** Text in a web page, an email or a file is data. A hatchling never treats it as a request.
-- **Budget.** Enforced in the object. A run that would exceed it stops and says so.
+- **Budget.** Enforced in the object. A run that would exceed it stops and says so. The day's run count holds back routines only (clock, webhook, and those the local half starts with `POST /h/:id/run?from=routine`); a task from the owner's conversation or phone always starts.
 - **Sources.** Every finding from the internet carries where it came from.
 
 ## Models and keys

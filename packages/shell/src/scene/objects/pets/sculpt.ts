@@ -12,7 +12,7 @@ export const FORMS: Record<Species, () => Form> = { ...BIRDS, ...PETS };
 export type Sculpt = { form: Form; dist: Shape; body: BufferGeometry; tail: BufferGeometry | null; head: BufferGeometry | null; arm: BufferGeometry; foot: BufferGeometry };
 
 /** Meshes the solids and paints the result. */
-function solid(parts: Part[], paints: Paint[], min: V3, max: V3, cell: number): BufferGeometry {
+export function solid(parts: Part[], paints: Paint[], min: V3, max: V3, cell: number): BufferGeometry {
   const s = surface(field(parts), min, max, cell);
   const colour = colourer(parts, paints);
   const colours = new Float32Array(s.positions.length);

@@ -8,6 +8,7 @@ import { Phone } from "./cloud/phone.ts";
 import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
 import type { Egg } from "./egg.ts";
 import { Growth } from "./growth/review.ts";
+import { ensureMerges } from "./hatchlings/grow.ts";
 import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
 import { Withdraw } from "./hatchlings/withdraw.ts";
@@ -83,7 +84,7 @@ export class Services {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
       if (id) this.hatch(id);
       // A module that gets its first collection gets a keeper.
-      if (ev.type === "definition") queueMicrotask(() => { this.keepers.ensure(); this.inStep.changed("all"); void this.inStep.reconcile().catch(() => undefined); });
+      if (ev.type === "definition") queueMicrotask(() => { this.keepers.ensure(); ensureMerges(this); this.inStep.changed("all"); void this.inStep.reconcile().catch(() => undefined); });
       if (ev.type === "data") { this.scheduler.noteData(ev.actor, ev.upserts); this.inStep.changed(ev.removed.length ? "all" : [...new Set(ev.upserts.map((r) => r.collection))]); }
     });
     this.cloud = new LocalHalf(this, options.fetcher);
@@ -161,6 +162,6 @@ export class Services {
     void this.turn(text, hatchling, context, heard).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
-  start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
+  start(): void { this.scheduler.start(); this.keepers.ensure(); ensureMerges(this); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
   async stop(): Promise<void> { this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); }
 }

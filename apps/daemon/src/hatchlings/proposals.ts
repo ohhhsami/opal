@@ -2,6 +2,7 @@
 import { newId, type Proposal } from "@egg/schema";
 import { applyOps } from "../data/ops.ts";
 import { applyPendingMigrations, applyStructure } from "../definition/structure.ts";
+import { applyGrow, applyMerge, type Growth } from "./grow.ts";
 import { widenScope } from "./keepers.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
@@ -91,6 +92,15 @@ export class Proposals {
           if (!hatchling) throw new Error("Its hatchling is gone");
           await widenScope(this.s, hatchling, (p.payload as { collections: string[] }).collections);
           break;
+        case "grow":
+          if (!hatchling) throw new Error("Its hatchling is gone");
+          await applyGrow(this.s, hatchling, p.payload as Growth);
+          break;
+        case "merge": {
+          const m = p.payload as { into: string; from: string; job?: string };
+          await applyMerge(this.s, m.into, m.from, m.job);
+          break;
+        }
         case "question":
           break;
       }

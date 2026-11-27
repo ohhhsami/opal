@@ -5,13 +5,29 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-apt-get update
-apt-get install -y --no-install-recommends \
-  bash ca-certificates coreutils curl wget git jq less procps psmisc ripgrep sudo tini unzip zip xz-utils zstd \
-  python3 python3-pip python3-venv build-essential \
-  chromium fonts-liberation fonts-noto-core fonts-noto-color-emoji libnss3-tools \
-  xvfb openbox x11vnc x11-utils xdotool dbus-x11 \
+# A mirror caught mid-sync, or one bad download, fails a package with "Hash Sum mismatch". apt retries each file and
+# asks caches for fresh copies; if a whole pass still fails, the lists and downloads are thrown away and it starts over.
+cat > /etc/apt/apt.conf.d/80-egg <<'EOF'
+Acquire::Retries "5";
+Acquire::http::No-Cache "true";
+Acquire::By-Hash "force";
+EOF
+packages=(
+  bash ca-certificates coreutils curl wget git jq less procps psmisc ripgrep sudo tini unzip zip xz-utils zstd
+  python3 python3-pip python3-venv build-essential
+  chromium fonts-liberation fonts-noto-core fonts-noto-color-emoji libnss3-tools
+  xvfb openbox x11vnc x11-utils xdotool dbus-x11
   hsetroot tint2 xterm pcmanfm adwaita-icon-theme fonts-dejavu-core
+)
+for try in 1 2 3; do
+  if apt-get update && apt-get install -y --no-install-recommends --fix-missing "${packages[@]}"; then break; fi
+  [ "$try" = 3 ] && exit 100
+  echo "apt pass $try failed, starting over"
+  apt-get clean
+  rm -rf /var/lib/apt/lists/*
+  sleep $((try * 20))
+done
+apt-get clean
 rm -rf /var/lib/apt/lists/*
 
 # Anthropic's agent and the browser tools an agent drives Chromium with.

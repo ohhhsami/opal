@@ -12,9 +12,10 @@ import { floor, named, nameOf } from "./floor.ts";
 import { type Mouth, openMouth } from "./mouth.ts";
 import { runTool } from "./tools.ts";
 
-/** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held. */
-type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null };
-let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null };
+/** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held.
+ *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one. */
+type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number };
+let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0 };
 let session: VoiceSession | null = null;
 /** The ears on this computer, when they are what hears the user. They speak nothing: turns go to the thinker. */
 let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number } | null = null;
@@ -179,6 +180,9 @@ addEventListener("focus", () => { if (yielded && !localStorage.getItem(OFF)) voi
 
 /** Goes to the thinker with every spoken turn: the words came from a transcriber, which gets names and terms wrong. */
 const MISHEARD = "This turn was spoken, and transcribed on this computer. The transcriber mishears names, rare words and technical terms. Read it for what was most likely said: match names against the egg's data and this thread before taking a strange word as given. Ask only when a wrong guess would change something that matters.";
+/** With Speaks on, the owner hears what was understood, so a mishearing shows before the work. */
+const RESTATE = " Your reply is said aloud. Begin it with one short, simple sentence that says what you understood they want, such as \"You want me to build it.\" One clause only: no \"and\", no comma. Skip it when the turn is only a greeting, thanks, or a yes or no to your question.";
+const heardNote = () => (getState().speaks ? MISHEARD + RESTATE : MISHEARD);
 
 /** The local ears: what is said goes to the thinker after a pause, and talking over a reply holds it. */
 async function startEars(mine: number): Promise<void> {
@@ -196,12 +200,13 @@ async function startEars(mine: number): Promise<void> {
         else if (e.type === "turn") {
           // A hatchling called by name is given the floor, and hears what was said after its name.
           const call = named(e.text, getState().definition);
-          if (call) { giveFloor(call.hatchling); voiceOf?.cut(); set({ held: null }); if (call.rest) ask(call.rest, MISHEARD, call.hatchling === "h_first" ? undefined : call.hatchling); return; }
+          if (call) { giveFloor(call.hatchling); voiceOf?.cut(); mouth?.ack(); set({ held: null }); if (call.rest) ask(call.rest, heardNote(), call.hatchling === "h_first" ? undefined : call.hatchling); return; }
           const to = speaker();
-          ask(e.text, MISHEARD, to === "h_first" ? undefined : to, e.heard);
+          ask(e.text, heardNote(), to === "h_first" ? undefined : to, e.heard);
           // A reply that was spoken over stays held until it has really stopped, so none of it shows again.
-          if (e.heard === undefined) return set({ held: null });
+          if (e.heard === undefined) { mouth?.ack(); return set({ held: null }); }
           voiceOf?.cut();
+          mouth?.ack();
           const until = Date.now() + 8000;
           const t = setInterval(() => { if (!getState().live[to] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
         }
@@ -213,7 +218,7 @@ async function startEars(mine: number): Promise<void> {
     taken();
     // The voice loads behind the ears: listening does not wait for it.
     const speaks = getState().speaks;
-    if (speaks) void openMouth(speaks.model, speaks.voice, (on) => set({ speaking: on })).then((m) => { if (ears !== opened) return m.close(); mouth = m; voiceOf = saying(m); }, (e: Error) => toast(e.message));
+    if (speaks) void openMouth(speaks.model, speaks.voice, (on, busy) => set({ speaking: on, saying: busy, saidAt: voice.saying && !busy ? Date.now() : voice.saidAt })).then((m) => { if (ears !== opened) return m.close(); mouth = m; voiceOf = saying(m); }, (e: Error) => toast(e.message));
   } catch (e) {
     if (mine !== gen) return;
     ears = null;
@@ -283,7 +288,7 @@ export function stopVoice(): void {
   if (ticker) clearInterval(ticker);
   const e = ears;
   ears = null;
-  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null });
+  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false });
   void s?.close().catch(() => undefined);
   void e?.close().catch(() => undefined);
   voiceOf?.stop(); voiceOf = null;

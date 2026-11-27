@@ -51,6 +51,8 @@ export class Db {
     this.db.exec(SCHEMA);
     // Added after the first eggs were made: the commit that undid a change, so the change can be redone.
     if (!this.all<{ name: string }>("PRAGMA table_info(timeline)").some((c) => c.name === "undo_commit")) this.db.exec("ALTER TABLE timeline ADD COLUMN undo_commit TEXT");
+    // Added later: what started a run, so the daily run count leaves out what the owner asked for.
+    if (!this.all<{ name: string }>("PRAGMA table_info(runs)").some((c) => c.name === "origin")) this.db.exec("ALTER TABLE runs ADD COLUMN origin TEXT");
   }
 
   all<T = Row>(sql: string, ...params: Param[]): T[] { return this.db.prepare(sql).all(...params) as T[]; }

@@ -41,7 +41,7 @@ export class RunLoop {
     const { sql } = this.#core;
     const { hatchling } = this.#core.identity();
     const now = new Date();
-    const check = canStart(sql, hatchling.budget, now);
+    const check = canStart(sql, hatchling.budget, now, trigger);
     if (!check.ok) {
       if (check.reason === "busy") return { run: activeRun(sql)!.id };
       markBudgetHit(sql, now);

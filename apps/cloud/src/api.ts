@@ -61,7 +61,9 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       const body = RunBody.safeParse((await readJson(request)) ?? {});
       if (!body.success) return bad(body.error);
       if (teaching(core)) return fail(409, "It is being taught. Run it when the lesson ends");
-      const begun = await hooks.loop.begin("manual", body.data.task ?? null);
+      // A routine the local half starts says so, so it counts against the day; anything else the owner asked for.
+      const routine = new URL(request.url).searchParams.get("from") === "routine";
+      const begun = await hooks.loop.begin(routine ? "schedule" : "manual", body.data.task ?? null);
       return begun.run === null ? json({ run: null, error: begun.reason }, 429) : json(begun);
     }
     case "runOf": {

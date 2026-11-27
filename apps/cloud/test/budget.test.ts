@@ -32,8 +32,19 @@ describe("budget", () => {
     }
     const refused = canStart(sql, budget, at("2026-11-24T23:59:00Z"));
     expect(refused).toMatchObject({ ok: false, reason: "runs-per-day" });
-    expect(refused.ok === false && refused.text).toContain("2 of 2 runs today");
+    expect(refused.ok === false && refused.text).toContain("2 of 2 routine runs today");
     expect(canStart(sql, budget, at("2026-11-25T00:00:01Z"))).toEqual({ ok: true });
+  });
+
+  it("never refuses what the owner asked for, and does not charge it to the routines' day", () => {
+    const sql = memoryDb();
+    for (const id of ["run_a", "run_b"]) { begin(sql, id); endRun(sql, id, morning); }
+    expect(canStart(sql, budget, morning, "webhook")).toMatchObject({ ok: false, reason: "runs-per-day" });
+    expect(canStart(sql, budget, morning, "manual")).toEqual({ ok: true });
+    expect(canStart(sql, budget, morning, "chat")).toEqual({ ok: true });
+    const fresh = memoryDb();
+    for (const id of ["run_a", "run_b"]) { startRun(fresh, { id, trigger: "manual", task: "x", base_commit: null }, morning); endRun(fresh, id, morning); }
+    expect(canStart(fresh, budget, morning, "schedule")).toEqual({ ok: true });
   });
 
   it("stops a run when its tokens reach tokensPerRun", () => {

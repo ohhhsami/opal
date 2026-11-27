@@ -111,10 +111,13 @@ export class LocalHalf {
     return { commit: egg.store.commit, definition, extract, notes: def.notes[h.id] ?? "", hatchling: h, sentAt: new Date().toISOString() };
   }
 
-  /** Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. */
-  async runNow(h: Hatchling, task?: string): Promise<{ run: string | null; error?: string }> {
+  /**
+   * Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. A routine
+   * says so, so it counts against the day's runs there; what the owner asked for never does.
+   */
+  async runNow(h: Hatchling, task?: string, routine = false): Promise<{ run: string | null; error?: string }> {
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h)).catch(() => undefined);
-    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run`, task === undefined ? {} : { task });
+    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${routine ? "?from=routine" : ""}`, task === undefined ? {} : { task });
     if (begun.run) this.s.working.started(h.id, task);
     return begun;
   }

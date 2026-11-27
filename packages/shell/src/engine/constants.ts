@@ -29,7 +29,8 @@ export const DUR = {
   fade: 200,
 } as const;
 
-export const MOMENT_MS = { arrival: 1400, growth: 1100, "first-launch": 1800 } as const;
+/** The arrival is the stork's whole visit: in, the egg let go, away, and the hatching (engine/arrival.ts). */
+export const MOMENT_MS = { arrival: 5600, growth: 1100, "first-launch": 1800 } as const;
 
 /** The whiteboard: how many lines it holds, and its margin as a part of its height. */
 export const BOARD_ROWS = 6;

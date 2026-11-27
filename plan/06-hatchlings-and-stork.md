@@ -32,7 +32,8 @@ What this file decides: what a hatchling is, how the first one grows the app, an
 
 - **Scope** is enforced by the daemon, not by the hatchling's good behaviour.
 - **Approval** says which kinds of change apply directly and which wait for the user.
-- **Budget** caps cost. A run that hits its budget stops and reports.
+- **Budget** caps cost. A run that hits `tokensPerRun` stops and reports. `runsPerDay` counts only work nobody asked for in words: routines, reviews, messages between hatchlings. What the owner asks (a turn, run now, the turn that brings back what its computer found) is never refused by it and does not use it up.
+- A run answers with what it said. A hatchling that asked it, or a phone, gets those words, or why there were none.
 - **Why** is shown to the user whenever they ask what a hatchling is for.
 
 Each hatchling also has a short notes file it curates: what it has learned about this egg. It is part of the definition, so it is versioned and reviewable.
@@ -77,7 +78,7 @@ Every turn, before acting, the first hatchling looks at the map and its notes: w
 
 - **Small and additive** (a field, a view, a tab, a QuickAdd, seeded records, a routine on an existing hatchling): done in the same turn.
 - **Bigger, or changing what exists** (a module, a page, a tidy, a redesign): offered, never done unasked. An offer is a choice card with one to three things and "Not now". It does not wait: the run finishes, the card stays (across a restart, until the thread changes), and a pick starts that task as a new turn for the hatchling that offered.
-- **Help that should keep happening**: a routine on the hatchling it fits, or the stork, whose arrival card is the question.
+- **Help that should keep happening**: a routine on the hatchling it fits, that hatchling grown when it needs more reach, or the stork only when no hatchling does that kind of job. The arrival card is the question.
 - At most one offer per turn. Something the user would want to decide is never only written in the hatchling's notes.
 
 A question about the user's life ("how do I get all my nutrition") is a need like any other: it goes to the thinker, not to a note card from the drawer.
@@ -90,14 +91,14 @@ The stork is a provisioning routine in the daemon. It is code, not an agent. A h
 2. The stork validates it:
    - the scope is no wider than the requester's
    - a budget is set
-   - the job does not duplicate an existing hatchling
+   - no hatchling here, or on its way, already does the job (below, One hatchling per job)
 3. The user sees an arrival card and approves or declines: who is coming, what it will do, what it may read and change, whether data leaves the machine, and the estimated cost.
 4. On approval the stork (a card raised during a build waits for that build to land, since the newcomer may read what it makes):
    - writes the hatchling file through the gate
    - provisions the cloud half if there is one: creates its virtual computer, which builds itself from a plain image the first time it wakes
    - registers its routines
    - starts an introduction run, where the newcomer reports what it found on its first look
-5. The arrival plays as a short moment in the room ([15-spatial-shell.md](15-spatial-shell.md)).
+5. If the owner is looking at home, the stork flies the egg in and it hatches there ([15-spatial-shell.md](15-spatial-shell.md), Moments).
 
 Adding a hatchling always asks the user. Changing a hatchling's scope always asks the user.
 
@@ -109,6 +110,15 @@ Each module gets a hatchling of its own (E7). The daemon, not the first hatchlin
 - It arrives with two routines. Daily care, at 09:00: it tidies, studies how the module is used, and offers one thing that would make it better; with a computer in the cloud it also researches outside facts there. Tidy what is new: when its module's records change.
 - The user approves the arrival like any other. A declined keeper is not asked for again.
 - The stork treats hatchlings of different modules as never duplicating each other, and allows one keeper per module.
+
+## One hatchling per job
+
+A new need goes to a hatchling already here before the stork brings another (E7). Decided by the owner on 2026-11-27, after eggs kept gaining hatchlings for jobs one already had.
+
+- **Twins.** Two hatchlings do the same job when they are the same kind in the same place: the same module, or the whole egg. A module's keeper also does the job of any other hatchling whose reach lies in its module. The stork refuses a twin of one in the egg or on an arrival card, whatever its job is called, and tells the first hatchling which one to grow.
+- **Grow.** The first hatchling's `grow` tool changes a hatchling here: a new job wording is saved at once; more it may read, change or fetch is a card the owner decides, laid on the file as it is when accepted. A keeper never grows past its module. A new regular job is a routine on it.
+- **Merge.** Its `merge` tool raises a card: one hatchling takes over another's routines, reach, budget and notes, and the other leaves the egg (undo brings it back). The one that stays keeps its name, creature and history. Together they have at most 12 routines; a routine whose name clashes gets the other's name after it.
+- **Twins from before.** Whenever the egg changes and on launch, Egg raises a merge card for each pair of twins already in it, once. A module's keeper stays; otherwise the one with more routines, then more runs. A declined or withdrawn card is not raised again.
 - A collection added to the module later is outside the keeper's scope until a scope change is approved. Egg raises the card itself ("Pip looks after Clients"), once per collection. Accepting it lets the keeper read, change and watch that collection; a declined one is not asked again.
 
 ## Routines

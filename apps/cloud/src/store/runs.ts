@@ -35,13 +35,25 @@ export function usage(sql: Sql, now: Date): { runsToday: number; tokensToday: nu
   return { runsToday: row.n, tokensToday: row.t ?? 0 };
 }
 
+/** Work nobody asked for in words. Only these count against runsPerDay: the owner's own asks are never refused. */
+export const unasked = (trigger: Trigger): boolean => trigger === "schedule" || trigger === "webhook";
+
+/** Runs of routines today, by the same rule as `usage`. */
+export function routineRunsToday(sql: Sql, now: Date): number {
+  return sql.exec<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM runs WHERE day = ? AND trigger IN ('schedule', 'webhook') AND NOT (status = 'done' AND tokens = 0 AND outcome LIKE 'error:%')`, dayOf(now),
+  )[0]!.n;
+}
+
 export type StartCheck = { ok: true } | { ok: false; reason: "busy" | "runs-per-day"; text: string };
 
-export function canStart(sql: Sql, budget: Budget, now: Date): StartCheck {
+/** One run at a time. A routine past runsPerDay does not start; a run the owner asked for always may. */
+export function canStart(sql: Sql, budget: Budget, now: Date, trigger: Trigger = "schedule"): StartCheck {
   if (activeRun(sql)) return { ok: false, reason: "busy", text: "A run is already going" };
-  const { runsToday } = usage(sql, now);
+  if (!unasked(trigger)) return { ok: true };
+  const runsToday = routineRunsToday(sql, now);
   if (runsToday >= budget.runsPerDay) {
-    return { ok: false, reason: "runs-per-day", text: `Budget reached: ${runsToday} of ${budget.runsPerDay} runs today. Not started.` };
+    return { ok: false, reason: "runs-per-day", text: `Budget reached: ${runsToday} of ${budget.runsPerDay} routine runs today. Not started.` };
   }
   return { ok: true };
 }

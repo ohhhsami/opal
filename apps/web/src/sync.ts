@@ -7,6 +7,7 @@ import { buildOf } from "./build.ts";
 import { getState, go, type PendingCard, setState, toast } from "./state.ts";
 import { mentioned } from "@egg/voice";
 import { drafted } from "./mini/drafts.ts";
+import { roomId } from "./views/room.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
 import { hasFloor, raise } from "./stage/floor.ts";
 import { actOf, isCardTool } from "./wisp/act.ts";
@@ -169,11 +170,18 @@ function onEvent(ev: StreamEvent): void {
       }
       break;
     }
-    case "arrival": setState({ moment: { kind: "arrival", object: ev.hatchling, key: `${ev.hatchling}:${ev.seq}` } }); break;
+    // The stork's visit plays only for one who is looking at home as it happens. Anywhere else it just is there.
+    case "arrival": if (atHome()) setState({ moment: { kind: "arrival", object: roomId(ev.hatchling), key: `${ev.hatchling}:${Date.now()}` } }); break;
     case "open": go({ room: false, page: ev.target }); break;
     case "notice": toast(ev.text); break;
     case "pins": setState({ pins: ev.pins }); break;
   }
+}
+
+/** The room is what is in view: no page, canvas, record or sheet over it, and the window showing. */
+function atHome(): boolean {
+  const n = getState().nav;
+  return (n.room || !n.page) && n.stage !== "open" && !n.record && !n.overlay && document.visibilityState === "visible";
 }
 
 /** A placeholder appears the moment an agent begins to write a card, and fills in as its first facts arrive. */

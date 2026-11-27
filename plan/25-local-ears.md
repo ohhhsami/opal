@@ -20,7 +20,7 @@ Everything else is the same: the pill at the foot of the window, mute, end, the 
 1. The detector hears speech start and end. A stretch ends after 0.6 s of quiet.
 2. Each finished stretch is transcribed. While you are still speaking, what you have said so far is transcribed every 0.6 s and shown as your draft.
 3. When 0.7 s more passes with no new speech and every transcript is in, the stretches are joined and sent as one turn to the thinker. That is about 1.3 s after you stop. Speaking again inside that time carries the turn on.
-4. The turn goes where a typed turn goes: `POST /api/chat`. It carries one note for the thinker: the words were transcribed, names and terms may be misheard, match them against the egg and the thread, and ask only when a wrong guess would matter.
+4. The turn goes where a typed turn goes: `POST /api/chat`. It carries one note for the thinker: the words were transcribed, names and terms may be misheard, match them against the egg and the thread, and ask only when a wrong guess would matter. With Speaks on, it also says to begin the reply with one short, simple sentence of what was understood ("You want me to build it."), so a mishearing is heard before the work. Not for a greeting, thanks, or a yes or no.
 
 Sounds are not turns. A transcript that is only a bracketed sound, a filler, or the phrases a transcriber writes for silence is dropped.
 
@@ -42,6 +42,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 
 ## Speaking
 
+- The moment a spoken turn is sent, the hatchling says a short "Mm-hm", "Uh-huh", "Okay" or "Sure", never the same twice in a row, so the wait for the reply is not silent. The four are made when the voice loads. It is not part of the reply or the mark, and the reply plays after it.
 - The reply is said as it is written, a sentence at a time. A sentence of more than about 20 words is said in pieces, split at a comma where there is one, so the first sound comes soon and a hold lands close to where you came in.
 - A last sentence is said once nothing more has been written for 0.7 s, so "Building it now." is not kept back while a tool runs.
 - Only words are said: nothing inside `<canvas>`, no code, tables, links' addresses or marks.
@@ -49,6 +50,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 - A new turn from you, spoken or typed, ends what was still being said.
 - While you are speaking no new sound is made, so hearing you is never slowed. Sound already made plays on until the hold.
 - **Its own voice is not you.** The microphone asks the browser for echo cancellation. As a second guard, a transcript whose words are mostly the words being spoken, or spoken in the last 1.2 s, is dropped.
+- What is shown of a reply above the line stays up while it is being said, and fades 1.5 s after the voice ends, not five seconds after it was written.
 - Only the first hatchling's replies in the thread are said. Talks with helpers are text.
 
 ## Where it runs

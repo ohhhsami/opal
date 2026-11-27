@@ -5,6 +5,7 @@ import type { Group, Mesh } from "three/webgpu";
 import type { Engine, SceneSnapshot } from "../../engine/engine.ts";
 import { iconFor } from "../../icons.ts";
 import type { RoomObject } from "../../types.ts";
+import { Arrival } from "./Arrival.tsx";
 import { Egg } from "./Egg.tsx";
 import { Furniture } from "./Furniture.tsx";
 import { GEO } from "./geometry.ts";
@@ -98,7 +99,7 @@ export function RoomObjects({ engine, snap }: { engine: Engine; snap: SceneSnaps
   }, [mats, snap.accent, snap.dark]);
   return (
     <>
-      {snap.objects.some((o) => o.kind === "hatchling") ? <Furniture engine={engine} snap={snap} mats={mats} /> : null}
+      {snap.objects.some((o) => o.kind === "hatchling") ? <><Furniture engine={engine} snap={snap} mats={mats} /><Arrival engine={engine} mats={mats} /></> : null}
       {snap.objects.map((o) => (o.kind === "hatchling" ? <Roamer key={o.id} object={o} engine={engine} mats={mats} /> : <Placed key={o.id} object={o} engine={engine} mats={mats} />))}
     </>
   );
