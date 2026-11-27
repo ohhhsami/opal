@@ -73,6 +73,7 @@ export const CONTENT = obj(
     view: optStr("view: a saved view id, like v_open_orders. Null builds a view from query, fields and layout."),
     layout: optPick(CARD_LAYOUTS, "view: the layout when built from a query."),
     html: optStr("embed: self-contained HTML. Last resort."),
+    sources: optList({ type: "string" }, "Source URLs to show as references under the card. Add useful content to the card too; do not make a title-and-link-only card."),
   },
   "The card's content.",
 );

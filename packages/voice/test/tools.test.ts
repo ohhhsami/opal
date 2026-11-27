@@ -22,7 +22,7 @@ function checkStrict(schema: unknown, path: string): void {
   if (Array.isArray(s.anyOf)) s.anyOf.forEach((option, i) => checkStrict(option, `${path}|${i}`));
 }
 
-const nulls = { title: null, text: null, query: null, fields: null, columns: null, rows: null, chart: null, mermaid: null, url: null, view: null, layout: null, html: null };
+const nulls = { title: null, text: null, query: null, fields: null, columns: null, rows: null, chart: null, mermaid: null, url: null, view: null, layout: null, html: null, sources: null };
 
 describe("page tools", () => {
   it("are the plan's table, as strict function tools", () => {
