@@ -17,8 +17,8 @@ export function reachFor(aspect: number): number {
 export class Living {
   readonly life = new Life();
   readonly roamers = new Set<string>();
-  /** One just brought by the stork: it stays where its egg fell until it has hatched. */
-  hold: string | null = null;
+  /** Those just brought by the stork: each stays where its egg fell until it has hatched. */
+  readonly held = new Map<string, { x: number; z: number }>();
   /** The hatchling under the pointer, and the one a line on the board is about. */
   hover: string | null = null;
   point: string | null = null;
@@ -51,28 +51,21 @@ export class Living {
     if (!this.furnished) return;
     if (reduced) this.life.settle();
     else this.life.step(dt);
-    if (this.hold) this.keep(this.hold);
+    for (const [id, at] of this.held) this.keep(id, at);
     this.place(at);
   }
 
-  /** Where the stork lets go of an egg: the middle of the pen, a little toward you. */
-  landing(): { x: number; z: number } {
-    const p = this.life.areas.pen;
-    return { x: p.x, z: p.z + 0.15 };
-  }
-
-  /** The one just brought stands still where it landed, facing you, while the others make room round it. */
-  private keep(id: string): void {
+  /** One just brought stands still where it landed, facing you, while the others make room round it. */
+  private keep(id: string, at: { x: number; z: number }): void {
     const b = this.life.bodies.get(id);
     if (!b) return;
-    const at = this.landing();
     Object.assign(b, { x: at.x, z: at.z, tx: at.x, tz: at.z, y: 0, pace: 0, heading: 0, asleep: 0, aloft: false, working: false, seated: false, talking: false, gaming: false });
   }
 
   /** Hatched: it goes about its life from where it stands, to its duty if it has one. */
-  letGo(): void {
-    const b = this.hold ? this.life.bodies.get(this.hold) : undefined;
-    this.hold = null;
+  letGo(id: string): void {
+    const b = this.life.bodies.get(id);
+    this.held.delete(id);
     if (!b) return;
     if (b.mode === "nap" || b.mode === "work" || b.mode === "meet" || b.mode === "game") b.there = false;
     else this.life.free(b, 0.6);

@@ -66,6 +66,8 @@ export type State = {
   /** The bell is open: everything waiting is listed, put away or not. */
   bell: boolean;
   moment: { kind: "arrival" | "growth" | "first-launch"; object: string; key: string } | null;
+  /** New hatchlings the stork brought while home was in view, the latest last. Each plays once. */
+  arrivals: { kind: "arrival"; object: string; key: string }[];
   focus: Focus | null;
   nav: Nav;
   voice: boolean;
@@ -82,7 +84,7 @@ export type State = {
 
 let state: State = {
   ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, computers: [], growth: {}, activity: {}, running: {}, runsOf: {}, raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
-  moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
+  moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
 

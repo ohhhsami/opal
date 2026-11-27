@@ -32,6 +32,8 @@ export type RoomProps = {
   /** Called when something inside the shell asks to travel, so the app can follow. */
   onTravel?: (target: TravelTarget) => void;
   moment?: Moment | null;
+  /** New hatchlings brought by the stork, oldest first. Each new key plays once; several come at once, apart. */
+  arrivals?: Moment[];
   children: ReactNode;
 };
 
@@ -62,7 +64,7 @@ export function Room(props: RoomProps) {
   const meetingsKey = JSON.stringify(props.meetings ?? []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const meetings = useMemo(() => props.meetings ?? [], [meetingsKey]);
-  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, reduced, onPick: props.onPick, onTravel: props.onTravel, board, meetings, onBoardPick: props.onBoardPick, onScreenPick: props.onScreenPick, screens: props.screens };
+  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, arrivals: props.arrivals ?? [], reduced, onPick: props.onPick, onTravel: props.onTravel, board, meetings, onBoardPick: props.onBoardPick, onScreenPick: props.onScreenPick, screens: props.screens };
 
   return (
     <>

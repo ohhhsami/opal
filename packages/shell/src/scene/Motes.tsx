@@ -169,8 +169,8 @@ export function Motes({ engine, handle, dark, accent }: { engine: Engine; handle
     if (!found) u.clearDepth.value = 0;
 
     const m = engine.moment;
-    const arriving = engine.arrival(performance.now());
-    // A newcomer's burst is when it hatches, where its egg fell.
+    // A newcomer's burst is when it hatches, where its egg fell: the latest to hatch, when several come.
+    const arriving = engine.arriving(performance.now()).filter((a) => a.frame.burst > 0).at(-1);
     if (arriving) u.burst.value.set(arriving.land.x, 0.3, arriving.land.z, arriving.frame.burst);
     else if (m && m.kind !== "first-launch") {
       const at = engine.objectAt.get(m.object);

@@ -68,6 +68,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const growth = useStore((s) => s.growth);
   const running = useStore((s) => s.running);
   const moment = useStore((s) => s.moment);
+  const arrivals = useStore((s) => s.arrivals);
   const proposals = useStore((s) => s.proposals.length);
   const toasts = useStore((s) => s.toasts);
   const hands = useStore((s) => s.hands);
@@ -208,7 +209,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   return (
     <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
+      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
         {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} full={sizes.page} /></Panel>}
         {!room && !canvas && !full && recordSize !== "side" && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
         {!room && !canvas && !full && recordSize !== "side" && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}

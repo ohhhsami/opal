@@ -2,6 +2,8 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group, Mesh } from "three/webgpu";
 import type { Engine } from "../../engine/engine.ts";
+import { LANES } from "../../engine/arrival.ts";
+import type { ArrivalFrame } from "../../engine/arrival.ts";
 import { GEO } from "./geometry.ts";
 import type { Materials } from "./materials.ts";
 import { makeStork } from "./pets/stork.ts";
@@ -10,11 +12,11 @@ import { makeStork } from "./pets/stork.ts";
 const EGG = 0.44;
 
 /**
- * A new hatchling's arrival, while you are at home: the stork flies in with the egg in a sling and lets it fall
- * into the pen, the egg rocks, and it breaks in two as the hatchling pops out (`Roamer` grows it). The stork is
- * sculpted the first time one comes. Skipped like any moment; folded away with the room.
+ * One stork's visit, in its lane: it flies in with the egg in a sling and lets it fall into the pen, the egg
+ * rocks, and it breaks in two as the hatchling pops out (`Roamer` grows it). The stork is sculpted the first
+ * time this lane is used.
  */
-export function Arrival({ engine, mats }: { engine: Engine; mats: Materials }) {
+function Lane({ lane, engine, mats }: { lane: number; engine: Engine; mats: Materials }) {
   const holder = useRef<Group>(null);
   const stork = useRef<ReturnType<typeof makeStork> | null>(null);
   const egg = useRef<Group>(null);
@@ -23,7 +25,9 @@ export function Arrival({ engine, mats }: { engine: Engine; mats: Materials }) {
   const base = useRef<Mesh>(null);
 
   useFrame(() => {
-    const a = engine.level === "room" ? engine.arrival(performance.now()) : null;
+    const now = performance.now();
+    const a: { land: { x: number; z: number }; frame: ArrivalFrame } | undefined =
+      engine.level === "room" ? engine.arriving(now).find((x) => engine.arrivals.get(x.object)?.lane === lane) : undefined;
     if (a && !stork.current && holder.current) {
       stork.current = makeStork(mats);
       holder.current.add(stork.current.group);
@@ -64,4 +68,13 @@ export function Arrival({ engine, mats }: { engine: Engine; mats: Materials }) {
       </group>
     </group>
   );
+}
+
+/**
+ * New hatchlings' arrivals, while you are at home. Several can come at once, one stork to a lane, each with its
+ * own place in the pen and its own height in the air, so they never meet. Skipped like any moment; folded away
+ * with the room.
+ */
+export function Arrival({ engine, mats }: { engine: Engine; mats: Materials }) {
+  return <>{LANES.map((_, k) => <Lane key={k} lane={k} engine={engine} mats={mats} />)}</>;
 }

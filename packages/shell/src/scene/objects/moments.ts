@@ -10,15 +10,14 @@ const NONE: MomentPose = { y: 0, dx: 0, grow: 1, spin: 0, shadow: 1 };
  * brought (`Arrival.tsx` draws the stork and the egg), growth swells and turns it, a launch grows it.
  */
 export function momentPose(engine: Engine, id: string, now: number): MomentPose {
-  const t = engine.momentT(id, now);
-  if (t < 0) return NONE;
-  const kind = engine.moment?.kind;
-  if (kind === "arrival") {
-    const a = engine.arrival(now)?.frame;
-    if (!a) return NONE;
+  const a = engine.arrivalOf(id, now);
+  if (a) {
     const egg = a.egg.shown ? 0.75 * Math.max(0, 1 - a.egg.y / 1.4) : 0;
     return { y: a.hop, dx: 0, grow: a.pet, spin: 0, shadow: Math.max(egg, a.pet) };
   }
+  const t = engine.momentT(id, now);
+  if (t < 0) return NONE;
+  const kind = engine.moment?.kind;
   if (kind === "growth") return { y: 0, dx: 0, grow: 1 + 0.2 * Math.sin(Math.PI * t), spin: easeOut(t) * Math.PI * 2, shadow: 1 };
   return { y: 0, dx: 0, grow: easeOut(t * 1.7), spin: 0, shadow: 1 };
 }

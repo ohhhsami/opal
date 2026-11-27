@@ -171,7 +171,8 @@ function onEvent(ev: StreamEvent): void {
       break;
     }
     // The stork's visit plays only for one who is looking at home as it happens. Anywhere else it just is there.
-    case "arrival": if (atHome()) setState({ moment: { kind: "arrival", object: roomId(ev.hatchling), key: `${ev.hatchling}:${Date.now()}` } }); break;
+    // Several in a row each get a stork of their own.
+    case "arrival": if (atHome()) setState((s) => ({ arrivals: [...s.arrivals.slice(-11), { kind: "arrival" as const, object: roomId(ev.hatchling), key: `${ev.hatchling}:${Date.now()}` }] })); break;
     case "open": go({ room: false, page: ev.target }); break;
     case "notice": toast(ev.text); break;
     case "pins": setState({ pins: ev.pins }); break;

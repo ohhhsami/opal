@@ -1,4 +1,5 @@
 import { Group, Mesh } from "three/webgpu";
+import type { BufferGeometry } from "three/webgpu";
 import { SLING, STORK_SCALE } from "../../../engine/arrival.ts";
 import type { StorkFrame } from "../../../engine/arrival.ts";
 import { GEO } from "../geometry.ts";
@@ -11,13 +12,16 @@ const BEAK = "#FF7A2F";
 const CLOTH = "#FF6F9F";
 const INK = "#221E3D";
 
+let sculpted: BufferGeometry | null = null;
+
 /**
  * The stork, in flight: a white body with its neck out, an orange beak, its legs trailing, and from its beak a
  * cloth sling with the egg in it. Sculpted the same way as the hatchlings, in its own frame with the beak along +z.
  */
 export function makeStork(mats: Materials): { group: Group; egg: Mesh; pose: (f: StorkFrame) => void } {
   const [, sy, sz] = SLING;
-  const body = solid([
+  // Sculpted once and shared by every stork.
+  const body = (sculpted ??= solid([
     part(ball([0, 0, 0], [0.16, 0.14, 0.3]), WHITE),
     part(ball([0, 0.02, 0.16], [0.13, 0.13, 0.15]), WHITE, 0.08),
     part(limb([0, 0.05, 0.22], [0, 0.17, 0.4], 0.075, 0.055), WHITE, 0.06),
@@ -30,7 +34,7 @@ export function makeStork(mats: Materials): { group: Group; egg: Mesh; pose: (f:
     part(ball([0, 0.125, 0.74], 0.032), CLOTH, 0.01),
     pair(limb([0, 0.125, 0.74], [0.15, sy + 0.12, sz], 0.02, 0.014), CLOTH, 0.02),
     part(ball([0, sy + 0.08, sz], [0.16, 0.1, 0.16]), CLOTH, 0.04),
-  ], [paintPair(ball([0.08, 0.17, 0.48], 0.03), PINK, 0.02)], [-0.24, -0.34, -0.66], [0.24, 0.3, 0.84], 0.012);
+  ], [paintPair(ball([0.08, 0.17, 0.48], 0.03), PINK, 0.02)], [-0.24, -0.34, -0.66], [0.24, 0.3, 0.84], 0.012));
 
   const group = new Group();
   const lean = new Group();
