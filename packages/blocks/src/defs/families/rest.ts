@@ -23,7 +23,16 @@ defineBlock({ name: "Sheet", family: "sheet", oneLine: "A free grid where any ce
 
 // Presentation
 defineBlock({ name: "Deck", family: "presentation", oneLine: "Slides shown one at a time, with a present mode", useWhen: "The root content of a page of kind deck", props: { children: children({ max: 40 }) }, editable: [], rows: 14 });
-defineBlock({ name: "Slide", family: "presentation", oneLine: "One slide of a deck", useWhen: "Inside a Deck", allowedParents: ["Deck"], props: { title: text({ role: "heading" }).optional(), children: children({ max: 4 }) }, editable: ["title"], rows: 12 });
+defineBlock({ name: "Slide", family: "presentation", oneLine: "One page of a deck: a title, up to four blocks, and its art in a tone", useWhen: "Inside a Deck. Give each its own tone, and a visual or a picture that fits what it says",
+  allowedParents: ["Deck"],
+  props: {
+    title: text({ role: "heading" }).optional(), children: children({ max: 4 }),
+    tone: oneOf(["green", "amber", "red", "blue", "violet"]).optional(),
+    visual: oneOf(["mesh", "grain", "orbit", "metaballs", "warp", "swirl", "smoke", "rays", "cells", "neuro", "waves", "none"]).optional(),
+    icon: icon(),
+    image: raw(z.string().max(2000), "a picture's id from the picture tool, or an https URL").optional(),
+  },
+  editable: ["title"], rows: 12 });
 defineBlock({ name: "SpeakerNotes", family: "presentation", oneLine: "Notes for the presenter, hidden while presenting", useWhen: "Inside a Slide", allowedParents: ["Slide"], props: { text: text({ role: "body", maxWords: 200, rich: true }) }, editable: ["text"], tags: ["user-text"], rows: 0 });
 
 // Media

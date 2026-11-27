@@ -29,24 +29,30 @@ type Props = {
   /** Drawn in the place of a block that is named but not written yet. */
   placeholder?: (id: string) => ReactNode;
   children?: ReactNode;
+  /** For components that are not a page's: where an edit goes. A delivered record saves into its body. */
+  onChange?: (components: Component[], reason: string) => void;
+  deck?: SurfaceCtx["deck"];
+  flow?: boolean;
 };
 
-export function Surface({ page, components, data, address, record = null, collection = null, editable = false, placeholder }: Props) {
+export function Surface({ page, components, data, address, record = null, collection = null, editable = false, placeholder, onChange, deck, flow }: Props) {
   const rt = useEgg();
   const values = rt.useData(data);
   const map = useMemo(() => new Map(components.map((c) => [c.id, c])), [components]);
   const save = (next: Component[], reason: string, extra: { path: string; content: string | null }[] = [], moreData?: Page["data"]) => {
-    if (!page) return;
+    if (!page) { onChange?.(next, reason); return; }
     const nextPage: Page = { ...page, data: { ...page.data, ...(moreData ?? {}) }, components: next };
     void rt.edit([...extra, { path: `pages/${page.id}.json`, content: serialise(nextPage) }], reason).catch((e: Error) => rt.toast(e.message.split("\n")[0]!.replace(/^\S+ \[[^\]]+\] /, "")));
   };
   const ctx: SurfaceCtx = {
-    page, address, record, collection, editable: editable && !!page, components: map,
+    page, address, record, collection, editable: editable && (!!page || !!onChange), components: map,
     model: { data: values, record: record?.data ?? {} },
     patch: (id, props, reason = "Edit") => save(components.map((c) => (c.id === id ? ({ ...c, ...props } as Component) : c)), reason),
     restructure: save,
     render: (id) => <Block key={id} id={id} />,
     placeholder,
+    deck,
+    flow,
   };
   return <SurfaceProvider value={ctx}><Block id="root" /></SurfaceProvider>;
 }

@@ -14,6 +14,7 @@ export type { CheckError, CheckOptions } from "./types.ts";
 export { pageRows } from "./pages.ts";
 export { itemOf, type ItemTitles, tidyList } from "./items.ts";
 export { fillerIn, outsideVocabulary, words } from "./slop.ts";
+export { checkComposition } from "./composed.ts";
 
 export function checkDefinition(definition: Definition, opts: CheckOptions = { author: "hatchling" }): CheckError[] {
   const errors: CheckError[] = [];

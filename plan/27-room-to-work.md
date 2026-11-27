@@ -15,7 +15,7 @@ A panel is never stuck at one size.
 - A record's head carries Side and Full beside pin, bin and close. A page's head carries Full.
 - Escape leaves Full first, then closes the record.
 - The size chosen for records is remembered on this computer, and so is the side width. Neither is in the definition: it is how the owner works, not what the app is.
-- A wide record lays its fields out in two columns, three when full. Narrow, one.
+- Each record opens as an editable page (E5) with the title, then its short fields as one list of name and value, then each long text field as a section of its own, the full width, then the notes. A text field is long when set to long, or when its value passes 80 characters or a line. In a wide panel the record keeps a 760 measure, centred. Fields never sit in side-by-side columns. A record a hatchling delivered shows its design instead of its long text ([29-delivered-records.md](29-delivered-records.md)).
 
 ## Nesting
 

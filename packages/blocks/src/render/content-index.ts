@@ -2,6 +2,7 @@
 import { registerBlock } from "../core/registry.ts";
 import { Deck, Slide, SpeakerNotes } from "./deck.tsx";
 import { Diagram } from "./diagram.tsx";
+import { Facts, Lead, Points } from "./delivered.tsx";
 import { Bookmark, Embed, FileBlock, ImageBlock } from "./media.tsx";
 import { Reading, Text } from "./rich-text.tsx";
 import { Sheet } from "./sheet.tsx";
@@ -26,6 +27,9 @@ registerBlock("Sheet", Sheet);
 registerBlock("Deck", Deck);
 registerBlock("Slide", Slide);
 registerBlock("SpeakerNotes", SpeakerNotes);
+registerBlock("Lead", Lead);
+registerBlock("Points", Points);
+registerBlock("Facts", Facts);
 
 export { EmbedFrame } from "./media.tsx";
 export { parseMermaid, renderMermaid } from "./diagram.tsx";

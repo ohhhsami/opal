@@ -1,0 +1,117 @@
+/* A deck is a run of pages. Scrolling snaps one page at a time, and what a page holds fades up as it arrives. */
+.egg-deck { position: relative; display: flex; min-width: 0; outline: none; }
+.egg-deck[data-fill] { height: 100%; flex: 1; min-height: 0; }
+.egg-deck-scroll { flex: 1; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; }
+.egg-deck-scroll::-webkit-scrollbar { display: none; }
+.egg-deck-page { box-sizing: border-box; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; justify-content: center; padding: var(--egg-5) calc(var(--egg-6) + 20px) var(--egg-5) var(--egg-5); view-timeline: --egg-page block; }
+.egg-deck-page > .egg-block, .egg-deck-page > .egg-block > .egg-block-body { width: 100%; max-width: 760px; margin-inline: auto; }
+.egg-slide { display: flex; flex-direction: column; gap: var(--egg-2); min-height: 0; }
+.egg-slide-face { display: flex; flex-direction: column; gap: var(--egg-5); min-height: 0; }
+.egg-slide-title { font-family: var(--egg-font-display); font-size: var(--egg-text-2xl); font-weight: 400; letter-spacing: -0.01em; line-height: 1.1; }
+.egg-slide-body { display: flex; flex-direction: column; gap: var(--egg-4); min-height: 0; }
+
+/* Each part of a page rises in turn as the page comes into view, and settles before it snaps. The timeline goes
+   through a variable so the minifier cannot fold it into the animation shorthand, which Chrome then drops. */
+@keyframes egg-art-in { from { opacity: 0; transform: scale(0.9) rotate(-2deg); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes egg-page-in { from { opacity: 0; transform: translateY(28px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@supports (animation-timeline: view()) {
+  .egg-deck-page :is(.egg-slide-title, .egg-slide-body > *, .egg-cover > *) { --egg-in: --egg-page; animation: egg-page-in linear both; animation-timeline: var(--egg-in); animation-range: entry 0% entry 70%; }
+  .egg-deck-page :is(.egg-slide-body > :nth-child(1), .egg-cover > :nth-child(2)) { animation-range: entry 10% entry 80%; }
+  .egg-deck-page :is(.egg-slide-body > :nth-child(2), .egg-cover > :nth-child(3)) { animation-range: entry 20% entry 90%; }
+  .egg-deck-page :is(.egg-slide-body > :nth-child(n + 3), .egg-cover > :nth-child(n + 4)) { animation-range: entry 30% entry 100%; }
+  .egg-deck-page .egg-visual { --egg-in: --egg-page; animation: egg-art-in linear both; animation-timeline: var(--egg-in); animation-range: entry 5% entry 90%; }
+}
+@media (prefers-reduced-motion: reduce) { .egg-deck-page * { animation: none !important; } }
+
+.egg-deck-rail { position: absolute; right: 2px; top: 50%; translate: 0 -50%; display: flex; flex-direction: column; align-items: center; gap: var(--egg-3); }
+.egg-deck-dots { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.egg-deck-dots button { all: unset; cursor: pointer; width: 6px; height: 6px; border-radius: 3px; background: var(--egg-line-strong); transition: height var(--egg-fast), background var(--egg-fast); }
+.egg-deck-dots button[aria-current] { height: 18px; background: var(--egg-accent); }
+.egg-deck-dots button:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+.egg-deck-count { font-size: var(--egg-text-s); writing-mode: vertical-rl; }
+.egg-deck-present { opacity: 0; transition: opacity var(--egg-fast); }
+.egg-deck:hover .egg-deck-present, .egg-deck-present:focus-visible, .egg-deck[data-presenting] .egg-deck-present { opacity: 1; }
+.egg-deck[data-presenting] .egg-notes, .egg-deck[data-presenting] .egg-block-handle { display: none; }
+.egg-deck:fullscreen { background: var(--egg-surface); }
+.egg-deck:fullscreen .egg-deck-page > .egg-block, .egg-deck:fullscreen .egg-deck-page > .egg-block > .egg-block-body { max-width: 980px; }
+
+/* The first page of a delivered record: its title and its facts. */
+.egg-cover { display: flex; flex-direction: column; gap: var(--egg-5); width: 100%; max-width: 760px; margin-inline: auto; }
+.egg-cover > .egg-value-title { font-family: var(--egg-font-display); font-size: calc(var(--egg-text-2xl) * 1.3); font-weight: 400; line-height: 1.05; }
+.egg-cover > .egg-value-title .egg-value-rest { white-space: normal; height: auto; }
+.egg-cover-hint { align-self: flex-start; color: var(--egg-ink-3); display: inline-flex; animation: egg-nudge 2.4s ease-in-out infinite; }
+@keyframes egg-nudge { 0%, 100% { transform: none; } 50% { transform: translateY(5px); } }
+
+/* Lead, points and facts. */
+.egg-lead { display: block; font-family: var(--egg-font-display); font-size: var(--egg-text-xl); line-height: 1.3; color: var(--egg-ink); white-space: pre-wrap; }
+.egg-deck-page .egg-lead { font-size: calc(var(--egg-text-xl) * 1.25); }
+.egg-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--egg-3); }
+.egg-points[data-look="grid"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--egg-3); }
+.egg-point { --tone: var(--egg-tone-blue); display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: var(--egg-3); align-items: start; }
+.egg-point[data-tone="green"] { --tone: var(--egg-tone-green); }
+.egg-point[data-tone="amber"] { --tone: var(--egg-tone-amber); }
+.egg-point[data-tone="red"] { --tone: var(--egg-tone-red); }
+.egg-point[data-tone="violet"] { --tone: var(--egg-tone-violet); }
+.egg-point-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: var(--tone); background: color-mix(in oklch, var(--tone) 12%, transparent); }
+.egg-point-words { display: flex; flex-direction: column; gap: 1px; padding-top: 5px; min-width: 0; }
+.egg-point-label { display: block; font-weight: 550; line-height: 1.3; }
+.egg-point-text { display: block; color: var(--egg-ink-2); line-height: var(--egg-leading); white-space: pre-wrap; }
+.egg-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--egg-4) var(--egg-5); margin: 0; }
+.egg-fact { --tone: var(--egg-ink); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.egg-fact[data-tone="green"] { --tone: var(--egg-tone-green); }
+.egg-fact[data-tone="amber"] { --tone: var(--egg-tone-amber); }
+.egg-fact[data-tone="red"] { --tone: var(--egg-tone-red); }
+.egg-fact[data-tone="blue"] { --tone: var(--egg-tone-blue); }
+.egg-fact[data-tone="violet"] { --tone: var(--egg-tone-violet); }
+.egg-fact dt { font-size: var(--egg-text-s); color: var(--egg-ink-3); }
+.egg-fact dd { margin: 0; font-family: var(--egg-font-display); font-size: var(--egg-text-xl); line-height: 1.15; color: var(--tone); }
+
+/* A delivered record designed as a document reads down one measured column; each part fades up as it arrives. */
+.egg-composed { min-width: 0; }
+.egg-composed[data-format="presentation"] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.egg-composed[data-format="presentation"] > .egg-block, .egg-composed[data-format="presentation"] > .egg-block > .egg-block-body,
+.egg-composed[data-format="presentation"] .egg-page { flex: 1; min-height: 0; height: 100%; display: flex; flex-direction: column; }
+.egg-composed[data-format="presentation"] .egg-page > .egg-block, .egg-composed[data-format="presentation"] .egg-page > .egg-block > .egg-block-body { flex: 1; min-height: 0; height: 100%; }
+@supports (animation-timeline: view()) {
+  .egg-composed[data-format="document"] :is(.egg-section, .egg-points > li, .egg-facts, .egg-lead, .egg-callout) { --egg-in: view(); animation: egg-page-in linear both; animation-timeline: var(--egg-in); animation-range: entry 0% entry 60%; }
+}
+
+/* A record delivered as a presentation is its deck: the panel is the stage, the cover its first page. */
+.egg-record-whole[data-format="presentation"] { overflow: hidden; }
+.egg-record-whole[data-format="presentation"] > .egg-record { flex: 1; height: 100%; max-width: none; }
+.egg-record[data-format="presentation"] { gap: 0; }
+
+/* Each page has a tone: a wash of its colour behind the words, its art beside them, its points in its colour. */
+.egg-slide { --tone: var(--egg-tone-blue); --tone-soft: color-mix(in oklch, var(--tone) 9%, transparent); }
+.egg-slide[data-tone="green"] { --tone: var(--egg-tone-green); }
+.egg-slide[data-tone="amber"] { --tone: var(--egg-tone-amber); }
+.egg-slide[data-tone="red"] { --tone: var(--egg-tone-red); }
+.egg-slide[data-tone="violet"] { --tone: var(--egg-tone-violet); }
+.egg-deck-page:has(> .egg-block .egg-slide[data-tone], > .egg-slide[data-tone]) { background: radial-gradient(closest-side at 34% 56%, var(--page-wash, transparent), transparent); }
+.egg-deck-page:has(.egg-slide[data-tone="green"]) { --page-wash: color-mix(in oklch, var(--egg-tone-green) 10%, transparent); }
+.egg-deck-page:has(.egg-slide[data-tone="amber"]) { --page-wash: color-mix(in oklch, var(--egg-tone-amber) 12%, transparent); }
+.egg-deck-page:has(.egg-slide[data-tone="red"]) { --page-wash: color-mix(in oklch, var(--egg-tone-red) 9%, transparent); }
+.egg-deck-page:has(.egg-slide[data-tone="blue"]) { --page-wash: color-mix(in oklch, var(--egg-tone-blue) 10%, transparent); }
+.egg-deck-page:has(.egg-slide[data-tone="violet"]) { --page-wash: color-mix(in oklch, var(--egg-tone-violet) 10%, transparent); }
+.egg-deck-page:has(.egg-slide[data-art]) > .egg-block, .egg-deck-page:has(.egg-slide[data-art]) > .egg-block > .egg-block-body, .egg-deck-page > .egg-cover-slide { max-width: 1120px; width: 100%; margin-inline: auto; }
+.egg-slide[data-art] > .egg-slide-face { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: var(--egg-6); align-items: center; }
+.egg-slide-words { display: flex; flex-direction: column; gap: var(--egg-5); min-width: 0; }
+.egg-slide-title { color: color-mix(in oklch, var(--tone) 55%, var(--egg-ink)); }
+.egg-slide .egg-point:not([data-tone]) { --tone: var(--egg-tone-blue); }
+
+/* The art: a living shader in the page's tone with its icon floating over it in glass, or a picture. */
+.egg-visual { position: relative; aspect-ratio: 4 / 3.4; width: 100%; max-height: 62vh; border-radius: 28px; overflow: hidden; isolation: isolate; background: color-mix(in oklch, var(--tone, var(--egg-accent)) 14%, white); box-shadow: 0 30px 60px -28px color-mix(in oklch, var(--tone, var(--egg-accent)) 55%, transparent), 0 0 0 0.5px color-mix(in oklch, var(--tone, var(--egg-accent)) 25%, transparent); }
+.egg-visual-shader { position: absolute; inset: 0; width: 100%; height: 100%; }
+.egg-visual-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.egg-visual-icon { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center; width: 116px; height: 116px; border-radius: 34px; color: color-mix(in oklch, var(--tone, var(--egg-accent)) 80%, black); background: color-mix(in oklch, white 55%, transparent); backdrop-filter: blur(18px) saturate(1.6); box-shadow: inset 0 1px 0 color-mix(in oklch, white 80%, transparent), 0 18px 40px -18px color-mix(in oklch, var(--tone, var(--egg-accent)) 60%, transparent); animation: egg-float 7s ease-in-out infinite; }
+@keyframes egg-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .egg-visual-icon { animation: none; } }
+.egg-cover-slide .egg-visual { aspect-ratio: 1 / 1; }
+
+/* Narrow: the art becomes a band above the words. */
+.egg-deck { container-type: inline-size; }
+@container (max-width: 720px) {
+  .egg-slide[data-art] > .egg-slide-face { grid-template-columns: minmax(0, 1fr); gap: var(--egg-4); }
+  .egg-slide[data-art] .egg-visual { order: -1; aspect-ratio: auto; height: 150px; border-radius: 20px; }
+  .egg-visual-icon { width: 76px; height: 76px; border-radius: 24px; }
+}

@@ -12,6 +12,7 @@
     "@dnd-kit/react": "0.5.3",
     "@egg/schema": "workspace:*",
     "@fullcalendar/react": "7.1.5",
+    "@paper-design/shaders-react": "0.0.82",
     "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.14.28",
     "@tiptap/core": "3.35.0",

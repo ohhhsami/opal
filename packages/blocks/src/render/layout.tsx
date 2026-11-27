@@ -8,7 +8,14 @@ import { useSurface } from "../core/runtime.ts";
  * The runtime half of the fit check: the renderer measures real height, and if the panel would still overflow
  * on a small window, its lower sections fold into tabs automatically.
  */
-function Page({ c }: BlockProps<{ children: string[] }>) {
+function Page(props: BlockProps<{ children: string[] }>) {
+  const s = useSurface();
+  // A delivered record designed as a document or a presentation flows: it is the long read that may scroll.
+  if (s.flow) return <div className="egg-page" data-flow="">{props.c.children.map((id) => s.render(id))}</div>;
+  return <FitPage {...props} />;
+}
+
+function FitPage({ c }: BlockProps<{ children: string[] }>) {
   const s = useSurface();
   const ref = useRef<HTMLDivElement>(null);
   const [folds, setFolds] = useState<string[][] | null>(null);

@@ -55,7 +55,7 @@ A page is a panel in the room, not an endless document. It fits its panel.
 - A record with many fields groups them into tabs.
 - Secondary content opens over the page instead of lengthening it: a drawer, a dialog, a popover, a fold. Panel sizes, nesting and those blocks are in [27-room-to-work.md](27-room-to-work.md).
 - At runtime the renderer measures real height. On a small window a view first gives up height, down to five rows, and scrolls inside itself. If the panel would still overflow, its lower sections fold into tabs automatically. Nothing is ever cut off with no way to reach it.
-- The one exception is content that is genuinely a long read: an article, a report, a long note, a document a hatchling brought back. That may scroll, inside a reading block made for it. Nothing else scrolls. A page is never allowed to scroll just because a hatchling put too much on it.
+- The one exception is content that is genuinely a long read: an article, a report, a long note, a document a hatchling brought back. That may scroll, inside a reading block made for it. A delivered record designed as a document is one too ([29-delivered-records.md](29-delivered-records.md)). A deck moves page by page, snapping, and each page fits. Nothing else scrolls. A page is never allowed to scroll just because a hatchling put too much on it.
 
 ## Vocabulary
 
@@ -63,7 +63,7 @@ Families and their blocks. Names are final enough to build against; props are de
 
 | Family | Blocks |
 |---|---|
-| Text | heading, text, bullet-list, todo, quote, callout, toggle, code, divider |
+| Text | heading, text, bullet-list, todo, quote, callout, toggle, code, divider, lead, points, facts (the last three for delivered content: [29-delivered-records.md](29-delivered-records.md)) |
 | Field (an editable value) | text, number, money, date, date-range, select, multi-select, checkbox, rating, progress, person, url, email, phone, file, image, relation, formula |
 | Collection view | table, cards, board, calendar, timeline, list, gallery, chart |
 | Summary | stat, stat-row, sparkline, meter, trend, leaderboard |
@@ -72,7 +72,7 @@ Families and their blocks. Names are final enough to build against; props are de
 | Layout | page, section, columns, stack, grid, tabs, split, accordion, drawer, dialog, popover |
 | Navigation | sidebar-tree, breadcrumbs, search-palette, folder-view, link-card |
 | Sheet | sheet (a grid with formulas) |
-| Presentation | deck, slide, speaker-notes |
+| Presentation | deck, slide (with a tone, a visual or a picture, and an icon), speaker-notes |
 | Media | image, file, bookmark, diagram, embed, reading (the one block that may scroll) |
 | Hatchling | hatchling-chip, activity-line, proposal-card, growth-marker, ask |
 | Feedback | empty-state, toast, confirm |

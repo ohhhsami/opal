@@ -64,6 +64,10 @@ export type SurfaceCtx = {
   render: (id: string) => React.ReactNode;
   /** Drawn in the place of a block that is named but not written yet. */
   placeholder?: (id: string) => React.ReactNode;
+  /** A deck on this surface fills its box and opens on this page first: a delivered record's title and facts. */
+  deck?: { fill?: boolean; cover?: React.ReactNode };
+  /** The page flows instead of folding into tabs: a delivered document or presentation. */
+  flow?: boolean;
 };
 
 const SurfaceContext = createContext<SurfaceCtx | null>(null);

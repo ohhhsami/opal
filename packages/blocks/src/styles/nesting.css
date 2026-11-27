@@ -77,6 +77,8 @@
 .egg-props[data-columns] .egg-prop { grid-template-columns: minmax(96px, 38%) minmax(0, 1fr); }
 .egg-record-whole { display: flex; flex-direction: column; gap: var(--egg-5); min-height: 0; height: 100%; overflow: auto; scrollbar-width: none; }
 .egg-record-whole > .egg-record { height: auto; flex: none; }
+/* A record reads like a document: one column of measured width, centred in a wide panel. */
+.egg-record-whole > * { width: 100%; max-width: 760px; margin-inline: auto; }
 .egg-record-whole > .egg-record .egg-record-body { flex: none; min-height: calc(var(--egg-row) * 1.5); }
 .egg-record-whole > .egg-linked { margin-top: 0; }
 .egg-value-inline { display: flex; align-items: center; min-height: var(--egg-row); }

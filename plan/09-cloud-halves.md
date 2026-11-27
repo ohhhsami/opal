@@ -123,7 +123,7 @@ How it moves:
 
 1. **Pull.** On launch, and when nudged, the local half asks for everything after its cursor.
 2. **Apply.**
-   - `data-ops` go to the ops endpoint ([02-data-model.md](02-data-model.md)), within the hatchling's scope.
+   - `data-ops` go to the ops endpoint ([02-data-model.md](02-data-model.md)), within the hatchling's scope. A record they bring to a collection that presents its records is then designed by the local half: the cloud half brings the content, the local half decides how it is shown ([29-delivered-records.md](29-delivered-records.md)).
    - `definition-patch` is applied in a worktree and goes through the gate ([11-git-and-history.md](11-git-and-history.md)).
    - `finding` becomes a card.
    - `file` is downloaded into the egg's files and listed in the Library.

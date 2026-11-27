@@ -66,6 +66,8 @@ export function readable(rows: EggRecord[], collection: Collection, labelOf: (id
       const v = valueOf(r, f, collection);
       out[f.id] = f.type === "select" || f.type === "multi-select" || f.type === "relation" ? { value: v, label: display(v, f, labelOf) } : v;
     }
+    // A record's body is its notes, or its design. A hatchling reads it to design, or redesign, what it holds.
+    if (r.body !== undefined && r.body !== null && r.body !== "" && (!scope || scopeAllows(scope.read, collection.id))) out.body = r.body;
     return out;
   });
 }

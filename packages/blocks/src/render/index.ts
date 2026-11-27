@@ -11,7 +11,7 @@ import "./app-blocks.tsx";
 import "./content-index.ts";
 
 export { ViewBody } from "./collection.tsx";
-export { RecordBody, RecordWhole, Properties } from "./record.tsx";
+export { LongField, Properties, RecordBody, RecordWhole, isLong } from "./record.tsx";
 export { Linked } from "./linked.tsx";
 export { Crumbs, Marker, openHit, ProposalMain, ProposalRow, SearchBox } from "./app-blocks.tsx";
 export { formatNumber } from "./summary.tsx";

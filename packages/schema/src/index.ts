@@ -19,6 +19,7 @@ export * from "./channels.ts";
 export * from "./cloud.ts";
 export * from "./views.ts";
 export * from "./text.ts";
+export * from "./composed.ts";
 export * from "./partial-json.ts";
 export * from "./focus.ts";
 export * from "./spend.ts";

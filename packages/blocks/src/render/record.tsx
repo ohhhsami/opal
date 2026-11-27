@@ -1,7 +1,7 @@
 // A record as a page: its title, its fields, then its body. And the field blocks, one per field type,
 // each showing a single value of the record in context.
-import { type Collection, type EggRecord, type Field, fieldOf, visibleFields } from "@egg/schema";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type Collection, type Component, type Composition, compositionOf, type EggRecord, type Field, fieldOf, isLongText, notesOf, visibleFields, withNotes } from "@egg/schema";
+import { useState } from "react";
 import { FIELD_BLOCK } from "../defs/index.ts";
 import { EditText } from "../core/edit-text.tsx";
 import { FieldLabel } from "../core/field-label.tsx";
@@ -12,22 +12,13 @@ import { resolve } from "../core/surface-model.ts";
 import { Linked, LinkedRows, type Source } from "./linked.tsx";
 import { toneOf } from "../core/field-editor.tsx";
 import { Icon } from "../core/icon.tsx";
+import { Surface } from "../core/surface.tsx";
+import { toneAt } from "./deck.tsx";
+import { Visual } from "./visual.tsx";
 
-const PER_COLUMN = 6;
-
-/** How many columns of fields a box this wide holds: one when narrow, two when wide, three when full. */
-function useColumns(): [React.RefObject<HTMLDivElement | null>, number] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [n, setN] = useState(1);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => { const w = e!.contentRect.width; setN(w >= 1040 ? 3 : w >= 600 ? 2 : 1); });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, n];
-}
+const PER_GROUP = 8;
+/** A text field that reads as prose. */
+export const isLong = isLongText;
 
 export function Properties({ record, collection, fields, address, columns = 1 }: { record: EggRecord; collection: Collection; fields: Field[]; address: string; columns?: number }) {
   return (
@@ -42,30 +33,81 @@ export function Properties({ record, collection, fields, address, columns = 1 }:
   );
 }
 
-/** A record's title, its fields and its body. A record with many fields groups them into tabs. */
+/** A long text field as a section of the page: its name above, the text the full width below, edited as a block. */
+export function LongField({ record, collection, field, address, label }: { record: EggRecord; collection: Collection; field: Field; address: string; label?: React.ReactNode }) {
+  return (
+    <section className="egg-long-field">
+      {label ?? <FieldLabel field={field} collection={collection} />}
+      <FieldValue field={{ ...field, input: "long" }} record={record} collection={collection} address={address} />
+    </section>
+  );
+}
+
+/** A record as a page: its title, its short fields as one list, its long text as sections, then its body. */
 export function RecordBody({ record, collection, fieldIds, body = true, address }: { record: EggRecord; collection: Collection; fieldIds?: string[]; body?: boolean; address: string }) {
   const rt = useEgg();
   const [at, setAt] = useState(0);
-  const [box, columns] = useColumns();
   const title = fieldOf(collection, collection.title);
+  const design = compositionOf(record.body);
   const fields = (fieldIds ? fieldIds.map((id) => fieldOf(collection, id)) : visibleFields(collection)).filter((f): f is Field => !!f && !f.hidden && f.id !== collection.title);
-  const per = PER_COLUMN * columns;
+  const long = fields.filter((f) => isLong(f, record.data[f.id]));
+  // A delivered record's design replaces its long text, which stays in the data as the source.
+  const short = fields.filter((f) => !long.includes(f));
   const groups: Field[][] = [];
-  for (let i = 0; i < fields.length; i += per) groups.push(fields.slice(i, i + per));
-  const notes = typeof record.body === "string" ? record.body : "";
+  for (let i = 0; i < short.length; i += PER_GROUP) groups.push(short.slice(i, i + PER_GROUP));
+  const notes = notesOf(record.body);
+  const saveNotes = (text: string) => void rt.ops([{ op: "record.update", id: record.id, set: {}, body: withNotes(record.body, text) }]);
+  const props = short.length > 0 && <Properties record={record} collection={collection} fields={groups[Math.min(at, groups.length - 1)] ?? []} address={address} />;
+  const titleValue = title && <FieldValue field={title} record={record} collection={collection} address={address} title />;
+  if (design && body) {
+    if (design.format === "presentation") {
+      const tone = toneAt(0);
+      const cover = (
+        <div className="egg-slide egg-cover-slide" data-tone={tone} data-art>
+          <div className="egg-slide-face">
+            <div className="egg-cover">{titleValue}{props}<span className="egg-cover-hint" aria-hidden><Icon name="chevron-down" size={18} /></span></div>
+            <Visual kind="mesh" tone={tone} icon={collection.icon} />
+          </div>
+        </div>
+      );
+      return <div className="egg-record" data-format="presentation"><Delivered record={record} collection={collection} design={design} address={address} cover={cover} /></div>;
+    }
+    return (
+      <div className="egg-record" data-format={design.format}>
+        {titleValue}{props}
+        <Delivered record={record} collection={collection} design={design} address={address} />
+        <EditText className="egg-record-body" multiline value={notes} placeholder="Notes" onCommit={saveNotes} />
+      </div>
+    );
+  }
   return (
-    <div className="egg-record" ref={box}>
-      {title && <FieldValue field={title} record={record} collection={collection} address={address} title />}
-      <Properties record={record} collection={collection} fields={groups[Math.min(at, groups.length - 1)] ?? []} address={address} columns={Math.min(columns, Math.max(1, Math.ceil(fields.length / 3)))} />
+    <div className="egg-record">
+      {titleValue}
+      {props}
       {groups.length > 1 && <div className="egg-dots" role="tablist">{groups.map((_, i) => <button type="button" key={i} role="tab" aria-selected={i === at} aria-label={`${i + 1}`} onClick={() => setAt(i)} />)}</div>}
-      {body && <EditText className="egg-record-body" multiline value={notes} placeholder="Notes" onCommit={(text) => void rt.ops([{ op: "record.update", id: record.id, set: {}, body: text }])} />}
+      {long.map((f) => <LongField key={f.id} record={record} collection={collection} field={f} address={address} />)}
+      {body && <EditText className="egg-record-body" multiline value={notes} placeholder="Notes" onCommit={saveNotes} />}
+    </div>
+  );
+}
+
+/** The design a hatchling made for a delivered record, drawn with Egg's blocks and edited in place into the record's body. */
+function Delivered({ record, collection, design, address, cover }: { record: EggRecord; collection: Collection; design: Composition; address: string; cover?: React.ReactNode }) {
+  const rt = useEgg();
+  const save = (components: Component[], reason: string) => void rt.ops([{ op: "record.update", id: record.id, set: {}, body: { ...design, components } }], reason);
+  const flows = design.format !== "action";
+  return (
+    <div className="egg-composed" data-format={design.format}>
+      <Surface page={null} components={design.components as Component[]} data={{}} address={`${address}/design`} record={record} collection={collection} editable onChange={save}
+        flow={flows} deck={design.format === "presentation" ? { fill: true, cover } : undefined} />
     </div>
   );
 }
 
 /** A whole record: its body, then everything linked to it as tables. */
 export function RecordWhole({ record, collection, fieldIds, body = true, address }: { record: EggRecord; collection: Collection; fieldIds?: string[]; body?: boolean; address: string }) {
-  return <div className="egg-record-whole"><RecordBody record={record} collection={collection} fieldIds={fieldIds} body={body} address={address} /><Linked record={record} collection={collection} /></div>;
+  const presents = body && compositionOf(record.body)?.format === "presentation";
+  return <div className="egg-record-whole" data-format={presents ? "presentation" : undefined}><RecordBody record={record} collection={collection} fieldIds={fieldIds} body={body} address={address} />{!presents && <Linked record={record} collection={collection} />}</div>;
 }
 
 function RecordPage({ c }: BlockProps<{ collection: string; fields?: string[]; body?: boolean }>) {
@@ -138,9 +180,11 @@ function FieldBlock({ c }: BlockProps<{ value: { "@path": string }; label?: stri
   const s = useSurface();
   const field = s.collection && fieldOf(s.collection, c.value["@path"].split("/")[2] ?? "");
   if (!s.record || !s.collection || !field || field.hidden) return null;
+  const label = c.label !== undefined ? <EditText className="egg-label" value={c.label} onCommit={(label) => s.patch(c.id, { label }, "Rename a label")} disabled={!s.editable} /> : <FieldLabel field={field} collection={s.collection} />;
+  if (isLong(field, s.record.data[field.id])) return <LongField record={s.record} collection={s.collection} field={field} address={s.address} label={label} />;
   return (
     <div className="egg-prop">
-      {c.label !== undefined ? <EditText className="egg-label" value={c.label} onCommit={(label) => s.patch(c.id, { label }, "Rename a label")} disabled={!s.editable} /> : <FieldLabel field={field} collection={s.collection} />}
+      {label}
       <FieldValue field={field} record={s.record} collection={s.collection} address={s.address} />
     </div>
   );

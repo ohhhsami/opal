@@ -16,6 +16,8 @@ export type CheckOptions = {
   author: "user" | "hatchling";
   /** Record titles by collection, so a page named after one item is caught. The daemon reads them; tests pass them. */
   items?: Record<string, string[]>;
+  /** A delivered record's design: its text is content, and only an action has to fit its panel. */
+  delivered?: "document" | "presentation" | "action";
 };
 
 export type Report = (file: string, path: string, rule: string, message: string, code?: CheckError["code"]) => void;

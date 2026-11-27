@@ -155,9 +155,9 @@ All are component lists. The kind changes the frame. No page scrolls: content th
 | page | A panel that fits without scrolling |
 | home | A module's overview: the page the module opens on. One per module. The egg has none, because its home is the room |
 | sheet | A full-width table view with formulas and summary rows |
-| deck | Components grouped into slides, shown one at a time, with a present mode |
+| deck | Components grouped into slides: a run of pages scrolled one at a time, each fading in as it arrives, with a present mode. For what is read through rather than worked in ([29-delivered-records.md](29-delivered-records.md)) |
 | folder | A container that lists other things |
-| record | A record opened as a page: its fields, its body, then its linked records, one table per linked collection in either direction, with a line to add one already linked. It opens centred, at the side or full ([27-room-to-work.md](27-room-to-work.md)) |
+| record | A record opened as a page: its fields, its body (or its design, when a hatchling delivered it: [29-delivered-records.md](29-delivered-records.md)), then its linked records, one table per linked collection in either direction, with a line to add one already linked. It opens centred, at the side or full ([27-room-to-work.md](27-room-to-work.md)) |
 
 ## Navigation
 

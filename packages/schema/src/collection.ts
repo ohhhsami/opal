@@ -53,6 +53,8 @@ export const Collection = z.strictObject({
   module: z.string().max(40).optional(),
   fields: z.array(Field).min(1),
   why: z.string().max(200).optional(),
+  /** Records a hatchling delivers here (readings, research, briefs) are designed in this format. See composed.ts. */
+  present: z.enum(["document", "presentation", "action"]).optional(),
 });
 export type Collection = z.infer<typeof Collection>;
 

@@ -70,7 +70,8 @@ Licence notes that shaped these choices:
 | Shaders in the room | three.js node shading language (TSL). No GLSL in the scene | Stable | |
 | Scene in React | React Three Fiber 9. Move to 10, which is built for WebGPU, when it leaves alpha | Stable | |
 | Shadows, glass, particles | three.js's own TSL techniques: contact shadows, soft shadow maps, backdrop blur, compute particles | Preview | Instanced particles on WebGL2 |
-| Light field and glows | Paper Shaders (`@paper-design/shaders-react` 0.0.82, Apache-2.0): mesh gradient behind the room | Pre-1.0, pin the version | A CSS gradient |
+| Light field and glows | Paper Shaders (`@paper-design/shaders-react` 0.0.82, Apache-2.0): mesh gradient behind the room, and the visuals of a Slide's art ([29-delivered-records.md](29-delivered-records.md)) | Pre-1.0, pin the version | A CSS gradient |
+| Pictures a hatchling makes | OpenAI Image API, `POST /v1/images/generations`, `gpt-image-2.6-flare` then `gpt-image-2.5-flare`; WebP for photos and illustrations, `output_format: "svg"` for vector. `gpt-image-1` was shut down on 2026-10-23. Checked 2026-11-27 | New | A picture from the web, or a visual and an icon |
 | Hatchling cursor | Egg's own WebGL2 fragment shader (metaballs) on a small canvas over the window, so it works on all three shell paths. No library | Stable | No cursor: the activity line still says what is happening |
 | Typefaces | Geist and Geist Mono (variable), Instrument Serif, bundled through Fontsource, no network fetch | Stable | System fonts |
 | Transitions inside a panel | View Transitions through React 19.3 | Stable | |
@@ -114,6 +115,7 @@ Running Claude on the owner's own subscription login works through the Agent SDK
 
 ## Sources
 
+- Image API (models, sizes, SVG output, response `data[0].b64_json`), read 2026-11-27: https://developers.openai.com/api/docs/guides/image-generation , https://developers.openai.com/api/reference/resources/images/methods/generate/
 - GPT-Live, Decisions API, model prices: https://developers.openai.com/api/docs/guides/live , https://developers.openai.com/api/docs/guides/decisions.md , https://developers.openai.com/api/docs/pricing
 - Local ears, checked 2026-11-26: https://huggingface.co/onnx-community/cohere-transcribe-03-2026-ONNX , https://docs.vad.ricky0123.com/user-guide/api/ , https://github.com/moonshine-ai/moonshine , https://huggingface.co/onnx-community/moonshine-base-ONNX , https://huggingface.co/docs/transformers.js/index
 - Claude Agent SDK and sign-in terms: https://code.claude.com/docs/en/agent-sdk/overview.md , https://code.claude.com/docs/en/agent-sdk/typescript.md

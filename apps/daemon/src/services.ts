@@ -31,6 +31,8 @@ export class Services {
   readonly egg: Egg;
   settings: Settings;
   keys: Keys;
+  /** How the daemon reaches the web for itself: a test passes its own. */
+  readonly fetcher: typeof fetch;
   driver: AgentDriver;
   judge: Judge;
   readonly stage: Stage;
@@ -60,6 +62,7 @@ export class Services {
     this.egg = egg;
     this.settings = options.settings ?? loadSettings();
     this.keys = options.keys ?? loadKeys();
+    this.fetcher = options.fetcher ?? fetch;
     this.driver = options.driver ?? Services.driverFor(this.settings);
     this.judge = this.makeJudge();
     this.spend = new Spend(egg.db);

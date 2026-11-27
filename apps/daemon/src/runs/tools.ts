@@ -6,6 +6,8 @@ import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHL
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { designProblem } from "../data/design.ts";
+import { pictureFromWeb, pictureMade } from "../data/pictures.ts";
 import { applyOps, OpsError } from "../data/ops.ts";
 import { grow, mergeCard } from "../hatchlings/grow.ts";
 import { removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
@@ -66,13 +68,27 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
     },
     {
+      name: "picture", label: () => "finding a picture",
+      description: 'Keeps a picture in the egg for a design and returns its id, for an Image block\'s "src" or a Slide\'s "image". {"url":"https://…"} saves one from the web (inside your internet scope; name where it came from in the design). {"prompt":"…","style":"photo"|"illustration"|"vector"} makes one with the owner\'s image model: describe the subject and mood, never text in it. Use a picture only where it helps: a place, a thing, a person\'s work. Otherwise a Slide\'s visual and icon carry the look.',
+      shape: { url: z.string().max(2000).optional(), prompt: z.string().max(1000).optional(), style: z.enum(["photo", "illustration", "vector"]).optional() },
+      handler: async (a) => {
+        try {
+          if (typeof a.url === "string") return `Saved: ${await pictureFromWeb(egg, a.url, h.scope.internet, s.fetcher)}`;
+          if (typeof a.prompt === "string" && a.prompt.trim()) return `Made: ${await pictureMade(egg, a.prompt, (a.style as "photo" | "illustration" | "vector" | undefined) ?? "illustration", s.keys.openai, s.fetcher)}`;
+          return "Give a url or a prompt.";
+        } catch (e) { return `No picture: ${(e as Error).message}`; }
+      },
+    },
+    {
       name: "ops", label: () => "filling in data",
-      description: 'Changes data. A batch of ops, all or nothing: {"op":"record.create","collection":"c_x","data":{"f_name":"…"}}, {"op":"record.update","id":"r_…","set":{…}}, {"op":"record.delete","id"}, {"op":"record.restore","id"}, {"op":"link.set","from","field","to":[ids]}. Select values are option ids. Anything your approval settings say to ask about becomes a proposal the user accepts.',
+      description: 'Changes data. A batch of ops, all or nothing: {"op":"record.create","collection":"c_x","data":{"f_name":"…"}}, {"op":"record.update","id":"r_…","set":{…}}, {"op":"record.delete","id"}, {"op":"record.restore","id"}, {"op":"link.set","from","field","to":[ids]}. Select values are option ids. A record of a collection with "present" gets its content as a design in "body" (see the brief). Anything your approval settings say to ask about becomes a proposal the user accepts.',
       shape: { ops: z.array(Op).min(1).max(500), reason: z.string().max(200) },
       handler: async (a) => {
         const ops = a.ops as Op[];
         // The user may type what they like. A hatchling never writes emoji into their data.
         if (emojiIn(ops)) return "Rejected, nothing applied: no emoji in data. Use plain words; meaning is shown by a field's options and their colours.";
+        const design = designProblem(ops, egg.db, egg.definition);
+        if (design) return `Rejected, nothing applied. ${design}`;
         const ask = ops.filter((o) => h.approval.ask.includes(o.op) || !h.approval.auto.includes(o.op));
         try {
           if (ask.length) {

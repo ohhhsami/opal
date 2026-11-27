@@ -43,6 +43,7 @@ Do not read every file for every task.
 | [24-channel-catalogue.md](24-channel-catalogue.md) | Chat channels considered for Opal, how each connects, which fit Egg and in what order | E8, E15 |
 | [27-room-to-work.md](27-room-to-work.md) | Panel sizes (centre, side, full), nesting tables in records and rows, drawers, dialogs and popovers, the ways a field is entered, the filter bar | E3, E5, E16, E17, E18 |
 | [28-cloud-sign-in.md](28-cloud-sign-in.md) | One Claude subscription for every cloud hatchling, the owner's terminal on a machine, signing in to an agent there | E8, E15 |
+| [29-delivered-records.md](29-delivered-records.md) | What a hatchling brings back is designed with blocks in a format chosen for it: presentation (scrolled page by page), document or action. The local half designs what the cloud half delivers | E3, E5, E11, E16, E18 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences

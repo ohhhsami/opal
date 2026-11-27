@@ -39,6 +39,11 @@
 .egg-record > .egg-value-title .egg-value-rest { min-height: calc(var(--egg-row) * 1.3); }
 .egg-props { display: flex; flex-direction: column; }
 .egg-prop { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; min-height: var(--egg-row); gap: var(--egg-2); }
+/* Long text reads as a section of the page, the full width, never squeezed into a property row. */
+.egg-long-field { display: flex; flex-direction: column; gap: 2px; padding-top: var(--egg-3); box-shadow: inset 0 1px 0 var(--egg-line); }
+.egg-long-field > .egg-value { align-items: stretch; }
+.egg-long-field .egg-value-rest { text-align: left; white-space: pre-wrap; height: auto; padding-block: 4px; line-height: var(--egg-leading); }
+.egg-long-field .egg-long { width: 100%; min-height: calc(var(--egg-row) * 4); field-sizing: content; resize: none; }
 .egg-field-label { display: inline-flex; align-items: center; min-width: 0; gap: 2px; }
 .egg-field-more { opacity: 0; width: 16px; height: 16px; }
 .egg-field-label:hover .egg-field-more, .egg-field-more:focus-visible, .egg-field-label:has(.egg-pop-body) .egg-field-more { opacity: 1; }

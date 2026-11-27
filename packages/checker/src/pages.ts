@@ -49,7 +49,7 @@ function checkText(value: string, prop: Extract<Prop["meta"], { kind: "text" }>,
   if (!value) return;
   if (!prop.rich) { const bad = outsideVocabulary(value); if (bad) report(file, at, "vocabulary-only", `No ${bad} in text. Use blocks and their options`); }
   if (ctx.opts.author !== "hatchling" || ctx.baseText.has(`${at}=${value}`)) return;
-  if (block.tags?.includes("user-text")) return report(file, at, "no-explaining", `${block.name} is for the user's own writing. Place it empty`);
+  if (block.tags?.includes("user-text") && !ctx.opts.delivered) return report(file, at, "no-explaining", `${block.name} is for the user's own writing. Place it empty`);
   if (words(value) > prop.maxWords) report(file, at, "word-budget", `At most ${prop.maxWords} words here, this has ${words(value)}. Name the thing, do not describe it`);
   const filler = fillerIn(value);
   if (filler) report(file, at, "no-filler", `Remove the filler phrase "${filler.trim()}"`);
@@ -222,7 +222,8 @@ export function checkPage(page: Page, def: Definition, report: Report, opts: Che
   };
   const budget = ROW_BUDGET[page.kind] ?? 22;
   const total = root ? rowsOf("root") : 0;
-  if (total > budget) report(file, "/components", "fits-panel", `This page needs ${total} rows and the panel has ${budget}. Split parallel content into Tabs, ordered input into StepFlow, or use a smaller size on views`);
+  const flows = ctx.opts.delivered === "document" || ctx.opts.delivered === "presentation";
+  if (total > budget && !flows) report(file, "/components", "fits-panel", `This page needs ${total} rows and the panel has ${budget}. Split parallel content into Tabs, ordered input into StepFlow, or use a smaller size on views`);
   void embeds;
 }
 
