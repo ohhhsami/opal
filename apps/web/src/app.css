@@ -94,10 +94,11 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .home-scroll { position: fixed; inset: 0; z-index: 19; overflow-y: auto; overscroll-behavior: none; scroll-snap-type: y mandatory; scroll-timeline: --home y; scrollbar-width: none; pointer-events: none; }
 .home-stop { min-height: 100%; scroll-snap-align: start; }
 .home-scroll[data-away] { pointer-events: auto; }
-.app:has(> .home-scroll) .egg-room { animation: home-blur linear both; animation-timeline: --home; animation-range: 0 100vh; }
+/* A frosted layer over the room, not a filter on it: it blurs whatever is painted below, however the room is drawn
+   (Chrome's HTML-in-canvas path included). It comes in with the scroll until nothing in the room can be made out. */
+.home-frost { position: fixed; inset: 0; z-index: 17; pointer-events: none; opacity: 0; background: color-mix(in oklch, var(--egg-room) 28%, transparent); backdrop-filter: blur(64px) saturate(1.4); animation: home-frost linear both; animation-timeline: --home; animation-range: 0 100vh; }
+@keyframes home-frost { to { opacity: 1; } }
 .app:has(> .home-scroll) .wisps { animation: home-gone linear both; animation-timeline: --home; animation-range: 0 40vh; }
-/* The room stays where it is and goes out of focus until nothing in it can be made out; the tiles sit on that. */
-@keyframes home-blur { to { filter: blur(56px) saturate(1.35); scale: 1.12; opacity: 0.8; } }
 @keyframes home-gone { to { opacity: 0; } }
 @keyframes home-lift { to { translate: 0 -100vh; } }
 .home-overview { pointer-events: auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 16px; padding: 96px calc(var(--rail-space) + 24px) 132px; }
