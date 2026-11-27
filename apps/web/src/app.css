@@ -87,18 +87,25 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .rail[data-slim] .rail-pin { display: none; }
 .rail[data-slim] .rail-row > .rail-item { padding-right: 0; }
 .rail[data-slim] .rail-pins { padding-bottom: 6px; margin-bottom: 4px; box-shadow: inset 0 -1px 0 var(--egg-line); }
-/* Home: the room, and below it each module's tile. The scroll snaps to one or the other. The room and the
-   hatchlings' cursors ride the scroll up and away; once it rests on the tiles, they float in one by one. */
+/* Home: the room, and below it each module's tile. The scroll snaps to one or the other. Going down, the greeting
+   rides up and away, the hatchlings' cursors fade and the room blurs past recognising; once the scroll rests on the
+   tiles, they float in one by one over it. */
 .app:has(> .home-scroll) { timeline-scope: --home; }
 .home-scroll { position: fixed; inset: 0; z-index: 19; overflow-y: auto; overscroll-behavior: none; scroll-snap-type: y mandatory; scroll-timeline: --home y; scrollbar-width: none; pointer-events: none; }
 .home-stop { min-height: 100%; scroll-snap-align: start; }
 .home-scroll[data-away] { pointer-events: auto; }
-.app:has(> .home-scroll) :is(.egg-room, .wisps) { animation: home-lift linear both; animation-timeline: --home; animation-range: 0 100vh; }
+.app:has(> .home-scroll) .egg-room { animation: home-blur linear both; animation-timeline: --home; animation-range: 0 100vh; }
+.app:has(> .home-scroll) .wisps { animation: home-gone linear both; animation-timeline: --home; animation-range: 0 40vh; }
+/* The room stays where it is and goes out of focus until nothing in it can be made out; the tiles sit on that. */
+@keyframes home-blur { to { filter: blur(56px) saturate(1.35); scale: 1.12; opacity: 0.8; } }
+@keyframes home-gone { to { opacity: 0; } }
 @keyframes home-lift { to { translate: 0 -100vh; } }
 .home-overview { pointer-events: auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 16px; padding: 96px calc(var(--rail-space) + 24px) 132px; }
+.home-title { flex: 0 0 100%; margin: 0 0 10px; text-align: center; font-family: var(--egg-font-display); font-size: clamp(30px, 3.3vw, 44px); font-weight: 400; line-height: 1.05; letter-spacing: -0.015em; color: var(--egg-ink); opacity: 0; translate: 0 14px; filter: blur(8px); transition: opacity 200ms var(--egg-ease), translate 200ms var(--egg-ease), filter 200ms var(--egg-ease); }
+.home-overview[data-in] > .home-title { opacity: 1; translate: 0 0; filter: none; transition-duration: 640ms, 820ms, 560ms; transition-delay: 60ms; }
 .home-overview > .home-tile { opacity: 0; translate: 0 28px; scale: 0.97; filter: blur(8px); transition: opacity 200ms var(--egg-ease), translate 200ms var(--egg-ease), scale 200ms var(--egg-ease), filter 200ms var(--egg-ease), transform 180ms var(--egg-ease), box-shadow 180ms, background 180ms; }
-.home-overview[data-in] > .home-tile { opacity: 1; translate: 0 0; scale: 1; filter: none; transition-duration: 640ms, 820ms, 820ms, 560ms, 180ms, 180ms, 180ms; transition-timing-function: var(--egg-ease), cubic-bezier(0.2, 1.3, 0.4, 1), cubic-bezier(0.2, 1.3, 0.4, 1), var(--egg-ease), var(--egg-ease), ease, ease; transition-delay: calc(120ms + var(--i, 0) * 90ms), calc(120ms + var(--i, 0) * 90ms), calc(120ms + var(--i, 0) * 90ms), calc(120ms + var(--i, 0) * 90ms), 0s, 0s, 0s; }
-@media (prefers-reduced-motion: reduce) { .home-overview > .home-tile, .home-overview[data-in] > .home-tile { translate: none; scale: none; filter: none; transition: opacity 200ms linear; } }
+.home-overview[data-in] > .home-tile { opacity: 1; translate: 0 0; scale: 1; filter: none; transition-duration: 640ms, 820ms, 820ms, 560ms, 180ms, 180ms, 180ms; transition-timing-function: var(--egg-ease), cubic-bezier(0.2, 1.3, 0.4, 1), cubic-bezier(0.2, 1.3, 0.4, 1), var(--egg-ease), var(--egg-ease), ease, ease; transition-delay: calc(220ms + var(--i, 0) * 90ms), calc(220ms + var(--i, 0) * 90ms), calc(220ms + var(--i, 0) * 90ms), calc(220ms + var(--i, 0) * 90ms), 0s, 0s, 0s; }
+@media (prefers-reduced-motion: reduce) { .home-overview > :is(.home-tile, .home-title), .home-overview[data-in] > :is(.home-tile, .home-title) { translate: none; scale: none; filter: none; transition: opacity 200ms linear; } }
 .home-tile { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; min-width: 168px; padding: 14px 18px 14px 16px; border-radius: 20px; cursor: pointer; background: color-mix(in oklch, var(--egg-surface) 70%, transparent); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 0 0 0.5px var(--egg-line), 0 14px 32px -20px var(--egg-shadow); transition: transform 180ms var(--egg-ease), box-shadow 180ms, background 180ms; }
 .home-tile:hover { transform: translateY(-2px); background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 20px 40px -20px var(--egg-shadow); }
 .home-tile:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }

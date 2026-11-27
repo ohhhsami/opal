@@ -1,7 +1,8 @@
 // Home is the room, and this is the little it says: for each module, what wants the user now and the actions
 // they take most. A module's own numbers are on its overview page, one pick away.
-// The tiles live below the room. Scrolling snaps between the two: the room lifts away, and once the scroll has
-// settled the tiles float in one by one. The room keeps the pointer, so a scroll over it is passed on here.
+// The tiles live below the room, under the title Mission Control. Scrolling snaps between the two: the room blurs
+// past recognising, and once the scroll has settled the title and the tiles float in one by one. The room keeps the
+// pointer, so a scroll over it is passed on here.
 import { Icon } from "@egg/blocks";
 import { type EggRecord, moduleHome, modulesOf } from "@egg/schema";
 import { tileColour } from "@egg/shell";
@@ -26,7 +27,8 @@ export function HomeOverview() {
   return (
     <div className="home-scroll" ref={scroller}>
       <div className="home-stop" aria-hidden />
-      <section className="home-stop home-overview" data-in={below || undefined} aria-label="Modules">
+      <section className="home-stop home-overview" data-in={below || undefined} aria-labelledby="home-title">
+        <h2 className="home-title" id="home-title">Mission Control</h2>
         {modules.map((m, i) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} style={order(i)} />)}
         {loose.length > 0 && (
           <button type="button" className="home-tile egg-surface" style={order(modules.length)} onClick={() => talkTo("h_first")}>
@@ -68,6 +70,8 @@ function useBelowTheRoom(on: boolean) {
       el.toggleAttribute("data-away", el.scrollTop > el.clientHeight / 2);
       if (el.scrollTop < el.clientHeight * 0.9) setBelow(false);
     };
+    // Home always opens on the room, even where the browser would put the scroll back after a reload.
+    el.scrollTop = 0;
     leave();
     addEventListener("wheel", onWheel, { passive: true });
     el.addEventListener("scrollend", settle);
