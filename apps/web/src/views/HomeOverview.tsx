@@ -51,8 +51,10 @@ function useBelowTheRoom(on: boolean) {
     let quietUntil = 0;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
-      if (!(e.target as Element | null)?.matches?.(".egg-room, .egg-room *, .backdrop *, .app, .greeting, .greeting *")) return;
-      if ((e.target as Element).closest(".egg-panel")) return;
+      const target = e.target as Element | null;
+      // Up from the top of the tiles goes back to the room too, so the way back never waits on the browser.
+      const tilesTop = !!target?.closest?.(".home-overview") && e.deltaY < 0 && el.scrollTop <= el.clientHeight + 2;
+      if (!tilesTop && (!target?.matches?.(".egg-room, .egg-room *, .backdrop *, .app, .greeting, .greeting *") || target.closest(".egg-panel"))) return;
       if (performance.now() < quietUntil) return;
       const down = e.deltaY > 0;
       const atTop = el.scrollTop < el.clientHeight / 2;
