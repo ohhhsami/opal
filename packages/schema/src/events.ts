@@ -240,6 +240,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "proposal"; proposal: Proposal }
   /** What one hatchling's cloud computer is waiting on the owner for, whole each time. Empty when nothing is. */
   | { type: "approvals"; hatchling: string; approvals: Approval[] }
+  /** Which hatchlings' computers in the cloud are at work now. */
+  | { type: "computers"; hatchlings: string[] }
   | { type: "growth"; subject: string }
   | { type: "arrival"; hatchling: string }
   | { type: "open"; target: string }

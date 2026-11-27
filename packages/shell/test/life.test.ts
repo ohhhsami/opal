@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { areasFor, deskSpot, nestSpot } from "../src/life/areas.ts";
+import { areasFor, nestSpot } from "../src/life/areas.ts";
+import { workSpot } from "../src/life/layout.ts";
 import { Life } from "../src/life/life.ts";
 import type { Resident } from "../src/life/life.ts";
 import { BODY } from "../src/life/steer.ts";
@@ -62,7 +63,7 @@ describe("the hatchlings' life in the room", () => {
     life.sync(four.map((r) => (r.id === "b" ? { ...r, want: "work" } : r)));
     expect(life.pose("b")!.working).toBe(false);
     run(life, 12);
-    const spot = deskSpot(life.areas, 0);
+    const spot = workSpot(life.layout.boards, 0);
     expect(life.pose("b")!.working).toBe(true);
     expect(Math.hypot(life.pose("b")!.x - spot.x, life.pose("b")!.z - spot.z)).toBeLessThan(0.1);
     run(life, 30);

@@ -20,7 +20,9 @@ import { Palette, Timeline } from "./overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { Settings } from "./Settings.tsx";
 import { seedOf, speciesOf } from "../species.ts";
-import { useRoom } from "./room.ts";
+import { hatchlingOf, useRoom } from "./room.ts";
+import { ComputerWindow } from "./Computer.tsx";
+import { tvScreens } from "./tv-screens.ts";
 import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
 import { Waiting, WaitingBell } from "./Waiting.tsx";
@@ -160,11 +162,13 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const objects: RoomObject[] = [
     // The egg is only the beginning. Once the first hatchling has done anything, it is a hatchling in the room.
     hatched
-      ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), species: speciesOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), dot: proposals > 0 }
+      ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), species: speciesOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), computer: life.computers.has("h_first"), dot: proposals > 0 }
       : { id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 },
     // Modules are not in the room: the rail is the way to them. The room is where the hatchlings live.
-    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), resting: life.resting.has(h.id), dot: growth[h.id]?.fresh })),
+    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), resting: life.resting.has(h.id), computer: life.computers.has(h.id), dot: growth[h.id]?.fresh })),
   ];
+  // A TV pressed opens that computer full window.
+  const [screenOf, setScreenOf] = useState<string | null>(null);
   const pick = (id: string) => {
     // Picking the first hatchling talks to it. Picking another opens it: its routine, its work, its computer.
     if (id === "egg") return talkTo("h_first");
@@ -203,13 +207,14 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   return (
     <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
+      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
         {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} full={sizes.page} /></Panel>}
         {!room && !canvas && !full && recordSize !== "side" && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
         {!room && !canvas && !full && recordSize !== "side" && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}
         {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={sizes.record} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
       </Room>
+      {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={definition.hatchlings[screenOf]!.name ?? "Hatchling"} close={() => setScreenOf(null)} />}
 
       <div className="chrome chrome-top egg-surface">
         {canvas && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button><span className="chrome-name">{definition.egg.name}</span></>}

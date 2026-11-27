@@ -1,4 +1,4 @@
-export type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, Species, Stage, TravelTarget } from "./types.ts";
+export type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, Species, Stage, TravelTarget, TvScreens } from "./types.ts";
 export { SPECIES, speciesFor } from "./types.ts";
 export { detectPath, prefersReducedMotion, supportsHtmlInCanvas } from "./detect.ts";
 export { Room } from "./Room.tsx";

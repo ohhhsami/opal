@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect } from "react";
 import type { ShellCore } from "./core.ts";
-import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, TravelTarget } from "./types.ts";
+import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, TravelTarget, TvScreens } from "./types.ts";
 
 export type DriveProps = {
   objects: RoomObject[];
@@ -16,6 +16,8 @@ export type DriveProps = {
   board: BoardRow[];
   meetings: RoomMeeting[];
   onBoardPick: ((row: BoardRow) => void) | undefined;
+  onScreenPick?: ((objectId: string) => void) | undefined;
+  screens?: TvScreens | undefined;
 };
 
 /**
@@ -28,6 +30,8 @@ export function useDrive(core: ShellCore, p: DriveProps): void {
     core.onPick = p.onPick;
     core.onTravel = p.onTravel;
     core.onBoardPick = p.onBoardPick;
+    core.onScreenPick = p.onScreenPick;
+    core.screens = p.screens;
   });
   useLayoutEffect(() => core.setBoard(p.board), [core, p.board]);
   // After the objects, so the ones who talk are already in the room.

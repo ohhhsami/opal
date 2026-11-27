@@ -9,6 +9,8 @@ const quatFor = (pitch: number) => new Quaternion().setFromEuler(new Euler(-pitc
 const forward = (pitch: number) => new Vector3(0, -Math.sin(pitch), -Math.cos(pitch));
 
 const ROOM: Station = { pos: new Vector3(0, 2.15, 8.1), quat: quatFor(ROOM_PITCH), origin: new Vector3(0, 0.6, 5.5) };
+/** How far along its view the camera is from the back row, where the nest, the TVs and the boards stand. */
+export const BACK_ROW = Math.sin(ROOM_PITCH) * 2.15 + Math.cos(ROOM_PITCH) * 9;
 
 /** Maps the navigation tree to places in the room. Depth follows the tree; siblings sit side by side. */
 export class Stations {
@@ -16,9 +18,24 @@ export class Stations {
   private anchor = new Vector3();
   private pages = new Map<string, number>();
   private pageKey = "";
+  /** Where the room's camera centres, and how far it has drawn back to fit everything in (life/layout.ts). */
+  private fit = { cx: 0, zoom: 1 };
+
+  /** True when the room's framing changed. */
+  fitRoom(view: { cx: number; zoom: number }): boolean {
+    if (Math.abs(view.cx - this.fit.cx) < 1e-3 && Math.abs(view.zoom - this.fit.zoom) < 1e-3) return false;
+    this.fit = { ...view };
+    return true;
+  }
+
+  /** The room, panned to `cx` and drawn back along the view so the back row shows `zoom` times as wide. */
+  private room(): Station {
+    const back = forward(ROOM_PITCH).negate().multiplyScalar((this.fit.zoom - 1) * BACK_ROW);
+    return { pos: ROOM.pos.clone().add(back).setX(this.fit.cx), quat: ROOM.quat, origin: ROOM.origin.clone().setX(this.fit.cx) };
+  }
 
   resolve(level: Level, key: string, objectAt: (id: string) => Vector3 | undefined, dir: number): Station {
-    if (level === "room") return ROOM;
+    if (level === "room") return this.room();
     if (level === "module") {
       this.moduleKey = key;
       this.anchor.copy(objectAt(key) ?? new Vector3());

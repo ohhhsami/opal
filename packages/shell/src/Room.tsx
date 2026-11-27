@@ -4,7 +4,7 @@ import { FlatRoom } from "./FlatRoom.tsx";
 import { detectPath } from "./detect.ts";
 import type { DriveProps } from "./drive.ts";
 import { shellCss } from "./styles.ts";
-import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, TravelTarget } from "./types.ts";
+import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, TravelTarget, TvScreens } from "./types.ts";
 
 // The 3D paths pull in three.js. The flat path, and tests, never load it.
 const SpatialRoom = lazy(() => import("./SpatialRoom.tsx"));
@@ -22,6 +22,9 @@ export type RoomProps = {
   onBoardPick?: (row: BoardRow) => void;
   /** Hatchlings who talked to each other lately. Each talk gets a table outside the pen. */
   meetings?: RoomMeeting[];
+  /** The live pictures for the TVs of hatchlings whose computer is at work, and what pressing a TV does. */
+  screens?: TvScreens;
+  onScreenPick?: (objectId: string) => void;
   /** A change of level or focusKey is travel: enter, back or sibling, inferred. */
   level: Level;
   focusKey: string;
@@ -59,7 +62,7 @@ export function Room(props: RoomProps) {
   const meetingsKey = JSON.stringify(props.meetings ?? []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const meetings = useMemo(() => props.meetings ?? [], [meetingsKey]);
-  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, reduced, onPick: props.onPick, onTravel: props.onTravel, board, meetings, onBoardPick: props.onBoardPick };
+  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, reduced, onPick: props.onPick, onTravel: props.onTravel, board, meetings, onBoardPick: props.onBoardPick, onScreenPick: props.onScreenPick, screens: props.screens };
 
   return (
     <>

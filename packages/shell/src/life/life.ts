@@ -2,12 +2,14 @@
 // every few minutes: catch, tag, football, follow the leader. Between bouts they wander or bounce on the pad.
 // They never walk through each other. One at a time tires and naps in the nest. One with work to do walks to
 // the board, hops up on a step and stays there, facing it, until it is done. No three.js here: the scene only draws what this says.
-import { areasFor, AT_BOARD, deskSpot, inPen, nestSpot, seatAt, STEP, tableFor, TABLES } from "./areas.ts";
+import { areasFor, inPen, tableFor } from "./areas.ts";
 import type { Areas, Table } from "./areas.ts";
 import { Ball } from "./ball.ts";
 import { Catch } from "./catch.ts";
 import { GAMES, mulberry, NEAR, RUN, turn, WALK } from "./body.ts";
 import type { Body, GameName, Meeting, Mode, Pose, Resident } from "./body.ts";
+import { arrange, type Layout, LIMITS } from "./layout.ts";
+import { boardsOf, placeAll, tvsOf } from "./places.ts";
 import { apart, around, BODY, ROAMING } from "./steer.ts";
 import { aloft, beside, drift, flyStep, HEIGHTS, inSky, skySpot, nearest, own, PASS, shy, soar } from "./wing.ts";
 
@@ -16,12 +18,19 @@ export type { GameName, Meeting, Pose, Resident, Want } from "./body.ts";
 
 export class Life {
   areas: Areas = areasFor(2.6);
+  /** The back row, the boards, the TVs and the tables as the room fills, and how the camera fits it. */
+  layout: Layout = arrange(this.areas, { tvs: 0, workers: 0, lines: 0, tables: 0 }, 2.6);
+  /** How far the window shows to either side, and how many lines the boards have to hold. */
+  private seen = 2.6;
+  private lines = 0;
   readonly ball = new Ball();
   t = 0;
   readonly bodies = new Map<string, Body>();
   /** Tables set out for those who are talking to each other. */
   tables: Table[] = [];
   private meetings: Meeting[] = [];
+  /** The talks as given, kept so they are seated again whenever who is here or the room's room changes. */
+  private talks: Meeting[] = [];
   private inTheWay: { id: string; x: number; z: number; asleep: number; aloft?: boolean }[] = [];
   private catching = new Catch(this);
   rand: () => number;
@@ -37,16 +46,50 @@ export class Life {
   /** How far the floor can be seen to either side. The areas keep inside it. */
   setReach(reach: number): void {
     const before = this.areas.reach;
+    this.seen = reach;
     this.areas = areasFor(reach);
-    if (this.areas.reach === before) return;
-    // The room is a different width: the tables move, and whoever was settled somewhere is settled there still.
+    this.rearrange(this.areas.reach !== before);
+    const p = inPen(this.areas, this.ball.x, this.ball.z);
+    if (!this.ball.held && this.areas.reach !== before) this.ball.drop(p.x, p.z);
+  }
+
+  /** How many lines the boards hold now: a new board comes up when one is full. */
+  setLines(n: number): void {
+    if (n === this.lines) return;
+    this.lines = n;
+    this.rearrange(false);
+  }
+
+  /** Lays the room out again for who wants what. Whoever was settled somewhere is settled there still, in its new place. */
+  private rearrange(force: boolean): void {
+    const all = [...this.bodies.values()].filter((b) => !b.egg);
+    // A hatchling in two talks sits at the first. A talk needs two of them here to have a table.
+    const sat = new Set<string>();
+    const seated: Meeting[] = [];
+    for (const m of this.talks) {
+      const who = m.who.filter((id) => this.bodies.has(id) && !sat.has(id));
+      if (who.length < 2 || seated.length === LIMITS.tables) continue;
+      who.forEach((id) => sat.add(id));
+      seated.push({ id: m.id, who });
+    }
+    const gamers = all.filter((b) => b.want === "game" && !sat.has(b.id)).length;
+    const workers = all.filter((b) => b.want === "work" && !sat.has(b.id)).length;
+    const want = { tvs: gamers, workers, lines: this.lines, tables: seated.length };
+    let next = arrange(this.areas, want, this.seen);
+    // Those whose computer is at work with no TV free go to a board instead.
+    if (next.tvs.length < gamers) next = arrange(this.areas, { ...want, workers: workers + gamers - next.tvs.length }, this.seen);
+    // Those past the tables there is room for carry on their talk where they are.
+    const meetings = seated.slice(0, next.tables.length);
+    const moved = JSON.stringify(next) !== JSON.stringify(this.layout) || JSON.stringify(meetings) !== JSON.stringify(this.meetings);
+    if (!moved && !force) return;
+    this.layout = next;
+    this.areas = { ...this.areas, nest: next.nest, board: next.boards[0]! };
+    this.meetings = meetings;
     this.tables = [];
     this.setTables();
-    const settled = [...this.bodies.values()].filter((b) => b.there && (b.mode === "nap" || b.mode === "work" || b.mode === "meet"));
+    const settled = [...this.bodies.values()].filter((b) => b.there && (b.mode === "nap" || b.mode === "work" || b.mode === "meet" || b.mode === "game"));
     this.duties();
     settled.forEach((b) => this.arrive(b));
-    const p = inPen(this.areas, this.ball.x, this.ball.z);
-    if (!this.ball.held) this.ball.drop(p.x, p.z);
   }
 
   /** Who lives here now, and what each has to do. Newcomers start where they belong. */
@@ -64,13 +107,14 @@ export class Life {
       this.bodies.set(r.id, {
         id: r.id, want: r.want, flies: !!r.flies, egg: !!r.egg,
         x: a.x + Math.cos(angle) * a.rx * d, z: a.z + Math.sin(angle) * a.rz * d, y: 0, heading: (this.rand() - 0.5) * 0.8, pace: 0, walked: 0, aloft: false, alt: HEIGHTS[0] + own(r.id, 1) * (HEIGHTS[1] - HEIGHTS[0]), asleep: 0, working: false,
-        seated: false, talking: false, mode: "wander", tx: 0, tz: 0, speed: WALK, until: 0, next: this.rand() * 2.5, since: this.t, other: null, there: true, face: null,
-        tired: this.rand() * 40, naps: 55 + this.rand() * 60, vel: 0, through: false, loop: 0, cx: 0, cz: 0, wide: 0, dir: 1, turn: 0, tier: (own(r.id, 2) < 0.5 ? -1 : 1) * (0.28 + own(r.id, 3) * 0.3), jumpAt: -1, jumpH: 0, rest: 0,
+        seated: false, talking: false, gaming: false, mode: "wander", tx: 0, tz: 0, speed: WALK, until: 0, next: this.rand() * 2.5, since: this.t, other: null, there: true, face: null,
+        tired: this.rand() * 40, naps: 55 + this.rand() * 60, vel: 0, through: false, loop: 0, cx: 0, cz: 0, wide: 0, dir: 1, turn: 0, tier: (own(r.id, 2) < 0.5 ? -1 : 1) * (0.28 + own(r.id, 3) * 0.3), jumpAt: -1, jumpH: 0, rest: 0, flip: 1, stuckAt: 0, away: 0, sx: 0, sz: 0,
       });
       const made = this.bodies.get(r.id)!;
       made.tx = made.x;
       made.tz = made.z;
     }
+    this.rearrange(false);
     this.duties();
     // Whoever starts out asleep or at work is already there, not on the way.
     for (const id of fresh) {
@@ -81,24 +125,18 @@ export class Life {
 
   /** Who has been talking to whom. Each talk gets a table outside the pen, and its hatchlings gather round it. */
   meet(meetings: Meeting[]): void {
-    // A hatchling in two talks sits at the first. A talk needs two of them here to have a table.
-    const sat = new Set<string>();
-    this.meetings = [];
-    for (const m of meetings) {
-      const who = m.who.filter((id) => this.bodies.has(id) && !sat.has(id));
-      if (who.length < 2 || this.meetings.length === TABLES) continue;
-      who.forEach((id) => sat.add(id));
-      this.meetings.push({ id: m.id, who });
-    }
+    this.talks = meetings;
+    this.rearrange(false);
     this.setTables();
     this.duties();
   }
 
+  /** The k-th talk sits at the k-th table, the first nearest the pen and the rest further left. */
   private setTables(): void {
-    const kept: Table[] = [];
-    // A table stays where it was put for as long as its talk goes on.
-    for (const m of this.meetings) kept.push(this.tables.find((t) => t.id === m.id) ?? tableFor(this.areas, m.id, kept));
-    this.tables = kept;
+    this.tables = this.meetings.flatMap((m, k) => {
+      const at = this.layout.tables[k];
+      return at ? [this.tables.find((t) => t.id === m.id && t.x === at.x) ?? tableFor(m.id, at)] : [];
+    });
   }
 
   /** Take up a game now, for this many seconds. */
@@ -139,11 +177,12 @@ export class Life {
   }
 
   // ---- what each one has to do ---------------------------------------------------------------
-
   private duties(): void {
+    // Those whose computer is at work sit at a TV, as many as there are TVs. The others go to a board.
+    const tvs = new Set([...this.bodies.values()].filter((b) => b.want === "game" && !b.egg && !this.meetings.some((m) => m.who.includes(b.id))).slice(0, this.layout.tvs.length).map((b) => b.id));
     for (const b of this.bodies.values()) {
-      // Talking comes first: one who is answering another does it at the table, not at the board.
-      const duty: Mode | null = b.egg ? "nap" : this.meetings.some((m) => m.who.includes(b.id)) ? "meet" : b.want === "sleep" ? "nap" : b.want === "work" ? "work" : null;
+      // Talking comes first: one who is answering another does it at the table, not at the board or the TV.
+      const duty: Mode | null = b.egg ? "nap" : this.meetings.some((m) => m.who.includes(b.id)) ? "meet" : b.want === "sleep" ? "nap" : b.want === "game" ? (tvs.has(b.id) ? "game" : "work") : b.want === "work" ? "work" : null;
       if (duty && (b.mode !== duty || (duty === "nap" && b.until !== Infinity))) {
         this.release(b);
         if (b.mode !== duty) b.since = this.t;
@@ -151,53 +190,21 @@ export class Life {
         b.through = false;
         b.loop = 0;
         b.working = false;
+        b.gaming = false;
         b.until = Infinity;
         b.speed = duty === "nap" ? WALK : RUN;
         b.there = false;
-      } else if (!duty && (b.mode === "work" || b.mode === "meet" || (b.mode === "nap" && b.until === Infinity))) this.free(b, 0.4);
+      } else if (!duty && (b.mode === "work" || b.mode === "meet" || b.mode === "game" || (b.mode === "nap" && b.until === Infinity))) this.free(b, 0.4);
     }
-    const queue = (mode: Mode) => [...this.bodies.values()].filter((b) => b.mode === mode).sort((p, q) => p.since - q.since || (p.id < q.id ? -1 : 1));
-    queue("nap").forEach((b, k) => {
-      const s = nestSpot(this.areas, k);
-      b.tx = s.x;
-      b.tz = s.z;
-      b.rest = s.y;
-      b.face = 0.35;
-    });
-    const seated = new Set<string>();
-    this.meetings.forEach((m, i) => {
-      const table = this.tables[i]!;
-      const sitting = m.who.filter((id) => !seated.has(id) && this.bodies.get(id)?.mode === "meet");
-      sitting.forEach((id, k) => {
-        const b = this.bodies.get(id)!;
-        const s = seatAt(table, k, sitting.length);
-        seated.add(id);
-        // A seat on the far side is reached round the end of the table, outside whoever sits there.
-        const wide = table.r + 0.95;
-        const round = s.z < table.z - 0.1 && b.z > s.z + 0.3 && Math.abs(b.x - table.x) < wide - 0.08;
-        const end = s.x !== table.x ? Math.sign(s.x - table.x) : b.x < table.x ? -1 : 1;
-        b.tx = round ? table.x + end * wide : s.x;
-        b.tz = round ? Math.min(b.z, table.z - 0.2) : s.z;
-        b.face = Math.atan2(table.x - s.x, table.z - s.z);
-        // They take turns to speak.
-        b.seated = b.there;
-        b.talking = b.there && Math.floor(this.t / 1.7 + i) % sitting.length === k;
-      });
-    });
-    for (const b of this.bodies.values()) if (b.mode !== "meet") b.seated = b.talking = false;
-    queue("work").forEach((b, k) => {
-      const s = deskSpot(this.areas, k);
-      b.tx = s.x;
-      b.tz = s.z;
-      b.rest = b.flies ? STEP.flyer : STEP.walker;
-      b.face = AT_BOARD;
-    });
+    placeAll(this.bodies, this.meetings, this.tables, this.areas, this.layout, this.t);
   }
 
-  /** The steps set out at the board, one under each who is working there or on the way. */
-  steps(): { x: number; z: number; h: number }[] {
-    return [...this.bodies.values()].filter((b) => b.mode === "work").map((b) => ({ x: b.tx, z: b.tz, h: b.rest }));
-  }
+  /** The TVs set out, and which board each at work stands at. */
+  tvs(): { id: string; x: number; z: number }[] { return tvsOf(this.bodies.values(), this.layout); }
+  boardOf(): Map<string, number> { return boardsOf(this.bodies.values(), this.layout); }
+
+  /** The steps set out at the boards, one under each who is working there or on the way. */
+  steps(): { x: number; z: number; h: number }[] { return [...this.bodies.values()].filter((b) => b.mode === "work" && b.rest > 0).map((b) => ({ x: b.tx, z: b.tz, h: b.rest })); }
 
   private arrive(b: Body): void {
     b.x = b.tx;
@@ -207,6 +214,7 @@ export class Life {
     if (b.face !== null) b.heading = b.face;
     b.asleep = b.mode === "nap" ? 1 : 0;
     b.working = b.mode === "work";
+    b.gaming = b.mode === "game";
     b.y = b.mode === "nap" || b.mode === "work" ? b.rest : 0;
     if (b.mode === "meet") b.heading = b.face ?? 0;
   }
@@ -448,6 +456,7 @@ export class Life {
     }
     b.pace += (pace - b.pace) * (1 - Math.exp(-dt * 10));
     b.working = b.mode === "work" && b.there;
+    b.gaming = b.mode === "game" && b.there;
     const sleeping = b.mode === "nap" && b.there && this.t < b.until - 0.8;
     b.asleep += ((sleeping ? 1 : 0) - b.asleep) * (1 - Math.exp(-dt * 2.6));
 

@@ -53,7 +53,8 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
     const swung = ((at.heading - v.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     v.heading = at.heading;
     v.turn += ((delta > 0 ? Math.max(-6, Math.min(6, swung / delta)) : 0) - v.turn) * Math.min(1, delta * 8);
-    const own = pet?.tick(clock.elapsedTime, { busy: at.talking, working: at.working, hover: pointed, still: engine.reduced, pace: at.pace, walked: at.walked, asleep: at.asleep, down: at.seated, air: at.working ? 0 : at.y, turn: v.turn, alt: at.alt }) ?? 0;
+    // At a table it talks with its hands on its turn; at its TV it plays with the pad.
+    const own = pet?.tick(clock.elapsedTime, { busy: false, working: at.working, hover: pointed, still: engine.reduced, pace: at.pace, walked: at.walked, asleep: at.asleep, down: at.seated || at.gaming, air: at.working ? 0 : at.y, turn: v.turn, alt: at.alt, talk: at.seated ? (at.talking ? 1 : 0) : undefined, gaming: at.gaming }) ?? 0;
 
     const p = pool.current;
     if (p) {

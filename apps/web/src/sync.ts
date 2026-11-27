@@ -112,6 +112,7 @@ function onEvent(ev: StreamEvent): void {
     // Something waiting for a yes or no shows as a toast that stays (views/Waiting.tsx), wherever the owner is.
     case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])] })); break;
     case "approvals": setState((s) => ({ approvals: { ...s.approvals, [ev.hatchling]: ev.approvals } })); break;
+    case "computers": setState({ computers: ev.hatchlings }); break;
     case "bubble":
       if (ev.bubble.who === "hatchling" && ev.bubble.hatchling && hasFloor(ev.bubble.hatchling)) said(ev.bubble.hatchling, ev.bubble.text, true);
       // What a hatchling without the floor says to the owner waits with it.

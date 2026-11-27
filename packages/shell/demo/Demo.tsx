@@ -7,6 +7,45 @@ import { installSpike } from "./spike.ts";
 const PAGES = ["notes", "list", "board"] as const;
 // The mock cannot lay out canvas children, so it needs heights spelled out.
 const MOCK = new URLSearchParams(location.search).has("mock");
+
+/** A stand-in for a computer's live screen: a desktop with a window whose bar fills, and a pointer going round. */
+function fakeDesktop(hue: number): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = 640;
+  c.height = 400;
+  const ctx = c.getContext("2d")!;
+  const draw = () => {
+    const t = performance.now() / 1000;
+    ctx.fillStyle = `hsl(${hue} 80% 70%)`;
+    ctx.fillRect(0, 0, 640, 400);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(60, 50, 420, 280);
+    ctx.fillStyle = `hsl(${hue} 70% 45%)`;
+    ctx.fillRect(60, 50, 420, 28);
+    for (let i = 0; i < 6; i++) { ctx.fillStyle = "#c9d2ff"; ctx.fillRect(84, 100 + i * 34, 80 + ((i * 97 + Math.floor(t * 3)) % 260), 14); }
+    ctx.fillStyle = "#21c26b";
+    ctx.fillRect(84, 300, ((t * 60) % 372), 12);
+    ctx.fillStyle = "#1b1b3a";
+    ctx.beginPath();
+    const x = 320 + Math.cos(t) * 180, y = 200 + Math.sin(t * 1.3) * 110;
+    ctx.moveTo(x, y); ctx.lineTo(x + 14, y + 20); ctx.lineTo(x + 4, y + 18); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `hsl(${hue} 60% 30%)`;
+    ctx.fillRect(0, 376, 640, 24);
+  };
+  setInterval(draw, 100);
+  draw();
+  return c;
+}
+const desktops = new Map<string, HTMLCanvasElement>();
+const FAKE_SCREENS = {
+  watch: () => undefined,
+  // The first three TVs get a live picture, as in the app; the rest stay quiet.
+  canvas: (id: string) => {
+    if (!["bird1", "bird2", "bird3"].includes(id)) return null;
+    if (!desktops.has(id)) desktops.set(id, fakeDesktop(id.length * 37 + Number(id.slice(-1)) * 70));
+    return desktops.get(id)!;
+  },
+};
 const tall = (h: number) => (MOCK ? h : undefined);
 const STAGES: Stage[] = ["egg", "hatched", "fledgling", "flying", "soaring"];
 const PEOPLE = [
@@ -28,7 +67,11 @@ export function Demo() {
   const [stage, setStage] = useState(1);
   const [birds, setBirds] = useState(Number(new URLSearchParams(location.search).get("birds") ?? 5));
   const [working, setWorking] = useState(Number(new URLSearchParams(location.search).get("work") ?? -1));
-  const [talking, setTalking] = useState(0);
+  const q = new URLSearchParams(location.search);
+  const [talking, setTalking] = useState(Number(q.get("talks") ?? 0));
+  // `?tv=2`: the first two after the first have their computer at work. `?workers=3`: three at the boards.
+  const tvs = Number(q.get("tv") ?? 0);
+  const workers = Number(q.get("workers") ?? 0);
   const [moment, setMoment] = useState<Moment | null>(() =>
     new URLSearchParams(location.search).has("launch") ? { kind: "first-launch", object: "egg", key: "launch" } : null,
   );
@@ -51,11 +94,14 @@ export function Demo() {
     species: SPECIES[(i + 2) % SPECIES.length],
     label: NAMES[i] ?? `Hatchling ${i + 1}`,
     stage: STAGES[i === 0 ? stage : 1 + (i % 4)],
-    busy: i === working,
-    resting: i === 5,
+    busy: i === working || (i > tvs && i <= tvs + workers),
+    computer: i > 0 && i <= tvs,
+    resting: i === 5 && i > tvs + workers,
   }));
   const board: BoardRow[] = [
     ...(working >= 0 ? [{ id: "now", who: objects[working]!.id, text: "Tidy what is new", now: true }] : []),
+    ...objects.filter((o) => o.busy && o.id !== objects[working]?.id).map((o) => ({ id: `now-${o.id}`, who: o.id, text: "Tidy what is new", now: true })),
+    ...objects.filter((o) => o.computer).map((o) => ({ id: `pc-${o.id}`, who: o.id, text: "Research flour prices", now: true })),
     { id: "a", who: "bird1", text: "Check supplier prices", when: "09:00" },
     { id: "b", who: "bird2", text: "Daily care", when: "09:00" },
     { id: "c", who: "egg", text: "Review the week and offer one better layout", when: "Thu 07:00" },
@@ -75,7 +121,9 @@ export function Demo() {
         dark={dark}
         objects={objects}
         board={board}
-        meetings={talking ? [{ id: `talk${talking}`, who: ["egg", "bird1", "bird2"] }, ...(talking > 1 ? [{ id: `more${talking}`, who: ["bird3", "bird4"] }] : [])] : []}
+        meetings={talking ? [{ id: `talk${talking}`, who: ["egg", "bird1", "bird2"] }, ...(talking > 1 ? [{ id: `more${talking}`, who: ["bird3", "bird4"] }] : []), ...(talking > 2 ? [{ id: `third${talking}`, who: ["bird5", "bird6"] }] : [])] : []}
+        screens={FAKE_SCREENS}
+        onScreenPick={(id) => setHud(`screen ${id}`)}
         onBoardPick={(row) => setHud(`picked ${row.text}`)}
         level={level}
         focusKey={focusKey}

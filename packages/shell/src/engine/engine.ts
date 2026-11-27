@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
-import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, TravelTarget } from "../types.ts";
+import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, TravelTarget, TvScreens } from "../types.ts";
 import type { PanelProps, ShellCore, Snapshot } from "../core.ts";
 import { DEPTH, DUR, D_FOCUS, FOV, MOMENT_MS } from "./constants.ts";
 import { syncLabels, syncPanels } from "./dom.ts";
@@ -12,11 +12,15 @@ import { copyPose, easeOut, makePose, mixPose, samePose } from "./pose.ts";
 import { applyPanelSize, defaultWidth } from "./sizing.ts";
 import type { View } from "./sizing.ts";
 import { slotTarget, unitsPerPx } from "./slots.ts";
+import { RoomFill, type TvPlace } from "./room-fill.ts";
 import { Stations } from "./stations.ts";
 import type { Station } from "./stations.ts";
 
-/** `reach` is how far to either side the room's areas spread. `tip` is the board line pointed at, or -1. */
-export type SceneSnapshot = Snapshot & { panels: PanelEntry[]; reach: number; tip: number; tables: Table[] };
+/**
+ * `reach` is how far to either side the room's areas spread. `boards` are the lines dealt out to each board, and
+ * `tip` the line pointed at, counted through all the boards in order, or -1. `tvs` are the TVs set out.
+ */
+export type SceneSnapshot = Snapshot & { panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[] };
 
 type RunningMoment = Moment & { t0: number; dur: number };
 
@@ -46,6 +50,8 @@ export class Engine implements ShellCore {
   onPick: ((id: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
   onBoardPick: ((row: BoardRow) => void) | undefined;
+  onScreenPick: ((objectId: string) => void) | undefined;
+  screens: TvScreens | undefined;
   moment: RunningMoment | null = null;
   fps = 0;
   /** Development only: lets a test step and time frames by hand. */
@@ -53,7 +59,8 @@ export class Engine implements ShellCore {
   /** Frames drawn since start. */
   frames = 0;
   camMoving = false;
-  snapshot: SceneSnapshot = { panels: [], objects: [], accent: "#f2b84b", dark: false, level: "room", board: [], reach: 2.6, tip: -1, tables: [] };
+  snapshot: SceneSnapshot = { panels: [], objects: [], accent: "#f2b84b", dark: false, level: "room", board: [], reach: 2.6, tip: -1, tables: [], boards: [[]], tvs: [] };
+  private fill = new RoomFill(this);
 
   private stations = new Stations();
   private camFrom = { pos: new Vector3(), quat: new Quaternion() };
@@ -116,20 +123,40 @@ export class Engine implements ShellCore {
     this.living.sync(objects, this.objectAt);
     this.labelsDirty = true;
     this.touch(600);
-    this.emit({ objects, accent, dark });
+    this.emit({ objects, accent, dark, ...this.filled() });
   }
 
   setBoard(board: BoardRow[]): void {
     this.touch(300);
-    this.emit({ board, tip: -1 });
+    this.fill.setRows(board);
+    this.emit({ board, tip: -1, ...this.filled() });
     this.living.point = null;
   }
 
   setMeetings(meetings: RoomMeeting[]): void {
     this.living.life.meet(meetings);
-    const tables = this.living.life.tables;
-    if (JSON.stringify(tables) !== JSON.stringify(this.snapshot.tables)) this.emit({ tables });
+    const f = this.filled();
+    if (Object.keys(f).length) this.emit(f);
     this.touch(600);
+  }
+
+  /** What changed in the boards, the TVs and the tables. A redealt board drops the line pointed at. */
+  private filled(): Partial<SceneSnapshot> {
+    const f = this.fill.check();
+    return f.boards ? { ...f, tip: -1 } : f;
+  }
+
+  /** The room's camera pans and draws back to fit what is in it. Already in the room, it glides there. */
+  fitRoom(view: { cx: number; zoom: number }): void {
+    if (!this.stations.fitRoom(view) || !this.started || this.level !== "room") return;
+    const now = performance.now();
+    this.camFrom.pos.copy(this.camera.position);
+    this.camFrom.quat.copy(this.camera.quaternion);
+    this.station = this.stations.resolve("room", this.key, (id) => this.objectAt.get(id), 0);
+    this.camT0 = now;
+    this.camDur = this.reduced ? 0 : 900;
+    this.labelsDirty = true;
+    this.touch(1400);
   }
 
   /** The pointer is on a hatchling, or has left it. Its name shows while it is. */
@@ -141,7 +168,7 @@ export class Engine implements ShellCore {
   /** The pointer is on a line of the board, or has left it: who does it lights up, and the line is spelled out. */
   pointRow(index: number): void {
     if (index === this.snapshot.tip) return;
-    this.living.point = this.snapshot.board[index]?.who ?? null;
+    this.living.point = this.snapshot.boards.flat()[index]?.who ?? null;
     this.labelsDirty = true;
     this.emit({ tip: index });
   }
@@ -384,6 +411,8 @@ export class Engine implements ShellCore {
     if (this.moment && now - this.moment.t0 >= this.moment.dur) this.moment = null;
     if (this.level === "room") {
       this.living.step(dt, this.reduced, this.objectAt);
+      const f = this.filled();
+      if (Object.keys(f).length) this.emit(f);
       if (this.living.hover || this.living.point) this.labelsDirty = true;
     }
 

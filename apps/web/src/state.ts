@@ -45,6 +45,8 @@ export type State = {
   pins: Pin[];
   /** What each hatchling's cloud computer is waiting on the owner for. */
   approvals: Record<string, Approval[]>;
+  /** Hatchlings whose computer in the cloud is at work now. */
+  computers: string[];
   growth: Record<string, GrowthRecord>;
   activity: Record<string, string | null>;
   running: Record<string, Run["status"]>;
@@ -79,7 +81,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, growth: {}, activity: {}, running: {}, runsOf: {}, raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, computers: [], growth: {}, activity: {}, running: {}, runsOf: {}, raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
   moment: null, focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

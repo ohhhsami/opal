@@ -10,6 +10,8 @@ export type RoomNow = {
   next: { hatchling: string; routine: string; text: string; at: string }[];
   /** Talks between hatchlings, pairs and groups, with something said in the last minute. */
   talks: { id: string; members: string[] }[];
+  /** Hatchlings whose computer in the cloud is at work, earliest first. Each gets a TV. */
+  computers: { hatchling: string; since: string }[];
 };
 
 /** How long after the last word a talk still counts as going on. */
@@ -26,7 +28,12 @@ export function taskLabel(request: string): string {
 export function roomNow(s: Services, at = new Date()): RoomNow {
   const hatchlings = Object.values(s.egg.definition.hatchlings);
   const here = new Set(hatchlings.map((h) => h.id));
-  const now = s.runs.running().filter((r) => ACTIVE.includes(r.status) && here.has(r.hatchling)).map((r) => ({ hatchling: r.hatchling, text: taskLabel(r.request) }));
+  const working = s.working.list();
+  // Work on its computer is work under way too, listed after the work on this one.
+  const now = [
+    ...s.runs.running().filter((r) => ACTIVE.includes(r.status) && here.has(r.hatchling)).map((r) => ({ hatchling: r.hatchling, text: taskLabel(r.request) })),
+    ...working.map((w) => ({ hatchling: w.hatchling, text: w.text })),
+  ];
   const next = hatchlings
     .flatMap((h) => routinesOf(h).map((r) => ({ hatchling: h.id, routine: r.id, text: r.name, at: s.scheduler.next(h, r)?.toISOString() ?? null })))
     .filter((x): x is RoomNow["next"][number] => !!x.at)
@@ -35,5 +42,5 @@ export function roomNow(s: Services, at = new Date()): RoomNow {
     .filter((t) => t.kind !== "helper" && at.getTime() - new Date(t.at).getTime() < TALK_FRESH_MS)
     .map((t) => ({ id: t.id, members: t.members.filter((m) => here.has(m)) }))
     .filter((t) => t.members.length > 1);
-  return { now, next, talks };
+  return { now, next, talks, computers: working.map((w) => ({ hatchling: w.hatchling, since: w.since })) };
 }

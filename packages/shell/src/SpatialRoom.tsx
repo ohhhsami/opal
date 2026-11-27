@@ -29,7 +29,7 @@ export default function SpatialRoom({ path, drive, onFail, children }: Props) {
     engine.canvas = canvas.current;
     engine.tipEl = tip.current;
   }, [engine]);
-  const told = snap.board[snap.tip];
+  const told = snap.boards.flat()[snap.tip];
   const who = told && snap.objects.find((o) => o.id === told.who)?.label;
 
   useEffect(() => mountScene(engine, canvas.current!, room.current!, (e) => fail.current(e)), [engine]);

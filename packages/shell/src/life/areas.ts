@@ -39,32 +39,19 @@ export const STEP = { walker: 0.32, flyer: 0.16 };
 /** Which way one at the board faces: square to it, turned a little so its pen hand shows. */
 export const AT_BOARD = Math.PI - 0.5;
 
-/** Where the k-th worker stands: on a step under the board's near end, pen to it, clear of the lines. Later ones to its left. */
-export function deskSpot(a: Areas, k: number): { x: number; z: number } {
-  return { x: a.board.x - a.board.w / 2 + 0.26 - k * 0.52, z: a.board.z + 0.44 };
-}
-
 /** A table set out for hatchlings who are talking: where it stands, how big, and which of its looks it has. */
 export type Table = { id: string; x: number; z: number; r: number; look: number };
 
 /**
- * Where a table can stand, never in the pen: behind it, between the nest and the board, or on the open floor in
- * front of the board. Which place a talk gets, and what its table looks like, follow from the talk itself, so
- * they differ from talk to talk. There is room for two tables at once.
+ * A table for a talk at the place the layout gives it (left of the pen: `layout.ts`). Its look, and a little of
+ * where exactly it stands, follow from the talk itself, so tables differ from talk to talk.
  */
-export function tableFor(a: Areas, id: string, taken: Table[]): Table {
+export function tableFor(id: string, at: { x: number; z: number }): Table {
   let h = 2166136261;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   h >>>= 0;
-  const places = [
-    { x: (a.nest.x + 1.25 + a.board.x - a.board.w / 2 - 1.3) / 2, z: a.pen.z - a.pen.rz - 1.02 },
-    { x: a.board.x + 0.3, z: a.board.z + 1.05 },
-  ];
-  const free = places.filter((p) => !taken.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 1.3));
-  const p = (free.length ? free : places)[(h >>> 12) % (free.length || places.length)]!;
-  return { id, x: p.x + (((h >>> 8) % 100) / 100 - 0.5) * 0.16, z: p.z - ((h >>> 16) % 100) / 700, r: 0.34, look: (h >>> 4) % 8 };
+  return { id, x: at.x + (((h >>> 8) % 100) / 100 - 0.5) * 0.12, z: at.z - ((h >>> 16) % 100) / 700, r: 0.34, look: (h >>> 4) % 8 };
 }
-export const TABLES = 2;
 
 /** Where the k-th of n sits at a table: round the far side and the ends, so their faces are seen. */
 export function seatAt(t: Table, k: number, n: number): { x: number; z: number } {

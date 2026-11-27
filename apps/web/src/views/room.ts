@@ -9,6 +9,7 @@ type RoomNow = {
   now: { hatchling: string; text: string }[];
   next: { hatchling: string; routine: string; text: string; at: string }[];
   talks: { id: string; members: string[] }[];
+  computers?: { hatchling: string; since: string }[];
 };
 
 /** The room object a hatchling is: the first stands where the egg was. */
@@ -25,11 +26,13 @@ export function whenText(at: string, now = new Date()): string {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-export function useRoom(on: boolean): { board: BoardRow[]; meetings: RoomMeeting[]; resting: Set<string> } {
+/** `computers`: hatchlings whose computer in the cloud is at work. Each sits at a TV. */
+export function useRoom(on: boolean): { board: BoardRow[]; meetings: RoomMeeting[]; resting: Set<string>; computers: Set<string> } {
   const [room, setRoom] = useState<RoomNow | null>(null);
   const commit = useStore((s) => s.commit);
   const running = useStore((s) => s.running);
   const talks = useStore((s) => s.talks);
+  const computers = useStore((s) => s.computers);
   const runningKey = JSON.stringify(running);
   // Asked again whenever work starts or ends, the egg changes or a talk is made, and every so often while the room
   // is in view, so a talk's table goes a minute after its last word.
@@ -40,10 +43,10 @@ export function useRoom(on: boolean): { board: BoardRow[]; meetings: RoomMeeting
     ask();
     const again = setInterval(ask, 15_000);
     return () => { live = false; clearInterval(again); };
-  }, [on, commit, runningKey, talks]);
+  }, [on, commit, runningKey, talks, computers]);
 
   return useMemo(() => {
-    if (!room) return { board: [], meetings: [], resting: new Set<string>() };
+    if (!room) return { board: [], meetings: [], resting: new Set<string>(), computers: new Set<string>() };
     const busy = new Set(room.now.map((n) => n.hatchling));
     const board: BoardRow[] = [
       ...room.now.map((n): BoardRow => ({ id: `now:${n.hatchling}`, who: roomId(n.hatchling), text: n.text, now: true })),
@@ -53,6 +56,6 @@ export function useRoom(on: boolean): { board: BoardRow[]; meetings: RoomMeeting
     const ahead = new Set(room.next.map((n) => n.hatchling));
     // One with nothing ahead of it sleeps until it is asked. The first never does: it is the one you talk to.
     const resting = new Set(Object.entries(getState().definition.hatchlings).filter(([id, h]) => h.kind !== "first" && !ahead.has(id) && !busy.has(id)).map(([id]) => id));
-    return { board, meetings, resting };
+    return { board, meetings, resting, computers: new Set((room.computers ?? []).map((c) => c.hatchling)) };
   }, [room]);
 }

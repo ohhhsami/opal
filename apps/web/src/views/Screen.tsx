@@ -7,7 +7,7 @@ import "./screen.css";
 export type ScreenStatus = "waking" | "live" | "asleep";
 
 // noVNC ships no types. This is the part of its RFB class the screen uses.
-type Rfb = {
+export type Rfb = {
   viewOnly: boolean;
   scaleViewport: boolean;
   background: string;
@@ -15,14 +15,18 @@ type Rfb = {
   disconnect(): void;
   addEventListener(type: "connect" | "disconnect" | "credentialsrequired", listener: () => void): void;
 };
-type RfbClass = new (target: HTMLElement, url: string) => Rfb;
+export type RfbClass = new (target: HTMLElement, url: string) => Rfb;
 
 /** Loaded when a screen is first opened, so the main bundle does not carry it. */
 // @ts-expect-error noVNC ships no types.
-const loadRfb = (): Promise<RfbClass> => import("@novnc/novnc").then((m) => m.default as RfbClass);
+export const loadRfb = (): Promise<RfbClass> => import("@novnc/novnc").then((m) => m.default as RfbClass);
+
+/** The daemon relays this to the cloud and adds the token. `control` picks the interactive port there. */
+export const screenUrl = (hatchling: string, control: boolean): string =>
+  `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/cloud/${encodeURIComponent(hatchling)}/screen${control ? "?control=1" : ""}`;
 
 /** How long the screen keeps trying a machine that does not answer yet. A first build takes about five minutes. */
-const KEEP_TRYING_MS = 8 * 60_000;
+export const KEEP_TRYING_MS = 8 * 60_000;
 
 export function Screen({ hatchling, control, attempt = 0, onStatus }: { hatchling: string; control: boolean; attempt?: number; onStatus?: (s: ScreenStatus) => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -45,9 +49,7 @@ export function Screen({ hatchling, control, attempt = 0, onStatus }: { hatchlin
       view = document.createElement("div");
       view.className = "screen-view";
       frame.append(view);
-      // The daemon relays this to the cloud and adds the token. `control` picks the interactive port there.
-      const scheme = location.protocol === "https:" ? "wss" : "ws";
-      const made = new RFB(view, `${scheme}://${location.host}/api/cloud/${encodeURIComponent(hatchling)}/screen${control ? "?control=1" : ""}`);
+      const made = new RFB(view, screenUrl(hatchling, control));
       rfb = made;
       let live = false;
       made.viewOnly = !control;

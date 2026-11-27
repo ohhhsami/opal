@@ -12,8 +12,9 @@ What this file decides: what the room shows at home, now that the rail is the wa
 |---|---|---|
 | Pen | Front and centre: a mat with a ball and a springy pad | Everyone with nothing else to do |
 | Nest | Back left: a round bed | One with nothing ahead of it (no routine with a time, no run). One at a time of the others, when it tires. An egg |
-| Board | Back right: a whiteboard on an easel, leaning back to face you squarely | One with a run going. It walks there when the run starts, hops up on a step, and writes on it until the run ends |
-| Table | Outside the pen: behind it, or on the floor in front of the board | Those who talked to each other in the last minute |
+| Board | Back right: a whiteboard on an easel, leaning back to face you squarely. More to its right when it is full | One with a run going here. It walks there when the run starts, hops up on a step, and writes on it until the run ends |
+| TVs | Back of the pen, in the middle: one TV and console for each hatchling whose computer in the cloud is at work | That hatchling, sitting at its TV with the pad in its hands, its back to you |
+| Table | Left of the pen, on the floor in front of the nest. More to the left | Those who talked to each other in the last minute |
 
 ## Play
 
@@ -31,7 +32,28 @@ What this file decides: what the room shows at home, now that the rail is the wa
 - **They keep away from each other in the air.** This is what steers them, not a route. Any other flyer within about two body-lengths bends its way off, harder the nearer it is, until being clear matters more than where it was going. It moves off in height too: up from one below, down from one above. One hanging in place moves off as soon as another comes near. Where it heads when nothing is near is wherever is clearest: a sweep across the room, a circle, a hang in one place, each at a pace of its own. Now and then two chase. Nobody flies in a line behind another. Tested with four in the air: almost never near each other and level at once.
 - **Air and floor are apart.** One in the air passes over those on the floor and over the tables: neither gives way. Two in the air still keep clear of each other. Those on the wing leave the ball and the pad to the walkers. Nobody flies over to the board's side, where it would come between you and the list. It comes down to sleep, to sit at a table and to write.
 - **Standing about**, something small every few seconds: a paw washed, a flutter, sitting up to sniff. No hopping on the spot.
+- **At a table** the one whose turn it is talks with its hands: a different gesture for each phrase, both paws open wide, a beat with one paw or the other, a paw raised to make a point, its head keeping time. The others lean in, paws low, and nod now and then. Birds gesture with their wings.
+- **At its TV** it sits with a pad held in both paws at its chest, thumbs going, leaning with whatever it steers on the screen; at the end of each round its arms go up, pad and all. A bird holds the pad out in front of its chest.
+- **On the way to a seat** it walks round any table in its way, from whichever side it comes. Wedged between two who sit, it steps back out and goes round the other way.
 - **At the board** it stands on a step under the near end, its back to you, and writes with a pen in its hand, a line at a time. Every ten seconds or so it lowers the pen, looks round at you, nods, and goes on. The lines stay clear of it.
+
+## TV and console
+
+- **One hatchling, one TV.** While a hatchling's computer in the cloud is at work ([09-cloud-halves.md](09-cloud-halves.md)), a TV on a low stand with a console under it comes up behind the pen, and the hatchling sits on the pen's back edge facing it, a pad in its hands, thumbs going. Its back is to you; the TV faces you. When the computer's run ends, the TV folds down and the hatchling goes back to play. Work on this computer still takes it to the board.
+- **The screen is the computer's own.** The TV shows that computer's desktop, live: what its browser, terminal and files are doing now. The picture is drawn small, a few times a second.
+- **Pointing at a TV** lights up its hatchling and names it. A click opens that computer full window, where you can take control ([09-cloud-halves.md](09-cloud-halves.md)).
+- Its line is on the board as work under way, like any run.
+
+## When the room fills up
+
+The room grows sideways and keeps everything on the floor, rather than stacking or hiding it.
+
+- **The back row runs left to right: nest, TVs, boards.** TVs line up from the middle outwards. When they need more room the nest moves left and the boards right.
+- **Boards.** One board holds six lines and three at its steps. When its steps or its lines are full, another board comes up to its right, and the next to the right of that. A worker stands at the board that holds its line. The lines are dealt in order: each board first lists the work of those at its steps, then the next routines fill the rest, the first board first. Past the last board, the rest is a number on it.
+- **Tables.** The first stands left of the pen; each new talk's table goes further left, in two staggered rows, the first nearer the back and the next nearer you, so they pack close without anyone's chair touching another's. They never stand in the pen or the back row.
+- **The camera makes room.** When the row is wider than the window shows, the camera draws back, smoothly, until it all fits, at most 1.6 times as far. Nothing is ever off screen.
+- **Past that, each area has a ceiling**: 8 TVs, 4 boards and 4 tables, fewer when the window is narrow. A hatchling whose computer is at work with no TV free goes to the board instead; a talk with no table free carries on where they are. Nothing is lost: every line is still on a board.
+- **Live pictures are limited.** At most three TVs show a live picture at once: the earliest computers to start. The others show a quiet still in the hatchling's colour until one frees up. No picture is drawn while the room is not in view or the window is hidden, so watching costs nothing when nobody is looking.
 
 ## The board
 
@@ -42,13 +64,15 @@ What this file decides: what the room shows at home, now that the rail is the wa
 ## Talks
 
 - Hatchlings who talked to each other in the last minute, a pair or a group ([17-conversation.md](17-conversation.md)), get a table. They leave what they were doing, the board included, sit round its far side and ends so their faces show, and take turns to speak. The user's talk with one helper is not a table.
-- Each talk's table has its own place of the two, its own colour and a round or square top, all following from the talk. Two tables at most. A hatchling in two talks sits at the first.
+- Each talk's table has its own colour and a round or square top, following from the talk. Tables stand left of the pen, the first nearest, the rest further left (see "When the room fills up"). A hatchling in two talks sits at the first.
 - A minute after the last word the table goes and they go back to the pen, the nest or the board.
 
 ## How it is built
 
-- `packages/shell/src/life/`: the life itself, with no three.js in it. `life.ts` decides who does what, `steer.ts` keeps them apart, `wing.ts` is flight, `catch.ts` and `ball.ts` are the ball game, `areas.ts` places the areas and tables. It is seeded, so it is tested as it runs.
+- `packages/shell/src/life/`: the life itself, with no three.js in it. `life.ts` decides who does what, `places.ts` where each one with a duty stands, `steer.ts` keeps them apart, `wing.ts` is flight, `catch.ts` and `ball.ts` are the ball game, `areas.ts` places the areas, `layout.ts` the back row, boards, TVs and tables as the room fills, and how far the camera draws back. It is seeded, so it is tested as it runs.
+- The TV is `scene/objects/Tv.tsx`; the boards `Board.tsx`. The live picture comes from the app (`apps/web/src/views/tv-screens.ts`), which holds at most three view-only screen connections in a hidden element and hands the shell their canvases. The shell copies one into each TV's small texture a few times a second.
+- The daemon knows a cloud computer is at work from the run it starts, and from the state it reads every 15 seconds while one is (`apps/daemon/src/cloud/working.ts`). `GET /api/room` lists them as `computers`, and their tasks as work under way.
 - The engine steps it each frame at room level and nowhere else. The scene only draws it: `Roamer.tsx` a hatchling, `Furniture.tsx` the mat, nest, board, steps and tables.
 - `scene/objects/pets/motion.ts` is how a hatchling holds itself: the gaits, the round at the board, the fidgets. Plain numbers, tested without a GPU. `pet.ts` puts them on the limbs. `demo/pets.html?species=kitten&strip=6&pace=0.45&t=3` shows a gait frame by frame, and `&work` the round at the board.
-- `Room` takes `objects` (with `busy` and `resting`), `board` (the lines) and `meetings` (who talked). The app fills them from `GET /api/room`: runs going, routines' next times, talks with a word in the last minute. It asks again when a run starts or ends, the egg changes, a talk is made, and every 15 seconds while the room is in view.
+- `Room` takes `objects` (with `busy`, `resting` and `computer`), `board` (the lines), `meetings` (who talked) and `screens` (the live pictures). The app fills them from `GET /api/room`: runs going, routines' next times, talks with a word in the last minute. It asks again when a run starts or ends, the egg changes, a talk is made, and every 15 seconds while the room is in view.
 - The flat path shows the hatchlings as a row and the board as a list.

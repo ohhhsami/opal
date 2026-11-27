@@ -2,12 +2,12 @@ import type { Vector3 } from "three";
 import { Vector3 as V3 } from "three";
 import { Life } from "../life/life.ts";
 import type { RoomObject } from "../types.ts";
-import { ROOM_PITCH, TAN_HALF_FOV } from "./constants.ts";
+import { TAN_HALF_FOV } from "./constants.ts";
+import { BACK_ROW } from "./stations.ts";
 
 /** How far to either side the floor is clear at the back of the room, where the nest and the board stand. */
 export function reachFor(aspect: number): number {
-  const depth = Math.sin(ROOM_PITCH) * 2.15 + Math.cos(ROOM_PITCH) * 9;
-  return depth * TAN_HALF_FOV * aspect * 0.62;
+  return BACK_ROW * TAN_HALF_FOV * aspect * 0.62;
 }
 
 /**
@@ -36,7 +36,8 @@ export class Living {
     this.life.sync(
       objects.filter((o) => o.kind === "hatchling").map((o) => ({
         id: o.id,
-        want: o.busy ? "work" : o.resting ? "sleep" : "play",
+        // Its computer in the cloud at work puts it at a TV; work here, at the board.
+        want: o.computer ? "game" : o.busy ? "work" : o.resting ? "sleep" : "play",
         flies: o.stage === "flying" || o.stage === "soaring",
         egg: o.stage === "egg",
       })),

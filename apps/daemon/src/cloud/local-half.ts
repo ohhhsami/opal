@@ -114,7 +114,9 @@ export class LocalHalf {
   /** Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. */
   async runNow(h: Hatchling, task?: string): Promise<{ run: string | null; error?: string }> {
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h)).catch(() => undefined);
-    return this.call("POST", `/h/${h.id}/run`, task === undefined ? {} : { task });
+    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run`, task === undefined ? {} : { task });
+    if (begun.run) this.s.working.started(h.id, task);
+    return begun;
   }
 
   async provision(h: Hatchling): Promise<void> {
@@ -136,6 +138,7 @@ export class LocalHalf {
    */
   private async spent(h: Hatchling): Promise<CloudState["status"]> {
     const { budget, status } = await this.state(h.id);
+    this.s.working.saw(h.id, status);
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const k = this.s.keys;

@@ -74,13 +74,17 @@ export function syncLabels(engine: Engine): void {
 function syncTip(engine: Engine): void {
   const el = engine.tipEl;
   if (!el) return;
-  const row = engine.snapshot.tip;
-  if (row < 0 || engine.level !== "room") {
+  // The line pointed at is counted through all the boards in order: find its board, and its line there.
+  let row = engine.snapshot.tip;
+  let i = 0;
+  const boards = engine.snapshot.boards;
+  while (i < boards.length - 1 && row >= boards[i]!.length) row -= boards[i++]!.length;
+  const b = engine.living.life.layout.boards[i];
+  if (engine.snapshot.tip < 0 || row < 0 || !b || engine.level !== "room") {
     el.style.opacity = "0";
     return;
   }
   const { w, h } = engine.view;
-  const b = engine.living.life.areas.board;
   // The board leans back to face the camera, so its lines run down that slope.
   const down = (BOARD_PAD + ((row + 0.5) / BOARD_ROWS) * (1 - 2 * BOARD_PAD) - 0.5) * b.h;
   v.set(b.x - b.w / 2, b.y - down * Math.cos(ROOM_PITCH), b.z + down * Math.sin(ROOM_PITCH)).project(engine.camera);

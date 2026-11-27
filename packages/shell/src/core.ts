@@ -1,4 +1,4 @@
-import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, TravelTarget } from "./types.ts";
+import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, TravelTarget, TvScreens } from "./types.ts";
 
 export type PanelProps = { slot: Slot; width?: number; height?: number };
 
@@ -14,6 +14,10 @@ export interface ShellCore {
   onPick: ((id: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
   onBoardPick: ((row: BoardRow) => void) | undefined;
+  /** A TV pressed: the room object whose computer it shows. */
+  onScreenPick?: ((objectId: string) => void) | undefined;
+  /** Where the TVs' live pictures come from. */
+  screens?: TvScreens | undefined;
   subscribe(fn: () => void): () => void;
   getSnapshot(): Snapshot;
   subscribeFps(fn: () => void): () => void;

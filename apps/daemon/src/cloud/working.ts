@@ -1,0 +1,62 @@
+// Which hatchlings' computers in the cloud are at work now, and on what (plan/22-room-life.md, TV and console).
+// Known the moment the local half starts a run there, and from the state it reads every 15 seconds while one is.
+// The room draws a TV for each, and lists each task as work under way.
+import type { CloudState } from "@egg/schema";
+import { taskLabel } from "../hatchlings/room.ts";
+import type { Services } from "../services.ts";
+
+export type Working = { hatchling: string; text: string; since: string };
+
+const EVERY_MS = 15_000;
+const BUSY: CloudState["status"][] = ["waking", "running", "waiting-approval"];
+
+export class WorkingComputers {
+  private s: Services;
+  private now = new Map<string, Working>();
+  private timer: ReturnType<typeof setInterval> | null = null;
+  constructor(services: Services) { this.s = services; }
+
+  list(): Working[] {
+    const here = this.s.egg.definition.hatchlings;
+    return [...this.now.values()].filter((w) => here[w.hatchling]).sort((a, b) => (a.since < b.since ? -1 : 1));
+  }
+
+  /** The local half started a run on this computer. */
+  started(hatchling: string, task?: string): void {
+    const text = taskLabel(task ?? this.s.egg.definition.hatchlings[hatchling]?.job ?? "Working");
+    this.set(hatchling, { hatchling, text, since: this.now.get(hatchling)?.since ?? new Date().toISOString() });
+  }
+
+  /** What a read of its state says. A run the cloud started on its own clock shows up here. */
+  saw(hatchling: string, status: CloudState["status"]): void {
+    if (BUSY.includes(status)) { if (!this.now.has(hatchling)) this.started(hatchling, this.s.egg.definition.hatchlings[hatchling]?.job); }
+    else if (this.now.delete(hatchling)) this.changed();
+  }
+
+  private set(hatchling: string, w: Working): void {
+    const before = this.now.get(hatchling);
+    this.now.set(hatchling, w);
+    if (!before || before.text !== w.text) this.changed();
+    this.watch();
+  }
+
+  private changed(): void { this.s.egg.stream.emit({ type: "computers", hatchlings: this.list().map((w) => w.hatchling) }); }
+
+  private watch(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => void this.check(), EVERY_MS);
+    this.timer.unref?.();
+  }
+
+  /** One look at each computer thought to be at work. Public for tests. */
+  async check(): Promise<void> {
+    for (const id of [...this.now.keys()]) {
+      if (!this.s.egg.definition.hatchlings[id]) { this.now.delete(id); this.changed(); continue; }
+      const state = await this.s.cloud.state(id).catch(() => null);
+      if (state) this.saw(id, state.status);
+    }
+    if (!this.now.size) this.stop();
+  }
+
+  stop(): void { if (this.timer) clearInterval(this.timer); this.timer = null; }
+}

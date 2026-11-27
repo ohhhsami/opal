@@ -86,3 +86,21 @@ describe("the local half gives its cloud half work", () => {
     expect(turn.mock.calls[0]![0].request).toContain("Flour is 1.20 a kilo.");
   });
 });
+
+describe("the room knows which computers are at work", () => {
+  it("lists a computer from the run the local half starts, with its task as work under way, until its state says it is done", async () => {
+    const { roomNow } = await import("../src/hatchlings/room.ts");
+    const { s } = await world({ status: "running" });
+    const seen: string[][] = [];
+    s.egg.stream.subscribe((ev) => { if (ev.type === "computers") seen.push(ev.hatchlings); });
+    await s.errands.send(pip, "Find this week's flour price", "talk_pip");
+    const room = roomNow(s);
+    expect(room.computers.map((c) => c.hatchling)).toEqual(["h_prices"]);
+    expect(room.now.find((n) => n.hatchling === "h_prices")?.text).toContain("flour price");
+    s.working.saw("h_prices", "idle");
+    expect(roomNow(s).computers).toEqual([]);
+    expect(seen).toEqual([["h_prices"], []]);
+    s.errands.stop();
+    s.working.stop();
+  });
+});

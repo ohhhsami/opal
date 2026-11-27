@@ -2,6 +2,7 @@
 import type { Hatchling, Proposal } from "@egg/schema";
 import { Errands } from "./cloud/errands.ts";
 import { InStep } from "./cloud/in-step.ts";
+import { WorkingComputers } from "./cloud/working.ts";
 import { LocalHalf } from "./cloud/local-half.ts";
 import { Phone } from "./cloud/phone.ts";
 import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
@@ -44,6 +45,8 @@ export class Services {
   readonly errands: Errands;
   /** Keeps cloud halves in step with the egg and with the owner's decisions. */
   readonly inStep: InStep;
+  /** Which cloud computers are at work now: the room gives each a TV. */
+  readonly working: WorkingComputers;
   readonly phone: Phone;
   /** False under test, where the cloud is a stand-in and no socket should be opened to it. */
   private readonly live: boolean;
@@ -86,6 +89,7 @@ export class Services {
     this.cloud = new LocalHalf(this, options.fetcher);
     this.errands = new Errands(this);
     this.inStep = new InStep(this);
+    this.working = new WorkingComputers(this);
     queueMicrotask(() => void this.inStep.reconcile().catch(() => undefined));
     this.errands.watch();
     this.phone = new Phone(this);
@@ -156,5 +160,5 @@ export class Services {
   }
 
   start(): void { this.scheduler.start(); this.keepers.ensure(); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
-  async stop(): Promise<void> { this.errands.stop(); this.inStep.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); }
+  async stop(): Promise<void> { this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); }
 }

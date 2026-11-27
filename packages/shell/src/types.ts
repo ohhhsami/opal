@@ -29,7 +29,15 @@ export type RoomObject = {
   busy?: boolean;
   /** A hatchling with nothing ahead of it. It sleeps in the nest. */
   resting?: boolean;
+  /** Its computer in the cloud is at work: it sits at a TV of its own and plays, and the TV shows that screen. */
+  computer?: boolean;
 };
+
+/**
+ * The live pictures for the TVs, from the app. `watch` says which hatchlings have a TV now, in order (room object
+ * ids), so the app can open screens for the first few; `canvas` is the picture for one, or null for none yet.
+ */
+export type TvScreens = { watch(objects: string[]): void; canvas(object: string): HTMLCanvasElement | null };
 
 /** Hatchlings who talked to each other lately. A table is set out for them, and they gather round it. */
 export type RoomMeeting = { id: string; who: string[] };

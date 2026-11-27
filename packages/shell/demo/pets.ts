@@ -71,7 +71,8 @@ addEventListener("resize", fit);
 fit();
 
 const pace = Number(q.get("pace") ?? 0);
-const mood = { busy: q.has("busy"), hover: q.has("hover"), still: q.has("still"), working: q.has("work"), pace, walked: 0, down: q.has("work"), turn: Number(q.get("bank") ?? 0) };
+// ?game: sat at its TV with the pad. ?talk=1: its turn at a table, ?talk=0 listening.
+const mood = { busy: q.has("busy"), hover: q.has("hover"), still: q.has("still"), working: q.has("work"), pace, walked: 0, down: q.has("work") || q.has("game") || q.has("talk"), turn: Number(q.get("bank") ?? 0), gaming: q.has("game"), talk: q.has("talk") ? Number(q.get("talk") || 1) : undefined };
 const freeze = q.get("t");
 renderer.setAnimationLoop((now) => {
   const t = freeze ? Number(freeze) : now / 1000;
