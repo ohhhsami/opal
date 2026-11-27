@@ -2,10 +2,10 @@
 // computer, which opens its screen full window. Talk below the sheet. In tabs: its routines, work in progress, runs,
 // activity, library, approvals, a terminal and its reach. With no computer yet, a tab gives it one.
 import { Icon, useEgg } from "@egg/blocks";
-import type { ActivityEntry, Approval, CloudState, LibraryFile, Run } from "@egg/schema";
+import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile, Run } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { del, get, post } from "../api.ts";
-import { go, talkTo, toast, useStore } from "../state.ts";
+import { go, setState as setAppState, talkTo, toast, useStore } from "../state.ts";
 import { ComputerTile, ComputerWindow } from "./Computer.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
@@ -21,7 +21,9 @@ export function Hatchling({ id }: { id: string }) {
   const rt = useEgg();
   const h = rt.definition.hatchlings[id];
   const cloudOn = useStore((s) => s.cloud);
+  const authPrompt = useStore((s) => s.cloudAuth?.hatchling === id ? s.cloudAuth : null);
   const [tab, setTab] = useState<Tab>("routines");
+  const [autoSignIn, setAutoSignIn] = useState<CloudAgent | null>(null);
   const [screen, setScreen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
@@ -47,6 +49,12 @@ export function Hatchling({ id }: { id: string }) {
     const t = setInterval(() => { load(); void get<Profile>(`/api/hatchlings/${id}/profile`).then(setProfile).catch(() => undefined); }, 5000);
     return () => clearInterval(t);
   }, [id, tab, cloud, fresh]);
+  useEffect(() => {
+    if (!authPrompt) return;
+    setTab("terminal");
+    setAutoSignIn(authPrompt.agent);
+    setAppState({ cloudAuth: null });
+  }, [authPrompt]);
   if (!h) return null;
   const think = cloud ? state?.machine.thinksWith : undefined;
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
@@ -92,7 +100,7 @@ export function Hatchling({ id }: { id: string }) {
                 : <button type="button" className="egg-button" onClick={() => setParting(true)}><Icon name="arrow-up-right" size={16} />Let go</button>)}
             </div>
           )}
-          {tab === "terminal" && <Terminal hatchling={id} machine={state?.machine} onEnded={() => setTimeout(() => setFresh((n) => n + 1), 2500)} />}
+          {tab === "terminal" && <Terminal hatchling={id} machine={state?.machine} startSignIn={autoSignIn ?? undefined} onEnded={() => { setAutoSignIn(null); setTimeout(() => setFresh((n) => n + 1), 2500); }} />}
         </div>
       </div>
       {screen && <ComputerWindow hatchling={id} name={h.name ?? "Hatchling"} close={() => setScreen(false)} />}

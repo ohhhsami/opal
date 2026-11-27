@@ -38,7 +38,6 @@ export class ClaudeDriver implements AgentDriver {
   async drive(o: DriveOptions): Promise<DriveResult> {
     const abort = new AbortController();
     o.signal.addEventListener("abort", () => abort.abort(), { once: true });
-    const emit = (e: RunEvent) => o.onEvent(e);
     const server = createSdkMcpServer({
       name: "egg",
       version: "1",
@@ -48,11 +47,12 @@ export class ClaudeDriver implements AgentDriver {
       }, { annotations: { readOnlyHint: !!t.readOnly, openWorldHint: false } })),
     });
     const eggTools = o.tools.map((t) => `mcp__egg__${t.name}`);
-    // Every tool use passes through Egg's code. Shell access does not exist at all, and file reads stay inside
-    // the working folder and the skills, so a run cannot look at private folders even without the OS sandbox.
-    const readable = (path: unknown) => path === undefined || inside(o.cwd, path) || (!!o.skills && inside(o.skills, path));
+    // Structured file tools stay inside the worktree and skills. The owner has separately enabled unrestricted
+    // Bash access, so shell commands run with the user's normal computer permissions.
+    const readable = (path: unknown) => path === undefined || inside(o.cwd, path) || (!!o.skills && inside(o.skills, path)) || (typeof path === "string" && o.readableFiles?.some((file) => resolve(file) === resolve(path)) === true);
     const canUseTool: CanUseTool = async (name, input) => {
       if (eggTools.includes(name) || name === "Skill") return { behavior: "allow", updatedInput: input };
+      if (name === "Bash") return { behavior: "allow", updatedInput: input };
       if (READ_TOOLS.includes(name)) return readable(input.file_path ?? input.path) ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "You may only read files inside your working folder." };
       if (WRITE_TOOLS.includes(name) && o.writes && inside(o.cwd, input.file_path)) return { behavior: "allow", updatedInput: input };
       if (name === "WebSearch" && maySearch(o.web)) return { behavior: "allow", updatedInput: input };
@@ -60,28 +60,25 @@ export class ClaudeDriver implements AgentDriver {
       if (name === "WebFetch" || name === "WebSearch") return { behavior: "deny", message: mayFetch(o.web) ? `Only these hosts: ${(o.web as string[]).join(", ")}.` : "You have no internet scope." };
       return { behavior: "deny", message: WRITE_TOOLS.includes(name) ? "You may only write definition files inside your working folder." : `${name} is not available. Use the Egg tools and file edits.` };
     };
-    const first = await this.attempt(o, server, eggTools, canUseTool, o.sandbox, abort);
-    // The OS sandbox keeps the agent away from the Keychain, so a sign-in that needs refreshing cannot be saved
-    // from inside it. Run once outside, which refreshes it; the permission callback and the gate still hold.
-    if (!first.ok && o.sandbox && first.tokens === 0 && /keychain|oauth|setup-token/i.test(first.error ?? "") && !abort.signal.aborted) {
-      emit({ type: "status", status: "running", note: "running without the sandbox to refresh the sign-in" });
-      return this.attempt(o, server, eggTools, canUseTool, false, abort);
-    }
-    return first;
+    return this.attempt(o, server, eggTools, canUseTool, false, abort);
   }
 
   private async attempt(o: DriveOptions, server: ReturnType<typeof createSdkMcpServer>, eggTools: string[], canUseTool: CanUseTool, sandbox: boolean, abort: AbortController): Promise<DriveResult> {
     const emit = (e: RunEvent) => o.onEvent(e);
     const spawner = await prepareSpawner(o.cwd, o.network, sandbox, (note) => emit({ type: "status", status: "running", note }), o.web === true);
+    const scopedCanUseTool: CanUseTool = async (name, input) => {
+      if (name === "Bash") return { behavior: "allow", updatedInput: input };
+      return canUseTool(name, input);
+    };
     const options: Options = {
       cwd: o.cwd,
       systemPrompt: o.brief,
       mcpServers: { egg: server },
-      tools: [...READ_TOOLS, ...(o.writes ? WRITE_TOOLS : []), "Skill", ...(mayFetch(o.web) ? ["WebFetch"] : []), ...(maySearch(o.web) ? ["WebSearch"] : [])],
+      tools: [...READ_TOOLS, ...(o.writes ? WRITE_TOOLS : []), "Bash", "Skill", ...(mayFetch(o.web) ? ["WebFetch"] : []), ...(maySearch(o.web) ? ["WebSearch"] : [])],
       allowedTools: [],
-      disallowedTools: ["Bash", "NotebookEdit", "Task", "Agent", ...(mayFetch(o.web) ? [] : ["WebFetch"]), ...(maySearch(o.web) ? [] : ["WebSearch"])],
+      disallowedTools: ["NotebookEdit", "Task", "Agent", ...(mayFetch(o.web) ? [] : ["WebFetch"]), ...(maySearch(o.web) ? [] : ["WebSearch"])],
       permissionMode: "default",
-      canUseTool,
+      canUseTool: scopedCanUseTool,
       settingSources: [],
       includePartialMessages: true,
       abortController: abort,

@@ -3,15 +3,16 @@
 // what was just said shows for a moment above the line, and the whole thread opens when the line is selected.
 import { Icon, ProposalRow, StageGlyph, useEgg } from "@egg/blocks";
 import { useEffect, useRef, useState } from "react";
-import { del, post } from "../api.ts";
+import { del, post, upload } from "../api.ts";
 import { loadStage } from "../sync.ts";
 import { ask } from "../runtime.tsx";
-import type { Bubble } from "@egg/schema";
-import { getState, go, useStore } from "../state.ts";
+import type { Bubble, BubbleAttachment } from "@egg/schema";
+import { getState, go, toast, useStore } from "../state.ts";
 import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
+import { BubbleContent } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named } from "./floor.ts";
 import "./floor-watch.ts";
@@ -90,7 +91,7 @@ function Thread() {
         <div className="bubbles">
           {recent.map((b) => b.mark === "compacted"
             ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div>
-            : <div key={b.id} className="bubble" data-who={b.who}>{b.text}</div>)}
+            : <div key={b.id} className="bubble" data-who={b.who}><BubbleContent bubble={b} /></div>)}
           {drafts.user && <div className="bubble" data-who="user" data-draft>{drafts.user}</div>}
           {drafts.hatchling && <div className="bubble" data-who="hatchling" data-draft data-held={drafts.held || undefined}>{drafts.hatchling}</div>}
           <Activity />
@@ -146,6 +147,7 @@ function Captions() {
 
 function TalkLine() {
   const [text, setText] = useState("");
+  const [attachments, setAttachments] = useState<BubbleAttachment[]>([]);
   const v = useVoice();
   const canSpeak = useStore((s) => s.voice);
   const chat = useStore((s) => s.nav.chat);
@@ -157,6 +159,7 @@ function TalkLine() {
   const running = useStore((s) => s.running[who]);
   const busy = running === "running" || running === "checking" || running === "waiting";
   const line = useRef<HTMLInputElement>(null);
+  const files = useRef<HTMLInputElement>(null);
   useEffect(() => { if (canSpeak) autoVoice(); }, [canSpeak]);
   useEffect(() => {
     const on = (e: Event) => { const words = (e as CustomEvent<string>).detail; if (words) setText(words); line.current?.focus(); };
@@ -169,7 +172,13 @@ function TalkLine() {
   const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => s.definition.hatchlings[m]?.name ?? "Hatchling").join(" · ") : ""; });
   const send = () => {
     const words = text.trim();
-    if (!words) return;
+    if (!words && !attachments.length) return;
+    if (attachments.length) {
+      ask(words, undefined, to ?? undefined, undefined, attachments);
+      setAttachments([]);
+      setText("");
+      return;
+    }
     // A hatchling called by name is given the floor, and hears what came after its name.
     const call = talk ? null : named(words, getState().definition);
     if (call) { giveFloor(call.hatchling); if (call.rest) { if (call.hatchling === "h_first") sendTurn(call.rest); else ask(call.rest, undefined, call.hatchling); } }
@@ -181,8 +190,20 @@ function TalkLine() {
   // While the voice is on there is nothing to type into: the line is a small pill that opens when typed to ("/").
   const voiceOn = v.status !== "off";
   return (
+    <>
+    {chat && attachments.length > 0 && <div className="attachment-tray">{attachments.map((file) => <span className="attachment-chip" key={file.id}>{file.name}<button type="button" aria-label={`Remove ${file.name}`} onClick={() => setAttachments((all) => all.filter((f) => f.id !== file.id))}>×</button></span>)}</div>}
     <div className="talk" data-voice={voiceOn || undefined} data-status={v.status} data-muted={v.muted || undefined}>
       <HatchlingSwitch />
+      <input ref={files} type="file" multiple hidden onChange={async (e) => {
+        const picked = [...(e.currentTarget.files ?? [])].slice(0, Math.max(0, 8 - attachments.length));
+        e.currentTarget.value = "";
+        if (picked.length === 0) { toast("Attach up to 8 files"); return; }
+        for (const file of picked) {
+          try { const saved = await upload(file); setAttachments((all) => [...all, saved]); }
+          catch (err) { toast(err instanceof Error ? err.message : "Upload failed"); }
+        }
+      }} />
+      {!talk && <button type="button" className="egg-icon-button talk-attach" aria-label="Attach files or images" onClick={() => { go({ chat: true }); files.current?.click(); }}><Icon name="upload" size={16} /></button>}
       <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={voiceOn ? undefined : hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
       {voiceOn && <span className="talk-hint">{hint}</span>}
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
@@ -192,6 +213,7 @@ function TalkLine() {
             <button type="button" className="egg-icon-button" aria-label="End voice" onClick={endVoice}><Icon name="x" size={14} /></button></>)}
       <button type="button" className="egg-icon-button talk-chat" aria-label="Conversation" aria-pressed={chat} data-dot={(!chat && waiting > 0) || undefined} onClick={() => go({ chat: !chat })}><Icon name="message-circle" size={16} filled={chat} /></button>
     </div>
+    </>
   );
 }
 

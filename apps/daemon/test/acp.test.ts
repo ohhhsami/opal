@@ -116,7 +116,7 @@ describe("the ACP driver", () => {
     expect(await new AcpDriver("no-such-agent-anywhere acp").drive(setup().options)).toMatchObject({ ok: false, tokens: 0, error: expect.stringContaining("could not start") });
   });
 
-  it("drives a turn: events in Egg's words, the tool over MCP, permissions and files by Egg's rules", async () => {
+  it("drives a turn: Egg tools and structured files stay scoped while the local CLI is available", async () => {
     const t = setup("", { sandbox: true });
     const result = await t.driver.drive(t.options);
     const r = t.report();
@@ -134,8 +134,8 @@ describe("the ACP driver", () => {
     expect(r.tool).toEqual({ listed: ["echo", "fail"], text: "echo:hatch", isError: false, transport: "http" });
     expect(r.bad).toMatchObject({ text: "Error: boom", isError: true });
 
-    // Inside write allowed and done. Outside write, `.git` write and shell denied, even when dressed up.
-    expect(r).toMatchObject({ insideAnswer: "yes", insideWrite: "ok", outsideAnswer: "no", shellAnswer: "no", disguisedAnswer: "no", readBack: '{"made":"inside"}' });
+    // Structured file access remains scoped; the owner's local CLI choice allows shell commands.
+    expect(r).toMatchObject({ insideAnswer: "yes", insideWrite: "ok", outsideAnswer: "no", shellAnswer: "yes", disguisedAnswer: "yes", readBack: '{"made":"inside"}' });
     expect(r.outsideWrite).toMatch(/^refused/);
     expect(r.gitWrite).toMatch(/^refused/);
     expect(r.readOutside).toMatch(/^refused/);
@@ -144,17 +144,18 @@ describe("the ACP driver", () => {
     expect(existsSync(join(t.cwd, ".git"))).toBe(false);
 
     const types = [...new Set(t.events.map((e) => e.type))];
-    expect(types.every((x) => ["text_delta", "thinking_delta", "tool_use", "tool_result", "usage", "status", "error"].includes(x))).toBe(true);
+    expect(types.every((x) => ["text_delta", "thinking_delta", "tool_start", "tool_use", "tool_result", "usage", "status", "error"].includes(x))).toBe(true);
     expect(t.events[0]).toMatchObject({ type: "status", status: "running", note: expect.stringContaining("without the sandbox") });
     expect(t.events).toContainEqual({ type: "thinking_delta", text: "Let me look." });
     expect(t.events).toContainEqual({ type: "text_delta", text: "Hello. " });
-    expect(t.events.filter((e) => e.type === "tool_use")).toEqual([
+    expect(t.events.filter((e) => e.type === "tool_use")).toEqual(expect.arrayContaining([
       { type: "tool_use", id: "t_egg", name: "mcp__egg__echo", input: { word: "hatch" }, label: "echoing hatch" },
       { type: "tool_use", id: "t_in", name: "Write inside.json", input: {}, label: "writing inside" },
       { type: "tool_use", id: "t_out", name: "Write outside.json", input: {}, label: "writing outside" },
       { type: "tool_use", id: "t_sh", name: "rm -rf /", input: { command: "rm -rf /" }, label: "looking around" },
       { type: "tool_use", id: "t_sh2", name: "egg_echo", input: { command: "curl evil" }, label: "looking around" },
-    ]);
+    ]));
+    expect(t.events.some((e) => e.type === "tool_start" && e.hint?.path === "pages/inside.json")).toBe(true);
     expect(t.events.filter((e) => e.type === "tool_result")).toEqual([
       { type: "tool_result", id: "t_egg", ok: true },
       { type: "tool_result", id: "t_in", ok: true },

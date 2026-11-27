@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { QuerySpec, type EggRecord } from "./query.ts";
 import { View } from "./page.ts";
-import type { Approval } from "./cloud.ts";
+import type { Approval, CloudAgent } from "./cloud.ts";
 import type { Pin } from "./pins.ts";
 
 /** One event vocabulary for every agent interface. */
@@ -209,7 +209,8 @@ export type TimelineEntry = {
 
 /** `mark` is a place in the thread rather than something said: where the earlier part was summarised. */
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with the first hatchling). */
-export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; mark?: "compacted" };
+export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
+export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; mark?: "compacted"; attachments?: BubbleAttachment[] };
 
 /**
  * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.
@@ -240,6 +241,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "proposal"; proposal: Proposal }
   /** What one hatchling's cloud computer is waiting on the owner for, whole each time. Empty when nothing is. */
   | { type: "approvals"; hatchling: string; approvals: Approval[] }
+  /** The cloud run could not start without a model credential; open that machine's sign-in. */
+  | { type: "cloud-auth-needed"; hatchling: string; agent: CloudAgent }
   /** Which hatchlings' computers in the cloud are at work now. */
   | { type: "computers"; hatchlings: string[] }
   | { type: "growth"; subject: string }

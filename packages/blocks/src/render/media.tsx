@@ -3,7 +3,7 @@ import { type ChangeEvent, useEffect, useRef, useState } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
 import type { BlockProps } from "../core/registry.ts";
-import { useEgg, useSurface } from "../core/runtime.ts";
+import { useEgg, useSurface, type EggRecord, type Op } from "../core/runtime.ts";
 
 const isWeb = (url: string) => /^https?:\/\//i.test(url);
 const rowsHigh = (rows: number) => ({ height: `calc(var(--egg-row) * ${rows})` });
@@ -98,17 +98,22 @@ export function tokensAt(el: HTMLElement): string {
 }
 
 /** The whole document an embed runs in: the policy first, then the tokens, then the given HTML. */
+const BRIDGE = `<script>(()=>{let n=0;const pending=new Map(),listeners=new Set();const egg={data:{},ready:null,onData(fn){listeners.add(fn);fn(egg.data);return()=>listeners.delete(fn)},ops(ops){return new Promise((resolve,reject)=>{const id=String(++n);pending.set(id,{resolve,reject});parent.postMessage({type:"egg:ops",id,ops},"*")})}};egg.ready=new Promise(resolve=>egg._ready=resolve);addEventListener("message",e=>{if(e.source!==parent||!e.data||typeof e.data!=="object")return;const m=e.data;if(m.type==="egg:data"){egg.data=m.data||{};egg._ready(egg.data);listeners.forEach(fn=>fn(egg.data))}else if(m.type==="egg:result"){const p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.ok?p.resolve(m.result):p.reject(new Error(m.error||"Update failed"))}});parent.postMessage({type:"egg:ready"},"*");window.egg=egg})()</script>`;
+
 export function embedDocument(html: string, tokens: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMBED_CSP}">`
     + `<style>:root{${tokens}}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:transparent}`
-    + `body{font:var(--egg-text)/var(--egg-leading) var(--egg-font);color:var(--egg-ink);-webkit-font-smoothing:antialiased}</style></head><body>${html}</body></html>`;
+    + `body{font:var(--egg-text)/var(--egg-leading) var(--egg-font);color:var(--egg-ink);-webkit-font-smoothing:antialiased}</style></head><body>${BRIDGE}${html}</body></html>`;
 }
 
 /** One-off HTML in a frame with scripts but no origin, no network and a fixed height in rows. */
-export function EmbedFrame({ html, rows }: { html: string; rows: number }) {
+export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections = [], recordIds = [], onOps, mini = false }: { html: string; rows: number; title?: string; data?: Record<string, unknown>; collections?: string[]; recordIds?: string[]; onOps?: (ops: Op[]) => Promise<void>; mini?: boolean }) {
   const rt = useEgg();
   const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const frameReady = useRef(false);
   const [tokens, setTokens] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
   // Read once the commit's effects have all run, and again whenever the theme is changed from settings.
   useEffect(() => {
     const el = box.current;
@@ -120,9 +125,52 @@ export function EmbedFrame({ html, rows }: { html: string; rows: number }) {
     watch.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["data-egg-mode", "data-egg-accent", "data-egg-type", "data-egg-density"] });
     return () => { live = false; watch.disconnect(); };
   }, [rt.dark]);
+  useEffect(() => {
+    const changed = () => setFull(document.fullscreenElement === box.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+  useEffect(() => {
+    const send = (type: string, payload: Record<string, unknown> = {}) => frame.current?.contentWindow?.postMessage({ type, ...payload }, "*");
+    const receive = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow || !event.data || typeof event.data !== "object") return;
+      const message = event.data as { type?: unknown; id?: unknown; ops?: unknown };
+      if (message.type === "egg:ready") { frameReady.current = true; send("egg:data", { data }); }
+      if (message.type !== "egg:ops") return;
+      const id = typeof message.id === "string" ? message.id.slice(0, 100) : "";
+      const list = Array.isArray(message.ops) ? message.ops : [];
+      void (async () => {
+        try {
+          if (!onOps || !id || list.length < 1 || list.length > 100) throw new Error("No database access is available here");
+          const allowed = new Set(collections);
+          const records = new Set(recordIds);
+          const ops = list as Op[];
+          for (const op of ops) {
+            if (op.op === "record.create") { if (!allowed.has(op.collection)) throw new Error("This embed cannot change that collection"); }
+            else if (op.op === "record.update" || op.op === "record.delete") { if (!records.has(op.id)) throw new Error("This embed can only change records shown on its page"); }
+            else if (op.op === "link.set") { if (!records.has(op.from) || op.to.some((to) => !records.has(to))) throw new Error("This embed can only link records shown on its page"); }
+            else throw new Error("This change is not available in an embed");
+          }
+          await onOps(ops);
+          send("egg:result", { id, ok: true });
+        } catch (error) { send("egg:result", { id, ok: false, error: error instanceof Error ? error.message : "Update failed" }); }
+      })();
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [data, collections, recordIds, onOps]);
+  useEffect(() => { if (frameReady.current) frame.current?.contentWindow?.postMessage({ type: "egg:data", data }, "*"); }, [data]);
+  const toggle = async () => {
+    const el = box.current;
+    if (!el) return;
+    if (document.fullscreenElement === el) { await document.exitFullscreen(); return; }
+    try { await el.requestFullscreen(); } catch { rt.toast("Full screen unavailable"); }
+  };
   return (
-    <div ref={box} className="egg-embed" style={rowsHigh(rows)}>
-      {tokens !== null && <iframe title="Embed" sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={embedDocument(html, tokens)} />}
+    <div ref={box} className="egg-embed" style={rowsHigh(rows)} data-full={full || undefined}>
+      {!mini && <button type="button" className="egg-icon-button egg-embed-full" aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen" : "Full screen"} onClick={() => void toggle()}><Icon name={full ? "full-screen-exit" : "full-screen"} size={15} /></button>}
+      {full && <div className="egg-embed-head"><span>{title}</span><button type="button" className="egg-icon-button" aria-label="Exit full screen" onClick={() => void toggle()}><Icon name="x" size={15} /></button></div>}
+      {tokens !== null && <iframe ref={frame} title={title} sandbox="allow-scripts" allow="fullscreen" referrerPolicy="no-referrer" srcDoc={embedDocument(html, tokens)} />}
     </div>
   );
 }
@@ -130,5 +178,18 @@ export function EmbedFrame({ html, rows }: { html: string; rows: number }) {
 const EMBED_ROWS = { small: 5, medium: 8, large: 12 } as const;
 
 export function Embed({ c }: BlockProps<{ html: string; size?: keyof typeof EMBED_ROWS }>) {
-  return <EmbedFrame html={c.html} rows={EMBED_ROWS[c.size ?? "medium"]} />;
+  const rt = useEgg();
+  const surface = useSurface();
+  const collections = [...new Set([...Object.values(surface.page?.data ?? {}).map((q) => q.collection), ...(surface.collection ? [surface.collection.id] : [])])];
+  const recordIds = new Set<string>(surface.record ? [surface.record.id] : []);
+  const collect = (value: unknown) => {
+    if (Array.isArray(value)) for (const item of value) collect(item);
+    else if (value && typeof value === "object") {
+      const row = value as Partial<EggRecord>;
+      if (typeof row.id === "string" && typeof row.collection === "string") recordIds.add(row.id);
+    }
+  };
+  collect(surface.model.data);
+  const onOps = collections.length || recordIds.size ? (ops: Op[]) => rt.ops(ops, "Embedded page") : undefined;
+  return <EmbedFrame html={c.html} rows={EMBED_ROWS[c.size ?? "medium"]} title={surface.page?.title ?? "Embed"} data={{ ...surface.model.data, currentRecord: surface.model.record }} collections={collections} recordIds={[...recordIds]} onOps={onOps} mini={surface.address.startsWith("mini:")} />;
 }

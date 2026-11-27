@@ -121,6 +121,14 @@ export class LocalHalf {
    * says so, so it counts against the day's runs there; what the owner asked for never does.
    */
   async runNow(h: Hatchling, task?: string, routine = false): Promise<{ run: string | null; error?: string }> {
+    const state = await this.state(h.id).catch(() => null);
+    const thinker = state?.machine?.thinksWith;
+    const noStoredChoice = !!state?.machine && !thinker && !state.machine.signedIn?.length && !Object.keys(this.held()).length;
+    if (thinker?.by === "nothing" || noStoredChoice) {
+      const agent = thinker?.agent ?? this.agent ?? "claude";
+      this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, agent });
+      return { run: null, error: "needs-sign-in" };
+    }
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h)).catch(() => undefined);
     const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${routine ? "?from=routine" : ""}`, task === undefined ? {} : { task });
     if (begun.run) this.s.working.started(h.id, task);

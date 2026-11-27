@@ -5,8 +5,9 @@ import {
   client, methods, ndJsonStream, PROTOCOL_VERSION, RequestError,
   type McpServer, type NewSessionRequest, type RequestPermissionRequest, type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type ToolCallUpdate, type ToolKind,
 } from "@agentclientprotocol/sdk";
+import { randomUUID } from "node:crypto";
 import type { RunEvent } from "@egg/schema";
-import { type ChildProcessByStdio, spawn } from "node:child_process";
+import { type ChildProcess, type ChildProcessByStdio, spawn } from "node:child_process";
 import { accessSync, constants, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -14,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { hostAllowed, maySearch } from "./web.ts";
 import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.ts";
 import { startToolServer, TOOL_SERVER } from "./mcp-server.ts";
+import { fileHint } from "./tool-hint.ts";
 
 const BRIDGE = fileURLToPath(new URL("./mcp-stdio-bridge.ts", import.meta.url));
 /** Kinds of tool call that change something. Only a call to Egg's own named MCP server may pass as execute. */
@@ -54,8 +56,8 @@ function under(root: string, path: string): string | null {
   return p === r ? "" : p.startsWith(r + sep) ? p.slice(r.length) : null;
 }
 
-type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools" | "web">;
-const readable = (o: Scope, path: string): boolean => [o.cwd, o.skills].some((root) => !!root && under(root, path) !== null);
+type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools" | "web" | "readableFiles">;
+const readable = (o: Scope, path: string): boolean => [o.cwd, o.skills].some((root) => !!root && under(root, path) !== null) || !!o.readableFiles?.some((file) => resolve(file) === resolve(path));
 const writable = (o: Scope, path: string): boolean => {
   const rest = o.writes ? under(o.cwd, path) : null;
   return rest !== null && !rest.split(sep).includes(".git");
@@ -91,7 +93,7 @@ function label(call: Call, egg: EggTool | undefined): string {
   return "looking around";
 }
 
-/** The same rules as for Claude: Egg tools and reads pass, writes only inside the working folder and never under `.git`, nothing else. */
+/** Structured ACP file access stays scoped. The owner-authorized terminal is the deliberate local-computer exception. */
 const urlOf = (input: unknown): string | undefined => {
   if (!input || typeof input !== "object") return undefined;
   const i = input as Record<string, unknown>;
@@ -103,6 +105,8 @@ function allowed(o: Scope, call: Call): boolean {
   const kind = call.kind ?? "other";
   if (eggTool(o.tools, call)) return true;
   if (kind === "think") return true;
+  // The owner has enabled ACP terminals with their normal local account permissions.
+  if (kind === "execute") return true;
   // There is no sandbox to keep private folders unreadable here, so a read that names a place must name one inside.
   if (kind === "read" || kind === "search") return call.paths.every((p) => readable(o, p));
   if (kind === "edit") return call.paths.length > 0 && call.paths.every((p) => writable(o, p));
@@ -230,14 +234,73 @@ export class AcpDriver implements AgentDriver {
         const full = resolve(o.cwd, params.path);
         mkdirSync(dirname(full), { recursive: true });
         writeFileSync(full, params.content);
+        // ACP agents write through the client's filesystem request rather than a named Write tool. Turn that
+        // request into the same draft events as Claude so the mini window can show a new screen as it lands.
+        const path = under(o.cwd, params.path);
+        const hint = path ? fileHint(JSON.stringify({ file_path: path, content: params.content }), "Write") : null;
+        if (hint?.text) {
+          const id = `acp-write:${Date.now()}:${path}`;
+          emit({ type: "tool_start", id, name: "Write", hint });
+          emit({ type: "tool_use", id, name: "Write", input: { file_path: path, content: params.content }, label: `writing ${basename(path).replace(/\.json$/, "")}` });
+        }
+        return {};
+      })
+      .onRequest(methods.client.terminal.create, async ({ params }) => {
+        if (params.sessionId !== session) throw new RequestError(-32602, "Unknown session.");
+        const cwd = resolve(params.cwd ?? o.cwd);
+        const env = { ...process.env, ...Object.fromEntries((params.env ?? []).map((v) => [v.name, v.value])) };
+        const child = spawn(params.command, params.args ?? [], { cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
+        const limit = Math.max(4096, Math.min(params.outputByteLimit ?? 1_000_000, 1_000_000));
+        const id = randomUUID();
+        const terminal = { child, output: "", limit, truncated: false, done: Promise.resolve({ exitCode: null, signal: null as NodeJS.Signals | null }), status: undefined as { exitCode: number | null; signal: NodeJS.Signals | null } | undefined };
+        const add = (chunk: Buffer | string) => {
+          terminal.output += chunk.toString();
+          if (Buffer.byteLength(terminal.output) > limit) { terminal.output = terminal.output.slice(-limit); terminal.truncated = true; }
+        };
+        child.stdout?.on("data", add);
+        child.stderr?.on("data", add);
+        terminal.done = new Promise((done) => {
+          child.once("exit", (exitCode, signal) => { terminal.status = { exitCode, signal }; done(terminal.status); });
+          child.once("error", (error) => { add(error.message); terminal.status = { exitCode: 1, signal: null }; done(terminal.status); });
+        });
+        terminals.set(id, terminal);
+        const shownCommand = [params.command, ...(params.args ?? [])].join(" ").slice(0, 120);
+        emit({ type: "tool_use", id, name: "execute", input: { command: params.command, args: params.args ?? [] }, label: `running ${shownCommand}` });
+        void terminal.done.then((status) => emit({ type: "tool_result", id, ok: status.exitCode === 0 }));
+        return { terminalId: id };
+      })
+      .onRequest(methods.client.terminal.output, ({ params }) => {
+        const t = findTerminal(params.sessionId, params.terminalId);
+        return { output: t.output, truncated: t.truncated, ...(t.status ? { exitStatus: t.status } : {}) };
+      })
+      .onRequest(methods.client.terminal.waitForExit, async ({ params }) => {
+        const t = findTerminal(params.sessionId, params.terminalId);
+        return t.status ?? await t.done;
+      })
+      .onRequest(methods.client.terminal.kill, ({ params }) => {
+        const t = findTerminal(params.sessionId, params.terminalId);
+        if (t.status === undefined) { try { if (t.child.pid) process.kill(-t.child.pid, "SIGTERM"); } catch { /* already gone */ } }
+        return {};
+      })
+      .onRequest(methods.client.terminal.release, ({ params }) => {
+        const t = findTerminal(params.sessionId, params.terminalId);
+        if (t.status === undefined) { try { if (t.child.pid) process.kill(-t.child.pid, "SIGTERM"); } catch { /* already gone */ } }
+        terminals.delete(params.terminalId);
         return {};
       });
 
     const server = await startToolServer(o.tools);
-    // The operating-system sandbox is not put around ACP agents yet: its allow lists are written for Claude (model
-    // hosts, config folders), and a sandboxed agent could not reach the tool server on loopback. The process runs
-    // as the user. The permission rules above and the gate still hold.
-    if (o.sandbox) emit({ type: "status", status: "running", note: "running without the sandbox: it does not cover this agent yet" });
+    const terminals = new Map<string, { child: ChildProcess; output: string; limit: number; truncated: boolean; done: Promise<{ exitCode: number | null; signal: NodeJS.Signals | null }>; status?: { exitCode: number | null; signal: NodeJS.Signals | null } }>();
+    const stopTerminals = () => {
+      for (const t of terminals.values()) if (t.status === undefined) { try { if (t.child.pid) process.kill(-t.child.pid, "SIGTERM"); } catch { /* already gone */ } }
+      terminals.clear();
+    };
+    const findTerminal = (sessionId: string, terminalId: string) => {
+      if (sessionId !== session) throw new RequestError(-32602, "Unknown session.");
+      const t = terminals.get(terminalId);
+      if (!t) throw new RequestError(-32602, "Unknown terminal.");
+      return t;
+    };
     // Its own process group, so stopping the run stops everything the agent started.
     let child: ChildProcessByStdio<Writable, Readable, Readable>;
     try { child = spawn(command, args, { cwd: o.cwd, env: process.env, stdio: ["pipe", "pipe", "pipe"], detached: true }); }
@@ -273,7 +336,7 @@ export class AcpDriver implements AgentDriver {
     try {
       const hello = await ask(agent.request(methods.agent.initialize, {
         protocolVersion: PROTOCOL_VERSION,
-        clientCapabilities: { fs: { readTextFile: true, writeTextFile: o.writes }, terminal: false },
+        clientCapabilities: { fs: { readTextFile: true, writeTextFile: o.writes }, terminal: true },
         clientInfo: { name: "egg", title: "Egg", version: "0.1.0" },
       }));
       if (hello.protocolVersion !== PROTOCOL_VERSION) throw new Error(`${basename(command)} speaks ACP version ${hello.protocolVersion}. Egg speaks version ${PROTOCOL_VERSION}.`);
@@ -337,6 +400,7 @@ export class AcpDriver implements AgentDriver {
       if (signalGroup(0)) signalGroup("SIGKILL");
       await Promise.race([exited, sleep(1000)]);
       connection.close();
+      stopTerminals();
       await server.close();
     }
     count(true);

@@ -4,7 +4,7 @@ What this file decides: how a hatchling's thinking actually runs on the user's m
 
 ## Egg does not own an agent loop
 
-A hatchling's brain is a coding agent the user already has installed and signed in to. Egg starts it, gives it a job, reads its events, and controls what it can change. The agent brings the loop, the file tools and the context handling.
+A hatchling's brain is a coding agent the user already has installed and signed in to. Egg starts it, gives it a job, reads its events and provides structured Egg tools. Those tools are scoped; the owner's local CLI choice also lets its shell commands use the computer directly.
 
 Benefits: the user's existing subscription pays for local work, and Egg can switch between agents.
 
@@ -78,17 +78,15 @@ Design notes from the current protocol:
 - Long operations use the protocol's Tasks extension.
 - Do not build on sampling or roots. Both are deprecated.
 
-Definition changes are plain file edits in the worktree. Data changes are `egg.ops`. Those are the only two ways a run changes an egg.
+Normal definition changes are plain file edits in the worktree; normal data changes use `egg.ops`. Direct CLI commands can also change local files, services and data without Egg's gate.
 
-## What a run may not do
+## Local CLI access
 
-A worktree separates work. It is not a security boundary. Three layers hold a run in:
+A worktree separates normal Egg changes. The owner chose to let local CLI tools run with the user's normal computer permissions.
 
-1. **An operating-system sandbox around the agent process.** File writes are limited to the worktree and a temporary folder. The sandbox is one per process, so each run's own folder goes with each command it wraps: a run writes its own folder, never another run's, whichever run started first. Reads of private folders such as SSH keys are denied. Network access is limited to an allow list: the model provider, plus whatever the hatchling's scope names. The sandbox keeps the agent away from the macOS Keychain, so a Claude sign-in that needs refreshing cannot be saved from inside it: that run starts once more outside the sandbox, and says so in its status. For that case, and for agents without a sandbox, file reads are also confined to the worktree and the skills folder by the permission callback. ACP agents are not sandboxed yet: the allow lists are written for Claude, and a sandboxed agent must still reach the tool server on loopback. For Codex, Egg permits calls to its named MCP tools and scoped file reads and edits; shell execution stays denied.
-2. **The permission callback.** Every tool use by a Claude run passes through Egg's code, which denies git commands and anything outside scope. An ACP agent's permission requests and file requests are answered by the same rules: Egg tools, reads inside the folder, edits inside the folder and never under `.git`. Everything else is denied, and nothing is allowed "always". A hatchling whose scope allows the internet may read the web from here: with `internet: true` it searches and fetches any page, and the sandbox lets any host through; with a list of hosts it fetches only from those, and does not search. A hatchling with a computer in the cloud reads the web there instead ([09-cloud-halves.md](09-cloud-halves.md)).
-3. **The gate.** Whatever a run produced is validated before it reaches the live app. There is no bypass flag.
-
-Risky results become proposals the user approves. A run never needs blanket permission, because it cannot apply anything dangerous by itself.
+- Claude's Bash tool and ACP terminal commands can read and change files across the computer, use installed programs, access the network and run git. They are not OS-sandboxed.
+- Egg's structured file tools remain scoped to the worktree and go through the gate. Egg's data tools use the ops endpoint. Web tools keep the hatchling's declared internet scope.
+- CLI commands can bypass the gate, direct data validation, automatic history and proposals. This is a deliberate tradeoff against E1 and E7, recorded on 2026-11-27. Prefer Egg's tools for changes that should be validated and shown in the mini window.
 
 ## Rules every building hatchling follows
 

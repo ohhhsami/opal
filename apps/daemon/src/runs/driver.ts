@@ -30,6 +30,8 @@ export type DriveOptions = {
   network: string[];
   /** The hatchling's internet scope: the whole web, these hosts only, or none. With any, it may read the web. */
   web?: boolean | string[];
+  /** Exact user attachments the agent may read outside its working folder. */
+  readableFiles?: string[];
   skills?: string;
   sandbox: boolean;
   maxTokens: number;

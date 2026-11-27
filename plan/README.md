@@ -49,9 +49,9 @@ Do not read every file for every task.
 ## The design in seven sentences
 
 1. An egg is a definition (small text files in git, committed automatically) plus data (records in SQLite, keyed by stable field ids), so the structure can change without migrating data.
-2. All UI is declared in A2UI from Egg's own wide, quiet catalogue of blocks, bound to data by reference, so the same data can be a table, cards or a calendar, and a checker can reject anything off-vocabulary.
+2. Most UI is declared in A2UI from Egg's own wide, quiet catalogue of blocks, bound to data by reference; a requested custom website or visual can use a sandboxed HTML Embed with scoped page data.
 3. The interface asks for little, explains nothing and does not scroll: the user points and asks when unsure, and fixes fields directly.
-4. Hatchlings are coding agents that edit the definition in their own worktree, and a gate owned by the daemon validates and commits their work, so rules are enforced by code and every change has an author and a reason.
+4. Hatchlings are coding agents that normally edit the definition in their own worktree, and a gate owned by the daemon validates and commits those changes; the owner has also enabled local CLI access that can bypass the gate.
 5. You converse on a stage where GPT-Live speaks in short bubbles while a fast drawer model places cards with tools that run in the page, and slower work goes to the hatchling's agent.
 6. Each automated hatchling has its own virtual computer in the cloud that only proposes into an inbox, and a local half that applies, so the user's machine is the one place the egg changes.
 7. Everything lives in a white 3D studio where panels are real, editable page content drawn as true objects in the scene, and navigation is movement.

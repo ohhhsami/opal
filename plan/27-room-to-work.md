@@ -24,7 +24,7 @@ Content sits inside content as deep as the data goes. What a page cannot hold at
 - **Linked records are tables.** Under a record, every collection linked to it, either way, is a tab: records that point at it, and records its own relation fields point to. Each tab is a small table with the title and up to four fields, edited in place, with a line that adds one already linked. Open a row and it is a record of its own, with its own tables.
 - **A row opens in place.** In a table whose collection has links, the first cell of a row has a chevron. It unfolds the row's linked records as a table under it, the same tabs, without leaving the page. One row open at a time.
 - **`LinkedTable`** places one of those tables on a record page a hatchling builds: the collection and the relation field that joins them, and the fields to show.
-- **Any big block goes full.** A view, chart, sheet, diagram or long read has Full screen on hover. It fills its panel, over the other blocks, and the panel's own Full makes that the whole screen. Escape comes back.
+- **Any big block goes full.** A view, chart, sheet, diagram, embed or long read has Full screen on hover. It fills the screen with a small header and an exit control, like the virtual computer view. Escape comes back. Embed uses the browser Fullscreen API so its content gets the full viewport.
 - Layout blocks nest: tabs inside a drawer, a split inside a tab, a table inside an accordion. The checker counts a page's rows; what sits in a drawer, dialog or popover is counted against that overlay, not the page.
 
 ## Opening over a page

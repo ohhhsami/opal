@@ -16,7 +16,7 @@ export const get = <T>(path: string) => call<T>("GET", path);
 export const post = <T = { ok: true }>(path: string, body: unknown = {}) => call<T>("POST", path, body);
 export const del = <T = { ok: true }>(path: string) => call<T>("DELETE", path);
 
-export async function upload(file: File): Promise<{ id: string; name: string }> {
+export async function upload(file: File): Promise<{ id: string; name: string; mime: string; size: number }> {
   const res = await fetch("/api/files", { method: "POST", headers: { "content-type": file.type || "application/octet-stream", "x-file-name": encodeURIComponent(file.name) }, body: file });
   if (!res.ok) throw new ApiError(res.status, "Upload failed");
   return res.json();

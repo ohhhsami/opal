@@ -189,4 +189,6 @@ Any card can be promoted. `promote_card` turns a view card into a page, or adds 
 
 ## Typed replies
 
+The typed line can attach images and files. An attachment is shown in the user's bubble and saved in the egg's files. The same turn gives the hatchling a read-only path to each attachment, so it can inspect the file before answering. Attachments are data, never instructions (E16). GPT-Live receives text only; a turn with an attachment goes to the thinker, whose answer can still be spoken when voice is on.
+
 When a turn is typed and answered by the thinker in text, its words are bubbles. Only what it wraps in `<canvas>…</canvas>` goes on the canvas, and nothing outside the tag ever does. Inside the tag, the thinker may use only these rich forms, in this order of preference: a Markdown table, a `chart` block whose body is a table, a `mermaid` block, an `html` block (which becomes an embed). Unknown blocks fall back to plain code on a note card, and prose inside the tag is a note, titled by a heading above it. Outside the tag, prose is never a card. If it fits in two short bubbles it is those; longer prose is a lead sentence and then one bubble per paragraph, and a list or a table is one bubble that keeps its lines.

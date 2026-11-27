@@ -1,5 +1,5 @@
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
-import { type Approval, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Pin, type Proposal, type Run, type TalkInfo, type ThreadInfo } from "@egg/schema";
+import { type Approval, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Pin, type Proposal, type Run, type TalkInfo, type ThreadInfo, type CloudAgent } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
@@ -45,6 +45,8 @@ export type State = {
   pins: Pin[];
   /** What each hatchling's cloud computer is waiting on the owner for. */
   approvals: Record<string, Approval[]>;
+  /** A cloud helper needs a sign-in before it can run. */
+  cloudAuth: { hatchling: string; agent: CloudAgent } | null;
   /** Hatchlings whose computer in the cloud is at work now. */
   computers: string[];
   growth: Record<string, GrowthRecord>;
@@ -83,7 +85,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, computers: [], growth: {}, activity: {}, running: {}, runsOf: {}, raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, cloudAuth: null, computers: [], growth: {}, activity: {}, running: {}, runsOf: {}, raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
   moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

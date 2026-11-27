@@ -21,6 +21,7 @@ export type WispProps = {
 };
 
 export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }: WispProps) {
+  const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   // The loop reads the newest props without restarting, so a change of shape pours instead of popping.
   const live = useRef({ shape, goal, home, pet });
@@ -34,13 +35,14 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }:
 
   useEffect(() => {
     const el = canvas.current;
-    if (!el) return;
+    const host = root.current;
+    if (!el || !host) return;
     const px = Math.min(2, window.devicePixelRatio || 1);
     el.width = el.height = Math.round(SIZE * px);
     const paint = createPainter(el, px);
-    if (!paint) { el.style.display = "none"; return; }
-    el.style.display = "";
-    const lost = () => { el.style.display = "none"; };
+    if (!paint) { host.style.display = "none"; return; }
+    host.style.display = "";
+    const lost = () => { host.style.display = "none"; };
     el.addEventListener("webglcontextlost", lost);
     painter.current = paint;
     paint.setColours(look.current.colours, look.current.dark);
@@ -58,11 +60,13 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }:
       if (document.hidden) return;
       const { shape: name, goal: g, home: h, pet: creature } = live.current;
       const place = g();
+      host.dataset.pointing = place && name !== "rest" ? "true" : "false";
+      host.dataset.dot = place?.dot ? "true" : "false";
       // On the small picture of another screen it is a dot, whatever it is doing there.
       step(sim, dt, place?.dot && name !== "rest" ? SHAPES.dot : name === "rest" && creature ? creature.shape : SHAPES[name], place, h(), still);
       const c = centre(sim);
       const left = Math.round(c.x - SIZE / 2), top = Math.round(c.y - SIZE / 2);
-      el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      host.style.transform = `translate3d(${left}px, ${top}px, 0)`;
       for (let i = 0; i < BALLS; i++) {
         balls[i * 3] = (sim.x[i]! - left) * px;
         balls[i * 3 + 1] = (sim.y[i]! - top) * px;
@@ -77,5 +81,10 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }:
     return () => { cancelAnimationFrame(frame); el.removeEventListener("webglcontextlost", lost); paint.dispose(); painter.current = null; };
   }, [seed]);
 
-  return <canvas ref={canvas} className="wisp" style={{ width: SIZE, height: SIZE }} aria-hidden />;
+  return <div ref={root} className="wisp-root" aria-hidden>
+    <canvas ref={canvas} className="wisp" style={{ width: SIZE, height: SIZE }} />
+    <svg className="wisp-pointer" viewBox="0 0 18 22">
+      <path d="M1 1v17l5-4 4 7 3-2-4-7 7-1L1 1Z" />
+    </svg>
+  </div>;
 }

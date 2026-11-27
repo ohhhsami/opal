@@ -1,6 +1,6 @@
 // The runtime blocks render against, built from the live stores.
 import { type EggRuntime, RuntimeProvider } from "@egg/blocks";
-import { type Definition, display, type EggRecord, fieldOf, type QuerySpec, runQuery } from "@egg/schema";
+import { type BubbleAttachment, type Definition, display, type EggRecord, fieldOf, type QuerySpec, runQuery } from "@egg/schema";
 import { eq } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
@@ -63,10 +63,10 @@ function useQuery(spec: QuerySpec | undefined) {
 }
 
 /** Sends a turn to a hatchling's thinker, with what the user is pointing at. `heard` is what they had read of a reply they spoke over. */
-export function ask(text: string, context?: string, hatchling?: string, heard?: string): void {
+export function ask(text: string, context?: string, hatchling?: string, heard?: string, attachments?: BubbleAttachment[]): void {
   const { focus, nav, definition } = getState();
   const where = [nav.room ? "The user is at home, in the room." : nav.page ? `The user is on the page "${definition.pages[nav.page]?.title}" (${nav.page}).` : "", nav.record ? `The record ${nav.record} is open.` : "", focus ? `They are pointing at ${focus.kind} "${focus.label}" (${focus.ref}).` : "", context ?? ""].filter(Boolean).join(" ");
-  void post("/api/chat", { text, hatchling, context: where, heard }).catch((e: Error) => toast(e.message));
+  void post("/api/chat", { text, hatchling, context: where, heard, attachments: attachments?.map(({ id }) => ({ id })) }).catch((e: Error) => toast(e.message));
 }
 
 /** `definition` shows another definition than the app's own. `quiet` is for a picture of a screen: nothing in it is counted as use. */

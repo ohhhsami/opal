@@ -1,6 +1,6 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod } from "@egg/schema";
+import { Card, type BubbleAttachment, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod } from "@egg/schema";
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { App } from "../app.ts";
@@ -125,7 +125,21 @@ export function routes(r: Router, app: App): void {
   r.get("/api/catalogue", () => a2uiCatalogue());
 
   // Stage and hatchlings
-  r.post("/api/chat", async (c) => { const b = await c.body<{ text: string; hatchling?: string; context?: string; heard?: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().chat(b.text.trim(), b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined); });
+  r.post("/api/chat", async (c) => {
+    const b = await c.body<{ text?: string; hatchling?: string; context?: string; heard?: string; attachments?: { id: string }[] }>();
+    const requested = Array.isArray(b.attachments) ? b.attachments : [];
+    if (b.attachments !== undefined && !Array.isArray(b.attachments)) throw new HttpError(400, "Attachments must be a list");
+    const ids = [...new Set(requested.map((a) => a?.id).filter((id): id is string => typeof id === "string"))];
+    if (ids.length > 8) throw new HttpError(400, "Attach up to 8 files");
+    const attachments: BubbleAttachment[] = ids.map((id) => {
+      const row = egg().db.get<{ id: string; name: string; mime: string | null; size: number }>("SELECT id, name, mime, size FROM files WHERE id = ?", id);
+      if (!row || !existsSync(join(egg().dir, "files", id))) throw new HttpError(400, "An attachment is missing");
+      return { id: row.id, name: row.name, mime: row.mime ?? "application/octet-stream", size: row.size };
+    });
+    const text = typeof b.text === "string" ? b.text.trim() : "";
+    if (!text && !attachments.length) throw new HttpError(400, "Say something or attach a file");
+    s().chat(text, b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined, attachments);
+  });
   // The voice's drawer hands work over. It is a turn like any other: if the hatchling is working, the turn ends that, puts it down or runs beside it.
   r.post("/api/thinker", async (c) => {
     const b = await c.body<{ task: string; refs?: string[]; hatchling?: string }>();
@@ -230,7 +244,7 @@ export function routes(r: Router, app: App): void {
     writeFileSync(join(egg().dir, "files", id), bytes);
     const name = decodeURIComponent(String(c.req.headers["x-file-name"] ?? "file")).slice(0, 200);
     egg().db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, 'user')", id, name, String(c.req.headers["content-type"] ?? ""), bytes.length, new Date().toISOString());
-    return { id, name };
+    return { id, name, mime: String(c.req.headers["content-type"] ?? "application/octet-stream"), size: bytes.length };
   });
   r.get("/api/files", () => ({ files: egg().db.all("SELECT id, name, mime, size, at, source FROM files ORDER BY at DESC LIMIT 200") }));
   r.get("/api/files/:id", (c) => {

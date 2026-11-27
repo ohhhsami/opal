@@ -2,7 +2,7 @@
 // that one machine: the sign-in prints a link, the owner opens it here and pastes the code back.
 import { Icon } from "@egg/blocks";
 import type { CloudAgent, CloudState } from "@egg/schema";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./screen.css";
 import { TerminalView, type TerminalStatus } from "./TerminalView.tsx";
 
@@ -10,9 +10,10 @@ type Session = { what: "shell" } | { what: "sign-in" | "sign-out"; agent: CloudA
 const LABEL: Record<TerminalStatus, string> = { connecting: "Connecting", live: "Live", ended: "Ended. Open again", asleep: "Not connected. Try again" };
 const AGENTS: { agent: CloudAgent; name: string }[] = [{ agent: "claude", name: "Claude" }, { agent: "codex", name: "ChatGPT" }];
 
-export function Terminal({ hatchling, machine, onEnded }: { hatchling: string; machine?: CloudState["machine"]; onEnded?: () => void }) {
-  const [session, setSession] = useState<Session>({ what: "shell" });
+export function Terminal({ hatchling, machine, onEnded, startSignIn }: { hatchling: string; machine?: CloudState["machine"]; onEnded?: () => void; startSignIn?: CloudAgent }) {
+  const [session, setSession] = useState<Session>(() => startSignIn ? { what: "sign-in", agent: startSignIn } : { what: "shell" });
   const [attempt, setAttempt] = useState(0);
+  const seenSignIn = useRef(startSignIn);
   const key = `${hatchling}:${session.what}:${"agent" in session ? session.agent : ""}:${attempt}`;
   const [seen, setSeen] = useState<{ key: string; status: TerminalStatus }>({ key, status: "connecting" });
   const status = seen.key === key ? seen.status : "connecting";
@@ -22,6 +23,13 @@ export function Terminal({ hatchling, machine, onEnded }: { hatchling: string; m
 
   const signedIn = machine?.signedIn ?? [];
   const open = (next: Session) => { setSession(next); setAttempt((n) => n + 1); };
+  useEffect(() => {
+    if (startSignIn && startSignIn !== seenSignIn.current) {
+      setSession({ what: "sign-in", agent: startSignIn });
+      setAttempt((n) => n + 1);
+    }
+    seenSignIn.current = startSignIn;
+  }, [startSignIn]);
   return (
     <div className="terminal-pane">
       <div className="screen-bar terminal-bar">

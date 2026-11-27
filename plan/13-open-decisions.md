@@ -16,6 +16,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | 3D path | HTML-in-Canvas is the primary path. It was proven in Chrome 158 on 2026-11-24. CSS 3D, then flat, are the fallbacks | [15-spatial-shell.md](15-spatial-shell.md) |
 | Where a hatchling is taught | Only on its own computer in the cloud. Not in a browser on this Mac | [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) |
 | UI format | A2UI 1.0 with Egg's catalogue, rendered by Egg's own renderer | [03-pages-and-views.md](03-pages-and-views.md) |
+| Hatchling CLI | Available with the local user's normal computer permissions, through Claude Bash or the ACP terminal | [05-agent-runtime.md](05-agent-runtime.md), owner decided 2026-11-27 |
 
 ## Still open
 

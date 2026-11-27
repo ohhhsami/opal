@@ -1,5 +1,5 @@
 // Everything that runs around one open egg, wired together.
-import type { Hatchling, Proposal } from "@egg/schema";
+import type { BubbleAttachment, Hatchling, Proposal } from "@egg/schema";
 import { Errands } from "./cloud/errands.ts";
 import { InStep } from "./cloud/in-step.ts";
 import { WorkingComputers } from "./cloud/working.ts";
@@ -144,16 +144,17 @@ export class Services {
    * the reply they had been shown. While the hatchling is working, the turn ends that work, puts it down or runs
    * beside it (`runs/busy.ts`). `quiet` is for words already in the thread. Resolves once the turn's run has begun.
    */
-  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false): Promise<void> {
+  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = []): Promise<void> {
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
     // The same words again a moment later are one turn heard twice, not a second request.
-    if (!quiet && this.stage.echo(text, talk)) return;
+    if (!quiet && !attachments.length && this.stage.echo(text, talk)) return;
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
+    const request = text.trim() || "Please inspect the attached files and tell me what you find.";
     const front = this.runs.front(hatchling);
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
-    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk }); };
+    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, attachments: attachments.length ? attachments : undefined }); };
     if (!(front && read)) say();
-    const how = !front ? "stop" : this.runs.putDown(hatchling) ? "beside" : await whileBusy(this.judge, front, text, heard !== undefined);
+    const how = !front ? "stop" : this.runs.putDown(hatchling) ? "beside" : await whileBusy(this.judge, front, request, heard !== undefined);
     const ends = how === "stop" && !!this.runs.front(hatchling);
     const cut = heard === undefined || (front && !ends) ? "" : read
       ? `The user spoke over your last reply and it was stopped. It had got this far: "${read.length > 600 ? "… " : ""}${read.slice(-600)}". Nothing after that was written. Go on from what they say now, and do not repeat what they read.`
@@ -162,11 +163,11 @@ export class Services {
     // The reply in flight ends first, so none of it arrives after the user's words. What was shown of it stays in the thread.
     if (ends) await this.runs.stop(hatchling, "front");
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
-    void this.runs.start({ hatchling, request: text, origin: "chat", talk, extra: extra || undefined, busy: how }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: extra || undefined, busy: how, attachments }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
-  chat(text: string, hatchling = "h_first", context?: string, heard?: string): void {
-    void this.turn(text, hatchling, context, heard).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+  chat(text: string, hatchling = "h_first", context?: string, heard?: string, attachments: BubbleAttachment[] = []): void {
+    void this.turn(text, hatchling, context, heard, false, attachments).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   start(): void { this.scheduler.start(); this.keepers.ensure(); ensureMerges(this); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }

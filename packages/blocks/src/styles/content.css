@@ -66,8 +66,15 @@
 .egg-file-open svg { flex: none; color: var(--egg-ink-3); }
 .egg-file-label { max-width: 100%; overflow: hidden; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
 .egg-bookmark-host { flex: none; font-size: var(--egg-text-s); white-space: nowrap; }
-.egg-embed { overflow: hidden; border-radius: var(--egg-radius-s); }
+.egg-embed { position: relative; overflow: hidden; border-radius: var(--egg-radius-s); background: var(--egg-surface); }
 .egg-embed iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+.egg-embed-full { position: absolute; z-index: 2; top: 8px; right: 8px; opacity: 0; background: color-mix(in oklab, var(--egg-surface) 84%, transparent); }
+.egg-embed:hover .egg-embed-full, .egg-embed:focus-within .egg-embed-full { opacity: 1; }
+.egg-embed-full:focus-visible { opacity: 1; }
+.egg-embed:fullscreen { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100vh; border-radius: 0; background: var(--egg-surface); }
+.egg-embed:fullscreen iframe { position: absolute; inset: 48px 0 0; width: 100%; height: calc(100% - 48px); }
+.egg-embed-head { position: absolute; z-index: 2; inset: 0 0 auto; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 18px; background: var(--egg-surface); box-shadow: 0 1px 0 var(--egg-line); font-size: var(--egg-text-s); font-weight: 600; }
+.egg-embed:fullscreen .egg-embed-full { display: none; }
 .egg-diagram { position: relative; min-width: 0; }
 .egg-diagram-art { width: 100%; height: 100%; }
 .egg-diagram-art svg { display: block; max-width: 100%; max-height: 100%; }

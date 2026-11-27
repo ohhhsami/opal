@@ -7,6 +7,7 @@ import { get } from "../api.ts";
 import { go, setState, useStore } from "../state.ts";
 import { Conversations } from "./Conversations.tsx";
 import { Face, Faces, hatchlingName } from "./Face.tsx";
+import { BubbleContent } from "./BubbleContent.tsx";
 
 const NONE: Bubble[] = [];
 const BUSY = ["running", "checking"];
@@ -31,8 +32,8 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [bubbles.length, draft, listing]);
   const many = members.length > 1;
   const said = (b: Bubble) => (many && b.who === "hatchling" && b.hatchling
-    ? <div key={b.id} className="said"><Face id={b.hatchling} size={22} /><div className="bubble" data-who="hatchling">{b.text}</div></div>
-    : <div key={b.id} className="bubble" data-who={b.who}>{b.text}</div>);
+    ? <div key={b.id} className="said"><Face id={b.hatchling} size={22} /><div className="bubble" data-who="hatchling"><BubbleContent bubble={b} /></div></div>
+    : <div key={b.id} className="bubble" data-who={b.who}><BubbleContent bubble={b} /></div>);
   return (
     <div className="thread egg-surface" data-egg-panel data-talk={id}>
       <header className="thread-head">

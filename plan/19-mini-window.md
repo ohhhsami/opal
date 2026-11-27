@@ -35,10 +35,10 @@ What this file decides: what you see when a hatchling works on something that is
 - **While the file is typed.** The driver sends `tool_start` again as a file write grows, at most four times a second, with the file's place in the definition (`pages/p_sleep.json`, never the working folder's path) and, for a whole-file write, its text so far. Only pages, collections and views are told of.
 - **When the write is whole.** `tool_use` carries the finished text. A change to part of a file is made to the draft, or to the file as the app has it.
 - **Reading half a file.** `partialJson` in `packages/schema` reads JSON that is not finished. It keeps finished members and leaves out an open string, a number that may still grow, and a half-written item of a list.
-- Only the Claude driver sends a file as it is typed. With the ACP driver a new page appears in the mini window whole, when its write is finished, and only if the agent reports the text it wrote.
+- Claude sends a file as it is typed. ACP agents that write through Egg's filesystem bridge appear in the mini window as soon as each file write finishes; ACP does not report those writes a character at a time.
 
 ## As built
 
 - `apps/web/src/mini/`: `drafts.ts` (the drafts and the overlay), `view.ts` (which screen to show, and the blocks still to come), `Mini.tsx` (when to show it, and the picture), `mini.css`. The placeholder for a block that is not written is a hook on `Surface` in `packages/blocks`. The hint is read in `apps/daemon/src/runs/tool-hint.ts`.
 - Verified on 2026-11-25 in Chrome 158, in a staging copy, with real runs of the first hatchling while the canvas was open: a new collection appeared as a table and gained its columns; a new page gained its title, then its five blocks one by one as three shimmers ran out; an edit to the collection added a column; the cursor was a dot on it throughout. A second run added three records to that page: the mini window showed the real page, could be pressed, and pressing it went there.
-- Not verified: several hatchlings working off screen at once; a record target by eye; dark mode by eye; the ACP driver; a page with tabs being written.
+- The ACP filesystem bridge now emits the same finished-file draft event as Claude, so a Codex page build should appear whole in the mini window after each write. Not verified: a real authenticated Codex run; several hatchlings working off screen at once; a record target by eye; dark mode by eye; a page with tabs being written.

@@ -1,5 +1,5 @@
 // The stage's state in the daemon: bubbles, canvas cards and open questions. Kept so a reload loses nothing.
-import { type Arrangement, BoardItem, type Bubble, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
+import { type Arrangement, BoardItem, type Bubble, type BubbleAttachment, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
 import type { Egg } from "./egg.ts";
 
 /** A turn heard twice: two windows listening at once each send it, each in its own transcription. */
@@ -96,8 +96,8 @@ export class Stage {
       .map((r) => JSON.parse(r.json) as Bubble).find((b) => b.who === "user" && sameTurn(b.text, text));
   }
 
-  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; talk?: string; run?: string; mark?: Bubble["mark"] } = {}): Bubble {
-    const again = who === "user" && !extra.mark ? this.echo(text, extra.talk) : undefined;
+  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; talk?: string; run?: string; mark?: Bubble["mark"]; attachments?: BubbleAttachment[] } = {}): Bubble {
+    const again = who === "user" && !extra.mark && !extra.attachments?.length ? this.echo(text, extra.talk) : undefined;
     if (again) return again;
     // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
     const talk = extra.talk ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" ? this.helperTalk(extra.hatchling) : undefined);

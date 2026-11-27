@@ -113,6 +113,11 @@ function onEvent(ev: StreamEvent): void {
     // Something waiting for a yes or no shows as a toast that stays (views/Waiting.tsx), wherever the owner is.
     case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])] })); break;
     case "approvals": setState((s) => ({ approvals: { ...s.approvals, [ev.hatchling]: ev.approvals } })); break;
+    case "cloud-auth-needed":
+      setState({ cloudAuth: { hatchling: ev.hatchling, agent: ev.agent } });
+      go({ overlay: "hatchling", subject: ev.hatchling });
+      toast(`${ev.agent === "codex" ? "ChatGPT" : "Claude"} sign-in needed. Finish it, then retry.`);
+      break;
     case "computers": setState({ computers: ev.hatchlings }); break;
     case "bubble":
       if (ev.bubble.who === "hatchling" && ev.bubble.hatchling && hasFloor(ev.bubble.hatchling)) said(ev.bubble.hatchling, ev.bubble.text, true);

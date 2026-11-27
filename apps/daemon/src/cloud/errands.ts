@@ -30,7 +30,7 @@ export class Errands {
     const state = await this.s.cloud.state(h.id).catch(() => null);
     if (state?.status === "running" || state?.status === "waiting-approval") return "Your computer is busy with another run. Try again later.";
     const begun = await this.s.cloud.runNow(h, framed(task)).catch((e: Error) => ({ run: null, error: e.message }));
-    if (!begun.run) return begun.error === "over-budget" ? "Your computer's budget for today is spent." : `Your computer could not start: ${(begun.error ?? "unknown").slice(0, 160)}`;
+    if (!begun.run) return begun.error === "over-budget" ? "Your computer's budget for today is spent." : begun.error === "needs-sign-in" ? "I opened your computer's sign-in. Finish signing in, then ask me to run this task again." : `Your computer could not start: ${(begun.error ?? "unknown").slice(0, 160)}`;
     this.save([...this.list(), { hatchling: h.id, run: begun.run, task: task.slice(0, 600), talk, at: new Date().toISOString() }]);
     this.watch();
     return "Started on your computer. Tell the user in one sentence that it is working on it, then end your turn. Its answer comes back into this conversation when it ends.";
@@ -79,6 +79,12 @@ export class Errands {
 
   /** The run ended: bring in what it proposed, then the hatchling tells the user, in its own words. */
   private async back(h: Hatchling, e: Errand, run: CloudRun): Promise<void> {
+    if ((run.outcome ?? "").includes("Nothing to think with.")) {
+      const state = await this.s.cloud.state(h.id).catch(() => null);
+      const agent = state?.machine?.thinksWith?.agent ?? this.s.cloud.agent ?? "claude";
+      this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, agent });
+      return;
+    }
     await this.s.cloud.pull(h).catch(() => undefined);
     const finished = (run.outcome ?? "done").startsWith("done");
     const said = finished ? (run.answer?.trim() || "It finished and said nothing.") : `It did not finish: ${(run.outcome ?? "").slice(0, 300)}`;

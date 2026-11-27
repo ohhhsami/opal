@@ -56,7 +56,7 @@ Every definition change made by a hatchling takes this path:
 4. If validation fails, nothing merges. Errors go back to the hatchling, at most three times. Then the failure is reported and the branch is kept for inspection.
 5. If main moved under the run and the same file changed, the daemon tries one rebase. A real conflict becomes a proposal for the first hatchling to reconcile with the user. It is never resolved silently.
 
-The gate fails closed. If the validator crashes, the change is rejected.
+The gate fails closed for changes that reach it. If the validator crashes, the change is rejected. The owner chose unrestricted local CLI access on 2026-11-27; a command can edit the worktree or the user's files and run git directly, bypassing this gate and the timeline. This is an intentional exception to E1 and E7. The hatchling brief should prefer the structured Egg tools so normal changes remain validated and visible.
 
 Commit format:
 
@@ -74,10 +74,10 @@ Data-Seq: 48211
 
 Rules come in three layers, strongest first.
 
-1. **Structural. Cannot be broken.**
-   - Hatchlings never run git. The daemon commits.
-   - Writes are confined to the run's worktree and the allowed paths.
-   - Everything passes the gate.
+1. **Structural for normal Egg tools.**
+   - Egg's file tools stay inside the run worktree; the daemon commits.
+   - Those writes pass the gate.
+   - The owner-authorized CLI is outside this boundary and can use git, alter files and bypass the gate.
 2. **Checked. Blocks at the gate.**
    - The UI checker rules and reference integrity.
    - Anything else that can be decided by code.
@@ -87,7 +87,7 @@ Rules come in three layers, strongest first.
    - Where a house rule can be put as one yes or no question, a typed-judgment model checks each change against it at the gate and flags it. A flag appears on the change. It does not block.
    - A house rule that matters enough should be promoted to layer 2 as code.
 
-Why this order: prose rules decay over a long session, and tool hooks exist on only some CLIs and can fail without notice. So enforcement lives at the gate, which Egg owns and every runtime must pass.
+Why this order: prose rules decay over a long session, and tool hooks exist on only some CLIs and can fail without notice. Normal Egg tools enforce these rules at the gate. The owner's unrestricted CLI choice deliberately leaves that route open to direct machine access.
 
 ## Concurrency
 
@@ -107,7 +107,7 @@ Why this order: prose rules decay over a long session, and tool hooks exist on o
 | Failure | What Egg does |
 |---|---|
 | Manual commits leave no answer to "what did this run change" | The daemon commits once per run, with the run in the trailers |
-| Agents sharing one working tree, where one discards another's work with a git command | A worktree per run, and hatchlings never run git |
+| Normal hatchling runs sharing one working tree | A worktree per run. The owner-authorized CLI can still run git directly and bypass this isolation |
 | Line merges silently corrupting large JSON files | One entity per file, and validation after every merge |
 | Generated binaries making the repo slow and pushes fail | Only the definition is tracked |
 | Rule hooks that exist on one agent only, and fail open | The gate is in the daemon and fails closed |

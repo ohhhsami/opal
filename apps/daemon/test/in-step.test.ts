@@ -61,10 +61,10 @@ describe("1. the owner's decision reaches the cloud half", () => {
 });
 
 describe("2. the cloud half works from the egg as it is", () => {
-  it("every run the local half starts sends the digest first", async () => {
+  it("checks cloud sign-in before sending the digest and starting a run", async () => {
     const { s, calls, h } = await world();
     await s.scheduler.run(h(), "action");
-    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["PUT /h/h_sales/digest", "POST /h/h_sales/run"]);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /h/h_sales/state", "PUT /h/h_sales/digest", "POST /h/h_sales/run"]);
   });
   it("a change to what a half reads sends it the digest once things settle", async () => {
     const { s, calls } = await world();

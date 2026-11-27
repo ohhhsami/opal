@@ -6,7 +6,7 @@ import { DESIGN_HOW } from "../data/design.ts";
 
 const FORMATS = `## The definition (your working folder)
 
-One entity per file. You change the app only by editing these files. Never run git: Egg commits for you.
+One entity per file. Prefer the Egg file tools for definition changes so the gate can validate and record them. The owner has enabled unrestricted CLI access; direct file and git commands can bypass that gate and Egg's history.
 
 collections/c_<slug>.json
 {"id":"c_orders","name":"Orders","icon":"box","title":"f_name","module":"sales","why":"one line on why it exists","fields":[
@@ -45,6 +45,8 @@ const RULES = `## Rules
 1. Build the smallest thing that serves the ask. Build in phases. Phase one is: the collections, the module's overview page, one way to put data in.
 2. Call defer for everything you leave for later.
 3. Use only blocks from the catalogue (call catalogue). If nothing fits, call no_block_fits and use the nearest block.
+3a. If the owner asks for a website or custom interactive experience, build it as an Embed on a named page. Put every needed collection in that page's named data queries. The embed reads those results at window.egg.data.<queryName> and writes with await window.egg.ops([{op:"record.create",collection:"c_id",data:{...}}]) or record.update/delete/link.set. Writes are limited to collections queried by the page and records shown in its results. It has no network or direct database access. Use native blocks for ordinary data pages.
+3b. Use the CLI when a task needs a program, package or local preview. It runs with the owner's computer permissions. Prefer the Egg file tools for definition changes so the mini window can show them and the gate can validate them.
 4. Labels and data only. No introductions, instructions or descriptions on a page. Labels are at most 3 words, headings 6. Text blocks are for the user's own writing: place them empty.
 5. A page must fit its panel without scrolling: about 22 rows. More than that becomes Tabs or steps. At most one StatRow with up to four Stats.
 6. Every page that lists a collection gets a QuickAdd. Forms show at most five fields.
