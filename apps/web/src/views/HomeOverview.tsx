@@ -53,6 +53,8 @@ function useBelowTheRoom(on: boolean) {
   useEffect(() => {
     const el = scroller.current;
     if (!on || !el) return;
+    const frost = el.parentElement?.querySelector<HTMLElement>(".home-frost");
+    const room = el.parentElement?.querySelector<HTMLElement>(".egg-room");
     let quietUntil = 0;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
@@ -70,7 +72,10 @@ function useBelowTheRoom(on: boolean) {
     const settle = () => setBelow(el.scrollTop > el.clientHeight / 2);
     // Once past halfway the room is gone, so the scroll takes the pointer itself and a scroll anywhere moves it.
     const leave = () => {
-      el.toggleAttribute("data-away", el.scrollTop > el.clientHeight / 2);
+      const progress = Math.max(0, Math.min(1, el.scrollTop / Math.max(1, el.clientHeight)));
+      el.toggleAttribute("data-away", progress > 0.5);
+      room?.style.setProperty("--home-blur", `${progress * 28}px`);
+      frost?.style.setProperty("--home-progress", `${progress}`);
       if (el.scrollTop < el.clientHeight * 0.9) setBelow(false);
     };
     // Home always opens on the room, even where the browser would put the scroll back after a reload.
@@ -83,6 +88,8 @@ function useBelowTheRoom(on: boolean) {
       removeEventListener("wheel", onWheel);
       el.removeEventListener("scrollend", settle);
       el.removeEventListener("scroll", leave);
+      room?.style.removeProperty("--home-blur");
+      frost?.style.removeProperty("--home-progress");
     };
   }, [on]);
   return { scroller, below };
