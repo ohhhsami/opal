@@ -42,7 +42,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 
 ## Speaking
 
-- The moment a spoken turn is sent, the hatchling says a short "Mm-hm", "Uh-huh", "Okay" or "Sure", never the same twice in a row, so the wait for the reply is not silent. The four are made when the voice loads. It is not part of the reply or the mark, and the reply plays after it.
+- The moment a spoken turn is sent, the hatchling says a short "Okay", "Sure", "Right", "Got it" or "Alright", never the same twice in a row. Real words only: the voice spells out sounds such as "Mm-hm", so the wait for the reply is not silent. They are made when the voice loads. It is not part of the reply or the mark, and the reply plays after it.
 - The reply is said as it is written, a sentence at a time. A sentence of more than about 20 words is said in pieces, split at a comma where there is one, so the first sound comes soon and a hold lands close to where you came in.
 - A last sentence is said once nothing more has been written for 0.7 s, so "Building it now." is not kept back while a tool runs.
 - Only words are said: nothing inside `<canvas>`, no code, tables, links' addresses or marks.

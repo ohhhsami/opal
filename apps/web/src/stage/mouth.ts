@@ -27,7 +27,7 @@ export type Mouth = {
 /** How long after a sentence its sound may still be coming back through the microphone. */
 const ECHO_MS = 1200;
 /** Said back when a turn is sent. Made once, when the voice loads, so they play at once. */
-const ACKS = ["Mm-hm.", "Uh-huh.", "Okay.", "Sure."];
+const ACKS = ["Okay.", "Sure.", "Right.", "Got it.", "Alright."];
 
 /** `on` while sound plays. `busy` from the first sentence of a reply until its last has been played, gaps included. */
 export async function openMouth(model: string, voice: string, onSpeaking: (on: boolean, busy: boolean) => void): Promise<Mouth> {
