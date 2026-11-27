@@ -53,8 +53,9 @@ function useBelowTheRoom(on: boolean) {
   useEffect(() => {
     const el = scroller.current;
     if (!on || !el) return;
-    const frost = el.parentElement?.querySelector<HTMLElement>(".home-frost");
-    const room = el.parentElement?.querySelector<HTMLElement>(".egg-room");
+    // The room can mount after this effect because its 3D renderer is lazy-loaded. Set the values on
+    // the stable app root so the eventual room and the frost layer both receive the current progress.
+    const app = el.parentElement;
     let quietUntil = 0;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
@@ -74,8 +75,8 @@ function useBelowTheRoom(on: boolean) {
     const leave = () => {
       const progress = Math.max(0, Math.min(1, el.scrollTop / Math.max(1, el.clientHeight)));
       el.toggleAttribute("data-away", progress > 0.5);
-      room?.style.setProperty("--home-blur", `${progress * 28}px`);
-      frost?.style.setProperty("--home-progress", `${progress}`);
+      app?.style.setProperty("--home-blur", `${progress * 80}px`);
+      app?.style.setProperty("--home-progress", `${progress}`);
       if (el.scrollTop < el.clientHeight * 0.9) setBelow(false);
     };
     // Home always opens on the room, even where the browser would put the scroll back after a reload.
@@ -88,8 +89,8 @@ function useBelowTheRoom(on: boolean) {
       removeEventListener("wheel", onWheel);
       el.removeEventListener("scrollend", settle);
       el.removeEventListener("scroll", leave);
-      room?.style.removeProperty("--home-blur");
-      frost?.style.removeProperty("--home-progress");
+      app?.style.removeProperty("--home-blur");
+      app?.style.removeProperty("--home-progress");
     };
   }, [on]);
   return { scroller, below };

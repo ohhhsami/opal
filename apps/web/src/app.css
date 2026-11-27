@@ -96,7 +96,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .home-scroll[data-away] { pointer-events: auto; }
 /* Blur the room itself so the effect includes pets drawn into the HTML-in-Canvas scene. */
 .app:has(> .home-scroll) > .egg-room { filter: blur(var(--home-blur, 0px)); }
-.home-frost { position: fixed; inset: 0; z-index: 17; pointer-events: none; opacity: var(--home-progress, 0); background: color-mix(in oklch, var(--egg-room) 28%, transparent); }
+.home-frost { position: fixed; inset: 0; z-index: 17; pointer-events: none; opacity: var(--home-progress, 0); background: color-mix(in oklch, var(--egg-room) 42%, transparent); }
 .app:has(> .home-scroll) .wisps { animation: home-gone linear both; animation-timeline: --home; animation-range: 0 40vh; }
 @keyframes home-gone { to { opacity: 0; } }
 @keyframes home-lift { to { translate: 0 -100vh; } }
