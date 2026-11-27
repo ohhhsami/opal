@@ -24,8 +24,12 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS processes (name TEXT PRIMARY KEY, command TEXT NOT NULL, at TEXT NOT NULL)`,
 ];
 
+/** Columns added after a table was first made. Adding one that is there already fails, which is fine. */
+const COLUMNS = [`ALTER TABLE runs ADD COLUMN answer TEXT`];
+
 export function migrate(sql: Sql): void {
   for (const ddl of TABLES) sql.exec(ddl);
+  for (const ddl of COLUMNS) { try { sql.exec(ddl); } catch { /* already there */ } }
 }
 
 export function getMeta<T>(sql: Sql, key: string): T | null {

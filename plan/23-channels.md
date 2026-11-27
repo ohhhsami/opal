@@ -112,7 +112,7 @@ Every adapter has one shape (`apps/cloud/src/channels/adapter.ts`), so a later c
 
 - No channel here is end-to-end encrypted to Egg. Messages pass through the platform's servers.
 - A chat turn is a run: its tokens count against the hatchling's budget ([21-usage.md](21-usage.md)).
-- Every turn the cloud half answers starts its machine. Answering a plain question with no machine would need a model key: the Claude subscription token is for Claude Code alone ([09-cloud-halves.md](09-cloud-halves.md)). Not built.
+- Every turn the cloud half answers starts its machine. Answering a plain question with no machine would need a model key: the Claude subscription token is for Claude Code alone ([28-cloud-sign-in.md](28-cloud-sign-in.md)). Not built.
 
 ## Limits
 

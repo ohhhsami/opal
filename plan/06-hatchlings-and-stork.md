@@ -109,7 +109,7 @@ Each module gets a hatchling of its own (E7). The daemon, not the first hatchlin
 - It arrives with two routines. Daily care, at 09:00: it tidies, studies how the module is used, and offers one thing that would make it better; with a computer in the cloud it also researches outside facts there. Tidy what is new: when its module's records change.
 - The user approves the arrival like any other. A declined keeper is not asked for again.
 - The stork treats hatchlings of different modules as never duplicating each other, and allows one keeper per module.
-- A collection added to the module later is outside the keeper's scope until a scope change is approved.
+- A collection added to the module later is outside the keeper's scope until a scope change is approved. Egg raises the card itself ("Pip looks after Clients"), once per collection. Accepting it lets the keeper read, change and watch that collection; a declined one is not asked again.
 
 ## Routines
 

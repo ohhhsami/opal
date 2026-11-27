@@ -40,7 +40,7 @@ export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
   };
 }
 
-async function save(s: Services, h: Hatchling, reason: string, author?: string): Promise<Hatchling> {
+export async function save(s: Services, h: Hatchling, reason: string, author?: string): Promise<Hatchling> {
   await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(h) }], reason, author);
   await s.egg.store.flush();
   s.scheduler.register(h);
@@ -117,4 +117,15 @@ export async function giveComputer(s: Services, h: Hatchling): Promise<Hatchling
   if (!s.cloud.connected) throw new Error("No cloud is connected");
   if (h.kind === "first") throw new Error("The first hatchling works on this computer");
   return save(s, { ...h, runs: "cloud+local", scope: { ...h.scope, internet: h.scope.internet === false ? true : h.scope.internet } }, `${h.name ?? h.id} gets a computer`);
+}
+
+/**
+ * The owner lets a hatchling go. Its file leaves the egg, so the change is in the history and undo brings it back.
+ * Its runs here stop; its computer in the cloud is stopped and its clock paused (cloud/in-step.ts), and kept.
+ */
+export async function letGo(s: Services, h: Hatchling): Promise<void> {
+  if (h.kind === "first") throw new Error("The first hatchling stays");
+  await s.runs.stop(h.id);
+  await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: null }], `Let ${h.name ?? "a hatchling"} go`);
+  await s.egg.store.flush();
 }

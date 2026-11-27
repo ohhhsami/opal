@@ -11,6 +11,7 @@ import { accessSync, constants, lstatSync, mkdirSync, readFileSync, realpathSync
 import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
+import { hostAllowed, maySearch } from "./web.ts";
 import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.ts";
 import { startToolServer, TOOL_SERVER } from "./mcp-server.ts";
 
@@ -53,7 +54,7 @@ function under(root: string, path: string): string | null {
   return p === r ? "" : p.startsWith(r + sep) ? p.slice(r.length) : null;
 }
 
-type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools">;
+type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools" | "web">;
 const readable = (o: Scope, path: string): boolean => [o.cwd, o.skills].some((root) => !!root && under(root, path) !== null);
 const writable = (o: Scope, path: string): boolean => {
   const rest = o.writes ? under(o.cwd, path) : null;
@@ -84,6 +85,13 @@ function label(call: Call, egg: EggTool | undefined): string {
 }
 
 /** The same rules as for Claude: Egg tools and reads pass, writes only inside the working folder and never under `.git`, nothing else. */
+const urlOf = (input: unknown): string | undefined => {
+  if (!input || typeof input !== "object") return undefined;
+  const i = input as Record<string, unknown>;
+  const u = i.url ?? i.uri ?? i.href;
+  return typeof u === "string" ? u : undefined;
+};
+
 function allowed(o: Scope, call: Call): boolean {
   const kind = call.kind ?? "other";
   if (eggTool(o.tools, call)) return true;
@@ -91,6 +99,8 @@ function allowed(o: Scope, call: Call): boolean {
   // There is no sandbox to keep private folders unreadable here, so a read that names a place must name one inside.
   if (kind === "read" || kind === "search") return call.paths.every((p) => readable(o, p));
   if (kind === "edit") return call.paths.length > 0 && call.paths.every((p) => writable(o, p));
+  // Reading the web, within the hatchling's internet scope: a fetch must name a host it may reach.
+  if (kind === "fetch") return hostAllowed(o.web, urlOf(call.input)) || (maySearch(o.web) && !urlOf(call.input));
   return false;
 }
 

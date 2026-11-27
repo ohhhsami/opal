@@ -201,11 +201,17 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
     },
     {
+      name: "computer", label: () => "handing work to its computer",
+      description: "Gives a task to your other half: your own computer in the cloud, with a terminal, files, installed software and a real browser on the internet. Use it for anything this computer cannot do: browsing, research, downloads, installing and running programs, signing in to sites. Write the whole task, with what the user wants and why: it does not see this conversation. It does not wait: its answer comes back into this conversation when it ends. One task at a time.",
+      shape: { task: z.string().min(1).max(4000) },
+      handler: async (a) => s.errands.send(h, String(a.task), run.talk),
+    },
+    {
       name: "message", label: (a) => `talking to ${(a.to as string[] | undefined)?.map((id) => s.talks.name(id)).join(", ") || "the others"}`,
       description: `Talks to other hatchlings and waits for their replies. Pass to: their ids (one for a conversation between you two, several for a group), or talk: a conversation you are already in. Use it to ask another hatchling for something in its job, or to tell it what you changed in its area. One short message. The hatchlings: ${Object.values(egg.definition.hatchlings).filter((x) => x.id !== h.id).map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}: ${x.job.slice(0, 80)})`).join("; ") || "none yet"}.`,
       shape: { to: z.array(z.string()).max(5).optional(), talk: z.string().optional(), text: z.string().min(1).max(1200) },
       handler: async (a) => s.talks.send(h.id, { to: a.to as string[] | undefined, talk: (a.talk as string | undefined) ?? undefined, text: stripEmoji(String(a.text)).trim() }, run.chain ?? { depth: 0, waiting: [] }),
     },
   ];
-  return tools.filter((t) => (t.name === "stork" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : true));
+  return tools.filter((t) => (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : true));
 }

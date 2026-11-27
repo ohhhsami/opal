@@ -1,8 +1,9 @@
 // Every module has a keeper: a hatchling of its own that tidies it, studies how it is used, researches when it
 // has a cloud half, and offers something better. Egg asks the stork for one when a module first has a collection.
 // The user still approves the arrival; a declined keeper is not asked for again.
-import { DEFAULT_TASK, type Hatchling, modulesOf, type Proposal, stepsOf } from "@egg/schema";
+import { DEFAULT_TASK, type Hatchling, modulesOf, type Proposal, routinesOf, scopeAllows, stepsOf, withRoutines } from "@egg/schema";
 import type { Services } from "../services.ts";
+import { save } from "./profile.ts";
 
 type Module = ReturnType<typeof modulesOf>[number];
 
@@ -44,10 +45,33 @@ export class Keepers {
     const taken = new Set(Object.keys(def.hatchlings));
     const raised: Proposal[] = [];
     for (const m of modulesOf(def)) {
+      const keeper = Object.values(def.hatchlings).find((h) => h.kind === "keeper" && h.module === m.id);
+      if (keeper) { const p = this.widen(keeper, m); if (p) raised.push(p); continue; }
       if (kept.has(m.id) || m.collections.length === 0) continue;
       try { raised.push(this.s.stork.request(keeperFor(m, cloud, taken), first)); }
       catch (e) { this.s.egg.stream.emit({ type: "notice", text: `Keeper for ${m.name}: ${(e as Error).message.slice(0, 80)}` }); }
     }
     return raised;
   }
+
+  /**
+   * A collection added to a module after its keeper arrived. Changing a hatchling's reach always asks the owner,
+   * so it gets a card; a card already waiting or declined is not raised again.
+   */
+  private widen(keeper: Hatchling, m: Module): Proposal | null {
+    const asked = new Set([...this.s.proposals.list("waiting"), ...this.s.proposals.list("declined")]
+      .filter((p) => p.kind === "scope" && p.hatchling === keeper.id).flatMap((p) => (p.payload as { collections?: string[] }).collections ?? []));
+    const missing = m.collections.filter((c) => !scopeAllows(keeper.scope.read, c) && !asked.has(c));
+    if (!missing.length) return null;
+    const names = missing.map((c) => this.s.egg.definition.collections[c]?.name ?? c).join(", ");
+    return this.s.proposals.create({ hatchling: keeper.id, kind: "scope", title: `${keeper.name ?? "Keeper"} looks after ${names}`.slice(0, 80), why: `New in ${m.name}`, payload: { collections: missing } });
+  }
+}
+
+/** The owner let a keeper look after more of its module: it reads, changes and watches those collections too. */
+export async function widenScope(s: Services, h: Hatchling, collections: string[]): Promise<Hatchling> {
+  const add = (list: string[]) => [...list, ...collections.filter((c) => !list.includes(c))];
+  const routines = routinesOf(h).map((r) => ({ ...r, when: r.when.map((t) => (t.kind === "records" && t.collections?.length ? { ...t, collections: add(t.collections) } : t)) }));
+  const next = withRoutines({ ...h, scope: { ...h.scope, read: add(h.scope.read), write: add(h.scope.write) } }, routines);
+  return save(s, next, `${h.name ?? h.id} looks after more of its module`);
 }

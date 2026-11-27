@@ -11,7 +11,7 @@ import { expireApprovals, expireForRun } from "../store/approvals.ts";
 import { digestInfo, readDigest } from "../store/digest.ts";
 import { rejections } from "../store/inbox.ts";
 import {
-  activeRun, addTokens, budgetStopText, canStart, dayOf, endRun, getRun, markBudgetHit, markFinishing, setRun, startRun, tokensLeft,
+  activeRun, addTokens, budgetStopText, canStart, dayOf, endRun, getRun, markBudgetHit, markFinishing, setAnswer, setRun, startRun, tokensLeft,
   type Run, type Trigger,
 } from "../store/runs.ts";
 import { getMeta, setMeta } from "../store/sql.ts";
@@ -201,7 +201,7 @@ export class RunLoop {
     const parsed = parseStream(lines.text, getMeta<CloudAgent>(sql, "run.agent") ?? this.#core.identity().agent ?? "claude");
     for (const entry of parsed.entries) this.#core.log(entry.kind, entry.text, run.id);
     setRun(sql, run.id, { log_offset: run.log_offset + used });
-    if (parsed.result) setMeta(sql, "run.result", { ...parsed.result, run: run.id });
+    if (parsed.result) { setMeta(sql, "run.result", { ...parsed.result, run: run.id }); setAnswer(sql, run.id, parsed.result.text); }
     return parsed.result;
   }
 

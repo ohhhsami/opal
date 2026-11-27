@@ -6,6 +6,7 @@ import { basename, resolve, sep } from "node:path";
 import type { AgentDriver, DriveOptions, DriveResult, DriveUsage, EggTool } from "./driver.ts";
 import { prepareSpawner } from "./sandbox.ts";
 import { cardHint, fileHint, isCardTool, isWriteTool } from "./tool-hint.ts";
+import { hostAllowed, mayFetch, maySearch } from "./web.ts";
 
 const READ_TOOLS = ["Read", "Glob", "Grep"];
 const WRITE_TOOLS = ["Write", "Edit", "MultiEdit"];
@@ -54,6 +55,9 @@ export class ClaudeDriver implements AgentDriver {
       if (eggTools.includes(name) || name === "Skill") return { behavior: "allow", updatedInput: input };
       if (READ_TOOLS.includes(name)) return readable(input.file_path ?? input.path) ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "You may only read files inside your working folder." };
       if (WRITE_TOOLS.includes(name) && o.writes && inside(o.cwd, input.file_path)) return { behavior: "allow", updatedInput: input };
+      if (name === "WebSearch" && maySearch(o.web)) return { behavior: "allow", updatedInput: input };
+      if (name === "WebFetch" && hostAllowed(o.web, input.url)) return { behavior: "allow", updatedInput: input };
+      if (name === "WebFetch" || name === "WebSearch") return { behavior: "deny", message: mayFetch(o.web) ? `Only these hosts: ${(o.web as string[]).join(", ")}.` : "You have no internet scope." };
       return { behavior: "deny", message: WRITE_TOOLS.includes(name) ? "You may only write definition files inside your working folder." : `${name} is not available. Use the Egg tools and file edits.` };
     };
     const first = await this.attempt(o, server, eggTools, canUseTool, o.sandbox, abort);
@@ -68,14 +72,14 @@ export class ClaudeDriver implements AgentDriver {
 
   private async attempt(o: DriveOptions, server: ReturnType<typeof createSdkMcpServer>, eggTools: string[], canUseTool: CanUseTool, sandbox: boolean, abort: AbortController): Promise<DriveResult> {
     const emit = (e: RunEvent) => o.onEvent(e);
-    const spawner = await prepareSpawner(o.cwd, o.network, sandbox, (note) => emit({ type: "status", status: "running", note }));
+    const spawner = await prepareSpawner(o.cwd, o.network, sandbox, (note) => emit({ type: "status", status: "running", note }), o.web === true);
     const options: Options = {
       cwd: o.cwd,
       systemPrompt: o.brief,
       mcpServers: { egg: server },
-      tools: [...READ_TOOLS, ...(o.writes ? WRITE_TOOLS : []), "Skill"],
+      tools: [...READ_TOOLS, ...(o.writes ? WRITE_TOOLS : []), "Skill", ...(mayFetch(o.web) ? ["WebFetch"] : []), ...(maySearch(o.web) ? ["WebSearch"] : [])],
       allowedTools: [],
-      disallowedTools: ["Bash", "WebFetch", "WebSearch", "NotebookEdit", "Task", "Agent"],
+      disallowedTools: ["Bash", "NotebookEdit", "Task", "Agent", ...(mayFetch(o.web) ? [] : ["WebFetch"]), ...(maySearch(o.web) ? [] : ["WebSearch"])],
       permissionMode: "default",
       canUseTool,
       settingSources: [],

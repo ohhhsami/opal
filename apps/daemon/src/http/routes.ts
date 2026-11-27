@@ -15,7 +15,7 @@ import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from
 import { countUse, signal } from "../stage.ts";
 import { voicePrice } from "../spend/prices.ts";
 import { createVoiceSession } from "../voice/session.ts";
-import { giveComputer, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
+import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
@@ -160,6 +160,7 @@ export function routes(r: Router, app: App): void {
   r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
   teachRoutes(r, s);
   phoneRoutes(r, s);
+  r.delete("/api/hatchlings/:id", (c) => owner(letGo(s(), hatchling(c.params.id!))));
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
     const h = egg().definition.hatchlings[c.params.id!];

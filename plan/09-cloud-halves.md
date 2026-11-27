@@ -17,6 +17,23 @@ It runs in the owner's own Cloudflare account.
 
 On its own computer a hatchling is free to do whatever its job needs. Toward the egg it only ever proposes. The user's machine stays the single place where the egg changes, so a confused or compromised cloud run cannot damage data.
 
+## What gives the cloud half work
+
+Both halves are one hatchling, and the link runs both ways. The local half gives work; the cloud half proposes back.
+
+| Who | How |
+|---|---|
+| The owner, talking to the hatchling in Egg | The local half answers. What needs the machine (browsing, research, downloads, programs) it hands to its cloud half with the `computer` tool. The tool does not wait: the turn ends, and when the cloud run ends the local half pulls the inbox and takes one short turn in the same conversation to say what came of it |
+| Its routines | The cloud half keeps their clock |
+| A webhook | Its own signed address |
+| The owner's phone, when the Mac does not answer | [23-channels.md](23-channels.md) |
+| The owner's answer to a question it asked | A run with the answer |
+
+- One task at a time from the conversation. A cloud run already going (a routine) makes the tool say so.
+- The task says it comes from the local half; the cloud half's last words go back to the conversation. Its last words are kept with the run (`GET /h/:id/runs/:run`), so a later run does not lose them.
+- Tasks waiting for an answer are kept in the egg's database and watched every ten seconds, so a restart loses none. After 75 minutes one is dropped: a cloud run stops itself at an hour.
+- A hatchling with a computer is told in its brief that it has two halves and never to say it cannot reach its computer.
+
 ## What the computer is
 
 | Part | Built from | Job |
@@ -59,6 +76,10 @@ Limits to know:
 - Running programs do not survive sleep. A small supervisor restarts the ones a hatchling registered.
 - A reset rebuilds the machine from the plain image and the workspace. Manually installed software is lost and the hatchling reinstalls what it needs.
 
+## Letting a hatchling go
+
+The owner lets a hatchling go from its sheet (About). Its file leaves the egg as a normal change, so undo brings it back. When a cloud hatchling's file is gone, by letting go or by an undo, the local half stops its run and sets its cloud half up again with every routine paused, so no clock or webhook wakes it. Its computer and workspace stay, and cost nothing asleep. When the file returns, it is set up as it is. The first hatchling stays.
+
 ## One computer per hatchling
 
 Egg gives each hatchling its own.
@@ -75,10 +96,11 @@ Estimated cost: about one to three dollars a month for a hatchling that is activ
 It cannot see the user's machine. The local half sends it a digest when the app is open and something relevant changed:
 
 - the definition at a named commit, so it knows the app's structure
+- the files it may change, as they are now: its module's pages, the views of what it reads, and the modules list when it may add pages. A proposal then edits the real file. The first hatchling's half, which answers the phone, gets only collections
 - an extract of only the collections and fields in the hatchling's read scope
 - its own notes file
 
-Nothing outside the scope leaves the machine. The arrival card in [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) tells the user exactly what will be sent.
+It is sent before every run the local half starts, and a minute after the egg changes in what the hatchling reads, or in its definition. Nothing outside the scope leaves the machine. The arrival card in [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) tells the user exactly what will be sent.
 
 ## The inbox
 
@@ -108,6 +130,7 @@ How it moves:
    - `question` becomes a choice card.
 3. **Hold.** Anything marked `ask`, or classified as risky by the local half, waits in `proposals` for the user.
 4. **Acknowledge.** The local half reports what it applied, held or rejected. The cloud half learns from rejections.
+5. **Decide.** When the owner accepts or declines a held item, the local half acknowledges it again, as applied or as rejected with the owner's words. A decline joins the "turned down before" list the next run reads, so it is not proposed again.
 
 Details that matter:
 
@@ -131,24 +154,9 @@ Details that matter:
 - A copy of Egg sends only the keys it holds. It never removes one another copy sent.
 - A run by key is metered: the cost is real and per run. A run by sign-in uses the owner's own subscription, as local runs do.
 
-## One Claude subscription for every hatchling
+## Subscriptions and signing in
 
-- Settings has a row, Claude subscription. Get token opens a terminal there that runs Anthropic's own `claude setup-token`, with the Claude Code that ships inside Egg, unmodified. The owner approves in their browser and the program shows a token for their subscription, valid for one year. This is the command Claude Code provides for unattended use.
-- Egg does not take the token. When one is on the screen a button offers to keep it, or the owner pastes one. It is then held like a model key: in Settings, sent to the worker, sealed there. Removing it in Settings removes it from the worker.
-- **It never enters a machine.** Claude Code is started with a stand-in in `CLAUDE_CODE_OAUTH_TOKEN`; it sends that as a bearer, and the worker puts the real token in its place on the way to Anthropic. A hatchling that is tricked by something it read cannot leak what its machine does not hold. Tokens are counted against the budget as always.
-- One token serves every hatchling, now and later. Nothing is done per hatchling.
-- **ChatGPT has no such token on a personal plan.** OpenAI's guidance is one sign-in per machine and never one shared across machines, because each renewal ends the others. So ChatGPT stays a sign-in in each machine's terminal, or an OpenAI key, which serves every hatchling. Business and Enterprise workspaces have a Codex access token that could be held the same way as Claude's; that is not built.
-- **Where Anthropic draws the line.** Its terms let a subscriber sign in to the unmodified Claude Code with their own subscription, including where Claude Code is hosted, and put this token wherever they run it. They do not let an application offer Claude sign-in of its own, or collect, store or pass on subscription credentials for its users, without approval. Egg stays on the owner's side of that: Anthropic's own program and flow, the owner's own subscription, the owner's own cloud account, and the owner's choice to keep the token. Giving Egg to other people is a different case: see [13-open-decisions.md](13-open-decisions.md).
-
-## The owner's terminal, and signing in
-
-- The Terminal tab of a hatchling is a real terminal on its machine: a shell on a pseudo-terminal (`ctx.container.exec` with `pty`), over a WebSocket (`GET /h/:id/shell`) that the daemon relays, as it does the screen. Keys, paste, resize, full-screen programs and colour all work. An open terminal keeps the machine awake.
-- The socket opens at once and the machine wakes behind it. A machine that has to build itself takes minutes, which is longer than a connection may wait to be answered.
-- **Signing in with a subscription.** Beside the shell are two buttons, Claude and ChatGPT. Each runs that agent's own sign-in in the terminal (`claude auth login`, `codex login --device-auth`): it prints a link, the owner opens it on their own computer, and types the code back. The page can only name these fixed commands; it never sends one.
-- A sign-in is per machine. The agent keeps it in the workspace (`/workspace/.egg/claude`, `/workspace/.egg/codex`), so it is in the snapshot and in the workspace backup, and survives sleep and a rebuild. Unlike a model key, it is inside the machine: the hatchling's own runs can read it. That is what signing in on a computer means.
-- **What a run thinks with**, in this order: a sign-in made on that machine; then the agent chosen in Settings, by subscription token before key; then the other agent, the same way. With no agent chosen, any subscription comes before any key. With nothing, a run stops at once and says so. The hatchling's page shows what it thinks with, and how it pays.
-- A signed-in agent still calls its model through the worker, with its own sign-in in place of the stand-in key: the worker passes that on untouched and counts the tokens against the budget as always. A call made straight to the provider's own address is brought back through the same door. ChatGPT's sign-in goes to ChatGPT's own address for agents, which has no key form.
-- Every machine may reach the hosts where sign-in happens and is renewed (`platform.claude.com`, `claude.ai`, `claude.com`, `auth.openai.com`, `chatgpt.com`), whatever its allow list.
+One Claude subscription token for every hatchling, the owner's terminal on a machine, and signing in to an agent there: [28-cloud-sign-in.md](28-cloud-sign-in.md).
 
 ## As built
 

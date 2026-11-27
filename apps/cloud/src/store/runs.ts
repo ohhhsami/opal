@@ -8,6 +8,8 @@ export type Trigger = "schedule" | "manual" | "webhook" | "chat";
 export type Run = {
   id: string; at: string; day: string; trigger: Trigger; task: string | null; base_commit: string | null;
   status: RunStatus; outcome: string | null; tokens: number; log_offset: number; attempts: number; ended_at: string | null;
+  /** The agent's last words, kept with the run so the local half can read them after another run has started. */
+  answer?: string | null;
 };
 
 /** Budget days are UTC days. */
@@ -53,6 +55,10 @@ export function startRun(sql: Sql, run: Pick<Run, "id" | "trigger" | "task" | "b
 
 export function setRun(sql: Sql, id: string, set: Partial<Pick<Run, "status" | "log_offset" | "attempts">>): void {
   for (const [column, value] of Object.entries(set)) sql.exec(`UPDATE runs SET ${column} = ? WHERE id = ?`, value, id);
+}
+
+export function setAnswer(sql: Sql, id: string, text: string): void {
+  sql.exec(`UPDATE runs SET answer = ? WHERE id = ?`, text.slice(0, 8000), id);
 }
 
 /** The work is over; saving the machine is not. The outcome is kept so a restarted object can finish the job. */

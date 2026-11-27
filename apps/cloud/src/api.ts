@@ -1,5 +1,5 @@
 // The daemon-facing routes of one hatchling, after auth and after provisioning. One handler per CLOUD_ROUTES entry.
-import { Digest, InboxAck, routineTask, webhookOf } from "@egg/schema";
+import { type CloudRun, Digest, InboxAck, routineTask, webhookOf } from "@egg/schema";
 import { z } from "zod";
 import type { Core } from "./core.ts";
 import { errorText, fail, json, readJson } from "./http.ts";
@@ -10,6 +10,7 @@ import { terminal } from "./machine/terminal.ts";
 import { getMeta, setMeta } from "./store/sql.ts";
 import { safeKey, type Match } from "./routes.ts";
 import { ackSummary } from "./run/chat.ts";
+import { getRun } from "./store/runs.ts";
 import type { RunLoop } from "./run/loop.ts";
 import { decide, expireApprovals, listApprovals } from "./store/approvals.ts";
 import { listActivity } from "./store/activity.ts";
@@ -62,6 +63,11 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       if (teaching(core)) return fail(409, "It is being taught. Run it when the lesson ends");
       const begun = await hooks.loop.begin("manual", body.data.task ?? null);
       return begun.run === null ? json({ run: null, error: begun.reason }, 429) : json(begun);
+    }
+    case "runOf": {
+      const run = getRun(sql, route.params.run ?? "");
+      if (!run) return fail(404, "no such run");
+      return json({ id: run.id, status: run.status, outcome: run.outcome, answer: run.answer ?? null, endedAt: run.ended_at } satisfies CloudRun);
     }
     case "stop":
       return json({ stopped: await hooks.loop.stop("the owner stopped it") });

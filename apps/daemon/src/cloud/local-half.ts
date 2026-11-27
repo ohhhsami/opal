@@ -1,12 +1,12 @@
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
 import { checkFiles } from "@egg/checker";
-import { type Approval, CLAUDE_TOKEN, type CloudAgent, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
+import { type Approval, CLAUDE_TOKEN, type Definition, type CloudAgent, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyOps, OpsError } from "../data/ops.ts";
 import { recordsOf } from "../data/records.ts";
-import { destructiveReasons, outsideScope } from "../definition/classify.ts";
+import { allowedDirs, destructiveReasons, outsideScope } from "../definition/classify.ts";
 import { safePath, writeFiles } from "../definition/files.ts";
 import { itemTitles } from "../definition/items.ts";
 import type { Services } from "../services.ts";
@@ -105,7 +105,16 @@ export class LocalHalf {
       definition[`collections/${c.id}.json`] = serialise({ ...c, fields: h.kind === "first" ? c.fields.filter((f) => !f.hidden) : fields });
       if (fields.length) extract[c.id] = recordsOf(egg.db, c.id).slice(0, 2000).map((r) => ({ id: r.id, ...Object.fromEntries(fields.map((f) => [f.id, r.data[f.id] ?? null])) }));
     }
+    // What it may change, it is shown as it is now, so a proposal edits the real file and not a guess.
+    // The first hatchling's half answers the phone: it gets the collections the owner ticked, and no more.
+    if (h.kind !== "first") Object.assign(definition, editable(h, def, egg.store.files));
     return { commit: egg.store.commit, definition, extract, notes: def.notes[h.id] ?? "", hatchling: h, sentAt: new Date().toISOString() };
+  }
+
+  /** Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. */
+  async runNow(h: Hatchling, task?: string): Promise<{ run: string | null; error?: string }> {
+    await this.call("PUT", `/h/${h.id}/digest`, this.digest(h)).catch(() => undefined);
+    return this.call("POST", `/h/${h.id}/run`, task === undefined ? {} : { task });
   }
 
   async provision(h: Hatchling): Promise<void> {
@@ -214,9 +223,36 @@ export class LocalHalf {
       }
       case "question": {
         const q = QuestionPayload.parse(item.payload);
-        void stage.ask(q.question, q.options, h.id, 24 * 3600_000).then((answer) => { if (answer) void this.call("POST", `/h/${h.id}/run`, { task: `The user answered "${q.question}" with: ${answer}` }).catch(() => undefined); });
+        void stage.ask(q.question, q.options, h.id, 24 * 3600_000).then((answer) => { if (answer) void this.runNow(h, `The user answered "${q.question}" with: ${answer}`).catch(() => undefined); });
         return { seq, outcome: "held" };
       }
     }
   }
+}
+
+/**
+ * The definition files a hatchling may change: its module's pages, the views of what it reads, and the modules
+ * list when it may add pages. A hatchling with no module sees every file in the folders it may change.
+ */
+export function editable(h: Hatchling, def: Definition, files: Record<string, string>): Record<string, string> {
+  const dirs = allowedDirs(h);
+  if (!dirs.length) return {};
+  const moduleOf = (id: string, seen = new Set<string>()): string | undefined => {
+    const p = def.pages[id];
+    if (!p || seen.has(id)) return undefined;
+    seen.add(id);
+    return p.module ?? (p.parent ? moduleOf(p.parent, seen) : undefined);
+  };
+  const reads = (collection: string) => scopeAllows(h.scope.read, collection);
+  const out: Record<string, string> = {};
+  for (const [path, content] of Object.entries(files)) {
+    const [dir, file] = path.split("/");
+    if (path === "egg.json") { if (dirs.includes("pages")) out[path] = content; continue; }
+    if (!file || !dirs.includes(dir!) || dir === "collections") continue;
+    const id = file.replace(/\.json$/, "");
+    if (dir === "pages" && h.module && moduleOf(id) !== h.module) continue;
+    if (dir === "views" && def.views[id] && !reads(def.views[id]!.collection)) continue;
+    out[path] = content;
+  }
+  return out;
 }

@@ -121,7 +121,7 @@ export class Scheduler {
   fire(h: Hatchling, r: Routine, origin: "schedule" | "action", why?: string): Promise<unknown> {
     if (h.kind === "reviewer" && r.id === LEGACY_ROUTINE) return this.s.growth.reviewAll("scheduled");
     const task = why ? `${routineTask(r)}\n${why}` : routineTask(r);
-    if (h.runs === "cloud+local") return this.s.cloud.call("POST", `/h/${h.id}/run`, { task });
+    if (h.runs === "cloud+local") return this.s.cloud.runNow(h, task);
     const extra = h.kind === "analyst" || h.kind === "keeper" ? this.s.growth.usageNotes() : undefined;
     return this.s.runs.start({ hatchling: h.id, request: task, origin, extra });
   }
@@ -132,7 +132,7 @@ export class Scheduler {
     const r = routine ? routines.find((x) => x.id === routine) : routines[0];
     if (routine && !r) return Promise.reject(new Error("No such routine"));
     if (r) return this.fire(h, r, origin);
-    if (h.runs === "cloud+local") return this.s.cloud.call("POST", `/h/${h.id}/run`, { task: h.job });
+    if (h.runs === "cloud+local") return this.s.cloud.runNow(h, h.job);
     return this.s.runs.start({ hatchling: h.id, request: h.job, origin });
   }
 

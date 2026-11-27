@@ -1,0 +1,22 @@
+# 28 Cloud sign-in
+
+What this file decides: how a cloud hatchling thinks with the owner's own subscription, and the owner's terminal on its machine. Split from [09-cloud-halves.md](09-cloud-halves.md), which owns everything else about cloud halves. Serves E8 and E15 in [00-brief.md](00-brief.md).
+
+## One Claude subscription for every hatchling
+
+- Settings has a row, Claude subscription. Get token opens a terminal there that runs Anthropic's own `claude setup-token`, with the Claude Code that ships inside Egg, unmodified. The owner approves in their browser and the program shows a token for their subscription, valid for one year. This is the command Claude Code provides for unattended use.
+- Egg does not take the token. When one is on the screen a button offers to keep it, or the owner pastes one. It is then held like a model key: in Settings, sent to the worker, sealed there. Removing it in Settings removes it from the worker.
+- **It never enters a machine.** Claude Code is started with a stand-in in `CLAUDE_CODE_OAUTH_TOKEN`; it sends that as a bearer, and the worker puts the real token in its place on the way to Anthropic. A hatchling that is tricked by something it read cannot leak what its machine does not hold. Tokens are counted against the budget as always.
+- One token serves every hatchling, now and later. Nothing is done per hatchling.
+- **ChatGPT has no such token on a personal plan.** OpenAI's guidance is one sign-in per machine and never one shared across machines, because each renewal ends the others. So ChatGPT stays a sign-in in each machine's terminal, or an OpenAI key, which serves every hatchling. Business and Enterprise workspaces have a Codex access token that could be held the same way as Claude's; that is not built.
+- **Where Anthropic draws the line.** Its terms let a subscriber sign in to the unmodified Claude Code with their own subscription, including where Claude Code is hosted, and put this token wherever they run it. They do not let an application offer Claude sign-in of its own, or collect, store or pass on subscription credentials for its users, without approval. Egg stays on the owner's side of that: Anthropic's own program and flow, the owner's own subscription, the owner's own cloud account, and the owner's choice to keep the token. Giving Egg to other people is a different case: see [13-open-decisions.md](13-open-decisions.md).
+
+## The owner's terminal, and signing in
+
+- The Terminal tab of a hatchling is a real terminal on its machine: a shell on a pseudo-terminal (`ctx.container.exec` with `pty`), over a WebSocket (`GET /h/:id/shell`) that the daemon relays, as it does the screen. Keys, paste, resize, full-screen programs and colour all work. An open terminal keeps the machine awake.
+- The socket opens at once and the machine wakes behind it. A machine that has to build itself takes minutes, which is longer than a connection may wait to be answered.
+- **Signing in with a subscription.** Beside the shell are two buttons, Claude and ChatGPT. Each runs that agent's own sign-in in the terminal (`claude auth login`, `codex login --device-auth`): it prints a link, the owner opens it on their own computer, and types the code back. The page can only name these fixed commands; it never sends one.
+- A sign-in is per machine. The agent keeps it in the workspace (`/workspace/.egg/claude`, `/workspace/.egg/codex`), so it is in the snapshot and in the workspace backup, and survives sleep and a rebuild. Unlike a model key, it is inside the machine: the hatchling's own runs can read it. That is what signing in on a computer means.
+- **What a run thinks with**, in this order: a sign-in made on that machine; then the agent chosen in Settings, by subscription token before key; then the other agent, the same way. With no agent chosen, any subscription comes before any key. With nothing, a run stops at once and says so. The hatchling's page shows what it thinks with, and how it pays.
+- A signed-in agent still calls its model through the worker, with its own sign-in in place of the stand-in key: the worker passes that on untouched and counts the tokens against the budget as always. A call made straight to the provider's own address is brought back through the same door. ChatGPT's sign-in goes to ChatGPT's own address for agents, which has no key form.
+- Every machine may reach the hosts where sign-in happens and is renewed (`platform.claude.com`, `claude.ai`, `claude.com`, `auth.openai.com`, `chatgpt.com`), whatever its allow list.

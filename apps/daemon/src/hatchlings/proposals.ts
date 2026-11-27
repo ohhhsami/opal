@@ -2,6 +2,7 @@
 import { newId, type Proposal } from "@egg/schema";
 import { applyOps } from "../data/ops.ts";
 import { applyPendingMigrations, applyStructure } from "../definition/structure.ts";
+import { widenScope } from "./keepers.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
 
@@ -53,6 +54,7 @@ export class Proposals {
       signal(egg, "proposal-declined", p.hatchling, { title: p.title, comment: comment ?? null });
       if (p.kind === "definition" || p.kind === "conflict") await egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);
       this.s.onDecision?.(p, false, comment);
+      void this.s.inStep.decided(p, false, comment).catch(() => undefined);
       return this.settle(p, "declined");
     }
     try {
@@ -76,6 +78,9 @@ export class Proposals {
           await this.s.stork.arrive((p.payload as { hatchling: unknown }).hatchling);
           break;
         case "scope":
+          if (!hatchling) throw new Error("Its hatchling is gone");
+          await widenScope(this.s, hatchling, (p.payload as { collections: string[] }).collections);
+          break;
         case "question":
           break;
       }
@@ -84,6 +89,7 @@ export class Proposals {
       return this.settle(p, "stale");
     }
     this.s.onDecision?.(p, true, comment);
+    void this.s.inStep.decided(p, true, comment).catch(() => undefined);
     return this.settle(p, "accepted");
   }
 }

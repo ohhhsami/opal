@@ -28,6 +28,8 @@ export type DriveOptions = {
   writes: boolean;
   /** Hosts the run may reach beyond the model provider. */
   network: string[];
+  /** The hatchling's internet scope: the whole web, these hosts only, or none. With any, it may read the web. */
+  web?: boolean | string[];
   skills?: string;
   sandbox: boolean;
   maxTokens: number;

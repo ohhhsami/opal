@@ -41,7 +41,8 @@ class Pending extends EventEmitter {
 
 type Wrap = (command: string) => Promise<string>;
 
-async function startSandbox(cwd: string, network: string[]): Promise<Wrap> {
+/** `anyHost`: the hatchling may read the whole web, so a host off the list is let through rather than refused. */
+async function startSandbox(cwd: string, network: string[], anyHost: boolean): Promise<Wrap> {
   const { SandboxManager } = await import("@anthropic-ai/sandbox-runtime");
   const home = homedir();
   await SandboxManager.initialize({
@@ -51,7 +52,7 @@ async function startSandbox(cwd: string, network: string[]): Promise<Wrap> {
       allowWrite: [cwd, tmpdir(), "/tmp", "/private/tmp", join(home, ".claude"), join(home, ".claude.json"), join(home, "Library", "Caches")],
       denyWrite: [],
     },
-  } as never);
+  } as never, anyHost ? async () => true : undefined);
   const wrap: Wrap = (command) => SandboxManager.wrapWithSandbox(command);
   // Probe once: a sandbox that cannot run anything must not take the run down with it.
   const probe = await wrap("true");
@@ -63,10 +64,10 @@ async function startSandbox(cwd: string, network: string[]): Promise<Wrap> {
   return wrap;
 }
 
-export async function prepareSpawner(cwd: string, network: string[], sandbox: boolean, onNote: (note: string) => void): Promise<{ spawn: (o: SpawnRequest) => Pending; sandboxed: boolean }> {
+export async function prepareSpawner(cwd: string, network: string[], sandbox: boolean, onNote: (note: string) => void, anyHost = false): Promise<{ spawn: (o: SpawnRequest) => Pending; sandboxed: boolean }> {
   let wrap: Wrap | null = null;
   if (sandbox) {
-    try { wrap = await startSandbox(cwd, network); }
+    try { wrap = await startSandbox(cwd, network, anyHost); }
     catch (e) { onNote(`running without the sandbox: ${(e as Error).message.slice(0, 160)}`); }
   }
   const start = (o: SpawnRequest): Pending => {

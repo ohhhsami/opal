@@ -9,6 +9,7 @@ export const CLOUD_ROUTES = {
   digest: "PUT /h/:id/digest",          // body Digest. What the cloud half may know about the egg.
   state: "GET /h/:id/state",            // -> CloudState
   run: "POST /h/:id/run",               // body { task?: string }. Runs now. -> { run }
+  runOf: "GET /h/:id/runs/:run",        // -> CloudRun. How one run went, and its last words once it ended.
   stop: "POST /h/:id/stop",
   inbox: "GET /h/:id/inbox?after=N",    // -> { items: InboxItem[], cursor: number }. The pull is the source of truth.
   ack: "POST /h/:id/ack",               // body InboxAck
@@ -93,6 +94,9 @@ export type CloudState = {
    */
   machine: { exists: boolean; snapshotAt: string | null; workspaceBackupAt: string | null; signedIn?: CloudAgent[]; thinksWith?: { agent: CloudAgent; by: "sign-in" | "token" | "key" | "nothing" } };
 };
+
+/** One run as the local half reads it. `answer` is the agent's last words; `outcome` starts with "done" when it finished. */
+export type CloudRun = { id: string; status: "starting" | "running" | "finishing" | "done"; outcome: string | null; answer: string | null; endedAt: string | null };
 
 export type ActivityEntry = { seq: number; at: string; run: string | null; kind: "command" | "visit" | "file" | "model" | "approval" | "note" | "error"; text: string };
 export type LibraryFile = { key: string; name: string; size: number; at: string; mime?: string };

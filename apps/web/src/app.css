@@ -273,6 +273,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .hatchling-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--egg-2) var(--egg-4); margin: 0; }
 .hatchling-facts dt { color: var(--egg-ink-3); }
 .hatchling-facts dd { margin: 0; overflow-wrap: anywhere; }
+.hatchling-part { display: flex; gap: var(--egg-2); }
 .sheet-after { margin-top: var(--egg-4); animation: bubble-in 240ms var(--egg-ease); }
 .sheet-cta { height: 48px; padding: 0 26px; border-radius: 999px; font-size: 16px; gap: var(--egg-2); box-shadow: 0 16px 40px -14px var(--egg-shadow); }
 .routine { display: flex; flex-direction: column; gap: var(--egg-4); }

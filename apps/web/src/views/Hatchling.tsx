@@ -4,8 +4,8 @@
 import { Icon, useEgg } from "@egg/blocks";
 import type { ActivityEntry, Approval, CloudState, LibraryFile, Run } from "@egg/schema";
 import { useEffect, useState } from "react";
-import { get, post } from "../api.ts";
-import { talkTo, toast, useStore } from "../state.ts";
+import { del, get, post } from "../api.ts";
+import { go, talkTo, toast, useStore } from "../state.ts";
 import { ComputerTile, ComputerWindow } from "./Computer.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
@@ -30,6 +30,7 @@ export function Hatchling({ id }: { id: string }) {
   const [library, setLibrary] = useState<LibraryFile[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [fresh, setFresh] = useState(0);
+  const [parting, setParting] = useState(false);
   const cloud = h?.runs === "cloud+local" && cloudOn;
   const call = <T,>(what: string) => get<T>(`/api/cloud/${id}/${what}`);
   useEffect(() => {
@@ -86,6 +87,9 @@ export function Hatchling({ id }: { id: string }) {
                 <dt>Why</dt><dd>{h.why}</dd>
                 {think && <><dt>Thinks with</dt><dd><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : THINKER[think.agent][think.by]}</span></dd></>}
               </dl>
+              {h.kind !== "first" && (parting
+                ? <div className="hatchling-part"><button type="button" className="egg-button" onClick={() => setParting(false)}>Keep</button><button type="button" className="egg-button" data-tone="red" onClick={() => void del(`/api/hatchlings/${id}`).then(() => go({ overlay: null, subject: null })).catch((e: Error) => toast(e.message))}><Icon name="arrow-up-right" size={16} />Let {h.name ?? "it"} go</button></div>
+                : <button type="button" className="egg-button" onClick={() => setParting(true)}><Icon name="arrow-up-right" size={16} />Let go</button>)}
             </div>
           )}
           {tab === "terminal" && <Terminal hatchling={id} machine={state?.machine} onEnded={() => setTimeout(() => setFresh((n) => n + 1), 2500)} />}

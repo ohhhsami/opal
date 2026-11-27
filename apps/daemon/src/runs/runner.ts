@@ -25,7 +25,7 @@ export type WhileBusy = "stop" | "pause" | "beside";
 /** How many runs a hatchling may have beside its own. */
 export const MAX_BESIDE = 2;
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
-export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy };
+export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy };
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. */
 type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; done: Promise<Outcome> };
 export type Outcome = { run: Run; text: string; merged: boolean };
@@ -231,7 +231,7 @@ export class Runs {
         const end = () => leg.abort();
         if (abort.signal.aborted) end(); else abort.signal.addEventListener("abort", end, { once: true });
         const drive = (resume: string | null) => this.s.driver.drive({
-          run: run.id, cwd, brief, prompt, tools, model: h.model ?? this.s.settings.models.thinker, resume, signal: leg.signal, writes, network,
+          run: run.id, cwd, brief, prompt, tools, model: h.model ?? this.s.settings.models.thinker, resume, signal: leg.signal, writes, network, web: h.scope.internet,
           skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: h.budget.tokensPerRun - tokens, onEvent: (e) => this.event(run, e),
         });
         let cut = !!a.hold;

@@ -93,3 +93,18 @@ describe("budget", () => {
     expect(budgetHitToday(sql, at("2026-11-25T07:00:00Z"))).toBe(false);
   });
 });
+
+describe("a run's last words", () => {
+  it("are kept with the run, so the local half can read them after another run starts", async () => {
+    const { getRun, setAnswer } = await import("../src/store/runs.ts");
+    const { migrate } = await import("../src/store/sql.ts");
+    const sql = memoryDb();
+    migrate(sql);
+    begin(sql, "run_a");
+    setAnswer(sql, "run_a", "Two prices found.");
+    endRun(sql, "run_a", morning);
+    begin(sql, "run_b");
+    expect(getRun(sql, "run_a")).toMatchObject({ status: "done", answer: "Two prices found." });
+    expect(getRun(sql, "run_b")!.answer).toBeNull();
+  });
+});
