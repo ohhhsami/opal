@@ -6,7 +6,8 @@ import type { Run } from "./store/runs.ts";
 import type { Sql } from "./store/sql.ts";
 
 /** `agent` is the agent chosen in Egg's settings, or null when none was. `model` is that provider's model, or empty for its own default. */
-export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string; agent?: CloudAgent | null };
+/** `budget` is true only when the owner turned Budget on in Settings. */
+export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string; agent?: CloudAgent | null; budget?: boolean };
 
 export type Core = {
   id: string;

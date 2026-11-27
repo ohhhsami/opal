@@ -41,7 +41,7 @@ export function stateOf(core: Core) {
   return cloudState(core.sql, core.identity().hatchling, {
     running: core.machine.running, exists: m.baseImage !== null, snapshotAt: m.snapshot?.at ?? null, workspaceBackupAt: m.backups[0]?.at ?? null,
     signedIn: signedIn(core), thinksWith: getMeta<ThinksWith>(core.sql, "thinksWith") ?? undefined,
-  }, new Date());
+  }, new Date(), core.identity().budget === true);
 }
 
 export async function handle(route: Match, request: Request, url: URL, core: Core, hooks: Hooks): Promise<Response> {

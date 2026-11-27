@@ -1,4 +1,4 @@
-// Runs and the budget. One run at a time. A run that would exceed the budget does not start, or stops.
+// Runs and the budget. One run at a time. With Budget on, a run that would exceed it does not start, or stops.
 import { getMeta, setMeta, type Sql } from "./sql.ts";
 
 export type Budget = { tokensPerRun: number; runsPerDay: number };
@@ -47,10 +47,10 @@ export function routineRunsToday(sql: Sql, now: Date): number {
 
 export type StartCheck = { ok: true } | { ok: false; reason: "busy" | "runs-per-day"; text: string };
 
-/** One run at a time. A routine past runsPerDay does not start; a run the owner asked for always may. */
-export function canStart(sql: Sql, budget: Budget, now: Date, trigger: Trigger = "schedule"): StartCheck {
+/** One run at a time. A routine past runsPerDay does not start; a run the owner asked for always may. No budget, no limit. */
+export function canStart(sql: Sql, budget: Budget | null, now: Date, trigger: Trigger = "schedule"): StartCheck {
   if (activeRun(sql)) return { ok: false, reason: "busy", text: "A run is already going" };
-  if (!unasked(trigger)) return { ok: true };
+  if (!budget || !unasked(trigger)) return { ok: true };
   const runsToday = routineRunsToday(sql, now);
   if (runsToday >= budget.runsPerDay) {
     return { ok: false, reason: "runs-per-day", text: `Budget reached: ${runsToday} of ${budget.runsPerDay} routine runs today. Not started.` };

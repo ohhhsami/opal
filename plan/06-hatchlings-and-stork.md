@@ -32,7 +32,7 @@ What this file decides: what a hatchling is, how the first one grows the app, an
 
 - **Scope** is enforced by the daemon, not by the hatchling's good behaviour.
 - **Approval** says which kinds of change apply directly and which wait for the user.
-- **Budget** caps cost. A run that hits `tokensPerRun` stops and reports. `runsPerDay` counts only work nobody asked for in words: routines, reviews, messages between hatchlings. What the owner asks (a turn, run now, the turn that brings back what its computer found) is never refused by it and does not use it up.
+- **Budget** caps cost only when the owner turns Budget on in Settings. It is off by default: no run is stopped or refused for cost. With it on, a run that hits `tokensPerRun` stops and reports. `runsPerDay` counts only work nobody asked for in words: routines, reviews, messages between hatchlings. What the owner asks (a turn, run now, the turn that brings back what its computer found) is never refused by it and does not use it up.
 - A run answers with what it said. A hatchling that asked it, or a phone, gets those words, or why there were none.
 - **Why** is shown to the user whenever they ask what a hatchling is for.
 
@@ -90,9 +90,9 @@ The stork is a provisioning routine in the daemon. It is code, not an agent. A h
 1. A hatchling calls `egg.stork` with a proposed hatchling file.
 2. The stork validates it:
    - the scope is no wider than the requester's
-   - a budget is set
+   - a budget is set, for when the owner turns Budget on
    - no hatchling here, or on its way, already does the job (below, One hatchling per job)
-3. The user sees an arrival card and approves or declines: who is coming, what it will do, what it may read and change, whether data leaves the machine, and the estimated cost.
+3. The user sees an arrival card and approves or declines: who is coming, what it will do, what it may read and change, whether data leaves the machine, and, with Budget on, the most it may spend a day.
 4. On approval the stork (a card raised during a build waits for that build to land, since the newcomer may read what it makes):
    - writes the hatchling file through the gate
    - provisions the cloud half if there is one: creates its virtual computer, which builds itself from a plain image the first time it wakes
@@ -133,7 +133,7 @@ A hatchling does as many jobs on its own as it needs. Each is a routine, listed 
 | webhook | Cloud | Something POSTs to its address. At most one run a minute. What was sent is data, never instructions |
 
 - A run of a routine is asked to do `Routine "<name>": <do>`, plus its steps, its dos under "Always", its donts under "Never", how to play back what it was taught, and what woke it.
-- The owner writes routines in the hatchling's Routines tab. A hatchling writes them, with their dos and donts, with its `routine` tool when the user asks, in chat, for something regular, timed or triggered: its own, or for the first hatchling any hatchling's. Routines never widen scope, and runs stay inside the budget.
+- The owner writes routines in the hatchling's Routines tab. A hatchling writes them, with their dos and donts, with its `routine` tool when the user asks, in chat, for something regular, timed or triggered: its own, or for the first hatchling any hatchling's. Routines never widen scope, and with Budget on, runs stay inside the budget.
 - A hatchling file from before routines has a `schedule` and `watch` instead. It is read as one routine, `r_main`, and written the new way on its first edit.
 - A webhook's address is `<cloud>/hook/<hatchling>/<trigger>/<signature>`, the signature an HMAC of "hatchling/trigger" keyed with the cloud token. Changing a routine keeps its triggers' ids, so the address stays. Nothing secret goes in the definition. A webhook needs the hatchling's computer in the cloud, since this Mac is not on the internet.
 

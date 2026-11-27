@@ -4,6 +4,7 @@ import { checkFiles } from "@egg/checker";
 import { type Approval, CLAUDE_TOKEN, type Definition, type CloudAgent, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { budgetOn } from "../config.ts";
 import { applyOps, OpsError } from "../data/ops.ts";
 import { recordsOf } from "../data/records.ts";
 import { allowedDirs, destructiveReasons, outsideScope } from "../definition/classify.ts";
@@ -124,7 +125,7 @@ export class LocalHalf {
 
   async provision(h: Hatchling): Promise<void> {
     // Schedules such as "daily 07:00" mean the user's own time, so the cloud half is told the zone.
-    await this.call("POST", `/h/${h.id}/provision`, { hatchling: h, egg: this.s.egg.name, ...(this.agent ? { agent: this.agent } : {}) }, { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone });
+    await this.call("POST", `/h/${h.id}/provision`, { hatchling: h, egg: this.s.egg.name, ...(budgetOn(this.s.settings) ? { budget: true } : {}), ...(this.agent ? { agent: this.agent } : {}) }, { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone });
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
   }
 

@@ -22,7 +22,7 @@ Notes:
 - Build against ACP version 1. Version 2 is in preview and changes the protocol.
 - Start each run in its own process group, so stopping a run stops everything it started.
 - ACP version 1 has an optional system prompt (`sessionCapabilities.systemPrompt`). The brief goes there when the agent offers it. Otherwise it goes first in the session's first prompt.
-- ACP reports tokens as the size of the context, not a running total. Where an agent reports nothing, Egg estimates from text length so the budget still stops a run.
+- ACP reports tokens as the size of the context, not a running total. Where an agent reports nothing, Egg estimates from text length so the budget, when the owner has turned it on, still stops a run.
 
 ## One event vocabulary
 

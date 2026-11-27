@@ -1,4 +1,4 @@
-// One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget, approvals and machine.
+// One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget (when on), approvals and machine.
 // It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
 import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type ChannelName, type Hatchling, type Scope } from "@egg/schema";
 import { Agent } from "agents";
@@ -125,7 +125,7 @@ export class HatchlingAgent extends Agent<Env> {
     if (hatchling.runs !== "cloud+local") return fail(400, "this hatchling has no cloud half");
     const first = this.#identity() === null;
     const tz = validZone(request.headers.get("x-egg-timezone") ?? this.#identity()?.tz);
-    setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent } satisfies Identity);
+    setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent, budget: body.data.budget === true } satisfies Identity);
     await this.#plan();
     if (first) this.#log("note", `Provisioned: ${hatchling.job}`);
     await decideThinking(this.#core);

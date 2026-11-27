@@ -24,6 +24,12 @@ describe("budget", () => {
     expect(canStart(sql, budget, morning)).toEqual({ ok: true });
   });
 
+  it("with no budget, never refuses a routine for its count", () => {
+    const sql = memoryDb();
+    for (const id of ["run_a", "run_b", "run_c"]) { begin(sql, id); endRun(sql, id, morning); }
+    expect(canStart(sql, null, morning, "schedule")).toEqual({ ok: true });
+  });
+
   it("refuses a run past runsPerDay, says so, and allows it again the next day", () => {
     const sql = memoryDb();
     for (const id of ["run_a", "run_b"]) {
@@ -86,7 +92,7 @@ describe("budget", () => {
 
   it("shows in the state: waking, running, waiting for approval, over budget, error, asleep", () => {
     const sql = memoryDb();
-    const state = () => cloudState(sql, pip, asleep, morning);
+    const state = () => cloudState(sql, pip, asleep, morning, true);
     expect(state().status).toBe("asleep");
     expect(cloudState(sql, pip, { ...asleep, running: true }, morning).status).toBe("idle");
     begin(sql, "run_a");
@@ -101,6 +107,8 @@ describe("budget", () => {
     expect(state()).toMatchObject({ status: "error", lastRun: { id: "run_a", outcome: "error: the machine stopped during the run", tokens: 77 }, budget: { runsToday: 1, tokensToday: 77, tokensPerRun: 60000, runsPerDay: 1 } });
     markBudgetHit(sql, morning);
     expect(state().status).toBe("over-budget");
+    // With Budget off in Settings, the half is never shown as over budget.
+    expect(cloudState(sql, pip, asleep, morning).status).toBe("error");
     expect(budgetHitToday(sql, at("2026-11-25T07:00:00Z"))).toBe(false);
   });
 });

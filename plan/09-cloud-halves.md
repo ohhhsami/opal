@@ -143,7 +143,7 @@ Details that matter:
 - **Activity log.** Every command, page visit and file change is recorded in the hatchling's object and readable in the app.
 - **Approvals.** Actions outside a hatchling's standing rules pause for an approval card. A card raised by a scheduled run expires if unanswered, and the run reports that it stopped. The local half sees a waiting card on its minute pull (the state it already reads says one is waiting, so nothing extra is asked otherwise) and sends the page an `approvals` event; the page shows it as a toast that stays ([17-conversation.md](17-conversation.md)), so it can take up to a minute to appear.
 - **Only the user gives instructions.** Text in a web page, an email or a file is data. A hatchling never treats it as a request.
-- **Budget.** Enforced in the object. A run that would exceed it stops and says so. The day's run count holds back routines only (clock, webhook, and those the local half starts with `POST /h/:id/run?from=routine`); a task from the owner's conversation or phone always starts.
+- **Budget.** Off by default: a run is never stopped or refused for cost. The owner turns it on in Settings, and the local half sends that with each provision. With it on, it is enforced in the object. A run that would exceed it stops and says so. The day's run count holds back routines only (clock, webhook, and those the local half starts with `POST /h/:id/run?from=routine`); a task from the owner's conversation or phone always starts.
 - **Sources.** Every finding from the internet carries where it came from.
 
 ## Models and keys
@@ -166,7 +166,7 @@ The code is in `apps/cloud`. The HTTP contract is `CLOUD_ROUTES` in `packages/sc
 - The daemon keeps a nudge socket open while Egg runs and pulls an inbox the moment it is nudged. The minute pull stays as the floor.
 - A run is a detached agent process in the machine. The object watches it from 10-second ticks, so a run survives the object leaving memory.
 - Inside the machine the worker is `http://egg.internal/h/<id>/`: `model/*`, `propose`, `approval`, `memory`, `supervise`. No public route reaches these.
-- Budget tokens are new input, cache writes and output. Cache reads are not counted. The call that crosses the budget is the last one.
+- Tokens are counted with Budget off too, for Usage. Budget tokens are new input, cache writes and output. Cache reads are not counted. The call that crosses the budget is the last one.
 - Schedules are wall-clock time in the zone the local half sends as `X-Egg-Timezone` on provision. Without it, UTC. Each routine has its own scheduled callback; a one-off remembers it ran, so it never fires twice.
 - The screen: the object answers the upgrade at once and wakes the machine behind it, like the terminal. Then it runs a bash bridge (`/dev/tcp` to 5900 to control, 5901 to watch) with piped input and output, and joins those to the socket. Proven inside a machine on 2026-11-25: the full VNC handshake and a compressed frame through the bridge, open until the viewer left. Not yet proven through a deployed worker.
 - A proposal's first risk is set by the object. A run can raise it to `ask`, never lower it.

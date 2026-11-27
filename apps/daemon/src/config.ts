@@ -34,6 +34,8 @@ export type Settings = {
   /** `reader` is the small model that reads the talk for what it has left behind. Unset means the agent's own small one. */
   models: { voice: string; drawer: string; thinker: string | null; helper: string | null; reader?: string | null; judge: string; hear: string; speak: string };
   sandbox: boolean;
+  /** Hatchlings' budgets apply only when the owner turns this on. Off by default: nothing is stopped for cost. */
+  budget?: boolean;
   /** Talking to the first hatchling from a chat app. `on` once a bot is connected; `reads` are the collections its cloud half may see. */
   phone?: { on: boolean; reads: string[] };
 };
@@ -47,6 +49,8 @@ const DEFAULTS: Settings = {
   models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna", hear: "onnx-community/cohere-transcribe-03-2026-ONNX", speak: "onnx-community/Kokoro-82M-v1.0-ONNX" },
   sandbox: true,
 };
+
+export const budgetOn = (s: Settings): boolean => s.budget === true;
 
 /** What the local ears answer aloud with, or null when they answer in text only. */
 export const speaksOf = (s: Settings): { model: string; voice: string } | null => (s.speaks === false || !s.models.speak ? null : { model: s.models.speak, voice: s.speakVoice ?? "af_heart" });

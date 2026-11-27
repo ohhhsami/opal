@@ -56,8 +56,9 @@ describe("brief", () => {
     expect(text).toContain("Keep supplier prices current");
   });
 
-  it("carries the job, the kind's method, the scope and the budget", () => {
-    const text = brief(input);
+  it("carries the job, the kind's method, the scope and, with Budget on, the budget", () => {
+    expect(brief(input)).not.toContain("tokens for this run");
+    const text = brief({ ...input, budget: true });
     expect(text).toContain("Task: your scheduled job. Keep supplier prices current");
     expect(text).toContain("Prefer primary sources");
     expect(text).toContain("You may read: c_suppliers, c_orders.f_total.");

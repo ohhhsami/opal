@@ -48,6 +48,8 @@ End with one finding: how many you checked, changed, and could not verify.`,
 export type BriefInput = {
   hatchling: Hatchling; run: string; task: string | null; now: Date; digest: DigestInfo | null;
   rejections: Rejection[]; memory: string; vault: VaultEntry[];
+  /** The owner's Budget setting. Off, the run is told no limit. */
+  budget?: boolean;
 };
 
 function reach(internet: Hatchling["scope"]["internet"]): string {
@@ -69,7 +71,7 @@ export function brief(b: BriefInput): string {
     `# Run ${b.run}`,
     b.task ? `Task from the owner: ${b.task}` : `Task: your scheduled job. ${h.job}`,
     KINDS[h.kind] ?? "",
-    `Now: ${b.now.toISOString()}. Budget: ${h.budget.tokensPerRun} tokens for this run. Finish well inside it; a run that reaches it is stopped.`,
+    `Now: ${b.now.toISOString()}.${b.budget ? ` Budget: ${h.budget.tokensPerRun} tokens for this run. Finish well inside it; a run that reaches it is stopped.` : ""}`,
     `## The egg
 ${b.digest
     ? `In /workspace/.egg/digest (as of commit ${b.digest.commit ?? "none"}, sent ${b.digest.sentAt}): definition/ is the app's structure, extract.json holds the records you may read, notes.md is your notes file, hatchling.json is your own file.`

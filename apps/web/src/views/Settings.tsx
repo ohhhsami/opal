@@ -132,6 +132,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         {keyRow("openai", "OpenAI")}
         {keyRow("anthropic", "Anthropic")}
         <ClaudeToken saved={!!status.keys.claudeToken} onSave={(claudeToken, said) => send({ keys: { claudeToken } }, said)} />
+        <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each hatchling's" }] as const} value={status.budget ? "on" : "off"} onPick={(v) => void send({ settings: { budget: v === "on" } }).catch(() => undefined)} /></Field>
       </section>
 
       <section className="group">

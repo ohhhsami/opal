@@ -9,6 +9,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | Voice engine | OpenAI GPT-Live. The owner named it and wants the latest technology | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) |
 | Voice with nothing hosted | An alternative to GPT-Live, picked in settings: open models on this computer that listen, and speak with Kokoro | [25-local-ears.md](25-local-ears.md) |
 | Virtual computers | Each helper can keep files, run commands, install software and browse the web | [09-cloud-halves.md](09-cloud-halves.md) |
+| Budgets | Off by default: nothing is stopped or refused for cost. A switch in Settings turns each hatchling's budget on. The owner decided on 2026-11-27 | [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) |
 | Who hosts the cloud halves | The owner's own Cloudflare account, for now | [09-cloud-halves.md](09-cloud-halves.md) |
 | Git | Automatic and invisible | [11-git-and-history.md](11-git-and-history.md) |
 | Technology in general | The newest good option, checked online | [16-technology-choices.md](16-technology-choices.md) |

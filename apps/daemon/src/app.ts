@@ -2,7 +2,7 @@
 import { CloudSetup } from "./cloud/setup.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings, speaksOf } from "./config.ts";
+import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings, speaksOf, budgetOn } from "./config.ts";
 import { Egg } from "./egg.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { Services } from "./services.ts";
@@ -52,6 +52,7 @@ export class App {
       thinker: settings.models.thinker ?? this.services?.spend.thinker() ?? null,
       ears: settings.ears ?? "live",
       speaks: speaksOf(settings),
+      budget: budgetOn(settings),
     };
   }
 

@@ -7,13 +7,14 @@ import { getMeta, type Sql } from "./store/sql.ts";
 
 export type MachineFacts = { running: boolean; exists: boolean; snapshotAt: string | null; workspaceBackupAt: string | null } & Pick<CloudState["machine"], "signedIn" | "thinksWith">;
 
-export function cloudState(sql: Sql, hatchling: Hatchling, machine: MachineFacts, now: Date): CloudState {
+/** `limited` is the owner's Budget setting: off, the half is never shown as over budget. */
+export function cloudState(sql: Sql, hatchling: Hatchling, machine: MachineFacts, now: Date, limited = false): CloudState {
   const run = activeRun(sql);
   const last = lastRun(sql);
   const spent = usage(sql, now);
   return {
     hatchling: hatchling.id,
-    status: statusOf(sql, run, last?.outcome ?? null, machine.running, now),
+    status: statusOf(sql, run, last?.outcome ?? null, machine.running, now, limited),
     nextRun: getMeta<string | null>(sql, "nextRun"),
     lastRun: last ? { id: last.id, at: last.at, outcome: last.outcome ?? "done", tokens: last.tokens } : null,
     inboxSeq: inboxSeq(sql),
@@ -23,12 +24,12 @@ export function cloudState(sql: Sql, hatchling: Hatchling, machine: MachineFacts
   };
 }
 
-function statusOf(sql: Sql, run: ReturnType<typeof activeRun>, lastOutcome: string | null, running: boolean, now: Date): CloudState["status"] {
+function statusOf(sql: Sql, run: ReturnType<typeof activeRun>, lastOutcome: string | null, running: boolean, now: Date, limited: boolean): CloudState["status"] {
   if (run) {
     if (run.status === "starting") return "waking";
     return waitingFor(sql, run.id) > 0 ? "waiting-approval" : "running";
   }
-  if (budgetHitToday(sql, now)) return "over-budget";
+  if (limited && budgetHitToday(sql, now)) return "over-budget";
   if (lastOutcome?.startsWith("error")) return "error";
   return running ? "idle" : "asleep";
 }

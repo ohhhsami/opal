@@ -77,7 +77,8 @@ export type ModelKeys = z.infer<typeof ModelKeys>;
 export const SHELL_KINDS = ["shell", "sign-in", "sign-out"] as const;
 export type ShellKind = (typeof SHELL_KINDS)[number];
 
-export const Provision = z.strictObject({ hatchling: Hatchling, egg: z.string(), model: z.string().optional(), agent: z.enum(CLOUD_AGENTS).optional() });
+/** `budget` is the owner's Budget setting. Absent or false, nothing is stopped or refused for cost. */
+export const Provision = z.strictObject({ hatchling: Hatchling, egg: z.string(), model: z.string().optional(), agent: z.enum(CLOUD_AGENTS).optional(), budget: z.boolean().optional() });
 export type Provision = z.infer<typeof Provision>;
 
 export type CloudState = {

@@ -6,6 +6,7 @@ import type { Hatchling, Run, RunEvent, RunStatus, SpendKind } from "@egg/schema
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { budgetOn } from "../config.ts";
 import { allowedDirs } from "../definition/classify.ts";
 import { itemTitles } from "../definition/items.ts";
 import { eggMap, mapChanges } from "../definition/map.ts";
@@ -193,9 +194,11 @@ export class Runs {
       return { run: this.get(run.id)!, text: text.trim() ? text : spoken, merged };
     };
 
-    // The daily run count caps work nobody asked for (routines, reviews, messages between hatchlings). What the
-    // owner asks is never refused by it: each run still stops at its token budget.
-    if (!OWNER_ASKED.includes(input.origin) && this.runsToday(h.id) > h.budget.runsPerDay) {
+    // With Budget on in Settings, the daily run count caps work nobody asked for (routines, reviews, messages
+    // between hatchlings). What the owner asks is never refused by it: each run still stops at its token budget.
+    // With it off, the default, nothing is stopped for cost.
+    const limited = budgetOn(this.s.settings);
+    if (limited && !OWNER_ASKED.includes(input.origin) && this.runsToday(h.id) > h.budget.runsPerDay) {
       say("I have used today's budget.");
       return finish("over-budget", "", false, "Daily run budget reached");
     }
@@ -243,7 +246,7 @@ export class Runs {
         if (abort.signal.aborted) end(); else abort.signal.addEventListener("abort", end, { once: true });
         const drive = (resume: string | null) => this.s.driver.drive({
           run: run.id, cwd, brief, prompt, tools, model: h.model ?? this.s.settings.models.thinker, resume, signal: leg.signal, writes, network, web: h.scope.internet,
-          skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: h.budget.tokensPerRun - tokens, onEvent: (e) => this.event(run, e),
+          skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => this.event(run, e),
         });
         let cut = !!a.hold;
         // A run stopped before its agent began never starts it.

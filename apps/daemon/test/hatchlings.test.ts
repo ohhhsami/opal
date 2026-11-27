@@ -43,7 +43,9 @@ describe("the first hatchling", () => {
   });
 
   it("stops a run that goes over its token budget", async () => {
-    const { s } = await start(new FakeDriver([{ say: "long", tokens: 9_999_999 }]), true);
+    const driver = new FakeDriver([{ say: "long", tokens: 9_999_999 }]);
+    const egg = await newEgg(true);
+    const s = new Services(egg, { driver, settings: { ...settings, budget: true }, keys: {} });
     const outcome = await s.runs.start({ hatchling: "h_first", request: "x", origin: "chat" });
     expect(outcome?.run.status).toBe("over-budget");
   });

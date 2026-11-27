@@ -39,9 +39,9 @@ export class RunLoop {
   /** Starts a run now. One at a time: asking again while one is going returns that run. */
   async begin(trigger: Trigger, task: string | null): Promise<Begun> {
     const { sql } = this.#core;
-    const { hatchling } = this.#core.identity();
+    const { hatchling, budget: on } = this.#core.identity();
     const now = new Date();
-    const check = canStart(sql, hatchling.budget, now, trigger);
+    const check = canStart(sql, on ? hatchling.budget : null, now, trigger);
     if (!check.ok) {
       if (check.reason === "busy") return { run: activeRun(sql)!.id };
       markBudgetHit(sql, now);
@@ -83,18 +83,19 @@ export class RunLoop {
     const { sql } = this.#core;
     const run = activeRun(sql);
     if (!run || run.status !== "running") return { ok: false, text: "No run is going. Model calls are only made inside a run." };
-    const { budget } = this.#core.identity().hatchling;
+    const { hatchling: { budget }, budget: on } = this.#core.identity();
+    if (!on) return { ok: true };
     return tokensLeft(sql, run.id, budget) > 0 ? { ok: true } : { ok: false, text: budgetStopText(budget, run.tokens) };
   }
 
-  /** Counts tokens against the run. Reaching the budget stops the run and says so. */
+  /** Counts tokens against the run. With Budget on, reaching it stops the run and says so. */
   async spend(tokens: number): Promise<void> {
     const { sql } = this.#core;
     const run = activeRun(sql);
     if (!run) return;
-    const { budget } = this.#core.identity().hatchling;
+    const { hatchling: { budget }, budget: on } = this.#core.identity();
     const spent = addTokens(sql, run.id, tokens, budget);
-    if (!spent.over || run.status !== "running") return;
+    if (!on || !spent.over || run.status !== "running") return;
     markBudgetHit(sql, new Date());
     await this.#kill(run, `stopped: ${budgetStopText(budget, spent.tokens)}`);
   }
@@ -158,7 +159,7 @@ export class RunLoop {
     await machine.write(`${dir}/rules.md`, rules(hatchling));
     await machine.write(`${dir}/brief.md`, brief({
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
-      memory: getMeta<string>(sql, "memory") ?? "", vault,
+      memory: getMeta<string>(sql, "memory") ?? "", vault, budget: this.#core.identity().budget === true,
     }));
   }
 

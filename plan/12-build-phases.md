@@ -95,7 +95,7 @@ Done when:
 3. The owner watches the hatchling's screen, takes over to sign in to a site, and the sign-in is still there on the next run.
 4. On the next launch its findings, files and proposals appear, with sources.
 5. A proposal made against an old definition is handled as stale.
-6. A run that hits its budget stops and says so.
+6. With Budget on in Settings, a run that hits its budget stops and says so. With it off (the default), nothing is stopped for cost.
 
 ## Phase 5: Hands
 

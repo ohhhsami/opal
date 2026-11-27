@@ -1,6 +1,7 @@
 // The stork: a provisioning routine, not an agent. A hatchling requests a newcomer and the stork sets it up.
 // Adding a hatchling always asks the user.
 import { Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
+import { budgetOn } from "../config.ts";
 import type { Services } from "../services.ts";
 import { twinOf } from "./grow.ts";
 
@@ -36,7 +37,7 @@ export class Stork {
         name: named.name, job: named.job, kind: named.kind, routines: routinesOf(named).map((r) => r.name), runs: named.runs,
         reads: named.scope.read, changes: named.scope.write, definition: named.scope.definition,
         dataLeaves: leaves ? (named.runs === "cloud+local" ? named.scope.read : []) : null,
-        tokensPerDay: named.budget.tokensPerRun * named.budget.runsPerDay,
+        ...(budgetOn(this.s.settings) ? { tokensPerDay: named.budget.tokensPerRun * named.budget.runsPerDay } : {}),
       },
     });
   }

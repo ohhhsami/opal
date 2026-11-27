@@ -146,6 +146,15 @@
         "export EGG_PORT=4438 EGG_HOME=$PWD/.staging/several/eggs EGG_CONFIG_DIR=$PWD/.staging/several/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5195 --strictPort"
       ],
       "port": 5195
+    },
+    {
+      "name": "budget-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4448 EGG_HOME=$PWD/.staging/budget/eggs EGG_CONFIG_DIR=$PWD/.staging/budget/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5196 --strictPort"
+      ],
+      "port": 5196
     }
   ]
 }
