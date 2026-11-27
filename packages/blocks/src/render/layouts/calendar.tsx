@@ -16,8 +16,8 @@ const TOOLBAR = { start: "title", end: "dayGridWeek,dayGridMonth today prev,next
 const SPANS = { week: "dayGridWeek", month: "dayGridMonth" } as const;
 const BUTTONS = {
   today: { text: "Today" },
-  dayGridWeek: { text: "Week" },
-  dayGridMonth: { text: "Month" },
+  dayGridWeek: { text: "Week", iconContent: () => <Icon name="calendar" size={13} />, display: "icon-text" as const },
+  dayGridMonth: { text: "Month", iconContent: () => <Icon name="layout-grid" size={13} />, display: "icon-text" as const },
   prev: { iconContent: () => <Icon name="chevron-left" size={14} /> },
   next: { iconContent: () => <Icon name="chevron-right" size={14} /> },
 };

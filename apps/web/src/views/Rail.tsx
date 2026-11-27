@@ -66,8 +66,8 @@ export function Rail({ slim }: { slim: boolean }) {
             const p = definition.pages[pin.page];
             if (!p) return <PinnedRecord key={pin.page} id={pin.page} slim={slim} current={nav.record === pin.page}>{unpin(pin)}</PinnedRecord>;
             if (p.kind === "record") return null;
-            // A pinned overview goes by its module's name: "Overview" alone would not say whose.
-            const label = (p.kind === "home" ? definition.egg.modules.find((m) => m.id === pageModule(definition, p))?.name : undefined) ?? p.title;
+            // A pinned overview keeps its module in the label, including in the icon-only tooltip.
+            const label = (p.kind === "home" ? `${definition.egg.modules.find((m) => m.id === pageModule(definition, p))?.name ?? "Module"} overview` : undefined) ?? p.title;
             return (
               <div className="rail-row" key={p.id}>
                 <button type="button" className="rail-item" aria-current={here === p.id ? "true" : undefined} data-tip={slim ? label : undefined} onClick={() => open(p.id)}>
@@ -87,7 +87,7 @@ export function Rail({ slim }: { slim: boolean }) {
         return (
           <div className="rail-group" key={m.id}>
             <button type="button" className="rail-name" onClick={() => open(first.id)}>{m.name}</button>
-            {item(first, first.kind === "home" ? "Overview" : first.title)}
+            {item(first, first.kind === "home" ? `${m.name} overview` : first.title)}
             {mine.map((p) => item(p))}
           </div>
         );
