@@ -34,6 +34,7 @@ export class Services {
   /** How the daemon reaches the web for itself: a test passes its own. */
   readonly fetcher: typeof fetch;
   driver: AgentDriver;
+  private readonly driverProvided: boolean;
   judge: Judge;
   readonly stage: Stage;
   readonly proposals: Proposals;
@@ -63,6 +64,7 @@ export class Services {
     this.settings = options.settings ?? loadSettings();
     this.keys = options.keys ?? loadKeys();
     this.fetcher = options.fetcher ?? fetch;
+    this.driverProvided = !!options.driver;
     this.driver = options.driver ?? Services.driverFor(this.settings);
     this.judge = this.makeJudge();
     this.spend = new Spend(egg.db);
@@ -107,6 +109,7 @@ export class Services {
   }
 
   static driverFor(settings: Settings): AgentDriver {
+    if (settings.agent === "codex") return new AcpDriver(settings.acpCommand ?? "npx -y @agentclientprotocol/codex-acp@2.12.1", "codex");
     if (settings.agent === "acp") return new AcpDriver(settings.acpCommand);
     return settings.agent === "fake" ? new FakeDriver() : new ClaudeDriver();
   }
@@ -123,6 +126,7 @@ export class Services {
   reconfigure(): void {
     this.settings = loadSettings();
     this.keys = loadKeys();
+    if (!this.driverProvided) this.driver = Services.driverFor(this.settings);
     this.judge = this.makeJudge();
     // Keys and the choice of agent live in the app. Whenever they change, the cloud is told.
     void this.cloud.sync().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: `Cloud: ${e.message.slice(0, 120)}` }));

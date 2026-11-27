@@ -16,7 +16,7 @@ import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.t
 import { startToolServer, TOOL_SERVER } from "./mcp-server.ts";
 
 const BRIDGE = fileURLToPath(new URL("./mcp-stdio-bridge.ts", import.meta.url));
-/** Kinds of tool call that change something. Nothing is taken for an Egg tool while it claims one of these. */
+/** Kinds of tool call that change something. Only a call to Egg's own named MCP server may pass as execute. */
 const ACTING: ToolKind[] = ["edit", "delete", "move", "execute", "fetch", "switch_mode"];
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -65,7 +65,10 @@ type Call = { name?: string | null; title?: string | null; kind?: ToolKind | nul
 
 /** Agents name a tool from a tool server each in their own way: `egg_query`, `mcp__egg__query`, `query (egg MCP Server)`. */
 function eggTool(tools: EggTool[], call: Call): EggTool | undefined {
-  if (ACTING.includes(call.kind ?? "other")) return undefined;
+  const input = call.input && typeof call.input === "object" ? call.input as Record<string, unknown> : null;
+  const codexMcp = call.kind === "execute" && input?.server === TOOL_SERVER && typeof input.tool === "string";
+  if (ACTING.includes(call.kind ?? "other") && !codexMcp) return undefined;
+  if (codexMcp) return tools.find((t) => t.name === input!.tool);
   for (const text of call.name ? [call.name] : [call.title]) {
     const s = (text ?? "").trim().toLowerCase();
     const hit = tools.find((t) => new RegExp(`^(mcp[^a-z0-9\\s]+)?${TOOL_SERVER}[^a-z0-9\\s]+${t.name}$`).test(s) || new RegExp(`^${t.name}\\s*\\(${TOOL_SERVER}\\b[^)]*\\)$`).test(s) || s === t.name);
@@ -76,7 +79,11 @@ function eggTool(tools: EggTool[], call: Call): EggTool | undefined {
 
 function label(call: Call, egg: EggTool | undefined): string {
   if (egg) {
-    try { return egg.label(call.input && typeof call.input === "object" ? (call.input as Record<string, unknown>) : {}); } catch { return "working"; }
+    try {
+      const input = call.input && typeof call.input === "object" ? call.input as Record<string, unknown> : {};
+      const args = input.server === TOOL_SERVER && input.arguments && typeof input.arguments === "object" ? input.arguments as Record<string, unknown> : input;
+      return egg.label(args);
+    } catch { return "working"; }
   }
   const file = call.paths[0] ? basename(call.paths[0]).replace(/\.(json|md)$/, "") : "";
   if (call.kind === "edit") return `writing ${file}`.trim();
@@ -108,10 +115,10 @@ const outputSize = (u: ToolCallUpdate): number =>
   (u.content ?? []).reduce((n, c) => n + (c.type === "content" && c.content.type === "text" ? c.content.text.length : c.type === "diff" ? c.newText.length : 0), 0) || JSON.stringify(u.rawOutput ?? "").length;
 
 export class AcpDriver implements AgentDriver {
-  readonly name = "acp";
+  readonly name: string;
   private readonly command: string;
 
-  constructor(command?: string) { this.command = command ?? ""; }
+  constructor(command?: string, name = "acp") { this.command = command ?? ""; this.name = name; }
 
   async available(): Promise<{ ok: boolean; detail: string }> {
     const [command] = words(this.command);

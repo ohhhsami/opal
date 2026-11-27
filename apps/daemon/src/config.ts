@@ -21,7 +21,7 @@ export type Keys = { openai?: string; judge?: string; cloudUrl?: string; cloudTo
 /** Which model does which job is configuration, not code. */
 export type Settings = {
   egg: string | null;
-  agent: "claude" | "acp" | "fake";
+  agent: "claude" | "codex" | "acp" | "fake";
   acpCommand?: string;
   /** What cloud hatchlings think with. Unset means whichever provider has a key. */
   cloudAgent?: "claude" | "codex";
