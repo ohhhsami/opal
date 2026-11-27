@@ -51,7 +51,9 @@ export class Telegram {
   }
 
   async call<T>(method: string, body: Record<string, unknown> = {}): Promise<T> {
-    const response = await this.#fetch(`${API}/bot${this.#token}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    // Workers' global fetch checks its receiver. Calling the saved function as
+    // `this.#fetch(...)` binds `this` to this Telegram instance and throws.
+    const response = await this.#fetch.call(globalThis, `${API}/bot${this.#token}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const data = (await response.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string } | null;
     // The description never holds the token. The address does, so it is never put in an error.
     if (!data?.ok) throw new TelegramError(`Telegram ${method}: ${data?.description ?? response.status}`.slice(0, 200));

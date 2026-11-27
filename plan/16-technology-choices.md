@@ -28,7 +28,7 @@ Status words:
 |---|---|---|---|
 | Driving Claude | Claude Agent SDK for TypeScript. Pin the version: it releases almost daily and has had breaking changes | Stable, fast-moving | The raw CLI JSON stream |
 | Driving other agents | Agent Client Protocol (ACP) version 1, through `@agentclientprotocol/sdk` 2.9.1 (its default import is version 1). Gemini CLI and opencode speak it natively, Codex and Claude through adapters | Stable | Each CLI's own interface |
-| Codex CLI adapter | `@agentclientprotocol/codex-acp` 2.12.1, launched through `npx -y`; it includes a compatible Codex CLI and uses the owner's existing Codex sign-in | Stable, fast-moving; checked 2026-11-27 | Set `CODEX_PATH` when the owner wants a different Codex binary |
+| Codex CLI adapter | [`@agentclientprotocol/codex-acp`](https://www.npmjs.com/package/@agentclientprotocol/codex-acp) 2.12.1, launched through `npx -y`; it includes a compatible Codex CLI and uses the owner's existing Codex sign-in | Stable, fast-moving; checked 2026-11-27 | Set `CODEX_PATH` when the owner wants a different Codex binary |
 | Tools offered to agents | Model Context Protocol, 2026-07-28 revision. In-process for Claude through the SDK. For ACP agents a loopback HTTP server on `@modelcontextprotocol/sdk` 1.32.2, which negotiates 2025-11-25 | New | |
 | Long tool operations | MCP Tasks extension | New | Plain polling tools |
 | A cloud hatchling's browser tools | Playwright MCP 0.0.86, attached to the machine's Chromium over CDP | Stable, fast-moving | |

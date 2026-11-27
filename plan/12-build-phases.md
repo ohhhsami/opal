@@ -140,7 +140,7 @@ Done when, with a real bot: a message is answered with Egg closed, its change is
 
 ## State of the build
 
-As of 2026-11-24. "Verified" means run for real, not only tested with stand-ins.
+As of 2026-11-27. "Verified" means run for real, not only tested with stand-ins.
 
 | Phase | Built | Verified | Not verified |
 |---|---|---|---|

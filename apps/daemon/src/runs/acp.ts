@@ -68,7 +68,7 @@ function eggTool(tools: EggTool[], call: Call): EggTool | undefined {
   const input = call.input && typeof call.input === "object" ? call.input as Record<string, unknown> : null;
   const codexMcp = call.kind === "execute" && input?.server === TOOL_SERVER && typeof input.tool === "string";
   if (ACTING.includes(call.kind ?? "other") && !codexMcp) return undefined;
-  if (codexMcp) return tools.find((t) => t.name === input!.tool);
+  if (call.kind === "execute" && input?.server === TOOL_SERVER && typeof input.tool === "string") return tools.find((t) => t.name === input.tool);
   for (const text of call.name ? [call.name] : [call.title]) {
     const s = (text ?? "").trim().toLowerCase();
     const hit = tools.find((t) => new RegExp(`^(mcp[^a-z0-9\\s]+)?${TOOL_SERVER}[^a-z0-9\\s]+${t.name}$`).test(s) || new RegExp(`^${t.name}\\s*\\(${TOOL_SERVER}\\b[^)]*\\)$`).test(s) || s === t.name);
