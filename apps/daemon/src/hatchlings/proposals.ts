@@ -74,9 +74,19 @@ export class Proposals {
         case "structure":
           await applyStructure(egg, (p.payload as { action: unknown }).action, p.hatchling);
           break;
-        case "stork":
-          await this.s.stork.arrive((p.payload as { hatchling: unknown }).hatchling);
+        case "stork": {
+          const file = (p.payload as { hatchling: unknown }).hatchling;
+          // A card raised mid-build may name collections the build has not landed yet: it arrives once it has.
+          if (p.run && this.s.runs.inFlight(p.run)) {
+            void this.s.runs.ended(p.run).then(() => this.s.stork.arrive(file)).catch((e: Error) => {
+              egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) });
+              this.settle(p, "stale");
+            });
+            break;
+          }
+          await this.s.stork.arrive(file);
           break;
+        }
         case "scope":
           if (!hatchling) throw new Error("Its hatchling is gone");
           await widenScope(this.s, hatchling, (p.payload as { collections: string[] }).collections);

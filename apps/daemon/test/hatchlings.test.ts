@@ -72,6 +72,25 @@ describe("the stork and proposals", () => {
     expect(s.growth.get("h_tidy") ?? (await s.growth.reviewAll("test")).find((g) => g.subject === "h_tidy")).toBeDefined();
   });
 
+  it("a newcomer accepted while the build that makes its collection is still going arrives once it lands", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    const driver = new FakeDriver([{ files: { "collections/c_orders.json": orders }, calls: [{ tool: "stork", args: { hatchling: tidier } }], say: "Orders, and a tidier." }]);
+    const drive = driver.drive.bind(driver);
+    driver.drive = async (o) => { const r = await drive(o); await held; return r; };
+    const { egg, s } = await start(driver);
+    const run = s.runs.start({ hatchling: "h_first", request: "track my orders", origin: "chat" });
+    let arrival;
+    while (!(arrival = s.proposals.list("waiting").find((p) => p.kind === "stork"))) await new Promise((r) => setTimeout(r, 10));
+    expect(egg.definition.collections.c_orders).toBeUndefined();
+    expect((await s.proposals.decide(arrival.id, true)).status).toBe("accepted");
+    release();
+    expect((await run)?.merged).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(egg.definition.hatchlings.h_tidy?.name).toBe("Pip");
+    expect(s.proposals.get(arrival.id)?.status).toBe("accepted");
+  });
+
   it("refuses a newcomer with wider reach or a duplicate job", async () => {
     const { egg, s } = await start(new FakeDriver(), true);
     const first = egg.definition.hatchlings.h_first!;

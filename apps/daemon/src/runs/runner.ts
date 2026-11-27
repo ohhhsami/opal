@@ -56,6 +56,10 @@ export class Runs {
     return this.s.egg.db.all<{ id: string }>("SELECT id FROM runs ORDER BY started_at DESC LIMIT ?", limit).map((r) => this.get(r.id)!);
   }
 
+  /** Resolves once a run in flight has ended, its build landed or not. At once for a run already over. */
+  async ended(id: string): Promise<void> { await this.active.get(id)?.done.catch(() => undefined); }
+  inFlight(id: string): boolean { return this.active.has(id); }
+
   private of(hatchling: string): Active[] { return [...this.active.values()].filter((a) => a.hatchling === hatchling); }
   /** Every run in flight, a hatchling's own before the ones beside it. */
   running(hatchling?: string): Run[] {

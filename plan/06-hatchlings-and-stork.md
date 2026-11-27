@@ -92,7 +92,7 @@ The stork is a provisioning routine in the daemon. It is code, not an agent. A h
    - a budget is set
    - the job does not duplicate an existing hatchling
 3. The user sees an arrival card and approves or declines: who is coming, what it will do, what it may read and change, whether data leaves the machine, and the estimated cost.
-4. On approval the stork:
+4. On approval the stork (a card raised during a build waits for that build to land, since the newcomer may read what it makes):
    - writes the hatchling file through the gate
    - provisions the cloud half if there is one: creates its virtual computer, which builds itself from a plain image the first time it wakes
    - registers its routines
