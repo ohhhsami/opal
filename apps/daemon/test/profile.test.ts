@@ -10,6 +10,9 @@ import { serialise } from "@egg/schema";
 
 const settings = { egg: "Test", agent: "fake" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "" }, sandbox: false };
 
+/** Waits for every run in flight to end, however busy the machine is. */
+const settled = async (s: Services) => { while (s.runs.running().length) await Promise.all(s.runs.running().map((r) => s.runs.ended(r.id))); };
+
 async function withKeeper(keys = {}) {
   const egg = await newEgg(false);
   const driver = new FakeDriver();
@@ -25,7 +28,7 @@ async function withKeeper(keys = {}) {
   const card = s.proposals.list("waiting").find((p) => p.kind === "stork")!;
   driver.script({ say: "Hello." });
   await s.proposals.decide(card.id, true);
-  for (let i = 0; i < 250 && s.runs.running().length; i++) await new Promise((r) => setTimeout(r, 20));
+  await settled(s);
   return { egg, s, driver, calls, h: () => egg.definition.hatchlings.h_health! };
 }
 
@@ -56,7 +59,7 @@ describe("a keeper's routines", () => {
     await new Promise((r) => setTimeout(r, 100));
     applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", collection: "c_weigh", data: { f_name: "70 kg" } }] });
     expect(await s.scheduler.tick(new Date(t0 + WATCH_SETTLE_MS * 2 + 2000))).not.toContain(key);
-    for (let i = 0; i < 250 && s.runs.running().length; i++) await new Promise((r) => setTimeout(r, 20));
+    await settled(s);
     expect(await s.scheduler.tick(new Date(t0 + WATCH_GAP_MS + WATCH_SETTLE_MS * 3))).toContain(key);
   });
 
@@ -81,9 +84,9 @@ describe("a keeper's routines", () => {
     const first = await s.scheduler.tick(later);
     // Due together: one starts, the other waits for the run going now.
     expect(first).toHaveLength(1);
-    for (let i = 0; i < 250 && s.runs.running().length; i++) await new Promise((r) => setTimeout(r, 20));
+    await settled(s);
     const second = await s.scheduler.tick(new Date(later.getTime() + 30_000));
-    for (let i = 0; i < 250 && s.runs.running().length; i++) await new Promise((r) => setTimeout(r, 20));
+    await settled(s);
     expect([...first, ...second].sort()).toEqual([`h_health/${ids[2]}`, `h_health/${ids[3]}`].sort());
     // The one-off does not come back.
     expect(await s.scheduler.tick(new Date(later.getTime() + 2 * 3600_000))).not.toContain(`h_health/${ids[2]}`);
