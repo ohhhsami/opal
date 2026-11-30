@@ -92,6 +92,8 @@ describe("Codex", () => {
     const placeholder = t.events.findIndex((e) => e.type === "tool_start" && e.name === "mcp__egg__card");
     expect(t.events[placeholder]).toMatchObject({ id: "t_card", hint: { kind: "note", title: "Plan" } });
     expect(placeholder).toBeLessThan(t.events.findIndex((e) => e.type === "tool_use" && e.id === "t_card"));
+    // The page reads an Egg tool's target from its arguments, so they come bare, as from Claude.
+    expect(t.events).toContainEqual(expect.objectContaining({ type: "tool_use", id: "t_card", name: "mcp__egg__card", input: { kind: "note", title: "Plan" } }));
   });
 
   it("leaves the effort alone for a full turn", async () => {

@@ -31,7 +31,8 @@ export type EggRuntime = {
   upload: (file: File) => Promise<{ id: string; name: string }>;
   fileUrl: (id: string) => string;
   proposals: Proposal[];
-  decide: (id: string, accept: boolean, comment?: string) => Promise<void>;
+  /** `always`: accept, and stop being asked about this kind of thing by that hatchling. */
+  decide: (id: string, accept: boolean, comment?: string, always?: boolean) => Promise<void>;
   growth: Record<string, GrowthRecord>;
   activity: Record<string, string | null>;
   toast: (text: string) => void;

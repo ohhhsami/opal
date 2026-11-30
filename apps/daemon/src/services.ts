@@ -21,7 +21,7 @@ import { ClaudeDriver } from "./runs/claude.ts";
 import { codexDriver } from "./runs/codex.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { FakeDriver } from "./runs/fake.ts";
-import { whileBusy } from "./runs/busy.ts";
+import { byWords, type Decision, whileBusy } from "./runs/busy.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
 import { Spend } from "./spend/ledger.ts";
@@ -134,7 +134,7 @@ export class Services {
   }
 
   /** Bubbles for the short part, cards for the rest. */
-  speak(text: string, hatchling: string, run?: string, talk?: string): void { speak(this.stage, text, hatchling, run, talk); }
+  speak(text: string, hatchling: string, run?: string, talk?: string, topic?: string): void { speak(this.stage, text, hatchling, run, talk, topic); }
 
   afterBuild(h: Hatchling, _run: string, _input: StartInput): void {
     if (h.kind === "first" || h.kind === "analyst") this.scheduler.afterBuild();
@@ -142,8 +142,10 @@ export class Services {
 
   /**
    * A typed or spoken turn for a hatchling's thinker. `heard` is set when the user spoke over its reply: what of
-   * the reply they had been shown. While the hatchling is working, the turn ends that work, puts it down or runs
-   * beside it (`runs/busy.ts`). `quiet` is for words already in the thread. Resolves once the turn's run has begun.
+   * the reply they had been shown. While the hatchling is working, it decides what the words are (`runs/busy.ts`):
+   * more for one piece of work, which takes them in; more for work finished earlier, picked up again in its own memory;
+   * or something new beside it, first, or in its place.
+   * `quiet` is for words already in the thread. Resolves once the words have reached their run.
    */
   async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = []): Promise<void> {
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
@@ -151,20 +153,56 @@ export class Services {
     if (!quiet && !attachments.length && this.stage.echo(text, talk)) return;
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
     const request = text.trim() || "Please inspect the attached files and tell me what you find.";
+    const work = this.runs.running(hatchling);
     const front = this.runs.front(hatchling);
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
     const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, attachments: attachments.length ? attachments : undefined }); };
     if (!(front && read)) say();
-    const how = !front ? "stop" : this.runs.putDown(hatchling) ? "beside" : await whileBusy(this.judge, front, request, heard !== undefined);
-    const ends = how === "stop" && !!this.runs.front(hatchling);
+    let d: Decision = { how: "stop" };
+    const past = this.runs.topics.recent(talk ?? this.stage.thread, hatchling, this.runs.busyTopics(hatchling));
+    if (work.length || past.length) {
+      d = await whileBusy(this.judge, work, request, heard !== undefined, read || this.lastReply(talk), past);
+      // Files reach a run only when it starts.
+      if (d.how === "steer" && attachments.length) d = { how: "beside" };
+      // While its own work is put down there is nothing in flight to end or put down: something new runs beside it.
+      if ((d.how === "stop" || d.how === "pause") && this.runs.putDown(hatchling)) d = { how: "beside" };
+    }
+    if (d.how === "steer") {
+      const onFront = d.run === front?.id;
+      const note = !onFront || heard === undefined ? "" : read
+        ? `They spoke over your reply. It had got this far: "${read.length > 600 ? "… " : ""}${read.slice(-600)}". Do not repeat what they read.`
+        : "They spoke over you before any of your reply was shown.";
+      if (front && read) { if (onFront) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
+      if (this.runs.steer(d.run, request, note)) return;
+      // It was landing its work: the words wait for it, then are weighed again.
+      await this.runs.ended(d.run);
+      return this.turn(text, hatchling, context, undefined, true, attachments);
+    }
+    if (d.how === "back") {
+      if (front && read) say();
+      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: context, busy: "beside", topic: d.topic, attachments }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      return;
+    }
+    const how = d.how;
+    const ends = how === "stop" && !!front;
     const cut = heard === undefined || (front && !ends) ? "" : read
       ? `The user spoke over your last reply and it was stopped. It had got this far: "${read.length > 600 ? "… " : ""}${read.slice(-600)}". Nothing after that was written. Go on from what they say now, and do not repeat what they read.`
       : "The user spoke over you before any of your reply was shown, and it was stopped. Go on from what they say now.";
-    const extra = [context, cut, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
+    // The work these words end is not done. Unless they cancel it, it is still asked for, so nothing said is lost.
+    const unfinished = !ends ? "" : byWords(request) === "stop"
+      ? `These words stopped your work on "${front.request.slice(0, 400)}" before it was finished.`
+      : `Your work on "${front.request.slice(0, 400)}" was not finished when these words came, and has stopped. It is still to do unless they cancel it or ask for something in its place: do it together with what they ask now, and say if part of it is left.`;
+    const extra = [context, cut, unfinished, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
     // The reply in flight ends first, so none of it arrives after the user's words. What was shown of it stays in the thread.
     if (ends) await this.runs.stop(hatchling, "front");
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
     void this.runs.start({ hatchling, request, origin: "chat", talk, extra: extra || undefined, busy: how, attachments }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+  }
+
+  /** The last thing a hatchling said in this conversation: what new words may answer. */
+  private lastReply(talk?: string): string {
+    const row = this.egg.db.get<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? AND json NOT LIKE '%\"who\":\"user\"%' ORDER BY at DESC, rowid DESC LIMIT 1", talk ?? this.stage.thread);
+    return row ? (JSON.parse(row.json) as { text?: string }).text ?? "" : "";
   }
 
   chat(text: string, hatchling = "h_first", context?: string, heard?: string, attachments: BubbleAttachment[] = []): void {

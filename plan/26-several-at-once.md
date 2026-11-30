@@ -4,33 +4,51 @@ What this file decides: what happens when you ask for something while a hatchlin
 
 ## A turn while the hatchling works
 
-You never have to wait for a hatchling to finish before saying the next thing. A turn that arrives while its hatchling is working does one of three things to that work.
+You never have to wait for a hatchling to finish before saying the next thing, and nothing you say is lost. A turn that arrives while its hatchling is working is one of four things. Any turn, busy or not, can also go back to a topic finished earlier.
 
 | Outcome | When | What happens |
 |---|---|---|
-| Stop | You correct, replace or cancel the work, or change your mind | The work ends. The new turn takes its place, in the same memory |
-| Pause | The new turn is separate but has to come first: quick, urgent, or the work depends on it | The work is put down where it is. The new turn runs. When it ends, the work is picked up again, told what happened meanwhile |
-| Beside | The new turn is separate and neither needs the other | Both go on at the same time |
+| Back | The words are about a topic finished earlier in this conversation: they answer it, approve it, change it or ask for more | It is picked up again in its own memory, beside whatever is going on (see Runs beside) |
+| Steer | The words are more for one piece of work in flight: they add to it, correct it, change it, answer its question, or carry on the thought that asked for it | That work takes them in and goes on: same run, same folder, same memory. Its present stretch ends and the next begins with the words |
+| Beside | The words ask for something new, separate from all the work in flight | It starts at once, beside the rest |
+| Pause | Something new that has to come first: quick, urgent, or the work depends on it | The hatchling's own work is put down where it is. The new turn runs. When it ends, the work is picked up again, told what happened meanwhile |
+| Stop | The user cancels the hatchling's own work, or plainly wants something else in its place | The work ends. The new turn takes its place, in the same memory, told the work was not finished. Unless the words cancel it, it is still to do, together with the new words |
 
-- **The hatchling decides, not you** (E16). Nothing is asked. A judge reads the work in flight and the new words and picks one ([05-agent-runtime.md](05-agent-runtime.md)). It has two seconds and must be at least 0.55 sure.
-- **Without a judge, the words decide.** A turn that opens by refusing ("no", "stop", "wait", "actually", "instead", "never mind") stops. One that asks to go first ("first", "hold on", "quickly", "before you go on") pauses. Anything else runs beside.
-- **Talking over a reply is steering.** With no judge, a turn spoken over a reply that was being said stops it, as in [25-local-ears.md](25-local-ears.md), unless its words ask to go first.
-- **A run waiting on a question** takes the new words as its answer: stop, then the same memory goes on.
+- **The hatchling decides, not you** (E16). Nothing is asked. A judge reads every piece of work in flight, what the hatchling last said, and the new words, and picks one, naming which work to steer ([05-agent-runtime.md](05-agent-runtime.md)). It has two seconds and must be at least 0.55 sure. Spoken words arrive in pieces: a piece that carries on a thought steers the work it carries on.
+- **Without a judge, the words decide.** One that cancels ("stop", "cancel", "never mind", "forget it") stops. One that asks to go first ("first", "hold on", "quickly", "before you go on") pauses. A correction ("no", "wait", "actually", "instead"), words spoken over a reply, and four words or fewer steer the hatchling's own work. Anything else runs beside.
+- **Talking over a reply steers.** The reply is cut where it was heard, and the work goes on with the words, told how far the reply got.
+- **A run waiting on a question** takes the new words as its answer, in its own words.
+- A run landing its work cannot be steered: the words wait for it to end, then are weighed again.
+- A turn with files never steers: files reach a run only when it starts.
 - The same rule holds for typed turns, spoken turns, and work the voice's drawer hands over with `ask_thinker`.
 - **The stop button** ends everything that hatchling has in flight.
 
 ## Runs beside the hatchling's own
 
 - A hatchling has one run of its own, and up to two beside it. A fourth turn waits for a place.
-- A run beside has **its own folder and its own memory**, for that one job. It starts with a clear head, so it is given the work in flight and the last eight things said. Its memory is dropped when it ends.
-- Its words are not shown as they are written, so two replies never mix. They land in the conversation when it ends, and are said then.
+- Work beside that the owner asked for is a **topic**: a piece of work with a short name and **a memory of its own that lasts**. Its run has its own folder. It starts with a clear head, so it is given the work in flight and the last eight things said.
+- **A topic is named** by the hatchling when it splits a turn, else by the first section it puts a card in, else by the first few words that asked for it.
+- **A topic can be come back to.** When it ends, its memory is kept with the conversation, with what it was asked and what it last said. Later words about it ("build it", "make it three days") are sent back to it by the decision above, and it is picked up again in its own memory, beside whatever else is going on. A conversation keeps its last twelve topics per hatchling.
+- **What it did comes home.** When it ends, what it was asked and what it said are also given to the hatchling's own memory, at its next stretch of work: the next turn, or the next steer.
+- Its words are not shown as they are written, so two replies never mix. They land in the conversation when it ends, and are said then, with the topic's name above them.
 - A run put down keeps its folder untouched. The turn that interrupted it runs beside, so nothing of the first is lost.
 - While work is put down, any further turn runs beside: there is nothing in flight to end.
 - Work that nobody asked for in words (routines, reviews, messages between hatchlings) still waits until the hatchling has nothing in flight.
 - Each run lands through the gate by itself. Two that changed the same file meet as a conflict, which the gate already holds for the owner ([11-git-and-history.md](11-git-and-history.md)).
 - A question belongs to the run that asked it. Another run ending does not take it away.
 
-In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>` or `<hatchling>.b1`, `.b2`), and `runs/busy.ts` decides. Status `paused` is a run put down. A `run` event from a run beside carries `beside: true`.
+## Seeing the work
+
+Work beside is never invisible (E11). Once more than one thing is going on, a row above the line shows each piece of work in flight: a chip with its name and its state.
+
+- Working: a dot in the accent that breathes. Its tooltip is what it is doing now.
+- Waiting for you: an amber ring that calls. Put down: a hollow ring. Waiting for a place: a hollow accent ring.
+- Done: a green tick, for a moment, then it goes. Stopped or failed: a grey cross, the same.
+- Another hatchling's work carries its face. At most five chips, then a count (E18). Pressing one opens the conversation.
+
+In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, and the snapshot carries it. In the page, `stage/work.ts` keeps it and `stage/Work.tsx` draws the row.
+
+In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>` or `<hatchling>.b1`, `.b2`), and `runs/busy.ts` decides. `Runs.steer` gives a run more words; `meanwhile:<session>` in meta holds what runs beside did until their hatchling's own memory hears it. `runs/topics.ts` keeps each conversation's topics in meta (`topics:<thread>`), each with its memory `topic:<run id>`. Status `paused` is a run put down. A `run` event from a run beside carries `beside: true`.
 
 ## One turn asking for several things
 
@@ -38,7 +56,7 @@ In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>
 - **The hatchling decides, not you** (E16). It reads the turn, hands each part but one to the `beside` tool, then does the one left itself. Steps of one job, parts that build on each other, and parts that change the same page stay with it.
 - Each part is a run beside: its own folder and memory, its reply said when it ends, landing through the gate by itself. It is told the whole turn and that the other parts are done elsewhere.
 - The same places hold: two beside. A part with no place free is done by the hatchling after its own.
-- A part does not split again. Only turns the owner asked in words split: not routines, reviews or messages between hatchlings.
+- A part does not split again; a turn sent beside may. Only turns the owner asked in words split: not routines, reviews or messages between hatchlings.
 
 In the daemon: the `beside` tool in `runs/tools.ts`, and `part` on a run's start in `runs/runner.ts`.
 

@@ -12,6 +12,7 @@ import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
+import { WorkRow } from "./Work.tsx";
 import { BubbleContent } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named } from "./floor.ts";
@@ -91,7 +92,7 @@ function Thread() {
         <div className="bubbles">
           {recent.map((b) => b.mark === "compacted"
             ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div>
-            : <div key={b.id} className="bubble" data-who={b.who}><BubbleContent bubble={b} /></div>)}
+            : <div key={b.id} className="bubble" data-who={b.who}>{b.topic && <span className="bubble-topic">{b.topic}</span>}<BubbleContent bubble={b} /></div>)}
           {drafts.user && <div className="bubble" data-who="user" data-draft>{drafts.user}</div>}
           {drafts.hatchling && <div className="bubble" data-who="hatchling" data-draft data-held={drafts.held || undefined}>{drafts.hatchling}</div>}
           <Activity />
@@ -187,7 +188,7 @@ function TalkLine() {
     else sendTurn(words);
     setText("");
   };
-  // While the voice is on there is nothing to type into: the line is a small pill that opens when typed to ("/").
+  // While the voice is on the line stays open to type into, and says whether it can hear you.
   const voiceOn = v.status !== "off";
   return (
     <>
@@ -204,8 +205,7 @@ function TalkLine() {
         }
       }} />
       {!talk && <button type="button" className="egg-icon-button talk-attach" aria-label="Attach files or images" onClick={() => { go({ chat: true }); files.current?.click(); }}><Icon name="upload" size={16} /></button>}
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={voiceOn ? undefined : hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
-      {voiceOn && <span className="talk-hint">{hint}</span>}
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button" aria-label="Talk" onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>
@@ -241,7 +241,7 @@ export function TalkDock() {
     addEventListener("pointerdown", away, true);
     return () => removeEventListener("pointerdown", away, true);
   }, [chat]);
-  return <>{chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<TalkLine /></>;
+  return <>{chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<WorkRow /><TalkLine /></>;
 }
 
 /** The canvas as a main surface: cards on a sheet the size of a page. */

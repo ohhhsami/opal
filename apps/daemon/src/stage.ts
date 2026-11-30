@@ -96,7 +96,7 @@ export class Stage {
       .map((r) => JSON.parse(r.json) as Bubble).find((b) => b.who === "user" && sameTurn(b.text, text));
   }
 
-  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; talk?: string; run?: string; mark?: Bubble["mark"]; attachments?: BubbleAttachment[] } = {}): Bubble {
+  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; talk?: string; run?: string; topic?: string; mark?: Bubble["mark"]; attachments?: BubbleAttachment[] } = {}): Bubble {
     const again = who === "user" && !extra.mark && !extra.attachments?.length ? this.echo(text, extra.talk) : undefined;
     if (again) return again;
     // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
@@ -245,6 +245,18 @@ export class Stage {
     this.removeCard(waiting.card);
     this.bubble("user", option);
     waiting.resolve(option);
+    return true;
+  }
+
+  /** Answers a run's open question with the user's own words, already shown in the thread. False if it has none. */
+  answerRun(run: string, words: string): boolean {
+    const found = [...this.asks].find(([, w]) => w.run === run);
+    if (!found) return false;
+    const [id, w] = found;
+    clearTimeout(w.timer);
+    this.asks.delete(id);
+    this.removeCard(w.card);
+    w.resolve(words.trim());
     return true;
   }
 

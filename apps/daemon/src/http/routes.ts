@@ -62,7 +62,7 @@ export function routes(r: Router, app: App): void {
     const e = egg();
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
-      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(),
+      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(),
       cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(),
     };
   });
@@ -219,7 +219,7 @@ export function routes(r: Router, app: App): void {
 
   // Proposals
   r.get("/api/proposals", () => ({ proposals: s().proposals.list() }));
-  r.post("/api/proposals/:id", async (c) => { const b = await c.body<{ accept: boolean; comment?: string }>(); return s().proposals.decide(c.params.id!, !!b.accept, b.comment) as Promise<Proposal>; });
+  r.post("/api/proposals/:id", async (c) => { const b = await c.body<{ accept: boolean; comment?: string; always?: boolean }>(); return s().proposals.decide(c.params.id!, !!b.accept, b.comment, !!b.always) as Promise<Proposal>; });
 
   // Growth
   r.get("/api/growth", () => ({ growth: s().growth.all() }));

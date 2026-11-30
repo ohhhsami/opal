@@ -1,7 +1,7 @@
 // Toasts that stay. Anything waiting for the owner's yes or no shows here, wherever they are, until it is answered
 // or put away: a proposal, a choice, or what a hatchling's cloud computer asks to do. Putting one away leaves it
 // waiting where it was raised.
-import { Icon, ProposalMain, useEgg } from "@egg/blocks";
+import { canAlways, Icon, ProposalMain, useEgg } from "@egg/blocks";
 import { useEffect } from "react";
 import { post } from "../api.ts";
 import { answer } from "../stage/voice.ts";
@@ -17,7 +17,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   const rt = useEgg();
   const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.card.by;
   const name = by ? rt.definition.hatchlings[by]?.name ?? "Hatchling" : "Hatchling";
-  const decide = (accept: boolean) => { if (w.kind === "proposal") void rt.decide(w.proposal.id, accept).catch((e: Error) => toast(e.message)); };
+  const decide = (accept: boolean, always = false) => { if (w.kind === "proposal") void rt.decide(w.proposal.id, accept, undefined, always).catch((e: Error) => toast(e.message)); };
   // What a cloud computer asks is answered there. The toast goes at once; a refusal brings it back with the next look.
   const allow = (decision: "once" | "always" | "deny") => {
     if (w.kind !== "approval") return;
@@ -38,6 +38,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         <ProposalMain p={w.proposal} />
         <div className="waiting-actions">
           <button type="button" className="egg-button" onClick={() => decide(false)}>Decline</button>
+          {canAlways(w.proposal) && <button type="button" className="egg-button" onClick={() => decide(true, true)}>Always</button>}
           <button type="button" className="egg-button" data-tone="accent" onClick={() => decide(true)}>Accept</button>
         </div>
       </> : w.kind === "approval" ? <>

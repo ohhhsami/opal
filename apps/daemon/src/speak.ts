@@ -23,14 +23,15 @@ function fallback(text: string): Part[] {
   return parts;
 }
 
-export function speak(stage: Stage, text: string, hatchling: string, run?: string, talk?: string): void {
+/** `topic` names the piece of work beside the hatchling's own that the words come from. */
+export function speak(stage: Stage, text: string, hatchling: string, run?: string, talk?: string, topic?: string): void {
   let parts: Part[];
   try { parts = (parser ?? fallback)(text); } catch { parts = fallback(text); }
   // Words in a talk, or from a helper, stay in that conversation rather than on the thread's canvas.
   const apart = !!talk || hatchling !== "h_first";
   for (const part of parts) {
-    if (part.kind === "bubble") stage.bubble("hatchling", part.text, { hatchling, run, talk });
-    else if (apart && part.card.kind === "note" && typeof part.card.content.text === "string") stage.bubble("hatchling", part.card.content.text, { hatchling, run, talk });
+    if (part.kind === "bubble") stage.bubble("hatchling", part.text, { hatchling, run, talk, topic });
+    else if (apart && part.card.kind === "note" && typeof part.card.content.text === "string") stage.bubble("hatchling", part.card.content.text, { hatchling, run, talk, topic });
     else { try { stage.card({ ...part.card, by: hatchling }); } catch { /* a malformed card is dropped, never shown raw */ } }
   }
 }

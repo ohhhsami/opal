@@ -13,7 +13,7 @@ import "./content-index.ts";
 export { ViewBody } from "./collection.tsx";
 export { LongField, Properties, RecordBody, RecordWhole, isLong } from "./record.tsx";
 export { Linked } from "./linked.tsx";
-export { Crumbs, Marker, openHit, ProposalMain, ProposalRow, SearchBox } from "./app-blocks.tsx";
+export { canAlways, Crumbs, Marker, openHit, ProposalMain, ProposalRow, SearchBox } from "./app-blocks.tsx";
 export { formatNumber } from "./summary.tsx";
 export { GroupsChart } from "./layouts/groups-chart.tsx";
 export { StageGlyph } from "../core/stage-glyph.tsx";

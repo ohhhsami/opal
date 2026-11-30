@@ -195,7 +195,8 @@ export class AcpDriver implements AgentDriver {
           const hint = cardHint(JSON.stringify(eggArgs(c.input)));
           if (Object.keys(hint).length) emit({ type: "tool_start", id: u.toolCallId, name: `mcp__${TOOL_SERVER}__${egg.name}`, hint });
         }
-        emit({ type: "tool_use", id: u.toolCallId, name: egg ? `mcp__${TOOL_SERVER}__${egg.name}` : (c.name ?? c.title ?? "tool"), input: c.input ?? {}, label: label(c, egg) });
+        // An Egg tool's input is its arguments alone, as Claude gives them: the page reads its target from them.
+        emit({ type: "tool_use", id: u.toolCallId, name: egg ? `mcp__${TOOL_SERVER}__${egg.name}` : (c.name ?? c.title ?? "tool"), input: egg ? eggArgs(c.input) : c.input ?? {}, label: label(c, egg) });
       }
       if (over && !c.done) {
         c.done = true;

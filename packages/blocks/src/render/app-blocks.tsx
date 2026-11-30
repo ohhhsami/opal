@@ -111,6 +111,9 @@ export function ProposalMain({ p }: { p: Proposal }) {
   );
 }
 
+/** A card the owner can answer with "Always": a held removal, money change or structure change. */
+export const canAlways = (p: Proposal): boolean => (p.kind === "data-ops" || p.kind === "definition") && !!(p.payload as { asks?: string[] } | null)?.asks?.length;
+
 /** A change waiting for the user. An arrival card says who is coming, what it may read and change, and the cost. */
 export function ProposalRow({ p }: { p: Proposal }) {
   const rt = useEgg();
@@ -118,6 +121,7 @@ export function ProposalRow({ p }: { p: Proposal }) {
     <div className="egg-proposal">
       <ProposalMain p={p} />
       <button type="button" className="egg-icon-button" aria-label="Decline" onClick={() => void rt.decide(p.id, false)}><Icon name="x" size={15} /></button>
+      {canAlways(p) && <button type="button" className="egg-button" onClick={() => void rt.decide(p.id, true, undefined, true)}>Always</button>}
       <button type="button" className="egg-icon-button egg-accept" aria-label="Accept" onClick={() => void rt.decide(p.id, true)}><Icon name="check" size={15} /></button>
     </div>
   );

@@ -210,7 +210,11 @@ export type TimelineEntry = {
 /** `mark` is a place in the thread rather than something said: where the earlier part was summarised. */
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with the first hatchling). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
-export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; mark?: "compacted"; attachments?: BubbleAttachment[] };
+/** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
+export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[] };
+
+/** One piece of work a hatchling has in flight: its own, or one beside it, with a short name and what it is doing now. */
+export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean };
 
 /**
  * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.
@@ -238,6 +242,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "thread"; id: string }
   | { type: "talks" }
   | { type: "activity"; run: string; hatchling: string; line: string | null }
+  /** Every piece of work a hatchling has in flight, whole each time. Empty when it has none. */
+  | { type: "work"; hatchling: string; work: WorkItem[] }
   | { type: "proposal"; proposal: Proposal }
   /** What one hatchling's cloud computer is waiting on the owner for, whole each time. Empty when nothing is. */
   | { type: "approvals"; hatchling: string; approvals: Approval[] }

@@ -31,7 +31,11 @@ What this file decides: what a hatchling is, how the first one grows the app, an
 ```
 
 - **Scope** is enforced by the daemon, not by the hatchling's good behaviour.
-- **Approval** says which kinds of change apply directly and which wait for the user.
+- **Approval** says which kinds of change apply directly and which wait for the user. On this computer (decided by the owner on 2026-11-30, `hatchlings/approvals.ts`):
+  - Adding and changing records, and links, apply at once, whatever the file says.
+  - Three things ask: removing a record, any change to a money field, and a change that removes or retypes structure (the gate's held changes). Spending, paying or moving real money waits for the owner's yes too (`ask_user`).
+  - Once the owner says not to ask again, it does not: "Always" on the card, or their own words in a turn they gave (the `asking` tool, only on a turn from the owner). That kind goes into `auto`, per hatchling; the first hatchling can set it for one or all. Saying to ask again puts it back.
+  - A new hatchling, a change of reach, the house rules and the egg's settings always ask. A cloud half keeps its file's rules.
 - **Budget** caps cost only when the owner turns Budget on in Settings. It is off by default: no run is stopped or refused for cost. With it on, a run that hits `tokensPerRun` stops and reports. `runsPerDay` counts only work nobody asked for in words: routines, reviews, messages between hatchlings. What the owner asks (a turn, run now, the turn that brings back what its computer found) is never refused by it and does not use it up.
 - A run answers with what it said. A hatchling that asked it, or a phone, gets those words, or why there were none.
 - **Why** is shown to the user whenever they ask what a hatchling is for.
@@ -102,11 +106,13 @@ The stork is a provisioning routine in the daemon. It is code, not an agent. A h
 
 Adding a hatchling always asks the user. Changing a hatchling's scope always asks the user.
 
+**On this computer every hatchling may change anything** in the egg: every collection's data and the whole definition, as the first hatchling may, whatever its file's scope says (`onThisMac`). Work in its own module can need a change in another. Its approval settings still apply, and so does the gate, which holds what is destructive. The file's scope still decides what leaves the Mac (internet, the cloud half's reach) and what its routines watch. Decided by the owner on 2026-11-30, after a keeper could not add a lift log to its own module.
+
 ## Every module has a keeper
 
 Each module gets a hatchling of its own (E7). The daemon, not the first hatchling, asks the stork for it, the first time the module has a collection and again on launch for any module without one.
 
-- Its scope is the module's collections, plus its pages and views. It never reaches another module.
+- Its module is its concern, not a fence. Its file's scope is the module's collections, plus its pages and views; that is what its cloud half may touch and what its routines watch. On this computer it may change anything (below).
 - It arrives with two routines. Daily care, at 09:00: it tidies, studies how the module is used, and offers one thing that would make it better; with a computer in the cloud it also researches outside facts there. Tidy what is new: when its module's records change.
 - The user approves the arrival like any other. A declined keeper is not asked for again.
 - The stork treats hatchlings of different modules as never duplicating each other, and allows one keeper per module.

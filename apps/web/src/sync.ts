@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type Approval, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo } from "@egg/schema";
+import { type Approval, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type WorkItem } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -10,6 +10,7 @@ import { drafted } from "./mini/drafts.ts";
 import { roomId } from "./views/room.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
 import { hasFloor, raise } from "./stage/floor.ts";
+import { workChanged } from "./stage/work.ts";
 import { actOf, isCardTool } from "./wisp/act.ts";
 
 type Writer = { begin: (o?: { snapshot?: boolean }) => void; write: (m: { type: "insert" | "update"; value: EggRecord } | { type: "delete"; key: string }) => void; commit: () => unknown; markReady: () => void };
@@ -148,6 +149,7 @@ function onEvent(ev: StreamEvent): void {
     case "item.remove": { const gone = new Set(ev.ids); setState((s) => ({ items: s.items.filter((k) => !gone.has(k.id)) })); break; }
     case "ink.remove": { const gone = new Set(ev.ids); setState((s) => ({ ink: s.ink.filter((k) => !gone.has(k.id)) })); break; }
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
+    case "work": workChanged(ev.hatchling, ev.work); break;
     case "run": {
       const act = actOf(ev.event, getState().definition.hatchlings[ev.hatchling]?.kind);
       const was = getState().acts[ev.hatchling];
@@ -234,7 +236,7 @@ async function freshen(): Promise<void> {
   if (mine && build && mine !== build) location.reload();
 }
 
-type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[] };
+type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; work?: Record<string, WorkItem[]>; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[] };
 let source: EventSource | null = null;
 let opens = 0;
 
@@ -246,6 +248,7 @@ export async function connect(): Promise<void> {
     ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, busiest(snap.running.filter((r) => r.hatchling === h).map((r) => r.status)) ?? "running"])),
     runsOf: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, Object.fromEntries(snap.running.filter((r) => r.hatchling === h).map((r) => [r.id, r.status]))])),
+    work: snap.work ?? {},
   });
   source?.close();
   source = new EventSource(`/api/events?since=${snap.seq}`);

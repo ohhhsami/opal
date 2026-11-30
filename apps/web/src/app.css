@@ -170,14 +170,9 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .talk .egg-input:hover, .talk .egg-input:focus { background: transparent; box-shadow: none; }
 .talk-live[aria-pressed="true"] { color: var(--egg-accent); }
 .talk-live[data-status="live"][aria-pressed="true"] { background: var(--egg-accent-soft); }
-/* Voice on: no box to type into, a small pill with the status and the controls. It opens when typed to. */
-.talk[data-voice] { width: auto; align-self: center; gap: 2px; padding: 0 7px 0 18px; transition: background 160ms; }
-.talk[data-voice] .egg-input { flex: 0 0 0; width: 0; min-width: 0; padding: 0; opacity: 0; }
-.talk[data-voice]:has(.egg-input:focus) { align-self: stretch; gap: var(--egg-3); }
-.talk[data-voice]:has(.egg-input:focus) .egg-input { flex: 1 1 auto; width: auto; padding: 0 var(--egg-1); opacity: 1; }
-.talk[data-voice]:has(.egg-input:focus) .talk-hint { display: none; }
-.talk-hint { min-width: 70px; padding-right: 8px; font-size: 14px; font-weight: 500; color: var(--egg-accent); }
-.talk[data-status="connecting"] .talk-hint, .talk[data-status="reconnecting"] .talk-hint, .talk[data-muted] .talk-hint, .talk[data-status="standby"] .talk-hint { color: var(--egg-ink-3); }
+/* Voice on: the line stays open to type into, and its placeholder says whether it can hear you. */
+.talk[data-voice] .egg-input::placeholder { font-weight: 500; color: var(--egg-accent); }
+.talk[data-status="connecting"] .egg-input::placeholder, .talk[data-status="reconnecting"] .egg-input::placeholder, .talk[data-muted] .egg-input::placeholder, .talk[data-status="standby"] .egg-input::placeholder { color: var(--egg-ink-3); }
 .talk-live[data-status="connecting"], .talk-live[data-status="reconnecting"] { color: var(--egg-ink-3); animation: egg-pulse 1.2s var(--egg-ease) infinite; }
 
 .stage .canvas { margin: 6px 14px 14px; border-radius: 20px; }

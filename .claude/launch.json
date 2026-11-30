@@ -164,6 +164,24 @@
         "export EGG_PORT=4458 EGG_HOME=$PWD/.staging/shop/eggs EGG_CONFIG_DIR=$PWD/.staging/shop/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5198 --strictPort"
       ],
       "port": 5198
+    },
+    {
+      "name": "voiceline-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4468 EGG_HOME=$PWD/.staging/ears/eggs EGG_CONFIG_DIR=$PWD/.staging/ears/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5187 --strictPort"
+      ],
+      "port": 5187
+    },
+    {
+      "name": "asks-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4478 EGG_HOME=$PWD/.staging/asks/eggs EGG_CONFIG_DIR=$PWD/.staging/asks/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5186 --strictPort"
+      ],
+      "port": 5186
     }
   ]
 }

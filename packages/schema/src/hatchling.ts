@@ -67,6 +67,9 @@ export const Routine = z.strictObject({
 export type Routine = z.infer<typeof Routine>;
 
 export const OP_KINDS = ["record.create", "record.update", "record.delete", "record.restore", "link.set", "file.attach"] as const;
+/** What an approval rule covers: one kind of op, any change to a money field, or a change that removes or retypes structure. */
+export const APPROVAL_KINDS = [...OP_KINDS, "money", "structure"] as const;
+export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 export const Hatchling = z.strictObject({
   id: HatchlingId,
@@ -79,7 +82,7 @@ export const Hatchling = z.strictObject({
   /** Before routines: "manual", "after-build", "hourly", "daily 07:00", "weekly mon 09:00". Read through `routinesOf`. */
   schedule: z.string().regex(/^(manual|after-build|hourly|daily \d{2}:\d{2}|weekly (mon|tue|wed|thu|fri|sat|sun) \d{2}:\d{2})$/).default("manual"),
   scope: Scope,
-  approval: z.strictObject({ auto: z.array(z.enum(OP_KINDS)).default([]), ask: z.array(z.enum(OP_KINDS)).default([]) }).default({ auto: [], ask: [] }),
+  approval: z.strictObject({ auto: z.array(z.enum(APPROVAL_KINDS)).default([]), ask: z.array(z.enum(APPROVAL_KINDS)).default([]) }).default({ auto: [], ask: [] }),
   budget: z.strictObject({ tokensPerRun: z.number().int().positive(), runsPerDay: z.number().int().positive() }),
   model: z.string().optional(),
   agent: z.enum(["claude", "acp"]).optional(),
@@ -107,6 +110,15 @@ export const FIRST_HATCHLING: Hatchling = {
   createdBy: "egg",
   why: "Every egg starts with one hatchling you talk to",
 };
+
+/**
+ * A hatchling working on the owner's Mac may change anything in the egg: every collection's data and the whole
+ * definition, as the first hatchling may. Its module is what it looks after, not a fence: work there can need
+ * changes elsewhere. What may leave the Mac still follows its file, and a cloud half keeps its file's scope.
+ */
+export function onThisMac(h: Hatchling): Hatchling {
+  return { ...h, scope: { ...h.scope, read: ["*"], write: ["*"], definition: FIRST_HATCHLING.scope.definition } };
+}
 
 export function scopeAllows(refs: string[], collection: string, field?: string): boolean {
   return refs.some((r) => r === "*" || r === collection || (field !== undefined && r === `${collection}.${field}`));

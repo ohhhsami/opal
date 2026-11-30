@@ -91,7 +91,7 @@ export function EggProvider({ children, dark, definition: given, quiet }: { chil
     use: (key) => { if (!quiet) void post("/api/use", { key }).catch(() => undefined); },
     search: async (text) => (await get<{ hits: never[] }>(`/api/search?q=${encodeURIComponent(text)}`)).hits,
     fileUrl: (id) => `/api/files/${encodeURIComponent(id)}`,
-    decide: async (id, accept, comment) => { await post(`/api/proposals/${id}`, { accept, comment }); },
+    decide: async (id, accept, comment, always) => { await post(`/api/proposals/${id}`, { accept, comment, always }); },
   };
   return <Given.Provider value={given ?? null}><RuntimeProvider value={rt}>{children}</RuntimeProvider></Given.Provider>;
 }

@@ -64,8 +64,8 @@ describe("the stork and proposals", () => {
     driver.script({ say: "I am here." }, { calls: [{ tool: "ops", args: { reason: "Merge 2 records for Chairs", ops: [{ op: "record.delete", id: "r_b" }] } }], say: "One duplicate found." });
     await s.proposals.decide(arrival!.id, true);
     expect(egg.definition.hatchlings.h_tidy?.name).toBe("Pip");
-    await new Promise((r) => setTimeout(r, 100));
-    await s.runs.start({ hatchling: "h_tidy", request: "Tidy now.", origin: "action" });
+    // Its introduction run goes first, and closes its own working folder: every hatchling here may edit.
+    for (let i = 0; i < 100 && !(await s.runs.start({ hatchling: "h_tidy", request: "Tidy now.", origin: "action" })); i++) await new Promise((r) => setTimeout(r, 100));
     const merge = s.proposals.list("waiting").find((p) => p.kind === "data-ops");
     expect(merge?.title).toBe("Merge 2 records for Chairs");
     expect(recordsOf(egg.db, "c_orders")).toHaveLength(2);

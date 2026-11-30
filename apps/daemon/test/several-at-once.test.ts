@@ -46,18 +46,56 @@ describe("a turn that arrives while the hatchling is working", () => {
     expect(s.egg.db.all("SELECT key FROM meta WHERE key LIKE '%beside:%'")).toEqual([]);
   });
 
-  it("ends the work when the turn takes it back", async () => {
+  it("steers the work when the words are more for it", async () => {
     const { driver, s } = await open();
     s.chat("Build me a way to track my sleep.");
     await until(() => driver.drives.length === 1);
-    s.chat("No, track my meals instead.");
+    s.chat("No, track naps too.");
+    await until(() => driver.drives.length === 2);
+    // The same run goes on, in the same folder and memory, with the words.
+    expect(driver.drives[0]!.ended).toBe(true);
+    expect(s.runs.running("h_first").map((r) => r.request)).toEqual(["Build me a way to track my sleep."]);
+    expect(driver.drives[1]!.cwd).toBe(driver.drives[0]!.cwd);
+    expect(driver.drives[1]!.resume).toBe("s0");
+    expect(driver.drives[1]!.prompt).toContain('The user: "No, track naps too."');
+    // A piece of a thought, spoken a moment later, goes to the same work.
+    s.chat("and weekends.");
+    await until(() => driver.drives.length === 3);
+    expect(driver.drives[2]!.prompt).toContain('The user: "and weekends."');
+    driver.drives[2]!.finish("Sleep and naps, weekends too.");
+    await settle(s);
+    expect(s.runs.list().map((r) => r.status)).toEqual(["done"]);
+    expect(said(s)).toEqual(["Build me a way to track my sleep.", "No, track naps too.", "and weekends.", "Sleep and naps, weekends too."]);
+  });
+
+  it("ends the work when the turn cancels it", async () => {
+    const { driver, s } = await open();
+    s.chat("Build me a way to track my sleep.");
+    await until(() => driver.drives.length === 1);
+    s.chat("Cancel that, track my meals.");
     await until(() => driver.drives.length === 2);
     expect(driver.drives[0]!.ended).toBe(true);
-    expect(s.runs.running("h_first").map((r) => r.request)).toEqual(["No, track my meals instead."]);
+    expect(s.runs.running("h_first").map((r) => r.request)).toEqual(["Cancel that, track my meals."]);
     expect(driver.drives[1]!.cwd).toBe(driver.drives[0]!.cwd);
+    // It is told the work it ended was not finished.
+    expect(driver.drives[1]!.prompt).toContain('These words stopped your work on "Build me a way to track my sleep." before it was finished.');
     driver.drives[1]!.finish("Meals it is.");
     await settle(s);
     expect(s.runs.list().map((r) => r.status).sort()).toEqual(["done", "stopped"]);
+  });
+
+  it("keeps what the stopped work asked for when the words do not cancel it", async () => {
+    const { driver, s } = await open();
+    s.judge = async () => [{ type: "choice" as const, name: "busy", choice: "stop", confidence: 0.9 }];
+    s.chat("Research coffee bean suppliers for my shop.");
+    await until(() => driver.drives.length === 1);
+    s.chat("And a clear nutrition breakdown with a gym routine.");
+    await until(() => driver.drives.length === 2);
+    expect(driver.drives[0]!.ended).toBe(true);
+    expect(driver.drives[1]!.prompt).toContain('Your work on "Research coffee bean suppliers for my shop." was not finished when these words came');
+    expect(driver.drives[1]!.prompt).toContain("It is still to do unless they cancel it");
+    driver.drives[1]!.finish("Both under way.");
+    await settle(s);
   });
 
   it("puts the work down, does the turn first, and picks the work up again", async () => {
@@ -70,11 +108,11 @@ describe("a turn that arrives while the hatchling is working", () => {
     await until(() => s.runs.front("h_first")?.status === "paused");
     expect(s.runs.putDown("h_first")).toBe(true);
     expect(driver.drives[1]!.prompt).toContain("It is put down until this turn is done");
-    // A third turn meanwhile has nothing in flight to end: it runs beside.
-    s.chat("No, wait.");
+    // A third turn meanwhile has nothing in flight to end: something new runs beside.
+    s.chat("Hold on, what is the weather in Lisbon?");
     await until(() => driver.drives.length === 3);
     expect(driver.drives[1]!.ended).toBe(false);
-    driver.drives[2]!.finish("Waiting.");
+    driver.drives[2]!.finish("Sunny.");
     driver.drives[1]!.finish("Noted the call.");
     await until(() => driver.drives.length === 4);
     // The first run goes on in its own folder, with its own memory, told what happened meanwhile.
@@ -166,23 +204,131 @@ describe("one turn asking for several things", () => {
 });
 
 describe("the decision", () => {
-  const run = (status = "running") => ({ id: "r", hatchling: "h_first", request: "Build a sleep tracker", status, startedAt: "", tokens: 0 }) as never;
+  const run = (status = "running", id = "r", request = "Build a sleep tracker") => ({ id, hatchling: "h_first", request, status, startedAt: "", tokens: 0 }) as never;
+  const judge = (choice: string, confidence = 0.9) => async () => [{ type: "choice" as const, name: "busy", choice, confidence }];
   it("reads the words when there is no judge", async () => {
     expect(byWords("Stop.")).toBe("stop");
-    expect(byWords("Actually make it weekly")).toBe("stop");
+    expect(byWords("Never mind, track meals")).toBe("stop");
+    expect(byWords("Actually make it weekly")).toBe("steer");
+    expect(byWords("difficulties are highest.")).toBe("steer");
     expect(byWords("Quickly, what day is it?")).toBe("pause");
     expect(byWords("And remind me to call mum")).toBe("beside");
-    expect(await whileBusy(async () => null, run(), "And remind me to call mum", false)).toBe("beside");
+    expect(await whileBusy(async () => null, [run()], "And remind me to call mum", false)).toEqual({ how: "beside" });
   });
-  it("takes words spoken over a reply as steering", async () => {
-    expect(await whileBusy(async () => null, run(), "Make the page blue", true)).toBe("stop");
-    expect(await whileBusy(async () => null, run(), "Hold on, first tell me the time", true)).toBe("pause");
+  it("takes words spoken over a reply as more for the work", async () => {
+    expect(await whileBusy(async () => null, [run()], "Make the page blue", true)).toEqual({ how: "steer", run: "r" });
+    expect(await whileBusy(async () => null, [run()], "Hold on, first tell me the time", true)).toEqual({ how: "pause" });
   });
   it("gives a run that asked a question its answer", async () => {
-    expect(await whileBusy(async () => [{ type: "choice", name: "busy", choice: "beside", confidence: 1 }], run("waiting"), "Nights", false)).toBe("stop");
+    expect(await whileBusy(judge("beside", 1), [run("waiting")], "Nights", false)).toEqual({ how: "steer", run: "r" });
+  });
+  it("lets the judge pick which work the words are for", async () => {
+    const work = [run("running", "a", "Research coffee suppliers"), run("running", "b", "Build a workout routine")];
+    let asked = "";
+    const seen = async (state: string) => { asked = state; return [{ type: "choice" as const, name: "busy", choice: "steer_2", confidence: 0.8 }]; };
+    expect(await whileBusy(seen, work, "Make it three days a week", false, "Here is a two-day plan.")).toEqual({ how: "steer", run: "b" });
+    expect(asked).toContain("2. Build a workout routine");
+    expect(asked).toContain("Here is a two-day plan.");
+    expect(await whileBusy(judge("steer_9"), work, "Make it three days a week", false)).toEqual({ how: "beside" });
   });
   it("follows a judge that is sure, and the words when it is not", async () => {
-    expect(await whileBusy(async () => [{ type: "choice", name: "busy", choice: "pause", confidence: 0.9 }], run(), "And remind me to call mum", false)).toBe("pause");
-    expect(await whileBusy(async () => [{ type: "choice", name: "busy", choice: "stop", confidence: 0.3 }], run(), "And remind me to call mum", false)).toBe("beside");
+    expect(await whileBusy(judge("pause"), [run()], "And remind me to call mum", false)).toEqual({ how: "pause" });
+    expect(await whileBusy(judge("stop", 0.3), [run()], "And remind me to call mum", false)).toEqual({ how: "beside" });
+  });
+});
+
+describe("what runs beside leave behind", () => {
+  it("tells the hatchling's own memory what a run beside did", async () => {
+    const { driver, s } = await open();
+    s.chat("Build me a way to track my sleep.");
+    await until(() => driver.drives.length === 1);
+    s.chat("Plan a coffee shop website with online orders.");
+    await until(() => driver.drives.length === 2);
+    driver.drives[1]!.finish("Here is the coffee shop plan. Build it?");
+    await until(() => s.runs.running("h_first").length === 1);
+    driver.drives[0]!.finish("Sleep is tracked.");
+    await settle(s);
+    s.chat("Build it.");
+    await until(() => driver.drives.length === 3);
+    expect(driver.drives[2]!.resume).toBe("s0");
+    expect(driver.drives[2]!.prompt).toContain('Asked: "Plan a coffee shop website with online orders."');
+    expect(driver.drives[2]!.prompt).toContain("Here is the coffee shop plan. Build it?");
+    driver.drives[2]!.finish("Built.");
+    await settle(s);
+    // Told once.
+    expect(s.egg.db.all("SELECT key FROM meta WHERE key LIKE 'meanwhile:%'")).toEqual([]);
+  });
+
+  it("keeps work beside as a named topic with a memory that lasts, and picks it up again", async () => {
+    const { driver, s } = await open();
+    s.chat("Build me a way to track my sleep.");
+    await until(() => driver.drives.length === 1);
+    s.chat("Please plan a coffee shop website with online orders.");
+    await until(() => driver.drives.length === 2);
+    // The page is told both, by name.
+    const both = s.runs.workNow()["h_first"]!;
+    expect(both.map((w) => [w.title, w.beside])).toEqual([["Track my sleep", false], ["Coffee shop website", true]]);
+    // Work in flight is not yet something to come back to.
+    expect(s.runs.topics.recent(s.stage.thread, "h_first", s.runs.busyTopics("h_first"))).toEqual([]);
+    driver.drives[1]!.finish("Here is the coffee shop plan. Build it?");
+    await until(() => s.runs.running("h_first").length === 1);
+    // Its reply says which work it came from.
+    expect(s.stage.snapshot().bubbles.slice(-2).map((b) => [b.text, b.topic])).toEqual([["Here is the coffee shop plan.", "Coffee shop website"], ["Build it?", "Coffee shop website"]]);
+    const [topic] = s.runs.topics.recent(s.stage.thread, "h_first", new Set());
+    expect(topic).toMatchObject({ title: "Coffee shop website", said: "Here is the coffee shop plan. Build it?", status: "done" });
+    expect(s.egg.db.meta(`session:h_first:${topic!.memory}`)).toBe("s1");
+    driver.drives[0]!.finish("Sleep is tracked.");
+    await settle(s);
+    // Later words about it go back to it, in its own memory.
+    s.judge = async () => [{ type: "choice", name: "busy", choice: "back_a", confidence: 0.9 }];
+    s.chat("Build it.");
+    await until(() => driver.drives.length === 3);
+    expect(driver.drives[2]!.resume).toBe("s1");
+    expect(driver.drives[2]!.prompt).toContain("The user comes back to this work.");
+    expect(s.runs.workNow()["h_first"]!.map((w) => w.title)).toEqual(["Coffee shop website"]);
+    driver.drives[2]!.finish("Coffee shop is built.");
+    await settle(s);
+    expect(s.stage.snapshot().bubbles.at(-1)).toMatchObject({ text: "Coffee shop is built.", topic: "Coffee shop website" });
+  });
+
+  it("names work by the section of its first card", async () => {
+    const { driver, s } = await open();
+    s.chat("Build me a way to track my sleep.");
+    await until(() => driver.drives.length === 1);
+    s.chat("Please plan a coffee shop website with online orders.");
+    await until(() => driver.drives.length === 2);
+    const run = s.runs.running("h_first")[1]!.id;
+    s.runs.named(run, "Coffee shop");
+    s.runs.named(run, "Something else");
+    expect(s.runs.workNow()["h_first"]![1]!.title).toBe("Coffee shop");
+    driver.drives[1]!.finish("Planned.");
+    driver.drives[0]!.finish("Done.");
+    await settle(s);
+    expect(s.runs.topics.recent(s.stage.thread, "h_first", new Set())[0]!.title).toBe("Coffee shop");
+  });
+
+  it("keeps an ended run ended when its question resolves late", async () => {
+    const { driver, s } = await open();
+    s.chat("Build me a way to track my sleep.");
+    await until(() => driver.drives.length === 1);
+    const id = s.runs.front("h_first")!.id;
+    driver.drives[0]!.finish("Done.");
+    await settle(s);
+    s.runs.setStatus(id, "running");
+    expect(s.runs.get(id)!.status).toBe("done");
+  });
+
+  it("keeps a run ended when its open question is dropped as it closes", async () => {
+    const { driver, s } = await open();
+    s.chat("Build me a way to track my sleep.");
+    await until(() => driver.drives.length === 1);
+    const id = s.runs.front("h_first")!.id;
+    const ask = driver.drives[0]!.tools.find((t) => t.name === "ask_user")!;
+    const asked = ask.handler({ question: "Naps too?", options: ["Yes", "No"] });
+    await until(() => s.runs.get(id)!.status === "waiting");
+    driver.drives[0]!.finish("Done.");
+    await asked;
+    await settle(s);
+    expect(s.runs.get(id)!.status).toBe("done");
   });
 });

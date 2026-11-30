@@ -2,7 +2,7 @@
 // (plan/26-several-at-once.md). The daemon opens its worktree, drives the agent, reads its events,
 // takes the result through the gate, and sends errors back at most three times.
 import { formatErrors, tidyList } from "@egg/checker";
-import type { BubbleAttachment, Hatchling, Run, RunEvent, RunStatus, SpendKind } from "@egg/schema";
+import { type BubbleAttachment, type Hatchling, onThisMac, type Run, type RunEvent, type RunStatus, type SpendKind, type WorkItem } from "@egg/schema";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,7 @@ import type { Chain } from "../talks.ts";
 import { buildBrief } from "./brief.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
 import { eggTools } from "./tools.ts";
+import { shortTitle, Topics } from "./topics.ts";
 
 /** `talk` is the conversation the turn belongs to, when it is not a thread. `chain` is set for a turn another hatchling's message started. `memory` names a session of its own, for work that is no part of any conversation. */
 /** What a new turn does to the one in flight: end it, put it down until the new one is done, or leave it and run beside it. */
@@ -28,11 +29,13 @@ export const MAX_BESIDE = 2;
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
 export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
   /** Set on a run beside that does one part of a turn asking for several things: the whole turn it was split from. */
-  part?: string };
+  part?: string;
+  /** A piece of work done before, to pick up again in its own memory. `title` names new work beside. */
+  topic?: string; title?: string };
 /** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
 const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
-/** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. */
-type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; done: Promise<Outcome> };
+/** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
+type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome> };
 export type Outcome = { run: Run; text: string; merged: boolean };
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills");
@@ -43,11 +46,13 @@ const subjectOf = (request: string) => { const s = request.replace(/\s+/g, " ").
 
 export class Runs {
   private active = new Map<string, Active>();
+  readonly topics: Topics;
   private reserved = new Set<string>();
   private counter = 0;
   private s: Services;
   constructor(services: Services) {
     this.s = services;
+    this.topics = new Topics(services.egg);
     // A daemon restart loses nothing but must not leave runs looking alive.
     services.egg.db.run("UPDATE runs SET status = 'stopped', ended_at = ?, note = 'Interrupted by a restart' WHERE status IN ('queued', 'running', 'checking', 'waiting', 'paused')", new Date().toISOString());
   }
@@ -79,6 +84,8 @@ export class Runs {
     const run = this.get(id);
     if (!run) return;
     const ended = ["done", "failed", "stopped", "over-budget"].includes(status) ? new Date().toISOString() : null;
+    // A run that has ended stays ended: a question it asked can resolve after it, even while the run is closing.
+    if (!ended && (!this.active.has(id) || run.endedAt)) return;
     this.s.egg.db.run("UPDATE runs SET status = ?, note = COALESCE(?, note), ended_at = COALESCE(?, ended_at) WHERE id = ?", status, note ?? null, ended, id);
     this.event(run, { type: "status", status, note });
   }
@@ -94,6 +101,7 @@ export class Runs {
     const a = this.active.get(run.id);
     this.s.egg.stream.emit({ type: "run", run: run.id, hatchling: run.hatchling, event, ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
     if (event.type === "tool_use") this.s.egg.stream.emit({ type: "activity", run: run.id, hatchling: run.hatchling, line: event.label });
+    if (a && (event.type === "status" || (event.type === "tool_use" && event.label !== a.line))) { if (event.type === "tool_use") a.line = event.label; this.work(run.hatchling); }
     if (event.type === "compacted") this.s.stage.compacted(run.hatchling, this.talkOf.get(run.id));
   }
 
@@ -104,6 +112,54 @@ export class Runs {
     for (const a of list) { a.abort.abort(); this.s.stage.dropAsks(a.run); }
     await Promise.all(list.map((a) => a.done.catch(() => undefined)));
     return true;
+  }
+
+  /**
+   * More words for a run in flight, from the user, without ending it. A run waiting on a question takes them as its
+   * answer. Otherwise its present stretch ends and the agent goes on in the same memory and folder with them.
+   * False when the run is gone or is landing its work.
+   */
+  steer(id: string, words: string, note = ""): boolean {
+    const a = this.active.get(id);
+    const status = this.get(id)?.status;
+    // A run landing its work has nothing left to steer: the words wait for it to end.
+    if (!a || status === "checking") return false;
+    if (status === "waiting" && this.s.stage.answerRun(id, words)) return true;
+    a.steer.push([a.memory ? this.meanwhile(a.memory) : "", note, `The user: "${words.trim()}"`].filter(Boolean).join("\n\n"));
+    a.leg?.abort();
+    return true;
+  }
+
+  /** Every piece of work a hatchling has in flight, told to the page whole: its own first. */
+  private work(hatchling: string): void { this.s.egg.stream.emit({ type: "work", hatchling, work: this.workOf(hatchling) }); }
+  private workOf(hatchling: string): WorkItem[] {
+    const list = this.of(hatchling).sort((x, y) => Number(x.slot !== hatchling) - Number(y.slot !== hatchling));
+    return list.map((a) => ({ run: a.run, title: a.title, status: this.get(a.run)?.status ?? "queued", line: a.line, beside: a.slot !== hatchling || !!a.topic }));
+  }
+  /** What every hatchling has in flight now, for a page that has just opened. */
+  workNow(): Record<string, WorkItem[]> { return Object.fromEntries([...new Set([...this.active.values()].map((a) => a.hatchling))].map((h) => [h, this.workOf(h)])); }
+
+  /** The lasting work a hatchling has in flight now. */
+  busyTopics(hatchling: string): Set<string> { return new Set(this.of(hatchling).flatMap((a) => (a.topic ? [a.topic] : []))); }
+
+  /** A run's work is named by the first section it puts a card in, once. */
+  named(id: string, title: string): void {
+    const a = this.active.get(id);
+    const t = title.trim().slice(0, 28);
+    if (!a || a.named || !t) return;
+    a.title = t;
+    a.named = true;
+    if (a.topic) this.topics.update(a.thread, a.topic, { title: t, named: true });
+    this.work(a.hatchling);
+  }
+
+  /** What runs beside a memory's own did since it last heard, taken once. Its runs beside keep no memory, so this is how it knows. */
+  private meanwhile(key: string): string {
+    const raw = this.s.egg.db.meta(`meanwhile:${key}`);
+    if (!raw) return "";
+    this.s.egg.db.run("DELETE FROM meta WHERE key = ?", `meanwhile:${key}`);
+    const done = JSON.parse(raw) as { title?: string; request: string; said: string; status: string }[];
+    return `Meanwhile, runs beside you did this for the user. Each keeps its own memory and can be picked up again. It is yours to remember:\n${done.map((d) => `- ${d.title ? `${d.title}. ` : ""}Asked: "${d.request.slice(0, 300)}". ${d.status === "done" ? "Ended" : `Ended ${d.status}`}${d.said ? `, saying: "${d.said.slice(0, 500)}"` : ""}.`).join("\n")}`;
   }
 
   /** Starts a run once the hatchling is free, waiting at most `waitMs`. Null if it stayed busy. */
@@ -157,8 +213,9 @@ export class Runs {
    * place, or with `busy` runs beside it, with the first put down meanwhile if asked. Other work waits its turn.
    */
   async start(input: StartInput): Promise<Outcome | null> {
-    const h = this.s.egg.definition.hatchlings[input.hatchling];
-    if (!h) throw new Error(`No hatchling ${input.hatchling}`);
+    const named = this.s.egg.definition.hatchlings[input.hatchling];
+    if (!named) throw new Error(`No hatchling ${input.hatchling}`);
+    const h = onThisMac(named);
     if (input.origin !== "chat" && this.of(h.id).length) return null;
     let slot = h.id;
     let other: Active | undefined;
@@ -179,11 +236,19 @@ export class Runs {
     this.s.egg.db.run("INSERT INTO runs (id, hatchling, request, status, started_at, origin) VALUES (?, ?, ?, 'queued', ?, ?)", id, h.id, input.request, now, input.origin);
     const run = this.get(id)!;
     if (input.talk) this.talkOf.set(id, input.talk);
-    if (slot !== h.id) input = { ...input, memory: `beside:${id}`, extra: [input.extra, input.part ? this.partNote(input.part, input.talk) : other ? this.besideNote(other, pause, input.talk) : ""].filter(Boolean).join("\n\n") || undefined };
-    const a: Active = { run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, done: null as never };
+    // Work beside the hatchling's own that the owner asked for lasts: it has a name and a memory of its own.
+    const thread = input.talk ?? this.s.stage.thread;
+    const back = input.topic ? this.topics.update(thread, input.topic, { status: "running" }) : undefined;
+    const topic = back ?? (slot !== h.id && OWNER_ASKED.includes(input.origin) ? this.topics.create(thread, h.id, id, input.request, input.title) : undefined);
+    if (topic) input = { ...input, memory: topic.memory };
+    const note = back ? `The user comes back to this work.${other ? ` Other work goes on beside it, in a run of its own: "${other.request.slice(0, 300)}". Do not do that here.` : ""}`
+      : slot === h.id ? "" : input.part ? this.partNote(input.part, input.talk) : other ? this.besideNote(other, pause, input.talk) : "";
+    if (slot !== h.id || back) input = { ...input, memory: input.memory ?? `beside:${id}`, extra: [input.extra, note].filter(Boolean).join("\n\n") || undefined };
+    const a: Active = { run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never };
     this.active.set(id, a);
+    this.work(h.id);
     this.reserved.delete(slot);
-    a.done = this.execute(run, h, input, a).finally(() => { this.talkOf.delete(id); this.active.delete(id); });
+    a.done = this.execute(run, h, input, a).finally(() => { this.talkOf.delete(id); this.active.delete(id); this.work(h.id); });
     if (pause && other) { other.hold = a.done.then((o) => o.text, () => ""); other.leg?.abort(); }
     return a.done;
   }
@@ -206,7 +271,7 @@ export class Runs {
     const side = a.slot !== h.id;
     // What the run last said: it is also what it answers, so one that asked it (a hatchling, a phone) hears the same.
     let spoken = "";
-    const say = (text: string) => { if (!text.trim()) return; spoken = text.trim(); if (!input.silent) this.s.speak(text, h.id, run.id, input.talk); };
+    const say = (text: string) => { if (!text.trim()) return; spoken = text.trim(); if (!input.silent) this.s.speak(text, h.id, run.id, input.talk, a.topic ? a.title : undefined); };
     const finish = (status: RunStatus, text: string, merged = false, note?: string): Outcome => {
       this.setStatus(run.id, status, note);
       egg.stream.emit({ type: "activity", run: run.id, hatchling: h.id, line: null });
@@ -228,7 +293,7 @@ export class Runs {
     if (writes) cwd = tree = await egg.gate.open(run.id, a.slot);
     this.setStatus(run.id, "running");
 
-    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side });
+    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part });
     const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken));
     const network = Array.isArray(h.scope.internet) ? h.scope.internet : [];
     const attachmentPaths = (input.attachments ?? []).map((f) => join(egg.dir, "files", f.id));
@@ -238,11 +303,15 @@ export class Runs {
     // Every other hatchling keeps one memory, whichever conversation it is in.
     const sessionKey = input.memory ? `session:${h.id}:${input.memory}` : h.kind === "first" ? `session:${h.id}:${input.talk ?? this.s.stage.thread}` : `session:${h.id}`;
     let session = egg.db.meta(sessionKey) ?? null;
+    // A run beside reports, when it ends, to the memory of the hatchling's own runs in this conversation.
+    const ownKey = h.kind === "first" ? `session:${h.id}:${input.talk ?? this.s.stage.thread}` : `session:${h.id}`;
+    // Only the hatchling's own memory hears what lasting work did meanwhile; that work has its own.
+    if (sessionKey === ownKey) { a.memory = sessionKey; const told = this.meanwhile(sessionKey); if (told) prompt = [told, prompt].join("\n\n"); }
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.
     const mapKey = `map:${sessionKey}`;
     // What an egg built before the way-around rules still breaks travels with the map, so the hatchling tidies it.
     const tidy = tidyList(egg.definition, itemTitles(egg.db, egg.definition)).filter((t) => !h.module || t.module === h.module);
-    const mapNow = () => eggMap(egg.definition, this.recordCounts(), { module: h.module }) + (writes && tidy.length ? `\n\nto tidy:\n${tidy.map((t) => `- ${t.line}`).join("\n")}` : "");
+    const mapNow = () => eggMap(egg.definition, this.recordCounts()) + (writes && tidy.length ? `\n\nto tidy:\n${tidy.map((t) => `- ${t.line}`).join("\n")}` : "");
     let map = mapNow();
     const before = session ? egg.db.meta(mapKey) : undefined;
     const whole = `## The map\n\n${map}`;
@@ -270,6 +339,8 @@ export class Runs {
           skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => this.event(run, e),
         });
         let cut = !!a.hold;
+        // Words that came for it before this stretch began go with it.
+        if (a.steer.length && !leg.signal.aborted) prompt = [prompt, ...a.steer.splice(0)].join("\n\n");
         // A run stopped before its agent began never starts it.
         if (!cut && !leg.signal.aborted) {
           result = await drive(session);
@@ -289,6 +360,14 @@ export class Runs {
         abort.signal.removeEventListener("abort", end);
 
         if (abort.signal.aborted) return finish("stopped", "", false, "Stopped");
+        if (!cut && a.steer.length) {
+          // The user said more for this work: the agent takes it in and goes on, its folder as it left it.
+          const heard = a.steer.splice(0);
+          const head = `While you worked, the user said more for this work.${result.ok ? " You had just finished your last step." : " Your last step was cut short."} Take it in and go on. Your working folder is as you left it. Answer what they said as part of your one reply at the end.`;
+          prompt = [head, ...heard, session ? "" : opening].filter(Boolean).join("\n\n");
+          attempt--;
+          continue;
+        }
         if (cut) {
           // Put down for a newer turn. The folder stays as it is, and the work is picked up when that turn ends.
           this.setStatus(run.id, "paused");
@@ -342,7 +421,12 @@ export class Runs {
       stage.dropAsks(run.id);
       if (tree) await egg.gate.close(run.id, keepBranch).catch(() => undefined);
       // A run beside another had a memory for that one job only.
-      if (side) { egg.db.run("DELETE FROM meta WHERE key IN (?, ?)", sessionKey, mapKey); if (session) forgetSeen(egg.db, session); }
+      if (side && !a.topic) { egg.db.run("DELETE FROM meta WHERE key IN (?, ?)", sessionKey, mapKey); if (session) forgetSeen(egg.db, session); }
+      if (a.topic) {
+        this.topics.update(a.thread, a.topic, { said: spoken.slice(0, 600), status: this.get(run.id)?.status ?? "done" });
+        const list = JSON.parse(egg.db.meta(`meanwhile:${ownKey}`) ?? "[]") as unknown[];
+        egg.db.setMeta(`meanwhile:${ownKey}`, JSON.stringify([...list, { title: a.title, request: input.request, said: spoken, status: this.get(run.id)?.status ?? "done" }].slice(-6)));
+      }
       // A keeper's work is its module's. Anyone else's is put against the modules the change touched, or none.
       const kind: SpendKind = input.origin === "schedule" || input.origin === "action" ? "routine" : input.origin === "review" || input.origin === "stork" ? "review" : merged ? "build" : "think";
       const modules = h.module ? [h.module] : merged ? modulesTouched(modulesBefore, egg.definition) : [];

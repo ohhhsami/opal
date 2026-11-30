@@ -1,8 +1,9 @@
 // Changes waiting for the user. Risky results become proposals; a run never needs blanket permission.
-import { newId, type Proposal } from "@egg/schema";
+import { newId, onThisMac, type Proposal } from "@egg/schema";
 import { applyOps } from "../data/ops.ts";
 import { applyPendingMigrations, applyStructure } from "../definition/structure.ts";
 import { applyGrow, applyMerge, type Growth } from "./grow.ts";
+import { asksOf, setAsking } from "./approvals.ts";
 import { widenScope } from "./keepers.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
@@ -45,7 +46,8 @@ export class Proposals {
     return this.settle(p, "stale");
   }
 
-  async decide(id: string, accept: boolean, comment?: string): Promise<Proposal> {
+  /** `always`: the owner also said not to ask this hatchling about this kind of thing again. */
+  async decide(id: string, accept: boolean, comment?: string, always = false): Promise<Proposal> {
     const p = this.get(id);
     if (!p) throw new Error("No such proposal");
     if (p.status !== "waiting") return p;
@@ -63,14 +65,16 @@ export class Proposals {
         case "definition":
         case "conflict": {
           if (!hatchling) throw new Error("Its hatchling is gone");
-          const result = await egg.gate.acceptHeld(p, hatchling);
+          // A change held from a run on this Mac had the reach of one; one from a cloud half keeps its file's.
+          const cloud = String((p.payload as { run?: string }).run ?? "").startsWith("run_cloud_");
+          const result = await egg.gate.acceptHeld(p, cloud ? hatchling : onThisMac(hatchling));
           if (result.status === "rejected") egg.stream.emit({ type: "notice", text: (result.errors[0]?.message ?? "This change no longer fits").slice(0, 120) });
           if (result.status === "rejected" || result.status === "conflict") return this.settle(p, "stale");
           await applyPendingMigrations(egg);
           break;
         }
         case "data-ops":
-          applyOps(egg.data, { actor: p.hatchling, run: p.run ?? undefined, reason: p.why, ops: (p.payload as { ops: unknown[] }).ops }, { scope: hatchling?.scope });
+          applyOps(egg.data, { actor: p.hatchling, run: p.run ?? undefined, reason: p.why, ops: (p.payload as { ops: unknown[] }).ops }, { scope: hatchling && (p.payload as { inbox?: number }).inbox === undefined ? onThisMac(hatchling).scope : hatchling?.scope });
           break;
         case "structure":
           await applyStructure(egg, (p.payload as { action: unknown }).action, p.hatchling);
@@ -108,6 +112,7 @@ export class Proposals {
       egg.stream.emit({ type: "notice", text: (e as Error).message.slice(0, 120) });
       return this.settle(p, "stale");
     }
+    if (always && hatchling && asksOf(p).length) await setAsking(this.s, hatchling.id, asksOf(p), false, "user");
     this.s.onDecision?.(p, true, comment);
     void this.s.inStep.decided(p, true, comment).catch(() => undefined);
     return this.settle(p, "accepted");
