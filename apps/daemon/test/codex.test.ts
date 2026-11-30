@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { AcpDriver } from "../src/runs/acp.ts";
 import { draftsOf } from "../src/runs/acp-drafts.ts";
@@ -115,6 +115,30 @@ describe("Codex", () => {
       expect(third.ok).toBe(true);
       expect(JSON.parse(third.text).pid).not.toBe(a.pid);
     } finally { await driver.close(); }
+  });
+
+  it("keeps the adapter ready for two hours after each successful chat turn", async () => {
+    const { options, driver } = run("--resume --close", { prompt: "PING", keepWarm: true });
+    const twoHours = 2 * 60 * 60 * 1000;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const first = await driver.drive(options);
+      expect(first.ok).toBe(true);
+      const pid = JSON.parse(first.text).pid;
+      const next = { ...options, resume: first.session };
+      for (let i = 0; i < 2; i++) {
+        vi.advanceTimersByTime(twoHours - 1);
+        const followup = await driver.drive(next);
+        expect(followup.ok).toBe(true);
+        expect(JSON.parse(followup.text).pid).toBe(pid);
+      }
+      vi.advanceTimersByTime(twoHours);
+      vi.useRealTimers();
+      const expired = await driver.drive(next);
+      expect(expired.ok).toBe(true);
+      expect(JSON.parse(expired.text).pid).not.toBe(pid);
+      expect(expired.session).toBe(first.session);
+    } finally { vi.useRealTimers(); await driver.close(); }
   });
 
   it("recovers the same conversation if a warm process dies during setup", async () => {

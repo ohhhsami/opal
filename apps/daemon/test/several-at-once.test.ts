@@ -26,6 +26,20 @@ const open = async () => { const driver = new SlowDriver(); const s = new Servic
 const said = (s: Services) => s.stage.snapshot().bubbles.map((b) => b.text);
 
 describe("a turn that arrives while the hatchling is working", () => {
+  it("starts preparing a chat run while its effort judge is still pending", async () => {
+    const { driver, s } = await open();
+    const pending = Promise.withResolvers<null>();
+    s.judge = () => pending.promise;
+    try {
+      const placed = s.turn("What day is it?");
+      expect(s.runs.front("h_first")?.request).toBe("What day is it?");
+      await placed;
+      await until(() => driver.drives.length === 1);
+      driver.drives[0]!.finish("Monday.");
+      await settle(s);
+    } finally { pending.resolve(null); await s.stop(); }
+  });
+
   it("runs beside the work when it is something else", async () => {
     const { driver, s } = await open();
     s.chat("Build me a way to track my sleep.");

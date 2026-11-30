@@ -184,7 +184,7 @@ export class Services {
     }
     if (d.how === "back") {
       if (front && read) say();
-      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: context, busy: "beside", topic: d.topic, attachments, effort: await effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: context, busy: "beside", topic: d.topic, attachments, effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
       return;
     }
     const how = d.how;
@@ -203,7 +203,7 @@ export class Services {
     if (ends && !cancels) this.runs.requests.carry(front.id);
     if (ends) await this.runs.stop(hatchling, "front", cancels);
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
-    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: extra || undefined, busy: how, attachments, effort: await effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: extra || undefined, busy: how, attachments, effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   /** The last thing a hatchling said in this conversation: what new words may answer. */

@@ -69,6 +69,8 @@ export class AcpProcess {
   }
 }
 
+const CHAT_IDLE_MS = 2 * 60 * 60 * 1000;
+
 /** Only one idle adapter per egg. Concurrent turns always take separate processes. */
 export class IdleAdapter {
   private idle?: { key: string; adapter: AcpProcess; timer: NodeJS.Timeout };
@@ -86,7 +88,7 @@ export class IdleAdapter {
   put(key: string, adapter: AcpProcess): boolean {
     if (this.closed || !adapter.alive) return false;
     void this.clear();
-    const timer = setTimeout(() => void this.clear(), 120_000).unref();
+    const timer = setTimeout(() => void this.clear(), CHAT_IDLE_MS).unref();
     this.idle = { key, adapter, timer };
     return true;
   }

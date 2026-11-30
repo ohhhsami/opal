@@ -17,6 +17,7 @@ import { moduleSigs, modulesTouched } from "../spend/modules.ts";
 import { forgetSeen, turnUsage } from "../spend/session.ts";
 import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
+import type { Effort } from "./effort.ts";
 import { buildBrief } from "./brief.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
 import { eggTools } from "./tools.ts";
@@ -37,7 +38,7 @@ export type StartInput = { hatchling: string; request: string; origin: "chat" | 
   /** The owner's request this run picks up again. */
   again?: string;
   /** How hard the agent thinks. Unset is a build's middle amount. */
-  effort?: "low" | "medium" };
+  effort?: Effort | (() => Effort) };
 /** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
 const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
@@ -392,6 +393,7 @@ export class Runs {
     const used: DriveUsage[] = [];
     const spent = (r: DriveResult): DriveUsage[] => (r.sessionTotals && r.session ? turnUsage(egg.db, r.session, r.usage ?? []) : r.usage ?? []);
     const modulesBefore = moduleSigs(egg.definition);
+    const effort = typeof input.effort === "function" ? input.effort() : input.effort ?? "medium";
     let result: DriveResult = { ok: false, text: "", tokens: 0 };
     let merged = false;
     let keepBranch = false;
@@ -404,7 +406,7 @@ export class Runs {
         const end = () => leg.abort();
         if (abort.signal.aborted) end(); else abort.signal.addEventListener("abort", end, { once: true });
         const drive = (resume: string | null) => this.s.driver.drive({
-          run: run.id, cwd, brief, prompt, tools, model: h.model ?? this.s.settings.models.thinker, effort: input.effort ?? "medium", resume, signal: leg.signal, writes, network, web: h.scope.internet, readableFiles: attachmentPaths,
+          run: run.id, cwd, brief, prompt, tools, model: h.model ?? this.s.settings.models.thinker, effort, resume, signal: leg.signal, writes, network, web: h.scope.internet, readableFiles: attachmentPaths,
           keepWarm: input.origin === "chat", skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => this.event(run, e),
         });
         let cut = !!a.hold;
