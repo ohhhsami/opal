@@ -202,7 +202,9 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const full = recordSize === "full" || (!!page && sizes.page && !nav.record) || site;
   // A published thing opened inside Egg takes the width too: the rail gives way to it.
   const visiting = usePublishing((s) => !!s.visit);
-  const slim = view.w < 1180 || nav.stage === "open" || full || recordSize === "side" || visiting;
+  // Everyone is one window onto the world: it takes the width the same way.
+  const inWorld = usePublishing((s) => s.side && s.place === "everyone");
+  const slim = view.w < 1180 || nav.stage === "open" || full || recordSize === "side" || visiting || inWorld;
   const side = rail ? (slim ? 104 : 254) : 60;
   const fullWidth = Math.max(560, view.w - side * 2);
   const fullHeight = Math.max(420, view.h - 132);

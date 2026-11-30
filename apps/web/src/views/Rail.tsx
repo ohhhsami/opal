@@ -16,7 +16,8 @@ import { goTo, leave, turn, usePublishing } from "./published/store.ts";
  */
 function PublishedRail({ slim }: { slim: boolean }) {
   const place = usePublishing((s) => s.place);
-  const visiting = usePublishing((s) => !!s.visit);
+  // Beside a thing that is open, and beside the world, the rail rests mid-height as icons.
+  const visiting = usePublishing((s) => !!s.visit || s.place === "everyone");
   const row = (label: string, icon: string, current: boolean, act: () => void) => (
     <button type="button" className="rail-item" aria-current={current ? "page" : undefined} data-tip={slim ? label : undefined} onClick={act}><Icon name={icon} size={16} /><span>{label}</span></button>
   );

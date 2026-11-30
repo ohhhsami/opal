@@ -5,7 +5,7 @@ What this file decides: the public area as a place. Everyone is one white 3D wor
 ## Where it runs
 
 - **The world is a page of the network** (`/world`), like the frame round a published thing ([34-publishing.md](34-publishing.md)). One page for a visitor on the web and for the owner inside Egg.
-- **In Egg it is a window.** Everyone, down from Published, is that page in one window. Egg hands it the owner's visiting session after the `#`. Opening a thing, signing in and asking a hatchling for something go back to Egg by message.
+- **In Egg it is a window.** Everyone, up from Published, is that page in one window. Egg hands it the owner's visiting session after the `#`. Opening a thing, signing in and asking a hatchling for something go back to Egg by message.
 - **Drawn with WebGL** (three.js `WebGLRenderer`), from shapes and textures drawn on a 2D canvas. No model is loaded, nothing casts a shadow, nothing is post-processed.
 - **One object keeps it** (`World`, named `public`): where everything stands, how often each thing was opened, and the room everyone is in.
 

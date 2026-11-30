@@ -5,6 +5,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { AmbientLight, Color, DirectionalLight, Fog, Mesh, PlaneGeometry, PMREMGenerator, ShadowNodeMaterial, Vector3 } from "three/webgpu";
 import { D_FOCUS } from "../engine/constants.ts";
 import type { Engine } from "../engine/engine.ts";
+import { shadowColour, shifted } from "./shadowColour.ts";
+
+export { shadowColour } from "./shadowColour.ts";
 
 export const ROOM_COLORS = {
   // More of the light comes from the key than from the fill, so objects have a lit side and a shaded side.
@@ -17,21 +20,6 @@ const LIGHT_OFFSET = new Vector3(-3.5, 12, 6.5);
 export const LIGHT_DIR = LIGHT_OFFSET.clone().normalize();
 const fwd = new Vector3();
 const focus = new Vector3();
-
-const hsl = { h: 0, s: 0, l: 0 };
-
-/** The colour a shadow takes: the egg's accent, kept vivid and light enough to read as colour, not as grey. */
-export function shadowColour(accent: string, out = new Color()): Color {
-  out.set(accent).getHSL(hsl);
-  // A colourless accent keeps colourless shadows. Any other is pushed toward full saturation.
-  return out.setHSL(hsl.h, hsl.s < 0.08 ? 0 : Math.max(0.85, hsl.s), hsl.s < 0.08 ? 0.72 : 0.6);
-}
-
-/** The same colour moved round the wheel, for the spread of hues inside one shadow. */
-function shifted(accent: string, turn: number, out: Color): Color {
-  out.set(accent).getHSL(hsl);
-  return out.setHSL((hsl.h + turn + 1) % 1, hsl.s < 0.08 ? 0 : 0.95, hsl.s < 0.08 ? 0.7 : 0.64);
-}
 
 /**
  * The studio: one soft key light from above and in front, and nothing behind it, so the app's light field is

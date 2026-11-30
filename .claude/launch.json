@@ -256,22 +256,13 @@
       "port": 8811
     },
     {
-      "name": "gallery-network",
+      "name": "world-look",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "cd $PWD/apps/cloud && exec npx wrangler dev --port 8821 --inspector-port 9321 --enable-containers=false --persist-to .wrangler/gallery-dev"
+        "export EGG_PORT=4548 EGG_HOME=$PWD/.staging/world-look/eggs EGG_CONFIG_DIR=$PWD/.staging/world-look/config; exec node apps/daemon/src/main.ts --serve-web"
       ],
-      "port": 8821
-    },
-    {
-      "name": "gallery-verify",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "export EGG_PORT=4548 EGG_HOME=$PWD/.staging/gallery/eggs EGG_CONFIG_DIR=$PWD/.staging/gallery/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5178 --strictPort"
-      ],
-      "port": 5178
+      "port": 4548
     }
   ]
 }

@@ -32,7 +32,7 @@ What this file decides: putting a website, an HTML file or a document online at 
 | `login` | `none`, or `egg`: the site opens only for a signed-in visitor and is told who they are |
 | `source` | The page or file in the egg it came from, so publishing again updates the same address |
 | `topics` | Up to four plain words it is about. Things that share topics stand together in the world ([35-world.md](35-world.md)) |
-| `thumb` | A stamp of its picture, taken when it is published. Empty: none yet |
+| `thumb` | A stamp of its picture, taken when it is published, public or private. Empty: none yet |
 
 - **Decided when it is built.** The hatchling that makes the site says `kind`, `together`, `login` and `topics` in `egg.site.json` beside the site's files. The owner chooses only public or private, and who edits.
 - **A site with its own sign-in** (another provider) is just a site: it brings its own code and talks to its own service. Egg adds nothing.
@@ -45,6 +45,7 @@ What this file decides: putting a website, an HTML file or a document online at 
 - `login: egg` guards the frame, the room and the data. The site's static files are still served to whoever asks for them by path.
 - The frame gives the site a bridge (`window.egg`, by `postMessage`): `egg.user()`, `egg.signIn()`, `egg.data` (the page's query results as they were when published), and for a thing that is together `egg.room` (shared `state`, `send` and `on` for passing events, `peers`), and `egg.mine` (a small store per visitor, for a site with login).
 - The frame draws the cursors, the faces of who is here, and a share corner. No other chrome (E16).
+- Every frame holds one socket to the thing's room, also for a thing nobody is in together: there it carries nothing, and only says the thing is open and whether its page is in front. That is how the owner's list counts who is here (`here` beside `sites` on `GET /sites/mine`). A thing opened by its files' address, outside the frame, is not counted.
 - A document's frame is an editor (Tiptap) on the shared state: one caret per person, read-only for a viewer.
 - Files are in R2 under `sites/<id>/`. Up to 2,000 files and 500 MB a site.
 
@@ -65,8 +66,10 @@ What this file decides: putting a website, an HTML file or a document online at 
 
 Publishing is a quiet option, never the main thing (owner, 2026-11-30). Nothing pushes it: no list of what could be published. But Share is never hidden: it sits in sight in the top bar, outside the collapsing menu (owner, 2026-11-30, after not finding it behind More).
 
-- **Left of the pen: Published.** Home turns left to it, as it moves down to the cards: a flick sideways over the room, or Share in the top bar. Published has its own way around: the rail beside it holds Home, Published and Everyone, not the egg's pages (owner, 2026-11-30). It shows only what the owner has put online, as one compact list: a page of eight at a time, with a filter once there are more. A row opens the thing; its gear holds public or private, the address, who edits, update and unpublish.
-- **Down from Published: Everyone.** One window onto the world where everyone's public things stand ([35-world.md](35-world.md)). Searching is done inside it, and takes you to the thing. Opening a thing from there opens it inside Egg, signed in as the owner, so a shared board is joined and another person's site is used in place.
+- **Left of the pen: Published.** Home turns left to it, as it moves down to the cards: a flick sideways over the room, or Share in the top bar. Published has its own way around: the rail beside it holds Home, Everyone and Published, in the order they lie, not the egg's pages (owner, 2026-11-30). It shows only what the owner has put online, as a gallery (owner, 2026-11-30, after calling the list lame): a tile is the thing's picture over one line with its name, how many people are in it now, public or private, and its gear. The gallery never scrolls: the space is measured, whole rows of up to four are shown, and the rest is pages, with a filter once there is more than a page. So it reads the same with five things or five hundred. A tile opens the thing; its gear opens the share sheet: public or private, the address, who edits, update and unpublish.
+- **Who is here now.** Each tile says how many people have the thing open in front of them (owner, 2026-11-30). People, not tabs: an account counts once, a guest once per tab, and a page put behind another does not count. The gallery asks again every 20 seconds while it is in front.
+- **A thing opened inside Egg takes the width.** The rail narrows to icons and rests at mid-height, in the middle of the gutter beside it (owner, 2026-11-30).
+- **Up from Published: Everyone.** Turning to Published arrives on the owner's own things; the world is one scroll up (owner, 2026-11-30: up, not down). One window onto the world where everyone's public things stand ([35-world.md](35-world.md)). Searching is done inside it, and takes you to the thing. Opening a thing from there opens it inside Egg, signed in as the owner, so a shared board is joined and another person's site is used in place.
 - **To publish**: on a page that is a website, an HTML file or a text file, Share in the top bar, in sight, not behind More (on a page it is there only where it would work); or ask a hatchling, which uses the `publish` tool only when asked. Signed out, Share says Sign in.
 - A text or Markdown file is published as a document, read-only, through a hatchling. A document people write in together is a site with `kind: "document"`, `together: true` and its text in `document.html`: its published text is written into the shared state once, by the first one in, and from then on the shared state is the document.
 

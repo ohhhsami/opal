@@ -81,7 +81,10 @@ export type WorldStream = { builtAt: string; cells: CellRange; pillars: WorldPil
 export type WorldHit = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: boolean; thumb: string; topics: string[]; updatedAt: string; place: WorldThing | null };
 
 /** Someone in the world, as others are told of them. */
-export type Person = { id: string; name: string; x: number; y: number; z: number; heading: number; moving: boolean };
+/** `look` is the creature they chose to be (one of Egg's species), or empty for the one their id gives them. */
+export type Person = { id: string; name: string; x: number; y: number; z: number; heading: number; moving: boolean; look: string };
+/** A look as it may be passed on: a short lower-case word, else none. */
+export const creatureOf = (value: unknown): string => (typeof value === "string" && /^[a-z]{1,16}$/.test(value) ? value : "");
 
 export const SHARE_KINDS = ["screen", "camera", "audio", "voice", "game"] as const;
 export type ShareKind = (typeof SHARE_KINDS)[number];
@@ -107,7 +110,7 @@ export type ShareBrief = Pick<Share, "id" | "host" | "hostName" | "kind" | "titl
 
 /** What the page sends. */
 export type WorldSend =
-  | { type: "here"; x: number; y: number; z: number; heading: number; moving: boolean }
+  | { type: "here"; x: number; y: number; z: number; heading: number; moving: boolean; look?: string }
   | { type: "say"; text: string }
   | { type: "opened"; thing: string }
   | { type: "share:start"; kind: Exclude<ShareKind, "voice">; title?: string; aspect?: number; video: boolean; audio: boolean; thing?: string; anchor?: string }

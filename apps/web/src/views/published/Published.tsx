@@ -127,6 +127,13 @@ export function PublishedLayer() {
     return () => { app?.removeAttribute("data-side"); };
   }, [side]);
   useEffect(() => () => turn(false), []);
+  // In Everyone the window is the whole place: the app marks it, so the rail goes to icons and the line the owner
+  // talks into steps aside (owner, 2026-11-30: "the ai bar is still there for no reason").
+  useEffect(() => {
+    const app = document.querySelector<HTMLElement>(".app");
+    app?.toggleAttribute("data-world", side && above);
+    return () => { app?.removeAttribute("data-world"); };
+  }, [side, above]);
 
   return (
     <>

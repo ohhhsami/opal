@@ -1,6 +1,6 @@
 // The room everyone in a world is in: who is where, what they say, and what they carry above their heads.
 // It knows nothing of sockets or storage: the object hands it people and a way to tell them things, so it is tested as it is.
-import { slotOf, tidy, WORLD_TALK, type Person, type Share, type ShareBrief, type ShareKind, type WorldSend, type WorldTell } from "@egg/schema/world";
+import { creatureOf, slotOf, tidy, WORLD_TALK, type Person, type Share, type ShareBrief, type ShareKind, type WorldSend, type WorldTell } from "@egg/schema/world";
 import { far2, nearest, newPace, said, tooFast, type Pace } from "./talk.ts";
 
 export type Member = Person & { guest: boolean; here: boolean; pace: Pace; farAt: number };
@@ -22,7 +22,7 @@ export class Room {
   constructor(deps: RoomDeps) { this.deps = deps; }
 
   enter(id: string, name: string, guest: boolean): void {
-    this.people.set(id, { id, name: tidy(name, WORLD_TALK.nameMax) || "visitor", guest, x: 0, y: 0, z: 0, heading: 0, moving: false, here: false, pace: newPace(), farAt: 0 });
+    this.people.set(id, { id, name: tidy(name, WORLD_TALK.nameMax) || "visitor", guest, x: 0, y: 0, z: 0, heading: 0, moving: false, look: "", here: false, pace: newPace(), farAt: 0 });
   }
 
   leave(id: string): void {
@@ -62,9 +62,10 @@ export class Room {
   private all(message: WorldTell, but?: string): void {
     for (const one of this.people.values()) if (one.here && one.id !== but) this.deps.tell(one.id, message);
   }
-  private person = (m: Member): Person => ({ id: m.id, name: m.name, x: m.x, y: m.y, z: m.z, heading: m.heading, moving: m.moving });
+  private person = (m: Member): Person => ({ id: m.id, name: m.name, x: m.x, y: m.y, z: m.z, heading: m.heading, moving: m.moving, look: m.look });
 
-  private moved(me: Member, m: { x: number; y: number; z: number; heading: number; moving: boolean }): void {
+  private moved(me: Member, m: { x: number; y: number; z: number; heading: number; moving: boolean; look?: string }): void {
+    if (m.look !== undefined) me.look = creatureOf(m.look);
     const n = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(-1e6, Math.min(1e6, v)) : 0);
     // Whoever is rooted by what they share stays where they are, whatever their page says.
     const rooted = [...this.shares.values()].some((s) => s.host === me.id && s.role === "origin");

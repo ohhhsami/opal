@@ -42,7 +42,7 @@ export function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: 
 
   const ctx: Ctx = {
     canvas, ui, renderer, scene, camera, layers,
-    me: { pos: new THREE.Vector3(0, 76, 156), yaw: 0, pitch: 0.66, radius: VIEW.radius, moving: false, rooted: false, firstPerson: 0, driver: null, limits: { minX: -Infinity, maxX: Infinity, minY: CAMERA.minY, maxY: CAMERA.maxY, minZ: -Infinity, maxZ: Infinity } },
+    me: { pos: new THREE.Vector3(0, 76, 156), yaw: 0, pitch: 0.66, radius: VIEW.radius, moving: false, rooted: false, firstPerson: 0, look: "", driver: null, limits: { minX: -Infinity, maxX: Infinity, minY: CAMERA.minY, maxY: CAMERA.maxY, minZ: -Infinity, maxZ: Infinity } },
     meta: null, t: 0, dt: 0, own: opened.own, inEgg: opened.inEgg, token: opened.token, narrow: innerWidth < 780,
     frame: (fn) => void frames.push(fn),
     on: (event, fn) => void handlers.set(event, [...(handlers.get(event) ?? []), fn as (payload: never) => void]),

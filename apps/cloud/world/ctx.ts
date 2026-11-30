@@ -26,6 +26,8 @@ export type Me = {
    * floors, walls), and player.ts then leaves `pos` alone. The view and the figure still follow. Null: free flight.
    */
   driver: ((dt: number, t: number) => void) | null;
+  /** The creature this person is: one of Egg's species. Set by the panel's picker; the figure and what is told to others follow the `look` event. */
+  look: string;
   /** Where free flight may go. The shared world: any x and z, 12 to 360 high. A world of your own: inside its box. */
   limits: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
 };
@@ -68,6 +70,8 @@ export type Events = {
   tell: WorldTell;
   /** The line to the world came up or went down. */
   net: { connected: boolean };
+  /** The person chose another creature to be. */
+  look: { look: string };
   /** Which panel tab is showing. */
   tab: { tab: Tab };
   /** A key that no part took: Escape closes things in order. Return true from a handler through `ctx.escape`. */

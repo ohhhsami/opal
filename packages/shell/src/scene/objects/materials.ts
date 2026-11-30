@@ -1,6 +1,6 @@
 import { attribute, cos, dot, float, length, mix, normalView, positionViewDirection, smoothstep, time, uniform, uv, vec3 } from "three/tsl";
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
-import { shadowColour } from "../Studio.tsx";
+import { shadowColour } from "../shadowColour.ts";
 
 /** Soft, matte materials shared by every object in the room. Only these carry the accent colour. */
 export type Materials = ReturnType<typeof makeMaterials>;
