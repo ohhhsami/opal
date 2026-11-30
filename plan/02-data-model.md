@@ -78,6 +78,10 @@ POST /ops
 - Each batch is written to the journal with before and after values. Undo reverses a batch.
 - A hatchling's batch is limited to the collections and fields in its scope ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)).
 
+### Records for a collection still being built
+
+A run that builds a new collection and is told something to keep in it ("I was born in York") cannot write it yet: the collection is not in the egg until the run's change lands. The ops are checked against the definition in the run's folder and kept (`landdata:<run>` in meta). They go in the moment the change lands, before the run's reply is shown, or when the owner accepts it later if it was held or clashed. One that then fails is said, never dropped. On 2026-11-30 everything a user said about themselves to two builds was lost before this.
+
 ## Queries
 
 Views and hatchlings read through a query spec. The daemon compiles it to SQL. Nobody outside the daemon writes SQL.

@@ -217,6 +217,8 @@ describe("the decision", () => {
   });
   it("takes words spoken over a reply as more for the work", async () => {
     expect(await whileBusy(async () => null, [run()], "Make the page blue", true)).toEqual({ how: "steer", run: "r" });
+    // A long turn about something else, spoken over a reply, never takes the work's place.
+    expect(byWords("All the nutrition, the proteins, the carbohydrates and the sugar, and connect it to my gym schedule", true)).toBe("beside");
     expect(await whileBusy(async () => null, [run()], "Hold on, first tell me the time", true)).toEqual({ how: "pause" });
   });
   it("gives a run that asked a question its answer", async () => {
@@ -289,6 +291,24 @@ describe("what runs beside leave behind", () => {
     driver.drives[2]!.finish("Coffee shop is built.");
     await settle(s);
     expect(s.stage.snapshot().bubbles.at(-1)).toMatchObject({ text: "Coffee shop is built.", topic: "Coffee shop website" });
+  });
+
+  it("stops one piece of work alone, and tells what each has done so far", async () => {
+    const { driver, s } = await open();
+    s.chat("Build me a way to track my sleep.");
+    await until(() => driver.drives.length === 1);
+    s.chat("Please plan a coffee shop website with online orders.");
+    await until(() => driver.drives.length === 2);
+    const [own, coffee] = s.runs.running("h_first");
+    expect(await s.runs.stopRun(coffee!.id)).toBe(true);
+    expect(driver.drives[1]!.ended).toBe(true);
+    expect(driver.drives[0]!.ended).toBe(false);
+    expect(s.runs.running("h_first").map((r) => r.id)).toEqual([own!.id]);
+    expect(s.runs.get(coffee!.id)!.status).toBe("stopped");
+    expect(s.runs.log(coffee!.id)).toEqual({ steps: [], text: "", thinking: false });
+    expect(await s.runs.stopRun("run_none")).toBe(false);
+    driver.drives[0]!.finish("Done.");
+    await settle(s);
   });
 
   it("names work by the section of its first card", async () => {

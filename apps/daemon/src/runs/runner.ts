@@ -2,11 +2,12 @@
 // (plan/26-several-at-once.md). The daemon opens its worktree, drives the agent, reads its events,
 // takes the result through the gate, and sends errors back at most three times.
 import { formatErrors, tidyList } from "@egg/checker";
-import { type BubbleAttachment, type Hatchling, onThisMac, type Run, type RunEvent, type RunStatus, type SpendKind, type WorkItem } from "@egg/schema";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { type BubbleAttachment, type Hatchling, onThisMac, type Run, type RunEvent, type RunStatus, type Op, type SpendKind, type WorkItem } from "@egg/schema";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { budgetOn } from "../config.ts";
+import { applyOps, OpsError } from "../data/ops.ts";
 import { allowedDirs } from "../definition/classify.ts";
 import { itemTitles } from "../definition/items.ts";
 import { eggMap, mapChanges } from "../definition/map.ts";
@@ -31,7 +32,9 @@ export type StartInput = { hatchling: string; request: string; origin: "chat" | 
   /** Set on a run beside that does one part of a turn asking for several things: the whole turn it was split from. */
   part?: string;
   /** A piece of work done before, to pick up again in its own memory. `title` names new work beside. */
-  topic?: string; title?: string };
+  topic?: string; title?: string;
+  /** How hard the agent thinks. Unset is a build's middle amount. */
+  effort?: "low" | "medium" };
 /** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
 const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
@@ -134,7 +137,11 @@ export class Runs {
   private work(hatchling: string): void { this.s.egg.stream.emit({ type: "work", hatchling, work: this.workOf(hatchling) }); }
   private workOf(hatchling: string): WorkItem[] {
     const list = this.of(hatchling).sort((x, y) => Number(x.slot !== hatchling) - Number(y.slot !== hatchling));
-    return list.map((a) => ({ run: a.run, title: a.title, status: this.get(a.run)?.status ?? "queued", line: a.line, beside: a.slot !== hatchling || !!a.topic }));
+    return list.map((a) => {
+      const status = this.get(a.run)?.status ?? "queued";
+      const asking = status === "waiting" ? this.s.stage.askOf(a.run) : undefined;
+      return { run: a.run, title: a.title, status, line: a.line, beside: a.slot !== hatchling || !!a.topic, ...(asking ? { asking } : {}) };
+    });
   }
   /** What every hatchling has in flight now, for a page that has just opened. */
   workNow(): Record<string, WorkItem[]> { return Object.fromEntries([...new Set([...this.active.values()].map((a) => a.hatchling))].map((h) => [h, this.workOf(h)])); }
@@ -160,6 +167,53 @@ export class Runs {
     this.s.egg.db.run("DELETE FROM meta WHERE key = ?", `meanwhile:${key}`);
     const done = JSON.parse(raw) as { title?: string; request: string; said: string; status: string }[];
     return `Meanwhile, runs beside you did this for the user. Each keeps its own memory and can be picked up again. It is yours to remember:\n${done.map((d) => `- ${d.title ? `${d.title}. ` : ""}Asked: "${d.request.slice(0, 300)}". ${d.status === "done" ? "Ended" : `Ended ${d.status}`}${d.said ? `, saying: "${d.said.slice(0, 500)}"` : ""}.`).join("\n")}`;
+  }
+
+  /**
+   * Data a run wrote for collections it is still building waits in meta (`landdata:<run>`) until its change is in:
+   * when the run lands it, or when the owner accepts it later, held or clashed. Nothing the user said is dropped.
+   */
+  afterLanding(id: string, batch: { reason: string; ops: Op[] }): void {
+    const key = `landdata:${id}`;
+    this.s.egg.db.setMeta(key, JSON.stringify([...(JSON.parse(this.s.egg.db.meta(key) ?? "[]") as unknown[]), batch]));
+  }
+  /** Applies what waited for a run's change, now that it is in. What fails is said, never dropped silently. */
+  landData(id: string, h: Hatchling, say: (t: string) => void = (t) => this.s.egg.stream.emit({ type: "notice", text: t })): void {
+    const key = `landdata:${id}`;
+    const batches = JSON.parse(this.s.egg.db.meta(key) ?? "[]") as { reason: string; ops: Op[] }[];
+    this.s.egg.db.run("DELETE FROM meta WHERE key = ?", key);
+    for (const b of batches) {
+      try { applyOps(this.s.egg.data, { actor: h.id, run: id, reason: b.reason, ops: b.ops }, { scope: h.scope }); }
+      catch (e) { say(`I could not save ${b.reason.toLowerCase().replace(/[.]$/, "")}: ${e instanceof OpsError ? e.errors[0]?.message ?? "invalid" : (e as Error).message}`.slice(0, 200)); }
+    }
+  }
+
+  /** Stops one run, whatever else its hatchling has in flight. Resolves once it has really stopped. */
+  async stopRun(id: string): Promise<boolean> {
+    const a = this.active.get(id);
+    if (!a) return false;
+    a.abort.abort();
+    this.s.stage.dropAsks(id);
+    await a.done.catch(() => undefined);
+    return true;
+  }
+
+  /** What a run has done so far, from its own log: the steps it took and the words it wrote, the last of each. */
+  log(id: string): { steps: string[]; text: string; thinking: boolean } {
+    let raw = "";
+    try { raw = readFileSync(join(this.s.egg.dir, "runs", id, "events.jsonl"), "utf8"); } catch { return { steps: [], text: "", thinking: false }; }
+    const steps: string[] = [];
+    let text = "";
+    let thinking = false;
+    for (const line of raw.split("\n")) {
+      if (!line) continue;
+      let e: RunEvent;
+      try { e = JSON.parse(line) as RunEvent; } catch { continue; }
+      if (e.type === "tool_use") { if (steps.at(-1) !== e.label) steps.push(e.label); thinking = false; }
+      else if (e.type === "text_delta") { text += e.text; thinking = false; }
+      else if (e.type === "thinking_delta" || e.type === "tool_result") thinking = true;
+    }
+    return { steps: steps.slice(-8), text: text.slice(-1500), thinking };
   }
 
   /** Starts a run once the hatchling is free, waiting at most `waitMs`. Null if it stayed busy. */
@@ -328,6 +382,8 @@ export class Runs {
     let result: DriveResult = { ok: false, text: "", tokens: 0 };
     let merged = false;
     let keepBranch = false;
+    // Its work clashed with other work that landed first: it is held for the owner, not built, whatever the agent said.
+    let clashed = false;
     try {
       for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         // The agent works in stretches. One can be ended, to put the work down, without ending the run.
@@ -335,8 +391,8 @@ export class Runs {
         const end = () => leg.abort();
         if (abort.signal.aborted) end(); else abort.signal.addEventListener("abort", end, { once: true });
         const drive = (resume: string | null) => this.s.driver.drive({
-          run: run.id, cwd, brief, prompt, tools, model: h.model ?? this.s.settings.models.thinker, resume, signal: leg.signal, writes, network, web: h.scope.internet, readableFiles: attachmentPaths,
-          skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => this.event(run, e),
+          run: run.id, cwd, brief, prompt, tools, model: h.model ?? this.s.settings.models.thinker, effort: input.effort ?? "medium", resume, signal: leg.signal, writes, network, web: h.scope.internet, readableFiles: attachmentPaths,
+          keepWarm: input.origin === "chat", skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => this.event(run, e),
         });
         let cut = !!a.hold;
         // Words that came for it before this stretch began go with it.
@@ -363,7 +419,7 @@ export class Runs {
         if (!cut && a.steer.length) {
           // The user said more for this work: the agent takes it in and goes on, its folder as it left it.
           const heard = a.steer.splice(0);
-          const head = `While you worked, the user said more for this work.${result.ok ? " You had just finished your last step." : " Your last step was cut short."} Take it in and go on. Your working folder is as you left it. Answer what they said as part of your one reply at the end.`;
+          const head = `While you worked, the user said more.${result.ok ? " You had just finished your last step." : " Your last step was cut short."} Your working folder is as you left it. If it adds to or changes this work, take it in and go on. If it asks for something separate, never drop this work for it: hand the new thing to the beside tool, or do it after, and finish this work too. Answer what they said as part of your one reply at the end.`;
           prompt = [head, ...heard, session ? "" : opening].filter(Boolean).join("\n\n");
           attempt--;
           continue;
@@ -396,9 +452,9 @@ export class Runs {
 
         this.setStatus(run.id, "checking");
         const landed = await egg.gate.land(run.id, { hatchling: h, request: input.request, subject: subjectOf(input.request), growthPath: input.growthPath });
-        if (landed.status === "merged") { merged = true; egg.db.run("UPDATE runs SET commit_id = ? WHERE id = ?", landed.commit, run.id); await applyPendingMigrations(egg); break; }
+        if (landed.status === "merged") { merged = true; egg.db.run("UPDATE runs SET commit_id = ? WHERE id = ?", landed.commit, run.id); await applyPendingMigrations(egg); this.landData(run.id, h, say); break; }
         if (landed.status === "nothing") break;
-        if (landed.status === "held" || landed.status === "conflict") { keepBranch = true; break; }
+        if (landed.status === "held" || landed.status === "conflict") { keepBranch = true; clashed = landed.status === "conflict"; break; }
         if (attempt === MAX_RETRIES) {
           // Still failing after three tries: nothing merges, the failure is reported and the branch is kept.
           keepBranch = true;
@@ -410,6 +466,7 @@ export class Runs {
         prompt = `The gate rejected your change, so nothing was applied. Fix every error below in your working folder, call check until it returns OK, then finish with one short sentence.\n\n${formatErrors(landed.errors)}`;
       }
       say(result.text);
+      if (clashed) say("It clashed with other work, so it waits for you to choose before it goes in.");
       const outcome = finish("done", result.text, merged);
       if (merged) this.s.afterBuild(h, run.id, input);
       return outcome;

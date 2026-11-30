@@ -20,10 +20,12 @@ export type DriveOptions = {
   prompt: string;
   tools: EggTool[];
   model?: string | null;
-  /** A quick job: the least thinking the agent offers, where it offers a choice. */
-  effort?: "low";
+  /** How hard to think, where the agent offers a choice: low is the least it offers, medium a build. Unset keeps its own default. */
+  effort?: "low" | "medium";
   /** Resume an earlier session in the same folder, so the conversation continues. */
   resume?: string | null;
+  /** Keep a compatible adapter ready after an interactive turn. */
+  keepWarm?: boolean;
   signal: AbortSignal;
   onEvent: (event: RunEvent) => void;
   /** May the agent edit files in its working folder. */
@@ -48,5 +50,6 @@ export type DriveResult = { ok: boolean; text: string; tokens: number; session?:
 export interface AgentDriver {
   readonly name: string;
   available(): Promise<{ ok: boolean; detail: string }>;
+  close?(): Promise<void>;
   drive(options: DriveOptions): Promise<DriveResult>;
 }

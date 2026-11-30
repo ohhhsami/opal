@@ -177,6 +177,9 @@ export function routes(r: Router, app: App): void {
   r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));
   r.post("/api/promote", async (c) => { const b = await c.body<{ card: unknown; target?: string }>(); return promoteCard(egg(), Card.parse(b.card), b.target ?? "home"); });
   r.get("/api/runs", () => ({ runs: s().runs.list() }));
+  // One piece of work as the owner watches it: its steps and its words so far. And stopping it alone.
+  r.get("/api/runs/:id/log", (c) => s().runs.log(c.params.id!));
+  r.post("/api/runs/:id/stop", async (c) => ({ stopped: await s().runs.stopRun(c.params.id!) }));
   const hatchling = (id: string) => { const h = egg().definition.hatchlings[id]; if (!h) throw new HttpError(404, "No such hatchling"); return h; };
   const owner = <T,>(work: Promise<T>) => work.catch((e: Error) => { throw e instanceof HttpError ? e : new HttpError(400, e.message); });
   // Runs one routine now, or the first one. The run itself goes on after the answer.

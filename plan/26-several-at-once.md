@@ -34,19 +34,21 @@ You never have to wait for a hatchling to finish before saying the next thing, a
 - A run put down keeps its folder untouched. The turn that interrupted it runs beside, so nothing of the first is lost.
 - While work is put down, any further turn runs beside: there is nothing in flight to end.
 - Work that nobody asked for in words (routines, reviews, messages between hatchlings) still waits until the hatchling has nothing in flight.
-- Each run lands through the gate by itself. Two that changed the same file meet as a conflict, which the gate already holds for the owner ([11-git-and-history.md](11-git-and-history.md)).
+- Each run lands through the gate by itself. Two that each add a module both land: egg.json is merged by what it holds. Two that changed the same thing meet as a conflict, which the gate holds for the owner ([11-git-and-history.md](11-git-and-history.md)); the run then says its work waits for the owner's choice, never that it is built.
+- A run told something separate while it works never drops its own work for it: it hands the new thing to the beside tool, or does it after. Spoken over a reply, only twelve words or fewer steer without a judge; a longer turn is a thought of its own.
 - A question belongs to the run that asked it. Another run ending does not take it away.
 
 ## Seeing the work
 
-Work beside is never invisible (E11). Once more than one thing is going on, a row above the line shows each piece of work in flight: a chip with its name and its state.
+Work beside is never invisible (E11). Once more than one thing is going on, a row above the line shows each piece of work in flight: a chip with its name, its state, and what it does now in its own few words ("drawing", "asking you").
 
 - Working: a dot in the accent that breathes. Its tooltip is what it is doing now.
 - Waiting for you: an amber ring that calls. Put down: a hollow ring. Waiting for a place: a hollow accent ring.
 - Done: a green tick, for a moment, then it goes. Stopped or failed: a grey cross, the same.
-- Another hatchling's work carries its face. At most five chips, then a count (E18). Pressing one opens the conversation.
+- Another hatchling's work carries its face. At most five chips, then a count (E18).
+- **Pressing a chip opens that work to watch**, in a panel above the row: its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape or the cross closes it; it goes with its work.
 
-In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, and the snapshot carries it. In the page, `stage/work.ts` keeps it and `stage/Work.tsx` draws the row.
+In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, with the question it waits on, and the snapshot carries it. `GET /api/runs/:id/log` gives a run's steps and words so far, for a page opened after it began; `POST /api/runs/:id/stop` stops one run. In the page, `stage/work.ts` keeps the work and each run's steps and words from the run events, and `stage/Work.tsx` draws the row and the panel.
 
 In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>` or `<hatchling>.b1`, `.b2`), and `runs/busy.ts` decides. `Runs.steer` gives a run more words; `meanwhile:<session>` in meta holds what runs beside did until their hatchling's own memory hears it. `runs/topics.ts` keeps each conversation's topics in meta (`topics:<thread>`), each with its memory `topic:<run id>`. Status `paused` is a run put down. A `run` event from a run beside carries `beside: true`.
 

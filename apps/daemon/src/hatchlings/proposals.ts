@@ -71,6 +71,9 @@ export class Proposals {
           if (result.status === "rejected") egg.stream.emit({ type: "notice", text: (result.errors[0]?.message ?? "This change no longer fits").slice(0, 120) });
           if (result.status === "rejected" || result.status === "conflict") return this.settle(p, "stale");
           await applyPendingMigrations(egg);
+          // Records the run kept for the collections it built go in with it.
+          const run = String((p.payload as { run?: string }).run ?? "");
+          if (run) this.s.runs.landData(run, hatchling);
           break;
         }
         case "data-ops":

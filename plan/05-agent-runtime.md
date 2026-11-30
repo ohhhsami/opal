@@ -20,9 +20,9 @@ Two interfaces, both current standards. Egg does not parse terminal output and d
 Notes:
 - Pin the Agent SDK version. It releases almost daily.
 - Build against ACP version 1. Version 2 is in preview and changes the protocol.
-- Start each run in its own process group, so stopping a run stops everything it started.
+- Concurrent runs have separate process groups, so stopping one ends its group. After a successful Codex chat turn, Egg closes the session and its tool server and keeps one initialized adapter for up to two minutes (E10). The next chat turn in the same folder with matching access can use it. Every turn opens or resumes its own session with fresh tools. An error, cancellation, settings change or daemon shutdown retires the adapter.
 - ACP version 1 has an optional system prompt (`sessionCapabilities.systemPrompt`). The brief goes there when the agent offers it. Otherwise it goes first in the session's first prompt.
-- Codex, through its adapter (`runs/codex.ts`): it runs its own shell commands and makes its own edits, so ACP's file and terminal requests are not used. Egg starts it in the adapter's `agent-full-access` mode, which matches the owner's decision on CLI access; its default mode turns the network off and cannot write the worktree's git data. Its web search is `live` for a hatchling with the whole web, else off. The brief is written in Claude's tool names, so a short section after it maps them: Egg's tools are the `egg` MCP server, WebSearch is its web search, WebFetch is curl, and each skill's SKILL.md is listed by path, since Codex does not load skills from another folder. Edits go through `apply_patch`, whose diffs become the same draft events as Claude's file tools. Quick jobs (greeting, withdraw) ask for its lowest reasoning effort. Codex still reads the owner's own `~/.codex` config and global AGENTS.md: there is no way to skip them without moving `CODEX_HOME`, which would lose the sign-in.
+- Codex, through its adapter (`runs/codex.ts`): it runs its own shell commands and makes its own edits, so ACP's file and terminal requests are not used. Egg starts it in the adapter's `agent-full-access` mode, which matches the owner's decision on CLI access; its default mode turns the network off and cannot write the worktree's git data. Its web search is `live` for a hatchling with the whole web, else off. The brief is written in Claude's tool names, so a short section after it maps them: Egg's tools are the `egg` MCP server, WebSearch is its web search, WebFetch is curl, and each skill's SKILL.md is listed by path, since Codex does not load skills from another folder. Edits go through `apply_patch`, whose diffs become the same draft events as Claude's file tools. Every run asks for a reasoning effort, set again when a session is resumed, so the owner's own `~/.codex` default (often the highest) never applies: quick jobs (greeting, withdraw) the lowest it offers; each chat turn low or medium as decided below; everything else medium. Claude gets the same through the Agent SDK's `effort`. Codex still reads the owner's own `~/.codex` config and global AGENTS.md: there is no way to skip them without moving `CODEX_HOME`, which would lose the sign-in.
 - ACP reports tokens as the size of the context, not a running total. Where an agent reports nothing, Egg estimates from text length so the budget, when the owner has turned it on, still stops a run.
 
 ## One event vocabulary
@@ -81,6 +81,10 @@ Design notes from the current protocol:
 - Do not build on sampling or roots. Both are deprecated.
 
 Normal definition changes are plain file edits in the worktree; normal data changes use `egg.ops`. Direct CLI commands can also change local files, services and data without Egg's gate.
+
+## How hard a turn is thought about
+
+Deep thinking made replies slow: measured on 2026-11-30 in the egg in use, Codex on the owner's default spent 8 to 26 seconds thinking before each step and over two minutes before one card. So each chat turn is given an effort (`runs/effort.ts`): low for a quick answer, small talk, a question about what exists, a fact the hatchling asked for, or a small change to one thing; medium for building or redesigning, approving a plan to build, research, a plan, or several steps. Never higher. The judge decides in parallel with where the turn goes, so it adds no wait; without it, or below 0.6 sure within 1.5 seconds, fourteen words or fewer with no word of building are low.
 
 ## Local CLI access
 

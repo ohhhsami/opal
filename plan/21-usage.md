@@ -33,7 +33,9 @@ The two are never added together without saying so: the sheet shows "Paid" and "
 
 The voice is billed by the second: five cents a minute conversing, two standing by. The page tells the two apart by the session's state when the seconds arrive.
 
-Not priced today: a cloud half, which keeps one count of tokens with no model and no split. An ACP agent that gives no cost is priced on the size of its context as input, which is rough.
+An ACP agent's turn is written from the count it answers the prompt with (ACP's `usage`, still experimental): new input, cache reads and writes, output. Codex gives it, and names the model in `_meta.quota`. It is priced from the model's list price, because ACP's `cost` is the whole session's so far. A turn cut short has no count: the size of its context stands in as input, which is rough.
+
+Not priced today: a cloud half, which keeps one count of tokens with no model and no split.
 
 Tokens shown are new work: input, output and cache writes. Cache reads are re-sent context: shown apart, as cached, and kept in the cost.
 

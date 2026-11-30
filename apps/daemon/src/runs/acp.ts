@@ -2,20 +2,21 @@
 // own command, speaks ACP over its stdio, hands it the Egg tool server, answers its permission requests and
 // file requests by Egg's rules, and turns its updates into Egg's one event vocabulary.
 import {
-  client, methods, ndJsonStream, PROTOCOL_VERSION, RequestError,
+  methods, PROTOCOL_VERSION, RequestError,
   type McpServer, type NewSessionRequest, type RequestPermissionRequest, type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type ToolCallUpdate, type ToolKind,
 } from "@agentclientprotocol/sdk";
 import { randomUUID } from "node:crypto";
 import type { RunEvent } from "@egg/schema";
-import { type ChildProcess, type ChildProcessByStdio, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { accessSync, constants, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, resolve, sep } from "node:path";
-import { Readable, Writable } from "node:stream";
+import { AcpProcess, IdleAdapter, type TurnHandlers } from "./acp-process.ts";
 import { fileURLToPath } from "node:url";
 import { hostAllowed, maySearch } from "./web.ts";
 import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.ts";
 import { startToolServer, TOOL_SERVER } from "./mcp-server.ts";
 import { draftsOf } from "./acp-drafts.ts";
+import { currentModel, modelOf, turnUsageOf, type TurnUsage } from "./acp-usage.ts";
 import { cardHint, fileHint, isCardTool } from "./tool-hint.ts";
 
 const BRIDGE = fileURLToPath(new URL("./mcp-stdio-bridge.ts", import.meta.url));
@@ -128,6 +129,9 @@ export class AcpDriver implements AgentDriver {
   readonly name: string;
   private readonly command: string;
   private readonly profile: AcpProfile;
+  private readonly idle = new IdleAdapter();
+
+  close(): Promise<void> { return this.idle.close(); }
 
   constructor(command?: string, name = "acp", profile: AcpProfile = {}) { this.command = command ?? ""; this.name = name; this.profile = profile; }
 
@@ -140,7 +144,9 @@ export class AcpDriver implements AgentDriver {
     return onPath(command) ? { ok: true, detail: `${this.who(command)} over ACP` } : { ok: false, detail: `${this.who(command)} is not installed` };
   }
 
-  async drive(o: DriveOptions): Promise<DriveResult> {
+  drive(o: DriveOptions): Promise<DriveResult> { return this.driveTurn(o, true); }
+
+  private async driveTurn(o: DriveOptions, takeIdle: boolean): Promise<DriveResult> {
     const [command, ...args] = words(this.command);
     if (!command) return { ok: false, text: "", tokens: 0, error: "No agent command is set." };
     const who = this.who(command);
@@ -158,7 +164,7 @@ export class AcpDriver implements AgentDriver {
     let error: string | undefined;
     let overBudget = false;
     let live = false;
-    let dead = false;
+    let canPark = false;
     let cancel = () => {};
 
     const halt = () => { if (!stop.signal.aborted) { stop.abort(); cancel(); } };
@@ -246,10 +252,11 @@ export class AcpDriver implements AgentDriver {
       return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
     };
 
-    const app = client({ name: "egg" })
-      .onNotification(methods.client.session.update, ({ params }) => { if (live && params.sessionId === session) update(params.update); })
-      .onRequest(methods.client.session.requestPermission, ({ params }) => permit(params))
-      .onRequest(methods.client.fs.readTextFile, ({ params }) => {
+    const handlers: TurnHandlers = {
+      accepts: id => !reuse || (live && id === session && !stop.signal.aborted),
+      update: params => { if (live && params.sessionId === session) update(params.update); },
+      [methods.client.session.requestPermission]: ({ params }) => permit(params),
+      [methods.client.fs.readTextFile]: ({ params }) => {
         if (!readable(o, params.path)) throw new RequestError(-32602, "You may only read files inside your working folder.");
         let content: string;
         try { content = readFileSync(resolve(o.cwd, params.path), "utf8"); } catch { throw RequestError.resourceNotFound(params.path); }
@@ -260,8 +267,8 @@ export class AcpDriver implements AgentDriver {
         chars += content.length;
         count(false);
         return { content };
-      })
-      .onRequest(methods.client.fs.writeTextFile, ({ params }) => {
+      },
+      [methods.client.fs.writeTextFile]: ({ params }) => {
         if (!writable(o, params.path)) throw new RequestError(-32602, "You may only write definition files inside your working folder.");
         const full = resolve(o.cwd, params.path);
         mkdirSync(dirname(full), { recursive: true });
@@ -270,21 +277,21 @@ export class AcpDriver implements AgentDriver {
         // request into the same draft events as Claude so the mini window can show a new screen as it lands.
         const path = under(o.cwd, params.path);
         const hint = path ? fileHint(JSON.stringify({ file_path: path, content: params.content }), "Write") : null;
-        if (hint?.text) {
+        if (path && hint?.text) {
           const id = `acp-write:${Date.now()}:${path}`;
           emit({ type: "tool_start", id, name: "Write", hint });
           emit({ type: "tool_use", id, name: "Write", input: { file_path: path, content: params.content }, label: `writing ${basename(path).replace(/\.json$/, "")}` });
         }
         return {};
-      })
-      .onRequest(methods.client.terminal.create, async ({ params }) => {
+      },
+      [methods.client.terminal.create]: async ({ params }) => {
         if (params.sessionId !== session) throw new RequestError(-32602, "Unknown session.");
         const cwd = resolve(params.cwd ?? o.cwd);
         const env = { ...process.env, ...Object.fromEntries((params.env ?? []).map((v) => [v.name, v.value])) };
         const child = spawn(params.command, params.args ?? [], { cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
         const limit = Math.max(4096, Math.min(params.outputByteLimit ?? 1_000_000, 1_000_000));
         const id = randomUUID();
-        const terminal = { child, output: "", limit, truncated: false, done: Promise.resolve({ exitCode: null, signal: null as NodeJS.Signals | null }), status: undefined as { exitCode: number | null; signal: NodeJS.Signals | null } | undefined };
+        const terminal = { child, output: "", limit, truncated: false, done: Promise.resolve({ exitCode: null as number | null, signal: null as NodeJS.Signals | null }), status: undefined as { exitCode: number | null; signal: NodeJS.Signals | null } | undefined };
         const add = (chunk: Buffer | string) => {
           terminal.output += chunk.toString();
           if (Buffer.byteLength(terminal.output) > limit) { terminal.output = terminal.output.slice(-limit); terminal.truncated = true; }
@@ -300,26 +307,27 @@ export class AcpDriver implements AgentDriver {
         emit({ type: "tool_use", id, name: "execute", input: { command: params.command, args: params.args ?? [] }, label: `running ${shownCommand}` });
         void terminal.done.then((status) => emit({ type: "tool_result", id, ok: status.exitCode === 0 }));
         return { terminalId: id };
-      })
-      .onRequest(methods.client.terminal.output, ({ params }) => {
+      },
+      [methods.client.terminal.output]: ({ params }) => {
         const t = findTerminal(params.sessionId, params.terminalId);
         return { output: t.output, truncated: t.truncated, ...(t.status ? { exitStatus: t.status } : {}) };
-      })
-      .onRequest(methods.client.terminal.waitForExit, async ({ params }) => {
+      },
+      [methods.client.terminal.waitForExit]: async ({ params }) => {
         const t = findTerminal(params.sessionId, params.terminalId);
         return t.status ?? await t.done;
-      })
-      .onRequest(methods.client.terminal.kill, ({ params }) => {
+      },
+      [methods.client.terminal.kill]: ({ params }) => {
         const t = findTerminal(params.sessionId, params.terminalId);
         if (t.status === undefined) { try { if (t.child.pid) process.kill(-t.child.pid, "SIGTERM"); } catch { /* already gone */ } }
         return {};
-      })
-      .onRequest(methods.client.terminal.release, ({ params }) => {
+      },
+      [methods.client.terminal.release]: ({ params }) => {
         const t = findTerminal(params.sessionId, params.terminalId);
         if (t.status === undefined) { try { if (t.child.pid) process.kill(-t.child.pid, "SIGTERM"); } catch { /* already gone */ } }
         terminals.delete(params.terminalId);
         return {};
-      });
+      },
+    };
 
     const server = await startToolServer(o.tools);
     const terminals = new Map<string, { child: ChildProcess; output: string; limit: number; truncated: boolean; done: Promise<{ exitCode: number | null; signal: NodeJS.Signals | null }>; status?: { exitCode: number | null; signal: NodeJS.Signals | null } }>();
@@ -333,29 +341,20 @@ export class AcpDriver implements AgentDriver {
       if (!t) throw new RequestError(-32602, "Unknown terminal.");
       return t;
     };
-    // Its own process group, so stopping the run stops everything the agent started.
-    let child: ChildProcessByStdio<Writable, Readable, Readable>;
-    try { child = spawn(command, args, { cwd: o.cwd, env: { ...process.env, ...this.profile.env?.(o) }, stdio: ["pipe", "pipe", "pipe"], detached: true }); }
+    const env = this.profile.env?.(o) ?? {};
+    const reuse = this.name === "codex" && o.keepWarm;
+    const key = JSON.stringify([o.cwd, o.writes, env]);
+    const cached = reuse && takeIdle ? this.idle.take(key) : undefined;
+    let adapter: AcpProcess;
+    try { adapter = cached ?? new AcpProcess(command, args, o.cwd, { ...process.env, ...env }, o.writes, who); }
     catch (e) { await server.close(); return { ok: false, text: "", tokens: 0, error: `${who} could not start (${(e as Error).message})` }; }
-    let stderr = "";
-    child.stderr.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-600); });
-    child.stdin.on("error", () => {});
-    const gone = new Promise<never>((_, reject) => {
-      const fail = (why: string) => { dead = true; reject(new Error(`${who} ${why}${stderr.trim() ? `: ${stderr.trim()}` : ""}`)); };
-      child.once("error", (e) => fail(`could not start (${e.message})`));
-      // A moment for its last words to be read before the run is called dead.
-      child.once("exit", (code, signal) => setTimeout(() => fail(`stopped (${signal ?? code})`), 100));
-    });
+    adapter.handlers = handlers;
+    const { gone, connection } = adapter;
     const exited = gone.catch(() => {});
     const halted = new Promise<never>((_, reject) => stop.signal.addEventListener("abort", () => reject(new Error("stopped")), { once: true }));
     halted.catch(() => {});
-    const signalGroup = (signal: NodeJS.Signals | 0): boolean => {
-      try { return !!child.pid && process.kill(-child.pid, signal); } catch { return false; }
-    };
-
     if (o.signal.aborted) halt();
     o.signal.addEventListener("abort", halt, { once: true });
-    const connection = app.connect(ndJsonStream(Writable.toWeb(child.stdin) as WritableStream<Uint8Array>, Readable.toWeb(child.stdout) as unknown as ReadableStream<Uint8Array>));
     const agent = connection.agent;
     // A closed connection does not say why it closed. The exit that follows does, so wait a moment for it.
     const ask = <T>(request: Promise<T>): Promise<T> => Promise.race([
@@ -363,16 +362,17 @@ export class AcpDriver implements AgentDriver {
       gone,
       halted,
     ]);
+    let submitted = false;
     let turn: Promise<unknown> = Promise.resolve();
+    // What the turn used, as the agent counts it when the prompt ends, and the model it ran on.
+    let used: TurnUsage | null = null;
+    let ranOn: string | null = o.model ?? null;
 
     try {
-      const hello = await ask(agent.request(methods.agent.initialize, {
-        protocolVersion: PROTOCOL_VERSION,
-        clientCapabilities: { fs: { readTextFile: true, writeTextFile: o.writes }, terminal: true },
-        clientInfo: { name: "egg", title: "Egg", version: "0.1.0" },
-      }));
+      const hello = await ask(adapter.hello);
       if (hello.protocolVersion !== PROTOCOL_VERSION) throw new Error(`${who} speaks ACP version ${hello.protocolVersion}. Egg speaks version ${PROTOCOL_VERSION}.`);
       const can = hello.agentCapabilities ?? {};
+      canPark = !!(reuse && can.sessionCapabilities?.close && (can.sessionCapabilities.resume || can.loadSession));
       // Every agent takes a tool server it starts itself. Only some take one that is already running.
       const tools: McpServer = can.mcpCapabilities?.http
         ? { type: "http", name: TOOL_SERVER, url: server.url, headers: [] }
@@ -391,13 +391,16 @@ export class AcpDriver implements AgentDriver {
       if (o.resume && (can.sessionCapabilities?.resume || can.loadSession)) {
         try {
           // Loading replays the old conversation as updates. They are not this turn's events, so `live` is still off.
-          if (can.sessionCapabilities?.resume) await ask(agent.request(methods.agent.session.resume, { ...setup, sessionId: o.resume }));
-          else await ask(agent.request(methods.agent.session.load, { ...setup, sessionId: o.resume }));
+          // A session picked up again offers its settings too, and the effort is set again each turn.
+          const back = can.sessionCapabilities?.resume
+            ? await ask(agent.request(methods.agent.session.resume, { ...setup, sessionId: o.resume }))
+            : await ask(agent.request(methods.agent.session.load, { ...setup, sessionId: o.resume }));
+          offered = (back as { configOptions?: SessionConfigOption[] | null } | null)?.configOptions ?? [];
           session = o.resume;
           resumed = true;
         } catch (e) {
           // A session that can no longer be resumed must not stop the conversation.
-          if (dead || stop.signal.aborted) throw e;
+          if (!adapter.alive || stop.signal.aborted) throw e;
         }
       }
       if (!resumed) {
@@ -409,19 +412,23 @@ export class AcpDriver implements AgentDriver {
       cancel = () => { void agent.notify(methods.agent.session.cancel, { sessionId: id }).catch(() => {}); };
 
       const model = o.model ? offered.find((c) => c.category === "model" && c.type === "select" && c.options.some((x) => "value" in x && x.value === o.model)) : undefined;
-      if (model) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: model.id, value: o.model! })).catch((e) => { if (dead || stop.signal.aborted) throw e; });
+      if (model) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: model.id, value: o.model! })).catch((e) => { if (!adapter.alive || stop.signal.aborted) throw e; });
 
-      // A quick job asks for the least thinking the agent offers.
-      const thought = o.effort === "low" ? offered.find((c) => c.category === "thought_level" && c.type === "select") : undefined;
-      const least = thought?.type === "select" ? ["none", "minimal", "low"].find((v) => thought.options.some((x) => "value" in x && x.value === v)) : undefined;
-      if (thought && least) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: thought.id, value: least })).catch((e) => { if (dead || stop.signal.aborted) throw e; });
+      // A quick job asks for the least thinking the agent offers; a build for a middle amount, never the owner's highest.
+      const thought = o.effort ? offered.find((c) => c.category === "thought_level" && c.type === "select") : undefined;
+      const wanted = o.effort === "low" ? ["none", "minimal", "low"] : ["medium", "low"];
+      const least = thought?.type === "select" ? wanted.find((v) => thought.options.some((x) => "value" in x && x.value === v)) : undefined;
+      if (thought && least) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: thought.id, value: least })).catch((e) => { if (!adapter.alive || stop.signal.aborted) throw e; });
 
       const prompt = resumed || slot ? o.prompt : `${brief}\n\n${o.prompt}`;
       chars += prompt.length + (slot && !resumed ? brief.length : 0);
       live = true;
+      submitted = true;
       const asked = agent.request(methods.agent.session.prompt, { sessionId: id, prompt: [{ type: "text", text: prompt }] });
       turn = asked;
       const end = await ask(asked);
+      used = turnUsageOf(end);
+      ranOn = modelOf(end) ?? ranOn ?? currentModel(offered);
       if (end.stopReason !== "end_turn" && !stop.signal.aborted) error = `${who} stopped: ${end.stopReason.replace(/_/g, " ")}`;
     } catch (e) {
       if (!stop.signal.aborted) error = e instanceof RequestError && e.code === -32000 ? `Sign in to ${who} first, then try again.` : (e as Error).message;
@@ -429,21 +436,30 @@ export class AcpDriver implements AgentDriver {
       live = false;
       cancel = () => {};
       o.signal.removeEventListener("abort", halt);
-      // A stopped turn gets a moment to hear the cancel. A finished one gets a moment to save its session.
-      if (stop.signal.aborted) await Promise.race([turn.catch(() => {}), exited, sleep(250)]);
-      else { child.stdin.end(); await Promise.race([exited, sleep(1500)]); }
-      signalGroup("SIGTERM");
-      for (let i = 0; i < 20 && signalGroup(0); i++) await sleep(50);
-      if (signalGroup(0)) signalGroup("SIGKILL");
-      await Promise.race([exited, sleep(1000)]);
-      connection.close();
+      adapter.handlers = undefined;
       stopTerminals();
       await server.close();
+      let parked = false;
+      if (canPark && session && !error && !stop.signal.aborted && !o.signal.aborted) {
+        // Unload the run before reusing the adapter: each run gets fresh tool credentials and handlers.
+        const unloaded = await agent.request(methods.agent.session.close, { sessionId: session }, { cancellationSignal: AbortSignal.timeout(1500), stopWaitingOnCancel: true }).then(() => true, () => false);
+        if (unloaded && !o.signal.aborted) parked = this.idle.put(key, adapter);
+      }
+      if (!parked) {
+        if (stop.signal.aborted) await Promise.race([turn.catch(() => {}), exited, sleep(250)]);
+        await adapter.close(!stop.signal.aborted);
+      }
     }
+    // An idle process can die between checkout and session setup. Retry only before sending the prompt.
+    if (cached && error && !submitted && !stop.signal.aborted && !o.signal.aborted) return this.driveTurn(o, false);
     count(true);
     // ACP gives one count, the size of the context, and sometimes a cost. Which account pays is the agent's own business:
     // it is taken as a subscription, so the figure reads as what the API would ask.
-    const usage = [{ model: o.model, input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, usd: costUsd ?? null, billed: "plan" as const }];
+    // A turn cut short has no count of its own: then the size of its context stands in, which is rough.
+    // A turn's own count is priced from the model: an agent's cost is the session's so far, not the turn's.
+    const usage = used
+      ? [{ model: ranOn, ...used, usd: null, billed: "plan" as const }]
+      : [{ model: ranOn, input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, usd: costUsd ?? null, billed: "plan" as const }];
     return { ok: !error && !overBudget && !o.signal.aborted, text: current.trim() ? current : earlier, tokens, session, error, overBudget, usage };
   }
 }

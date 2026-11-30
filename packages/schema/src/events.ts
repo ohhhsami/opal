@@ -214,7 +214,8 @@ export type BubbleAttachment = { id: string; name: string; mime: string; size: n
 export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[] };
 
 /** One piece of work a hatchling has in flight: its own, or one beside it, with a short name and what it is doing now. */
-export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean };
+/** `asking` is the question it waits on, to answer where the work is watched. */
+export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; asking?: { askId: string; question: string; options: string[] } };
 
 /**
  * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.

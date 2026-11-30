@@ -180,6 +180,18 @@ describe("the ACP driver", () => {
     expect(t.events).toContainEqual({ type: "usage", tokens: 4321, costUsd: 0.25 });
   });
 
+  it("writes down what the turn used, as the agent counted it, not the size of its context", async () => {
+    const t = setup("--usage --turn-usage");
+    const result = await t.driver.drive(t.options);
+    expect(result.usage).toEqual([{ model: "gpt-6.2-sol", input: 3000, output: 3000, cacheRead: 55000, cacheWrite: 0, usd: null, billed: "plan" }]);
+  });
+
+  it("falls back to the size of the context when the agent gives no count", async () => {
+    const t = setup("--usage");
+    const result = await t.driver.drive(t.options);
+    expect(result.usage).toEqual([{ model: null, input: 4321, output: 0, cacheRead: 0, cacheWrite: 0, usd: 0.25, billed: "plan" }]);
+  });
+
   it("continues a session, sending only the turn's prompt and not replaying history", async () => {
     for (const flags of ["--load", "--resume"]) {
       const t = setup(flags, { resume: "s_old" });
@@ -216,7 +228,8 @@ describe("the ACP driver", () => {
     const t = setup("", { prompt: "LOOP" });
     const running = t.driver.drive(t.options);
     const file = join(t.cwd, "pids.json");
-    for (let i = 0; i < 200 && !existsSync(file); i++) await sleep(25);
+    // Under the whole suite the agent can take a while to start.
+    for (let i = 0; i < 600 && !existsSync(file); i++) await sleep(25);
     const pids = JSON.parse(readFileSync(file, "utf8")) as { agent: number; child: number };
     expect(alive(pids.agent) && alive(pids.child)).toBe(true);
     t.abort.abort();

@@ -1,6 +1,6 @@
 // The Egg tools. Everything a run needs beyond its brief is fetched on demand through these.
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
-import { formatErrors } from "@egg/checker";
+import { checkFiles, formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
 import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -17,6 +17,7 @@ import { labeller, query, readable } from "../data/query.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
+import { readTree } from "../definition/files.ts";
 import type { EggTool } from "./driver.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn. */
@@ -91,6 +92,18 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         if (emojiIn(ops)) return "Rejected, nothing applied: no emoji in data. Use plain words; meaning is shown by a field's options and their colours.";
         const design = designProblem(ops, egg.db, egg.definition);
         if (design) return `Rejected, nothing applied. ${design}`;
+        // Records for a collection this run is still building wait for its change to land, then go in at once.
+        // Without this, what the user told it about themselves was lost (plan/02-data-model.md).
+        const fresh = [...new Set(ops.flatMap((o) => (o.op === "record.create" && !egg.definition.collections[o.collection] ? [o.collection] : [])))];
+        if (fresh.length && run.tree) {
+          const built = checkFiles(readTree(run.tree), { author: "hatchling", base: egg.definition }).definition;
+          const missing = fresh.filter((c) => !built.collections[c]);
+          if (missing.length) return `Rejected, nothing applied: no collection ${missing.join(", ")}. Write its file first.`;
+          try { applyOps({ ...egg.data, definition: () => built }, { actor: h.id, run: run.id, reason: a.reason, ops }, { scope: h.scope, dryRun: true }); }
+          catch (e) { if (e instanceof OpsError) return `Rejected, nothing applied:\n${e.errors.map((x) => `op ${x.index}: ${x.message}`).join("\n")}`; throw e; }
+          s.runs.afterLanding(run.id, { reason: String(a.reason), ops });
+          return "Kept. These records go in the moment your change lands, before your reply is shown: say they are saved. Do not retry.";
+        }
         const collectionOf = (id: string) => egg.db.get<{ collection: string }>("SELECT collection FROM records WHERE id = ?", id)?.collection;
         const asks = asksFor(h, ops, egg.definition, collectionOf);
         try {
@@ -160,8 +173,10 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       description: "Asks the user one question with two to five short options and waits for the answer. At most one question at a time.",
       shape: { question: z.string().max(160), options: z.array(z.string().max(60)).min(2).max(5) },
       handler: async (a) => {
+        // The question is up before the run is said to wait, so whoever watches the work sees what it asks.
+        const asked = s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id);
         s.runs.setStatus(run.id, "waiting");
-        const answer = await s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id);
+        const answer = await asked;
         s.runs.setStatus(run.id, "running");
         return answer ? `The user answered: ${answer}` : "No answer yet. Carry on with the safest default and say what you assumed.";
       },

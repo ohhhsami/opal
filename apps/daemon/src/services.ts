@@ -22,6 +22,7 @@ import { codexDriver } from "./runs/codex.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { FakeDriver } from "./runs/fake.ts";
 import { byWords, type Decision, whileBusy } from "./runs/busy.ts";
+import { turnEffort } from "./runs/effort.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
 import { Spend } from "./spend/ledger.ts";
@@ -127,7 +128,7 @@ export class Services {
   reconfigure(): void {
     this.settings = loadSettings();
     this.keys = loadKeys();
-    if (!this.driverProvided) this.driver = Services.driverFor(this.settings);
+    if (!this.driverProvided) { void this.driver.close?.(); this.driver = Services.driverFor(this.settings); }
     this.judge = this.makeJudge();
     // Keys and the choice of agent live in the app. Whenever they change, the cloud is told.
     void this.cloud.sync().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: `Cloud: ${e.message.slice(0, 120)}` }));
@@ -158,10 +159,13 @@ export class Services {
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
     const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, attachments: attachments.length ? attachments : undefined }); };
     if (!(front && read)) say();
+    // How hard to think is weighed while the words are placed, so it costs no extra wait.
+    const last = read || this.lastReply(talk);
+    const effort = turnEffort(this.judge, request, last);
     let d: Decision = { how: "stop" };
     const past = this.runs.topics.recent(talk ?? this.stage.thread, hatchling, this.runs.busyTopics(hatchling));
     if (work.length || past.length) {
-      d = await whileBusy(this.judge, work, request, heard !== undefined, read || this.lastReply(talk), past);
+      d = await whileBusy(this.judge, work, request, heard !== undefined, last, past);
       // Files reach a run only when it starts.
       if (d.how === "steer" && attachments.length) d = { how: "beside" };
       // While its own work is put down there is nothing in flight to end or put down: something new runs beside it.
@@ -180,7 +184,7 @@ export class Services {
     }
     if (d.how === "back") {
       if (front && read) say();
-      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: context, busy: "beside", topic: d.topic, attachments }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: context, busy: "beside", topic: d.topic, attachments, effort: await effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
       return;
     }
     const how = d.how;
@@ -196,7 +200,7 @@ export class Services {
     // The reply in flight ends first, so none of it arrives after the user's words. What was shown of it stays in the thread.
     if (ends) await this.runs.stop(hatchling, "front");
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
-    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: extra || undefined, busy: how, attachments }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: extra || undefined, busy: how, attachments, effort: await effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   /** The last thing a hatchling said in this conversation: what new words may answer. */
@@ -210,5 +214,5 @@ export class Services {
   }
 
   start(): void { this.scheduler.start(); this.keepers.ensure(); ensureMerges(this); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
-  async stop(): Promise<void> { this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); }
+  async stop(): Promise<void> { this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); await this.driver.close?.(); }
 }

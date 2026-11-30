@@ -16,18 +16,22 @@ const CORRECT = /^\W*(no|nope|wait|actually|instead|not that|undo)\b/i;
 const FIRST = /\b(first|before (that|you (go on|continue|finish))|hold on|pause|one (sec|second|moment)|real quick|quickly)\b/i;
 /** A few words alone are the rest of a thought, not a new request. */
 const FRAGMENT_WORDS = 4;
+/** Spoken over a reply, words up to this many steer it. A longer turn is a thought of its own, and may be something new. */
+const OVER_WORDS = 12;
 
 /** What a turn does: steer names the run it goes to, back the earlier work it picks up again. */
 export type Decision = { how: WhileBusy } | { how: "steer"; run: string } | { how: "back"; topic: string };
 
 /**
  * The decision from the words alone. A turn that cancels stops the work, one that asks to go first puts it down.
- * A correction, words spoken over a reply, and a few words alone are more for the work in flight. Anything else runs beside.
+ * A correction, a few words alone, and a short turn spoken over a reply are more for the work in flight. Anything else
+ * runs beside: a long turn about something else must never take the place of the work.
  */
 export function byWords(text: string, spokenOver = false): WhileBusy | "steer" {
   if (STOP.test(text)) return "stop";
   if (FIRST.test(text)) return "pause";
-  return spokenOver || CORRECT.test(text) || text.trim().split(/\s+/).length <= FRAGMENT_WORDS ? "steer" : "beside";
+  const words = text.trim().split(/\s+/).length;
+  return CORRECT.test(text) || words <= FRAGMENT_WORDS || (spokenOver && words <= OVER_WORDS) ? "steer" : "beside";
 }
 
 /** Work done before in this conversation, which new words may come back to. */
@@ -54,7 +58,7 @@ export async function whileBusy(judge: Judge, work: Run[], text: string, spokenO
     `The user now says:\n${text.slice(0, 600)}`,
   ].filter(Boolean).join("\n\n");
   const asked = judge(state, [{
-    type: "choice", name: "busy", instructions: "What are the user's new words? Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on.",
+    type: "choice", name: "busy", instructions: "What are the user's new words? Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on. Words about a different subject are new, even when spoken over the hatchling or right after it: a coffee shop and a gym routine are two pieces of work.",
     choices: [
       ...work.map((r, i) => ({ value: `steer_${i + 1}`, description: `More for work ${i + 1}: they add to it, correct it, change it, answer its question, or carry on the thought that asked for it. It takes them in and goes on.` })),
       ...past.map((p, i) => ({ value: `back_${String.fromCharCode(97 + i)}`, description: `About earlier work ${String.fromCharCode(65 + i)} (${p.title}): they answer it, approve it, change it or ask for more of it. It is picked up again in its own memory.` })),

@@ -96,9 +96,51 @@ describe("Codex", () => {
     expect(t.events).toContainEqual(expect.objectContaining({ type: "tool_use", id: "t_card", name: "mcp__egg__card", input: { kind: "note", title: "Plan" } }));
   });
 
-  it("leaves the effort alone for a full turn", async () => {
+  it("reuses a chat adapter while each turn gets fresh tools, and starts cold after an idle crash", async () => {
+    const { options, driver } = run("--resume --close", { prompt: "PING", keepWarm: true });
+    try {
+      const first = await driver.drive(options);
+      expect(first.ok).toBe(true);
+      const a = JSON.parse(first.text);
+      const next = { ...options, resume: first.session, tools: [{ ...card, handler: async () => "second turn" }] };
+      const second = await driver.drive(next);
+      expect(second.ok).toBe(true);
+      const b = JSON.parse(second.text);
+      expect(b).toMatchObject({ pid: a.pid, reply: "second turn", resumed: true });
+      expect(b.server.url).not.toBe(a.server.url);
+      await expect(fetch(a.server.url)).rejects.toThrow();
+      process.kill(a.pid, "SIGTERM");
+      await expect.poll(() => { try { process.kill(a.pid, 0); return true; } catch { return false; } }).toBe(false);
+      const third = await driver.drive(next);
+      expect(third.ok).toBe(true);
+      expect(JSON.parse(third.text).pid).not.toBe(a.pid);
+    } finally { await driver.close(); }
+  });
+
+  it("recovers the same conversation if a warm process dies during setup", async () => {
+    const { options, driver } = run("--resume --close --crash-on-resume", { prompt: "PING", keepWarm: true });
+    try {
+      const first = await driver.drive(options);
+      expect(first.ok).toBe(true);
+      const second = await driver.drive({ ...options, resume: first.session });
+      expect(second).toMatchObject({ ok: true, session: first.session });
+      expect(JSON.parse(second.text)).toMatchObject({ resumed: true, reply: "drawn" });
+      expect(JSON.parse(second.text).pid).not.toBe(JSON.parse(first.text).pid);
+    } finally { await driver.close(); }
+  });
+
+  it("leaves the effort alone when none is asked", async () => {
     const t = run("--effort");
     await t.driver.drive(t.options);
     expect(t.report().configured).toEqual([]);
+  });
+
+  it("asks a build for a middle amount of thinking, never the owner's highest, and again on a resumed session", async () => {
+    const t = run("--effort", { effort: "medium" });
+    expect(await t.driver.drive(t.options)).toMatchObject({ ok: true });
+    expect(t.report().configured).toEqual([{ configId: "reasoning_effort", value: "medium" }]);
+    const r = run("--effort --resume", { effort: "low", resume: "s_9" });
+    expect(await r.driver.drive(r.options)).toMatchObject({ ok: true });
+    expect(r.report().configured).toEqual([{ configId: "reasoning_effort", value: "low" }]);
   });
 });

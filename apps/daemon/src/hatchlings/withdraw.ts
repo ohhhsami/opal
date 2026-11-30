@@ -45,7 +45,8 @@ export class Withdraw {
   private items(): Item[] {
     const { stage, proposals } = this.s;
     return [
-      ...proposals.list("waiting").map((p): Item => ({ key: p.id, title: p.title, detail: p.why, at: p.at, by: p.hatchling, drop: async () => { await proposals.withdraw(p.id); } })),
+      // Built work held for the owner (a clash, a change that waits for a yes) is never taken back for them.
+      ...proposals.list("waiting").filter((p) => p.kind !== "conflict" && p.kind !== "definition").map((p): Item => ({ key: p.id, title: p.title, detail: p.why, at: p.at, by: p.hatchling, drop: async () => { await proposals.withdraw(p.id); } })),
       ...stage.offers().filter((o) => o.thread === stage.thread).map((o): Item => ({ key: o.askId, title: o.question, detail: o.options.join(", "), at: o.at, by: o.by, drop: () => stage.dropOffer(o.askId) })),
     ];
   }

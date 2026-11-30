@@ -66,9 +66,9 @@ export class ClaudeDriver implements AgentDriver {
   private async attempt(o: DriveOptions, server: ReturnType<typeof createSdkMcpServer>, eggTools: string[], canUseTool: CanUseTool, sandbox: boolean, abort: AbortController): Promise<DriveResult> {
     const emit = (e: RunEvent) => o.onEvent(e);
     const spawner = await prepareSpawner(o.cwd, o.network, sandbox, (note) => emit({ type: "status", status: "running", note }), o.web === true);
-    const scopedCanUseTool: CanUseTool = async (name, input) => {
+    const scopedCanUseTool: CanUseTool = async (name, input, context) => {
       if (name === "Bash") return { behavior: "allow", updatedInput: input };
-      return canUseTool(name, input);
+      return canUseTool(name, input, context);
     };
     const options: Options = {
       cwd: o.cwd,
@@ -84,6 +84,7 @@ export class ClaudeDriver implements AgentDriver {
       abortController: abort,
       maxTurns: 80,
       ...(o.model ? { model: o.model } : {}),
+      ...(o.effort ? { effort: o.effort } : {}),
       ...(o.resume ? { resume: o.resume } : {}),
       ...(o.skills ? { plugins: [{ type: "local" as const, path: o.skills }], skills: "all" as const } : {}),
       spawnClaudeCodeProcess: (s) => spawner.spawn(s as never) as never,

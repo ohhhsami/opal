@@ -3,7 +3,7 @@
 .work-chip { all: unset; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 9px; border-radius: 14px; cursor: pointer; font: 500 12.5px/1 var(--egg-font, inherit); color: var(--egg-ink); white-space: nowrap; background: color-mix(in oklch, var(--egg-surface) 82%, transparent); backdrop-filter: blur(18px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 10px 26px -14px var(--egg-shadow); animation: work-in 220ms var(--egg-ease, ease-out); transition: opacity 400ms, transform 160ms; }
 .work-chip:hover { transform: translateY(-1px); }
 .work-chip:focus-visible { box-shadow: 0 0 0 2px var(--egg-surface), 0 0 0 4px var(--egg-accent); }
-.work-title { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.work-title { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .work-mark { position: relative; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; color: #fff; }
 /* Working: a live dot in the accent that breathes. */
 .work-chip[data-state="running"] .work-mark, .work-chip[data-state="checking"] .work-mark, .work-chip[data-state="queued"] .work-mark { width: 8px; height: 8px; margin: 3px; background: var(--egg-accent); animation: work-breathe 1.4s ease-in-out infinite; }
@@ -24,3 +24,29 @@
 
 /* The name of the work a reply came from, over the reply. */
 .bubble-topic { display: block; margin-bottom: 3px; font: 600 11px/1.2 var(--egg-font, inherit); letter-spacing: 0.01em; color: var(--egg-accent); }
+
+/* The row and the panel of the work open to watch, stacked above the line. */
+.work-dock { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 auto 8px; max-width: 100%; pointer-events: auto; }
+.work-dock .work-row { margin: 0; }
+.work-chip[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--egg-accent), 0 10px 26px -14px var(--egg-shadow); }
+.work-doing { max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--egg-ink-2); }
+.work-panel { width: min(440px, 92vw); max-height: 260px; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 14px 16px; border-radius: 18px; background: color-mix(in oklch, var(--egg-surface) 88%, transparent); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 22px 50px -20px var(--egg-shadow); animation: work-in 200ms var(--egg-ease, ease-out); }
+.work-panel-head { display: flex; align-items: center; gap: 8px; }
+.work-panel .work-mark { width: 8px; height: 8px; margin: 3px; border-radius: 50%; }
+.work-panel[data-state="running"] .work-mark, .work-panel[data-state="checking"] .work-mark { background: var(--egg-accent); animation: work-breathe 1.4s ease-in-out infinite; }
+.work-panel[data-state="waiting"] .work-mark { background: var(--egg-tone-amber); }
+.work-panel[data-state="paused"] .work-mark, .work-panel[data-state="queued"] .work-mark { box-shadow: inset 0 0 0 1.5px var(--egg-ink-3); }
+.work-panel[data-state="done"] .work-mark { width: 14px; height: 14px; margin: 0; display: grid; place-items: center; color: #fff; background: var(--egg-tone-green); }
+.work-panel[data-state="ended"] .work-mark { width: 14px; height: 14px; margin: 0; display: grid; place-items: center; color: #fff; background: var(--egg-ink-3); }
+.work-panel-title { font: 600 13.5px/1.2 var(--egg-font, inherit); color: var(--egg-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.work-panel-state { flex: 1; min-width: 0; font: 400 12.5px/1.2 var(--egg-font, inherit); color: var(--egg-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.work-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.work-steps li { position: relative; padding-left: 16px; font: 400 12.5px/1.3 var(--egg-font, inherit); color: var(--egg-ink-2); }
+.work-steps li::before { content: ""; position: absolute; left: 3px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--egg-ink-3); }
+.work-steps li[data-now] { color: var(--egg-ink); }
+.work-steps li[data-now]::before { background: var(--egg-accent); animation: work-breathe 1.4s ease-in-out infinite; }
+.work-words { overflow: auto; max-height: 96px; padding-top: 8px; border-top: 0.5px solid var(--egg-line); font: 400 13px/1.45 var(--egg-font, inherit); color: var(--egg-ink); white-space: pre-wrap; }
+@media (prefers-reduced-motion: reduce) { .work-panel, .work-panel .work-mark, .work-steps li::before { animation: none !important; } }
+.work-ask { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 0.5px solid var(--egg-line); }
+.work-ask-question { font: 500 13.5px/1.35 var(--egg-font, inherit); color: var(--egg-ink); }
+.work-ask-options { display: flex; flex-wrap: wrap; gap: 6px; }

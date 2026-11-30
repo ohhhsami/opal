@@ -3,7 +3,7 @@
 // write inside its folder, a write outside it and a shell command, uses the client's file methods, and ends its
 // turn with a report of what it saw. A prompt containing LOOP makes it start a child process and never stop. One containing CRASH makes it die.
 // A prompt containing DIFF makes it report its own edits as diffs, call the card tool, and report its environment.
-// Flags: --stdio (takes only tool servers it starts itself), --load, --resume, --system, --usage, --v2, --effort.
+// Flags: --stdio (takes only tool servers it starts itself), --load, --resume, --system, --usage, --turn-usage, --v2, --effort.
 import { agent, methods, ndJsonStream, PROTOCOL_VERSION, type McpServer, type PermissionOption, type SessionUpdate, type ToolCallUpdate } from "@agentclientprotocol/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -17,6 +17,7 @@ const flag = (name: string) => process.argv.includes(`--${name}`);
 type Session = { cwd: string; servers: McpServer[]; system: string | null; resumed: boolean; cancelled: boolean };
 const sessions = new Map<string, Session>();
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+let unloaded = false;
 const configured: { configId: string; value: unknown }[] = [];
 
 const OPTIONS: PermissionOption[] = [
@@ -42,6 +43,9 @@ const session = (id: string, cwd: string, servers: McpServer[], system: unknown,
   sessions.set(id, { cwd, servers, system: text, resumed, cancelled: false });
 };
 
+/** The settings a session offers: with --effort, a thinking level from low to xhigh. */
+const offers = () => (flag("effort") ? { configOptions: [{ id: "reasoning_effort", name: "Effort", category: "thought_level", type: "select" as const, currentValue: "xhigh", options: ["low", "medium", "high", "xhigh"].map((value) => ({ value, name: value })) }] } : {});
+
 const app = agent({ name: "fake-acp-agent" })
   .onRequest(methods.agent.initialize, () => ({
     protocolVersion: flag("v2") ? 2 : PROTOCOL_VERSION,
@@ -49,14 +53,18 @@ const app = agent({ name: "fake-acp-agent" })
     agentCapabilities: {
       loadSession: flag("load"),
       mcpCapabilities: { http: !flag("stdio") },
-      sessionCapabilities: { ...(flag("resume") ? { resume: {} } : {}), ...(flag("system") ? { systemPrompt: {} } : {}) },
+      sessionCapabilities: { ...(flag("close") ? { close: {} } : {}), ...(flag("resume") ? { resume: {} } : {}), ...(flag("system") ? { systemPrompt: {} } : {}) },
     },
   }))
   .onRequest(methods.agent.session.new, ({ params }) => {
     const id = `s_${sessions.size + 1}_${process.pid}`;
     session(id, params.cwd, params.mcpServers, params.systemPrompt, false);
-    const effort = { id: "reasoning_effort", name: "Effort", category: "thought_level", type: "select" as const, currentValue: "medium", options: [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }] };
-    return { sessionId: id, ...(flag("effort") ? { configOptions: [effort] } : {}) };
+    return { sessionId: id, ...offers() };
+  })
+  .onRequest(methods.agent.session.close, ({ params }) => {
+    unloaded = true;
+    sessions.delete(params.sessionId);
+    return {};
   })
   .onRequest(methods.agent.session.setConfigOption, ({ params }) => {
     configured.push({ configId: params.configId, value: params.value });
@@ -70,8 +78,9 @@ const app = agent({ name: "fake-acp-agent" })
     return {};
   })
   .onRequest(methods.agent.session.resume, ({ params }) => {
+    if (unloaded && flag("crash-on-resume")) process.exit(3);
     session(params.sessionId, params.cwd, params.mcpServers ?? [], params.systemPrompt, true);
-    return {};
+    return offers();
   })
   .onNotification(methods.agent.session.cancel, ({ params }) => {
     const s = sessions.get(params.sessionId);
@@ -89,6 +98,11 @@ const app = agent({ name: "fake-acp-agent" })
     };
     const attempt = async (work: () => Promise<unknown>) => { try { await work(); return "ok"; } catch (e) { return `refused: ${(e as Error).message}`; } };
 
+    if (prompt.includes("PING")) {
+      const reply = await callEggTool(s.servers[0]!, "card", { kind: "note", title: "Ping" });
+      await text(JSON.stringify({ pid: process.pid, reply: reply.text, resumed: s.resumed, server: s.servers[0] }));
+      return { stopReason: "end_turn" as const };
+    }
     if (prompt.includes("DIFF")) {
       const page = (name: string) => join(s.cwd, "pages", `${name}.json`);
       await say({ sessionUpdate: "tool_call", toolCallId: "t_edit", title: "Edit files", kind: "edit", status: "in_progress", content: [
@@ -150,7 +164,9 @@ const app = agent({ name: "fake-acp-agent" })
 
     if (flag("usage")) await say({ sessionUpdate: "usage_update", used: 4321, size: 1000000, cost: { amount: 0.25, currency: "USD" } });
     await text(`REPORT ${JSON.stringify({ prompt, system: s.system, resumed: s.resumed, tool, bad, insideAnswer, insideWrite, outsideAnswer, outsideWrite, gitWrite, shellAnswer, disguisedAnswer, readBack, readOutside })}`);
-    return { stopReason: s.cancelled ? "cancelled" as const : "end_turn" as const };
+    // What the turn used, as Codex answers a prompt: its own count, and the model in `_meta.quota`.
+    const counted = flag("turn-usage") ? { usage: { totalTokens: 61000, inputTokens: 3000, cachedReadTokens: 55000, cachedWriteTokens: 0, outputTokens: 3000, thoughtTokens: 1200 }, _meta: { quota: { model_usage: [{ model: "gpt-6.2-sol" }] } } } : {};
+    return { stopReason: s.cancelled ? "cancelled" as const : "end_turn" as const, ...counted };
   });
 
 app.connect(ndJsonStream(Writable.toWeb(process.stdout) as WritableStream<Uint8Array>, Readable.toWeb(process.stdin) as unknown as ReadableStream<Uint8Array>));

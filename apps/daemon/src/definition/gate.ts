@@ -2,7 +2,7 @@
 // classifies, commits and merges. The hatchling does none of it. The gate fails closed and has no bypass flag.
 import { checkFiles, type CheckError } from "@egg/checker";
 import { type Hatchling, newId, type Proposal } from "@egg/schema";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Db } from "../data/db.ts";
 import type { Stream } from "../stream.ts";
@@ -11,6 +11,7 @@ import { destructiveReasons, outsideScope } from "./classify.ts";
 import { readTree } from "./files.ts";
 import { itemTitles } from "./items.ts";
 import { commitMessage, type Git, type Trailers } from "./git.ts";
+import { mergeEgg } from "./merge-egg.ts";
 import type { DefinitionStore } from "./store.ts";
 
 /** `wins`: the owner chose this run's change over what moved under it, so a conflict resolves in its favour. */
@@ -25,6 +26,21 @@ export type GateResult =
 const crashed = (e: unknown): CheckError[] => [{ code: "VALIDATION_FAILED", file: "", path: "/", rule: "gate-failed", message: `The gate could not validate this change, so it is rejected: ${(e as Error).message}` }];
 
 export class Gate {
+  /** Inside a stopped rebase: when egg.json is the only file that clashed and its contents merge, the rebase goes on. */
+  private async mergeEggClash(tree: string): Promise<boolean> {
+    const clashed = (await this.git.raw(["diff", "--name-only", "--diff-filter=U"], tree).catch(() => "")).split("\n").filter(Boolean);
+    if (clashed.length !== 1 || clashed[0] !== "egg.json") return false;
+    const stage = (n: number) => this.git.raw(["show", `:${n}:egg.json`], tree);
+    try {
+      const merged = mergeEgg(await stage(1), await stage(2), await stage(3));
+      if (!merged) return false;
+      writeFileSync(join(tree, "egg.json"), merged);
+      await this.git.raw(["add", "egg.json"], tree);
+      await this.git.raw(["-c", "core.editor=true", "rebase", "--continue"], tree);
+      return true;
+    } catch { return false; }
+  }
+
   private runsDir: string;
   private git: Git;
   private store: DefinitionStore;
@@ -105,9 +121,12 @@ export class Gate {
         if (base !== main) {
           try { await this.git.raw(["rebase", "-q", ...(info.wins ? ["-X", "theirs"] : []), "main"], tree); }
           catch {
-            await this.git.raw(["rebase", "--abort"], tree).catch(() => undefined);
-            if (info.wins) return { status: "rejected", errors: [{ code: "VALIDATION_FAILED", file: files[0] ?? "", path: "/", rule: "conflict", message: "This change no longer fits. Ask for it again" }] };
-            return { status: "conflict", proposal: this.propose(info, runId, "conflict", `Two changes touched ${files.slice(0, 2).join(" and ")}`, { run: runId, branch, files, request: info.request, subject: info.subject }) };
+            // Runs side by side that each add a module both touch egg.json's list. That is no real clash.
+            if (!(await this.mergeEggClash(tree))) {
+              await this.git.raw(["rebase", "--abort"], tree).catch(() => undefined);
+              if (info.wins) return { status: "rejected", errors: [{ code: "VALIDATION_FAILED", file: files[0] ?? "", path: "/", rule: "conflict", message: "This change no longer fits. Ask for it again" }] };
+              return { status: "conflict", proposal: this.propose(info, runId, "conflict", `Two changes touched ${files.slice(0, 2).join(" and ")}`, { run: runId, branch, files, request: info.request, subject: info.subject }) };
+            }
           }
           ({ base, files } = await this.changed(runId));
         }

@@ -10,7 +10,7 @@ import { drafted } from "./mini/drafts.ts";
 import { roomId } from "./views/room.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
 import { hasFloor, raise } from "./stage/floor.ts";
-import { workChanged } from "./stage/work.ts";
+import { noteRun, workChanged } from "./stage/work.ts";
 import { actOf, isCardTool } from "./wisp/act.ts";
 
 type Writer = { begin: (o?: { snapshot?: boolean }) => void; write: (m: { type: "insert" | "update"; value: EggRecord } | { type: "delete"; key: string }) => void; commit: () => unknown; markReady: () => void };
@@ -151,6 +151,7 @@ function onEvent(ev: StreamEvent): void {
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
     case "work": workChanged(ev.hatchling, ev.work); break;
     case "run": {
+      noteRun(ev.run, ev.event);
       const act = actOf(ev.event, getState().definition.hatchlings[ev.hatchling]?.kind);
       const was = getState().acts[ev.hatchling];
       // Deltas arrive many times a second. Only a change of act is worth a render.

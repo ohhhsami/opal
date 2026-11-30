@@ -248,6 +248,15 @@ export class Stage {
     return true;
   }
 
+  /** The question a run waits on, if any. */
+  askOf(run: string): { askId: string; question: string; options: string[] } | undefined {
+    const found = [...this.asks].find(([, w]) => w.run === run);
+    if (!found) return undefined;
+    const row = this.egg.db.get<{ json: string }>("SELECT json FROM stage WHERE id = ? AND kind = 'card'", found[1].card);
+    const content = row ? (JSON.parse(row.json) as Card).content : undefined;
+    return content?.question ? { askId: found[0], question: content.question, options: content.options ?? [] } : undefined;
+  }
+
   /** Answers a run's open question with the user's own words, already shown in the thread. False if it has none. */
   answerRun(run: string, words: string): boolean {
     const found = [...this.asks].find(([, w]) => w.run === run);
