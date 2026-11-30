@@ -1,4 +1,5 @@
-// The public list: what everyone has published, with one search field. A card opens that thing inside Egg.
+// The public list: what everyone has published, found by searching. Nothing shows before a search: an unsearched
+// list of everything has no order worth reading. A row opens that thing inside Egg.
 import { Icon } from "@egg/blocks";
 import type { SiteCard, SiteList } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +13,9 @@ export function Everyone({ active }: { active: boolean }) {
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
   const asked = useRef(0);
   const more = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  // Coming down to Everyone puts you in the search field: searching is how this list is used.
+  useEffect(() => { if (active) field.current?.focus({ preventScroll: true }); }, [active]);
 
   const load = (query: string, from: string | null) => {
     const mine = ++asked.current;
@@ -24,10 +28,12 @@ export function Everyone({ active }: { active: boolean }) {
     }).catch(() => { if (mine === asked.current) setState("failed"); });
   };
 
-  // Typing searches after a short pause; the list is first asked for when the owner comes down to it.
+  // Typing searches after a short pause. An empty field asks for nothing and shows nothing.
   useEffect(() => {
+    const query = q.trim();
+    if (!query) { asked.current += 1; setSites([]); setCursor(null); setState("idle"); return; }
     if (!active) return;
-    const wait = setTimeout(() => load(q.trim(), null), q ? 220 : 0);
+    const wait = setTimeout(() => load(query, null), 220);
     return () => clearTimeout(wait);
   }, [q, active]);
 
@@ -43,8 +49,8 @@ export function Everyone({ active }: { active: boolean }) {
   return (
     <section className="pub-stop pub-everyone" data-in={active || undefined} aria-labelledby="everyone-title">
       <h2 className="home-title pub-title" id="everyone-title">Everyone</h2>
-      <label className="pub-search egg-surface" data-busy={state === "loading" || undefined} aria-busy={state === "loading"}><Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search everyone's" spellCheck={false} /></label>
-      <div className="pub-list pub-list-wide egg-surface">
+      <label className="pub-search egg-surface" data-busy={state === "loading" || undefined} aria-busy={state === "loading"}><Icon name="search" size={16} /><input ref={field} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search everyone's" spellCheck={false} /></label>
+      {q.trim() && <div className="pub-list pub-list-wide egg-surface">
         <ul>
           {sites.map((site) => (
             <li key={site.id} className="pub-row">
@@ -57,9 +63,9 @@ export function Everyone({ active }: { active: boolean }) {
           ))}
         </ul>
         {state === "failed" && <button type="button" className="egg-button" onClick={() => load(q.trim(), null)}><Icon name="refresh-cw" size={14} />Again</button>}
-        {state === "idle" && !sites.length && <span className="pub-none">{q.trim() ? "Nothing found" : "Nothing yet"}</span>}
+        {state === "idle" && !sites.length && <span className="pub-none">Nothing found</span>}
         <div ref={more} className="pub-more" aria-hidden />
-      </div>
+      </div>}
     </section>
   );
 }

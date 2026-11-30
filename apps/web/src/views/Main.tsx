@@ -18,7 +18,7 @@ import { PublishedLayer } from "./published/Published.tsx";
 import { Visit } from "./published/Visit.tsx";
 import { ShareSheet } from "./published/Share.tsx";
 import { shareSource, SiteOrLive, useCanShare } from "./published/LiveSite.tsx";
-import { share, turn } from "./published/store.ts";
+import { share, turn, usePublishing } from "./published/store.ts";
 import "./published/published.css";
 import { HomeOverview } from "./HomeOverview.tsx";
 import { Greeting } from "./Greeting.tsx";
@@ -191,7 +191,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   };
 
   // The way around sits beside the page once there is anything to go to. It narrows to icons when space is short.
-  const rail = Object.keys(definition.pages).length > 0;
+  const turned = usePublishing((s) => s.side);
+  const rail = Object.keys(definition.pages).length > 0 || turned;
   // A panel made full takes the screen inside the rail and the top bar; the rail narrows to icons for it.
   const recordSize = nav.record ? sizes.record : null;
   // A page that is one Embed is a site: drawn flat over the room, outside the scene, filling the space.
@@ -246,11 +247,11 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
             <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
             <button type="button" className="egg-icon-button" aria-label="Usage" onClick={() => go({ overlay: "usage" })}><Icon name="chart-column" size={16} /></button>
             {!camera && handsButton}
-            {room && !canvas && <button type="button" className="egg-icon-button" aria-label="Published" onClick={() => turn(true)}><Icon name="globe" size={16} /></button>}
-            {site && page && canShare && <button type="button" className="egg-icon-button" aria-label="Share" onClick={() => share({ source: shareOf!, title: page.title })}><Icon name="upload" size={16} /></button>}
             <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
             {!canvasPinned && canvasButton}
           </span>
+          {/* Share stays in sight: at home it opens what is online, on a page that can go online it opens the sheet. */}
+          {((room && !canvas) || (site && page && canShare)) && <button type="button" className="egg-button chrome-share" onClick={() => (room ? turn(true) : share({ source: shareOf!, title: page!.title }))}><Icon name="upload" size={14} />Share</button>}
           {camera && handsButton}
           {canvasPinned && canvasButton}
           <WaitingBell />

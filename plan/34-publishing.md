@@ -35,6 +35,7 @@ What this file decides: putting a website, an HTML file or a document online at 
 - **Decided when it is built.** The hatchling that makes the site says `kind`, `together` and `login` in `egg.site.json` beside the site's files. The owner chooses only public or private, and who edits.
 - **A site with its own sign-in** (another provider) is just a site: it brings its own code and talks to its own service. Egg adds nothing.
 - **Anything already in the egg can be published later**: a website page, an HTML file, a document. Unpublishing removes the files and the address.
+- **One thing, one address.** Publishing again from the same source, or with the same title as something of the owner's already online, is a new version of it: it keeps that address and how it is seen, now from the new source (`replaces` on the put). Never a second copy (owner, 2026-11-30, after one shop was online three times).
 
 ## How it is served
 
@@ -54,16 +55,17 @@ What this file decides: putting a website, an HTML file or a document online at 
 ## The public list
 
 - Search is keyword search (SQLite FTS5, prefix matching, ranked by bm25 with newer first on a tie) over title, about and owner.
+- **Search first.** Everyone shows nothing until something is typed: a list of everything, in no order worth reading, does not scale (owner, 2026-11-30). The network can still list without a query; Egg does not ask.
 - **Built to be large.** The list is cut into 16 shards by id, each its own object with its own database (10 GB each). A search asks every shard at once and merges by rank; a page is 24 and continues from a cursor. Listing without a query is newest first, merged the same way. Past that, the move is D1 with read replicas per shard: the contract does not change.
 - Only public things are in it. Turning a thing private or unpublishing removes its row at once.
 
 ## At home
 
-Publishing is a quiet option, never the main thing (owner, 2026-11-30). Nothing offers it: no list of what could be published, no control on every site.
+Publishing is a quiet option, never the main thing (owner, 2026-11-30). Nothing pushes it: no list of what could be published. But Share is never hidden: it sits in sight in the top bar, outside the collapsing menu (owner, 2026-11-30, after not finding it behind More).
 
-- **Left of the pen: Published.** Home turns left to it, as it moves down to the cards: a flick sideways over the room, or Published behind More in the top bar. It shows only what the owner has put online, as one compact list: a page of eight at a time, with a filter once there are more. A row opens the thing; its gear holds public or private, the address, who edits, update and unpublish.
-- **Down from Published: Everyone.** The public list with one search field, more arriving as its end comes into view. A row opens that thing inside Egg, signed in as the owner, so a shared board is joined and another person's site is used in place.
-- **To publish**: on a page that is a website, an HTML file or a text file, Share behind More in the top bar (it is there only where it would work); or ask a hatchling, which uses the `publish` tool only when asked. Signed out, Share says Sign in.
+- **Left of the pen: Published.** Home turns left to it, as it moves down to the cards: a flick sideways over the room, or Share in the top bar. Published has its own way around: the rail beside it holds Home, Published and Everyone, not the egg's pages (owner, 2026-11-30). It shows only what the owner has put online, as one compact list: a page of eight at a time, with a filter once there are more. A row opens the thing; its gear holds public or private, the address, who edits, update and unpublish.
+- **Down from Published: Everyone.** One search field, in focus on arriving; rows only for what was searched, more arriving as their end comes into view. A row opens that thing inside Egg, signed in as the owner, so a shared board is joined and another person's site is used in place.
+- **To publish**: on a page that is a website, an HTML file or a text file, Share in the top bar, in sight, not behind More (on a page it is there only where it would work); or ask a hatchling, which uses the `publish` tool only when asked. Signed out, Share says Sign in.
 - A text or Markdown file is published as a document, read-only, through a hatchling. A document people write in together is a site with `kind: "document"`, `together: true` and its text in `document.html`: its published text is written into the shared state once, by the first one in, and from then on the shared state is the document.
 
 ## What makes it usable

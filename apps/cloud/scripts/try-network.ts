@@ -116,6 +116,11 @@ check("and by its owner", (await call("GET", `/sites?q=${ada.name}`)).json.sites
 const again = await call("POST", "/sites", { source: "page:p_board", title: `Whiteboard ${tag} two`, kind: "site", visibility: "public", together: true }, ada.bearer);
 check("publishing again keeps the address", again.json.site?.id === site && again.json.site?.version === 2, again.json);
 check("mine lists it", (await call("GET", "/sites/mine", undefined, ada.bearer)).json.sites.some((s: any) => s.id === site));
+const newer = await call("POST", "/sites", { source: "file:f_board", title: `Whiteboard ${tag} two`, kind: "site", visibility: "public", together: true, replaces: site }, ada.bearer);
+check("a new version from another source keeps the address", newer.json.site?.id === site && newer.json.site?.source === "file:f_board", newer.json);
+check("and is one thing, not two", (await call("GET", "/sites/mine", undefined, ada.bearer)).json.sites.filter((s: any) => s.title === `Whiteboard ${tag} two`).length === 1);
+check("someone else's cannot be replaced", (await call("POST", "/sites", { source: "page:p_x", title: "X", replaces: site }, bo.bearer)).json.site?.id !== site);
+await call("POST", "/sites", { source: "page:p_board", title: `Whiteboard ${tag} two`, kind: "site", visibility: "public", together: true, replaces: site }, ada.bearer);
 
 // Together.
 const visit = (await call("POST", "/account/visit", {}, ada.bearer)).json.token as string;

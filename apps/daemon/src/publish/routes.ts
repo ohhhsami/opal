@@ -3,7 +3,7 @@ import { SitePatch } from "@egg/schema";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
 import { NetworkError } from "./network.ts";
-import { change, everyone, publish, shelf, unpublish, visitUrl } from "./publish.ts";
+import { change, everyone, mine, publish, shelf, unpublish, versionOf, visitUrl } from "./publish.ts";
 import { candidates } from "./sources.ts";
 
 const page = (title: string): string => `<!doctype html><meta charset="utf-8"><title>Egg</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:white;color:oklch(0.19 0.02 285);font:400 34px/1.1 "Instrument Serif",ui-serif,Georgia,serif}</style><p>${title}</p><script>setTimeout(() => window.close(), 1200)</script>`;
@@ -28,7 +28,9 @@ export function publishRoutes(r: Router, s: () => Services): void {
   r.post("/api/published", async (c) => {
     const b = await c.body<{ source?: string; visibility?: "public" | "private"; title?: string }>();
     if (!b.source) throw new HttpError(400, "What to publish");
-    return ask(publish(s(), b.source, { visibility: b.visibility === "public" ? "public" : "private", title: b.title }));
+    // A new version of something online keeps its address: one thing, one address.
+    const title = b.title ?? candidates(s().egg).find((x) => x.source === b.source)?.title ?? "";
+    return ask(mine(s()).then((online) => publish(s(), b.source!, { visibility: b.visibility === "public" ? "public" : "private", title: b.title, replaces: versionOf(online, b.source!, title) })));
   });
   r.post("/api/published/:id", async (c) => {
     const patch = SitePatch.safeParse(await c.body<unknown>());

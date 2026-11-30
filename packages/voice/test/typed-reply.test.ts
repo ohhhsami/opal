@@ -9,8 +9,13 @@ const valid = (reply: ReturnType<typeof parseTypedReply>) => {
 describe("typed replies", () => {
   it("turns short prose into short bubbles", () => {
     const reply = parseTypedReply("Done. I added **three** orders, see [the list](https://example.com/x).");
-    expect(reply.bubbles).toEqual(["Done.", "I added three orders, see the list."]);
+    expect(reply.bubbles).toEqual(["Done.", "I added three orders, see [the list](https://example.com/x)."]);
     expect(reply.cards).toEqual([]);
+  });
+
+  it("keeps links whole in bubbles, and drops pictures", () => {
+    const reply = parseTypedReply("It is live at https://egg.example.com/p_kyoto_intro. ![x](https://a.b/c.png) Open [the whole long guide](https://a.b/g_1) to see it.");
+    expect(reply.bubbles).toEqual(["It is live at https://egg.example.com/p_kyoto_intro.", "Open [the whole long guide](https://a.b/g_1) to see it."]);
   });
 
   it("keeps long prose in the conversation, never on a card", () => {

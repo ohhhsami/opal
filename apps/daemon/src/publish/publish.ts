@@ -7,11 +7,13 @@ import { candidates, gather, type Candidate } from "./sources.ts";
 export type Published = Site & { url: string };
 const withUrl = (s: Services, site: Site): Published => ({ ...site, url: `${s.network.url}/s/${site.id}` });
 
-export async function publish(s: Services, source: string, opts: { visibility?: "public" | "private"; title?: string; about?: string } = {}, roots?: string[]): Promise<Published> {
+/** `replaces`: something already online that this is a new version of. It keeps its address and how it is seen. */
+export async function publish(s: Services, source: string, opts: { visibility?: "public" | "private"; title?: string; about?: string; replaces?: Site } = {}, roots?: string[]): Promise<Published> {
   const g = gather(s.egg, source, roots);
   const { site } = await s.network.call<{ site: Site }>("POST", "/sites", {
     source, title: (opts.title ?? g.title).trim().slice(0, 120), about: (opts.about ?? g.about).slice(0, 300), kind: g.kind,
-    visibility: opts.visibility ?? "private", together: g.together, login: g.login, data: g.data,
+    visibility: opts.visibility ?? opts.replaces?.visibility ?? "private", together: g.together, login: g.login, data: g.data,
+    ...(opts.replaces ? { replaces: opts.replaces.id } : {}),
   });
   // A few at a time: a site can be thousands of small files.
   const queue = [...g.files];
@@ -33,6 +35,14 @@ export async function shelf(s: Services): Promise<Shelf> {
   if (!s.network.account) return { ...s.network.state(), mine: [], candidates: [] };
   const online = new Set(mine.map((m) => m.source));
   return { ...state, mine, candidates: candidates(s.egg).filter((c) => !online.has(c.source)) };
+}
+
+/** The owner's things online, as the network has them. */
+export const mine = async (s: Services): Promise<Site[]> => (await s.network.call<{ sites: Site[] }>("GET", "/sites/mine")).sites;
+const sameTitle = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** What a new publish of `source` titled `title` is a version of: the same source, else the one thing online with that title. */
+export function versionOf(online: Site[], source: string, title: string): Site | undefined {
+  return online.find((x) => x.source === source) ?? online.find((x) => sameTitle(x.title, title));
 }
 
 export const change = async (s: Services, id: string, patch: SitePatch): Promise<Published> => withUrl(s, (await s.network.call<{ site: Site }>("PATCH", `/sites/${id}`, patch)).site);

@@ -22,7 +22,7 @@ The canvas is also the owner's whiteboard: drawing, notes, text, shapes, section
 - One short sentence per bubble, at most about 16 words. It is spoken and shown at the same time.
 - Your speech appears as bubbles too, from the live transcript. Sounds the transcriber marks in brackets ("[breath]") are dropped, and a bubble with nothing else in it is not kept. The transcript arrives in fragments with no end-of-turn event, so the page closes a bubble at a sentence end or a pause.
 - The latest bubbles show above the line. The rest are in the thread, which you can scroll.
-- What a hatchling says to you stays in the conversation, however long: an answer, an apology or an explanation is never put on a card, so the thread always holds the reply. A card is made only on purpose: the hatchling places it with the card tool or marks it with a canvas tag. Nothing becomes a card because it was long. The hatchling never reads ids, URLs, code or diagram source aloud.
+- What a hatchling says to you stays in the conversation, however long: an answer, an apology or an explanation is never put on a card, so the thread always holds the reply. A card is made only on purpose: the hatchling places it with the card tool or marks it with a canvas tag. Nothing becomes a card because it was long. The hatchling never reads ids, URLs, code or diagram source aloud. A link stays written in its bubble, and opens from there.
 - While slower work runs, its activity shows as a single quiet line that updates in place ("reading your orders"), not as a stream of bubbles.
 
 ## The voice engine: GPT-Live

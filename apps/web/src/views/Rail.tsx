@@ -8,6 +8,24 @@ import { post } from "../api.ts";
 import { setPin } from "../pins.ts";
 import { go, useStore } from "../state.ts";
 import { lookOf } from "./Look.tsx";
+import { goTo, turn, usePublishing } from "./published/store.ts";
+
+/** Published has its own way around, not the egg's pages: back home, what the owner put online, and everyone's. */
+function PublishedRail({ slim }: { slim: boolean }) {
+  const place = usePublishing((s) => s.place);
+  const row = (label: string, icon: string, current: boolean, act: () => void) => (
+    <button type="button" className="rail-item" aria-current={current ? "page" : undefined} data-tip={slim ? label : undefined} onClick={act}><Icon name={icon} size={16} /><span>{label}</span></button>
+  );
+  return (
+    <nav className="rail egg-surface" aria-label="Published" data-slim={slim || undefined} data-tip-side="right">
+      {row("Home", "home", false, () => turn(false))}
+      <div className="rail-group">
+        {row("Published", "upload", place === "mine", () => goTo("mine"))}
+        {row("Everyone", "search", place === "everyone", () => goTo("everyone"))}
+      </div>
+    </nav>
+  );
+}
 
 /** One pinned record: its title, under its collection's icon. It opens as its page, over wherever you are. Gone when the record is. */
 function PinnedRecord({ id, slim, current, children }: { id: string; slim: boolean; current: boolean; children: ReactNode }) {
@@ -29,6 +47,11 @@ function PinnedRecord({ id, slim, current, children }: { id: string; slim: boole
 const byOrder = (a: Page, b: Page) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
 
 export function Rail({ slim }: { slim: boolean }) {
+  const side = usePublishing((s) => s.side);
+  return side ? <PublishedRail slim={slim} /> : <PagesRail slim={slim} />;
+}
+
+function PagesRail({ slim }: { slim: boolean }) {
   const definition = useStore((s) => s.definition);
   const nav = useStore((s) => s.nav);
   const pins = useStore((s) => s.pins);

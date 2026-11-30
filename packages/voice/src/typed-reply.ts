@@ -12,6 +12,22 @@ const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
 const LIST = /^\s*([-*+]|\d+[.)])\s+/;
 
+/** A link, a markdown link, or a picture (which is dropped). */
+const LINK = /!\[[^\]]*\]\([^)]*\)|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>"'`]+/g;
+const KEPT = /\uE000(\d+)\uE001/g;
+
+/** Links stay in what is written, so they open from the bubble. Each is held as one word that cleaning and
+ * splitting leave alone, and put back after. Speech drops them on its own (speaking.ts). */
+function holdLinks(text: string): [string, (said: string) => string] {
+  const kept: string[] = [];
+  const held = text.replace(LINK, (m) => {
+    if (m.startsWith("!")) return "";
+    const tail = m.startsWith("[") ? "" : (/[.,;:!?)\]}'"]+$/.exec(m)?.[0] ?? "");
+    return `\uE000${kept.push(m.slice(0, m.length - tail.length)) - 1}\uE001${tail}`;
+  });
+  return [held, (said) => said.replace(KEPT, (_, i: string) => kept[Number(i)] ?? "").replace(/[\uE000\uE001]\d*/g, "")];
+}
+
 /** Markdown to plain words. Addresses are dropped: they are never spoken. */
 export function plainText(text: string): string {
   return text
@@ -92,7 +108,12 @@ function said(para: string): string[] {
 }
 
 /** What is said stays in the conversation: up to `maxBubbles` short bubbles, or a lead sentence and then a bubble per paragraph. */
-function prose(text: string, maxBubbles: number): ReplyPart[] {
+function prose(raw: string, maxBubbles: number): ReplyPart[] {
+  const [text, back] = holdLinks(raw);
+  return proseHeld(text, maxBubbles).map((p) => (p.type === "bubble" ? { ...p, text: back(p.text) } : p));
+}
+
+function proseHeld(text: string, maxBubbles: number): ReplyPart[] {
   const plain = !text.split("\n").some((line) => LIST.test(line) || line.includes("|") || FENCE.test(line));
   const all = plain ? toBubbles(plainText(text)) : [];
   if (plain && all.length <= maxBubbles) return all.map((t) => ({ type: "bubble", text: t }));

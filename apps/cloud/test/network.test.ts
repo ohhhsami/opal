@@ -93,6 +93,14 @@ describe("accounts", () => {
     expect(ownedSource(sql, ada.id, "page:p_shop")).toBe("siteaaaaaaaaaaaa");
     expect(ownedSource(sql, "a_eve", "page:p_shop")).toBeNull();
   });
+
+  it("move an address to the source of its new version", () => {
+    const sql = db(migrateAccounts);
+    own(sql, ada.id, "siteaaaaaaaaaaaa", "file:f_one", t0);
+    own(sql, ada.id, "siteaaaaaaaaaaaa", "page:p_shop", t0);
+    expect(ownedSource(sql, ada.id, "page:p_shop")).toBe("siteaaaaaaaaaaaa");
+    expect(ownedSource(sql, ada.id, "file:f_one")).toBeNull();
+  });
 });
 
 describe("the public list", () => {

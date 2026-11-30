@@ -99,4 +99,15 @@ describe("publishing", () => {
     const t2 = eggTools(out.s, { id: "run_1", hatchling: h, tree: null }).find((t) => t.name === "publish")!;
     expect(await t2.handler({ page: "p_board" })).toContain("not signed in");
   });
+
+  it("a new version of something online keeps its address: same source, or the same title", async () => {
+    const { s, egg, sent } = await world();
+    const h = Object.values(egg.definition.hatchlings)[0]!;
+    const tool = eggTools(s, { id: "run_1", hatchling: h, tree: null }).find((t) => t.name === "publish")!;
+    expect(await tool.handler({ file: "file_notes", title: "team board" })).toContain("Updated privately");
+    expect(sent.find((x) => x.path === "/sites" && x.method === "POST")?.body).toMatchObject({ source: "file:file_notes", replaces: SITE });
+    sent.length = 0;
+    expect(await tool.handler({ file: "file_notes" })).toContain("Published");
+    expect((sent.find((x) => x.path === "/sites" && x.method === "POST")?.body as { replaces?: string }).replaces).toBeUndefined();
+  });
 });

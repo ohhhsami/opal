@@ -18,7 +18,7 @@ export const NETWORK_ROUTES = {
   visit: "POST /account/visit",                   // bearer -> { token }. A short token for opening things inside Egg.
   list: "GET /sites",                             // ?q=&cursor= -> SiteList. Public things only.
   mine: "GET /sites/mine",                        // bearer -> { sites: Site[] }
-  put: "POST /sites",                             // bearer, body SitePut -> { site }. Same source: same address.
+  put: "POST /sites",                             // bearer, body SitePut -> { site }. Same source, or `replaces`: same address.
   get: "GET /sites/:site",                        // -> SiteSeen
   patch: "PATCH /sites/:site",                    // owner, body SitePatch -> { site }
   remove: "DELETE /sites/:site",                  // owner
@@ -82,6 +82,8 @@ export const SitePut = z.object({
   login: z.enum(["none", "egg"]).default("none"),
   /** The page's query results when it was published: egg.data on the hosted site. */
   data: z.unknown().optional(),
+  /** A thing of the owner's already online that this is a new version of: it keeps that address, now from this source. */
+  replaces: SiteId.optional(),
 });
 export type SitePut = z.infer<typeof SitePut>;
 

@@ -4,13 +4,7 @@
 .app[data-side] > :is(.greeting, .home-scroll, .wisps) { opacity: 0; pointer-events: none; transition: opacity 240ms; }
 .pub-frost { position: fixed; inset: 0; z-index: 17; pointer-events: none; opacity: 0; background: color-mix(in oklch, var(--egg-room) 42%, transparent); transition: opacity 420ms var(--egg-ease); }
 .app[data-side] > .pub-frost { opacity: 1; }
-.pub-handle { all: unset; box-sizing: border-box; position: fixed; z-index: 19; top: 50%; left: calc(var(--rail-space) + 6px); translate: 0 -50%; display: grid; place-items: center; width: 34px; height: 56px; border-radius: 17px; cursor: pointer; color: var(--egg-accent); background: color-mix(in oklch, var(--egg-surface) 70%, transparent); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 0 0 0.5px var(--egg-line), 0 14px 28px -18px var(--egg-shadow); transition: transform 180ms var(--egg-ease), background 180ms; }
-.pub-handle:hover { transform: translateX(-2px); background: var(--egg-surface); }
-.pub-handle:focus-visible, .pub-down:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
-.pub-back { left: auto; right: calc(var(--rail-space) + 6px); }
-.pub-back svg { rotate: 180deg; }
-.pub-back:hover { transform: translateX(2px); }
-.pub-down { all: unset; box-sizing: border-box; position: fixed; z-index: 19; bottom: 112px; left: 50%; translate: -50% 0; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; cursor: pointer; color: var(--egg-accent); background: color-mix(in oklch, var(--egg-surface) 70%, transparent); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 0 0 0.5px var(--egg-line), 0 14px 28px -18px var(--egg-shadow); }
+
 .pub-scroll { position: fixed; inset: 0; z-index: 19; overflow-y: auto; overscroll-behavior: none; scroll-snap-type: y mandatory; scrollbar-width: none; animation: pub-in 620ms var(--egg-ease) both; }
 @keyframes pub-in { from { translate: -18vw 0; opacity: 0; } }
 .pub-stop { box-sizing: border-box; min-height: 100%; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 96px calc(var(--rail-space) + 64px) 150px; }

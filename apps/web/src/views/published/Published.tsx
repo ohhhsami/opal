@@ -2,12 +2,12 @@
 // Home turns to it sideways the way it goes down to Mission Control. It is a place to look, not a thing to do:
 // publishing is asked for from the thing itself, and nothing here offers it.
 import { Icon } from "@egg/blocks";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { go } from "../../state.ts";
 import { Everyone } from "./Everyone.tsx";
 import { SharePanel } from "./Share.tsx";
 import { SignIn } from "./Account.tsx";
-import { refresh, signOut, turn, usePublishing, visit, type Published as Site } from "./store.ts";
+import { refresh, setPlace, signOut, turn, usePublishing, visit, type Published as Site } from "./store.ts";
 
 const PAGE = 8;
 const kindIcon = (c: { kind: string; together: boolean }) => (c.together ? "users" : c.kind === "document" ? "file-text" : "layout-dashboard");
@@ -68,8 +68,7 @@ function Mine() {
 
 export function PublishedLayer() {
   const side = usePublishing((s) => s.side);
-  const scroller = useRef<HTMLDivElement>(null);
-  const [below, setBelow] = useState(false);
+  const below = usePublishing((s) => s.place === "everyone");
 
   // A sideways flick over the room turns to Published; one back the other way, or Escape, returns.
   useEffect(() => {
@@ -91,7 +90,6 @@ export function PublishedLayer() {
     const app = document.querySelector<HTMLElement>(".app");
     app?.toggleAttribute("data-side", side);
     if (side) void refresh();
-    else setBelow(false);
     return () => { app?.removeAttribute("data-side"); };
   }, [side]);
   useEffect(() => () => turn(false), []);
@@ -100,12 +98,10 @@ export function PublishedLayer() {
     <>
       <div className="pub-frost" aria-hidden />
       {side && (
-        <div className="pub-scroll" ref={scroller} onScroll={(e) => setBelow(e.currentTarget.scrollTop > e.currentTarget.clientHeight / 2)}>
+        // Its own way around is the rail beside it: Home, Published, Everyone.
+        <div className="pub-scroll" onScroll={(e) => setPlace(e.currentTarget.scrollTop > e.currentTarget.clientHeight / 2 ? "everyone" : "mine")}>
           <Mine />
           <Everyone active={below} />
-          <button type="button" className="pub-handle pub-back egg-surface" aria-label="Back to the room" data-tip="Room" onClick={() => turn(false)}><Icon name="chevron-left" size={17} /></button>
-          <button type="button" className="pub-down egg-surface" aria-label={below ? "Published" : "Everyone"} data-tip={below ? "Published" : "Everyone"}
-            onClick={() => scroller.current?.scrollTo({ top: below ? 0 : scroller.current.clientHeight, behavior: "smooth" })}><Icon name={below ? "arrow-up" : "arrow-down"} size={16} /></button>
         </div>
       )}
     </>

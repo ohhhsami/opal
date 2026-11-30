@@ -155,8 +155,10 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       if (!full) return fail(401, "Sign in");
       const put = SitePut.safeParse(await readJson(request, 8 * 1024 * 1024));
       if (!put.success) return fail(400, "A title");
-      const id = (await accounts.ownedSource(full.account.id, put.data.source)) ?? randomId(16);
-      const { data, ...settings } = put.data;
+      // A new version of something already online keeps its address. Only the owner's own can be replaced.
+      const mine = put.data.replaces ? (await accounts.owned(full.account.id)).some((o: { site: string }) => o.site === put.data.replaces) : false;
+      const id = (mine ? put.data.replaces : null) ?? (await accounts.ownedSource(full.account.id, put.data.source)) ?? randomId(16);
+      const { data, replaces: _, ...settings } = put.data;
       const at = now.toISOString();
       const site = await env.SITE.getByName(id).publish({ ...settings, id, owner: full.account, edit: "owner", editors: [], version: 1, createdAt: at, updatedAt: at }, data);
       await accounts.own(full.account.id, id, put.data.source);

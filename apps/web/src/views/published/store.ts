@@ -8,14 +8,23 @@ import { toast } from "../../state.ts";
 export type Published = Site & { url: string };
 export type Candidate = { source: string; title: string; kind: "site" | "document"; together: boolean; login: "none" | "egg" };
 export type Shelf = { network: string | null; account: { id: string; name: string } | null; mine: Published[]; candidates: Candidate[] };
-type State = { shelf: Shelf | null; side: boolean; visit: { id: string; title: string; url: string } | null; signingIn: boolean; signInAt: string | null; sharing: { source: string; title: string } | null };
+/** Where in Published the owner is: their own things, or the public search below. */
+export type Place = "mine" | "everyone";
+type State = { shelf: Shelf | null; side: boolean; place: Place; visit: { id: string; title: string; url: string } | null; signingIn: boolean; signInAt: string | null; sharing: { source: string; title: string } | null };
 
-let state: State = { shelf: null, side: false, visit: null, signingIn: false, signInAt: null, sharing: null };
+let state: State = { shelf: null, side: false, place: "mine", visit: null, signingIn: false, signInAt: null, sharing: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>): void => { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); };
 export const usePublishing = <T,>(select: (s: State) => T): T => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => select(state));
 
-export const turn = (side: boolean): void => set({ side });
+export const turn = (side: boolean): void => set(side ? { side } : { side, place: "mine" });
+export const setPlace = (place: Place): void => { if (place !== state.place) set({ place }); };
+/** Goes to one part of Published, from its own navigation. */
+export const goTo = (place: Place): void => {
+  const scroller = document.querySelector<HTMLElement>(".pub-scroll");
+  scroller?.scrollTo({ top: place === "everyone" ? scroller.clientHeight : 0, behavior: "smooth" });
+  set({ place });
+};
 export const leave = (): void => set({ visit: null });
 /** Opens, or with null closes, the sharing of one thing. It is asked for, never offered. */
 export const share = (sharing: State["sharing"]): void => { if (sharing) void refresh(); set({ sharing }); };

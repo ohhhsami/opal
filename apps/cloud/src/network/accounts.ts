@@ -86,5 +86,5 @@ export const ownedBy = (sql: Sql, account: string): Owned[] => sql.exec<Owned>("
 export const ownedSource = (sql: Sql, account: string, source: string): string | null =>
   sql.exec<{ site: string }>("SELECT site FROM owned WHERE account = ? AND source = ?", account, source)[0]?.site ?? null;
 export const own = (sql: Sql, account: string, site: string, source: string, now: Date): void =>
-  void sql.exec("INSERT OR IGNORE INTO owned (account, site, source, created) VALUES (?, ?, ?, ?)", account, site, source, now.toISOString());
+  void sql.exec("INSERT INTO owned (account, site, source, created) VALUES (?, ?, ?, ?) ON CONFLICT (account, site) DO UPDATE SET source = excluded.source", account, site, source, now.toISOString());
 export const disown = (sql: Sql, account: string, site: string): void => void sql.exec("DELETE FROM owned WHERE account = ? AND site = ?", account, site);
