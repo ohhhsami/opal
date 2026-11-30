@@ -2,8 +2,10 @@
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
+import { embedBridge, SITES_HOST } from "@egg/schema";
 import type { BlockProps } from "../core/registry.ts";
 import { useEgg, useSurface, type EggRecord, type Op } from "../core/runtime.ts";
+import { FilePreview } from "./preview/FilePreview.tsx";
 
 const isWeb = (url: string) => /^https?:\/\//i.test(url);
 const rowsHigh = (rows: number) => ({ height: `calc(var(--egg-row) * ${rows})` });
@@ -36,10 +38,15 @@ export function ImageBlock({ c }: BlockProps<{ src: string; alt?: string; size?:
 
 const shortName = (name: string) => name.split(/\s+/).slice(0, 4).join(" ").slice(0, 60);
 
-export function FileBlock({ c }: BlockProps<{ file: string; label?: string }>) {
+const PREVIEW_ROWS = { small: 5, medium: 8, large: 12 } as const;
+
+export function FileBlock({ c }: BlockProps<{ file: string; label?: string; size?: keyof typeof PREVIEW_ROWS }>) {
   const rt = useEgg();
   const s = useSurface();
   const label = c.label ?? c.file;
+  // With a size, or alone on its page, the file is shown as what it is: its pages, its sheets, its slides, playing.
+  const whole = s.components.get("root")?.component === "File";
+  if (c.file && (c.size || whole)) return <FilePreview file={c.file} rows={PREVIEW_ROWS[c.size ?? "large"]} title={c.label} />;
   if (!c.file) return <div className="egg-file">{s.editable && <Upload icon="upload" onFile={(file) => s.patch(c.id, { file: file.id, label: shortName(file.name) }, "Edit")} />}</div>;
   const href = rt.fileUrl(c.file);
   if (!s.editable) return <div className="egg-file"><a className="egg-link egg-file-open" href={href} target="_blank" rel="noreferrer"><Icon name="file" size={16} />{label}</a></div>;
@@ -70,8 +77,9 @@ export function Bookmark({ c }: BlockProps<{ url: string; title?: string }>) {
 
 // ---- Embed ----
 
-/** No network at all, from inside the document itself. The sandbox on the frame keeps it away from the app. */
-export const EMBED_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";
+/** Anything a website uses: fonts, images, libraries and calls from anywhere. The frame's sandbox (no origin) keeps it
+ * away from the app's page, and the daemon refuses its calls, so Egg data reaches it only through the bridge. */
+export const EMBED_CSP = "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'";
 
 let tokenNames: string[] = [];
 /** Every token the loaded styles define, so a theme's own additions reach the embed too. */
@@ -97,19 +105,27 @@ export function tokensAt(el: HTMLElement): string {
     .filter(([, value]) => value && !/[<>{};]/.test(value)).map(([name, value]) => `${name}:${value}`), ...scheme].join(";");
 }
 
-/** The bridge, with the data as it was when the document was built, so the page's own script can read `egg.data` at once. */
-const bridge = (data: unknown) => `<script>(()=>{let n=0;const pending=new Map(),listeners=new Set();const egg={data:${JSON.stringify(data ?? {}).replace(/</g, "\\u003c")},ready:null,onData(fn){listeners.add(fn);fn(egg.data);return()=>listeners.delete(fn)},ops(ops){return new Promise((resolve,reject)=>{const id=String(++n);pending.set(id,{resolve,reject});parent.postMessage({type:"egg:ops",id,ops},"*")})}};egg.ready=Promise.resolve(egg.data);addEventListener("message",e=>{if(e.source!==parent||!e.data||typeof e.data!=="object")return;const m=e.data;if(m.type==="egg:data"){egg.data=m.data||{};listeners.forEach(fn=>fn(egg.data))}else if(m.type==="egg:result"){const p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.ok?p.resolve(m.result):p.reject(new Error(m.error||"Update failed"))}});parent.postMessage({type:"egg:ready"},"*");window.egg=egg})()</script>`;
+const bridge = (data: unknown) => embedBridge(data ?? {});
 
-/** The whole document an embed runs in: the policy first, then the tokens, then the data, then the given HTML. */
+/** The whole document an embed runs in: the policy, the tokens and the data, then the given HTML. A whole document
+ * keeps its own head and body: Egg adds to its head and imposes no styles. */
 /** `scroll` is for a site, an embed that is the whole page: a website scrolls inside itself. A block does not. */
 export function embedDocument(html: string, tokens: string, data: unknown = {}, scroll = false): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMBED_CSP}">`
+  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMBED_CSP}">`;
+  if (/<html[\s>]/i.test(html)) {
+    const prelude = `${head}<style>:root{${tokens}}</style>${bridge(data)}`;
+    return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + prelude) : html.replace(/<html[^>]*>/i, (m) => `${m}<head>${prelude}</head>`);
+  }
+  return `<!doctype html><html><head>${head}`
     + `<style>:root{${tokens}}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:${scroll ? "auto" : "hidden"};background:transparent}`
     + `body{font:var(--egg-text)/var(--egg-leading) var(--egg-font);color:var(--egg-ink);-webkit-font-smoothing:antialiased}</style></head><body>${bridge(data)}${html}</body></html>`;
 }
 
-/** One-off HTML in a frame with scripts but no origin, no network and a fixed height in rows. */
-export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections = [], recordIds = [], onOps, mini = false, scroll = false }: { html: string; rows: number; title?: string; data?: Record<string, unknown>; collections?: string[]; recordIds?: string[]; onOps?: (ops: Op[]) => Promise<void>; mini?: boolean; scroll?: boolean }) {
+/** A website keeps its own origin (sites.localhost), so it loads its own files; it is still apart from the app. */
+const SITE_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
+
+/** HTML in a frame with scripts and the network, at a fixed height in rows: inline with no origin, or a website at `src`. */
+export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections = [], recordIds = [], onOps, mini = false, scroll = false, src }: { html: string; rows: number; title?: string; data?: Record<string, unknown>; collections?: string[]; recordIds?: string[]; onOps?: (ops: Op[]) => Promise<void>; mini?: boolean; scroll?: boolean; src?: string }) {
   const rt = useEgg();
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -119,7 +135,7 @@ export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections
   const latest = useRef(data);
   latest.current = data;
   // Built again only when the html or the theme changes; later data arrives by message, so the frame does not reload.
-  const doc = useMemo(() => (tokens === null ? null : embedDocument(html, tokens, latest.current, scroll)), [html, tokens, scroll]);
+  const doc = useMemo(() => (tokens === null || src ? null : embedDocument(html, tokens, latest.current, scroll)), [html, tokens, scroll, src]);
   // Read once the commit's effects have all run, and again whenever the theme is changed from settings.
   useEffect(() => {
     const el = box.current;
@@ -176,26 +192,47 @@ export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections
     <div ref={box} className="egg-embed" style={rowsHigh(rows)} data-full={full || undefined}>
       {!mini && <button type="button" className="egg-icon-button egg-embed-full" aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen" : "Full screen"} onClick={() => void toggle()}><Icon name={full ? "full-screen-exit" : "full-screen"} size={15} /></button>}
       {full && <div className="egg-embed-head"><span>{title}</span><button type="button" className="egg-icon-button" aria-label="Exit full screen" onClick={() => void toggle()}><Icon name="x" size={15} /></button></div>}
-      {doc !== null && <iframe ref={frame} title={title} sandbox="allow-scripts" allow="fullscreen" referrerPolicy="no-referrer" srcDoc={doc} />}
+      {src && <iframe ref={frame} title={title} sandbox={SITE_SANDBOX} allow="fullscreen; clipboard-write" referrerPolicy="no-referrer" src={src} />}
+      {!src && doc !== null && <iframe ref={frame} title={title} sandbox="allow-scripts" allow="fullscreen" referrerPolicy="no-referrer" srcDoc={doc} />}
     </div>
   );
 }
 
 const EMBED_ROWS = { small: 5, medium: 8, large: 12 } as const;
 
-export function Embed({ c }: BlockProps<{ html: string; size?: keyof typeof EMBED_ROWS }>) {
-  const rt = useEgg();
-  const surface = useSurface();
-  const collections = [...new Set([...Object.values(surface.page?.data ?? {}).map((q) => q.collection), ...(surface.collection ? [surface.collection.id] : [])])];
-  const recordIds = new Set<string>(surface.record ? [surface.record.id] : []);
-  const collect = (value: unknown) => {
-    if (Array.isArray(value)) for (const item of value) collect(item);
-    else if (value && typeof value === "object") {
-      const row = value as Partial<EggRecord>;
-      if (typeof row.id === "string" && typeof row.collection === "string") recordIds.add(row.id);
+/** Every record in a page's data: rows in query results, at any depth. An embed may change only these. */
+export function recordIdsIn(value: unknown, into: Iterable<string> = []): Set<string> {
+  const ids = new Set<string>(into);
+  const collect = (v: unknown) => {
+    if (Array.isArray(v)) for (const item of v) collect(item);
+    else if (v && typeof v === "object") {
+      const row = v as Partial<EggRecord>;
+      // A record counts; anything else (a query result's {kind, rows}) is looked inside.
+      if (typeof row.id === "string" && typeof row.collection === "string") ids.add(row.id);
+      else for (const inner of Object.values(v)) collect(inner);
     }
   };
-  collect(surface.model.data);
+  collect(value);
+  return ids;
+}
+
+/** A site's files, as the daemon serves them, from the sites origin on this machine. */
+export const siteBase = (site: string) => `${location.protocol}//${SITES_HOST}${location.port ? `:${location.port}` : ""}/api/site/${encodeURIComponent(site)}/`;
+
+/** Counts definition commits, so a website reloads when its files may have changed. */
+function useVersion(definition: unknown): number {
+  const [v, setV] = useState(0);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } setV((x) => x + 1); }, [definition]);
+  return v;
+}
+
+export function Embed({ c }: BlockProps<{ html?: string; site?: string; size?: keyof typeof EMBED_ROWS }>) {
+  const rt = useEgg();
+  const surface = useSurface();
+  const version = useVersion(rt.definition);
+  const collections = [...new Set([...Object.values(surface.page?.data ?? {}).map((q) => q.collection), ...(surface.collection ? [surface.collection.id] : [])])];
+  const recordIds = recordIdsIn(surface.model.data, surface.record ? [surface.record.id] : []);
   const onOps = collections.length || recordIds.size ? (ops: Op[]) => rt.ops(ops, "Embedded page") : undefined;
-  return <EmbedFrame html={c.html} rows={EMBED_ROWS[c.size ?? "medium"]} title={surface.page?.title ?? "Embed"} data={{ ...surface.model.data, currentRecord: surface.model.record }} collections={collections} recordIds={[...recordIds]} onOps={onOps} mini={surface.address.startsWith("mini:")} scroll={surface.components.get("root")?.component === "Embed"} />;
+  return <EmbedFrame html={c.html ?? ""} src={c.site ? `${siteBase(c.site)}index.html?v=${version}` : undefined} rows={EMBED_ROWS[c.size ?? "medium"]} title={surface.page?.title ?? "Embed"} data={{ ...surface.model.data, currentRecord: surface.model.record }} collections={collections} recordIds={[...recordIds]} onOps={onOps} mini={surface.address.startsWith("mini:")} scroll={surface.components.get("root")?.component === "Embed"} />;
 }

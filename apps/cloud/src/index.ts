@@ -3,19 +3,26 @@ import { getAgentByName } from "agents";
 import { checkBearer, sameSecret } from "./auth.ts";
 import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
+import { network } from "./network/router.ts";
 import { matchRoute } from "./routes.ts";
-import { channelFieldsError, CHANNELS, ChannelPut, ChannelSay, hookSig, ModelKeys, type ChannelName } from "@egg/schema";
+import { channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
 export { HatchlingAgent } from "./agent.ts";
 export { Hub } from "./hub.ts";
 export { Outbound } from "./net/outbound.ts";
+export { Accounts } from "./network/accounts-object.ts";
+export { Site } from "./network/site-object.ts";
+export { Directory } from "./network/directory-object.ts";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/" && request.method === "GET") return json({ egg: "cloud", ok: true });
+    // The network is open to visitors: it asks for no cloud token.
+    const open = await network(request, env);
+    if (open) return open;
     const route = matchRoute(request.method, url.pathname);
     if (!route) return fail(404, "unknown route");
     // A webhook carries no bearer: its address holds the signature instead.
@@ -72,6 +79,34 @@ export default {
         const body = ChannelSay.safeParse(await readJson(request, 64 * 1024));
         if (!body.success) return fail(400, "invalid body");
         return json({ sent: await hub.channelSay(channel!, body.data.text) });
+      }
+      case "people":
+        return json(await hub.people());
+      case "peopleSet": {
+        const body = PeopleSet.safeParse(await readJson(request, 4 * 1024));
+        return body.success ? json(await hub.peopleSet(body.data.owner)) : fail(400, "invalid body");
+      }
+      case "contactAdd":
+      case "contactPut": {
+        const body = ContactPut.safeParse(await readJson(request, 4 * 1024));
+        if (!body.success) return fail(400, "Fill it in");
+        if (route.name === "contactPut" && !ContactId.safeParse(route.params.contact).success) return fail(404, "No such person");
+        const done = route.name === "contactAdd" ? await hub.contactAdd(body.data) : await hub.contactPut(route.params.contact!, body.data);
+        return done.ok ? json(done.value) : fail(400, done.error);
+      }
+      case "contactDelete":
+        return json({ removed: await hub.contactRemove(route.params.contact ?? "") });
+      case "contactInvite": {
+        const done = await hub.contactInvite(route.params.contact ?? "");
+        return done.ok ? json(done.value) : fail(404, done.error);
+      }
+      case "message": {
+        const body = MessageAsk.safeParse(await readJson(request, 16 * 1024));
+        return body.success ? json(await hub.message(body.data)) : fail(400, "invalid body");
+      }
+      case "messageDecide": {
+        const body = MessageDecide.safeParse(await readJson(request, 16 * 1024));
+        return body.success ? json(await hub.messageDecide(route.params.message ?? "", body.data.decision, body.data.text)) : fail(400, "invalid body");
       }
       case "vaultList":
         return json({ names: await hub.listSecrets() });

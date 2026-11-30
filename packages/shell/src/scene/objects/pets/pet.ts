@@ -4,7 +4,7 @@ import { GEO } from "../geometry.ts";
 import type { Materials } from "../materials.ts";
 import { makeFace } from "./face.ts";
 import { meet } from "./mesher.ts";
-import { chat, CYCLE, desk, fidget, mix, pad, rest, stride } from "./motion.ts";
+import { chat, CYCLE, desk, fidget, mix, pad, phone, rest, stride } from "./motion.ts";
 import { sculpt, wing } from "./sculpt.ts";
 
 /** How tall a hatchling stands at each stage. A newly hatched one is small, and stands on its own. */
@@ -18,8 +18,11 @@ const CRUISE = [0, 0, 0, 0.95, 1.15];
  * `asleep` is 0 awake to 1 fast asleep. `busy` is talking, `working` is writing at the board. `air` is how
  * high a jump has it off the floor, and `turn` how fast it is turning, which one on the wing banks into. `alt` is how high it means to fly.
  */
-/** `talk` is set while it sits at a table: 1 on its turn to speak, 0 listening. `gaming` is sat at its TV with the pad. */
-export type Mood = { busy: boolean; hover: boolean; still: boolean; pace?: number; walked?: number; asleep?: number; down?: boolean; working?: boolean; air?: number; turn?: number; alt?: number; talk?: number; gaming?: boolean };
+/**
+ * `talk` is set while it sits at a table: 1 on its turn to speak, 0 listening. `gaming` is sat at its TV with the pad.
+ * `call` is set while it stands in a phone booth: 1 while its own line goes out, 0 while one comes in.
+ */
+export type Mood = { busy: boolean; hover: boolean; still: boolean; pace?: number; walked?: number; asleep?: number; down?: boolean; working?: boolean; air?: number; turn?: number; alt?: number; talk?: number; gaming?: boolean; call?: number };
 /** `tick` gives back how far off the floor its own gait or its wings have it, for its shadow. */
 export type Pet = { group: Group; tick(t: number, mood: Mood): number };
 
@@ -27,6 +30,9 @@ const PEN = new CapsuleGeometry(0.024, 0.15, 6, 12).translate(0, 0.07, 0);
 /** A game pad: a short wide grip, lying across both hands, with two buttons on top. */
 const PAD = new CapsuleGeometry(0.038, 0.13, 6, 12).rotateZ(Math.PI / 2);
 const KNOB = new CapsuleGeometry(0.017, 0.004, 4, 8);
+/** A receiver: an upright grip with a round cup at each end, one at the ear and one by the mouth. */
+const GRIP = new CapsuleGeometry(0.034, 0.24, 6, 12);
+const CUP = new CapsuleGeometry(0.052, 0.02, 6, 14).rotateZ(Math.PI / 2);
 const UP = new Vector3(0, 1, 0);
 /** The height of the hips: the trunk leans and rocks about here, and the feet stay on the floor. */
 const HIP = 0.12;
@@ -139,6 +145,19 @@ export function makePet(species: Species, i: number, mats: Materials, phase = 0)
   // A bird's wings sit far back on a round body: it holds the pad out in front of its chest.
   const padFront = form.gait === "waddle" ? 0.42 : form.arms.pivot[2] + 0.14;
 
+  // A receiver for the phone booth, held to the right side of the head, its top cup at the ear and its foot
+  // toward the mouth. It goes with the head; the right paw comes up to it.
+  const receiver = new Group();
+  receiver.position.set(form.eyes.x + form.eyes.r + 0.13, form.eyes.y - 0.04, 0.06);
+  receiver.rotation.set(0.25, 0, 0.3);
+  for (const [y, geo] of [[0, GRIP], [0.15, CUP], [-0.15, CUP]] as const) {
+    const part = shadowed(new Mesh(geo, mats.tile("#3d6bff")));
+    part.position.set(y ? -0.02 : 0, y, y < 0 ? 0.03 : 0);
+    receiver.add(part);
+  }
+  receiver.visible = false;
+  skull.add(receiver);
+
   const wings: Group[] = [];
   const span = WINGSPAN[i]!;
   if (span > 0) {
@@ -166,6 +185,7 @@ export function makePet(species: Species, i: number, mats: Materials, phase = 0)
   let work = 0;
   let chatting = 0;
   let gaming = 0;
+  let calling = 0;
   let bank = 0;
   let beat = 0;
   let height = 0;
@@ -213,9 +233,12 @@ export function makePet(species: Species, i: number, mats: Materials, phase = 0)
     if (chatting > 0.002) m = mix(m, chat(t, mood.talk ?? 0, reach), chatting);
     gaming += ((mood.gaming && !mood.still ? 1 : 0) - gaming) * ease * 0.4;
     if (gaming > 0.002) m = mix(m, pad(t, reach), gaming);
+    // In a phone booth, the receiver to its ear.
+    calling += ((mood.call !== undefined && !mood.still ? 1 : 0) - calling) * ease * 0.4;
+    if (calling > 0.002) m = mix(m, phone(t, mood.call ?? 0, gait), calling);
     // Standing about, something small every few seconds.
     const u = (t % 7.3) / 1.7;
-    if (!mood.still && u < 1 && pace < 0.05 && sleep < 0.1 && !mood.busy && work < 0.01 && chatting < 0.01 && gaming < 0.01 && landed > 0.9) m = mix(m, fidget(gait, u, t), 1);
+    if (!mood.still && u < 1 && pace < 0.05 && sleep < 0.1 && !mood.busy && work < 0.01 && chatting < 0.01 && gaming < 0.01 && calling < 0.01 && landed > 0.9) m = mix(m, fidget(gait, u, t), 1);
     const bounce = mood.busy && !mood.still ? Math.abs(Math.sin(t * 5.2)) : 0;
     // Thrown up by a jump or the pad, its arms fly up and its feet hang.
     const up = mood.still ? 0 : Math.min(1, (mood.air ?? 0) * 5) * awake;
@@ -236,7 +259,7 @@ export function makePet(species: Species, i: number, mats: Materials, phase = 0)
     const wide = (2 - stretch) ** 0.5;
     body.scale.set(h * wide, h * stretch, h * wide);
     // Head tilting from side to side, a wiggle when you point at it, a lean into a run, a slump in sleep.
-    const idle = awake * (1 - Math.min(1, pace * 3)) * (1 - work) * (1 - gaming);
+    const idle = awake * (1 - Math.min(1, pace * 3)) * (1 - work) * (1 - gaming) * (1 - calling);
     hips.rotation.z = mood.still ? 0.1 * sleep : (Math.sin(t * 0.65) * 0.05 * idle + (mood.hover ? Math.sin(t * 13) * 0.05 : 0)) * awake + 0.1 * sleep + m.roll;
     hips.rotation.x = m.pitch + sleep * 0.1;
     hips.position.y = HIP + m.rise;
@@ -257,6 +280,8 @@ export function makePet(species: Species, i: number, mats: Materials, phase = 0)
     pen.visible = m.pen > 0.02;
     pen.scale.setScalar(Math.max(0.001, m.pen * 1.3));
     // The pad follows the arms: it is held where the hands meet, and goes up with them on a win.
+    receiver.visible = m.phone > 0.02;
+    receiver.scale.setScalar(Math.max(0.001, m.phone));
     padAt.visible = m.pad > 0.02;
     padAt.scale.setScalar(Math.max(0.001, m.pad));
     if (padAt.visible) {
@@ -290,7 +315,7 @@ export function makePet(species: Species, i: number, mats: Materials, phase = 0)
     if (wings.length) {
       const fast = i === 3;
       // Asleep, stood at its work or sat with others, it folds its wings and comes down.
-      const down = Math.max(sleep, mood.busy || mood.working || mood.down || mood.gaming ? 1 : 0);
+      const down = Math.max(sleep, mood.busy || mood.working || mood.down || mood.gaming || mood.call !== undefined ? 1 : 0);
       landed += (down - landed) * (mood.still ? 1 : 1 - Math.exp(-dt * 2.6));
       // Hanging in one place takes quick beats. Going along, slower and deeper ones, and the big ones glide between.
       const rate = (fast ? 15 : 10) - (fast ? 6 : 5.5) * soar;

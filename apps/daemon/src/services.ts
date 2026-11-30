@@ -4,6 +4,7 @@ import { Errands } from "./cloud/errands.ts";
 import { InStep } from "./cloud/in-step.ts";
 import { WorkingComputers } from "./cloud/working.ts";
 import { LocalHalf } from "./cloud/local-half.ts";
+import { Network } from "./publish/network.ts";
 import { Phone } from "./cloud/phone.ts";
 import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
 import type { Egg } from "./egg.ts";
@@ -12,6 +13,8 @@ import { ensureMerges } from "./hatchlings/grow.ts";
 import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
 import { Withdraw } from "./hatchlings/withdraw.ts";
+import { Heartbeat } from "./hatchlings/heartbeat.ts";
+import { Nudges } from "./hatchlings/nudges.ts";
 import { Pins } from "./pins.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
 import { Stork } from "./hatchlings/stork.ts";
@@ -23,6 +26,8 @@ import type { AgentDriver } from "./runs/driver.ts";
 import { FakeDriver } from "./runs/fake.ts";
 import { byWords, type Decision, whileBusy } from "./runs/busy.ts";
 import { turnEffort } from "./runs/effort.ts";
+import { goalNote } from "./runs/goals.ts";
+import { LookBack } from "./runs/look-back.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
 import { Spend } from "./spend/ledger.ts";
@@ -43,6 +48,8 @@ export class Services {
   readonly stork: Stork;
   readonly keepers: Keepers;
   readonly runs: Runs;
+  /** A minute after the owner's work ends, the hatchling looks back for anything missed. */
+  readonly lookBack: LookBack;
   readonly scheduler: Scheduler;
   readonly growth: Growth;
   readonly talks: Talks;
@@ -54,11 +61,17 @@ export class Services {
   /** Which cloud computers are at work now: the room gives each a TV. */
   readonly working: WorkingComputers;
   readonly phone: Phone;
+  /** The network this copy publishes to, and the owner's account on it. */
+  readonly network: Network;
   /** False under test, where the cloud is a stand-in and no socket should be opened to it. */
   private readonly live: boolean;
   readonly spend: Spend;
   readonly pins: Pins;
   readonly withdraw: Withdraw;
+  /** Every 15 minutes, a cheap glance over the whole egg that says nothing or raises one offer. */
+  readonly heartbeat: Heartbeat;
+  /** What the heartbeat raised, waiting on home. */
+  readonly nudges: Nudges;
   onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
 
   constructor(egg: Egg, options: { driver?: AgentDriver; settings?: Settings; keys?: Keys; fetcher?: typeof fetch } = {}) {
@@ -81,11 +94,14 @@ export class Services {
     this.stork = new Stork(this);
     this.keepers = new Keepers(this);
     this.runs = new Runs(this);
+    this.lookBack = new LookBack(this);
     this.scheduler = new Scheduler(this);
     this.growth = new Growth(this);
     this.talks = new Talks(this);
     this.pins = new Pins(this);
     this.withdraw = new Withdraw(this);
+    this.heartbeat = new Heartbeat(this);
+    this.nudges = new Nudges(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
@@ -95,6 +111,7 @@ export class Services {
       if (ev.type === "data") { this.scheduler.noteData(ev.actor, ev.upserts); this.inStep.changed(ev.removed.length ? "all" : [...new Set(ev.upserts.map((r) => r.collection))]); }
     });
     this.cloud = new LocalHalf(this, options.fetcher);
+    this.network = new Network(this, options.fetcher);
     this.errands = new Errands(this);
     this.inStep = new InStep(this);
     this.working = new WorkingComputers(this);
@@ -135,7 +152,7 @@ export class Services {
   }
 
   /** Bubbles for the short part, cards for the rest. */
-  speak(text: string, hatchling: string, run?: string, talk?: string, topic?: string): void { speak(this.stage, text, hatchling, run, talk, topic); }
+  speak(text: string, hatchling: string, run?: string, talk?: string, topic?: string, here?: boolean): void { speak(this.stage, text, hatchling, run, talk, topic, here); }
 
   afterBuild(h: Hatchling, _run: string, _input: StartInput): void {
     if (h.kind === "first" || h.kind === "analyst") this.scheduler.afterBuild();
@@ -148,10 +165,13 @@ export class Services {
    * or something new beside it, first, or in its place.
    * `quiet` is for words already in the thread. Resolves once the words have reached their run.
    */
-  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = []): Promise<void> {
+  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false): Promise<void> {
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
     // The same words again a moment later are one turn heard twice, not a second request.
     if (!quiet && !attachments.length && this.stage.echo(text, talk)) return;
+    // The owner speaks: a look back waits for the next pause, and one in flight gives way.
+    const looking = this.lookBack.yieldTo(hatchling);
+    if (looking) await looking;
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
     const request = text.trim() || "Please inspect the attached files and tell me what you find.";
     const work = this.runs.running(hatchling);
@@ -168,13 +188,15 @@ export class Services {
       d = await whileBusy(this.judge, work, request, heard !== undefined, last, past);
       // Files reach a run only when it starts.
       if (d.how === "steer" && attachments.length) d = { how: "beside" };
+      // A goal is a request of its own, kept at: it takes the place of the work it would steer, carrying what that was asked.
+      if (d.how === "steer" && goal) d = { how: "stop" };
       // While its own work is put down there is nothing in flight to end or put down: something new runs beside it.
       if ((d.how === "stop" || d.how === "pause") && this.runs.putDown(hatchling)) d = { how: "beside" };
     }
     if (d.how === "steer") {
       const onFront = d.run === front?.id;
       const note = !onFront || heard === undefined ? "" : read
-        ? `They spoke over your reply. It had got this far: "${read.length > 600 ? "… " : ""}${read.slice(-600)}". Do not repeat what they read.`
+        ? `They spoke over your reply. It had got this far: "${read}". Do not repeat what they read.`
         : "They spoke over you before any of your reply was shown.";
       if (front && read) { if (onFront) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
       if (this.runs.steer(d.run, request, note)) return;
@@ -184,18 +206,18 @@ export class Services {
     }
     if (d.how === "back") {
       if (front && read) say();
-      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: context, busy: "beside", topic: d.topic, attachments, effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, attachments, effort: goal ? "medium" : effort, goal }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
       return;
     }
     const how = d.how;
     const ends = how === "stop" && !!front;
     const cut = heard === undefined || (front && !ends) ? "" : read
-      ? `The user spoke over your last reply and it was stopped. It had got this far: "${read.length > 600 ? "… " : ""}${read.slice(-600)}". Nothing after that was written. Go on from what they say now, and do not repeat what they read.`
+      ? `The user spoke over your last reply and it was stopped. It had got this far: "${read}". Nothing after that was written. Go on from what they say now, and do not repeat what they read.`
       : "The user spoke over you before any of your reply was shown, and it was stopped. Go on from what they say now.";
     // The work these words end is not done. Unless they cancel it, it is still asked for, so nothing said is lost.
     const unfinished = !ends ? "" : byWords(request) === "stop"
-      ? `These words stopped your work on "${front.request.slice(0, 400)}" before it was finished.`
-      : `Your work on "${front.request.slice(0, 400)}" was not finished when these words came, and has stopped. It is still to do unless they cancel it or ask for something in its place: do it together with what they ask now, and say if part of it is left.`;
+      ? `These words stopped your work on "${front.request}" before it was finished.`
+      : `Your work on "${front.request}" was not finished when these words came, and has stopped. It is still to do unless they cancel it or ask for something in its place: do it together with what they ask now, and say if part of it is left.`;
     const extra = [context, cut, unfinished, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
     // The reply in flight ends first, so none of it arrives after the user's words. What was shown of it stays in the thread.
     // Words that cancel drop what the work was asked; any others carry it to the run that follows.
@@ -203,7 +225,7 @@ export class Services {
     if (ends && !cancels) this.runs.requests.carry(front.id);
     if (ends) await this.runs.stop(hatchling, "front", cancels);
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
-    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: extra || undefined, busy: how, attachments, effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "medium" : effort, goal }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   /** The last thing a hatchling said in this conversation: what new words may answer. */
@@ -218,16 +240,21 @@ export class Services {
     if (!r || r.status === "working" || r.status === "done" || r.status === "dropped") return false;
     if (!this.egg.definition.hatchlings[r.hatchling]) return false;
     const talk = r.hatchling === "h_first" ? undefined : this.talks.helper(r.hatchling);
-    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "medium",
-      extra: `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.` })
+    // A goal is told every try before this one, so it finds another way.
+    const extra = r.goal ? goalNote(this.runs.requests.triesOf(r.id))
+      : `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.`;
+    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "medium", extra })
       .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     return true;
   }
 
-  chat(text: string, hatchling = "h_first", context?: string, heard?: string, attachments: BubbleAttachment[] = []): void {
-    void this.turn(text, hatchling, context, heard, false, attachments).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+  /** The owner keeps at a request not done, as a goal: rewritten (`text`) or as it is. */
+  keepAt(id: string, text?: string): boolean { return this.runs.requests.keepAt(id, text) && this.carryOn(id); }
+
+  chat(text: string, hatchling = "h_first", context?: string, heard?: string, attachments: BubbleAttachment[] = [], goal = false): void {
+    void this.turn(text, hatchling, context, heard, false, attachments, goal).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   start(): void { this.scheduler.start(); this.keepers.ensure(); ensureMerges(this); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
-  async stop(): Promise<void> { this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); await this.driver.close?.(); }
+  async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); await this.driver.close?.(); }
 }

@@ -2,6 +2,7 @@
 // the calls already seen, and the messages still waiting to see who answers them.
 import type { ChannelName, ChannelState } from "@egg/schema";
 import type { Sealed } from "../vault-crypto.ts";
+import { migrateContacts } from "./contacts.ts";
 import type { Sql } from "./sql.ts";
 
 export const CODE_MS = 10 * 60_000;
@@ -14,7 +15,8 @@ export type ChannelRow = {
   /** JSON. `shown` is what a link to the bot needs. `chat_ref` is how to reach the paired chat. `asked` is the approval waiting for 1, 2 or 3. */
   shown: string | null; chat_ref: string | null; asked: string | null;
 };
-export type Asked = { hatchling: string; approval: string };
+/** An approval card, or a message to someone, waiting for 1, 2 or 3 on a channel with no buttons. */
+export type Asked = { hatchling: string; approval: string } | { message: string };
 export type Pending = { id: string; channel: ChannelName; text: string; at: string; due: number; state: "waiting" | "local" | "cloud" };
 
 export function migrateChannels(sql: Sql): void {
@@ -28,6 +30,7 @@ export function migrateChannels(sql: Sql): void {
   }
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_seen (channel TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (channel, id))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_pending (id TEXT PRIMARY KEY, channel TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, due INTEGER NOT NULL, state TEXT NOT NULL)`);
+  migrateContacts(sql);
 }
 
 export function getChannel(sql: Sql, channel: ChannelName): ChannelRow | null {

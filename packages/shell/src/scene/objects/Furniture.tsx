@@ -9,6 +9,7 @@ import { Board } from "./Board.tsx";
 import { GEO } from "./geometry.ts";
 import type { Materials } from "./materials.ts";
 import { Tv } from "./Tv.tsx";
+import { Booth } from "./Booth.tsx";
 
 const NEST = { rim: new TorusGeometry(0.4, 0.13, 18, 56).rotateX(Math.PI / 2) };
 const STEP = { base: new CylinderGeometry(0.2, 0.22, 1, 40).translate(0, 0.5, 0), top: new CylinderGeometry(0.21, 0.21, 0.1, 40) };
@@ -151,6 +152,7 @@ export function Furniture({ engine, snap, mats }: { engine: Engine; snap: SceneS
         return <Board key={i} index={i} rows={rows} offset={start} engine={engine} snap={snap} mats={mats} />;
       })}
       {snap.tvs.map((t) => <Tv key={t.id} place={t} engine={engine} mats={mats} accent={snap.accent} />)}
+      {snap.booths.map((b) => <Booth key={b.id} place={b} engine={engine} mats={mats} />)}
     </group>
   );
 }

@@ -48,14 +48,14 @@ export async function whileBusy(judge: Judge, work: Run[], text: string, spokenO
   const words = byWords(text, spokenOver);
   // With nothing in flight the words start the hatchling's own work, unless the judge sends them back to earlier work.
   const fallback: Decision = !front ? { how: "stop" } : words === "steer" ? { how: "steer", run: (work.find((r) => r.status === "waiting") ?? front).id } : { how: words };
-  const flat = (t: string, n: number) => t.replace(/\s+/g, " ").slice(0, n);
+  const flat = (t: string, _n?: number) => t.replace(/\s+/g, " ");
   const listed = work.map((r, i) => `${i + 1}. ${flat(r.request, 400)}${r.status === "waiting" ? " (waiting for the user's answer)" : r.status === "paused" ? " (put down for now)" : ""}`).join("\n");
   const before = past.map((p, i) => `${String.fromCharCode(65 + i)}. ${p.title}: asked "${flat(p.request, 300)}"${p.said ? `, ended saying "${flat(p.said, 300)}"` : ""}`).join("\n");
   const state = [
     front ? `The hatchling is in the middle of this work:\n${listed}` : "The hatchling has nothing in flight.",
     before ? `Work it finished earlier in this conversation, each with its own memory:\n${before}` : "",
-    said ? `It last said to the user:\n${said.slice(0, 400)}` : "",
-    `The user now says:\n${text.slice(0, 600)}`,
+    said ? `It last said to the user:\n${said}` : "",
+    `The user now says:\n${text}`,
   ].filter(Boolean).join("\n\n");
   const asked = judge(state, [{
     type: "choice", name: "busy", instructions: "What are the user's new words? Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on. Words about a different subject are new, even when spoken over the hatchling or right after it: a coffee shop and a gym routine are two pieces of work.",

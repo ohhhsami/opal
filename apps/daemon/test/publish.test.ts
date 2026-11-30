@@ -1,0 +1,102 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FakeDriver } from "../src/runs/fake.ts";
+import { markdownToHtml } from "../src/publish/markdown.ts";
+import { publish, shelf, visitUrl } from "../src/publish/publish.ts";
+import { candidates, gather } from "../src/publish/sources.ts";
+import { eggTools } from "../src/runs/tools.ts";
+import { Services } from "../src/services.ts";
+import { newEgg } from "./fixture.ts";
+
+const settings = { egg: "Test", agent: "fake" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "" }, sandbox: false };
+const SITE = "abcdefghijklmnop";
+
+/** An egg with a website page and a text file, and a stand-in network that records what it is sent. */
+async function world(keys: Record<string, unknown> = { networkToken: "tok", networkAccount: { id: "a_ada", name: "ada" } }) {
+  const egg = await newEgg();
+  await egg.store.userEdit([{ path: "pages/p_board.json", content: JSON.stringify({ id: "p_board", title: "Board", kind: "page", data: {}, components: [{ id: "root", component: "Page", children: ["site"] }, { id: "site", component: "Embed", site: "p_board" }] }) }]);
+  const dir = join(egg.store.dir, "sites", "p_board");
+  mkdirSync(join(dir, "assets"), { recursive: true });
+  writeFileSync(join(dir, "index.html"), "<!doctype html><title>Board</title>");
+  writeFileSync(join(dir, "assets", "app.js"), "let a = 1;");
+  writeFileSync(join(dir, "egg.site.json"), JSON.stringify({ title: "Team board", about: "Draw together", together: true }));
+  writeFileSync(join(egg.dir, "files", "file_notes"), "# Plan\n\nShip **it**.\n\n- one\n- two");
+  egg.db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES ('file_notes', 'Launch plan.md', 'text/markdown', 30, ?, 'user')", new Date().toISOString());
+  const sent: { method: string; path: string; body?: unknown; auth: string | null }[] = [];
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+    const path = String(input).replace("https://net.test", "");
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body ? "(bytes)" : undefined;
+    sent.push({ method: init?.method ?? "GET", path, body, auth: (init?.headers as Record<string, string>)?.authorization ?? null });
+    const site = { id: SITE, owner: { id: "a_ada", name: "ada" }, title: body?.title ?? "Team board", about: "", kind: body?.kind ?? "site", visibility: body?.visibility ?? "private", together: !!body?.together, edit: "owner", editors: [], login: "none", source: body?.source ?? "page:p_board", version: 1, createdAt: "", updatedAt: "" };
+    if (path === "/sites/mine") return Response.json({ sites: [site] });
+    if (path === "/account/visit") return Response.json({ token: "visit-token" });
+    return Response.json({ site, ok: true });
+  }) as typeof fetch;
+  const s = new Services(egg, { driver: new FakeDriver(), settings: settings as never, keys: { cloudUrl: "https://net.test", cloudToken: "t", ...keys } as never, fetcher });
+  return { egg, s, sent };
+}
+
+describe("what can be published", () => {
+  it("is a website page and a text file, each with what its builder said about it", async () => {
+    const { egg } = await world();
+    const found = candidates(egg);
+    expect(found.find((c) => c.source === "page:p_board")).toMatchObject({ title: "Team board", kind: "site", together: true, login: "none" });
+    expect(found.find((c) => c.source === "file:file_notes")).toMatchObject({ title: "Launch plan", kind: "document", together: false });
+  });
+
+  it("gathers a site's own files, not its manifest, and a text file as one document", async () => {
+    const { egg } = await world();
+    expect(gather(egg, "page:p_board").files.map((f) => f.path).sort()).toEqual(["assets/app.js", "index.html"]);
+    const doc = gather(egg, "file:file_notes");
+    expect(doc.files.map((f) => f.path)).toEqual(["document.html"]);
+    expect(doc.files[0]!.bytes().toString()).toContain("<article><h1>Plan</h1>");
+    expect(() => gather(egg, "page:p_nope")).toThrow();
+  });
+
+  it("turns Markdown into plain HTML and lets no tag through", () => {
+    const html = markdownToHtml("# A <b>\n\nText with `code` and [a link](https://example.com).\n\n1. one\n2. two\n\n<script>alert(1)</script>");
+    expect(html).toContain("<h1>A &lt;b&gt;</h1>");
+    expect(html).toContain('<a href="https://example.com"');
+    expect(html).toContain("<ol>\n<li>one</li>");
+    expect(html).not.toContain("<script>");
+  });
+});
+
+describe("publishing", () => {
+  it("sends the settings, every file, then what stays, as the signed-in owner", async () => {
+    const { s, sent } = await world();
+    const site = await publish(s, "page:p_board", { visibility: "public" });
+    expect(site.url).toBe(`https://net.test/s/${SITE}`);
+    expect(sent[0]).toMatchObject({ method: "POST", path: "/sites", auth: "Bearer tok", body: { source: "page:p_board", title: "Team board", about: "Draw together", visibility: "public", together: true } });
+    expect(sent.filter((r) => r.method === "PUT").map((r) => r.path).sort()).toEqual([`/sites/${SITE}/files/assets/app.js`, `/sites/${SITE}/files/index.html`]);
+    expect(sent.at(-1)).toMatchObject({ path: `/sites/${SITE}/commit`, body: { files: ["index.html", "assets/app.js"].sort((a, b) => a.localeCompare(b)) } });
+  });
+
+  it("needs the owner signed in, and never sends the cloud token to the network's open routes", async () => {
+    const { s, sent } = await world({});
+    await expect(publish(s, "page:p_board")).rejects.toThrow("Sign in first");
+    expect(sent).toEqual([]);
+    expect((await shelf(s)).account).toBeNull();
+  });
+
+  it("shows what is online and what could be, and opens a thing with a visiting token only", async () => {
+    const { s } = await world();
+    const sh = await shelf(s);
+    expect(sh.mine.map((m) => m.source)).toEqual(["page:p_board"]);
+    expect(sh.candidates.map((c) => c.source)).toEqual(["file:file_notes"]);
+    expect(await visitUrl(s, SITE)).toBe(`https://net.test/s/${SITE}#egg&t=visit-token`);
+    await expect(visitUrl(s, "../x")).rejects.toThrow();
+  });
+
+  it("a hatchling publishes with the publish tool, and is told when nobody is signed in", async () => {
+    const { s, egg } = await world();
+    const h = Object.values(egg.definition.hatchlings)[0]!;
+    const tool = eggTools(s, { id: "run_1", hatchling: h, tree: null }).find((t) => t.name === "publish")!;
+    expect(await tool.handler({ page: "p_board" })).toContain(`privately at https://net.test/s/${SITE}`);
+    expect(await tool.handler({ page: "p_missing" })).toContain("Not published");
+    const out = await world({});
+    const t2 = eggTools(out.s, { id: "run_1", hatchling: h, tree: null }).find((t) => t.name === "publish")!;
+    expect(await t2.handler({ page: "p_board" })).toContain("not signed in");
+  });
+});

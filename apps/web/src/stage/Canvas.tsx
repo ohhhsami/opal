@@ -74,6 +74,9 @@ export function Canvas() {
       const r = el.getBoundingClientRect();
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       if (!inside || (e.target as Element | null)?.closest?.(".chrome, .sheet-back")) return;
+      // A file's pages, sheet or text scroll inside its card while there is more of it that way.
+      const inner = (e.target as Element | null)?.closest?.(".egg-preview-pages, .egg-preview-word, .egg-preview-sheet-body, .egg-preview-text, .egg-preview-markdown");
+      if (inner && !e.ctrlKey && !e.metaKey && ((e.deltaY > 0 && inner.scrollTop + inner.clientHeight < inner.scrollHeight - 1) || (e.deltaY < 0 && inner.scrollTop > 0) || (e.deltaX > 0 && inner.scrollLeft + inner.clientWidth < inner.scrollWidth - 1) || (e.deltaX < 0 && inner.scrollLeft > 0))) return;
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top); else panBy(-e.deltaX, -e.deltaY);
     };
@@ -200,7 +203,7 @@ export function Canvas() {
       <div className="canvas-plane" data-glide={c.glide || undefined} style={{ transform: `translate(${c.pan.x}px, ${c.pan.y}px) scale(${c.zoom})` }}>
         {c.sections.map((s, i) => s.topic && (
           <div key={s.key} className="canvas-section" data-hue={i % 5} style={{ transform: `translate(${s.x}px, ${s.y}px)`, width: s.w, height: s.h }}>
-            <span className="canvas-section-name" data-section={s.key}>{s.topic}</span>
+            <span className="canvas-section-name" data-section={s.key} title={s.topic}><span>{s.topic}</span></span>
           </div>
         ))}
         {/* Sections lie beneath everything; the rest of what was put down by hand lies above the cards. */}

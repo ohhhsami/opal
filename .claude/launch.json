@@ -182,6 +182,51 @@
         "export EGG_PORT=4478 EGG_HOME=$PWD/.staging/asks/eggs EGG_CONFIG_DIR=$PWD/.staging/asks/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5186 --strictPort"
       ],
       "port": 5186
+    },
+    {
+      "name": "pictures-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4488 EGG_HOME=$PWD/.staging/pictures/eggs EGG_CONFIG_DIR=$PWD/.staging/pictures/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5185 --strictPort"
+      ],
+      "port": 5185
+    },
+    {
+      "name": "people-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4428 EGG_HOME=$PWD/.staging/channels/eggs EGG_CONFIG_DIR=$PWD/.staging/channels/config; (cd apps/cloud && node .staging/people-cloud.ts) & node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5184 --strictPort"
+      ],
+      "port": 5184
+    },
+    {
+      "name": "files-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4498 EGG_HOME=$PWD/.staging/files/eggs EGG_CONFIG_DIR=$PWD/.staging/files/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5183 --strictPort"
+      ],
+      "port": 5183
+    },
+    {
+      "name": "network-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/cloud && exec npx wrangler dev --port 8799 --enable-containers=false --persist-to .wrangler/network-dev"
+      ],
+      "port": 8799
+    },
+    {
+      "name": "publish-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4508 EGG_HOME=$PWD/.staging/publish/eggs EGG_CONFIG_DIR=$PWD/.staging/publish/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5182 --strictPort"
+      ],
+      "port": 5182
     }
   ]
 }

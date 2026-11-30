@@ -8,6 +8,9 @@ export type ChannelName = (typeof CHANNELS)[number];
 export type ChannelField = { key: string; label: string; pattern: RegExp; secret?: boolean; long?: boolean };
 export type ChannelInfo = {
   name: string;
+  /** How the room shows it on a booth's sign: an icon from the room's set, and a colour near the platform's own. No logos. */
+  icon: "mail" | "phone" | "message-circle";
+  tint: string;
   fields: ChannelField[];
   /** True when the owner gives the platform the worker's address themselves. Otherwise the worker sets it. */
   hook: boolean;
@@ -18,23 +21,23 @@ export type ChannelInfo = {
 const GUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export const CHANNEL_INFO: Record<ChannelName, ChannelInfo> = {
-  telegram: { name: "Telegram", hook: false, setup: "https://t.me/BotFather", fields: [{ key: "token", label: "Bot token", pattern: /^\d{5,16}:[\w-]{30,80}$/, secret: true }] },
-  email: { name: "Email", hook: false, setup: "https://dash.cloudflare.com/?to=/:account/:zone/email/routing/routes", fields: [{ key: "address", label: "Its address", pattern: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/ }] },
+  telegram: { name: "Telegram", icon: "message-circle", tint: "#2aabee", hook: false, setup: "https://t.me/BotFather", fields: [{ key: "token", label: "Bot token", pattern: /^\d{5,16}:[\w-]{30,80}$/, secret: true }] },
+  email: { name: "Email", icon: "mail", tint: "#f7b52c", hook: false, setup: "https://dash.cloudflare.com/?to=/:account/:zone/email/routing/routes", fields: [{ key: "address", label: "Its address", pattern: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/ }] },
   slack: {
-    name: "Slack", hook: true, setup: "https://api.slack.com/apps",
+    name: "Slack", icon: "message-circle", tint: "#8c3c8c", hook: true, setup: "https://api.slack.com/apps",
     fields: [{ key: "token", label: "Bot token", pattern: /^xoxb-[A-Za-z0-9-]{20,}$/, secret: true }, { key: "secret", label: "Signing secret", pattern: /^[A-Za-z0-9]{20,64}$/, secret: true }],
   },
   teams: {
-    name: "Teams", hook: true, setup: "https://dev.teams.microsoft.com/tools/bots",
+    name: "Teams", icon: "message-circle", tint: "#5b5fc7", hook: true, setup: "https://dev.teams.microsoft.com/tools/bots",
     fields: [{ key: "app", label: "App ID", pattern: GUID }, { key: "tenant", label: "Tenant ID", pattern: GUID }, { key: "secret", label: "Client secret", pattern: /^\S{8,200}$/, secret: true }],
   },
-  "google-chat": { name: "Google Chat", hook: true, setup: "https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat", fields: [{ key: "key", label: "Service account key", pattern: /"private_key"\s*:/, secret: true, long: true }] },
+  "google-chat": { name: "Google Chat", icon: "message-circle", tint: "#1e8e3e", hook: true, setup: "https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat", fields: [{ key: "key", label: "Service account key", pattern: /"private_key"\s*:/, secret: true, long: true }] },
   line: {
-    name: "LINE", hook: false, setup: "https://developers.line.biz/console/",
+    name: "LINE", icon: "message-circle", tint: "#06c755", hook: false, setup: "https://developers.line.biz/console/",
     fields: [{ key: "id", label: "Channel ID", pattern: /^\d{8,12}$/ }, { key: "secret", label: "Channel secret", pattern: /^[a-f0-9]{32}$/i, secret: true }],
   },
   sms: {
-    name: "SMS", hook: false, setup: "https://console.twilio.com/",
+    name: "SMS", icon: "phone", tint: "#14b8b0", hook: false, setup: "https://console.twilio.com/",
     fields: [{ key: "sid", label: "Account SID", pattern: /^AC[0-9a-f]{32}$/i }, { key: "token", label: "Auth token", pattern: /^\S{16,64}$/, secret: true }, { key: "number", label: "Twilio number", pattern: /^\+[1-9]\d{6,14}$/ }],
   },
 };

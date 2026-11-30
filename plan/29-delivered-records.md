@@ -46,15 +46,12 @@ A presentation is never grey text on white. Every Slide has:
 - **Art** beside the words (above them when the panel is narrow): either a living visual or a picture.
   - A **visual** is a shader from a fixed set, in the Slide's tone, moving slowly: `mesh`, `grain`, `orbit`, `metaballs`, `warp`, `swirl`, `smoke`, `rays`, `cells`, `neuro`, `waves`, or `none`. They are Paper Shaders components ([16-technology-choices.md](16-technology-choices.md)); a hatchling names one and never writes a shader. Only the visuals on or beside the screen hold a WebGL context, and each starts mid-flow so it never arrives blank.
   - An **icon** from the set floats over the visual in glass and names the page's idea.
-  - An **image** replaces the visual where a real picture helps: a place, a thing, the sky that day.
+  - An **image** replaces the visual where a picture helps: a place, a thing, the sky that day, a logo, a scene of a story.
 - **Motion**: pages snap one per flick; the words rise and unblur in turn as a page arrives, the art scales in, the icon drifts. Reduced motion turns all of it off.
 
 The cover uses the same art: a mesh in the first tone, with the collection's icon.
 
-**Pictures.** The `picture` tool keeps a picture in the egg's files and returns its id for a Slide's `image` or an `Image` block, so a design never reaches out to another site when shown:
-
-- `{"url"}` saves one from the web: https only, inside the hatchling's internet scope, never this computer or its network, a picture type, at most 8 MB. Its address is kept as the file's source.
-- `{"prompt","style"}` makes one with the owner's OpenAI key: `photo` or `illustration` as WebP, `vector` as SVG. SVG is shown only as an image, so it runs nothing. With no key it says so, and the hatchling uses a visual and an icon instead.
+**Pictures.** The `picture` tool finds or makes a picture, keeps it in the egg's files and returns its id for a Slide's `image` or an `Image` block, so a design never reaches out to another site when shown. How it searches, takes a page's picture or logo, and makes one: [31-pictures.md](31-pictures.md).
 
 ## Blocks for delivered content
 

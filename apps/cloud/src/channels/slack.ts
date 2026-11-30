@@ -1,6 +1,6 @@
 // Slack, through its Events API over HTTP (docs.slack.dev, checked 2026-11-26). Slack calls the worker for each
 // direct message and each pressed button, signed with the app's signing secret. Replies are plain Web API calls.
-import { asRecord, asText, ChannelError, OK, parseJson, splitText, type Adapter, type Button, type Incoming, type Received } from "./adapter.ts";
+import { asRecord, asText, ChannelError, OK, parseJson, pictureAt, splitText, type Adapter, type Button, type Incoming, type Received } from "./adapter.ts";
 import { hex, hmac, sameSig } from "./sign.ts";
 
 const API = "https://slack.com/api";
@@ -79,5 +79,11 @@ export function slack(fetcher: typeof fetch = fetch, now: () => number = Date.no
       await fetcher(press.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ replace_original: true, text }) });
     },
     link: (_bot, shown) => (shown.team && shown.user ? `slack://user?team=${shown.team}&id=${shown.user}` : null),
+    // Needs users:read. An app made before Egg asked for it has none, and gets no picture.
+    async picture(creds, chat) {
+      const got = await fetcher(`${API}/users.info?user=${encodeURIComponent(chat)}`, { headers: { authorization: `Bearer ${creds.token ?? ""}` } }).then((r) => r.text()).catch(() => "");
+      const url = asText(asRecord(asRecord(parseJson(got)?.user)?.profile)?.image_72);
+      return url ? pictureAt(fetcher, url) : null;
+    },
   };
 }

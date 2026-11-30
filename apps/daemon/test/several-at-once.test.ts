@@ -196,15 +196,17 @@ describe("one turn asking for several things", () => {
     expect(driver.drives[1]!.prompt).toContain(`several separate things at once: "${WHOLE}"`);
     // A part does not split again.
     expect(driver.drives[1]!.tools.some((t) => t.name === "beside")).toBe(false);
-    // No place is left: the hatchling does a fourth part itself.
-    expect(await beside(driver.drives[0]!, "And a budget.")).toContain("No place free");
-    expect(driver.drives.length).toBe(3);
+    // There is no cap: a fourth part runs at once too.
+    expect(await beside(driver.drives[0]!, "And a budget.")).toContain("Started beside");
+    await until(() => driver.drives.length === 4);
+    driver.drives[3]!.finish("Budget is up.");
+    await until(() => s.runs.running("h_first").length === 3);
     driver.drives[2]!.finish("Plants page is up.");
     driver.drives[1]!.finish("Reading list is up.");
     driver.drives[0]!.finish("Sleep tracker is up.");
     await settle(s);
-    expect(said(s).slice(1).sort()).toEqual(["Plants page is up.", "Reading list is up.", "Sleep tracker is up."]);
-    expect(s.runs.list().map((r) => r.status)).toEqual(["done", "done", "done"]);
+    expect(said(s).slice(1).sort()).toEqual(["Budget is up.", "Plants page is up.", "Reading list is up.", "Sleep tracker is up."]);
+    expect(s.runs.list().map((r) => r.status)).toEqual(["done", "done", "done", "done"]);
   });
 
   it("is only for what the owner asked in words", async () => {

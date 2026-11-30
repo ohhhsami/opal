@@ -13,13 +13,23 @@
   "durable_objects": {
     "bindings": [
       { "name": "HATCHLING", "class_name": "HatchlingAgent" },
-      { "name": "HUB", "class_name": "Hub" }
+      { "name": "HUB", "class_name": "Hub" },
+      // The network (plan/34-publishing.md): accounts, each published thing with its room, and the public list in shards.
+      { "name": "ACCOUNTS", "class_name": "Accounts" },
+      { "name": "SITE", "class_name": "Site" },
+      { "name": "DIRECTORY", "class_name": "Directory" }
     ]
   },
   "exports": {
     "HatchlingAgent": { "type": "durable-object", "storage": "sqlite" },
-    "Hub": { "type": "durable-object", "storage": "sqlite" }
+    "Hub": { "type": "durable-object", "storage": "sqlite" },
+    "Accounts": { "type": "durable-object", "storage": "sqlite" },
+    "Site": { "type": "durable-object", "storage": "sqlite" },
+    "Directory": { "type": "durable-object", "storage": "sqlite" }
   },
+  // The network's own browser scripts, built from frame/ before every dev start and deploy.
+  "build": { "command": "node scripts/frame.ts" },
+  "assets": { "directory": "./public" },
   // Replies by mail, for the email channel. It does nothing until the owner's domain is set up for mail.
   "send_email": [{ "name": "EMAIL" }],
   "r2_buckets": [{ "binding": "WORKSPACES", "bucket_name": "egg-workspaces" }],

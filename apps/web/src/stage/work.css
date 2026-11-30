@@ -1,5 +1,12 @@
 /* The row of work in flight above the line. */
-.work-row { display: flex; flex-wrap: nowrap; gap: 6px; justify-content: center; margin: 0 auto 8px; max-width: 100%; overflow: hidden; pointer-events: auto; }
+.work-row { display: flex; flex-wrap: nowrap; gap: 6px; margin: 0 auto 8px; max-width: min(720px, 94vw); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; padding: 4px 6px 10px; pointer-events: auto; }
+.work-row::-webkit-scrollbar { display: none; }
+/* Centred while it fits; once it scrolls it starts at the left and fades at the edge that has more. */
+.work-row > :first-child { margin-left: auto; } .work-row > :last-child { margin-right: auto; }
+.work-row[data-left="true"] { mask-image: linear-gradient(to right, transparent, #000 28px); }
+.work-row[data-right="true"] { mask-image: linear-gradient(to left, transparent, #000 28px); }
+.work-row[data-left="true"][data-right="true"] { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.work-chip { flex: none; scroll-snap-align: start; }
 .work-chip { all: unset; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 9px; border-radius: 14px; cursor: pointer; font: 500 12.5px/1 var(--egg-font, inherit); color: var(--egg-ink); white-space: nowrap; background: color-mix(in oklch, var(--egg-surface) 82%, transparent); backdrop-filter: blur(18px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 10px 26px -14px var(--egg-shadow); animation: work-in 220ms var(--egg-ease, ease-out); transition: opacity 400ms, transform 160ms; }
 .work-chip:hover { transform: translateY(-1px); }
 .work-chip:focus-visible { box-shadow: 0 0 0 2px var(--egg-surface), 0 0 0 4px var(--egg-accent); }
@@ -53,3 +60,8 @@
 /* Asked and not done: a hollow ring until it is picked up again or dropped. Waiting for you: amber. */
 .work-chip[data-state="open"] .work-mark, .work-panel[data-state="open"] .work-mark { width: 8px; height: 8px; margin: 3px; box-shadow: inset 0 0 0 1.5px var(--egg-tone-amber); }
 .work-chip[data-state="open"] { box-shadow: 0 0 0 1px color-mix(in oklch, var(--egg-tone-amber) 55%, transparent), 0 10px 26px -14px var(--egg-shadow); }
+/* A goal: kept at until it is reached. Its words can be rewritten in place; the ways that come closest are picked as a new one. */
+.work-goal { display: inline-grid; place-items: center; color: var(--egg-accent); }
+.work-goal-text { all: unset; box-sizing: border-box; width: 100%; field-sizing: content; min-height: 1.45em; cursor: text; }
+.work-goal-text:focus-visible { border-top-color: var(--egg-accent); }
+.work-ways .egg-button { height: auto; min-height: 28px; padding-block: 5px; white-space: normal; text-align: left; line-height: 1.3; }

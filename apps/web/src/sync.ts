@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type Approval, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type OwnerRequest, type WorkItem } from "@egg/schema";
+import { type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type OwnerRequest, type WorkItem } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -114,6 +114,8 @@ function onEvent(ev: StreamEvent): void {
     // Something waiting for a yes or no shows as a toast that stays (views/Waiting.tsx), wherever the owner is.
     case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])] })); break;
     case "approvals": setState((s) => ({ approvals: { ...s.approvals, [ev.hatchling]: ev.approvals } })); break;
+    case "messages": setState({ messages: ev.messages }); break;
+    case "calls": setState({ calls: ev.calls }); break;
     case "cloud-auth-needed":
       setState({ cloudAuth: { hatchling: ev.hatchling, agent: ev.agent } });
       go({ overlay: "hatchling", subject: ev.hatchling });
@@ -185,6 +187,7 @@ function onEvent(ev: StreamEvent): void {
     case "open": go({ room: false, page: ev.target }); break;
     case "notice": toast(ev.text); break;
     case "pins": setState({ pins: ev.pins }); break;
+    case "nudges": setState({ nudges: ev.nudges }); break;
   }
 }
 
@@ -238,7 +241,7 @@ async function freshen(): Promise<void> {
   if (mine && build && mine !== build) location.reload();
 }
 
-type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; work?: Record<string, WorkItem[]>; requests?: OwnerRequest[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[] };
+type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; work?: Record<string, WorkItem[]>; requests?: OwnerRequest[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[]; nudges?: Suggestion[] };
 let source: EventSource | null = null;
 let opens = 0;
 
@@ -247,11 +250,14 @@ export async function connect(): Promise<void> {
   const snap = await get<Snapshot>("/api/snapshot");
   applySnapshot(snap.records);
   setState({
-    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
+    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], nudges: snap.nudges ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, busiest(snap.running.filter((r) => r.hatchling === h).map((r) => r.status)) ?? "running"])),
     runsOf: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, Object.fromEntries(snap.running.filter((r) => r.hatchling === h).map((r) => [r.id, r.status]))])),
     work: snap.work ?? {}, requests: snap.requests ?? [],
   });
+  // Messages to other people that wait for a yes live in the cloud, beside the channels.
+  if (snap.cloud) void get<{ waiting: OutMessage[] }>("/api/people").then((p) => setState({ messages: p.waiting })).catch(() => undefined);
+  void get<{ calls: ChannelCall[] }>("/api/calls").then((r) => setState({ calls: r.calls })).catch(() => undefined);
   source?.close();
   source = new EventSource(`/api/events?since=${snap.seq}`);
   // The stream opening a second time, on this connection or a new one, means the daemon went away and came

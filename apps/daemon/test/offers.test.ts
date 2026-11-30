@@ -21,7 +21,6 @@ describe("offers", () => {
     s.stage.onOffer = (h, task) => started.push([h, task]);
     const tool = eggTools(s, { id: "run_x", hatchling: first(s.egg), tree: null }).find((t) => t.name === "offer")!;
     expect(await tool.handler({ question: "Track meals too?", choices: [{ label: "Add a meal log", task: "Add a meal log to Health" }] })).toMatch(/Offer shown/);
-    expect(await tool.handler({ question: "Again?", choices: [{ label: "x", task: "y" }] })).toMatch(/already/);
     const card = choice(s)!;
     const content = card.content as { options: string[]; askId: string };
     expect(content.options).toEqual(["Add a meal log", "Not now"]);

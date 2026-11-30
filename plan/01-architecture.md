@@ -26,7 +26,7 @@ These hold everywhere. A design that breaks one is wrong.
 
 1. **The supported data path is the daemon's ops endpoint.** App pages, embeds and hatchling tools use it. An owner-authorized CLI can access the computer directly and bypass this path. See [02-data-model.md](02-data-model.md).
 2. **Normal definition changes go through the gate.** An owner-authorized CLI can access files and git directly, bypassing validation and Egg's timeline. See [11-git-and-history.md](11-git-and-history.md).
-3. **Hatchlings build pages from blocks.** A requested custom website may use the sandboxed `Embed`; it sees only the page's named query results and a scoped data-ops bridge. See [04-ui-library.md](04-ui-library.md).
+3. **Hatchlings build pages from blocks.** A website or other artifact is free: real files in `sites/<page id>/`, any size, the open web, shown on a page by a sandboxed `Embed` that sees only the page's named query results and a scoped data-ops bridge. See [04-ui-library.md](04-ui-library.md).
 4. **The owner-authorized CLI runs with the local user's permissions.** The cloud half still proposes to the egg; local CLI work can directly change any resource the owner can reach. See [05-agent-runtime.md](05-agent-runtime.md) and [09-cloud-halves.md](09-cloud-halves.md).
 5. **Structured app pages never hold provider keys.** The owner-authorized CLI runs as the owner and may read any local credentials the owner can read.
 6. **Egg records actor and reason for changes made through Egg's tools.** Direct CLI changes may have no Egg history entry.

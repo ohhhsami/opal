@@ -36,6 +36,7 @@ function tool(name: string, input: unknown, id?: string): Act {
     case "ops": return { shape: "data", target: opsTarget(input) };
     case "check": return { shape: "check", target: null };
     case "card": return { shape: "draw", target: id ? { card: id } : { stage: true } };
+    case "file": case "render": return { shape: "draw", target: { stage: true } };
     case "ask_user": return { shape: "ask", target: null };
     case "stork": return { shape: "stork", target: null };
     case "schema": case "catalogue": return { shape: "read", target: null };

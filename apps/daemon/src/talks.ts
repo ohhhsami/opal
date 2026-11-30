@@ -7,7 +7,7 @@ import type { Services } from "./services.ts";
 type Row = { id: string; kind: TalkInfo["kind"]; members: string; user: number; created_at: string };
 
 /** How far one hatchling's message may set off others before the chain has to end. */
-export const MAX_DEPTH = 2;
+/** How many hand-ons a conversation between hatchlings has come through. No longer a limit (the owner, 2026-11-30). */
 /** How long a message waits for a busy hatchling, then for its reply. */
 const WAIT_MS = 5 * 60_000;
 
@@ -95,7 +95,7 @@ export class Talks {
    * turn there, and the message waits for their replies. A hatchling already waiting on this one is not asked again.
    */
   async send(from: string, message: { to?: string[]; talk?: string; text: string }, chain: Chain): Promise<string> {
-    if (chain.depth >= MAX_DEPTH) return "This conversation has gone far enough. Finish your turn with what you have.";
+    // No limit on how far hatchlings hand a conversation on (the owner, 2026-11-30). One already waiting is not asked again.
     const hatchlings = this.s.egg.definition.hatchlings;
     let t = message.talk ? this.get(message.talk) : null;
     if (message.talk && (!t || !t.members.includes(from))) return "You are not in that conversation.";

@@ -125,7 +125,7 @@ These are the drawer's function tools.
 
 | Group | Tools |
 |---|---|
-| Canvas | `add_card(kind, content, next_to?, side?)`, `update_card(id, content)`, `connect(from, to, label?)`, `move_card(id, next_to, side)`, `remove_card(id)`, `arrange(template)`, `undo()` |
+| Canvas | `add_card(kind, content, next_to?, side?)`, `picture(find | make, style, title, caption, topic)`, `update_card(id, content)`, `connect(from, to, label?)`, `move_card(id, next_to, side)`, `remove_card(id)`, `arrange(template)`, `undo()` |
 | App | `open(target)`, `find(text)`, `read(query)`, `fill_field(ref, value)`, `select_option(ref, value)` |
 | Hand-off | `ask_thinker(task, refs?, hatchling?)`, `give_floor(hatchling)`, `promote_card(id, target)`, `ask_user(question, options)` |
 
@@ -133,9 +133,10 @@ Card kinds are a small fixed set: `note`, `table`, `chart`, `diagram`, `image`, 
 - `view` is a live view spec, the same format the app uses ([03-pages-and-views.md](03-pages-and-views.md)).
 - `diagram` is Mermaid. The page parses it before placing it. On a syntax error the error goes back to the drawer for one silent retry.
 - `chart` is a real chart block bound to a query. Charts are never drawn as diagrams.
+- `image` is a picture kept in the egg, with a caption of a few words, or up to six `frames` in order: a story in scenes, an identity in its pieces. Finding and making them: [31-pictures.md](31-pictures.md).
 - `embed` is the sandboxed HTML escape hatch from [04-ui-library.md](04-ui-library.md).
 
-`ask_user` renders a choice card with two to five options. Questions are always a tool call, never markup inside spoken text. The thinker also has `offer`: a choice card of more it could do next, which waits for nobody and starts the picked task as a new turn ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)).
+`ask_user` renders a choice card with two or more options, as often as the hatchling needs to know; the owner may also answer in their own words. Questions are always a tool call, never markup inside spoken text. The thinker also has `offer`: a choice card of more it could do next, which waits for nobody and starts the picked task as a new turn ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)).
 
 The tools are strict function tools, defined in `packages/voice`. Content is flattened: every field is present and unused ones are null. A query is a collection plus conditions that must all hold. A `view` card takes a saved view id, or a query, fields and layout that the page turns into a view spec.
 

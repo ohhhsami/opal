@@ -4,13 +4,14 @@
 import { useFrame } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { CanvasTexture, CapsuleGeometry, ExtrudeGeometry, MeshBasicNodeMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace } from "three/webgpu";
+import { CanvasTexture, CapsuleGeometry, MeshBasicNodeMaterial, ShapeGeometry, SphereGeometry, SRGBColorSpace } from "three/webgpu";
 import type { Group } from "three/webgpu";
 import { ROOM_PITCH } from "../../engine/constants.ts";
 import type { Engine } from "../../engine/engine.ts";
 import type { TvPlace } from "../../engine/room-fill.ts";
 import { TV } from "../../life/layout.ts";
 import type { Materials } from "./materials.ts";
+import { outline, rounded } from "./roundedBlock.ts";
 
 /** The picture's size, and how often it is copied: small and a few times a second is plenty for a TV across the room. */
 const PICTURE = { w: 320, h: 200, every: 0.16 };
@@ -20,26 +21,6 @@ const CASE = { w: TV.w + 0.1, h: TV.h + 0.1, d: 0.22 };
 const SCREEN = { w: TV.w - 0.04, h: TV.h - 0.05 };
 /** How high the TV's middle stands: up on its feet, so the console in front never covers the screen. */
 const TOP = LIFT + 0.1 + CASE.h / 2;
-
-function outline(w: number, h: number, r: number): Shape {
-  const s = new Shape();
-  const x = w / 2, y = h / 2;
-  s.moveTo(-x + r, -y);
-  s.lineTo(x - r, -y);
-  s.quadraticCurveTo(x, -y, x, -y + r);
-  s.lineTo(x, y - r);
-  s.quadraticCurveTo(x, y, x - r, y);
-  s.lineTo(-x + r, y);
-  s.quadraticCurveTo(-x, y, -x, y - r);
-  s.lineTo(-x, -y + r);
-  s.quadraticCurveTo(-x, -y, -x + r, -y);
-  return s;
-}
-
-/** A soft rounded block: `bevel` is how round its edges are, so it reads as a solid thing from the front. */
-function rounded(w: number, h: number, r: number, depth: number, bevel = 0.014): ExtrudeGeometry {
-  return new ExtrudeGeometry(outline(w - bevel * 2, h - bevel * 2, Math.max(0.005, r - bevel)), { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 6, curveSegments: 10 }).translate(0, 0, -depth / 2);
-}
 
 /** The screen: rounded at the corners like the glass of an old set, with the picture filling it. */
 function glass(w: number, h: number, r: number): ShapeGeometry {

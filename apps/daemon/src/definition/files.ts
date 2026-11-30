@@ -1,13 +1,17 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-/** Every definition file under a tree, as path to text. Skips git's own folder. */
+/** Every definition file under a tree, as path to text. Skips git's own folder and the websites in sites/. */
 export function readTree(dir: string): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (at: string) => {
     for (const name of readdirSync(at)) {
       if (name === ".git" || name === ".DS_Store") continue;
       const full = join(at, name);
+      // A website's own files are free: any file, any size, never checked as definition.
+      if (at === dir && name === "sites") continue;
+      // Where a file is made: scripts, drafts and test frames, never part of the egg (plan/33-files.md).
+      if (at === dir && name === ".make") continue;
       if (statSync(full).isDirectory()) walk(full);
       else if (/\.(json|md)$/.test(name)) out[relative(dir, full).split(sep).join("/")] = readFileSync(full, "utf8");
     }

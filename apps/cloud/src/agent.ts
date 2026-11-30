@@ -1,6 +1,6 @@
 // One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget (when on), approvals and machine.
 // It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
-import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type ChannelName, type Hatchling, type Scope } from "@egg/schema";
+import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
 import { Agent } from "agents";
 import { handle, stateOf, type Hooks } from "./api.ts";
 import type { ChatBegun, Decided, Decision } from "./channels/phone.ts";
@@ -182,6 +182,16 @@ export class HatchlingAgent extends Agent<Env> {
     if (!result.ok) return { ok: false, reason: result.reason };
     this.#log("approval", `${decision} (from the chat): ${result.approval.action}`, result.approval.run);
     return { ok: true, action: result.approval.action };
+  }
+
+  /** A run asks to message someone the owner added. The Hub keeps the people and asks the owner. */
+  async message(to: string, text: string): Promise<MessageAsked> {
+    const identity = this.#identity();
+    if (!identity) return { ok: false, error: "not provisioned" };
+    if (!to.trim() || !text.trim()) return { ok: false, error: "to and text: say who and what" };
+    const asked = await this.env.HUB.getByName("egg").message({ hatchling: this.name, by: identity.hatchling.name ?? undefined, to: to.slice(0, 60), text: text.slice(0, 4000) });
+    this.#log("note", asked.ok ? `Message to ${to}: ${asked.status}` : `Message to ${to} refused: ${asked.error}`, activeRun(this.#sql)?.id ?? null);
+    return asked;
   }
 
   /** A chat run telling the owner something before it is done. */

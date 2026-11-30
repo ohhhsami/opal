@@ -20,8 +20,8 @@ export type DriveOptions = {
   prompt: string;
   tools: EggTool[];
   model?: string | null;
-  /** How hard to think, where the agent offers a choice: low is the least it offers, medium a build. Unset keeps its own default. */
-  effort?: "low" | "medium";
+  /** How hard to think, where the agent offers a choice: low is the least it offers, high the most. Unset keeps its own default. */
+  effort?: "low" | "medium" | "high";
   /** Resume an earlier session in the same folder, so the conversation continues. */
   resume?: string | null;
   /** Keep a compatible adapter ready after an interactive turn. */

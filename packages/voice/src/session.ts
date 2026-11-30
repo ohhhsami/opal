@@ -72,6 +72,7 @@ export function drawerInstructions(): string {
     "- Several hatchlings can work at once, and one at a time talks with the user. When the user calls another hatchling by name, or asks to talk to it, call give_floor with it and say only its name. The user's turns then go to it: pass its id as hatchling to ask_thinker until they call another.",
     "- A note card is a fact the user asked for, in a few lines. Never a plan, a how-to or a list of tips. Prefer cards that are alive: a view, table or chart on the egg's own data.",
     "- Numbers are chart cards. Diagrams are Mermaid, for structure and flow only.",
+    "- What words and icons cannot show is a picture: a place, a thing, a brand's logo (picture with find), or a new logo, identity, character or scene of a story (picture with make).",
     "- If a tool returns an error, fix the call once, silently.",
     "- Never use emoji, in a card, a record, an option name or anywhere else. Meaning is shown with an icon name and a tone.",
     "- Never put a wall of text on the screen. A card is read at a glance: a title, then a few points, each a label of a few words with an icon and a tone. Several things to say are several points or several cards, not sentences in a row.",

@@ -25,7 +25,7 @@ You never have to wait for a hatchling to finish before saying the next thing, a
 
 ## Runs beside the hatchling's own
 
-- A hatchling has one run of its own, and up to two beside it. A fourth turn waits for a place.
+- A hatchling has one run of its own, and any number beside it, each in a folder of its own. No cap (the owner, 2026-11-30).
 - Work beside that the owner asked for is a **topic**: a piece of work with a short name and **a memory of its own that lasts**. Its run has its own folder. It starts with a clear head, so it is given the work in flight and the last eight things said.
 - **A topic is named** by the hatchling when it splits a turn, else by the first section it puts a card in, else by the first few words that asked for it.
 - **A topic can be come back to.** When it ends, its memory is kept with the conversation, with what it was asked and what it last said. Later words about it ("build it", "make it three days") are sent back to it by the decision above, and it is picked up again in its own memory, beside whatever else is going on. A conversation keeps its last twelve topics per hatchling.
@@ -35,6 +35,7 @@ You never have to wait for a hatchling to finish before saying the next thing, a
 - While work is put down, any further turn runs beside: there is nothing in flight to end.
 - Work that nobody asked for in words (routines, reviews, messages between hatchlings) still waits until the hatchling has nothing in flight.
 - Each run lands through the gate by itself. Two that each add a module both land: egg.json is merged by what it holds. Two that changed the same thing meet as a conflict, which the gate holds for the owner ([11-git-and-history.md](11-git-and-history.md)); the run then says its work waits for the owner's choice, never that it is built.
+- **Work can look at other work.** A run beside has only its own memory, so every run has `other_work` (`runs/elsewhere.ts`, read only): with no arguments, the work in flight beside it with its current step and its words so far, the work finished in this conversation and how it ended, what is not done yet, and the owner's other conversations; with `run`, one piece of work in full; with `thread`, one conversation's last messages. Its notes and the brief tell it to look before it answers about, builds on, or asks again for anything other work did or another conversation said.
 - A run told something separate while it works never drops its own work for it: it hands the new thing to the beside tool, or does it after. Spoken over a reply, only twelve words or fewer steer without a judge; a longer turn is a thought of its own.
 - A question belongs to the run that asked it. Another run ending does not take it away.
 
@@ -54,6 +55,29 @@ Every turn the owner gives that starts work is a **request**, kept until it is r
 - Only the owner drops one. Nothing closes a request because the talk moved on.
 - **It stays in view.** Each request not done and not being worked on is a chip in the row, a hollow amber ring with its name and why it is not done; waiting for the owner, amber. Pressing it shows what was asked and two ways on: Carry on, which starts it again beside whatever else is going on (in its topic's memory, when it had one), and Drop.
 - **The hatchling is reminded.** Each turn of its own memory begins with what is still not done in that conversation, so it finishes one when the owner's words are about it.
+- **A reply that says it could not** ("I couldn't find…", or something else done in its place) leaves the request open, "Could not find a way", when the judge is sure.
+
+## A goal: keep at it
+
+The owner asked on 2026-11-30 not to have to keep telling a hatchling to find a way. A request can be a **goal**: it is tried again and again, each time another way, until it is reached or the owner drops it (`runs/goals.ts`, columns `goal`, `tries`, `options` on `requests`).
+
+- **Setting one.** The target button on the line makes the next turn a goal. Any request not done can become one: its panel shows the words, which the owner may rewrite (the goal revised), and Keep at it.
+- **Each try is told** it is a goal, which try it is, and how every earlier try ended and what it said, so it never repeats a way that failed: another tool, another source, another approach, or build what is missing.
+- **When a try ends not done** (failed, part left, could not, data not saved), the next starts by itself, beside whatever else is going on, in the same memory. A try that fails before doing anything waits longer each time, up to a minute. The same ending three tries running is no progress: it stops, "Same result three times", and Keep at it starts again.
+- **When there is no way**, after several different ways, the hatchling calls `alternatives` with at least three that come closest. The request waits, "Pick another way", and its panel shows them. Picking one makes it the goal; the try after is told the goal it replaces.
+- It waits, never retries, while held for the owner, waiting on an answer, or out of budget. Stopped by the owner, it is dropped. A restart leaves it as a chip.
+- A goal's chip and work carry a target mark instead of a ring.
+
+## Looking back
+
+The owner asked on 2026-11-30 that a hatchling check its own work after it ends, so it knows when it really missed something (`runs/look-back.ts`).
+
+- **A minute after the last of what the owner asked in a conversation has ended**, with nothing else in flight there, the hatchling looks back: one run in its own memory of that conversation, origin `review`, told the whole conversation and what is still not done.
+- It checks the egg itself (the map, pages, records, `other_work`), not earlier replies, for every request, detail and promise, and finishes what was missed the way it was asked. It redoes, improves and adds nothing.
+- **Nothing missed, nothing said** (E16): it ends with "Nothing missed." and that is not shown. Otherwise its one sentence on what it finished is said. Its chip in the row is "Look back" (E11).
+- Once for each time the owner spoke. A look, and what it hands out, never sets off another.
+- The owner speaking to that hatchling puts it off, and stops a look in flight; it comes again a minute after that work ends. Work the owner stopped is not looked back at.
+- A thread with the first hatchling is its to look at, whoever did the work; a helper's own talk is the helper's. Only the conversation in front is looked at.
 
 ## Seeing the work
 
@@ -62,7 +86,7 @@ Work beside is never invisible (E11). Once more than one thing is going on, a ro
 - Working: a dot in the accent that breathes. Its tooltip is what it is doing now.
 - Waiting for you: an amber ring that calls. Put down: a hollow ring. Waiting for a place: a hollow accent ring.
 - Done: a green tick, for a moment, then it goes. Stopped or failed: a grey cross, the same.
-- Another hatchling's work carries its face. At most five chips, then a count (E18).
+- Another hatchling's work carries its face. Every chip is in the row: one line that scrolls sideways when there is more than fits, by trackpad or mouse wheel, fading at the edge that has more. This trades against E18, no scrolling; the owner asked for it on 2026-11-30.
 - **Pressing a chip opens that work to watch**, in a panel above the row: its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape or the cross closes it; it goes with its work.
 
 In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, with the question it waits on, and the snapshot carries it. `GET /api/runs/:id/log` gives a run's steps and words so far, for a page opened after it began; `POST /api/runs/:id/stop` stops one run. In the page, `stage/work.ts` keeps the work and each run's steps and words from the run events, and `stage/Work.tsx` draws the row and the panel.
@@ -74,7 +98,7 @@ In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>
 - A turn that asks for several separate things, none needing another, runs them at the same time. "A sleep tracker, a reading list and a page for my plants" is three runs.
 - **The hatchling decides, not you** (E16). It reads the turn, hands each part but one to the `beside` tool, then does the one left itself. Steps of one job, parts that build on each other, and parts that change the same page stay with it.
 - Each part is a run beside: its own folder and memory, its reply said when it ends, landing through the gate by itself. It is told the whole turn and that the other parts are done elsewhere.
-- The same places hold: two beside. A part with no place free is done by the hatchling after its own.
+- There is always a place beside: every part runs at once.
 - A part does not split again; a turn sent beside may. Only turns the owner asked in words split: not routines, reviews or messages between hatchlings.
 
 In the daemon: the `beside` tool in `runs/tools.ts`, and `part` on a run's start in `runs/runner.ts`.

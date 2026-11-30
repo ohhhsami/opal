@@ -31,7 +31,15 @@ export type RoomObject = {
   resting?: boolean;
   /** Its computer in the cloud is at work: it sits at a TV of its own and plays, and the TV shows that screen. */
   computer?: boolean;
+  /** It is writing to someone through a chat channel, or being written to: it stands in a phone booth. */
+  call?: RoomCall;
 };
+
+/**
+ * A phone booth's sign and bubble: the channel's icon and colour, who is at the other end (their picture, or the
+ * first letters of their name), and the latest line, `in` when they wrote it. A new `at` shows the bubble again.
+ */
+export type RoomCall = { icon: string; tint: string; name: string; picture: string | null; dir: "in" | "out"; text: string; at: string };
 
 /**
  * The live pictures for the TVs, from the app. `watch` says which hatchlings have a TV now, in order (room object

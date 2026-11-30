@@ -11,16 +11,18 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { talkTo, useStore } from "../state.ts";
 import { records } from "../sync.ts";
 import { FocusTile } from "./FocusTile.tsx";
+import { NudgeTile } from "./NudgeTile.tsx";
 
 export function HomeOverview() {
   const definition = useStore((s) => s.definition);
   const proposals = useStore((s) => s.proposals);
+  const nudges = useStore((s) => s.nudges.length);
   const { data } = useLiveQuery((q) => q.from({ r: records }));
   const all = (data as EggRecord[] | undefined) ?? [];
   const moduleOf = (hatchling: string) => definition.hatchlings[hatchling]?.module;
   const modules = modulesOf(definition).map((m, i) => ({ ...m, color: tileColour(m.color, i), home: moduleHome(definition, m.id) })).filter((m) => m.home);
   const loose = proposals.filter((p) => !modules.some((m) => m.id === moduleOf(p.hatchling)));
-  const any = modules.length > 0 || loose.length > 0;
+  const any = modules.length > 0 || loose.length > 0 || nudges > 0;
   const { scroller, below } = useBelowTheRoom(any);
   if (!any) return null;
   const order = (i: number) => ({ "--i": i }) as CSSProperties;
@@ -31,9 +33,10 @@ export function HomeOverview() {
         <div className="home-stop" aria-hidden />
         <section className="home-stop home-overview" data-in={below || undefined} aria-labelledby="home-title">
           <h2 className="home-title" id="home-title">Mission Control</h2>
-          {modules.map((m, i) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} style={order(i)} />)}
+          <NudgeTile style={order(0)} />
+          {modules.map((m, i) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} style={order(i + (nudges ? 1 : 0))} />)}
           {loose.length > 0 && (
-            <button type="button" className="home-tile egg-surface" style={order(modules.length)} onClick={() => talkTo("h_first")}>
+            <button type="button" className="home-tile egg-surface" style={order(modules.length + (nudges ? 1 : 0))} onClick={() => talkTo("h_first")}>
               <span className="home-tile-name"><Icon name="bell" size={16} /><span>Waiting</span></span>
               <span className="home-tile-stats"><span><b className="egg-num">{loose.length}</b><small>To approve</small></span></span>
             </button>

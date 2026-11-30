@@ -416,7 +416,7 @@ export class AcpDriver implements AgentDriver {
 
       // A quick job asks for the least thinking the agent offers; a build for a middle amount, never the owner's highest.
       const thought = o.effort ? offered.find((c) => c.category === "thought_level" && c.type === "select") : undefined;
-      const wanted = o.effort === "low" ? ["none", "minimal", "low"] : ["medium", "low"];
+      const wanted = o.effort === "low" ? ["none", "minimal", "low"] : o.effort === "high" ? ["max", "xhigh", "high", "medium"] : ["medium", "low"];
       const least = thought?.type === "select" ? wanted.find((v) => thought.options.some((x) => "value" in x && x.value === v)) : undefined;
       if (thought && least) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: thought.id, value: least })).catch((e) => { if (!adapter.alive || stop.signal.aborted) throw e; });
 

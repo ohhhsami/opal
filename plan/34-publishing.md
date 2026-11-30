@@ -1,0 +1,76 @@
+# 34 Publishing
+
+What this file decides: putting a website, an HTML file or a document online at an address, who may open and edit it, the public list, playing together, sign-in for visitors, and where all of it sits at home. Serves E1, E3, E8, E11, E16. Owner asked for it on 2026-11-30.
+
+## The network
+
+- **The network is a worker.** Accounts, published things, the public list and the rooms live in the cloud worker ([09-cloud-halves.md](09-cloud-halves.md)). Today that is the owner's own worker, so the owner's worker is the whole network. A copy of Egg names its network by address (`networkUrl` in the keys; default: its own cloud address), so a shared network later is one address, not a rewrite.
+- **Nothing here touches a model sign-in.** An Egg account is not a Claude or OpenAI sign-in ([13-open-decisions.md](13-open-decisions.md) row 10 still stands).
+
+## Accounts
+
+- **Passkeys only.** An account is a name and a passkey (WebAuthn, discoverable, so signing in asks for nothing typed). The device must verify the person (touch, face or PIN). No password exists to steal, guess or phish, and no mail to set up.
+- **Signing in happens on the network's own pages** (`/account`), because a passkey belongs to that address. Those pages run only the network's own scripts, cannot be put in a frame, and take a sign-in only from themselves.
+- **Egg on this computer is linked the way a native app signs in.** Egg makes a secret and asks for a code; the owner opens `/account/link?code=` and says yes; the network sends that browser back to Egg on `127.0.0.1` with a grant; only the secret and the grant together are worth a session, once, within ten minutes. A link sent by someone else gives them nothing: the grant never leaves the computer of whoever said yes.
+- **A session is a signed token** (HMAC: account, name, issued, expiry), checked by the worker with no lookup. A full one lasts 30 days: a visitor's browser holds it in a cookie scripts cannot read, Egg holds it in its keys file. Anything that changes something also checks the account has not ended its sessions since ("Sign out everywhere").
+- **A visiting token** lasts 12 hours and only opens things. It is what a page inside Egg is given, and the only kind taken from an address.
+- **One address may try ten new accounts and thirty sign-ins in ten minutes.**
+- **Publishing needs an account.** Visiting does not.
+
+## A published thing
+
+| Field | Values |
+|---|---|
+| `id` | 16 random characters. The address is `/s/<id>`, for ever |
+| `title`, `about` | Shown in lists. Title only is asked for |
+| `kind` | `site` (real files) or `document` (rich text) |
+| `visibility` | `public`: in the public list, anyone opens it. `private`: not in the list; opens for whoever has the address |
+| `together` | Off, or on: everyone sees each other's cursors and shares one state |
+| `edit` | Who may change a thing that is together: `owner`, `people` (named accounts), `signed-in`, `anyone`. Everyone else views |
+| `people` | Account names with `view` or `edit` |
+| `login` | `none`, or `egg`: the site opens only for a signed-in visitor and is told who they are |
+| `source` | The page or file in the egg it came from, so publishing again updates the same address |
+
+- **Decided when it is built.** The hatchling that makes the site says `kind`, `together` and `login` in `egg.site.json` beside the site's files. The owner chooses only public or private, and who edits.
+- **A site with its own sign-in** (another provider) is just a site: it brings its own code and talks to its own service. Egg adds nothing.
+- **Anything already in the egg can be published later**: a website page, an HTML file, a document. Unpublishing removes the files and the address.
+
+## How it is served
+
+- `/s/<id>` is Egg's own frame page. The site's files are at `/s/<id>/~/<path>`, sent with `Content-Security-Policy: sandbox`, so a site runs with no address of its own however it is opened: no cookies, no storage, no reading the visitor's session or calling the network as them. This is the same wall as an `Embed` on a page ([04-ui-library.md](04-ui-library.md)).
+- `login: egg` guards the frame, the room and the data. The site's static files are still served to whoever asks for them by path.
+- The frame gives the site a bridge (`window.egg`, by `postMessage`): `egg.user()`, `egg.signIn()`, `egg.data` (the page's query results as they were when published), and for a thing that is together `egg.room` (shared `state`, `send` and `on` for passing events, `peers`), and `egg.mine` (a small store per visitor, for a site with login).
+- The frame draws the cursors, the faces of who is here, and a share corner. No other chrome (E16).
+- A document's frame is an editor (Tiptap) on the shared state: one caret per person, read-only for a viewer.
+- Files are in R2 under `sites/<id>/`. Up to 2,000 files and 500 MB a site.
+
+## Together
+
+- One object per published thing (`Site`). It holds the thing's settings, the shared state and who is connected, over hibernating WebSockets, so an idle room costs nothing.
+- The shared state is a Yjs document. The object relays and stores updates; it drops updates from a viewer. Presence (name, colour, cursor) is Yjs awareness.
+- A site never loads Yjs: the frame holds the document and passes `state` changes across the bridge.
+
+## The public list
+
+- Search is keyword search (SQLite FTS5, prefix matching, ranked by bm25 with newer first on a tie) over title, about and owner.
+- **Built to be large.** The list is cut into 16 shards by id, each its own object with its own database (10 GB each). A search asks every shard at once and merges by rank; a page is 24 and continues from a cursor. Listing without a query is newest first, merged the same way. Past that, the move is D1 with read replicas per shard: the contract does not change.
+- Only public things are in it. Turning a thing private or unpublishing removes its row at once.
+
+## At home
+
+Publishing is a quiet option, never the main thing (owner, 2026-11-30). Nothing offers it: no list of what could be published, no control on every site.
+
+- **Left of the pen: Published.** Home turns left to it, as it moves down to the cards: a flick sideways over the room, or Published behind More in the top bar. It shows only what the owner has put online, as one compact list: a page of eight at a time, with a filter once there are more. A row opens the thing; its gear holds public or private, the address, who edits, update and unpublish.
+- **Down from Published: Everyone.** The public list with one search field, more arriving as its end comes into view. A row opens that thing inside Egg, signed in as the owner, so a shared board is joined and another person's site is used in place.
+- **To publish**: on a website page, Share behind More in the top bar; or ask a hatchling, which uses the `publish` tool only when asked. Signed out, Share says Sign in.
+- A text or Markdown file is published as a document, read-only, through a hatchling. A document people write in together is a site with `kind: "document"`, `together: true` and its text in `document.html`: its published text is written into the shared state once, by the first one in, and from then on the shared state is the document.
+
+## As built
+
+- Worker: `apps/cloud/src/network/`. Three objects: `Accounts` (one), `Site` (one per published thing: settings, room, shared state, the per-visitor store) and `Directory` (16 shards). The contract is `NETWORK_ROUTES` in `packages/schema/src/publish.ts`. Files are in the workspaces bucket under `sites/`.
+- The frame and the sign-in page are `apps/cloud/frame/`, bundled into `public/_egg` by `scripts/frame.ts` before every dev start and deploy.
+- The room keeps Yjs updates as they come and folds them into one past 200. It never holds the document, so waking from hibernation loads nothing.
+- Daemon: `apps/daemon/src/publish/`. The session is `networkToken` in the keys file. `networkUrl` names another network.
+- App: `apps/web/src/views/published/`.
+- `node apps/cloud/scripts/try-network.ts <address>` walks the network end to end against a running worker, with a passkey that lives in the script.
+- What is and is not proven: the last row of [12-build-phases.md](12-build-phases.md).

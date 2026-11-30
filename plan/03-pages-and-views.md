@@ -10,7 +10,7 @@ What A2UI gives:
 - **A flat list of components**, each with an id, that refer to their children by id. A change to one component is a small patch, which suits both streaming and version control.
 - **Data kept apart from layout.** Components bind to paths in a data model. They never contain the data.
 - **A closed catalogue.** A surface names one catalogue, and only its components are valid.
-- **No styling from the A2UI stream.** Version 1.0 removed theme properties from the agent's side. The separate `Embed` block is an explicit E11 escape hatch for requested custom sites and visuals; it stays sandboxed and is governed by the rules in [04-ui-library.md](04-ui-library.md).
+- **No styling from the A2UI stream.** Version 1.0 removed theme properties from the agent's side. The separate `Embed` block is an explicit E11 escape hatch for requested custom sites and visuals; it is free of the page rules (any size, the open web), sandboxed, and described in [04-ui-library.md](04-ui-library.md).
 - **Streaming.** Components can arrive one at a time and refer to ids that arrive later.
 - **Standard error codes** to feed back to the model.
 

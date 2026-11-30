@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "../src/runs/driver.ts";
+import { goalNote, stuck, waitBefore } from "../src/runs/goals.ts";
+import { Services } from "../src/services.ts";
+import { newEgg } from "./fixture.ts";
+
+const settings = { egg: "Test", agent: "fake" as const, ears: "local" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "", hear: "" }, sandbox: false };
+const until = async (test: () => boolean) => { for (let i = 0; i < 2500 && !test(); i++) await new Promise((r) => setTimeout(r, 8)); expect(test()).toBe(true); };
+
+/** Every stretch lasts until the test ends it, and may call an Egg tool first. */
+class SlowDriver implements AgentDriver {
+  readonly name = "slow";
+  drives: { prompt: string; tools: EggTool[]; finish: (say: string, ok?: boolean) => void }[] = [];
+  async available() { return { ok: true, detail: "" }; }
+  drive(o: DriveOptions): Promise<DriveResult> {
+    return new Promise((resolve) => {
+      const d = { prompt: o.prompt, tools: o.tools, finish: (say: string, ok = true) => resolve({ ok, text: say, tokens: 10, session: "s", ...(ok ? {} : { error: "broke" }) }) };
+      this.drives.push(d);
+      o.signal.addEventListener("abort", () => resolve({ ok: false, text: "", tokens: 5, session: "s" }), { once: true });
+    });
+  }
+}
+const open = async () => {
+  const driver = new SlowDriver();
+  const s = new Services(await newEgg(), { driver, settings, keys: {} } as never);
+  s.runs.requests.paceGoal = () => 5;
+  return { driver, s };
+};
+const said = (judge: "done" | "none" | "part") => async (_state: unknown, qs: { name?: string }[]) => (qs[0]?.name === "left" ? [{ type: "choice", name: "left", choice: judge, confidence: 0.9 }] : null);
+const first = (s: Services) => s.egg.db.get<{ id: string; text: string; status: string; note: string | null; goal: number }>("SELECT id, text, status, note, goal FROM requests ORDER BY at, rowid LIMIT 1")!;
+
+describe("a goal, kept at until it is reached", () => {
+  it("tries again by itself, another way, told every try before, until it is reached", async () => {
+    const { driver, s } = await open();
+    s.judge = said("none") as never;
+    s.chat("Find the opening hours of the bakery on Rue Oberkampf.", "h_first", undefined, undefined, [], true);
+    await until(() => driver.drives.length === 1);
+    expect(first(s)).toMatchObject({ status: "working", goal: 1 });
+    expect(driver.drives[0]!.prompt).toContain("This is a goal the user set");
+    expect(driver.drives[0]!.tools.some((t) => t.name === "alternatives")).toBe(true);
+    driver.drives[0]!.finish("I could not find their website.");
+    await until(() => driver.drives.length === 2);
+    expect(driver.drives[1]!.prompt).toContain("This is try 2.");
+    expect(driver.drives[1]!.prompt).toContain('Try 1: could not find a way, saying: "I could not find their website."');
+    driver.drives[1]!.finish("", false);
+    await until(() => driver.drives.length === 3);
+    expect(driver.drives[2]!.prompt).toContain("Try 2: failed");
+    s.judge = said("done") as never;
+    driver.drives[2]!.finish("Open 7 to 19, closed Mondays.");
+    await until(() => first(s).status === "done");
+    await new Promise((r) => setTimeout(r, 60));
+    expect(driver.drives.length).toBe(3);
+  });
+
+  it("a reply that could not leaves a plain request open, and Keep at it makes it a goal with rewritten words", async () => {
+    const { driver, s } = await open();
+    s.judge = said("none") as never;
+    s.chat("Import my bank statement from the PDF.");
+    await until(() => driver.drives.length === 1);
+    expect(driver.drives[0]!.tools.some((t) => t.name === "alternatives")).toBe(false);
+    driver.drives[0]!.finish("I couldn't read that PDF.");
+    await until(() => first(s).status === "open" && s.runs.running().length === 0);
+    expect(first(s)).toMatchObject({ note: "Could not find a way", goal: 0 });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(driver.drives.length).toBe(1);
+    expect(s.keepAt(first(s).id, "Import my bank statement, from the PDF or the CSV.")).toBe(true);
+    await until(() => driver.drives.length === 2);
+    expect(first(s)).toMatchObject({ goal: 1, status: "working", text: "Import my bank statement, from the PDF or the CSV." });
+    expect(driver.drives[1]!.prompt).toContain('changed the goal. It was: "Import my bank statement from the PDF."');
+  });
+
+  it("with no way, it waits with the ways that come closest, and a pick is the new goal", async () => {
+    const { driver, s } = await open();
+    s.chat("Book a table at Bistro A tonight.", "h_first", undefined, undefined, [], true);
+    await until(() => driver.drives.length === 1);
+    const tool = driver.drives[0]!.tools.find((t) => t.name === "alternatives")!;
+    expect(await tool.handler({ options: ["Book Bistro A for tomorrow", "Book Bistro B tonight", "Join Bistro A's waiting list"] })).toContain("Kept");
+    driver.drives[0]!.finish("Bistro A is full tonight.");
+    await until(() => first(s).status === "waiting");
+    const r = s.runs.requests.get(first(s).id)!;
+    expect(r).toMatchObject({ note: "Pick another way", goal: true, options: ["Book Bistro A for tomorrow", "Book Bistro B tonight", "Join Bistro A's waiting list"] });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(driver.drives.length).toBe(1);
+    expect(s.keepAt(r.id, "Book Bistro B tonight")).toBe(true);
+    await until(() => driver.drives.length === 2);
+    expect(s.runs.requests.get(r.id)).toMatchObject({ text: "Book Bistro B tonight", options: [] });
+    expect(driver.drives[1]!.prompt).toContain('It was: "Book a table at Bistro A tonight."');
+  });
+
+  it("stops after the same result three times running, until the owner keeps at it again", async () => {
+    const { driver, s } = await open();
+    s.chat("Connect my bank.", "h_first", undefined, undefined, [], true);
+    for (let i = 0; i < 3; i++) { await until(() => driver.drives.length === i + 1); driver.drives[i]!.finish("", false); }
+    await until(() => first(s).note === "Same result three times");
+    await new Promise((r) => setTimeout(r, 40));
+    expect(driver.drives.length).toBe(3);
+    expect(s.runs.requests.drop(first(s).id)).toBe(true);
+  });
+
+  it("is dropped, not tried again, when the owner stops it", async () => {
+    const { driver, s } = await open();
+    s.chat("Connect my bank.", "h_first", undefined, undefined, [], true);
+    await until(() => driver.drives.length === 1);
+    await s.runs.stop("h_first", "all", true);
+    await until(() => first(s).status === "dropped");
+    await new Promise((r) => setTimeout(r, 40));
+    expect(driver.drives.length).toBe(1);
+  });
+});
+
+describe("goal pacing", () => {
+  it("waits longer after each outright failure, up to a minute, and counts only since the owner last asked", () => {
+    const f = { end: "failed", said: "" };
+    expect(waitBefore([])).toBe(1500);
+    expect(waitBefore([f, f, f])).toBe(8000);
+    expect(waitBefore(Array(12).fill(f))).toBe(60_000);
+    expect(stuck([f, f, f])).toBe(true);
+    expect(stuck([f, f, { end: "owner", said: "", owner: true }, f])).toBe(false);
+    expect(goalNote([f, { end: "owner", said: "", owner: true }])).toContain("This is try 2.");
+  });
+});

@@ -36,7 +36,7 @@ export function around(bodies: Iterable<Pick<Mover, "id" | "x" | "z" | "asleep" 
 /** No two bodies share the floor. One that is standing at its place holds it; one on the move gives way. */
 export function apart(bodies: Mover[], areas: Areas): void {
   const up = bodies;
-  const fixed = (b: Mover) => b.asleep > 0.5 || (b.there && (b.mode === "work" || b.mode === "catch" || b.mode === "bounce" || b.mode === "nap" || b.mode === "meet" || b.mode === "game"));
+  const fixed = (b: Mover) => b.asleep > 0.5 || (b.there && (b.mode === "work" || b.mode === "catch" || b.mode === "bounce" || b.mode === "nap" || b.mode === "meet" || b.mode === "game" || b.mode === "call"));
   const loose = up.filter((b) => ROAMING.includes(b.mode) && !b.aloft);
   // One pressed against the pen's edge cannot give way outward, so it slides along the edge instead.
   const pinned = new Set<Mover>();

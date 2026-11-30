@@ -5,8 +5,6 @@ import type { Egg } from "../egg.ts";
 
 export type Topic = { id: string; hatchling: string; title: string; named: boolean; memory: string; request: string; said: string; status: string; at: string };
 
-/** How many a conversation keeps per hatchling. The oldest goes first. */
-const KEEP = 12;
 const FILLER = /^(hello|hi|hey|ok(ay)?|so|um+|uh+|well|yeah|oh|and|also|anyway|separately|then|now|next|first|please|can you|could you|would you|will you|i want( you)? to|i need( you)? to|i('d| would) like( you)? to|i want|help me|sort of|like|just)[\s,.]+/i;
 /** The asking, before the thing asked for: "write me a", "plan a", "research the". */
 const ASK = /^(write|build|make|create|plan|design|draft|give|find|get|research|look up|set up|track|show|add|put together)( me| us)?( up)?( an?| the| some| my)?\s+/i;
@@ -37,10 +35,8 @@ export class Topics {
   create(thread: string, hatchling: string, id: string, request: string, title?: string): Topic {
     const t: Topic = { id, hatchling, title: title?.trim().slice(0, 28) || shortTitle(request), named: !!title?.trim(), memory: `topic:${id}`, request, said: "", status: "running", at: new Date().toISOString() };
     const list = this.all(thread);
-    const mine = list.filter((x) => x.hatchling === hatchling);
-    const drop = new Set(mine.slice(0, Math.max(0, mine.length + 1 - KEEP)).map((x) => x.id));
-    this.save(thread, [...list.filter((x) => !drop.has(x.id)), t]);
-    for (const gone of drop) this.egg.db.run("DELETE FROM meta WHERE key IN (?, ?)", `session:${hatchling}:topic:${gone}`, `map:session:${hatchling}:topic:${gone}`);
+    // Every topic and its memory is kept: nothing the owner asked for is forgotten to save room.
+    this.save(thread, [...list, t]);
     return t;
   }
 
@@ -56,7 +52,7 @@ export class Topics {
   }
 
   /** The work a hatchling finished in this conversation, newest first: what new words may come back to. */
-  recent(thread: string, hatchling: string, busy: Set<string>, n = 4): Topic[] {
-    return this.all(thread).filter((t) => t.hatchling === hatchling && !busy.has(t.id)).reverse().slice(0, n);
+  recent(thread: string, hatchling: string, busy: Set<string>): Topic[] {
+    return this.all(thread).filter((t) => t.hatchling === hatchling && !busy.has(t.id)).reverse();
   }
 }

@@ -64,6 +64,7 @@ No command line (the rule in [09-cloud-halves.md](09-cloud-halves.md)). The same
 
 - One paired chat per channel. Private chats only: no groups.
 - Every message from any other chat is dropped, with no reply.
+- Messaging other people, and the invites that let them write back, are in [30-reaching-others.md](30-reaching-others.md). A person added there is not an owner's chat: they can write back, never instruct.
 - Removing a channel in Settings forgets what was typed, and removes the webhook where the worker set it.
 - The first hatchling keeps its cloud half for as long as any channel is connected.
 

@@ -149,6 +149,8 @@ function Captions() {
 function TalkLine() {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<BubbleAttachment[]>([]);
+  // The next turn is a goal: kept at, another way each try, until it is reached (plan/26-several-at-once.md).
+  const [goal, setGoal] = useState(false);
   const v = useVoice();
   const canSpeak = useStore((s) => s.voice);
   const chat = useStore((s) => s.nav.chat);
@@ -174,6 +176,13 @@ function TalkLine() {
   const send = () => {
     const words = text.trim();
     if (!words && !attachments.length) return;
+    if (goal && !talk && words) {
+      ask(words, undefined, to ?? undefined, undefined, attachments.length ? attachments : undefined, true);
+      setAttachments([]);
+      setText("");
+      setGoal(false);
+      return;
+    }
     if (attachments.length) {
       ask(words, undefined, to ?? undefined, undefined, attachments);
       setAttachments([]);
@@ -205,7 +214,8 @@ function TalkLine() {
         }
       }} />
       {!talk && <button type="button" className="egg-icon-button talk-attach" aria-label="Attach files or images" onClick={() => { go({ chat: true }); files.current?.click(); }}><Icon name="upload" size={16} /></button>}
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      {!talk && <button type="button" className="egg-icon-button talk-goal" aria-label="Goal: keep at it until done" data-tip="Goal" aria-pressed={goal} onClick={() => { setGoal(!goal); if (!chat) go({ chat: true }); line.current?.focus(); }}><Icon name="target" size={16} /></button>}
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={hint ?? (goal ? "Goal" : talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button" aria-label="Talk" onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>

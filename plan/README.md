@@ -36,7 +36,7 @@ Do not read every file for every task.
 | [19-mini-window.md](19-mini-window.md) | A small live picture of the screen a hatchling is working on when it is not the one in front of you, a new page shown as it is written, the cursor as a dot on it | E1, E9, E11, E16 |
 | [20-whiteboard.md](20-whiteboard.md) | The owner's own hand on the canvas: drawing, notes, text, shapes, sections, tables, badges, stickers, picking, groups and the style bar | E10, E11, E16 |
 | [21-usage.md](21-usage.md) | The ledger of tokens and voice time, what they cost, who pays, and the usage sheet | E1, E16, E18 |
-| [22-room-life.md](22-room-life.md) | What the room shows at home: hatchlings playing in a pen, sleeping in a nest, working at a whiteboard that lists what is ahead, and sitting at a table when they talk | E7, E14, E16 |
+| [22-room-life.md](22-room-life.md) | What the room shows at home: hatchlings playing in a pen, sleeping in a nest, working at a whiteboard that lists what is ahead, sitting at a table when they talk, and in a phone booth when they write through a channel | E7, E14, E16 |
 | [23-channels.md](23-channels.md) | Talking to a hatchling from a phone through a chat app, who answers when the Mac is asleep, pairing, approvals in the chat | E8, E16 |
 | [25-local-ears.md](25-local-ears.md) | Voice with nothing hosted: a detector and a transcriber on this computer, the pause that sends a turn, holding a reply you talk over and steering from the mark | E10, E15 |
 | [26-several-at-once.md](26-several-at-once.md) | Asking for something while a hatchling works: stop, pause or run beside. Several things in one turn run at once. Who has the floor, the faces of those waiting, calling a hatchling by name | E9, E10, E11, E16 |
@@ -44,12 +44,17 @@ Do not read every file for every task.
 | [27-room-to-work.md](27-room-to-work.md) | Panel sizes (centre, side, full), nesting tables in records and rows, drawers, dialogs and popovers, the ways a field is entered, the filter bar | E3, E5, E16, E17, E18 |
 | [28-cloud-sign-in.md](28-cloud-sign-in.md) | One Claude subscription for every cloud hatchling, the owner's terminal on a machine, signing in to an agent there | E8, E15 |
 | [29-delivered-records.md](29-delivered-records.md) | What a hatchling brings back is designed with blocks in a format chosen for it: presentation (scrolled page by page), document or action. The local half designs what the cloud half delivers | E3, E5, E11, E16, E18 |
+| [30-reaching-others.md](30-reaching-others.md) | A hatchling messaging someone other than the owner: contacts the owner adds, invites, a card for every message, replies as data | E8, E9, E16 |
+| [31-pictures.md](31-pictures.md) | When a picture says what icons and words cannot (logos, identities, stories, real things), finding one in open libraries or on a page, making one that keeps characters the same, frames on a card | E11, E14, E16 |
+| [33-files.md](33-files.md) | Files in any common format: how a hatchling makes them (its tools, the libraries Egg brings, HTML rendered to PDF, pictures and video), and how Egg previews each inside a page or on the canvas | E1, E11, E16, E18 |
+| [32-heartbeat.md](32-heartbeat.md) | Every 15 minutes a cheap glance over the whole egg, and the nudges it leaves on home across hatchlings | E7, E9, E16 |
+| [34-publishing.md](34-publishing.md) | Putting a website or a document online: accounts by passkey, public and private, the public list and its search, being in a thing together, sign-in for visitors, Published and Everyone at home | E1, E3, E8, E11, E16 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences
 
 1. An egg is a definition (small text files in git, committed automatically) plus data (records in SQLite, keyed by stable field ids), so the structure can change without migrating data.
-2. Most UI is declared in A2UI from Egg's own wide, quiet catalogue of blocks, bound to data by reference; a requested custom website or visual can use a sandboxed HTML Embed with scoped page data.
+2. Most UI is declared in A2UI from Egg's own wide, quiet catalogue of blocks, bound to data by reference; a website or other artifact is free (real files, any size, the open web) and sits on a page in a sandboxed Embed with scoped page data.
 3. The interface asks for little, explains nothing and does not scroll: the user points and asks when unsure, and fixes fields directly.
 4. Hatchlings are coding agents that normally edit the definition in their own worktree, and a gate owned by the daemon validates and commits those changes; the owner has also enabled local CLI access that can bypass the gate.
 5. You converse on a stage where GPT-Live speaks in short bubbles while a fast drawer model places cards with tools that run in the page, and slower work goes to the hatchling's agent.

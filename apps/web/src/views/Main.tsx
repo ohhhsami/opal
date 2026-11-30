@@ -1,7 +1,7 @@
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
-import { type Page, pageTree, type TreeNode } from "@egg/schema";
-import { Panel, Room, type RoomObject } from "@egg/shell";
+import { CHANNEL_INFO, type Page, pageTree, type TreeNode } from "@egg/schema";
+import { Panel, Room, type RoomCall, type RoomObject } from "@egg/shell";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import type { Status } from "../App.tsx";
@@ -14,6 +14,11 @@ import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
 import { Mini } from "../mini/Mini.tsx";
 import { ModuleLook, PageLook } from "./Look.tsx";
+import { PublishedLayer } from "./published/Published.tsx";
+import { Visit } from "./published/Visit.tsx";
+import { ShareSheet } from "./published/Share.tsx";
+import { share, turn } from "./published/store.ts";
+import "./published/published.css";
 import { HomeOverview } from "./HomeOverview.tsx";
 import { Greeting } from "./Greeting.tsx";
 import { Hands } from "./Hands.tsx";
@@ -161,14 +166,20 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const life = useRoom(!page && nav.stage !== "open");
   const busy = (id: string) => ["running", "checking", "waiting"].includes(running[id] ?? "");
   const firstStage = (growth.h_first ?? growth.egg)?.stage ?? "egg";
+  // Writing through a chat channel, or being written to: a phone booth, its sign and its latest line.
+  const calls = useStore((s) => s.calls);
+  const call = (id: string): RoomCall | undefined => {
+    const c = calls.filter((x) => x.hatchling === id).at(-1);
+    return c ? { icon: CHANNEL_INFO[c.channel].icon, tint: CHANNEL_INFO[c.channel].tint, name: c.name, picture: c.picture, dir: c.dir, text: c.text, at: c.at } : undefined;
+  };
   const hatched = firstStage !== "egg";
   const objects: RoomObject[] = [
     // The egg is only the beginning. Once the first hatchling has done anything, it is a hatchling in the room.
     hatched
-      ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), species: speciesOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), computer: life.computers.has("h_first"), dot: proposals > 0 }
+      ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), species: speciesOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), computer: life.computers.has("h_first"), call: call("h_first"), dot: proposals > 0 }
       : { id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 },
     // Modules are not in the room: the rail is the way to them. The room is where the hatchlings live.
-    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), resting: life.resting.has(h.id), computer: life.computers.has(h.id), dot: growth[h.id]?.fresh })),
+    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), resting: life.resting.has(h.id), computer: life.computers.has(h.id), call: call(h.id), dot: growth[h.id]?.fresh })),
   ];
   // A TV pressed opens that computer full window.
   const [screenOf, setScreenOf] = useState<string | null>(null);
@@ -232,6 +243,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
             <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
             <button type="button" className="egg-icon-button" aria-label="Usage" onClick={() => go({ overlay: "usage" })}><Icon name="chart-column" size={16} /></button>
             {!camera && handsButton}
+            {room && !canvas && <button type="button" className="egg-icon-button" aria-label="Published" onClick={() => turn(true)}><Icon name="globe" size={16} /></button>}
+            {site && page && siteEmbed(page)?.component === "Embed" && <button type="button" className="egg-icon-button" aria-label="Share" onClick={() => share({ source: `page:${page.id}`, title: page.title })}><Icon name="upload" size={16} /></button>}
             <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
             {!canvasPinned && canvasButton}
           </span>
@@ -256,6 +269,9 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {rail && <Rail slim={slim} />}
       {room && !canvas && !nav.record && <Greeting />}
       {rail && room && !canvas && !nav.record && <HomeOverview />}
+      {rail && room && !canvas && !nav.record && <PublishedLayer />}
+      <Visit />
+      <ShareSheet />
       <Tips />
       <Waiting />
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>

@@ -1,5 +1,5 @@
 // The page tools: the drawer's function tools. Pure data, safe to import from Node.
-import { ARRANGEMENTS } from "@egg/schema";
+import { ARRANGEMENTS, PICTURE_STYLES } from "@egg/schema";
 import type { FunctionTool } from "./contract.ts";
 import { CONTENT, DRAWER_CARD_KINDS, QUERY, SIDES, type Json, list, obj, optList, optPick, optStr, pick, str } from "./tool-schema.ts";
 
@@ -22,6 +22,16 @@ export const CANVAS_TOOLS: FunctionTool[] = [
     kind: pick(DRAWER_CARD_KINDS, "note: short text. table and chart: data by query. diagram: Mermaid. image. view: a live view. embed: HTML."),
     content: CONTENT,
     topic: optStr("The subject this card belongs to, in one to three words, like Sleep or Meal plan. Cards on one topic sit together under that heading; a new topic starts a new section. Reuse the exact words for the same subject."),
+    next_to: optStr("Card id to place it beside."),
+    side: optPick(SIDES, "Which side of next_to."),
+  }),
+  tool("picture", "Put a picture on the canvas, for what words, icons and colour cannot show. Returns at once; the card fills when the picture is ready.", {
+    find: optStr("Words for a real thing to search for: a place, a product, an artwork, a brand's logo. Null to make one instead."),
+    make: optStr("What to make, when it does not exist yet: a new logo, an identity, a character, a scene of a story. Subject, mood and setting. Quote a name to set it in a logo."),
+    style: optPick(PICTURE_STYLES, "How it is made, or logo to find a brand's own logo."),
+    title: optStr("A few words."),
+    caption: optStr("A few words under the picture, or null."),
+    topic: optStr("The subject it belongs to, in one to three words, as for add_card."),
     next_to: optStr("Card id to place it beside."),
     side: optPick(SIDES, "Which side of next_to."),
   }),

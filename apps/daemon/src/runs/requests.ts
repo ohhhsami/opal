@@ -4,6 +4,7 @@
 import { newId, type OwnerRequest, type RequestStatus } from "@egg/schema";
 import type { Judge } from "../judges/index.ts";
 import type { Services } from "../services.ts";
+import { GOAL_NOTE, stuck, type Try, waitBefore } from "./goals.ts";
 import { shortTitle } from "./topics.ts";
 
 /** How a run ended, for the requests it carried. */
@@ -12,15 +13,19 @@ export type RunEnd = { status: string; merged: boolean; held: boolean; said: str
 const JUDGE_MS = 4000;
 const SURE = 0.6;
 const OPEN: RequestStatus[] = ["working", "waiting", "open"];
-const NOTE = { failed: "It went wrong", stopped: "Stopped before it was done", budget: "Ran out of budget", held: "Waiting for your choice", you: "Waiting for you", part: "Part of it is left", data: "Some of it was not saved" };
+const NOTE = { failed: "It went wrong", stopped: "Stopped before it was done", budget: "Ran out of budget", held: "Waiting for your choice", you: "Waiting for you", part: "Part of it is left", data: "Some of it was not saved", none: GOAL_NOTE.none };
+const tries = (raw: unknown): Try[] => (typeof raw === "string" ? JSON.parse(raw) as Try[] : []);
 
 export class Requests {
   private s: Services;
+  /** How long a goal waits before its next try. Tests make it short. */
+  paceGoal: (tries: Try[]) => number = waitBefore;
   constructor(services: Services) { this.s = services; }
   private get db() { return this.s.egg.db; }
 
   private row(r: Record<string, unknown>): OwnerRequest {
-    return { id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: shortTitle(String(r.text)), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null };
+    return { id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: shortTitle(String(r.text)), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
+      goal: !!r.goal, tries: tries(r.tries).filter((t) => !t.owner).length, options: typeof r.options === "string" ? JSON.parse(r.options) as string[] : [] };
   }
 
   /** What is not done yet in a conversation, oldest first. */
@@ -28,6 +33,9 @@ export class Requests {
     const marks = OPEN.map(() => "?").join(", ");
     return this.db.all<Record<string, unknown>>(`SELECT * FROM requests WHERE thread = ? AND status IN (${marks}) ${hatchling ? "AND hatchling = ?" : ""} ORDER BY at`, thread, ...OPEN, ...(hatchling ? [hatchling] : [])).map((r) => this.row(r));
   }
+
+  /** Whether a run worked on something asked in this conversation. */
+  ranIn(run: string, thread: string): boolean { return !!this.db.get("SELECT 1 AS x FROM requests WHERE run = ? AND thread = ?", run, thread); }
 
   get(id: string): OwnerRequest | undefined { const r = this.db.get<Record<string, unknown>>("SELECT * FROM requests WHERE id = ?", id); return r && this.row(r); }
   private threadOf(id: string): string | undefined { return this.db.get<{ thread: string }>("SELECT thread FROM requests WHERE id = ?", id)?.thread; }
@@ -44,12 +52,49 @@ export class Requests {
    * A run begins for something the owner asked. Work a stopped run left for it (`carried`) comes with it, so nothing
    * the owner asked is dropped because they spoke again. A run that picks up a request names it in `again`.
    */
-  opened(thread: string, hatchling: string, text: string, run: string, topic?: string, again?: string): void {
+  opened(thread: string, hatchling: string, text: string, run: string, topic?: string, again?: string, from?: string, goal = false): void {
     const now = new Date().toISOString();
-    if (again && this.get(again)) this.set(again, "working", null, run);
-    else this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?)", newId("rq"), now, thread, hatchling, text.slice(0, 2000), run, topic ?? null, now);
+    // Work handed to a helper takes the request with it: it is done when the helper's work is.
+    const handed = from ? Number(this.db.run("UPDATE requests SET run = ?, hatchling = ?, updated = ? WHERE run = ? AND status = 'working'", run, hatchling, now, from).changes ?? 0) : 0;
+    if (again && this.get(again)) { this.db.run("UPDATE requests SET hatchling = ? WHERE id = ?", hatchling, again); this.set(again, "working", null, run); }
+    else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?)", newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0);
     this.db.run("UPDATE requests SET run = ?, status = 'working', note = NULL, updated = ? WHERE thread = ? AND hatchling = ? AND note = 'carried' AND status = 'open'", run, now, thread, hatchling);
     this.tell(thread);
+  }
+
+  /** The run asked the owner to let a helper join to do it: what it carried waits for that answer. */
+  waitOn(run: string, note: string): string | null {
+    const mine = this.db.all<{ id: string }>("SELECT id FROM requests WHERE run = ? AND status = 'working'", run);
+    for (const r of mine) this.set(r.id, "waiting", note);
+    return mine[0]?.id ?? null;
+  }
+
+  /** It is open again, with why. */
+  reopen(id: string, note: string): void { if (this.get(id)) this.set(id, "open", note); }
+
+  /** The goal a run is trying for, if it carries one. */
+  goalOf(run: string): OwnerRequest | undefined { const r = this.db.get<Record<string, unknown>>("SELECT * FROM requests WHERE run = ? AND status = 'working' AND goal = 1", run); return r && this.row(r); }
+  /** Every try at a goal so far, and each time the owner asked to keep at it. */
+  triesOf(id: string): Try[] { return tries(this.db.get<{ tries: string | null }>("SELECT tries FROM requests WHERE id = ?", id)?.tries); }
+  private tried(id: string, t: Try): Try[] { const all = [...this.triesOf(id), t]; this.db.run("UPDATE requests SET tries = ? WHERE id = ?", JSON.stringify(all), id); return all; }
+
+  /** The owner makes a request a goal, or keeps at one, rewritten or as it is. False when it is not theirs to keep at now. */
+  keepAt(id: string, text?: string): boolean {
+    const r = this.get(id);
+    if (!r || !OPEN.includes(r.status) || r.status === "working") return false;
+    const now = text?.trim();
+    const revised = !!now && now !== r.text;
+    this.tried(id, { end: "owner", said: "", owner: true, ...(revised ? { was: r.text } : {}) });
+    this.db.run("UPDATE requests SET goal = 1, options = NULL, text = ? WHERE id = ?", revised ? now : r.text, id);
+    return true;
+  }
+
+  /** A try found no way: the ways that come closest wait for the owner to pick. False when the run has no goal. */
+  alternatives(run: string, options: string[]): boolean {
+    const r = this.goalOf(run);
+    if (!r) return false;
+    this.db.run("UPDATE requests SET options = ? WHERE id = ?", JSON.stringify(options), r.id);
+    return true;
   }
 
   /** The run is about to be stopped for new words that do not cancel it: what it carried goes to the next run. */
@@ -64,10 +109,11 @@ export class Requests {
   }
 
   /** What is not done, for the hatchling's own memory at the start of its turn. */
-  reminder(thread: string, hatchling: string, run: string): string {
-    const left = this.pending(thread, hatchling).filter((r) => r.run !== run && r.status !== "working");
+  reminder(thread: string, hatchling: string, run: string, all = false): string {
+    // The first hatchling hands work out, so it is reminded of everything not done in the conversation, whoever has it.
+    const left = this.pending(thread, all ? undefined : hatchling).filter((r) => r.run !== run && r.status !== "working");
     if (!left.length) return "";
-    return `Still not done for the user in this conversation. Do not forget them: finish one when the user's words are about it, and say so when you do.\n${left.slice(-6).map((r) => `- "${r.text.replace(/\s+/g, " ").slice(0, 240)}"${r.note ? ` (${r.note.toLowerCase()})` : ""}`).join("\n")}`;
+    return `Still not done for the user in this conversation. Do not forget them: finish one when the user's words are about it, and say so when you do.\n${left.map((r) => `- "${r.text}"${r.note ? ` (${r.note.toLowerCase()})` : ""}`).join("\n")}`;
   }
 
   /** A run ended. Its requests are done only when its work is really in, or its answer came back. */
@@ -76,34 +122,39 @@ export class Requests {
     if (!mine.length) return;
     const data = !!this.db.meta(`landdata:${run}`);
     for (const r of mine) {
-      if (end.cancelled) this.set(r.id, "dropped", null);
-      else if (end.status === "stopped") this.set(r.id, "open", NOTE.stopped);
-      else if (end.status === "failed") this.set(r.id, "open", NOTE.failed);
-      else if (end.status === "over-budget") this.set(r.id, "open", NOTE.budget);
-      else if (end.held) this.set(r.id, "waiting", NOTE.held);
-      else if (data) this.set(r.id, "open", NOTE.data);
-      else {
-        const left = await this.left(judge, r.text, end.said);
-        this.set(r.id, left === "you" ? "waiting" : left === "part" ? "open" : "done", left === "you" ? NOTE.you : left === "part" ? NOTE.part : null);
-      }
+      const [status, note]: [RequestStatus, string | null] = end.cancelled ? ["dropped", null]
+        : end.status === "stopped" ? ["open", NOTE.stopped]
+        : end.status === "failed" ? ["open", NOTE.failed]
+        : end.status === "over-budget" ? ["open", NOTE.budget]
+        : end.held ? ["waiting", NOTE.held]
+        : r.goal && r.options.length ? ["waiting", GOAL_NOTE.pick]
+        : data ? ["open", NOTE.data]
+        : await this.left(judge, r.text, end.said).then((left): [RequestStatus, string | null] => (left === "done" ? ["done", null] : [left === "you" ? "waiting" : "open", NOTE[left]]));
+      this.set(r.id, status, note);
+      // A goal not reached is tried again, another way, unless it waits on the owner, ran out of budget or was cut off.
+      if (!r.goal || status !== "open" || end.status === "over-budget" || end.status === "stopped") continue;
+      const all = this.tried(r.id, { end: end.status === "failed" ? "failed" : (note ?? "not done").toLowerCase(), said: end.said });
+      if (stuck(all)) { this.set(r.id, "open", GOAL_NOTE.stuck); continue; }
+      setTimeout(() => { if (this.get(r.id)?.status === "open") this.s.carryOn(r.id); }, this.paceGoal(all)).unref();
     }
   }
 
   /** Whether the reply finished the request, waits on the owner, or left part of it. Without a sure judge: finished. */
-  private async left(judge: Judge, asked: string, said: string): Promise<"done" | "you" | "part"> {
+  private async left(judge: Judge, asked: string, said: string): Promise<"done" | "you" | "part" | "none"> {
     if (!said.trim()) return "done";
     const answers = await Promise.race([
-      judge(`The user asked:\n${asked.slice(0, 800)}\n\nThe hatchling's last reply:\n${said.slice(0, 1200)}`, [{
+      judge(`The user asked:\n${asked}\n\nThe hatchling's last reply:\n${said}`, [{
         type: "choice", name: "left", instructions: "After this reply, is what the user asked for done?",
         choices: [
           { value: "done", description: "Done, or fully answered." },
           { value: "you", description: "It waits for the user: an approval, a choice or an answer the reply asks for before it goes on." },
           { value: "part", description: "Part of what was asked is not done, and the reply does not wait for the user." },
+          { value: "none", description: "It says it could not do it, or did something else in its place." },
         ],
       }]).catch(() => null),
       new Promise<null>((r) => setTimeout(() => r(null), JUDGE_MS).unref()),
     ]);
     const a = answers?.find((x) => x.type === "choice" && x.name === "left");
-    return a?.type === "choice" && a.confidence >= SURE && (a.choice === "you" || a.choice === "part") ? a.choice : "done";
+    return a?.type === "choice" && a.confidence >= SURE && (a.choice === "you" || a.choice === "part" || a.choice === "none") ? a.choice : "done";
   }
 }

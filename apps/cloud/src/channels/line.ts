@@ -1,7 +1,7 @@
 // LINE, through its Messaging API (developers.line.biz, checked 2026-11-26). LINE calls the worker for each message,
 // signed with the channel secret. A reply within a minute uses the call's own reply token, which is free. Anything
 // later is a push, which LINE counts against the account's monthly messages.
-import { asRecord, asText, call, ChannelError, parseJson, splitText, type Adapter, type Button, type Creds, type Incoming, type Received, type Ref } from "./adapter.ts";
+import { asRecord, asText, call, ChannelError, parseJson, pictureAt, splitText, type Adapter, type Button, type Creds, type Incoming, type Received, type Ref } from "./adapter.ts";
 import { base64, hmac, sameSig } from "./sign.ts";
 
 const API = "https://api.line.me";
@@ -93,6 +93,12 @@ export function line(fetcher: typeof fetch = fetch, now: () => number = Date.now
     },
     async typing(creds, to) {
       await api(creds, "POST", "/v2/bot/chat/loading/start", { chatId: to.chat, loadingSeconds: 20 });
+    },
+    // The profile's picture address is public. "/small" is its small size.
+    async picture(creds, chat) {
+      const profile = await api(creds, "GET", `/v2/bot/profile/${encodeURIComponent(chat)}`).catch(() => null);
+      const url = asText(profile?.pictureUrl);
+      return url ? pictureAt(fetcher, `${url}/small`) : null;
     },
     // On a computer this shows a code to scan, which adds the account as a friend. The pairing code is then typed.
     link: (_bot, shown) => (shown.basic ? `https://line.me/R/ti/p/%40${shown.basic}` : null),

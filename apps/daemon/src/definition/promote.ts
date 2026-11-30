@@ -31,8 +31,14 @@ function build(egg: Egg, card: Card): Built {
     }
     case "diagram": return { components: [{ id, component: "Diagram", mermaid: c.mermaid ?? "", size: "medium" }], data: {}, files, title };
     case "note": return { components: [{ id, component: "Text", text: c.text ?? "" }], data: {}, files, title };
-    case "image": return { components: [{ id, component: "Image", src: c.url ?? "" }], data: {}, files, title };
+    case "image": {
+      // Frames are kept as a grid of pictures, in their order.
+      if (!c.frames?.length) return { components: [{ id, component: "Image", src: c.url ?? "" }], data: {}, files, title };
+      const pics = c.frames.map((f, i) => ({ id: `${id}_${i}`, component: "Image", src: f.url }));
+      return { components: [{ id, component: "Grid", children: pics.map((p) => p.id), columns: String(Math.max(2, Math.min(3, pics.length))) }, ...pics], data: {}, files, title };
+    }
     case "embed": return { components: [{ id, component: "Embed", html: c.html ?? "", size: "medium" }], data: {}, files, title };
+    case "file": return { components: [{ id, component: "File", file: c.file ?? "", ...(c.title ? { label: c.title.split(/\s+/).slice(0, 4).join(" ") } : {}), size: "large" }], data: {}, files, title };
     default: throw new Error("This card cannot be kept");
   }
 }

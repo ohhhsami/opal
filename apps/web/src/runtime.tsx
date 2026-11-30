@@ -62,11 +62,11 @@ function useQuery(spec: QuerySpec | undefined) {
   return useMemo(() => { const c = spec && definition.collections[spec.collection]; return spec && c ? runQuery(spec, all, { collection: c, labelOf }) : undefined; }, [all, definition, spec]);
 }
 
-/** Sends a turn to a hatchling's thinker, with what the user is pointing at. `heard` is what they had read of a reply they spoke over. */
-export function ask(text: string, context?: string, hatchling?: string, heard?: string, attachments?: BubbleAttachment[]): void {
+/** Sends a turn to a hatchling's thinker, with what the user is pointing at. `heard` is what they had read of a reply they spoke over. `goal`: kept at until it is reached. */
+export function ask(text: string, context?: string, hatchling?: string, heard?: string, attachments?: BubbleAttachment[], goal?: boolean): void {
   const { focus, nav, definition } = getState();
   const where = [nav.room ? "The user is at home, in the room." : nav.page ? `The user is on the page "${definition.pages[nav.page]?.title}" (${nav.page}).` : "", nav.record ? `The record ${nav.record} is open.` : "", focus ? `They are pointing at ${focus.kind} "${focus.label}" (${focus.ref}).` : "", context ?? ""].filter(Boolean).join(" ");
-  void post("/api/chat", { text, hatchling, context: where, heard, attachments: attachments?.map(({ id }) => ({ id })) }).catch((e: Error) => toast(e.message));
+  void post("/api/chat", { text, hatchling, context: where, heard, attachments: attachments?.map(({ id }) => ({ id })), ...(goal ? { goal: true } : {}) }).catch((e: Error) => toast(e.message));
 }
 
 /** `definition` shows another definition than the app's own. `quiet` is for a picture of a screen: nothing in it is counted as use. */

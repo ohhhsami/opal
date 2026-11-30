@@ -53,6 +53,7 @@ export class App {
       ears: settings.ears ?? "live",
       speaks: speaksOf(settings),
       budget: budgetOn(settings),
+      heartbeat: settings.heartbeat !== false,
     };
   }
 

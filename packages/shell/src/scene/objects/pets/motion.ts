@@ -9,11 +9,12 @@ export type Foot = { fore: number; lift: number };
 /**
  * Right first, then left. `y` lifts all of it off the floor and `rise` lifts the trunk on its legs.
  * `stand` is how far one that sits is up on all fours, and `nod` tips its head on its neck.
- * `pen` is how far a pen is out, `pad` a game pad held in both hands, `glad` how pleased it looks, all 0 to 1.
+ * `pen` is how far a pen is out, `pad` a game pad held in both hands, `phone` a receiver in the right hand,
+ * `glad` how pleased it looks, all 0 to 1.
  */
-export type Motion = { y: number; rise: number; stand: number; nod: number; pitch: number; roll: number; yaw: number; stretch: number; arms: [Arm, Arm]; feet: [Foot, Foot]; pen: number; pad: number; glad: number };
+export type Motion = { y: number; rise: number; stand: number; nod: number; pitch: number; roll: number; yaw: number; stretch: number; arms: [Arm, Arm]; feet: [Foot, Foot]; pen: number; pad: number; phone: number; glad: number };
 
-export const rest = (): Motion => ({ y: 0, rise: 0, stand: 0, nod: 0, pitch: 0, roll: 0, yaw: 0, stretch: 0, arms: [{ swing: 0, out: 0 }, { swing: 0, out: 0 }], feet: [{ fore: 0, lift: 0 }, { fore: 0, lift: 0 }], pen: 0, pad: 0, glad: 0 });
+export const rest = (): Motion => ({ y: 0, rise: 0, stand: 0, nod: 0, pitch: 0, roll: 0, yaw: 0, stretch: 0, arms: [{ swing: 0, out: 0 }, { swing: 0, out: 0 }], feet: [{ fore: 0, lift: 0 }, { fore: 0, lift: 0 }], pen: 0, pad: 0, phone: 0, glad: 0 });
 
 /** How far it travels in one full cycle of its gait, at a walk and at a run. */
 export const CYCLE: Record<Gait, readonly [number, number]> = { trot: [0.36, 0.66], waddle: [0.27, 0.4], hop: [0.44, 0.62], scurry: [0.2, 0.3] };
@@ -176,6 +177,27 @@ export function pad(t: number, reach: readonly [number, number]): Motion {
   return m;
 }
 
+/**
+ * Stood in a phone booth, the receiver held to its ear with its right paw and its head leant into it. `talking` 1
+ * is its own line going out: the free paw talks and its head keeps time. 0 is a line coming in: it listens and nods.
+ * A bird holds the receiver up with its wing.
+ */
+export function phone(t: number, talking: number, gait: Gait): Motion {
+  const m = rest();
+  const words = Math.sin(t * 6.1) * 0.1 + Math.sin(t * 3.7) * 0.06;
+  const nodding = Math.max(0, Math.sin(t * 1.7)) ** 6;
+  if (gait === "waddle") m.arms = [{ swing: 0.2, out: 1.05 + words * 0.3 * talking }, { swing: 0, out: 0.15 + talking * Math.max(0, Math.sin(t * 2.3)) * 0.5 }];
+  else m.arms = [{ swing: 1.62 + words * 0.15 * talking, out: 0.08 }, { swing: 0.18 + talking * (0.4 + Math.sin(t * 2.3) * 0.28), out: 0.1 + talking * 0.18 }];
+  m.roll = -0.13;
+  m.yaw = Math.sin(t * 0.6) * 0.08 + talking * Math.sin(t * 1.3) * 0.05;
+  m.pitch = 0.04 + (1 - talking) * nodding * 0.06;
+  m.nod = talking * words * 0.6 + (1 - talking) * nodding * 0.32;
+  m.rise = talking * Math.abs(words) * 0.02;
+  m.glad = talking > 0.5 && Math.sin(t * 0.8) > 0.4 ? 1 : 0;
+  m.phone = 1;
+  return m;
+}
+
 /** Something small to do while standing about, `u` from 0 to 1: wash a paw, flutter, sit up and sniff. */
 export function fidget(gait: Gait, u: number, t: number): Motion {
   const m = rest();
@@ -204,7 +226,7 @@ export function fidget(gait: Gait, u: number, t: number): Motion {
 export function mix(a: Motion, b: Motion, k: number): Motion {
   const l = (x: number, y: number) => x + (y - x) * k;
   return {
-    y: l(a.y, b.y), rise: l(a.rise, b.rise), stand: l(a.stand, b.stand), nod: l(a.nod, b.nod), pitch: l(a.pitch, b.pitch), roll: l(a.roll, b.roll), yaw: l(a.yaw, b.yaw), stretch: l(a.stretch, b.stretch), pen: l(a.pen, b.pen), pad: l(a.pad, b.pad), glad: l(a.glad, b.glad),
+    y: l(a.y, b.y), rise: l(a.rise, b.rise), stand: l(a.stand, b.stand), nod: l(a.nod, b.nod), pitch: l(a.pitch, b.pitch), roll: l(a.roll, b.roll), yaw: l(a.yaw, b.yaw), stretch: l(a.stretch, b.stretch), pen: l(a.pen, b.pen), pad: l(a.pad, b.pad), phone: l(a.phone, b.phone), glad: l(a.glad, b.glad),
     arms: [0, 1].map((i) => ({ swing: l(a.arms[i]!.swing, b.arms[i]!.swing), out: l(a.arms[i]!.out, b.arms[i]!.out) })) as [Arm, Arm],
     feet: [0, 1].map((i) => ({ fore: l(a.feet[i]!.fore, b.feet[i]!.fore), lift: l(a.feet[i]!.lift, b.feet[i]!.lift) })) as [Foot, Foot],
   };

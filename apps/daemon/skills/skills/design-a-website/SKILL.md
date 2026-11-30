@@ -1,0 +1,49 @@
+---
+name: design-a-website
+description: How to make a website, landing page, custom visual, game or tool the owner asked for, at the level of a top design studio. Use whenever the work is not one of Egg's own block pages.
+---
+
+# Design a website
+
+A website is not an Egg page. None of the page rules apply: no row budget, no word limits, no block catalogue, no size limit. It may scroll, animate, load anything from the web and run any code. Spend what it takes.
+
+## Where it lives
+
+- Files in `sites/<page id>/`: `index.html`, then whatever it needs (`style.css`, `app.js`, `assets/…`). Relative paths work.
+- A page `pages/<page id>.json` with one block shows it: `{"id":"root","component":"Page","children":["site"]}` and `{"id":"site","component":"Embed","site":"<page id>"}`. Give the page a title, icon, module and why like any page.
+- Egg data: name queries in the page's `data`. The site reads them with `window.egg.onData(data => render(data.<name>))`, which calls back now and on every change, or `await window.egg.ready`. A result is `{kind: "rows", rows: [{id, collection, data}]}`; render an empty state until rows arrive. It writes with `await window.egg.ops([...])` (`record.create`, `record.update`, `record.delete`, `link.set`) on collections the page queries and records in its results. That is the only way to Egg data; the rest of the web is open.
+- You have the CLI: install packages, run a build (Vite, Tailwind, anything), write the built files into the site folder. Open the page in a browser and look at it before you finish.
+
+## Going online
+
+A site can be published at an address (the `publish` tool, only when the owner asks). The same files run there, with the same `window.egg`. Decide these when you build it, in `sites/<page id>/egg.site.json`:
+
+```json
+{ "title": "Team board", "about": "One line for the public list", "kind": "site", "together": true, "login": "none" }
+```
+
+- `together: true` when people should be in it at once: a whiteboard, a shared list, a game, a poll. Everyone's cursor is drawn for you. Build on `egg.room`:
+  - `egg.room.state.set(key, value)`, `.get(key)`, `.delete(key)`, `.all()`, and `.on((all, changedKeys) => render(all))`. One shared map of JSON values, kept between visits, last write wins per key. Give each thing its own key (`"stroke:" + id`), never one big array.
+  - `egg.room.send(name, data)` and `egg.room.on(name, (data, from) => …)` for moments that are not kept (a ping, a reaction).
+  - `egg.room.peers()` and `egg.room.onPeers(fn)`: who else is here, `{id, name, color, cursor}`.
+  - `egg.room.role` is `"owner"`, `"edit"` or `"view"`. A viewer's `set` does nothing: show the site read-only for them.
+- `login: "egg"` when the site is about the visitor (their score, their order, their saved things). It opens only for a signed-in visitor. `await egg.user()` is `{id, name}`, and `egg.mine.get(key)` / `egg.mine.set(key, value)` keep small JSON values for that visitor alone. `egg.signIn()` sends a visitor to sign in. A site that needs another kind of account brings its own code and talks to its own service.
+- `kind: "document"` for writing people read or write together: put the text as HTML in `sites/<page id>/document.html` inside one `<article>`. With `together: true` it becomes a shared editor with a caret per person.
+- Online, `egg.data` is the page's query results as they were when published, and `egg.ops` is refused. Publishing again refreshes them.
+- A site never keeps anything in cookies or `localStorage` online: it runs with no address of its own. Use `egg.room.state` and `egg.mine`.
+- Inside Egg the same site runs alone: `egg.room.state` is its own, `egg.user()` is null. Build it so that works.
+
+## The bar
+
+Design it the way the best studio would, not a wireframe.
+
+1. **Decide the idea first.** Who is it for, what should they feel, what is the one thing it must make obvious. Pick a direction (editorial, playful, technical, luxurious…) and commit to it.
+2. **Type.** A real typeface pairing from Google Fonts, Fontshare or similar. A clear scale with a large display size. Tight leading on headings, generous on body. Never the browser default.
+3. **Colour.** A deliberate palette with one or two vibrant accents. Unless the owner asks for another look: white and luminous, never grey or muddy.
+4. **Layout.** A strong grid, generous space, a hero that lands, sections with rhythm and contrast. Responsive from phone to wide screen.
+5. **Content.** Real, specific copy and real data, never lorem ipsum or "Feature one". Images: real photos (Unsplash and similar), generated art, SVG or CSS illustration. Icons from a proper set (Lucide, Phosphor). No emoji.
+6. **Motion and depth.** Considered transitions, scroll reveals, hover states, shaders or 3D where they serve the idea (GSAP, Motion, three.js, Paper Shaders, Lottie).
+7. **Interaction.** Everything that looks clickable works. Forms validate. Empty, loading and error states exist.
+8. **Finish.** Check it in a browser at phone and desktop widths, in light and dark if it supports both. Fix what looks off before saying it is done.
+
+Use the newest version of every library and check its docs online before you rely on its API.

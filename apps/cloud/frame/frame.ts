@@ -1,0 +1,153 @@
+// The frame round a published thing. It holds the visitor's session, the room and the bridge; the site itself
+// runs in a sandboxed frame with no address of its own, and reaches all of that only through window.egg.
+import type { RoomHello, SiteSeen } from "@egg/schema";
+import { joinRoom, type Room } from "./room.ts";
+
+const id = (JSON.parse(document.getElementById("egg")!.textContent ?? "{}") as { site: string }).site;
+const root = document.getElementById("frame")!;
+
+// Opened inside Egg, the session comes in the address, after the #, and is taken out of it at once.
+const hash = new URLSearchParams(location.hash.slice(1));
+const token = hash.get("t");
+const inEgg = hash.has("egg");
+if (token) history.replaceState(null, "", location.pathname + location.search);
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] => {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) node.setAttribute(k, v);
+  if (text) node.textContent = text;
+  return node;
+};
+const initials = (name: string): string => name.slice(0, 2).toUpperCase();
+
+type PeerState = { user?: { name: string; color: string }; cursor?: { x: number; y: number } | null };
+
+async function start(): Promise<void> {
+  const seen = await fetch(`/sites/${id}`, token ? { headers: { authorization: `Bearer ${token}` } } : {}).then((r) => (r.ok ? (r.json() as Promise<SiteSeen>) : null));
+  if (!seen) return void root.append(card("Nothing here"));
+  const { site, me } = seen;
+  if (site.login === "egg" && !me) return void root.append(card(site.title, "Sign in", () => { location.href = `/account?next=${encodeURIComponent(location.pathname)}`; }));
+
+  const live = site.together || site.login === "egg";
+  const bar = el("div", { class: "bar" });
+  const faces = el("div", { class: "faces" });
+  const share = el("button", { class: "icon", "aria-label": "Copy the address", title: "Copy the address" });
+  share.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18"><path fill="currentColor" d="M8 6a1 1 0 0 1 0 2H7a2 2 0 1 0 0 4h1a1 1 0 1 1 0 2H7a4 4 0 0 1 0-8h1Zm5 0a4 4 0 0 1 0 8h-1a1 1 0 1 1 0-2h1a2 2 0 1 0 0-4h-1a1 1 0 1 1 0-2h1Zm-6 3h6a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2Z"/></svg>';
+  share.onclick = () => { void navigator.clipboard?.writeText(location.origin + location.pathname); share.dataset.done = ""; setTimeout(() => delete share.dataset.done, 1200); };
+  bar.append(faces);
+  if (!inEgg) bar.append(share);
+  root.append(bar);
+
+  let hello: RoomHello | null = null;
+  const name = me?.name ?? "Guest";
+  const room: Room | null = live ? joinRoom(id, token, {
+    hello: (h) => {
+      hello = h;
+      room!.awareness.setLocalStateField("user", { name, color: h.color });
+      greet();
+    },
+    synced: () => synced(),
+    event: (from, eventName, data) => post({ type: "egg:event", from, name: eventName, data }),
+    gone: () => { root.replaceChildren(card("Nothing here")); },
+  }) : null;
+
+  // A document that is written together is an editor. Anything else is the site's own files in a sandboxed frame.
+  let view: HTMLIFrameElement | null = null;
+  let synced = (): void => {};
+  let greet = (): void => {};
+  let post = (_message: unknown): void => {};
+  const cursors = el("div", { class: "cursors" });
+  let scroll = { x: 0, y: 0 };
+
+  if (site.kind === "document" && site.together && room) {
+    const page = el("div", { class: "paper" });
+    const sheet = el("article", { class: "sheet" });
+    page.append(el("h1", { class: "doc-title" }, site.title), sheet);
+    root.append(page);
+    let opened = false;
+    synced = () => {
+      if (opened) return;
+      opened = true;
+      void import("./doc.ts").then(async ({ openDocument, seedDocument }) => {
+        const editor = openDocument(sheet, room, { name, color: hello?.color ?? "#4d6bfa" }, hello?.role !== "view");
+        if (hello?.seed) await seedDocument(editor, room, `/s/${id}/~/document.html`);
+        greet = () => editor.setEditable(hello?.role !== "view");
+      });
+    };
+  } else {
+    // The sandbox is on the files themselves (their Content-Security-Policy), so it holds however they are opened.
+    view = el("iframe", { class: "site", allow: "fullscreen; clipboard-write", referrerpolicy: "no-referrer", title: site.title, src: `/s/${id}/~/${site.kind === "document" ? "document.html" : ""}` });
+    root.append(view, cursors);
+    post = (message) => view!.contentWindow?.postMessage(message, "*");
+    const state = room?.doc.getMap<unknown>("state");
+    const helloToSite = (): void => post({ type: "egg:hello", user: me, role: room ? (hello?.role ?? "view") : seen.role, peer: hello?.peer ?? "" });
+    greet = helloToSite;
+    state?.observe((event, transaction) => {
+      if (transaction.origin === "site") return;
+      const set: Record<string, unknown> = {};
+      const removed: string[] = [];
+      event.keysChanged.forEach((key) => (state.has(key) ? (set[key] = state.get(key)) : removed.push(key)));
+      post({ type: "egg:state", set, removed });
+    });
+    addEventListener("message", (e) => {
+      if (e.source !== view!.contentWindow || !e.data || typeof e.data !== "object") return;
+      const m = e.data as { type: string; id?: string; key?: string; value?: unknown; name?: string; data?: unknown; op?: "get" | "set"; x?: number; y?: number };
+      if (m.type === "egg:ready") {
+        post({ type: "egg:data", data: seen.data ?? {} });
+        helloToSite();
+        if (state) post({ type: "egg:state", set: Object.fromEntries(state.entries()), removed: [] });
+        peersChanged();
+      } else if (m.type === "egg:ops") post({ type: "egg:result", id: m.id, ok: false, error: "Not on a published site" });
+      else if (m.type === "egg:signin") top!.location.href = `/account?next=${encodeURIComponent(location.pathname)}`;
+      else if (m.type === "egg:state" && state && hello && hello.role !== "view" && typeof m.key === "string") {
+        room!.doc.transact(() => (m.value === undefined ? state.delete(m.key!) : state.set(m.key!, m.value)), "site");
+      } else if (m.type === "egg:send" && room) room.send({ type: "event", from: "", name: String(m.name ?? ""), data: m.data });
+      else if (m.type === "egg:mine") void (room ? room.mine(m.op ?? "get", String(m.key ?? ""), m.value) : Promise.resolve(null)).then((value) => post({ type: "egg:result", id: m.id, ok: true, result: value }));
+      else if (m.type === "egg:cursor" && site.together) room?.awareness.setLocalStateField("cursor", typeof m.x === "number" ? { x: m.x, y: m.y } : null);
+      else if (m.type === "egg:scroll") { scroll = { x: m.x ?? 0, y: m.y ?? 0 }; peersChanged(); }
+    });
+  }
+
+  const marks = new Map<number, HTMLElement>();
+  function peersChanged(): void {
+    if (!room) return;
+    const states = [...(room.awareness.getStates() as Map<number, PeerState>).entries()].filter(([, s]) => s.user);
+    faces.replaceChildren(...states.slice(0, 6).map(([, s]) => {
+      const face = el("span", { class: "face", title: s.user!.name }, initials(s.user!.name));
+      face.style.setProperty("--c", s.user!.color);
+      return face;
+    }));
+    if (states.length > 6) faces.append(el("span", { class: "face more" }, `+${states.length - 6}`));
+    const others = states.filter(([client]) => client !== room.doc.clientID);
+    post({ type: "egg:peers", peers: others.map(([client, s]) => ({ id: String(client), name: s.user!.name, color: s.user!.color, cursor: s.cursor ?? null })) });
+    if (!view || !site.together) return;
+    for (const [client, mark] of marks) if (!others.some(([c, s]) => c === client && s.cursor)) { mark.remove(); marks.delete(client); }
+    for (const [client, s] of others) {
+      if (!s.cursor) continue;
+      let mark = marks.get(client);
+      if (!mark) {
+        mark = el("div", { class: "cursor" });
+        mark.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor" stroke="white" stroke-width="1" d="M2 1.5 13.5 7 8.4 8.6 6.6 13.8Z"/></svg>';
+        mark.append(el("span", {}, s.user!.name));
+        cursors.append(mark);
+        marks.set(client, mark);
+      }
+      mark.style.setProperty("--c", s.user!.color);
+      mark.style.translate = `${s.cursor.x - scroll.x}px ${s.cursor.y - scroll.y}px`;
+    }
+  }
+  room?.awareness.on("change", peersChanged);
+}
+
+function card(title: string, action?: string, go?: () => void): HTMLElement {
+  const main = el("main", { class: "card" });
+  main.append(el("h1", {}, title));
+  if (action && go) {
+    const button = el("button", { class: "go" }, action);
+    button.onclick = go;
+    main.append(button);
+  }
+  return main;
+}
+
+void start();

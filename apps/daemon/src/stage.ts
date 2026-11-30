@@ -96,11 +96,13 @@ export class Stage {
       .map((r) => JSON.parse(r.json) as Bubble).find((b) => b.who === "user" && sameTurn(b.text, text));
   }
 
-  bubble(who: Bubble["who"], text: string, extra: { hatchling?: string; talk?: string; run?: string; topic?: string; mark?: Bubble["mark"]; attachments?: BubbleAttachment[] } = {}): Bubble {
+  bubble(who: Bubble["who"], text: string, given: { hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[] } = {}): Bubble {
+    // `here`: a helper's words about work handed to it stay in the owner's conversation.
+    const { here, ...extra } = given;
     const again = who === "user" && !extra.mark && !extra.attachments?.length ? this.echo(text, extra.talk) : undefined;
     if (again) return again;
     // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
-    const talk = extra.talk ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" ? this.helperTalk(extra.hatchling) : undefined);
+    const talk = extra.talk ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" && !here ? this.helperTalk(extra.hatchling) : undefined);
     // What a hatchling says never carries emoji. What the user says is theirs.
     const bubble: Bubble = { id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
     this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), talk ?? this.thread);

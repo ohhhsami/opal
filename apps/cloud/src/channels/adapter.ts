@@ -38,6 +38,26 @@ export interface Adapter {
   settle?(creds: Creds, to: To, press: Ref, text: string): Promise<void>;
   /** A link that opens the chat with the code in it, when the platform has one. */
   link?(bot: string, shown: Ref, code: string): string | null;
+  /** The person's profile picture, small, where the platform gives one. Fetched here: its address may hold a secret. */
+  picture?(creds: Creds, chat: string): Promise<Picture | null>;
+}
+
+/** A profile picture as a data URL, small enough to keep beside a contact. */
+export type Picture = string;
+/** Pictures past this are not kept: a face for a sign across the room needs very little. */
+export const PICTURE_BYTES = 96 * 1024;
+
+/** Fetches an image and gives it back as a data URL, or null when it is not one or too big. */
+export async function pictureAt(fetcher: typeof fetch, url: string): Promise<Picture | null> {
+  if (!/^https:\/\//.test(url)) return null;
+  const response = await fetcher.call(globalThis, url, { redirect: "follow" }).catch(() => null);
+  const type = response?.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+  if (!response?.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type)) return null;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > PICTURE_BYTES) return null;
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${type};base64,${btoa(text)}`;
 }
 
 export const OK: Answer = { status: 200, body: `{"ok":true}`, type: "application/json" };

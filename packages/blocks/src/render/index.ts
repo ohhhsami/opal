@@ -19,3 +19,4 @@ export { GroupsChart } from "./layouts/groups-chart.tsx";
 export { StageGlyph } from "../core/stage-glyph.tsx";
 export { parseMermaid, renderMermaid } from "./diagram.tsx";
 export { EmbedFrame } from "./media.tsx";
+export { FilePreview } from "./preview/FilePreview.tsx";

@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
+import { Services } from "../src/services.ts";
+import { newEgg } from "./fixture.ts";
+
+const settings = { egg: "Test", agent: "fake" as const, ears: "local" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "", hear: "" }, sandbox: false };
+const until = async (test: () => boolean) => { for (let i = 0; i < 2500 && !test(); i++) await new Promise((r) => setTimeout(r, 8)); expect(test()).toBe(true); };
+const researcher = (id: string, name: string) => ({ id, name, job: "Research outside facts for the user", kind: "researcher", runs: "local", schedule: "manual", scope: { read: ["*"], write: ["*"], definition: false, internet: true }, approval: { auto: [], ask: [] }, budget: { tokensPerRun: 100000, runsPerDay: 10 }, createdBy: "h_first", why: "Research" });
+
+class SlowDriver implements AgentDriver {
+  readonly name = "slow";
+  drives: { prompt: string; brief: string; tools: DriveOptions["tools"]; finish: (say: string) => void }[] = [];
+  async available() { return { ok: true, detail: "" }; }
+  drive(o: DriveOptions): Promise<DriveResult> {
+    return new Promise((resolve) => {
+      const d = { prompt: o.prompt, brief: o.brief, tools: o.tools, finish: (say: string) => resolve({ ok: true, text: say, tokens: 10, session: `s${this.drives.indexOf(d)}` }) };
+      this.drives.push(d);
+      o.signal.addEventListener("abort", () => resolve({ ok: false, text: "", tokens: 5, session: null }), { once: true });
+    });
+  }
+}
+const open = async () => { const driver = new SlowDriver(); const s = new Services(await newEgg(), { driver, settings, keys: {} } as never); return { driver, s }; };
+const asked = (s: Services) => s.egg.db.all<{ hatchling: string; status: string; note: string | null }>("SELECT hatchling, status, note FROM requests ORDER BY at, rowid");
+const tool = (d: SlowDriver["drives"][number], name: string) => d.tools.find((t) => t.name === name)!;
+
+describe("the first hatchling hands the work to helpers", () => {
+  it("is told its goal is to delegate, and with delegateOnly has no tools to build or change data", async () => {
+    const driver = new SlowDriver();
+    const s = new Services(await newEgg(), { driver, settings: { ...settings, delegateOnly: true }, keys: {} } as never);
+    s.chat("Find me coffee roasters.");
+    await until(() => driver.drives.length === 1);
+    expect(driver.drives[0]!.brief).toContain("Your goal: delegate");
+    expect(tool(driver.drives[0]!, "delegate")).toBeTruthy();
+    expect(driver.drives[0]!.tools.some((t) => t.name === "ops" || t.name === "beside")).toBe(false);
+    expect(driver.drives[0]!.brief).toContain("You do not change the app or its data yourself");
+    driver.drives[0]!.finish("Done.");
+  });
+
+  it("hands a task to a helper already here: it starts at once, speaks in the conversation, and carries the request", async () => {
+    const { driver, s } = await open();
+    await s.stork.arrive(researcher("h_research", "Wren") as never, true);
+    s.chat("Find me three coffee roasters in Melbourne.");
+    await until(() => driver.drives.length === 1);
+    expect(await tool(driver.drives[0]!, "delegate").handler({ to: "h_research", task: "Find three coffee roasters in Melbourne for the user's shop.", title: "Roasters" })).toContain("Handed to Wren");
+    await until(() => driver.drives.length === 2);
+    driver.drives[0]!.finish("Wren is finding roasters.");
+    await until(() => s.runs.running("h_first").length === 0);
+    // The request went with the work: not done because the first hatchling's turn ended.
+    expect(asked(s)).toEqual([{ hatchling: "h_research", status: "working", note: null }]);
+    driver.drives[1]!.finish("Roaster A, Roaster B and Roaster C.");
+    await until(() => asked(s)[0]!.status === "done");
+    const said = s.stage.snapshot().bubbles.at(-1)!;
+    expect(said).toMatchObject({ hatchling: "h_research", text: "Roaster A, Roaster B and Roaster C.", topic: "Roasters" });
+    expect(said.talk).toBeUndefined();
+    expect(await tool(driver.drives[0]!, "delegate").handler({ to: "h_first", task: "x" })).toContain("No such helper");
+  });
+
+  it("brings a new helper with its first job on the owner's yes, and gives the job back if they say no", async () => {
+    const { driver, s } = await open();
+    s.chat("Give me a daily BaZi reading.");
+    await until(() => driver.drives.length === 1);
+    const out = String(await tool(driver.drives[0]!, "stork").handler({ hatchling: researcher("h_bazi", null as never) as never, task: "Write today's BaZi reading for the user.", title: "BaZi" }));
+    expect(out).toContain("starts on the task");
+    driver.drives[0]!.finish("I asked to bring a helper for your readings.");
+    await until(() => s.runs.running().length === 0);
+    expect(asked(s)[0]).toMatchObject({ status: "waiting" });
+    expect(asked(s)[0]!.note).toMatch(/^Waiting for you to let .+ join$/);
+    const card = s.proposals.list("waiting").find((p) => p.kind === "stork")!;
+    await s.proposals.decide(card.id, true);
+    await until(() => driver.drives.length === 2);
+    expect(driver.drives[1]!.prompt).toContain("Write today's BaZi reading");
+    expect(asked(s)[0]).toMatchObject({ hatchling: "h_bazi", status: "working" });
+    driver.drives[1]!.finish("Today favours steady work.");
+    await until(() => asked(s)[0]!.status === "done");
+
+    s.chat("And a tarot reading too.");
+    await until(() => driver.drives.length === 3);
+    await tool(driver.drives[2]!, "stork").handler({ hatchling: { ...researcher("h_tarot", null as never), kind: "analyst", job: "Tarot readings" } as never, task: "Draw a tarot card for the user." });
+    driver.drives[2]!.finish("Asked.");
+    await until(() => s.runs.running().length === 0);
+    await s.proposals.decide(s.proposals.list("waiting").find((p) => p.kind === "stork")!.id, false);
+    expect(asked(s)[1]).toMatchObject({ status: "open", note: "You declined the helper" });
+  });
+});

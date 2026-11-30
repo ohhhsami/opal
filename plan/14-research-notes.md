@@ -70,6 +70,12 @@ Researched on 2026-11-26. How Egg uses this is in [23-channels.md](23-channels.m
 - Twilio: `X-Twilio-Signature` is base64 HMAC-SHA1, with the auth token, of the address followed by every field's name and value sorted by name. An empty TwiML answer sends nothing. The number's webhook can be set by API. A trial sends only templates. A US local number needs A2P 10DLC registration. About $0.008 a segment in the US. https://www.twilio.com/docs/usage/security , https://www.twilio.com/docs/usage/trials
 - Cloudflare Email Service: Email Routing in, Email Sending out (beta). The domain must use Cloudflare DNS: there is no address without one. Mail failing SPF and DKIM, or DMARC, is rejected before the worker, and the result is in the first `Authentication-Results: mx.cloudflare.net` header. Sending to any address needs Workers Paid: 3,000 a month included. `Message-ID` cannot be set, `In-Reply-To` and `References` can. https://developers.cloudflare.com/email-service/
 
+**Writing to someone first.** For [30-reaching-others.md](30-reaching-others.md), read on 2026-11-30.
+- Slack: `chat.postMessage` with a user's ID as `channel` opens a DM with that user if none is open. `chat:write` is the scope listed. `channel_not_found` if the app may not DM them, `messages_tab_disabled` if the app's Messages tab is off. https://docs.slack.dev/reference/methods/chat.postMessage/
+- Cloudflare Email Sending: Workers Paid with a sending domain reaches any recipient. The free plan reaches only destination addresses verified in the account. The daily quota starts low and grows, with no figure given. Still beta. https://developers.cloudflare.com/email-service/platform/limits/
+- LINE: a push is delivered only to friends of the account (or users who wrote in the last 7 days, per a summary of the reference). To anyone else it answers 200 and delivers nothing. https://developers.line.biz/en/reference/messaging-api/
+- Telegram: the docs read did not state that a bot cannot write first. It is general knowledge, not checked. https://core.telegram.org/bots/faq
+
 **WhatsApp.**
 - Since 2026-01-15 Meta bars providers from offering general-purpose AI assistants on the WhatsApp Business Platform. A business serving its own customers is not covered.
 - An exception for the EEA, Brazil and Italy is reported, with a charge per message, and an interim order from the European Commission in June 2026. Unsettled.
@@ -142,3 +148,4 @@ Three hosted services ended or were absorbed within about a year. A simple log E
 ## Typed-judgment models
 
 Small, fast, non-generative judge models answer typed questions (yes or no, a choice, a score) with a confidence. Providers the owner has named: TypeSafe Jev, Cloudflare Clef, a local Clef, and OpenAI Decisions. Only the OpenAI Decisions API was checked against its public documentation in this research. How Egg uses them is in [05-agent-runtime.md](05-agent-runtime.md).
+

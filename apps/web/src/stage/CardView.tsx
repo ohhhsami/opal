@@ -1,8 +1,8 @@
 // A card on the canvas. A card and a page are the same thing at different sizes: the same blocks render both,
 // which is why a card can be promoted into the app.
-import { EmbedFrame, GroupsChart, Icon, renderMermaid, useEgg, ViewBody } from "@egg/blocks";
+import { EmbedFrame, FilePreview, GroupsChart, Icon, renderMermaid, useEgg, ViewBody } from "@egg/blocks";
 import type { Card, CardItem } from "@egg/schema";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
 import { getState, type PendingCard, setState, toast } from "../state.ts";
 import { Editable, saveCard } from "./Editable.tsx";
@@ -18,8 +18,8 @@ function Diagram({ source }: { source: string }) {
 function Rows({ columns, rows }: { columns?: string[]; rows: (string | number | null)[][] }) {
   return (
     <table className="card-table">
-      {columns && <thead><tr>{columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>}
-      <tbody>{rows.slice(0, 12).map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={typeof v === "number" ? "egg-num" : undefined}>{v}</td>)}</tr>)}</tbody>
+      {columns && <thead><tr>{columns.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>}
+      <tbody>{rows.slice(0, 12).map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={typeof v === "number" ? "egg-num" : undefined} data-long={typeof v === "string" && /\S{18,}/.test(v) ? "" : undefined}>{v}</td>)}</tr>)}</tbody>
     </table>
   );
 }
@@ -66,6 +66,22 @@ function Note({ card }: { card: Card }) {
   );
 }
 
+/** A picture with a caption of a few words, or frames read in order: a story in scenes, an identity in its pieces. */
+function Pictures({ card }: { card: Card }) {
+  const rt = useEgg();
+  const c = card.content;
+  const src = (u: string) => (/^https?:|^\/|^data:/.test(u) ? u : rt.fileUrl(u));
+  // A logo or a portrait is shown whole on a tint; a picture near the frame's own shape fills it.
+  const fit = (e: SyntheticEvent<HTMLImageElement>) => { const i = e.currentTarget; const r = i.naturalWidth / (i.naturalHeight || 1); i.dataset.fit = r < 1.2 || r > 2 ? "whole" : "fill"; };
+  if (c.frames?.length) return (
+    <div className="card-frames" data-count={c.frames.length}>
+      {c.frames.map((f, i) => <figure key={i} className="card-frame"><img src={src(f.url)} alt={f.text ?? ""} loading="lazy" draggable={false} onLoad={fit} />{f.text && <figcaption>{f.text}</figcaption>}</figure>)}
+    </div>
+  );
+  if (!c.url) return null;
+  return <figure className="card-picture"><img className="card-image" src={src(c.url)} alt={c.text ?? c.title ?? ""} draggable={false} onLoad={fit} />{c.text && <figcaption>{c.text}</figcaption>}</figure>;
+}
+
 function Body({ card }: { card: Card }) {
   const rt = useEgg();
   const c = card.content;
@@ -80,8 +96,9 @@ function Body({ card }: { card: Card }) {
       </div>
     );
     case "diagram": return c.mermaid ? <Diagram source={c.mermaid} /> : null;
-    case "image": return c.url ? <img className="card-image" src={/^https?:|^\/|^data:/.test(c.url) ? c.url : rt.fileUrl(c.url)} alt={c.title ?? ""} /> : null;
+    case "image": return <Pictures card={card} />;
     case "embed": return c.html ? <EmbedFrame html={c.html} rows={8} /> : null;
+    case "file": return c.file ? <FilePreview file={c.file} title={c.title} rows={10} /> : null;
     case "chart": {
       const groups = result?.kind === "groups" ? result.groups : (c.rows ?? []).map((r) => ({ key: String(r[0]), label: String(r[0] ?? ""), value: typeof r[1] === "number" ? r[1] : Number(r[1]) || 0 }));
       return <div className="card-chart"><GroupsChart groups={groups} kind={c.chart ?? "bar"} height={210} /></div>;
@@ -107,7 +124,7 @@ export function PendingCardView({ pending, onMeasure }: { pending: PendingCard; 
     ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);
-  const shape = pending.kind === "chart" ? "chart" : pending.kind === "table" || pending.kind === "view" ? "table" : pending.kind === "diagram" || pending.kind === "image" || pending.kind === "embed" ? "picture" : "note";
+  const shape = pending.kind === "chart" ? "chart" : pending.kind === "table" || pending.kind === "view" ? "table" : pending.kind === "diagram" || pending.kind === "image" || pending.kind === "embed" || pending.kind === "file" ? "picture" : "note";
   return (
     <div className="card egg-surface" data-pending data-kind={pending.kind ?? "note"} ref={ref} aria-busy="true" aria-label={pending.title ?? "Drawing"}>
       <header className="card-head">{pending.title ? <span className="card-title">{pending.title}</span> : <span className="shim shim-title" />}</header>
@@ -138,8 +155,12 @@ export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: numbe
   }, []);
   const keep = () => void post<{ page: string }>("/api/promote", { card, target: "home" }).then(() => toast("Kept")).catch((e: Error) => toast(e.message));
   const keepable = card.kind !== "choice" && (card.kind !== "table" || !!card.content.query || !!card.content.view) && (card.kind !== "chart" || !!card.content.query);
+  // A table of rows is as wide as its columns need, up to a limit; past it, long values wrap.
+  const cols = card.kind === "table" && card.content.rows ? Math.max(card.content.columns?.length ?? 0, ...card.content.rows.map((r) => r.length)) : 0;
+  // One link per site: three pages of the same site read as one source.
+  const sites = [...new Map((card.content.sources ?? []).flatMap((u) => { try { return [[new URL(u).hostname.replace(/^www\./, ""), u] as const]; } catch { return []; } })).entries()].slice(0, 3);
   return (
-    <div className="card egg-surface" data-kind={card.kind} data-mine={card.at ? "" : undefined} data-tint={card.content.tint} ref={ref} data-egg-ref={`card:${card.id}`} data-egg-kind="card" data-egg-label={card.content.title ?? card.kind}>
+    <div className="card egg-surface" data-kind={card.kind} style={cols ? { "--cols": cols } as CSSProperties : undefined} data-mine={card.at ? "" : undefined} data-tint={card.content.tint} ref={ref} data-egg-ref={`card:${card.id}`} data-egg-kind="card" data-egg-label={card.content.title ?? card.kind}>
       <header className="card-head" data-drag>
         <Editable className="card-title" label="Title" value={card.content.title ?? ""} onSave={(title) => saveCard(card, { title: title.slice(0, 60) })} />
         {card.kind !== "choice" && <span className="card-tools">
@@ -150,7 +171,7 @@ export function CardView({ card, onMeasure }: { card: Card; onMeasure: (w: numbe
         </span>}
       </header>
       <Body card={card} />
-      {card.content.sources?.length ? <footer className="card-sources egg-ink-3">{card.content.sources.slice(0, 3).map((u) => { try { return <a key={u} className="egg-link" href={u} target="_blank" rel="noreferrer noopener">{new URL(u).hostname.replace(/^www\./, "")}</a>; } catch { return null; } })}</footer> : null}
+      {sites.length ? <footer className="card-sources egg-ink-3">{sites.map(([host, u]) => <a key={host} className="egg-link" href={u} target="_blank" rel="noreferrer noopener">{host}</a>)}</footer> : null}
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { QuerySpec, type EggRecord } from "./query.ts";
 import { View } from "./page.ts";
 import type { Approval, CloudAgent } from "./cloud.ts";
 import type { Pin } from "./pins.ts";
+import type { Suggestion } from "./suggestions.ts";
+import type { ChannelCall, OutMessage } from "./contacts.ts";
 
 /** One event vocabulary for every agent interface. */
 export type RunEvent =
@@ -40,7 +42,11 @@ export type Run = {
   session?: string | null;
 };
 
-export const CARD_KINDS = ["note", "table", "chart", "diagram", "image", "view", "embed", "choice"] as const;
+/** How a made picture is drawn (plan/31-pictures.md). */
+export const PICTURE_STYLES = ["photo", "illustration", "vector", "logo", "identity", "story"] as const;
+export type PictureStyle = (typeof PICTURE_STYLES)[number];
+
+export const CARD_KINDS = ["note", "table", "chart", "diagram", "image", "view", "embed", "file", "choice"] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
 
 /** What a point on a card means, shown as colour: good, needs attention, a problem, plain information, an idea. */
@@ -70,12 +76,16 @@ export const CardContent = z.strictObject({
   chart: z.enum(["bar", "line", "pie"]).optional(),
   /** diagram */
   mermaid: z.string().max(4000).optional(),
-  /** image */
+  /** image: a picture id kept in the egg, or an address. Its caption is `text`. */
   url: z.string().optional(),
+  /** image: up to six pictures read in order, each with a few words: a story in scenes, an identity in its pieces. */
+  frames: z.array(z.strictObject({ url: z.string(), text: z.string().max(110).optional() })).min(1).max(6).optional(),
   /** view: a saved view id, or a whole view spec */
   view: z.union([z.string(), View]).optional(),
   /** embed */
-  html: z.string().max(20000).optional(),
+  html: z.string().optional(),
+  /** file: a file id kept in the egg (the file tool), shown as a preview of what it is: a document, a sheet, slides, a video. Its name is `title`. */
+  file: z.string().max(80).optional(),
   /** choice */
   question: z.string().max(160).optional(),
   options: z.array(z.string().max(60)).min(2).max(5).optional(),
@@ -220,10 +230,11 @@ export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string
  * nothing on it. `done` and `dropped` close it; only the owner drops one.
  */
 export type RequestStatus = "working" | "waiting" | "open" | "done" | "dropped";
-export type OwnerRequest = { id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null };
+/** `goal`: kept at, another way each try, until it is reached or dropped. `tries` so far. `options`: the ways that come closest, when there is none. */
+export type OwnerRequest = { id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[] };
 
 /** `asking` is the question it waits on, to answer where the work is watched. */
-export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; asking?: { askId: string; question: string; options: string[] } };
+export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; asking?: { askId: string; question: string; options: string[] } };
 
 /**
  * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.
@@ -258,6 +269,10 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "proposal"; proposal: Proposal }
   /** What one hatchling's cloud computer is waiting on the owner for, whole each time. Empty when nothing is. */
   | { type: "approvals"; hatchling: string; approvals: Approval[] }
+  /** Messages to other people waiting for the owner's yes, whole each time (plan/30-reaching-others.md). */
+  | { type: "messages"; messages: OutMessage[] }
+  /** Who is in a phone booth now, whole each time: writing through a channel, or being written to. */
+  | { type: "calls"; calls: ChannelCall[] }
   /** The cloud run could not start without a model credential; open that machine's sign-in. */
   | { type: "cloud-auth-needed"; hatchling: string; agent: CloudAgent }
   /** Which hatchlings' computers in the cloud are at work now. */
@@ -268,6 +283,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "notice"; text: string }
   /** What is pinned to the rail, whole each time. */
   | { type: "pins"; pins: Pin[] }
+  /** What the heartbeat raised that is still open, whole each time. */
+  | { type: "nudges"; nudges: Suggestion[] }
 );
 export type StreamEventBody = StreamEvent extends infer E ? (E extends { seq: number } ? Omit<E, "seq" | "at"> : never) : never;
 

@@ -14,7 +14,7 @@ import { copyPose, easeOut, makePose, mixPose, samePose } from "./pose.ts";
 import { applyPanelSize, defaultWidth } from "./sizing.ts";
 import type { View } from "./sizing.ts";
 import { slotTarget, unitsPerPx } from "./slots.ts";
-import { RoomFill, type TvPlace } from "./room-fill.ts";
+import { RoomFill, type BoothPlace, type TvPlace } from "./room-fill.ts";
 import { Stations } from "./stations.ts";
 import type { Station } from "./stations.ts";
 
@@ -22,7 +22,7 @@ import type { Station } from "./stations.ts";
  * `reach` is how far to either side the room's areas spread. `boards` are the lines dealt out to each board, and
  * `tip` the line pointed at, counted through all the boards in order, or -1. `tvs` are the TVs set out.
  */
-export type SceneSnapshot = Snapshot & { panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[] };
+export type SceneSnapshot = Snapshot & { panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[]; booths: BoothPlace[] };
 
 type RunningMoment = Moment & { t0: number; dur: number };
 
@@ -63,7 +63,7 @@ export class Engine implements ShellCore {
   /** Frames drawn since start. */
   frames = 0;
   camMoving = false;
-  snapshot: SceneSnapshot = { panels: [], objects: [], accent: "#f2b84b", dark: false, level: "room", board: [], reach: 2.6, tip: -1, tables: [], boards: [[]], tvs: [] };
+  snapshot: SceneSnapshot = { panels: [], objects: [], accent: "#f2b84b", dark: false, level: "room", board: [], reach: 2.6, tip: -1, tables: [], boards: [[]], tvs: [], booths: [] };
   private fill = new RoomFill(this);
 
   private stations = new Stations();

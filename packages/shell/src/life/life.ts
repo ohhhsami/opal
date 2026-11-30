@@ -9,7 +9,7 @@ import { Catch } from "./catch.ts";
 import { GAMES, mulberry, NEAR, RUN, turn, WALK } from "./body.ts";
 import type { Body, GameName, Meeting, Mode, Pose, Resident } from "./body.ts";
 import { arrange, type Layout, LIMITS } from "./layout.ts";
-import { boardsOf, placeAll, tvsOf } from "./places.ts";
+import { boardsOf, boothsOf, placeAll, tvsOf } from "./places.ts";
 import { apart, around, BODY, ROAMING } from "./steer.ts";
 import { aloft, beside, drift, flyStep, HEIGHTS, inSky, skySpot, nearest, own, PASS, shy, soar } from "./wing.ts";
 
@@ -19,7 +19,7 @@ export type { GameName, Meeting, Pose, Resident, Want } from "./body.ts";
 export class Life {
   areas: Areas = areasFor(2.6);
   /** The back row, the boards, the TVs and the tables as the room fills, and how the camera fits it. */
-  layout: Layout = arrange(this.areas, { tvs: 0, workers: 0, lines: 0, tables: 0 }, 2.6);
+  layout: Layout = arrange(this.areas, { tvs: 0, workers: 0, lines: 0, tables: 0, booths: 0 }, 2.6);
   /** How far the window shows to either side, and how many lines the boards have to hold. */
   private seen = 2.6;
   private lines = 0;
@@ -74,7 +74,8 @@ export class Life {
     }
     const gamers = all.filter((b) => b.want === "game" && !sat.has(b.id)).length;
     const workers = all.filter((b) => b.want === "work" && !sat.has(b.id)).length;
-    const want = { tvs: gamers, workers, lines: this.lines, tables: seated.length };
+    const callers = all.filter((b) => b.want === "call" && !sat.has(b.id)).length;
+    const want = { tvs: gamers, workers, lines: this.lines, tables: seated.length, booths: callers };
     let next = arrange(this.areas, want, this.seen);
     // Those whose computer is at work with no TV free go to a board instead.
     if (next.tvs.length < gamers) next = arrange(this.areas, { ...want, workers: workers + gamers - next.tvs.length }, this.seen);
@@ -87,7 +88,7 @@ export class Life {
     this.meetings = meetings;
     this.tables = [];
     this.setTables();
-    const settled = [...this.bodies.values()].filter((b) => b.there && (b.mode === "nap" || b.mode === "work" || b.mode === "meet" || b.mode === "game"));
+    const settled = [...this.bodies.values()].filter((b) => b.there && (b.mode === "nap" || b.mode === "work" || b.mode === "meet" || b.mode === "game" || b.mode === "call"));
     this.duties();
     settled.forEach((b) => this.arrive(b));
   }
@@ -107,7 +108,7 @@ export class Life {
       this.bodies.set(r.id, {
         id: r.id, want: r.want, flies: !!r.flies, egg: !!r.egg,
         x: a.x + Math.cos(angle) * a.rx * d, z: a.z + Math.sin(angle) * a.rz * d, y: 0, heading: (this.rand() - 0.5) * 0.8, pace: 0, walked: 0, aloft: false, alt: HEIGHTS[0] + own(r.id, 1) * (HEIGHTS[1] - HEIGHTS[0]), asleep: 0, working: false,
-        seated: false, talking: false, gaming: false, mode: "wander", tx: 0, tz: 0, speed: WALK, until: 0, next: this.rand() * 2.5, since: this.t, other: null, there: true, face: null,
+        seated: false, talking: false, gaming: false, calling: false, mode: "wander", tx: 0, tz: 0, speed: WALK, until: 0, next: this.rand() * 2.5, since: this.t, other: null, there: true, face: null,
         tired: this.rand() * 40, naps: 55 + this.rand() * 60, vel: 0, through: false, loop: 0, cx: 0, cz: 0, wide: 0, dir: 1, turn: 0, tier: (own(r.id, 2) < 0.5 ? -1 : 1) * (0.28 + own(r.id, 3) * 0.3), jumpAt: -1, jumpH: 0, rest: 0, flip: 1, stuckAt: 0, away: 0, sx: 0, sz: 0,
       });
       const made = this.bodies.get(r.id)!;
@@ -170,7 +171,8 @@ export class Life {
     for (const b of this.bodies.values()) this.think(b, d);
     this.catching.step();
     // What a walker steers round: everyone else, and the tables.
-    this.inTheWay = [...this.bodies.values(), ...this.tables.map((t) => ({ id: "", x: t.x, z: t.z, asleep: 0 }))];
+    // A booth in use is walked round too: its hatchling is inside.
+    this.inTheWay = [...this.bodies.values(), ...this.tables.map((t) => ({ id: "", x: t.x, z: t.z, asleep: 0 })), ...this.booths().map((b) => ({ id: "", x: b.x, z: b.z - 0.12, asleep: 0 }))];
     for (const b of this.bodies.values()) this.move(b, d);
     this.apart();
     this.ball.step(d, this.areas, this.catching.holder(), this.catching.game?.state === "fly");
@@ -180,9 +182,11 @@ export class Life {
   private duties(): void {
     // Those whose computer is at work sit at a TV, as many as there are TVs. The others go to a board.
     const tvs = new Set([...this.bodies.values()].filter((b) => b.want === "game" && !b.egg && !this.meetings.some((m) => m.who.includes(b.id))).slice(0, this.layout.tvs.length).map((b) => b.id));
+    // Those writing through a channel stand in a booth, as many as there are booths. The others carry on.
+    const booths = new Set([...this.bodies.values()].filter((b) => b.want === "call" && !b.egg && !this.meetings.some((m) => m.who.includes(b.id))).slice(0, this.layout.booths.length).map((b) => b.id));
     for (const b of this.bodies.values()) {
       // Talking comes first: one who is answering another does it at the table, not at the board or the TV.
-      const duty: Mode | null = b.egg ? "nap" : this.meetings.some((m) => m.who.includes(b.id)) ? "meet" : b.want === "sleep" ? "nap" : b.want === "game" ? (tvs.has(b.id) ? "game" : "work") : b.want === "work" ? "work" : null;
+      const duty: Mode | null = b.egg ? "nap" : this.meetings.some((m) => m.who.includes(b.id)) ? "meet" : b.want === "sleep" ? "nap" : b.want === "game" ? (tvs.has(b.id) ? "game" : "work") : b.want === "work" ? "work" : b.want === "call" && booths.has(b.id) ? "call" : null;
       if (duty && (b.mode !== duty || (duty === "nap" && b.until !== Infinity))) {
         this.release(b);
         if (b.mode !== duty) b.since = this.t;
@@ -191,16 +195,19 @@ export class Life {
         b.loop = 0;
         b.working = false;
         b.gaming = false;
+        b.calling = false;
         b.until = Infinity;
         b.speed = duty === "nap" ? WALK : RUN;
         b.there = false;
-      } else if (!duty && (b.mode === "work" || b.mode === "meet" || b.mode === "game" || (b.mode === "nap" && b.until === Infinity))) this.free(b, 0.4);
+      } else if (!duty && (b.mode === "work" || b.mode === "meet" || b.mode === "game" || b.mode === "call" || (b.mode === "nap" && b.until === Infinity))) this.free(b, 0.4);
     }
     placeAll(this.bodies, this.meetings, this.tables, this.areas, this.layout, this.t);
   }
 
   /** The TVs set out, and which board each at work stands at. */
   tvs(): { id: string; x: number; z: number }[] { return tvsOf(this.bodies.values(), this.layout); }
+  /** The phone booths set out, and who is in each. */
+  booths(): { id: string; x: number; z: number }[] { return boothsOf(this.bodies.values(), this.layout); }
   boardOf(): Map<string, number> { return boardsOf(this.bodies.values(), this.layout); }
 
   /** The steps set out at the boards, one under each who is working there or on the way. */
@@ -215,6 +222,7 @@ export class Life {
     b.asleep = b.mode === "nap" ? 1 : 0;
     b.working = b.mode === "work";
     b.gaming = b.mode === "game";
+    b.calling = b.mode === "call";
     b.y = b.mode === "nap" || b.mode === "work" ? b.rest : 0;
     if (b.mode === "meet") b.heading = b.face ?? 0;
   }
@@ -457,6 +465,7 @@ export class Life {
     b.pace += (pace - b.pace) * (1 - Math.exp(-dt * 10));
     b.working = b.mode === "work" && b.there;
     b.gaming = b.mode === "game" && b.there;
+    b.calling = b.mode === "call" && b.there;
     const sleeping = b.mode === "nap" && b.there && this.t < b.until - 0.8;
     b.asleep += ((sleeping ? 1 : 0) - b.asleep) * (1 - Math.exp(-dt * 2.6));
 

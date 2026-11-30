@@ -5,6 +5,8 @@ import { CHANNELS, type ChannelName, type ChannelState, type ChannelTaken, type 
 import { saveSettings } from "../config.ts";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
+import { Calls } from "./calls.ts";
+import { PeopleLink, peopleRoutes } from "./people.ts";
 
 // Node's own WebSocket takes request headers. The browser typing that is in scope does not know that.
 const Socket = WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket;
@@ -27,7 +29,11 @@ export class Phone {
   private heard = 0;
   private wait = 2000;
   private closed = true;
-  constructor(services: Services) { this.s = services; }
+  /** People a hatchling may message besides the owner, kept in the worker beside the channels. */
+  readonly people: PeopleLink;
+  /** Who is in a phone booth in the room now. */
+  readonly calls: Calls;
+  constructor(services: Services) { this.s = services; this.people = new PeopleLink(services); this.calls = new Calls(services); }
 
   get on(): boolean { return !!this.s.settings.phone?.on; }
   get reads(): string[] { return (this.s.settings.phone?.reads ?? []).filter((c) => !!this.s.egg.definition.collections[c]); }
@@ -104,6 +110,7 @@ export class Phone {
       this.heard = Date.now();
       // Whatever was proposed while this Mac slept is waiting. This is the wake.
       void this.s.cloud.pullAll().catch(() => undefined);
+      void this.people.refresh().catch(() => undefined);
       this.ping = setInterval(() => {
         // A Mac that slept comes back to a socket that is gone without a word. Silence for two pings means that.
         if (Date.now() - this.heard > PING_MS * 2.5) return socket.close();
@@ -128,6 +135,7 @@ export class Phone {
 
   close(): void {
     this.closed = true;
+    this.calls.close();
     if (this.timer) clearTimeout(this.timer);
     if (this.ping) clearInterval(this.ping);
     this.timer = this.ping = null;
@@ -139,6 +147,7 @@ export class Phone {
   /** A nudge says something is new. What is new is always fetched, never trusted from the nudge. */
   async nudged(n: Nudge): Promise<void> {
     if (n.type === "chat") return this.take(n.channel, n.id);
+    if (n.type === "people") return this.people.refresh();
     const h = n.hatchling === PHONE_HATCHLING ? this.half() : this.s.egg.definition.hatchlings[n.hatchling];
     if (!h || h.runs !== "cloud+local") return;
     if (n.type === "inbox") await this.s.cloud.pull(h);
@@ -149,8 +158,12 @@ export class Phone {
   async take(channel: ChannelName, id: string): Promise<void> {
     const taken = await this.s.cloud.call<ChannelTaken>("POST", `/channels/${channel}/take/${id}`);
     if (!taken.ok) return;
-    const say = (text: string) => this.s.cloud.call("POST", `/channels/${channel}/say`, { text: text.slice(0, 12_000) }).catch(() => undefined);
+    const say = (text: string) => {
+      this.calls.ownerLine(channel, "out", text);
+      return this.s.cloud.call("POST", `/channels/${channel}/say`, { text: text.slice(0, 12_000) }).catch(() => undefined);
+    };
     this.s.stage.bubble("user", taken.text);
+    this.calls.ownerLine(channel, "in", taken.text);
     try {
       const extra = [FROM_PHONE, this.s.growth.commentsFor()].filter(Boolean).join("\n\n");
       const out = await this.s.runs.start({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", extra });
@@ -183,4 +196,7 @@ export function phoneRoutes(r: Router, services: () => Services): void {
   r.post("/api/channels/:channel", async (c) => { connected(); const { fields } = await c.body<{ fields?: unknown }>(); return phone().connect(channel(c.params.channel), trimmed(fields)).catch((e: Error) => { throw said(e); }); });
   r.post("/api/channels/:channel/pair", (c) => { connected(); return phone().pair(channel(c.params.channel)).catch((e: Error) => { throw said(e); }); });
   r.delete("/api/channels/:channel", (c) => { connected(); return phone().remove(channel(c.params.channel)).catch((e: Error) => { throw said(e); }); });
+  peopleRoutes(r, services, said);
+  // Who is in a phone booth now, for a page that opens mid-call.
+  r.get("/api/calls", () => ({ calls: phone().calls.list() }));
 }

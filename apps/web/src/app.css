@@ -184,7 +184,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .chrome-end .egg-icon-button { position: relative; }
 .captions { display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .captions:empty { display: none; }
-.caption { all: unset; box-sizing: border-box; pointer-events: auto; cursor: pointer; max-width: 100%; padding: 9px 16px; border-radius: 18px; font-size: 14.5px; line-height: 1.35; text-align: center; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-surface) 84%, transparent); backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 14px 34px -16px var(--egg-shadow); animation: bubble-in 240ms var(--egg-ease); }
+.caption { all: unset; box-sizing: border-box; overflow-wrap: anywhere; pointer-events: auto; cursor: pointer; max-width: 100%; padding: 9px 16px; border-radius: 18px; font-size: 14.5px; line-height: 1.35; text-align: center; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-surface) 84%, transparent); backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 14px 34px -16px var(--egg-shadow); animation: bubble-in 240ms var(--egg-ease); }
 .caption[data-who="user"] { color: var(--egg-on-accent); background: var(--egg-accent); box-shadow: 0 14px 34px -16px var(--egg-accent); }
 .caption[data-draft] { opacity: 0.7; }
 /* A reply the user is talking over: held where it was. */
@@ -217,7 +217,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .presence[data-speaking] { color: var(--egg-accent); }
 
 .bubbles { display: flex; flex-direction: column; gap: var(--egg-2); overflow-y: auto; min-height: 0; scrollbar-width: none; mask-image: linear-gradient(transparent, black 28px); }
-.bubble { align-self: flex-start; max-width: 88%; white-space: pre-line; padding: 9px 14px; border-radius: 18px; background: var(--egg-surface-2); line-height: 1.35; animation: bubble-in 220ms var(--egg-ease); }
+.bubble { align-self: flex-start; max-width: 88%; white-space: pre-line; overflow-wrap: anywhere; padding: 9px 14px; border-radius: 18px; background: var(--egg-surface-2); line-height: 1.35; animation: bubble-in 220ms var(--egg-ease); }
 .bubble[data-who="user"] { align-self: flex-end; background: var(--egg-accent); color: var(--egg-on-accent); }
 .bubble[data-old] { opacity: 0.5; font-size: var(--egg-text-s); padding: 4px var(--egg-2); }
 .bubble[data-draft] { opacity: 0.6; }
@@ -230,6 +230,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .attachment-chip { overflow-wrap: anywhere; }
 .attachment-chip button { border: 0; padding: 0 2px; color: var(--egg-ink-3); background: none; cursor: pointer; font-size: 15px; }
 .talk-attach { flex: none; }
+.talk-goal { flex: none; }
+.talk-goal[aria-pressed="true"] { color: var(--egg-accent); background: var(--egg-accent-soft); }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(6px); } }
 
 .canvas { flex: 1; min-height: 120px; position: relative; overflow: hidden; touch-action: none; cursor: grab; background-image: radial-gradient(var(--egg-line-strong) 0.8px, transparent 0.8px); background-size: 24px 24px; }
@@ -240,6 +242,11 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .canvas-links text { fill: var(--egg-ink-3); font-size: var(--egg-text-xs); text-anchor: middle; }
 .card { width: max-content; min-width: 200px; max-width: 420px; border-radius: 18px; background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 20px 44px -22px var(--egg-shadow); cursor: default; animation: bubble-in 240ms var(--egg-ease); }
 .card[data-kind="view"], .card[data-kind="table"], .card[data-kind="chart"], .card[data-kind="diagram"], .card[data-kind="embed"] { width: 400px; }
+/* A table of rows: wider for more columns, so six columns are not squeezed into 400px. */
+.card[data-kind="table"] { width: clamp(400px, calc(var(--cols, 0) * 128px + 24px), 760px); max-width: none; }
+/* Nothing in a card runs past its edge: a long address or link breaks. */
+.card { overflow-wrap: break-word; }
+.card-options .egg-button { max-width: 100%; height: auto; min-height: 32px; padding-block: 6px; white-space: normal; text-align: left; }
 .card-head { display: flex; align-items: center; min-height: 30px; padding: var(--egg-1) var(--egg-2) 0 var(--egg-3); cursor: grab; }
 .card-title { font-size: var(--egg-text-s); font-weight: 600; color: var(--egg-ink-2); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card-tools { display: inline-flex; opacity: 0; transition: opacity var(--egg-fast); }
@@ -269,10 +276,13 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .card-diagram { display: grid; place-items: center; min-height: 120px; }
 .card-diagram svg { max-width: 100%; height: auto; }
 .card-image { display: block; max-width: 100%; border-radius: 0 0 var(--egg-radius) var(--egg-radius); }
-.card-table { border-collapse: collapse; margin: 0 var(--egg-3) var(--egg-3); font-size: var(--egg-text-s); }
+.card-table { border-collapse: collapse; width: calc(100% - 2 * var(--egg-3)); margin: 0 var(--egg-3) var(--egg-3); font-size: var(--egg-text-s); }
 .card-table th { text-align: left; font-weight: 500; color: var(--egg-ink-3); padding: 2px var(--egg-3) 2px 0; }
-.card-table td { padding: 4px var(--egg-3) 4px 0; box-shadow: inset 0 1px 0 var(--egg-line); }
-.card-sources { display: flex; gap: var(--egg-3); padding: 0 var(--egg-3) var(--egg-2); font-size: var(--egg-text-xs); }
+.card-table td { padding: 4px var(--egg-3) 4px 0; box-shadow: inset 0 1px 0 var(--egg-line); vertical-align: top; }
+/* Only a long unbroken value, an address or a link, breaks anywhere; short words keep whole. */
+.card-table td[data-long] { overflow-wrap: anywhere; }
+.card-sources { display: flex; flex-wrap: wrap; gap: 2px var(--egg-3); padding: 0 var(--egg-3) var(--egg-2); font-size: var(--egg-text-xs); }
+.card-sources a { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .sheet-back { position: fixed; inset: 0; z-index: 40; display: grid; justify-items: center; align-content: start; padding-top: 14vh; background: color-mix(in oklch, var(--egg-room) 35%, transparent); backdrop-filter: blur(10px) saturate(1.2); }
 .sheet { width: min(540px, calc(100vw - 40px)); max-height: 70vh; overflow: hidden; display: flex; flex-direction: column; padding: var(--egg-3); border-radius: 24px; background: color-mix(in oklch, var(--egg-surface) 92%, transparent); backdrop-filter: blur(30px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 40px 100px -30px var(--egg-shadow); animation: bubble-in 200ms var(--egg-ease); position: relative; }

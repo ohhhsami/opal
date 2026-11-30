@@ -1,6 +1,6 @@
 // The stork: a provisioning routine, not an agent. A hatchling requests a newcomer and the stork sets it up.
 // Adding a hatchling always asks the user.
-import { Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
+import { type Definition, fieldOf, Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
 import { budgetOn } from "../config.ts";
 import type { Services } from "../services.ts";
 import { twinOf } from "./grow.ts";
@@ -43,9 +43,10 @@ export class Stork {
   }
 
   /** After approval: write the file, provision the cloud half, register the schedule, start an introduction run. */
-  async arrive(file: unknown): Promise<Hatchling> {
-    const h = Hatchling.parse(file);
+  /** `busy`: it was brought in for a job and starts on that, so it skips introducing itself. */
+  async arrive(file: unknown, busy = false): Promise<Hatchling> {
     const egg = this.s.egg;
+    const h = withoutUnbuilt(Hatchling.parse(file), egg.definition);
     await egg.store.userEdit([
       { path: `hatchlings/${h.id}.json`, content: serialise(h) },
       { path: `hatchlings/${h.id}.notes.md`, content: "" },
@@ -54,7 +55,18 @@ export class Stork {
     if (h.runs === "cloud+local") await this.s.cloud.provision(h).catch((e: Error) => egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` }));
     this.s.scheduler.register(h);
     egg.stream.emit({ type: "arrival", hatchling: h.id });
-    if (h.runs === "local") void this.s.runs.start({ hatchling: h.id, request: "Introduce yourself: take a first look at what you are responsible for and report what you found in one sentence.", origin: "stork" });
+    if (h.runs === "local" && !busy) void this.s.runs.start({ hatchling: h.id, request: "Introduce yourself: take a first look at what you are responsible for and report what you found in one sentence.", origin: "stork" });
     return h;
   }
 }
+
+/**
+ * A helper brought in to build a new module names the collections it will make, and they do not exist yet when the
+ * first hatchling only delegates. Those names are dropped on arrival so the file is valid: on this Mac it reaches
+ * every collection anyway (onThisMac), and the names only ever said what may leave the Mac.
+ */
+export function withoutUnbuilt(h: Hatchling, def: Definition): Hatchling {
+  const built = (ref: string) => { if (ref === "*") return true; const [c, f] = ref.split("."); const col = def.collections[c!]; return !!col && (!f || !!fieldOf(col, f)); };
+  return { ...h, scope: { ...h.scope, read: h.scope.read.filter(built), write: h.scope.write.filter(built) } };
+}
+

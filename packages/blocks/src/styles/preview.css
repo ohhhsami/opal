@@ -1,0 +1,50 @@
+/* A file shown as what it is. Pages float on the surface with the room's coloured shadow; nothing grey. */
+.egg-preview { position: relative; overflow: hidden; border-radius: var(--egg-radius-s); background: var(--egg-surface); }
+.egg-preview > :first-child { width: 100%; height: 100%; }
+.egg-preview-tools { position: absolute; z-index: 3; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity var(--egg-fast) var(--egg-ease); }
+.egg-preview-tools .egg-icon-button { background: color-mix(in oklab, var(--egg-surface) 86%, transparent); backdrop-filter: blur(8px); }
+.egg-preview:hover .egg-preview-tools, .egg-preview:focus-within .egg-preview-tools, .egg-preview[data-look="other"] .egg-preview-tools { opacity: 1; }
+.egg-preview:fullscreen { width: 100vw; height: 100vh !important; border-radius: 0; }
+
+.egg-preview-wait { background: linear-gradient(100deg, transparent 30%, var(--egg-accent-soft) 50%, transparent 70%) 0 0 / 200% 100%; animation: egg-preview-wait 1.4s var(--egg-ease) infinite; }
+@keyframes egg-preview-wait { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .egg-preview-wait { animation: none; } }
+
+.egg-preview-none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--egg-2); padding: var(--egg-4); color: var(--egg-ink-2); text-align: center; }
+.egg-preview-none svg { color: var(--egg-accent); }
+.egg-preview-name { max-width: 100%; overflow: hidden; font-weight: 600; color: var(--egg-ink); white-space: nowrap; text-overflow: ellipsis; }
+
+/* PDF and Word: pages, read top to bottom. A long document is the one thing here that scrolls. */
+.egg-preview-pages, .egg-preview-word { overflow: auto; overscroll-behavior: contain; padding: 12px; }
+.egg-preview-pages { display: flex; flex-direction: column; gap: 12px; }
+.egg-preview-page { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 14px 30px -18px var(--egg-shadow); }
+.egg-preview-word .egg-docx-wrapper { padding: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.egg-preview-word section.egg-docx { margin: 0 !important; border-radius: 4px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 14px 30px -18px var(--egg-shadow) !important; }
+
+/* Slides: one at a time, stepped with the arrows or the keyboard. */
+.egg-preview-slides { display: flex; flex-direction: column; outline: none; }
+.egg-preview-slide { flex: 1; min-height: 0; overflow: hidden; padding: 12px; }
+.egg-preview-steps { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--egg-2); height: var(--egg-row); font-size: var(--egg-text-s); color: var(--egg-ink-2); }
+
+/* Sheets: the grid, with the sheets as tabs underneath. */
+.egg-preview-sheet { display: flex; flex-direction: column; }
+.egg-preview-sheet-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.egg-preview-table { border-collapse: separate; border-spacing: 0; font-size: var(--egg-text-s); white-space: nowrap; }
+.egg-preview-table th, .egg-preview-table td { max-width: 260px; overflow: hidden; text-overflow: ellipsis; padding: 6px 12px; border-bottom: 1px solid var(--egg-line); text-align: left; }
+.egg-preview-table th { position: sticky; top: 0; z-index: 1; background: var(--egg-surface); font-weight: 600; box-shadow: inset 0 -1px 0 var(--egg-line-strong); }
+.egg-preview-table td.egg-num { text-align: right; font-variant-numeric: tabular-nums; }
+.egg-preview-tabs { flex: none; display: flex; gap: 2px; overflow-x: auto; padding: 4px 8px; box-shadow: inset 0 1px 0 var(--egg-line); }
+.egg-preview-tabs button { flex: none; padding: 4px 10px; border: 0; border-radius: var(--egg-radius-s); background: transparent; color: var(--egg-ink-2); font: inherit; font-size: var(--egg-text-s); cursor: pointer; }
+.egg-preview-tabs button:hover { background: var(--egg-hover); }
+.egg-preview-tabs button[data-on] { background: var(--egg-accent-soft); color: var(--egg-accent); font-weight: 600; }
+
+/* Pictures, motion and sound. */
+.egg-preview-picture, .egg-preview-video, .egg-preview-lottie { display: block; object-fit: contain; }
+.egg-preview-video { background: transparent; }
+.egg-preview-audio { display: flex; align-items: center; justify-content: center; padding: var(--egg-4); }
+.egg-preview-audio audio { width: 100%; }
+
+/* Text and Markdown. */
+.egg-preview-text { margin: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 16px; font: var(--egg-text-s)/1.55 var(--egg-font-mono); color: var(--egg-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.egg-preview-markdown { overflow: auto; overscroll-behavior: contain; padding: 14px 18px; }
+.egg-preview .egg-embed { height: 100% !important; }

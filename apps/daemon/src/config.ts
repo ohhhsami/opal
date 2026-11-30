@@ -16,7 +16,13 @@ export const CONFIG_DIR = process.env.EGG_CONFIG_DIR ?? (IN_USE ? join(homedir()
 export const PORT = Number(process.env.EGG_PORT ?? (IN_USE ? 4317 : 4318));
 
 /** `claudeToken` is the owner's Claude subscription, as the one-year token `claude setup-token` prints. Cloud hatchlings use it. */
-export type Keys = { openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; anthropic?: string; claudeToken?: string };
+export type Keys = {
+  openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; anthropic?: string; claudeToken?: string;
+  /** The network this copy publishes to (plan/34-publishing.md). Unset, it is the owner's own cloud. */
+  networkUrl?: string;
+  /** The owner's session on the network, and who it says they are. */
+  networkToken?: string; networkAccount?: { id: string; name: string };
+};
 
 /** Which model does which job is configuration, not code. */
 export type Settings = {
@@ -36,6 +42,13 @@ export type Settings = {
   sandbox: boolean;
   /** Hatchlings' budgets apply only when the owner turns this on. Off by default: nothing is stopped for cost. */
   budget?: boolean;
+  /**
+   * The first hatchling only delegates (the owner, 2026-11-30): it talks, plans and hands work to helpers, with no
+   * tools to build, change data or split work into runs of its own. On in the app; tests that leave it out let it build.
+   */
+  delegateOnly?: boolean;
+  /** The heartbeat: every 15 minutes the first hatchling glances over the egg on its small model. On unless turned off. */
+  heartbeat?: boolean;
   /** Talking to the first hatchling from a chat app. `on` once a bot is connected; `reads` are the collections its cloud half may see. */
   phone?: { on: boolean; reads: string[] };
 };
@@ -48,6 +61,7 @@ const DEFAULTS: Settings = {
   speakVoice: "af_heart",
   models: { voice: "gpt-live-1.1", drawer: "gpt-6-luna", thinker: null, helper: null, judge: "gpt-6-luna", hear: "onnx-community/cohere-transcribe-03-2026-ONNX", speak: "onnx-community/Kokoro-82M-v1.0-ONNX" },
   sandbox: true,
+  delegateOnly: true,
 };
 
 export const budgetOn = (s: Settings): boolean => s.budget === true;

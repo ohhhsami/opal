@@ -1,3 +1,4 @@
 .dev.vars
 .secrets.env
 .wrangler
+public/_egg

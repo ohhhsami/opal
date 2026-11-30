@@ -22,7 +22,7 @@ Notes:
 - Build against ACP version 1. Version 2 is in preview and changes the protocol.
 - Concurrent runs have separate process groups, so stopping one ends its group. After a successful Codex chat turn, Egg closes the session and its tool server and keeps one initialized adapter for up to two hours of inactivity (E10). The next chat turn in the same folder with matching access can use it. Every turn opens or resumes its own session with fresh tools. An error, cancellation, settings change or daemon shutdown retires the adapter.
 - ACP version 1 has an optional system prompt (`sessionCapabilities.systemPrompt`). The brief goes there when the agent offers it. Otherwise it goes first in the session's first prompt.
-- Codex, through its adapter (`runs/codex.ts`): it runs its own shell commands and makes its own edits, so ACP's file and terminal requests are not used. Egg starts it in the adapter's `agent-full-access` mode, which matches the owner's decision on CLI access; its default mode turns the network off and cannot write the worktree's git data. Its web search is `live` for a hatchling with the whole web, else off. The brief is written in Claude's tool names, so a short section after it maps them: Egg's tools are the `egg` MCP server, WebSearch is its web search, WebFetch is curl, and each skill's SKILL.md is listed by path, since Codex does not load skills from another folder. Edits go through `apply_patch`, whose diffs become the same draft events as Claude's file tools. Every run asks for a reasoning effort, set again when a session is resumed, so the owner's own `~/.codex` default (often the highest) never applies: quick jobs (greeting, withdraw) the lowest it offers; each chat turn low or medium as decided below; everything else medium. Claude gets the same through the Agent SDK's `effort`. Codex still reads the owner's own `~/.codex` config and global AGENTS.md: there is no way to skip them without moving `CODEX_HOME`, which would lose the sign-in.
+- Codex, through its adapter (`runs/codex.ts`): it runs its own shell commands and makes its own edits, so ACP's file and terminal requests are not used. Egg starts it in the adapter's `agent-full-access` mode, which matches the owner's decision on CLI access; its default mode turns the network off and cannot write the worktree's git data. Its web search is `live` for a hatchling with the whole web, else off. The brief is written in Claude's tool names, so a short section after it maps them: Egg's tools are the `egg` MCP server, WebSearch is its web search, WebFetch is curl, and each skill's SKILL.md is listed by path, since Codex does not load skills from another folder. Edits go through `apply_patch`, whose diffs become the same draft events as Claude's file tools. Every run asks for a reasoning effort, set again when a session is resumed, so the owner's own `~/.codex` default (often the highest) never applies: quick jobs (greeting, withdraw) the lowest it offers; each chat turn low or the most as decided below; everything else the most. Claude gets the same through the Agent SDK's `effort`. Codex still reads the owner's own `~/.codex` config and global AGENTS.md: there is no way to skip them without moving `CODEX_HOME`, which would lose the sign-in.
 - ACP reports tokens as the size of the context, not a running total. Where an agent reports nothing, Egg estimates from text length so the budget, when the owner has turned it on, still stops a run.
 
 ## One event vocabulary
@@ -67,10 +67,14 @@ The server for ACP agents is built on `@modelcontextprotocol/sdk` 1.x, which sto
 | `egg.defer` | Records something deliberately left out: what, why, rough cost |
 | `egg.no_block_fits` | Records a missing block: what was wanted, what was used instead |
 | `egg.card` | Places a card on the stage canvas |
-| `egg.ask_user` | Asks one question with two to five options |
+| `egg.file` | Keeps a file the hatchling made, in any format, and previews it ([33-files.md](33-files.md)) |
+| `egg.render` | Turns an HTML file into a PDF, a picture or a video, frame by frame ([33-files.md](33-files.md)) |
+| `egg.ask_user` | Asks a question with options, as often as needed |
 | `egg.pin` | Pins a page to the top of the rail, or unpins one. Three between all hatchlings ([03-pages-and-views.md](03-pages-and-views.md)) |
 | `egg.stork` | Requests a new hatchling |
 | `egg.message` | Talks to other hatchlings and waits for their replies ([17-conversation.md](17-conversation.md)) |
+| `egg.other_work` | Reads the work in flight beside it, the work finished here, what is not done, and other conversations ([26-several-at-once.md](26-several-at-once.md)) |
+| `egg.alternatives` | Only on a goal: there is no way to reach it, so the ways that come closest go to the owner to pick ([26-several-at-once.md](26-several-at-once.md)) |
 | `egg.beside` | Hands one part of a turn that asks for several separate things to a run of its own, so the parts go on at once ([26-several-at-once.md](26-several-at-once.md)) |
 
 For Claude the tools are bound to their run in Egg's own process and appear as `mcp__egg__catalogue`, `mcp__egg__schema` and so on: tool names cannot contain a dot. The run and hatchling ids are held by the daemon, not passed by the model.
@@ -84,7 +88,11 @@ Normal definition changes are plain file edits in the worktree; normal data chan
 
 ## How hard a turn is thought about
 
-Deep thinking made replies slow: measured on 2026-11-30 in the egg in use, Codex on the owner's default spent 8 to 26 seconds thinking before each step and over two minutes before one card. So each chat turn is given an effort (`runs/effort.ts`): low for a quick answer, small talk, a question about what exists, a fact the hatchling asked for, or a small change to one thing; medium for building or redesigning, approving a plan to build, research, a plan, or several steps. Never higher. The judge weighs the turn while Egg routes it and prepares the working folder. When the agent is ready, Egg uses a decision already at least 0.6 sure. Otherwise fourteen words or fewer with no word of building are low and the rest are medium.
+Deep thinking made replies slow: measured on 2026-11-30 in the egg in use, Codex on the owner's default spent 8 to 26 seconds thinking before each step and over two minutes before one card. So each chat turn is given an effort (`runs/effort.ts`): low for a quick answer, small talk, a question about what exists, a fact the hatchling asked for, or a small change to one thing. Anything else (building or redesigning, approving a plan to build, research, a plan, several steps) gets the most the agent offers: no cap (the owner, 2026-11-30). Set every turn, since Codex keeps a session's level. The judge weighs the turn while Egg routes it and prepares the working folder. When the agent is ready, Egg uses a decision already at least 0.6 sure. Otherwise fourteen words or fewer with no word of building are low and the rest are medium.
+
+## No caps on what an agent may do
+
+The owner removed every cap that made hatchlings less able, on 2026-11-30: a run beside is given the whole conversation, not the last few messages, and nothing it is told is cut short; every topic keeps its memory; runs beside have no count; a Claude run has no step limit; hatchlings may hand a conversation on as far as it needs; a rejected change is fixed until it passes (only the same errors four times running stop it); a hatchling asks and offers as often as it needs and keeps notes of any length; and **every hatchling may search and read the whole web** from this Mac, whatever its file's internet scope, which still decides what its cloud half reaches. Kept on purpose: a new module is planned and waits for the owner's yes before it is built.
 
 ## Local CLI access
 
@@ -103,7 +111,7 @@ These are in the base brief.
 3. Use only blocks from the catalogue. If nothing fits, call `egg.no_block_fits` and use the nearest block.
 4. Call `egg.check` before finishing.
 5. Answer in the conversation, in one to three short sentences. A card is never the answer ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)).
-6. Ask at most one question at a time, with options.
+6. Ask what it needs to know, with options.
 
 ## Small jobs
 

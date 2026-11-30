@@ -1,0 +1,38 @@
+// The page's way to the network, through the daemon so the session stays here.
+import { SitePatch } from "@egg/schema";
+import { HttpError, type Router } from "../http/router.ts";
+import type { Services } from "../services.ts";
+import { NetworkError } from "./network.ts";
+import { change, everyone, publish, shelf, unpublish, visitUrl } from "./publish.ts";
+
+const page = (title: string): string => `<!doctype html><meta charset="utf-8"><title>Egg</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:white;color:oklch(0.19 0.02 285);font:400 34px/1.1 "Instrument Serif",ui-serif,Georgia,serif}</style><p>${title}</p>`;
+
+export function publishRoutes(r: Router, s: () => Services): void {
+  const ask = <T,>(work: Promise<T>): Promise<T> => work.catch((e: Error) => { throw new HttpError(e instanceof NetworkError ? e.status : 400, e.message); });
+
+  r.get("/api/account", () => s().network.state());
+  r.post("/api/account/sign-in", () => ask(s().network.startLink()));
+  r.post("/api/account/sign-out", () => { s().network.forget(); return s().network.state(); });
+  // The owner's browser comes back here from the network's sign-in page. Nothing but the link this copy started is taken.
+  r.get("/api/account/linked", async (c) => {
+    const html = await s().network.finishLink(c.query.get("code") ?? "", c.query.get("grant") ?? "").then(() => page("Linked. Back to Egg."), (e: Error) => page(e.message));
+    s().egg.stream.emit({ type: "notice", text: s().network.account ? `Signed in as ${s().network.account!.name}` : "Not signed in" });
+    c.res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    c.res.end(html);
+  });
+
+  r.get("/api/published", () => ask(shelf(s())));
+  r.post("/api/published", async (c) => {
+    const b = await c.body<{ source?: string; visibility?: "public" | "private"; title?: string }>();
+    if (!b.source) throw new HttpError(400, "What to publish");
+    return ask(publish(s(), b.source, { visibility: b.visibility === "public" ? "public" : "private", title: b.title }));
+  });
+  r.post("/api/published/:id", async (c) => {
+    const patch = SitePatch.safeParse(await c.body<unknown>());
+    if (!patch.success) throw new HttpError(400, patch.error.issues[0]?.message ?? "Not understood");
+    return ask(change(s(), c.params.id!, patch.data));
+  });
+  r.delete("/api/published/:id", (c) => ask(unpublish(s(), c.params.id!)));
+  r.get("/api/everyone", (c) => ask(everyone(s(), (c.query.get("q") ?? "").slice(0, 120), c.query.get("cursor"))));
+  r.get("/api/everyone/:id/visit", async (c) => ({ url: await ask(visitUrl(s(), c.params.id!)) }));
+}

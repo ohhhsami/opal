@@ -2,7 +2,7 @@
 // Nothing stays connected. The token is only ever in the address of a call to api.telegram.org.
 
 import { sameSecret } from "../auth.ts";
-import { ChannelError, splitText, type Adapter, type Button, type Incoming } from "./adapter.ts";
+import { ChannelError, pictureAt, splitText, type Adapter, type Button, type Incoming } from "./adapter.ts";
 
 const API = "https://api.telegram.org";
 /** Telegram's limit for one message. */
@@ -134,6 +134,15 @@ export function telegram(fetcher: typeof fetch = fetch): Adapter {
     async settle(creds, to, press, text) {
       if (press.message) await bot(creds).edit(to.chat, Number(press.message), text);
       else await bot(creds).send(to.chat, text);
+    },
+    // The smallest size of the newest photo. Its file address holds the token, so it is fetched here and kept as data.
+    async picture(creds, chat) {
+      const photos = await bot(creds).call<{ photos?: { file_id: string; width: number }[][] }>("getUserProfilePhotos", { user_id: Number(chat), limit: 1 }).catch(() => null);
+      const sizes = photos?.photos?.[0] ?? [];
+      const pick = [...sizes].sort((a, b) => a.width - b.width).find((s) => s.width >= 96) ?? sizes[0];
+      if (!pick) return null;
+      const file = await bot(creds).call<{ file_path?: string }>("getFile", { file_id: pick.file_id }).catch(() => null);
+      return file?.file_path ? pictureAt(fetcher, `${API}/file/bot${creds.token ?? ""}/${file.file_path}`) : null;
     },
     // t.me/<bot>?start=<code> arrives as "/start <code>".
     link: (_bot, shown, code) => (shown.username ? `https://t.me/${shown.username}?start=${code}` : null),

@@ -27,7 +27,7 @@ const nulls = { title: null, text: null, query: null, fields: null, columns: nul
 describe("page tools", () => {
   it("are the plan's table, as strict function tools", () => {
     expect(PAGE_TOOL_NAMES).toEqual([
-      "add_card", "update_card", "connect", "move_card", "remove_card", "arrange", "undo",
+      "add_card", "picture", "update_card", "connect", "move_card", "remove_card", "arrange", "undo",
       "open", "find", "read", "fill_field", "select_option",
       "ask_thinker", "give_floor", "promote_card", "ask_user",
     ]);

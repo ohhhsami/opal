@@ -1,10 +1,12 @@
 // The owner talking to a hatchling from a chat app. This is everything the Hub does for a channel: connect a bot,
 // pair one chat, and pass each message to the local half if it takes it in time, else to the cloud half.
 // A channel adds no way to change the egg. Design: plan/23-channels.md.
-import { CHANNEL_TAKE_MS, PHONE_HATCHLING, shortId, type Approval, type ChannelName, type ChannelState, type ChannelTaken, type Nudge } from "@egg/schema";
+import { CHANNEL_TAKE_MS, CHANNELS, PHONE_HATCHLING, shortId, type Approval, type ChannelName, type ChannelState, type ChannelTaken, type Nudge } from "@egg/schema";
 import { addPending, claim, dropChannel, firstSight, getChannel, jsonOf, newCode, nextDue, overdue, pairChat, putChannel, setAsked, setRef, stateOf, type Asked, type ChannelRow, type Pending } from "../store/channels.ts";
+import { getMeta as peopleMeta, setMeta as setPeopleMeta } from "../store/contacts.ts";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
+import { People } from "./people.ts";
 import { OK, type Adapter, type Answer, type Button, type Creds, type Hooked, type Incoming, type Ref, type To } from "./adapter.ts";
 
 export type Decision = "once" | "always" | "deny";
@@ -39,14 +41,28 @@ const SAID = {
 const DECISIONS: Record<string, Decision> = { o: "once", a: "always", d: "deny", "1": "once", "2": "always", "3": "deny" };
 /** For a platform with no buttons. */
 const NUMBERED = "Reply 1 for once, 2 for always, 3 to deny.";
+const NUMBERED_SEND = "Reply 1 to send, 2 for always, 3 to deny.";
 const DECIDED: Record<Decision, string> = { once: "allowed once", always: "always allowed", deny: "denied" };
 const sealName = (channel: ChannelName): string => `channel:${channel}`;
 
 export class Phone {
   readonly #d: PhoneDeps;
+  /** The people a hatchling may message besides the owner. Same channels, same bots: plan/30-reaching-others.md. */
+  readonly people: People;
 
   constructor(deps: PhoneDeps) {
     this.#d = deps;
+    this.people = new People({
+      sql: deps.sql,
+      adapter: deps.adapter,
+      creds: async (channel) => {
+        const held = await this.#held(channel);
+        return held ? { creds: held.creds, bot: held.row.bot, shown: shownOf(held.row) } : null;
+      },
+      tellOwner: (text, card) => this.#tellOwner(text, card),
+      changed: () => deps.nudge({ type: "people" }),
+      now: deps.now,
+    });
   }
 
   state(channel: ChannelName): ChannelState {
@@ -95,7 +111,9 @@ export class Phone {
     const ref = (e.kind !== "other" && e.ref) || jsonOf<Ref>(row.chat_ref) || {};
     const to: To = { chat: e.chat, ref };
     if (e.chat !== row.chat) {
-      // An unpaired chat gets an answer to one thing only: the code on the owner's screen.
+      // Someone the owner added, or invited and now joining. Their own reference, never the owner's.
+      if (await this.people.heard(channel, e, (e.kind !== "other" && e.ref) || {})) return;
+      // Any other chat gets an answer to one thing only: the code on the owner's screen.
       if (e.kind === "text" && this.#isCode(row, e.text)) {
         pairChat(this.#d.sql, channel, e.chat, ref);
         await adapter.send(creds, to, SAID.paired);
@@ -103,11 +121,15 @@ export class Phone {
       return;
     }
     if (JSON.stringify(ref) !== row.chat_ref) setRef(this.#d.sql, channel, ref);
+    setPeopleMeta(this.#d.sql, "last", channel);
     if (e.kind === "button") return this.#decided(channel, adapter, creds, to, e.data, e.press ?? null);
     if (e.kind === "other") return adapter.send(creds, to, SAID.textOnly);
     if (/^\/start\b/.test(e.text)) return;
     const asked = jsonOf<Asked>(row.asked);
-    if (asked && /^[123]$/.test(e.text.trim())) return this.#decided(channel, adapter, creds, to, `ap|${asked.hatchling}|${asked.approval}|${e.text.trim()}`, null);
+    if (asked && /^[123]$/.test(e.text.trim())) {
+      const data = "message" in asked ? `ms|${asked.message}|${e.text.trim()}` : `ap|${asked.hatchling}|${asked.approval}|${e.text.trim()}`;
+      return this.#decided(channel, adapter, creds, to, data, null);
+    }
     await this.#heard(channel, adapter, creds, to, e.text);
   }
 
@@ -166,7 +188,35 @@ export class Phone {
     if (!begun.ok) await this.say(p.channel, SAID[begun.reason]).catch(() => false);
   }
 
+  /** The owner's own chat: the channel they last wrote from, else any paired one. */
+  ownerChannel(): ChannelName | null {
+    const paired = CHANNELS.filter((c) => !!getChannel(this.#d.sql, c)?.chat);
+    const last = peopleMeta(this.#d.sql, "last") as ChannelName | null;
+    return last && paired.includes(last) ? last : (paired[0] ?? null);
+  }
+
+  async #tellOwner(text: string, card?: string): Promise<boolean> {
+    const channel = this.ownerChannel();
+    if (!channel) return false;
+    if (!card) return this.say(channel, text);
+    const adapter = this.#d.adapter(channel);
+    const data = (letter: string): string => `ms|${card}|${letter}`;
+    const fits = adapter.buttons && new TextEncoder().encode(data("s")).length <= adapter.buttonBytes;
+    const buttons = fits ? [{ text: "Send", data: data("s") }, { text: "Always", data: data("a") }, { text: "Deny", data: data("d") }] : [];
+    const how = fits ? "" : adapter.buttons ? "\nAnswer in Egg." : `\n${NUMBERED_SEND}`;
+    const sent = await this.say(channel, `${text}${how}`, buttons);
+    if (sent && !adapter.buttons) setAsked(this.#d.sql, channel, { message: card });
+    return sent;
+  }
+
   async #decided(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, data: string, press: Ref | null): Promise<void> {
+    if (data.startsWith("ms|")) {
+      const said = await this.people.decideFromChat(data).catch(() => "That did not work. Answer in Egg.");
+      setAsked(this.#d.sql, channel, null);
+      if (press && adapter.settle) await adapter.settle(creds, to, press, said);
+      else await adapter.send(creds, to, said);
+      return;
+    }
     const [kind, hatchling, approval, letter] = data.split("|");
     const decision = DECISIONS[letter ?? ""];
     if (kind !== "ap" || !hatchling || !approval || !decision) return;

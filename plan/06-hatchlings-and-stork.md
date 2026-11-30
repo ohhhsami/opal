@@ -46,7 +46,7 @@ Each hatchling also has a short notes file it curates: what it has learned about
 
 | Kind | Job | Runs |
 |---|---|---|
-| First hatchling | Talks with the user, plans and builds the app | Local |
+| First hatchling | Talks with the user, plans, and hands the work to helpers | Local |
 | Keeper | Looks after one module: tidies it, studies its use, researches, offers something better. One per module | Cloud and local when a cloud is connected, else local |
 | Tidier | Cleans up structure: duplicates, unused fields, inconsistent values | Local |
 | Analyst | Studies the data and how it is used, proposes better dashboards | Local |
@@ -58,34 +58,29 @@ A hatchling that needs the internet, or must work while the laptop is closed, ge
 
 ## How the first hatchling grows the app
 
-A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, the hatchling builds what holds it: collections to keep it in, a page to see it on, a quick way to add to it. Help that should keep happening (a regular look at how things are going, tidying, outside facts) is a hatchling it asks the stork for, not a note. Keepers for modules are not its job: Egg brings them (below).
+**Its goal is to delegate** (the owner, 2026-11-30). It is the one the user talks to: it listens, looks, plans, and hands each piece of work to the hatchling whose job it is, then says in a sentence who is doing what. It does not build, fill in data or research itself; it only answers a quick question from the map, its notes and `other_work`. Helpers do the work. This is enforced, not only asked: with the setting `delegateOnly` (on in the app) it has no folder to build in and no `ops` or `beside` tool, its brief says so, and each of its turns begins with the helpers here and the instruction to hand the work over, since its memory may hold turns from before, when it built things itself. Checked in staging with real Claude on 2026-11-30: "add the price per kilo to each bean supplier" went straight to the coffee shop's keeper, which added the field and filled prices with sources.
+
+A need is answered with something built, never with advice on a card. If the user wants to do, track, plan or get better at something, it needs what holds it: collections to keep it in, a page to see it on, a quick way to add to it.
 
 1. **Listen.** The user says what they need, in any words.
-2. **Ask, if needed.** At most three questions, one at a time, each with options.
-3. **Propose a plan.** On the canvas, using the plan arrangement ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)):
-   - the modules
-   - each module's overview, the page it opens on
-   - the setup the app needs: forms, flows, quick adjustments
-   - which hatchlings the stork should bring
-   - what is deliberately left for later
-4. **Wait for approval.** One choice card.
-5. **Build phase one only.** The thinnest useful version: the collections, the module's overview, one way to put data in.
-6. **Record what was deferred.**
-7. **Call the stork** for the hatchlings in the plan.
-8. **Hand over.** The app opens on the new module's overview. The reviewer sets the first growth stage.
+2. **Ask, if needed,** with options, as often as it needs to know.
+3. **Propose a plan** for a new module or app. On the canvas, using the plan arrangement ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)): the modules, each module's overview, the setup the app needs, which helpers do the work, what is left for later.
+4. **Wait for approval.** One choice card. Kept on purpose: the owner chose to keep this when they removed the other limits.
+5. **Hand the build over:** to the module's keeper if it has one; else it asks the stork for the module's keeper (kind keeper, with the module's id) with the build, and the plan, as its task.
+6. **Say who is building what.**
 
-Later asks follow the same steps on a smaller scale. An ask that touches existing data or pages gets the impact arrangement before anything changes.
+### Who does the work
 
-### Look first, then grow
+Every turn, before acting, the first hatchling looks at the map and its notes: what the ask is really for, what the egg already has, what is missing, and who should do it (E2, E7):
 
-Every turn, before acting, the first hatchling looks at the map and its notes: what the ask is really for, what the egg already has for it, what is missing for it to work day to day, and which hatchling should own it. Then it answers the ask with something real in the app, and grows by what it found (E2, E7):
+- **A helper here fits** (the keeper of the module the ask touches, a researcher for outside facts, a tidier, an analyst): `delegate` hands it the whole task. It starts at once, beside whatever that helper is doing, its words come into the owner's conversation under its face and the task's name, and the owner's request goes with it, so it is done when the helper's work is ([26-several-at-once.md](26-several-at-once.md)). Several pieces: several delegations, at once.
+- **None fits:** it asks the stork for one, with `task`: the work it should do first. The owner decides on the arrival card; meanwhile the request waits on them ("Waiting for you to let Wren join"). On their yes the newcomer arrives and starts on the task, without introducing itself, and takes the request. On their no the request is open again for the first hatchling to find another way.
+- **What the user says about themselves** (a date, a place, a measure) goes in the task to the helper whose module keeps it, so it is saved.
+- **Small asks** (a field, a rename, a view, filling something in) need no plan: straight to the module's keeper. An ask that changes or removes what exists: what it touches on a card first.
+- **Help that should keep happening:** a routine on the helper it fits, grown when it needs more reach. One helper per job.
+- Offers as often as something is worth offering, each with as many choices as it has. Something the user would want to decide is never only written in the hatchling's notes.
 
-- **Small and additive** (a field, a view, a tab, a QuickAdd, seeded records, a routine on an existing hatchling): done in the same turn.
-- **Bigger, or changing what exists** (a module, a page, a tidy, a redesign): offered, never done unasked. An offer is a choice card with one to three things and "Not now". It does not wait: the run finishes, the card stays (across a restart, until the thread changes), and a pick starts that task as a new turn for the hatchling that offered.
-- **Help that should keep happening**: a routine on the hatchling it fits, that hatchling grown when it needs more reach, or the stork only when no hatchling does that kind of job. The arrival card is the question.
-- At most one offer per turn. Something the user would want to decide is never only written in the hatchling's notes.
-
-A question about the user's life ("how do I get all my nutrition") is a need like any other: it goes to the thinker, not to a note card from the drawer.
+A keeper does work the first hatchling hands it before its own upkeep, by the shared rules, building what was planned.
 
 ## The stork
 
@@ -106,11 +101,11 @@ The stork is a provisioning routine in the daemon. It is code, not an agent. A h
 
 Adding a hatchling always asks the user. Changing a hatchling's scope always asks the user.
 
-**On this computer every hatchling may change anything** in the egg: every collection's data and the whole definition, as the first hatchling may, whatever its file's scope says (`onThisMac`). Work in its own module can need a change in another. Its approval settings still apply, and so does the gate, which holds what is destructive. The file's scope still decides what leaves the Mac (internet, the cloud half's reach) and what its routines watch. Decided by the owner on 2026-11-30, after a keeper could not add a lift log to its own module.
+**On this computer every hatchling may change anything** in the egg: every collection's data and the whole definition, as the first hatchling may, whatever its file's scope says (`onThisMac`). Work in its own module can need a change in another. Its approval settings still apply, and so does the gate, which holds what is destructive. Every hatchling may also search and read the whole web from this Mac (the owner, 2026-11-30). The file's scope still decides what its cloud half reaches and what its routines watch. Decided by the owner on 2026-11-30, after a keeper could not add a lift log to its own module.
 
 ## Every module has a keeper
 
-Each module gets a hatchling of its own (E7). The daemon, not the first hatchling, asks the stork for it, the first time the module has a collection and again on launch for any module without one.
+Each module gets a hatchling of its own (E7). For a new module the first hatchling asks the stork for it, with the build as its first task, so the keeper builds its own module. The daemon also asks for one the first time a module has a collection and again on launch for any module still without one.
 
 - Its module is its concern, not a fence. Its file's scope is the module's collections, plus its pages and views; that is what its cloud half may touch and what its routines watch. On this computer it may change anything (below).
 - It arrives with two routines. Daily care, at 09:00: it tidies, studies how the module is used, and offers one thing that would make it better; with a computer in the cloud it also researches outside facts there. Tidy what is new: when its module's records change.

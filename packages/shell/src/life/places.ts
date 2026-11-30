@@ -7,6 +7,8 @@ import { type Layout, PER_BOARD, workSpot } from "./layout.ts";
 
 /** Facing the TV, which is behind the pen: its back to you. */
 export const AT_TV = Math.PI;
+/** In a phone booth it faces you, turned a little toward the pen. */
+export const IN_BOOTH = -0.25;
 
 /** Those with this duty, in the order they took it up: the first to come gets the first place. */
 export function queue(bodies: Iterable<Body>, mode: Mode): Body[] {
@@ -60,6 +62,23 @@ export function placeAll(bodies: Map<string, Body>, meetings: Meeting[], tables:
     b.face = AT_TV;
   });
   for (const b of all) b.gaming = b.mode === "game" && b.there;
+  queue(all, "call").forEach((b, k) => {
+    const booth = layout.booths[k];
+    if (!booth) return;
+    b.tx = booth.x;
+    b.tz = booth.z;
+    b.rest = 0;
+    b.face = IN_BOOTH;
+  });
+  for (const b of all) b.calling = b.mode === "call" && b.there;
+}
+
+/** A phone booth for each one in one, or on its way: which hatchling, and where its booth stands. */
+export function boothsOf(bodies: Iterable<Body>, layout: Layout): { id: string; x: number; z: number }[] {
+  return queue(bodies, "call").flatMap((b, k) => {
+    const at = layout.booths[k];
+    return at ? [{ id: b.id, x: at.x, z: at.z }] : [];
+  });
 }
 
 /** A TV and console for each one sat at one, or on its way: which hatchling, and where its TV stands. */

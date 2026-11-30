@@ -15,6 +15,7 @@ export function outsideScope(paths: string[], h: Hatchling): string[] {
     if (p === `hatchlings/${h.id}.notes.md` || p.startsWith("notes/deferred/")) return false;
     if (p === "egg.json") return !(dirs.includes("pages") || dirs.includes("collections"));
     if (p === "RULES.md") return !dirs.includes("rules");
+    if (p.startsWith("sites/")) return !dirs.includes("pages");
     const dir = p.split("/")[0]!;
     return !dirs.includes(dir);
   });

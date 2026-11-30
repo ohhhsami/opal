@@ -19,6 +19,24 @@ export class Proposals {
     return proposal;
   }
 
+  /** Adds to a waiting proposal's payload: an arrival card that carries the newcomer's first job. */
+  attach(id: string, more: Record<string, unknown>): void {
+    const p = this.get(id);
+    if (!p) return;
+    const next = { ...p, payload: { ...(p.payload as object), ...more } };
+    this.s.egg.db.run("UPDATE proposals SET json = ? WHERE id = ?", JSON.stringify(next), id);
+  }
+
+  /** A newcomer the owner let in starts on the job it was asked in for, and the owner's request goes with it. */
+  private firstJob(p: Proposal, file: unknown): void {
+    const job = p.payload as { task?: string; title?: string; request?: string | null; thread?: string | null };
+    const id = (file as { id?: string }).id;
+    if (!job.task || !id) return;
+    void this.s.runs.start({ hatchling: id, request: job.task, origin: "chat", busy: "beside", here: true, title: job.title, again: job.request ?? undefined, talk: job.thread ?? undefined,
+      extra: `You were brought in to do this for the user. Do it fully, then say in a sentence or two what you did. Your words go to the user.` })
+      .catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+  }
+
   list(status?: Proposal["status"]): Proposal[] {
     const rows = status ? this.s.egg.db.all<{ json: string; status: string }>("SELECT json, status FROM proposals WHERE status = ? ORDER BY at DESC", status)
       : this.s.egg.db.all<{ json: string; status: string }>("SELECT json, status FROM proposals ORDER BY at DESC LIMIT 100");
@@ -58,6 +76,9 @@ export class Proposals {
       if (p.kind === "definition" || p.kind === "conflict") await egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);
       this.s.onDecision?.(p, false, comment);
       void this.s.inStep.decided(p, false, comment).catch(() => undefined);
+      // A newcomer declined: the job it was asked in for is the first hatchling's to find another way for.
+      const asked = (p.payload as { request?: string | null }).request;
+      if (p.kind === "stork" && asked) this.s.runs.requests.reopen(asked, "You declined the helper");
       return this.settle(p, "declined");
     }
     try {
@@ -86,13 +107,14 @@ export class Proposals {
           const file = (p.payload as { hatchling: unknown }).hatchling;
           // A card raised mid-build may name collections the build has not landed yet: it arrives once it has.
           if (p.run && this.s.runs.inFlight(p.run)) {
-            void this.s.runs.ended(p.run).then(() => this.s.stork.arrive(file)).catch((e: Error) => {
+            void this.s.runs.ended(p.run).then(async () => { await this.s.stork.arrive(file, !!(p.payload as { task?: string }).task); this.firstJob(p, file); }).catch((e: Error) => {
               egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) });
               this.settle(p, "stale");
             });
             break;
           }
-          await this.s.stork.arrive(file);
+          await this.s.stork.arrive(file, !!(p.payload as { task?: string }).task);
+          this.firstJob(p, file);
           break;
         }
         case "scope":

@@ -159,10 +159,10 @@ describe("Codex", () => {
     expect(t.report().configured).toEqual([]);
   });
 
-  it("asks a build for a middle amount of thinking, never the owner's highest, and again on a resumed session", async () => {
-    const t = run("--effort", { effort: "medium" });
+  it("asks a build for the most thinking offered, and sets it again on a resumed session", async () => {
+    const t = run("--effort", { effort: "high" });
     expect(await t.driver.drive(t.options)).toMatchObject({ ok: true });
-    expect(t.report().configured).toEqual([{ configId: "reasoning_effort", value: "medium" }]);
+    expect(t.report().configured).toEqual([{ configId: "reasoning_effort", value: "xhigh" }]);
     const r = run("--effort --resume", { effort: "low", resume: "s_9" });
     expect(await r.driver.drive(r.options)).toMatchObject({ ok: true });
     expect(r.report().configured).toEqual([{ configId: "reasoning_effort", value: "low" }]);

@@ -3,8 +3,9 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import type { Approval, ChannelName, ChannelState, ChannelTaken, ModelCredential, Nudge } from "@egg/schema";
+import type { Approval, ChannelName, ChannelState, ChannelTaken, Contact, ContactPut, MessageAsk, MessageAsked, MessageDecision, ModelCredential, Nudge, People } from "@egg/schema";
 import { Phone, type Decision } from "./channels/phone.ts";
+import type { Result } from "./channels/people.ts";
 import { adapters } from "./channels/all.ts";
 import type { Answer, Creds, Hooked, Incoming } from "./channels/adapter.ts";
 import { migrateChannels } from "./store/channels.ts";
@@ -77,6 +78,18 @@ export class Hub extends DurableObject<Env> {
   channelTake(id: string): ChannelTaken { return this.#phone.take(id); }
   channelSay(channel: ChannelName, text: string): Promise<boolean> { return this.#phone.say(channel, text); }
   channelApproval(channel: ChannelName, hatchling: string, name: string, card: Approval): Promise<void> { return this.#phone.approval(channel, hatchling, name, card); }
+  // People a hatchling may message besides the owner: plan/30-reaching-others.md.
+
+  people(): Promise<People> { return this.#phone.people.state(); }
+  peopleSet(owner: string): Promise<People> { this.#phone.people.setOwner(owner); return this.#phone.people.state(); }
+  contactAdd(input: ContactPut): Promise<Result<Contact>> { return this.#phone.people.add(input); }
+  contactPut(id: string, input: ContactPut): Promise<Result<Contact>> { return this.#phone.people.update(id, input); }
+  contactRemove(id: string): boolean { return this.#phone.people.remove(id); }
+  contactInvite(id: string): Promise<Result<Contact>> { return this.#phone.people.invite(id); }
+  /** A hatchling asks to message someone. */
+  message(ask: MessageAsk): Promise<MessageAsked> { return this.#phone.people.ask(ask); }
+  messageDecide(id: string, decision: MessageDecision, text?: string): Promise<MessageAsked> { return this.#phone.people.decide(id, decision, text); }
+
   /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */
   listening(): boolean { return this.ctx.getWebSockets().length > 0; }
 

@@ -3,15 +3,31 @@
 // invisible. Pressing a chip opens that work to watch: its steps as they happen and its words as they are written.
 import { Icon } from "@egg/blocks";
 import type { OwnerRequest, RunStatus } from "@egg/schema";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { setState, useStore } from "../state.ts";
 import { Face } from "./Face.tsx";
 import { useRunLog } from "./work.ts";
 import "./work.css";
 
-/** At most this many, so the row stays one line (E18). */
-const MAX = 5;
+/** The row stays one line and scrolls sideways when there is more than fits (the owner asked, 2026-11-30). */
+function useSideways() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // A mouse wheel turns the row; a trackpad already moves it sideways.
+    const wheel = (e: WheelEvent) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } };
+    const edges = () => { el.dataset.left = String(el.scrollLeft > 2); el.dataset.right = String(el.scrollLeft + el.clientWidth < el.scrollWidth - 2); };
+    edges();
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("scroll", edges, { passive: true });
+    const seen = new ResizeObserver(edges);
+    seen.observe(el);
+    return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("scroll", edges); seen.disconnect(); };
+  });
+  return ref;
+}
 
 const STATE: Partial<Record<RunStatus, string>> = { queued: "Waiting for a place", waiting: "Waiting for you", paused: "Put down", checking: "Landing", done: "Done", failed: "Failed", stopped: "Stopped", "over-budget": "Over budget" };
 
@@ -31,6 +47,7 @@ export function WorkRow() {
   const left = requests.filter((r) => r.status !== "working" || !items.some((w) => w.run === r.run));
   const open = items.find((w) => w.run === watching);
   const openAsk = left.find((r) => r.id === watching);
+  const row = useSideways();
   // The panel goes with its work.
   useEffect(() => { if (watching && !open && !openAsk) watch(null); }, [watching, open, openAsk]);
   if (!(items.length > 1 || items.some((w) => w.beside) || open || left.length)) return null;
@@ -38,8 +55,8 @@ export function WorkRow() {
     <div className="work-dock">
       {open && <WorkPanel w={open} />}
       {openAsk && <RequestPanel r={openAsk} />}
-      <div className="work-row" role="list" aria-label="Work in flight">
-        {items.slice(0, MAX).map((w) => {
+      <div className="work-row" role="list" aria-label="Work in flight" ref={row}>
+        {items.map((w) => {
           const state = stateOf(w);
           // What it does now, in its own few words, or how it waits.
           const doing = w.ended ? null : w.status === "running" || w.status === "checking" ? w.line : STATE[w.status] ?? null;
@@ -47,27 +64,35 @@ export function WorkRow() {
             <button key={w.run} type="button" role="listitem" className="work-chip" data-state={state} aria-pressed={watching === w.run} aria-label={`${w.title}: ${doing ?? "Working"}`} onClick={() => watch(watching === w.run ? null : w.run)}>
               {w.hatchling !== "h_first" && <Face id={w.hatchling} size={16} />}
               <span className="work-mark" aria-hidden>{state === "done" ? <Icon name="check" size={11} /> : state === "ended" ? <Icon name="x" size={11} /> : null}</span>
+              {w.goal && <span className="work-goal" aria-label="Goal"><Icon name="target" size={12} /></span>}
               <span className="work-title">{w.title}</span>
               {doing && <span className="work-doing">{doing}</span>}
             </button>
           );
         })}
-        {left.slice(0, Math.max(0, MAX - items.length)).map((r) => (
+        {left.map((r) => (
           <button key={r.id} type="button" role="listitem" className="work-chip" data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
             {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
             <span className="work-mark" aria-hidden />
+            {r.goal && <span className="work-goal" aria-label="Goal"><Icon name="target" size={12} /></span>}
             <span className="work-title">{r.title}</span>
             <span className="work-doing">{r.note ?? "Not done"}</span>
           </button>
         ))}
-        {items.length + left.length > MAX && <span className="work-more">+{items.length + left.length - MAX}</span>}
       </div>
     </div>
   );
 }
 
-/** Something asked that is not done: what it was, why it is not done, and the two ways on. */
+/**
+ * Something asked that is not done: what it was, why it is not done, and the ways on. Keep at it makes it a goal,
+ * tried another way each time until it is reached; its words can be rewritten first, or one of the ways that come
+ * closest picked as the new goal (plan/26-several-at-once.md).
+ */
 function RequestPanel({ r }: { r: OwnerRequest }) {
+  const [text, setText] = useState(r.text);
+  useEffect(() => setText(r.text), [r.id, r.text]);
+  const keep = (goal: string) => { watch(null); void post(`/api/requests/${r.id}/goal`, { text: goal }).catch(() => undefined); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
     addEventListener("keydown", key);
@@ -77,13 +102,16 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
     <section className="work-panel" aria-label={r.title} data-state={r.status === "waiting" ? "waiting" : "open"}>
       <header className="work-panel-head">
         <span className="work-mark" aria-hidden />
+        {r.goal && <span className="work-goal" aria-label="Goal"><Icon name="target" size={12} /></span>}
         <span className="work-panel-title">{r.title}</span>
         <span className="work-panel-state">{r.note ?? "Not done"}</span>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>
-      <div className="work-words">{r.text.length > 320 ? `${r.text.slice(0, 320)} …` : r.text}</div>
+      <textarea className="work-words work-goal-text" aria-label="Goal" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && text.trim()) { e.preventDefault(); keep(text); } }} />
+      {r.options.length > 0 && <div className="work-ask-options work-ways">{r.options.map((o) => <button key={o} type="button" className="egg-button" onClick={() => keep(o)}>{o}</button>)}</div>}
       <div className="work-ask-options">
-        <button type="button" className="egg-button" data-tone="accent" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Carry on</button>
+        <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => keep(text)}><Icon name="target" size={13} />Keep at it</button>
+        {!r.goal && text === r.text && <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Carry on</button>}
         <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/drop`).catch(() => undefined); }}>Drop</button>
       </div>
     </section>

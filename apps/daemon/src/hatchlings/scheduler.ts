@@ -113,6 +113,8 @@ export class Scheduler {
     }
     // Once a day the first hatchling looks at whether a page has earned a pin on the rail.
     if (this.s.pins.due(now)) { started.push("h_first/pins"); void this.s.pins.look(now).catch(() => undefined); }
+    // Every 15 minutes the first hatchling glances over everything, and raises one thing or nothing.
+    if (this.s.heartbeat.due(now)) { started.push("h_first/heartbeat"); void this.s.heartbeat.beat(now).catch(() => undefined); }
     if (now.getTime() - Number(this.s.egg.db.meta("growth:reviewed") ?? 0) > 24 * 3600_000) void this.s.growth.reviewAll("daily").catch(() => undefined);
     return started;
   }

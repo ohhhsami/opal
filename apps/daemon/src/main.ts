@@ -3,12 +3,14 @@ import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SITES_HOST } from "@egg/schema";
 import { App } from "./app.ts";
 import { attachScreenProxy } from "./cloud/screen-proxy.ts";
 import { attachTokenTerminal } from "./cloud/token-terminal.ts";
 import { EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
+import { offerLibraries } from "./make/libraries.ts";
 import { onRelease } from "./release-watch.ts";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "web", "dist");
@@ -20,6 +22,8 @@ export function webBuild(dir = WEB): string | null {
 }
 
 export async function startDaemon(options: { port?: number; app?: App } = {}): Promise<{ app: App; port: number; close: () => Promise<void> }> {
+  // Every agent the daemon starts can make documents, sheets, slides, PDFs and video with what Egg brings.
+  offerLibraries();
   const app = options.app ?? new App();
   await app.boot();
   const router = new Router();
@@ -29,9 +33,14 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   const server = createServer(async (req, res) => {
     // Only this machine may talk to the daemon, and only as itself: a web page elsewhere cannot reach in.
     const host = (req.headers.host ?? "").split(":")[0];
-    if (!["localhost", "127.0.0.1", "[::1]"].includes(host!)) { res.writeHead(403).end(); return; }
-    const origin = req.headers.origin;
-    if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { res.writeHead(403).end(); return; }
+    // Websites a hatchling made are served from their own origin on this machine: there, only their files.
+    if (host === SITES_HOST) {
+      if (req.method !== "GET" || !req.url?.startsWith("/api/site/")) { res.writeHead(403).end(); return; }
+    } else {
+      if (!["localhost", "127.0.0.1", "[::1]"].includes(host!)) { res.writeHead(403).end(); return; }
+      const origin = req.headers.origin;
+      if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { res.writeHead(403).end(); return; }
+    }
     if (await router.handle(req, res)) return;
     if (req.method !== "GET" || req.url?.startsWith("/api/")) { res.writeHead(404, { "content-type": "application/json" }).end('{"error":"Not found"}'); return; }
     const path = normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");

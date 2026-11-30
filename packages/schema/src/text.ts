@@ -26,6 +26,12 @@ export const NOTE_MAX_LINES = 3;
  */
 export function cardProblem(kind: CardKind | string, content: CardContent): string | null {
   if (emojiIn(content)) return "No emoji, anywhere. Give a point an icon name and a tone instead.";
+  if (kind === "image") {
+    if (!content.url && !content.frames?.length) return "A picture card needs url (a picture id from the picture tool) or frames.";
+    if ((content.text?.length ?? 0) > 110) return "A picture's caption is a few words, at most 110 characters.";
+    return null;
+  }
+  if (kind === "file" && !content.file) return "A file card needs file: a file id from the file tool.";
   if (kind !== "note") return null;
   const text = content.text?.trim() ?? "";
   const lines = text.split(/\n+/).filter((l) => l.trim()).length;

@@ -1,16 +1,16 @@
 // What one hatchling is in the room's life: what it wants, how it stands, what it is in the middle of.
-/** `game`: its computer in the cloud is at work, so it sits at its TV and plays. */
-export type Want = "play" | "sleep" | "work" | "game";
+/** `game`: its computer in the cloud is at work, so it sits at its TV and plays. `call`: it is writing through a chat channel, in a phone booth. */
+export type Want = "play" | "sleep" | "work" | "game" | "call";
 export type Resident = { id: string; want: Want; flies?: boolean; egg?: boolean };
 /** Where one hatchling is and how it holds itself. `y` is its height off the floor from jumps, beds and the step at the board. */
 /** `aloft` is up in the air, clear of those on the floor, and `alt` is how high it means to fly. */
 /** `walked` is how far it has gone on the floor in all: its legs keep time with it. */
-/** `working` is at its work. `seated` is at a table with others, and `talking` is its turn to speak there. `gaming` is sat at its TV. */
-export type Pose = { x: number; z: number; y: number; heading: number; pace: number; walked: number; aloft: boolean; alt: number; asleep: number; working: boolean; seated: boolean; talking: boolean; gaming: boolean };
+/** `working` is at its work. `seated` is at a table with others, and `talking` is its turn to speak there. `gaming` is sat at its TV. `calling` is stood in a phone booth, the receiver at its ear. */
+export type Pose = { x: number; z: number; y: number; heading: number; pace: number; walked: number; aloft: boolean; alt: number; asleep: number; working: boolean; seated: boolean; talking: boolean; gaming: boolean; calling: boolean };
 /** Hatchlings who talked to each other lately: the talk, and who was in it. */
 export type Meeting = { id: string; who: string[] };
 
-export type Mode = "wander" | "chase" | "flee" | "catch" | "kick" | "bounce" | "lead" | "follow" | "nap" | "work" | "meet" | "game";
+export type Mode = "wander" | "chase" | "flee" | "catch" | "kick" | "bounce" | "lead" | "follow" | "nap" | "work" | "meet" | "game" | "call";
 /** The games the pen takes up in turn. */
 export const GAMES = ["catch", "tag", "football", "train"] as const;
 export type GameName = (typeof GAMES)[number];

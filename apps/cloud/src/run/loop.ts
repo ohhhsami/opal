@@ -1,6 +1,6 @@
 // A run: wake the machine, start the agent inside it, watch it from short ticks, save, sleep.
 // The agent process is detached and the ticks are stored schedules, so a run survives the object leaving memory.
-import { newId, type CloudAgent } from "@egg/schema";
+import { newId, type CloudAgent, type People } from "@egg/schema";
 import { systemFinding, type Core } from "../core.ts";
 import { errorText } from "../http.ts";
 import { BIN, EGG_DIR } from "../machine/env.ts";
@@ -155,11 +155,14 @@ export class RunLoop {
     await machine.write(`${EGG_DIR}/digest.json`, JSON.stringify(files));
     await machine.run([`${BIN}/egg-unpack`, `${EGG_DIR}/digest.json`, `${EGG_DIR}/digest`]);
     const vault = browser ? await env.HUB.getByName("egg").listSecrets() : [];
+    // People it may message: only those who can be reached now.
+    const known: People | null = await env.HUB.getByName("egg").people().catch(() => null);
+    const people = known?.contacts.filter((c) => !!c.address).map((c) => c.name) ?? [];
     if (browser) await writeLessons(machine, lessonsOf(hatchling));
     await machine.write(`${dir}/rules.md`, rules(hatchling));
     await machine.write(`${dir}/brief.md`, brief({
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
-      memory: getMeta<string>(sql, "memory") ?? "", vault, budget: this.#core.identity().budget === true,
+      memory: getMeta<string>(sql, "memory") ?? "", vault, budget: this.#core.identity().budget === true, people,
     }));
   }
 

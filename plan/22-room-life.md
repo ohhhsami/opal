@@ -15,6 +15,7 @@ What this file decides: what the room shows at home, now that the rail is the wa
 | Board | Back right: a whiteboard on an easel, leaning back to face you squarely. More to its right when it is full | One with a run going here. It walks there when the run starts, hops up on a step, and writes on it until the run ends |
 | TVs | Back of the pen, in the middle: one TV and console for each hatchling whose computer in the cloud is at work | That hatchling, sitting at its TV with the pad in its hands, its back to you |
 | Table | Left of the pen, on the floor in front of the nest. More to the left | Those who talked to each other in the last minute |
+| Phone booth | Right of the pen, near you. More to the right | One writing through a chat channel, or being written to ([30-reaching-others.md](30-reaching-others.md)) |
 
 ## Play
 
@@ -44,10 +45,21 @@ What this file decides: what the room shows at home, now that the rail is the wa
 - **Pointing at a TV** lights up its hatchling and names it. A click opens that computer full window, where you can take control ([09-cloud-halves.md](09-cloud-halves.md)).
 - Its line is on the board as work under way, like any run.
 
+## Phone booth
+
+- **One hatchling, one booth.** While a hatchling writes to someone through a chat channel, or someone writes to it, a phone booth comes up right of the pen and it stands inside, facing you, the receiver at its ear. Its own line going out, its free paw talks; a line coming in, it listens and nods.
+- **Glass on four sides**, framed in coral, with glints of light on the panes, so the hatchling inside is seen through it. Others walk round it.
+- **The sign on its roof**: the channel's icon on the channel's colour (mail, phone, or a chat bubble: no logos), an arrow the way the line goes, and who is at the other end: their profile picture where the platform gives one, else their first letters on a colour of their own.
+- **The bubble on its left**, toward the pen: the latest line, three lines at most. It pops up with each new line, holds a few seconds, and goes. A line going out is white; one coming in takes the channel's colour.
+- **How long**: while a message waits for the owner's yes (five minutes at most), and thirty seconds after the last line. One booth per hatchling: its latest person.
+- **Who**: the hatchling that wrote. A person writing back, and the owner writing from their phone while Egg runs, are the first hatchling's: it answers the phone.
+- **At most three booths**. Past that, the rest carry on where they are.
+
 ## When the room fills up
 
 The room grows sideways and keeps everything on the floor, rather than stacking or hiding it.
 
+- **Booths** stand right of the pen, near you, each new one further right. The camera draws back for them like the rest.
 - **The back row runs left to right: nest, TVs, boards.** TVs line up from the middle outwards. When they need more room the nest moves left and the boards right.
 - **Boards.** One board holds six lines and three at its steps. When its steps or its lines are full, another board comes up to its right, and the next to the right of that. A worker stands at the board that holds its line. The lines are dealt in order: each board first lists the work of those at its steps, then the next routines fill the rest, the first board first. Past the last board, the rest is a number on it.
 - **Tables.** The first stands left of the pen; each new talk's table goes further left, in two staggered rows, the first nearer the back and the next nearer you, so they pack close without anyone's chair touching another's. They never stand in the pen or the back row.
@@ -70,6 +82,7 @@ The room grows sideways and keeps everything on the floor, rather than stacking 
 ## How it is built
 
 - `packages/shell/src/life/`: the life itself, with no three.js in it. `life.ts` decides who does what, `places.ts` where each one with a duty stands, `steer.ts` keeps them apart, `wing.ts` is flight, `catch.ts` and `ball.ts` are the ball game, `areas.ts` places the areas, `layout.ts` the back row, boards, TVs and tables as the room fills, and how far the camera draws back. It is seeded, so it is tested as it runs.
+- The booth is `scene/objects/Booth.tsx`, its sign and bubble drawn in `boothTexture.ts`. The daemon keeps who is in a booth (`apps/daemon/src/cloud/calls.ts`) and sends the whole list as a `calls` event; the app puts each on its hatchling's room object as `call`.
 - The TV is `scene/objects/Tv.tsx`; the boards `Board.tsx`. The live picture comes from the app (`apps/web/src/views/tv-screens.ts`), which holds at most three view-only screen connections in a hidden element and hands the shell their canvases. The shell copies one into each TV's small texture a few times a second.
 - The daemon knows a cloud computer is at work from the run it starts, and from the state it reads every 15 seconds while one is (`apps/daemon/src/cloud/working.ts`). `GET /api/room` lists them as `computers`, and their tasks as work under way.
 - The engine steps it each frame at room level and nowhere else. The scene only draws it: `Roamer.tsx` a hatchling, `Furniture.tsx` the mat, nest, board, steps and tables.

@@ -1,5 +1,6 @@
 // The Egg tools. Everything a run needs beyond its brief is fetched on demand through these.
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
+import { publishTool } from "../publish/tool.ts";
 import { checkFiles, formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
 import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
@@ -7,7 +8,8 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { designProblem } from "../data/design.ts";
-import { pictureFromWeb, pictureMade } from "../data/pictures.ts";
+import { askPicture, type PictureAsk, pictureText } from "../data/picture-ask.ts";
+import { PICTURE_SHAPES, PICTURE_STYLES } from "../data/pictures.ts";
 import { applyOps, OpsError } from "../data/ops.ts";
 import { asksFor, setAsking, WAIVABLE } from "../hatchlings/approvals.ts";
 import { grow, mergeCard } from "../hatchlings/grow.ts";
@@ -19,9 +21,12 @@ import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
 import { readTree } from "../definition/files.ts";
 import type { EggTool } from "./driver.ts";
+import { elsewhereTool } from "./elsewhere.ts";
+import { messageTool } from "../cloud/people.ts";
+import { fileTools } from "./file-tools.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn. */
-export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; origin?: string; talk?: string; chain?: Chain; side?: boolean; part?: boolean };
+export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; talk?: string; chain?: Chain; side?: boolean; part?: boolean };
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
@@ -32,7 +37,6 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   const { egg } = s;
   const h = run.hatchling;
   const name = (id: unknown) => egg.definition.collections[String(id)]?.name.toLowerCase() ?? "data";
-  let offered = false;
 
   const tools: EggTool[] = [
     {
@@ -71,15 +75,12 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
     },
     {
-      name: "picture", label: () => "finding a picture",
-      description: 'Keeps a picture in the egg for a design and returns its id, for an Image block\'s "src" or a Slide\'s "image". {"url":"https://…"} saves one from the web (inside your internet scope; name where it came from in the design). {"prompt":"…","style":"photo"|"illustration"|"vector"} makes one with the owner\'s image model: describe the subject and mood, never text in it. Use a picture only where it helps: a place, a thing, a person\'s work. Otherwise a Slide\'s visual and icon carry the look.',
-      shape: { url: z.string().max(2000).optional(), prompt: z.string().max(1000).optional(), style: z.enum(["photo", "illustration", "vector"]).optional() },
+      name: "picture", label: (a) => (a.prompt ? "making a picture" : "finding a picture"),
+      description: 'Shows what words, icons and colour cannot: a logo, a visual identity, a character, a scene of a story, a place, a thing, a person\'s work. Keeps the picture in the egg and returns its id, for an image card\'s "url" or "frames", an Image block\'s "src" or a Slide\'s "image". A real thing is searched: {"search":"words","want"?:"logo"} lists matches from open libraries (add "keep":true to keep the best at once); {"url":"https://…"} keeps a picture, or the picture a page offers for itself, or its logo with "want":"logo". What does not exist yet is made with the owner\'s image model: {"prompt":"subject, mood, setting","style":"photo"|"illustration"|"vector"|"logo"|"identity"|"story","shape"?:"wide"|"square"|"tall","like"?:[ids of earlier pictures to keep characters or a mark the same]}. Quote a name to set it in a logo or identity; no other text. Put a found picture\'s page under sources.',
+      shape: { search: z.string().max(200).optional(), keep: z.boolean().optional(), url: z.string().max(2000).optional(), want: z.enum(["any", "logo"]).optional(), prompt: z.string().max(1500).optional(), style: z.enum(PICTURE_STYLES).optional(), shape: z.enum(PICTURE_SHAPES).optional(), like: z.array(z.string()).max(4).optional() },
       handler: async (a) => {
-        try {
-          if (typeof a.url === "string") return `Saved: ${await pictureFromWeb(egg, a.url, h.scope.internet, s.fetcher)}`;
-          if (typeof a.prompt === "string" && a.prompt.trim()) return `Made: ${await pictureMade(egg, a.prompt, (a.style as "photo" | "illustration" | "vector" | undefined) ?? "illustration", s.keys.openai, s.fetcher)}`;
-          return "Give a url or a prompt.";
-        } catch (e) { return `No picture: ${(e as Error).message}`; }
+        try { return pictureText(await askPicture(s, a as PictureAsk)); }
+        catch (e) { return `No picture: ${(e as Error).message}`; }
       },
     },
     {
@@ -154,7 +155,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "card", label: () => "drawing",
-      description: `Places a card on the stage canvas. A card is for a table, a chart, a diagram or a fact the user asked to see, never for your answer: say that instead. A card is read at a glance, never a wall of text, and never has emoji. For sourced findings, put the useful takeaway or preview in the card and add the URL under sources; use a bare reference link only when the destination itself is all the user needs. A title-and-link-only card is suitable only when the user asked to save a bookmark. Kinds: note {title?, text?: one or two short sentences, items?: up to 8 points of {label: a few words, icon?: an icon name such as check-circle, target, heart, activity, dumbbell, utensils, leaf, clock, calendar, flag, star, lightbulb, list-checks, book, wallet, users, bell, shield, rocket, trophy, tone?: green good | amber attention | red problem | blue information | violet idea, text?: one short line}}. Several things to say are items or several cards. Also: table {title?, query, fields?} or {columns, rows} for things not in the egg, chart {title?, query with aggregate and group, chart: bar|line|pie}, diagram {title?, mermaid}, view {view: a view id}, image {url}, embed {html}. Give every card a topic: the subject it belongs to, in one to three words, such as Sleep or Meal plan. Cards on one topic sit together under that heading and a new topic starts a new section, so reuse the exact words while the subject is the same and change them when it changes. When you then talk about a card, name it by its title, so the canvas can bring it into view.`,
+      description: `Places a card on the stage canvas. A card is for a table, a chart, a diagram or a fact the user asked to see, never for your answer: say that instead. A card is read at a glance, never a wall of text, and never has emoji. For sourced findings, put the useful takeaway or preview in the card and add the URL under sources; use a bare reference link only when the destination itself is all the user needs. A title-and-link-only card is suitable only when the user asked to save a bookmark. Kinds: note {title?, text?: one or two short sentences, items?: up to 8 points of {label: a few words, icon?: an icon name such as check-circle, target, heart, activity, dumbbell, utensils, leaf, clock, calendar, flag, star, lightbulb, list-checks, book, wallet, users, bell, shield, rocket, trophy, tone?: green good | amber attention | red problem | blue information | violet idea, text?: one short line}}. Several things to say are items or several cards. Also: table {title?, query, fields?} or {columns, rows} for things not in the egg, chart {title?, query with aggregate and group, chart: bar|line|pie}, diagram {title?, mermaid}, view {view: a view id}, image {title?, url: a picture id from the picture tool, text?: a caption of a few words, sources?} or {title?, frames: up to 6 of {url, text?}} for a story told in scenes or an identity shown in its pieces, embed {html}. When a look cannot be carried by icons and colour (a logo, an identity, a scene, a place, a thing), show a picture. Give every card a topic: the subject it belongs to, in one to three words, such as Sleep or Meal plan. Cards on one topic sit together under that heading and a new topic starts a new section, so reuse the exact words while the subject is the same and change them when it changes. When you then talk about a card, name it by its title, so the canvas can bring it into view.`,
       shape: { kind: z.enum(CARD_KINDS.filter((k) => k !== "choice") as [string, ...string[]]), content: CardContent, topic: z.string().max(40).optional(), next_to: z.string().optional(), side: z.enum(["right", "left", "below", "above"]).optional(), arrangement: z.enum(ARRANGEMENTS).optional() },
       handler: async (a) => {
         const content = a.content as CardContent;
@@ -170,8 +171,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "ask_user", label: () => "asking you",
-      description: "Asks the user one question with two to five short options and waits for the answer. At most one question at a time.",
-      shape: { question: z.string().max(160), options: z.array(z.string().max(60)).min(2).max(5) },
+      description: "Asks the user a question with short options and waits for the answer. The user may also answer in their own words. Ask whenever you need to know.",
+      shape: { question: z.string(), options: z.array(z.string().max(60)).min(2) },
       handler: async (a) => {
         // The question is up before the run is said to wait, so whoever watches the work sees what it asks.
         const asked = s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id);
@@ -183,14 +184,12 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "offer", label: () => "offering more",
-      description: "Offers the user more than they asked for, without waiting: a choice card with one to three things you could do next, each with the task you would be given if they pick it, plus Not now. Picking one starts that work as a new turn. At most one offer per turn, as your last step.",
+      description: "Offers the user more than they asked for, without waiting: a choice card with the things you could do next, each with the task you would be given if they pick it, plus Not now. Picking one starts that work as a new turn.",
       shape: {
         question: z.string().max(120),
-        choices: z.array(z.object({ label: z.string().max(40), task: z.string().max(600) })).min(1).max(3),
+        choices: z.array(z.object({ label: z.string().max(40), task: z.string() })).min(1),
       },
       handler: async (a) => {
-        if (offered) return "You already made an offer this turn.";
-        offered = true;
         const choices = (a.choices as { label: string; task: string }[]).map((c) => ({ label: stripEmoji(c.label).trim(), task: c.task.trim() })).filter((c) => c.label && c.task);
         if (!choices.length) return "Give each choice a label and a task.";
         s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id);
@@ -199,9 +198,32 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "stork", label: () => "calling the stork",
-      description: "Requests a new hatchling. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: tidier|analyst|reviewer|grounder|researcher, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:\"r_…\", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. A hatchling may have several routines. The user approves every arrival.",
-      shape: { hatchling: z.record(z.string(), z.unknown()) },
-      handler: async (a) => { const p = s.stork.request(a.hatchling, h, run.id); return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`; },
+      description: "Asks the user to let a new helper join. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:\"r_…\", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. A hatchling may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the user's request goes with it. The user approves every arrival.",
+      shape: { hatchling: z.record(z.string(), z.unknown()), task: z.string().optional(), title: z.string().max(28).optional() },
+      handler: async (a) => {
+        const p = s.stork.request(a.hatchling, h, run.id);
+        const task = typeof a.task === "string" ? a.task.trim() : "";
+        if (!task) return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`;
+        // The request this run carries waits on the owner's yes, then goes to the newcomer with its first job.
+        const name = (p.payload as { hatchling: { name?: string } }).hatchling.name ?? "the helper";
+        const request = s.runs.requests.waitOn(run.id, `Waiting for you to let ${name} join`);
+        s.proposals.attach(p.id, { task, title: typeof a.title === "string" ? a.title : undefined, request, thread: run.talk ?? null });
+        return `Arrival card raised (${p.id}). On the user's yes, ${name} arrives and starts on the task. Do not wait for it, and do not do the task yourself.`;
+      },
+    },
+    {
+      name: "delegate", label: (a) => `handing work to ${s.talks.name(String(a.to ?? ""))}`,
+      description: `Hands a piece of work to a helper that is already here, and does not wait: it starts at once beside whatever else is going on, its words come into this conversation, and the user's request goes with it. Write the whole task, with what the user wants and anything it needs to know. Name it in one to three words. Helpers: ${Object.values(egg.definition.hatchlings).filter((x) => x.kind !== "first").map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""}: ${x.job})`).join("; ") || "none yet: ask the stork for one, with the task"}.`,
+      shape: { to: z.string(), task: z.string().min(1), title: z.string().max(28).optional() },
+      handler: async (a) => {
+        const to = egg.definition.hatchlings[String(a.to)];
+        if (!to || to.kind === "first") return "No such helper. Ask the stork for one, with the task.";
+        const task = String(a.task).trim();
+        void s.runs.start({ hatchling: to.id, request: task, origin: "chat", busy: "beside", from: run.id, here: true, title: typeof a.title === "string" ? stripEmoji(a.title).trim() || undefined : undefined,
+          extra: `${s.talks.name(h.id)} hands you this from the user's conversation. Do it fully, then say in a sentence or two what you did. Your words go to the user.` })
+          .catch((e: Error) => egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+        return `Handed to ${s.talks.name(to.id)}. It works on it now; do not do it yourself and do not wait.`;
+      },
     },
     {
       name: "grow", label: () => "growing a hatchling",
@@ -299,6 +321,22 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       shape: { to: z.array(z.string()).max(5).optional(), talk: z.string().optional(), text: z.string().min(1).max(1200) },
       handler: async (a) => s.talks.send(h.id, { to: a.to as string[] | undefined, talk: (a.talk as string | undefined) ?? undefined, text: stripEmoji(String(a.text)).trim() }, run.chain ?? { depth: 0, waiting: [] }),
     },
+    {
+      name: "alternatives", label: () => "finding other ways",
+      description: "Only for a goal the user set, and only when several really different ways have failed and none can reach it: give at least three ways that come closest, each one short line the user can pick. The one they pick becomes the goal. Then end with one short sentence.",
+      shape: { options: z.array(z.string().min(1).max(200)).min(3).max(6) },
+      handler: async (a) => (s.runs.requests.alternatives(run.id, (a.options as string[]).map((o) => stripEmoji(o).trim()).filter(Boolean))
+        ? "Kept for the user to pick. End now with one short sentence." : "This work has no goal: answer the user instead."),
+    },
+    elsewhereTool(s, run),
+    // Putting a website or a document online, on the owner's account (plan/34-publishing.md).
+    ...(s.network.url ? [publishTool(s, run)] : []),
+    // Files it makes, in any format, and HTML rendered into documents, pictures and motion graphics.
+    ...(run.cwd ? fileTools(s, run, run.cwd) : []),
+    // People the owner added, reached through a connected channel (plan/30-reaching-others.md).
+    ...(s.cloud.connected ? [messageTool(s, h)] : []),
   ];
-  return tools.filter((t) => (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" || t.name === "grow" || t.name === "merge" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : true));
+  // The first hatchling delegates: with delegateOnly it neither changes data nor runs work of its own beside.
+  const delegates = h.kind === "first" && !!s.settings.delegateOnly;
+  return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" || t.name === "grow" || t.name === "merge" || t.name === "delegate" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));
 }

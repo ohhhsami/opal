@@ -7,3 +7,4 @@ onlyBuiltDependencies:
   - sharp
   - electron
   - node-pty
+  - ffmpeg-static

@@ -82,7 +82,6 @@ export class ClaudeDriver implements AgentDriver {
       settingSources: [],
       includePartialMessages: true,
       abortController: abort,
-      maxTurns: 80,
       ...(o.model ? { model: o.model } : {}),
       ...(o.effort ? { effort: o.effort } : {}),
       ...(o.resume ? { resume: o.resume } : {}),

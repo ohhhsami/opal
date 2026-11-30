@@ -6,6 +6,11 @@ import type { Areas } from "./areas.ts";
 
 /** A TV and console: how far apart they stand, how big, and where its hatchling sits in front of it. */
 export const TV = { pitch: 0.8, w: 0.6, h: 0.38, stand: 0.3, back: 0.55, seat: 0.05 };
+/**
+ * A phone booth: how wide and deep, how tall to its roof, and how far apart they stand. They stand right of the pen,
+ * near you, each new one further right, and the hatchling stands inside facing you.
+ */
+export const BOOTH = { w: 0.56, d: 0.46, h: 0.8, pitch: 0.85, gap: 0.62, z: 0.8 };
 /** Hatchlings at one board: one under each end. */
 export const PER_BOARD = 2;
 export const BOARD_LINES = 6;
@@ -15,11 +20,11 @@ const TABLE_PITCH = 1.35;
 const TABLE_ROWS = [-0.5, 1.1];
 /** How much of a table and the hatchlings round it stands out from its middle. */
 const TABLE_REACH = 0.85;
-export const LIMITS = { tvs: 8, boards: 4, tables: 4 } as const;
+export const LIMITS = { tvs: 8, boards: 4, tables: 4, booths: 3 } as const;
 /** How far back the camera may draw to fit the room, as a multiple of where it stands with the room empty. */
 export const ZOOM_MAX = 1.6;
 
-export type Want = { tvs: number; workers: number; lines: number; tables: number };
+export type Want = { tvs: number; workers: number; lines: number; tables: number; booths?: number };
 export type BoardPlace = { x: number; y: number; z: number; w: number; h: number };
 export type Layout = {
   /** Each TV's place on the floor, and where its hatchling sits. As many as are given a TV. */
@@ -27,6 +32,8 @@ export type Layout = {
   boards: BoardPlace[];
   /** Where the k-th table stands. */
   tables: { x: number; z: number }[];
+  /** Where the k-th phone booth stands. Its hatchling stands at its middle. */
+  booths: { x: number; z: number }[];
   nest: Areas["nest"];
   /** Where the camera centres on the floor, and how far it draws back. */
   view: { cx: number; zoom: number };
@@ -47,11 +54,13 @@ export function arrange(a: Areas, want: Want, seen: number): Layout {
     tvs: clampN(want.tvs, 0, LIMITS.tvs),
     boards: clampN(boardsFor(want.workers, want.lines), 1, LIMITS.boards),
     tables: clampN(want.tables, 0, LIMITS.tables),
+    booths: clampN(want.booths ?? 0, 0, LIMITS.booths),
   };
   for (;;) {
     const out = place(a, n, seen);
     if (out.view.zoom <= ZOOM_MAX + 1e-6) return out;
     if (n.tables > 1) n = { ...n, tables: n.tables - 1 };
+    else if (n.booths > 1) n = { ...n, booths: n.booths - 1 };
     else if (n.boards > 1) n = { ...n, boards: n.boards - 1 };
     else if (n.tvs > 1) n = { ...n, tvs: n.tvs - 1 };
     else if (n.tables > 0) n = { ...n, tables: 0 };
@@ -59,7 +68,7 @@ export function arrange(a: Areas, want: Want, seen: number): Layout {
   }
 }
 
-function place(a: Areas, n: { tvs: number; boards: number; tables: number }, seen: number): Layout {
+function place(a: Areas, n: { tvs: number; boards: number; tables: number; booths: number }, seen: number): Layout {
   const back = a.pen.z - a.pen.rz;
   const half = (n.tvs * TV.pitch) / 2;
   const tvs = Array.from({ length: n.tvs }, (_, k) => {
@@ -72,14 +81,16 @@ function place(a: Areas, n: { tvs: number; boards: number; tables: number }, see
   const boards = Array.from({ length: n.boards }, (_, i) => ({ ...a.board, x: first + i * (a.board.w + BOARD_GAP) }));
   const table0 = -(a.pen.rx + 0.8);
   const tables = Array.from({ length: n.tables }, (_, k) => ({ x: table0 - k * TABLE_PITCH, z: a.pen.z + TABLE_ROWS[k % 2]! }));
+  const booth0 = a.pen.x + a.pen.rx + BOOTH.gap;
+  const booths = Array.from({ length: n.booths }, (_, k) => ({ x: booth0 + k * BOOTH.pitch, z: a.pen.z + BOOTH.z }));
   const last = boards[boards.length - 1]!;
   const minX = Math.min(nest.x - nest.r, -(a.pen.rx + 0.3), ...tables.map((t) => t.x - TABLE_REACH));
-  const maxX = Math.max(last.x + last.w / 2, a.pen.rx + 0.3);
+  const maxX = Math.max(last.x + last.w / 2, a.pen.rx + 0.3, ...booths.map((b) => b.x + BOOTH.w / 2 + 0.1));
   const wide = (maxX - minX) / 2;
   const zoom = Math.max(1, wide / seen);
   // When it all fits, the camera stays as near the middle as it can; when it does not, it centres on the whole.
   const cx = zoom > 1 ? (minX + maxX) / 2 : clampN(0, maxX - seen, minX + seen);
-  return { tvs, boards, tables, nest, view: { cx, zoom } };
+  return { tvs, boards, tables, booths, nest, view: { cx, zoom } };
 }
 
 /**

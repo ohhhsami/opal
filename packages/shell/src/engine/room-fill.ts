@@ -3,16 +3,19 @@
 // passed on only when something changed.
 import type { Table } from "../life/areas.ts";
 import { deal } from "../life/layout.ts";
-import type { BoardRow } from "../types.ts";
+import type { BoardRow, RoomCall } from "../types.ts";
 import type { Engine } from "./engine.ts";
 
 export type TvPlace = { id: string; x: number; z: number };
+/** A phone booth set out, who is in it, and what its sign and bubble show. */
+export type BoothPlace = { id: string; x: number; z: number; call: RoomCall | null };
 
 export class RoomFill {
   private rows: BoardRow[] = [];
   private dealt = "";
   private tvKey = "";
   private tableKey = "";
+  private boothKey = "";
   private engine: Engine;
   constructor(engine: Engine) { this.engine = engine; }
 
@@ -23,11 +26,11 @@ export class RoomFill {
   }
 
   /** Deals the lines again when the boards or who stands at them changed, and keeps the TVs and the framing in step. */
-  check(): { boards?: BoardRow[][]; tvs?: TvPlace[]; tables?: Table[] } {
+  check(): { boards?: BoardRow[][]; tvs?: TvPlace[]; tables?: Table[]; booths?: BoothPlace[] } {
     const life = this.engine.living.life;
     const at = life.boardOf();
     const key = `${life.layout.boards.length}|${[...at].join(",")}|${this.rows.map((r) => r.id).join(",")}`;
-    const out: { boards?: BoardRow[][]; tvs?: TvPlace[]; tables?: Table[] } = {};
+    const out: { boards?: BoardRow[][]; tvs?: TvPlace[]; tables?: Table[]; booths?: BoothPlace[] } = {};
     if (key !== this.dealt) {
       this.dealt = key;
       out.boards = deal(this.rows, life.layout.boards.length, (who) => at.get(who) ?? null);
@@ -37,6 +40,13 @@ export class RoomFill {
     if (tk !== this.tvKey) {
       this.tvKey = tk;
       out.tvs = tvs;
+    }
+    const calls = this.engine.living.calls;
+    const booths = life.booths().map((b) => ({ ...b, call: calls.get(b.id) ?? null }));
+    const bk = booths.map((b) => `${b.id}@${b.x.toFixed(2)}:${b.call?.at ?? ""}:${b.call?.icon ?? ""}:${b.call?.picture?.length ?? 0}:${b.call?.name ?? ""}`).join(",");
+    if (bk !== this.boothKey) {
+      this.boothKey = bk;
+      out.booths = booths;
     }
     const tables = JSON.stringify(life.tables);
     if (tables !== this.tableKey) {

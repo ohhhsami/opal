@@ -5,7 +5,7 @@ import { type Arrangement, type Card, cardProblem, newId } from "@egg/schema";
 import { toCard, toContent, toQuery } from "@egg/voice";
 import { del, get, post } from "../api.ts";
 import { parseRef } from "../focus.ts";
-import { getState, go, setState } from "../state.ts";
+import { getState, go, setState, toast } from "../state.ts";
 import { applyArrangement, link, moveCard, undoCanvas } from "./canvas-store.ts";
 import { floor, nameOf } from "./floor.ts";
 import { giveFloor } from "./voice.ts";
@@ -44,6 +44,7 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
       void post("/api/cards", { card }).catch(() => undefined);
       return { id: card.id };
     }
+    case "picture": return picture(a);
     case "update_card": {
       const before = cardOf(a.id);
       const patch = Object.fromEntries(Object.entries(toContent(a.content, before.kind)).filter(([, v]) => v !== undefined && v !== null));
@@ -101,4 +102,33 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
     }
   }
   throw new Error(`Unknown tool ${name}`);
+}
+
+const str = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+
+/**
+ * The drawer's picture. Its place shimmers on the canvas at once and the call returns, so the voice is not held
+ * while a picture is found or made; the card takes the place when it is kept in the egg (plan/31-pictures.md).
+ */
+function picture(a: Args): unknown {
+  const find = str(a.find), make = str(a.make);
+  if (!find && !make) throw new Error("Give find or make");
+  const title = str(a.title)?.slice(0, 60), topic = str(a.topic)?.slice(0, 40), caption = str(a.caption)?.slice(0, 110);
+  const holder = newId("card");
+  setState((s) => ({ pending: [...s.pending, { id: holder, hatchling: "picture", kind: "image", ...(title ? { title } : {}), ...(topic ? { topic } : {}), at: Date.now() }], nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav }));
+  const ask = make ? { prompt: make, style: a.style ?? "illustration" } : { search: find, want: a.style === "logo" ? "logo" : "any" };
+  void post<{ id: string; source: string }>("/api/picture", ask).then((kept) => {
+    const source = kept.source.split(" ")[0]!;
+    const card: Card = {
+      id: newId("card"), kind: "image",
+      content: { ...(title ? { title } : {}), url: kept.id, ...(caption ? { text: caption } : {}), ...(/^https:/.test(source) ? { sources: [source] } : {}) },
+      ...(topic ? { topic } : {}), ...(str(a.next_to) ? { nextTo: String(a.next_to) } : {}), ...(a.side ? { side: a.side as Card["side"] } : {}),
+    };
+    setState((s) => ({ pending: s.pending.filter((p) => p.id !== holder), cards: [...s.cards, card] }));
+    void post("/api/cards", { card }).catch(() => undefined);
+  }).catch((e: Error) => {
+    setState((s) => ({ pending: s.pending.filter((p) => p.id !== holder) }));
+    toast(e.message);
+  });
+  return { placing: true };
 }

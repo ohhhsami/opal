@@ -1,8 +1,8 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type BubbleAttachment, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod } from "@egg/schema";
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { Card, type BubbleAttachment, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { App } from "../app.ts";
 import { loadKeys, saveKeys, saveSettings, speaksOf } from "../config.ts";
 import { applyOps } from "../data/ops.ts";
@@ -10,6 +10,8 @@ import { matchRelations, parseLine } from "../data/quickadd.ts";
 import { labeller, query } from "../data/query.ts";
 import { allRecords, getRecord, recordsOf } from "../data/records.ts";
 import { search } from "../data/search.ts";
+import { safePath } from "../definition/files.ts";
+import { siteType } from "../definition/sites.ts";
 import { promoteCard } from "../definition/promote.ts";
 import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from "../definition/structure.ts";
 import { countUse, signal } from "../stage.ts";
@@ -23,6 +25,8 @@ import { ownerName } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
 import type { Services } from "../services.ts";
 import { HttpError, type Router } from "./router.ts";
+import { publishRoutes } from "../publish/routes.ts";
+import { askPicture, type PictureAsk } from "../data/picture-ask.ts";
 
 export function routes(r: Router, app: App): void {
   const s = () => { if (!app.services) throw new HttpError(409, "No egg is open yet"); return app.services; };
@@ -63,7 +67,7 @@ export function routes(r: Router, app: App): void {
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
       stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(), requests: s().runs.requests.pending(s().stage.thread),
-      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(),
+      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(), nudges: s().nudges.list(),
     };
   });
 
@@ -105,6 +109,9 @@ export function routes(r: Router, app: App): void {
   r.post("/api/use", async (c) => { const key = String((await c.body()).key).slice(0, 80); countUse(egg(), key); if (key.startsWith("page:")) s().pins.visit(key.slice(5)); });
   // The owner's own pins on the rail. A hatchling pins with its tool.
   r.get("/api/pins", () => ({ pins: s().pins.list() }));
+  // What the heartbeat raised. Taken, its first hatchling starts on it; otherwise it is put away.
+  r.get("/api/nudges", () => ({ nudges: s().nudges.list() }));
+  r.post("/api/nudges/:id", async (c) => { const b = await c.body<{ take?: boolean }>(); if (!s().nudges.decide(c.params.id!, !!b.take)) throw new HttpError(404, "No such nudge"); return { nudges: s().nudges.list() }; });
   r.post("/api/pins", async (c) => { const b = await c.body<{ page?: string; on?: boolean }>(); try { return { pins: s().pins.set(String(b.page ?? ""), !!b.on) }; } catch (e) { throw new HttpError(404, (e as Error).message); } });
 
   // Definition
@@ -126,7 +133,7 @@ export function routes(r: Router, app: App): void {
 
   // Stage and hatchlings
   r.post("/api/chat", async (c) => {
-    const b = await c.body<{ text?: string; hatchling?: string; context?: string; heard?: string; attachments?: { id: string }[] }>();
+    const b = await c.body<{ text?: string; hatchling?: string; context?: string; heard?: string; attachments?: { id: string }[]; goal?: boolean }>();
     const requested = Array.isArray(b.attachments) ? b.attachments : [];
     if (b.attachments !== undefined && !Array.isArray(b.attachments)) throw new HttpError(400, "Attachments must be a list");
     const ids = [...new Set(requested.map((a) => a?.id).filter((id): id is string => typeof id === "string"))];
@@ -138,7 +145,7 @@ export function routes(r: Router, app: App): void {
     });
     const text = typeof b.text === "string" ? b.text.trim() : "";
     if (!text && !attachments.length) throw new HttpError(400, "Say something or attach a file");
-    s().chat(text, b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined, attachments);
+    s().chat(text, b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined, attachments, b.goal === true);
   });
   // The voice's drawer hands work over. It is a turn like any other: if the hatchling is working, the turn ends that, puts it down or runs beside it.
   r.post("/api/thinker", async (c) => {
@@ -154,6 +161,8 @@ export function routes(r: Router, app: App): void {
   r.get("/api/requests", () => ({ requests: s().runs.requests.pending(s().stage.thread) }));
   r.post("/api/requests/:id/drop", (c) => ({ dropped: s().runs.requests.drop(c.params.id!) }));
   r.post("/api/requests/:id/again", (c) => ({ started: s().carryOn(c.params.id!) }));
+  // Kept at as a goal, rewritten or as it is (plan/26-several-at-once.md).
+  r.post("/api/requests/:id/goal", async (c) => { const b = await c.body<{ text?: string }>(); return { started: s().keepAt(c.params.id!, typeof b.text === "string" ? b.text.slice(0, 4000) : undefined) }; });
   r.post("/api/answer", async (c) => { const b = await c.body<{ askId: string; option: string }>(); return { ok: s().stage.answer(b.askId, b.option) }; });
   r.post("/api/bubbles", async (c) => { const b = await c.body<{ who: "user" | "hatchling"; text: string; hatchling?: string }>(); return s().stage.bubble(b.who, b.text, { hatchling: b.hatchling }); });
   r.post("/api/cards", async (c) => { const b = await c.body<{ card: unknown; arrangement?: never }>(); return s().stage.card(b.card, b.arrangement); });
@@ -194,6 +203,7 @@ export function routes(r: Router, app: App): void {
   r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
   teachRoutes(r, s);
   phoneRoutes(r, s);
+  publishRoutes(r, s);
   r.delete("/api/hatchlings/:id", (c) => owner(letGo(s(), hatchling(c.params.id!))));
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
@@ -254,11 +264,49 @@ export function routes(r: Router, app: App): void {
     return { id, name, mime: String(c.req.headers["content-type"] ?? "application/octet-stream"), size: bytes.length };
   });
   r.get("/api/files", () => ({ files: egg().db.all("SELECT id, name, mime, size, at, source FROM files ORDER BY at DESC LIMIT 200") }));
+  // What a file is, so a preview knows how to show it before it loads it.
+  r.get("/api/files/:id/about", (c) => {
+    const row = egg().db.get<{ id: string; name: string; mime: string | null; size: number }>("SELECT id, name, mime, size FROM files WHERE id = ?", c.params.id!);
+    if (!row) throw new HttpError(404, "No such file");
+    return { ...row, mime: row.mime || mimeOf(row.name) };
+  });
   r.get("/api/files/:id", (c) => {
     const row = egg().db.get<{ name: string; mime: string | null }>("SELECT name, mime FROM files WHERE id = ?", c.params.id!);
     const path = join(egg().dir, "files", c.params.id!.replace(/[^A-Za-z0-9_]/g, ""));
     if (!row || !existsSync(path)) throw new HttpError(404, "No such file");
-    c.res.writeHead(200, { "content-type": row.mime || "application/octet-stream", "content-length": statSync(path).size, "content-disposition": `inline; filename="${encodeURIComponent(row.name)}"`, "x-content-type-options": "nosniff", "content-security-policy": "sandbox" });
+    // Ranges, so a video or a song can be sought through. ?download keeps the file's own name.
+    const size = statSync(path).size;
+    const how = c.query.get("download") !== null ? "attachment" : "inline";
+    const head = { "content-type": row.mime || mimeOf(row.name), "accept-ranges": "bytes", "content-disposition": `${how}; filename*=UTF-8''${encodeURIComponent(row.name)}`, "x-content-type-options": "nosniff", "content-security-policy": "sandbox" };
+    const range = /^bytes=(\d*)-(\d*)$/.exec(String(c.req.headers.range ?? ""));
+    if (range && size > 0 && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+      if (start >= size || start > end) { c.res.writeHead(416, { "content-range": `bytes */${size}` }); c.res.end(); return; }
+      c.res.writeHead(206, { ...head, "content-length": end - start + 1, "content-range": `bytes ${start}-${end}/${size}` });
+      createReadStream(path, { start, end }).pipe(c.res);
+      return;
+    }
+    c.res.writeHead(200, { ...head, "content-length": size });
+    createReadStream(path).pipe(c.res);
+  });
+
+  // A website's own files, from sites/<page id>/ in the definition, on its own origin (sites.localhost). Its pages get the bridge.
+  r.get("/api/site/:site/.+", (c) => {
+    const rest = decodeURIComponent(new URL(c.req.url ?? "/", "http://x").pathname.split("/").slice(4).join("/")) || "index.html";
+    let path: string;
+    try { path = join(egg().store.dir, "sites", safePath(c.params.site!), safePath(rest)); } catch { throw new HttpError(404, "No such file"); }
+    // A site that is a document has no index: its text is the page.
+    if (rest === "index.html" && !existsSync(path) && existsSync(join(dirname(path), DOCUMENT_FILE))) path = join(dirname(path), DOCUMENT_FILE);
+    if (!existsSync(path) || !statSync(path).isFile()) throw new HttpError(404, "No such file");
+    const type = siteType(path);
+    if (type.startsWith("text/html")) {
+      const page = Buffer.from(withEmbedBridge(readFileSync(path, "utf8")));
+      c.res.writeHead(200, { "content-type": type, "content-length": page.length, "cache-control": "no-cache", "x-content-type-options": "nosniff" });
+      c.res.end(page);
+      return;
+    }
+    c.res.writeHead(200, { "content-type": type, "content-length": statSync(path).size, "cache-control": "no-cache", "x-content-type-options": "nosniff" });
     createReadStream(path).pipe(c.res);
   });
 
@@ -288,6 +336,12 @@ export function routes(r: Router, app: App): void {
   });
 
   // Helpers the page tools use.
+  // The drawer's picture: the best match kept at once, or one made. The card waits on the page meanwhile.
+  r.post("/api/picture", async (c) => {
+    const b = await c.body<PictureAsk>();
+    try { return await askPicture({ egg: egg(), keys: s().keys, fetcher: s().fetcher }, { ...b, keep: true }); }
+    catch (e) { throw new HttpError(422, (e as Error).message); }
+  });
   r.post("/api/fill", async (c) => {
     const b = await c.body<{ record: string; field: string; value: unknown }>();
     const rec = getRecord(egg().db, b.record) as EggRecord | undefined;
