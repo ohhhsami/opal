@@ -114,6 +114,28 @@ describe("a goal, kept at until it is reached", () => {
     expect(all()).toMatchObject([{ text: "Connect my bank.", status: "working" }, { text: "Please put my reading notes into one tidy list by author.", status: "open" }]);
   });
 
+  it("asked something, it waits with its question, and the answer is kept for every try after", async () => {
+    const { driver, s } = await open();
+    s.judge = (async (_state: unknown, qs: { name?: string }[]) => (qs[0]?.name === "left" ? [{ type: "choice", name: "left", choice: "you", confidence: 0.9 }] : null)) as never;
+    s.chat("Open my coffee shop online.", "h_first", undefined, undefined, [], true);
+    await until(() => driver.drives.length === 1);
+    expect(driver.drives[0]!.prompt).toContain("The goal is the user's yes");
+    driver.drives[0]!.finish("Shall I take card payments, or cash on pickup only?");
+    await until(() => first(s).status === "waiting");
+    await new Promise((r) => setTimeout(r, 40));
+    expect(driver.drives.length).toBe(1);
+    const r = s.runs.requests.get(first(s).id)!;
+    expect(r).toMatchObject({ note: "Waiting for you", said: "Shall I take card payments, or cash on pickup only?" });
+    s.judge = said("none") as never;
+    expect(s.answer(r.id, "Cash on pickup only.")).toBe(true);
+    await until(() => driver.drives.length === 2);
+    expect(driver.drives[1]!.prompt).toContain('the user answered what you asked: "Cash on pickup only."');
+    expect(s.stage.snapshot().bubbles.some((b) => b.who === "user" && b.text === "Cash on pickup only.")).toBe(true);
+    driver.drives[1]!.finish("No payment page could be made yet.");
+    await until(() => driver.drives.length === 3);
+    expect(driver.drives[2]!.prompt).toContain('the user answered what you asked: "Cash on pickup only."');
+  });
+
   it("is dropped, not tried again, when the owner stops it", async () => {
     const { driver, s } = await open();
     s.chat("Connect my bank.", "h_first", undefined, undefined, [], true);

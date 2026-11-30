@@ -1,9 +1,9 @@
 // What is waiting for the owner's yes or no, and which of it still needs a toast.
-import type { Approval, Card, OutMessage, Proposal, Suggestion } from "@egg/schema";
+import type { Approval, Card, OutMessage, Proposal } from "@egg/schema";
 import { ApiError, post } from "./api.ts";
 import { getState, type Nav, setState, toast } from "./state.ts";
 
-export type Waiting = { key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage } | { key: string; kind: "nudge"; nudge: Suggestion };
+export type Waiting = { key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage };
 
 /** How many proposals the open thread lists itself. */
 export const THREAD_SHOWS = 3;
@@ -15,7 +15,7 @@ const KEY = "egg.waiting.dismissed";
  * always gets one, first, until it is answered or runs out of time. One put away stays away.
  * `all` is what the bell collects: everything that waits, put away or not, seen elsewhere or not.
  */
-export function waitingFor(s: { proposals: Proposal[]; nudges?: Suggestion[]; cards: Card[]; approvals?: Record<string, Approval[]>; messages?: OutMessage[]; dismissed: string[]; nav: Pick<Nav, "chat" | "talk" | "to" | "stage"> }, now = Date.now(), all = false): Waiting[] {
+export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?: Record<string, Approval[]>; messages?: OutMessage[]; dismissed: string[]; nav: Pick<Nav, "chat" | "talk" | "to" | "stage"> }, now = Date.now(), all = false): Waiting[] {
   const gone = new Set(all ? [] : s.dismissed);
   const thread = !all && s.nav.chat && !s.nav.talk && !s.nav.to;
   const proposals = s.proposals.filter((p) => p.status === "waiting");
@@ -25,8 +25,6 @@ export function waitingFor(s: { proposals: Proposal[]; nudges?: Suggestion[]; ca
   // A message to someone goes nowhere until the owner says so: it always shows.
   for (const m of s.messages ?? []) if (m.status === "waiting" && Date.parse(m.expiresAt) > now) out.push({ key: m.id, kind: "message", message: m });
   for (const p of proposals) if (!listed.has(p.id)) out.push({ key: p.id, kind: "proposal", proposal: p });
-  // What the heartbeat raised shows after what waits for a yes or no: it is a nudge, not a question held open.
-  for (const n of s.nudges ?? []) out.push({ key: n.id, kind: "nudge", nudge: n });
   if (all || s.nav.stage !== "open") for (const c of s.cards) if (c.kind === "choice" && c.content.question) out.push({ key: c.id, kind: "choice", card: c });
   return out.filter((w) => !gone.has(w.key));
 }
@@ -36,7 +34,7 @@ export function loadDismissed(): void {
   try {
     const kept = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? "[]") as string[];
     const s = getState();
-    const still = new Set([...s.proposals.map((p) => p.id), ...s.nudges.map((n) => n.id), ...s.cards.map((c) => c.id), ...Object.values(s.approvals).flat().map((a) => a.id), ...s.messages.map((m) => m.id)]);
+    const still = new Set([...s.proposals.map((p) => p.id), ...s.cards.map((c) => c.id), ...Object.values(s.approvals).flat().map((a) => a.id), ...s.messages.map((m) => m.id)]);
     setState({ dismissed: kept.filter((k) => still.has(k)) });
   } catch { /* nothing kept */ }
 }

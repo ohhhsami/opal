@@ -31,7 +31,7 @@ export class Requests {
 
   private row(r: Record<string, unknown>): OwnerRequest {
     return { id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: this.title(r), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
-      goal: !!r.goal, tries: tries(r.tries).filter((t) => !t.owner).length, options: typeof r.options === "string" ? JSON.parse(r.options) as string[] : [] };
+      goal: !!r.goal, tries: tries(r.tries).filter((t) => !t.owner).length, options: typeof r.options === "string" ? JSON.parse(r.options) as string[] : [], said: (r.said as string | null) || null };
   }
 
   /**
@@ -75,9 +75,25 @@ export class Requests {
     const handed = from ? Number(this.db.run("UPDATE requests SET run = ?, hatchling = ?, topic = COALESCE(?, topic), updated = ? WHERE run = ? AND status = 'working'", run, hatchling, topic ?? null, now, from).changes ?? 0) : 0;
     if (again && this.get(again)) { this.db.run("UPDATE requests SET hatchling = ?, topic = COALESCE(?, topic) WHERE id = ?", hatchling, topic ?? null, again); this.set(again, "working", null, run); }
     else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?)", newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0);
-    this.db.run("UPDATE requests SET run = ?, status = 'working', note = NULL, updated = ? WHERE thread = ? AND hatchling = ? AND note = 'carried' AND status = 'open'", run, now, thread, hatchling);
+    this.takeCarried(thread, hatchling, run);
+  }
+
+  /**
+   * What a run stopped for new words carried goes on in the run they started, whether or not those words are work
+   * of their own: small talk is no request (runs/effort.ts), but takes on what it stopped.
+   */
+  takeCarried(thread: string, hatchling: string, run: string): void {
+    this.db.run("UPDATE requests SET run = ?, status = 'working', note = NULL, updated = ? WHERE thread = ? AND hatchling = ? AND note = 'carried' AND status = 'open'", run, new Date().toISOString(), thread, hatchling);
     this.tell(thread);
   }
+
+  /** The request earlier work was asked as, newest: words that come back to that work go on with it, not a new one. */
+  ofTopic(thread: string, topic: string): string | undefined {
+    return this.db.get<{ id: string }>("SELECT id FROM requests WHERE thread = ? AND topic = ? ORDER BY at DESC LIMIT 1", thread, topic)?.id;
+  }
+
+  /** Whether a run carries anything the owner asked. */
+  carries(run: string): boolean { return !!this.db.get("SELECT 1 AS x FROM requests WHERE run = ?", run); }
 
   /** The run asked the owner to let a helper join to do it: what it carried waits for that answer. */
   waitOn(run: string, note: string): string | null {
@@ -94,6 +110,14 @@ export class Requests {
   /** Every try at a goal so far, and each time the owner asked to keep at it. */
   triesOf(id: string): Try[] { return tries(this.db.get<{ tries: string | null }>("SELECT tries FROM requests WHERE id = ?", id)?.tries); }
   private tried(id: string, t: Try): Try[] { const all = [...this.triesOf(id), t]; this.db.run("UPDATE requests SET tries = ? WHERE id = ?", JSON.stringify(all), id); return all; }
+
+  /** The owner answers what its hatchling last asked about a request. A goal remembers the answer for every try after. */
+  answered(id: string, answer: string): boolean {
+    const r = this.get(id);
+    if (!r || !OPEN.includes(r.status) || r.status === "working") return false;
+    if (r.goal) this.tried(id, { end: "owner", said: "", owner: true, answer });
+    return true;
+  }
 
   /** The owner makes a request a goal, or keeps at one, rewritten or as it is. False when it is not theirs to keep at now. */
   keepAt(id: string, text?: string): boolean {
@@ -155,6 +179,8 @@ export class Requests {
         : r.goal && r.options.length ? ["waiting", GOAL_NOTE.pick]
         : data ? ["open", NOTE.data]
         : await this.left(judge, r.text, end.said).then((left): [RequestStatus, string | null] => (left === "done" ? ["done", null] : [left === "you" ? "waiting" : "open", NOTE[left]]));
+      // What it last said stays with it, so the owner sees what it asks or why it stopped.
+      if (status !== "done" && status !== "dropped") this.db.run("UPDATE requests SET said = ? WHERE id = ?", end.said.trim().slice(0, 1200) || null, r.id);
       this.set(r.id, status, note);
       // A goal not reached is tried again, another way, unless it waits on the owner, ran out of budget or was cut off.
       if (!r.goal || status !== "open" || end.status === "over-budget" || end.status === "stopped") continue;

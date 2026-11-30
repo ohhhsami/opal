@@ -69,7 +69,8 @@ The room grows sideways and keeps everything on the floor, rather than stacking 
 
 ## The board
 
-- A to-do list, drawn on the board itself at one texture pixel per screen pixel: work under way first, its box filled, then each routine's next time, soonest first. A box, a name, a time. Six lines; past five, the rest is a number.
+- A to-do list, drawn on the board itself at one texture pixel per screen pixel: work under way first, its box filled, then each routine's next time, soonest first. A box, a line, a time. Six lines; past five, the rest is a number.
+- **Each line is one short sentence of its own**, never the owner's words copied or a routine's bare name (E16). The agent's small model (Haiku on Claude, the `reader` model when set), with no tools, writes every new line in one turn: told the task whole, the hatchling's job, the egg's lists and the lines already on the board. It names the very thing ("Tidy the Weight log's duplicate entries", not "Daily care") and keeps each line apart from the others. At most 8 words, 64 characters. Until it is in, or if it fails, the line is the task's first words; a task is asked about once. `apps/daemon/src/hatchlings/board-lines.ts`; a `board` event makes the room ask again.
 - **Pointing at a line** tints it, spells it out beside the board (who, what, when), and its hatchling lights up with its name under it. A click opens that hatchling, or talks to the first.
 - A hatchling's name shows only while it is pointed at, on itself or on its line (E16). An egg at first launch keeps its name.
 

@@ -56,7 +56,7 @@ A page is a panel in the room, not an endless document. It fits its panel.
 - A collection view has a fixed height. A long list is handled inside the view, first by filtering, search and paging, and only then by scrolling within the view itself. The page around it never scrolls.
 - A record with many fields groups them into tabs.
 - Secondary content opens over the page instead of lengthening it: a drawer, a dialog, a popover, a fold. Panel sizes, nesting and those blocks are in [27-room-to-work.md](27-room-to-work.md).
-- At runtime the renderer measures real height. On a small window a view first gives up height, down to five rows, and scrolls inside itself. If the panel would still overflow, its lower sections fold into tabs automatically. Nothing is ever cut off with no way to reach it.
+- At runtime the renderer measures real height. On a small window a view first gives up height, down to five rows, and scrolls inside itself. If the panel would still overflow, its lower sections fold into tabs automatically, marked by dots. A wheel or trackpad swipe over a folded page turns one fold, as on a deck; something inside that still scrolls that way takes the wheel first. Nothing is ever cut off with no way to reach it.
 - The one exception is content that is genuinely a long read: an article, a report, a long note, a document a hatchling brought back. That may scroll, inside a reading block made for it. A delivered record designed as a document is one too ([29-delivered-records.md](29-delivered-records.md)). A deck moves page by page, snapping, and each page fits. Nothing else scrolls. A page is never allowed to scroll just because a hatchling put too much on it.
 
 ## Vocabulary

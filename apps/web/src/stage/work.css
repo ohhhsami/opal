@@ -34,7 +34,7 @@
 
 /* The row and the panel of the work open to watch, stacked above the line. */
 .work-dock { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 auto 8px; max-width: 100%; pointer-events: auto; }
-.work-dock .work-row { margin: 0; }
+.work-dock .work-row { margin: 0; max-width: 100%; }
 .work-chip[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--egg-accent), 0 10px 26px -14px var(--egg-shadow); }
 .work-doing { max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--egg-ink-2); }
 .work-panel { width: min(440px, 92vw); max-height: 260px; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 14px 16px; border-radius: 18px; background: color-mix(in oklch, var(--egg-surface) 88%, transparent); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 22px 50px -20px var(--egg-shadow); animation: work-in 200ms var(--egg-ease, ease-out); }
@@ -68,12 +68,24 @@
 .work-who { all: unset; display: inline-grid; place-items: center; border-radius: 50%; cursor: pointer; }
 .work-who:hover { box-shadow: 0 0 0 2px color-mix(in oklch, var(--egg-accent) 35%, transparent); }
 .work-who:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+/* What its hatchling last said about it: the question it waits on, or why it stopped. */
+.work-said { max-height: 7.2em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; font: 400 13px/1.45 var(--egg-font, inherit); color: var(--egg-ink); }
+.work-goal-text::placeholder { color: var(--egg-ink-3); }
 .work-goal-text { all: unset; box-sizing: border-box; width: 100%; field-sizing: content; min-height: 1.45em; cursor: text; }
 .work-goal-text:focus-visible { border-top-color: var(--egg-accent); }
 .work-ways .egg-button { height: auto; min-height: 28px; padding-block: 5px; white-space: normal; text-align: left; line-height: 1.3; }
-/* With room beside the line, the open panel sits to its right, bottom to the line, and nothing above moves
-   (the owner asked, 2026-11-30). Without the room it stays above the row. */
-@media (min-width: 1180px) {
-  .work-panel { position: absolute; left: calc(100% + 18px); bottom: 0; width: min(440px, calc(50vw - 280px - 42px)); max-height: min(60vh, 520px); }
-  .work-panel .work-words { max-height: none; flex: 1; min-height: 0; }
-}
+/* Open, it stands where the conversation stands, as large (the owner, 2026-11-30). */
+.chrome-talk > .work-panel { view-transition-name: work-open; width: auto; max-height: min(56vh, 540px); padding: 14px 16px 16px; border-radius: 26px; animation: none; }
+.chrome-talk > .work-panel .work-words { max-height: none; flex: 1; min-height: 0; }
+/* The swap: the chip grows into the panel and back, the conversation steps down behind the row and comes back up. */
+::view-transition-group(work-open) { overflow: clip; border-radius: 26px; animation-duration: 340ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* The box moves and resizes; what is inside keeps its size and is cut by the box, so no text is stretched. */
+::view-transition-old(work-open), ::view-transition-new(work-open) { width: auto; height: auto; object-fit: none; object-position: left top; }
+::view-transition-old(work-open) { animation: work-out 180ms ease-out both; }
+::view-transition-new(work-open) { animation: work-back 180ms ease-out both; }
+@keyframes work-out { to { opacity: 0; } }
+@keyframes work-back { from { opacity: 0; } }
+::view-transition-old(talk-thread) { animation: talk-away 240ms cubic-bezier(0.4, 0, 0.6, 1) both; }
+::view-transition-new(talk-thread) { animation: talk-back 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes talk-away { to { opacity: 0; transform: translateY(36px) scale(0.96); } }
+@keyframes talk-back { from { opacity: 0; transform: translateY(36px) scale(0.96); } }

@@ -234,7 +234,8 @@ export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string
  */
 export type RequestStatus = "working" | "waiting" | "open" | "done" | "dropped";
 /** `goal`: kept at, another way each try, until it is reached or dropped. `tries` so far. `options`: the ways that come closest, when there is none. */
-export type OwnerRequest = { id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[] };
+/** `said`: what its hatchling last said about it, such as the question it waits on. */
+export type OwnerRequest = { id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
 
 /** `asking` is the question it waits on, to answer where the work is watched. */
 export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; asking?: { askId: string; question: string; options: string[] } };
@@ -280,6 +281,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "cloud-auth-needed"; hatchling: string; agent: CloudAgent }
   /** Which hatchlings' computers in the cloud are at work now. */
   | { type: "computers"; hatchlings: string[] }
+  /** The whiteboard has new lines written: ask for the room again. */
+  | { type: "board" }
   | { type: "growth"; subject: string }
   | { type: "arrival"; hatchling: string }
   | { type: "open"; target: string }

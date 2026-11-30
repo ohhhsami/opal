@@ -122,6 +122,7 @@ function onEvent(ev: StreamEvent): void {
       toast(`${ev.agent === "codex" ? "ChatGPT" : "Claude"} sign-in needed. Finish it, then retry.`);
       break;
     case "computers": setState({ computers: ev.hatchlings }); break;
+    case "board": setState((s) => ({ boardLines: s.boardLines + 1 })); break;
     case "bubble": {
       // A helper's words about work handed to it come twice: in the thread, and in its own conversation. Its own is
       // the one that follows or waits; the thread's is only shown.

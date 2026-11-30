@@ -1,5 +1,5 @@
 // Layout blocks. A page is a panel in the room, not an endless document: it fits its panel.
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { type BlockProps, registerBlock } from "../core/registry.ts";
 import { useSurface } from "../core/runtime.ts";
@@ -67,6 +67,33 @@ function FitPage({ c }: BlockProps<{ children: string[] }>) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // A folded page turns one fold per wheel or swipe, like a deck. Something inside that still scrolls takes it first.
+  const count = folds?.length ?? 0;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || count < 2) return;
+    let sum = 0;
+    let turned = false;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const down = e.deltaY > 0;
+      for (let n = e.target as Element | null; n && n !== el; n = n.parentElement) {
+        if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY) && (down ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return;
+      }
+      e.preventDefault();
+      // One gesture, trackpad glide included, is one turn: it ends when the wheel rests.
+      clearTimeout(idle);
+      idle = setTimeout(() => { sum = 0; turned = false; }, 180);
+      if (turned) return;
+      sum += e.deltaY;
+      if (Math.abs(sum) < 30) return;
+      turned = true;
+      setAt((a) => Math.max(0, Math.min(count - 1, a + (sum > 0 ? 1 : -1))));
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => { clearTimeout(idle); el.removeEventListener("wheel", wheel); };
+  }, [count]);
   const current = folds ? folds[Math.min(at, folds.length - 1)]! : c.children;
   return (
     <div className="egg-page" ref={ref} data-folded={folds ? "" : undefined}>

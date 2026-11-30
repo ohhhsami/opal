@@ -28,7 +28,7 @@ Raise at most ${MAX_NUDGES}, the most useful first. Never raise what is listed a
 For each, name the hatchlings it concerns by id, the one that should act first. Pick the hatchling whose job or module it is; the first hatchling for anything else.
 Answer with one JSON object and nothing else.
 Nothing worth raising: {"nudges": []}
-Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 10 words>", "detail": "<at most 20 words: what it rests on, with the names, dates or numbers>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first hatchling does when the user presses it, written to it, one or two sentences>"}]}
+Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<at most 8 words: what it rests on, with the names, dates or numbers>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first hatchling does when the user presses it, written to it, one or two sentences>"}]}
 No emoji, no quotation marks inside the strings, no exclamation marks.`;
 
 /** The date a record is about, for overdue things: its first dated field. */
@@ -54,11 +54,11 @@ export function readBeat(text: string): NudgeDraft[] {
     const o = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { nudges?: unknown };
     if (!Array.isArray(o.nudges)) return [];
     return o.nudges.slice(0, MAX_NUDGES).flatMap((n: Record<string, unknown>) => {
-      const title = plain(n.title, 14, 90);
+      const title = plain(n.title, 9, 60);
       const task = typeof n.task === "string" ? n.task.trim().slice(0, 600) : "";
       const who = Array.isArray(n.who) ? n.who.filter((x): x is string => typeof x === "string").slice(0, 4) : [];
       if (!title || !task) return [];
-      return [{ kind: n.kind === "do" ? "do" as const : "improve" as const, title, detail: plain(n.detail, 30, 200) ?? "", hatchlings: who.length ? who : ["h_first"], label: plain(n.label, 4, 24) ?? "Do it", task }];
+      return [{ kind: n.kind === "do" ? "do" as const : "improve" as const, title, detail: plain(n.detail, 12, 90) ?? "", hatchlings: who.length ? who : ["h_first"], label: plain(n.label, 4, 24) ?? "Do it", task }];
     });
   } catch { return []; }
 }

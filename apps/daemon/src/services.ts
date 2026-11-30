@@ -14,6 +14,7 @@ import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
 import { Withdraw } from "./hatchlings/withdraw.ts";
 import { Heartbeat } from "./hatchlings/heartbeat.ts";
+import { BoardLines } from "./hatchlings/board-lines.ts";
 import { Nudges } from "./hatchlings/nudges.ts";
 import { Pins } from "./pins.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
@@ -25,7 +26,7 @@ import { codexDriver } from "./runs/codex.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { FakeDriver } from "./runs/fake.ts";
 import { byWords, type Decision, whileBusy } from "./runs/busy.ts";
-import { turnEffort } from "./runs/effort.ts";
+import { readTurn } from "./runs/effort.ts";
 import { goalNote } from "./runs/goals.ts";
 import { LookBack } from "./runs/look-back.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
@@ -72,6 +73,8 @@ export class Services {
   readonly heartbeat: Heartbeat;
   /** What the heartbeat raised, waiting on home. */
   readonly nudges: Nudges;
+  /** The whiteboard's lines, each a short sentence of its own. */
+  readonly board: BoardLines;
   onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
 
   constructor(egg: Egg, options: { driver?: AgentDriver; settings?: Settings; keys?: Keys; fetcher?: typeof fetch } = {}) {
@@ -106,6 +109,7 @@ export class Services {
     this.withdraw = new Withdraw(this);
     this.heartbeat = new Heartbeat(this);
     this.nudges = new Nudges(this);
+    this.board = new BoardLines(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
@@ -183,9 +187,11 @@ export class Services {
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
     const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, attachments: attachments.length ? attachments : undefined }); };
     if (!(front && read)) say();
-    // How hard to think is weighed while the words are placed, so it costs no extra wait.
+    // Whether the words are work, and how hard to think, are weighed while the words are placed, so they cost no extra wait.
     const last = read || this.lastReply(talk);
-    const effort = turnEffort(this.judge, request, last);
+    const { effort, asks: judged } = readTurn(this.judge, request, last);
+    // A goal is work whatever its words.
+    const asks = goal ? undefined : judged;
     let d: Decision = { how: "stop" };
     const past = this.runs.topics.recent(talk ?? this.stage.thread, hatchling, this.runs.busyTopics(hatchling));
     if (work.length || past.length) {
@@ -210,7 +216,9 @@ export class Services {
     }
     if (d.how === "back") {
       if (front && read) say();
-      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, attachments, effort: goal ? "medium" : effort, goal }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      // More for earlier work goes on with what that work was asked, not a request of its own.
+      const again = this.runs.requests.ofTopic(talk ?? this.stage.thread, d.topic);
+      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, again, attachments, effort: goal ? "medium" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
       return;
     }
     const how = d.how;
@@ -229,7 +237,7 @@ export class Services {
     if (ends && !cancels) this.runs.requests.carry(front.id);
     if (ends) await this.runs.stop(hatchling, "front", cancels);
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
-    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "medium" : effort, goal }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "medium" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   /** The last thing a hatchling said in this conversation: what new words may answer. */
@@ -238,8 +246,11 @@ export class Services {
     return row ? (JSON.parse(row.json) as { text?: string }).text ?? "" : "";
   }
 
-  /** The owner asks for a request that is not done to be picked up again, beside whatever else is going on. */
-  carryOn(id: string): boolean {
+  /**
+   * The owner asks for a request that is not done to be picked up again, beside whatever else is going on. `answer`:
+   * their answer to what its hatchling last asked, said in the conversation and given to the run.
+   */
+  carryOn(id: string, answer?: string): boolean {
     const r = this.runs.requests.get(id);
     if (!r || r.status === "working" || r.status === "done" || r.status === "dropped") return false;
     if (!this.egg.definition.hatchlings[r.hatchling]) return false;
@@ -248,13 +259,18 @@ export class Services {
     const where = this.runs.requests.threadOf(id) ?? this.stage.thread;
     const talk = this.talks.get(where) ? where : undefined;
     const here = !talk && r.hatchling !== "h_first";
-    // A goal is told every try before this one, so it finds another way.
+    if (answer) this.stage.bubble("user", answer, { talk });
+    // A goal is told every try before this one, the owner's answers among them, so it finds another way.
     const extra = r.goal ? goalNote(this.runs.requests.triesOf(r.id))
+      : answer ? `You last said: "${r.said ?? ""}". The user answers: "${answer}". Go on with this from there, finish it, and say when it is done.`
       : `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.`;
     void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "medium", extra })
       .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     return true;
   }
+
+  /** The owner answers what a request's hatchling asked, and it goes on with the answer. */
+  answer(id: string, text: string): boolean { const t = text.trim(); return !!t && this.runs.requests.answered(id, t) && this.carryOn(id, t); }
 
   /** The owner keeps at a request not done, as a goal: rewritten (`text`) or as it is. */
   keepAt(id: string, text?: string): boolean { return this.runs.requests.keepAt(id, text) && this.carryOn(id); }

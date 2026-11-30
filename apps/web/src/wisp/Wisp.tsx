@@ -22,9 +22,11 @@ export type WispProps = {
   name?: string;
   /** Pressing it while it rests. Without one, presses go through it. */
   onPress?: () => void;
+  /** It has something for you and waits to be turned to. */
+  calling?: boolean;
 };
 
-export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null, name, onPress }: WispProps) {
+export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null, name, onPress, calling = false }: WispProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   // The loop reads the newest props without restarting, so a change of shape pours instead of popping.
@@ -88,6 +90,7 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null, n
   return <div ref={root} className="wisp-root">
     {onPress && <button type="button" className="wisp-hit" tabIndex={-1} aria-label={name ? `Turn to ${name}` : undefined} data-tip={name} onClick={onPress} />}
     <canvas ref={canvas} className="wisp" aria-hidden style={{ width: SIZE, height: SIZE }} />
+    {calling && <span className="wisp-call" aria-hidden />}
     <svg className="wisp-pointer" aria-hidden viewBox="0 0 18 22">
       <path d="M1 1v17l5-4 4 7 3-2-4-7 7-1L1 1Z" />
     </svg>

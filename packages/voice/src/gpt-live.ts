@@ -45,9 +45,24 @@ export function browserDeps(): GptLiveDeps {
       audio.autoplay = true;
       audio.srcObject = stream as MediaStream;
       void audio.play().catch(() => {});
-      return () => {
+      const stop = () => {
         audio.pause();
         audio.srcObject = null;
+      };
+      return (fadeMs) => {
+        if (!fadeMs || audio.paused) return stop();
+        // An ease out, so the voice falls away rather than being cut.
+        const from = audio.volume, start = performance.now();
+        return new Promise<void>((resolve) => {
+          const step = () => {
+            const t = Math.min(1, (performance.now() - start) / fadeMs);
+            audio.volume = from * (1 - t) * (1 - t);
+            if (t < 1) return void setTimeout(step, 16);
+            stop();
+            resolve();
+          };
+          step();
+        });
       };
     },
     AudioContext: g.AudioContext,
@@ -237,9 +252,10 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
       send("response.item.create", { item: { type: "message", role: "user", content: [{ type: "input_text", text: typed }] } });
       send("response.create");
     },
-    async close() {
+    async close(options) {
       if (closing) return;
       closing = true;
+      if (link && options?.fadeMs) await link.fade(options.fadeMs);
       if (link) {
         const closed = new Promise<void>((resolve) => {
           closedSeen = resolve;

@@ -8,7 +8,6 @@ import { post } from "../api.ts";
 import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { allowCloud, dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
-import { decideNudge, NudgeMain, NudgeWho } from "./NudgeTile.tsx";
 import "./waiting.css";
 
 /** No scrolling (E18): a few show, and a count says how many more there are. The bell's list holds more. */
@@ -17,7 +16,7 @@ const LISTED = 5;
 
 function One({ w, listed }: { w: Item; listed?: boolean }) {
   const rt = useEgg();
-  const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.kind === "nudge" ? w.nudge.hatchlings[0] : w.card.by;
+  const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.card.by;
   const [words, setWords] = useState(w.kind === "message" ? w.message.text : "");
   const name = by ? rt.definition.hatchlings[by]?.name ?? "Hatchling" : "Hatchling";
   const k = usePressing();
@@ -34,8 +33,8 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
     }));
   };
   // Its name opens the place it was raised: the conversation for a proposal, the canvas for a choice, the hatchling's sheet for its computer.
-  const open = () => (w.kind === "nudge" ? talkTo(by ?? "h_first") : w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
-  const label = w.kind === "nudge" ? w.nudge.title : w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? w.approval.action : w.kind === "message" ? `To ${w.message.name}` : w.card.content.question;
+  const open = () => (w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
+  const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? w.approval.action : w.kind === "message" ? `To ${w.message.name}` : w.card.content.question;
   return (
     <div className="waiting-toast egg-surface" role="alertdialog" aria-label={label}>
       <header className="waiting-head">
@@ -60,12 +59,6 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           <button type="button" className="egg-button" {...k.button("always")} onClick={() => send("always")}>Always</button>
           <button type="button" className="egg-button" data-tone="accent" {...k.button("send")} disabled={!words.trim() || !!k.busy} onClick={() => send("send")}>Send</button>
         </div>
-      </> : w.kind === "nudge" ? <>
-        <div className="egg-proposal-main"><NudgeMain n={w.nudge} />{w.nudge.hatchlings.length > 1 && <NudgeWho n={w.nudge} />}</div>
-        <div className="waiting-actions">
-          <button type="button" className="egg-button" onClick={() => decideNudge(w.nudge.id, false)}>Not now</button>
-          <button type="button" className="egg-button" data-tone="accent" onClick={() => decideNudge(w.nudge.id, true)}>{w.nudge.label}</button>
-        </div>
       </> : w.kind === "approval" ? <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.approval.action}</span>{w.approval.detail && <span className="egg-ink-2">{w.approval.detail}</span>}</div>
         <div className="waiting-actions">
@@ -87,10 +80,9 @@ function useWaiting(all: boolean): Item[] {
   const cards = useStore((s) => s.cards);
   const approvals = useStore((s) => s.approvals);
   const messages = useStore((s) => s.messages);
-  const nudges = useStore((s) => s.nudges);
   const dismissed = useStore((s) => s.dismissed);
   const nav = useStore((s) => s.nav);
-  return waitingFor({ proposals, nudges, cards, approvals, messages, dismissed, nav }, Date.now(), all);
+  return waitingFor({ proposals, cards, approvals, messages, dismissed, nav }, Date.now(), all);
 }
 
 /** The bell in the top bar collects everything that waits, including what was put away. It is there only while something does. */

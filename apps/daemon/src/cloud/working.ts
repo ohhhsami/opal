@@ -5,7 +5,8 @@ import type { CloudState } from "@egg/schema";
 import { taskLabel } from "../hatchlings/room.ts";
 import type { Services } from "../services.ts";
 
-export type Working = { hatchling: string; text: string; since: string };
+/** `task` is what it was asked, whole; `text` its first words. */
+export type Working = { hatchling: string; text: string; task: string; since: string };
 
 const EVERY_MS = 15_000;
 const BUSY: CloudState["status"][] = ["waking", "running", "waiting-approval"];
@@ -23,8 +24,8 @@ export class WorkingComputers {
 
   /** The local half started a run on this computer. */
   started(hatchling: string, task?: string): void {
-    const text = taskLabel(task ?? this.s.egg.definition.hatchlings[hatchling]?.job ?? "Working");
-    this.set(hatchling, { hatchling, text, since: this.now.get(hatchling)?.since ?? new Date().toISOString() });
+    const whole = task ?? this.s.egg.definition.hatchlings[hatchling]?.job ?? "Working";
+    this.set(hatchling, { hatchling, text: taskLabel(whole), task: whole, since: this.now.get(hatchling)?.since ?? new Date().toISOString() });
   }
 
   /** What a read of its state says. A run the cloud started on its own clock shows up here. */

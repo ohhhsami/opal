@@ -94,9 +94,24 @@ export function screenChanged(): void { pusher?.update(snapshot()); if (voice.li
 function turnStarts(): void { pusher?.update(snapshot()); pusher?.flush(); }
 
 // Switching threads ends the session, so one thread's talk never leaks into another. A new one starts
-// in the new thread once it has loaded, with that thread's last bubbles.
+// in the new thread once it has loaded, with that thread's last bubbles. What the old one is saying is not
+// cut: it stops hearing, finishes the words it is on, and fades.
 let reopen = false;
-addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(); } else if (ears) set({ held: null, draft: { user: "", hatchling: "" } }); });
+addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(true); } else if (ears) set({ held: null, draft: { user: "", hatchling: "" } }); });
+
+/** How long a session let go of may go on saying what it was saying, the silence that means it is done, and its fade. */
+const SAY_OUT_MS = 10_000, QUIET_MS = 600, FADE_MS = 800;
+/** A session let go of while it speaks: deaf and unheeded, it is closed once it falls quiet, or fades out at the limit. */
+async function sayOut(s: VoiceSession): Promise<void> {
+  s.setMuted(true);
+  const start = Date.now();
+  let loud = start;
+  while (Date.now() - start < SAY_OUT_MS && Date.now() - loud < QUIET_MS) {
+    if (s.outLevel() > 0.06) loud = Date.now();
+    await new Promise((r) => setTimeout(r, 80));
+  }
+  await s.close({ fadeMs: FADE_MS });
+}
 addEventListener("egg:thread-loaded", () => { if (reopen) { reopen = false; void startVoice(); } });
 
 /** Voice is on by default. Ending it with the cross keeps it off, on this device, until the mic is pressed. */
@@ -277,7 +292,8 @@ export async function startVoice(): Promise<void> {
   }
 }
 
-export function stopVoice(): void {
+/** `gently` lets the hosted voice finish what it is saying instead of cutting it. */
+export function stopVoice(gently = false): void {
   gen++;
   settle();
   heard = 0;
@@ -289,7 +305,7 @@ export function stopVoice(): void {
   const e = ears;
   ears = null;
   set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false });
-  void s?.close().catch(() => undefined);
+  if (s) void (gently ? sayOut(s) : s.close()).catch(() => undefined);
   void e?.close().catch(() => undefined);
   voiceOf?.stop(); voiceOf = null;
   mouth?.close(); mouth = null;

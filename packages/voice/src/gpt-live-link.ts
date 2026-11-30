@@ -23,8 +23,8 @@ export type LinkDeps = {
   RTCPeerConnection: new () => PeerLike;
   getUserMedia: (constraints: { audio: Record<string, unknown> }) => Promise<StreamLike>;
   fetch: (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
-  /** Plays the voice. Returns how to stop it. */
-  playRemote: (stream: StreamLike) => () => void;
+  /** Plays the voice. Returns how to stop it: at once, or fading to silence over `fadeMs`. */
+  playRemote: (stream: StreamLike) => (fadeMs?: number) => void | Promise<void>;
 };
 
 export type ServerEvent = { type: string; [key: string]: unknown };
@@ -38,6 +38,8 @@ export type Link = {
   /** Start receiving. Events that arrived since the session started are delivered first. */
   listen(onMessage: (event: ServerEvent) => void, onDrop: (reason: string) => void): void;
   shut(): void;
+  /** The voice fades to silence over `ms`, and stays silent. The link stays open. */
+  fade(ms: number): Promise<void>;
 };
 
 export const EVENTS_CHANNEL = "oai-events";
@@ -64,7 +66,7 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
   const pc = new deps.RTCPeerConnection();
   let channel: ChannelLike | null = null;
   let remote: StreamLike | null = null;
-  let stopAudio = () => {};
+  let stopAudio: (fadeMs?: number) => void | Promise<void> = () => {};
   let shut = false;
   let dropped: string | null = null;
   let onMessage: ((event: ServerEvent) => void) | null = null;
@@ -160,6 +162,7 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
         if (dropped !== null) dropHandler(dropped);
       },
       shut: close,
+      fade: async (ms) => { await stopAudio(ms); },
     };
   } catch (error) {
     close();

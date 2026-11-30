@@ -236,6 +236,15 @@
         "export EGG_PORT=4518 EGG_HOME=$PWD/.staging/empty/eggs EGG_CONFIG_DIR=$PWD/.staging/empty/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5181 --strictPort"
       ],
       "port": 5181
+    },
+    {
+      "name": "scroll-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4528 EGG_HOME=$PWD/.staging/scroll/eggs EGG_CONFIG_DIR=$PWD/.staging/scroll/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5180 --strictPort"
+      ],
+      "port": 5180
     }
   ]
 }

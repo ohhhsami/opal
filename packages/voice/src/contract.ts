@@ -49,7 +49,8 @@ export type VoiceSession = {
   instruct(text: string): void;
   /** A typed turn. Behaves like a spoken one. */
   sendText(text: string): void;
-  close(): Promise<void>;
+  /** With `fadeMs`, the voice fades to silence over that long first, so it never stops mid-word. */
+  close(options?: { fadeMs?: number }): Promise<void>;
   /** 0 to 1. */
   micLevel(): number;
   /** 0 to 1. */

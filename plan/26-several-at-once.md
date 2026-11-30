@@ -45,6 +45,9 @@ You never have to wait for a hatchling to finish before saying the next thing, a
 
 Every turn the owner gives that starts work is a **request**, kept until it is really done (`runs/requests.ts`, table `requests`). A run saying it is done is not enough.
 
+- **Talk is not a request** (the owner, 2026-11-30: small talk became a task). The same judge question that sets a turn's effort ([05-agent-runtime.md](05-agent-runtime.md)) says whether it is talk, a quick job or work. Talk opens no request, no chip, and no look back. The run starts at once; its request is opened when the answer comes, within four seconds. Without a sure judge, only plain small talk (a greeting, thanks, "how are you") with no word asking for something is talk; a question stays a request, closed by its answer. What talk stops without cancelling still goes on in its run.
+- **More for earlier work is not a new request.** Words the judge sends back to earlier work go on with the request that work was asked as.
+
 | The run | The request |
 |---|---|
 | Its work landed, or its answer came back | Done. With a judge sure the reply waits for the owner ("shall I build it?"), it waits; sure that part is left, it stays open |
@@ -68,6 +71,8 @@ The owner asked on 2026-11-30 not to have to keep telling a hatchling to find a 
 - **When a try ends not done** (failed, part left, could not, data not saved), the next starts by itself, beside whatever else is going on, in the same memory. A try that fails before doing anything waits longer each time, up to a minute. The same ending three tries running is no progress: it stops, "Same result three times", and Keep at it starts again.
 - **When there is no way**, after several different ways, the hatchling calls `alternatives` with at least three that come closest. The request waits, "Pick another way", and its panel shows them. Picking one makes it the goal; the try after is told the goal it replaces.
 - It waits, never retries, while held for the owner, waiting on an answer, or out of budget. Stopped by the owner, it is dropped.
+- **The goal is the owner's yes.** A try does not stop to ask for a go-ahead or a choice it can make itself. It asks only for what only the owner can give: money, a sign-in or key, sending to another person, deleting their data.
+- **When it does ask, its panel is for the answer** (the owner, 2026-11-30: it kept calling with only Keep at it, which tried again without answering). Every request keeps what its hatchling last said (column `said`), shown in its panel. Waiting for you, the panel shows the question and takes the answer, which goes into the conversation and starts the next try; a goal tells every try after it what the owner answered (`POST /api/requests/:id/answer`).
 - **A restart does not end it** (the owner, 2026-11-30: a release left a goal as "Stopped before it was done"). When the daemon starts, and when a thread is opened, each goal a restart cut off there or in a helper's own conversation is tried again. A plain request cut off stays a chip.
 - **Handed to a helper, it stays where it was asked.** Its chip takes the name of the handed work, and each try is the helper's, its words in the owner's conversation as the first were.
 - A goal's chip and work carry a target mark in place of the dot or ring, coloured as that would be.
@@ -91,7 +96,7 @@ Work beside is never invisible (E11). Once more than one thing is going on, a ro
 - Waiting for you: an amber ring that calls. Put down: a hollow ring. Waiting for a place: a hollow accent ring.
 - Done: a green tick, for a moment, then it goes. Stopped or failed: a grey cross, the same.
 - Another hatchling's work carries its face; in the open panel, pressing the face opens that hatchling's conversation. The row holds what is not done in the open thread and in every helper's own conversation. Every chip is in the row: one line that scrolls sideways when there is more than fits, by trackpad or mouse wheel, fading at the edge that has more. This trades against E18, no scrolling; the owner asked for it on 2026-11-30.
-- **Pressing a chip opens that work to watch**, in a panel to the right of the line, its foot level with the line, so the conversation above never moves (above the row when the window is too narrow): its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape or the cross closes it; it goes with its work.
+- **Pressing a chip opens that work to watch**, in the conversation's place and at its size: the chip grows into the panel while the conversation steps down behind the row, and closing it plays the same the other way (the owner, 2026-11-30: a panel beside the line looked unrelated to its chip). Saying something on the line swaps the conversation back. The panel shows its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape or the cross closes it; it goes with its work.
 
 In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, with the question it waits on, and the snapshot carries it. `GET /api/runs/:id/log` gives a run's steps and words so far, for a page opened after it began; `POST /api/runs/:id/stop` stops one run. In the page, `stage/work.ts` keeps the work and each run's steps and words from the run events, and `stage/Work.tsx` draws the row and the panel.
 
@@ -112,9 +117,9 @@ In the daemon: the `beside` tool in `runs/tools.ts`, and `part` on a run's start
 Several hatchlings can be working. One at a time has the floor: the one the line talks to.
 
 - **Only the one with the floor talks to you and moves your screen.** Its reply is said aloud and shown above the line. Its cards open the canvas and the view follows them.
-- **Another that has something for you waits.** When a hatchling without the floor says something to you, asks a question or places a card, its face appears above the blob by the line, ringed in the accent and pulsing. No text (E16). Up to three faces show (E18). Its row in the list of hatchlings has a dot.
+- **Another that has something for you waits.** When a hatchling without the floor says something to you, asks a question or places a card, its own creature comes to wait beside the blob by the line, with a pulsing accent dot. It is the same creature that works on screen, never a second picture of it in a circle (the owner, 2026-11-30). No text (E16). Up to three wait there (E18). Where there is no room further out to the left, they stand one above another. Its row in the list of hatchlings has a dot.
 - What it placed is on the canvas already. The canvas is not opened and the view is not moved.
-- **Turning to it** gives it the floor: press its face, pick it from the blob, or call it by name. It then says the last things it held, up to three, and shows the card it placed. The face goes.
+- **Turning to it** gives it the floor: press its creature, pick it from the blob, or call it by name. It then says the last things it held, up to three, and shows the card it placed. The dot goes.
 - **The floor stays** where you put it. Shutting the conversation does not give it back. Call the first hatchling by name, or pick it, to return.
 - A talk between several hatchlings has no floor: nothing is said aloud there.
 

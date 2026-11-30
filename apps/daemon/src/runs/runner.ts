@@ -45,11 +45,13 @@ export type StartInput = { hatchling: string; request: string; origin: "chat" | 
   /** The run that handed this work over: its request comes with it. `here`: a helper's words land in the owner's conversation. */
   from?: string; here?: boolean;
   /** How hard the agent thinks. Unset is a build's middle amount. */
-  effort?: Effort | (() => Effort) };
+  effort?: Effort | (() => Effort);
+  /** Whether a chat turn is work for the owner, decided while it runs (runs/effort.ts). Unset: it is. Talk is no request. */
+  asks?: Promise<boolean> };
 /** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
 const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
-type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string };
+type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean };
 export type Outcome = { run: Run; text: string; merged: boolean };
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills");
@@ -346,13 +348,18 @@ export class Runs {
     const a: Active = { kept: takes, run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never };
     this.active.set(id, a);
     // What the owner asked is kept until it is really done.
-    if (input.origin === "chat") this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal);
+    // Talk is no request: whether the words are work is known a moment later, so its request comes then (runs/effort.ts).
+    if (input.origin === "chat" && !input.asks) this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal);
+    else if (input.origin === "chat") {
+      this.requests.takeCarried(thread, h.id, id);
+      void input.asks!.then((yes) => { if (yes && !a.closed) this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal); }, () => undefined);
+    }
     this.work(h.id);
     this.reserved.delete(slot);
     a.done = this.execute(run, h, input, a).finally(() => {
       this.talkOf.delete(id); this.active.delete(id); this.work(h.id);
-      // A minute after the last of what the owner asked, the conversation is looked back at (runs/look-back.ts).
-      if (OWNER_ASKED.includes(input.origin)) this.s.lookBack.ended({ hatchling: input.talk ? h.id : "h_first", talk: input.talk, thread }, !!a.cancelled);
+      // A minute after the last of what the owner asked, the conversation is looked back at (runs/look-back.ts). Talk is not looked back at.
+      if (OWNER_ASKED.includes(input.origin) && (input.origin !== "chat" || this.requests.carries(id))) this.s.lookBack.ended({ hatchling: input.talk ? h.id : "h_first", talk: input.talk, thread }, !!a.cancelled);
     });
     if (pause && other) { other.hold = a.done.then((o) => o.text, () => ""); other.leg?.abort(); }
     return a.done;
@@ -541,7 +548,8 @@ export class Runs {
       return finish("failed", "", false, (e as Error).message.slice(0, 300));
     } finally {
       stage.dropAsks(run.id);
-      // What the owner asked is done only when the work is in or the answer came back.
+      // What the owner asked is done only when the work is in or the answer came back. A request decided after this is never opened.
+      a.closed = true;
       void this.requests.ended(run.id, { status: this.get(run.id)?.status ?? "failed", merged, held: keepBranch, said: spoken, cancelled: !!a.cancelled }, this.s.judge).catch(() => undefined);
       // Stopped by new words that do not cancel it, what it wrote waits for the run that takes its place.
       const keep = !!tree && !side && !a.cancelled && OWNER_ASKED.includes(input.origin) && this.get(run.id)?.status === "stopped"

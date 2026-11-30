@@ -25,13 +25,13 @@ A nudge is one thing worth the owner's attention. A beat raises at most 3.
 | Part | Rule |
 |---|---|
 | Kind | `do`: something the owner needs to do soon. `improve`: something a hatchling could make better |
-| Title | At most about 10 words |
-| Detail | One line of at most 20 words: what it rests on, with names, dates or numbers |
+| Title | At most 6 words |
+| Detail | At most 8 words: what it rests on, with names, dates or numbers |
 | Hatchlings | The ones it concerns, by id. The first acts when it is taken. An unknown id is left out; with none left, the first hatchling |
 | Button | 1 to 3 words. The task behind it is the hatchling's and is not shown |
 
-- Home shows them in a Heartbeat tile, first under Mission Control. Each row has its kind's icon, the title, the detail, a chip per hatchling that opens its conversation, a put-away button and the button that takes it.
-- The toasts show them too, after what waits for a yes or no, and the bell collects them.
+- Home shows them as small cards under the greeting's line of time, date and weather, side by side, at most 3. Each card is three rows and no more: the kind's icon and the title, the detail, then the hatchlings' names (which open the first one's conversation), a put-away button and the button that takes it. Each row is one line, cut short when long.
+- They are not in the toasts or the bell, and not in Mission Control: home is where they are read.
 - Taking one starts its task with its first hatchling: a run here, or its cloud half for a hatchling with a computer. The others are named in the task.
 - An untouched nudge goes after a day. Nothing raised in the last day is raised again, whatever became of it.
 - Stored in the egg's `nudges` table. `GET /api/nudges`, `POST /api/nudges/:id` with `take`. The stream sends the whole open list as `nudges`.

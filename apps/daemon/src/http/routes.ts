@@ -163,6 +163,7 @@ export function routes(r: Router, app: App): void {
   r.post("/api/requests/:id/drop", (c) => ({ dropped: s().runs.requests.drop(c.params.id!) }));
   r.post("/api/requests/:id/again", (c) => ({ started: s().carryOn(c.params.id!) }));
   // Kept at as a goal, rewritten or as it is (plan/26-several-at-once.md).
+  r.post("/api/requests/:id/answer", async (c) => { const b = await c.body<{ text?: string }>(); return { started: typeof b.text === "string" && s().answer(c.params.id!, b.text.slice(0, 4000)) }; });
   r.post("/api/requests/:id/goal", async (c) => { const b = await c.body<{ text?: string }>(); return { started: s().keepAt(c.params.id!, typeof b.text === "string" ? b.text.slice(0, 4000) : undefined) }; });
   r.post("/api/answer", async (c) => { const b = await c.body<{ askId: string; option: string }>(); return { ok: s().stage.answer(b.askId, b.option) }; });
   r.post("/api/bubbles", async (c) => { const b = await c.body<{ who: "user" | "hatchling"; text: string; hatchling?: string }>(); return s().stage.bubble(b.who, b.text, { hatchling: b.hatchling }); });

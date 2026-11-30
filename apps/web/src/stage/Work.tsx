@@ -4,8 +4,9 @@
 import { Icon } from "@egg/blocks";
 import type { OwnerRequest, RunStatus } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { post } from "../api.ts";
-import { setState, talkTo, useStore } from "../state.ts";
+import { getState, setState, talkTo, useStore } from "../state.ts";
 import { Face } from "./Face.tsx";
 import { useRunLog } from "./work.ts";
 import "./work.css";
@@ -37,31 +38,66 @@ function useItems() {
   return Object.entries(work).flatMap(([hatchling, list]) => list.map((w) => ({ ...w, hatchling })));
 }
 const stateOf = (w: Item) => (w.ended ? (w.status === "done" ? "done" : "ended") : w.status);
-const watch = (run: string | null) => setState({ watching: run });
+/**
+ * Opening a piece of work swaps it into the place of the conversation, and closing it swaps the conversation back
+ * (the owner, 2026-11-30). Its chip grows into the panel and the panel shrinks back into its chip, while the
+ * conversation steps down behind the row, so nothing jumps.
+ */
+const chip = (id: string | null) => (id ? document.querySelector<HTMLElement>(`.work-chip[data-work="${CSS.escape(id)}"]`) : null);
+export function watch(run: string | null): void {
+  const was = getState().watching;
+  if (was === run) return;
+  const change = () => flushSync(() => setState({ watching: run }));
+  if (!document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+  // One name at a time: the chip before it opens, then the panel; the panel, then the chip it closes into. The
+  // conversation is named only for the swap, so the other transitions of the page leave it alone.
+  const thread = () => document.querySelector<HTMLElement>(".chrome-talk > .thread");
+  const name = (el: HTMLElement | null | undefined, n: string) => { if (el) el.style.viewTransitionName = n; };
+  const from = was ? null : chip(run);
+  name(from, "work-open");
+  name(thread(), "talk-thread");
+  const t = document.startViewTransition(() => {
+    name(from, "");
+    change();
+    if (!run) { name(chip(was), "work-open"); name(thread(), "talk-thread"); }
+  });
+  void t.finished.finally(() => { name(chip(was), ""); name(thread(), ""); });
+}
 
-export function WorkRow() {
+/** What is open to watch, if anything: a piece of work, or something asked that is not done. */
+function useOpen() {
   const items = useItems();
   const watching = useStore((s) => s.watching);
   const requests = useStore((s) => s.requests);
   // What was asked and is not done stays in view until it is done or dropped, whether or not anything works on it.
   const left = requests.filter((r) => r.status !== "working" || !items.some((w) => w.run === r.run));
-  const open = items.find((w) => w.run === watching);
-  const openAsk = left.find((r) => r.id === watching);
+  return { items, left, watching, open: items.find((w) => w.run === watching), openAsk: left.find((r) => r.id === watching) };
+}
+
+/** Whether a piece of work is open, in the place of the conversation. */
+export const useWorkOpen = () => { const { open, openAsk } = useOpen(); return !!(open || openAsk); };
+
+/** The work open to watch, where the conversation is. */
+export function WorkOpen() {
+  const { open, openAsk } = useOpen();
+  return open ? <WorkPanel w={open} /> : openAsk ? <RequestPanel r={openAsk} /> : null;
+}
+
+export function WorkRow() {
+  const { items, left, watching, open, openAsk } = useOpen();
   const row = useSideways();
   // The panel goes with its work.
-  useEffect(() => { if (watching && !open && !openAsk) watch(null); }, [watching, open, openAsk]);
+  useEffect(() => { if (watching && !open && !openAsk) setState({ watching: null }); }, [watching, open, openAsk]);
   if (!(items.length > 1 || items.some((w) => w.beside) || open || left.length)) return null;
   return (
     <div className="work-dock">
-      {open && <WorkPanel w={open} />}
-      {openAsk && <RequestPanel r={openAsk} />}
       <div className="work-row" role="list" aria-label="Work in flight" ref={row}>
         {items.map((w) => {
           const state = stateOf(w);
           // What it does now, in its own few words, or how it waits.
           const doing = w.ended ? null : w.status === "running" || w.status === "checking" ? w.line : STATE[w.status] ?? null;
           return (
-            <button key={w.run} type="button" role="listitem" className="work-chip" data-state={state} aria-pressed={watching === w.run} aria-label={`${w.title}: ${doing ?? "Working"}`} onClick={() => watch(watching === w.run ? null : w.run)}>
+            <button key={w.run} type="button" role="listitem" className="work-chip" data-work={w.run} data-state={state} aria-pressed={watching === w.run} aria-label={`${w.title}: ${doing ?? "Working"}`} onClick={() => watch(watching === w.run ? null : w.run)}>
               {w.hatchling !== "h_first" && <Face id={w.hatchling} size={16} />}
               <Mark state={state} goal={w.goal} />
               <span className="work-title">{w.title}</span>
@@ -70,7 +106,7 @@ export function WorkRow() {
           );
         })}
         {left.map((r) => (
-          <button key={r.id} type="button" role="listitem" className="work-chip" data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
+          <button key={r.id} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
             {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
             <Mark state="open" goal={r.goal} />
             <span className="work-title">{r.title}</span>
@@ -100,9 +136,13 @@ function Who({ id }: { id: string }) {
  * closest picked as the new goal (plan/26-several-at-once.md).
  */
 function RequestPanel({ r }: { r: OwnerRequest }) {
-  const [text, setText] = useState(r.text);
-  useEffect(() => setText(r.text), [r.id, r.text]);
+  // Its hatchling asked the owner something: the panel is for the answer, which it goes on with.
+  const asks = r.status === "waiting" && r.note === "Waiting for you" && !!r.said;
+  const [text, setText] = useState(asks ? "" : r.text);
+  useEffect(() => setText(asks ? "" : r.text), [r.id, r.text, asks]);
   const keep = (goal: string) => { watch(null); void post(`/api/requests/${r.id}/goal`, { text: goal }).catch(() => undefined); };
+  const answer = (words: string) => { watch(null); void post(`/api/requests/${r.id}/answer`, { text: words }).catch(() => undefined); };
+  const send = asks ? answer : keep;
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
     addEventListener("keydown", key);
@@ -117,11 +157,14 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
         <span className="work-panel-state">{r.note ?? "Not done"}</span>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>
-      <textarea className="work-words work-goal-text" aria-label="Goal" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && text.trim()) { e.preventDefault(); keep(text); } }} />
+      {r.said && <div className="work-said">{r.said}</div>}
+      <textarea className="work-words work-goal-text" aria-label={asks ? "Answer" : "Goal"} placeholder={asks ? "Answer" : undefined} autoFocus={asks} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && text.trim()) { e.preventDefault(); send(text); } }} />
       {r.options.length > 0 && <div className="work-ask-options work-ways">{r.options.map((o) => <button key={o} type="button" className="egg-button" onClick={() => keep(o)}>{o}</button>)}</div>}
       <div className="work-ask-options">
-        <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => keep(text)}><Icon name="target" size={13} />Keep at it</button>
-        {!r.goal && text === r.text && <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Carry on</button>}
+        {asks
+          ? <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => answer(text)}><Icon name="corner-down-left" size={13} />Answer</button>
+          : <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => keep(text)}><Icon name="target" size={13} />Keep at it</button>}
+        {!asks && !r.goal && text === r.text && <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Carry on</button>}
         <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/drop`).catch(() => undefined); }}>Drop</button>
       </div>
     </section>

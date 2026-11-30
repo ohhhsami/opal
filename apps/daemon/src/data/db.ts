@@ -62,6 +62,7 @@ export class Db {
     if (!asked.has("goal")) this.db.exec("ALTER TABLE requests ADD COLUMN goal INTEGER NOT NULL DEFAULT 0");
     if (!asked.has("tries")) this.db.exec("ALTER TABLE requests ADD COLUMN tries TEXT");
     if (!asked.has("options")) this.db.exec("ALTER TABLE requests ADD COLUMN options TEXT");
+    if (!asked.has("said")) this.db.exec("ALTER TABLE requests ADD COLUMN said TEXT");
   }
 
   all<T = Row>(sql: string, ...params: Param[]): T[] { return this.db.prepare(sql).all(...params) as T[]; }

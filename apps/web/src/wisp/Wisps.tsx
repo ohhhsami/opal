@@ -68,11 +68,16 @@ function inMini(target: Target | null): Rect | null {
   return r && { ...r, dot: true };
 }
 
-/** Just left of the line you talk into, one place further out for each extra hatchling. */
+/**
+ * Just left of the line you talk into, one place further out for each extra hatchling. Where the window has no room
+ * further out, the extras stand one above another instead, so none is pushed off the edge onto another.
+ */
 function homeOf(index: number): { x: number; y: number } {
   const talk = document.querySelector(".talk")?.getBoundingClientRect();
   if (!talk || !talk.width) return { x: innerWidth / 2 - 300 - index * 46, y: innerHeight - 51 };
-  return { x: Math.max(26, talk.left - 40 - index * 48), y: talk.top + talk.height / 2 };
+  const x = talk.left - 40, y = talk.top + talk.height / 2;
+  if (x - index * 48 >= 30) return { x: x - index * 48, y };
+  return { x: Math.max(26, x), y: y - index * 54 };
 }
 
 /** Acts can come faster than the eye: each one is held long enough to be seen, and the rest wait their turn. */
@@ -101,7 +106,7 @@ function useDwell(latest: Timed | undefined): Timed | undefined {
   return showing;
 }
 
-function One({ id, index, hue, act: latest, accent, dark, pressable }: { id: string; index: number; hue: number; act: Timed | undefined; accent: string; dark: boolean; pressable: boolean }) {
+function One({ id, index, hue, act: latest, accent, dark, pressable, calling }: { id: string; index: number; hue: number; act: Timed | undefined; accent: string; dark: boolean; pressable: boolean; calling: boolean }) {
   const definition = useStore((s) => s.definition);
   const act = useDwell(latest);
   // Once hatched, it rests as the creature it is in the room. Before that it is still a loose pool.
@@ -127,19 +132,23 @@ function One({ id, index, hue, act: latest, accent, dark, pressable }: { id: str
     const every = target?.card ? 0 : 180;
     return () => { const now = performance.now(); if (now - at >= every) { at = now; rect = away && !resting ? locate(target, definition, true) ?? inMini(target) : locate(target, definition); } return rect; };
   }, [target, definition, away, resting]);
-  return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} pet={pet} name={hatchlingName(definition, id)} onPress={pressable ? () => talkTo(id) : undefined} />;
+  return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} pet={pet} name={hatchlingName(definition, id)} onPress={pressable ? () => talkTo(id) : undefined} calling={calling} />;
 }
 
 export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {
   const acts = useStore((s) => s.acts);
   const running = useStore((s) => s.running);
   const hatchlings = useStore((s) => s.definition.hatchlings);
-  // The one resting by the line is the hatchling you are talking to. Others show while they work.
+  const raised = useStore((s) => s.raised);
+  // The one resting by the line is the hatchling you are talking to. Others show while they work, or while they
+  // have something for you (plan/26-several-at-once.md): those come first, with a dot.
   const to = useStore((s) => (!s.nav.talk && s.nav.to && hatchlings[s.nav.to] ? s.nav.to : "h_first"));
   const order = ["h_first", ...Object.keys(hatchlings).filter((id) => id !== "h_first")];
-  const ids = [to, ...order.filter((id) => id !== to && (BUSY.includes(running[id] ?? "") || (acts[id] && Date.now() - acts[id]!.at < 4000)))].slice(0, 4);
+  const calls = (id: string) => id !== to && !!raised[id];
+  const others = order.filter((id) => id !== to && (calls(id) || BUSY.includes(running[id] ?? "") || (acts[id] && Date.now() - acts[id]!.at < 4000)));
+  const ids = [to, ...others.filter(calls), ...others.filter((id) => !calls(id))].slice(0, 4);
   // Each keeps its own hue wherever it stands. Pressing one beside turns to it; the one by the line lists them all.
-  return <div className="wisps">{ids.map((id, i) => <One key={id} id={id} index={i} hue={Math.min(order.indexOf(id), 3)} act={acts[id]} accent={accent} dark={dark} pressable={i > 0} />)}</div>;
+  return <div className="wisps">{ids.map((id, i) => <One key={id} id={id} index={i} hue={Math.min(order.indexOf(id), 3)} act={acts[id]} accent={accent} dark={dark} pressable={i > 0} calling={calls(id)} />)}</div>;
 }
 
 // For looking at a shape by hand: __eggWisp("bash"), __eggWisp("data", { collection: "c_projects" }, "h_tidy").

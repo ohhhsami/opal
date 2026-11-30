@@ -12,7 +12,7 @@ import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
-import { WorkRow } from "./Work.tsx";
+import { useWorkOpen, watch, WorkOpen, WorkRow } from "./Work.tsx";
 import { BubbleContent } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named } from "./floor.ts";
@@ -176,6 +176,8 @@ function TalkLine() {
   const send = () => {
     const words = text.trim();
     if (!words && !attachments.length) return;
+    // What you say goes to the conversation: it swaps back in to show the reply.
+    watch(null);
     if (goal && !talk && words) {
       ask(words, undefined, to ?? undefined, undefined, attachments.length ? attachments : undefined, true);
       setAttachments([]);
@@ -251,7 +253,9 @@ export function TalkDock() {
     addEventListener("pointerdown", away, true);
     return () => removeEventListener("pointerdown", away, true);
   }, [chat]);
-  return <>{chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<WorkRow /><TalkLine /></>;
+  // A piece of work opened from the row takes the conversation's place until it is closed.
+  const working = useWorkOpen();
+  return <>{working ? <WorkOpen /> : chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<WorkRow /><TalkLine /></>;
 }
 
 /** The canvas as a main surface: cards on a sheet the size of a page. */

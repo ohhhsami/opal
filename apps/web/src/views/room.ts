@@ -33,8 +33,9 @@ export function useRoom(on: boolean): { board: BoardRow[]; meetings: RoomMeeting
   const running = useStore((s) => s.running);
   const talks = useStore((s) => s.talks);
   const computers = useStore((s) => s.computers);
+  const boardLines = useStore((s) => s.boardLines);
   const runningKey = JSON.stringify(running);
-  // Asked again whenever work starts or ends, the egg changes or a talk is made, and every so often while the room
+  // Asked again whenever work starts or ends, the egg changes, a talk is made or the board's lines are written, and every so often while the room
   // is in view, so a talk's table goes a minute after its last word.
   useEffect(() => {
     if (!on) return;
@@ -43,7 +44,7 @@ export function useRoom(on: boolean): { board: BoardRow[]; meetings: RoomMeeting
     ask();
     const again = setInterval(ask, 15_000);
     return () => { live = false; clearInterval(again); };
-  }, [on, commit, runningKey, talks, computers]);
+  }, [on, commit, runningKey, talks, computers, boardLines]);
 
   return useMemo(() => {
     if (!room) return { board: [], meetings: [], resting: new Set<string>(), computers: new Set<string>() };

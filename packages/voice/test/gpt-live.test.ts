@@ -11,7 +11,7 @@ class Emitter {
   addEventListener(type: string, fn: Fn) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
   }
-  fire(type: string, event: { data?: unknown } = {}) {
+  fire(type: string, event: { data?: unknown; streams?: unknown[] } = {}) {
     for (const fn of this.listeners.get(type) ?? []) fn(event);
   }
 }
@@ -91,7 +91,7 @@ function world(options: { refuse?: boolean } = {}) {
       if (options.refuse) return { ok: false, status: 503, json: async () => ({}) };
       return { ok: true, status: 201, json: async () => ({ sdp: "answer-sdp", sessionId: `live_${peers.length}` }) };
     },
-    playRemote: () => () => {},
+    playRemote: () => async (fadeMs) => { steps.push(fadeMs ? `fade ${fadeMs}` : "stop audio"); },
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
   };
@@ -306,6 +306,16 @@ describe("GPT-Live engine", () => {
     expect(w.events.at(-1)).toEqual({ type: "status", status: "closed", reason: "close_requested" });
     session.pushContext("ignored");
     expect(w.channel().types()).toEqual(["session.close"]);
+  });
+
+  it("closes with a fade: the voice falls silent before the session is asked to close", async () => {
+    const w = world();
+    const session = await w.connect();
+    w.peers[0]!.fire("track", { streams: [{ getTracks: () => [] }] });
+    await session.close({ fadeMs: 800 });
+    expect(w.steps.slice(3)).toEqual(["fade 800", "stop audio"]);
+    expect(w.channel().types()).toEqual(["session.close"]);
+    expect(w.peers[0]!.closed).toBe(true);
   });
 
   it("reconnects after a drop, seeded with recent turns", async () => {

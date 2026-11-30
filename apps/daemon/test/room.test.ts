@@ -1,5 +1,6 @@
 import { serialise } from "@egg/schema";
 import { describe, expect, it } from "vitest";
+import { cleanLine } from "../src/hatchlings/board-lines.ts";
 import { roomNow, TALK_FRESH_MS, taskLabel } from "../src/hatchlings/room.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { Services } from "../src/services.ts";
@@ -60,5 +61,33 @@ describe("what the room shows", () => {
     s.stage.bubble("hatchling", "Hello.", { hatchling: "h_health" });
     expect(roomNow(s).talks.map((t) => t.id).sort()).toEqual(["t_group", "t_pair"]);
     expect(roomNow(s, new Date(Date.now() + TALK_FRESH_MS + 1000)).talks).toEqual([]);
+  });
+  it("writes each line as one short sentence of its own, told the job and the lines already there", async () => {
+    const { s, driver } = await withKeeper();
+    expect(roomNow(s).next[0]!.text).toBe("Daily care");
+    const before = driver.prompts.length;
+    // The fake driver is never asked on its own, so a test runs the write itself.
+    const asked = (s.board as unknown as { latest: { key: string }[] }).latest;
+    driver.script({ say: JSON.stringify({ lines: { [asked[0]!.key]: "Tidy the Weight log's duplicate entries." } }) });
+    const events: string[] = [];
+    s.egg.stream.subscribe((ev) => { events.push(ev.type); });
+    await s.board.write();
+    const prompt = driver.prompts[before]!;
+    expect(prompt).toContain("Routine \"Daily care\"");
+    expect(prompt).toContain("whose job is");
+    expect(prompt).toContain("Weight");
+    expect(roomNow(s).next[0]!.text).toBe("Tidy the Weight log's duplicate entries");
+    expect(events).toContain("board");
+    // Written once: the same board asks nothing more.
+    await s.board.write();
+    expect(driver.prompts.length).toBe(before + 1);
+  });
+
+  it("keeps a line short and plain, and refuses what is not one", () => {
+    expect(cleanLine("  \"Plan the Lisbon trip's two museum days.\" ")).toBe("Plan the Lisbon trip's two museum days");
+    expect(cleanLine("x".repeat(70))).toHaveLength(64);
+    expect(cleanLine("x".repeat(200))).toBeNull();
+    expect(cleanLine(3)).toBeNull();
+    expect(cleanLine("  ")).toBeNull();
   });
 });

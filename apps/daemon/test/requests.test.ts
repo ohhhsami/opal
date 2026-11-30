@@ -33,6 +33,30 @@ describe("what the owner asked, kept until it is really done", () => {
     expect(s.runs.requests.pending(s.stage.thread)).toEqual([]);
   });
 
+  it("opens no request for small talk, and looks back at none", async () => {
+    const { driver, s } = await open();
+    s.chat("Hey, how are you?");
+    await until(() => driver.drives.length === 1);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(asked(s)).toEqual([]);
+    driver.drives[0]!.finish("Good, you?");
+    await until(() => s.runs.running().length === 0);
+    expect(asked(s)).toEqual([]);
+  });
+
+  it("opens none when a sure judge calls it talk, and one when it calls it work", async () => {
+    const { driver, s } = await open();
+    s.judge = async (state, qs) => (qs[0]?.name === "turn" ? [{ type: "choice", name: "turn", choice: state.includes("weekend") ? "talk" : "quick", confidence: 0.9 }] : null);
+    s.chat("My weekend was lovely, we went to the sea");
+    await until(() => driver.drives.length === 1);
+    driver.drives[0]!.finish("Sounds lovely.");
+    await until(() => s.runs.running().length === 0);
+    expect(asked(s)).toEqual([]);
+    s.chat("Note that the sea was cold");
+    await until(() => asked(s).length === 1);
+    expect(asked(s)[0]).toMatchObject({ text: "Note that the sea was cold", status: "working" });
+  });
+
   it("keeps it waiting for the owner when the reply asks for a yes", async () => {
     const { driver, s } = await open();
     s.judge = async (_state, qs) => (qs[0]?.name === "left" ? [{ type: "choice", name: "left", choice: "you", confidence: 0.9 }] : null);
