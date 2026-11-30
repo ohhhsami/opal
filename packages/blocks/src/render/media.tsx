@@ -1,5 +1,5 @@
 // Media blocks: a picture, a file, a saved link, and the sandboxed embed that is the one free-form surface.
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
 import type { BlockProps } from "../core/registry.ts";
@@ -97,23 +97,29 @@ export function tokensAt(el: HTMLElement): string {
     .filter(([, value]) => value && !/[<>{};]/.test(value)).map(([name, value]) => `${name}:${value}`), ...scheme].join(";");
 }
 
-/** The whole document an embed runs in: the policy first, then the tokens, then the given HTML. */
-const BRIDGE = `<script>(()=>{let n=0;const pending=new Map(),listeners=new Set();const egg={data:{},ready:null,onData(fn){listeners.add(fn);fn(egg.data);return()=>listeners.delete(fn)},ops(ops){return new Promise((resolve,reject)=>{const id=String(++n);pending.set(id,{resolve,reject});parent.postMessage({type:"egg:ops",id,ops},"*")})}};egg.ready=new Promise(resolve=>egg._ready=resolve);addEventListener("message",e=>{if(e.source!==parent||!e.data||typeof e.data!=="object")return;const m=e.data;if(m.type==="egg:data"){egg.data=m.data||{};egg._ready(egg.data);listeners.forEach(fn=>fn(egg.data))}else if(m.type==="egg:result"){const p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.ok?p.resolve(m.result):p.reject(new Error(m.error||"Update failed"))}});parent.postMessage({type:"egg:ready"},"*");window.egg=egg})()</script>`;
+/** The bridge, with the data as it was when the document was built, so the page's own script can read `egg.data` at once. */
+const bridge = (data: unknown) => `<script>(()=>{let n=0;const pending=new Map(),listeners=new Set();const egg={data:${JSON.stringify(data ?? {}).replace(/</g, "\\u003c")},ready:null,onData(fn){listeners.add(fn);fn(egg.data);return()=>listeners.delete(fn)},ops(ops){return new Promise((resolve,reject)=>{const id=String(++n);pending.set(id,{resolve,reject});parent.postMessage({type:"egg:ops",id,ops},"*")})}};egg.ready=Promise.resolve(egg.data);addEventListener("message",e=>{if(e.source!==parent||!e.data||typeof e.data!=="object")return;const m=e.data;if(m.type==="egg:data"){egg.data=m.data||{};listeners.forEach(fn=>fn(egg.data))}else if(m.type==="egg:result"){const p=pending.get(m.id);if(!p)return;pending.delete(m.id);m.ok?p.resolve(m.result):p.reject(new Error(m.error||"Update failed"))}});parent.postMessage({type:"egg:ready"},"*");window.egg=egg})()</script>`;
 
-export function embedDocument(html: string, tokens: string): string {
+/** The whole document an embed runs in: the policy first, then the tokens, then the data, then the given HTML. */
+/** `scroll` is for a site, an embed that is the whole page: a website scrolls inside itself. A block does not. */
+export function embedDocument(html: string, tokens: string, data: unknown = {}, scroll = false): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${EMBED_CSP}">`
-    + `<style>:root{${tokens}}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:transparent}`
-    + `body{font:var(--egg-text)/var(--egg-leading) var(--egg-font);color:var(--egg-ink);-webkit-font-smoothing:antialiased}</style></head><body>${BRIDGE}${html}</body></html>`;
+    + `<style>:root{${tokens}}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:${scroll ? "auto" : "hidden"};background:transparent}`
+    + `body{font:var(--egg-text)/var(--egg-leading) var(--egg-font);color:var(--egg-ink);-webkit-font-smoothing:antialiased}</style></head><body>${bridge(data)}${html}</body></html>`;
 }
 
 /** One-off HTML in a frame with scripts but no origin, no network and a fixed height in rows. */
-export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections = [], recordIds = [], onOps, mini = false }: { html: string; rows: number; title?: string; data?: Record<string, unknown>; collections?: string[]; recordIds?: string[]; onOps?: (ops: Op[]) => Promise<void>; mini?: boolean }) {
+export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections = [], recordIds = [], onOps, mini = false, scroll = false }: { html: string; rows: number; title?: string; data?: Record<string, unknown>; collections?: string[]; recordIds?: string[]; onOps?: (ops: Op[]) => Promise<void>; mini?: boolean; scroll?: boolean }) {
   const rt = useEgg();
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const frameReady = useRef(false);
   const [tokens, setTokens] = useState<string | null>(null);
   const [full, setFull] = useState(false);
+  const latest = useRef(data);
+  latest.current = data;
+  // Built again only when the html or the theme changes; later data arrives by message, so the frame does not reload.
+  const doc = useMemo(() => (tokens === null ? null : embedDocument(html, tokens, latest.current, scroll)), [html, tokens, scroll]);
   // Read once the commit's effects have all run, and again whenever the theme is changed from settings.
   useEffect(() => {
     const el = box.current;
@@ -170,7 +176,7 @@ export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections
     <div ref={box} className="egg-embed" style={rowsHigh(rows)} data-full={full || undefined}>
       {!mini && <button type="button" className="egg-icon-button egg-embed-full" aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen" : "Full screen"} onClick={() => void toggle()}><Icon name={full ? "full-screen-exit" : "full-screen"} size={15} /></button>}
       {full && <div className="egg-embed-head"><span>{title}</span><button type="button" className="egg-icon-button" aria-label="Exit full screen" onClick={() => void toggle()}><Icon name="x" size={15} /></button></div>}
-      {tokens !== null && <iframe ref={frame} title={title} sandbox="allow-scripts" allow="fullscreen" referrerPolicy="no-referrer" srcDoc={embedDocument(html, tokens)} />}
+      {doc !== null && <iframe ref={frame} title={title} sandbox="allow-scripts" allow="fullscreen" referrerPolicy="no-referrer" srcDoc={doc} />}
     </div>
   );
 }
@@ -191,5 +197,5 @@ export function Embed({ c }: BlockProps<{ html: string; size?: keyof typeof EMBE
   };
   collect(surface.model.data);
   const onOps = collections.length || recordIds.size ? (ops: Op[]) => rt.ops(ops, "Embedded page") : undefined;
-  return <EmbedFrame html={c.html} rows={EMBED_ROWS[c.size ?? "medium"]} title={surface.page?.title ?? "Embed"} data={{ ...surface.model.data, currentRecord: surface.model.record }} collections={collections} recordIds={[...recordIds]} onOps={onOps} mini={surface.address.startsWith("mini:")} />;
+  return <EmbedFrame html={c.html} rows={EMBED_ROWS[c.size ?? "medium"]} title={surface.page?.title ?? "Embed"} data={{ ...surface.model.data, currentRecord: surface.model.record }} collections={collections} recordIds={[...recordIds]} onOps={onOps} mini={surface.address.startsWith("mini:")} scroll={surface.components.get("root")?.component === "Embed"} />;
 }

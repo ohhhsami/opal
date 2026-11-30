@@ -1,6 +1,6 @@
-# 26 Several at once: a turn while it works, the floor, calling by name
+# 26 Several at once: a turn while it works, several things in one turn, the floor, calling by name
 
-What this file decides: what happens when you ask for something while a hatchling is working, how several hatchlings share your attention, and how you turn from one to another. Serves E9, E10, E11 and E16 in [00-brief.md](00-brief.md). Runs are in [05-agent-runtime.md](05-agent-runtime.md), conversations in [17-conversation.md](17-conversation.md).
+What this file decides: what happens when you ask for something while a hatchling is working, or ask for several things in one turn, how several hatchlings share your attention, and how you turn from one to another. Serves E9, E10, E11 and E16 in [00-brief.md](00-brief.md). Runs are in [05-agent-runtime.md](05-agent-runtime.md), conversations in [17-conversation.md](17-conversation.md).
 
 ## A turn while the hatchling works
 
@@ -31,6 +31,16 @@ You never have to wait for a hatchling to finish before saying the next thing. A
 - A question belongs to the run that asked it. Another run ending does not take it away.
 
 In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>` or `<hatchling>.b1`, `.b2`), and `runs/busy.ts` decides. Status `paused` is a run put down. A `run` event from a run beside carries `beside: true`.
+
+## One turn asking for several things
+
+- A turn that asks for several separate things, none needing another, runs them at the same time. "A sleep tracker, a reading list and a page for my plants" is three runs.
+- **The hatchling decides, not you** (E16). It reads the turn, hands each part but one to the `beside` tool, then does the one left itself. Steps of one job, parts that build on each other, and parts that change the same page stay with it.
+- Each part is a run beside: its own folder and memory, its reply said when it ends, landing through the gate by itself. It is told the whole turn and that the other parts are done elsewhere.
+- The same places hold: two beside. A part with no place free is done by the hatchling after its own.
+- A part does not split again. Only turns the owner asked in words split: not routines, reviews or messages between hatchlings.
+
+In the daemon: the `beside` tool in `runs/tools.ts`, and `part` on a run's start in `runs/runner.ts`.
 
 ## The floor
 

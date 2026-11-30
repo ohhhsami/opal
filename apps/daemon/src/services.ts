@@ -18,6 +18,7 @@ import { Stork } from "./hatchlings/stork.ts";
 import { type Judge, noJudge, openaiJudge } from "./judges/index.ts";
 import { AcpDriver } from "./runs/acp.ts";
 import { ClaudeDriver } from "./runs/claude.ts";
+import { codexDriver } from "./runs/codex.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { FakeDriver } from "./runs/fake.ts";
 import { whileBusy } from "./runs/busy.ts";
@@ -109,7 +110,7 @@ export class Services {
   }
 
   static driverFor(settings: Settings): AgentDriver {
-    if (settings.agent === "codex") return new AcpDriver(settings.acpCommand ?? "npx -y @agentclientprotocol/codex-acp@2.12.1", "codex");
+    if (settings.agent === "codex") return codexDriver(settings.acpCommand);
     if (settings.agent === "acp") return new AcpDriver(settings.acpCommand);
     return settings.agent === "fake" ? new FakeDriver() : new ClaudeDriver();
   }

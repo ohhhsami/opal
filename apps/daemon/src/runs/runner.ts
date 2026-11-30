@@ -26,7 +26,9 @@ export type WhileBusy = "stop" | "pause" | "beside";
 /** How many runs a hatchling may have beside its own. */
 export const MAX_BESIDE = 2;
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
-export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[] };
+export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
+  /** Set on a run beside that does one part of a turn asking for several things: the whole turn it was split from. */
+  part?: string };
 /** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
 const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. */
@@ -115,6 +117,12 @@ export class Runs {
     return this.start(input);
   }
 
+  /** How many folders beside the hatchling's own are free now. */
+  besideFree(hatchling: string): number {
+    const taken = new Set([...this.of(hatchling).filter((a) => a.slot !== hatchling).map((a) => a.slot), ...[...this.reserved].filter((r) => r.startsWith(`${hatchling}.b`))]);
+    return MAX_BESIDE - taken.size;
+  }
+
   /** A folder beside the hatchling's own. When all are taken, the turn waits for one. */
   private async place(hatchling: string): Promise<string> {
     for (;;) {
@@ -128,9 +136,20 @@ export class Runs {
 
   /** What a run beside another is told: it has a clear head, so it is given the other work and the last of the conversation. */
   private besideNote(front: Active, paused: boolean, talk?: string): string {
-    const said = this.s.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? ORDER BY at DESC, rowid DESC LIMIT 8", talk ?? this.s.stage.thread)
-      .map((r) => JSON.parse(r.json) as { who: string; text: string; mark?: string }).reverse().filter((b) => !b.mark && b.text).map((b) => `${b.who === "user" ? "User" : "You"}: ${b.text.slice(0, 300)}`).join("\n");
+    const said = this.lastSaid(talk);
     return `You are in the middle of other work, in a run of its own: "${front.request.slice(0, 300)}". ${paused ? "It is put down until this turn is done, and is picked up again after." : "It goes on beside this turn."} This turn is separate: do not do that work here, and do not wait for it. You start with a clear head.${said ? `\n\nThe last of the conversation:\n${said}` : ""}`;
+  }
+
+  /** What a run doing one part of a split turn is told: the whole turn, and that the other parts are done elsewhere. */
+  private partNote(whole: string, talk?: string): string {
+    const said = this.lastSaid(talk);
+    return `The user asked for several separate things at once: "${whole.slice(0, 600)}". This run does only the part in this turn. Other runs do the rest at the same time: do not do them, and do not wait for them. You start with a clear head.${said ? `\n\nThe last of the conversation:\n${said}` : ""}`;
+  }
+
+  /** The last eight things said in a conversation, for a run that starts with a clear head. */
+  private lastSaid(talk?: string): string {
+    return this.s.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? ORDER BY at DESC, rowid DESC LIMIT 8", talk ?? this.s.stage.thread)
+      .map((r) => JSON.parse(r.json) as { who: string; text: string; mark?: string }).reverse().filter((b) => !b.mark && b.text).map((b) => `${b.who === "user" ? "User" : "You"}: ${b.text.slice(0, 300)}`).join("\n");
   }
 
   /**
@@ -160,7 +179,7 @@ export class Runs {
     this.s.egg.db.run("INSERT INTO runs (id, hatchling, request, status, started_at, origin) VALUES (?, ?, ?, 'queued', ?, ?)", id, h.id, input.request, now, input.origin);
     const run = this.get(id)!;
     if (input.talk) this.talkOf.set(id, input.talk);
-    if (slot !== h.id) input = { ...input, memory: `beside:${id}`, extra: [input.extra, other ? this.besideNote(other, pause, input.talk) : ""].filter(Boolean).join("\n\n") || undefined };
+    if (slot !== h.id) input = { ...input, memory: `beside:${id}`, extra: [input.extra, input.part ? this.partNote(input.part, input.talk) : other ? this.besideNote(other, pause, input.talk) : ""].filter(Boolean).join("\n\n") || undefined };
     const a: Active = { run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, done: null as never };
     this.active.set(id, a);
     this.reserved.delete(slot);
@@ -209,7 +228,7 @@ export class Runs {
     if (writes) cwd = tree = await egg.gate.open(run.id, a.slot);
     this.setStatus(run.id, "running");
 
-    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] } });
+    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side });
     const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken));
     const network = Array.isArray(h.scope.internet) ? h.scope.internet : [];
     const attachmentPaths = (input.attachments ?? []).map((f) => join(egg.dir, "files", f.id));

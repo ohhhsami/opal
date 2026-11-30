@@ -18,7 +18,8 @@ import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
 import type { EggTool } from "./driver.ts";
 
-export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; origin?: string; talk?: string; chain?: Chain };
+/** `side` is set for a run beside the hatchling's own. */
+export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; origin?: string; talk?: string; chain?: Chain; side?: boolean };
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
@@ -243,6 +244,18 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
     },
     {
+      name: "beside", label: () => "starting work beside",
+      description: "When this turn asks for two or more separate things that need nothing from each other (a module and an unrelated question, two unrelated pages), hand a part to a run of its own so they go on at the same time. Call it first, once for each part but one, then do the part left yourself. Write the part's whole task in the user's words, with anything it needs to know: it starts with a clear head. It lands on its own and says its reply when it ends. Not for steps of one job, parts that build on each other, or parts that change the same page.",
+      shape: { task: z.string().min(1).max(2000) },
+      handler: async (a) => {
+        if (s.runs.besideFree(h.id) < 1) return "No place free beside you: do this part yourself, after your own.";
+        const whole = s.runs.get(run.id)?.request ?? "";
+        void s.runs.start({ hatchling: h.id, request: String(a.task).trim(), origin: "chat", talk: run.talk, busy: "beside", part: whole })
+          .catch((e: Error) => egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+        return "Started beside. Do not do that part here, and do not wait for it.";
+      },
+    },
+    {
       name: "computer", label: () => "handing work to its computer",
       description: "Gives a task to your other half: your own computer in the cloud, with a terminal, files, installed software and a real browser on the internet. Use it for anything this computer cannot do: browsing, research, downloads, installing and running programs, signing in to sites. Write the whole task, with what the user wants and why: it does not see this conversation. It does not wait: its answer comes back into this conversation when it ends. One task at a time.",
       shape: { task: z.string().min(1).max(4000) },
@@ -255,5 +268,5 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       handler: async (a) => s.talks.send(h.id, { to: a.to as string[] | undefined, talk: (a.talk as string | undefined) ?? undefined, text: stripEmoji(String(a.text)).trim() }, run.chain ?? { depth: 0, waiting: [] }),
     },
   ];
-  return tools.filter((t) => (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" || t.name === "grow" || t.name === "merge" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : true));
+  return tools.filter((t) => (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" || t.name === "grow" || t.name === "merge" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.side : true));
 }

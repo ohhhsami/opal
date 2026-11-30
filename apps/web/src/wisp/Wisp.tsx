@@ -61,7 +61,7 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }:
       const { shape: name, goal: g, home: h, pet: creature } = live.current;
       const place = g();
       host.dataset.pointing = place && name !== "rest" ? "true" : "false";
-      host.dataset.dot = place?.dot ? "true" : "false";
+      host.dataset.inMini = place?.dot ? "true" : "false";
       // On the small picture of another screen it is a dot, whatever it is doing there.
       step(sim, dt, place?.dot && name !== "rest" ? SHAPES.dot : name === "rest" && creature ? creature.shape : SHAPES[name], place, h(), still);
       const c = centre(sim);

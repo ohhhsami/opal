@@ -11,11 +11,11 @@ const until = async (test: () => boolean) => { for (let i = 0; i < 2500 && !test
 /** A driver whose every stretch of work lasts until the test lets it go, or it is ended. */
 class SlowDriver implements AgentDriver {
   readonly name = "slow";
-  drives: { prompt: string; cwd: string; resume: string | null; finish: (say: string) => void; ended: boolean }[] = [];
+  drives: { prompt: string; cwd: string; resume: string | null; tools: DriveOptions["tools"]; finish: (say: string) => void; ended: boolean }[] = [];
   async available() { return { ok: true, detail: "" }; }
   drive(o: DriveOptions): Promise<DriveResult> {
     return new Promise((resolve) => {
-      const d = { prompt: o.prompt, cwd: o.cwd, resume: o.resume ?? null, ended: false, finish: (say: string) => resolve({ ok: true, text: say, tokens: 10, session: `s${this.drives.indexOf(d)}` }) };
+      const d = { prompt: o.prompt, cwd: o.cwd, resume: o.resume ?? null, tools: o.tools, ended: false, finish: (say: string) => resolve({ ok: true, text: say, tokens: 10, session: `s${this.drives.indexOf(d)}` }) };
       this.drives.push(d);
       o.signal.addEventListener("abort", () => { d.ended = true; resolve({ ok: false, text: "", tokens: 5, session: `s${this.drives.indexOf(d)}` }); }, { once: true });
     });
@@ -121,6 +121,45 @@ describe("a turn that arrives while the hatchling is working", () => {
     s.chat("Build me a way to track my sleep.");
     await until(() => driver.drives.length === 1);
     expect(await s.runs.start({ hatchling: "h_first", request: "Tidy", origin: "schedule" })).toBeNull();
+    driver.drives[0]!.finish("Done.");
+    await settle(s);
+  });
+});
+
+describe("one turn asking for several things", () => {
+  const beside = (d: SlowDriver["drives"][number], task: string) => d.tools.find((t) => t.name === "beside")!.handler({ task });
+  const WHOLE = "Build me a sleep tracker, a reading list and a page for my plants.";
+
+  it("hands each separate part to a run of its own, all at the same time", async () => {
+    const { driver, s } = await open();
+    s.chat(WHOLE);
+    await until(() => driver.drives.length === 1);
+    expect(await beside(driver.drives[0]!, "Build me a reading list.")).toContain("Started beside");
+    expect(await beside(driver.drives[0]!, "Build me a page for my plants.")).toContain("Started beside");
+    await until(() => driver.drives.length === 3);
+    expect(s.runs.running("h_first").map((r) => r.request)).toEqual([WHOLE, "Build me a reading list.", "Build me a page for my plants."]);
+    // Each part has its own folder and memory, and knows the rest is done elsewhere.
+    expect(new Set(driver.drives.map((d) => d.cwd)).size).toBe(3);
+    expect(driver.drives[1]!.resume).toBeNull();
+    expect(driver.drives[1]!.prompt).toContain(`several separate things at once: "${WHOLE}"`);
+    // A part does not split again.
+    expect(driver.drives[1]!.tools.some((t) => t.name === "beside")).toBe(false);
+    // No place is left: the hatchling does a fourth part itself.
+    expect(await beside(driver.drives[0]!, "And a budget.")).toContain("No place free");
+    expect(driver.drives.length).toBe(3);
+    driver.drives[2]!.finish("Plants page is up.");
+    driver.drives[1]!.finish("Reading list is up.");
+    driver.drives[0]!.finish("Sleep tracker is up.");
+    await settle(s);
+    expect(said(s).slice(1).sort()).toEqual(["Plants page is up.", "Reading list is up.", "Sleep tracker is up."]);
+    expect(s.runs.list().map((r) => r.status)).toEqual(["done", "done", "done"]);
+  });
+
+  it("is only for what the owner asked in words", async () => {
+    const { driver, s } = await open();
+    void s.runs.start({ hatchling: "h_first", request: "Tidy", origin: "schedule" });
+    await until(() => driver.drives.length === 1);
+    expect(driver.drives[0]!.tools.some((t) => t.name === "beside")).toBe(false);
     driver.drives[0]!.finish("Done.");
     await settle(s);
   });

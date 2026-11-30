@@ -8,7 +8,7 @@ import { query } from "../src/data/query.ts";
 import { recordsOf } from "../src/data/records.ts";
 import { search } from "../src/data/search.ts";
 import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from "../src/definition/structure.ts";
-import { first, newEgg, orders, page } from "./fixture.ts";
+import { first, newEgg, orders, page, view } from "./fixture.ts";
 
 describe("ops", () => {
   it("applies a batch atomically, journals it and undoes it", async () => {
@@ -171,5 +171,25 @@ describe("the gate", () => {
     expect((await egg.gate.land("run_4", { hatchling: first(egg), request: "x", subject: "Add a view" })).status).toBe("merged");
     expect(egg.definition.pages.p_home!.title).toBe("My orders");
     expect(egg.definition.views.v_open).toBeDefined();
+  });
+
+  it("asks which change wins a clash, and accepting lets the run's change win without asking again", async () => {
+    const egg = await newEgg();
+    const tree = await egg.gate.open("run_5");
+    await egg.store.userEdit([
+      { path: "pages/p_home.json", content: serialise({ ...page, title: "My orders" }) },
+      { path: "views/v_orders_main.json", content: serialise({ ...view, layout: "list" }) },
+    ], "Rename");
+    write(tree, "pages/p_home.json", { ...page, title: "Shop orders" });
+    const clash = await egg.gate.land("run_5", { hatchling: first(egg), request: "rename it", subject: "Rename home" });
+    expect(clash.status).toBe("conflict");
+    expect(egg.definition.pages.p_home!.title).toBe("My orders");
+    await egg.gate.close("run_5", true);
+
+    if (clash.status === "conflict") expect((await egg.gate.acceptHeld(clash.proposal, first(egg))).status).toBe("merged");
+    expect(egg.definition.pages.p_home!.title).toBe("Shop orders");
+    expect(egg.definition.views.v_orders_main!.layout).toBe("list");
+    expect(egg.db.all("SELECT id FROM proposals")).toHaveLength(1);
+    expect(await egg.git.run(["log", "-1", "--format=%s"])).toContain("Rename home");
   });
 });

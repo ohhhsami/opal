@@ -15,13 +15,14 @@ Two interfaces, both current standards. Egg does not parse terminal output and d
 | Agent | Interface | Why |
 |---|---|---|
 | Claude (first) | The Claude Agent SDK for TypeScript | It runs the same Claude Code the user has, and provides as code what Egg would otherwise build: a permission callback for every tool use, hooks, tools defined in Egg's own process, sessions with resume, subagents, sandbox settings, and running inside a given worktree |
-| Codex, Gemini CLI, opencode and others | The Agent Client Protocol (ACP), version 1 | One client in Egg drives every agent that speaks it. Gemini CLI and opencode do natively. Codex uses the pinned `@agentclientprotocol/codex-acp` adapter |
+| Codex, Gemini CLI, opencode and others | The Agent Client Protocol (ACP), version 1 | One client in Egg drives every agent that speaks it. Gemini CLI and opencode do natively. Codex uses the `@agentclientprotocol/codex-acp` adapter, a pinned dependency of the daemon |
 
 Notes:
 - Pin the Agent SDK version. It releases almost daily.
 - Build against ACP version 1. Version 2 is in preview and changes the protocol.
 - Start each run in its own process group, so stopping a run stops everything it started.
 - ACP version 1 has an optional system prompt (`sessionCapabilities.systemPrompt`). The brief goes there when the agent offers it. Otherwise it goes first in the session's first prompt.
+- Codex, through its adapter (`runs/codex.ts`): it runs its own shell commands and makes its own edits, so ACP's file and terminal requests are not used. Egg starts it in the adapter's `agent-full-access` mode, which matches the owner's decision on CLI access; its default mode turns the network off and cannot write the worktree's git data. Its web search is `live` for a hatchling with the whole web, else off. The brief is written in Claude's tool names, so a short section after it maps them: Egg's tools are the `egg` MCP server, WebSearch is its web search, WebFetch is curl, and each skill's SKILL.md is listed by path, since Codex does not load skills from another folder. Edits go through `apply_patch`, whose diffs become the same draft events as Claude's file tools. Quick jobs (greeting, withdraw) ask for its lowest reasoning effort. Codex still reads the owner's own `~/.codex` config and global AGENTS.md: there is no way to skip them without moving `CODEX_HOME`, which would lose the sign-in.
 - ACP reports tokens as the size of the context, not a running total. Where an agent reports nothing, Egg estimates from text length so the budget, when the owner has turned it on, still stops a run.
 
 ## One event vocabulary
@@ -70,6 +71,7 @@ The server for ACP agents is built on `@modelcontextprotocol/sdk` 1.x, which sto
 | `egg.pin` | Pins a page to the top of the rail, or unpins one. Three between all hatchlings ([03-pages-and-views.md](03-pages-and-views.md)) |
 | `egg.stork` | Requests a new hatchling |
 | `egg.message` | Talks to other hatchlings and waits for their replies ([17-conversation.md](17-conversation.md)) |
+| `egg.beside` | Hands one part of a turn that asks for several separate things to a run of its own, so the parts go on at once ([26-several-at-once.md](26-several-at-once.md)) |
 
 For Claude the tools are bound to their run in Egg's own process and appear as `mcp__egg__catalogue`, `mcp__egg__schema` and so on: tool names cannot contain a dot. The run and hatchling ids are held by the daemon, not passed by the model.
 
@@ -84,7 +86,7 @@ Normal definition changes are plain file edits in the worktree; normal data chan
 
 A worktree separates normal Egg changes. The owner chose to let local CLI tools run with the user's normal computer permissions.
 
-- Claude's Bash tool and ACP terminal commands can read and change files across the computer, use installed programs, access the network and run git. They are not OS-sandboxed.
+- Claude's Bash tool, ACP terminal commands and Codex's own shell can read and change files across the computer, use installed programs, access the network and run git. They are not OS-sandboxed.
 - Egg's structured file tools remain scoped to the worktree and go through the gate. Egg's data tools use the ops endpoint. Web tools keep the hatchling's declared internet scope.
 - CLI commands can bypass the gate, direct data validation, automatic history and proposals. This is a deliberate tradeoff against E1 and E7, recorded on 2026-11-27. Prefer Egg's tools for changes that should be validated and shown in the mini window.
 

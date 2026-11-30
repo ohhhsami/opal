@@ -12,7 +12,8 @@ import { itemTitles } from "./items.ts";
 import { commitMessage, type Git, type Trailers } from "./git.ts";
 import type { DefinitionStore } from "./store.ts";
 
-export type LandInfo = { hatchling: Hatchling; request: string; subject: string; growthPath?: string; approved?: boolean };
+/** `wins`: the owner chose this run's change over what moved under it, so a conflict resolves in its favour. */
+export type LandInfo = { hatchling: Hatchling; request: string; subject: string; growthPath?: string; approved?: boolean; wins?: boolean };
 export type GateResult =
   | { status: "nothing" }
   | { status: "merged"; commit: string; files: string[] }
@@ -97,13 +98,15 @@ export class Gate {
         const outside = outsideScope(files, info.hatchling);
         if (outside.length) return { status: "rejected", errors: outside.map((file) => ({ code: "VALIDATION_FAILED", file, path: "/", rule: "confined", message: `${info.hatchling.id} may not change this file. Remove the change` })) };
 
-        // If main moved under the run, try one rebase. A real conflict is never resolved silently.
+        // If main moved under the run, try one rebase. A real conflict is never resolved silently: it goes to the
+        // owner, and once they choose this run, its side wins each clash. One that still cannot apply is rejected.
         const main = (await this.git.raw(["rev-parse", "main"])).trim();
         if (base !== main) {
-          try { await this.git.raw(["rebase", "-q", "main"], tree); }
+          try { await this.git.raw(["rebase", "-q", ...(info.wins ? ["-X", "theirs"] : []), "main"], tree); }
           catch {
             await this.git.raw(["rebase", "--abort"], tree).catch(() => undefined);
-            return { status: "conflict", proposal: this.propose(info, runId, "conflict", `Two changes touched ${files.slice(0, 2).join(" and ")}`, { run: runId, branch, files }) };
+            if (info.wins) return { status: "rejected", errors: [{ code: "VALIDATION_FAILED", file: files[0] ?? "", path: "/", rule: "conflict", message: "This change no longer fits. Ask for it again" }] };
+            return { status: "conflict", proposal: this.propose(info, runId, "conflict", `Two changes touched ${files.slice(0, 2).join(" and ")}`, { run: runId, branch, files, request: info.request, subject: info.subject }) };
           }
           ({ base, files } = await this.changed(runId));
         }
@@ -153,14 +156,17 @@ export class Gate {
     return proposal;
   }
 
-  /** The user approved a held change: merge it now. A proposal that no longer fits comes back as rejected. */
+  /**
+   * The user approved a held change: merge it now. Accepting a conflict means this run's change wins. A proposal
+   * that no longer fits comes back as rejected, never as a new proposal.
+   */
   async acceptHeld(proposal: Proposal, hatchling: Hatchling): Promise<GateResult> {
     const p = proposal.payload as { run: string; subject?: string; request?: string };
     if (!existsSync(this.tree(p.run))) {
       mkdirSync(join(this.runsDir, p.run), { recursive: true });
       await this.git.run(["worktree", "add", "-q", this.tree(p.run), this.branch(p.run)]);
     }
-    const result = await this.land(p.run, { hatchling, request: p.request ?? proposal.why, subject: p.subject ?? proposal.title, approved: true });
+    const result = await this.land(p.run, { hatchling, request: p.request ?? proposal.why, subject: p.subject ?? proposal.title, approved: true, wins: proposal.kind === "conflict" });
     await this.close(p.run, result.status !== "merged" && result.status !== "nothing");
     return result;
   }

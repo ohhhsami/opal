@@ -64,8 +64,8 @@ export class Proposals {
         case "conflict": {
           if (!hatchling) throw new Error("Its hatchling is gone");
           const result = await egg.gate.acceptHeld(p, hatchling);
-          if (result.status === "rejected") return this.settle(p, "stale");
-          if (result.status === "conflict") return this.settle(p, "stale");
+          if (result.status === "rejected") egg.stream.emit({ type: "notice", text: (result.errors[0]?.message ?? "This change no longer fits").slice(0, 120) });
+          if (result.status === "rejected" || result.status === "conflict") return this.settle(p, "stale");
           await applyPendingMigrations(egg);
           break;
         }

@@ -2,7 +2,8 @@
 // On a prompt it streams text, calls an Egg tool through the tool server it was handed, asks permission for a
 // write inside its folder, a write outside it and a shell command, uses the client's file methods, and ends its
 // turn with a report of what it saw. A prompt containing LOOP makes it start a child process and never stop. One containing CRASH makes it die.
-// Flags: --stdio (takes only tool servers it starts itself), --load, --resume, --system, --usage, --v2.
+// A prompt containing DIFF makes it report its own edits as diffs, call the card tool, and report its environment.
+// Flags: --stdio (takes only tool servers it starts itself), --load, --resume, --system, --usage, --v2, --effort.
 import { agent, methods, ndJsonStream, PROTOCOL_VERSION, type McpServer, type PermissionOption, type SessionUpdate, type ToolCallUpdate } from "@agentclientprotocol/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -16,6 +17,7 @@ const flag = (name: string) => process.argv.includes(`--${name}`);
 type Session = { cwd: string; servers: McpServer[]; system: string | null; resumed: boolean; cancelled: boolean };
 const sessions = new Map<string, Session>();
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const configured: { configId: string; value: unknown }[] = [];
 
 const OPTIONS: PermissionOption[] = [
   { optionId: "yes", name: "Allow", kind: "allow_once" },
@@ -53,7 +55,12 @@ const app = agent({ name: "fake-acp-agent" })
   .onRequest(methods.agent.session.new, ({ params }) => {
     const id = `s_${sessions.size + 1}_${process.pid}`;
     session(id, params.cwd, params.mcpServers, params.systemPrompt, false);
-    return { sessionId: id };
+    const effort = { id: "reasoning_effort", name: "Effort", category: "thought_level", type: "select" as const, currentValue: "medium", options: [{ value: "low", name: "Low" }, { value: "medium", name: "Medium" }] };
+    return { sessionId: id, ...(flag("effort") ? { configOptions: [effort] } : {}) };
+  })
+  .onRequest(methods.agent.session.setConfigOption, ({ params }) => {
+    configured.push({ configId: params.configId, value: params.value });
+    return { configOptions: [] };
   })
   .onRequest(methods.agent.session.load, async ({ params, client }) => {
     if (params.sessionId === "s_lost") throw new Error("no such session");
@@ -82,6 +89,21 @@ const app = agent({ name: "fake-acp-agent" })
     };
     const attempt = async (work: () => Promise<unknown>) => { try { await work(); return "ok"; } catch (e) { return `refused: ${(e as Error).message}`; } };
 
+    if (prompt.includes("DIFF")) {
+      const page = (name: string) => join(s.cwd, "pages", `${name}.json`);
+      await say({ sessionUpdate: "tool_call", toolCallId: "t_edit", title: "Edit files", kind: "edit", status: "in_progress", content: [
+        { type: "diff", path: page("p_new"), oldText: null, newText: '{"id":"p_new","title":"New"}' },
+        { type: "diff", path: page("p_old"), oldText: '"title":"Old"', newText: '"title":"Older"' },
+        { type: "diff", path: page("p_old"), oldText: '"icon":"a"', newText: '"icon":"b"' },
+        { type: "diff", path: page("p_gone"), oldText: "{}", newText: "", _meta: { kind: "delete" } },
+        { type: "diff", path: resolve(s.cwd, "..", "outside.json"), oldText: null, newText: "{}" },
+      ] });
+      await say({ sessionUpdate: "tool_call_update", toolCallId: "t_edit", status: "completed", content: [{ type: "diff", path: page("p_new"), oldText: null, newText: "{}" }] });
+      await say({ sessionUpdate: "tool_call", toolCallId: "t_card", title: "mcp.egg.card", kind: "execute", status: "in_progress", rawInput: { server: "egg", tool: "card", arguments: { kind: "note", title: "Plan" } } });
+      await say({ sessionUpdate: "tool_call_update", toolCallId: "t_card", status: "completed" });
+      await text(`REPORT ${JSON.stringify({ system: s.system, mode: process.env.INITIAL_AGENT_MODE ?? null, config: process.env.CODEX_CONFIG ?? null, configured })}`);
+      return { stopReason: "end_turn" as const };
+    }
     if (prompt.includes("CRASH")) { process.stderr.write("out of luck\n"); process.exit(3); }
     if (prompt.includes("LOOP")) {
       // A child in the same process group, so the test can see that stopping the run stops it too.

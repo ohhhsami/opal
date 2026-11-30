@@ -28,7 +28,7 @@ Status words:
 |---|---|---|---|
 | Driving Claude | Claude Agent SDK for TypeScript. Pin the version: it releases almost daily and has had breaking changes | Stable, fast-moving | The raw CLI JSON stream |
 | Driving other agents | Agent Client Protocol (ACP) version 1, through `@agentclientprotocol/sdk` 2.9.1 (its default import is version 1). Gemini CLI and opencode speak it natively, Codex and Claude through adapters | Stable | Each CLI's own interface |
-| Codex CLI adapter | [`@agentclientprotocol/codex-acp`](https://www.npmjs.com/package/@agentclientprotocol/codex-acp) 2.12.1, launched through `npx -y`; it includes a compatible Codex CLI and uses the owner's existing Codex sign-in | Stable, fast-moving; checked 2026-11-27 | Set `CODEX_PATH` when the owner wants a different Codex binary |
+| Codex CLI adapter | [`@agentclientprotocol/codex-acp`](https://www.npmjs.com/package/@agentclientprotocol/codex-acp) 2.12.1, a dependency of the daemon started by its own Node, so a turn does not wait on `npx`; it includes Codex CLI 0.172.0 and uses the owner's existing Codex sign-in | Stable, fast-moving; checked 2026-11-30 | Set `CODEX_PATH` when the owner wants a different Codex binary |
 | Tools offered to agents | Model Context Protocol, 2026-07-28 revision. In-process for Claude through the SDK. For ACP agents a loopback HTTP server on `@modelcontextprotocol/sdk` 1.32.2, which negotiates 2025-11-25 | New | |
 | Long tool operations | MCP Tasks extension | New | Plain polling tools |
 | A cloud hatchling's browser tools | Playwright MCP 0.0.86, attached to the machine's Chromium over CDP | Stable, fast-moving | |
@@ -40,7 +40,7 @@ Things to know:
 - ACP version 2 is in preview and changes the protocol. Build against version 1 and watch.
 - `@modelcontextprotocol/sdk` 1.x is the maintenance line and will not get the 2026-07-28 revision. That revision is in the v2 packages, `@modelcontextprotocol/server` and `@modelcontextprotocol/client` (2.4.0 on 2026-11-24). Move the tool server to them.
 - The sandbox does not cover ACP agents yet.
-- Codex's local ACP connection is selectable in Settings. It permits only Egg's named MCP tools and scoped file reads and edits; command execution remains denied. The real authenticated Codex CLI path still needs an end-to-end run.
+- Codex's local ACP connection is selectable in Settings. It runs in the adapter's full-access mode, with the owner's CLI permissions, as file 05 says. A real signed-in run passed on 2026-11-30: an Egg tool, a page written with `apply_patch` and shown as a draft, and a shell command that reached the web.
 - Google is replacing Gemini CLI with a newer CLI for consumer accounts. Check which one supports ACP before adding it.
 
 ## Generated interface

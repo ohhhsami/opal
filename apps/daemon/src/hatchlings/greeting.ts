@@ -135,7 +135,7 @@ export class Greeting {
     // A line that comes back joined or long is refused; it gets one more try before the plain hello stands in.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const result = await driver.drive({ run: "greeting", cwd, brief: BRIEF, prompt: notes.join("\n"), tools: [], model, resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+        const result = await driver.drive({ run: "greeting", cwd, brief: BRIEF, prompt: notes.join("\n"), tools: [], model, effort: "low", resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
         for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
         if (!result.ok) return null;
         const line = clean(result.text);

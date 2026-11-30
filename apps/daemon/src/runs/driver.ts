@@ -20,6 +20,8 @@ export type DriveOptions = {
   prompt: string;
   tools: EggTool[];
   model?: string | null;
+  /** A quick job: the least thinking the agent offers, where it offers a choice. */
+  effort?: "low";
   /** Resume an earlier session in the same folder, so the conversation continues. */
   resume?: string | null;
   signal: AbortSignal;

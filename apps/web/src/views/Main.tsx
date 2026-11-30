@@ -29,6 +29,7 @@ import { Usage } from "./Usage.tsx";
 import { Waiting, WaitingBell } from "./Waiting.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
+import { Site, siteEmbed } from "./Site.tsx";
 import { getSizes, setSizes, useSizes } from "../sizes.ts";
 
 /** The egg's one accent colour, resolved to a form the 3D scene can read. It appears on objects, never on the room. */
@@ -181,7 +182,9 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const rail = Object.keys(definition.pages).length > 0;
   // A panel made full takes the screen inside the rail and the top bar; the rail narrows to icons for it.
   const recordSize = nav.record ? sizes.record : null;
-  const full = recordSize === "full" || (!!page && sizes.page && !nav.record);
+  // A page that is one Embed is a site: drawn flat over the room, outside the scene, filling the space.
+  const site = !!page && !nav.record && nav.stage !== "open" && !!siteEmbed(page);
+  const full = recordSize === "full" || (!!page && sizes.page && !nav.record) || site;
   const slim = view.w < 1180 || nav.stage === "open" || full || recordSize === "side";
   const side = rail ? (slim ? 104 : 254) : 60;
   const fullWidth = Math.max(560, view.w - side * 2);
@@ -210,12 +213,13 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined}>
       <Backdrop accent={accent} dark={dark} />
       <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
-        {page && <Panel id={`page:${page.id}`} slot={room || canvas ? "hidden" : "focus"} width={width} height={height}><PagePanel page={page} live={!room && !canvas} full={sizes.page} /></Panel>}
+        {page && <Panel id={`page:${page.id}`} slot={room || canvas || site ? "hidden" : "focus"} width={width} height={height}>{!site && <PagePanel page={page} live={!room && !canvas} full={sizes.page} />}</Panel>}
         {!room && !canvas && !full && recordSize !== "side" && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
         {!room && !canvas && !full && recordSize !== "side" && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}
         {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={sizes.record} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
       </Room>
+      {site && <Site page={page!} />}
       {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={definition.hatchlings[screenOf]!.name ?? "Hatchling"} close={() => setScreenOf(null)} />}
 
       <div className="chrome chrome-top egg-surface">

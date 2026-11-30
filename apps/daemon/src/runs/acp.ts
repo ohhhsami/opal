@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 import { hostAllowed, maySearch } from "./web.ts";
 import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "./driver.ts";
 import { startToolServer, TOOL_SERVER } from "./mcp-server.ts";
-import { fileHint } from "./tool-hint.ts";
+import { draftsOf } from "./acp-drafts.ts";
+import { cardHint, fileHint, isCardTool } from "./tool-hint.ts";
 
 const BRIDGE = fileURLToPath(new URL("./mcp-stdio-bridge.ts", import.meta.url));
 /** Kinds of tool call that change something. Only a call to Egg's own named MCP server may pass as execute. */
@@ -79,13 +80,15 @@ function eggTool(tools: EggTool[], call: Call): EggTool | undefined {
   return undefined;
 }
 
+/** An Egg tool's arguments, whether the agent reports them bare or as `{server, tool, arguments}`. */
+function eggArgs(raw: unknown): Record<string, unknown> {
+  const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  return input.server === TOOL_SERVER && input.arguments && typeof input.arguments === "object" ? input.arguments as Record<string, unknown> : input;
+}
+
 function label(call: Call, egg: EggTool | undefined): string {
   if (egg) {
-    try {
-      const input = call.input && typeof call.input === "object" ? call.input as Record<string, unknown> : {};
-      const args = input.server === TOOL_SERVER && input.arguments && typeof input.arguments === "object" ? input.arguments as Record<string, unknown> : input;
-      return egg.label(args);
-    } catch { return "working"; }
+    try { return egg.label(eggArgs(call.input)); } catch { return "working"; }
   }
   const file = call.paths[0] ? basename(call.paths[0]).replace(/\.(json|md)$/, "") : "";
   if (call.kind === "edit") return `writing ${file}`.trim();
@@ -118,21 +121,30 @@ function allowed(o: Scope, call: Call): boolean {
 const outputSize = (u: ToolCallUpdate): number =>
   (u.content ?? []).reduce((n, c) => n + (c.type === "content" && c.content.type === "text" ? c.content.text.length : c.type === "diff" ? c.newText.length : 0), 0) || JSON.stringify(u.rawOutput ?? "").length;
 
+/** What one agent needs beyond plain ACP: its environment for a run, and lines added to the brief. */
+export type AcpProfile = { env?: (o: DriveOptions) => Record<string, string>; notes?: (o: DriveOptions) => string };
+
 export class AcpDriver implements AgentDriver {
   readonly name: string;
   private readonly command: string;
+  private readonly profile: AcpProfile;
 
-  constructor(command?: string, name = "acp") { this.command = command ?? ""; this.name = name; }
+  constructor(command?: string, name = "acp", profile: AcpProfile = {}) { this.command = command ?? ""; this.name = name; this.profile = profile; }
+
+  /** The agent's name for messages: a named profile, else its command. */
+  private who(command: string): string { return this.name === "acp" ? basename(command) : this.name; }
 
   async available(): Promise<{ ok: boolean; detail: string }> {
     const [command] = words(this.command);
     if (!command) return { ok: false, detail: "No agent command is set" };
-    return onPath(command) ? { ok: true, detail: `${basename(command)} over ACP` } : { ok: false, detail: `${command} is not installed` };
+    return onPath(command) ? { ok: true, detail: `${this.who(command)} over ACP` } : { ok: false, detail: `${this.who(command)} is not installed` };
   }
 
   async drive(o: DriveOptions): Promise<DriveResult> {
     const [command, ...args] = words(this.command);
     if (!command) return { ok: false, text: "", tokens: 0, error: "No agent command is set." };
+    const who = this.who(command);
+    const brief = [o.brief, this.profile.notes?.(o)].filter(Boolean).join("\n\n");
     const emit = (e: RunEvent) => o.onEvent(e);
     const stop = new AbortController();
     let session: string | null = null;
@@ -178,6 +190,11 @@ export class AcpDriver implements AgentDriver {
         if (current.trim()) earlier = current;
         current = "";
         chars += JSON.stringify(c.input ?? "").length;
+        // A card's tool call arrives whole: its placeholder is told of just before it.
+        if (egg && isCardTool(egg.name)) {
+          const hint = cardHint(JSON.stringify(eggArgs(c.input)));
+          if (Object.keys(hint).length) emit({ type: "tool_start", id: u.toolCallId, name: `mcp__${TOOL_SERVER}__${egg.name}`, hint });
+        }
         emit({ type: "tool_use", id: u.toolCallId, name: egg ? `mcp__${TOOL_SERVER}__${egg.name}` : (c.name ?? c.title ?? "tool"), input: c.input ?? {}, label: label(c, egg) });
       }
       if (over && !c.done) {
@@ -187,6 +204,19 @@ export class AcpDriver implements AgentDriver {
         count(true);
       }
       return c;
+    };
+
+    // Edits the agent makes itself, told of as Claude's file tools are, once per file per call.
+    const drafted = new Set<string>();
+    const drafts = (u: ToolCallUpdate) => {
+      for (const d of draftsOf(u, (p) => under(o.cwd, p))) {
+        const id = `${u.toolCallId}:${d.path}`;
+        if (drafted.has(id)) continue;
+        drafted.add(id);
+        const hint = d.name === "Write" ? fileHint(JSON.stringify(d.input), "Write") : null;
+        if (hint?.text) emit({ type: "tool_start", id, name: d.name, hint });
+        emit({ type: "tool_use", id, name: d.name, input: d.input, label: `writing ${basename(d.path).replace(/\.json$/, "")}` });
+      }
     };
 
     const update = (u: SessionUpdate) => {
@@ -199,6 +229,7 @@ export class AcpDriver implements AgentDriver {
         emit({ type: "thinking_delta", text: u.content.text });
       } else if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update") {
         track(u);
+        drafts(u);
       } else if (u.sessionUpdate === "usage_update") {
         reported = Math.max(reported, u.used);
         if (u.cost?.currency === "USD") costUsd = u.cost.amount;
@@ -303,13 +334,13 @@ export class AcpDriver implements AgentDriver {
     };
     // Its own process group, so stopping the run stops everything the agent started.
     let child: ChildProcessByStdio<Writable, Readable, Readable>;
-    try { child = spawn(command, args, { cwd: o.cwd, env: process.env, stdio: ["pipe", "pipe", "pipe"], detached: true }); }
-    catch (e) { await server.close(); return { ok: false, text: "", tokens: 0, error: `${basename(command)} could not start (${(e as Error).message})` }; }
+    try { child = spawn(command, args, { cwd: o.cwd, env: { ...process.env, ...this.profile.env?.(o) }, stdio: ["pipe", "pipe", "pipe"], detached: true }); }
+    catch (e) { await server.close(); return { ok: false, text: "", tokens: 0, error: `${who} could not start (${(e as Error).message})` }; }
     let stderr = "";
     child.stderr.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-600); });
     child.stdin.on("error", () => {});
     const gone = new Promise<never>((_, reject) => {
-      const fail = (why: string) => { dead = true; reject(new Error(`${basename(command)} ${why}${stderr.trim() ? `: ${stderr.trim()}` : ""}`)); };
+      const fail = (why: string) => { dead = true; reject(new Error(`${who} ${why}${stderr.trim() ? `: ${stderr.trim()}` : ""}`)); };
       child.once("error", (e) => fail(`could not start (${e.message})`));
       // A moment for its last words to be read before the run is called dead.
       child.once("exit", (code, signal) => setTimeout(() => fail(`stopped (${signal ?? code})`), 100));
@@ -339,7 +370,7 @@ export class AcpDriver implements AgentDriver {
         clientCapabilities: { fs: { readTextFile: true, writeTextFile: o.writes }, terminal: true },
         clientInfo: { name: "egg", title: "Egg", version: "0.1.0" },
       }));
-      if (hello.protocolVersion !== PROTOCOL_VERSION) throw new Error(`${basename(command)} speaks ACP version ${hello.protocolVersion}. Egg speaks version ${PROTOCOL_VERSION}.`);
+      if (hello.protocolVersion !== PROTOCOL_VERSION) throw new Error(`${who} speaks ACP version ${hello.protocolVersion}. Egg speaks version ${PROTOCOL_VERSION}.`);
       const can = hello.agentCapabilities ?? {};
       // Every agent takes a tool server it starts itself. Only some take one that is already running.
       const tools: McpServer = can.mcpCapabilities?.http
@@ -350,7 +381,7 @@ export class AcpDriver implements AgentDriver {
       const setup: NewSessionRequest = {
         cwd: o.cwd,
         mcpServers: [tools],
-        ...(slot ? { systemPrompt: { mode: "append", content: [{ type: "text", text: o.brief }] } } : {}),
+        ...(slot ? { systemPrompt: { mode: "append", content: [{ type: "text", text: brief }] } } : {}),
         ...(o.skills && can.sessionCapabilities?.additionalDirectories ? { additionalDirectories: [o.skills] } : {}),
       };
 
@@ -379,15 +410,20 @@ export class AcpDriver implements AgentDriver {
       const model = o.model ? offered.find((c) => c.category === "model" && c.type === "select" && c.options.some((x) => "value" in x && x.value === o.model)) : undefined;
       if (model) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: model.id, value: o.model! })).catch((e) => { if (dead || stop.signal.aborted) throw e; });
 
-      const prompt = resumed || slot ? o.prompt : `${o.brief}\n\n${o.prompt}`;
-      chars += prompt.length + (slot && !resumed ? o.brief.length : 0);
+      // A quick job asks for the least thinking the agent offers.
+      const thought = o.effort === "low" ? offered.find((c) => c.category === "thought_level" && c.type === "select") : undefined;
+      const least = thought?.type === "select" ? ["none", "minimal", "low"].find((v) => thought.options.some((x) => "value" in x && x.value === v)) : undefined;
+      if (thought && least) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: thought.id, value: least })).catch((e) => { if (dead || stop.signal.aborted) throw e; });
+
+      const prompt = resumed || slot ? o.prompt : `${brief}\n\n${o.prompt}`;
+      chars += prompt.length + (slot && !resumed ? brief.length : 0);
       live = true;
       const asked = agent.request(methods.agent.session.prompt, { sessionId: id, prompt: [{ type: "text", text: prompt }] });
       turn = asked;
       const end = await ask(asked);
-      if (end.stopReason !== "end_turn" && !stop.signal.aborted) error = `${basename(command)} stopped: ${end.stopReason.replace(/_/g, " ")}`;
+      if (end.stopReason !== "end_turn" && !stop.signal.aborted) error = `${who} stopped: ${end.stopReason.replace(/_/g, " ")}`;
     } catch (e) {
-      if (!stop.signal.aborted) error = e instanceof RequestError && e.code === -32000 ? `Sign in to ${basename(command)} first, then try again.` : (e as Error).message;
+      if (!stop.signal.aborted) error = e instanceof RequestError && e.code === -32000 ? `Sign in to ${who} first, then try again.` : (e as Error).message;
     } finally {
       live = false;
       cancel = () => {};
