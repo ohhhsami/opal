@@ -1,0 +1,100 @@
+// The line to the world: one socket, kept up, that says where the person is and hears of everyone else.
+// Every message goes on to the other parts as a `tell`; the line coming up or going down as a `net`.
+import type * as THREE from "three";
+import { WORLD_TALK, type Person, type WorldSend, type WorldTell } from "@egg/schema/world";
+import { socketUrl } from "./api.ts";
+import type { Ctx } from "./ctx.ts";
+
+/** Where each other person's figure is drawn now. people.ts keeps it; `drawnAt` reads it. */
+export const drawn = new Map<string, THREE.Vector3>();
+
+const RETRY = { first: 1000, grow: 1.7, most: 12_000 };
+/** The world answers this by itself, without waking: it keeps a window that is not being drawn on the line. */
+const PING_MS = 30_000;
+/** The same person came in through another window: the world closes this one with this code. */
+const SUPERSEDED = 1012;
+const round = (v: number): number => Math.round(v * 1e4) / 1e4;
+
+export function init(ctx: Ctx): void {
+  const people = new Map<string, Person>();
+  let socket: WebSocket | null = null;
+  let up = false;
+  let replaced = false;
+  let delay = 0;
+  let timer = 0;
+  let sentAt = 0;
+  let id = "";
+  let account: { id: string; name: string } | null = null;
+
+  const send = (message: WorldSend): boolean => {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(message));
+    return true;
+  };
+  const here = (): void => {
+    sentAt = performance.now();
+    const { pos, yaw, moving } = ctx.me;
+    send({ type: "here", x: round(pos.x), y: round(pos.y), z: round(pos.z), heading: round(yaw), moving });
+  };
+
+  const hear = (data: unknown): void => {
+    if (typeof data !== "string") return;
+    let told: WorldTell;
+    try { told = JSON.parse(data) as WorldTell; } catch { return; }
+    if (!told || typeof told.type !== "string") return;
+    if (told.type === "ready") { id = told.id; account = told.me; }
+    else if (told.type === "people") { people.clear(); for (const person of told.people) people.set(person.id, person); }
+    else if (told.type === "person") people.set(told.person.id, told.person);
+    else if (told.type === "gone") people.delete(told.id);
+    ctx.emit("tell", told);
+  };
+
+  const retry = (): void => {
+    if (timer || replaced) return;
+    delay = delay ? Math.min(RETRY.most, Math.round(delay * RETRY.grow)) : RETRY.first;
+    timer = window.setTimeout(() => { timer = 0; connect(); }, delay);
+  };
+  const connect = (): void => {
+    clearTimeout(timer);
+    timer = 0;
+    replaced = false;
+    let ws: WebSocket;
+    try { ws = new WebSocket(socketUrl()); } catch { retry(); return; }
+    socket = ws;
+    ws.addEventListener("open", () => {
+      if (socket !== ws) return;
+      delay = 0;
+      up = true;
+      ctx.emit("net", { connected: true });
+      here();
+    });
+    ws.addEventListener("message", (e) => { if (socket === ws) hear(e.data); });
+    ws.addEventListener("close", (e) => {
+      if (socket !== ws) return;
+      socket = null;
+      // Two windows of one person would otherwise take the line from each other for ever. This one waits to be looked at again.
+      replaced = e.code === SUPERSEDED;
+      if (up) { up = false; ctx.emit("net", { connected: false }); }
+      if (replaced) ctx.toast("Open in another window");
+      retry();
+    });
+  };
+  const back = (): void => { if (replaced && !socket && document.visibilityState === "visible") connect(); };
+  addEventListener("focus", back);
+  document.addEventListener("visibilitychange", back);
+
+  ctx.frame(() => {
+    if (up && performance.now() - sentAt >= (ctx.me.moving ? WORLD_TALK.movingMs : WORLD_TALK.restingMs)) here();
+  });
+  setInterval(() => { if (up && socket?.readyState === WebSocket.OPEN) socket.send("ping"); }, PING_MS);
+
+  ctx.use.net = {
+    send,
+    connected: () => up,
+    id: () => id,
+    account: () => account,
+    people: () => people,
+    drawnAt: (who) => (who && who === id ? ctx.me.pos : drawn.get(who) ?? null),
+  };
+  connect();
+}

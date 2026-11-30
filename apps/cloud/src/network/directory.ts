@@ -7,17 +7,19 @@ export function migrateDirectory(sql: Sql): void {
   sql.exec("CREATE TABLE IF NOT EXISTS listed (id TEXT PRIMARY KEY, title TEXT NOT NULL, about TEXT NOT NULL, owner TEXT NOT NULL, kind TEXT NOT NULL, together INTEGER NOT NULL, updated TEXT NOT NULL)");
   sql.exec("CREATE INDEX IF NOT EXISTS listed_updated ON listed (updated DESC, id)");
   // Added after the table was first made. Adding it where it is already there fails, which is fine.
-  try { sql.exec("ALTER TABLE listed ADD COLUMN thumb TEXT NOT NULL DEFAULT ''"); } catch { /* there already */ }
+  for (const column of ["thumb", "topics"]) { try { sql.exec(`ALTER TABLE listed ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`); } catch { /* there already */ } }
   sql.exec("CREATE VIRTUAL TABLE IF NOT EXISTS listed_words USING fts5(id UNINDEXED, title, about, owner, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3 4')");
 }
 
-type Row = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: number; updated: string; thumb: string };
-const card = (r: Row): SiteCard => ({ id: r.id, title: r.title, about: r.about, owner: r.owner, kind: r.kind, together: !!r.together, updatedAt: r.updated, thumb: r.thumb ?? "" });
+type Row = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: number; updated: string; thumb: string; topics: string };
+const card = (r: Row): SiteCard => ({ id: r.id, title: r.title, about: r.about, owner: r.owner, kind: r.kind, together: !!r.together, updatedAt: r.updated, thumb: r.thumb ?? "", topics: r.topics ? r.topics.split("|") : [] });
 
 export function list(sql: Sql, c: SiteCard): void {
   unlist(sql, c.id);
-  sql.exec("INSERT INTO listed (id, title, about, owner, kind, together, updated, thumb) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", c.id, c.title, c.about, c.owner, c.kind, c.together ? 1 : 0, c.updatedAt, c.thumb ?? "");
-  sql.exec("INSERT INTO listed_words (id, title, about, owner) VALUES (?, ?, ?, ?)", c.id, c.title, c.about, c.owner);
+  const topics = c.topics ?? [];
+  sql.exec("INSERT INTO listed (id, title, about, owner, kind, together, updated, thumb, topics) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", c.id, c.title, c.about, c.owner, c.kind, c.together ? 1 : 0, c.updatedAt, c.thumb ?? "", topics.join("|"));
+  // A thing is found by its topics as by the words under its title.
+  sql.exec("INSERT INTO listed_words (id, title, about, owner) VALUES (?, ?, ?, ?)", c.id, c.title, [c.about, ...topics].filter(Boolean).join(" "), c.owner);
 }
 
 export function unlist(sql: Sql, id: string): void {
@@ -43,6 +45,16 @@ export function searchShard(sql: Sql, q: string, limit: number): Scored[] {
     "SELECT l.*, bm25(listed_words, 0, 8, 2, 4) AS score FROM listed_words w JOIN listed l ON l.id = w.id WHERE listed_words MATCH ? ORDER BY score, l.updated DESC LIMIT ?",
     match, limit,
   ).map((r) => ({ ...card(r), score: r.score }));
+}
+
+/** Every listed thing, oldest id first, a slice at a time: what the world is laid out from. */
+export function everyListed(sql: Sql, after: string, limit: number): SiteCard[] {
+  return sql.exec<Row>("SELECT * FROM listed WHERE id > ? ORDER BY id LIMIT ?", after, limit).map(card);
+}
+
+/** What one person has put online for everyone, newest first. */
+export function listedBy(sql: Sql, owner: string, limit: number): Scored[] {
+  return sql.exec<Row>("SELECT * FROM listed WHERE owner = ? ORDER BY updated DESC, id LIMIT ?", owner, limit).map((r) => ({ ...card(r), score: 0 }));
 }
 
 export const shardOf = (id: string): number => {

@@ -1,7 +1,7 @@
 // The frame round a published thing. It holds the visitor's session, the room and the bridge; the site itself
 // runs in a sandboxed frame with no address of its own, and reaches all of that only through window.egg.
 import type { RoomHello, SiteSeen } from "@egg/schema";
-import { joinRoom, type Room } from "./room.ts";
+import { attend, joinRoom, type Room } from "./room.ts";
 
 const id = (JSON.parse(document.getElementById("egg")!.textContent ?? "{}") as { site: string }).site;
 const root = document.getElementById("frame")!;
@@ -63,6 +63,8 @@ async function start(): Promise<void> {
     event: (from, eventName, data) => post({ type: "egg:event", from, name: eventName, data }),
     gone: () => { root.replaceChildren(card("Nothing here")); },
   }) : null;
+
+  if (!room) attend(id, token);
 
   // A document that is written together is an editor. Anything else is the site's own files in a sandboxed frame.
   let view: HTMLIFrameElement | null = null;

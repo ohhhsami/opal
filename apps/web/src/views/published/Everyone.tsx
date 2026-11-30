@@ -1,71 +1,58 @@
-// The public list: what everyone has published, found by searching. Nothing shows before a search: an unsearched
-// list of everything has no order worth reading. A row opens that thing inside Egg.
-import { Icon } from "@egg/blocks";
-import type { SiteCard, SiteList } from "@egg/schema";
+// Everyone is a place (plan/35-world.md): one window onto the world where published things stand and people fly
+// between them. The world is the network's own page; the owner's visiting session rides in its address, after the #.
+// What the world cannot do itself it asks of Egg: sign in, open a thing as the owner, ask a hatchling for something.
 import { useEffect, useRef, useState } from "react";
-import { get } from "../../api.ts";
-import { visit } from "./store.ts";
+import { get, post } from "../../api.ts";
+import { toast } from "../../state.ts";
+import { signIn, usePublishing, visit } from "./store.ts";
+
+type FromWorld = { type?: string; id?: string; title?: string; text?: string; n?: number; method?: string; path?: string; body?: unknown };
+type Answer = { ok: boolean; status: number; body: unknown };
 
 export function Everyone({ active }: { active: boolean }) {
-  const [q, setQ] = useState("");
-  const [sites, setSites] = useState<SiteCard[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
-  const asked = useRef(0);
-  const more = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
-  // Coming down to Everyone puts you in the search field: searching is how this list is used.
-  useEffect(() => { if (active) field.current?.focus({ preventScroll: true }); }, [active]);
+  const account = usePublishing((s) => s.shelf?.account?.id ?? null);
+  const network = usePublishing((s) => s.shelf?.network ?? null);
+  const [url, setUrl] = useState<string | null>(null);
+  // The world is not fetched until the owner comes up to it, and then it stays: coming back finds it as it was left.
+  const [wanted, setWanted] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  useEffect(() => { if (active) setWanted(true); }, [active]);
 
-  const load = (query: string, from: string | null) => {
-    const mine = ++asked.current;
-    setState("loading");
-    get<SiteList>(`/api/everyone?q=${encodeURIComponent(query)}${from ? `&cursor=${from}` : ""}`).then((page) => {
-      if (mine !== asked.current) return; // a newer search has gone out since
-      setSites((was) => (from ? [...was, ...page.sites.filter((s) => !was.some((w) => w.id === s.id))] : page.sites));
-      setCursor(page.cursor);
-      setState("idle");
-    }).catch(() => { if (mine === asked.current) setState("failed"); });
-  };
-
-  // Typing searches after a short pause. An empty field asks for nothing and shows nothing.
   useEffect(() => {
-    const query = q.trim();
-    if (!query) { asked.current += 1; setSites([]); setCursor(null); setState("idle"); return; }
-    if (!active) return;
-    const wait = setTimeout(() => load(query, null), 220);
-    return () => clearTimeout(wait);
-  }, [q, active]);
+    if (!wanted || !network) return;
+    let live = true;
+    void get<{ url: string }>("/api/world/visit").then((r) => { if (live) setUrl(r.url); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [wanted, network, account]);
 
-  // More arrive as the end of the list comes into view.
   useEffect(() => {
-    const el = more.current;
-    if (!el || !cursor || state !== "idle") return;
-    const seen = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) load(q.trim(), cursor); });
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [cursor, state, q]);
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow) return;
+      const m = (e.data ?? {}) as FromWorld;
+      if (m.type === "egg:sign-in") void signIn();
+      else if (m.type === "egg:open" && typeof m.id === "string") void visit(m.id, String(m.title ?? ""));
+      else if (m.type === "egg:ask" && typeof m.text === "string" && m.text.trim()) void post("/api/chat", { text: m.text.trim().slice(0, 2000) }).then(() => toast("Asked"), (err: Error) => toast(err.message));
+      // The owner's own worlds are made and built as the owner: Egg holds that session, so the call goes through
+      // Egg and the answer goes back to the network's page alone.
+      else if (m.type === "egg:call" && url && e.origin === new URL(url).origin) {
+        const origin = e.origin;
+        void post<Answer>("/api/world/call", { method: m.method, path: m.path, body: m.body })
+          .catch((err: Error): Answer => ({ ok: false, status: 0, body: { error: err.message } }))
+          .then((r) => frame.current?.contentWindow?.postMessage({ type: "egg:result", n: m.n, ok: r.ok, status: r.status, body: r.body }, origin));
+      }
+    };
+    addEventListener("message", onMessage);
+    return () => removeEventListener("message", onMessage);
+  }, [url]);
+
+  // Arriving puts the keys in the world: flying is how this place is used.
+  useEffect(() => { if (active && url) frame.current?.focus({ preventScroll: true }); }, [active, url]);
 
   return (
-    <section className="pub-stop pub-everyone" data-in={active || undefined} aria-labelledby="everyone-title">
-      <h2 className="home-title pub-title" id="everyone-title">Everyone</h2>
-      <label className="pub-search egg-surface" data-busy={state === "loading" || undefined} aria-busy={state === "loading"}><Icon name="search" size={16} /><input ref={field} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search everyone's" spellCheck={false} /></label>
-      {q.trim() && <div className="pub-list pub-list-wide egg-surface">
-        <ul>
-          {sites.map((site) => (
-            <li key={site.id} className="pub-row">
-              <button type="button" className="pub-row-line pub-other" onClick={() => void visit(site.id, site.title)}>
-                <span className="pub-card-name"><span className="pub-card-icon" data-seen="public"><Icon name={site.together ? "users" : site.kind === "document" ? "file-text" : "layout-dashboard"} size={15} filled /></span><span>{site.title}</span></span>
-                {site.about && <span className="pub-card-about">{site.about}</span>}
-                <span className="pub-card-by"><Icon name="user" size={12} filled />{site.owner}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {state === "failed" && <button type="button" className="egg-button" onClick={() => load(q.trim(), null)}><Icon name="refresh-cw" size={14} />Again</button>}
-        {state === "idle" && !sites.length && <span className="pub-none">Nothing found</span>}
-        <div ref={more} className="pub-more" aria-hidden />
-      </div>}
+    <section className="pub-stop pub-everyone" data-in={active || undefined} aria-label="Everyone">
+      <div className="pub-world egg-surface">
+        {url && <iframe ref={frame} key={url} src={url} title="Everyone" allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
+      </div>
     </section>
   );
 }

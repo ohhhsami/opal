@@ -3,6 +3,12 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "zod": "4.6.7" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./world": "./src/world.ts",
+    "./own-world": "./src/own-world.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
 }

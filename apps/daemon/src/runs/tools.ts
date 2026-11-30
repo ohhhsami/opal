@@ -1,6 +1,7 @@
 // The Egg tools. Everything a run needs beyond its brief is fetched on demand through these.
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
 import { publishTool } from "../publish/tool.ts";
+import { worldTool } from "../world/tool.ts";
 import { checkFiles, formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
 import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
@@ -331,6 +332,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     elsewhereTool(s, run),
     // Putting a website or a document online, on the owner's account (plan/34-publishing.md).
     ...(s.network.url ? [publishTool(s, run)] : []),
+    // Worlds of the owner's own, built scene by scene (plan/36-own-worlds.md).
+    worldTool(s, run),
     // Files it makes, in any format, and HTML rendered into documents, pictures and motion graphics.
     ...(run.cwd ? fileTools(s, run, run.cwd) : []),
     // People the owner added, reached through a connected channel (plan/30-reaching-others.md).

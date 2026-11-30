@@ -8,7 +8,7 @@ import type { Egg } from "../egg.ts";
 import { documentPage, markdownToHtml } from "./markdown.ts";
 
 export type Candidate = { source: string; title: string; kind: "site" | "document"; together: boolean; login: "none" | "egg"; page?: string; file?: string };
-export type Gathered = Candidate & { about: string; files: { path: string; bytes: () => Buffer; size: number }[]; data?: unknown };
+export type Gathered = Candidate & { about: string; topics?: string[]; files: { path: string; bytes: () => Buffer; size: number }[]; data?: unknown };
 
 type Block = { id: string; component: string; site?: string; html?: string; file?: string; children?: string[] };
 /** The one Embed a page is, if that is all it is. */
@@ -84,5 +84,6 @@ export function gather(egg: Egg, source: string, roots: string[] = [egg.store.di
   const files = paths.map((path) => ({ path, bytes: () => readFileSync(join(dir, path)), size: lstatSync(join(dir, path)).size }));
   const total = files.reduce((n, f) => n + f.size, 0);
   if (total > SITE_LIMITS.bytes || files.some((f) => f.size > SITE_LIMITS.file)) throw new Error("That site is too large to publish");
-  return { ...found, about: manifestIn(dir).about ?? "", data, files };
+  const manifest = manifestIn(dir);
+  return { ...found, about: manifest.about ?? "", topics: manifest.topics, data, files };
 }

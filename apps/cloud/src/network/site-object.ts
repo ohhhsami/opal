@@ -4,10 +4,11 @@ import { DurableObject } from "cloudflare:workers";
 import { ROOM_AWARENESS, ROOM_UPDATE, roleOf, Site as SiteSchema, type Account, type RoomText, type Site as SiteT, type SitePatch, type SiteRole } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import { shardName, shardOf } from "./directory.ts";
+import { countHere } from "./presence.ts";
 import { addUpdate, COMPACT_AFTER, compact, getData, getSite, migrateSite, mineGet, mineSet, putData, putSite, updateCount, updates, wipe } from "./site-store.ts";
 import { randomId } from "./token.ts";
 
-type Peer = { peer: string; account: Account | null; role: SiteRole; clients: number[]; seed: boolean };
+type Peer = { peer: string; account: Account | null; role: SiteRole; clients: number[]; seed: boolean; away?: boolean };
 const COLOURS = ["#4d6bfa", "#f2762e", "#1fa971", "#e8479b", "#8a5cf6", "#e0a100", "#12a5a5", "#e5484d"];
 const colourOf = (peer: string): string => COLOURS[[...peer].reduce((n, c) => n + c.charCodeAt(0), 0) % COLOURS.length]!;
 const MAX_FRAME = 4 * 1024 * 1024;
@@ -25,6 +26,11 @@ export class Site extends DurableObject<Env> {
 
   site(): SiteT | null { return getSite(this.#sql); }
   data(): unknown { return getData(this.#sql); }
+  /** The thing as its owner lists it: with how many people have it open in front of them now. Sockets asleep are counted without waking. */
+  listed(): { site: SiteT; here: number } | null {
+    const site = getSite(this.#sql);
+    return site ? { site, here: countHere(this.ctx.getWebSockets().map((s) => s.deserializeAttachment() as Peer | null)) } : null;
+  }
 
   /** Publishing, the first time or again. What the owner set from the app (who edits, the people) is kept. */
   async publish(next: SiteT, data: unknown): Promise<SiteT> {
@@ -60,14 +66,17 @@ export class Site extends DurableObject<Env> {
   async destroy(): Promise<void> {
     const was = getSite(this.#sql);
     if (was) await this.env.DIRECTORY.getByName(shardName(shardOf(was.id))).remove(was.id);
+    if (was?.visibility === "public") await this.env.WORLD.getByName("public").touched();
     for (const socket of this.ctx.getWebSockets()) socket.close(4004, "gone");
     wipe(this.#sql);
   }
 
   async #relist(site: SiteT): Promise<void> {
     const shard = this.env.DIRECTORY.getByName(shardName(shardOf(site.id)));
-    if (site.visibility === "public") await shard.add({ id: site.id, title: site.title, about: site.about, owner: site.owner.name, kind: site.kind, together: site.together, updatedAt: site.updatedAt, thumb: site.thumb });
+    if (site.visibility === "public") await shard.add({ id: site.id, title: site.title, about: site.about, owner: site.owner.name, kind: site.kind, together: site.together, updatedAt: site.updatedAt, thumb: site.thumb, topics: site.topics });
     else await shard.remove(site.id);
+    // Where it stands in the world, or that it no longer does.
+    await this.env.WORLD.getByName("public").touched();
   }
 
   /** The room. The worker has already read who is asking and says so in a header. */
@@ -109,6 +118,7 @@ export class Site extends DurableObject<Env> {
     let text: RoomText;
     try { text = JSON.parse(message) as RoomText; } catch { return; }
     if (text.type === "clients") socket.serializeAttachment({ ...me, clients: text.clients.slice(0, 4).map(Number) });
+    else if (text.type === "here") socket.serializeAttachment({ ...me, away: text.on !== true });
     else if (text.type === "event" && me.role !== "view") this.#others(socket, JSON.stringify({ type: "event", from: me.peer, name: String(text.name).slice(0, 80), data: text.data } satisfies RoomText));
     else if (text.type === "mine") {
       if (!me.account) return this.#say(socket, { type: "mine:result", id: text.id, value: null });

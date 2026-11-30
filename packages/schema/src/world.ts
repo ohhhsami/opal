@@ -1,0 +1,165 @@
+// The world: the contract between the worker that keeps it and the page that draws it (plan/35-world.md).
+// No imports: the world's page takes this file alone.
+
+/** Numbers both sides agree on. Distances are world units: a person is about 12 tall. */
+export const WORLD = {
+  /** The world is cut into square cells this wide. A visitor is sent only the cells near them. */
+  cell: 64,
+  /** Floors of things up a pillar. */
+  levels: 4,
+  /** Things drawn round one topic. The rest are found by searching. */
+  shownPerTopic: 10,
+  /** Cells sent each way round the person: wide screens, narrow ones. */
+  range: 6, rangeNarrow: 5,
+  /** Pillars and topics are sent from further off than things, so the skyline is there before the cards. */
+  pillarPad: 37, tagPad: 5,
+  /** Fog, and the distances things fade by. */
+  fogNear: 180, fogFar: 1728,
+  /** Minutes a thing counts as new: someone carries it in. */
+  newMinutes: 10,
+  /** Results a search returns. */
+  hits: 12,
+} as const;
+
+/** Talking and sharing, all by distance. */
+export const WORLD_TALK = {
+  sayMax: 160, saySeconds: 8, sayRadius: 180,
+  shareRadius: 96, most: 20,
+  nameMax: 40, titleMax: 96,
+  /** A person is sent this often while moving, and at rest. Milliseconds. */
+  movingMs: 200, restingMs: 1000,
+  /** Anything at all, words, and all of it in a minute. */
+  anyMs: 200, wordsMs: 500, perMinute: 40,
+  /** A yes to joining lasts this long, once. */
+  yesSeconds: 60,
+  /** People further than this hear of someone's moves less often. */
+  nearRadius: 640, farMs: 2000,
+} as const;
+
+/** The twelve reactions. Sent as `:name:` through the same message as words; drawn as one large icon. */
+export const REACTIONS = ["heart", "like", "laugh", "wow", "sad", "angry", "fire", "party", "clap", "love", "eyes", "cheer"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+export const reactionOf = (text: string): Reaction | null => {
+  const name = /^:([a-z]+):$/.exec(text.trim())?.[1] as Reaction | undefined;
+  return name && (REACTIONS as readonly string[]).includes(name) ? name : null;
+};
+
+export type WorldBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+/** A tower that a group of topics stands round. */
+export type WorldPillar = { id: string; title: string; x: number; y: number; z: number; radius: number; height: number; levels: number; tagCount: number; importance: number; cx: number; cz: number };
+
+/** A topic, in orbit round its pillar. */
+export type WorldTag = { id: string; label: string; pillar: string; x: number; y: number; z: number; angle: number; orbit: number; depth: number; things: number; shown: number; cx: number; cz: number };
+
+/** A published thing, standing by one of its topics. One thing stands once for each topic it has. */
+export type WorldThing = {
+  id: string; tag: string; pillar: string;
+  /** This is the thing's first topic: where a search takes you. */
+  main: boolean;
+  x: number; y: number; z: number; level: number; rank: number; score: number; size: number;
+  tier: "hero" | "standard" | "hint" | "hidden";
+  /** Which way it faces: towards its pillar. */
+  heading: number;
+  cx: number; cz: number;
+  title: string; about: string; owner: string; kind: "site" | "document"; together: boolean; thumb: string; updatedAt: string; opens: number;
+};
+
+export const WORLD_ROUTES = {
+  worldPage: "GET /world",                 // the page
+  worldMeta: "GET /world/meta",            // -> WorldMeta
+  worldStream: "GET /world/stream",        // ?x0=&x1=&z0=&z1= cells -> WorldStream
+  worldSearch: "GET /world/search",        // ?q= -> { hits: WorldHit[] }
+  worldLives: "GET /world/lives",          // ?x0=&x1=&z0=&z1= cells -> { worlds: OwnLive[] }. Worlds of someone's own with people in them, standing near.
+  worldSocket: "GET /world/socket",        // WebSocket. ?t= a visiting token, else the cookie. Without either: a guest.
+} as const;
+
+export type WorldMeta = { world: string; builtAt: string; bounds: WorldBounds; pillars: number; tags: number; things: number; people: number; me: { id: string; name: string } | null };
+export type CellRange = { x0: number; x1: number; z0: number; z1: number };
+export type WorldStream = { builtAt: string; cells: CellRange; pillars: WorldPillar[]; tags: WorldTag[]; things: WorldThing[] };
+/** A search result. `place` is where it stands, when it stands anywhere yet. */
+export type WorldHit = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: boolean; thumb: string; topics: string[]; updatedAt: string; place: WorldThing | null };
+
+/** Someone in the world, as others are told of them. */
+export type Person = { id: string; name: string; x: number; y: number; z: number; heading: number; moving: boolean };
+
+export const SHARE_KINDS = ["screen", "camera", "audio", "voice", "game"] as const;
+export type ShareKind = (typeof SHARE_KINDS)[number];
+/** One of these each at a time: a screen, a camera or voice share, a walking voice, a game. Camera and walking voice end each other. */
+export const slotOf = (kind: ShareKind): "screen" | "av" | "voice" | "game" => (kind === "camera" || kind === "audio" ? "av" : kind);
+
+/** Something a person carries above their head. */
+export type Share = {
+  id: string; host: string; hostName: string; kind: ShareKind; title: string;
+  /** Width over height of the picture. */
+  aspect: number; video: boolean; audio: boolean;
+  /** `origin` is rooted and listed. `member` is inside someone's circle. `voice` walks. */
+  role: "origin" | "member" | "voice";
+  /** The origin this is part of, for a member. */
+  anchor: string | null; anchorHost: string | null;
+  /** How many get the picture and sound, and how many may. */
+  viewers: number; max: number;
+  /** A game: the published thing. */
+  thing: { id: string; title: string; thumb: string } | null;
+  at: number;
+};
+export type ShareBrief = Pick<Share, "id" | "host" | "hostName" | "kind" | "title" | "viewers" | "max">;
+
+/** What the page sends. */
+export type WorldSend =
+  | { type: "here"; x: number; y: number; z: number; heading: number; moving: boolean }
+  | { type: "say"; text: string }
+  | { type: "opened"; thing: string }
+  | { type: "share:start"; kind: Exclude<ShareKind, "voice">; title?: string; aspect?: number; video: boolean; audio: boolean; thing?: string; anchor?: string }
+  | { type: "share:title"; id: string; title: string }
+  | { type: "share:stop"; id?: string }
+  | { type: "voice:start" }
+  | { type: "voice:stop" }
+  | { type: "join:ask"; anchor?: string; kind: ShareKind }
+  | { type: "join:cancel"; anchor: string }
+  | { type: "join:decide"; anchor: string; who: string; yes: boolean }
+  | { type: "join:kick"; share: string }
+  /** WebRTC, for one share, to one person. The world only passes it on, and only between a share's host and its audience. */
+  | { type: "rtc"; to: string; share: string; data: unknown };
+
+/** What the world sends. */
+export type WorldTell =
+  | { type: "ready"; me: { id: string; name: string } | null; id: string; guest: boolean }
+  | { type: "people"; people: Person[] }
+  | { type: "person"; person: Person }
+  | { type: "gone"; id: string }
+  /** `full` false: too far to read. The text is then empty. `until` is a time in ms. */
+  | { type: "said"; who: string; text: string; full: boolean; until: number }
+  | { type: "refused"; what: "say" | "share" | "voice" | "join"; message: string }
+  | { type: "shares"; shares: Share[] }
+  | { type: "share"; share: Share }
+  | { type: "share:end"; id: string; host: string }
+  /** You are in, or out of, a share's audience. */
+  | { type: "watch"; id: string; on: boolean }
+  /** To a share's host: who joined and left its audience. Media goes to them. */
+  | { type: "audience"; id: string; add: string[]; remove: string[] }
+  | { type: "join:needed"; anchor: ShareBrief; kind: ShareKind; message: string }
+  | { type: "join:asked"; anchor: string; who: string; name: string; kind: ShareKind }
+  | { type: "join:waiting"; anchor: ShareBrief }
+  | { type: "join:cancelled"; anchor: string; who: string; message?: string }
+  | { type: "join:answer"; anchor: ShareBrief | null; yes: boolean; kind: ShareKind; message: string }
+  | { type: "kicked"; anchor: string; message: string }
+  | { type: "rtc"; from: string; share: string; data: unknown }
+  /** Things were laid out again: ask for the cells afresh. */
+  | { type: "moved"; builtAt: string };
+
+/** Loudness of a share by distance on the ground: full close by, falling steeply, nothing past the circle. */
+export function loudness(distance: number, radius: number = WORLD_TALK.shareRadius): number {
+  const far = Math.max(16, radius);
+  const full = Math.min(8, Math.max(5, far * 0.08));
+  if (distance <= full) return 1;
+  if (distance >= far) return 0;
+  const gain = (1 - (distance - full) / (far - full)) ** 3.5;
+  return gain < 0.02 ? 0 : gain;
+}
+
+/** A name or a title as it may be shown: no control characters, one space between words, cut to length. */
+export function tidy(text: unknown, max: number): string {
+  // eslint-disable-next-line no-control-regex
+  return String(text ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}

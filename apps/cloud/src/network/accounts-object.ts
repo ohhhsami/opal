@@ -4,7 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import type { Account } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
-import { accountById, accountByName, addAccount, approveLink, bumpCounter, disown, endSessions, keepChallenge, mayTry, migrateAccounts, own, ownedBy, ownedSource, passkey, sessionLive, startLink, takeChallenge, takeLink, type Owned } from "./accounts.ts";
+import { accountById, accountByName, addAccount, approveLink, bumpCounter, disown, disownWorld, endSessions, keepChallenge, mayTry, migrateAccounts, own, ownedBy, ownedSource, ownedWorlds, ownWorld, passkey, sessionLive, startLink, takeChallenge, takeLink, type Owned } from "./accounts.ts";
 import { randomId } from "./token.ts";
 
 const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -17,6 +17,7 @@ const challengeOf = (response: { response?: { clientDataJSON?: string } }): stri
   }
 };
 
+const MOST_WORLDS = 50;
 export type Answer<T> = { ok: true; value: T } | { ok: false; error: string };
 const no = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
@@ -100,4 +101,9 @@ export class Accounts extends DurableObject<Env> {
   ownedSource(account: string, source: string): string | null { return ownedSource(this.#sql, account, source); }
   own(account: string, site: string, source: string): void { own(this.#sql, account, site, source, new Date()); }
   disown(account: string, site: string): void { disown(this.#sql, account, site); }
+
+  /** Worlds of an account's own: at most this many. False when there is no room for another. */
+  ownWorld(account: string, world: string): boolean { return ownWorld(this.#sql, account, world, MOST_WORLDS, new Date()); }
+  disownWorld(account: string, world: string): void { disownWorld(this.#sql, account, world); }
+  ownedWorlds(account: string): string[] { return ownedWorlds(this.#sql, account); }
 }

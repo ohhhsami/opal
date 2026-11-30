@@ -17,7 +17,11 @@
       // The network (plan/34-publishing.md): accounts, each published thing with its room, and the public list in shards.
       { "name": "ACCOUNTS", "class_name": "Accounts" },
       { "name": "SITE", "class_name": "Site" },
-      { "name": "DIRECTORY", "class_name": "Directory" }
+      { "name": "DIRECTORY", "class_name": "Directory" },
+      // The world (plan/35-world.md): where every public thing stands, and the room everyone in it shares.
+      { "name": "WORLD", "class_name": "World" },
+      // Worlds of someone's own (plan/36-own-worlds.md): one object each, with its scenes, its room and what its visitors agree on.
+      { "name": "OWN", "class_name": "OwnWorld" }
     ]
   },
   "exports": {
@@ -25,7 +29,9 @@
     "Hub": { "type": "durable-object", "storage": "sqlite" },
     "Accounts": { "type": "durable-object", "storage": "sqlite" },
     "Site": { "type": "durable-object", "storage": "sqlite" },
-    "Directory": { "type": "durable-object", "storage": "sqlite" }
+    "Directory": { "type": "durable-object", "storage": "sqlite" },
+    "World": { "type": "durable-object", "storage": "sqlite" },
+    "OwnWorld": { "type": "durable-object", "storage": "sqlite" }
   },
   // The network's own browser scripts, built from frame/ before every dev start and deploy.
   "build": { "command": "node scripts/frame.ts" },

@@ -19,8 +19,10 @@ A website is not an Egg page. None of the page rules apply: no row budget, no wo
 A site can be published at an address (the `publish` tool, only when the owner asks). The same files run there, with the same `window.egg`. A site has one address: publish it from its page, never from an HTML file copy of it, and never to preview or test (preview it inside Egg). Publishing again updates the same address. Decide these when you build it, in `sites/<page id>/egg.site.json`:
 
 ```json
-{ "title": "Team board", "about": "One line for the public list", "kind": "site", "together": true, "login": "none" }
+{ "title": "Team board", "about": "One line for the public list", "kind": "site", "together": true, "login": "none", "topics": ["planning", "teams"] }
 ```
+
+- `topics`: one to four plain words or pairs of words, lower case, that say what it is about (`"chess"`, `"recipes"`, `"board games"`). A public thing stands in the world beside others with the same topics, and is found by them. Use common words another builder would pick too, not the thing's own name.
 
 - `together: true` when people should be in it at once: a whiteboard, a shared list, a game, a poll. Everyone's cursor is drawn for you. Build on `egg.room`:
   - `egg.room.state.set(key, value)`, `.get(key)`, `.delete(key)`, `.all()`, and `.on((all, changedKeys) => render(all))`. One shared map of JSON values, kept between visits, last write wins per key. Give each thing its own key (`"stroke:" + id`), never one big array.

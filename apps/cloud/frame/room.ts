@@ -21,6 +21,32 @@ const frame = (kind: number, data: Uint8Array): Uint8Array<ArrayBuffer> => {
   return out;
 };
 
+const roomUrl = (site: string, token: string | null): string => `${location.origin.replace(/^http/, "ws")}/s/${site}/room${token ? `?t=${encodeURIComponent(token)}` : ""}`;
+const hereNow = (): string => JSON.stringify({ type: "here", on: !document.hidden } satisfies RoomText);
+
+/**
+ * A thing nobody is in together still says it is open: one quiet socket and nothing on it, so its owner can see how
+ * many people are here. It says when its page is put behind another, and when it is back.
+ */
+export function attend(site: string, token: string | null): void {
+  let socket: WebSocket | null = null;
+  let tries = 0;
+  const open = (): boolean => socket?.readyState === WebSocket.OPEN;
+  const connect = (): void => {
+    const ws = new WebSocket(roomUrl(site, token));
+    socket = ws;
+    ws.onopen = () => { tries = 0; if (document.hidden) ws.send(hereNow()); };
+    ws.onclose = (e) => {
+      if (socket !== ws || e.code === 4004) return;
+      tries += 1;
+      setTimeout(connect, Math.min(60000, 1000 * 2 ** Math.min(tries, 6)));
+    };
+  };
+  connect();
+  setInterval(() => { if (open()) socket!.send("ping"); }, 25000);
+  addEventListener("visibilitychange", () => { if (open()) socket!.send(hereNow()); });
+}
+
 export function joinRoom(site: string, token: string | null, on: RoomEvents): Room {
   const doc = new Y.Doc();
   const awareness = new Awareness(doc);
@@ -47,8 +73,7 @@ export function joinRoom(site: string, token: string | null, on: RoomEvents): Ro
   };
 
   const connect = (): void => {
-    const url = `${location.origin.replace(/^http/, "ws")}/s/${site}/room${token ? `?t=${encodeURIComponent(token)}` : ""}`;
-    const ws = new WebSocket(url);
+    const ws = new WebSocket(roomUrl(site, token));
     ws.binaryType = "arraybuffer";
     socket = ws;
     ws.onmessage = (e) => {
@@ -65,6 +90,7 @@ export function joinRoom(site: string, token: string | null, on: RoomEvents): Ro
         hello = text;
         tries = 0;
         ws.send(JSON.stringify({ type: "clients", clients: [doc.clientID] } satisfies RoomText));
+        if (document.hidden) ws.send(hereNow());
         // Coming back after a drop: what was written meanwhile is sent whole. Applying it twice changes nothing.
         if (again && mayWrite()) ws.send(frame(ROOM_UPDATE, Y.encodeStateAsUpdate(doc)));
         on.hello(text);
@@ -86,6 +112,7 @@ export function joinRoom(site: string, token: string | null, on: RoomEvents): Ro
   connect();
   setInterval(() => { if (open()) socket!.send("ping"); }, 25000);
   addEventListener("pagehide", () => removeAwarenessStates(awareness, [doc.clientID], "leaving"));
+  addEventListener("visibilitychange", () => { if (open()) socket!.send(hereNow()); });
 
   return {
     doc, awareness, hello: () => hello,

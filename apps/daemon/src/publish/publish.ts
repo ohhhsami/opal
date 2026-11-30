@@ -5,15 +5,16 @@ import type { Services } from "../services.ts";
 import { candidates, gather, type Candidate } from "./sources.ts";
 import { picture, pictureMissing } from "./thumb.ts";
 
-export type Published = Site & { url: string };
-const withUrl = (s: Services, site: Site): Published => ({ ...site, url: `${s.network.url}/s/${site.id}` });
+/** `here`: how many people have it open in front of them now, as the network last said. */
+export type Published = Site & { url: string; here: number };
+const withUrl = (s: Services, site: Site, here = 0): Published => ({ ...site, url: `${s.network.url}/s/${site.id}`, here });
 
 /** `replaces`: something already online that this is a new version of. It keeps its address and how it is seen. */
 export async function publish(s: Services, source: string, opts: { visibility?: "public" | "private"; title?: string; about?: string; replaces?: Site } = {}, roots?: string[]): Promise<Published> {
   const g = gather(s.egg, source, roots);
   const { site } = await s.network.call<{ site: Site }>("POST", "/sites", {
     source, title: (opts.title ?? g.title).trim().slice(0, 120), about: (opts.about ?? g.about).slice(0, 300), kind: g.kind,
-    visibility: opts.visibility ?? opts.replaces?.visibility ?? "private", together: g.together, login: g.login, data: g.data,
+    visibility: opts.visibility ?? opts.replaces?.visibility ?? "private", together: g.together, login: g.login, topics: g.topics ?? [], data: g.data,
     ...(opts.replaces ? { replaces: opts.replaces.id } : {}),
   });
   // A few at a time: a site can be thousands of small files.
@@ -33,7 +34,8 @@ export async function shelf(s: Services): Promise<Shelf> {
   const state = s.network.state();
   if (!state.account) return { ...state, mine: [], candidates: [] };
   await s.network.renew();
-  const mine = await s.network.call<{ sites: Site[] }>("GET", "/sites/mine").then((r) => r.sites.map((site) => withUrl(s, site))).catch(() => [] as Published[]);
+  // A network from before the count says nothing of who is here: nobody, then.
+  const mine = await s.network.call<{ sites: Site[]; here?: Record<string, number> }>("GET", "/sites/mine").then((r) => r.sites.map((site) => withUrl(s, site, Number(r.here?.[site.id]) || 0))).catch(() => [] as Published[]);
   pictureMissing(s, mine);
   // Signing out can have happened inside that call.
   if (!s.network.account) return { ...s.network.state(), mine: [], candidates: [] };
@@ -66,6 +68,13 @@ export async function visitUrl(s: Services, id: string): Promise<string> {
   if (!/^[a-z2-7]{16}$/.test(id)) throw new Error("Nothing here");
   const token = s.network.account ? (await s.network.call<{ token: string }>("POST", "/account/visit", {}).catch(() => null))?.token : null;
   return `${s.network.url}/s/${id}#egg${token ? `&t=${token}` : ""}`;
+}
+
+/** The address of the world inside Egg (plan/35-world.md). The owner's visiting session rides after the #, as it does for a thing. */
+export async function worldUrl(s: Services): Promise<string> {
+  if (!s.network.url) throw new Error("Set the cloud up first");
+  const token = s.network.account ? (await s.network.call<{ token: string }>("POST", "/account/visit", {}).catch(() => null))?.token : null;
+  return `${s.network.url}/world#egg${token ? `&t=${token}` : ""}`;
 }
 
 export type { SiteCard };

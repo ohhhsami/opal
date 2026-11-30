@@ -245,6 +245,15 @@
         "export EGG_PORT=4528 EGG_HOME=$PWD/.staging/scroll/eggs EGG_CONFIG_DIR=$PWD/.staging/scroll/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5180 --strictPort"
       ],
       "port": 5180
+    },
+    {
+      "name": "world-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/cloud && exec npx wrangler dev --port 8811 --inspector-port 9311 --enable-containers=false --persist-to .wrangler/world-dev"
+      ],
+      "port": 8811
     }
   ]
 }

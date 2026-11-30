@@ -3,7 +3,7 @@ import { SitePatch } from "@egg/schema";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
 import { NetworkError } from "./network.ts";
-import { change, everyone, mine, publish, shelf, unpublish, versionOf, visitUrl } from "./publish.ts";
+import { change, everyone, mine, publish, shelf, unpublish, versionOf, visitUrl, worldUrl } from "./publish.ts";
 import { candidates } from "./sources.ts";
 
 const page = (title: string): string => `<!doctype html><meta charset="utf-8"><title>Egg</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:white;color:oklch(0.19 0.02 285);font:400 34px/1.1 "Instrument Serif",ui-serif,Georgia,serif}</style><p>${title}</p><script>setTimeout(() => window.close(), 1200)</script>`;
@@ -39,5 +39,6 @@ export function publishRoutes(r: Router, s: () => Services): void {
   });
   r.delete("/api/published/:id", (c) => ask(unpublish(s(), c.params.id!)));
   r.get("/api/everyone", (c) => ask(everyone(s(), (c.query.get("q") ?? "").slice(0, 120), c.query.get("cursor"))));
+  r.get("/api/world/visit", async () => ({ url: await ask(worldUrl(s())) }));
   r.get("/api/everyone/:id/visit", async (c) => ({ url: await ask(visitUrl(s(), c.params.id!)) }));
 }

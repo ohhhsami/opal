@@ -27,6 +27,7 @@ import type { Services } from "../services.ts";
 import { answerCloud, answerRoutes } from "./answers.ts";
 import { HttpError, type Router } from "./router.ts";
 import { publishRoutes } from "../publish/routes.ts";
+import { worldRoutes } from "../world/routes.ts";
 import { askPicture, type PictureAsk } from "../data/picture-ask.ts";
 
 export function routes(r: Router, app: App): void {
@@ -206,6 +207,7 @@ export function routes(r: Router, app: App): void {
   teachRoutes(r, s);
   phoneRoutes(r, s);
   publishRoutes(r, s);
+  worldRoutes(r, s);
   r.delete("/api/hatchlings/:id", (c) => owner(letGo(s(), hatchling(c.params.id!))));
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {

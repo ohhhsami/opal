@@ -1,0 +1,104 @@
+// The other people (plan/35-world.md): each a figure with a `#name` over it and a bubble when they speak, eased to
+// where they were last said to be. And the bubble over the page's own person, which comes back from the world like any other.
+import * as THREE from "three";
+import { WORLD_TALK, reactionOf, type Person, type WorldTell } from "@egg/schema/world";
+import { CAMERA, OVERHEAD, PERSON, STYLE, accent, clamp, ease } from "./config.ts";
+import type { Billboard, Bubble, Ctx, Figure } from "./ctx.ts";
+import { labelTexture } from "./draw.ts";
+import { drawn } from "./net.ts";
+
+type Said = Extract<WorldTell, { type: "said" }>;
+type One = { id: string; name: string; figure: Figure; label: Billboard; bubble: Bubble; pos: THREE.Vector3; to: THREE.Vector3 };
+
+const LABEL = { order: 9, aspect: 160 / 768 };
+/** The page's own person is always the first accent. */
+const MINE = STYLE.accents[0];
+
+export function init(ctx: Ctx): void {
+  const all = new Map<string, One>();
+  /** What each person is saying, and when by this page's clock it ends: a figure made again takes its bubble up again. */
+  const talking = new Map<string, { said: Said; ends: number }>();
+  let mine: Bubble | null = null;
+
+  const speak = (bubble: Bubble, said: Said, seconds: number): void => {
+    const reaction = said.full ? reactionOf(said.text) : null;
+    if (!said.full || !said.text) bubble.show({ dots: true }, seconds);
+    else bubble.show(reaction ? { icon: reaction } : { text: said.text }, seconds, { bounce: true });
+  };
+
+  const remove = (id: string): void => {
+    const one = all.get(id);
+    if (!one) return;
+    one.figure.dispose();
+    one.figure.group.parent?.remove(one.figure.group);
+    ctx.drop(one.label);
+    one.bubble.dispose();
+    all.delete(id);
+    drawn.delete(id);
+  };
+
+  const add = (person: Person, from?: THREE.Vector3): void => {
+    const colour = accent(person.id, 3);
+    const figure: Figure & { place?: (at: THREE.Vector3, face?: number) => void } = ctx.use.figures.make(person.id, { scale: PERSON.other, outline: colour, far: true });
+    const width = clamp(12 + person.name.length * 0.28, 14, 24);
+    const label = ctx.billboard(labelTexture(person.name, colour), width, width * LABEL.aspect, { opacity: 0, fog: false, depthTest: false, order: LABEL.order });
+    const to = new THREE.Vector3(person.x, person.y, person.z);
+    const one: One = { id: person.id, name: person.name, figure, label, bubble: ctx.use.bubbles.make(colour), pos: from ?? to.clone(), to };
+    // Put there at once: appearing is not a flight.
+    if (figure.place) figure.place(one.pos);
+    else figure.group.position.copy(one.pos);
+    ctx.layers.people.add(figure.group, label);
+    all.set(person.id, one);
+    drawn.set(person.id, one.pos);
+    const now = talking.get(person.id);
+    const left = now ? (now.ends - performance.now()) / 1000 : 0;
+    if (now && left > 0) speak(one.bubble, now.said, left);
+  };
+
+  const put = (person: Person): void => {
+    if (person.id === ctx.use.net.id()) return;
+    const one = all.get(person.id);
+    if (!one) return add(person);
+    if (one.name !== person.name) {
+      const from = one.pos.clone();
+      remove(person.id);
+      return add(person, from);
+    }
+    one.to.set(person.x, person.y, person.z);
+  };
+
+  ctx.on("tell", (told) => {
+    if (told.type === "person") put(told.person);
+    else if (told.type === "gone") { remove(told.id); talking.delete(told.id); }
+    else if (told.type === "people") {
+      const here = new Set(told.people.map((p) => p.id));
+      for (const id of [...all.keys()]) if (!here.has(id)) { remove(id); talking.delete(id); }
+      for (const person of told.people) put(person);
+    } else if (told.type === "said") {
+      // The world's clock and this computer's may differ: a bubble never outlasts what the world allows.
+      const seconds = clamp((told.until - Date.now()) / 1000, 0.5, WORLD_TALK.saySeconds);
+      if (told.who === ctx.use.net.id()) {
+        mine ??= ctx.use.bubbles.make(MINE);
+        speak(mine, told, seconds);
+        return;
+      }
+      talking.set(told.who, { said: told, ends: performance.now() + seconds * 1000 });
+      const one = all.get(told.who);
+      if (one) speak(one.bubble, told, seconds);
+    }
+  });
+
+  ctx.frame((dt, t) => {
+    const k = ease(dt, PERSON.ease);
+    for (const one of all.values()) {
+      one.pos.lerp(one.to, k);
+      one.figure.step(one.pos, dt, t, { maxSpeed: CAMERA.speed * 1.35, bob: PERSON.bob });
+      // The name and the bubble ride with the figure as it is drawn, bob and all.
+      const at = one.figure.group.position;
+      one.label.position.set(at.x, at.y + OVERHEAD.nameY, at.z);
+      one.label.material.opacity = ctx.fadeAt(ctx.camera.position.distanceTo(at));
+      one.bubble.step(at, dt, t);
+    }
+    mine?.step(ctx.me.pos, dt, t);
+  });
+}

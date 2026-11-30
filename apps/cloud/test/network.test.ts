@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import { DIRECTORY_SHARDS, roleOf, safeSitePath, SITE_LIMITS, type SiteCard } from "@egg/schema";
 import { addAccount, approveLink, endSessions, keepChallenge, mayTry, migrateAccounts, own, ownedSource, sessionLive, startLink, takeChallenge, takeLink } from "../src/network/accounts.ts";
 import { list, matchOf, mergePage, migrateDirectory, searchShard, shardOf, unlist } from "../src/network/directory.ts";
+import { countHere } from "../src/network/presence.ts";
 import { matchNetwork } from "../src/network/router.ts";
 import { addUpdate, compact, migrateSite, mineGet, mineSet, updateCount, updates } from "../src/network/site-store.ts";
 import { readToken, signToken, whoAsks } from "../src/network/token.ts";
@@ -18,7 +19,7 @@ const db = (migrate: (sql: Sql) => void): Sql => {
 const t0 = new Date("2026-11-30T10:00:00Z");
 const later = (ms: number): Date => new Date(t0.getTime() + ms);
 const ada = { id: "a_ada", name: "ada" };
-const card = (id: string, title: string, about = "", updatedAt = t0.toISOString()): SiteCard => ({ id, title, about, owner: "ada", kind: "site", together: false, updatedAt });
+const card = (id: string, title: string, about = "", updatedAt = t0.toISOString()): SiteCard => ({ id, title, about, owner: "ada", kind: "site", together: false, updatedAt, thumb: "", topics: [] });
 
 describe("sessions", () => {
   it("are read back only when signed by this network and still in time", async () => {
@@ -178,6 +179,17 @@ describe("a room's kept state", () => {
     expect(mineSet(sql, "a_ada", "big", "x".repeat(70_000))).toBe(false);
     mineSet(sql, "a_ada", "score", null);
     expect(mineGet(sql, "a_ada", "score")).toBeNull();
+  });
+});
+
+describe("who is in a thing now", () => {
+  it("counts people, not tabs, and not a page put behind another", () => {
+    const bo = { id: "a_bo", name: "bo" };
+    expect(countHere([])).toBe(0);
+    expect(countHere([{ account: ada }, { account: ada }, { account: bo }])).toBe(2);
+    expect(countHere([{ account: null }, { account: null }, { account: ada }])).toBe(3);
+    expect(countHere([{ account: ada, away: true }, { account: null, away: true }, { account: bo }])).toBe(1);
+    expect(countHere([{ account: ada, away: true }, { account: ada }, null])).toBe(1);
   });
 });
 

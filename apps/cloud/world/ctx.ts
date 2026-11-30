@@ -1,0 +1,168 @@
+// What every part of the world's page shares: the scene, the person, the clock, a way to hear of things, and the
+// few things each part offers the others. A part is one file with an `init(ctx)`; main.ts calls them in order.
+import type * as THREE from "three";
+import type { Person, Share, WorldHit, WorldMeta, WorldPillar, WorldSend, WorldTag, WorldTell, WorldThing } from "@egg/schema/world";
+import type { IconName } from "./icon-paths.ts";
+
+export type Tab = "chat" | "share" | "live" | "search";
+export type Billboard = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+
+/** Something in the scene that can be clicked. `shown` false means it is passed through. Higher `priority` wins over nearer. */
+export type Pickable = { mesh: THREE.Object3D; priority?: number; shown?: () => boolean; pick: () => void };
+
+/** Where the person is and how they look at the world. Owned by player.ts; everyone may read it. */
+export type Me = {
+  /** The point the person is at: their feet. The view circles a point `VIEW.lookHeight` above it. */
+  pos: THREE.Vector3;
+  yaw: number; pitch: number; radius: number;
+  /** Any movement key held, or being carried somewhere. */
+  moving: boolean;
+  /** Rooted by a share: movement keys do nothing. Set by shares.ts. */
+  rooted: boolean;
+  /** How far the view has gone from behind the person to their own eyes: 0 to 1. The figure hides past 0.55. */
+  firstPerson: number;
+  /**
+   * Set in a world of your own while the person is on foot or in a body: it moves `pos` itself each frame (gravity,
+   * floors, walls), and player.ts then leaves `pos` alone. The view and the figure still follow. Null: free flight.
+   */
+  driver: ((dt: number, t: number) => void) | null;
+  /** Where free flight may go. The shared world: any x and z, 12 to 360 high. A world of your own: inside its box. */
+  limits: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
+};
+
+/** A figure: a person, real or not. Built by figure.ts. */
+export type Figure = {
+  group: THREE.Group;
+  /** Sets every part's opacity at once. 0 hides the figure. */
+  fade(opacity: number): void;
+  /** Moves the figure to `to` this frame and poses it by how it got there: facing, lean, limbs, hoop. Call every frame. */
+  step(to: THREE.Vector3, dt: number, t: number, opts?: { maxSpeed?: number; face?: number | null; bob?: number }): void;
+  dispose(): void;
+};
+
+/** A bubble over a head. Built by bubbles.ts. */
+export type Bubble = {
+  /** Words, one icon (a reaction, or what a pretend person shows), or the three dots of someone too far to read. */
+  show(what: { text?: string; icon?: IconName; dots?: boolean; thought?: boolean; label?: string }, seconds: number, opts?: { bounce?: boolean }): void;
+  hide(): void;
+  /** Call every frame with where the head's owner stands. */
+  step(at: THREE.Vector3, dt: number, t: number, opacity?: number): void;
+  dispose(): void;
+};
+
+/** A view to fly to. Any part left out stays as it is. */
+export type View = { x: number; y: number; z: number; yaw?: number; pitch?: number; radius?: number };
+
+export type Events = {
+  /** What the world is, read at the start and every ten seconds. */
+  meta: WorldMeta;
+  /** The cells round the person were loaded and the scene was built from them. */
+  land: { pillars: WorldPillar[]; tags: WorldTag[]; things: WorldThing[] };
+  /** A topic was opened, or with null closed. */
+  tag: { id: string | null };
+  /** A thing is being read, or with null no longer. */
+  read: { thing: WorldThing | null };
+  /** A search result was chosen that stands nowhere yet, or is on its way. */
+  hit: { hit: WorldHit };
+  /** Every message from the world, as it comes. */
+  tell: WorldTell;
+  /** The line to the world came up or went down. */
+  net: { connected: boolean };
+  /** Which panel tab is showing. */
+  tab: { tab: Tab };
+  /** A key that no part took: Escape closes things in order. Return true from a handler through `ctx.escape`. */
+  resize: { width: number; height: number };
+};
+
+export type Services = {
+  /** figure.ts */
+  figures: { make(seed: string, opts?: { scale?: number; outline?: string; far?: boolean }): Figure };
+  /** bubbles.ts */
+  bubbles: { make(accent: string): Bubble };
+  /** land.ts: the standing world. */
+  land: {
+    tags(): WorldTag[];
+    pillars(): WorldPillar[];
+    /** Where a topic is drawn. Its height is the page's own: the busiest topic of a pillar hangs highest. */
+    tagAt(id: string): THREE.Vector3 | null;
+    openTag(): string | null;
+    /** Opens a topic, fanning its things out, or with null closes the open one. */
+    open(id: string | null): void;
+    /** The drawn card of a thing in the open topic: its middle, size and which way it faces. Null when it is not out. */
+    card(thing: string): { at: THREE.Vector3; width: number; height: number; normal: THREE.Vector3; thing: WorldThing } | null;
+    /** Makes sure the cells round a point are loaded and built. Resolves when they are. */
+    load(x: number, z: number): Promise<void>;
+    /** Shows a thing that is not among the ten drawn round its topic, so a search can reach it. */
+    reveal(thing: WorldThing): void;
+  };
+  /** travel.ts: carrying the person and the view. */
+  fly: {
+    /** A straight, eased move of the person and the view. Resolves on arrival, or early when something else takes over. */
+    to(view: View, ms: number): Promise<boolean>;
+    /** Draws the way, carries the person along an arc and stops short of the place. */
+    travel(to: { x: number; y: number; z: number }, colour: string): Promise<boolean>;
+    /** Opens a thing's topic if it is not, and pushes in to read its card. */
+    read(thing: WorldThing): Promise<void>;
+    /** Stops reading and anything in flight, and gives the view back. */
+    letGo(): void;
+    busy(): boolean;
+  };
+  /** net.ts: the line to the world. */
+  net: {
+    send(message: WorldSend): boolean;
+    connected(): boolean;
+    /** Who this page is to the world. Empty until it is ready. */
+    id(): string;
+    account(): { id: string; name: string } | null;
+    /** The people in the world, as last told, and where each figure is drawn now. */
+    people(): Map<string, Person>;
+    drawnAt(id: string): THREE.Vector3 | null;
+  };
+  /** panel.ts: the glass panel at the top left. */
+  panel: {
+    show(tab: Tab): void;
+    tab(): Tab;
+    /** The element a tab's own part fills. */
+    slot(tab: Tab): HTMLElement;
+    /** Asks the person to sign in: the network's page on the web, Egg itself inside Egg. */
+    signIn(): void;
+  };
+  /** shares.ts */
+  shares: { all(): Share[]; mine(): Share[]; watching(id: string): boolean };
+};
+
+export type Ctx = {
+  canvas: HTMLCanvasElement;
+  ui: HTMLElement;
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  /** Everything of the world hangs under one of these, in this drawing order. */
+  layers: Record<"decor" | "pillars" | "lines" | "tags" | "things" | "people" | "anchors" | "screens" | "visitors" | "player" | "trails" | "routes" | "effects", THREE.Group>;
+  me: Me;
+  meta: WorldMeta | null;
+  /** Seconds since the page started, and the last frame's length (at most 0.05). */
+  t: number; dt: number;
+  /** The id of a world of someone's own when the page is showing one (plan/36-own-worlds.md). Null: the world everyone shares. */
+  own: string | null;
+  /** Opened inside Egg: opening a thing, signing in and asking a hatchling go to Egg by message. */
+  inEgg: boolean;
+  /** The visiting session Egg handed over, if any. */
+  token: string | null;
+  narrow: boolean;
+  /** Runs every frame, in the order added, before the scene is drawn. */
+  frame(fn: (dt: number, t: number) => void): void;
+  on<K extends keyof Events>(event: K, fn: (payload: Events[K]) => void): void;
+  emit<K extends keyof Events>(event: K, payload: Events[K]): void;
+  /** Escape closes one thing at a time. A handler returns true when it closed something; later ones are then not asked. Last added is asked first. */
+  onEscape(fn: () => boolean): void;
+  pickables: Set<Pickable>;
+  /** A flat picture that always faces the view. Registered so it is turned every frame; `drop` unregisters and frees it. */
+  billboard(texture: THREE.Texture, width: number, height: number, opts?: { opacity?: number; fog?: boolean; depthTest?: boolean; order?: number }): Billboard;
+  drop(object: THREE.Object3D): void;
+  /** One line at the bottom of the window, replacing whatever was there. */
+  toast(text: string, ms?: number): void;
+  /** How see-through a thing this far from the view is: 1 near, 0 at the end of the fog. */
+  fadeAt(distance: number, near?: number): number;
+  use: Services;
+};

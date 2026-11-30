@@ -1,0 +1,196 @@
+// The world: where every public thing stands, and the room everyone in it shares (plan/35-world.md).
+// Sockets hibernate. The room is in memory and is made again from what each socket remembers of its person.
+import { DurableObject } from "cloudflare:workers";
+import { DIRECTORY_SHARDS, type Account, type SiteCard } from "@egg/schema";
+import type { OwnLive } from "@egg/schema/own-world";
+import { tidy, type CellRange, type WorldSend, type WorldStream, type WorldTell, type WorldThing } from "@egg/schema/world";
+import { shardName } from "../network/directory.ts";
+import { randomId } from "../network/token.ts";
+import { findLives, livesIn, placed, staleLives, type Lived } from "../own/lives.ts";
+import type { Sql } from "../store/sql.ts";
+import { pillarsOf, topicsAndEdges } from "./graph.ts";
+import { layWorld, type Listed } from "./layout.ts";
+import { Room } from "./room.ts";
+import { addOpen, builtOf, cellsOf, dropLive, keepLive, keepOpens, livesOf, migrateWorld, opensOf, placesOf, putLayout, streamOf, type Built } from "./store.ts";
+
+type Kept = { id: string; name: string; guest: boolean; x: number; y: number; z: number; heading: number; here: boolean };
+const MAX_PEOPLE = 400;
+const MAX_FRAME = 96 * 1024;
+const SAVE_MS = 3000;
+const REBUILD_SOON_MS = 3000;
+const REBUILD_LATER_MS = 60_000;
+const SLICE = 2000;
+
+/** A thing with no topics still stands somewhere. */
+export const topicsFor = (card: Pick<SiteCard, "topics" | "kind" | "together">): string[] =>
+  card.topics.length ? card.topics : [card.kind === "document" ? "writing" : card.together ? "together" : "websites"];
+
+export class World extends DurableObject<Env> {
+  #sql: Sql;
+  #room: Room;
+  #sockets = new Map<string, WebSocket>();
+  #saved = new Map<string, number>();
+  #opened = new Map<string, Set<string>>();
+  #building: Promise<Built> | null = null;
+  #lives: Map<string, Lived>;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
+    migrateWorld(this.#sql);
+    this.#lives = livesOf(this.#sql);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    this.#room = new Room({ tell: (to, message) => this.#tell(to, message), now: () => Date.now(), id: () => randomId(10), thing: (id) => this.#thing(id) });
+    // Woken with people still connected: they are put back where they were. What they were sharing is gone, and they are told.
+    for (const socket of ctx.getWebSockets()) {
+      const kept = socket.deserializeAttachment() as Kept | null;
+      if (!kept) continue;
+      this.#sockets.set(kept.id, socket);
+      this.#room.enter(kept.id, kept.name, kept.guest);
+      if (kept.here) this.#room.receive(kept.id, { type: "here", x: kept.x, y: kept.y, z: kept.z, heading: kept.heading, moving: false });
+    }
+    for (const id of this.#sockets.keys()) this.#tell(id, { type: "shares", shares: [] });
+  }
+
+  async meta(): Promise<Built & { people: number }> {
+    const built = builtOf(this.#sql);
+    return { ...(built.builtAt ? built : await this.rebuild()), people: [...this.#room.people.values()].filter((p) => p.here && !p.guest).length };
+  }
+  stream(range: Partial<CellRange>): WorldStream { return streamOf(this.#sql, range); }
+  places(ids: string[]): Record<string, WorldThing> { return Object.fromEntries(placesOf(this.#sql, ids)); }
+
+  /** A world of someone's own has people in it (plan/36-own-worlds.md). It says so again every 20 s; its place is given once and kept. */
+  ownLive(summary: OwnLive): void {
+    const now = Date.now();
+    this.#quiet(now);
+    const live = placed(summary, this.#lives);
+    this.#lives.set(live.id, { live, seen: now });
+    keepLive(this.#sql, live, now);
+  }
+  ownGone(id: string): void {
+    if (this.#lives.delete(id)) dropLive(this.#sql, id);
+  }
+  /** Live worlds by name, what they are about or whose they are. Most people first. */
+  ownList(q: string): OwnLive[] { return findLives(this.#live(), q); }
+  /** Live worlds standing in these cells and a little way round them: the domes a page draws. */
+  lives(range: Partial<CellRange>): OwnLive[] { return livesIn(this.#live(), cellsOf(range)); }
+  #live(): OwnLive[] {
+    this.#quiet(Date.now());
+    return [...this.#lives.values()].map((l) => l.live);
+  }
+  /** A world that has said nothing for a minute is no longer there. */
+  #quiet(now: number): void {
+    for (const id of staleLives(this.#lives, now)) this.ownGone(id);
+  }
+
+  /** Something was published, changed or taken down: the world is laid out again shortly. */
+  async touched(): Promise<void> { await this.#wake(REBUILD_SOON_MS); }
+  async #wake(inMs: number): Promise<void> {
+    const at = Date.now() + inMs;
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || set > at) await this.ctx.storage.setAlarm(at);
+  }
+  override async alarm(): Promise<void> { await this.rebuild(); }
+
+  /** Reads every listed thing and lays the world out afresh. One at a time. */
+  rebuild(): Promise<Built> {
+    this.#building ??= this.#rebuild().finally(() => { this.#building = null; });
+    return this.#building;
+  }
+  async #rebuild(): Promise<Built> {
+    const cards: SiteCard[] = [];
+    await Promise.all(Array.from({ length: DIRECTORY_SHARDS }, async (_, n) => {
+      const shard = this.env.DIRECTORY.getByName(shardName(n));
+      for (let after = ""; ;) {
+        const slice = await shard.every(after, SLICE);
+        cards.push(...slice);
+        if (slice.length < SLICE) break;
+        after = slice[slice.length - 1]!.id;
+      }
+    }));
+    const opens = opensOf(this.#sql);
+    const things: Listed[] = cards.map((c) => ({ ...c, topics: topicsFor(c), opens: opens.get(c.id) ?? 0 }));
+    const graph = topicsAndEdges(things);
+    const { pillars, pillarTopics } = pillarsOf(graph.topics, graph.edges);
+    const laid = layWorld(pillars, pillarTopics, things, new Date());
+    const built = this.ctx.storage.transactionSync(() => {
+      keepOpens(this.#sql, new Set(cards.map((c) => c.id)));
+      return putLayout(this.#sql, laid, new Date());
+    });
+    for (const id of this.#sockets.keys()) this.#tell(id, { type: "moved", builtAt: built.builtAt });
+    return built;
+  }
+
+  #thing(id: string): { id: string; title: string; thumb: string } | null {
+    const place = placesOf(this.#sql, [id]).get(id);
+    return place ? { id, title: place.title, thumb: place.thumb } : null;
+  }
+
+  /** The room's socket. The worker has already read who is asking and says so in a header. Nobody: a guest. */
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("websocket only", { status: 426 });
+    if (this.#sockets.size >= MAX_PEOPLE) return new Response("full", { status: 503 });
+    const header = request.headers.get("x-egg-account");
+    const account = header ? (JSON.parse(decodeURIComponent(header)) as Account) : null;
+    const id = account ? account.id : `g_${randomId(10)}`;
+    const name = account ? account.name : "visitor";
+    // The same person in a second window: the first is let go, and only then is the new one put in its place.
+    const old = this.#sockets.get(id);
+    if (old) { this.#gone(id, old); try { old.close(1012, "superseded"); } catch { /* already closed */ } }
+    const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ id, name, guest: !account, x: 0, y: 0, z: 0, heading: 0, here: false } satisfies Kept);
+    this.#sockets.set(id, server);
+    this.#room.enter(id, name, !account);
+    this.#tell(id, { type: "ready", me: account, id, guest: !account });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
+    if (typeof message !== "string" || message.length > MAX_FRAME) return;
+    const kept = socket.deserializeAttachment() as Kept | null;
+    if (!kept || this.#sockets.get(kept.id) !== socket) return;
+    let m: WorldSend;
+    try { m = JSON.parse(message) as WorldSend; } catch { return; }
+    if (!m || typeof m !== "object" || typeof m.type !== "string") return;
+    if (m.type === "opened") return void this.#openedBy(kept.id, tidy(m.thing, 40));
+    this.#room.receive(kept.id, m);
+    if (m.type !== "here") return;
+    // Now and then a person's place is written to their socket, so a woken room knows where they were.
+    const now = Date.now();
+    if (now - (this.#saved.get(kept.id) ?? 0) < SAVE_MS) return;
+    this.#saved.set(kept.id, now);
+    const me = this.#room.people.get(kept.id);
+    if (me) socket.serializeAttachment({ ...kept, x: me.x, y: me.y, z: me.z, heading: me.heading, here: true } satisfies Kept);
+  }
+
+  /** One open of a thing by one person in one visit counts once. It moves the thing up the next time the world is laid out. */
+  #openedBy(who: string, thing: string): void {
+    const seen = this.#opened.get(who) ?? new Set<string>();
+    if (seen.has(thing) || seen.size >= 40 || !this.#thing(thing)) return;
+    seen.add(thing);
+    this.#opened.set(who, seen);
+    addOpen(this.#sql, thing);
+    void this.#wake(REBUILD_LATER_MS);
+  }
+
+  override webSocketClose(socket: WebSocket, code: number): void {
+    const kept = socket.deserializeAttachment() as Kept | null;
+    if (kept) this.#gone(kept.id, socket);
+    try { socket.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* already closed */ }
+  }
+  override webSocketError(socket: WebSocket): void { this.webSocketClose(socket, 1011); }
+
+  /** Only the socket that is this person now takes them out of the room: an old window closing late does not remove the new one. */
+  #gone(id: string, socket: WebSocket): void {
+    if (this.#sockets.get(id) !== socket) return;
+    this.#sockets.delete(id);
+    this.#saved.delete(id);
+    this.#opened.delete(id);
+    this.#room.leave(id);
+  }
+
+  #tell(to: string, message: WorldTell): void {
+    try { this.#sockets.get(to)?.send(JSON.stringify(message)); } catch { /* left */ }
+  }
+}

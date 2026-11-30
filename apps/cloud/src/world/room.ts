@@ -1,0 +1,245 @@
+// The room everyone in a world is in: who is where, what they say, and what they carry above their heads.
+// It knows nothing of sockets or storage: the object hands it people and a way to tell them things, so it is tested as it is.
+import { slotOf, tidy, WORLD_TALK, type Person, type Share, type ShareBrief, type ShareKind, type WorldSend, type WorldTell } from "@egg/schema/world";
+import { far2, nearest, newPace, said, tooFast, type Pace } from "./talk.ts";
+
+export type Member = Person & { guest: boolean; here: boolean; pace: Pace; farAt: number };
+type Held = Share & { audience: Set<string> };
+type Ask = { anchor: string; host: string; who: string; kind: ShareKind };
+export type ThingBrief = { id: string; title: string; thumb: string };
+export type RoomDeps = { tell: (to: string, message: WorldTell) => void; now: () => number; id: () => string; thing?: (id: string) => ThingBrief | null };
+
+const key = (host: string, who: string): string => `${host}:${who}`;
+const brief = (s: Share): ShareBrief => ({ id: s.id, host: s.host, hostName: s.hostName, kind: s.kind, title: s.title, viewers: s.viewers, max: s.max });
+const DEFAULT_TITLE: Record<ShareKind, string> = { screen: "Screen", camera: "Video", audio: "Voice", voice: "", game: "Game" };
+
+export class Room {
+  readonly people = new Map<string, Member>();
+  readonly shares = new Map<string, Held>();
+  private readonly asks = new Map<string, Ask>();
+  private readonly yeses = new Map<string, { kind: ShareKind; until: number }>();
+  private readonly deps: RoomDeps;
+  constructor(deps: RoomDeps) { this.deps = deps; }
+
+  enter(id: string, name: string, guest: boolean): void {
+    this.people.set(id, { id, name: tidy(name, WORLD_TALK.nameMax) || "visitor", guest, x: 0, y: 0, z: 0, heading: 0, moving: false, here: false, pace: newPace(), farAt: 0 });
+  }
+
+  leave(id: string): void {
+    const me = this.people.get(id);
+    if (!me) return;
+    this.people.delete(id);
+    for (const share of [...this.shares.values()]) if (share.host === id) this.end(share);
+    for (const [k, ask] of this.asks) {
+      if (ask.who !== id) continue;
+      this.asks.delete(k);
+      this.deps.tell(ask.host, { type: "join:cancelled", anchor: ask.anchor, who: id });
+    }
+    if (me.here && !me.guest) this.all({ type: "gone", id });
+    this.settle();
+  }
+
+  receive(id: string, m: WorldSend): void {
+    const me = this.people.get(id);
+    if (!me) return;
+    switch (m.type) {
+      case "here": return this.moved(me, m);
+      case "say": return this.say(me, m.text);
+      case "share:start": return this.start(me, m.kind, m);
+      case "share:title": { const s = this.shares.get(m.id); if (s && s.host === id && s.role === "origin") { s.title = tidy(m.title, WORLD_TALK.titleMax) || DEFAULT_TITLE[s.kind]; this.show(s); } return; }
+      case "share:stop": { const s = m.id ? this.shares.get(m.id) : [...this.shares.values()].find((x) => x.host === id && x.kind !== "voice"); if (s && s.host === id) { this.end(s); this.settle(); } return; }
+      case "voice:start": return this.start(me, "voice", { video: false, audio: true });
+      case "voice:stop": { const s = [...this.shares.values()].find((x) => x.host === id && x.kind === "voice"); if (s) { this.end(s); this.settle(); } return; }
+      case "join:ask": return this.ask(me, m.kind, m.anchor);
+      case "join:cancel": return this.cancel(me, m.anchor);
+      case "join:decide": return this.decide(me, m.anchor, m.who, m.yes);
+      case "join:kick": return this.kick(me, m.share);
+      case "rtc": return this.pass(me, m.to, m.share, m.data);
+      default: return;
+    }
+  }
+
+  private all(message: WorldTell, but?: string): void {
+    for (const one of this.people.values()) if (one.here && one.id !== but) this.deps.tell(one.id, message);
+  }
+  private person = (m: Member): Person => ({ id: m.id, name: m.name, x: m.x, y: m.y, z: m.z, heading: m.heading, moving: m.moving });
+
+  private moved(me: Member, m: { x: number; y: number; z: number; heading: number; moving: boolean }): void {
+    const n = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(-1e6, Math.min(1e6, v)) : 0);
+    // Whoever is rooted by what they share stays where they are, whatever their page says.
+    const rooted = [...this.shares.values()].some((s) => s.host === me.id && s.role === "origin");
+    if (!rooted || !me.here) { me.x = n(m.x); me.y = n(m.y); me.z = n(m.z); }
+    me.heading = n(m.heading);
+    me.moving = m.moving === true;
+    const first = !me.here;
+    me.here = true;
+    if (first) {
+      this.deps.tell(me.id, { type: "people", people: [...this.people.values()].filter((p) => p.here && !p.guest && p.id !== me.id).map(this.person) });
+      this.deps.tell(me.id, { type: "shares", shares: [...this.shares.values()].map(({ audience: _a, ...s }) => s) });
+    }
+    if (!me.guest) {
+      const now = this.deps.now();
+      // Those near hear of every move. Those far hear of it now and then: they see only a dot.
+      const far = first || now - me.farAt >= WORLD_TALK.farMs;
+      if (far) me.farAt = now;
+      const reach = WORLD_TALK.nearRadius ** 2;
+      const message: WorldTell = { type: "person", person: this.person(me) };
+      for (const one of this.people.values()) if (one.here && one.id !== me.id && (far || far2(me, one) <= reach)) this.deps.tell(one.id, message);
+    }
+    if (this.shares.size) this.settle();
+  }
+
+  private say(me: Member, raw: string): void {
+    if (!me.here) return;
+    if (me.guest) return this.deps.tell(me.id, { type: "refused", what: "say", message: "Sign in to talk" });
+    const text = said(raw);
+    if (!text) return;
+    const now = this.deps.now();
+    const why = tooFast(me.pace, text, now);
+    if (why) return this.deps.tell(me.id, { type: "refused", what: "say", message: why });
+    const others = [...this.people.values()].filter((p) => p.here && p.id !== me.id);
+    const reads = new Set(nearest(me, others, WORLD_TALK.sayRadius, WORLD_TALK.most).map((p) => p.id));
+    const until = now + WORLD_TALK.saySeconds * 1000;
+    this.deps.tell(me.id, { type: "said", who: me.id, text, full: true, until });
+    for (const one of others) this.deps.tell(one.id, { type: "said", who: me.id, text: reads.has(one.id) ? text : "", full: reads.has(one.id), until });
+  }
+
+  /** The rooted share this person would be inside: one they name, else the nearest of someone else's within its circle. */
+  private originNear(me: Member, named?: string): Held | null {
+    const origins = [...this.shares.values()].filter((s) => s.role === "origin" && s.host !== me.id);
+    const reach = WORLD_TALK.shareRadius ** 2;
+    const inside = (s: Held): boolean => { const host = this.people.get(s.host); return !!host && far2(me, host) <= reach; };
+    const wanted = named ? this.shares.get(named) : undefined;
+    const origin = wanted ? (wanted.role === "origin" ? wanted : wanted.anchor ? this.shares.get(wanted.anchor) : undefined) : undefined;
+    if (origin && origin.host !== me.id && inside(origin)) return origin;
+    return origins.filter(inside).sort((a, b) => far2(me, this.people.get(a.host)!) - far2(me, this.people.get(b.host)!) || a.at - b.at)[0] ?? null;
+  }
+
+  private start(me: Member, kind: ShareKind, m: { title?: string; aspect?: number; video: boolean; audio: boolean; thing?: string; anchor?: string }): void {
+    const what = kind === "voice" ? "voice" : "share";
+    if (!me.here) return;
+    if (me.guest) return this.deps.tell(me.id, { type: "refused", what, message: "Sign in to share" });
+    const thing = kind === "game" ? (m.thing ? this.deps.thing?.(m.thing) ?? null : null) : null;
+    if (kind === "game" && !thing) return this.deps.tell(me.id, { type: "refused", what, message: "Publish it for everyone first" });
+    let role: Share["role"] = kind === "voice" ? "voice" : "origin";
+    let origin: Held | null = null;
+    if (kind !== "voice") {
+      origin = this.originNear(me, m.anchor);
+      if (origin) {
+        const already = [...this.shares.values()].some((s) => s.host === me.id && s.role === "member" && s.anchorHost === origin!.host);
+        const yes = this.yeses.get(key(origin.host, me.id));
+        if (!already && !(yes && yes.until > this.deps.now())) return this.deps.tell(me.id, { type: "join:needed", anchor: brief(origin), kind, message: "Ask to join" });
+        this.yeses.delete(key(origin.host, me.id));
+        role = "member";
+      }
+    }
+    // One of each kind at a time. A camera or voice share and a walking voice end each other.
+    for (const old of [...this.shares.values()]) {
+      if (old.host !== me.id) continue;
+      const clash = slotOf(old.kind) === slotOf(kind) || (slotOf(old.kind) === "av" && kind === "voice") || (old.kind === "voice" && slotOf(kind) === "av");
+      if (clash) this.end(old);
+    }
+    const aspect = typeof m.aspect === "number" && Number.isFinite(m.aspect) ? Math.max(0.3, Math.min(6, m.aspect)) : 16 / 9;
+    const share: Held = {
+      id: `sh_${this.deps.id()}`, host: me.id, hostName: me.name, kind, title: role === "origin" ? tidy(m.title, WORLD_TALK.titleMax) || thing?.title || DEFAULT_TITLE[kind] : "",
+      aspect, video: kind === "game" ? false : m.video === true, audio: m.audio === true, role, anchor: origin?.id ?? null, anchorHost: origin?.host ?? null,
+      viewers: 0, max: WORLD_TALK.most, thing, at: this.deps.now(), audience: new Set(),
+    };
+    this.shares.set(share.id, share);
+    this.show(share);
+    this.settle();
+  }
+
+  private show(share: Held): void {
+    const { audience: _a, ...plain } = share;
+    this.all({ type: "share", share: plain });
+  }
+
+  /** Ends a share, and with a rooted one everything that was part of it. */
+  private end(share: Held): void {
+    if (!this.shares.delete(share.id)) return;
+    this.all({ type: "share:end", id: share.id, host: share.host });
+    if (share.role !== "origin") return;
+    for (const [k, ask] of this.asks) if (ask.anchor === share.id) { this.asks.delete(k); this.deps.tell(ask.who, { type: "join:cancelled", anchor: share.id, who: ask.who, message: "It ended" }); }
+    const others = [...this.shares.values()].some((s) => s.host === share.host && s.role === "origin");
+    if (!others) for (const k of [...this.yeses.keys()]) if (k.startsWith(`${share.host}:`)) this.yeses.delete(k);
+    for (const member of [...this.shares.values()]) if (member.anchor === share.id) this.end(member);
+  }
+
+  /** Who gets each share's picture and sound, after anyone moved, came, left, started or stopped. */
+  settle(): void {
+    const reach = WORLD_TALK.shareRadius ** 2;
+    for (const share of [...this.shares.values()]) {
+      const host = this.people.get(share.host);
+      const origin = share.anchor ? this.shares.get(share.anchor) : null;
+      const centre = share.role === "member" ? (origin ? this.people.get(origin.host) : undefined) : host;
+      // A member lives and dies with its place in the circle.
+      if (!host || !centre || (share.role === "member" && far2(host, centre) > reach)) { this.end(share); continue; }
+    }
+    for (const share of this.shares.values()) {
+      const host = this.people.get(share.host)!;
+      const centre = share.role === "member" ? this.people.get(this.shares.get(share.anchor!)!.host)! : host;
+      const others = [...this.people.values()].filter((p) => p.here && p.id !== share.host);
+      const next = new Set(nearest(centre, others, WORLD_TALK.shareRadius, share.max, (p) => !p.guest).map((p) => p.id));
+      // A walking voice inside someone's circle is not put into what their audience hears.
+      if (share.role === "voice") for (const o of this.shares.values()) if (o.role === "origin" && o.host !== share.host && far2(host, this.people.get(o.host)!) <= reach) for (const id of o.audience) next.delete(id);
+      const add = [...next].filter((id) => !share.audience.has(id));
+      const remove = [...share.audience].filter((id) => !next.has(id));
+      if (!add.length && !remove.length) continue;
+      share.audience = next;
+      for (const id of add) this.deps.tell(id, { type: "watch", id: share.id, on: true });
+      for (const id of remove) this.deps.tell(id, { type: "watch", id: share.id, on: false });
+      this.deps.tell(share.host, { type: "audience", id: share.id, add, remove });
+      const viewers = [...next].filter((id) => !this.people.get(id)?.guest).length;
+      if (viewers !== share.viewers) { share.viewers = viewers; this.show(share); }
+    }
+  }
+
+  private ask(me: Member, kind: ShareKind, named?: string): void {
+    if (me.guest || !me.here) return this.deps.tell(me.id, { type: "refused", what: "join", message: "Sign in to share" });
+    const origin = this.originNear(me, named);
+    if (!origin) return this.deps.tell(me.id, { type: "join:answer", anchor: null, yes: false, kind, message: "Nothing near to join" });
+    if (origin.audience.size >= origin.max && !origin.audience.has(me.id)) return this.deps.tell(me.id, { type: "join:answer", anchor: brief(origin), yes: false, kind, message: "Full" });
+    this.asks.set(key(origin.host, me.id), { anchor: origin.id, host: origin.host, who: me.id, kind });
+    this.deps.tell(origin.host, { type: "join:asked", anchor: origin.id, who: me.id, name: me.name, kind });
+    this.deps.tell(me.id, { type: "join:waiting", anchor: brief(origin) });
+  }
+
+  private cancel(me: Member, anchor: string): void {
+    const origin = this.shares.get(anchor);
+    const k = key(origin?.host ?? "", me.id);
+    const had = this.asks.delete(k);
+    this.yeses.delete(k);
+    if (had && origin) this.deps.tell(origin.host, { type: "join:cancelled", anchor, who: me.id });
+    this.deps.tell(me.id, { type: "join:cancelled", anchor, who: me.id });
+  }
+
+  private decide(me: Member, anchor: string, who: string, yes: boolean): void {
+    const origin = this.shares.get(anchor);
+    const ask = this.asks.get(key(me.id, who));
+    if (!origin || origin.host !== me.id || !ask) return;
+    this.asks.delete(key(me.id, who));
+    const them = this.people.get(who);
+    if (!them) return;
+    const near = far2(them, me) <= WORLD_TALK.shareRadius ** 2;
+    const ok = yes && near && (origin.audience.size < origin.max || origin.audience.has(who));
+    if (ok) this.yeses.set(key(me.id, who), { kind: ask.kind, until: this.deps.now() + WORLD_TALK.yesSeconds * 1000 });
+    this.deps.tell(who, { type: "join:answer", anchor: brief(origin), yes: ok, kind: ask.kind, message: ok ? "Joined" : yes ? "Too far" : "Not now" });
+  }
+
+  private kick(me: Member, id: string): void {
+    const member = this.shares.get(id);
+    if (!member || member.role !== "member" || member.anchorHost !== me.id) return;
+    this.deps.tell(member.host, { type: "kicked", anchor: member.anchor!, message: "Ask again to join" });
+    this.end(member);
+    this.settle();
+  }
+
+  /** Passes an introduction between a share's host and one of its audience. Nothing else is passed on. */
+  private pass(me: Member, to: string, id: string, data: unknown): void {
+    const share = this.shares.get(id);
+    if (!share || !this.people.has(to)) return;
+    const allowed = (share.host === me.id && share.audience.has(to)) || (share.host === to && share.audience.has(me.id));
+    if (allowed) this.deps.tell(to, { type: "rtc", from: me.id, share: id, data });
+  }
+}

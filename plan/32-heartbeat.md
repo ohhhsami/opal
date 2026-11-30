@@ -30,7 +30,7 @@ A nudge is one thing worth the owner's attention. A beat raises at most 3.
 | Hatchlings | The ones it concerns, by id. The first acts when it is taken. An unknown id is left out; with none left, the first hatchling |
 | Button | 1 to 3 words. The task behind it is the hatchling's and is not shown |
 
-- Home shows them as small cards under the greeting's line of time, date and weather, side by side, at most 3. Each card is three rows and no more: the kind's icon and the title, the detail, then the hatchlings' names (which open the first one's conversation), a put-away button and the button that takes it. Each row is one line, cut short when long.
+- Home shows them as small cards under the greeting's line of time, date and weather, side by side, at most 3. Each card is three rows and no more: the kind's icon and the title, the detail, then the hatchlings' names (which open the first one's conversation), a put-away button and the button that takes it. Each row is one line, cut short when long. Resting the pointer on a card, reaching it with the keyboard or tapping its words opens it to every word; it grows down over the room and the other cards stay as they are.
 - They are not in the toasts or the bell, and not in Mission Control: home is where they are read.
 - Taking one starts its task with its first hatchling: a run here, or its cloud half for a hatchling with a computer. The others are named in the task.
 - An untouched nudge goes after a day. Nothing raised in the last day is raised again, whatever became of it.

@@ -1,6 +1,7 @@
-// Builds the network's own browser scripts (frame/) into public/_egg, which the worker serves as static files.
+// Builds the network's own browser scripts (frame/ and world/) into public/_egg, which the worker serves as static files.
 // Wrangler runs this before every dev start and deploy.
-import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -10,8 +11,14 @@ const out = join(root, "public", "_egg");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({
-  entryPoints: [join(root, "frame", "frame.ts"), join(root, "frame", "account.ts")],
+  entryPoints: [join(root, "frame", "frame.ts"), join(root, "frame", "account.ts"), { in: join(root, "world", "main.ts"), out: "world" }],
   outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true, legalComments: "none",
   entryNames: "[name]", chunkNames: "c-[hash]", logLevel: "warning",
 });
 copyFileSync(join(root, "frame", "egg.css"), join(out, "egg.css"));
+// Each part of the world's page keeps its own look beside it. They go out as one sheet, the page's own first.
+const sheets = readdirSync(join(root, "world")).filter((f) => f.endsWith(".css")).sort((a, b) => Number(b === "world.css") - Number(a === "world.css") || a.localeCompare(b));
+writeFileSync(join(out, "world.css"), sheets.map((f) => readFileSync(join(root, "world", f), "utf8")).join("\n"));
+// The world draws its labels on a canvas, so its typeface is a file of its own and not a hope about the visitor's computer.
+const geist = dirname(createRequire(import.meta.url).resolve("@fontsource-variable/geist/package.json"));
+copyFileSync(join(geist, "files", "geist-latin-wght-normal.woff2"), join(out, "geist.woff2"));

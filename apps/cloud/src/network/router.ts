@@ -50,6 +50,11 @@ const r2Key = (site: string, path: string): string => `sites/${site}/${path}`;
 const thumbKey = (site: string): string => `thumbs/${site}`;
 const THUMB_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+/** A cookie only counts for a change when the page that asks is ours. A published site's own files are not. */
+export const isOurs = (request: Request, url: URL): boolean => (request.headers.get("Origin") ?? url.origin) === url.origin;
+/** Whoever changes something holds a full session that has not been ended since: this is the one place that looks it up. */
+export const liveFull = async (env: Env, c: Claims | null): Promise<Claims | null> => (c?.scope === "full" && (await env.ACCOUNTS.getByName("all").live(c.account.id, c.issued)) ? c : null);
+
 export async function network(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const route = matchNetwork(request.method, url.pathname);
@@ -59,13 +64,11 @@ export async function network(request: Request, env: Env): Promise<Response | nu
   const now = new Date();
   const who = await whoAsks(secret, request, now);
   const secure = url.protocol === "https:";
-  // A cookie only counts for a change when the page that asks is ours. A published site's own files are not.
-  const ours = (request.headers.get("Origin") ?? url.origin) === url.origin;
+  const ours = isOurs(request, url);
   const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
   const accounts = env.ACCOUNTS.getByName("all");
   const from = request.headers.get("CF-Connecting-IP") ?? "local";
-  // Whoever changes something holds a full session that has not been ended since: this is the one place that looks it up.
-  const fullOf = async (c: Claims | null): Promise<Claims | null> => (c?.scope === "full" && (await accounts.live(c.account.id, c.issued)) ? c : null);
+  const fullOf = (c: Claims | null): Promise<Claims | null> => liveFull(env, c);
   const changing = !["GET", "HEAD"].includes(request.method) || ["mine"].includes(route.name);
   const full = changing && bearer ? await fullOf(await readToken(secret, bearer, now)) : null;
   const signedIn = async (account: Account): Promise<Response> => {
@@ -146,13 +149,20 @@ export async function network(request: Request, env: Env): Promise<Response | nu
     case "list": {
       const q = (url.searchParams.get("q") ?? "").slice(0, 120);
       const seen = seenOf(url.searchParams.get("cursor"));
-      const shards = await Promise.all(Array.from({ length: DIRECTORY_SHARDS }, (_, n) => env.DIRECTORY.getByName(shardName(n)).search(q, seen + SITE_LIMITS.page + 1)));
+      // One person's public things: what the world offers them to share as a game.
+      const owner = AccountName.safeParse(url.searchParams.get("owner"));
+      const shards = await Promise.all(Array.from({ length: DIRECTORY_SHARDS }, (_, n) => {
+        const shard = env.DIRECTORY.getByName(shardName(n));
+        return owner.success ? shard.by(owner.data, seen + SITE_LIMITS.page + 1) : shard.search(q, seen + SITE_LIMITS.page + 1);
+      }));
       return new Response(JSON.stringify(mergePage(shards, seen)), { headers: { "content-type": "application/json", "cache-control": "public, max-age=15", "access-control-allow-origin": "*" } });
     }
     case "mine": {
       if (!full) return fail(401, "Sign in");
-      const sites = await Promise.all((await accounts.owned(full.account.id)).map((o: { site: string }) => env.SITE.getByName(o.site).site()));
-      return json({ sites: sites.filter(Boolean) });
+      type Listed = { site: { id: string }; here: number };
+      const asked: (Listed | null)[] = await Promise.all((await accounts.owned(full.account.id)).map((o: { site: string }) => env.SITE.getByName(o.site).listed()));
+      const listed = asked.filter((l): l is Listed => l !== null);
+      return json({ sites: listed.map((l) => l.site), here: Object.fromEntries(listed.filter((l) => l.here > 0).map((l) => [l.site.id, l.here])) });
     }
     case "put": {
       if (!full) return fail(401, "Sign in");

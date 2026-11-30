@@ -16,8 +16,8 @@ export const NETWORK_ROUTES = {
   linkTake: "POST /account/link/take",            // body { code, secret, grant } -> { token, account }. Once.
   renew: "POST /account/renew",                   // bearer -> { token }. A fresh session for one still good, so a linked copy stays linked.
   visit: "POST /account/visit",                   // bearer -> { token }. A short token for opening things inside Egg.
-  list: "GET /sites",                             // ?q=&cursor= -> SiteList. Public things only.
-  mine: "GET /sites/mine",                        // bearer -> { sites: Site[] }
+  list: "GET /sites",                             // ?q=&cursor= -> SiteList. Public things only. ?owner= one person's, newest first.
+  mine: "GET /sites/mine",                        // bearer -> { sites: Site[], here: { [site]: people in it now } }
   put: "POST /sites",                             // bearer, body SitePut -> { site }. Same source, or `replaces`: same address.
   get: "GET /sites/:site",                        // -> SiteSeen
   patch: "PATCH /sites/:site",                    // owner, body SitePatch -> { site }
@@ -43,10 +43,25 @@ export const SITE_KINDS = ["site", "document"] as const;
 export const SITE_EDIT = ["owner", "people", "signed-in", "anyone"] as const;
 export type SiteEdit = (typeof SITE_EDIT)[number];
 
+/** A topic a published thing is about: one or two plain words. Things that share topics stand together in the world. */
+export const SiteTopic = z.string().trim().toLowerCase().regex(/^[\p{L}\p{N}][\p{L}\p{N} -]{0,30}$/u);
+export const SiteTopics = z.array(SiteTopic).max(4).default([]);
+/** Topics as someone wrote them, kept where they are well formed. Never a reason to refuse a site. */
+export function topicsOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const v of value) {
+    const topic = SiteTopic.safeParse(typeof v === "string" ? v.replace(/\s+/g, " ") : v);
+    if (topic.success && !out.includes(topic.data) && out.length < 4) out.push(topic.data);
+  }
+  return out;
+}
+
 /** What the hatchling that built a site says about it, in egg.site.json beside its files. */
 export const SiteManifest = z.object({
   title: z.string().max(120).optional(),
   about: z.string().max(300).optional(),
+  topics: z.preprocess(topicsOf, SiteTopics),
   kind: z.enum(SITE_KINDS).default("site"),
   together: z.boolean().default(false),
   login: z.enum(["none", "egg"]).default("none"),
@@ -71,6 +86,7 @@ export const Site = z.object({
   version: z.number().int().default(0),
   /** A stamp of its picture, new whenever the picture is. Empty: it has none. */
   thumb: z.string().max(40).default(""),
+  topics: SiteTopics,
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -84,6 +100,7 @@ export const SitePut = z.object({
   visibility: z.enum(["public", "private"]).default("private"),
   together: z.boolean().default(false),
   login: z.enum(["none", "egg"]).default("none"),
+  topics: SiteTopics,
   /** The page's query results when it was published: egg.data on the hosted site. */
   data: z.unknown().optional(),
   /** A thing of the owner's already online that this is a new version of: it keeps that address, now from this source. */
@@ -108,6 +125,7 @@ export type SiteSeen = { site: Site; role: SiteRole; me: Account | null; data?: 
 export const SiteCard = z.object({
   id: SiteId, title: z.string(), about: z.string(), owner: z.string(), kind: z.enum(SITE_KINDS), together: z.boolean(), updatedAt: z.string(),
   thumb: z.string().default(""),
+  topics: z.array(z.string()).default([]),
 });
 export type SiteCard = z.infer<typeof SiteCard>;
 export type SiteList = { sites: SiteCard[]; cursor: string | null };
@@ -140,5 +158,6 @@ export type RoomText =
   | { type: "event"; from: string; name: string; data: unknown }
   | { type: "left"; clients: number[] }
   | { type: "clients"; clients: number[] }
+  | { type: "here"; on: boolean }                 // the page is in front of its visitor, or was put behind another
   | { type: "mine"; id: string; key?: string; value?: unknown; op: "get" | "set" }
   | { type: "mine:result"; id: string; value: unknown };

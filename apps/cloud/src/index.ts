@@ -4,6 +4,8 @@ import { checkBearer, sameSecret } from "./auth.ts";
 import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
 import { network } from "./network/router.ts";
+import { own } from "./own/router.ts";
+import { world } from "./world/router.ts";
 import { matchRoute } from "./routes.ts";
 import { channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
@@ -15,13 +17,15 @@ export { Outbound } from "./net/outbound.ts";
 export { Accounts } from "./network/accounts-object.ts";
 export { Site } from "./network/site-object.ts";
 export { Directory } from "./network/directory-object.ts";
+export { World } from "./world/world-object.ts";
+export { OwnWorld } from "./own/own-object.ts";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/" && request.method === "GET") return json({ egg: "cloud", ok: true });
     // The network is open to visitors: it asks for no cloud token.
-    const open = await network(request, env);
+    const open = (await world(request, env)) ?? (await own(request, env)) ?? (await network(request, env));
     if (open) return open;
     const route = matchRoute(request.method, url.pathname);
     if (!route) return fail(404, "unknown route");

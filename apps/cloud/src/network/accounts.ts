@@ -13,6 +13,7 @@ export function migrateAccounts(sql: Sql): void {
   sql.exec("CREATE TABLE IF NOT EXISTS owned (account TEXT NOT NULL, site TEXT NOT NULL, source TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (account, site))");
   sql.exec("CREATE INDEX IF NOT EXISTS owned_source ON owned (account, source)");
   sql.exec("CREATE TABLE IF NOT EXISTS attempts (who TEXT NOT NULL, slot INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (who, slot))");
+  sql.exec("CREATE TABLE IF NOT EXISTS worlds (account TEXT NOT NULL, world TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (account, world))");
   for (const add of ["ALTER TABLE accounts ADD COLUMN valid_after INTEGER NOT NULL DEFAULT 0", "ALTER TABLE links ADD COLUMN grant TEXT", "ALTER TABLE links ADD COLUMN port INTEGER NOT NULL DEFAULT 0"]) {
     try { sql.exec(add); } catch { /* already there */ }
   }
@@ -88,3 +89,14 @@ export const ownedSource = (sql: Sql, account: string, source: string): string |
 export const own = (sql: Sql, account: string, site: string, source: string, now: Date): void =>
   void sql.exec("INSERT INTO owned (account, site, source, created) VALUES (?, ?, ?, ?) ON CONFLICT (account, site) DO UPDATE SET source = excluded.source", account, site, source, now.toISOString());
 export const disown = (sql: Sql, account: string, site: string): void => void sql.exec("DELETE FROM owned WHERE account = ? AND site = ?", account, site);
+
+/** A world of the account's own (plan/36-own-worlds.md). False when it already has as many as it may. */
+export function ownWorld(sql: Sql, account: string, world: string, most: number, now: Date): boolean {
+  const others = sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM worlds WHERE account = ? AND world != ?", account, world)[0]?.n ?? 0;
+  if (others >= most) return false;
+  sql.exec("INSERT OR IGNORE INTO worlds (account, world, created) VALUES (?, ?, ?)", account, world, now.toISOString());
+  return true;
+}
+export const disownWorld = (sql: Sql, account: string, world: string): void => void sql.exec("DELETE FROM worlds WHERE account = ? AND world = ?", account, world);
+export const ownedWorlds = (sql: Sql, account: string): string[] =>
+  sql.exec<{ world: string }>("SELECT world FROM worlds WHERE account = ? ORDER BY created DESC, world", account).map((r) => r.world);
