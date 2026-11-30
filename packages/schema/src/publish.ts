@@ -24,9 +24,11 @@ export const NETWORK_ROUTES = {
   remove: "DELETE /sites/:site",                  // owner
   filePut: "PUT /sites/:site/files/:key",         // owner, the bytes
   commit: "POST /sites/:site/commit",             // owner, body { files: string[] }. Drops what is no longer there.
+  thumbPut: "PUT /sites/:site/thumb",             // owner, a JPEG, PNG or WebP of how the thing looks. The world shows it.
   frame: "GET /s/:site",                          // the frame page
   file: "GET /s/:site/~/:key",                    // a file of the site, sandboxed
   index: "GET /s/:site/~",                        // its index.html
+  thumb: "GET /s/:site/thumb",                    // its picture, when it has one
   room: "GET /s/:site/room",                      // WebSocket. ?t= a session token, else the cookie.
 } as const;
 
@@ -67,6 +69,8 @@ export const Site = z.object({
   login: z.enum(["none", "egg"]).default("none"),
   source: z.string().max(200).default(""),
   version: z.number().int().default(0),
+  /** A stamp of its picture, new whenever the picture is. Empty: it has none. */
+  thumb: z.string().max(40).default(""),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -103,11 +107,12 @@ export type SiteSeen = { site: Site; role: SiteRole; me: Account | null; data?: 
 /** A row of the public list. */
 export const SiteCard = z.object({
   id: SiteId, title: z.string(), about: z.string(), owner: z.string(), kind: z.enum(SITE_KINDS), together: z.boolean(), updatedAt: z.string(),
+  thumb: z.string().default(""),
 });
 export type SiteCard = z.infer<typeof SiteCard>;
 export type SiteList = { sites: SiteCard[]; cursor: string | null };
 
-export const SITE_LIMITS = { files: 2000, bytes: 500 * 1024 * 1024, file: 100 * 1024 * 1024, page: 24 } as const;
+export const SITE_LIMITS = { files: 2000, bytes: 500 * 1024 * 1024, file: 100 * 1024 * 1024, page: 24, thumb: 600 * 1024 } as const;
 export const DIRECTORY_SHARDS = 16;
 
 /** Who may change a thing that is together. Everyone else views. */

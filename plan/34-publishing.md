@@ -35,7 +35,7 @@ What this file decides: putting a website, an HTML file or a document online at 
 - **Decided when it is built.** The hatchling that makes the site says `kind`, `together` and `login` in `egg.site.json` beside the site's files. The owner chooses only public or private, and who edits.
 - **A site with its own sign-in** (another provider) is just a site: it brings its own code and talks to its own service. Egg adds nothing.
 - **Anything already in the egg can be published later**: a website page, an HTML file, a document. Unpublishing removes the files and the address.
-- **One thing, one address.** Publishing again from the same source, or with the same title as something of the owner's already online, is a new version of it: it keeps that address and how it is seen, now from the new source (`replaces` on the put). Never a second copy (owner, 2026-11-30, after one shop was online three times).
+- **One thing, one address.** Publishing again from the same source, or with the same title as something of the owner's already online, is a new version of it: it keeps that address and how it is seen, now from the new source (`replaces` on the put). Never a second copy (owner, 2026-11-30, after one shop was online three times). Hatchlings had published draft HTML files of the shop as previews, then its page. So the `publish` tool also refuses a new address while the owner has things online unless the hatchling names `replaces` (a new version) or says `new` (a different thing the owner asked to share), and a site is published from its page, never from a file copy or to preview.
 
 ## How it is served
 

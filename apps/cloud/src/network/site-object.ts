@@ -29,7 +29,7 @@ export class Site extends DurableObject<Env> {
   /** Publishing, the first time or again. What the owner set from the app (who edits, the people) is kept. */
   async publish(next: SiteT, data: unknown): Promise<SiteT> {
     const was = getSite(this.#sql);
-    const site = SiteSchema.parse(was ? { ...next, edit: was.edit, editors: was.editors, createdAt: was.createdAt, version: was.version + 1 } : next);
+    const site = SiteSchema.parse(was ? { ...next, edit: was.edit, editors: was.editors, createdAt: was.createdAt, version: was.version + 1, thumb: was.thumb } : next);
     putSite(this.#sql, site);
     putData(this.#sql, data);
     await this.#relist(site);
@@ -47,6 +47,16 @@ export class Site extends DurableObject<Env> {
     return site;
   }
 
+  /** Its picture changed: the stamp is new, so nobody shows the old one. */
+  async pictured(stamp: string): Promise<SiteT | null> {
+    const was = getSite(this.#sql);
+    if (!was) return null;
+    const site = SiteSchema.parse({ ...was, thumb: stamp });
+    putSite(this.#sql, site);
+    await this.#relist(site);
+    return site;
+  }
+
   async destroy(): Promise<void> {
     const was = getSite(this.#sql);
     if (was) await this.env.DIRECTORY.getByName(shardName(shardOf(was.id))).remove(was.id);
@@ -56,7 +66,7 @@ export class Site extends DurableObject<Env> {
 
   async #relist(site: SiteT): Promise<void> {
     const shard = this.env.DIRECTORY.getByName(shardName(shardOf(site.id)));
-    if (site.visibility === "public") await shard.add({ id: site.id, title: site.title, about: site.about, owner: site.owner.name, kind: site.kind, together: site.together, updatedAt: site.updatedAt });
+    if (site.visibility === "public") await shard.add({ id: site.id, title: site.title, about: site.about, owner: site.owner.name, kind: site.kind, together: site.together, updatedAt: site.updatedAt, thumb: site.thumb });
     else await shard.remove(site.id);
   }
 

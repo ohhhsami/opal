@@ -3,6 +3,7 @@
 import type { Site, SiteCard, SiteList, SitePatch } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { candidates, gather, type Candidate } from "./sources.ts";
+import { picture, pictureMissing } from "./thumb.ts";
 
 export type Published = Site & { url: string };
 const withUrl = (s: Services, site: Site): Published => ({ ...site, url: `${s.network.url}/s/${site.id}` });
@@ -21,6 +22,8 @@ export async function publish(s: Services, source: string, opts: { visibility?: 
     for (let f = queue.shift(); f; f = queue.shift()) await s.network.put(site.id, f.path, f.bytes());
   }));
   await s.network.call("POST", `/sites/${site.id}/commit`, { files: g.files.map((f) => f.path) });
+  // How it looks now, for the world. After the answer, never in its way.
+  void picture(s, site);
   return withUrl(s, site);
 }
 
@@ -31,6 +34,7 @@ export async function shelf(s: Services): Promise<Shelf> {
   if (!state.account) return { ...state, mine: [], candidates: [] };
   await s.network.renew();
   const mine = await s.network.call<{ sites: Site[] }>("GET", "/sites/mine").then((r) => r.sites.map((site) => withUrl(s, site))).catch(() => [] as Published[]);
+  pictureMissing(s, mine);
   // Signing out can have happened inside that call.
   if (!s.network.account) return { ...s.network.state(), mine: [], candidates: [] };
   const online = new Set(mine.map((m) => m.source));
@@ -45,7 +49,12 @@ export function versionOf(online: Site[], source: string, title: string): Site |
   return online.find((x) => x.source === source) ?? online.find((x) => sameTitle(x.title, title));
 }
 
-export const change = async (s: Services, id: string, patch: SitePatch): Promise<Published> => withUrl(s, (await s.network.call<{ site: Site }>("PATCH", `/sites/${id}`, patch)).site);
+export async function change(s: Services, id: string, patch: SitePatch): Promise<Published> {
+  const { site } = await s.network.call<{ site: Site }>("PATCH", `/sites/${id}`, patch);
+  // Turned public with no picture yet: it is about to be shown in the world.
+  if (site.visibility === "public" && !site.thumb) void picture(s, site);
+  return withUrl(s, site);
+}
 export const unpublish = (s: Services, id: string): Promise<unknown> => s.network.call("DELETE", `/sites/${id}`);
 
 /** The public list. Asked without the session: it is the same for everyone. */

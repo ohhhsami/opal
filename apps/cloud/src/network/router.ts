@@ -46,6 +46,9 @@ const page = (html: string, policy: string, status = 200): Response => new Respo
   "content-security-policy": policy, "strict-transport-security": "max-age=31536000", "permissions-policy": "geolocation=(), camera=(), microphone=()",
 } });
 const r2Key = (site: string, path: string): string => `sites/${site}/${path}`;
+/** A thing's picture is kept beside its files, not among them: a site cannot overwrite it and it is not served as one. */
+const thumbKey = (site: string): string => `thumbs/${site}`;
+const THUMB_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export async function network(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
@@ -188,7 +191,27 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       await stub!.destroy();
       await accounts.disown(site.owner.id, site.id);
       await emptyFiles(env.WORKSPACES, site.id, new Set());
+      await env.WORKSPACES.delete(thumbKey(site.id));
       return json({ ok: true });
+    }
+    case "thumbPut": {
+      const site = await owned();
+      if (site instanceof Response) return site;
+      const type = (request.headers.get("content-type") ?? "").split(";")[0]!.trim();
+      const size = Number(request.headers.get("content-length") ?? NaN);
+      if (!request.body || !THUMB_TYPES.includes(type)) return fail(400, "A picture");
+      if (!Number.isFinite(size) || size > SITE_LIMITS.thumb) return fail(413, "That picture is too large");
+      await env.WORKSPACES.put(thumbKey(site.id), request.body.pipeThrough(new FixedLengthStream(size)), { httpMetadata: { contentType: type } });
+      return json({ site: await stub!.pictured(randomId(8)) });
+    }
+    case "thumb": {
+      const kept = await env.WORKSPACES.get(thumbKey(siteId!));
+      if (!kept) return new Response("Not found", { status: 404 });
+      // The address carries the stamp (?v=), so a picture can be kept for a long time: a new one has a new address.
+      return new Response(kept.body, { headers: {
+        "content-type": kept.httpMetadata?.contentType ?? "image/jpeg", "cache-control": url.searchParams.has("v") ? "public, max-age=31536000, immutable" : "public, max-age=300",
+        "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin",
+      } });
     }
     case "filePut": {
       const site = await owned();

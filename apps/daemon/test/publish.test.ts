@@ -107,7 +107,13 @@ describe("publishing", () => {
     expect(await tool.handler({ file: "file_notes", title: "team board" })).toContain("Updated privately");
     expect(sent.find((x) => x.path === "/sites" && x.method === "POST")?.body).toMatchObject({ source: "file:file_notes", replaces: SITE });
     sent.length = 0;
-    expect(await tool.handler({ file: "file_notes" })).toContain("Published");
+    // Something else is online: a second address is not made unless the hatchling says it is a different thing.
+    expect(await tool.handler({ file: "file_notes" })).toMatch(/^Not published\. Already online: abcdefghijklmnop "Team board"/);
+    expect(sent.some((x) => x.path === "/sites" && x.method === "POST")).toBe(false);
+    expect(await tool.handler({ file: "file_notes", replaces: "zzzzzzzzzzzzzzzz" })).toContain("Nothing of the owner's online");
+    expect(await tool.handler({ file: "file_notes", replaces: SITE })).toContain("Updated");
+    sent.length = 0;
+    expect(await tool.handler({ file: "file_notes", new: true })).toContain("Published");
     expect((sent.find((x) => x.path === "/sites" && x.method === "POST")?.body as { replaces?: string }).replaces).toBeUndefined();
   });
 });

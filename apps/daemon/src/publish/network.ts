@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { Account } from "@egg/schema";
 import { PORT, saveKeys } from "../config.ts";
 import type { Services } from "../services.ts";
+import { snap } from "./thumb.ts";
 
 export class NetworkError extends Error {
   readonly status: number;
@@ -15,10 +16,13 @@ export class Network {
   private readonly fetcher: typeof fetch;
   /** A link the owner is in the middle of: the code in the address they opened, and the secret only Egg holds. */
   private pending: { code: string; secret: string; at: number } | null = null;
+  /** Takes a picture of an address. None where the network is a stand-in, so a test opens no browser. */
+  readonly snap: ((url: string) => Promise<Buffer>) | null;
 
-  constructor(s: Services, fetcher?: typeof fetch) {
+  constructor(s: Services, fetcher?: typeof fetch, take?: (url: string) => Promise<Buffer>) {
     this.s = s;
     this.fetcher = fetcher ?? fetch;
+    this.snap = take ?? (fetcher ? null : snap);
   }
 
   /** The network is a worker. Until a shared one is named, it is the owner's own cloud. */
@@ -46,6 +50,14 @@ export class Network {
       method: "PUT", headers: { authorization: `Bearer ${this.s.keys.networkToken}`, "content-length": String(bytes.length) }, body: new Uint8Array(bytes), signal: AbortSignal.timeout(120_000),
     });
     if (!res.ok) throw new NetworkError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `${path} did not go up`);
+  }
+
+  /** The picture of a published thing, as a JPEG. */
+  async putThumb(site: string, bytes: Buffer): Promise<void> {
+    const res = await this.fetcher(`${this.url}/sites/${site}/thumb`, {
+      method: "PUT", headers: { authorization: `Bearer ${this.s.keys.networkToken}`, "content-type": "image/jpeg", "content-length": String(bytes.length) }, body: new Uint8Array(bytes), signal: AbortSignal.timeout(60_000),
+    });
+    if (!res.ok) throw new NetworkError(res.status, "The picture did not go up");
   }
 
   /** Starts a sign-in. The owner opens the address; the network sends their browser back here with a grant. */

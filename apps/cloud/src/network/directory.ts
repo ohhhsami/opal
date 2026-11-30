@@ -6,15 +6,17 @@ import type { Sql } from "../store/sql.ts";
 export function migrateDirectory(sql: Sql): void {
   sql.exec("CREATE TABLE IF NOT EXISTS listed (id TEXT PRIMARY KEY, title TEXT NOT NULL, about TEXT NOT NULL, owner TEXT NOT NULL, kind TEXT NOT NULL, together INTEGER NOT NULL, updated TEXT NOT NULL)");
   sql.exec("CREATE INDEX IF NOT EXISTS listed_updated ON listed (updated DESC, id)");
+  // Added after the table was first made. Adding it where it is already there fails, which is fine.
+  try { sql.exec("ALTER TABLE listed ADD COLUMN thumb TEXT NOT NULL DEFAULT ''"); } catch { /* there already */ }
   sql.exec("CREATE VIRTUAL TABLE IF NOT EXISTS listed_words USING fts5(id UNINDEXED, title, about, owner, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3 4')");
 }
 
-type Row = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: number; updated: string };
-const card = (r: Row): SiteCard => ({ id: r.id, title: r.title, about: r.about, owner: r.owner, kind: r.kind, together: !!r.together, updatedAt: r.updated });
+type Row = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: number; updated: string; thumb: string };
+const card = (r: Row): SiteCard => ({ id: r.id, title: r.title, about: r.about, owner: r.owner, kind: r.kind, together: !!r.together, updatedAt: r.updated, thumb: r.thumb ?? "" });
 
 export function list(sql: Sql, c: SiteCard): void {
   unlist(sql, c.id);
-  sql.exec("INSERT INTO listed (id, title, about, owner, kind, together, updated) VALUES (?, ?, ?, ?, ?, ?, ?)", c.id, c.title, c.about, c.owner, c.kind, c.together ? 1 : 0, c.updatedAt);
+  sql.exec("INSERT INTO listed (id, title, about, owner, kind, together, updated, thumb) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", c.id, c.title, c.about, c.owner, c.kind, c.together ? 1 : 0, c.updatedAt, c.thumb ?? "");
   sql.exec("INSERT INTO listed_words (id, title, about, owner) VALUES (?, ?, ?, ?)", c.id, c.title, c.about, c.owner);
 }
 
