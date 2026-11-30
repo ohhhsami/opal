@@ -32,6 +32,8 @@ You never have to wait for a hatchling to finish before saying the next thing, a
 - **What it did comes home.** When it ends, what it was asked and what it said are also given to the hatchling's own memory, at its next stretch of work: the next turn, or the next steer.
 - Its words are not shown as they are written, so two replies never mix. They land in the conversation when it ends, and are said then, with the topic's name above them.
 - A run put down keeps its folder untouched. The turn that interrupted it runs beside, so nothing of the first is lost.
+- **A run stopped keeps what it wrote.** Stopped by words that do not cancel it, a hatchling's own run commits its folder to its branch (`runs/kept.ts`). The next run the owner asks of that hatchling, or Carry on for that request, begins from that branch with the data it was waiting to land, and is told to build on it, not start again. Only words that cancel, the stop button, or a chip's stop throw it away. On 2026-11-30 a near-finished Recipe book was lost when a follow-up stopped it.
+- **Taking an offer is more for the work that made it.** When its hatchling still has work in flight, the offer steers that work. Otherwise, and for a taken heartbeat nudge, it runs beside: a click never stops work.
 - While work is put down, any further turn runs beside: there is nothing in flight to end.
 - Work that nobody asked for in words (routines, reviews, messages between hatchlings) still waits until the hatchling has nothing in flight.
 - Each run lands through the gate by itself. Two that each add a module both land: egg.json is merged by what it holds. Two that changed the same thing meet as a conflict, which the gate holds for the owner ([11-git-and-history.md](11-git-and-history.md)); the run then says its work waits for the owner's choice, never that it is built.
@@ -65,8 +67,10 @@ The owner asked on 2026-11-30 not to have to keep telling a hatchling to find a 
 - **Each try is told** it is a goal, which try it is, and how every earlier try ended and what it said, so it never repeats a way that failed: another tool, another source, another approach, or build what is missing.
 - **When a try ends not done** (failed, part left, could not, data not saved), the next starts by itself, beside whatever else is going on, in the same memory. A try that fails before doing anything waits longer each time, up to a minute. The same ending three tries running is no progress: it stops, "Same result three times", and Keep at it starts again.
 - **When there is no way**, after several different ways, the hatchling calls `alternatives` with at least three that come closest. The request waits, "Pick another way", and its panel shows them. Picking one makes it the goal; the try after is told the goal it replaces.
-- It waits, never retries, while held for the owner, waiting on an answer, or out of budget. Stopped by the owner, it is dropped. A restart leaves it as a chip.
-- A goal's chip and work carry a target mark instead of a ring.
+- It waits, never retries, while held for the owner, waiting on an answer, or out of budget. Stopped by the owner, it is dropped.
+- **A restart does not end it** (the owner, 2026-11-30: a release left a goal as "Stopped before it was done"). When the daemon starts, and when a thread is opened, each goal a restart cut off there or in a helper's own conversation is tried again. A plain request cut off stays a chip.
+- **Handed to a helper, it stays where it was asked.** Its chip takes the name of the handed work, and each try is the helper's, its words in the owner's conversation as the first were.
+- A goal's chip and work carry a target mark in place of the dot or ring, coloured as that would be.
 
 ## Looking back
 
@@ -86,8 +90,8 @@ Work beside is never invisible (E11). Once more than one thing is going on, a ro
 - Working: a dot in the accent that breathes. Its tooltip is what it is doing now.
 - Waiting for you: an amber ring that calls. Put down: a hollow ring. Waiting for a place: a hollow accent ring.
 - Done: a green tick, for a moment, then it goes. Stopped or failed: a grey cross, the same.
-- Another hatchling's work carries its face. Every chip is in the row: one line that scrolls sideways when there is more than fits, by trackpad or mouse wheel, fading at the edge that has more. This trades against E18, no scrolling; the owner asked for it on 2026-11-30.
-- **Pressing a chip opens that work to watch**, in a panel above the row: its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape or the cross closes it; it goes with its work.
+- Another hatchling's work carries its face; in the open panel, pressing the face opens that hatchling's conversation. The row holds what is not done in the open thread and in every helper's own conversation. Every chip is in the row: one line that scrolls sideways when there is more than fits, by trackpad or mouse wheel, fading at the edge that has more. This trades against E18, no scrolling; the owner asked for it on 2026-11-30.
+- **Pressing a chip opens that work to watch**, in a panel to the right of the line, its foot level with the line, so the conversation above never moves (above the row when the window is too narrow): its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape or the cross closes it; it goes with its work.
 
 In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, with the question it waits on, and the snapshot carries it. `GET /api/runs/:id/log` gives a run's steps and words so far, for a page opened after it began; `POST /api/runs/:id/stop` stops one run. In the page, `stage/work.ts` keeps the work and each run's steps and words from the run events, and `stage/Work.tsx` draws the row and the panel.
 

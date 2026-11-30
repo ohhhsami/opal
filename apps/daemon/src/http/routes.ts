@@ -24,6 +24,7 @@ import { phoneRoutes } from "../cloud/phone.ts";
 import { ownerName } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
 import type { Services } from "../services.ts";
+import { answerCloud, answerRoutes } from "./answers.ts";
 import { HttpError, type Router } from "./router.ts";
 import { publishRoutes } from "../publish/routes.ts";
 import { askPicture, type PictureAsk } from "../data/picture-ask.ts";
@@ -66,7 +67,7 @@ export function routes(r: Router, app: App): void {
     const e = egg();
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
-      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(), requests: s().runs.requests.pending(s().stage.thread),
+      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(), requests: s().runs.requests.inView(),
       cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(), nudges: s().nudges.list(),
     };
   });
@@ -158,7 +159,7 @@ export function routes(r: Router, app: App): void {
   });
   r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first"), "all", true) }));
   // What the owner asked that is not done yet: in view, picked up again, or dropped by them.
-  r.get("/api/requests", () => ({ requests: s().runs.requests.pending(s().stage.thread) }));
+  r.get("/api/requests", () => ({ requests: s().runs.requests.inView() }));
   r.post("/api/requests/:id/drop", (c) => ({ dropped: s().runs.requests.drop(c.params.id!) }));
   r.post("/api/requests/:id/again", (c) => ({ started: s().carryOn(c.params.id!) }));
   // Kept at as a goal, rewritten or as it is (plan/26-several-at-once.md).
@@ -186,7 +187,7 @@ export function routes(r: Router, app: App): void {
   r.post("/api/talks/:id/say", async (c) => { const b = await c.body<{ text: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().talks.say(c.params.id!, b.text.trim()); });
   r.delete("/api/talks/:id", (c) => { s().talks.remove(c.params.id!); return { talks: s().talks.list() }; });
   r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
-  r.post("/api/threads/:id/open", (c) => ({ threads: s().stage.openThread(c.params.id!) }));
+  r.post("/api/threads/:id/open", (c) => { const threads = s().stage.openThread(c.params.id!); s().resumeGoals(); return { threads }; });
   r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));
   r.post("/api/promote", async (c) => { const b = await c.body<{ card: unknown; target?: string }>(); return promoteCard(egg(), Card.parse(b.card), b.target ?? "home"); });
   r.get("/api/runs", () => ({ runs: s().runs.list() }));
@@ -236,7 +237,7 @@ export function routes(r: Router, app: App): void {
 
   // Proposals
   r.get("/api/proposals", () => ({ proposals: s().proposals.list() }));
-  r.post("/api/proposals/:id", async (c) => { const b = await c.body<{ accept: boolean; comment?: string; always?: boolean }>(); return s().proposals.decide(c.params.id!, !!b.accept, b.comment, !!b.always) as Promise<Proposal>; });
+  answerRoutes(r, s);
 
   // Growth
   r.get("/api/growth", () => ({ growth: s().growth.all() }));
@@ -326,11 +327,7 @@ export function routes(r: Router, app: App): void {
     const { hatchling, what } = c.params as { hatchling: string; what: string };
     const b = await c.body<Record<string, unknown>>();
     if (what === "pull") { const h = s().cloud.halves().find((x) => x.id === hatchling); return { results: h ? await s().cloud.pull(h) : [] }; }
-    if (what === "approve") {
-      const done = await s().cloud.call("POST", `/h/${hatchling}/approvals/${b.approval}`, { decision: b.decision });
-      await s().cloud.seeApprovals(hatchling).catch(() => undefined);
-      return done;
-    }
+    if (what === "approve") return answerCloud(s(), hatchling, b.approval, b.decision);
     if (["run", "stop", "reset", "terminal"].includes(what)) return s().cloud.call("POST", `/h/${hatchling}/${what}`, b);
     throw new HttpError(404, "Unknown");
   });

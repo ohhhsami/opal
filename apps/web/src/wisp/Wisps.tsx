@@ -4,7 +4,8 @@
 import type { Definition } from "@egg/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { speciesOf } from "../species.ts";
-import { getState, setState, useStore } from "../state.ts";
+import { getState, setState, talkTo, useStore } from "../state.ts";
+import { hatchlingName } from "../stage/Face.tsx";
 import { glowPalette } from "../views/Backdrop.tsx";
 import { type Act, isOver, LINGER_MS, type Target } from "./act.ts";
 import { wispPet } from "./pets.ts";
@@ -100,7 +101,7 @@ function useDwell(latest: Timed | undefined): Timed | undefined {
   return showing;
 }
 
-function One({ id, index, hue, act: latest, accent, dark }: { id: string; index: number; hue: number; act: Timed | undefined; accent: string; dark: boolean }) {
+function One({ id, index, hue, act: latest, accent, dark, pressable }: { id: string; index: number; hue: number; act: Timed | undefined; accent: string; dark: boolean; pressable: boolean }) {
   const definition = useStore((s) => s.definition);
   const act = useDwell(latest);
   // Once hatched, it rests as the creature it is in the room. Before that it is still a loose pool.
@@ -126,7 +127,7 @@ function One({ id, index, hue, act: latest, accent, dark }: { id: string; index:
     const every = target?.card ? 0 : 180;
     return () => { const now = performance.now(); if (now - at >= every) { at = now; rect = away && !resting ? locate(target, definition, true) ?? inMini(target) : locate(target, definition); } return rect; };
   }, [target, definition, away, resting]);
-  return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} pet={pet} />;
+  return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} pet={pet} name={hatchlingName(definition, id)} onPress={pressable ? () => talkTo(id) : undefined} />;
 }
 
 export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {
@@ -137,8 +138,8 @@ export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {
   const to = useStore((s) => (!s.nav.talk && s.nav.to && hatchlings[s.nav.to] ? s.nav.to : "h_first"));
   const order = ["h_first", ...Object.keys(hatchlings).filter((id) => id !== "h_first")];
   const ids = [to, ...order.filter((id) => id !== to && (BUSY.includes(running[id] ?? "") || (acts[id] && Date.now() - acts[id]!.at < 4000)))].slice(0, 4);
-  // Each keeps its own hue wherever it stands.
-  return <div className="wisps" aria-hidden>{ids.map((id, i) => <One key={id} id={id} index={i} hue={Math.min(order.indexOf(id), 3)} act={acts[id]} accent={accent} dark={dark} />)}</div>;
+  // Each keeps its own hue wherever it stands. Pressing one beside turns to it; the one by the line lists them all.
+  return <div className="wisps">{ids.map((id, i) => <One key={id} id={id} index={i} hue={Math.min(order.indexOf(id), 3)} act={acts[id]} accent={accent} dark={dark} pressable={i > 0} />)}</div>;
 }
 
 // For looking at a shape by hand: __eggWisp("bash"), __eggWisp("data", { collection: "c_projects" }, "h_tidy").

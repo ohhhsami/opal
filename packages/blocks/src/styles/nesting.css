@@ -39,11 +39,11 @@
 /* A view in a split pane takes the pane's height. */
 .egg-split-pane > .egg-block:has(.egg-view), .egg-split-pane > .egg-block:has(.egg-view) > .egg-block-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .egg-split-pane > .egg-block:has(.egg-view) > .egg-expandable, .egg-split-pane > .egg-block:has(.egg-view) > .egg-block-body > .egg-expandable { flex: 1; min-height: 0; }
-.egg-expand { position: absolute; right: 0; top: 0; z-index: 3; opacity: 0; transition: opacity var(--egg-fast); background: var(--egg-surface); }
-.egg-expandable:hover > .egg-expand, .egg-expand:focus-visible { opacity: 1; }
-.egg-expandable:has(> .egg-expand) .egg-view-search-float { right: 28px; }
-.egg-expandable:has(> .egg-expand) .egg-view-bar-end { padding-right: 28px; }
-.egg-expandable:has(> .egg-expand) .egg-cal-bar { padding-right: 28px; }
+/* Its control sits in the gutter beside the block, under the handle, never on the content. A view has its own bar. */
+.egg-expand { position: absolute; left: -24px; top: 4px; z-index: 5; opacity: 0; transition: opacity var(--egg-fast); }
+.egg-block-edit > .egg-block-body > .egg-expandable > .egg-expand { top: 30px; }
+:is(.egg-columns, .egg-grid) > .egg-block > :is(.egg-expandable, .egg-block-body > .egg-expandable) > .egg-expand { left: calc(50% + 14px); top: -22px; }
+.egg-block:hover > :is(.egg-expandable, .egg-block-body > .egg-expandable) > .egg-expand, .egg-expand:focus-visible { opacity: 1; }
 
 /* Folds. */
 .egg-accordion { display: flex; flex-direction: column; }

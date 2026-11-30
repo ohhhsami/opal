@@ -2,10 +2,11 @@
 // The same panel sits behind the share button on a site and behind a card in Published.
 import { Icon } from "@egg/blocks";
 import type { SiteEdit } from "@egg/schema";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { del, post } from "../../api.ts";
 import { toast } from "../../state.ts";
-import { refresh, share, signIn, usePublishing, type Published } from "./store.ts";
+import { SignIn } from "./Account.tsx";
+import { refresh, share, usePublishing, type Published } from "./store.ts";
 
 /** One choice out of a few. Its own copy: the one in Settings brings the whole settings sheet with it. */
 export function Seg<T extends string>({ options, value, onPick }: { options: readonly { id: T; label: string; icon?: string }[]; value: T; onPick: (v: T) => void }) {
@@ -17,7 +18,6 @@ const EDIT = [{ id: "owner", label: "Me" }, { id: "people", label: "People" }, {
 
 export function SharePanel({ source, title }: { source: string; title: string }) {
   const shelf = usePublishing((s) => s.shelf);
-  const signingIn = usePublishing((s) => s.signingIn);
   const [busy, setBusy] = useState(false);
   const [seen, setSeen] = useState<"private" | "public">("private");
   const [names, setNames] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export function SharePanel({ source, title }: { source: string; title: string })
   const change = (patch: Partial<Pick<Published, "visibility" | "edit" | "editors">>) => run(post(`/api/published/${site!.id}`, patch));
 
   if (!shelf?.network) return <div className="share"><span className="share-note">Cloud first</span></div>;
-  if (!shelf.account) return <div className="share"><button type="button" className="egg-button" data-tone="accent" disabled={signingIn} onClick={() => void signIn()}>{signingIn ? "Waiting" : "Sign in"}</button></div>;
+  if (!shelf.account) return <div className="share"><SignIn /></div>;
   if (!site) {
     return (
       <div className="share">
@@ -65,6 +65,13 @@ export function SharePanel({ source, title }: { source: string; title: string })
 /** Sharing one thing, opened from the top bar's More when the owner wants it. */
 export function ShareSheet() {
   const sharing = usePublishing((s) => s.sharing);
+  // Escape closes this sheet and nothing behind it.
+  useEffect(() => {
+    if (!sharing) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); share(null); } };
+    addEventListener("keydown", onKey, true);
+    return () => removeEventListener("keydown", onKey, true);
+  }, [sharing]);
   if (!sharing) return null;
   return (
     <div className="sheet-back" onMouseDown={(e) => { if (e.target === e.currentTarget) share(null); }}>

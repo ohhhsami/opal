@@ -126,3 +126,29 @@
 .egg-cal-pop-day { display: flex; align-items: center; padding: 0 var(--egg-2); }
 .egg-cal-pop-list { display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--egg-line-strong) transparent; }
 .egg-cal-pop .egg-menu-item { box-sizing: border-box; width: 100%; }
+
+/* Every view is a place to add to. New is always in sight: a collection is there to be filled. */
+.egg-add { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: var(--egg-2); height: var(--egg-row); padding: 0 var(--egg-2); border-radius: var(--egg-radius-s); color: var(--egg-ink-3); font-size: var(--egg-text-s); font-weight: 500; white-space: nowrap; transition: background var(--egg-fast), color var(--egg-fast); }
+.egg-add > svg { flex: none; color: var(--egg-accent); }
+.egg-add:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.egg-add:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.egg-add-open { cursor: text; color: var(--egg-ink); background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent); }
+.egg-add-open:hover { background: var(--egg-surface); }
+.egg-add-input { all: unset; flex: 1; min-width: 0; height: 100%; font-size: var(--egg-text); font-weight: 400; }
+.egg-add-input::placeholder { color: var(--egg-ink-3); }
+.egg-view-new { height: 28px; padding: 0 10px; border-radius: 10px; color: var(--egg-ink-2); }
+.egg-view-new.egg-add-open { width: 220px; }
+.egg-board-add { width: 100%; margin-top: var(--egg-2); height: 34px; padding: 0 11px; border-radius: var(--egg-radius); }
+/* An empty column is a soft place the size of a card: it reads as somewhere to put one. */
+.egg-board-column[data-empty] .egg-board-add:not(.egg-add-open) { margin-top: 0; height: 58px; color: var(--egg-ink-2); background: color-mix(in oklab, var(--egg-accent) 4%, var(--egg-surface)); outline: 1.5px dashed color-mix(in oklab, var(--egg-accent) 22%, transparent); outline-offset: -1.5px; }
+.egg-board-column[data-empty] .egg-board-add:not(.egg-add-open):hover { background: color-mix(in oklab, var(--egg-accent) 8%, var(--egg-surface)); }
+
+/* Nothing yet: the collection's mark, its name, and the line to add the first one. It gives up the mark when short. */
+.egg-view-empty { container-type: size; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--egg-3); padding: var(--egg-3); border-radius: var(--egg-radius); background: color-mix(in oklab, var(--egg-accent) 3%, var(--egg-surface)); }
+.egg-view-empty-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--egg-accent-soft); color: var(--egg-accent); }
+.egg-view-empty-name { font-weight: 500; color: var(--egg-ink-2); }
+.egg-view-empty[data-kind="none"] > svg { color: var(--egg-ink-3); }
+.egg-add-well { width: min(100%, 320px); height: 42px; padding: 0 var(--egg-3); border-radius: 14px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--egg-accent) 20%, transparent), 0 8px 24px -14px var(--egg-shadow); }
+.egg-add-well:focus-within { box-shadow: 0 0 0 1.5px var(--egg-accent), 0 10px 28px -14px var(--egg-shadow); }
+@container (max-height: 150px) { .egg-view-empty-mark { display: none; } }
+@container (max-height: 96px) { .egg-view-empty-name { display: none; } }

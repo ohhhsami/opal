@@ -25,7 +25,7 @@ export function HatchlingSwitch() {
   const grown = (id: string) => { pop.current?.hidePopover(); go({ overlay: "growth", subject: id }); };
   return (
     <>
-      <button type="button" className="blob-switch" popoverTarget="hatchling-switch" aria-expanded={open} aria-label="Hatchlings" />
+      <button type="button" className="blob-switch" popoverTarget="hatchling-switch" aria-expanded={open} aria-label="Hatchlings" data-tip={hatchlingName(definition, now ?? "h_first")} />
       {waiting.length > 0 && <div className="raised">{waiting.slice(0, FACES).map((id) => (
         <button key={id} type="button" className="raised-face" aria-label={`Turn to ${hatchlingName(definition, id)}`} data-tip={hatchlingName(definition, id)} onClick={() => talkTo(id)}><Face id={id} size={26} /></button>
       ))}</div>}

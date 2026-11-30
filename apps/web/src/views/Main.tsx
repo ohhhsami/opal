@@ -17,6 +17,7 @@ import { ModuleLook, PageLook } from "./Look.tsx";
 import { PublishedLayer } from "./published/Published.tsx";
 import { Visit } from "./published/Visit.tsx";
 import { ShareSheet } from "./published/Share.tsx";
+import { shareSource, SiteOrLive, useCanShare } from "./published/LiveSite.tsx";
 import { share, turn } from "./published/store.ts";
 import "./published/published.css";
 import { HomeOverview } from "./HomeOverview.tsx";
@@ -195,6 +196,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const recordSize = nav.record ? sizes.record : null;
   // A page that is one Embed is a site: drawn flat over the room, outside the scene, filling the space.
   const site = !!page && !nav.record && nav.stage !== "open" && !!siteEmbed(page);
+  const shareOf = site && page ? shareSource(page) : null;
+  const canShare = useCanShare(shareOf);
   const full = recordSize === "full" || (!!page && sizes.page && !nav.record) || site;
   const slim = view.w < 1180 || nav.stage === "open" || full || recordSize === "side";
   const side = rail ? (slim ? 104 : 254) : 60;
@@ -230,7 +233,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
         {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={sizes.record} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
       </Room>
-      {site && <Site page={page!} />}
+      {site && <SiteOrLive page={page!} />}
       {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={definition.hatchlings[screenOf]!.name ?? "Hatchling"} close={() => setScreenOf(null)} />}
 
       <div className="chrome chrome-top egg-surface">
@@ -244,7 +247,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
             <button type="button" className="egg-icon-button" aria-label="Usage" onClick={() => go({ overlay: "usage" })}><Icon name="chart-column" size={16} /></button>
             {!camera && handsButton}
             {room && !canvas && <button type="button" className="egg-icon-button" aria-label="Published" onClick={() => turn(true)}><Icon name="globe" size={16} /></button>}
-            {site && page && siteEmbed(page)?.component === "Embed" && <button type="button" className="egg-icon-button" aria-label="Share" onClick={() => share({ source: `page:${page.id}`, title: page.title })}><Icon name="upload" size={16} /></button>}
+            {site && page && canShare && <button type="button" className="egg-icon-button" aria-label="Share" onClick={() => share({ source: shareOf!, title: page.title })}><Icon name="upload" size={16} /></button>}
             <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
             {!canvasPinned && canvasButton}
           </span>

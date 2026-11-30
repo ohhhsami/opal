@@ -10,6 +10,7 @@ export * from "./core/addr.tsx";
 export * from "./core/icon.tsx";
 export * from "./core/popover.tsx";
 export * from "./core/edit-text.tsx";
+export * from "./core/pressing.tsx";
 export * from "./core/field-value.tsx";
 export * from "./core/field-editor.tsx";
 export * from "./core/field-label.tsx";

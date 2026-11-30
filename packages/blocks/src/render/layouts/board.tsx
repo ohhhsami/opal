@@ -8,6 +8,7 @@ import { Addr } from "../../core/addr.tsx";
 import { Chip } from "../../core/field-editor.tsx";
 import { Rest } from "../../core/field-value.tsx";
 import { type LayoutProps, useEgg } from "../../core/runtime.ts";
+import { AddLine } from "./add.tsx";
 import { onKeyOpen, restFields, titleField, titleOf } from "./shared.tsx";
 
 const GAP = 8;
@@ -38,7 +39,8 @@ function columnsOf(field: Field, rows: EggRecord[], collection: Collection, targ
   }
   const columns = [...buckets].map(([key, records]) => ({ key, label: groupLabel(key, field, { collection, labelOf }), records }));
   if (field.type === "person") columns.sort((a, b) => a.label.localeCompare(b.label));
-  return field.type === "checkbox" ? columns : [...columns, { key: null, label: "Empty", records: empty }];
+  // Records with no value get a column of their own, only while there are any.
+  return field.type === "checkbox" || !empty.length ? columns : [...columns, { key: null, label: "Empty", records: empty }];
 }
 
 /** The field's new value when a card leaves one column for another. Lists swap the one entry and keep the rest. */
@@ -51,6 +53,8 @@ function valueAfter(field: Field, record: EggRecord, from: string | null, to: st
   }
   return to;
 }
+
+const BLANK = { data: {} } as EggRecord;
 
 type FaceProps = { record: EggRecord; collection: Collection; title: Field; shown: Field[] };
 
@@ -84,7 +88,7 @@ function BoardColumn({ index, column, field, cardHeight, address, collection, ti
   const { ref, isDropTarget } = useDroppable({ id: `column:${index}`, data: { key: column.key } });
   const virtualizer = useVirtualizer({ count: column.records.length, getScrollElement: () => scroll.current, estimateSize: () => cardHeight + GAP, getItemKey: (i) => column.records[i]!.id, overscan: 4 });
   return (
-    <div ref={ref} className="egg-board-column" data-drop={isDropTarget || undefined}>
+    <div ref={ref} className="egg-board-column" data-drop={isDropTarget || undefined} data-empty={!column.records.length || undefined}>
       <div className="egg-board-head">
         {column.key !== null && (field.type === "select" || field.type === "multi-select") ? <Chip field={field} id={column.key} /> : <span className="egg-chip">{column.label}</span>}
         <span className="egg-ink-3 egg-num">{column.records.length}</span>
@@ -96,6 +100,8 @@ function BoardColumn({ index, column, field, cardHeight, address, collection, ti
             return <BoardCard key={record.id} id={`${index}:${record.id}`} from={column.key} record={record} address={address} top={item.start} height={cardHeight} collection={collection} title={title} shown={shown} />;
           })}
         </div>
+        {/* Each column takes a new card with its own value, right under its last one. */}
+        <AddLine collection={collection} data={column.key === null ? undefined : { [field.id]: valueAfter(field, BLANK, null, column.key) }} className="egg-board-add" />
       </div>
     </div>
   );

@@ -227,6 +227,15 @@
         "export EGG_PORT=4508 EGG_HOME=$PWD/.staging/publish/eggs EGG_CONFIG_DIR=$PWD/.staging/publish/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5182 --strictPort"
       ],
       "port": 5182
+    },
+    {
+      "name": "empty-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4518 EGG_HOME=$PWD/.staging/empty/eggs EGG_CONFIG_DIR=$PWD/.staging/empty/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5181 --strictPort"
+      ],
+      "port": 5181
     }
   ]
 }

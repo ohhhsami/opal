@@ -6,6 +6,7 @@ import type { Approval, CloudAgent } from "./cloud.ts";
 import type { Pin } from "./pins.ts";
 import type { Suggestion } from "./suggestions.ts";
 import type { ChannelCall, OutMessage } from "./contacts.ts";
+import type { ChannelName } from "./channels.ts";
 
 /** One event vocabulary for every agent interface. */
 export type RunEvent =
@@ -221,7 +222,9 @@ export type TimelineEntry = {
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with the first hatchling). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
 /** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
-export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[] };
+export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
+  /** Came in, or went out, through this chat channel. */
+  channel?: ChannelName };
 
 /** One piece of work a hatchling has in flight: its own, or one beside it, with a short name and what it is doing now. */
 /**

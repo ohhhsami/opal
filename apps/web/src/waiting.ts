@@ -1,6 +1,7 @@
 // What is waiting for the owner's yes or no, and which of it still needs a toast.
 import type { Approval, Card, OutMessage, Proposal, Suggestion } from "@egg/schema";
-import { getState, type Nav, setState } from "./state.ts";
+import { ApiError, post } from "./api.ts";
+import { getState, type Nav, setState, toast } from "./state.ts";
 
 export type Waiting = { key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage } | { key: string; kind: "nudge"; nudge: Suggestion };
 
@@ -43,4 +44,18 @@ export function loadDismissed(): void {
 export function dismiss(key: string): void {
   setState((s) => ({ dismissed: [...s.dismissed.filter((k) => k !== key), key].slice(-60) }));
   try { globalThis.localStorage?.setItem(KEY, JSON.stringify(getState().dismissed)); } catch { /* not kept */ }
+}
+
+/**
+ * The owner's answer to what a cloud computer asks. It stays in view until the cloud says it took it; one that ran
+ * out of time or was answered elsewhere goes with a word why. Any other failure leaves it there, to try again.
+ */
+export async function allowCloud(hatchling: string, approval: string, decision: "once" | "always" | "deny"): Promise<void> {
+  const gone = () => setState((s) => ({ approvals: { ...s.approvals, [hatchling]: (s.approvals[hatchling] ?? []).filter((a) => a.id !== approval) } }));
+  try { await post(`/api/cloud/${hatchling}/approve`, { approval, decision }); gone(); }
+  catch (e) {
+    if (!(e instanceof ApiError) || ![404, 409].includes(e.status)) throw e;
+    gone();
+    toast(e.message);
+  }
 }

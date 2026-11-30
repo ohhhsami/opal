@@ -8,6 +8,9 @@ import { widenScope } from "./keepers.ts";
 import type { Services } from "../services.ts";
 import { signal } from "../stage.ts";
 
+/** A proposal once answered. `failed`: why it could not go in. */
+export type Decided = Proposal & { failed?: string };
+
 export class Proposals {
   private s: Services;
   constructor(services: Services) { this.s = services; }
@@ -64,8 +67,23 @@ export class Proposals {
     return this.settle(p, "stale");
   }
 
-  /** `always`: the owner also said not to ask this hatchling about this kind of thing again. */
-  async decide(id: string, accept: boolean, comment?: string, always = false): Promise<Proposal> {
+  /** Answers being carried out. A second press while one is joins it, so nothing is done twice. */
+  private inFlight = new Map<string, Promise<Decided>>();
+  deciding(id: string): boolean { return this.inFlight.has(id); }
+
+  /**
+   * `always`: the owner also said not to ask this hatchling about this kind of thing again. One that could not go in
+   * comes back stale, with `failed` saying why in the owner's words.
+   */
+  decide(id: string, accept: boolean, comment?: string, always = false): Promise<Decided> {
+    const going = this.inFlight.get(id);
+    if (going) return going;
+    const work = this.carryOut(id, accept, comment, always).finally(() => this.inFlight.delete(id));
+    this.inFlight.set(id, work);
+    return work;
+  }
+
+  private async carryOut(id: string, accept: boolean, comment?: string, always = false): Promise<Decided> {
     const p = this.get(id);
     if (!p) throw new Error("No such proposal");
     if (p.status !== "waiting") return p;
@@ -89,8 +107,8 @@ export class Proposals {
           // A change held from a run on this Mac had the reach of one; one from a cloud half keeps its file's.
           const cloud = String((p.payload as { run?: string }).run ?? "").startsWith("run_cloud_");
           const result = await egg.gate.acceptHeld(p, cloud ? hatchling : onThisMac(hatchling));
-          if (result.status === "rejected") egg.stream.emit({ type: "notice", text: (result.errors[0]?.message ?? "This change no longer fits").slice(0, 120) });
-          if (result.status === "rejected" || result.status === "conflict") return this.settle(p, "stale");
+          if (result.status === "rejected") return { ...this.settle(p, "stale"), failed: (result.errors[0]?.message ?? "This change no longer fits").slice(0, 120) };
+          if (result.status === "conflict") return { ...this.settle(p, "stale"), failed: "Something else changed the same thing first" };
           await applyPendingMigrations(egg);
           // Records the run kept for the collections it built go in with it.
           const run = String((p.payload as { run?: string }).run ?? "");
@@ -134,8 +152,7 @@ export class Proposals {
           break;
       }
     } catch (e) {
-      egg.stream.emit({ type: "notice", text: (e as Error).message.slice(0, 120) });
-      return this.settle(p, "stale");
+      return { ...this.settle(p, "stale"), failed: (e as Error).message.slice(0, 120) || "It could not go in" };
     }
     if (always && hatchling && asksOf(p).length) await setAsking(this.s, hatchling.id, asksOf(p), false, "user");
     this.s.onDecision?.(p, true, comment);

@@ -2,6 +2,7 @@
 // The frame is the network's own page; the owner's visiting session rides in its address, after the #.
 import { Icon } from "@egg/blocks";
 import { useEffect } from "react";
+import { Frame } from "./Frame.tsx";
 import { leave, usePublishing } from "./store.ts";
 
 export function Visit() {
@@ -22,7 +23,7 @@ export function Visit() {
         <button type="button" className="egg-icon-button" aria-label="Copy the address" onClick={() => void navigator.clipboard.writeText(address)}><Icon name="copy" size={15} /></button>
         <button type="button" className="egg-icon-button" aria-label="Open in the browser" onClick={() => window.open(address, "_blank", "noopener")}><Icon name="external-link" size={15} /></button>
       </header>
-      <iframe key={visit.url} src={visit.url} title={visit.title} allow="fullscreen; clipboard-write" referrerPolicy="no-referrer" />
+      <Frame id={visit.id} title={visit.title} />
     </div>
   );
 }

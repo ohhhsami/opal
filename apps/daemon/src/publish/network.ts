@@ -68,6 +68,19 @@ export class Network {
     return session.account;
   }
 
+  /** A session lasts thirty days. One older than a week is swapped for a fresh one, so a copy in use stays signed in. */
+  async renew(): Promise<void> {
+    const token = this.s.keys.networkToken;
+    if (!token || !this.account) return;
+    let issued = 0;
+    try { issued = (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()) as { i?: number }).i ?? 0; } catch { return; }
+    if (Date.now() - issued < 7 * 24 * 60 * 60 * 1000) return;
+    const fresh = await this.call<{ token: string }>("POST", "/account/renew", {}).catch(() => null);
+    if (!fresh?.token) return;
+    saveKeys({ networkToken: fresh.token });
+    this.s.keys = { ...this.s.keys, networkToken: fresh.token };
+  }
+
   forget(): void {
     saveKeys({ networkToken: "", networkAccount: undefined });
     this.s.keys = { ...this.s.keys, networkToken: "", networkAccount: undefined };

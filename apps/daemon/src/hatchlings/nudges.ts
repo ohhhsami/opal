@@ -64,7 +64,7 @@ export class Nudges {
     const task = `${n.task}${others.length ? `\nIt concerns ${others.join(", ")} too.` : ""}`;
     const fail = (e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) });
     if (h.runs === "cloud+local") void this.s.cloud.runNow(h, task).catch(fail);
-    else void this.s.runs.start({ hatchling: h.id, request: task, origin: "chat", title: n.title, extra: "The user took your heartbeat nudge with one click: do it now, no plan card and no further question unless it changes or removes existing data." }).catch(fail);
+    else void this.s.runs.start({ hatchling: h.id, request: task, origin: "chat", busy: "beside", title: n.title, extra: "The user took your heartbeat nudge with one click: do it now, no plan card and no further question unless it changes or removes existing data." }).catch(fail);
     return true;
   }
 }

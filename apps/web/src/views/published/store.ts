@@ -8,9 +8,9 @@ import { toast } from "../../state.ts";
 export type Published = Site & { url: string };
 export type Candidate = { source: string; title: string; kind: "site" | "document"; together: boolean; login: "none" | "egg" };
 export type Shelf = { network: string | null; account: { id: string; name: string } | null; mine: Published[]; candidates: Candidate[] };
-type State = { shelf: Shelf | null; side: boolean; visit: { id: string; title: string; url: string } | null; signingIn: boolean; sharing: { source: string; title: string } | null };
+type State = { shelf: Shelf | null; side: boolean; visit: { id: string; title: string; url: string } | null; signingIn: boolean; signInAt: string | null; sharing: { source: string; title: string } | null };
 
-let state: State = { shelf: null, side: false, visit: null, signingIn: false, sharing: null };
+let state: State = { shelf: null, side: false, visit: null, signingIn: false, signInAt: null, sharing: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>): void => { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); };
 export const usePublishing = <T,>(select: (s: State) => T): T => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => select(state));
@@ -26,21 +26,29 @@ export async function refresh(): Promise<Shelf | null> {
   return shelf;
 }
 
-/** The sign-in happens on the network's own page, in the browser. Egg waits for it to come back. */
+/**
+ * The sign-in happens on the network's own page, in the browser. The tab is opened at once, in the click itself:
+ * a browser lets a page open a tab only then, and the address is not known until the daemon has asked for it.
+ * If the tab was refused all the same, `signInAt` is the address, shown as a link to press.
+ */
 export async function signIn(): Promise<void> {
+  const tab = window.open("about:blank", "_blank");
+  set({ signingIn: true, signInAt: null });
   try {
     const { url } = await post<{ url: string }>("/api/account/sign-in");
-    window.open(url, "_blank", "noopener");
-    set({ signingIn: true });
+    if (tab && !tab.closed) { tab.opener = null; tab.location.href = url; } else set({ signInAt: url });
     for (let i = 0; i < 300 && state.signingIn; i += 1) {
       await new Promise((r) => setTimeout(r, 2000));
       if ((await refresh())?.account) break;
     }
   } catch (e) {
+    tab?.close();
     toast((e as Error).message);
   }
-  set({ signingIn: false });
+  set({ signingIn: false, signInAt: null });
 }
+/** Gives up waiting for a sign-in. */
+export const stopSignIn = (): void => set({ signingIn: false, signInAt: null });
 
 export async function signOut(): Promise<void> {
   await post("/api/account/sign-out").catch(() => undefined);

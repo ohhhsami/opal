@@ -1,13 +1,13 @@
 // Toasts that stay. Anything waiting for the owner's yes or no shows here, wherever they are, until it is answered
 // or put away: a proposal, a choice, or what a hatchling's cloud computer asks to do. Putting one away leaves it
 // waiting where it was raised.
-import { canAlways, Icon, ProposalMain, useEgg } from "@egg/blocks";
+import { canAlways, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@egg/blocks";
 import { CHANNEL_INFO } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
-import { dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
+import { allowCloud, dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
 import { decideNudge, NudgeMain, NudgeWho } from "./NudgeTile.tsx";
 import "./waiting.css";
 
@@ -20,20 +20,18 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.kind === "nudge" ? w.nudge.hatchlings[0] : w.card.by;
   const [words, setWords] = useState(w.kind === "message" ? w.message.text : "");
   const name = by ? rt.definition.hatchlings[by]?.name ?? "Hatchling" : "Hatchling";
-  const decide = (accept: boolean, always = false) => { if (w.kind === "proposal") void rt.decide(w.proposal.id, accept, undefined, always).catch((e: Error) => toast(e.message)); };
-  // What a cloud computer asks is answered there. The toast goes at once; a refusal brings it back with the next look.
-  const allow = (decision: "once" | "always" | "deny") => {
-    if (w.kind !== "approval") return;
-    setState((s) => ({ approvals: { ...s.approvals, [w.hatchling]: (s.approvals[w.hatchling] ?? []).filter((a) => a.id !== w.approval.id) } }));
-    void post(`/api/cloud/${w.hatchling}/approve`, { approval: w.approval.id, decision }).catch((e: Error) => toast(e.message));
-  };
+  const k = usePressing();
+  const decide = (key: string, accept: boolean, always = false) => { if (w.kind === "proposal") k.press(key, () => rt.decide(w.proposal.id, accept, undefined, always)); };
+  // What a cloud computer asks is answered there. It stays, turning, until the cloud took the answer.
+  const allow = (decision: "once" | "always" | "deny") => { if (w.kind === "approval") k.press(decision, () => allowCloud(w.hatchling, w.approval.id, decision)); };
   // A message to someone. The owner may change its words first; what is in the box is what goes.
   const send = (decision: "send" | "always" | "deny") => {
     if (w.kind !== "message") return;
-    setState((s) => ({ messages: s.messages.filter((m) => m.id !== w.message.id) }));
     const changed = words.trim() && words.trim() !== w.message.text ? { text: words.trim() } : {};
-    void post<{ ok: boolean; status?: string; note?: string; error?: string }>(`/api/messages/${w.message.id}`, { decision, ...changed })
-      .then((r) => toast(!r.ok ? r.error ?? "Not sent" : r.status === "sent" ? `Sent to ${w.message.name}` : r.status === "failed" ? `Not sent: ${r.note ?? ""}` : "Not sent"), (e: Error) => toast(e.message));
+    k.press(decision, () => post<{ ok: boolean; status?: string; note?: string; error?: string }>(`/api/messages/${w.message.id}`, { decision, ...changed }).then((r) => {
+      setState((s) => ({ messages: s.messages.filter((m) => m.id !== w.message.id) }));
+      toast(!r.ok ? r.error ?? "Not sent" : r.status === "sent" ? `Sent to ${w.message.name}` : r.status === "failed" ? `Not sent: ${r.note ?? ""}` : "Not sent");
+    }));
   };
   // Its name opens the place it was raised: the conversation for a proposal, the canvas for a choice, the hatchling's sheet for its computer.
   const open = () => (w.kind === "nudge" ? talkTo(by ?? "h_first") : w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
@@ -48,9 +46,9 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       {w.kind === "proposal" ? <>
         <ProposalMain p={w.proposal} />
         <div className="waiting-actions">
-          <button type="button" className="egg-button" onClick={() => decide(false)}>Decline</button>
-          {canAlways(w.proposal) && <button type="button" className="egg-button" onClick={() => decide(true, true)}>Always</button>}
-          <button type="button" className="egg-button" data-tone="accent" onClick={() => decide(true)}>Accept</button>
+          <button type="button" className="egg-button" {...k.button("no")} onClick={() => decide("no", false)}>Decline</button>
+          {canAlways(w.proposal) && <button type="button" className="egg-button" {...k.button("always")} onClick={() => decide("always", true, true)}>Always</button>}
+          <button type="button" className="egg-button" data-tone="accent" {...k.button("yes")} onClick={() => decide("yes", true)}>Accept</button>
         </div>
       </> : w.kind === "message" ? <>
         <div className="egg-proposal-main">
@@ -58,9 +56,9 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           <textarea className="waiting-words" aria-label="Message" rows={Math.min(5, Math.max(2, Math.ceil(words.length / 42)))} value={words} onChange={(e) => setWords(e.target.value)} />
         </div>
         <div className="waiting-actions">
-          <button type="button" className="egg-button" onClick={() => send("deny")}>Deny</button>
-          <button type="button" className="egg-button" onClick={() => send("always")}>Always</button>
-          <button type="button" className="egg-button" data-tone="accent" disabled={!words.trim()} onClick={() => send("send")}>Send</button>
+          <button type="button" className="egg-button" {...k.button("deny")} onClick={() => send("deny")}>Deny</button>
+          <button type="button" className="egg-button" {...k.button("always")} onClick={() => send("always")}>Always</button>
+          <button type="button" className="egg-button" data-tone="accent" {...k.button("send")} disabled={!words.trim() || !!k.busy} onClick={() => send("send")}>Send</button>
         </div>
       </> : w.kind === "nudge" ? <>
         <div className="egg-proposal-main"><NudgeMain n={w.nudge} />{w.nudge.hatchlings.length > 1 && <NudgeWho n={w.nudge} />}</div>
@@ -71,14 +69,15 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       </> : w.kind === "approval" ? <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.approval.action}</span>{w.approval.detail && <span className="egg-ink-2">{w.approval.detail}</span>}</div>
         <div className="waiting-actions">
-          <button type="button" className="egg-button" onClick={() => allow("deny")}>Deny</button>
-          <button type="button" className="egg-button" onClick={() => allow("always")}>Always</button>
-          <button type="button" className="egg-button" data-tone="accent" onClick={() => allow("once")}>Once</button>
+          <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
+          <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>
+          <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
         </div>
       </> : <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.card.content.question}</span></div>
         <div className="waiting-actions">{(w.card.content.options ?? []).map((o) => <button type="button" key={o} className="egg-button" onClick={() => answer(w.card.content.askId ?? "", o)}>{o}</button>)}</div>
       </>}
+      <PressNote p={k} />
     </div>
   );
 }

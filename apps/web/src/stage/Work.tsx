@@ -5,7 +5,7 @@ import { Icon } from "@egg/blocks";
 import type { OwnerRequest, RunStatus } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
-import { setState, useStore } from "../state.ts";
+import { setState, talkTo, useStore } from "../state.ts";
 import { Face } from "./Face.tsx";
 import { useRunLog } from "./work.ts";
 import "./work.css";
@@ -63,8 +63,7 @@ export function WorkRow() {
           return (
             <button key={w.run} type="button" role="listitem" className="work-chip" data-state={state} aria-pressed={watching === w.run} aria-label={`${w.title}: ${doing ?? "Working"}`} onClick={() => watch(watching === w.run ? null : w.run)}>
               {w.hatchling !== "h_first" && <Face id={w.hatchling} size={16} />}
-              <span className="work-mark" aria-hidden>{state === "done" ? <Icon name="check" size={11} /> : state === "ended" ? <Icon name="x" size={11} /> : null}</span>
-              {w.goal && <span className="work-goal" aria-label="Goal"><Icon name="target" size={12} /></span>}
+              <Mark state={state} goal={w.goal} />
               <span className="work-title">{w.title}</span>
               {doing && <span className="work-doing">{doing}</span>}
             </button>
@@ -73,8 +72,7 @@ export function WorkRow() {
         {left.map((r) => (
           <button key={r.id} type="button" role="listitem" className="work-chip" data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
             {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
-            <span className="work-mark" aria-hidden />
-            {r.goal && <span className="work-goal" aria-label="Goal"><Icon name="target" size={12} /></span>}
+            <Mark state="open" goal={r.goal} />
             <span className="work-title">{r.title}</span>
             <span className="work-doing">{r.note ?? "Not done"}</span>
           </button>
@@ -82,6 +80,18 @@ export function WorkRow() {
       </div>
     </div>
   );
+}
+
+/** How it goes: a dot, a ring, a tick or a cross. A goal carries a target in its place, coloured the same way. */
+function Mark({ state, goal }: { state: string; goal?: boolean }) {
+  if (goal && state !== "done" && state !== "ended") return <span className="work-goal" aria-label="Goal"><Icon name="target" size={13} /></span>;
+  return <span className="work-mark" aria-hidden>{state === "done" ? <Icon name="check" size={11} /> : state === "ended" ? <Icon name="x" size={11} /> : null}</span>;
+}
+
+/** A helper's work names who does it: its face, which opens its conversation, where everything it said is. */
+function Who({ id }: { id: string }) {
+  if (id === "h_first") return null;
+  return <button type="button" className="work-who" aria-label="Open conversation" onClick={() => { watch(null); talkTo(id); }}><Face id={id} size={20} /></button>;
 }
 
 /**
@@ -101,8 +111,8 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
   return (
     <section className="work-panel" aria-label={r.title} data-state={r.status === "waiting" ? "waiting" : "open"}>
       <header className="work-panel-head">
-        <span className="work-mark" aria-hidden />
-        {r.goal && <span className="work-goal" aria-label="Goal"><Icon name="target" size={12} /></span>}
+        <Who id={r.hatchling} />
+        <Mark state="open" goal={r.goal} />
         <span className="work-panel-title">{r.title}</span>
         <span className="work-panel-state">{r.note ?? "Not done"}</span>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
@@ -134,7 +144,8 @@ function WorkPanel({ w }: { w: Item }) {
   return (
     <section className="work-panel" aria-label={w.title} data-state={state}>
       <header className="work-panel-head">
-        <span className="work-mark" aria-hidden>{state === "done" ? <Icon name="check" size={11} /> : state === "ended" ? <Icon name="x" size={11} /> : null}</span>
+        <Who id={w.hatchling} />
+        <Mark state={state} goal={w.goal} />
         <span className="work-panel-title">{w.title}</span>
         {/* While it works, its steps say what it does. Otherwise, how it waits or how it ended. */}
         <span className="work-panel-state">{live ? "" : STATE[w.status] ?? ""}</span>

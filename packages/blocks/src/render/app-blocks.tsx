@@ -5,6 +5,7 @@ import { runAction } from "../core/actions.ts";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
 import { Popover } from "../core/popover.tsx";
+import { PressNote, usePressing } from "../core/pressing.tsx";
 import { type BlockProps, registerBlock } from "../core/registry.ts";
 import { type SearchHit, useEgg, useSurface } from "../core/runtime.ts";
 import { StageGlyph } from "../core/stage-glyph.tsx";
@@ -117,12 +118,14 @@ export const canAlways = (p: Proposal): boolean => (p.kind === "data-ops" || p.k
 /** A change waiting for the user. An arrival card says who is coming, what it may read and change, and the cost. */
 export function ProposalRow({ p }: { p: Proposal }) {
   const rt = useEgg();
+  const k = usePressing();
   return (
     <div className="egg-proposal">
       <ProposalMain p={p} />
-      <button type="button" className="egg-icon-button" aria-label="Decline" onClick={() => void rt.decide(p.id, false)}><Icon name="x" size={15} /></button>
-      {canAlways(p) && <button type="button" className="egg-button" onClick={() => void rt.decide(p.id, true, undefined, true)}>Always</button>}
-      <button type="button" className="egg-icon-button egg-accept" aria-label="Accept" onClick={() => void rt.decide(p.id, true)}><Icon name="check" size={15} /></button>
+      <button type="button" className="egg-icon-button" aria-label="Decline" {...k.button("no")} onClick={() => k.press("no", () => rt.decide(p.id, false))}><Icon name="x" size={15} /></button>
+      {canAlways(p) && <button type="button" className="egg-button" {...k.button("always")} onClick={() => k.press("always", () => rt.decide(p.id, true, undefined, true))}>Always</button>}
+      <button type="button" className="egg-icon-button egg-accept" aria-label="Accept" {...k.button("yes")} onClick={() => k.press("yes", () => rt.decide(p.id, true))}><Icon name="check" size={15} /></button>
+      <PressNote p={k} />
     </div>
   );
 }

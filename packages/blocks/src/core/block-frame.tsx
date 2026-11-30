@@ -2,6 +2,7 @@
 // reach for them. Insert, move, duplicate, delete, or ask a hatchling. Each is a patch to the component list.
 import { type Component, whyOf } from "@egg/schema";
 import { type ReactNode, useRef, useState } from "react";
+import { ExpandContext, OWN_BAR } from "./expand.ts";
 import { Layer } from "./layer.tsx";
 import { Addr } from "./addr.tsx";
 import { Icon } from "./icon.tsx";
@@ -35,16 +36,18 @@ export function InsertMenu({ afterId, close }: { afterId: string; close: () => v
 /** Blocks big enough to want the whole panel, and then the whole screen. */
 const EXPANDS = new Set(["CollectionView", "Table", "Cards", "Board", "Calendar", "Timeline", "List", "Gallery", "Chart", "Sheet", "Diagram", "Reading", "LinkedTable", "Embed", "Tabs", "Split"]);
 
-/** A big block can be made full: it fills its panel, over the other blocks, until Escape. Its place keeps its height. */
+/** A big block can be made full: it fills its panel, over the other blocks, until Escape. Its place keeps its height.
+ *  The control never sits on the block: a view puts it in its own bar, any other block in the gutter beside it. */
 function Expandable({ c, children }: { c: Component; children: ReactNode }) {
   const [full, setFull] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   if (!EXPANDS.has(c.component)) return <>{children}</>;
+  const expand = () => setFull(ref.current?.offsetHeight ?? 0);
   return (
     <div className="egg-expandable" ref={ref} data-full={full !== null || undefined}>
-      <button type="button" className="egg-icon-button egg-expand" aria-label="Full screen" onClick={() => setFull(ref.current?.offsetHeight ?? 0)}><Icon name="full-screen" size={13} /></button>
-      {full === null ? children : <div style={{ height: full }} />}
-      {full !== null && <Layer kind="full" title={labelOf(c) === c.component ? undefined : labelOf(c)} from={ref.current} onClose={() => setFull(null)}><div className="egg-full-block">{children}</div></Layer>}
+      {!OWN_BAR.has(c.component) && <button type="button" className="egg-icon-button egg-expand" aria-label="Full screen" onClick={expand}><Icon name="full-screen" size={13} /></button>}
+      {full === null ? <ExpandContext.Provider value={expand}>{children}</ExpandContext.Provider> : <div style={{ height: full }} />}
+      {full !== null && <Layer kind="full" title={labelOf(c) === c.component ? undefined : labelOf(c)} from={ref.current} onClose={() => setFull(null)}><div className="egg-full-block"><ExpandContext.Provider value={null}>{children}</ExpandContext.Provider></div></Layer>}
     </div>
   );
 }

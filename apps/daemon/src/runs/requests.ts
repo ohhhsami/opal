@@ -23,9 +23,24 @@ export class Requests {
   constructor(services: Services) { this.s = services; }
   private get db() { return this.s.egg.db; }
 
+  /** Its name: the name of the work it became (a topic, or the task handed to a helper), else from its words. */
+  private title(r: Record<string, unknown>): string {
+    const topic = typeof r.topic === "string" ? this.s.runs?.topics.get(String(r.thread), r.topic) : undefined;
+    return topic?.title ?? shortTitle(String(r.text));
+  }
+
   private row(r: Record<string, unknown>): OwnerRequest {
-    return { id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: shortTitle(String(r.text)), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
+    return { id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: this.title(r), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
       goal: !!r.goal, tries: tries(r.tries).filter((t) => !t.owner).length, options: typeof r.options === "string" ? JSON.parse(r.options) as string[] : [] };
+  }
+
+  /**
+   * What is not done in front of the owner: the conversation open, and every helper's own conversation, as there is
+   * one per helper whichever thread is open.
+   */
+  inView(): OwnerRequest[] {
+    const marks = OPEN.map(() => "?").join(", ");
+    return this.db.all<Record<string, unknown>>(`SELECT * FROM requests WHERE (thread = ? OR thread LIKE 'w.%') AND status IN (${marks}) ORDER BY at`, this.s.stage.thread, ...OPEN).map((r) => this.row(r));
   }
 
   /** What is not done yet in a conversation, oldest first. */
@@ -38,10 +53,11 @@ export class Requests {
   ranIn(run: string, thread: string): boolean { return !!this.db.get("SELECT 1 AS x FROM requests WHERE run = ? AND thread = ?", run, thread); }
 
   get(id: string): OwnerRequest | undefined { const r = this.db.get<Record<string, unknown>>("SELECT * FROM requests WHERE id = ?", id); return r && this.row(r); }
-  private threadOf(id: string): string | undefined { return this.db.get<{ thread: string }>("SELECT thread FROM requests WHERE id = ?", id)?.thread; }
+  /** The conversation it was asked in: a thread, or a talk. */
+  threadOf(id: string): string | undefined { return this.db.get<{ thread: string }>("SELECT thread FROM requests WHERE id = ?", id)?.thread; }
 
-  /** Tells the page what is not done in the conversation in front of it. */
-  tell(thread = this.s.stage.thread): void { if (thread === this.s.stage.thread) this.s.egg.stream.emit({ type: "requests", requests: this.pending(thread) }); }
+  /** Tells the page what is not done in front of it. */
+  tell(thread = this.s.stage.thread): void { if (thread === this.s.stage.thread || thread.startsWith("w.")) this.s.egg.stream.emit({ type: "requests", requests: this.inView() }); }
 
   private set(id: string, status: RequestStatus, note: string | null, run?: string | null): void {
     this.db.run(`UPDATE requests SET status = ?, note = ?, updated = ?${run !== undefined ? ", run = ?" : ""} WHERE id = ?`, status, note, new Date().toISOString(), ...(run !== undefined ? [run] : []), id);
@@ -55,8 +71,9 @@ export class Requests {
   opened(thread: string, hatchling: string, text: string, run: string, topic?: string, again?: string, from?: string, goal = false): void {
     const now = new Date().toISOString();
     // Work handed to a helper takes the request with it: it is done when the helper's work is.
-    const handed = from ? Number(this.db.run("UPDATE requests SET run = ?, hatchling = ?, updated = ? WHERE run = ? AND status = 'working'", run, hatchling, now, from).changes ?? 0) : 0;
-    if (again && this.get(again)) { this.db.run("UPDATE requests SET hatchling = ? WHERE id = ?", hatchling, again); this.set(again, "working", null, run); }
+    // It takes the name of the work it became, so its chip and the helper's work are called the same.
+    const handed = from ? Number(this.db.run("UPDATE requests SET run = ?, hatchling = ?, topic = COALESCE(?, topic), updated = ? WHERE run = ? AND status = 'working'", run, hatchling, topic ?? null, now, from).changes ?? 0) : 0;
+    if (again && this.get(again)) { this.db.run("UPDATE requests SET hatchling = ?, topic = COALESCE(?, topic) WHERE id = ?", hatchling, topic ?? null, again); this.set(again, "working", null, run); }
     else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?)", newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0);
     this.db.run("UPDATE requests SET run = ?, status = 'working', note = NULL, updated = ? WHERE thread = ? AND hatchling = ? AND note = 'carried' AND status = 'open'", run, now, thread, hatchling);
     this.tell(thread);
@@ -99,6 +116,14 @@ export class Requests {
 
   /** The run is about to be stopped for new words that do not cancel it: what it carried goes to the next run. */
   carry(run: string): void { this.db.run("UPDATE requests SET status = 'open', note = 'carried', updated = ? WHERE run = ? AND status = 'working'", new Date().toISOString(), run); }
+
+  /**
+   * Goals a restart cut off in this conversation, or in a helper's own. A goal is kept at until it is reached or the
+   * owner drops it, so a restart (a release, say) does not leave it waiting: each is tried again.
+   */
+  cutOff(thread = this.s.stage.thread): string[] {
+    return this.db.all<{ id: string }>("SELECT id FROM requests WHERE goal = 1 AND status = 'open' AND note = ? AND (thread = ? OR thread LIKE 'w.%') ORDER BY at", NOTE.stopped, thread).map((r) => r.id);
+  }
 
   /** The owner drops a request, or stops its work. */
   drop(id: string): boolean {

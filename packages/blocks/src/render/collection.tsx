@@ -3,12 +3,14 @@
 import { type Collection, DATED, type EggRecord, type Field, fieldOf, GROUPABLE, type Layout, LAYOUTS, layoutNeed, runQuery, serialise, type View, viewQuery, visibleFields } from "@egg/schema";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { VIEW_ROWS } from "../defs/index.ts";
+import { useExpand } from "../core/expand.ts";
 import { Icon } from "../core/icon.tsx";
 import { layoutOf } from "../core/layouts.ts";
 import { type BlockProps, registerBlock } from "../core/registry.ts";
 import { useEgg, useSurface } from "../core/runtime.ts";
 import { resolve } from "../core/surface-model.ts";
 import { setViewState, useViewState } from "../core/view-state.ts";
+import { AddLine, ViewEmpty } from "./layouts/add.tsx";
 import { GroupsChart } from "./layouts/groups-chart.tsx";
 import "./layouts/index.ts";
 
@@ -34,6 +36,7 @@ export function ViewBody({ view, collection, address, pinned, rows: size = "medi
   const box = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   const layout = pinned ?? view.layout;
+  const expand = useExpand();
   useEffect(() => { rt.use(`view:${view.id}`); }, [view.id]);
   useLayoutEffect(() => {
     if (!box.current) return;
@@ -70,20 +73,29 @@ export function ViewBody({ view, collection, address, pinned, rows: size = "medi
   const switcher = offered.length > 1;
   const Layout = layoutOf(layout);
   const usable = layoutNeed(view, collection, layout) === null;
+  // A calendar or timeline places a new record by its date: today, unless the line names a day.
+  const dateField = layout === "calendar" ? view.layouts.calendar?.date : layout === "timeline" ? view.layouts.timeline?.start : undefined;
+  const filtered = !!state.search || state.filters.length > 0;
+  const clear = () => { setViewState(view.id, { search: "", filters: [] }); setSearching(false); };
+  // A board shows its columns even when empty, each with its own New. A calendar shows its days. Every other
+  // layout with nothing to show shows the way in.
+  const empty = rows.length === 0 && layout !== "board" && layout !== "calendar" ? (filtered ? "none" : "first") : null;
   return (
-    <div className="egg-view" data-egg-collection={collection.id} data-size={size} style={{ ["--rows" as string]: VIEW_ROWS[size] }}>
-      {switcher || searching ? (
-        <div className="egg-view-bar">
-          {switcher && <div className="egg-switcher" role="tablist">{offered.map((l) => <button type="button" key={l} role="tab" aria-selected={l === layout} aria-label={NAME[l]} className="egg-icon-button" aria-pressed={l === layout} onClick={() => change(l)}><Icon name={ICON[l]} size={14} filled={l === layout} /></button>)}</div>}
-          {missing && <span className="egg-view-need"><span className="egg-ink-2">{NAME[missing.layout]} needs {missing.need === "date" ? "a date" : "options"}</span><button type="button" className="egg-button" onClick={() => void fix()}>Add</button></span>}
-          <span className="egg-view-bar-end">
-            {searching && <input className="egg-input egg-view-search" autoFocus value={state.search} onChange={(e) => setViewState(view.id, { search: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { setViewState(view.id, { search: "" }); setSearching(false); } }} />}
-            <button type="button" className="egg-icon-button" aria-label="Search" aria-pressed={searching} onClick={() => { if (searching) setViewState(view.id, { search: "" }); setSearching(!searching); }}><Icon name="search" size={14} /></button>
-          </span>
-        </div>
-      ) : <button type="button" className="egg-icon-button egg-view-search-float" aria-label="Search" onClick={() => setSearching(true)}><Icon name="search" size={14} /></button>}
+    <div className="egg-view" data-egg-collection={collection.id} data-size={size} data-searching={searching || undefined} style={{ ["--rows" as string]: VIEW_ROWS[size] }}>
+      {/* The bar is always there, so the tools that appear on hover have a place of their own and never cover a record. */}
+      <div className="egg-view-bar">
+        {switcher && <div className="egg-switcher" role="tablist">{offered.map((l) => <button type="button" key={l} role="tab" aria-selected={l === layout} aria-label={NAME[l]} className="egg-icon-button" aria-pressed={l === layout} onClick={() => change(l)}><Icon name={ICON[l]} size={14} filled={l === layout} /></button>)}</div>}
+        {missing && <span className="egg-view-need"><span className="egg-ink-2">{NAME[missing.layout]} needs {missing.need === "date" ? "a date" : "options"}</span><button type="button" className="egg-button" onClick={() => void fix()}>Add</button></span>}
+        <span className="egg-view-bar-end">
+          {searching && <input className="egg-input egg-view-search" autoFocus value={state.search} onChange={(e) => setViewState(view.id, { search: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { setViewState(view.id, { search: "" }); setSearching(false); } }} />}
+          <button type="button" className="egg-icon-button egg-view-tool" aria-label="Search" aria-pressed={searching} onClick={() => { if (searching) setViewState(view.id, { search: "" }); setSearching(!searching); }}><Icon name="search" size={14} /></button>
+          {expand && <button type="button" className="egg-icon-button egg-view-tool" aria-label="Full screen" onClick={expand}><Icon name="full-screen" size={13} /></button>}
+          {empty !== "first" && layout !== "board" && <AddLine collection={collection} date={dateField} className="egg-view-new" />}
+        </span>
+      </div>
       <div className="egg-view-body" ref={box} style={{ viewTransitionName: `view-${view.id}` }}>
-        {Layout && usable && height > 0 && <Layout view={view} collection={collection} rows={rows} fields={fields} height={height} address={`${address}/view:${view.id}`} saveView={saveView} />}
+        {empty ? <ViewEmpty collection={collection} date={dateField} cleared={empty === "none" ? clear : undefined} />
+          : Layout && usable && height > 0 && <Layout view={view} collection={collection} rows={rows} fields={fields} height={height} address={`${address}/view:${view.id}`} saveView={saveView} />}
       </div>
     </div>
   );

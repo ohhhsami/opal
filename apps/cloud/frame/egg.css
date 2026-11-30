@@ -44,3 +44,5 @@ button:disabled { opacity: 0.55; }
 .sheet pre code { background: none; padding: 0; }
 .collaboration-carets__caret { position: relative; margin: 0 -1px; border-left: 2px solid; pointer-events: none; word-break: normal; }
 .collaboration-carets__label { position: absolute; top: -1.5em; left: -2px; padding: 1px 6px; border-radius: 8px 8px 8px 0; color: white; font: 600 11px/1.5 "Geist", ui-sans-serif, system-ui, sans-serif; white-space: nowrap; user-select: none; }
+.bar .enter { padding: 4px 10px; font-size: 12.5px; }
+#frame[data-in-egg] .bar { right: auto; left: 10px; }

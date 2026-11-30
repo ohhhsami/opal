@@ -1,5 +1,6 @@
 // Settings: how the egg looks, and what it is connected to. A theme only remaps tokens. The user can recolour
 // and retype the whole egg; hatchlings cannot.
+import { AccountRow } from "./published/Account.tsx";
 import { Icon, useEgg } from "@egg/blocks";
 import { serialise } from "@egg/schema";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -143,6 +144,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={status.speaks ? "on" : "off"} onPick={(v) => talks(v === "on")} /></Field>}
         <Field label="Hatchling brain"><Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }] as const} value={status.agent.name === "codex" ? "codex" : "claude"} onPick={(agent) => void send({ settings: { agent } }, "Saved").catch(() => undefined)} /></Field>
         <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? "Uses this Mac's sign-in" : status.thinker ? modelName(status.thinker) : "Ready") : status.agent.detail || "Not found"} ok={status.agent.ok} />
+        <AccountRow />
         <Link icon="cloud" label="Cloud"
           state={cloud ? "Connected" : setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : "Not set up"}
           ok={cloud ? true : setup.status === "failed" ? false : null}

@@ -17,6 +17,7 @@ const sitting = (coat: string, paw: string): Pick<Form, "gait" | "arms" | "feet"
   },
   feet: {
     pivot: [0.2, 0.17, 0],
+    haunch: [0.17, 0.06, -0.1],
     tip: [0.235, 0.048, 0.2],
     parts: [part(ball([0.19, 0.14, 0.01], [0.085, 0.12, 0.12]), coat), part(ball([0.235, 0.048, 0.09], [0.08, 0.052, 0.135]), coat, 0.04)],
   },

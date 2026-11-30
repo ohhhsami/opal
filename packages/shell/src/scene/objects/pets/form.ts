@@ -7,8 +7,9 @@ import type { Paint, Part, V3 } from "./sdf.ts";
 /**
  * A pair of limbs that move on their own, sculpted on the right (+x) and mirrored. `pivot` is the shoulder or
  * hip, `tip` the paw. `reach` is how an arm is held up to write: forward and outward, in radians.
+ * `haunch` is where on the trunk a hind leg hangs from once it is up on all fours.
  */
-export type Limb = { pivot: V3; tip: V3; parts: Part[]; reach?: readonly [number, number] };
+export type Limb = { pivot: V3; tip: V3; parts: Part[]; reach?: readonly [number, number]; haunch?: V3 };
 /** How a species gets about: on four legs, rocking on two, in hops, or low and quick. */
 export type Gait = "trot" | "waddle" | "hop" | "scurry";
 

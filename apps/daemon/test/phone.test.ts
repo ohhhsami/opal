@@ -61,14 +61,14 @@ describe("a message while Egg is running", () => {
   it("is taken, answered by the first hatchling itself, and the reply sent to the chat", async () => {
     const { s, calls, driver, egg } = await world({ on: true, reads: [] });
     const bubbles: string[] = [];
-    egg.stream.subscribe((ev) => { if (ev.type === "bubble") bubbles.push(`${ev.bubble.who}: ${ev.bubble.text}`); });
+    egg.stream.subscribe((ev) => { if (ev.type === "bubble") bubbles.push(`${ev.bubble.who} via ${ev.bubble.channel}: ${ev.bubble.text}`); });
     await s.phone.nudged({ type: "chat", channel: "telegram", id: "msg_abc" });
     expect(calls[0]).toMatchObject({ method: "POST", path: "/channels/telegram/take/msg_abc" });
     expect(driver.prompts[0]).toContain("what is open?");
     expect(driver.prompts[0]).toContain("from their phone");
     expect(calls.at(-1)).toEqual({ method: "POST", path: "/channels/telegram/say", body: { text: "Two orders are open." } });
     // The Mac shows the same exchange.
-    expect(bubbles).toEqual(["user: what is open?", "hatchling: Two orders are open."]);
+    expect(bubbles).toEqual(["user via telegram: what is open?", "hatchling via telegram: Two orders are open."]);
   });
 
   it("does nothing when the cloud half already has the message", async () => {

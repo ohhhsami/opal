@@ -18,9 +18,13 @@ export type WispProps = {
   seed?: number;
   /** The creature it is at rest. Without one it rests as a loose pool. */
   pet?: WispPet | null;
+  /** Whose it is, named when rested on. */
+  name?: string;
+  /** Pressing it while it rests. Without one, presses go through it. */
+  onPress?: () => void;
 };
 
-export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }: WispProps) {
+export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null, name, onPress }: WispProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   // The loop reads the newest props without restarting, so a change of shape pours instead of popping.
@@ -81,9 +85,10 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null }:
     return () => { cancelAnimationFrame(frame); el.removeEventListener("webglcontextlost", lost); paint.dispose(); painter.current = null; };
   }, [seed]);
 
-  return <div ref={root} className="wisp-root" aria-hidden>
-    <canvas ref={canvas} className="wisp" style={{ width: SIZE, height: SIZE }} />
-    <svg className="wisp-pointer" viewBox="0 0 18 22">
+  return <div ref={root} className="wisp-root">
+    {onPress && <button type="button" className="wisp-hit" tabIndex={-1} aria-label={name ? `Turn to ${name}` : undefined} data-tip={name} onClick={onPress} />}
+    <canvas ref={canvas} className="wisp" aria-hidden style={{ width: SIZE, height: SIZE }} />
+    <svg className="wisp-pointer" aria-hidden viewBox="0 0 18 22">
       <path d="M1 1v17l5-4 4 7 3-2-4-7 7-1L1 1Z" />
     </svg>
   </div>;

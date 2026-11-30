@@ -135,6 +135,8 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       const account = await accounts.linkTake(String(b.code ?? ""), await sha256(String(b.secret ?? "")), await sha256(String(b.grant ?? "")));
       return account ? json({ token: await signToken(secret, account, "full", now), account }) : fail(410, "That link ran out");
     }
+    case "renew":
+      return full ? json({ token: await signToken(secret, full.account, "full", now), account: full.account }) : fail(401, "Sign in");
     case "visit":
       return full ? json({ token: await signToken(secret, full.account, "visit", now) }) : fail(401, "Sign in");
 

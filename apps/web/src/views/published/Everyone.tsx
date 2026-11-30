@@ -43,7 +43,7 @@ export function Everyone({ active }: { active: boolean }) {
   return (
     <section className="pub-stop pub-everyone" data-in={active || undefined} aria-labelledby="everyone-title">
       <h2 className="home-title pub-title" id="everyone-title">Everyone</h2>
-      <label className="pub-search egg-surface"><Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search everyone's" spellCheck={false} /></label>
+      <label className="pub-search egg-surface" data-busy={state === "loading" || undefined} aria-busy={state === "loading"}><Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search everyone's" spellCheck={false} /></label>
       <div className="pub-list pub-list-wide egg-surface">
         <ul>
           {sites.map((site) => (

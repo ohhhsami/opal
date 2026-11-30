@@ -4,8 +4,9 @@ import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
 import { NetworkError } from "./network.ts";
 import { change, everyone, publish, shelf, unpublish, visitUrl } from "./publish.ts";
+import { candidates } from "./sources.ts";
 
-const page = (title: string): string => `<!doctype html><meta charset="utf-8"><title>Egg</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:white;color:oklch(0.19 0.02 285);font:400 34px/1.1 "Instrument Serif",ui-serif,Georgia,serif}</style><p>${title}</p>`;
+const page = (title: string): string => `<!doctype html><meta charset="utf-8"><title>Egg</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:white;color:oklch(0.19 0.02 285);font:400 34px/1.1 "Instrument Serif",ui-serif,Georgia,serif}</style><p>${title}</p><script>setTimeout(() => window.close(), 1200)</script>`;
 
 export function publishRoutes(r: Router, s: () => Services): void {
   const ask = <T,>(work: Promise<T>): Promise<T> => work.catch((e: Error) => { throw new HttpError(e instanceof NetworkError ? e.status : 400, e.message); });
@@ -22,6 +23,8 @@ export function publishRoutes(r: Router, s: () => Services): void {
   });
 
   r.get("/api/published", () => ask(shelf(s())));
+  // Whether a thing can be put online at all, so Share is only offered where it would work.
+  r.get("/api/publishable", (c) => ({ ok: candidates(s().egg).some((x) => x.source === c.query.get("source")) }));
   r.post("/api/published", async (c) => {
     const b = await c.body<{ source?: string; visibility?: "public" | "private"; title?: string }>();
     if (!b.source) throw new HttpError(400, "What to publish");

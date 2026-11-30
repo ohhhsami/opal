@@ -11,6 +11,8 @@ const hash = new URLSearchParams(location.hash.slice(1));
 const token = hash.get("t");
 const inEgg = hash.has("egg");
 if (token) history.replaceState(null, "", location.pathname + location.search);
+// Inside Egg the top right belongs to what is waiting for the owner, so the corner moves left.
+if (inEgg) root.dataset.inEgg = "";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, string> = {}, text = ""): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -19,6 +21,11 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string,
   return node;
 };
 const initials = (name: string): string => name.slice(0, 2).toUpperCase();
+/** Signing in is the network's own page. Inside Egg it is Egg that signs in, so the frame asks Egg and Egg opens this again. */
+const toSignIn = (): void => {
+  if (inEgg) parent.postMessage({ type: "egg:sign-in" }, "*");
+  else location.href = `/account?next=${encodeURIComponent(location.pathname)}`;
+};
 
 type PeerState = { user?: { name: string; color: string }; cursor?: { x: number; y: number } | null };
 
@@ -26,7 +33,7 @@ async function start(): Promise<void> {
   const seen = await fetch(`/sites/${id}`, token ? { headers: { authorization: `Bearer ${token}` } } : {}).then((r) => (r.ok ? (r.json() as Promise<SiteSeen>) : null));
   if (!seen) return void root.append(card("Nothing here"));
   const { site, me } = seen;
-  if (site.login === "egg" && !me) return void root.append(card(site.title, "Sign in", () => { location.href = `/account?next=${encodeURIComponent(location.pathname)}`; }));
+  if (site.login === "egg" && !me) return void root.append(card(site.title, "Sign in", toSignIn));
 
   const live = site.together || site.login === "egg";
   const bar = el("div", { class: "bar" });
@@ -35,6 +42,12 @@ async function start(): Promise<void> {
   share.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18"><path fill="currentColor" d="M8 6a1 1 0 0 1 0 2H7a2 2 0 1 0 0 4h1a1 1 0 1 1 0 2H7a4 4 0 0 1 0-8h1Zm5 0a4 4 0 0 1 0 8h-1a1 1 0 1 1 0-2h1a2 2 0 1 0 0-4h-1a1 1 0 1 1 0-2h1Zm-6 3h6a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2Z"/></svg>';
   share.onclick = () => { void navigator.clipboard?.writeText(location.origin + location.pathname); share.dataset.done = ""; setTimeout(() => delete share.dataset.done, 1200); };
   bar.append(faces);
+  // Someone who may edit once signed in is shown the way in. Nobody else is asked.
+  if (!me && site.together && (site.edit === "people" || site.edit === "signed-in")) {
+    const enter = el("button", { class: "quiet enter" }, "Sign in");
+    enter.onclick = toSignIn;
+    bar.append(enter);
+  }
   if (!inEgg) bar.append(share);
   root.append(bar);
 
@@ -98,7 +111,7 @@ async function start(): Promise<void> {
         if (state) post({ type: "egg:state", set: Object.fromEntries(state.entries()), removed: [] });
         peersChanged();
       } else if (m.type === "egg:ops") post({ type: "egg:result", id: m.id, ok: false, error: "Not on a published site" });
-      else if (m.type === "egg:signin") top!.location.href = `/account?next=${encodeURIComponent(location.pathname)}`;
+      else if (m.type === "egg:signin") toSignIn();
       else if (m.type === "egg:state" && state && hello && hello.role !== "view" && typeof m.key === "string") {
         room!.doc.transact(() => (m.value === undefined ? state.delete(m.key!) : state.set(m.key!, m.value)), "site");
       } else if (m.type === "egg:send" && room) room.send({ type: "event", from: "", name: String(m.name ?? ""), data: m.data });

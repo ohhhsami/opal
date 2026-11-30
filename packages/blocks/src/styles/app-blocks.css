@@ -5,8 +5,9 @@
 .egg-switcher { display: inline-flex; gap: 2px; opacity: 0.55; transition: opacity var(--egg-fast); }
 .egg-view:hover .egg-switcher, .egg-switcher:focus-within { opacity: 1; }
 .egg-view-search { width: 160px; }
-.egg-view-search-float { position: absolute; right: 0; top: 0; opacity: 0; z-index: 2; }
-.egg-view:hover .egg-view-search-float { opacity: 1; }
+/* The bar is always there, so what appears on hover has a row of its own and never covers a record. */
+.egg-view-tool { opacity: 0; transition: opacity var(--egg-fast); }
+.egg-view:hover .egg-view-tool, .egg-view:focus-within .egg-view-tool, .egg-view[data-searching] .egg-view-tool { opacity: 1; }
 .egg-view-need { display: inline-flex; align-items: center; gap: var(--egg-2); font-size: var(--egg-text-s); }
 .egg-view-body { flex: 1; min-height: 0; position: relative; }
 .egg-chart-block { height: calc(var(--egg-row) * var(--rows, 8)); display: flex; flex-direction: column; }
@@ -45,3 +46,15 @@
 .egg-accept { color: var(--egg-accent); }
 .egg-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--egg-3); height: calc(var(--egg-row) * 3); }
 .egg-confirm { display: flex; align-items: center; justify-content: space-between; gap: var(--egg-3); height: calc(var(--egg-row) * 2); }
+
+/* A choice being carried out: the pressed button turns, the others wait, and a refusal says why beside them. */
+.egg-button[data-busy], .egg-icon-button[data-busy] { opacity: 1; cursor: progress; }
+.egg-button[data-busy]::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid currentColor; border-right-color: transparent; animation: egg-turn 700ms linear infinite; }
+.egg-icon-button[data-busy] > svg { display: none; }
+.egg-icon-button[data-busy]::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--egg-accent); border-right-color: transparent; animation: egg-turn 700ms linear infinite; }
+@keyframes egg-turn { to { rotate: 1turn; } }
+.egg-press-note { font-size: var(--egg-text-s); color: var(--egg-ink-2); }
+.egg-press-note[data-tone="red"] { color: var(--egg-tone-red); }
+.egg-proposal .egg-press-note { flex-basis: 100%; order: 9; }
+.egg-proposal:has(.egg-press-note) { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .egg-button[data-busy]::before, .egg-icon-button[data-busy]::before { animation-duration: 2s; } }

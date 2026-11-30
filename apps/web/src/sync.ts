@@ -122,11 +122,15 @@ function onEvent(ev: StreamEvent): void {
       toast(`${ev.agent === "codex" ? "ChatGPT" : "Claude"} sign-in needed. Finish it, then retry.`);
       break;
     case "computers": setState({ computers: ev.hatchlings }); break;
-    case "bubble":
-      if (ev.bubble.who === "hatchling" && ev.bubble.hatchling && hasFloor(ev.bubble.hatchling)) said(ev.bubble.hatchling, ev.bubble.text, true);
+    case "bubble": {
+      // A helper's words about work handed to it come twice: in the thread, and in its own conversation. Its own is
+      // the one that follows or waits; the thread's is only shown.
+      const copy = !ev.bubble.talk && !!ev.bubble.hatchling && ev.bubble.hatchling !== "h_first";
+      if (!copy && ev.bubble.who === "hatchling" && ev.bubble.hatchling && hasFloor(ev.bubble.hatchling)) said(ev.bubble.hatchling, ev.bubble.text, true);
       // What a hatchling without the floor says to the owner waits with it.
-      else if (ev.bubble.who === "hatchling" && !ev.bubble.mark && ev.bubble.text && (ev.bubble.talk ? ev.bubble.talk === `w.${ev.bubble.hatchling}` : true)) raise(ev.bubble.hatchling ?? "h_first", { said: ev.bubble.text });
+      else if (!copy && ev.bubble.who === "hatchling" && !ev.bubble.mark && ev.bubble.text && (ev.bubble.talk ? ev.bubble.talk === `w.${ev.bubble.hatchling}` : true)) raise(ev.bubble.hatchling ?? "h_first", { said: ev.bubble.text });
       setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: [...s.talkBubbles[ev.bubble.talk]!.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) } : s.talkBubbles } : { bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) }), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
+    }
     case "card": {
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
       const held = ev.card.by && !getState().cards.some((c) => c.id === ev.card.id) ? getState().pending.find((p) => p.hatchling === ev.card.by) : undefined;

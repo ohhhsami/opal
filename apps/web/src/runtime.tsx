@@ -4,9 +4,9 @@ import { type BubbleAttachment, type Definition, display, type EggRecord, fieldO
 import { eq } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
-import { get, post, upload } from "./api.ts";
+import { ApiError, get, post, upload } from "./api.ts";
 import { setFocus } from "./focus.ts";
-import { getState, go, talkTo, toast, useStore } from "./state.ts";
+import { getState, go, setState, talkTo, toast, useStore } from "./state.ts";
 import { ops, records } from "./sync.ts";
 
 const NONE: EggRecord[] = [];
@@ -34,6 +34,23 @@ function useRecord(id: string | null | undefined): EggRecord | undefined {
 }
 
 /** The title of a record, for relations, chips and addresses. */
+/**
+ * The owner's answer to a waiting change. What comes back replaces the card, so one the page still showed after it
+ * was settled elsewhere goes at once. One that is gone, already answered or no longer fits goes with a word why; any
+ * other failure leaves it where it was, to try again.
+ */
+async function decide(id: string, accept: boolean, comment?: string, always?: boolean): Promise<void> {
+  const settled = () => setState((s) => ({ proposals: s.proposals.filter((p) => p.id !== id) }));
+  try {
+    const p = await post<{ status: string }>(`/api/proposals/${id}`, { accept, comment, always });
+    if (p.status !== "waiting") settled();
+  } catch (e) {
+    if (!(e instanceof ApiError) || ![404, 409, 422].includes(e.status)) throw e;
+    settled();
+    toast(e.message);
+  }
+}
+
 export function labelOf(id: string): string {
   const r = records.get(id);
   const c = r && getState().definition.collections[r.collection];
@@ -91,7 +108,7 @@ export function EggProvider({ children, dark, definition: given, quiet }: { chil
     use: (key) => { if (!quiet) void post("/api/use", { key }).catch(() => undefined); },
     search: async (text) => (await get<{ hits: never[] }>(`/api/search?q=${encodeURIComponent(text)}`)).hits,
     fileUrl: (id) => `/api/files/${encodeURIComponent(id)}`,
-    decide: async (id, accept, comment, always) => { await post(`/api/proposals/${id}`, { accept, comment, always }); },
+    decide: (id, accept, comment, always) => decide(id, accept, comment, always),
   };
   return <Given.Provider value={given ?? null}><RuntimeProvider value={rt}>{children}</RuntimeProvider></Given.Provider>;
 }

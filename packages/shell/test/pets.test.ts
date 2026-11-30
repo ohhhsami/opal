@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { surface } from "../src/scene/objects/pets/mesher.ts";
 import { ball, colourer, field, linear, pair, paint, part } from "../src/scene/objects/pets/sdf.ts";
+import type { Form } from "../src/scene/objects/pets/form.ts";
+import { hindLeg } from "../src/scene/objects/pets/legs.ts";
 import { desk, rest, ROUND, stride } from "../src/scene/objects/pets/motion.ts";
+import type { Motion } from "../src/scene/objects/pets/motion.ts";
 import { FORMS } from "../src/scene/objects/pets/sculpt.ts";
 import { SPECIES, speciesFor } from "../src/types.ts";
 
@@ -109,6 +112,34 @@ describe("moving", () => {
       const f = FORMS[s]();
       expect(field(f.feet.parts)(f.feet.tip[0], 0.03, f.feet.tip[2] - 0.08), s).toBeLessThan(0);
       expect(field(f.arms.parts)(...f.arms.pivot) < 0.12, s).toBe(true);
+    }
+  });
+
+  it("keeps its hind legs joined to the trunk all through a run", () => {
+    // How deep the leg sinks into the trunk: below zero, the two solids overlap.
+    const depth = (f: Form, m: Motion) => {
+      const leg = hindLeg(f.feet, 1, { pitch: m.pitch, roll: m.roll, y: 0.12 + m.rise, base: 0.12 }, m.stand, m.feet[0]);
+      const trunk = field(f.parts);
+      const foot = field(f.feet.parts);
+      const [cp, sp, ct, st] = [Math.cos(m.pitch), Math.sin(m.pitch), Math.cos(leg.turn), Math.sin(leg.turn)];
+      let least = 1;
+      for (let x = 0.04; x <= 0.36; x += 0.02) for (let y = 0; y <= 0.56; y += 0.02) for (let z = -0.42; z <= 0.22; z += 0.02) {
+        // Into the trunk's frame (roll left out: it is small, and the same for the leg), then into the leg's.
+        const ty = y - 0.12 - m.rise;
+        const dT = trunk(x, ty * cp + z * sp + 0.12, -ty * sp + z * cp);
+        if (dT > 0.04) continue;
+        const [lx, ly, lz] = [x - leg.at[0], y - leg.at[1], z - leg.at[2]];
+        const p = f.feet.pivot;
+        least = Math.min(least, Math.max(dT, foot(lx + p[0], (ly * ct + lz * st) / leg.tall + p[1], -ly * st + lz * ct + p[2])));
+      }
+      return least;
+    };
+    for (const s of SPECIES) {
+      const f = FORMS[s]();
+      for (const pace of [0.5, 1]) for (let i = 0; i < 8; i++) {
+        const m = { ...stride(f.gait, (i / 8) * Math.PI * 2, pace), roll: 0 };
+        expect(depth(f, m), `${s} at ${pace}, ${i}/8`).toBeLessThan(0);
+      }
     }
   });
 });

@@ -162,11 +162,11 @@ export class Phone {
       this.calls.ownerLine(channel, "out", text);
       return this.s.cloud.call("POST", `/channels/${channel}/say`, { text: text.slice(0, 12_000) }).catch(() => undefined);
     };
-    this.s.stage.bubble("user", taken.text);
+    this.s.stage.bubble("user", taken.text, { channel });
     this.calls.ownerLine(channel, "in", taken.text);
     try {
       const extra = [FROM_PHONE, this.s.growth.commentsFor()].filter(Boolean).join("\n\n");
-      const out = await this.s.runs.start({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", extra });
+      const out = await this.s.runs.start({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", extra, channel });
       // A newer turn replaced this one: its own reply is the answer.
       if (!out) return;
       await say(plain(out.text) || (out.run.status === "done" ? "Done." : "That did not work."));

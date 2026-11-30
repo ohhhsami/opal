@@ -1,16 +1,17 @@
 // A hatchling up close. On top: its creature (which opens the floating choice of creature), its name and job, and its
 // computer, which opens its screen full window. Talk below the sheet. In tabs: its routines, work in progress, runs,
 // activity, library, approvals, a terminal and its reach. With no computer yet, a tab gives it one.
-import { Icon, useEgg } from "@egg/blocks";
+import { Icon, PressNote, useEgg, usePressing } from "@egg/blocks";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile, Run } from "@egg/schema";
 import { useEffect, useState } from "react";
-import { del, get, post } from "../api.ts";
+import { del, get } from "../api.ts";
 import { go, setState as setAppState, talkTo, toast, useStore } from "../state.ts";
 import { ComputerTile, ComputerWindow } from "./Computer.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
 import { Sheet } from "./overlays.tsx";
 import { Terminal } from "./Terminal.tsx";
+import { allowCloud } from "../waiting.ts";
 
 /** What a cloud hatchling thinks with, by how it pays: a sign-in made on its own machine, the subscription token that serves every hatchling, or a key. */
 const THINKER = { claude: { "sign-in": "Claude, signed in here", token: "Claude, by subscription", key: "Claude, by key" }, codex: { "sign-in": "ChatGPT, signed in here", token: "ChatGPT", key: "OpenAI, by key" } } as const;
@@ -61,7 +62,6 @@ export function Hatchling({ id }: { id: string }) {
   const working = (profile?.work.waiting.length ?? 0) + (profile?.work.running ? 1 : 0);
   const tabs: Tab[] = cloud ? ["routines", "work", "runs", "activity", "library", "approvals", "terminal", "about"] : h.kind === "first" ? ["routines", "work", "runs", "about"] : ["routines", "work", "runs", "computer", "about"];
   const changed = () => setFresh((n) => n + 1);
-  const act = (what: string, body: Record<string, unknown> = {}) => post(`/api/cloud/${id}/${what}`, body).catch((e: Error) => toast(e.message));
   const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
     <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id)}><Icon name="message-circle" size={16} />Talk to {h.name ?? "Hatchling"}</button>}>
@@ -79,14 +79,7 @@ export function Hatchling({ id }: { id: string }) {
           {tab === "runs" && runs.map((r) => <div className="timeline-row" key={r.id}><span className="egg-ink-3 timeline-when">{time(r.startedAt)}</span><span className="timeline-what"><span>{r.request}</span>{r.note && <span className="egg-ink-3">{r.note}</span>}</span><span className="egg-ink-2">{r.status}</span></div>)}
           {tab === "activity" && activity.map((a) => <div className="timeline-row" key={a.seq}><span className="egg-ink-3 timeline-when">{time(a.at)}</span><span className="timeline-what"><span>{a.text}</span></span><span className="egg-ink-2">{a.kind}</span></div>)}
           {tab === "library" && library.map((f) => <div className="timeline-row" key={f.key}><span className="egg-ink-3 timeline-when">{time(f.at)}</span><a className="egg-link timeline-what" href={`/api/cloud/${id}/file?key=${encodeURIComponent(f.key)}`} target="_blank" rel="noreferrer">{f.name}</a><span className="egg-ink-2 egg-num">{Math.ceil(f.size / 1024)} KB</span></div>)}
-          {tab === "approvals" && approvals.map((a) => (
-            <div className="egg-proposal" key={a.id}>
-              <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><span className="egg-ink-2">{a.detail}</span></div>
-              <button type="button" className="egg-button" onClick={() => void act("approve", { approval: a.id, decision: "deny" })}>Deny</button>
-              <button type="button" className="egg-button" onClick={() => void act("approve", { approval: a.id, decision: "always" })}>Always</button>
-              <button type="button" className="egg-button" data-tone="accent" onClick={() => void act("approve", { approval: a.id, decision: "once" })}>Once</button>
-            </div>
-          ))}
+          {tab === "approvals" && approvals.map((a) => <CloudAsk key={a.id} hatchling={id} a={a} done={changed} />)}
           {tab === "about" && (
             <div className="hatchling-about">
               <dl className="hatchling-facts">
@@ -105,5 +98,20 @@ export function Hatchling({ id }: { id: string }) {
       </div>
       {screen && <ComputerWindow hatchling={id} name={h.name ?? "Hatchling"} close={() => setScreen(false)} />}
     </Sheet>
+  );
+}
+
+/** What its cloud computer asks. The pressed answer turns until the cloud took it, and a refusal says why. */
+function CloudAsk({ hatchling, a, done }: { hatchling: string; a: Approval; done: () => void }) {
+  const k = usePressing();
+  const allow = (decision: "once" | "always" | "deny") => k.press(decision, () => allowCloud(hatchling, a.id, decision).finally(done));
+  return (
+    <div className="egg-proposal">
+      <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><span className="egg-ink-2">{a.detail}</span></div>
+      <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
+      <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>
+      <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
+      <PressNote p={k} />
+    </div>
   );
 }

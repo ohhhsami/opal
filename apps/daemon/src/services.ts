@@ -1,5 +1,5 @@
 // Everything that runs around one open egg, wired together.
-import type { BubbleAttachment, Hatchling, Proposal } from "@egg/schema";
+import type { BubbleAttachment, ChannelName, Hatchling, Proposal } from "@egg/schema";
 import { Errands } from "./cloud/errands.ts";
 import { InStep } from "./cloud/in-step.ts";
 import { WorkingComputers } from "./cloud/working.ts";
@@ -85,11 +85,15 @@ export class Services {
     this.spend = new Spend(egg.db);
     this.stage = new Stage(egg);
     // A taken offer is a turn the user gave with one click: the hatchling that offered does the work.
-    this.stage.onOffer = (hatchling, task) => {
+    // Offered while its work was still in flight, it is more for that work: it takes it in and goes on, never stopped by it.
+    this.stage.onOffer = (hatchling, task) => void (async () => {
       if (!this.egg.definition.hatchlings[hatchling]) return;
-      void this.runs.start({ hatchling, request: task, origin: "chat", extra: "The user took your offer with one click: build it now, no plan card and no further question unless it changes or removes existing data." })
-        .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
-    };
+      const took = "The user took your offer with one click: build it now, no plan card and no further question unless it changes or removes existing data.";
+      const front = this.runs.front(hatchling);
+      if (front && this.runs.steer(front.id, task, took)) return;
+      if (front) await this.runs.ended(front.id);
+      await this.runs.start({ hatchling, request: task, origin: "chat", busy: "beside", extra: took });
+    })().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     this.proposals = new Proposals(this);
     this.stork = new Stork(this);
     this.keepers = new Keepers(this);
@@ -152,7 +156,7 @@ export class Services {
   }
 
   /** Bubbles for the short part, cards for the rest. */
-  speak(text: string, hatchling: string, run?: string, talk?: string, topic?: string, here?: boolean): void { speak(this.stage, text, hatchling, run, talk, topic, here); }
+  speak(text: string, hatchling: string, run?: string, talk?: string, topic?: string, here?: boolean, channel?: ChannelName): void { speak(this.stage, text, hatchling, run, talk, topic, here, channel); }
 
   afterBuild(h: Hatchling, _run: string, _input: StartInput): void {
     if (h.kind === "first" || h.kind === "analyst") this.scheduler.afterBuild();
@@ -239,11 +243,15 @@ export class Services {
     const r = this.runs.requests.get(id);
     if (!r || r.status === "working" || r.status === "done" || r.status === "dropped") return false;
     if (!this.egg.definition.hatchlings[r.hatchling]) return false;
-    const talk = r.hatchling === "h_first" ? undefined : this.talks.helper(r.hatchling);
+    // It goes on where it was asked: in a talk, there; in a thread, there too, a helper's words included, as when it
+    // was handed the work. A helper asked in its own conversation has its talk as the place it was asked.
+    const where = this.runs.requests.threadOf(id) ?? this.stage.thread;
+    const talk = this.talks.get(where) ? where : undefined;
+    const here = !talk && r.hatchling !== "h_first";
     // A goal is told every try before this one, so it finds another way.
     const extra = r.goal ? goalNote(this.runs.requests.triesOf(r.id))
       : `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.`;
-    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "medium", extra })
+    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "medium", extra })
       .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     return true;
   }
@@ -255,6 +263,9 @@ export class Services {
     void this.turn(text, hatchling, context, heard, false, attachments, goal).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
-  start(): void { this.scheduler.start(); this.keepers.ensure(); ensureMerges(this); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
+  /** Goals a restart cut off are kept at again: in the conversation open now, and in each helper's own. */
+  resumeGoals(thread = this.stage.thread): void { for (const id of this.runs.requests.cutOff(thread)) this.carryOn(id); }
+
+  start(): void { this.resumeGoals(); this.scheduler.start(); this.keepers.ensure(); ensureMerges(this); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
   async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); await this.driver.close?.(); }
 }

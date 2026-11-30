@@ -3,6 +3,7 @@ import type { Species } from "../../../types.ts";
 import { GEO } from "../geometry.ts";
 import type { Materials } from "../materials.ts";
 import { makeFace } from "./face.ts";
+import { hindLeg } from "./legs.ts";
 import { meet } from "./mesher.ts";
 import { chat, CYCLE, desk, fidget, mix, pad, phone, rest, stride } from "./motion.ts";
 import { sculpt, wing } from "./sculpt.ts";
@@ -270,12 +271,14 @@ export function makePet(species: Species, i: number, mats: Materials, phase = 0)
     // Only one with a neck can tip its head: for the rest the face is part of the body and stays on it.
     head.rotation.x = neckAt ? m.nod * awake : 0;
     arms.forEach((a, k) => a.rotation.set(-m.arms[k]!.swing * awake, 0, m.arms[k]!.out * (k === 0 ? 1 : -1) * awake));
+    // Each hind leg hangs from a hip on the trunk, so it never comes away from the body; up on all fours that hip
+    // is its haunch, under the rump, and the leg is longer.
+    const held = { pitch: hips.rotation.x, roll: hips.rotation.z, y: hips.position.y, base: HIP };
     feet.forEach((f, k) => {
-      // Up on all fours its hind legs are longer and further back, under its rump.
-      const tall = 1 + 0.4 * m.stand;
-      f.scale.y = tall;
-      f.position.set(form.feet.pivot[0] * (k === 0 ? 1 : -1), form.feet.pivot[1] * tall + m.feet[k]!.lift, form.feet.pivot[2] + m.feet[k]!.fore - 0.2 * m.stand);
-      f.rotation.x = m.feet[k]!.lift * 5 + fly * (0.25 + 0.8 * soar);
+      const leg = hindLeg(form.feet, k === 0 ? 1 : -1, held, m.stand, m.feet[k]!);
+      f.scale.y = leg.tall;
+      f.position.set(...leg.at);
+      f.rotation.x = leg.turn + fly * (0.25 + 0.8 * soar);
     });
     pen.visible = m.pen > 0.02;
     pen.scale.setScalar(Math.max(0.001, m.pen * 1.3));

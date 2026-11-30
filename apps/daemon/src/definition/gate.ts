@@ -58,13 +58,17 @@ export class Gate {
   /**
    * Creates the run's branch from main in a worktree. With a slot (a hatchling id) the worktree's folder is reused
    * from run to run, so an agent session tied to that folder can be resumed. Only one run uses a slot at a time.
+   * `from`: a run stopped by new words whose work was kept. The new branch starts from it, so nothing it wrote is lost.
    */
-  async open(runId: string, slot?: string): Promise<string> {
+  async open(runId: string, slot?: string, from?: string): Promise<string> {
     await this.store.flush();
     mkdirSync(join(this.runsDir, runId), { recursive: true });
+    const base = from && await this.git.run(["rev-parse", "-q", "--verify", `refs/heads/${this.branch(from)}`]).then(() => this.branch(from), () => "") || "main";
+    const drop = (queued: boolean) => base === "main" ? undefined : (queued ? this.git.run(["branch", "-q", "-D", base]) : this.git.raw(["branch", "-q", "-D", base])).catch(() => undefined);
     if (!slot) {
       const tree = this.tree(runId);
-      if (!existsSync(tree)) await this.git.run(["worktree", "add", "-q", "-b", this.branch(runId), tree, "main"]);
+      if (!existsSync(tree)) await this.git.run(["worktree", "add", "-q", "-b", this.branch(runId), tree, base]);
+      await drop(true);
       return tree;
     }
     const tree = join(this.runsDir, "trees", slot);
@@ -76,7 +80,8 @@ export class Gate {
       }
       await this.git.raw(["reset", "-q", "--hard"], tree);
       await this.git.raw(["clean", "-fdq"], tree);
-      await this.git.raw(["checkout", "-q", "-B", this.branch(runId), "main"], tree);
+      await this.git.raw(["checkout", "-q", "-B", this.branch(runId), base], tree);
+      await drop(false);
     });
     this.trees.set(runId, tree);
     return tree;
@@ -192,6 +197,19 @@ export class Gate {
   }
 
   /** Ends a run's use of its tree. The branch is kept when the change is held or failed, for the user or for inspection. */
+  /**
+   * A run stopped by new words that do not cancel it: what it wrote is committed on its branch, for the run that takes
+   * its place to go on from. True when it wrote anything.
+   */
+  async keep(runId: string): Promise<boolean> {
+    const tree = this.tree(runId);
+    return this.git.exclusive(async () => {
+      await this.git.raw(["add", "-A"], tree);
+      if (await this.git.dirty(tree)) await this.git.raw(["commit", "-q", "-m", `run ${runId} (stopped)`], tree);
+      return (await this.changed(runId)).files.length > 0;
+    });
+  }
+
   async close(runId: string, keepBranch = false): Promise<void> {
     const slot = this.trees.get(runId);
     if (slot) {

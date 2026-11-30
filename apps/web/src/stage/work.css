@@ -61,7 +61,19 @@
 .work-chip[data-state="open"] .work-mark, .work-panel[data-state="open"] .work-mark { width: 8px; height: 8px; margin: 3px; box-shadow: inset 0 0 0 1.5px var(--egg-tone-amber); }
 .work-chip[data-state="open"] { box-shadow: 0 0 0 1px color-mix(in oklch, var(--egg-tone-amber) 55%, transparent), 0 10px 26px -14px var(--egg-shadow); }
 /* A goal: kept at until it is reached. Its words can be rewritten in place; the ways that come closest are picked as a new one. */
-.work-goal { display: inline-grid; place-items: center; color: var(--egg-accent); }
+.work-goal { display: inline-grid; place-items: center; width: 14px; height: 14px; color: var(--egg-accent); }
+.work-chip[data-state="running"] .work-goal, .work-chip[data-state="checking"] .work-goal, .work-panel[data-state="running"] .work-goal { animation: work-breathe 1.4s ease-in-out infinite; }
+.work-chip[data-state="open"] .work-goal, .work-panel[data-state="open"] .work-goal, .work-chip[data-state="waiting"] .work-goal, .work-panel[data-state="waiting"] .work-goal { color: var(--egg-tone-amber); }
+.work-chip[data-state="paused"] .work-goal, .work-chip[data-state="queued"] .work-goal { color: var(--egg-ink-3); }
+.work-who { all: unset; display: inline-grid; place-items: center; border-radius: 50%; cursor: pointer; }
+.work-who:hover { box-shadow: 0 0 0 2px color-mix(in oklch, var(--egg-accent) 35%, transparent); }
+.work-who:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .work-goal-text { all: unset; box-sizing: border-box; width: 100%; field-sizing: content; min-height: 1.45em; cursor: text; }
 .work-goal-text:focus-visible { border-top-color: var(--egg-accent); }
 .work-ways .egg-button { height: auto; min-height: 28px; padding-block: 5px; white-space: normal; text-align: left; line-height: 1.3; }
+/* With room beside the line, the open panel sits to its right, bottom to the line, and nothing above moves
+   (the owner asked, 2026-11-30). Without the room it stays above the row. */
+@media (min-width: 1180px) {
+  .work-panel { position: absolute; left: calc(100% + 18px); bottom: 0; width: min(440px, calc(50vw - 280px - 42px)); max-height: min(60vh, 520px); }
+  .work-panel .work-words { max-height: none; flex: 1; min-height: 0; }
+}

@@ -27,6 +27,7 @@ export type Shelf = { network: string | null; account: { id: string; name: strin
 export async function shelf(s: Services): Promise<Shelf> {
   const state = s.network.state();
   if (!state.account) return { ...state, mine: [], candidates: [] };
+  await s.network.renew();
   const mine = await s.network.call<{ sites: Site[] }>("GET", "/sites/mine").then((r) => r.sites.map((site) => withUrl(s, site))).catch(() => [] as Published[]);
   // Signing out can have happened inside that call.
   if (!s.network.account) return { ...s.network.state(), mine: [], candidates: [] };

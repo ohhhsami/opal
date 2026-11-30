@@ -14,6 +14,7 @@ export const NETWORK_ROUTES = {
   linkPage: "GET /account/link",                  // ?code= the page that asks the owner
   linkApprove: "POST /account/link/approve",      // body { code } -> { back }. The signed-in browser says yes and goes back to Egg on 127.0.0.1 with a grant.
   linkTake: "POST /account/link/take",            // body { code, secret, grant } -> { token, account }. Once.
+  renew: "POST /account/renew",                   // bearer -> { token }. A fresh session for one still good, so a linked copy stays linked.
   visit: "POST /account/visit",                   // bearer -> { token }. A short token for opening things inside Egg.
   list: "GET /sites",                             // ?q=&cursor= -> SiteList. Public things only.
   mine: "GET /sites/mine",                        // bearer -> { sites: Site[] }

@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { go } from "../../state.ts";
 import { Everyone } from "./Everyone.tsx";
 import { SharePanel } from "./Share.tsx";
-import { refresh, signIn, signOut, turn, usePublishing, visit, type Published as Site } from "./store.ts";
+import { SignIn } from "./Account.tsx";
+import { refresh, signOut, turn, usePublishing, visit, type Published as Site } from "./store.ts";
 
 const PAGE = 8;
 const kindIcon = (c: { kind: string; together: boolean }) => (c.together ? "users" : c.kind === "document" ? "file-text" : "layout-dashboard");
@@ -31,7 +32,6 @@ function Row({ site }: { site: Site }) {
 /** One quiet list, a page at a time, with a filter once it is long. It reads the same with five things or five hundred. */
 function Mine() {
   const shelf = usePublishing((s) => s.shelf);
-  const signingIn = usePublishing((s) => s.signingIn);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const mine = shelf?.mine ?? [];
@@ -44,7 +44,7 @@ function Mine() {
       <h2 className="home-title pub-title" id="pub-title">Published</h2>
       <div className="pub-bar">
         {!shelf ? null : !shelf.network ? <button type="button" className="egg-button" onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>
-          : !shelf.account ? <button type="button" className="egg-button" data-tone="accent" disabled={signingIn} onClick={() => void signIn()}>{signingIn ? "Waiting" : "Sign in"}</button>
+          : !shelf.account ? <SignIn />
           : <>
             {mine.length > PAGE && <label className="pub-search pub-filter egg-surface"><Icon name="search" size={15} /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Search" aria-label="Search what you published" spellCheck={false} /></label>}
             <button type="button" className="pub-who" aria-label="Sign out" data-tip="Sign out" onClick={() => void signOut()}><Icon name="user" size={14} filled />{shelf.account.name}</button>

@@ -108,6 +108,7 @@ Every adapter has one shape (`apps/cloud/src/channels/adapter.ts`), so a later c
 - Short, as in bubbles ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)). No emoji.
 - A page or a card is not redrawn in the chat. The hatchling sends the few values asked for, or a file from the Library.
 - Long work sends one message when it starts and one when it ends. Progress is in the app.
+- On the Mac the exchange is in the thread as bubbles, each marked with the channel it came in or went out by (`Bubble.channel`). Links in any bubble open.
 
 ## Privacy and cost
 

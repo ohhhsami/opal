@@ -52,7 +52,31 @@ describe("the first hatchling hands the work to helpers", () => {
     const said = s.stage.snapshot().bubbles.at(-1)!;
     expect(said).toMatchObject({ hatchling: "h_research", text: "Roaster A, Roaster B and Roaster C.", topic: "Roasters" });
     expect(said.talk).toBeUndefined();
+    // Its own conversation holds what it did too, so turning to it opens its words, and it is listed.
+    expect(s.talks.bubbles("w.h_research").at(-1)).toMatchObject({ text: "Roaster A, Roaster B and Roaster C.", topic: "Roasters", talk: "w.h_research" });
+    expect(s.talks.list().some((t) => t.id === "w.h_research")).toBe(true);
     expect(await tool(driver.drives[0]!, "delegate").handler({ to: "h_first", task: "x" })).toContain("No such helper");
+  });
+
+  it("a goal handed to a helper is named as its work, and is kept at in the owner's conversation", async () => {
+    const { driver, s } = await open();
+    s.runs.requests.paceGoal = () => 5;
+    s.judge = (async (_state: unknown, qs: { name?: string }[]) => (qs[0]?.name === "left" ? [{ type: "choice", name: "left", choice: "none", confidence: 0.9 }] : null)) as never;
+    await s.stork.arrive(researcher("h_research", "Wren") as never, true);
+    s.chat("Hello, I just want to set up my own coffee shop with suppliers nearby.", "h_first", undefined, undefined, [], true);
+    await until(() => driver.drives.length === 1);
+    await tool(driver.drives[0]!, "delegate").handler({ to: "h_research", task: "Find coffee suppliers near the user.", title: "Coffee shop" });
+    await until(() => driver.drives.length === 2);
+    driver.drives[0]!.finish("Wren is on it.");
+    expect(s.runs.requests.inView()).toMatchObject([{ hatchling: "h_research", title: "Coffee shop", goal: true }]);
+    driver.drives[1]!.finish("I could not find any supplier yet.");
+    // Tried again by itself, by the helper, and its words still land in the owner's conversation.
+    await until(() => driver.drives.length === 3);
+    expect(driver.drives[2]!.prompt).toContain("This is try 2.");
+    driver.drives[2]!.finish("Found two roasters ten minutes away.");
+    await until(() => s.stage.snapshot().bubbles.some((b) => b.text === "Found two roasters ten minutes away."));
+    expect(s.stage.snapshot().bubbles.at(-1)).toMatchObject({ hatchling: "h_research", topic: "Coffee shop" });
+    expect(s.talks.bubbles("w.h_research").at(-1)).toMatchObject({ text: "Found two roasters ten minutes away." });
   });
 
   it("brings a new helper with its first job on the owner's yes, and gives the job back if they say no", async () => {

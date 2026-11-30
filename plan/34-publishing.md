@@ -15,6 +15,7 @@ What this file decides: putting a website, an HTML file or a document online at 
 - **A session is a signed token** (HMAC: account, name, issued, expiry), checked by the worker with no lookup. A full one lasts 30 days: a visitor's browser holds it in a cookie scripts cannot read, Egg holds it in its keys file. Anything that changes something also checks the account has not ended its sessions since ("Sign out everywhere").
 - **A visiting token** lasts 12 hours and only opens things. It is what a page inside Egg is given, and the only kind taken from an address.
 - **One address may try ten new accounts and thirty sign-ins in ten minutes.**
+- **Where the owner signs in**: the Account row in Settings, under Connected. The same button is in Published and in the share sheet. It opens the network's page in a new tab, in the click itself so the browser allows it, where making an account and signing in are one step; if the tab is refused, the button becomes a link to it.
 - **Publishing needs an account.** Visiting does not.
 
 ## A published thing
@@ -62,8 +63,21 @@ Publishing is a quiet option, never the main thing (owner, 2026-11-30). Nothing 
 
 - **Left of the pen: Published.** Home turns left to it, as it moves down to the cards: a flick sideways over the room, or Published behind More in the top bar. It shows only what the owner has put online, as one compact list: a page of eight at a time, with a filter once there are more. A row opens the thing; its gear holds public or private, the address, who edits, update and unpublish.
 - **Down from Published: Everyone.** The public list with one search field, more arriving as its end comes into view. A row opens that thing inside Egg, signed in as the owner, so a shared board is joined and another person's site is used in place.
-- **To publish**: on a website page, Share behind More in the top bar; or ask a hatchling, which uses the `publish` tool only when asked. Signed out, Share says Sign in.
+- **To publish**: on a page that is a website, an HTML file or a text file, Share behind More in the top bar (it is there only where it would work); or ask a hatchling, which uses the `publish` tool only when asked. Signed out, Share says Sign in.
 - A text or Markdown file is published as a document, read-only, through a hatchling. A document people write in together is a site with `kind: "document"`, `together: true` and its text in `document.html`: its published text is written into the shared state once, by the first one in, and from then on the shared state is the document.
+
+## What makes it usable
+
+Found by walking each flow as a newcomer on 2026-11-30, after the owner could not find where to sign in.
+
+- **A visitor is shown the way in when signing in would let them edit**: a quiet Sign in in the frame's corner, on a thing whose edits are for named people or anyone signed in. Nobody else is asked.
+- **The page in the egg is the online one.** A page that is a site people are in together shows, once published, the published thing itself, so the owner is on the same board as everyone and not on a private copy beside it.
+- **Inside Egg, it is Egg that signs in.** A frame opened in Egg never sends the owner to the network's page: it asks Egg, Egg signs in, and the frame opens again as the owner.
+- **A linked copy stays linked.** A session older than a week is swapped for a fresh one whenever Published is read.
+- **The tab that linked Egg closes itself.**
+- **Escape closes the share sheet and nothing behind it.**
+- **Inside Egg the frame's corner is at the top left**, clear of what waits for the owner at the top right.
+- **A search that is still out shows it** on the search field, so a slow list is never read as an empty one.
 
 ## As built
 

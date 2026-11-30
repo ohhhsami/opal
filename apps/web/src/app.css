@@ -165,6 +165,9 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .wisp-pointer { display: none; position: absolute; left: 94px; top: 90px; width: 20px; height: 24px; overflow: visible; color: var(--egg-accent); filter: drop-shadow(0 1px 2px color-mix(in oklab, var(--egg-ink) 38%, transparent)); }
 .wisp-root[data-pointing="true"]:not([data-in-mini="true"]) .wisp-pointer { display: block; }
 .wisp-pointer path { fill: var(--egg-surface); stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+/* A hatchling beside the one by the line is pressed to turn to it, and named when rested on. Only while it rests. */
+.wisp-hit { all: unset; position: absolute; left: 108px; top: 108px; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; pointer-events: auto; }
+.wisp-root[data-pointing="true"] .wisp-hit { pointer-events: none; }
 .talk:has(.egg-input:focus) { background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 18px 44px -18px var(--egg-shadow); }
 .talk .egg-input { height: 100%; }
 .talk .egg-input:hover, .talk .egg-input:focus { background: transparent; box-shadow: none; }
@@ -224,6 +227,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .bubble-attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .bubble-image { display: block; max-width: min(280px, 100%); overflow: hidden; border-radius: 12px; }
 .bubble-image img { display: block; max-width: 100%; max-height: 240px; object-fit: contain; }
+.bubble-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.bubble-channel { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11px; opacity: 0.6; white-space: nowrap; }
 .bubble-file { color: inherit; font-size: 12.5px; text-decoration: underline; overflow-wrap: anywhere; }
 .attachment-tray { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; padding: 0 6px; }
 .attachment-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px; border-radius: 12px; background: var(--egg-surface-2); font-size: 12px; }

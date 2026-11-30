@@ -97,6 +97,23 @@ describe("a goal, kept at until it is reached", () => {
     expect(s.runs.requests.drop(first(s).id)).toBe(true);
   });
 
+  it("is kept at again after a restart cut it off, where a plain request waits as a chip", async () => {
+    const { driver, s } = await open();
+    s.chat("Connect my bank.", "h_first", undefined, undefined, [], true);
+    await until(() => driver.drives.length === 1);
+    s.chat("Please put my reading notes into one tidy list by author.");
+    await until(() => driver.drives.length === 2);
+    // A restart stops everything without the owner asking.
+    await s.runs.stop("h_first");
+    await until(() => s.runs.running().length === 0);
+    const all = () => s.egg.db.all<{ text: string; status: string; note: string | null }>("SELECT text, status, note FROM requests ORDER BY at, rowid");
+    expect(all().map((r) => r.note)).toEqual(["Stopped before it was done", "Stopped before it was done"]);
+    s.resumeGoals();
+    await until(() => driver.drives.length === 3);
+    expect(driver.drives[2]!.prompt).toContain("This is a goal the user set");
+    expect(all()).toMatchObject([{ text: "Connect my bank.", status: "working" }, { text: "Please put my reading notes into one tidy list by author.", status: "open" }]);
+  });
+
   it("is dropped, not tried again, when the owner stops it", async () => {
     const { driver, s } = await open();
     s.chat("Connect my bank.", "h_first", undefined, undefined, [], true);
