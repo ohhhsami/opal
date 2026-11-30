@@ -5,10 +5,11 @@ import type { Site } from "@egg/schema";
 import { get, post } from "../../api.ts";
 import { toast } from "../../state.ts";
 
-export type Published = Site & { url: string };
+/** `here`: how many people have it open in front of them now. */
+export type Published = Site & { url: string; here?: number };
 export type Candidate = { source: string; title: string; kind: "site" | "document"; together: boolean; login: "none" | "egg" };
 export type Shelf = { network: string | null; account: { id: string; name: string } | null; mine: Published[]; candidates: Candidate[] };
-/** Where in Published the owner is: their own things, or the public search below. */
+/** Where in Published the owner is: their own things, or the world above them. */
 export type Place = "mine" | "everyone";
 type State = { shelf: Shelf | null; side: boolean; place: Place; visit: { id: string; title: string; url: string } | null; signingIn: boolean; signInAt: string | null; sharing: { source: string; title: string } | null };
 
@@ -22,7 +23,7 @@ export const setPlace = (place: Place): void => { if (place !== state.place) set
 /** Goes to one part of Published, from its own navigation. */
 export const goTo = (place: Place): void => {
   const scroller = document.querySelector<HTMLElement>(".pub-scroll");
-  scroller?.scrollTo({ top: place === "everyone" ? scroller.clientHeight : 0, behavior: "smooth" });
+  scroller?.scrollTo({ top: place === "everyone" ? 0 : scroller.clientHeight, behavior: "smooth" });
   set({ place });
 };
 export const leave = (): void => set({ visit: null });

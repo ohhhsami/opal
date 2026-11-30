@@ -254,6 +254,24 @@
         "cd apps/cloud && exec npx wrangler dev --port 8811 --inspector-port 9311 --enable-containers=false --persist-to .wrangler/world-dev"
       ],
       "port": 8811
+    },
+    {
+      "name": "gallery-network",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd $PWD/apps/cloud && exec npx wrangler dev --port 8821 --inspector-port 9321 --enable-containers=false --persist-to .wrangler/gallery-dev"
+      ],
+      "port": 8821
+    },
+    {
+      "name": "gallery-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4548 EGG_HOME=$PWD/.staging/gallery/eggs EGG_CONFIG_DIR=$PWD/.staging/gallery/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5178 --strictPort"
+      ],
+      "port": 5178
     }
   ]
 }

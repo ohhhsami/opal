@@ -1,4 +1,5 @@
-// A picture of a published thing as it looks when opened: the world shows it where the thing stands (plan/35-world.md).
+// A picture of a published thing as it looks when opened: the world shows it where the thing stands (plan/35-world.md),
+// and Published shows it on the thing's tile.
 // Chrome on this computer opens the thing's own files at their address and the picture goes up beside them.
 import type { Site } from "@egg/schema";
 import type { Services } from "../services.ts";
@@ -47,9 +48,9 @@ export async function picture(s: Services, site: Pick<Site, "id" | "kind">): Pro
 }
 
 const tried = new Set<string>();
-/** Things put online before pictures were taken get theirs the first time the owner's list is read. Public ones only: nothing else is shown in the world. */
+/** Things put online before pictures were taken get theirs the first time the owner's list is read. Private ones too: Published shows every one by its picture. */
 export function pictureMissing(s: Services, sites: Site[]): void {
-  const todo = sites.filter((x) => x.visibility === "public" && !x.thumb && !tried.has(x.id)).slice(0, 4);
+  const todo = sites.filter((x) => !x.thumb && !tried.has(x.id)).slice(0, 4);
   for (const site of todo) tried.add(site.id);
   void (async () => { for (const site of todo) await picture(s, site); })();
 }

@@ -1,7 +1,8 @@
 /* Quiet rules: content looks like content. Controls appear when you reach for them. Tokens only. */
 .egg-surface, .egg-surface * { box-sizing: border-box; }
 .egg-surface { font: var(--egg-text)/var(--egg-leading) var(--egg-font); color: var(--egg-ink); -webkit-font-smoothing: antialiased; }
-.egg-surface button, .egg-surface input, .egg-surface select, .egg-surface textarea { font: inherit; color: inherit; }
+/* A control takes the surface's type and ink unless its own class says otherwise. `:where` keeps this at no weight, so one class is enough to restyle a button. */
+:where(.egg-surface) :where(button, input, select, textarea) { font: inherit; color: inherit; }
 .egg-ink-2 { color: var(--egg-ink-2); }
 .egg-ink-3 { color: var(--egg-ink-3); }
 .egg-num { font-variant-numeric: tabular-nums; }

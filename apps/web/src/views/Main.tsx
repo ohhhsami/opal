@@ -200,7 +200,9 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const shareOf = site && page ? shareSource(page) : null;
   const canShare = useCanShare(shareOf);
   const full = recordSize === "full" || (!!page && sizes.page && !nav.record) || site;
-  const slim = view.w < 1180 || nav.stage === "open" || full || recordSize === "side";
+  // A published thing opened inside Egg takes the width too: the rail gives way to it.
+  const visiting = usePublishing((s) => !!s.visit);
+  const slim = view.w < 1180 || nav.stage === "open" || full || recordSize === "side" || visiting;
   const side = rail ? (slim ? 104 : 254) : 60;
   const fullWidth = Math.max(560, view.w - side * 2);
   const fullHeight = Math.max(420, view.h - 132);
