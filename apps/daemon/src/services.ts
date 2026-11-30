@@ -198,7 +198,10 @@ export class Services {
       : `Your work on "${front.request.slice(0, 400)}" was not finished when these words came, and has stopped. It is still to do unless they cancel it or ask for something in its place: do it together with what they ask now, and say if part of it is left.`;
     const extra = [context, cut, unfinished, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
     // The reply in flight ends first, so none of it arrives after the user's words. What was shown of it stays in the thread.
-    if (ends) await this.runs.stop(hatchling, "front");
+    // Words that cancel drop what the work was asked; any others carry it to the run that follows.
+    const cancels = ends && byWords(request) === "stop";
+    if (ends && !cancels) this.runs.requests.carry(front.id);
+    if (ends) await this.runs.stop(hatchling, "front", cancels);
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
     void this.runs.start({ hatchling, request, origin: "chat", talk, extra: extra || undefined, busy: how, attachments, effort: await effort }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
@@ -207,6 +210,18 @@ export class Services {
   private lastReply(talk?: string): string {
     const row = this.egg.db.get<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? AND json NOT LIKE '%\"who\":\"user\"%' ORDER BY at DESC, rowid DESC LIMIT 1", talk ?? this.stage.thread);
     return row ? (JSON.parse(row.json) as { text?: string }).text ?? "" : "";
+  }
+
+  /** The owner asks for a request that is not done to be picked up again, beside whatever else is going on. */
+  carryOn(id: string): boolean {
+    const r = this.runs.requests.get(id);
+    if (!r || r.status === "working" || r.status === "done" || r.status === "dropped") return false;
+    if (!this.egg.definition.hatchlings[r.hatchling]) return false;
+    const talk = r.hatchling === "h_first" ? undefined : this.talks.helper(r.hatchling);
+    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "medium",
+      extra: `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.` })
+      .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    return true;
   }
 
   chat(text: string, hatchling = "h_first", context?: string, heard?: string, attachments: BubbleAttachment[] = []): void {

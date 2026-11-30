@@ -20,6 +20,7 @@ import type { Chain } from "../talks.ts";
 import { buildBrief } from "./brief.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
 import { eggTools } from "./tools.ts";
+import { Requests } from "./requests.ts";
 import { shortTitle, Topics } from "./topics.ts";
 
 /** `talk` is the conversation the turn belongs to, when it is not a thread. `chain` is set for a turn another hatchling's message started. `memory` names a session of its own, for work that is no part of any conversation. */
@@ -33,12 +34,14 @@ export type StartInput = { hatchling: string; request: string; origin: "chat" | 
   part?: string;
   /** A piece of work done before, to pick up again in its own memory. `title` names new work beside. */
   topic?: string; title?: string;
+  /** The owner's request this run picks up again. */
+  again?: string;
   /** How hard the agent thinks. Unset is a build's middle amount. */
   effort?: "low" | "medium" };
 /** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
 const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
-type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome> };
+type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome> };
 export type Outcome = { run: Run; text: string; merged: boolean };
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills");
@@ -50,12 +53,16 @@ const subjectOf = (request: string) => { const s = request.replace(/\s+/g, " ").
 export class Runs {
   private active = new Map<string, Active>();
   readonly topics: Topics;
+  readonly requests: Requests;
   private reserved = new Set<string>();
   private counter = 0;
   private s: Services;
   constructor(services: Services) {
     this.s = services;
     this.topics = new Topics(services.egg);
+    this.requests = new Requests(services);
+    // What a restart cut off is still to do.
+    services.egg.db.run("UPDATE requests SET status = 'open', note = 'Stopped before it was done', updated = ? WHERE status = 'working'", new Date().toISOString());
     // A daemon restart loses nothing but must not leave runs looking alive.
     services.egg.db.run("UPDATE runs SET status = 'stopped', ended_at = ?, note = 'Interrupted by a restart' WHERE status IN ('queued', 'running', 'checking', 'waiting', 'paused')", new Date().toISOString());
   }
@@ -108,11 +115,14 @@ export class Runs {
     if (event.type === "compacted") this.s.stage.compacted(run.hatchling, this.talkOf.get(run.id));
   }
 
-  /** Stops a hatchling's runs, or only its own one, and resolves once they have really stopped. */
-  async stop(hatchling: string, which: "all" | "front" = "all"): Promise<boolean> {
+  /**
+   * Stops a hatchling's runs, or only its own one, and resolves once they have really stopped. `cancel`: the owner
+   * stopped it, so what it was asked is dropped. Otherwise (a restart, a merge of hatchlings) it stays to do.
+   */
+  async stop(hatchling: string, which: "all" | "front" = "all", cancel = false): Promise<boolean> {
     const list = this.of(hatchling).filter((a) => which === "all" || a.slot === hatchling);
     if (!list.length) return false;
-    for (const a of list) { a.abort.abort(); this.s.stage.dropAsks(a.run); }
+    for (const a of list) { a.cancelled = cancel; a.abort.abort(); this.s.stage.dropAsks(a.run); }
     await Promise.all(list.map((a) => a.done.catch(() => undefined)));
     return true;
   }
@@ -192,6 +202,7 @@ export class Runs {
   async stopRun(id: string): Promise<boolean> {
     const a = this.active.get(id);
     if (!a) return false;
+    a.cancelled = true;
     a.abort.abort();
     this.s.stage.dropAsks(id);
     await a.done.catch(() => undefined);
@@ -300,6 +311,8 @@ export class Runs {
     if (slot !== h.id || back) input = { ...input, memory: input.memory ?? `beside:${id}`, extra: [input.extra, note].filter(Boolean).join("\n\n") || undefined };
     const a: Active = { run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never };
     this.active.set(id, a);
+    // What the owner asked is kept until it is really done.
+    if (input.origin === "chat") this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again);
     this.work(h.id);
     this.reserved.delete(slot);
     a.done = this.execute(run, h, input, a).finally(() => { this.talkOf.delete(id); this.active.delete(id); this.work(h.id); });
@@ -360,7 +373,7 @@ export class Runs {
     // A run beside reports, when it ends, to the memory of the hatchling's own runs in this conversation.
     const ownKey = h.kind === "first" ? `session:${h.id}:${input.talk ?? this.s.stage.thread}` : `session:${h.id}`;
     // Only the hatchling's own memory hears what lasting work did meanwhile; that work has its own.
-    if (sessionKey === ownKey) { a.memory = sessionKey; const told = this.meanwhile(sessionKey); if (told) prompt = [told, prompt].join("\n\n"); }
+    if (sessionKey === ownKey) { a.memory = sessionKey; const told = [this.meanwhile(sessionKey), this.requests.reminder(a.thread, h.id, run.id)].filter(Boolean).join("\n\n"); if (told) prompt = [told, prompt].join("\n\n"); }
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.
     const mapKey = `map:${sessionKey}`;
     // What an egg built before the way-around rules still breaks travels with the map, so the hatchling tidies it.
@@ -476,6 +489,8 @@ export class Runs {
       return finish("failed", "", false, (e as Error).message.slice(0, 300));
     } finally {
       stage.dropAsks(run.id);
+      // What the owner asked is done only when the work is in or the answer came back.
+      void this.requests.ended(run.id, { status: this.get(run.id)?.status ?? "failed", merged, held: keepBranch, said: spoken, cancelled: !!a.cancelled }, this.s.judge).catch(() => undefined);
       if (tree) await egg.gate.close(run.id, keepBranch).catch(() => undefined);
       // A run beside another had a memory for that one job only.
       if (side && !a.topic) { egg.db.run("DELETE FROM meta WHERE key IN (?, ?)", sessionKey, mapKey); if (session) forgetSeen(egg.db, session); }

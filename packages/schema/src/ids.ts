@@ -12,7 +12,7 @@ export function shortId(length = 8): string {
 
 export const newId = (prefix: IdPrefix): string => `${prefix}_${shortId()}`;
 
-export type IdPrefix = "c" | "f" | "o" | "p" | "v" | "h" | "r" | "run" | "gp" | "pr" | "card" | "file" | "rec";
+export type IdPrefix = "c" | "f" | "o" | "p" | "v" | "h" | "r" | "run" | "gp" | "pr" | "card" | "file" | "rec" | "rq";
 
 const idOf = (prefix: string) => z.string().regex(new RegExp(`^${prefix}_[a-z0-9_]{1,48}$`), `must look like ${prefix}_name`);
 

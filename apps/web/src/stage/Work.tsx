@@ -2,7 +2,7 @@
 // doing now (plan/26-several-at-once.md). Shown once more than one thing is going on, so work beside is never
 // invisible. Pressing a chip opens that work to watch: its steps as they happen and its words as they are written.
 import { Icon } from "@egg/blocks";
-import type { RunStatus } from "@egg/schema";
+import type { OwnerRequest, RunStatus } from "@egg/schema";
 import { useEffect, useRef } from "react";
 import { post } from "../api.ts";
 import { setState, useStore } from "../state.ts";
@@ -26,13 +26,18 @@ const watch = (run: string | null) => setState({ watching: run });
 export function WorkRow() {
   const items = useItems();
   const watching = useStore((s) => s.watching);
+  const requests = useStore((s) => s.requests);
+  // What was asked and is not done stays in view until it is done or dropped, whether or not anything works on it.
+  const left = requests.filter((r) => r.status !== "working" || !items.some((w) => w.run === r.run));
   const open = items.find((w) => w.run === watching);
+  const openAsk = left.find((r) => r.id === watching);
   // The panel goes with its work.
-  useEffect(() => { if (watching && !open) watch(null); }, [watching, open]);
-  if (!(items.length > 1 || items.some((w) => w.beside) || open)) return null;
+  useEffect(() => { if (watching && !open && !openAsk) watch(null); }, [watching, open, openAsk]);
+  if (!(items.length > 1 || items.some((w) => w.beside) || open || left.length)) return null;
   return (
     <div className="work-dock">
       {open && <WorkPanel w={open} />}
+      {openAsk && <RequestPanel r={openAsk} />}
       <div className="work-row" role="list" aria-label="Work in flight">
         {items.slice(0, MAX).map((w) => {
           const state = stateOf(w);
@@ -47,9 +52,41 @@ export function WorkRow() {
             </button>
           );
         })}
-        {items.length > MAX && <span className="work-more">+{items.length - MAX}</span>}
+        {left.slice(0, Math.max(0, MAX - items.length)).map((r) => (
+          <button key={r.id} type="button" role="listitem" className="work-chip" data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
+            {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
+            <span className="work-mark" aria-hidden />
+            <span className="work-title">{r.title}</span>
+            <span className="work-doing">{r.note ?? "Not done"}</span>
+          </button>
+        ))}
+        {items.length + left.length > MAX && <span className="work-more">+{items.length + left.length - MAX}</span>}
       </div>
     </div>
+  );
+}
+
+/** Something asked that is not done: what it was, why it is not done, and the two ways on. */
+function RequestPanel({ r }: { r: OwnerRequest }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, []);
+  return (
+    <section className="work-panel" aria-label={r.title} data-state={r.status === "waiting" ? "waiting" : "open"}>
+      <header className="work-panel-head">
+        <span className="work-mark" aria-hidden />
+        <span className="work-panel-title">{r.title}</span>
+        <span className="work-panel-state">{r.note ?? "Not done"}</span>
+        <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
+      </header>
+      <div className="work-words">{r.text.length > 320 ? `${r.text.slice(0, 320)} …` : r.text}</div>
+      <div className="work-ask-options">
+        <button type="button" className="egg-button" data-tone="accent" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Carry on</button>
+        <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/drop`).catch(() => undefined); }}>Drop</button>
+      </div>
+    </section>
   );
 }
 

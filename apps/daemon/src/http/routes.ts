@@ -62,7 +62,7 @@ export function routes(r: Router, app: App): void {
     const e = egg();
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
-      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(),
+      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(), requests: s().runs.requests.pending(s().stage.thread),
       cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(),
     };
   });
@@ -149,7 +149,11 @@ export function routes(r: Router, app: App): void {
     await new Promise((res) => setTimeout(res, 50));
     return { operation: s().runs.running(hatchling).find((r) => !before.has(r.id))?.id ?? null };
   });
-  r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first")) }));
+  r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first"), "all", true) }));
+  // What the owner asked that is not done yet: in view, picked up again, or dropped by them.
+  r.get("/api/requests", () => ({ requests: s().runs.requests.pending(s().stage.thread) }));
+  r.post("/api/requests/:id/drop", (c) => ({ dropped: s().runs.requests.drop(c.params.id!) }));
+  r.post("/api/requests/:id/again", (c) => ({ started: s().carryOn(c.params.id!) }));
   r.post("/api/answer", async (c) => { const b = await c.body<{ askId: string; option: string }>(); return { ok: s().stage.answer(b.askId, b.option) }; });
   r.post("/api/bubbles", async (c) => { const b = await c.body<{ who: "user" | "hatchling"; text: string; hatchling?: string }>(); return s().stage.bubble(b.who, b.text, { hatchling: b.hatchling }); });
   r.post("/api/cards", async (c) => { const b = await c.body<{ card: unknown; arrangement?: never }>(); return s().stage.card(b.card, b.arrangement); });

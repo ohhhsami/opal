@@ -38,6 +38,23 @@ You never have to wait for a hatchling to finish before saying the next thing, a
 - A run told something separate while it works never drops its own work for it: it hands the new thing to the beside tool, or does it after. Spoken over a reply, only twelve words or fewer steer without a judge; a longer turn is a thought of its own.
 - A question belongs to the run that asked it. Another run ending does not take it away.
 
+## Nothing asked is lost
+
+Every turn the owner gives that starts work is a **request**, kept until it is really done (`runs/requests.ts`, table `requests`). A run saying it is done is not enough.
+
+| The run | The request |
+|---|---|
+| Its work landed, or its answer came back | Done. With a judge sure the reply waits for the owner ("shall I build it?"), it waits; sure that part is left, it stays open |
+| Its change is held, or clashed | Waits for the owner's choice |
+| Records it kept could not go in | Open |
+| Failed, ran out of budget, or cut off by a restart | Open |
+| Stopped by new words that do not cancel it | Carried: it rides with the run those words start, and is done when that is |
+| Stopped by the owner (the stop button, a chip's stop, "cancel", "never mind") | Dropped |
+
+- Only the owner drops one. Nothing closes a request because the talk moved on.
+- **It stays in view.** Each request not done and not being worked on is a chip in the row, a hollow amber ring with its name and why it is not done; waiting for the owner, amber. Pressing it shows what was asked and two ways on: Carry on, which starts it again beside whatever else is going on (in its topic's memory, when it had one), and Drop.
+- **The hatchling is reminded.** Each turn of its own memory begins with what is still not done in that conversation, so it finishes one when the owner's words are about it.
+
 ## Seeing the work
 
 Work beside is never invisible (E11). Once more than one thing is going on, a row above the line shows each piece of work in flight: a chip with its name, its state, and what it does now in its own few words ("drawing", "asking you").

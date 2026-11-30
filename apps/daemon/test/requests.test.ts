@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
+import { Services } from "../src/services.ts";
+import { newEgg } from "./fixture.ts";
+
+const settings = { egg: "Test", agent: "fake" as const, ears: "local" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "", hear: "" }, sandbox: false };
+const until = async (test: () => boolean) => { for (let i = 0; i < 2500 && !test(); i++) await new Promise((r) => setTimeout(r, 8)); expect(test()).toBe(true); };
+
+/** Every stretch lasts until the test ends it: well, or as a failure. */
+class SlowDriver implements AgentDriver {
+  readonly name = "slow";
+  drives: { prompt: string; finish: (say: string, ok?: boolean) => void; ended: boolean }[] = [];
+  async available() { return { ok: true, detail: "" }; }
+  drive(o: DriveOptions): Promise<DriveResult> {
+    return new Promise((resolve) => {
+      const d = { prompt: o.prompt, ended: false, finish: (say: string, ok = true) => resolve({ ok, text: say, tokens: 10, session: `s${this.drives.indexOf(d)}`, ...(ok ? {} : { error: "broke" }) }) };
+      this.drives.push(d);
+      o.signal.addEventListener("abort", () => { d.ended = true; resolve({ ok: false, text: "", tokens: 5, session: `s${this.drives.indexOf(d)}` }); }, { once: true });
+    });
+  }
+}
+const open = async () => { const driver = new SlowDriver(); const s = new Services(await newEgg(), { driver, settings, keys: {} } as never); return { driver, s }; };
+const asked = (s: Services) => s.egg.db.all<{ text: string; status: string; note: string | null }>("SELECT text, status, note FROM requests ORDER BY at, rowid");
+
+describe("what the owner asked, kept until it is really done", () => {
+  it("closes a request when its answer comes back", async () => {
+    const { driver, s } = await open();
+    s.chat("What day is it today?");
+    await until(() => driver.drives.length === 1);
+    expect(asked(s)).toEqual([{ text: "What day is it today?", status: "working", note: null }]);
+    driver.drives[0]!.finish("Monday.");
+    await until(() => asked(s)[0]!.status === "done");
+    expect(s.runs.requests.pending(s.stage.thread)).toEqual([]);
+  });
+
+  it("keeps it waiting for the owner when the reply asks for a yes", async () => {
+    const { driver, s } = await open();
+    s.judge = async (_state, qs) => (qs[0]?.name === "left" ? [{ type: "choice", name: "left", choice: "you", confidence: 0.9 }] : null);
+    s.chat("Set up my coffee shop with suppliers and an online store.");
+    await until(() => driver.drives.length === 1);
+    driver.drives[0]!.finish("Here is the plan. Shall I build it?");
+    await until(() => asked(s)[0]!.status === "waiting");
+    expect(s.runs.requests.pending(s.stage.thread)[0]).toMatchObject({ status: "waiting", note: "Waiting for you", title: "Coffee shop with suppliers" });
+  });
+
+  it("keeps a failed request open, picks it up again, and reminds the hatchling of it meanwhile", async () => {
+    const { driver, s } = await open();
+    s.chat("Save my birth details: York, 1 January 2000.");
+    await until(() => driver.drives.length === 1);
+    driver.drives[0]!.finish("", false);
+    await until(() => asked(s)[0]!.status === "open" && s.runs.running().length === 0);
+    // The next turn is told it is not done.
+    s.chat("What day is it today?");
+    await until(() => driver.drives.length === 2);
+    expect(driver.drives[1]!.prompt).toContain('Still not done for the user in this conversation');
+    expect(driver.drives[1]!.prompt).toContain('"Save my birth details: York, 1 January 2000."');
+    driver.drives[1]!.finish("Monday.");
+    await until(() => s.runs.running().length === 0);
+    const id = s.runs.requests.pending(s.stage.thread)[0]!.id;
+    expect(s.carryOn(id)).toBe(true);
+    await until(() => driver.drives.length === 3);
+    expect(driver.drives[2]!.prompt).toContain("carry on with this");
+    expect(s.runs.requests.get(id)!.status).toBe("working");
+    driver.drives[2]!.finish("Saved.");
+    await until(() => s.runs.requests.get(id)!.status === "done");
+    expect(asked(s).map((r) => r.status)).toEqual(["done", "done"]);
+  });
+
+  it("drops what the owner stops, and carries what new words stop without cancelling it", async () => {
+    const { driver, s } = await open();
+    s.judge = async (_state, qs) => (qs[0]?.name === "busy" ? [{ type: "choice", name: "busy", choice: "stop", confidence: 0.9 }] : null);
+    s.chat("Build me a coffee shop with suppliers.");
+    await until(() => driver.drives.length === 1);
+    s.chat("And a gym routine with my nutrition, three days a week.");
+    await until(() => driver.drives.length === 2);
+    // The coffee shop rides with the new run, so it is done only when that is.
+    expect(asked(s).map((r) => r.status)).toEqual(["working", "working"]);
+    await s.runs.stop("h_first", "all", true);
+    await until(() => asked(s).every((r) => r.status === "dropped"));
+  });
+
+  it("leaves what a restart cut off still to do", async () => {
+    const { driver, s } = await open();
+    s.chat("Build me a reading list.");
+    await until(() => driver.drives.length === 1);
+    await s.stop();
+    await until(() => asked(s)[0]!.status === "open");
+    expect(asked(s)[0]!.note).toBe("Stopped before it was done");
+    expect(s.runs.requests.drop(s.runs.requests.pending(s.stage.thread)[0]!.id)).toBe(true);
+    expect(s.runs.requests.pending(s.stage.thread)).toEqual([]);
+  });
+});

@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type Approval, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type WorkItem } from "@egg/schema";
+import { type Approval, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type OwnerRequest, type WorkItem } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -142,7 +142,7 @@ function onEvent(ev: StreamEvent): void {
       break;
     }
     case "talks": void get<{ talks: TalkInfo[] }>("/api/talks").then((r) => setState({ talks: r.talks })).catch(() => undefined); break;
-    case "thread": window.dispatchEvent(new Event("egg:thread")); void loadStage().finally(() => window.dispatchEvent(new Event("egg:thread-loaded"))); break;
+    case "thread": void get<{ requests: OwnerRequest[] }>("/api/requests").then((r) => setState({ requests: r.requests })).catch(() => undefined); window.dispatchEvent(new Event("egg:thread")); void loadStage().finally(() => window.dispatchEvent(new Event("egg:thread-loaded"))); break;
     case "card.remove": setState((s) => ({ cards: s.cards.filter((c) => c.id !== ev.id) })); break;
     case "ink": setState((s) => ({ ink: [...s.ink.filter((k) => k.id !== ev.stroke.id), ev.stroke] })); break;
     case "item": setState((s) => ({ items: s.items.some((k) => k.id === ev.item.id) ? s.items.map((k) => (k.id === ev.item.id ? ev.item : k)) : [...s.items, ev.item] })); break;
@@ -150,6 +150,7 @@ function onEvent(ev: StreamEvent): void {
     case "ink.remove": { const gone = new Set(ev.ids); setState((s) => ({ ink: s.ink.filter((k) => !gone.has(k.id)) })); break; }
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
     case "work": workChanged(ev.hatchling, ev.work); break;
+    case "requests": setState({ requests: ev.requests }); break;
     case "run": {
       noteRun(ev.run, ev.event);
       const act = actOf(ev.event, getState().definition.hatchlings[ev.hatchling]?.kind);
@@ -237,7 +238,7 @@ async function freshen(): Promise<void> {
   if (mine && build && mine !== build) location.reload();
 }
 
-type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; work?: Record<string, WorkItem[]>; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[] };
+type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; work?: Record<string, WorkItem[]>; requests?: OwnerRequest[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[] };
 let source: EventSource | null = null;
 let opens = 0;
 
@@ -249,7 +250,7 @@ export async function connect(): Promise<void> {
     ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, busiest(snap.running.filter((r) => r.hatchling === h).map((r) => r.status)) ?? "running"])),
     runsOf: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, Object.fromEntries(snap.running.filter((r) => r.hatchling === h).map((r) => [r.id, r.status]))])),
-    work: snap.work ?? {},
+    work: snap.work ?? {}, requests: snap.requests ?? [],
   });
   source?.close();
   source = new EventSource(`/api/events?since=${snap.seq}`);

@@ -50,3 +50,6 @@
 .work-ask { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 0.5px solid var(--egg-line); }
 .work-ask-question { font: 500 13.5px/1.35 var(--egg-font, inherit); color: var(--egg-ink); }
 .work-ask-options { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Asked and not done: a hollow ring until it is picked up again or dropped. Waiting for you: amber. */
+.work-chip[data-state="open"] .work-mark, .work-panel[data-state="open"] .work-mark { width: 8px; height: 8px; margin: 3px; box-shadow: inset 0 0 0 1.5px var(--egg-tone-amber); }
+.work-chip[data-state="open"] { box-shadow: 0 0 0 1px color-mix(in oklch, var(--egg-tone-amber) 55%, transparent), 0 10px 26px -14px var(--egg-shadow); }

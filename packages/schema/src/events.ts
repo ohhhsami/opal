@@ -214,6 +214,14 @@ export type BubbleAttachment = { id: string; name: string; mime: string; size: n
 export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[] };
 
 /** One piece of work a hatchling has in flight: its own, or one beside it, with a short name and what it is doing now. */
+/**
+ * Something the owner asked for, kept until it is really done (plan/26-several-at-once.md). `working`: a run is on it.
+ * `waiting`: it needs the owner (a question, a change held, a clash, a plan that waits for a yes). `open`: not done and
+ * nothing on it. `done` and `dropped` close it; only the owner drops one.
+ */
+export type RequestStatus = "working" | "waiting" | "open" | "done" | "dropped";
+export type OwnerRequest = { id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null };
+
 /** `asking` is the question it waits on, to answer where the work is watched. */
 export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; asking?: { askId: string; question: string; options: string[] } };
 
@@ -245,6 +253,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "activity"; run: string; hatchling: string; line: string | null }
   /** Every piece of work a hatchling has in flight, whole each time. Empty when it has none. */
   | { type: "work"; hatchling: string; work: WorkItem[] }
+  /** What the owner asked for in this conversation that is not done yet, whole each time. */
+  | { type: "requests"; requests: OwnerRequest[] }
   | { type: "proposal"; proposal: Proposal }
   /** What one hatchling's cloud computer is waiting on the owner for, whole each time. Empty when nothing is. */
   | { type: "approvals"; hatchling: string; approvals: Approval[] }

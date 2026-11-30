@@ -1,5 +1,5 @@
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
-import { type Approval, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Pin, type Proposal, type Run, type TalkInfo, type ThreadInfo, type CloudAgent, type WorkItem } from "@egg/schema";
+import { type Approval, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Pin, type Proposal, type Run, type TalkInfo, type ThreadInfo, type CloudAgent, type OwnerRequest, type WorkItem } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
@@ -56,8 +56,10 @@ export type State = {
   runsOf: Record<string, Record<string, Run["status"]>>;
   /** Every piece of work in flight, by hatchling, and work just finished for a moment after (stage/work.ts). */
   work: Record<string, (WorkItem & { ended?: number })[]>;
-  /** The run whose work the owner has open to watch, from its chip. */
+  /** The run whose work the owner has open to watch, from its chip, or a request that is not done. */
   watching: string | null;
+  /** What the owner asked in this conversation that is not done yet. */
+  requests: OwnerRequest[];
   /** Hatchlings without the floor that have something for the owner (stage/floor.ts). */
   raised: Record<string, Raised>;
   /** What each hatchling is doing right now, for its cursor. */
@@ -89,7 +91,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, cloudAuth: null, computers: [], growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], approvals: {}, cloudAuth: null, computers: [], growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
   moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();
