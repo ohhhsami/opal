@@ -1,5 +1,6 @@
 // Talks: every conversation that is not a thread with the first hatchling. The user with one helper, two hatchlings
-// on their own, or a group of hatchlings with or without the user. A hatchling keeps its own memory across them; the
+// on their own, a group of hatchlings with or without the user, or the user and one hatchling about one thing being
+// made apart (makes.ts). A hatchling keeps its own memory across them; the
 // talk carries what was said, and each turn in it is given the last of that.
 import { type Bubble, newId, type TalkInfo } from "@egg/schema";
 import type { Services } from "./services.ts";
@@ -28,7 +29,8 @@ export class Talks {
 
   private info(r: Row): TalkInfo {
     const n = this.db.get<{ last: string | null; count: number }>("SELECT MAX(at) AS last, COUNT(*) AS count FROM stage WHERE thread = ? AND kind = 'bubble'", r.id);
-    return { id: r.id, kind: r.kind, members: JSON.parse(r.members) as string[], user: !!r.user, at: n?.last ?? r.created_at, bubbles: n?.count ?? 0 };
+    const title = r.kind === "make" ? this.s.makes.job(r.id)?.title : undefined;
+    return { id: r.id, kind: r.kind, members: JSON.parse(r.members) as string[], user: !!r.user, at: n?.last ?? r.created_at, bubbles: n?.count ?? 0, ...(title ? { title } : {}) };
   }
 
   /** Every talk with something said in it, and every group the user started, newest first. */
@@ -50,6 +52,9 @@ export class Talks {
 
   /** The user's conversation with one helper. There is one per helper, as it has one memory. */
   helper(h: string): string { return this.add(`w.${h}`, "helper", [h], true); }
+
+  /** The user and one hatchling about one thing being made apart (makes.ts). */
+  make(id: string, hatchling: string): string { return this.add(id, "make", [hatchling], true); }
 
   /** Two hatchlings on their own share one talk. Any other set shares one group, with or without the user. */
   between(members: string[], user: boolean): string {
@@ -82,6 +87,7 @@ export class Talks {
   say(id: string, text: string): void {
     const t = this.get(id);
     if (!t) throw new Error("There is no such conversation");
+    if (t.kind === "make") return this.s.makes.say(id, text);
     if (!t.user) { this.db.run("UPDATE talks SET user = 1 WHERE id = ?", id); t.user = true; this.s.egg.stream.emit({ type: "talks" }); }
     this.s.stage.bubble("user", text, { talk: id });
     for (const h of t.members) {

@@ -6,6 +6,7 @@ import { WorkingComputers } from "./cloud/working.ts";
 import { LocalHalf } from "./cloud/local-half.ts";
 import { Network } from "./publish/network.ts";
 import { Creatures } from "./creatures/keep.ts";
+import { Makes } from "./makes.ts";
 import { Phone } from "./cloud/phone.ts";
 import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
 import type { Egg } from "./egg.ts";
@@ -67,6 +68,7 @@ export class Services {
   readonly network: Network;
   /** Creatures made in this egg, and those waiting on the turntable (plan/37-creatures.md). */
   readonly creatures: Creatures;
+  readonly makes: Makes;
   /** False under test, where the cloud is a stand-in and no socket should be opened to it. */
   private readonly live: boolean;
   readonly spend: Spend;
@@ -124,6 +126,7 @@ export class Services {
     this.cloud = new LocalHalf(this, options.fetcher);
     this.network = new Network(this, options.fetcher);
     this.creatures = new Creatures(this);
+    this.makes = new Makes(this);
     this.errands = new Errands(this);
     this.inStep = new InStep(this);
     this.working = new WorkingComputers(this);
@@ -186,7 +189,8 @@ export class Services {
     if (looking) await looking;
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
     const request = text.trim() || "Please inspect the attached files and tell me what you find.";
-    const work = this.runs.running(hatchling);
+    // What it makes apart (makes.ts) is never weighed against new words here: those go in its own conversation.
+    const work = this.runs.running(hatchling).filter((r) => !this.runs.isMake(r.id));
     const front = this.runs.front(hatchling);
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
     const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, attachments: attachments.length ? attachments : undefined }); };

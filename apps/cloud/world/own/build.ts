@@ -143,7 +143,8 @@ export function init(ctx: Ctx): void {
     ask: (typed) => {
       const world = store.world, about = store.picked;
       if (!world) return;
-      tellEgg({ type: "egg:ask", text: `In my world "${world.name}" (id ${world.id}, scene ${store.sceneId})${about ? `, about the ${about.kind} "${about.id}"` : ""}: ${typed}` });
+      // One conversation per world: what is asked about it is made in the same one, apart from the hatchling's threads.
+      tellEgg({ type: "egg:ask", text: `In my world "${world.name}" (id ${world.id}, scene ${store.sceneId})${about ? `, about the ${about.kind} "${about.id}"` : ""}: ${typed}`, thread: `w-${world.id}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) });
       ctx.toast("Asked");
     },
     edited: inspector.edited,

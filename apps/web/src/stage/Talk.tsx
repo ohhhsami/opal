@@ -38,7 +38,7 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
     <div className="thread egg-surface" data-egg-panel data-talk={id}>
       <header className="thread-head">
         <span className="presence talk-faces" data-busy={busy || undefined}>{members.length > 0 && <Faces ids={members} size={many ? 22 : 28} />}</span>
-        <button type="button" className="thread-title" aria-expanded={listing} aria-label="Conversations" onClick={() => setListing(!listing)}><span>{members.map((m) => hatchlingName(definition, m)).join(" · ")}</span><Icon name="chevron-down" size={14} /></button>
+        <button type="button" className="thread-title" aria-expanded={listing} aria-label="Conversations" onClick={() => setListing(!listing)}><span>{talk?.title ?? members.map((m) => hatchlingName(definition, m)).join(" · ")}</span><Icon name="chevron-down" size={14} /></button>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ chat: false })}><Icon name="x" size={15} /></button>
       </header>
       {listing ? <Conversations onDone={() => setListing(false)} /> : (

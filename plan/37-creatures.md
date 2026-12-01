@@ -38,12 +38,12 @@ What this file decides: a creature as a document, so a hatchling can make one wh
 
 ## Making one
 
-Nothing here takes a model key: a hatchling makes it, on the owner's own agent ([05-agent-runtime.md](05-agent-runtime.md)). Inside Egg only.
+Nothing here takes a model key: a hatchling makes it, on the owner's own agent ([05-agent-runtime.md](05-agent-runtime.md)). Inside Egg only. Made apart ([17-conversation.md](17-conversation.md)): a conversation of its own about this one creature, opened when Make is pressed, never the hatchling's thread and never handed to a helper. A body is made by the hatchling whose body it is; a figure by the first hatchling.
 
 1. **Ask.** One field: what should it be. Said or typed.
-2. **Ideas first.** The hatchling answers with three, each a card: a name, three words, its colours and a rough of its shape. The owner picks one, or says more and gets three again. Nothing is sculpted until one is picked.
+2. **Ideas first.** The hatchling answers with three, each one line of its reply: a name, three words, its colours and its shape. The owner picks one, or says more and gets three again. Nothing is sculpted until one is picked.
 3. **The creature.** It is sculpted and stands on a turntable. Under it, the moves as chips: pressing one plays it. Drag turns it.
-4. **Change or keep.** The owner says what to change in the same thread and it is made again in front of them, or presses Keep. Until Keep nothing is theirs and nothing is sent anywhere.
+4. **Change or keep.** The owner says what to change in the same conversation and it is made again in front of them, or presses Keep. Until Keep nothing is theirs and nothing is sent anywhere.
 5. **Its voice.** Only for a hatchling's body that is not one of Egg's own: the hatchling asks what it should sound like and shows the voice picker, cute first, each voice heard saying a greeting and a sentence ([39-voice-tone.md](39-voice-tone.md)). An Egg creature stays cute and nothing asks.
 
 - **The `creature` tool**: lists the owner's creatures, reads one, writes one, removes one. A write comes back as kept, with what was wrong.
@@ -161,7 +161,7 @@ One unit tall, standing on y = 0, +z its front, +x its right. A pair is written 
 ## As built: figures in the world (2026-12-01)
 
 - **Kept** with the account in the Accounts object: up to 50 documents, clamped on every write, 64 KB each, ids unique across the network. The reference the account wears is kept too (`PUT /figures/look`), so it follows the person to another browser; `egg-world-look` stays the fast path. Routes in `FIGURE_ROUTES` (`@egg/schema/world`); `GET /figures/:id` is open to anyone. Inside Egg the page writes through `egg:call`, which now passes `/figures`.
-- **Picker** (`world/me.ts`): Egg, Monsters, Yours. Yours lists the account's figures, adds one from a `.creature.json`, and inside Egg asks the first hatchling to make one. The worn made figure has Open, Save, Model and Remove.
+- **Picker** (`world/me.ts`): Egg, Monsters, Yours. Yours lists the account's figures, adds one from a `.creature.json`, and inside Egg asks the first hatchling to make one, made apart. The worn made figure has Open, Save, Model and Remove.
 - **Drawn** with `makeCreature`, made figures in the outline look. One the page does not hold is fetched once; its name's stand-in shows until then.
 - **A person's card** (`world/person.ts`): Wear or Model for a pack creature; Take, Save and Model for an open made figure; only "Closed" for a closed one. A pack creature has no document, so it saves as a model only.
 - Proven in headless Chrome with two accounts against `wrangler dev`; `apps/cloud/test/figures.test.ts`. The Make tile inside Egg is not yet looked at.

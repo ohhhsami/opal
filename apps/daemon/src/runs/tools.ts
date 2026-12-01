@@ -27,8 +27,14 @@ import { elsewhereTool } from "./elsewhere.ts";
 import { messageTool } from "../cloud/people.ts";
 import { fileTools } from "./file-tools.ts";
 
-/** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn. */
-export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; talk?: string; chain?: Chain; side?: boolean; part?: boolean };
+/** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
+export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean };
+
+/**
+ * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
+ * puts nothing on the owner's canvas. Its questions and choices are its words in its own conversation.
+ */
+const NOT_WHEN_MAKING = new Set(["stork", "delegate", "grow", "merge", "beside", "message", "message_person", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
@@ -343,6 +349,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     ...(s.cloud.connected ? [messageTool(s, h)] : []),
   ];
   // The first hatchling delegates: with delegateOnly it neither changes data nor runs work of its own beside.
-  const delegates = h.kind === "first" && !!s.settings.delegateOnly;
+  const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make;
+  if (run.make) return tools.filter((t) => !NOT_WHEN_MAKING.has(t.name) && (t.name !== "computer" || (h.runs === "cloud+local" && s.cloud.connected)));
   return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" || t.name === "grow" || t.name === "merge" || t.name === "delegate" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));
 }

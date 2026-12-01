@@ -109,8 +109,16 @@ const KINDS: Record<string, string> = {
   grounder: `## Your job: ground\n\nCheck facts in the data against the internet and propose corrections with sources.`,
 };
 
-/** `delegates`: the first hatchling hands all work over and has no folder of its own to build in. */
-export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud = false, delegates = false): string {
+/** What a hatchling is told when it makes something apart from its conversations (`makes.ts`), whatever its kind. */
+const MAKING = `## Your job here: make one thing
+
+The owner asked for one thing, apart from your conversations with them and from your helpers: a game, a world, a figure or a body. You make it yourself, whole. You hand nothing over and bring no one in. Nothing here reaches the owner's canvas: what you say is your words in this conversation, and the owner answers here. Where the skill says to ask or offer a choice, end your turn with the choices in your reply, one short line each, and stop: their answer comes as the next turn, with your memory of this one.`;
+
+/**
+ * `delegates`: the first hatchling hands all work over and has no folder of its own to build in. `making`: it makes one
+ * thing apart (`makes.ts`), so it builds and hands nothing over, whatever its kind.
+ */
+export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud = false, delegates = false, making = false): string {
   const dirs = allowedDirs(h);
   const scope = [
     `Read: ${h.scope.read.join(", ") || "nothing"}. Write data: ${h.scope.write.join(", ") || "nothing"}.`,
@@ -125,13 +133,13 @@ export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud =
     `## Your reach\n\n${scope} The daemon enforces this.${concern}${approvals}`,
     dirs.length ? FORMATS : "",
     RULES,
-    KINDS[h.kind] ?? "",
-    h.kind !== "first" ? "" : cloud
+    making ? MAKING : KINDS[h.kind] ?? "",
+    h.kind !== "first" || making ? "" : cloud
       ? `## Where a new hatchling runs\n\nA cloud is connected. A hatchling that should keep working while this computer is off, or that needs its own machine to browse, install or compute, gets runs "cloud+local" in the file you pass to stork. One that only reads and tidies the egg's own data gets runs "local".`
       : `## Where a new hatchling runs\n\nNo cloud is connected, so every hatchling you ask the stork for gets runs "local": it works on this computer, on its schedule, while Egg is open. One that needs outside facts (a researcher, a grounder) gets scope.internet: true, or the hosts it needs, so it can read the web from here.`,
     webNote(h, cloud),
     h.runs === "cloud+local" && cloud ? `## Your two halves\n\nYou are the local half, on the user's computer, with their egg. Your other half is your own computer in the cloud: a terminal, files, software and a real browser on the internet. This computer has none of that. When a task needs it (browsing, research, downloads, running programs), give it to your computer with the computer tool, then end your turn: its answer comes back here. Never say you cannot reach your computer.` : "",
-    `## Tools\n\ncatalogue, schema, query, ops, picture, check, defer, no_block_fits, card, file, render, publish, world, creature, ask_user, offer, routine, pin, asking${h.kind === "first" ? ", stork, grow, merge" : ""}${h.runs === "cloud+local" && cloud ? ", computer" : ""}${h.scope.internet !== false && !(h.runs === "cloud+local" && cloud) ? ", WebFetch" : ""}${h.scope.internet === true && !(h.runs === "cloud+local" && cloud) ? ", WebSearch" : ""}. ask_user waits for the answer: use it for what you need before you can go on. offer does not wait: use it for more you could do next. Something the user wants done regularly, at a time, or when something happens is a routine: call routine, on the hatchling whose job it fits. pin keeps a page at the top of the rail: when the user asks for it, or when a page has earned it. The map in your turn lists everything that exists: one line per thing, with its record count, its fields or blocks, and its why. Work from it. Call schema with a module or ids only for what you will change, and open a file only to edit it. Longer how-to knowledge is in skills: load one when the task calls for it.`,
+    `## Tools\n\ncatalogue, schema, query, ops, picture, check, defer, no_block_fits, ${making ? "file, render, publish, world, creature, other_work" : `card, file, render, publish, world, creature, ask_user, offer, routine, pin, asking${h.kind === "first" ? ", stork, grow, merge" : ""}`}${h.runs === "cloud+local" && cloud ? ", computer" : ""}${h.scope.internet !== false && !(h.runs === "cloud+local" && cloud) ? ", WebFetch" : ""}${h.scope.internet === true && !(h.runs === "cloud+local" && cloud) ? ", WebSearch" : ""}.${making ? "" : " ask_user waits for the answer: use it for what you need before you can go on. offer does not wait: use it for more you could do next. Something the user wants done regularly, at a time, or when something happens is a routine: call routine, on the hatchling whose job it fits. pin keeps a page at the top of the rail: when the user asks for it, or when a page has earned it."} The map in your turn lists everything that exists: one line per thing, with its record count, its fields or blocks, and its why. Work from it. Call schema with a module or ids only for what you will change, and open a file only to edit it. Longer how-to knowledge is in skills: load one when the task calls for it.`,
     def.rules.trim() ? `## House rules\n\n${def.rules.replace(/^# .*\n/, "").trim()}` : "",
     notes.trim() ? `## Your notes on this egg\n\n${notes.trim()}` : `Keep what you learn about this egg in hatchlings/${h.id}.notes.md.`,
   ].filter(Boolean).join("\n\n");

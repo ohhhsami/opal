@@ -150,6 +150,19 @@ export function routes(r: Router, app: App): void {
     if (!text && !attachments.length) throw new HttpError(400, "Say something or attach a file");
     s().chat(text, b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined, attachments, b.goal === true);
   });
+  // Something made apart (makes.ts): a game, a world, a figure or a body, in a conversation of its own. `job` again says more.
+  r.post("/api/makes", async (c) => {
+    const b = await c.body<{ job?: unknown; text?: unknown; context?: unknown; hatchling?: unknown; title?: unknown; attachments?: unknown }>();
+    const text = typeof b.text === "string" ? b.text.trim().slice(0, 2000) : "";
+    if (!text) throw new HttpError(400, "Say what to make");
+    const ids = Array.isArray(b.attachments) ? [...new Set(b.attachments.map((a) => (a as { id?: unknown })?.id).filter((id): id is string => typeof id === "string"))].slice(0, 8) : [];
+    const attachments: BubbleAttachment[] = ids.flatMap((id) => {
+      const row = egg().db.get<{ id: string; name: string; mime: string | null; size: number }>("SELECT id, name, mime, size FROM files WHERE id = ?", id);
+      return row && existsSync(join(egg().dir, "files", id)) ? [{ id: row.id, name: row.name, mime: row.mime ?? "application/octet-stream", size: row.size }] : [];
+    });
+    const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
+    return { talk: s().makes.ask({ job: str(b.job, 40), text, context: str(b.context, 4000), hatchling: str(b.hatchling, 60), title: str(b.title, 40), attachments }) };
+  });
   // The voice's drawer hands work over. It is a turn like any other: if the hatchling is working, the turn ends that, puts it down or runs beside it.
   r.post("/api/thinker", async (c) => {
     const b = await c.body<{ task: string; refs?: string[]; hatchling?: string }>();
@@ -159,7 +172,7 @@ export function routes(r: Router, app: App): void {
     await new Promise((res) => setTimeout(res, 50));
     return { operation: s().runs.running(hatchling).find((r) => !before.has(r.id))?.id ?? null };
   });
-  r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first"), "all", true) }));
+  r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first"), "own", true) }));
   // What the owner asked that is not done yet: in view, picked up again, or dropped by them.
   r.get("/api/requests", () => ({ requests: s().runs.requests.inView() }));
   r.post("/api/requests/:id/drop", (c) => ({ dropped: s().runs.requests.drop(c.params.id!) }));

@@ -126,11 +126,13 @@ function onEvent(ev: StreamEvent): void {
     case "bubble": {
       // A helper's words about work handed to it come twice: in the thread, and in its own conversation. Its own is
       // the one that follows or waits; the thread's is only shown.
-      const copy = !ev.bubble.talk && !!ev.bubble.hatchling && ev.bubble.hatchling !== "h_first";
+      // Something made apart (talks `m.…`) speaks only to whoever has its conversation open, and leaves the hatchling's own words alone.
+      const apart = !!ev.bubble.talk?.startsWith("m.");
+      const copy = (!ev.bubble.talk && !!ev.bubble.hatchling && ev.bubble.hatchling !== "h_first") || (apart && getState().nav.talk !== ev.bubble.talk);
       if (!copy && ev.bubble.who === "hatchling" && ev.bubble.hatchling && hasFloor(ev.bubble.hatchling)) said(ev.bubble.hatchling, ev.bubble.text, true);
       // What a hatchling without the floor says to the owner waits with it.
       else if (!copy && ev.bubble.who === "hatchling" && !ev.bubble.mark && ev.bubble.text && (ev.bubble.talk ? ev.bubble.talk === `w.${ev.bubble.hatchling}` : true)) raise(ev.bubble.hatchling ?? "h_first", { said: ev.bubble.text });
-      setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: [...s.talkBubbles[ev.bubble.talk]!.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) } : s.talkBubbles } : { bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) }), live: ev.bubble.hatchling ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
+      setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: [...s.talkBubbles[ev.bubble.talk]!.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) } : s.talkBubbles } : { bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) }), live: ev.bubble.hatchling && !apart ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
     }
     case "card": {
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.

@@ -3,7 +3,7 @@
 // takes the result through the gate, and sends errors back at most three times.
 import { formatErrors, tidyList } from "@egg/checker";
 import { type BubbleAttachment, type ChannelName, type Hatchling, onThisMac, type Run, type RunEvent, type RunStatus, type Op, type SpendKind, type WorkItem } from "@egg/schema";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { budgetOn } from "../config.ts";
@@ -21,6 +21,7 @@ import type { Effort } from "./effort.ts";
 import { buildBrief } from "./brief.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
 import { keepStopped, keptFor, keptNote, takeKept } from "./kept.ts";
+import { type RunLog, runLog } from "./run-log.ts";
 import { eggTools } from "./tools.ts";
 import { Requests } from "./requests.ts";
 import { shortTitle, Topics } from "./topics.ts";
@@ -44,6 +45,11 @@ export type StartInput = { hatchling: string; request: string; origin: "chat" | 
   goal?: boolean;
   /** The run that handed this work over: its request comes with it. `here`: a helper's words land in the owner's conversation. */
   from?: string; here?: boolean;
+  /**
+   * Something made apart from the hatchling's conversations (`makes.ts`): it runs in a folder beside, never ends, pauses
+   * or steers the hatchling's own work, builds itself, hands nothing over, and is told to the hatchling's memory after.
+   */
+  make?: boolean;
   /** How hard the agent thinks. Unset is a build's middle amount. */
   effort?: Effort | (() => Effort);
   /** Whether a chat turn is work for the owner, decided while it runs (runs/effort.ts). Unset: it is. Talk is no request. */
@@ -51,7 +57,7 @@ export type StartInput = { hatchling: string; request: string; origin: "chat" | 
 /** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
 const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
-type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean };
+type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
 export type Outcome = { run: Run; text: string; merged: boolean };
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills");
@@ -95,6 +101,10 @@ export class Runs {
   inFlight(id: string): boolean { return this.active.has(id); }
   /** Whether any run in flight belongs to a conversation, whichever hatchling has it. */
   busyIn(thread: string): boolean { return [...this.active.values()].some((a) => a.thread === thread); }
+  /** The run in flight in a conversation, whichever hatchling has it. */
+  runIn(thread: string): string | undefined { return [...this.active.values()].find((a) => a.thread === thread)?.run; }
+  /** Whether a run in flight makes something apart (`makes.ts`): no new turn of the hatchling's is weighed against it. */
+  isMake(id: string): boolean { return !!this.active.get(id)?.make; }
 
   private of(hatchling: string): Active[] { return [...this.active.values()].filter((a) => a.hatchling === hatchling); }
   /** Every run in flight, a hatchling's own before the ones beside it. */
@@ -135,8 +145,9 @@ export class Runs {
    * Stops a hatchling's runs, or only its own one, and resolves once they have really stopped. `cancel`: the owner
    * stopped it, so what it was asked is dropped. Otherwise (a restart, a merge of hatchlings) it stays to do.
    */
-  async stop(hatchling: string, which: "all" | "front" = "all", cancel = false): Promise<boolean> {
-    const list = this.of(hatchling).filter((a) => which === "all" || a.slot === hatchling);
+  async stop(hatchling: string, which: "all" | "front" | "own" = "all", cancel = false): Promise<boolean> {
+    // "own": everything but what it makes apart (makes.ts), which the owner stops on its own.
+    const list = this.of(hatchling).filter((a) => which === "all" || (which === "own" ? !a.make : a.slot === hatchling));
     if (!list.length) return false;
     for (const a of list) { a.cancelled = cancel; a.abort.abort(); this.s.stage.dropAsks(a.run); }
     await Promise.all(list.map((a) => a.done.catch(() => undefined)));
@@ -166,7 +177,7 @@ export class Runs {
     return list.map((a) => {
       const status = this.get(a.run)?.status ?? "queued";
       const asking = status === "waiting" ? this.s.stage.askOf(a.run) : undefined;
-      return { run: a.run, title: a.title, status, line: a.line, beside: a.slot !== hatchling || !!a.topic, ...(this.requests.goalOf(a.run) ? { goal: true } : {}), ...(asking ? { asking } : {}) };
+      return { run: a.run, title: a.title, status, line: a.line, beside: a.slot !== hatchling || !!a.topic, ...(a.make ? { talk: a.thread } : {}), ...(this.requests.goalOf(a.run) ? { goal: true } : {}), ...(asking ? { asking } : {}) };
     });
   }
   /** What every hatchling has in flight now, for a page that has just opened. */
@@ -236,22 +247,7 @@ export class Runs {
   }
 
   /** What a run has done so far, from its own log: the steps it took and the words it wrote, the last of each. */
-  log(id: string): { steps: string[]; text: string; thinking: boolean } {
-    let raw = "";
-    try { raw = readFileSync(join(this.s.egg.dir, "runs", id, "events.jsonl"), "utf8"); } catch { return { steps: [], text: "", thinking: false }; }
-    const steps: string[] = [];
-    let text = "";
-    let thinking = false;
-    for (const line of raw.split("\n")) {
-      if (!line) continue;
-      let e: RunEvent;
-      try { e = JSON.parse(line) as RunEvent; } catch { continue; }
-      if (e.type === "tool_use") { if (steps.at(-1) !== e.label) steps.push(e.label); thinking = false; }
-      else if (e.type === "text_delta") { text += e.text; thinking = false; }
-      else if (e.type === "thinking_delta" || e.type === "tool_result") thinking = true;
-    }
-    return { steps, text, thinking };
-  }
+  log(id: string): RunLog { return runLog(join(this.s.egg.dir, "runs", id, "events.jsonl")); }
 
   /** Starts a run once the hatchling is free, waiting at most `waitMs`. Null if it stayed busy. */
   async startWhenFree(input: StartInput, waitMs: number): Promise<Outcome | null> {
@@ -317,7 +313,9 @@ export class Runs {
     let other: Active | undefined;
     let pause = false;
     const front = this.of(h.id).find((a) => a.slot === h.id);
-    if (front) {
+    // Something made apart always has a folder beside, whatever the hatchling is doing, and leaves that alone.
+    if (input.make) slot = await this.place(h.id);
+    else if (front) {
       // While the work is put down there is nothing in flight to end: the turn runs beside it.
       const how = front.hold ? "beside" : input.busy ?? "stop";
       // New words that take its place carry what it was asked, and its folder is kept for them (kept.ts).
@@ -339,13 +337,13 @@ export class Runs {
     // Work handed to a helper is a topic too, so its name shows and it can be come back to.
     const topic = back ?? ((slot !== h.id || input.here) && OWNER_ASKED.includes(input.origin) ? this.topics.create(thread, h.id, id, input.request, input.title) : undefined);
     if (topic) input = { ...input, memory: topic.memory };
-    const note = back ? `The user comes back to this work. Call other_work to see what changed elsewhere meanwhile.${other ? ` Other work goes on beside it, in a run of its own: "${other.request}". Do not do that here.` : ""}`
+    const note = input.make ? "" : back ? `The user comes back to this work. Call other_work to see what changed elsewhere meanwhile.${other ? ` Other work goes on beside it, in a run of its own: "${other.request}". Do not do that here.` : ""}`
       : slot === h.id ? "" : input.part ? this.partNote(input.part, input.talk) : other ? this.besideNote(other, pause, input.talk) : "";
     if (slot !== h.id || back) input = { ...input, memory: input.memory ?? `beside:${id}`, extra: [input.extra, note].filter(Boolean).join("\n\n") || undefined };
     // Work a stopped run kept goes on in the next run the owner asks of this hatchling, or in the one that picks it up again.
     const kept = OWNER_ASKED.includes(input.origin) ? keptFor(this.s.egg, h.id) : undefined;
     const takes = kept && (input.again ? this.requests.get(input.again)?.run === kept : slot === h.id) ? kept : undefined;
-    const a: Active = { kept: takes, run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never };
+    const a: Active = { kept: takes, run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never, make: input.make };
     this.active.set(id, a);
     // What the owner asked is kept until it is really done.
     // Talk is no request: whether the words are work is known a moment later, so its request comes then (runs/effort.ts).
@@ -359,7 +357,7 @@ export class Runs {
     a.done = this.execute(run, h, input, a).finally(() => {
       this.talkOf.delete(id); this.active.delete(id); this.work(h.id);
       // A minute after the last of what the owner asked, the conversation is looked back at (runs/look-back.ts). Talk is not looked back at.
-      if (OWNER_ASKED.includes(input.origin) && (input.origin !== "chat" || this.requests.carries(id))) this.s.lookBack.ended({ hatchling: input.talk ? h.id : "h_first", talk: input.talk, thread }, !!a.cancelled);
+      if (!input.make && OWNER_ASKED.includes(input.origin) && (input.origin !== "chat" || this.requests.carries(id))) this.s.lookBack.ended({ hatchling: input.talk ? h.id : "h_first", talk: input.talk, thread }, !!a.cancelled);
     });
     if (pause && other) { other.hold = a.done.then((o) => o.text, () => ""); other.leg?.abort(); }
     return a.done;
@@ -398,8 +396,9 @@ export class Runs {
       say("I have used today's budget.");
       return finish("over-budget", "", false, "Daily run budget reached");
     }
-    // The first hatchling delegates: with delegateOnly it has no folder to build in.
-    const writes = allowedDirs(h).length > 0 && !(h.kind === "first" && this.s.settings.delegateOnly);
+    // The first hatchling delegates: with delegateOnly it has no folder to build in. What it makes apart, it builds.
+    const delegates = h.kind === "first" && !!this.s.settings.delegateOnly && !input.make;
+    const writes = allowedDirs(h).length > 0 && !delegates;
     let tree: string | null = null;
     let cwd = join(egg.dir, "runs", "scratch", a.slot);
     mkdirSync(cwd, { recursive: true });
@@ -408,8 +407,8 @@ export class Runs {
     if (kept) takeKept(egg, h.id, kept, run.id);
     this.setStatus(run.id, "running");
 
-    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, cwd, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part });
-    const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken), h.kind === "first" && !!this.s.settings.delegateOnly);
+    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, cwd, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make });
+    const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken), delegates, !!input.make);
     // Every hatchling may search and read the whole web (the owner, 2026-11-30). Its file's internet scope still
     // decides what its cloud half may reach.
     const network: string[] = [];
@@ -421,8 +420,9 @@ export class Runs {
     // Every other hatchling keeps one memory, whichever conversation it is in.
     const sessionKey = input.memory ? `session:${h.id}:${input.memory}` : h.kind === "first" ? `session:${h.id}:${input.talk ?? this.s.stage.thread}` : `session:${h.id}`;
     let session = egg.db.meta(sessionKey) ?? null;
-    // A run beside reports, when it ends, to the memory of the hatchling's own runs in this conversation.
-    const ownKey = h.kind === "first" ? `session:${h.id}:${input.talk ?? this.s.stage.thread}` : `session:${h.id}`;
+    // A run beside reports, when it ends, to the memory of the hatchling's own runs in this conversation. Something
+    // made apart reports to the conversation the owner has open, so the hatchling knows of it without being stopped.
+    const ownKey = h.kind === "first" ? `session:${h.id}:${(input.make ? undefined : input.talk) ?? this.s.stage.thread}` : `session:${h.id}`;
     // Only the hatchling's own memory hears what lasting work did meanwhile; that work has its own.
     if (sessionKey === ownKey) { a.memory = sessionKey; const told = [this.meanwhile(sessionKey), this.requests.reminder(a.thread, h.id, run.id, h.kind === "first"), this.handOver(h)].filter(Boolean).join("\n\n"); if (told) prompt = [told, prompt].join("\n\n"); }
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.

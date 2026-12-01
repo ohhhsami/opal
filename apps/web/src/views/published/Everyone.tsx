@@ -1,6 +1,6 @@
 // Everyone is a place (plan/35-world.md): one window onto the world where published things stand and people fly
 // between them. The world is the network's own page; the owner's visiting session rides in its address, after the #.
-// What the world cannot do itself it asks of Egg: sign in, open a thing as the owner, ask a hatchling for something.
+// What the world cannot do itself it asks of Egg: sign in, open a thing as the owner, ask for something to be made.
 import { useEffect, useRef, useState } from "react";
 import { get, post } from "../../api.ts";
 import { toast } from "../../state.ts";
@@ -38,7 +38,9 @@ export function Everyone({ active }: { active: boolean }) {
       if (m.type === "egg:sign-in") void signIn();
       else if (m.type === "egg:open" && typeof m.id === "string") void visit(m.id, String(m.title ?? ""), typeof m.room === "string" ? m.room : undefined);
       else if (m.type === "egg:ask" && typeof m.text === "string" && m.text.trim()) {
-        // Asked with a thread, the world is told how it goes: only the network's own page, and only this window's.
+        // Something to make, in a conversation of its own (plan/17-conversation.md, Made apart): never the hatchling's
+        // thread, never handed to a helper. Asked with a thread, the world is told how it goes: only the network's own
+        // page, and only this window's. The same thread again says more about the same thing.
         const origin = e.origin;
         const thread = typeof m.thread === "string" && /^[A-Za-z0-9_-]{4,40}$/.test(m.thread) && url && origin === new URL(url).origin ? m.thread : null;
         const say = (told: ThreadTell): void => frame.current?.contentWindow?.postMessage(told, origin);
@@ -47,7 +49,7 @@ export function Everyone({ active }: { active: boolean }) {
           following.current = { thread, ...follow(thread, say) };
         }
         const context = typeof m.context === "string" && m.context.trim() ? m.context.trim().slice(0, 4000) : undefined;
-        void post("/api/chat", { text: m.text.trim().slice(0, 2000), context }).then(
+        void post("/api/makes", { job: thread ?? undefined, text: m.text.trim().slice(0, 2000), context }).then(
           () => { toast("Asked"); if (thread) following.current?.asked(); },
           (err: Error) => { toast(err.message); if (thread) say({ type: "egg:thread", thread, state: "failed", error: err.message }); },
         );

@@ -9,11 +9,11 @@ A creature is one JSON document. Egg sculpts it on the page: no model file, no p
 
 ## With the owner
 
-1. **Ideas first.** Answer with three ideas, one short line each: a name, three words, its colours, its shape (use `offer` or `ask_user` with three options). Nothing is written until one is picked. If they say more, give three again.
+1. **Ideas first.** Answer with three ideas, one short line each: a name, three words, its colours, its shape. They are your reply: end your turn with them, and the owner picks in their next words. Nothing is written until one is picked. If they say more, give three again.
 2. **Write it.** `creature` write with the whole document and `for`: `hatchling` (a hatchling's body: yours unless they named another, then its id) or `me` (the owner's own figure in the world).
 3. **Read what comes back.** It says what the clamp changed and what looking at it found (a solid that touches nothing, eyes with no body behind them). Fix and write again with the same `draft`. One or two rounds.
 4. **Change.** When the owner asks for a change, write the whole document again with the same `draft`. It changes in front of them.
-5. **Its voice.** For a hatchling's body that is not one of Egg's own, ask what it should sound like, with three or four of the tones as options (cute, chirpy, soft, tiny, plain, goblin, orc, robot, pixel, glitch), the cute ones first. Set the one picked with `creature` voice {tone, hatchling}. The owner can hear each under the hatchling's Voice.
+5. **Its voice.** For a hatchling's body that is not one of Egg's own, ask what it should sound like, with three or four of the tones as your reply (cute, chirpy, soft, tiny, plain, goblin, orc, robot, pixel, glitch), the cute ones first. Set the one picked with `creature` voice {tone, hatchling}. The owner can hear each under the hatchling's Voice.
 6. Say one short line and stop. The owner presses Keep.
 
 If the owner gave something to go by (a creature, or a 3D file), its notes are in the request: its colours by share, how wide it is at each height, and sometimes a rough document. Go by it; do not copy a character that exists.

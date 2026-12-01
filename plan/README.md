@@ -32,7 +32,7 @@ Do not read every file for every task.
 | [14-research-notes.md](14-research-notes.md) | Sources on cloud services, channels, voice and rendering | E8, E10 |
 | [15-spatial-shell.md](15-spatial-shell.md) | The 3D studio room, movement, shadows, particles | E14 |
 | [18-canvas-sections.md](18-canvas-sections.md) | Cards in sections by topic, placeholders while a card is written, the view and the cursor following the work | E10, E11, E16 |
-| [17-conversation.md](17-conversation.md) | Threads, each with its own canvas and memory. Where a thread was summarised. The hatchling's cursor | E10, E11, E16 |
+| [17-conversation.md](17-conversation.md) | Threads, each with its own canvas and memory. Things made apart (a game, a world, a figure, a body) in a conversation of their own. Where a thread was summarised. The hatchling's cursor | E10, E11, E16 |
 | [19-mini-window.md](19-mini-window.md) | A small live picture of the screen a hatchling is working on when it is not the one in front of you, a new page shown as it is written, the cursor as a dot on it | E1, E9, E11, E16 |
 | [20-whiteboard.md](20-whiteboard.md) | The owner's own hand on the canvas: drawing, notes, text, shapes, sections, tables, badges, stickers, picking, groups and the style bar | E10, E11, E16 |
 | [21-usage.md](21-usage.md) | The ledger of tokens and voice time, what they cost, who pays, and the usage sheet | E1, E16, E18 |

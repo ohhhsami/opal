@@ -18,18 +18,20 @@ async function pictures(ref: Reference): Promise<{ id: string }[]> {
 }
 
 /**
- * Asks the hatchling. `whose` is the hatchling whose body it is, and the one asked. The hatchling answers with
- * ideas first; what it writes waits on the turntable for Keep.
+ * Asks the hatchling, in a conversation of its own about this body (plan/17-conversation.md, Made apart): never its
+ * thread, never handed to a helper. `whose` is the hatchling whose body it is, and the one asked. The hatchling answers
+ * with ideas first; what it writes waits on the turntable for Keep. Returns the conversation.
  */
-export async function askForCreature(whose: { id: string; name: string }, what: string, goBy: GoBy): Promise<void> {
+export async function askForCreature(whose: { id: string; name: string }, what: string, goBy: GoBy): Promise<string> {
   let ref: Reference | null = null;
   if (goBy && "file" in goBy) ref = await referenceFromFile(goBy.file, goBy.file.name.replace(/\.[^.]+$/, ""));
   else if (goBy) ref = await referenceOf(goBy.ref);
   const attachments = ref ? await pictures(ref).catch(() => []) : [];
   const context = [
-    `The owner asked for a creature: a body for ${whose.name} (${whose.id}). Load the make-a-creature skill. Ideas first: three, each one short line, and let the owner pick. Then write it with the creature tool, for: hatchling, hatchling: ${whose.id}. The owner keeps it on the turntable.`,
+    `The owner asked for a creature: a body for ${whose.name} (${whose.id}). Load the make-a-creature skill. Ideas first: three, each one short line, as your reply, and let the owner pick. Then write it with the creature tool, for: hatchling, hatchling: ${whose.id}. The owner keeps it on the turntable.`,
     ref ? `Go by this${ref.kind === "model" ? " 3D model" : " creature"} (pictures attached, front, side, back, turned):\n${ref.notes}` : "",
     ref?.doc ? `Its document:\n${JSON.stringify(ref.doc)}` : "",
   ].filter(Boolean).join("\n\n").slice(0, 3900);
-  await post("/api/chat", { text: `Make ${whose.name} a new body: ${what.trim() || "surprise me"}`.slice(0, 2000), hatchling: whose.id, context, ...(attachments.length ? { attachments } : {}) });
+  const { talk } = await post<{ talk: string }>("/api/makes", { text: `Make ${whose.name} a new body: ${what.trim() || "surprise me"}`.slice(0, 2000), hatchling: whose.id, title: `Body for ${whose.name}`, context, ...(attachments.length ? { attachments } : {}) });
+  return talk;
 }

@@ -1,4 +1,5 @@
-// Every conversation, in three tabs. You: yours with the first hatchling (the threads) and with each helper.
+// Every conversation, in three tabs. You: yours with the first hatchling (the threads), with each helper, and about
+// each thing made apart (a game, a world, a figure, a body), by its name.
 // Hatchlings: two hatchlings talking on their own. Groups: several hatchlings, with you or without.
 // A row shows whose it is by face. Picking a face above the tabs keeps only the conversations that hatchling is in.
 import { Icon } from "@egg/blocks";
@@ -35,7 +36,7 @@ export function Conversations({ onDone }: { onDone: () => void }) {
   for (const t of talks) {
     if (!t.members.every((m) => definition.hatchlings[m])) continue;
     rows[tabOf(t)].push({
-      key: t.id, members: t.members, user: t.user, helper: t.kind === "helper", title: names(t.members), sub: day(t.at), at: t.at,
+      key: t.id, members: t.members, user: t.user, helper: t.kind === "helper", title: t.title ?? names(t.members), sub: day(t.at), at: t.at,
       current: t.kind === "helper" ? nav.to === t.members[0] && !nav.talk : nav.talk === t.id,
       open: () => { if (t.kind === "helper") talkTo(t.members[0]!); else openTalk(t.id); onDone(); },
       remove: t.kind === "helper" ? undefined : () => void del<{ talks: TalkInfo[] }>(`/api/talks/${t.id}`).then((r) => { setState({ talks: r.talks }); if (nav.talk === t.id) go({ talk: null }); }).catch(() => undefined),

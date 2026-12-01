@@ -4,7 +4,7 @@ import { Icon } from "@egg/blocks";
 import type { CreatureRef } from "@egg/schema";
 import { REFERENCE_FILES } from "@egg/shell";
 import { useRef, useState } from "react";
-import { toast } from "../state.ts";
+import { openTalk, toast } from "../state.ts";
 import { askForCreature, type GoBy } from "./creature-make.ts";
 
 export function CreatureMake({ whose, now, done, back }: { whose: { id: string; name: string }; now: CreatureRef; done: () => void; back: () => void }) {
@@ -20,7 +20,8 @@ export function CreatureMake({ whose, now, done, back }: { whose: { id: string; 
   };
   const ask = async () => {
     setBusy(true);
-    try { await askForCreature(whose, what, goBy); toast("Asked"); done(); } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
+    // Its conversation opens: the ideas come there, and the owner picks or says more there.
+    try { const talk = await askForCreature(whose, what, goBy); done(); openTalk(talk); } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
   };
   const byNow = !!goBy && "ref" in goBy;
   return (

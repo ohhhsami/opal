@@ -239,13 +239,15 @@ export type RequestStatus = "working" | "waiting" | "open" | "done" | "dropped";
 export type OwnerRequest = { id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
 
 /** `asking` is the question it waits on, to answer where the work is watched. */
-export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; asking?: { askId: string; question: string; options: string[] } };
+/** `talk`: set for something being made apart (a make conversation), so whoever asked for it can follow it. */
+export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; talk?: string; asking?: { askId: string; question: string; options: string[] } };
 
 /**
  * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.
- * `group`: several hatchlings, and the user when `user` is set.
+ * `group`: several hatchlings, and the user when `user` is set. `make`: the user and one hatchling about one thing
+ * being made apart from its threads (a game, a world, a figure, a body), named by `title`.
  */
-export type TalkInfo = { id: string; kind: "helper" | "pair" | "group"; members: string[]; user: boolean; at: string; bubbles: number };
+export type TalkInfo = { id: string; kind: "helper" | "pair" | "group" | "make"; members: string[]; user: boolean; at: string; bubbles: number; title?: string };
 
 /** One conversation, with the canvas that belongs to it. */
 export type ThreadInfo = { id: string; title: string; at: string; bubbles: number; cards: number };

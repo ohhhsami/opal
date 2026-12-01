@@ -35,6 +35,7 @@ export function speak(stage: Stage, text: string, hatchling: string, run?: strin
   for (const part of parts) {
     if (part.kind === "bubble") stage.bubble("hatchling", part.text, { hatchling, run, talk, topic, here, channel });
     else if (apart && part.card.kind === "note" && typeof part.card.content.text === "string") stage.bubble("hatchling", part.card.content.text, { hatchling, run, talk, topic, here, channel });
-    else { try { stage.card({ ...part.card, by: hatchling }); } catch { /* a malformed card is dropped, never shown raw */ } }
+    // Something made apart (`makes.ts`, talks `m.…`) puts nothing on the owner's canvas.
+    else if (!talk?.startsWith("m.")) { try { stage.card({ ...part.card, by: hatchling }); } catch { /* a malformed card is dropped, never shown raw */ } }
   }
 }
