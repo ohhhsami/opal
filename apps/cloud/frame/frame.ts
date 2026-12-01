@@ -10,7 +10,9 @@ const root = document.getElementById("frame")!;
 const hash = new URLSearchParams(location.hash.slice(1));
 const token = hash.get("t");
 const inEgg = hash.has("egg");
-if (token) history.replaceState(null, "", location.pathname + location.search);
+// A table of this thing's own, named after the #: a game shared in the world is opened at the table of that share.
+const table = /^[A-Za-z0-9_-]{8,40}$/.test(hash.get("room") ?? "") ? hash.get("room")! : "";
+if (token) history.replaceState(null, "", location.pathname + location.search + (table ? `#room=${table}` : ""));
 // Inside Egg the top right belongs to what is waiting for the owner, so the corner moves left.
 if (inEgg) root.dataset.inEgg = "";
 
@@ -40,7 +42,7 @@ async function start(): Promise<void> {
   const faces = el("div", { class: "faces" });
   const share = el("button", { class: "icon", "aria-label": "Copy the address", title: "Copy the address" });
   share.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18"><path fill="currentColor" d="M8 6a1 1 0 0 1 0 2H7a2 2 0 1 0 0 4h1a1 1 0 1 1 0 2H7a4 4 0 0 1 0-8h1Zm5 0a4 4 0 0 1 0 8h-1a1 1 0 1 1 0-2h1a2 2 0 1 0 0-4h-1a1 1 0 1 1 0-2h1Zm-6 3h6a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2Z"/></svg>';
-  share.onclick = () => { void navigator.clipboard?.writeText(location.origin + location.pathname); share.dataset.done = ""; setTimeout(() => delete share.dataset.done, 1200); };
+  share.onclick = () => { void navigator.clipboard?.writeText(location.origin + location.pathname + (table ? `#room=${table}` : "")); share.dataset.done = ""; setTimeout(() => delete share.dataset.done, 1200); };
   bar.append(faces);
   // Someone who may edit once signed in is shown the way in. Nobody else is asked.
   if (!me && site.together && (site.edit === "people" || site.edit === "signed-in")) {
@@ -62,9 +64,9 @@ async function start(): Promise<void> {
     synced: () => synced(),
     event: (from, eventName, data) => post({ type: "egg:event", from, name: eventName, data }),
     gone: () => { root.replaceChildren(card("Nothing here")); },
-  }) : null;
+  }, table) : null;
 
-  if (!room) attend(id, token);
+  if (!room) attend(id, token, table);
 
   // A document that is written together is an editor. Anything else is the site's own files in a sandboxed frame.
   let view: HTMLIFrameElement | null = null;

@@ -1,20 +1,24 @@
-// Sparkles and trails on a thing (plan/36-own-worlds.md). Sparkles are a few soft dots that circle the thing and
-// rise; a trail is the same dots left where the thing has just been. Both are small, loop for ever, and take no pointer.
+// Sparkles and trails on a thing (plan/36-own-worlds.md). Sparkles are a few small lacquer beads that circle the
+// thing and rise; a trail is the same beads left where the thing has just been. Both are small, loop for ever, and
+// take no pointer.
 import * as THREE from "three";
 import type { Effect } from "@egg/schema/own-world";
-import { dotTexture } from "../draw.ts";
+import { mats, shared } from "../stuff.ts";
 import type { V3 } from "./model.ts";
-import { discard, type Look } from "./things.ts";
+import type { Look } from "./things.ts";
 
 const DOTS = 18;
 const TRAIL_MS = 45;
 export type Anchor = { at: THREE.Vector3; size: V3 };
-type Live = { effect: Effect; points: THREE.Points; places: Float32Array; since: number; filled: boolean };
+type Live = { effect: Effect; points: THREE.InstancedMesh; places: Float32Array; since: number; filled: boolean };
+const BEAD = shared(new THREE.SphereGeometry(1, 12, 8));
+const place = new THREE.Object3D();
 
 export function createEffects(root: THREE.Object3D, anchorOf: (id: string) => Anchor | null) {
   let live: Live[] = [];
   let drawn = "";
-  const free = (): void => { for (const one of live) discard(one.points); live = []; };
+  // The bead's shape and its lacquer are shared: only the beads themselves go.
+  const free = (): void => { for (const one of live) { one.points.parent?.remove(one.points); one.points.dispose(); } live = []; };
 
   return {
     sync(effects: readonly Effect[], look: Look): void {
@@ -25,9 +29,7 @@ export function createEffects(root: THREE.Object3D, anchorOf: (id: string) => An
       free();
       for (const effect of on) {
         const places = new Float32Array(DOTS * 3);
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.BufferAttribute(places, 3));
-        const points = new THREE.Points(geometry, new THREE.PointsMaterial({ map: dotTexture(effect.color), size: effect.effect === "trail" ? 1.5 : 1.1, sizeAttenuation: true, transparent: true, opacity: 0.92, depthWrite: false, fog: false }));
+        const points = new THREE.InstancedMesh(BEAD, mats.tile(effect.color), DOTS);
         points.frustumCulled = false;
         points.renderOrder = 3;
         root.add(points);
@@ -57,7 +59,14 @@ export function createEffects(root: THREE.Object3D, anchorOf: (id: string) => An
           if (now - one.since >= TRAIL_MS) { p.copyWithin(3, 0, (DOTS - 1) * 3); one.since = now; }
           p.set([at.x, at.y, at.z], 0);
         }
-        (one.points.geometry.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
+        // The beads of a trail shrink toward its end; sparkles are all one size.
+        for (let i = 0; i < DOTS; i += 1) {
+          place.position.set(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!);
+          place.scale.setScalar(one.effect.effect === "trail" ? 0.42 * (1 - i / DOTS) + 0.04 : 0.22 + (i % 3) * 0.06);
+          place.updateMatrix();
+          one.points.setMatrixAt(i, place.matrix);
+        }
+        one.points.instanceMatrix.needsUpdate = true;
       }
     },
     free(): void { free(); drawn = ""; },

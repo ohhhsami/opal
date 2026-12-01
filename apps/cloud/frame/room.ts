@@ -21,19 +21,23 @@ const frame = (kind: number, data: Uint8Array): Uint8Array<ArrayBuffer> => {
   return out;
 };
 
-const roomUrl = (site: string, token: string | null): string => `${location.origin.replace(/^http/, "ws")}/s/${site}/room${token ? `?t=${encodeURIComponent(token)}` : ""}`;
+/** `table`: a table of the thing's own, opened for a game shared in the world. Its state and who is here are that table's alone. */
+function roomUrl(site: string, token: string | null, table: string): string {
+  const query = new URLSearchParams({ ...(token ? { t: token } : {}), ...(table ? { room: table } : {}) }).toString();
+  return `${location.origin.replace(/^http/, "ws")}/s/${site}/room${query ? `?${query}` : ""}`;
+}
 const hereNow = (): string => JSON.stringify({ type: "here", on: !document.hidden } satisfies RoomText);
 
 /**
  * A thing nobody is in together still says it is open: one quiet socket and nothing on it, so its owner can see how
  * many people are here. It says when its page is put behind another, and when it is back.
  */
-export function attend(site: string, token: string | null): void {
+export function attend(site: string, token: string | null, table = ""): void {
   let socket: WebSocket | null = null;
   let tries = 0;
   const open = (): boolean => socket?.readyState === WebSocket.OPEN;
   const connect = (): void => {
-    const ws = new WebSocket(roomUrl(site, token));
+    const ws = new WebSocket(roomUrl(site, token, table));
     socket = ws;
     ws.onopen = () => { tries = 0; if (document.hidden) ws.send(hereNow()); };
     ws.onclose = (e) => {
@@ -47,7 +51,7 @@ export function attend(site: string, token: string | null): void {
   addEventListener("visibilitychange", () => { if (open()) socket!.send(hereNow()); });
 }
 
-export function joinRoom(site: string, token: string | null, on: RoomEvents): Room {
+export function joinRoom(site: string, token: string | null, on: RoomEvents, table = ""): Room {
   const doc = new Y.Doc();
   const awareness = new Awareness(doc);
   let socket: WebSocket | null = null;
@@ -73,7 +77,7 @@ export function joinRoom(site: string, token: string | null, on: RoomEvents): Ro
   };
 
   const connect = (): void => {
-    const ws = new WebSocket(roomUrl(site, token));
+    const ws = new WebSocket(roomUrl(site, token, table));
     ws.binaryType = "arraybuffer";
     socket = ws;
     ws.onmessage = (e) => {

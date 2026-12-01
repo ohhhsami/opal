@@ -22,3 +22,8 @@ writeFileSync(join(out, "world.css"), sheets.map((f) => readFileSync(join(root, 
 // The world draws its labels on a canvas, so its typeface is a file of its own and not a hope about the visitor's computer.
 const geist = dirname(createRequire(import.meta.url).resolve("@fontsource-variable/geist/package.json"));
 copyFileSync(join(geist, "files", "geist-latin-wght-normal.woff2"), join(out, "geist.woff2"));
+// Titles are set in Egg's serif. It is the app's package: without it the page falls back to the computer's own serif.
+try {
+  const serif = dirname(createRequire(join(root, "..", "web", "package.json")).resolve("@fontsource/instrument-serif/package.json"));
+  copyFileSync(join(serif, "files", "instrument-serif-latin-400-normal.woff2"), join(out, "instrument-serif.woff2"));
+} catch { /* the fallback serif shows */ }

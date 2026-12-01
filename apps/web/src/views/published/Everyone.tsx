@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { get, post } from "../../api.ts";
 import { toast } from "../../state.ts";
 import { signIn, usePublishing, visit } from "./store.ts";
+import { follow, type ThreadTell } from "./world-thread.ts";
 
-type FromWorld = { type?: string; id?: string; title?: string; text?: string; n?: number; method?: string; path?: string; body?: unknown };
+type FromWorld = { type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; n?: number; method?: string; path?: string; body?: unknown };
 type Answer = { ok: boolean; status: number; body: unknown };
 
 export function Everyone({ active }: { active: boolean }) {
@@ -16,7 +17,10 @@ export function Everyone({ active }: { active: boolean }) {
   // The world is not fetched until the owner comes up to it, and then it stays: coming back finds it as it was left.
   const [wanted, setWanted] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  // The thread of the world's asking that is being followed: a game being made there (world-thread.ts).
+  const following = useRef<{ thread: string; asked(): void; stop(): void } | null>(null);
   useEffect(() => { if (active) setWanted(true); }, [active]);
+  useEffect(() => () => following.current?.stop(), []);
 
   useEffect(() => {
     if (!wanted || !network) return;
@@ -30,8 +34,22 @@ export function Everyone({ active }: { active: boolean }) {
       if (e.source !== frame.current?.contentWindow) return;
       const m = (e.data ?? {}) as FromWorld;
       if (m.type === "egg:sign-in") void signIn();
-      else if (m.type === "egg:open" && typeof m.id === "string") void visit(m.id, String(m.title ?? ""));
-      else if (m.type === "egg:ask" && typeof m.text === "string" && m.text.trim()) void post("/api/chat", { text: m.text.trim().slice(0, 2000) }).then(() => toast("Asked"), (err: Error) => toast(err.message));
+      else if (m.type === "egg:open" && typeof m.id === "string") void visit(m.id, String(m.title ?? ""), typeof m.room === "string" ? m.room : undefined);
+      else if (m.type === "egg:ask" && typeof m.text === "string" && m.text.trim()) {
+        // Asked with a thread, the world is told how it goes: only the network's own page, and only this window's.
+        const origin = e.origin;
+        const thread = typeof m.thread === "string" && /^[A-Za-z0-9_-]{4,40}$/.test(m.thread) && url && origin === new URL(url).origin ? m.thread : null;
+        const say = (told: ThreadTell): void => frame.current?.contentWindow?.postMessage(told, origin);
+        if (thread && following.current?.thread !== thread) {
+          following.current?.stop();
+          following.current = { thread, ...follow(thread, say) };
+        }
+        const context = typeof m.context === "string" && m.context.trim() ? m.context.trim().slice(0, 4000) : undefined;
+        void post("/api/chat", { text: m.text.trim().slice(0, 2000), context }).then(
+          () => { toast("Asked"); if (thread) following.current?.asked(); },
+          (err: Error) => { toast(err.message); if (thread) say({ type: "egg:thread", thread, state: "failed", error: err.message }); },
+        );
+      }
       // The owner's own worlds are made and built as the owner: Egg holds that session, so the call goes through
       // Egg and the answer goes back to the network's page alone.
       else if (m.type === "egg:call" && url && e.origin === new URL(url).origin) {

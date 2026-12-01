@@ -51,6 +51,9 @@ export function createBlocks(root: THREE.Object3D) {
       }
       for (const one of sets.values()) {
         const mesh = new THREE.InstancedMesh(tiledBox(v3(one.size)), materialOf(one.material, { ghost: one.ghost }), one.list.length);
+        // What is built throws the world's coloured shadows, and takes those of what stands on it.
+        mesh.castShadow = !one.ghost && one.material.texture !== "glass";
+        mesh.receiveShadow = true;
         mesh.userData.ids = one.list.map((b) => b.id);
         one.list.forEach((b, index) => {
           const spot = { mesh, index, at: b.at, size: b.size };

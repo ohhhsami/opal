@@ -3,16 +3,20 @@
 // from it. Nothing is smoothed here: the ease is in the figure's lean and in the carried moves of travel.ts.
 import * as THREE from "three";
 import { WORLD } from "@egg/schema/world";
-import { CAMERA, PERSON, SPRINT, STYLE, TILT, VIEW, clamp, normalizeAngle } from "./config.ts";
+import { CAMERA, PERSON, SPRINT, TILT, VIEW, clamp, normalizeAngle } from "./config.ts";
+import { isSpecies, speciesFor } from "./creatures.ts";
 import type { Ctx } from "./ctx.ts";
 import { makeFigure } from "./figure.ts";
 import { pick } from "./picking.ts";
 import { makeTrail } from "./trail.ts";
 import { advance } from "./travel.ts";
+import { arriveBeside } from "./own/between.ts";
 
 const PLANAR = ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"];
 const MOVE = [...PLANAR, "q", "e"];
 const WATCHED = new Set([...MOVE, "shift", " "]);
+/** Arriving: how far out from the pillar's side and how high the person is, and how far back and above the view is from them. */
+const ARRIVE = { out: 62, height: 11, back: 66, above: 21 } as const;
 /** A press that wanders further than this, in pixels, is a drag and not a click. */
 const CLICK = 4;
 
@@ -30,9 +34,24 @@ export function heldMove(): { forward: number; right: number; up: number; sprint
 export function init(ctx: Ctx): void {
   const me = ctx.me;
   const canvas = ctx.canvas;
-  const figure = makeFigure(ctx, "me", { scale: PERSON.me, outline: STYLE.accents[0] });
+  // The person is the creature they chose, else the one their name gives them: the one the panel shows.
+  const creature = (): string => (isSpecies(me.look) ? me.look : speciesFor(ctx.use.net?.account()?.name ?? ctx.meta?.me?.name ?? ""));
+  let species = creature();
+  let figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species });
   figure.place(me.pos, me.yaw + Math.PI);
   ctx.layers.player.add(figure.group);
+  const again = (): void => {
+    if (creature() === species) return;
+    species = creature();
+    const facing = figure.group.rotation.y;
+    figure.dispose();
+    figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species });
+    figure.place(me.pos, facing);
+    ctx.layers.player.add(figure.group);
+  };
+  ctx.on("look", again);
+  ctx.on("meta", again);
+  ctx.on("tell", (told) => { if (told.type === "ready") again(); });
   const trail = makeTrail(ctx);
   let reading = false;
   ctx.on("read", ({ thing }) => { reading = thing !== null; });
@@ -143,12 +162,12 @@ export function init(ctx: Ctx): void {
     if (carried !== "straight") trail.leave(before, me.pos, dt);
     trail.step(dt);
     figure.fade(me.firstPerson >= 0.55 ? 0 : 1);
-    figure.step(me.pos, dt, t, { maxSpeed: CAMERA.speed * 1.35, bob: 0.16 });
+    figure.step(me.pos, dt, t, { maxSpeed: CAMERA.speed * 1.35, bob: PERSON.bob });
     rig();
   });
 
   // The opening shot. Before anything is known of the land, the middle of the world; then, once, the pillar that
-  // matters most: the person well up and to the south of it, the view level and further south again.
+  // matters most: the person low over the edge of its plaza, among the hatchlings, the view a little above and behind.
   const from = new THREE.Vector3(), at = new THREE.Vector3();
   const aim = (): void => {
     const dx = at.x - from.x, dy = at.y - from.y, dz = at.z - from.z;
@@ -159,18 +178,20 @@ export function init(ctx: Ctx): void {
     figure.place(me.pos, me.yaw + Math.PI);
   };
   // Everyone arrives looking at the same pillar, but not in the same spot: each a little to one side and up or down.
-  const aside = (Math.random() - 0.5) * 56, lift = (Math.random() - 0.5) * 14;
-  const open = (x: number, y: number, z: number, height: number, radius: number): void => {
-    at.set(x + aside, y + Math.max(62, height * 0.38) + VIEW.lookHeight + lift, z + Math.max(150, height * 0.78));
-    from.set(at.x, at.y, at.z + Math.max(86, radius * 2.2));
+  const aside = (Math.random() - 0.5) * 30, lift = (Math.random() - 0.5) * 5;
+  const open = (x: number, y: number, z: number, radius: number): void => {
+    at.set(x + aside, y + ARRIVE.height + VIEW.lookHeight + lift, z + radius + ARRIVE.out);
+    from.set(at.x, at.y + ARRIVE.above, at.z + ARRIVE.back);
     aim();
   };
-  let aimed = false, framed = false;
+  // Come back from a world someone built: the person starts beside its dome, and nothing else is chosen (own/between.ts).
+  let aimed = arriveBeside(me), framed = aimed;
+  if (aimed) figure.place(me.pos, me.yaw + Math.PI);
   ctx.on("meta", ({ bounds }) => {
     if (aimed || framed) return;
     aimed = true;
     const span = Math.max(1, bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
-    open((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2, clamp(span * 0.46, 150, 220), clamp(span * 0.08, 26, 42));
+    open((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2, clamp(span * 0.08, 22, 42));
   });
   ctx.on("land", ({ pillars, tags }) => {
     if (framed || (pillars.length === 0 && tags.length === 0)) return;
@@ -178,7 +199,7 @@ export function init(ctx: Ctx): void {
     if (ctx.use.fly.busy()) return;
     if (pillars.length > 0) {
       const first = pillars.reduce((best, p) => (p.importance > best.importance ? p : best));
-      open(first.x, first.y, first.z, first.height, first.radius);
+      open(first.x, first.y, first.z, first.radius);
     } else {
       // No pillar yet: stand off from the middle of the topics there are.
       const box = new THREE.Box3().setFromPoints(tags.map((tag) => new THREE.Vector3(tag.x, tag.y, tag.z)));

@@ -42,8 +42,12 @@ export async function world(request: Request, env: Env): Promise<Response | null
       const places = await stub.places(found.map((s) => s.id));
       return open({ hits: found.map((s) => ({ ...s, place: places[s.id] ?? null }) satisfies WorldHit) }, 10);
     }
-    case "worldLives":
-      return open({ worlds: await stub.lives({ x0: cell("x0"), x1: cell("x1"), z0: cell("z0"), z1: cell("z1") }) }, 5);
+    case "worldLives": {
+      // A viewer who says where they are is sent what is inside the worlds near them, fresh every time.
+      const at = ["x", "y", "z"].every((key) => Number.isFinite(cell(key))) ? { x: cell("x")!, y: cell("y")!, z: cell("z")! } : null;
+      const held = (url.searchParams.get("have") ?? "").split(",").filter(Boolean).slice(0, 24);
+      return open({ worlds: await stub.lives({ x0: cell("x0"), x1: cell("x1"), z0: cell("z0"), z1: cell("z1") }, at, held) }, at ? 0 : 5);
+    }
     case "worldSocket": {
       const who = await whoAsks(secret, request, new Date());
       const headers = new Headers(request.headers);

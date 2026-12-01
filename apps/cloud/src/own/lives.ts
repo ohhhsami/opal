@@ -1,7 +1,7 @@
 // Worlds of someone's own with people in them now, as the shared world lists and shows them (plan/36-own-worlds.md):
 // where each one stands, which have gone quiet, and which a search finds. Pure: the shared world's object holds the list.
 import { WORLD, type CellRange } from "@egg/schema/world";
-import { OWN_KINDS, OWN_LIMITS, type OwnLive } from "@egg/schema/own-world";
+import { OWN_KINDS, OWN_LIMITS, OWN_MINI, type OwnLive, type OwnLiveSeen, type OwnMini, type Vec } from "@egg/schema/own-world";
 
 /** A world says it is live every 20 s. One that has said nothing for this long is no longer shown. */
 export const LIVE_MS = 60_000;
@@ -64,4 +64,24 @@ export function findLives(lives: readonly OwnLive[], q: string): OwnLive[] {
 export function livesIn(lives: readonly OwnLive[], cells: CellRange): OwnLive[] {
   const cell = (v: number): number => Math.floor(v / WORLD.cell);
   return lives.filter((l) => cell(l.x) >= cells.x0 - LIVES_PAD && cell(l.x) <= cells.x1 + LIVES_PAD && cell(l.z) >= cells.z0 - LIVES_PAD && cell(l.z) <= cells.z1 + LIVES_PAD);
+}
+
+/** Where a viewer of the shared world is. */
+export type At = { x: number; y: number; z: number };
+const far = (live: OwnLive, at: At): number => Math.hypot(live.x - at.x, live.y - at.y, live.z - at.z);
+/** Near enough to be sent what is inside: the miniature and the people. With no viewer said, everything is far. */
+export const bandOf = (live: OwnLive, at: At | null): "near" | "far" => (at && far(live, at) <= OWN_MINI.near ? "near" : "far");
+/** The live worlds a viewer is near, the nearest first: those whose people are asked after afresh. */
+export const nearest = (lives: readonly OwnLive[], at: At | null, most: number): OwnLive[] =>
+  (at ? lives.filter((l) => bandOf(l, at) === "near").sort((a, b) => far(a, at) - far(b, at) || a.id.localeCompare(b.id)).slice(0, most) : []);
+
+/** One live world as a viewer is sent it. Far: what it is. Near: its people, and its miniature unless the page holds that one. */
+export function seenLive(live: OwnLive, at: At | null, mini: OwnMini | null, held: ReadonlySet<string>, dots: readonly Vec[]): OwnLiveSeen {
+  if (bandOf(live, at) === "far") return { ...live, band: "far", miniKey: "", mini: null, dots: [] };
+  return { ...live, band: "near", miniKey: mini?.key ?? "", mini: mini && !held.has(mini.key) ? mini : null, dots: dots.slice(0, OWN_MINI.dots) };
+}
+
+/** A miniature as the shared world keeps it: no more of anything than a dome shows. */
+export function tidyMini(mini: OwnMini): OwnMini {
+  return { key: String(mini.key).slice(0, 80), blocks: (mini.blocks ?? []).slice(0, OWN_MINI.blocks), shapes: (mini.shapes ?? []).slice(0, OWN_MINI.shapes), screens: (mini.screens ?? []).slice(0, OWN_MINI.screens) };
 }

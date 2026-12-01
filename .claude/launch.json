@@ -254,15 +254,6 @@
         "cd apps/cloud && exec npx wrangler dev --port 8811 --inspector-port 9311 --enable-containers=false --persist-to .wrangler/world-dev"
       ],
       "port": 8811
-    },
-    {
-      "name": "world-look",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "export EGG_PORT=4548 EGG_HOME=$PWD/.staging/world-look/eggs EGG_CONFIG_DIR=$PWD/.staging/world-look/config; exec node apps/daemon/src/main.ts --serve-web"
-      ],
-      "port": 4548
     }
   ]
 }

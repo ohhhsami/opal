@@ -4,13 +4,15 @@ import * as THREE from "three";
 import { WORLD_TALK, reactionOf, type Person, type WorldTell } from "@egg/schema/world";
 import { CAMERA, OVERHEAD, PERSON, STYLE, accent, clamp, ease } from "./config.ts";
 import type { Billboard, Bubble, Ctx, Figure } from "./ctx.ts";
-import { labelTexture } from "./draw.ts";
+import { isSpecies, speciesFor } from "./creatures.ts";
+import { pillTexture } from "./draw.ts";
 import { drawn } from "./net.ts";
 
 type Said = Extract<WorldTell, { type: "said" }>;
-type One = { id: string; name: string; figure: Figure; label: Billboard; bubble: Bubble; pos: THREE.Vector3; to: THREE.Vector3 };
+type One = { id: string; name: string; look: string; figure: Figure; label: Billboard; bubble: Bubble; pos: THREE.Vector3; to: THREE.Vector3 };
 
-const LABEL = { order: 9, aspect: 160 / 768 };
+/** A name is this tall in the world, whatever its length. */
+const LABEL = { order: 9, height: 3.5 };
 /** The page's own person is always the first accent. */
 const MINE = STYLE.accents[0];
 
@@ -39,11 +41,13 @@ export function init(ctx: Ctx): void {
 
   const add = (person: Person, from?: THREE.Vector3): void => {
     const colour = accent(person.id, 3);
-    const figure: Figure & { place?: (at: THREE.Vector3, face?: number) => void } = ctx.use.figures.make(person.id, { scale: PERSON.other, outline: colour, far: true });
-    const width = clamp(12 + person.name.length * 0.28, 14, 24);
-    const label = ctx.billboard(labelTexture(person.name, colour), width, width * LABEL.aspect, { opacity: 0, fog: false, depthTest: false, order: LABEL.order });
+    // Each is the creature they chose, else the one their name gives them: the one the panel shows for them.
+    const look = isSpecies(person.look) ? person.look : speciesFor(person.name);
+    const figure: Figure & { place?: (at: THREE.Vector3, face?: number) => void } = ctx.use.figures.make(person.id, { scale: PERSON.other, look, far: true });
+    const pill = pillTexture(person.name, colour, { mark: "dot" });
+    const label = ctx.billboard(pill.texture, (LABEL.height * pill.width) / pill.height, LABEL.height, { opacity: 0, fog: false, depthTest: false, order: LABEL.order });
     const to = new THREE.Vector3(person.x, person.y, person.z);
-    const one: One = { id: person.id, name: person.name, figure, label, bubble: ctx.use.bubbles.make(colour), pos: from ?? to.clone(), to };
+    const one: One = { id: person.id, name: person.name, look, figure, label, bubble: ctx.use.bubbles.make(colour), pos: from ?? to.clone(), to };
     // Put there at once: appearing is not a flight.
     if (figure.place) figure.place(one.pos);
     else figure.group.position.copy(one.pos);
@@ -59,7 +63,7 @@ export function init(ctx: Ctx): void {
     if (person.id === ctx.use.net.id()) return;
     const one = all.get(person.id);
     if (!one) return add(person);
-    if (one.name !== person.name) {
+    if (one.name !== person.name || one.look !== (isSpecies(person.look) ? person.look : speciesFor(person.name))) {
       const from = one.pos.clone();
       remove(person.id);
       return add(person, from);

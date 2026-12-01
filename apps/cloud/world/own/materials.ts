@@ -1,10 +1,11 @@
 // What a built thing is made of (plan/36-own-worlds.md): a colour, one of eight textures drawn here on a small
 // canvas and tinted by that colour, and how much it glows. One tile of a texture covers one block. Shades lean
-// towards the page's ink and towards white, never towards black: nothing here is grey.
+// towards the page's ink and towards white, never towards black: nothing here is grey. The stuff itself is the
+// room's: lacquer for plain colour, tiles, metal and glass; felt for grass, wood, wall, stone and cloth.
 import * as THREE from "three";
 import { BLOCK, type Material, type Texture } from "@egg/schema/own-world";
 import { STYLE } from "../config.ts";
-import { canvasOf, toonRamp } from "../draw.ts";
+import { canvasOf } from "../draw.ts";
 import type { V3 } from "./model.ts";
 
 const TILE = 128;
@@ -121,7 +122,9 @@ function tileOf(texture: Texture, colour: string): THREE.CanvasTexture | null {
   return tile;
 }
 
-export type Made = THREE.MeshToonMaterial;
+export type Made = THREE.MeshPhysicalMaterial;
+/** Which textures are glossy. The rest are soft. */
+const LACQUER = new Set<Texture>(["none", "floor", "metal", "glass"]);
 /**
  * The material of a thing. `repeat` is how many tiles go across and up when the shape's own picture coordinates
  * run 0 to 1 once (a ball, a panel); a box carries its tiling in its geometry instead (`tiledBox`). `ghost`: hidden
@@ -137,8 +140,12 @@ export function materialOf(m: Material, opts: { repeat?: [number, number]; ghost
   }
   const glass = m.texture === "glass";
   const glow = Math.min(1.6, Math.max(0, m.glow)) * 0.6;
-  const made = new THREE.MeshToonMaterial({
-    color: new THREE.Color(map ? STYLE.white : m.color), map, gradientMap: toonRamp(),
+  const gloss = LACQUER.has(m.texture);
+  const made = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(map ? STYLE.white : m.color), map, metalness: 0,
+    // Lacquer: a clear coat over the colour. Felt: no coat, and a sheen of its own colour where the light grazes.
+    roughness: gloss ? 0.3 : 0.9, clearcoat: gloss ? 1 : 0, clearcoatRoughness: 0.14,
+    sheen: gloss ? 0 : 0.7, sheenRoughness: 0.6, sheenColor: new THREE.Color(m.color).lerp(new THREE.Color(STYLE.white), 0.45),
     emissive: new THREE.Color(glow > 0 ? m.color : "#000000"), emissiveIntensity: glow, emissiveMap: glow > 0 ? map : null,
     transparent: glass || opts.ghost === true, opacity: opts.ghost ? 0.36 : glass ? 0.56 : 1, depthWrite: !(glass || opts.ghost),
     side: opts.both || glass ? THREE.DoubleSide : THREE.FrontSide,

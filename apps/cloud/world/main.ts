@@ -13,6 +13,7 @@ import { init as net } from "./net.ts";
 import { init as panel } from "./panel.ts";
 import { init as people } from "./people.ts";
 import { init as picking } from "./picking.ts";
+import { init as plazas } from "./plazas.ts";
 import { init as player } from "./player.ts";
 import { init as searching } from "./search.ts";
 import { init as sharePanel } from "./share-panel.ts";
@@ -29,14 +30,14 @@ const META_MS = 10_000;
 async function start(): Promise<void> {
   // Labels are drawn on a canvas, which does not wait for a font: have it first.
   await Promise.race([document.fonts.load('800 72px "Geist Variable"'), new Promise((r) => setTimeout(r, 1500))]).catch(() => undefined);
-  const ctx = createStage(document.querySelector<HTMLCanvasElement>("#world")!, document.querySelector<HTMLElement>("#ui")!, { inEgg, token, own });
+  const ctx = await createStage(document.querySelector<HTMLCanvasElement>("#world")!, document.querySelector<HTMLElement>("#ui")!, { inEgg, token, own });
   if (own) document.body.dataset.own = own;
   if (inEgg) document.body.dataset.inEgg = "";
   // For looking into a running page while it is being worked on: /world?debug
   if (new URLSearchParams(location.search).has("debug")) (window as unknown as { world: unknown }).world = ctx;
   // Whoever offers something to the others comes up before whoever uses it. A world of someone's own has the same
   // person, talk and sharing, and its own scene, building and play in place of the standing world.
-  const shared = [figures, bubbles, decor, land, player, travel, picking, panel, net, people, visitors, chat, searching, inspector, shares, sharePanel, live, worlds];
+  const shared = [figures, bubbles, decor, land, plazas, player, travel, picking, panel, net, people, visitors, chat, searching, inspector, shares, sharePanel, live, worlds];
   const ownWorld = [figures, bubbles, ownScene, player, travel, picking, panel, net, people, chat, shares, sharePanel, live, ownPlay, ownBuild, worlds];
   for (const init of own ? ownWorld : shared) init(ctx);
 

@@ -1,38 +1,36 @@
-// The stage: one WebGL canvas, a white floor under a near-white sky, two lights, and the clock everything moves by.
-// Unlit flat bodies, no shadows, nothing after the draw: the look is in the shapes and their outlines.
+// The stage: one canvas drawn by Egg's own renderer (three's WebGPURenderer, on its WebGL 2 backend), the studio
+// that lights it (studio.ts), and the clock everything moves by. The look is Egg's: lit, sculpted, soft shadows.
 import * as THREE from "three";
+import { PCFShadowMap, WebGPURenderer } from "three/webgpu";
 import { WORLD } from "@egg/schema/world";
-import { CAMERA, STYLE, VIEW, clamp } from "./config.ts";
+import { CAMERA, VIEW, clamp } from "./config.ts";
 import type { Billboard, Ctx, Events, Pickable, Services } from "./ctx.ts";
+import { SPECIES, sculpt } from "./egg.ts";
+import { createStudio } from "./studio.ts";
+import { shared } from "./stuff.ts";
 
 const LAYERS = ["decor", "pillars", "lines", "tags", "things", "people", "anchors", "screens", "visitors", "player", "trails", "routes", "effects"] as const;
 
-export function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: { inEgg: boolean; token: string | null; own: string | null }): Ctx {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: { inEgg: boolean; token: string | null; own: string | null }): Promise<Ctx> {
+  // The owner asked for WebGL: the renderer is the room's, held to its WebGL 2 backend.
+  const renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", forceWebGL: true });
+  await renderer.init();
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(STYLE.background);
-  scene.fog = new THREE.Fog(STYLE.fog, WORLD.fogNear, WORLD.fogFar);
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, CAMERA.near, Math.max(CAMERA.far, WORLD.fogFar + 640));
   camera.rotation.order = "YXZ";
-
-  const sky = new THREE.HemisphereLight("#ffffff", "#ffe8f8", 1.48);
-  sky.position.set(0, 180, 0);
-  const sun = new THREE.DirectionalLight("#fff4be", 1.16);
-  sun.position.set(120, 280, 80);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(2400, 96), new THREE.MeshBasicMaterial({ color: STYLE.ground }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -2;
   const root = new THREE.Group();
-  scene.add(sky, sun, ground, root);
+  scene.add(root);
   const layers = Object.fromEntries(LAYERS.map((name) => { const g = new THREE.Group(); g.name = name; root.add(g); return [name, g]; })) as Ctx["layers"];
 
   const frames: ((dt: number, t: number) => void)[] = [];
   const handlers = new Map<string, ((payload: never) => void)[]>();
   const escapes: (() => boolean)[] = [];
-  const billboards = new Set<Billboard>();
+  const billboards = new Set<THREE.Object3D>();
   const toastEl = document.createElement("div");
   toastEl.className = "toast";
   toastEl.hidden = true;
@@ -42,7 +40,7 @@ export function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: 
 
   const ctx: Ctx = {
     canvas, ui, renderer, scene, camera, layers,
-    me: { pos: new THREE.Vector3(0, 76, 156), yaw: 0, pitch: 0.66, radius: VIEW.radius, moving: false, rooted: false, firstPerson: 0, look: "", driver: null, limits: { minX: -Infinity, maxX: Infinity, minY: CAMERA.minY, maxY: CAMERA.maxY, minZ: -Infinity, maxZ: Infinity } },
+    me: { pos: new THREE.Vector3(0, 40, 120), yaw: 0, pitch: 0.3, radius: VIEW.radius, moving: false, rooted: false, firstPerson: 0, look: "", driver: null, limits: { minX: -Infinity, maxX: Infinity, minY: CAMERA.minY, maxY: CAMERA.maxY, minZ: -Infinity, maxZ: Infinity } },
     meta: null, t: 0, dt: 0, own: opened.own, inEgg: opened.inEgg, token: opened.token, narrow: innerWidth < 780,
     frame: (fn) => void frames.push(fn),
     on: (event, fn) => void handlers.set(event, [...(handlers.get(event) ?? []), fn as (payload: never) => void]),
@@ -57,12 +55,18 @@ export function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: 
       billboards.add(mesh);
       return mesh;
     },
+    facing(object) {
+      billboards.add(object);
+      return object;
+    },
     drop(object) {
       object.traverse((node) => {
-        billboards.delete(node as Billboard);
+        billboards.delete(node);
         const mesh = node as THREE.Mesh;
-        mesh.geometry?.dispose();
+        // What is marked as shared (a sculpture, a material of Egg's) belongs to everyone and outlives this.
+        if (mesh.geometry && !mesh.geometry.userData.shared) mesh.geometry.dispose();
         for (const material of mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : []) {
+          if (material.userData.shared) continue;
           (material as THREE.MeshBasicMaterial).map?.dispose();
           material.dispose();
         }
@@ -77,8 +81,19 @@ export function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: 
       toastTimer = window.setTimeout(() => { toastEl.hidden = true; }, ms);
     },
     fadeAt: (distance, near = WORLD.fogNear * 0.46) => 1 - clamp((distance - near) / (WORLD.fogFar - near), 0, 1),
+    tint: () => undefined,
     use: {} as Services,
   };
+
+  const studio = createStudio(ctx);
+  ctx.tint = studio.tint;
+  // The ten creatures are sculpted before anything is shown, one at a time with a breath between, so the first of a
+  // kind to appear never stalls a frame. Their shapes are everyone's.
+  for (const species of SPECIES) {
+    const made = sculpt(species);
+    for (const shape of [made.body, made.head, made.tail, made.arm, made.foot]) if (shape) shared(shape);
+    await new Promise((done) => setTimeout(done, 0));
+  }
 
   const resize = (): void => {
     const width = canvas.clientWidth || innerWidth;
@@ -99,17 +114,27 @@ export function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: 
 
   // Flat pictures are turned to the view by copying its turn, undone by their parent's.
   const parentTurn = new THREE.Quaternion();
-  const clock = new THREE.Clock();
+  const clock = new THREE.Timer();
+  const failed = new Set<unknown>();
   const tick = (): void => {
+    clock.update();
     ctx.dt = Math.min(0.05, clock.getDelta());
     ctx.t += ctx.dt;
-    for (const fn of frames) fn(ctx.dt, ctx.t);
+    // One part that throws must not stop the clock for the rest: it is said once, and the frame goes on.
+    for (const fn of frames) {
+      try { fn(ctx.dt, ctx.t); } catch (e) { if (!failed.has(fn)) { failed.add(fn); console.error("A part of the world failed in its frame", e); } }
+    }
     for (const b of billboards) {
       if (!b.visible || !b.parent) continue;
       b.parent.getWorldQuaternion(parentTurn);
       b.quaternion.copy(parentTurn.invert()).multiply(camera.quaternion);
     }
-    renderer.render(scene, camera);
+    try {
+      studio.frame(ctx.dt, ctx.t);
+      renderer.render(scene, camera);
+    } catch (e) {
+      if (!failed.has(tick)) { failed.add(tick); console.error("The world could not be drawn", e); }
+    }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

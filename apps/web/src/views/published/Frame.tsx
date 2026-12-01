@@ -4,15 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { get } from "../../api.ts";
 import { signIn, usePublishing } from "./store.ts";
 
-export function Frame({ id, title }: { id: string; title: string }) {
+/** `room`: a table of the thing's own, for a game shared in the world. */
+export function Frame({ id, title, room }: { id: string; title: string; room?: string }) {
   const account = usePublishing((s) => s.shelf?.account?.id ?? null);
   const [url, setUrl] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let live = true;
-    void get<{ url: string }>(`/api/everyone/${id}/visit`).then((r) => { if (live) setUrl(r.url); }).catch(() => undefined);
+    void get<{ url: string }>(`/api/everyone/${id}/visit${room ? `?room=${encodeURIComponent(room)}` : ""}`).then((r) => { if (live) setUrl(r.url); }).catch(() => undefined);
     return () => { live = false; };
-  }, [id, account]);
+  }, [id, room, account]);
   useEffect(() => {
     const onMessage = (e: MessageEvent) => { if (e.source === frame.current?.contentWindow && (e.data as { type?: string } | null)?.type === "egg:sign-in") void signIn(); };
     addEventListener("message", onMessage);

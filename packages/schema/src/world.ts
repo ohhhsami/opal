@@ -70,7 +70,7 @@ export const WORLD_ROUTES = {
   worldMeta: "GET /world/meta",            // -> WorldMeta
   worldStream: "GET /world/stream",        // ?x0=&x1=&z0=&z1= cells -> WorldStream
   worldSearch: "GET /world/search",        // ?q= -> { hits: WorldHit[] }
-  worldLives: "GET /world/lives",          // ?x0=&x1=&z0=&z1= cells -> { worlds: OwnLive[] }. Worlds of someone's own with people in them, standing near.
+  worldLives: "GET /world/lives",          // ?x0=&x1=&z0=&z1= cells, ?x=&y=&z= the viewer, ?have= miniature keys held -> { worlds: OwnLiveSeen[] }. Worlds of someone's own with people in them, standing near.
   worldSocket: "GET /world/socket",        // WebSocket. ?t= a visiting token, else the cookie. Without either: a guest.
 } as const;
 
@@ -104,6 +104,8 @@ export type Share = {
   viewers: number; max: number;
   /** A game: the published thing. */
   thing: { id: string; title: string; thumb: string } | null;
+  /** A game: how many are at its table now. Each share of a game is a table of its own: the thing's room named by the share's id. */
+  seated?: number;
   at: number;
 };
 export type ShareBrief = Pick<Share, "id" | "host" | "hostName" | "kind" | "title" | "viewers" | "max">;

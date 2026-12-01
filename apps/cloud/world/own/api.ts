@@ -1,6 +1,6 @@
 // The page's calls about worlds of someone's own (OWN_ROUTES in @egg/schema/own-world). On the web they go to the
 // network with the visitor's session. Inside Egg the page has no session of its own: Egg makes the call for it.
-import type { OwnKind, OwnLive, OwnScene, OwnSeen, OwnSize, OwnWorld, SceneProblem } from "@egg/schema/own-world";
+import type { OwnKind, OwnLive, OwnLiveSeen, OwnScene, OwnSeen, OwnSize, OwnWorld, SceneProblem } from "@egg/schema/own-world";
 import type { CellRange } from "@egg/schema/world";
 import { inEgg, token } from "../api.ts";
 
@@ -74,8 +74,14 @@ const read = <T>(path: string): Promise<T> => (inEgg && !token ? throughEgg<T>("
 export const getWorld = (world: string): Promise<OwnSeen> => read<OwnSeen>(at(world));
 export const getScene = (world: string, scene: string): Promise<SceneRead> => read<SceneRead>(at(world, scene));
 export const findWorlds = (q: string): Promise<{ worlds: OwnLive[] }> => direct<{ worlds: OwnLive[] }>("GET", `/worlds?q=${encodeURIComponent(q)}`);
-/** The live worlds standing in these cells of the shared world. */
-export const getLives = (c: CellRange): Promise<{ worlds: OwnLive[] }> => direct<{ worlds: OwnLive[] }>("GET", `/world/lives?x0=${c.x0}&x1=${c.x1}&z0=${c.z0}&z1=${c.z1}`);
+/**
+ * The live worlds standing in these cells of the shared world. `at` is where the person is: those near are sent
+ * with what is inside them. `have` names the miniatures this page already holds, so they are not sent again.
+ */
+export function getLives(c: CellRange, at: { x: number; y: number; z: number }, have: readonly string[] = []): Promise<{ worlds: OwnLiveSeen[] }> {
+  const where = `&x=${Math.round(at.x)}&y=${Math.round(at.y)}&z=${Math.round(at.z)}`;
+  return direct<{ worlds: OwnLiveSeen[] }>("GET", `/world/lives?x0=${c.x0}&x1=${c.x1}&z0=${c.z0}&z1=${c.z1}${where}${have.length ? `&have=${have.map(encodeURIComponent).join(",")}` : ""}`);
+}
 
 export const myWorlds = (): Promise<{ worlds: OwnWorld[] }> => ownApi<{ worlds: OwnWorld[] }>("GET", "/worlds/mine");
 export const makeWorld = (input: NewWorld): Promise<{ world: OwnWorld }> => ownApi<{ world: OwnWorld }>("POST", "/worlds", input);

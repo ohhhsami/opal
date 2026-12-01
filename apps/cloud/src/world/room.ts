@@ -7,7 +7,8 @@ export type Member = Person & { guest: boolean; here: boolean; pace: Pace; farAt
 type Held = Share & { audience: Set<string> };
 type Ask = { anchor: string; host: string; who: string; kind: ShareKind };
 export type ThingBrief = { id: string; title: string; thumb: string };
-export type RoomDeps = { tell: (to: string, message: WorldTell) => void; now: () => number; id: () => string; thing?: (id: string) => ThingBrief | null };
+/** `noGames`: said to whoever shares a game where none can be: a world of someone's own, where no published thing stands. */
+export type RoomDeps = { tell: (to: string, message: WorldTell) => void; now: () => number; id: () => string; thing?: (id: string) => ThingBrief | null; noGames?: string };
 
 const key = (host: string, who: string): string => `${host}:${who}`;
 const brief = (s: Share): ShareBrief => ({ id: s.id, host: s.host, hostName: s.hostName, kind: s.kind, title: s.title, viewers: s.viewers, max: s.max });
@@ -120,6 +121,7 @@ export class Room {
     const what = kind === "voice" ? "voice" : "share";
     if (!me.here) return;
     if (me.guest) return this.deps.tell(me.id, { type: "refused", what, message: "Sign in to share" });
+    if (kind === "game" && this.deps.noGames) return this.deps.tell(me.id, { type: "refused", what, message: this.deps.noGames });
     const thing = kind === "game" ? (m.thing ? this.deps.thing?.(m.thing) ?? null : null) : null;
     if (kind === "game" && !thing) return this.deps.tell(me.id, { type: "refused", what, message: "Publish it for everyone first" });
     let role: Share["role"] = kind === "voice" ? "voice" : "origin";
@@ -144,7 +146,7 @@ export class Room {
     const share: Held = {
       id: `sh_${this.deps.id()}`, host: me.id, hostName: me.name, kind, title: role === "origin" ? tidy(m.title, WORLD_TALK.titleMax) || thing?.title || DEFAULT_TITLE[kind] : "",
       aspect, video: kind === "game" ? false : m.video === true, audio: m.audio === true, role, anchor: origin?.id ?? null, anchorHost: origin?.host ?? null,
-      viewers: 0, max: WORLD_TALK.most, thing, at: this.deps.now(), audience: new Set(),
+      viewers: 0, max: WORLD_TALK.most, thing, at: this.deps.now(), audience: new Set(), ...(kind === "game" ? { seated: 0 } : {}),
     };
     this.shares.set(share.id, share);
     this.show(share);
@@ -154,6 +156,15 @@ export class Room {
   private show(share: Held): void {
     const { audience: _a, ...plain } = share;
     this.all({ type: "share", share: plain });
+  }
+
+  /** A game's table says how many are at it. Only the table of a share that is still here, of that very thing, is heard. */
+  seated(id: string, thing: string, count: number): void {
+    const share = this.shares.get(id);
+    const n = Math.max(0, Math.min(999, Math.round(Number.isFinite(count) ? count : 0)));
+    if (!share || share.kind !== "game" || share.thing?.id !== thing || share.seated === n) return;
+    share.seated = n;
+    this.show(share);
   }
 
   /** Ends a share, and with a rooted one everything that was part of it. */

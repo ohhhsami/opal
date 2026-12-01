@@ -1,6 +1,6 @@
 // The network's routes (plan/34-publishing.md): accounts, published things, the public list, the rooms.
 // A visitor has no cloud token, so none of this asks for one. Null when the request is not for the network.
-import { AccountName, DIRECTORY_SHARDS, NETWORK_ROUTES, SITE_LIMITS, SiteId, SitePatch, SitePut, roleOf, safeSitePath, withEmbedBridge, type Account, type Site, type SiteSeen } from "@egg/schema";
+import { AccountName, DIRECTORY_SHARDS, NETWORK_ROUTES, SITE_LIMITS, SiteId, SitePatch, SitePut, roleOf, roomKeyOf, safeSitePath, withEmbedBridge, type Account, type Site, type SiteSeen } from "@egg/schema";
 import { fail, json, readJson } from "../http.ts";
 import { mergePage, seenOf, shardName } from "./directory.ts";
 import { accountPage, framePage } from "./pages.ts";
@@ -260,6 +260,11 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       if (request.headers.get("if-none-match") === kept.httpEtag) return new Response(null, { status: 304, headers });
       // A page gets the bridge first in its head, as it does inside Egg, so the same site runs in both places.
       return type.startsWith("text/html") ? new Response(withEmbedBridge(await kept.text()), { headers }) : new Response(kept.body, { headers });
+    }
+    case "roomCount": {
+      const room = roomKeyOf(url.searchParams.get("room"));
+      if (room === null) return fail(400, "Not a table");
+      return new Response(JSON.stringify({ here: await stub!.roomCount(room) }), { headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" } });
     }
     case "room": {
       const headers = new Headers(request.headers);

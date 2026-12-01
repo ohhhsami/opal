@@ -1,0 +1,101 @@
+/* The panel at the top left, the choice of creature, the inspector of the thing being read, and a thing opened in
+   the world's own window. Surfaces, buttons, fields and rows are the page's own (world.css). */
+.panel { position: absolute; top: var(--edge); left: var(--edge); width: min(336px, calc(100vw - 2 * var(--edge))); max-height: calc(100dvh - 2 * var(--edge)); display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow: hidden; transition: opacity 260ms ease, translate 260ms var(--egg-ease); }
+body[data-loading] #ui > :is(.panel, .inspector, .own-belt, .own-inspector) { opacity: 0; pointer-events: none; }
+body[data-loading] #ui > .panel { translate: -14px 0; }
+.panel-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 0 0 4px; }
+.panel-place { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.panel-title { overflow: hidden; font-family: var(--egg-font-display); font-size: 27px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.05; text-overflow: ellipsis; white-space: nowrap; }
+.panel-facts { display: flex; align-items: center; min-width: 0; min-height: 16px; color: var(--egg-ink-3); font-size: 12.5px; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.panel-facts > :not([hidden]) ~ :not([hidden])::before { content: "·"; margin: 0 6px; }
+.panel-owner { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.panel-owner:empty { display: none; }
+/* Who you are: your creature and your name. It opens the choice of creature. */
+.me { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 8px; max-width: 168px; height: 40px; padding: 0 14px 0 4px; border-radius: 20px; cursor: pointer; background: var(--egg-hover); transition: background 140ms; }
+.me:hover, .me[aria-expanded="true"] { background: color-mix(in oklch, var(--egg-accent) 13%, transparent); }
+.me:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+.me-name { min-width: 0; overflow: hidden; font-size: 13.5px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.panel-tabs { flex: none; }
+/* A tab's view takes what is left of the panel's height and scrolls past that. The margin leaves room for focus rings. */
+.panel-view { flex: 0 1 auto; min-height: 0; margin: -5px; padding: 5px; overflow-y: auto; }
+.panel-view:empty { display: none; }
+.panel-list { max-height: min(52dvh, 460px); margin: 0 -4px; }
+.panel-foot { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: -2px -4px -4px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--egg-line); }
+.panel-worlds { min-height: 40px; color: var(--egg-ink-2); }
+.panel-worlds .row-title { flex: 1; font-weight: 500; }
+.panel-worlds > .icon:first-child { color: var(--egg-accent); }
+.panel-worlds > .icon:last-child { rotate: 180deg; color: var(--egg-ink-3); }
+
+/* ---- The ten creatures ---- */
+.picker { position: fixed; z-index: 30; left: var(--x, 16px); top: var(--y, 72px); width: 340px; padding: 10px; border-radius: 22px; background: color-mix(in oklch, var(--egg-surface) 95%, transparent); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 28px 64px -20px var(--egg-shadow); animation: rise-in 160ms var(--egg-ease); }
+.picker-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.picker-one { all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: 5px; padding: 8px 0 7px; border-radius: 16px; cursor: pointer; color: var(--egg-ink-2); font-size: 11.5px; transition: background 120ms, scale 160ms var(--egg-ease); }
+.picker-one .face { width: 46px; height: 46px; }
+.picker-one:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.picker-one:hover .face { scale: 1.08; }
+.picker-one .face { transition: scale 160ms var(--egg-ease); }
+.picker-one:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.picker-one[aria-pressed="true"] { color: var(--egg-ink); font-weight: 550; background: var(--egg-surface); box-shadow: inset 0 0 0 1.5px var(--egg-accent); }
+
+/* ---- Search results ---- */
+.result { align-items: start; gap: 11px; padding: 7px 8px; }
+.result .picture { width: 68px; border-radius: 10px; }
+.result .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+.result .meta { margin-top: 2px; font-size: 12px; }
+
+/* ---- The inspector, top right: the thing being read ---- */
+.inspector { position: absolute; top: var(--edge); right: var(--edge); width: min(332px, calc(100vw - 2 * var(--edge))); max-height: calc(100dvh - 2 * var(--edge)); display: flex; flex-direction: column; gap: 12px; padding: 10px; overflow-y: auto; transition: opacity 200ms ease, translate 200ms ease; }
+@starting-style { .inspector { opacity: 0; translate: 12px 0; } }
+.inspector-media { flex: none; display: grid; }
+.inspector-media .picture { border-radius: 16px; }
+.inspector-close { position: absolute; top: 18px; right: 18px; width: 30px; height: 30px; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-surface) 80%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 0 0 0.5px var(--egg-line); }
+.inspector-close:hover { background: var(--egg-surface); }
+.inspector-text { display: grid; gap: 6px; min-width: 0; padding: 0 6px; }
+.inspector-kind { margin: 0; color: var(--egg-accent); }
+.inspector-title { margin: 0; font-family: var(--egg-font-display); font-size: 27px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.08; overflow-wrap: anywhere; }
+.inspector-about { margin: 0; color: var(--egg-ink-2); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.inspector-topic { color: var(--egg-accent); font-weight: 550; }
+.inspector-open { flex: none; height: 38px; border-radius: 19px; }
+
+/* ---- A thing, opened in the world's own window over the scene ---- */
+.thing-backdrop { position: fixed; inset: 0; z-index: 20; padding: 0; border: 0; cursor: default; background: color-mix(in oklch, var(--egg-room) 38%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); animation: fade-in 180ms ease; }
+.thing-window { position: fixed; inset: 4vh 4vw; z-index: 21; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; border-radius: 24px; background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 40px 100px -30px var(--egg-shadow); animation: rise-in 220ms var(--egg-ease); }
+.thing-head { display: flex; align-items: center; gap: 4px; height: 50px; padding: 0 10px 0 20px; box-shadow: inset 0 -1px 0 var(--egg-line); }
+.thing-title { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.thing-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--egg-surface); }
+
+/* ---- Inside Egg: its own cards lie over the window's top right, 320 px wide and up to 420 px tall. The inspector
+   sits at the bottom right instead, small: its picture beside its words. ---- */
+@media (min-width: 721px) {
+  body[data-in-egg] .inspector { top: auto; bottom: var(--edge); max-height: calc(100dvh - 452px - var(--edge)); min-height: 150px; display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: start; gap: 10px 12px; }
+  body[data-in-egg] .inspector-media .picture { border-radius: 12px; }
+  body[data-in-egg] .inspector-close { top: 8px; right: 8px; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body[data-in-egg] .inspector-text { padding: 2px 30px 0 0; }
+  body[data-in-egg] .inspector-title { font-size: 22px; }
+  body[data-in-egg] .inspector-about { -webkit-line-clamp: 2; }
+  body[data-in-egg] .inspector-open { grid-column: 1 / -1; }
+}
+
+/* ---- Small windows: the panel spans the width and folds to its tabs; sheets rise from the bottom ---- */
+@media (max-width: 720px) {
+  .panel { padding: 10px; gap: 10px; border-radius: 22px; max-height: calc(100dvh - 2 * var(--edge) - 76px); }
+  .panel-title { font-size: 24px; }
+  .panel[data-folded] > .panel-view, .panel[data-folded] > .panel-foot, .panel[data-folded] .own-playing > .panel-view { display: none; }
+  .panel[data-folded] .panel-tabs .seg-one[aria-selected="true"] { background: transparent; color: var(--egg-ink-2); font-weight: 500; box-shadow: none; }
+  .panel-list { max-height: 40dvh; }
+  .picker { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 16px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; animation-name: sheet-up; }
+  .picker-one .face { width: 52px; height: 52px; }
+  .inspector { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 58dvh; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: start; gap: 10px 12px; }
+  @starting-style { .inspector { translate: 0 16px; } }
+  .inspector-media .picture { border-radius: 12px; }
+  .inspector-close { top: 8px; right: 8px; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .inspector-text { padding: 2px 30px 0 0; }
+  .inspector-title { font-size: 22px; }
+  .inspector-about { -webkit-line-clamp: 3; }
+  .inspector-open { grid-column: 1 / -1; }
+  .thing-window { inset: 28px 0 0; border-radius: 26px 26px 0 0; animation-name: sheet-up; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .inspector, .me, .picker-one, .picker-one .face { transition-duration: 0.01ms; }
+  .thing-backdrop, .thing-window, .picker { animation: none; }
+}

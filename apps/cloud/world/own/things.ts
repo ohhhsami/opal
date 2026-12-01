@@ -5,7 +5,7 @@ import * as THREE from "three";
 import type { Facing, Material, Screen, Shape, Spawn, Words, Zone } from "@egg/schema/own-world";
 import { STYLE } from "../config.ts";
 import type { Ctx, Figure, Services } from "../ctx.ts";
-import { FONT, canvasOf, textureOf } from "../draw.ts";
+import { pillTexture, textureOf } from "../draw.ts";
 import { freeMaterial, materialOf, tiledBox } from "./materials.ts";
 import { BODY, WORDS_PLANE, bodyScale, bodySize, solidSize } from "./model.ts";
 import { drawPage, pictureSize } from "./screen-texture.ts";
@@ -66,29 +66,15 @@ export function makeShape(s: Shape, look: Look): Made {
   }
   mesh.position.set(...s.at);
   if (s.facing === "fixed") mesh.rotation.set(...s.turn);
+  mesh.castShadow = !ghost && material.texture !== "glass";
+  mesh.receiveShadow = s.shape !== "panel";
   return plainMade(mesh, [mesh], s.facing);
 }
 
-/** Words as a sticker: white letters with a thick edge in their colour. The picture is as wide as the words. */
+/** Words on a soft white pill, in their own colour. The picture is as wide as the words. */
 export function wordsPicture(value: string, colour: string): { texture: THREE.CanvasTexture; aspect: number } {
-  const text = value.length > 64 ? `${value.slice(0, 63)}…` : value || " ";
-  const probe = canvasOf(8, 8).g;
-  probe.font = `800 96px ${FONT}`;
-  const width = Math.min(2048, Math.max(160, Math.ceil(probe.measureText(text).width) + 96));
-  const { canvas, g } = canvasOf(width, 176);
-  g.font = `800 96px ${FONT}`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.lineJoin = "round";
-  g.strokeStyle = STYLE.outline;
-  g.lineWidth = 30;
-  g.strokeText(text, width / 2, 92, width - 60);
-  g.strokeStyle = colour;
-  g.lineWidth = 22;
-  g.strokeText(text, width / 2, 92, width - 60);
-  g.fillStyle = STYLE.white;
-  g.fillText(text, width / 2, 92, width - 60);
-  return { texture: textureOf(canvas), aspect: width / 176 };
+  const pill = pillTexture(value.length > 64 ? `${value.slice(0, 63)}…` : value || " ", colour, { size: 96, ink: colour, most: 64 });
+  return { texture: pill.texture, aspect: pill.width / pill.height };
 }
 function sticker(value: string, colour: string, height: number): THREE.Mesh {
   const { texture, aspect } = wordsPicture(value, colour);
@@ -160,14 +146,13 @@ export function makeSpawn(ctx: Ctx, p: Spawn, look: Look): Made {
   if (taken) return plainMade(group, []);
 
   const figures = (ctx.use as Partial<Services>).figures;
-  // The figure is about 12.4 tall at scale 1; a body is 1.8 times its scale.
-  const figure: Figure | null = figures ? figures.make(p.id, { scale: (BODY.height * s) / 12.4, outline: p.color }) : null;
+  // One of Egg's creatures stands in for the body: its sculpture is about 0.8 tall, and a body is 1.8 times its scale.
+  const figure: Figure | null = figures ? figures.make(p.id, { scale: (BODY.height * s) / 0.8 }) : null;
   let stand: THREE.Mesh | null = null;
   if (figure) {
     group.add(figure.group);
-    figure.fade(0.5);
   } else {
-    stand = new THREE.Mesh(new THREE.CapsuleGeometry(size.x / 2, Math.max(0.01, size.y - size.x), 8, 16), new THREE.MeshToonMaterial({ color: p.color, transparent: true, opacity: 0.5 }));
+    stand = new THREE.Mesh(new THREE.CapsuleGeometry(size.x / 2, Math.max(0.01, size.y - size.x), 8, 16), new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.9, transparent: true, opacity: 0.5 }));
     stand.position.set(...p.at);
     group.add(stand);
   }
@@ -179,7 +164,7 @@ export function makeSpawn(ctx: Ctx, p: Spawn, look: Look): Made {
     object: group, picks: [proxy], facing: "fixed",
     step(dt, t) {
       // A body faces the way it is turned: turn 0 looks along -z, and the figure's own front is +z.
-      figure?.step(feet, dt, t, { face: p.turn + Math.PI, bob: 0.08 });
+      figure?.step(feet, dt, t, { face: p.turn + Math.PI, bob: 0, land: true });
       label.quaternion.copy(ctx.camera.quaternion);
     },
     free() {

@@ -1,68 +1,42 @@
 // The Game mode of the Share tab. A game is a published thing people are in together (plan/34-publishing.md): the
-// person picks one of their own. Inside Egg they can also ask the first hatchling for a new one. No model is called here.
-import { tellEgg } from "./api.ts";
+// person picks one of their own here, and the library (games.ts) has all of them and the way to a new one. In a
+// world someone built no published thing stands, so games are shared from the world everyone shares.
 import type { Ctx } from "./ctx.ts";
+import { all, choose, chosen, onShelf, readShelf } from "./game-shelf.ts";
+import type { Game } from "./games-data.ts";
+import { hooks, init as library } from "./games.ts";
 import { picture } from "./inspector.ts";
-import { el } from "./panel.ts";
-import { button, field } from "./share-dom.ts";
+import { el } from "./parts.ts";
+import { button } from "./share-dom.ts";
 
-export type Game = { id: string; title: string; thumb: string; kind: "site" | "document"; together: boolean };
+export type { Game } from "./games-data.ts";
+export { countOf } from "./games-data.ts";
+export { openTable } from "./game-table.ts";
 
-const ASK = "Make a game people play together in a browser, and publish it for everyone. ";
-const AGAIN_MS = 10_000;
-/** One page of the public list, newest first. */
-const MOST = 24;
+/** Games shown in the tab itself. The library has the rest. */
+const SHOWN = 4;
 
 export function gamePicker(ctx: Ctx, changed: () => void): { root: HTMLElement; chosen(): Game | null; refresh(): void } {
+  if (ctx.own) return { root: el("div", "stack", {}, el("p", "empty", {}, "Shared from Everyone")), chosen: () => null, refresh: () => undefined };
+
+  library(ctx);
   const rows = el("div", "list share-games");
-  const root = el("div", "stack", {}, rows);
-  let games: Game[] = [];
-  let pick = "";
-  let readAt = 0;
-  let readFor = "";
+  const open = button("btn btn-wide", { icon: "game", text: "Library", press: () => hooks.open() });
+  const root = el("div", "stack", {}, rows, open);
 
   const draw = (): void => {
-    rows.replaceChildren(...games.map((game) => {
-      const row = el("button", "row share-game", { type: "button", "aria-pressed": String(game.id === pick) }, picture(game, 18), el("span", "share-title", {}, game.title));
-      if (game.id === pick) row.dataset.active = "";
-      row.addEventListener("click", () => { pick = game.id; draw(); changed(); });
+    const pick = chosen();
+    const games = all();
+    // The chosen one is always in sight, then the newest.
+    const shown = [...(pick ? [pick] : []), ...games.filter((g) => g.id !== pick?.id)].slice(0, SHOWN);
+    rows.replaceChildren(...shown.map((game) => {
+      const row = el("button", "row share-game", { type: "button", "aria-pressed": String(game.id === pick?.id) }, picture(game, 18), el("span", "share-title", {}, game.title));
+      row.addEventListener("click", () => choose(game.id));
       return row;
     }));
-    if (!games.length) rows.append(el("p", "empty", {}, "Nothing yet"));
+    rows.hidden = shown.length === 0;
   };
-
-  /** Reads the person's own public things that are together. Not more often than it is worth. */
-  const refresh = (): void => {
-    const name = ctx.use.net.account()?.name ?? "";
-    if (!name || (name === readFor && Date.now() - readAt < AGAIN_MS)) return;
-    readFor = name;
-    readAt = Date.now();
-    void fetch(`/sites?owner=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(12_000) })
-      .then((res) => (res.ok ? (res.json() as Promise<{ sites?: Game[] }>) : { sites: [] }))
-      .then(({ sites }) => {
-        games = (sites ?? []).filter((s) => s.together).slice(0, MOST).map((s) => ({ id: s.id, title: s.title, thumb: s.thumb ?? "", kind: s.kind, together: true }));
-        if (!games.some((g) => g.id === pick)) pick = games.length === 1 ? games[0]!.id : "";
-        draw();
-        changed();
-      })
-      .catch(() => { readAt = 0; });
-  };
-
-  if (ctx.inEgg) {
-    const what = field("A game to make", 240);
-    const go = button("btn", { icon: "wand", label: "New game" });
-    go.type = "submit";
-    const form = el("form", "share-launch", {}, what, go);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const text = what.value.trim();
-      if (!text) return;
-      tellEgg({ type: "egg:ask", text: ASK + text });
-      what.value = "";
-      ctx.toast("Asked");
-    });
-    root.append(form);
-  }
+  onShelf(() => { draw(); changed(); });
   draw();
-  return { root, chosen: () => games.find((g) => g.id === pick) ?? null, refresh };
+  return { root, chosen, refresh: () => void readShelf(ctx).catch(() => undefined) };
 }

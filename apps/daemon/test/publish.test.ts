@@ -86,6 +86,9 @@ describe("publishing", () => {
     expect(sh.mine.map((m) => m.source)).toEqual(["page:p_board"]);
     expect(sh.candidates.map((c) => c.source)).toEqual(["file:file_notes"]);
     expect(await visitUrl(s, SITE)).toBe(`https://net.test/s/${SITE}#egg&t=visit-token`);
+    // A game shared in the world opens at the table of that share, and at nothing that is not a table's name.
+    expect(await visitUrl(s, SITE, "sh_abcdefghij")).toBe(`https://net.test/s/${SITE}#egg&t=visit-token&room=sh_abcdefghij`);
+    expect(await visitUrl(s, SITE, "x&t=other")).toBe(`https://net.test/s/${SITE}#egg&t=visit-token`);
     await expect(visitUrl(s, "../x")).rejects.toThrow();
   });
 

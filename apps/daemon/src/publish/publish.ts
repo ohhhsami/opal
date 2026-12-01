@@ -63,11 +63,15 @@ export const unpublish = (s: Services, id: string): Promise<unknown> => s.networ
 export const everyone = (s: Services, q: string, cursor: string | null): Promise<SiteList> =>
   s.network.call<SiteList>("GET", `/sites?q=${encodeURIComponent(q)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, undefined, false);
 
-/** The address a thing opens at inside Egg: the owner's own session rides after the #, short-lived and only for visiting. */
-export async function visitUrl(s: Services, id: string): Promise<string> {
+/**
+ * The address a thing opens at inside Egg: the owner's own session rides after the #, short-lived and only for
+ * visiting. `room` names a table of the thing's own: a game shared in the world opens at the table of that share.
+ */
+export async function visitUrl(s: Services, id: string, room?: string | null): Promise<string> {
   if (!/^[a-z2-7]{16}$/.test(id)) throw new Error("Nothing here");
   const token = s.network.account ? (await s.network.call<{ token: string }>("POST", "/account/visit", {}).catch(() => null))?.token : null;
-  return `${s.network.url}/s/${id}#egg${token ? `&t=${token}` : ""}`;
+  const table = room && /^[A-Za-z0-9_-]{8,40}$/.test(room) ? `&room=${room}` : "";
+  return `${s.network.url}/s/${id}#egg${token ? `&t=${token}` : ""}${table}`;
 }
 
 /** The address of the world inside Egg (plan/35-world.md). The owner's visiting session rides after the #, as it does for a thing. */

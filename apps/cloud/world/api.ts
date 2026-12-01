@@ -33,8 +33,27 @@ export const thumbUrl = (id: string, stamp: string): string | null => (stamp ? `
 /** What the page asks of Egg. Outside Egg none of these go anywhere, and the caller does the web's own thing. */
 export type ToEgg =
   | { type: "egg:sign-in" }
-  | { type: "egg:open"; id: string; title: string }
-  /** Ask the first hatchling for something: a game to play together, a world. */
-  | { type: "egg:ask"; text: string }
+  /** `room`: the table to open it at, for a game shared in the world. */
+  | { type: "egg:open"; id: string; title: string; room?: string }
+  /**
+   * Ask the first hatchling for something: a game to play together, a world. `context` is what it must know and the
+   * person did not type. With `thread`, Egg says back how it is going (FromEgg) until the hatchling is done.
+   */
+  | { type: "egg:ask"; text: string; context?: string; thread?: string }
   | { type: "egg:world-ready" };
 export const tellEgg = (message: ToEgg): void => { if (inEgg) parent.postMessage(message, "*"); };
+
+/**
+ * What Egg says back about something asked with a `thread`: that it was asked, that the hatchling is at work and on
+ * what, what it has said since, and that it is done. `said` is everything it said in the thread so far, oldest first.
+ */
+export type FromEgg = { type: "egg:thread"; thread: string; state: "asked" | "working" | "idle" | "failed"; line?: string | null; said?: { id: string; text: string; at: string }[]; error?: string };
+/** Hears what Egg says back. Only Egg, the window this page is shown in, is listened to. */
+export function onEgg(fn: (message: FromEgg) => void): void {
+  if (!inEgg) return;
+  addEventListener("message", (e) => {
+    if (e.source !== parent) return;
+    const m = e.data as FromEgg | null;
+    if (m && m.type === "egg:thread" && typeof m.thread === "string") fn(m);
+  });
+}

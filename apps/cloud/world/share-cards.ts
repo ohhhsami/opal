@@ -2,8 +2,8 @@
 // itself has live.
 import { WORLD_TALK, slotOf, type Share } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
-import { openThing } from "./opening.ts";
-import { el } from "./panel.ts";
+import { openTable } from "./game-table.ts";
+import { el } from "./parts.ts";
 import { KIND_LABEL, button, field, kindIcon, pill } from "./share-dom.ts";
 import { asked, decide, near, putOut } from "./share-join.ts";
 import { get, list, me, mine, stop } from "./shares.ts";
@@ -19,8 +19,8 @@ export function cards(ctx: Ctx): { requests: HTMLElement; group: HTMLElement; st
 
   /** A name, what they want to add as its icon, and yes or no. */
   const drawRequests = (): void => {
-    requests.replaceChildren(...asked().map((request) => el("div", "card share-row", {},
-      kindIcon(request.kind), el("span", "share-title", {}, request.name),
+    requests.replaceChildren(...asked().map((request) => el("div", "card share-row share-request", {},
+      kindIcon(request.kind), el("span", "row-title", {}, request.name),
       button("btn-primary", { icon: "yes", label: "Yes", press: () => decide(ctx, request, true) }),
       button("btn-quiet", { icon: "close", label: "No", press: () => decide(ctx, request, false) }),
     )));
@@ -35,9 +35,9 @@ export function cards(ctx: Ctx): { requests: HTMLElement; group: HTMLElement; st
     group.hidden = !origin || inside.length === 0;
     if (!origin || group.hidden) return group.replaceChildren();
     group.replaceChildren(
-      el("div", "share-row", {}, el("strong", "share-title", {}, origin.title), el("span", "share-who", {}, origin.hostName), pill(`${origin.viewers}/${origin.max}`, "live")),
+      el("div", "share-row", {}, el("span", "row-text", {}, el("span", "row-title", {}, origin.title), el("span", "row-sub", {}, origin.hostName)), pill(`${origin.viewers}/${origin.max}`, "live")),
       ...inside.map((share) => {
-        const row = el("div", "share-row", {}, kindIcon(share.kind), el("span", "share-title", {}, share.hostName));
+        const row = el("div", "share-row", {}, kindIcon(share.kind), el("span", "row-title", {}, share.hostName));
         if (origin.host === me()) row.append(button("btn-quiet", { icon: "close", label: "Put out", press: () => putOut(ctx, share.id) }));
         return row;
       }),
@@ -70,10 +70,9 @@ export function cards(ctx: Ctx): { requests: HTMLElement; group: HTMLElement; st
     const own = mine().sort((a, b) => ORDER.indexOf(slotOf(a.kind)) - ORDER.indexOf(slotOf(b.kind)));
     stack.hidden = own.length === 0;
     stack.replaceChildren(...own.map((share) => {
-      const title = el("span", "share-title", {}, share.title || KIND_LABEL[share.kind]);
+      const title = el("span", "row-title", {}, share.title || KIND_LABEL[share.kind]);
       const row = el("div", "row share-row", {}, kindIcon(share.kind), title, pill(share.role === "member" ? "Joined" : "Live", "live"));
-      const thing = share.thing;
-      if (thing) row.append(button("btn-quiet", { icon: "open", label: "Open", press: () => openThing(ctx, { id: thing.id, title: thing.title }) }));
+      if (share.thing) row.append(button("btn-quiet", { icon: "open", label: "Open", press: () => openTable(ctx, share) }));
       if (share.role === "origin") row.append(button("btn-quiet", { icon: "edit", label: "Rename", press: () => rename(share, title) }));
       row.append(button("btn-quiet", { icon: "stop", label: "Stop", press: () => stop(ctx, share.id) }));
       return row;

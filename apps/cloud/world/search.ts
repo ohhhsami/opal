@@ -5,15 +5,16 @@ import { search } from "./api.ts";
 import { accent } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
 import { picture } from "./inspector.ts";
-import { el, icon } from "./panel.ts";
+import { el, icon } from "./parts.ts";
+import { worldsMode } from "./world-search.ts";
 
 const WAIT_MS = 220;
 
 export function init(ctx: Ctx): void {
-  const input = el("input", "field search-input", { type: "search", placeholder: "Search", "aria-label": "Search", autocomplete: "off", spellcheck: "false", enterkeyhint: "search", maxlength: "80" });
-  const field = el("label", "search-field", {}, icon("search", 18), input);
+  const input = el("input", "", { type: "search", placeholder: "Search", "aria-label": "Search", autocomplete: "off", spellcheck: "false", enterkeyhint: "search", maxlength: "80" });
+  const field = el("label", "search-field", {}, icon("search", 16), input);
   const form = el("form", "search-form", { role: "search" }, field);
-  const list = el("div", "list results");
+  const list = el("div", "list panel-list");
   list.hidden = true;
   ctx.use.panel.slot("search").append(form, list);
 
@@ -44,10 +45,10 @@ export function init(ctx: Ctx): void {
   };
 
   const row = (hit: WorldHit): HTMLButtonElement => {
-    const text = el("span", "result-text", {}, el("span", "result-title", {}, hit.title));
-    if (hit.about) text.append(el("span", "result-about", {}, hit.about));
-    text.append(el("span", "meta with-icon", {}, icon("person", 13), hit.owner));
-    const button = el("button", "row result", { type: "button" }, picture(hit, 22), text);
+    const text = el("span", "row-text", {}, el("span", "row-title", {}, hit.title));
+    if (hit.about) text.append(el("span", "row-sub", {}, hit.about));
+    text.append(el("span", "meta with-icon", {}, icon("person", 12), hit.owner));
+    const button = el("button", "row result", { type: "button" }, picture(hit, 18), text);
     button.addEventListener("click", () => void choose(hit));
     return button;
   };
@@ -92,4 +93,6 @@ export function init(ctx: Ctx): void {
     input.blur();
   });
   ctx.on("tab", ({ tab }) => { if (tab === "search" && !ctx.narrow) input.focus(); });
+  // Things, or the worlds people are in now (world-search.ts).
+  worldsMode(ctx, { form, field, input, list, clear });
 }

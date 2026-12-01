@@ -1,4 +1,5 @@
-// The inspector at the top right: the thing being read. Its picture, title, what it is about, whose it is, and Open.
+// The inspector at the top right: the thing being read. Its picture, what kind it is, its title in the serif face,
+// what it is about, whose it is, and Open. Inside Egg it sits at the bottom right, small, clear of Egg's own cards.
 // It shows when a thing is read or a search result that stands nowhere yet is chosen, and is gone otherwise.
 import type { WorldThing } from "@egg/schema/world";
 import { thumbUrl } from "./api.ts";
@@ -6,7 +7,7 @@ import { accent } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
 import type { IconName } from "./icon-paths.ts";
 import { openThing } from "./opening.ts";
-import { el, icon } from "./panel.ts";
+import { el, icon, iconButton } from "./parts.ts";
 
 type Kinded = Pick<WorldThing, "kind" | "together">;
 export const kindIcon = (of: Kinded): IconName => (of.together ? "together" : of.kind === "document" ? "document" : "site");
@@ -40,18 +41,18 @@ export function ago(iso: string): string {
 type Shown = Pick<WorldThing, "id" | "title" | "about" | "owner" | "kind" | "together" | "thumb" | "updatedAt" | "opens"> & { topic: string };
 
 export function init(ctx: Ctx): void {
-  const eyebrow = el("p", "inspector-eyebrow");
-  const shut = el("button", "btn btn-icon", { type: "button", "aria-label": "Close" }, icon("close", 16));
+  const eyebrow = el("p", "group-name inspector-kind");
+  const shut = iconButton("close", "Close", { className: "btn-quiet inspector-close", keys: "Esc" });
   const media = el("div", "inspector-media");
   const title = el("h2", "inspector-title");
   const about = el("p", "inspector-about");
   const topic = el("span", "inspector-topic");
   const ownerName = el("span");
-  const owner = el("span", "with-icon", {}, icon("person", 13), ownerName);
+  const owner = el("span", "with-icon", {}, icon("person", 12), ownerName);
   const when = el("time");
   const opens = el("span");
-  const open = el("button", "btn-primary inspector-open", { type: "button" }, icon("open", 16), "Open");
-  const box = el("aside", "inspector", {}, el("div", "inspector-head", {}, eyebrow, shut), media, title, about, el("div", "meta", {}, topic, owner, when, opens), open);
+  const open = el("button", "btn-primary btn-wide inspector-open", { type: "button" }, "Open");
+  const box = el("aside", "inspector glass", { "aria-label": "Thing" }, media, shut, el("div", "inspector-text", {}, eyebrow, title, about, el("div", "meta", {}, topic, owner, when, opens)), open);
   box.hidden = true;
   ctx.ui.append(box);
 
@@ -70,7 +71,7 @@ export function init(ctx: Ctx): void {
     showing = thing;
     alone = byItself;
     eyebrow.textContent = kindWord(thing);
-    if (!same) media.replaceChildren(picture(thing, 44));
+    if (!same) media.replaceChildren(picture(thing, 36));
     title.textContent = thing.title;
     about.textContent = thing.about;
     about.hidden = !thing.about;

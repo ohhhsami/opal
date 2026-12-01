@@ -1,13 +1,14 @@
 // Play (plan/36-own-worlds.md). A visitor flies, as in the world everyone shares. Flying up to a free body shows one
-// button with its label; pressing it asks the world for that body, and when the world says it is theirs the person
+// button with its label, in the panel; pressing it asks the world for that body, and when the world says it is theirs the person
 // runs and jumps as it: this part then moves the person every frame, with the walking model. The rules run here too.
 import * as THREE from "three";
 import type { OwnScene, Spawn, Vec } from "@egg/schema/own-world";
 import { CAMERA, VIEW } from "../config.ts";
 import type { Ctx, Services } from "../ctx.ts";
-import { el, icon } from "../panel.ts";
+import { el, icon, iconButton } from "../parts.ts";
 import { heldMove } from "../player.ts";
 import { BODY, bodySize, boxOf, v3 } from "./model.ts";
+import { ownPanel } from "./panel.ts";
 import { createRules } from "./rules.ts";
 import { runningScene } from "./scene.ts";
 import { drop, mayBuild, now, put, sharedShown, store, subscribe } from "./store.ts";
@@ -23,14 +24,16 @@ export function init(ctx: Ctx): void {
   const use = ctx.use as Partial<Services>;
   const myId = (): string => use.net?.id() ?? "";
 
-  // One small bar at the bottom: step in; or, in a body, ready and leave. Whoever builds can also put it all back.
+  // The buttons that apply now, in the panel under the world's name: step into the body the person is beside; or, in
+  // a body, ready and leave. Whoever builds can also put the scene back as it starts.
   const enterLabel = el("span");
-  const enter = el("button", "btn-primary", { type: "button" }, icon("door", 16), enterLabel);
-  const ready = el("button", "btn", { type: "button", "aria-pressed": "false" }, icon("yes", 16), "Ready");
-  const leave = el("button", "btn", { type: "button" }, icon("back", 16), "Leave");
-  const reset = el("button", "btn-quiet", { type: "button" }, icon("undo", 16), "Reset");
-  const bar = el("div", "own-play", {}, enter, ready, leave, reset);
-  ctx.ui.append(bar);
+  const enter = el("button", "btn-primary own-enter", { type: "button" }, icon("door", 16), enterLabel);
+  const ready = el("button", "btn", { type: "button", "aria-pressed": "false" }, icon("yes", 15), "Ready");
+  const leave = el("button", "btn", { type: "button" }, icon("back", 15), "Leave");
+  const reset = iconButton("undo", "Reset", { className: "btn" });
+  const bar = ownPanel().actions;
+  bar.append(enter, ready, leave);
+  ownPanel().beside.append(reset);
 
   let walker: Walker | null = null;
   let body: Spawn | null = null;
@@ -110,11 +113,11 @@ export function init(ctx: Ctx): void {
     const playing = store.mode === "play" && store.scene !== null;
     const inBody = walker !== null;
     enter.hidden = !playing || inBody || !offered;
-    if (offered) enterLabel.textContent = offered.label;
+    if (offered) enterLabel.textContent = `Enter ${offered.label}`;
     ready.hidden = leave.hidden = !playing || !inBody;
     ready.setAttribute("aria-pressed", String(store.shared.get(`ready:${myId()}`) === true));
     reset.hidden = !playing || !mayBuild();
-    bar.hidden = enter.hidden && ready.hidden && reset.hidden;
+    bar.hidden = enter.hidden && ready.hidden;
   };
 
   enter.addEventListener("click", () => {

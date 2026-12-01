@@ -23,7 +23,7 @@ export function Visit() {
         <button type="button" className="egg-icon-button" aria-label="Copy the address" onClick={() => void navigator.clipboard.writeText(address)}><Icon name="copy" size={15} /></button>
         <button type="button" className="egg-icon-button" aria-label="Open in the browser" onClick={() => window.open(address, "_blank", "noopener")}><Icon name="external-link" size={15} /></button>
       </header>
-      <Frame id={visit.id} title={visit.title} />
+      <Frame id={visit.id} title={visit.title} room={visit.room} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // The voice row under Talk: a microphone that walks with the person, on or off. Inside someone's circle it is not
 // put into what their audience hears until its host says yes; walking out again, it is a walking voice as before.
 import type { Ctx } from "./ctx.ts";
-import { el } from "./panel.ts";
+import { el } from "./parts.ts";
 import { microphone } from "./share-capture.ts";
 import { button, pill } from "./share-dom.ts";
 import { ask, mustAsk, waiting } from "./share-join.ts";
@@ -32,7 +32,7 @@ export function voiceBox(ctx: Ctx): { root: HTMLElement; render(): void } {
   const mic = button("btn", { icon: "voice", label: "Voice", press: toggle });
   const state = pill("", "idle");
   const join = button("btn-quiet", { icon: "add", text: "Join", press: () => { joined = true; ask(ctx, "audio"); } });
-  const root = el("div", "voice-box", {}, mic, el("span", "share-title", {}, "Voice"), state, join);
+  const root = el("div", "voice-box", {}, mic, el("span", "row-title", {}, "Voice"), state, join);
 
   onEnded((share, asked) => {
     if (share.kind !== "audio" || share.role !== "member" || !joined) return;

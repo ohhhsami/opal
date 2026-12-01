@@ -1,8 +1,9 @@
-// The picture on a bubble: a speech shape with its tail, or a thought, holding words, one large icon or three dots.
+// The picture on a bubble: a soft white pill with a tail in the speaker's colour, or a thought, holding words, one
+// large icon or three dots.
 // Words get a picture fitted to them, so a short message is a small bubble.
 import type * as THREE from "three";
 import { STYLE, clamp } from "./config.ts";
-import { FONT, canvasOf, drawIcon, textureOf, wrap } from "./draw.ts";
+import { FONT, canvasOf, drawIcon, roundRect, textureOf, wrap } from "./draw.ts";
 import type { IconName } from "./icon-paths.ts";
 
 export type Said = { text?: string; icon?: IconName; dots?: boolean; thought?: boolean; label?: string };
@@ -12,8 +13,8 @@ export type Room = { width: number; height: number; lines?: number };
 export type Art = { texture: THREE.CanvasTexture; width: number; height: number; fitted: boolean };
 
 const SMALL = { width: 384, height: 280 };
-const WORDS = `700 36px ${FONT}`;
-const LABEL = `800 30px ${FONT}`;
+const WORDS = `600 36px ${FONT}`;
+const LABEL = `700 30px ${FONT}`;
 const LINE = 44;
 const LEFT = 64;
 const SIDES = 128;
@@ -60,27 +61,7 @@ function fit(text: string, label: string, room: Room): { width: number; height: 
   return { width, height, lines, top };
 }
 
-/** The speech shape as one outline: a rounded box whose floor runs down into the tail at the lower left. */
-function speech(g: CanvasRenderingContext2D, W: number, H: number): void {
-  const x = 42, y = 26, w = W - 84, h = H - 90;
-  const r = Math.min(54, w / 2, h / 2);
-  const floor = y + h;
-  // The tail is the triangle (0.34W, H-70) (0.43W, H-32) (0.48W, H-82): these are where its two sides cross the floor.
-  const right = W * 0.48 - W * 0.05 * 0.36;
-  const left = Math.max(x + r, W * 0.34 + W * 0.09 * (6 / 38));
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, floor, r);
-  g.arcTo(x + w, floor, x, floor, r);
-  g.lineTo(right, floor);
-  g.lineTo(W * 0.43, H - 32);
-  g.lineTo(left, floor);
-  g.arcTo(x, floor, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
-
-/** Draws a bubble. `colour` is the speaker's: the bar along the top, the icon and the label take it. */
+/** Draws a bubble. `colour` is the speaker's: the tail, the icon and the label take it. Nothing is outlined. */
 export function bubbleArt(said: Said, colour: string, room: Room): Art {
   const text = said.thought ? "" : (said.text ?? "").replace(/\s+/g, " ").trim();
   const label = (said.label ?? "").trim();
@@ -88,29 +69,38 @@ export function bubbleArt(said: Said, colour: string, room: Room): Art {
   const width = fitted?.width ?? SMALL.width;
   const height = fitted?.height ?? SMALL.height;
   const { canvas, g } = canvasOf(width, height);
+  const x = 42, y = 26, w = width - 84, h = height - 90;
 
   g.save();
-  g.shadowColor = "rgba(93, 109, 186, 0.22)";
-  g.shadowBlur = 18;
-  g.shadowOffsetY = 12;
-  g.fillStyle = "rgba(255, 255, 255, 0.96)";
-  g.strokeStyle = STYLE.outline;
-  g.lineWidth = 8;
+  g.shadowColor = `${colour}47`;
+  g.shadowBlur = 22;
+  g.shadowOffsetY = 10;
   if (said.thought) {
-    for (const [cx, cy, radius] of [[0.5, 0.45, 0.28], [0.3, 0.76, 0.045], [0.22, 0.88, 0.028]] as const) {
+    // A thought: a round white cloud, and two small beads of the thinker's colour leading down to them.
+    g.fillStyle = colour;
+    for (const [cx, cy, radius] of [[0.3, 0.76, 0.04], [0.22, 0.88, 0.026]] as const) {
       g.beginPath();
       g.arc(width * cx, height * cy, width * radius, 0, Math.PI * 2);
       g.fill();
-      g.stroke();
     }
-  } else {
-    speech(g, width, height);
+    g.fillStyle = STYLE.white;
+    g.beginPath();
+    g.arc(width * 0.5, height * 0.45, width * 0.28, 0, Math.PI * 2);
     g.fill();
-    g.stroke();
+  } else {
+    // Speech: the tail first, in colour, a soft drop under the pill's lower left; then the white pill over its root.
+    g.fillStyle = colour;
+    g.beginPath();
+    g.moveTo(width * 0.3, y + h - 22);
+    g.quadraticCurveTo(width * 0.34, height - 40, width * 0.4, height - 30);
+    g.quadraticCurveTo(width * 0.455, height - 46, width * 0.5, y + h - 22);
+    g.closePath();
+    g.fill();
+    g.fillStyle = STYLE.white;
+    roundRect(g, x, y, w, h, Math.min(58, h / 2));
+    g.fill();
   }
   g.restore();
-  g.fillStyle = colour;
-  g.fillRect(width * 0.26, 24, width * 0.48, 10);
 
   if (fitted) {
     g.textAlign = "left";
@@ -121,12 +111,12 @@ export function bubbleArt(said: Said, colour: string, room: Room): Art {
       g.fillText(label, LEFT, 52);
     }
     g.font = WORDS;
-    g.fillStyle = STYLE.outline;
+    g.fillStyle = STYLE.ink;
     fitted.lines.forEach((line, i) => g.fillText(line, LEFT, fitted.top + i * LINE));
   } else {
     const size = said.dots ? DOTS : ICON;
     const middle = height * (said.thought ? 0.46 : 0.43);
-    drawIcon(g, said.dots ? "dots" : said.icon ?? "chat", width / 2 - size / 2, middle - size / 2, size, said.dots ? STYLE.outline : colour);
+    drawIcon(g, said.dots ? "dots" : said.icon ?? "chat", width / 2 - size / 2, middle - size / 2, size, colour);
   }
   return { texture: textureOf(canvas), width, height, fitted: !!fitted };
 }

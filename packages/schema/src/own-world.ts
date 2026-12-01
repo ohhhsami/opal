@@ -78,9 +78,29 @@ export type OwnWorld = {
   createdAt: string; updatedAt: string;
 };
 export type OwnRole = "owner" | "edit" | "visit";
-export type OwnSeen = { world: OwnWorld; role: OwnRole; me: { id: string; name: string } | null };
+/** `stands`: where its dome is in the shared world, while it is public and someone is in it. */
+export type OwnSeen = { world: OwnWorld; role: OwnRole; me: { id: string; name: string } | null; stands?: { x: number; y: number; z: number } | null };
 /** A world someone is in now, as the shared world lists and shows it. */
 export type OwnLive = { id: string; name: string; about: string; owner: string; kind: OwnKind; width: number; length: number; height: number; people: number; x: number; y: number; z: number };
+
+/** What a dome shows of the world inside it, at most, and how near a viewer is sent it. */
+export const OWN_MINI = { blocks: 120, shapes: 24, screens: 16, dots: 40, near: 150 } as const;
+/** A box in the world's own units: its middle, its size, its colour. */
+export type MiniBox = { at: Vec; size: Vec; color: string };
+/** A world's start scene, small. `key` names the world, the scene and its version: a page that holds it is not sent it again. */
+export type OwnMini = {
+  key: string;
+  /** The blocks nearest the middle. */
+  blocks: MiniBox[];
+  shapes: (MiniBox & { shape: ShapeKind })[];
+  /** Screens, as bright panels: `turn` is about the upright. */
+  screens: { at: Vec; size: Vec; turn: number }[];
+};
+/**
+ * A live world as one viewer of the shared world is sent it. `near`: with the key of its miniature, the miniature
+ * itself unless the page holds it, and where the people inside are. `far`: what it is, and nothing more.
+ */
+export type OwnLiveSeen = OwnLive & { band: "near" | "far"; miniKey: string; mini: OwnMini | null; dots: Vec[] };
 /** What was wrong with a scene as it was written. It was kept all the same, unless `refused`. */
 export type SceneProblem = { where: string; message: string };
 

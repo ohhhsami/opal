@@ -1,12 +1,12 @@
-// The lines of the world: a pale one from each pillar's top to each of its topics, and for the open topic a
-// glowing curved branch out to every card. A branch far off is one straight line.
+// The strings of the world: a string of small pearls from each pillar's top to each of its topics, hung like a
+// garland, and for the open topic a string of lacquer beads in each card's colour, hanging in a shallow curve, out to
+// every card. Beads, not lines: nothing in the world is a hairline.
 import * as THREE from "three";
 import type { WorldPillar, WorldTag } from "@egg/schema/world";
-import { WORLD } from "@egg/schema/world";
 import type { Tier } from "./card-texture.ts";
-import { FAR, STYLE, accents, clamp } from "./config.ts";
+import { accents, clamp } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
-import { flat } from "./standing.ts";
+import { mats, shared } from "./stuff.ts";
 
 export type Leaf = { id: string; tier: Tier; base: THREE.Vector3; elevation: number };
 export type Branches = {
@@ -14,63 +14,63 @@ export type Branches = {
   link(pillars: Map<string, WorldPillar>, tags: WorldTag[], at: (id: string) => THREE.Vector3 | null): void;
   /** The open topic out to its cards, or with null nothing. */
   fan(from: THREE.Vector3 | null, leaves: Leaf[]): void;
+  /** While a card is read its strings step aside: a bead in front of the card would sit on its words. */
+  hush(on: boolean): void;
 };
 
-const HYSTERESIS = clamp(Math.max(0.08, Math.min(0.18, (WORLD.cell * 0.34) / FAR.branch)), 0.01, 0.3);
+/** One bead, round enough at the size it is seen. Every string is many of this one shape. */
+const BEAD = shared(new THREE.SphereGeometry(1, 14, 10));
+const place = new THREE.Object3D();
 
-function segments(points: number[], opacity: number): THREE.LineSegments {
-  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
-  return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: new THREE.Color(STYLE.line), transparent: true, opacity, fog: false }));
-}
-
-/** One branch: a tube of colour round a white core, arched up in the middle, with a bead at each end. */
-function branch(start: THREE.Vector3, end: THREE.Vector3, colour: string, radius: number, outer: number, inner: number): THREE.LOD {
-  const distance = start.distanceTo(end);
-  const middle = start.clone().lerp(end, 0.5);
-  middle.y += clamp(distance * 0.18, 2.6, 10.5);
-  const curve = new THREE.CatmullRomCurve3([start.clone(), middle, end.clone()]);
-  const steps = clamp(Math.round(distance * 2.4), 16, 42);
-  const near = new THREE.Group();
-  const skin = flat(new THREE.TubeGeometry(curve, steps, radius, 8, false), colour, outer, { depthWrite: false });
-  skin.renderOrder = 4;
-  const core = flat(new THREE.TubeGeometry(curve, steps, radius * 0.54, 8, false), STYLE.white, inner, { depthWrite: false });
-  core.renderOrder = 5;
-  const bead = radius * 1.85;
-  const first = flat(new THREE.SphereGeometry(bead, 10, 10), colour, 0.28, { depthWrite: false });
-  first.position.copy(start);
-  first.renderOrder = 4;
-  const last = flat(new THREE.SphereGeometry(bead * 0.92, 10, 10), colour, 0.22, { depthWrite: false });
-  last.position.copy(end);
-  last.renderOrder = 4;
-  near.add(skin, core, first, last);
-
-  const far = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([start.clone(), end.clone()]),
-    new THREE.LineBasicMaterial({ color: new THREE.Color(colour), transparent: true, opacity: Math.max(outer, 0.24), fog: false }),
-  );
-  far.renderOrder = 4;
-  const lod = new THREE.LOD();
-  lod.addLevel(near, 0);
-  lod.addLevel(far, FAR.branch, HYSTERESIS);
-  return lod;
+/** Beads of one size strung along a curve through the points, about `gap` apart. */
+function string(points: THREE.Vector3[], size: number, gap: number, material: THREE.Material): THREE.InstancedMesh {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const count = clamp(Math.round(curve.getLength() / gap), 3, 90);
+  const beads = new THREE.InstancedMesh(BEAD, material, count);
+  for (let i = 0; i < count; i += 1) {
+    curve.getPointAt((i + 0.5) / count, place.position);
+    // A string of beads is a little uneven, as a real one is.
+    place.scale.setScalar(size * (i % 4 === 0 ? 1.35 : 1));
+    place.updateMatrix();
+    beads.setMatrixAt(i, place.matrix);
+  }
+  beads.instanceMatrix.needsUpdate = true;
+  beads.castShadow = true;
+  beads.frustumCulled = false;
+  return beads;
 }
 
 export function createBranches(ctx: Ctx): Branches {
-  let links: THREE.Object3D | null = null;
+  let links: THREE.Group | null = null;
   let fanned: THREE.Group | null = null;
+  let hushed = false;
 
   return {
+    hush(on) {
+      hushed = on;
+      if (fanned) fanned.visible = !on;
+    },
     link(pillars, tags, at) {
       if (links) ctx.drop(links);
       links = null;
-      const points: number[] = [];
+      const group = new THREE.Group();
       for (const tag of tags) {
         const pillar = pillars.get(tag.pillar);
         const to = at(tag.id);
-        if (pillar && to) points.push(pillar.x, pillar.y + pillar.height, pillar.z, to.x, to.y, to.z);
+        if (!pillar || !to) continue;
+        // From the crown of the tower out and down to the topic, sagging like a hung garland.
+        const from = new THREE.Vector3(pillar.x, pillar.y + pillar.height - 1, pillar.z);
+        const out = to.clone().sub(from).setY(0);
+        const far = out.length() || 1;
+        out.multiplyScalar(1 / far);
+        const leave = from.clone().addScaledVector(out, pillar.radius * 0.7);
+        const middle = leave.clone().lerp(to, 0.55);
+        middle.y = Math.min(leave.y, to.y) + Math.abs(leave.y - to.y) * 0.3 - far * 0.06;
+        const end = to.clone().setY(to.y + 7.4);
+        group.add(string([leave, middle, end], 0.42, 3.4, mats.shell));
       }
-      if (points.length === 0) return;
-      links = segments(points, 0.2);
+      if (group.children.length === 0) return;
+      links = group;
       ctx.layers.lines.add(links);
     },
 
@@ -79,16 +79,18 @@ export function createBranches(ctx: Ctx): Branches {
       fanned = null;
       if (!from || leaves.length === 0) return;
       fanned = new THREE.Group();
-      const points: number[] = [];
-      const start = from.clone().setY(from.y + 0.18);
+      fanned.visible = !hushed;
       for (const leaf of leaves) {
-        points.push(from.x, from.y, from.z, leaf.base.x, leaf.base.y, leaf.base.z);
         const c = accents(leaf.id);
         const hero = leaf.tier === "hero";
-        const end = leaf.base.clone().setY(leaf.base.y + leaf.elevation * 0.76);
-        fanned.add(branch(start, end, hero ? c.primary : c.secondary, hero ? 0.16 : leaf.tier === "standard" ? 0.12 : 0.095, hero ? 0.38 : 0.3, hero ? 0.8 : 0.68));
+        // The string ends at the foot of the card.
+        const end = leaf.base.clone().setY(leaf.base.y + leaf.elevation * 0.16);
+        const distance = from.distanceTo(end);
+        const middle = from.clone().lerp(end, 0.5);
+        // It hangs under its own weight, so it runs below the cards and not across their faces.
+        middle.y = Math.min(from.y, end.y) - clamp(distance * 0.12, 1.6, 6);
+        fanned.add(string([from.clone(), middle, end], hero ? 0.26 : 0.2, 2.5, mats.tile(hero ? c.primary : c.secondary)));
       }
-      fanned.add(segments(points, 0.2));
       ctx.layers.lines.add(fanned);
     },
   };

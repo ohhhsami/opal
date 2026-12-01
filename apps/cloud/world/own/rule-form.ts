@@ -2,7 +2,8 @@
 // happens to and what it acts on are picked from the things the scene has, by their labels.
 import { STYLE } from "../config.ts";
 import type { OwnScene, OwnWorld, Rule, RuleDo, RuleWhen } from "@egg/schema/own-world";
-import { number, row, seg, select, swatches, vec, words } from "./form.ts";
+import { el } from "../parts.ts";
+import { number, row, seg, select, stacked, swatches, vec, words } from "./form.ts";
 
 const WHENS: { value: RuleWhen; label: string }[] = [
   { value: "zone_enter", label: "Enters a zone" }, { value: "zone_exit", label: "Leaves a zone" }, { value: "key_press", label: "Presses a key" },
@@ -54,6 +55,9 @@ export function fitRule(rule: Rule): void {
   else rule.key ??= "space";
 }
 
+/** The unit of the number beside it. */
+const seconds = (): HTMLElement => el("span", "own-unit", {}, "s");
+
 /** What was typed as a value for a screen: a number, yes or no, or the words themselves. */
 const valueOf = (text: string): unknown => (text === "true" ? true : text === "false" ? false : text.trim() !== "" && Number.isFinite(Number(text)) ? Number(text) : text);
 
@@ -69,7 +73,7 @@ export function ruleForm(rule: Rule, scene: OwnScene, world: OwnWorld, edited: (
   out.push(row("When", select(WHENS, rule.when, (when) => { rule.when = when; fitRule(rule); edited(); again(); }, "When")));
   if (rule.when === "zone_enter" || rule.when === "zone_exit") pickNamed("Zone", named(scene.zones, (z: { label: string }) => z.label), rule.from, (id) => { rule.from = id; });
   if (rule.when === "key_press") out.push(row("Key", words(rule.key ?? "", (key) => { rule.key = key.trim().toLowerCase() || null; edited(); }, { maxlength: "24", placeholder: "space" })));
-  if (rule.when !== "scene_start") out.push(row("After", number(rule.afterMs / 1000, (s) => { rule.afterMs = Math.round(s * 1000); edited(); }, { min: 0, max: 600, step: 0.5 }, "Seconds")));
+  if (rule.when !== "scene_start") out.push(row("After", number(rule.afterMs / 1000, (s) => { rule.afterMs = Math.round(s * 1000); edited(); }, { min: 0, max: 600, step: 0.5 }, "Seconds"), seconds()));
 
   out.push(row("Do", select(DOS, rule.do, (does) => { rule.do = does; rule.to = null; fitRule(rule); edited(); again(); }, "Do")));
   const list = targets(rule.do, scene, world);
@@ -79,10 +83,10 @@ export function ruleForm(rule: Rule, scene: OwnScene, world: OwnWorld, edited: (
     case "teleport": out.push(row("To", vec(rule.at ?? [0, 4.5, 0], (v) => { rule.at = v; edited(); }))); break;
     case "move_platform":
       out.push(row("By", vec(rule.delta ?? [0, 0, 0], (v) => { rule.delta = v; edited(); })));
-      out.push(row("Takes", number((rule.ms ?? 3000) / 1000, (s) => { rule.ms = Math.max(1, Math.round(s * 1000)); edited(); }, { min: 0.1, max: 600, step: 0.5 }, "Seconds")));
+      out.push(row("Takes", number((rule.ms ?? 3000) / 1000, (s) => { rule.ms = Math.max(1, Math.round(s * 1000)); edited(); }, { min: 0.1, max: 600, step: 0.5 }, "Seconds"), seconds()));
       out.push(row("Then", seg([{ value: "once", label: "Stays" }, { value: "pingpong", label: "Back" }, { value: "loop", label: "Again" }], rule.loop ?? "pingpong", (loop) => { rule.loop = loop; edited(); }, "Then")));
       break;
-    case "set_material": out.push(row("Colour", swatches(rule.material?.color ?? STYLE.white, (color) => { rule.material = { ...rule.material, color }; edited(); }))); break;
+    case "set_material": out.push(stacked("Colour", swatches(rule.material?.color ?? STYLE.white, (color) => { rule.material = { ...rule.material, color }; edited(); }))); break;
     case "set_visible": out.push(row("To", seg([{ value: "show", label: "Show" }, { value: "hide", label: "Hide" }], rule.visible === false ? "hide" : "show", (v) => { rule.visible = v === "show"; edited(); }, "To"))); break;
     case "toggle_effect": out.push(row("To", seg([{ value: "flip", label: "Flip" }, { value: "on", label: "On" }, { value: "off", label: "Off" }], rule.on === undefined ? "flip" : rule.on ? "on" : "off", (v) => { if (v === "flip") delete rule.on; else rule.on = v === "on"; edited(); }, "To"))); break;
     case "set_text": out.push(row("Words", words(rule.text ?? "", (text) => { rule.text = text; edited(); }, { maxlength: "160" }))); break;

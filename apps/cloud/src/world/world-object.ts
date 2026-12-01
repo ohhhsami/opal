@@ -2,16 +2,16 @@
 // Sockets hibernate. The room is in memory and is made again from what each socket remembers of its person.
 import { DurableObject } from "cloudflare:workers";
 import { DIRECTORY_SHARDS, type Account, type SiteCard } from "@egg/schema";
-import type { OwnLive } from "@egg/schema/own-world";
+import type { OwnLive, OwnLiveSeen, OwnMini, Vec } from "@egg/schema/own-world";
 import { tidy, type CellRange, type WorldSend, type WorldStream, type WorldTell, type WorldThing } from "@egg/schema/world";
 import { shardName } from "../network/directory.ts";
 import { randomId } from "../network/token.ts";
-import { findLives, livesIn, placed, staleLives, type Lived } from "../own/lives.ts";
+import { findLives, livesIn, nearest, placed, seenLive, staleLives, tidyMini, type At, type Lived } from "../own/lives.ts";
 import type { Sql } from "../store/sql.ts";
 import { pillarsOf, topicsAndEdges } from "./graph.ts";
 import { layWorld, type Listed } from "./layout.ts";
 import { Room } from "./room.ts";
-import { addOpen, builtOf, cellsOf, dropLive, keepLive, keepOpens, livesOf, migrateWorld, opensOf, placesOf, putLayout, streamOf, type Built } from "./store.ts";
+import { addOpen, builtOf, cellsOf, dropLive, keepLive, keepMini, keepOpens, livesOf, migrateWorld, miniKeyOf, miniOfLive, opensOf, placesOf, putLayout, streamOf, type Built } from "./store.ts";
 
 type Kept = { id: string; name: string; guest: boolean; x: number; y: number; z: number; heading: number; here: boolean };
 const MAX_PEOPLE = 400;
@@ -20,6 +20,9 @@ const SAVE_MS = 3000;
 const REBUILD_SOON_MS = 3000;
 const REBUILD_LATER_MS = 60_000;
 const SLICE = 2000;
+/** The people inside a live world are asked after no more often than this, and only for the few worlds a viewer is nearest. */
+const DOTS_MS = 900;
+const NEAR_MOST = 6;
 
 /** A thing with no topics still stands somewhere. */
 export const topicsFor = (card: Pick<SiteCard, "topics" | "kind" | "together">): string[] =>
@@ -33,6 +36,8 @@ export class World extends DurableObject<Env> {
   #opened = new Map<string, Set<string>>();
   #building: Promise<Built> | null = null;
   #lives: Map<string, Lived>;
+  /** Where the people inside each live world were when last heard, and what is being asked of it now. */
+  #dots = new Map<string, { dots: Vec[]; at: number; asking: Promise<void> | null }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -59,21 +64,49 @@ export class World extends DurableObject<Env> {
   stream(range: Partial<CellRange>): WorldStream { return streamOf(this.#sql, range); }
   places(ids: string[]): Record<string, WorldThing> { return Object.fromEntries(placesOf(this.#sql, ids)); }
 
-  /** A world of someone's own has people in it (plan/36-own-worlds.md). It says so again every 20 s; its place is given once and kept. */
-  ownLive(summary: OwnLive): void {
+  /**
+   * A world of someone's own has people in it (plan/36-own-worlds.md). It says so again every 20 s; its place is
+   * given once and kept. With it come where its people are, and its miniature when that changed. The answer is
+   * where it stands and which miniature is held here, so the world sends another when this one is not its newest.
+   */
+  ownLive(summary: OwnLive, more: { mini?: OwnMini; dots?: Vec[] } = {}): { x: number; y: number; z: number; mini: string } {
     const now = Date.now();
     this.#quiet(now);
     const live = placed(summary, this.#lives);
     this.#lives.set(live.id, { live, seen: now });
     keepLive(this.#sql, live, now);
+    if (more.mini) keepMini(this.#sql, live.id, tidyMini(more.mini));
+    if (more.dots) this.#dots.set(live.id, { dots: more.dots, at: now, asking: null });
+    return { x: live.x, y: live.y, z: live.z, mini: miniKeyOf(this.#sql, live.id) };
   }
   ownGone(id: string): void {
+    this.#dots.delete(id);
     if (this.#lives.delete(id)) dropLive(this.#sql, id);
   }
   /** Live worlds by name, what they are about or whose they are. Most people first. */
   ownList(q: string): OwnLive[] { return findLives(this.#live(), q); }
-  /** Live worlds standing in these cells and a little way round them: the domes a page draws. */
-  lives(range: Partial<CellRange>): OwnLive[] { return livesIn(this.#live(), cellsOf(range)); }
+  /**
+   * Live worlds standing in these cells and a little way round them: the domes a page draws. A viewer who says where
+   * they are is sent what is inside the ones they are near: the miniature, unless they hold it, and the people now.
+   */
+  async lives(range: Partial<CellRange>, at: At | null = null, held: string[] = []): Promise<OwnLiveSeen[]> {
+    const worlds = livesIn(this.#live(), cellsOf(range));
+    await Promise.all(nearest(worlds, at, NEAR_MOST).map((live) => this.#ask(live.id)));
+    const has = new Set(held);
+    return worlds.map((live) => seenLive(live, at, at ? miniOfLive(this.#sql, live.id) : null, has, this.#dots.get(live.id)?.dots ?? []));
+  }
+  /** Asks a live world where its people are now. One question at a time for each, and not again within a second. */
+  #ask(id: string): Promise<void> {
+    const known = this.#dots.get(id) ?? { dots: [], at: 0, asking: null };
+    this.#dots.set(id, known);
+    if (known.asking) return known.asking;
+    if (Date.now() - known.at < DOTS_MS) return Promise.resolve();
+    const asking = this.env.OWN.getByName(id).places().then((dots: Vec[]) => { known.dots = dots; }, () => undefined).finally(() => { known.at = Date.now(); known.asking = null; });
+    known.asking = asking;
+    return asking;
+  }
+  /** A game's table says how many are at it: the share that opened it shows the count. */
+  table(thing: string, share: string, count: number): void { this.#room.seated(share, thing, count); }
   #live(): OwnLive[] {
     this.#quiet(Date.now());
     return [...this.#lives.values()].map((l) => l.live);

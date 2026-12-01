@@ -29,8 +29,15 @@ export const NETWORK_ROUTES = {
   file: "GET /s/:site/~/:key",                    // a file of the site, sandboxed
   index: "GET /s/:site/~",                        // its index.html
   thumb: "GET /s/:site/thumb",                    // its picture, when it has one
-  room: "GET /s/:site/room",                      // WebSocket. ?t= a session token, else the cookie.
+  room: "GET /s/:site/room",                      // WebSocket. ?t= a session token, else the cookie. ?room= a table of its own: its state and who is here are that table's alone.
+  roomCount: "GET /s/:site/room-count",           // ?room= -> { here }. How many people are at that table now.
 } as const;
+
+/** The name of a table of a thing: 8 to 40 letters, digits, dashes or underscores. Empty: the one room everyone shares. Null: not a name. */
+export function roomKeyOf(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return "";
+  return typeof value === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(value) ? value : null;
+}
 
 export const SiteId = z.string().regex(/^[a-z2-7]{16}$/);
 export const AccountName = z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0-9-]{1,22}[a-z0-9]$/, "3 to 24 letters, digits or dashes");

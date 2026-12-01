@@ -35,9 +35,19 @@ One JSON document. It is saved whole; the last save wins; a save from an older v
 - **Build and Play.** Whoever may build switches between them. Play is how everyone else is there.
 - **Tools**, on keys 1 to 6 and a belt at the bottom: block, shape, player, screen, words, zone. A ghost of what a click will place follows the pointer, snapped to the block grid. Click places. Each tool has a few ready kinds (a grass block, a wall, a ramp, a ball, a wide panel).
 - **Change**: click to pick. Q held moves, E sizes, R turns, T removes; 1, 2, 3 pick the axis. Arrow keys nudge. Copy, paste, duplicate. Undo and redo, fifty deep.
-- **The inspector** at the right holds only what the picked thing has: colour, texture, glow, solid, words, the screen's page, the rule's when and do.
+- **The inspector** at the right holds only what the picked thing has: colour, texture, glow, solid, words, the screen's page, the rule's when and do. With nothing picked it is not there.
 - **Saved as you go**, two seconds after the last change, and on leaving Build.
 - **In Build you fly**, as in the world. In Play you are a visitor on foot until you step into a body.
+
+## Its interface
+
+A world someone builds has an interface of its own, in Egg's look ([35-world.md](35-world.md)), not the shared world's.
+
+- **One panel, top left**: the world's name, its owner and how many are inside; who you are (or Sign in); Build or Play for whoever may build, with Reset beside it in Play; then the buttons that apply now: Enter a body by its label, Ready, Leave.
+- **In Play** the panel has Talk, World, Share and Live. World: the address to copy; for the owner, private or public and who may build (account names); who is inside; for the owner its name and the line about it; its kind and size; Everyone, Worlds, and for the owner Remove, which asks once. There is no Search here. A visitor not signed in has World and Live.
+- **In Build** the panel is the builder and nothing of the shared world shows: the scene (pick, add, rename, start here, remove), then one of Things (what the scene holds, a kind at a time; press one to pick it), Rules (with add) and Settings (sky, light, gravity, start when ready), and inside Egg the Ask field at its foot.
+- **The belt**, bottom centre, is icons with their names and keys: the six tools; move, size, turn and remove, which a press keeps on without the key held; undo and redo. The ready kinds of the tool in hand sit over it.
+- Code: `world/own/panel.ts`, `world-tab.ts`, `builder.ts`, `belt.ts`, `inspector.ts`, `own.css`.
 
 ## Being in it
 
@@ -63,9 +73,17 @@ Nothing here takes a model key. What a model makes for a world, a hatchling make
 
 ## Where it is reached
 
-- In the world's panel: Worlds. The owner's own, a field to find one by name among those that are live and public, and New (a name, a kind, a size).
+- Worlds, a sheet opened from the foot of the shared world's panel and from a built world's World tab: the owner's own, a field to find one by name among those that are live and public, and New (a name, a kind, a size).
 - In Egg: Everyone's window shows a world of your own in place of the shared one, and back. The page there holds only a visiting session, so what it makes and builds it asks of Egg (`egg:call`), which sends it on as the owner: calls about worlds and nothing else.
-- A dome in the shared world: clicking it shows what it is and Enter.
+- A dome in the shared world: clicking it shows its name, the line about it, whose it is, its kind and size, how many are inside, and Enter. Search's Worlds lists every live one and flies to its dome ([35-world.md](35-world.md)).
+
+## Seen from the shared world
+
+- **The dome is as large as the world is wide**, 9 to 15 across its radius. Within 150 of it the world itself is inside the glass: its start scene's blocks nearest the middle (120 at most) as small boxes in their colours, its largest shapes (24), its screens as bright panels (16), and a dot for each signed-in person where they are. Further off: the glass, the disc and the name. Past 420: the disc and the name.
+- **The world says what is inside it.** With each beat (20 s, and at once when someone comes, leaves or the start scene is written) it tells the shared world how many are in, and its miniature when that changed. The shared world keeps the miniature beside the world's place and hands it to a page once: a page names the miniatures it holds.
+- **Dots are asked for, not sent.** A page near a dome asks every second (every five otherwise). For the six live worlds nearest that viewer the shared world asks each world where its people are, at most once a second for each, however many are looking.
+- **Going in carries where the person stood**; a world with nobody in it comes alive there, 40 clear of any other dome. **Going out carries where the dome stands**, and the shared world puts the person down beside it, the dome in view. A private world has no dome: leaving it arrives as anyone arrives.
+- **A game is not shared inside a built world**: no published thing stands there. Asking says to share it from Everyone.
 
 ## As built
 

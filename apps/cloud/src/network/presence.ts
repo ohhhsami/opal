@@ -15,3 +15,8 @@ export function countHere(peers: readonly (Present | null)[]): number {
   }
   return accounts.size + guests;
 }
+
+/** People at one table of a thing (plan/35-world.md): everyone who has it open, in front of them or not. An account counts once. */
+export function countAt(peers: readonly ({ account: Account | null; room?: string } | null)[], room: string): number {
+  return countHere(peers.filter((p) => p && (p.room ?? "") === room).map((p) => ({ account: p!.account })));
+}

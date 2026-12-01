@@ -28,7 +28,7 @@ export const TALK: Look = {
 };
 /** Over someone who is not real: smaller, and it leaves no ghost. */
 export const PRETEND: Look = {
-  layer: "visitors", width: 12.4, height: 8.2, least: { width: 4.3, height: 3.4 }, lift: 13.8, order: 12,
+  layer: "visitors", width: 11.2, height: 7.4, least: { width: 4.3, height: 3.4 }, lift: 12.6, order: 12,
   pop: [0.9, 0.12], hop: 1.2, hops: () => 2 + Math.floor(Math.random() * 2), ghosts: false, room: { width: 560, height: 360 },
 };
 

@@ -11,7 +11,7 @@ export type Candidate = { source: string; title: string; kind: "site" | "documen
 export type Shelf = { network: string | null; account: { id: string; name: string } | null; mine: Published[]; candidates: Candidate[] };
 /** Where in Published the owner is: their own things, or the world above them. */
 export type Place = "mine" | "everyone";
-type State = { shelf: Shelf | null; side: boolean; place: Place; visit: { id: string; title: string; url: string } | null; signingIn: boolean; signInAt: string | null; sharing: { source: string; title: string } | null };
+type State = { shelf: Shelf | null; side: boolean; place: Place; visit: { id: string; title: string; url: string; room?: string } | null; signingIn: boolean; signInAt: string | null; sharing: { source: string; title: string } | null };
 
 let state: State = { shelf: null, side: false, place: "mine", visit: null, signingIn: false, signInAt: null, sharing: null };
 const listeners = new Set<() => void>();
@@ -65,11 +65,11 @@ export async function signOut(): Promise<void> {
   await refresh();
 }
 
-/** Opens a published thing inside Egg, as the owner. */
-export async function visit(id: string, title: string): Promise<void> {
+/** Opens a published thing inside Egg, as the owner. `room`: at a table of its own, for a game shared in the world. */
+export async function visit(id: string, title: string, room?: string): Promise<void> {
   try {
-    const { url } = await get<{ url: string }>(`/api/everyone/${id}/visit`);
-    set({ visit: { id, title, url } });
+    const { url } = await get<{ url: string }>(`/api/everyone/${id}/visit${room ? `?room=${encodeURIComponent(room)}` : ""}`);
+    set({ visit: { id, title, url, room } });
   } catch (e) {
     toast((e as Error).message);
   }

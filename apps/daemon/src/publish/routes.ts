@@ -40,5 +40,5 @@ export function publishRoutes(r: Router, s: () => Services): void {
   r.delete("/api/published/:id", (c) => ask(unpublish(s(), c.params.id!)));
   r.get("/api/everyone", (c) => ask(everyone(s(), (c.query.get("q") ?? "").slice(0, 120), c.query.get("cursor"))));
   r.get("/api/world/visit", async () => ({ url: await ask(worldUrl(s())) }));
-  r.get("/api/everyone/:id/visit", async (c) => ({ url: await ask(visitUrl(s(), c.params.id!)) }));
+  r.get("/api/everyone/:id/visit", async (c) => ({ url: await ask(visitUrl(s(), c.params.id!, c.query.get("room"))) }));
 }

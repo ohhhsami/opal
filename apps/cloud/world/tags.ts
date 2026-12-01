@@ -1,17 +1,18 @@
-// Topics: a small ringed ball beside its pillar with a `#label` above it. How high each hangs is worked out here,
-// not sent: the busiest topic of a pillar hangs highest. Far off, a topic is only its label.
+// Topics: a lacquer tile in the topic's colour, like a module's tile in the room, hanging beside its pillar and
+// turned to whoever looks, with its `#name` on a pill under it. How high each hangs is worked out here, not sent:
+// the busiest topic of a pillar hangs highest. Far off, a topic is only its pill. The open one is larger, and beads turn round it.
 import * as THREE from "three";
 import type { WorldPillar, WorldTag } from "@egg/schema/world";
-import { WORLD } from "@egg/schema/world";
-import { FAR, STYLE, accents, clamp, lerp } from "./config.ts";
+import { FAR, accents, clamp, ease, lerp } from "./config.ts";
 import type { Billboard, Ctx } from "./ctx.ts";
-import { labelTexture, outlineOf, toon } from "./draw.ts";
-import { flat, glow, showing, type Flat } from "./standing.ts";
+import { pillTexture } from "./draw.ts";
+import { GEO } from "./egg.ts";
+import { showing } from "./standing.ts";
+import { mats } from "./stuff.ts";
 
 type Topic = {
-  data: WorldTag; sig: string; group: THREE.Group; at: THREE.Vector3; open: boolean; speed: number;
-  ring: Flat; halo: Flat; outline: Flat; centre: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
-  beacon: Billboard; label: Billboard; far: Billboard;
+  data: WorldTag; sig: string; group: THREE.Group; at: THREE.Vector3; open: boolean; grown: number; phase: number;
+  detail: THREE.Group; tile: THREE.Mesh; beads: THREE.Mesh[]; label: Billboard; aspect: number;
 };
 
 export type Topics = {
@@ -22,6 +23,10 @@ export type Topics = {
   at(id: string): THREE.Vector3 | null;
   setOpen(id: string | null): void;
 };
+
+/** The room's tile is 0.64 across: here it is this many times that. */
+const TILE = 15;
+const LABEL = { height: 4.6, under: -8.6, farHeight: 5.6 };
 
 const weightOf = (tag: WorldTag): number => Math.max(0, tag.things, tag.shown);
 
@@ -57,48 +62,36 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
     const group = new THREE.Group();
     const at = new THREE.Vector3(tag.x, y, tag.z);
     group.position.copy(at);
+
     const detail = new THREE.Group();
+    const tile = new THREE.Mesh(GEO.tile, mats.tile(c.primary));
+    tile.scale.setScalar(TILE);
+    tile.castShadow = true;
+    // A pearl stud on the tile's face, so it reads as a made thing and not a swatch.
+    const stud = new THREE.Mesh(GEO.sphere, mats.shell);
+    stud.scale.set(0.085, 0.085, 0.03);
+    stud.position.z = 0.092;
+    tile.add(stud);
+    const beads = [c.secondary, c.tertiary, c.primary].map((colour) => {
+      const bead = new THREE.Mesh(GEO.sphere, mats.tile(colour));
+      bead.castShadow = true;
+      detail.add(bead);
+      return bead;
+    });
+    detail.add(tile);
 
-    const ring = flat(new THREE.TorusGeometry(3.2, 0.28, 10, 32), c.primary, 0.58);
-    ring.rotation.x = Math.PI / 2;
-    const halo = flat(new THREE.RingGeometry(4.4, 5.5, 40), c.secondary, 0.12, { side: THREE.DoubleSide });
-    halo.rotation.x = Math.PI / 2;
-    halo.position.y = 0.1;
-    const ball = new THREE.SphereGeometry(1.45, 18, 18);
-    const outline = outlineOf(ball, c.primary, 1.18);
-    const centre = new THREE.Mesh(ball, toon(STYLE.white));
-    centre.material.opacity = 0.96;
-    const beacon = ctx.billboard(glow("rgba(255, 255, 255, 0.78)", c.secondary, `${c.primary}44`), 12, 12, { opacity: 0.28, order: 8 });
-    beacon.position.y = 0.2;
-
-    const face = labelTexture(tag.label || tag.id, c.primary);
-    const width = clamp(15 + tag.label.length * 0.5, 18, 30);
-    const label = ctx.billboard(face, width, width * (160 / 768), { opacity: 0.76, depthTest: false, order: 9 });
-    label.position.y = 7.9;
-    detail.add(ring, halo, outline, centre, beacon, label);
-
-    const farWidth = clamp(10 + tag.label.length * 0.32, 12, 20);
-    const far = ctx.billboard(face, farWidth, farWidth * (140 / 640), { opacity: 0.9, depthTest: false, order: 8 });
-    far.position.y = 5.8;
-
-    const lod = new THREE.LOD();
-    lod.addLevel(detail, 0);
-    lod.addLevel(far, FAR.tag, FAR.tagHysteresis);
-    group.add(lod);
+    const pill = pillTexture(tag.label || tag.id, c.primary, { mark: "hash" });
+    const label = ctx.billboard(pill.texture, (LABEL.height * pill.width) / pill.height, LABEL.height, { opacity: 0.96, order: 9 });
+    label.position.y = LABEL.under;
+    group.add(detail, label);
     ctx.layers.tags.add(group);
 
-    const topic: Topic = { data: tag, sig, group, at, open: false, speed: 0.18 + tag.depth * 0.05, ring, halo, outline, centre, beacon, label, far };
+    const topic: Topic = { data: tag, sig, group, at, open: false, grown: 0, phase: (tag.depth + tag.angle) * 3.1, detail, tile, beads, label, aspect: pill.width / pill.height };
     const pick = (): void => onPick(topic.data);
-    ctx.pickables.add({ mesh: centre, shown: () => showing(centre) && centre.material.opacity > 0.16, pick });
+    ctx.pickables.add({ mesh: tile, shown: () => showing(tile), pick });
     ctx.pickables.add({ mesh: label, shown: () => showing(label) && label.material.opacity > 0.16, pick });
-    ctx.pickables.add({ mesh: far, shown: () => showing(far) && far.material.opacity > 0.16, pick });
     return topic;
   }
-
-  const mark = (topic: Topic): void => {
-    topic.open = topic.data.id === openId;
-    topic.centre.scale.setScalar(topic.open ? 1.18 : 1);
-  };
 
   return {
     sync(list, pillars) {
@@ -112,7 +105,7 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
         if (old?.sig === sig) { old.data = tag; continue; }
         if (old) ctx.drop(old.group);
         const topic = build(tag, y, sig);
-        mark(topic);
+        topic.open = tag.id === openId;
         all.set(tag.id, topic);
       }
       for (const [id, old] of all) if (!seen.has(id)) { ctx.drop(old.group); all.delete(id); }
@@ -122,25 +115,35 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
 
     setOpen(id) {
       openId = id;
-      for (const topic of all.values()) mark(topic);
+      for (const topic of all.values()) topic.open = topic.data.id === id;
     },
 
     frame(dt, t) {
       const eye = ctx.camera.position;
       for (const topic of all.values()) {
-        topic.ring.rotation.z += dt * topic.speed;
-        topic.halo.rotation.z -= dt * topic.speed * 0.62;
+        const distance = topic.at.distanceTo(eye);
+        const far = distance > FAR.tag * (topic.detail.visible ? 1 + FAR.tagHysteresis : 1) * 2.4;
         const here = active(topic.data.cx, topic.data.cz);
-        const far = 1 - ctx.fadeAt(topic.at.distanceTo(eye), WORLD.fogNear * 0.8);
-        const open = topic.open;
-        topic.label.material.opacity = open ? (here ? 0.96 - far * 0.16 : 0.52 - far * 0.12) : (here ? 0.74 - far * 0.2 : 0.32 - far * 0.08);
-        topic.beacon.material.opacity = open ? (here ? 0.18 + far * 0.08 : 0.22 + far * 0.1) : (here ? 0.2 + far * 0.18 : 0.24 + far * 0.12);
-        topic.ring.material.opacity = open ? (here ? 0.74 + far * 0.12 : 0.32 + far * 0.08) : (here ? 0.34 + far * 0.16 : 0.18 + far * 0.1);
-        topic.halo.material.opacity = open ? (here ? 0.24 + far * 0.08 : 0.12 + far * 0.06) : (here ? 0.1 + far * 0.08 : 0.06 + far * 0.05);
-        topic.outline.material.opacity = open ? (here ? 0.92 : 0.48) : (here ? 0.74 : 0.36);
-        topic.centre.material.opacity = open ? (here ? 1 : 0.54) : (here ? 0.86 : 0.34);
-        topic.far.position.y = 5.8 + Math.sin(t * (0.8 + topic.speed) + topic.speed * 10) * 0.18;
-        topic.far.material.opacity = open ? (here ? 0.86 - far * 0.14 : 0.46 - far * 0.1) : (here ? 0.72 - far * 0.18 : 0.3 - far * 0.08);
+        topic.detail.visible = !far;
+        // Far off the pill is all there is, and it is drawn a little larger and where the tile was.
+        const size = far ? LABEL.farHeight / LABEL.height : 1;
+        topic.label.scale.set(LABEL.height * size * topic.aspect, LABEL.height * size, 1);
+        topic.label.position.y = far ? 0 : LABEL.under - topic.grown * 1.4;
+        topic.label.material.opacity = (here ? 0.96 : 0.5) * (0.35 + ctx.fadeAt(distance) * 0.65);
+        if (far) continue;
+
+        topic.grown += ((topic.open ? 1 : 0) - topic.grown) * ease(dt, 8);
+        // The tile turns to whoever looks, sways a little as it hangs, and breathes.
+        const sway = Math.sin(t * 0.8 + topic.phase);
+        topic.tile.rotation.set(Math.sin(t * 0.6 + topic.phase * 1.7) * 0.07, Math.atan2(eye.x - topic.at.x, eye.z - topic.at.z) + sway * 0.16, sway * 0.04);
+        topic.tile.position.y = Math.sin(t * 1.1 + topic.phase) * 0.45;
+        topic.tile.scale.setScalar(TILE * (1 + topic.grown * 0.22));
+        topic.beads.forEach((bead, i) => {
+          const a = t * (0.5 + topic.grown * 0.9) + topic.phase + (i * Math.PI * 2) / 3;
+          const wide = 7.6 + topic.grown * 2.6;
+          bead.position.set(Math.cos(a) * wide, Math.sin(a * 1.3 + i) * 1.6, Math.sin(a) * wide);
+          bead.scale.setScalar(0.55 + topic.grown * 0.45);
+        });
       }
     },
   };

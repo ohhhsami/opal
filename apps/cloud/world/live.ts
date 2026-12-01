@@ -4,9 +4,10 @@ import * as THREE from "three";
 import type { Share } from "@egg/schema/world";
 import { CAMERA, OVERHEAD, VIEW, clamp } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
-import { openThing } from "./opening.ts";
-import { el } from "./panel.ts";
-import { field, kindIcon } from "./share-dom.ts";
+import { openTable } from "./game-table.ts";
+import { countOf } from "./games-data.ts";
+import { el, icon } from "./parts.ts";
+import { kindIcon } from "./share-dom.ts";
 import { get, hostAt, list, me, onChange, watching } from "./shares.ts";
 
 /** How far from the host the person is put down, and the view's distance once there. */
@@ -34,7 +35,7 @@ function goTo(ctx: Ctx, share: Share): void {
 function choose(ctx: Ctx, id: string): void {
   const share = get(id);
   if (!share) return;
-  if (share.kind === "game" && share.thing) return openThing(ctx, { id: share.thing.id, title: share.thing.title });
+  if (share.kind === "game" && share.thing) return openTable(ctx, share);
   if (share.host === me()) return ctx.use.panel.show("share");
   goTo(ctx, share);
 }
@@ -56,25 +57,28 @@ export function init(ctx: Ctx): void {
   /** Builds the tab the first time the panel is there to take it. Returns how to draw it again. */
   const build = (): (() => void) | null => {
     if (!ctx.use.panel) return null;
-    const filter = field("Search", 96);
-    filter.type = "search";
-    const rows = el("div", "list");
-    ctx.use.panel.slot("live").append(el("div", "stack", {}, filter, rows));
+    const filter = el("input", "", { type: "search", placeholder: "Find", "aria-label": "Find", autocomplete: "off", spellcheck: "false", maxlength: "96" });
+    filter.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); filter.blur(); } });
+    const finder = el("label", "search-field", {}, icon("search", 16), filter);
+    const rows = el("div", "list panel-list");
+    ctx.use.panel.slot("live").append(el("div", "stack", {}, finder, rows));
     let drawn: string | null = null;
     const redraw = (): void => {
       const shares = ordered(filter.value);
       // Counts change all the time: the rows are made again only when what they say has.
-      const key = shares.map((s) => `${s.id}|${s.title}|${s.hostName}|${s.viewers}/${s.max}|${watching(s.id)}`).join("\n");
+      const key = shares.map((s) => `${s.id}|${s.title}|${s.hostName}|${countOf(s)}|${watching(s.id)}`).join("\n");
       if (key === drawn) return;
       drawn = key;
       rows.replaceChildren(...shares.map((share) => {
-        const words = el("span", "share-words", {}, el("span", "share-title", {}, share.title), el("span", "share-who", {}, share.hostName));
-        const row = el("button", "row share-row", { type: "button" }, kindIcon(share.kind), words, el("span", "share-count", {}, `${share.viewers}/${share.max}`));
+        const words = el("span", "row-text", {}, el("span", "row-title", {}, share.title), el("span", "row-sub", {}, share.hostName));
+        const row = el("button", "row", { type: "button" }, kindIcon(share.kind), words, el("span", "pill", {}, countOf(share)));
         if (watching(share.id)) row.dataset.active = "";
         row.addEventListener("click", () => choose(ctx, share.id));
         return row;
       }));
       if (!shares.length) rows.append(el("p", "empty", {}, "Nothing live"));
+      // With nothing to find among, the field is not there.
+      finder.hidden = !filter.value && shares.length < 5;
     };
     filter.addEventListener("input", redraw);
     return redraw;

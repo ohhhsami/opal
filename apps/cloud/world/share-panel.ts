@@ -1,11 +1,11 @@
 // The Share tab: what to share, the one button that starts it or asks whoever is near to join theirs, and what this
-// page has live. Also puts the voice row under Talk. A visitor who is not signed in sees only the way to sign in.
+// page has live. Also puts the voice row under Talk. A visitor who is not signed in is not shown the tab.
 import { WORLD_TALK, type ShareKind } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
-import { el } from "./panel.ts";
+import { el } from "./parts.ts";
 import { captureFor } from "./share-capture.ts";
 import { cards } from "./share-cards.ts";
-import { KIND_ICON, KIND_LABEL, button, field, pill, type PillState } from "./share-dom.ts";
+import { KIND_LABEL, button, field, pill, type PillState } from "./share-dom.ts";
 import { gamePicker } from "./share-game.ts";
 import * as join from "./share-join.ts";
 import { voiceBox } from "./share-voice.ts";
@@ -32,25 +32,27 @@ export function init(ctx: Ctx): void {
   /** Builds the tab the first time the panel is there to take it. Returns how to draw it again. */
   function build(): (() => void) | null {
     if (!ctx.use.panel || !ctx.use.net) return null;
-    const signIn = button("btn-primary", { text: "Sign in", press: () => ctx.use.panel.signIn() });
     const live = cards(ctx);
     const voice = voiceBox(ctx);
     const games = gamePicker(ctx, render);
 
     const title = field("Title", WORLD_TALK.titleMax);
-    const modeButtons = MODES.map((kind) => button("btn", { icon: KIND_ICON[kind], text: KIND_LABEL[kind], press: () => { mode = kind; if (kind === "game") games.refresh(); render(); } }));
-    const modes = el("div", "share-modes", { role: "group", "aria-label": "Kind" }, ...modeButtons);
-    const go = button("btn-primary", { text: "Share", press: () => void launch() });
+    const modeButtons = MODES.map((kind) => button("seg-one", { text: KIND_LABEL[kind], press: () => { mode = kind; if (kind === "game") games.refresh(); render(); } }));
+    const modes = el("div", "seg", { role: "group", "aria-label": "Kind", "data-fill": "" }, ...modeButtons);
+    const goWord = el("span", "", {}, "Share");
+    const go = el("button", "btn-primary share-go", { type: "button" }, goWord);
+    go.addEventListener("click", () => void launch());
     const cancel = button("btn-quiet", { icon: "close", label: "Cancel", press: () => join.cancel(ctx) });
     const state = pill("Idle", "idle");
-    const current = el("strong", "share-title");
+    const current = el("span", "row-title");
+    const status = el("div", "share-status", {}, state, current);
     const preview = el("video", "share-preview");
     preview.muted = true;
     preview.autoplay = true;
     preview.playsInline = true;
 
-    const body = el("div", "stack", {}, live.requests, live.group, title, modes, games.root, el("div", "share-launch", {}, go, cancel), el("div", "share-status", {}, state, current), live.stack, preview);
-    ctx.use.panel.slot("share").append(el("div", "stack", {}, signIn, body));
+    const body = el("div", "stack", {}, live.requests, live.group, modes, title, games.root, el("div", "share-launch", {}, go, cancel), status, live.stack, preview);
+    ctx.use.panel.slot("share").append(body);
     ctx.use.panel.slot("chat").append(voice.root);
 
     async function launch(kind: Mode = mode, asked = true): Promise<void> {
@@ -80,7 +82,6 @@ export function init(ctx: Ctx): void {
     return () => {
       voice.render();
       const guest = !signedIn(ctx);
-      signIn.hidden = !guest;
       body.hidden = guest;
       if (guest) return;
       live.render();
@@ -91,7 +92,7 @@ export function init(ctx: Ctx): void {
       title.hidden = !!around || mode === "game";
       games.root.hidden = mode !== "game";
       modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MODES[i] === mode)));
-      go.textContent = held ? "Waiting" : busy ? "Starting" : join.mustAsk() ? "Ask" : "Share";
+      goWord.textContent = held ? "Waiting" : busy ? "Starting" : join.mustAsk() ? "Ask" : "Share";
       go.disabled = !!held || busy || (mode === "game" && !games.chosen());
       cancel.hidden = !held;
 
@@ -106,6 +107,8 @@ export function init(ctx: Ctx): void {
       state.textContent = word;
       state.dataset.state = look;
       current.textContent = what;
+      // Nothing going on is not said, and neither is what the person's own rows below already say.
+      status.hidden = look === "idle" || word === "Live";
 
       // The person's own outgoing picture: the screen if there is one, else the camera.
       const out = mine().sort((a, b) => Number(b.kind === "screen") - Number(a.kind === "screen")).map((s) => capture(s.id)).find((s) => s && s.getVideoTracks().length > 0) ?? null;

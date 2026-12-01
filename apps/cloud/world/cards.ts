@@ -1,18 +1,20 @@
 // The cards of the open topic. A thing is not drawn until its topic is opened: then its card drops into its place
-// in the wall, and when the topic closes it fades and is let go of. Far cards thin out and end as a soft dot.
+// in the wall, and when the topic closes it folds away and is let go of. A card is a rounded white slab that faces
+// whoever looks: its picture and title on the front, a soft shadow in its own colour behind. Far off it is a soft dot.
 import * as THREE from "three";
 import type { WorldTag, WorldThing } from "@egg/schema/world";
 import type { Leaf } from "./branches.ts";
-import { CARD_WIDTH, cardPixels, cardTexture, type Tier } from "./card-texture.ts";
+import { CARD_CORNER, CARD_WIDTH, cardPixels, cardTexture, shadeTexture, type Tier } from "./card-texture.ts";
 import { FAR, accents, clamp, ease, easeInOutCubic, hash, lerp } from "./config.ts";
 import type { Billboard, Ctx } from "./ctx.ts";
 import { dotTexture } from "./draw.ts";
-import { flat, type Flat } from "./standing.ts";
+import { rounded } from "./egg.ts";
+import { mats } from "./stuff.ts";
 import { layWall } from "./wall.ts";
 
 type Card = {
   thing: WorldThing; key: string; sig: string; tier: Tier;
-  group: THREE.Group; face: Billboard; disc: Flat; dot: Billboard;
+  group: THREE.Group; turned: THREE.Group; face: Billboard; body: THREE.Mesh; shade: Billboard; dot: Billboard;
   width: number; height: number; elevation: number;
   home: THREE.Vector3; place: THREE.Vector3;
   wanted: boolean; progress: number; rate: number;
@@ -31,7 +33,9 @@ export type Cards = {
   leaves(): Leaf[];
 };
 
-const OPACITY: Record<Tier, [number, number]> = { hero: [0.44, 0.98], standard: [0.28, 0.9], hint: [0.18, 0.8], hidden: [0.18, 0.8] };
+const OPACITY: Record<Tier, [number, number]> = { hero: [0.6, 1], standard: [0.5, 1], hint: [0.4, 0.96], hidden: [0.4, 0.96] };
+/** How thick a card's slab is. */
+const DEPTH = 0.5;
 const keyOf = (thing: WorldThing): string => `${thing.id}:${thing.tag}`;
 
 const dots = new Map<string, THREE.CanvasTexture>();
@@ -60,21 +64,36 @@ export function createCards(ctx: Ctx, active: (cx: number, cz: number) => boolea
     group.position.copy(home);
     group.visible = false;
 
-    const face = ctx.billboard(cardTexture(thing, tier, colour, c.primary), width, height, { opacity: 0.9, fog: true, order: 10 });
-    face.position.y = elevation;
-    const disc = flat(new THREE.CircleGeometry(Math.max(2.4, width * 0.16), 28), colour, 0.13, { side: THREE.DoubleSide });
-    disc.rotation.x = -Math.PI / 2;
-    disc.position.y = 0.18;
+    // Everything of the card but its far dot turns to the view as one.
+    const turned = ctx.facing(new THREE.Group());
+    turned.position.y = elevation;
+    const plane = (texture: THREE.Texture, w: number, h: number, opacity: number, order: number): Billboard => {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity, fog: true, depthWrite: false })) as Billboard;
+      mesh.scale.set(w, h, 1);
+      mesh.renderOrder = order;
+      return mesh;
+    };
+    const corner = (CARD_CORNER / CARD_WIDTH) * width;
+    const body = new THREE.Mesh(rounded(width, height, corner, DEPTH, 0.09), mats.body);
+    body.castShadow = true;
+    const face = plane(cardTexture(thing, tier, colour), width, height, 0.98, 10);
+    face.position.z = DEPTH / 2 + 0.12;
+    // The shadow hangs a little below and behind, wider than the card.
+    const shade = plane(shadeTexture(colour), width * 1.5, height * 1.5, 0.9, 9);
+    shade.material.userData.shared = true;
+    shade.position.set(0, -height * 0.06, -DEPTH);
+    turned.add(shade, body, face);
     const size = Math.max(3.8, width * 0.42);
     const far = ctx.billboard(dot(c.primary), size, size, { opacity: 0.16, order: 8 });
+    far.material.userData.shared = true;
     far.position.y = elevation * 0.78;
-    group.add(face, disc, far);
+    group.add(turned, far);
     ctx.layers.things.add(group);
 
-    const card: Card = { thing, key: keyOf(thing), sig, tier, group, face, disc, dot: far, width, height, elevation, home, place: home.clone(), wanted: false, progress: 0, rate: 10 + (hash(keyOf(thing)) % 4) };
+    const card: Card = { thing, key: keyOf(thing), sig, tier, group, turned, face, body, shade, dot: far, width, height, elevation, home, place: home.clone(), wanted: false, progress: 0, rate: 10 + (hash(keyOf(thing)) % 4) };
     ctx.pickables.add({
       mesh: face,
-      shown: () => card.wanted && group.visible && face.visible && card.progress > 0.22 && face.material.opacity > 0.12,
+      shown: () => card.wanted && group.visible && turned.visible && card.progress > 0.22 && face.material.opacity > 0.12,
       pick: () => void ctx.use.fly?.read(card.thing),
     });
     return card;
@@ -130,7 +149,7 @@ export function createCards(ctx: Ctx, active: (cx: number, cz: number) => boolea
 
     frame(dt) {
       const eye = ctx.camera.position;
-      // While one card is read the others go to three tenths, and come back when it is let go of.
+      // While one card is read the others step back, and come back when it is let go of.
       const anyRead = read !== null && [...all.values()].some((card) => card.wanted && card.thing.id === read);
       dimmed += ((anyRead ? 1 : 0) - dimmed) * ease(dt, 7.5);
       for (const card of all.values()) {
@@ -146,19 +165,24 @@ export function createCards(ctx: Ctx, active: (cx: number, cz: number) => boolea
         const fade = ctx.fadeAt(distance);
         const [least, most] = OPACITY[card.tier];
         const focus = dimmed > 0.01 && card.thing.id === lastRead;
-        const back = focus ? 1 : 1 - dimmed * 0.7;
+        // The others step back a little; the frost over the rest of the screen does the rest. Further, and a slab
+        // with its picture gone reads as a grey board.
+        const back = focus ? 1 : 1 - dimmed * 0.35;
 
-        // A card settles downward into its place as it appears.
+        // A card settles downward into its place as it appears, growing from small.
         card.group.position.copy(card.place);
         card.group.position.y += (1 - reveal) * 1.6;
-        card.group.scale.setScalar(0.84 + reveal * 0.16);
+        card.turned.scale.setScalar(Math.max(0.001, 0.6 + reveal * 0.4));
         card.face.renderOrder = focus ? 14 : 10;
         card.dot.renderOrder = focus ? 12 : 8;
-        card.face.material.opacity = lerp(least, most, fade) * (here ? 1 : 0.54) * reveal * back;
-        card.face.visible = reveal > 0.06 && distance <= (here ? FAR.card : FAR.billboard * 0.62);
-        card.dot.visible = reveal > 0.04 && (!card.face.visible || !here);
+        // The slab is solid: a card that dims shows more of the white under its picture.
+        const seen = lerp(least, most, fade) * (here ? 1 : 0.54) * reveal * back;
+        card.face.material.opacity = seen;
+        card.shade.material.opacity = 0.9 * reveal * back * fade;
+        card.turned.visible = reveal > 0.06 && distance <= (here ? FAR.card : FAR.billboard * 0.62);
+        card.body.visible = reveal > 0.5;
+        card.dot.visible = reveal > 0.04 && (!card.turned.visible || !here);
         card.dot.material.opacity = (here ? 0.04 + (1 - fade) * 0.12 : 0.16 + fade * 0.18) * reveal * back;
-        card.disc.material.opacity = (here ? 0.05 + fade * 0.1 : 0.12 + fade * 0.08) * reveal * back;
       }
     },
   };

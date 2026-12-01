@@ -1,6 +1,6 @@
 // What the world keeps: where everything stands, by cell, and how often each thing was opened.
 // The layout is replaced whole when it is built again; opens are kept across builds.
-import type { OwnLive } from "@egg/schema/own-world";
+import type { OwnLive, OwnMini } from "@egg/schema/own-world";
 import type { CellRange, WorldBounds, WorldPillar, WorldStream, WorldTag, WorldThing } from "@egg/schema/world";
 import { WORLD } from "@egg/schema/world";
 import type { Sql } from "../store/sql.ts";
@@ -15,6 +15,7 @@ export function migrateWorld(sql: Sql): void {
   sql.exec("CREATE INDEX IF NOT EXISTS tags_cell ON tags (cx, cz)");
   sql.exec("CREATE TABLE IF NOT EXISTS opens (id TEXT PRIMARY KEY, n INTEGER NOT NULL)");
   sql.exec("CREATE TABLE IF NOT EXISTS lives (id TEXT PRIMARY KEY, body TEXT NOT NULL, seen INTEGER NOT NULL)");
+  sql.exec("CREATE TABLE IF NOT EXISTS minis (id TEXT PRIMARY KEY, key TEXT NOT NULL, body TEXT NOT NULL)");
 }
 
 export type Built = { builtAt: string; bounds: WorldBounds; pillars: number; tags: number; things: number };
@@ -86,4 +87,15 @@ export function livesOf(sql: Sql): Map<string, { live: OwnLive; seen: number }> 
   return new Map(sql.exec<{ id: string; body: string; seen: number }>("SELECT id, body, seen FROM lives ORDER BY id").map((r) => [r.id, { live: JSON.parse(r.body) as OwnLive, seen: r.seen }]));
 }
 export const keepLive = (sql: Sql, live: OwnLive, seen: number): void => void sql.exec("INSERT OR REPLACE INTO lives (id, body, seen) VALUES (?, ?, ?)", live.id, JSON.stringify(live), seen);
-export const dropLive = (sql: Sql, id: string): void => void sql.exec("DELETE FROM lives WHERE id = ?", id);
+export function dropLive(sql: Sql, id: string): void {
+  sql.exec("DELETE FROM lives WHERE id = ?", id);
+  sql.exec("DELETE FROM minis WHERE id = ?", id);
+}
+
+/** A live world's miniature (plan/36-own-worlds.md): kept apart from what it says of itself every beat, and read only for viewers near it. */
+export const keepMini = (sql: Sql, id: string, mini: OwnMini): void => void sql.exec("INSERT OR REPLACE INTO minis (id, key, body) VALUES (?, ?, ?)", id, mini.key, JSON.stringify(mini));
+export const miniKeyOf = (sql: Sql, id: string): string => sql.exec<{ key: string }>("SELECT key FROM minis WHERE id = ?", id)[0]?.key ?? "";
+export function miniOfLive(sql: Sql, id: string): OwnMini | null {
+  const row = sql.exec<{ body: string }>("SELECT body FROM minis WHERE id = ?", id)[0];
+  return row ? (JSON.parse(row.body) as OwnMini) : null;
+}

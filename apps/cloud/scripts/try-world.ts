@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import type { WorldHit, WorldMeta, WorldStream, WorldTell } from "@egg/schema/world";
 import { authenticator as standIn } from "./passkey-standin.ts";
+import { tablesAndDomes } from "./try-tables-and-domes.ts";
 
 const base = process.argv[2] ?? "http://localhost:8811";
 let failed = 0;
@@ -157,7 +158,8 @@ check("signed in, you are someone; otherwise a guest", a.got("ready")[0]?.me?.na
 a.at(0); await wait(150); b.at(60); g.at(10); await wait(400);
 check("a newcomer is told who is here", b.got("people")[0]?.people.some((p) => p.id === a.id()));
 check("the others are told of the newcomer", a.got("person").some((m) => m.person.id === b.id() && m.person.x === 60));
-check("a guest sees people and is not seen", g.got("people")[0]?.people.length === 2 && !a.seen.some((m) => m.type === "person" && m.person.id === g.id()));
+// Others may be in the world while this runs: the guest must see these two, whoever else is there.
+check("a guest sees people and is not seen", [a.id(), b.id()].every((id) => g.got("people")[0]?.people.some((p) => p.id === id)) && !a.seen.some((m) => m.type === "person" && m.person.id === g.id()));
 a.send({ type: "say", text: "hello there" }); await wait(300);
 check("words are read nearby, by a guest too", b.got("said")[0]?.text === "hello there" && b.got("said")[0]?.full === true && g.got("said")[0]?.full === true && a.got("said")[0]?.who === a.id());
 b.at(900); await wait(250); a.send({ type: "say", text: ":heart:" }); await wait(300);
@@ -181,6 +183,10 @@ a.send({ type: "opened", thing: mine[3] });
 const second = enter(ada.visit); await second.ready; await wait(300);
 check("the same person in a second window takes the place of the first", a.ws.readyState !== WebSocket.OPEN && b.got("share:end").some((m) => m.host === a.id()));
 for (const s of [b, g, second]) s.ws.close();
+await wait(300);
+
+// Tables of games, and worlds people build as the shared world shows them.
+await tablesAndDomes({ base, check, wait, call, enter, ada, bo, games: mine });
 
 console.log(failed ? `\n${failed} failed` : "\nall ok");
 console.log(`\nThe world:           ${base}/world\nAs ${ada.name}:  ${base}/world#t=${ada.visit}\nAs ${bo.name}:   ${base}/world#t=${bo.visit}`);

@@ -5,7 +5,7 @@ import type * as THREE from "three";
 import { slotOf, type Share, type ShareKind } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
 import { init as media } from "./media.ts";
-import { openThing } from "./opening.ts";
+import { openTable } from "./game-table.ts";
 import { init as screens } from "./screens.ts";
 
 type Slot = ReturnType<typeof slotOf>;
@@ -155,7 +155,7 @@ export function init(ctx: Ctx): void {
           if (held && held.kind === share.kind) {
             unhold(slotOf(share.kind));
             if (held.stream) attach(ctx, share, held.stream);
-            if (share.kind === "game" && share.thing) openThing(ctx, { id: share.thing.id, title: share.thing.title });
+            if (share.kind === "game") openTable(ctx, share);
           }
         }
         return changed();

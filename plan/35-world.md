@@ -6,7 +6,7 @@ What this file decides: the public area as a place. Everyone is one white 3D wor
 
 - **The world is a page of the network** (`/world`), like the frame round a published thing ([34-publishing.md](34-publishing.md)). One page for a visitor on the web and for the owner inside Egg.
 - **In Egg it is a window.** Everyone, up from Published, is that page in one window. Egg hands it the owner's visiting session after the `#`. Opening a thing, signing in and asking a hatchling for something go back to Egg by message.
-- **Drawn with WebGL** (three.js `WebGLRenderer`), from shapes and textures drawn on a 2D canvas. No model is loaded, nothing casts a shadow, nothing is post-processed.
+- **Drawn with the room's renderer** (three.js `WebGPURenderer`, held to its WebGL 2 backend: the owner asked for WebGL), with the room's own creatures, materials, shapes, motes and life, taken from `packages/shell` through one file (`world/egg.ts`) that brings no React. No model is loaded: the creatures are sculpted on the page, all ten before the loader lifts.
 - **One object keeps it** (`World`, named `public`): where everything stands, how often each thing was opened, and the room everyone is in.
 
 ## What stands in it
@@ -26,36 +26,41 @@ What this file decides: the public area as a place. Everyone is one white 3D wor
 
 ## How it looks
 
-White on white, colour as accent. This is the room's own register ([15-spatial-shell.md](15-spatial-shell.md)) at the size of a city.
+White first, colour as accent. This is the room's own register ([15-spatial-shell.md](15-spatial-shell.md)) at the size of a city: sculpted felt, pearl and lacquer, soft coloured shadows. No grey, no outlines, no hairlines.
 
-- Background `#fbfcff`, floor white, fog `#f4fbff` from 180 to 1728: no horizon line. A faint ring of city outline stays on the horizon and follows the person.
-- Bodies are white and see-through, unlit. Colour is outlines, hoops, labels and paper confetti, in six accents (`#ff4fa8 #2dd8ff #ffd84d #7ce85b #ff9548 #7ed7ff`) picked by an id's hash. No grey.
-- Everything floats and breathes: hoops bob, rings turn, towers drift, 2,200 pieces of confetti hang in the air and never fall.
-- A pillar is a see-through cylinder with three hoops and its name above. A topic is a small ringed ball with a `#label`. A pale line joins each pillar's top to its topics.
-- **Things are hidden until asked for.** At rest the world is pillars and topics. Opening a topic fans its things out as a wall of cards on glowing curved branches, each dropping into place. One topic is open at a time. A card is the thing's picture over its title.
-- Far things fade, they do not pop: every object's opacity follows the fog distances.
-- Type is Geist. Panels are glass: white at nine tenths over a blur, hairline lines, 8 px corners.
-- **No emoji.** Reactions and the bubbles of the people who are not real are drawn icons.
+- **A light field all round**, drawn on one ball round the view: pools of pastel that wander in the sky, still pools on the floor, both white at the horizon. Fog to `#fbfaff` from 180 to 1728.
+- **One soft key light** from above and in front, a rose light opposite it that throws no shadow (a world is seen from every side), a fill that is rose from below, and the room's reflections.
+- **Shadows are colour.** The floor draws only where a shadow falls, running from a warm hue to a cool one; a sheet of the same stuff lies over every mat. The shadow map follows the person and widens as they climb. Its edge is softened by sixteen looks at the map (the renderer's own soft shadows cannot tell a creature from the ground over a city's depth).
+- **Colour is the room's lacquer palette** (the eight tile colours), picked by an id's hash.
+- **A pillar** is a pearl tower with three lacquer bands, beads climbing round it and its name on a pill above. It stands on a **plaza**: a long rounded mat in its colour, lying along the line out from the middle of the world so neighbours never touch, with a play mat at each end.
+- **A topic** is a lacquer tile, like a module's in the room, turned to whoever looks, its `#name` on a pill under it. A string of pearls hangs from the pillar's top to each of its topics.
+- **Scenery**: great pearl eggs in felt nests, stacks of lacquer pebbles, felt arches, low pale hills, laid out by arithmetic; white clouds that drift over and throw shadows; the room's motes in the palette's colours, in a box that goes with the view.
+- **Things are hidden until asked for.** At rest the world is pillars and topics. Opening a topic fans its things out as a wall of cards, each on a string of lacquer beads, each dropping into place. One topic is open at a time. A card is a white slab with round corners that faces whoever looks: the thing's picture over its title, a soft shadow in its colour behind.
+- Far things go to white in the fog; labels and cards fade by the same distances.
+- The interface over the scene is Egg's own ([04-ui-library.md](04-ui-library.md), E16): its tokens copied into the page's sheet (the page is served on its own), white glass with 24 px corners, a hairline and a shadow in the accent's hue, Geist for words and Instrument Serif for a name, pill buttons, a segmented track for one choice of a few. Every button that is only an icon has a name, shown when rested on (`world/tips.ts`). The shared pieces are listed at the top of `world/world.css`.
+- **No emoji.** Reactions and the hatchlings' bubbles are drawn icons.
 
 ## The person
 
-- **A human figure**, from the same shapes as the rest: head, body, two arms, two legs, white with an outline in the person's colour, a hoop turning at the waist and a small light above the head. About 12 tall.
-- **It flies.** No walk. Standing still it hangs and bobs. Moving, it turns to where it is going and leans into it, flat out at full speed with arms back and legs trailing, and leaves a puff every 2.2 units.
-- Keys: W A S D or arrows, E up, Q down. 48 a second across, 34 up and down, nothing to bump into, 12 to 360 high. Holding Shift builds from one to five times the speed over ten seconds.
-- The view follows from behind: drag to look round, wheel for distance (16 to 110). Past a third of a radian of tilt, forward follows the view, so looking up and pressing W climbs.
-- Others are the same figure, smaller, with a `#name`. They are sent five times a second while moving and once at rest, and eased to where they were last said to be.
+- **One of Egg's ten creatures**, fully grown and winged, about 10 tall: the one chosen in the panel (kept on this computer, sent as `look`), else the one the person's name gives. The picker and the chip show the room's sculpted portraits.
+- **It flies.** Standing still it hangs on quick wingbeats. Moving, it turns to where it is going, lies forward, banks into turns and noses up or down as it climbs or sinks, and leaves a pearl bead every 3.2 units. Low and still, it lands and stands.
+- Keys: W A S D or arrows, E up, Q down. 48 a second across, 34 up and down, nothing to bump into, 0 to 360 high. Holding Shift builds from one to five times the speed over ten seconds.
+- The view follows from behind: drag to look round, wheel for distance (20 to 150). It circles a point over the person's head, so they sit low in the picture. Past a third of a radian of tilt, forward follows the view, so looking up and pressing W climbs.
+- Others are drawn the same way, with their name on a pill. They are sent five times a second while moving and once at rest, and eased to where they were last said to be.
 
 ## Getting about
 
 - **Search** is the public list's search ([34-publishing.md](34-publishing.md)), twelve at a time. Choosing a result draws the way for 850 ms, carries the person along a raised arc (2.6 to 7.2 s), opens the topic and pushes in to read the card.
+- **Search has a second way to look: Worlds.** It lists the worlds people have built that are public and have someone in them, all of them when nothing is typed, each with whose it is, its kind and how many are inside. Choosing one flies the person to its dome and opens its card ([36-own-worlds.md](36-own-worlds.md)).
 - **Reading a thing**: the view goes most of the way to first person, other cards dim, the rest of the screen frosts a little. The inspector shows its picture, title, what it is about, whose it is and Open.
 - **Open** shows the thing itself: inside Egg as any published thing opens there, on the web in the world's own window over the scene. It counts as an open.
 - Clicking a topic opens it. Escape, or moving, lets go.
 
 ## Who else is there
 
-- **People who are not real** keep the world alive: alone and thinking, two talking, a group, some chasing each other round a topic. They walk in, stop, show a bubble with a drawn face, move on, leave. Each page makes its own; they are not sent.
-- **A new thing is carried in.** For ten minutes after a thing is published, one of them walks to where it stands and says its title.
+- **Hatchlings live on the plazas.** Each end of a plaza is a yard run by the room's own life ([22-room-life.md](22-room-life.md)): up to ten hatchlings of mixed species and ages play the pen's game of the moment (catch, tag, football, follow the leader), bounce on the pad, sleep in the nest, sit round a table and talk in turns with drawn bubbles; the winged ones fly over it. Who talks and who sleeps changes every minute or so. The eight yards nearest what the person looks at are filled (10, 8, 6, 5, 4, 4, 3, 3), whatever the size of the world.
+- **Others are on the wing round the topics**: one alone and thinking, two talking, a group, some chasing each other round a topic. They fly in, hang there, show a bubble, move on, leave. Each page makes its own; none are sent.
+- **A new thing is carried in.** For ten minutes after a thing is published, one of them flies to where it stands with a lacquer parcel and says its title.
 - **Signed in, you are seen.** A visitor who is not signed in flies, searches, reads and watches. They are not shown to others and cannot talk or share.
 - **Arriving**, everyone looks at the pillar that matters most, each from a spot a little to one side, so two people do not stand in one another.
 - **One window each.** The same person in a second window takes the place of the first; the first says so and comes back when it is looked at again.
@@ -70,19 +75,22 @@ All of it is by distance. Numbers are in `WORLD_TALK` in `packages/schema/src/wo
 - **Share nearby**: your screen, your camera, your voice, or a game. It floats above your head, facing whoever looks. Everyone sees that it is there; the nearest 20 within 96 get the picture and sound. Sharing roots you to the spot and draws the circle on the ground.
 - **Inside someone's circle you ask to join.** They say yes, and yours becomes part of theirs: unlisted, heard from their spot, ended when you walk out or they stop. They can put you out.
 - **Live** lists every share that is rooted, whole world. Choosing one flies you to 18 from its host, facing it.
-- **A game is a published thing people are in together** ([34-publishing.md](34-publishing.md)). Sharing one puts its picture above your head; whoever is near opens it and is in it with you. It is made the way every site is: by a hatchling. Inside Egg, New game asks the first hatchling for one. Nothing here takes a model key.
+- **A game is a published thing people are in together** ([34-publishing.md](34-publishing.md)): a site with `together` on. Sharing one puts its picture above your head with its title and how many are at its table; whoever is near opens it and is in it with you. Live lists it with that count. Nothing here takes a model key.
+- **Each share is a table of its own.** The thing's room is opened under the share's id (`/s/<thing>#room=<share id>`, `?room=` on its socket): its own shared state, starting empty, and its own count of people. Two shares of one game are two games. At a table whoever is signed in plays, whatever the thing's own setting for who edits; a guest watches. A thing keeps at most 400 tables, and one nobody has opened for a day is cleared. The thing's own room, opened without a table, is untouched.
+- **The game library**, a sheet opened from the foot of the panel and from Share's Game mode: the person's own games, each with its picture, title, what it is about and Share. With none it shows three fanned cards and one way on: inside Egg, New game; on the web, one line with Egg's mark saying where games are made.
+- **A new game is a conversation with the first hatchling**, inside Egg only. The person says what they want; the page hands Egg their words and a brief (2 or more people in a browser, everything in `egg.room.state`, seats, published for everyone under `games`, say when it is online); Egg passes back that the hatchling is at work, on what, and what it says. The person may reply in the same thread. The page watches the person's games while it waits: the one that appears, or changes, is shown in the thread, chosen in the library and ready to share. One thread at a time, kept for the visit.
+- **Not built for games**: copying someone else's game to make your own from it, seats and a lobby kept by the world (a game keeps its own seats in its state), and a moving picture of the game above its host (the picture is the one taken when it was published).
 - **Sound and picture go straight between people** (WebRTC, the object only introduces them). No media service to rent or key to hold. Each share reaches at most 20.
 
 ## What the owner sees first
 
-One window. The world behind a ring of light while it loads, then: a panel at the top left (who you are, and Talk, Share, Live, Search), nothing else. No heading, no instructions (E16).
+One window. The world behind a ring of light while it loads, then: a panel at the top left, nothing else. The panel: Everyone and how many are here; who you are, as your creature's face and your name, which opens the ten creatures to choose from (kept in the browser as `egg-world-look`, told to the other parts as `look`); Talk, Share, Live, Search; and at its foot the way to Worlds. A visitor not signed in sees one Sign in, and only Live and Search. No heading, no instructions (E16). At 720 px and below the panel spans the width and folds to its tabs, and everything else rises from the bottom as a sheet.
 
-Inside Egg the top right belongs to what is waiting for the owner and the bottom middle to the line they talk into, so there the inspector sits at the bottom right and the one line of notice above the talk line.
+Inside Egg the top right belongs to what is waiting for the owner (cards about 320 px wide and up to 420 px tall), so there the inspector sits at the bottom right, small. Egg's talk line is hidden while the world shows, so the bottom is the page's own.
 
 ## Kept from sliding
 
-- Confetti fills a box that follows the view, so a large world is not empty of it.
-- The horizon rings stop growing before they pass what the view can reach.
+- Motes and clouds fill boxes that follow the view, so a large world is not empty of them.
 - A place asked for ahead (a search result being flown to) stays loaded beside the person's own until they arrive.
 - A share's screen is clicked to look at it; the bar that picks between one host's several screens is not built.
 - A walking voice inside someone's circle joins by asking, like any other share; nothing offers it.

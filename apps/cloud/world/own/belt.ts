@@ -1,35 +1,59 @@
-// Build's tool belt at the bottom of the window (plan/36-own-worlds.md): the six tools on keys 1 to 6, and over the
-// one in hand its few ready kinds. Also the Build and Play switch at the top right, and inside Egg the one field
-// that asks a hatchling.
+// Build's belt at the bottom of the window (plan/36-own-worlds.md). Three groups on one glass bar: the six tools
+// that place things, on keys 1 to 6; what is done to a picked thing, on the keys held for it (Q move, E size,
+// R turn, T remove), which a press here also keeps on; and undo and redo. Every button is an icon whose name and
+// key show when rested on. Over the bar, the few ready kinds of the tool in hand. Also the Build and Play switch,
+// which lives in the panel.
 import type { Ctx } from "../ctx.ts";
-import { el, icon } from "../panel.ts";
+import type { IconName } from "../icon-paths.ts";
+import { el, iconButton } from "../parts.ts";
 import { seg } from "./form.ts";
+import type { Mode as Held } from "./gizmo.ts";
+import { ownPanel } from "./panel.ts";
 import type { Mode } from "./store.ts";
 import { TOOLS, toolOf, type ToolId } from "./tools.ts";
 
-export function createBelt(ctx: Ctx, on: { tool(id: ToolId): void; preset(index: number): void }) {
-  const presets = el("div", "own-presets", { role: "group", "aria-label": "Kinds" });
-  const tools = el("div", "own-tools", { role: "toolbar", "aria-label": "Tools" });
-  const buttons = new Map<ToolId, HTMLButtonElement>();
+type Hold = Exclude<Held, null>;
+const HOLDS: { id: Hold; label: string; icon: IconName; key: string }[] = [
+  { id: "move", label: "Move", icon: "move", key: "Q" }, { id: "size", label: "Size", icon: "size", key: "E" },
+  { id: "turn", label: "Turn", icon: "turn", key: "R" }, { id: "remove", label: "Remove", icon: "bin", key: "T" },
+];
+
+export type BeltHooks = { tool(id: ToolId): void; preset(index: number): void; hold(mode: Hold): void; undo(): void; redo(): void };
+
+export function createBelt(ctx: Ctx, on: BeltHooks) {
+  const presets = el("div", "own-presets glass", { role: "group", "aria-label": "Kinds" });
+  const tools = el("div", "own-tools glass", { role: "toolbar", "aria-label": "Tools", "data-tip-side": "top" });
+  const gap = (): HTMLElement => el("span", "own-gap", { "aria-hidden": "true" });
+  const toolButtons = new Map<ToolId, HTMLButtonElement>();
   TOOLS.forEach((tool, i) => {
-    const button = el("button", "own-tool", { type: "button", "aria-pressed": "false", "aria-keyshortcuts": String(i + 1) }, icon(tool.icon, 18), el("span", "", {}, tool.label), el("kbd", "", {}, String(i + 1)));
-    button.addEventListener("click", () => on.tool(tool.id));
-    buttons.set(tool.id, button);
+    const button = iconButton(tool.icon, tool.label, { className: "own-tool", keys: String(i + 1), size: 19, press: () => on.tool(tool.id) });
+    button.setAttribute("aria-pressed", "false");
+    toolButtons.set(tool.id, button);
     tools.append(button);
   });
+  tools.append(gap());
+  const holdButtons = new Map<Hold, HTMLButtonElement>();
+  for (const hold of HOLDS) {
+    const button = iconButton(hold.icon, hold.label, { className: "own-tool", keys: hold.key, size: 19, press: () => on.hold(hold.id) });
+    button.setAttribute("aria-pressed", "false");
+    holdButtons.set(hold.id, button);
+    tools.append(button);
+  }
+  tools.append(gap(), iconButton("undo", "Undo", { className: "own-tool", keys: "⌘Z", size: 19, press: on.undo }), iconButton("redo", "Redo", { className: "own-tool", keys: "⇧⌘Z", size: 19, press: on.redo }));
   const box = el("div", "own-belt", {}, presets, tools);
   box.hidden = true;
   ctx.ui.append(box);
   let shown = "";
 
   return {
-    /** Shows which tool is in hand and which of its kinds. */
-    show(visible: boolean, active: ToolId | null, preset: number): void {
+    /** Shows which tool is in hand and which of its kinds, and what is being done to the picked thing. */
+    show(visible: boolean, active: ToolId | null, preset: number, holding: Held): void {
       box.hidden = !visible;
-      const key = `${active}:${preset}`;
+      const key = `${active}:${preset}:${holding}`;
       if (key === shown) return;
       shown = key;
-      for (const [id, button] of buttons) button.setAttribute("aria-pressed", String(id === active));
+      for (const [id, button] of toolButtons) button.setAttribute("aria-pressed", String(id === active));
+      for (const [id, button] of holdButtons) button.setAttribute("aria-pressed", String(id === holding));
       presets.replaceChildren();
       presets.hidden = active === null;
       if (active === null) return;
@@ -42,35 +66,17 @@ export function createBelt(ctx: Ctx, on: { tool(id: ToolId): void; preset(index:
   };
 }
 
-/** Build or Play, for whoever may build. */
-export function createModeSwitch(ctx: Ctx, to: (mode: Mode) => void) {
-  const box = el("div", "own-mode");
-  box.hidden = true;
-  ctx.ui.append(box);
+/** Build or Play, for whoever may build: in the panel, under the world's name. */
+export function createModeSwitch(to: (mode: Mode) => void) {
+  const box = ownPanel().modes;
   let shown = "";
   return {
-    show(visible: boolean, mode: Mode): void {
-      box.hidden = !visible;
+    show(mode: Mode): void {
       if (shown === mode) return;
       shown = mode;
-      box.replaceChildren(seg([{ value: "build", label: "Build", icon: "edit" }, { value: "play", label: "Play", icon: "play" }], mode, to, "Mode"));
+      const choice = seg([{ value: "build", label: "Build", icon: "edit" }, { value: "play", label: "Play", icon: "play" }], mode, to, "Mode");
+      choice.dataset.fill = "";
+      box.replaceChildren(choice);
     },
   };
-}
-
-/** One field at the top, inside Egg: what is typed goes to the first hatchling. */
-export function createAsk(ctx: Ctx, ask: (text: string) => void) {
-  const input = el("input", "field own-ask-field", { type: "text", placeholder: "Ask", "aria-label": "Ask", autocomplete: "off", maxlength: "1000", enterkeyhint: "send" });
-  const form = el("form", "own-ask", {}, icon("wand", 16), input);
-  form.hidden = true;
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = "";
-    ask(text);
-    ctx.canvas.focus({ preventScroll: true });
-  });
-  ctx.ui.append(form);
-  return { show(visible: boolean): void { form.hidden = !visible; } };
 }

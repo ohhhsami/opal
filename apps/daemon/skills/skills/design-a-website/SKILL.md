@@ -29,6 +29,11 @@ A site can be published at an address (the `publish` tool, only when the owner a
   - `egg.room.send(name, data)` and `egg.room.on(name, (data, from) => …)` for moments that are not kept (a ping, a reaction).
   - `egg.room.peers()` and `egg.room.onPeers(fn)`: who else is here, `{id, name, color, cursor}`.
   - `egg.room.role` is `"owner"`, `"edit"` or `"view"`. A viewer's `set` does nothing: show the site read-only for them.
+- A game is a site with `together: true` and the topic `games`. Its owner shares it in the world, and each share is a table of its own: a room with its own `egg.room.state`, empty at first, where everyone signed in may play and a guest watches. So build it to be played at a table:
+  - For 2 or more people, each on their own screen. Start from an empty state and offer Play again.
+  - Keep the whole game in the state (the board, whose turn it is, the score), so someone who sits down late sees it as it is. Never keep it only in a page's own variables.
+  - A seat is a key (`"seat:1"`) holding the player's id and name: `(await egg.user())?.id ?? egg.room.me`. Take a free seat on a press, let a player leave theirs, and let whoever has no seat watch.
+  - Only the player whose turn it is writes a move, and only into keys of their own move or the shared turn. Decide a win from the state, on every screen alike.
 - `login: "egg"` when the site is about the visitor (their score, their order, their saved things). It opens only for a signed-in visitor. `await egg.user()` is `{id, name}`, and `egg.mine.get(key)` / `egg.mine.set(key, value)` keep small JSON values for that visitor alone. `egg.signIn()` sends a visitor to sign in. A site that needs another kind of account brings its own code and talks to its own service.
 - `kind: "document"` for writing people read or write together: put the text as HTML in `sites/<page id>/document.html` inside one `<article>`. With `together: true` it becomes a shared editor with a caret per person.
 - Online, `egg.data` is the page's query results as they were when published, and `egg.ops` is refused. Publishing again refreshes them.

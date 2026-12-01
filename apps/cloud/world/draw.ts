@@ -1,5 +1,5 @@
-// Pictures drawn on a 2D canvas and used as textures: sticker labels, soft glows, icons. Also the two materials the
-// world's bodies are made of: a toon white, and the back-face shell that outlines it.
+// Pictures drawn on a 2D canvas and used as textures: soft pill labels, glows, icons. White, colour and ink: no
+// outline is drawn round anything.
 import * as THREE from "three";
 import { STYLE } from "./config.ts";
 import { ICON_PATHS, type IconName } from "./icon-paths.ts";
@@ -67,45 +67,53 @@ export function iconSvg(name: IconName, size = 18): string {
   return `<svg viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true">${ICON_PATHS[name].map((d) => `<path fill="currentColor" fill-rule="evenodd" d="${d}"/>`).join("")}</svg>`;
 }
 
-/** A sticker: `#name` in white with a thick coloured edge and a bar under it. For topics and people. */
-export function labelTexture(text: string, colour: string): THREE.CanvasTexture {
-  const { canvas, g } = canvasOf(768, 160);
-  const shown = `#${text.length > 24 ? `${text.slice(0, 23)}…` : text}`;
-  g.font = `800 72px ${FONT}`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.lineJoin = "round";
-  g.strokeStyle = STYLE.outline;
-  g.lineWidth = 23;
-  g.strokeText(shown, 384, 70, 720);
-  g.strokeStyle = colour;
-  g.lineWidth = 18;
-  g.strokeText(shown, 384, 70, 720);
-  g.fillStyle = STYLE.white;
-  g.fillText(shown, 384, 70, 720);
-  const width = Math.min(620, g.measureText(shown).width);
-  g.fillStyle = colour;
-  roundRect(g, 384 - width / 2, 128, width, 12, 6);
-  g.fill();
-  return textureOf(canvas);
-}
+/** A drawn label and how large it came out, in pixels: whoever hangs it sizes it in the world from these. */
+export type Label = { texture: THREE.CanvasTexture; width: number; height: number };
 
-/** A soft round glow: a filled disc, a ring, and light falling off round it. */
-export function glowTexture(fill: string, stroke: string, glow: string): THREE.CanvasTexture {
-  const { canvas, g } = canvasOf(256, 256);
-  const halo = g.createRadialGradient(128, 128, 20, 128, 128, 126);
-  halo.addColorStop(0, glow);
-  halo.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = halo;
-  g.fillRect(0, 0, 256, 256);
-  g.beginPath();
-  g.arc(128, 128, 78, 0, Math.PI * 2);
-  g.fillStyle = fill;
+/**
+ * A soft pill: white, fully rounded, no outline, a shadow in its own colour, the words in ink. `mark` goes before
+ * the words in the colour: a dot for a person, `#` for a topic. `under` is a second, quieter line. `ink` is the
+ * colour of the words when it is not the page's ink, and `most` how many letters are kept.
+ */
+export function pillTexture(text: string, colour: string, opts: { mark?: "dot" | "hash"; under?: string; size?: number; ink?: string; most?: number } = {}): Label {
+  const size = opts.size ?? 56;
+  const most = opts.most ?? 24;
+  const shown = text.length > most ? `${text.slice(0, most - 1)}…` : text;
+  const { g: ruler } = canvasOf(1, 1);
+  ruler.font = `700 ${size}px ${FONT}`;
+  const words = ruler.measureText(shown).width;
+  ruler.font = `600 ${size * 0.56}px ${FONT}`;
+  const below = opts.under ? ruler.measureText(opts.under).width : 0;
+  const mark = opts.mark ? size * 0.74 : 0;
+  const pad = size * 0.62, margin = size * 0.5;
+  const high = size * (opts.under ? 2.25 : 1.62);
+  const wide = Math.max(words + mark, below) + pad * 2;
+  const { canvas, g } = canvasOf(Math.ceil(wide + margin * 2), Math.ceil(high + margin * 2));
+  g.save();
+  g.shadowColor = `${colour}59`;
+  g.shadowBlur = size * 0.34;
+  g.shadowOffsetY = size * 0.14;
+  g.fillStyle = STYLE.white;
+  roundRect(g, margin, margin, wide, high, opts.under ? size * 0.7 : high / 2);
   g.fill();
-  g.lineWidth = 8;
-  g.strokeStyle = stroke;
-  g.stroke();
-  return textureOf(canvas);
+  g.restore();
+  const left = margin + (wide - (words + mark)) / 2;
+  const line = margin + (opts.under ? size * 0.82 : high / 2);
+  g.textBaseline = "middle";
+  g.textAlign = "left";
+  g.font = `700 ${size}px ${FONT}`;
+  g.fillStyle = colour;
+  if (opts.mark === "dot") { g.beginPath(); g.arc(left + size * 0.22, line, size * 0.2, 0, Math.PI * 2); g.fill(); }
+  if (opts.mark === "hash") g.fillText("#", left, line + size * 0.04);
+  g.fillStyle = opts.ink ?? STYLE.ink;
+  g.fillText(shown, left + mark, line + size * 0.04);
+  if (opts.under) {
+    g.font = `600 ${size * 0.56}px ${FONT}`;
+    g.fillStyle = STYLE.muted;
+    g.textAlign = "center";
+    g.fillText(opts.under, margin + wide / 2, margin + size * 1.62);
+  }
+  return { texture: textureOf(canvas), width: canvas.width, height: canvas.height };
 }
 
 /** A plain soft dot, for something too far to draw. */
@@ -118,24 +126,6 @@ export function dotTexture(colour: string): THREE.CanvasTexture {
   g.fillStyle = fall;
   g.fillRect(0, 0, 64, 64);
   return textureOf(canvas);
-}
-
-let ramp: THREE.DataTexture | null = null;
-/** The four steps of light a toon body has: white, and three paler blues in its shade. Never grey. One texture for all of them. */
-export function toonRamp(): THREE.DataTexture {
-  if (ramp) return ramp;
-  ramp = new THREE.DataTexture(new Uint8Array([214, 220, 244, 255, 232, 236, 252, 255, 246, 248, 255, 255, 255, 255, 255, 255]), 4, 1, THREE.RGBAFormat);
-  ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
-  ramp.needsUpdate = true;
-  return ramp;
-}
-export const toon = (colour: string): THREE.MeshToonMaterial => new THREE.MeshToonMaterial({ color: new THREE.Color(colour), gradientMap: toonRamp(), transparent: true });
-
-/** The outline of a body: the same shape a little larger, drawn inside out in one flat colour. */
-export function outlineOf(geometry: THREE.BufferGeometry, colour: string, scale = 1.08): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
-  const shell = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(colour), side: THREE.BackSide, transparent: true, fog: false }));
-  shell.scale.setScalar(scale);
-  return shell;
 }
 
 /** Loads a picture for a texture. Null when it cannot be had: the caller draws without it. */

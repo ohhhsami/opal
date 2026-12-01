@@ -5,11 +5,10 @@
 import { BLOCK, OWN_LIMITS, type Block, type Effect, type OwnScene, type Vec } from "@egg/schema/own-world";
 import { tellEgg } from "../api.ts";
 import type { Ctx } from "../ctx.ts";
-import { el, icon } from "../panel.ts";
-import { putScene } from "./api.ts";
-import { createAsk, createBelt, createModeSwitch } from "./belt.ts";
+import { patchWorld, putScene, removeScene } from "./api.ts";
+import { createBelt, createModeSwitch } from "./belt.ts";
+import { createBuilder } from "./builder.ts";
 import { add, addCopy, commit, effectsOn, onCommit, remove, roomFor } from "./edit.ts";
-import { row, select } from "./form.ts";
 import { createGizmo, type Axis, type Mode as Held } from "./gizmo.ts";
 import { createHistory } from "./history.ts";
 import { createInspector } from "./inspector.ts";
@@ -44,28 +43,29 @@ export function init(ctx: Ctx): void {
   let clipboard: { kind: Kind; entity: Entity; effects: Effect[] } | null = null;
 
   const inHand = (): ToolId | null => heldTool ?? tool;
-  const holding = (): Held => (inHand() ? null : held.has("t") ? "remove" : held.has("r") ? "turn" : held.has("e") ? "size" : held.has("q") ? "move" : null);
+  /** What a press on the belt keeps on with no key held. A held key wins over it. */
+  let latched: Held = null;
+  const holding = (): Held => (inHand() ? null : held.has("t") ? "remove" : held.has("r") ? "turn" : held.has("e") ? "size" : held.has("q") ? "move" : latched);
   const lock = (): Axis | null => { const h = holding(); return h && h !== "remove" ? AXIS[["1", "2", "3"].find((d) => held.has(d)) ?? ""] ?? null : null; };
 
   const toMode = (mode: Mode): void => {
+    ctx.canvas.focus({ preventScroll: true });
     if (mode === store.mode) return;
-    if (mode === "play") { tool = heldTool = null; pick(null); void saver.now(); }
+    if (mode === "play") { tool = heldTool = null; latched = null; pick(null); void saver.now(); }
     setMode(mode);
     ctx.canvas.focus({ preventScroll: true });
   };
+  const fail = (e: unknown): void => ctx.toast((e as Error).message);
   const belt = createBelt(ctx, {
-    tool: (id) => { tool = tool === id ? null : id; show(); },
+    tool: (id) => { tool = tool === id ? null : id; latched = null; show(); },
     preset: (index) => { const id = inHand(); if (id) presetOf[id] = index; show(); },
+    hold: (mode) => { latched = latched === mode ? null : mode; tool = heldTool = null; show(); },
+    undo: () => restore(history.undo()),
+    redo: () => restore(history.redo()),
   });
-  const modes = createModeSwitch(ctx, toMode);
-  const ask = createAsk(ctx, (typed) => {
-    const world = store.world, about = store.picked;
-    if (!world) return;
-    tellEgg({ type: "egg:ask", text: `In my world "${world.name}" (id ${world.id}, scene ${store.sceneId})${about ? `, about the ${about.kind} "${about.id}"` : ""}: ${typed}` });
-    ctx.toast("Asked");
-  });
+  const modes = createModeSwitch(toMode);
 
-  // Scenes: which one is being built, and one more.
+  // Scenes: which one is being built, one more, its name, where visits start, and taking one away.
   const toScene = async (id: string): Promise<void> => {
     await saver.now();
     pick(null);
@@ -83,13 +83,28 @@ export function init(ctx: Ctx): void {
     await readWorld();
     await toScene(`scene-${n}`);
   };
-  const scenesRow = (): HTMLElement | null => {
+  const renameScene = async (name: string): Promise<void> => {
+    const world = store.world, id = store.sceneId;
+    if (!world || !store.scene) return;
+    await saver.now();
+    const kept = await putScene(world.id, id, { scene: store.scene, name, base: store.version });
+    if (store.sceneId === id) store.version = kept.version;
+    await readWorld();
+  };
+  const startHere = async (): Promise<void> => {
     const world = store.world;
-    if (!world) return null;
-    const more = el("button", "btn btn-icon", { type: "button", "aria-label": "Add a scene" }, icon("add", 16));
-    more.disabled = world.scenes.length >= OWN_LIMITS.scenes;
-    more.addEventListener("click", () => void moreScene().catch((e: unknown) => ctx.toast((e as Error).message)));
-    return row("Scene", select(world.scenes.map((s) => ({ value: s.id, label: s.name || s.id })), store.sceneId, (id) => void toScene(id).catch((e: unknown) => ctx.toast((e as Error).message)), "Scene"), more);
+    if (!world) return;
+    store.world = (await patchWorld(world.id, { start: store.sceneId })).world;
+    say("world");
+  };
+  const dropScene = async (): Promise<void> => {
+    const world = store.world, id = store.sceneId;
+    if (!world || world.scenes.length < 2 || world.start === id) return;
+    saver.forget();
+    pick(null);
+    await removeScene(world.id, id);
+    await readWorld();
+    await readScene(store.world?.start ?? world.start);
   };
 
   const duplicate = (kind: Kind, entity: Entity, effects: Effect[]): void => {
@@ -118,7 +133,22 @@ export function init(ctx: Ctx): void {
     const scene = store.scene, e = scene ? find(scene, store.picked) : null;
     if (scene && e && store.picked && store.picked.kind !== "rule") duplicate(store.picked.kind, e, effectsOn(scene, e.id));
   };
-  const inspector = createInspector(ctx, { copy: again, scenes: scenesRow });
+  const inspector = createInspector(ctx, { copy: again });
+  const builder = createBuilder(ctx, {
+    toScene: (id) => void toScene(id).catch(fail),
+    addScene: () => void moreScene().catch(fail),
+    renameScene: (name) => void renameScene(name).catch(fail),
+    startHere: () => void startHere().catch(fail),
+    removeScene: () => void dropScene().catch(fail),
+    ask: (typed) => {
+      const world = store.world, about = store.picked;
+      if (!world) return;
+      tellEgg({ type: "egg:ask", text: `In my world "${world.name}" (id ${world.id}, scene ${store.sceneId})${about ? `, about the ${about.kind} "${about.id}"` : ""}: ${typed}` });
+      ctx.toast("Asked");
+    },
+    edited: inspector.edited,
+    chose: inspector.chose,
+  });
 
   const restore = (text: string | null): void => {
     if (text === null) return;
@@ -127,6 +157,7 @@ export function init(ctx: Ctx): void {
     say("scene", "edit");
     saver.soon();
     inspector.render();
+    builder.soon();
   };
   onCommit(() => {
     if (!store.scene) return;
@@ -137,9 +168,8 @@ export function init(ctx: Ctx): void {
   function show(): void {
     const can = mayBuild() && store.scene !== null;
     const on = building();
-    modes.show(can, store.mode);
-    belt.show(on, inHand(), inHand() ? presetOf[inHand()!] : 0);
-    ask.show(on && ctx.inEgg);
+    if (can) modes.show(store.mode);
+    belt.show(on, inHand(), inHand() ? presetOf[inHand()!] : 0, on ? holding() : null);
     ctx.canvas.style.cursor = on && inHand() ? "crosshair" : on && holding() === "remove" ? "not-allowed" : "";
     if (!on || !inHand()) { ghost.hide(); place = null; }
   }
@@ -158,9 +188,13 @@ export function init(ctx: Ctx): void {
       }
       first = false;
       inspector.render();
+      builder.scenes();
     }
     if (what === "world" && !mayBuild() && store.mode === "build") setMode("play");
     if (what === "picked" || what === "mode") inspector.render();
+    if (what === "world" || what === "mode") builder.scenes();
+    if (what === "picked" || what === "mode") builder.picked();
+    else if (what === "scene") builder.soon();
     if (what !== "shared") show();
   });
 
@@ -228,7 +262,7 @@ export function init(ctx: Ctx): void {
   addEventListener("blur", () => { held.clear(); heldTool = null; endDrag(); show(); });
   ctx.onEscape(() => {
     if (!building()) return false;
-    if (inHand()) { tool = heldTool = null; show(); return true; }
+    if (inHand() || latched) { tool = heldTool = null; latched = null; show(); return true; }
     if (store.picked) { pick(null); return true; }
     return false;
   });

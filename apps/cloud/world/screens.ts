@@ -8,20 +8,21 @@ import type { Billboard, Ctx } from "./ctx.ts";
 import { FONT, canvasOf, drawIcon, loadImage, roundRect, textureOf } from "./draw.ts";
 import type { IconName } from "./icon-paths.ts";
 import { pictureOf } from "./media.ts";
-import { openThing } from "./opening.ts";
+import { tableFace } from "./game-face.ts";
+import { openTable } from "./game-table.ts";
 import { centreOf, hostAt, list, me, onChange, watching } from "./shares.ts";
 
 /** How each kind is drawn where there is no picture: its icon and its colour. */
 export const KIND_LOOK: Record<ShareKind, { icon: IconName; colour: string }> = {
-  screen: { icon: "screen", colour: "#2dd8ff" },
-  camera: { icon: "camera", colour: "#ff4fa8" },
-  audio: { icon: "voice", colour: "#7ce85b" },
-  voice: { icon: "voice", colour: "#7ce85b" },
-  game: { icon: "game", colour: "#2dd8ff" },
+  screen: { icon: "screen", colour: "#4d6bfa" },
+  camera: { icon: "camera", colour: "#f2489b" },
+  audio: { icon: "voice", colour: "#21c26b" },
+  voice: { icon: "voice", colour: "#21c26b" },
+  game: { icon: "game", colour: "#8c5cf5" },
 };
 const BUBBLE = { w: 384, h: 280, wide: OVERHEAD.screen.width * 0.43, small: OVERHEAD.screen.width * 0.39, opacity: 0.96 } as const;
 const BOB = { live: { rate: 1.3, by: 0.7 }, rest: { rate: 1.1, by: 0.18 } } as const;
-const CIRCLE = { colour: "#ff4fa8", ring: 2.2, fill: 0.12, edge: 0.72, lift: 0.12 } as const;
+const CIRCLE = { colour: "#f2489b", ring: 3.4, fill: 0.09, edge: 0.42, lift: 1.3 } as const;
 const FOLLOW = 8;
 /** Looking at a screen, the view goes to the person's own eyes at this rate, and the figure is out of the way. */
 const FOCUS_RATE = 8.5;
@@ -68,42 +69,30 @@ function bubble(kind: ShareKind, full: boolean): THREE.CanvasTexture {
   if (made) return made;
   const { icon, colour } = KIND_LOOK[kind];
   const { canvas, g } = canvasOf(BUBBLE.w, BUBBLE.h);
+  // The same soft pill as a spoken bubble: white, no outline, its tail and its shadow in the kind's colour.
   g.save();
-  g.shadowColor = "rgba(93, 109, 186, 0.22)";
-  g.shadowBlur = 18;
-  g.shadowOffsetY = 12;
-  g.fillStyle = "rgba(255, 255, 255, 0.96)";
-  g.strokeStyle = STYLE.outline;
-  g.lineWidth = 8;
-  roundRect(g, 42, 26, BUBBLE.w - 84, BUBBLE.h - 90, 54);
-  g.fill();
-  g.stroke();
+  g.shadowColor = `${colour}47`;
+  g.shadowBlur = 22;
+  g.shadowOffsetY = 10;
+  g.fillStyle = colour;
   g.beginPath();
-  g.moveTo(BUBBLE.w * 0.34, BUBBLE.h - 70);
-  g.lineTo(BUBBLE.w * 0.43, BUBBLE.h - 32);
-  g.lineTo(BUBBLE.w * 0.48, BUBBLE.h - 82);
+  g.moveTo(BUBBLE.w * 0.3, BUBBLE.h - 86);
+  g.quadraticCurveTo(BUBBLE.w * 0.34, BUBBLE.h - 40, BUBBLE.w * 0.4, BUBBLE.h - 30);
+  g.quadraticCurveTo(BUBBLE.w * 0.455, BUBBLE.h - 46, BUBBLE.w * 0.5, BUBBLE.h - 86);
   g.closePath();
   g.fill();
-  g.stroke();
+  g.fillStyle = STYLE.white;
+  roundRect(g, 42, 26, BUBBLE.w - 84, BUBBLE.h - 90, 58);
+  g.fill();
   g.restore();
-  g.fillStyle = colour;
-  g.fillRect(BUBBLE.w * 0.26, 24, BUBBLE.w * 0.48, 10);
   drawIcon(g, icon, BUBBLE.w * 0.5 - 56, BUBBLE.h * 0.43 - 56, 112, colour);
   if (full) {
-    g.font = `800 22px ${FONT}`;
+    g.font = `700 22px ${FONT}`;
     const width = Math.max(88, g.measureText("FULL").width + 36);
     const left = BUBBLE.w - width - 42;
-    g.save();
-    g.shadowColor = "rgba(18, 31, 78, 0.14)";
-    g.shadowBlur = 10;
-    g.shadowOffsetY = 6;
     roundRect(g, left, 36, width, 42, 21);
-    g.fillStyle = "rgba(255, 79, 168, 0.92)";
+    g.fillStyle = CIRCLE.colour;
     g.fill();
-    g.restore();
-    g.lineWidth = 3;
-    g.strokeStyle = "rgba(255, 255, 255, 0.26)";
-    g.stroke();
     g.fillStyle = STYLE.white;
     g.textAlign = "center";
     g.textBaseline = "middle";
@@ -151,7 +140,7 @@ function add(ctx: Ctx, share: Share): Entry {
   if (share.kind === "game") {
     e.hit = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
     face.add(e.hit);
-    ctx.pickables.add({ mesh: e.hit, priority: 12, shown, pick: () => { if (e.share.thing) openThing(ctx, { id: e.share.thing.id, title: e.share.thing.title }); } });
+    ctx.pickables.add({ mesh: e.hit, priority: 12, shown, pick: () => openTable(ctx, e.share) });
   } else {
     // Drawn over everything, so a click on it is a click on it whatever stands nearer.
     ctx.pickables.add({ mesh: face, priority: 10, shown, pick: () => look(ctx, e) });
@@ -267,7 +256,7 @@ export function init(ctx: Ctx): void {
       const playing = !!video && video.videoWidth > 0 && video.videoHeight > 0;
       // The picture's own shape, once it is known, is the screen's.
       if (playing) e.aspect = video.videoWidth / video.videoHeight;
-      const picture = playing ? e.film : share.kind === "game" && given ? e.still : null;
+      const picture = playing ? e.film : share.kind === "game" && given ? tableFace(share, e.still, e.aspect) : null;
 
       let map: THREE.Texture;
       let width: number;

@@ -3,11 +3,12 @@
 // remembers of its person; the state is in SQLite, so it is there when the object wakes.
 import { DurableObject } from "cloudflare:workers";
 import type { Account } from "@egg/schema";
-import { OWN_LIMITS, type OwnLive, type OwnRole, type OwnScene, type OwnSeen, type OwnSend, type OwnTell, type OwnWorld as OwnWorldT, type SceneProblem } from "@egg/schema/own-world";
+import { OWN_LIMITS, type OwnLive, type OwnRole, type OwnScene, type OwnSeen, type OwnSend, type OwnTell, type OwnWorld as OwnWorldT, type SceneProblem, type Vec } from "@egg/schema/own-world";
 import type { WorldSend, WorldTell } from "@egg/schema/world";
 import { randomId } from "../network/token.ts";
 import type { Sql } from "../store/sql.ts";
 import { Room } from "../world/room.ts";
+import { dotsOf, miniKey, miniOf } from "./mini.ts";
 import { normaliseScene, sceneBytes } from "./normalise.ts";
 import { leaving, mayDrop, mayPut, mayReset, newBudget, orphans, resetKeys, roleIn, spend, type Budget, type Held } from "./state.ts";
 import { getScene, getWorld, makeWorld, migrateOwn, noteOf, patchWorld, removeScene, setNote, stateAll, stateDrop, statePut, wipeOwn, writeScene, type NewWorld, type OwnPatch } from "./store.ts";
@@ -24,6 +25,8 @@ const MAX_FRAME = 96 * 1024;
 const SAVE_MS = 3000;
 /** While anyone is inside, the world says so to the shared world this often, and clears up after windows that died. */
 const BEAT_MS = 20_000;
+/** A start scene that was written is shown in the dome this soon after: saves come every two seconds while someone builds. */
+const REDRAW_MS = 1500;
 const lost = { ok: false, status: 404, error: "Nothing here" } as const;
 
 /** Where in the shared world a visitor came from, said in the socket's address. With nothing said: above the middle. */
@@ -41,6 +44,8 @@ export class OwnWorld extends DurableObject<Env> {
   #budgets = new Map<string, Budget>();
   #state: Map<string, Held>;
   #reports: Promise<void> = Promise.resolve();
+  /** The miniature the shared world last said it holds of this one. */
+  #miniHeld = "";
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -62,7 +67,7 @@ export class OwnWorld extends DurableObject<Env> {
 
   /** A game is shared from the shared world, where published things stand: here no thing is found. */
   #newRoom(): Room {
-    return new Room({ tell: (to, message) => this.#tell(to, message), now: () => Date.now(), id: () => randomId(10), thing: () => null });
+    return new Room({ tell: (to, message) => this.#tell(to, message), now: () => Date.now(), id: () => randomId(10), thing: () => null, noGames: "Share games from Everyone" });
   }
   #now(): string { return new Date().toISOString(); }
 
@@ -70,8 +75,10 @@ export class OwnWorld extends DurableObject<Env> {
 
   seen(me: Account | null): OwnSeen | null {
     const world = getWorld(this.#sql);
-    return world ? { world, role: roleIn(world, me), me } : null;
+    return world ? { world, role: roleIn(world, me), me, stands: noteOf<From>(this.#sql, "stands") } : null;
   }
+  /** Where the people inside are now: a dot each in the dome. Asked by the shared world for whoever stands near it. */
+  places(): Vec[] { return dotsOf(this.#room.people.values()); }
 
   async patch(me: Account, patch: OwnPatch): Promise<Did<OwnWorldT>> {
     const world = getWorld(this.#sql);
@@ -129,6 +136,8 @@ export class OwnWorld extends DurableObject<Env> {
       return { ok: false, status: 400, error: `${OWN_LIMITS.scenes} scenes at most` };
     }
     this.#all({ type: "own:changed", scene: id, version: wrote.version });
+    // What the dome shows is the start scene: the next beat comes early, and carries it.
+    if (id === wrote.world.start && noteOf(this.#sql, "listed")) this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + REDRAW_MS));
     // A new scene, or a new name for one, is a change to the world's own list of scenes.
     if (was?.name !== wrote.world.scenes.find((s) => s.id === id)?.name) this.#all({ type: "own:changed", scene: null, version: 0 });
     return { ok: true, value: { scene, version: wrote.version, problems, refused: false } };
@@ -167,10 +176,9 @@ export class OwnWorld extends DurableObject<Env> {
     this.#tell(id, { type: "own:state", state: Object.fromEntries([...this.#state].map(([key, held]) => [key, held.value])), now: Date.now(), role: roleIn(world, account) });
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + BEAT_MS);
     // The first one in: where they came from is where this world stands in the shared one, for as long as anyone is here.
-    if (first) {
-      setNote(this.#sql, "from", fromOf(request.url));
-      this.ctx.waitUntil(this.#report());
-    }
+    if (first) setNote(this.#sql, "from", fromOf(request.url));
+    // The dome says how many are inside: it hears of each one who comes.
+    if (account) this.ctx.waitUntil(this.#report());
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -260,8 +268,8 @@ export class OwnWorld extends DurableObject<Env> {
     this.#budgets.delete(id);
     this.#room.leave(id);
     for (const key of leaving(id, this.#state)) this.#forget(key);
-    if (replaced || before === 0 || this.#signedIn() > 0) return;
-    setNote(this.#sql, "from", null);
+    if (replaced || before === this.#signedIn()) return;
+    if (this.#signedIn() === 0) setNote(this.#sql, "from", null);
     this.ctx.waitUntil(this.#report());
   }
 
@@ -287,11 +295,24 @@ export class OwnWorld extends DurableObject<Env> {
     try {
       if (world.visibility === "public" && people > 0) {
         const from = noteOf<From>(this.#sql, "from") ?? { x: 0, y: 20, z: 0 };
-        setNote(this.#sql, "listed", true);
-        await shared.ownLive({ id: world.id, name: world.name, about: world.about, owner: world.owner.name, kind: world.kind, width: world.width, length: world.length, height: world.height, people, ...from } satisfies OwnLive);
+        if (!noteOf(this.#sql, "listed")) setNote(this.#sql, "listed", true);
+        const summary: OwnLive = { id: world.id, name: world.name, about: world.about, owner: world.owner.name, kind: world.kind, width: world.width, length: world.length, height: world.height, people, ...from };
+        // The miniature goes along when the shared world does not hold the one of the start scene as it is now.
+        const key = miniKey(world.id, world.start, world.scenes.find((s) => s.id === world.start)?.version ?? 0);
+        const scene = this.#miniHeld === key ? null : getScene(this.#sql, world.start);
+        let said = await shared.ownLive(summary, { dots: this.places(), ...(scene ? { mini: miniOf(key, scene) } : {}) });
+        if (said.mini !== key && !scene) {
+          const again = getScene(this.#sql, world.start);
+          if (again) said = await shared.ownLive(summary, { mini: miniOf(key, again) });
+        }
+        this.#miniHeld = said.mini;
+        const stands = noteOf<From>(this.#sql, "stands");
+        if (!stands || stands.x !== said.x || stands.y !== said.y || stands.z !== said.z) setNote(this.#sql, "stands", { x: said.x, y: said.y, z: said.z });
       } else if (noteOf(this.#sql, "listed")) {
         await shared.ownGone(world.id);
+        this.#miniHeld = "";
         setNote(this.#sql, "listed", null);
+        setNote(this.#sql, "stands", null);
       }
     } catch { /* The shared world hears at the next beat, and forgets a world that goes quiet. */ }
   }

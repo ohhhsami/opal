@@ -34,7 +34,8 @@ export function init(ctx: Ctx): void {
   const here = (): void => {
     sentAt = performance.now();
     const { pos, yaw, moving } = ctx.me;
-    send({ type: "here", x: round(pos.x), y: round(pos.y), z: round(pos.z), heading: round(yaw), moving });
+    // The creature the person chose goes with where they are, so everyone draws them as it.
+    send({ type: "here", x: round(pos.x), y: round(pos.y), z: round(pos.z), heading: round(yaw), moving, ...(ctx.me.look ? { look: ctx.me.look } : {}) });
   };
 
   const hear = (data: unknown): void => {
@@ -82,6 +83,9 @@ export function init(ctx: Ctx): void {
   const back = (): void => { if (replaced && !socket && document.visibilityState === "visible") connect(); };
   addEventListener("focus", back);
   document.addEventListener("visibilitychange", back);
+
+  // A new creature is told at once, not at the next move.
+  ctx.on("look", () => { if (up) here(); });
 
   ctx.frame(() => {
     if (up && performance.now() - sentAt >= (ctx.me.moving ? WORLD_TALK.movingMs : WORLD_TALK.restingMs)) here();

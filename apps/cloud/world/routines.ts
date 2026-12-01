@@ -1,8 +1,10 @@
-// How the people who are not real behave: come in, stop, show a bubble, move round, go elsewhere or leave. One state
-// machine for someone alone, two talking, a group, those chasing each other, and whoever carries a new thing in.
+// How the hatchlings on the wing behave, up among the topics: fly in, hang there, show a bubble, move round, go to
+// another topic or leave. One state machine for one alone, two talking, a group, those chasing each other round a
+// topic, and whoever carries a new thing in. Each is one of Egg's creatures, grown enough to fly.
 import * as THREE from "three";
-import { PERSON, accent, clamp, ease } from "./config.ts";
+import { PERSON, accent, clamp, ease, hash } from "./config.ts";
 import type { Ctx, Figure } from "./ctx.ts";
+import { SPECIES } from "./egg.ts";
 import type { IconName } from "./icon-paths.ts";
 import { PRETEND, makeBubble, type OwnBubble } from "./bubbles.ts";
 
@@ -49,10 +51,10 @@ const LOUD: IconName[] = ["laugh", "love", "angry"];
 const LOUD_SHARE = 0.28;
 const EXIT_CHANCE = 0.3;
 /** Units a second, for the pretend people and for a carrier. */
-const SPEED: Record<Reason, readonly [number, number]> = { spawn: [14, 15], orbit: [10.5, 12], retarget: [13, 15], exit: [11, 14] };
+const SPEED: Record<Reason, readonly [number, number]> = { spawn: [17, 16], orbit: [11, 12], retarget: [16, 15], exit: [15, 14] };
 const LOOPS: Record<Kind, readonly [number, number]> = { carrier: [1, 3], solo: [1, 4], pair: [1, 3], group: [1, 2], chasePair: [2, 4], chaseGroup: [2, 3] };
 /** The fastest a chaser goes to get back to its place behind the leader. */
-const CATCH_UP = 40;
+const CATCH_UP = 34;
 const FADE = 8;
 const ARRIVED = 0.14;
 
@@ -71,11 +73,12 @@ export function build(stage: Stage, kind: Kind, n: number, carried: Routine["car
   const count = kind === "solo" || kind === "carrier" ? 1 : kind === "pair" || kind === "chasePair" ? 2 : kind === "chaseGroup" ? 4 : oneOf([3, 4]);
   const members = Array.from({ length: count }, (_, i): Actor => {
     const seed = `${kind}-${n}-${i}`;
-    const outline = carried ? accent(`${carried.key}-actor`, 0) : !chasing(kind) ? accent(`${kind}-${i}`, 2) : i === 0 ? accent(`${kind}-runner`, 0) : accent(`${kind}-chaser-${i}`, 4);
-    const figure: Placed = stage.ctx.use.figures.make(seed, { scale: carried ? PERSON.carrier : PERSON.other, outline });
+    // Which creature, and whether fully grown or a year behind: both follow from who it is, and no two of a party match.
+    const look = SPECIES[(hash(`${kind}-${n}`) + i * 3) % SPECIES.length]!;
+    const figure: Placed = stage.ctx.use.figures.make(seed, { scale: carried ? PERSON.carrier : PERSON.visitor, look, stage: hash(seed) % 3 === 0 ? 3 : 4 });
     figure.fade(0);
     stage.layer.add(figure.group);
-    const bubble = makeBubble(stage.ctx, accent(`${seed}-bubble`, 1), PRETEND, 13.4 + Math.random() * 0.8);
+    const bubble = makeBubble(stage.ctx, accent(`${seed}-bubble`, 1), PRETEND, 12.2 + Math.random() * 0.8);
     return { seed, figure, bubble, pos: new THREE.Vector3(), to: new THREE.Vector3(), speed: 12, opacity: 0, want: 0, wave: Math.random() * Math.PI * 2 };
   });
   return { kind, phase: "idle", members, slots: [], tag: null, anchor: new THREE.Vector3(), reason: "spawn", loops: 0, turns: 0, turn: 0, pause: 0, cooldown: 0, wanted: true, chase: null, carried };
@@ -91,16 +94,16 @@ export function dispose(r: Routine): void {
 
 function newChase(r: Routine): Chase {
   const two = r.kind === "chasePair";
-  const gap = two ? between(0.56, 0.72) : between(0.3, 0.42);
+  const gap = two ? between(0.6, 0.8) : between(0.44, 0.56);
   const behind = gap * Math.max(0, r.members.length - 1);
   const span = Math.max(behind * 2 + (two ? 0.85 : 1.05), two ? between(2.15, 2.8) : between(3.15, 4.15));
   const middle = between(0, Math.PI * 2);
   const min = middle - span / 2 + behind;
   const max = middle + span / 2 - behind;
   return {
-    radius: two ? between(8.8, 10.4) : between(9.8, 11.8), gap, min, max, lead: clamp(between(min, max), min, max),
+    radius: two ? between(15, 18) : between(17, 21), gap, min, max, lead: clamp(between(min, max), min, max),
     direction: Math.random() < 0.5 ? 1 : -1,
-    turn: two ? between(0.92, 1.26) : between(1.08, 1.42),
+    turn: two ? between(0.7, 0.95) : between(0.75, 1),
     offsets: two ? [0, 0.4] : [0, 0.25, 0.6, 0.95],
     wave: two ? between(1.2, 1.7) : between(1.45, 2.05),
     waveSpeed: two ? between(1.8, 2.35) : between(2.1, 2.75),
@@ -122,7 +125,7 @@ function chasePlaces(r: Routine, t: number | null): THREE.Vector3[] {
 
 /** Where each stands round the topic: one anywhere, two side by side, a group in a ring. */
 function standing(r: Routine): THREE.Vector3[] {
-  const radius = between(7.2, 9.4);
+  const radius = between(13.5, 17);
   const from = between(0, Math.PI * 2);
   const at = (angle: number): THREE.Vector3 => new THREE.Vector3(r.anchor.x + Math.cos(angle) * radius, r.anchor.y, r.anchor.z + Math.sin(angle) * radius);
   if (r.kind === "solo" || r.kind === "carrier") return [at(from)];
@@ -148,14 +151,16 @@ function move(r: Routine, stage: Stage, to: Place | null, reason: Reason): void 
   r.members.forEach((a, i) => {
     const slot = r.slots[i] ?? r.slots[0] ?? a.pos.clone();
     if (reason === "spawn") {
-      a.pos.copy(slot).addScaledVector(outward(r.anchor, slot, i), carrier ? between(16, 22) : between(14, 20));
+      // They come in from further out and from below, as if up from a plaza.
+      a.pos.copy(slot).addScaledVector(outward(r.anchor, slot, i), carrier ? between(30, 40) : between(24, 36));
+      a.pos.y = Math.max(4, a.pos.y - between(8, 18));
       a.opacity = 0;
       a.figure.fade(0);
       // Put there, looking the way it will come in, so the jump is not posed as a flight.
       a.figure.place?.(a.pos, yawAlong(slot.x - a.pos.x, slot.z - a.pos.z));
     }
     a.to.copy(slot);
-    if (exit) a.to.addScaledVector(outward(r.anchor, slot, 0), between(12, 17));
+    if (exit) { a.to.addScaledVector(outward(r.anchor, slot, 0), between(24, 34)); a.to.y = Math.max(4, a.to.y - between(6, 14)); }
     a.speed = SPEED[reason][carrier ? 1 : 0];
     a.want = exit ? 0 : 1;
     if (reason !== "spawn" && !exit && a.opacity < 0.02) a.opacity = 1;
@@ -253,7 +258,7 @@ export function motion(r: Routine, dt: number, t: number): void {
     a.figure.fade(a.opacity);
     // On the move a figure looks where it goes. Standing, it is told where to look.
     const still = !place && left <= 0.001;
-    a.figure.step(a.pos, dt, t, { maxSpeed: place ? 18 : a.speed, bob: place ? 0.08 : 0.16, ...(still ? { face: face[i] ?? null } : {}) });
+    a.figure.step(a.pos, dt, t, { maxSpeed: place ? 26 : a.speed * 1.5, bob: place ? 0.15 : 0.4, ...(still ? { face: face[i] ?? null } : {}) });
     a.bubble.step(a.pos, dt, t, a.opacity);
   });
 }

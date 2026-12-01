@@ -1,88 +1,62 @@
-// The glass panel at the top left: who is here, who you are, and the four tabs. Each tab's own part fills its slot.
-// Also the two small helpers every part of the panel builds its elements with.
+// The panel at the top left. In the world everyone shares: where this is and how many are here, who you are (your
+// creature opens the choice of one), the tabs Talk, Share, Live and Search, and the way to worlds people build. A
+// visitor not signed in sees one Sign in, and only what they can use. A world someone builds has a panel of its own
+// (own/panel.ts). Each tab's own part fills its slot.
 import { tellEgg } from "./api.ts";
 import type { Ctx, Tab } from "./ctx.ts";
-import { iconSvg } from "./draw.ts";
-import type { IconName } from "./icon-paths.ts";
+import { createOwnPanel } from "./own/panel.ts";
+import { gamesRow } from "./games.ts";
+import { hooks } from "./own/worlds.ts";
+import { createHead, createTabs, el, icon, type TabDef } from "./parts.ts";
+import { initTips } from "./tips.ts";
 
-/** An element with its class, attributes and children. Text children go in as text, never as markup. */
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", attrs: Record<string, string> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
-  node.append(...children);
-  return node;
-}
+export { el, icon } from "./parts.ts";
 
-/** One of the page's icons, in the colour of the text round it. */
-export function icon(name: IconName, size = 18): HTMLSpanElement {
-  const span = el("span", "icon");
-  // The page's own drawing, by name: nothing anyone typed.
-  span.innerHTML = iconSvg(name, size);
-  return span;
-}
-
-const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: "chat", label: "Talk", icon: "chat" },
-  { id: "share", label: "Share", icon: "share" },
-  { id: "live", label: "Live", icon: "live" },
-  { id: "search", label: "Search", icon: "search" },
+const TABS: TabDef[] = [
+  { id: "chat", label: "Talk" },
+  { id: "share", label: "Share" },
+  { id: "live", label: "Live" },
+  { id: "search", label: "Search" },
 ];
+const GUEST: Tab[] = ["search", "live"];
 
 export function init(ctx: Ctx): void {
+  initTips();
   const signIn = (): void => {
     if (ctx.inEgg) tellEgg({ type: "egg:sign-in" });
-    else location.href = "/account?next=/world";
+    else location.href = `/account?next=${encodeURIComponent(location.pathname)}`;
   };
+  if (ctx.own) {
+    const own = createOwnPanel(ctx, signIn);
+    ctx.use.panel = { show: own.tabs.show, tab: own.tabs.tab, slot: own.tabs.slot, signIn };
+    return;
+  }
 
-  // The bar: the world's name, how many are here, room for one more entry, and who you are.
+  const box = el("aside", "panel glass", { "aria-label": "Everyone" });
+  const head = createHead(ctx, signIn);
+  head.title.textContent = "Everyone";
+  const tabs = createTabs(ctx, TABS, box);
+
+  // How many are here, with a mark that is lit while anyone is.
   const count = el("span", "panel-count");
-  const people = el("span", "panel-people", {}, icon("together", 15), count);
-  people.hidden = true;
-  const name = el("span", "panel-name");
-  const me = el("span", "panel-me", {}, icon("person", 15), name);
-  me.hidden = true;
-  const enter = el("button", "btn panel-sign-in", { type: "button" }, "Sign in");
-  enter.addEventListener("click", signIn);
-  const bar = el("div", "panel-bar", {}, el("div", "panel-who", {}, el("strong", "panel-title", {}, "Everyone"), people), el("div", "panel-extra"), me, enter);
+  head.facts.append(count);
+  count.hidden = true;
+
+  const worlds = el("button", "row panel-worlds", { type: "button" }, icon("cube", 18), el("span", "row-title", {}, "Worlds"), icon("back", 14));
+  worlds.addEventListener("click", () => hooks.open());
 
   const account = (who: { name: string } | null): void => {
-    name.textContent = who?.name ?? "";
-    me.hidden = !who;
-    enter.hidden = !!who;
+    head.account(who);
+    tabs.allow(who ? TABS.map((t) => t.id) : GUEST, who ? "chat" : "search");
   };
   ctx.on("meta", (meta) => {
-    count.textContent = String(meta.people);
-    people.hidden = !(meta.people > 0);
-    people.setAttribute("aria-label", `${meta.people} here`);
+    count.textContent = `${meta.people} here`;
+    count.hidden = !(meta.people > 0);
     account(meta.me);
   });
-  ctx.on("tell", (told) => { if (told.type === "ready") account(told.me); });
+  ctx.on("tell", (told) => { if (told.type === "ready") account(told.guest ? null : told.me); });
 
-  // The tabs, and a slot for each.
-  let shown: Tab = "chat";
-  const buttons = new Map<Tab, HTMLButtonElement>();
-  const slots = new Map<Tab, HTMLElement>();
-  const tabs = el("div", "panel-tabs", { role: "tablist" });
-  const views: HTMLElement[] = [];
-  const show = (tab: Tab): void => {
-    for (const [id, button] of buttons) button.setAttribute("aria-selected", String(id === tab));
-    for (const [id, slot] of slots) slot.hidden = id !== tab;
-    if (tab === shown) return;
-    shown = tab;
-    ctx.emit("tab", { tab });
-  };
-  for (const tab of TABS) {
-    const button = el("button", "panel-tab", { type: "button", role: "tab", id: `tab-${tab.id}`, "aria-controls": `view-${tab.id}` }, icon(tab.icon, 14), el("span", "", {}, tab.label));
-    button.addEventListener("click", () => show(tab.id));
-    const slot = el("section", "panel-view stack", { role: "tabpanel", id: `view-${tab.id}`, "aria-labelledby": `tab-${tab.id}` });
-    buttons.set(tab.id, button);
-    slots.set(tab.id, slot);
-    tabs.append(button);
-    views.push(slot);
-  }
-  show(shown);
-
-  ctx.ui.append(el("aside", "panel", { "aria-label": "Everyone" }, bar, tabs, ...views));
-  ctx.use.panel = { show, tab: () => shown, slot: (tab) => slots.get(tab)!, signIn };
+  box.append(head.root, tabs.bar, ...tabs.views, el("footer", "panel-foot", {}, worlds, gamesRow(ctx)));
+  ctx.ui.append(box);
+  ctx.use.panel = { show: tabs.show, tab: tabs.tab, slot: tabs.slot, signIn };
 }

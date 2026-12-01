@@ -218,7 +218,7 @@ export function init(ctx: Ctx): void {
 
   ctx.on("meta", (meta) => { if (builtAt && meta.builtAt !== builtAt) stale = true; });
   ctx.on("tell", (tell) => { if (tell.type === "moved" && tell.builtAt !== builtAt) stale = true; });
-  ctx.on("read", ({ thing }) => cards.reading(thing?.id ?? null));
+  ctx.on("read", ({ thing }) => { cards.reading(thing?.id ?? null); branches.hush(!!thing); });
   ctx.onEscape(() => {
     if (!openId) return false;
     open(null);

@@ -1,10 +1,13 @@
 // What every part of the world's page shares: the scene, the person, the clock, a way to hear of things, and the
 // few things each part offers the others. A part is one file with an `init(ctx)`; main.ts calls them in order.
 import type * as THREE from "three";
+import type { WebGPURenderer } from "three/webgpu";
 import type { Person, Share, WorldHit, WorldMeta, WorldPillar, WorldSend, WorldTag, WorldTell, WorldThing } from "@egg/schema/world";
 import type { IconName } from "./icon-paths.ts";
+import type { StudioLook } from "./studio.ts";
 
-export type Tab = "chat" | "share" | "live" | "search";
+/** `world` is a tab only in a world someone builds; `search` only in the world everyone shares. */
+export type Tab = "chat" | "share" | "live" | "search" | "world";
 export type Billboard = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
 /** Something in the scene that can be clicked. `shown` false means it is passed through. Higher `priority` wins over nearer. */
@@ -32,13 +35,13 @@ export type Me = {
   limits: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
 };
 
-/** A figure: a person, real or not. Built by figure.ts. */
+/** A figure: a person, real or not, as one of Egg's creatures on the wing. Built by figure.ts. */
 export type Figure = {
   group: THREE.Group;
-  /** Sets every part's opacity at once. 0 hides the figure. */
+  /** How much of the figure is there: it grows in from nothing and folds away to nothing. 0 hides it. */
   fade(opacity: number): void;
   /** Moves the figure to `to` this frame and poses it by how it got there: facing, lean, limbs, hoop. Call every frame. */
-  step(to: THREE.Vector3, dt: number, t: number, opts?: { maxSpeed?: number; face?: number | null; bob?: number }): void;
+  step(to: THREE.Vector3, dt: number, t: number, opts?: { maxSpeed?: number; face?: number | null; bob?: number; land?: boolean }): void;
   dispose(): void;
 };
 
@@ -80,7 +83,8 @@ export type Events = {
 
 export type Services = {
   /** figure.ts */
-  figures: { make(seed: string, opts?: { scale?: number; outline?: string; far?: boolean }): Figure };
+  /** `look` is the creature (one of Egg's species; else the one the seed gives). `stage` is how grown: 3 and 4 fly. `outline` is kept for callers and no longer drawn. */
+  figures: { make(seed: string, opts?: { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number }): Figure };
   /** bubbles.ts */
   bubbles: { make(accent: string): Bubble };
   /** land.ts: the standing world. */
@@ -138,7 +142,8 @@ export type Services = {
 export type Ctx = {
   canvas: HTMLCanvasElement;
   ui: HTMLElement;
-  renderer: THREE.WebGLRenderer;
+  /** Egg's renderer, on its WebGL 2 backend. */
+  renderer: WebGPURenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   /** Everything of the world hangs under one of these, in this drawing order. */
@@ -163,10 +168,14 @@ export type Ctx = {
   pickables: Set<Pickable>;
   /** A flat picture that always faces the view. Registered so it is turned every frame; `drop` unregisters and frees it. */
   billboard(texture: THREE.Texture, width: number, height: number, opts?: { opacity?: number; fog?: boolean; depthTest?: boolean; order?: number }): Billboard;
+  /** Anything else that should always face the view: it is turned every frame like a flat picture. `drop` lets go of it. */
+  facing<T extends THREE.Object3D>(object: T): T;
   drop(object: THREE.Object3D): void;
   /** One line at the bottom of the window, replacing whatever was there. */
   toast(text: string, ms?: number): void;
   /** How see-through a thing this far from the view is: 1 near, 0 at the end of the fog. */
   fadeAt(distance: number, near?: number): number;
+  /** Changes the studio the scene stands in: its far colour, its light, whether the light field shows. For a place with a sky of its own. */
+  tint(look: StudioLook): void;
   use: Services;
 };

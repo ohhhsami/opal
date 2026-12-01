@@ -1,10 +1,13 @@
-// A new thing is carried in (plan/35-world.md): for ten minutes after it is published, someone a little larger walks
-// to where it stands and says its title a few times, then goes. Three at a time at most; each thing is come back to.
+// A new thing is carried in (plan/35-world.md): for ten minutes after it is published, a hatchling flies to where
+// it stands with a small lacquer parcel in the thing's colour, and says its title a few times, then goes. Three at
+// a time at most; each thing is come back to.
 import * as THREE from "three";
 import { WORLD, type WorldThing } from "@egg/schema/world";
 import { accent } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
+import { GEO } from "./egg.ts";
 import { advance, build, dispose, leave, leaving, motion, type Routine, type Stage } from "./routines.ts";
+import { mats } from "./stuff.ts";
 
 const MOST = 3;
 /** Seconds before the same thing is carried again. */
@@ -46,6 +49,13 @@ export function carriers(ctx: Ctx): { land(things: WorldThing[]): void; step(dt:
       const at = place(thing);
       if (met(at)) continue;
       const routine = build(stage, "carrier", (made += 1), { key: thing.id, text: thing.title, label: "New", accent: accent(thing.id) });
+      // The parcel hangs under it as it flies.
+      const parcel = new THREE.Mesh(GEO.tile, mats.tile(accent(thing.id)));
+      parcel.scale.setScalar(6.2);
+      parcel.position.set(0, -1.6, 2.4);
+      parcel.rotation.x = -0.5;
+      parcel.castShadow = true;
+      routine.members[0]?.figure.group.add(parcel);
       routine.tag = thing.tag;
       routine.anchor.copy(at);
       out.set(thing.id, routine);

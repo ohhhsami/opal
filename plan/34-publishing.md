@@ -52,6 +52,7 @@ What this file decides: putting a website, an HTML file or a document online at 
 ## Together
 
 - One object per published thing (`Site`). It holds the thing's settings, the shared state and who is connected, over hibernating WebSockets, so an idle room costs nothing.
+- **A table of its own.** A thing shared as a game in the world is opened at a room key (`/s/<id>/room?room=`), which has its own shared state and its own people; the address alone is still the one room everyone shares. At a table anyone signed in may play ([35-world.md](35-world.md)).
 - The shared state is a Yjs document. The object relays and stores updates; it drops updates from a viewer. Presence (name, colour, cursor) is Yjs awareness.
 - A site never loads Yjs: the frame holds the document and passes `state` changes across the bridge.
 
