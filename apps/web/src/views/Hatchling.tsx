@@ -8,6 +8,7 @@ import { del, get } from "../api.ts";
 import { go, setState as setAppState, talkTo, toast, useStore } from "../state.ts";
 import { ComputerTile, ComputerWindow } from "./Computer.tsx";
 import { PetChooser } from "./PetPicker.tsx";
+import { VoiceChooser } from "./VoicePicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
 import { Sheet } from "./overlays.tsx";
 import { Terminal } from "./Terminal.tsx";
@@ -86,6 +87,7 @@ export function Hatchling({ id }: { id: string }) {
                 <dt>Reads</dt><dd>{names(h.scope.read)}</dd>
                 <dt>Changes</dt><dd>{names(h.scope.write)}</dd>
                 <dt>Why</dt><dd>{h.why}</dd>
+                <dt>Voice</dt><dd><VoiceChooser id={id} /></dd>
                 {think && <><dt>Thinks with</dt><dd><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : THINKER[think.agent][think.by]}</span></dd></>}
               </dl>
               {h.kind !== "first" && (parting

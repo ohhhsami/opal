@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "id": "gumdrop",
+  "name": "Gumdrop",
+  "look": { "style": "felt" },
+  "body": [
+    { "name": "body", "kind": "ball", "at": [0, 0.34, 0], "r": [0.36, 0.34, 0.33], "colour": "#27C9B8" },
+    { "name": "crown", "kind": "ball", "at": [0, 0.6, 0], "r": [0.26, 0.2, 0.25], "colour": "#27C9B8", "melt": 0.14 },
+    { "name": "sprout", "kind": "limb", "a": [0, 0.76, 0], "b": [0.05, 0.93, -0.02], "ra": 0.028, "rb": 0.02, "colour": "#27C9B8", "melt": 0.02 },
+    { "name": "bobble", "kind": "ball", "at": [0.06, 0.96, -0.02], "r": 0.055, "colour": "#FFD338", "melt": 0.012 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0, 0.26, 0.26], "r": [0.2, 0.18, 0.14], "colour": "#B8F5EA", "soft": 0.05 },
+    { "kind": "ball", "at": [0.21, 0.43, 0.24], "r": 0.055, "colour": "#FF8FA8", "soft": 0.03, "mirror": true }
+  ],
+  "eyes": { "x": 0.13, "y": 0.54, "r": 0.05 },
+  "mouth": { "y": 0.42 },
+  "arms": {
+    "pivot": [0.3, 0.42, 0.04],
+    "tip": [0.5, 0.3, 0.1],
+    "float": true,
+    "parts": [
+      { "name": "mitt", "kind": "ball", "at": [0.5, 0.3, 0.1], "r": [0.085, 0.08, 0.075], "colour": "#FFD338" },
+      { "name": "thumb", "kind": "ball", "at": [0.455, 0.365, 0.13], "r": 0.036, "colour": "#FFD338", "melt": 0.03 }
+    ]
+  },
+  "move": { "gait": "hop", "bounce": 1.2, "squash": 1.5, "sway": 1.1 }
+}

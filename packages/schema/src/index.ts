@@ -29,3 +29,5 @@ export * from "./suggestions.ts";
 export * from "./embed-bridge.ts";
 export * from "./files.ts";
 export * from "./publish.ts";
+export * from "./creature-look.ts";
+export * from "./creature.ts";

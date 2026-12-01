@@ -1,0 +1,46 @@
+{
+  "v": 1,
+  "id": "kid",
+  "name": "Kid",
+  "body": [
+    { "name": "hoodie", "kind": "ball", "at": [0, 0.25, 0], "r": [0.17, 0.17, 0.13], "colour": "#14B8B0" }
+  ],
+  "head": {
+    "pivot": [0, 0.4, 0],
+    "parts": [
+      { "name": "face", "kind": "ball", "at": [0, 0.68, 0], "r": [0.3, 0.28, 0.27], "colour": "#FFE0C2" },
+      { "name": "hair", "kind": "ball", "at": [0, 0.78, -0.05], "r": [0.33, 0.24, 0.3], "colour": "#3B2A8C", "melt": 0.01 },
+      { "name": "bun", "kind": "ball", "at": [0.26, 1.0, -0.05], "r": 0.11, "colour": "#3B2A8C", "mirror": true, "melt": 0.02 }
+    ]
+  },
+  "paints": [
+    { "kind": "ball", "at": [0.19, 0.6, 0.2], "r": 0.045, "colour": "#FF8FA8", "soft": 0.008, "mirror": true },
+    { "kind": "box", "at": [0, 0.2, 0.14], "half": [0.07, 0.045, 0.06], "round": 0.02, "colour": "#0E8F89", "soft": 0.006 }
+  ],
+  "eyes": { "x": 0.12, "y": 0.66, "r": 0.04 },
+  "mouth": { "y": 0.56 },
+  "arms": {
+    "pivot": [0.16, 0.33, 0],
+    "tip": [0.3, 0.16, 0.03],
+    "parts": [
+      { "kind": "limb", "a": [0.16, 0.33, 0], "b": [0.29, 0.19, 0.03], "ra": 0.05, "rb": 0.045, "colour": "#14B8B0" },
+      { "name": "hand", "kind": "ball", "at": [0.3, 0.16, 0.03], "r": 0.045, "colour": "#FFE0C2", "melt": 0.01 }
+    ]
+  },
+  "feet": {
+    "pivot": [0.08, 0.12, 0],
+    "tip": [0.08, 0.03, 0.06],
+    "parts": [
+      { "kind": "limb", "a": [0.08, 0.12, 0], "b": [0.08, 0.06, 0], "ra": 0.05, "rb": 0.05, "colour": "#3D6BFF" },
+      { "name": "shoe", "kind": "ball", "at": [0.08, 0.04, 0.03], "r": [0.065, 0.045, 0.095], "colour": "#FFFFFF", "melt": 0.01 }
+    ]
+  },
+  "move": { "gait": "stride", "bounce": 1.1, "swing": 1.2 },
+  "look": {
+    "style": "outline",
+    "flats": [
+      { "at": "head", "shape": "pixels", "pos": [0, 1.28, 0], "size": [0.2, 0.18], "facing": "viewer", "color": "#FF4D5E", "thick": 0.02, "rows": [".x.x.", "xxxxx", "xxxxx", ".xxx.", "..x.."], "sway": [0, 0.03, 0], "rate": 0.6 },
+      { "at": "head", "shape": "star", "points": 5, "hole": 0.5, "pos": [-0.2, 0.86, 0.2], "size": [0.12, 0.12], "turn": 15, "facing": "front", "color": "#FFD338", "thick": 0.016 }
+    ]
+  }
+}

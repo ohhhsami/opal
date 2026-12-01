@@ -1,18 +1,23 @@
 // A picture of a creature, made from the same sculpted forms as the room, so choosing one shows what you get.
-// One small offscreen renderer draws each species the first time it is asked for, one at a time, and keeps the
-// image URL. Nothing is drawn for species nobody looks at, so the number of species does not matter.
+// One small offscreen renderer draws each creature the first time it is asked for, one at a time, and keeps the
+// image URL. Nothing is drawn for creatures nobody looks at, so the number of them does not matter.
+import type { CreatureDoc, CreatureRef } from "@egg/schema/creature";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { AmbientLight, DirectionalLight, PerspectiveCamera, PMREMGenerator, Scene, WebGPURenderer } from "three/webgpu";
+import { AmbientLight, DirectionalLight, OrthographicCamera, PerspectiveCamera, PMREMGenerator, Scene, WebGPURenderer } from "three/webgpu";
+import type { Object3D } from "three/webgpu";
+import type { Look } from "./scene/objects/looks/look.ts";
 import { makeMaterials } from "./scene/objects/materials.ts";
-import { makePet } from "./scene/objects/pets/pet.ts";
-import type { Species } from "./types.ts";
+import { makeCreature } from "./scene/objects/pets/creature.ts";
 
 const SIZE = 256;
 
 type Studio = { canvas: HTMLCanvasElement; renderer: WebGPURenderer; scene: Scene; camera: PerspectiveCamera; mats: ReturnType<typeof makeMaterials> };
 let studio: Promise<Studio> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
-const done = new Map<Species, Promise<string>>();
+const done = new Map<string, Promise<string>>();
+const drawn = new WeakMap<CreatureDoc, Map<Look | undefined, Promise<string>>>();
+const looks = new WeakMap<Look, number>();
+let lookCount = 0;
 
 async function open(): Promise<Studio> {
   const canvas = document.createElement("canvas");
@@ -35,9 +40,9 @@ async function open(): Promise<Studio> {
   return { canvas, renderer, scene, camera, mats: makeMaterials() };
 }
 
-async function draw(s: Species): Promise<string> {
+async function draw(what: CreatureRef | CreatureDoc, look?: Look): Promise<string> {
   const st = await (studio ??= open().catch((e) => { studio = null; throw e; }));
-  const pet = makePet(s, 2, st.mats);
+  const pet = makeCreature(what, 2, st.mats, { look });
   pet.group.rotation.y = -0.35;
   pet.tick(0, { busy: false, hover: true, still: true });
   st.scene.add(pet.group);
@@ -49,14 +54,88 @@ async function draw(s: Species): Promise<string> {
   return url;
 }
 
-/** One species' picture, drawn the first time it is asked for. */
-export function creaturePortrait(s: Species): Promise<string> {
-  let p = done.get(s);
-  if (!p) {
-    p = queue.then(() => draw(s));
+/**
+ * One creature's picture, drawn the first time it is asked for: a pack creature or `own:<id>` by reference, or a
+ * document as it is. An `own:` reference the page does not have yet gives its stand-in's picture and is drawn
+ * again once the document arrives. `look` draws it in another look than felt.
+ */
+export function creaturePortrait(what: CreatureRef | CreatureDoc, look?: Look): Promise<string> {
+  const start = (): Promise<string> => {
+    const p = queue.then(() => draw(what, look));
     queue = p.catch(() => undefined);
-    p.catch(() => done.delete(s));
-    done.set(s, p);
+    return p;
+  };
+  if (typeof what !== "string") {
+    let by = drawn.get(what);
+    if (!by) drawn.set(what, (by = new Map()));
+    let p = by.get(look);
+    if (!p) {
+      by.set(look, (p = start()));
+      p.catch(() => by!.delete(look));
+    }
+    return p;
   }
+  if (look && !looks.has(look)) looks.set(look, ++lookCount);
+  const key = `${what}/${look ? looks.get(look) : 0}`;
+  let p = done.get(key);
+  if (!p) {
+    p = start();
+    p.catch(() => done.delete(key));
+    done.set(key, p);
+  }
+  return p;
+}
+
+/** Forgets a reference's picture, as when the document behind `own:<id>` arrives or is written again. */
+export function forgetPortrait(ref: CreatureRef): void {
+  for (const key of [...done.keys()]) if (key.startsWith(`${ref}/`)) done.delete(key);
+}
+
+/** The sides something is drawn from to be looked over: its front, its left side with its front to the right, its back, and a little turned. */
+export const VIEWS = ["front", "side", "back", "turned"] as const;
+export type View = (typeof VIEWS)[number];
+/** One picture: as an image, and as how much of each pixel is covered (0 to 255, row by row), for its outline. */
+export type Seen = { url: string; alpha: Uint8ClampedArray; size: number };
+const TURN: Record<View, number> = { front: 0, side: Math.PI / 2, back: Math.PI, turned: -0.6 };
+/** A picture shows this much, in the units of what it draws: one and a half across and up, the floor at the bottom. */
+export const PICTURE_SPAN = 1.5;
+
+/**
+ * Pictures of anything, square on, in the room's light and with nothing behind it. `build` makes the thing with
+ * the studio's materials, one unit tall, standing on y = 0 and facing +z. Drawn in turn with the portraits.
+ */
+export function picturesOf(build: (mats: ReturnType<typeof makeMaterials>) => Object3D, views: readonly View[] = VIEWS, size = 384): Promise<Record<View, Seen>> {
+  const p = queue.then(async () => {
+    const st = await (studio ??= open().catch((e) => { studio = null; throw e; }));
+    const object = build(st.mats);
+    const flat = document.createElement("canvas");
+    flat.width = flat.height = size;
+    const pen = flat.getContext("2d", { willReadFrequently: true })!;
+    const camera = new OrthographicCamera(-PICTURE_SPAN / 2, PICTURE_SPAN / 2, PICTURE_SPAN - 0.02, -0.02, 0.1, 50);
+    camera.position.set(0, 0, 10);
+    const out = {} as Record<View, Seen>;
+    st.renderer.setSize(size, size, false);
+    st.scene.add(object);
+    try {
+      await st.renderer.compileAsync(st.scene, camera);
+      for (const view of views) {
+        object.rotation.y = TURN[view];
+        st.renderer.render(st.scene, camera);
+        // Read back in the same task as the draw, before the canvas is presented and cleared.
+        const url = st.canvas.toDataURL("image/png");
+        pen.clearRect(0, 0, size, size);
+        pen.drawImage(st.canvas, 0, 0, size, size);
+        const data = pen.getImageData(0, 0, size, size).data;
+        const alpha = new Uint8ClampedArray(size * size);
+        for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3]!;
+        out[view] = { url, alpha, size };
+      }
+    } finally {
+      st.scene.remove(object);
+      st.renderer.setSize(SIZE, SIZE, false);
+    }
+    return out;
+  });
+  queue = p.catch(() => undefined);
   return p;
 }

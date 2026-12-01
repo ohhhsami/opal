@@ -20,8 +20,8 @@ function onSurface(sculpt: Sculpt, x: number, y: number, sink: number): Group {
 
 export type Face = {
   nodes: Group[];
-  /** `open` 0 shut to 1 open, `happy` 0 to 1, `glance` -1 left to 1 right. */
-  set(open: number, happy: number, glance: number): void;
+  /** `open` 0 shut to 1 open, `happy` 0 to 1, `glance` -1 left to 1 right, `say` how far the mouth is open on a word. */
+  set(open: number, happy: number, glance: number, say?: number): void;
 };
 
 /** The parts of a face that move: two wet eyes that blink, glance and close into a smile, and a mouth for those that have one. */
@@ -33,7 +33,8 @@ export function makeFace(sculpt: Sculpt, mats: Materials): Face {
   const shut: Mesh[] = [];
   const balls: Group[] = [];
 
-  for (const side of [1, -1]) {
+  // Two eyes, one in the middle, or none at all: a face that is drawn on has no need of these.
+  for (const side of eyes.none ? [] : eyes.x === 0 ? [1] : [1, -1]) {
     const g = onSurface(sculpt, eyes.x * side, eyes.y, r * 0.18);
     const ballGroup = new Group();
     const eye = new Mesh(GEO.sphere, mats.eye);
@@ -76,17 +77,18 @@ export function makeFace(sculpt: Sculpt, mats: Materials): Face {
 
   return {
     nodes,
-    set(openness, happy, glance) {
+    set(openness, happy, glance, say = 0) {
       const smiling = happy > 0.5;
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < balls.length; i++) {
         balls[i]!.visible = !smiling;
         shut[i]!.visible = smiling;
         balls[i]!.scale.set(1, Math.max(0.08, openness), 1);
         balls[i]!.position.x = glance * r * 0.22;
       }
       if (gape) {
-        gape.visible = happy > 0.05;
-        gape.scale.set(m * 0.95, m * 1.25 * happy, m * 0.45);
+        const wide = Math.max(happy, say * 0.75);
+        gape.visible = wide > 0.05;
+        gape.scale.set(m * 0.95, m * 1.25 * wide, m * 0.45);
       }
     },
   };

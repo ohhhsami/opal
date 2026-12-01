@@ -4,9 +4,12 @@
   "type": "module",
   "version": "0.1.0",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./creature": "./src/creature.ts",
+    "./creature-check": "./src/scene/objects/pets/inspect.ts"
   },
   "dependencies": {
+    "@egg/schema": "workspace:*",
     "three": "0.187.0",
     "@react-three/fiber": "9.8.2",
     "react": "19.3.1",

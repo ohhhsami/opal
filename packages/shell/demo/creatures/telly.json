@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "id": "telly",
+  "name": "Telly",
+  "look": { "style": "felt" },
+  "body": [
+    { "name": "case", "kind": "box", "at": [0, 0.56, 0], "half": [0.36, 0.29, 0.13], "round": 0.07, "colour": "#FFC83D" },
+    { "name": "stand", "kind": "cone", "a": [0, 0.19, 0], "b": [0, 0.3, 0], "ra": 0.13, "rb": 0.08, "round": 0.02, "colour": "#FF8A4C", "melt": 0.02 },
+    { "name": "aerial", "kind": "limb", "a": [0.06, 0.84, 0], "b": [0.2, 1.02, 0], "ra": 0.017, "rb": 0.015, "colour": "#FF8A4C", "melt": 0.01, "mirror": true },
+    { "name": "aerial tip", "kind": "ball", "at": [0.2, 1.03, 0], "r": 0.036, "colour": "#FF4D7E", "melt": 0.008, "mirror": true }
+  ],
+  "paints": [
+    { "kind": "box", "at": [0, 0.58, 0.13], "half": [0.27, 0.2, 0.04], "round": 0.035, "colour": "#EAFFFB", "soft": 0.01 },
+    { "kind": "ball", "at": [0.2, 0.52, 0.13], "r": 0.045, "colour": "#FF8FA8", "soft": 0.03, "mirror": true }
+  ],
+  "eyes": { "x": 0.12, "y": 0.62, "r": 0.05 },
+  "mouth": { "y": 0.5 },
+  "arms": {
+    "pivot": [0.35, 0.52, 0],
+    "tip": [0.47, 0.4, 0.03],
+    "parts": [
+      { "name": "arm", "kind": "limb", "a": [0.34, 0.52, 0], "b": [0.46, 0.41, 0.03], "ra": 0.04, "rb": 0.035, "colour": "#FF8A4C" },
+      { "name": "hand", "kind": "ball", "at": [0.47, 0.4, 0.03], "r": 0.052, "colour": "#FFF5E4", "melt": 0.02 }
+    ]
+  },
+  "feet": {
+    "pivot": [0.1, 0.2, 0],
+    "tip": [0.1, 0.03, 0.13],
+    "parts": [
+      { "name": "leg", "kind": "limb", "a": [0.1, 0.22, 0], "b": [0.1, 0.06, 0], "ra": 0.032, "rb": 0.03, "colour": "#FF8A4C" },
+      { "name": "shoe", "kind": "ball", "at": [0.1, 0.036, 0.04], "r": [0.07, 0.036, 0.1], "colour": "#FF4D7E", "melt": 0.02 }
+    ]
+  },
+  "move": { "gait": "stride", "squash": 0.15, "bounce": 0.9, "sway": 1.2 }
+}

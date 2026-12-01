@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "id": "pawn",
+  "name": "Pawn",
+  "body": [
+    { "name": "gown", "kind": "cone", "a": [0, 0, 0], "b": [0, 0.5, 0], "ra": 0.25, "rb": 0.1, "round": 0.05, "colour": "#FFFFFF" },
+    { "name": "head", "kind": "ball", "at": [0, 0.66, 0], "r": 0.2, "colour": "#FFFFFF", "melt": 0.012 }
+  ],
+  "move": { "gait": "glide", "hover": 0.08, "squash": 0.3, "sway": 0.9, "bounce": 0.8 },
+  "look": {
+    "style": "outline",
+    "line": { "color": "#8A7DFF" },
+    "flats": [
+      { "at": "body", "shape": "box", "round": 0.3, "pos": [0, 0.26, 0.2], "size": [0.17, 0.17], "facing": "front", "color": "#8A7DFF", "thick": 0.016, "line": false, "marks": [{ "shape": "pixels", "pos": [0, 0], "size": [0.11, 0.11], "color": "#FFFFFF", "rows": ["x.x", ".x.", "x.x"] }] },
+      { "at": "body", "shape": "box", "round": 1, "pos": [0, 1.02, 0], "size": [0.3, 0.13], "facing": "viewer", "color": "#FFFFFF", "thick": 0.016, "sway": [0, 0.02, 0], "rate": 0.5, "marks": [
+        { "shape": "disc", "pos": [-0.075, 0], "size": [0.035, 0.035], "color": "#8A7DFF" },
+        { "shape": "disc", "pos": [0, 0], "size": [0.035, 0.035], "color": "#8A7DFF" },
+        { "shape": "disc", "pos": [0.075, 0], "size": [0.035, 0.035], "color": "#8A7DFF" }
+      ] }
+    ]
+  }
+}

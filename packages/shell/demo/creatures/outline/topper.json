@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "id": "topper",
+  "name": "Topper",
+  "body": [
+    { "name": "chin", "kind": "ball", "at": [0, 0.17, 0], "r": [0.2, 0.17, 0.18], "colour": "#FFE0C2" },
+    { "name": "brim", "kind": "cone", "a": [0, 0.3, 0], "b": [0, 0.34, 0], "ra": 0.4, "rb": 0.4, "round": 0.018, "colour": "#3B2A8C", "melt": 0.008 },
+    { "name": "hat", "kind": "cone", "a": [0, 0.33, 0], "b": [0, 1.02, 0], "ra": 0.24, "rb": 0.28, "round": 0.03, "colour": "#3B2A8C", "melt": 0.008 }
+  ],
+  "paints": [
+    { "kind": "box", "at": [0, 0.44, 0], "half": [0.5, 0.055, 0.5], "round": 0.005, "colour": "#FF4D5E", "soft": 0.005 }
+  ],
+  "eyes": { "x": 0.085, "y": 0.22, "r": 0.03 },
+  "feet": {
+    "pivot": [0.09, 0.05, 0],
+    "tip": [0.1, 0.02, 0.09],
+    "parts": [{ "kind": "ball", "at": [0.1, 0.03, 0.05], "r": [0.07, 0.035, 0.1], "colour": "#3B2A8C" }]
+  },
+  "move": { "gait": "stride", "bounce": 0.7, "sway": 1.4, "speed": 0.85, "squash": 0.4, "lean": -0.04 },
+  "look": {
+    "style": "outline",
+    "flats": [
+      { "at": "body", "shape": "arc", "pos": [0.075, 0.115, 0.185], "size": [0.17, 0.13], "turn": 180, "hole": 0.5, "sweep": 170, "facing": "front", "color": "#3B2A8C", "thick": 0.016, "line": false },
+      { "at": "body", "shape": "arc", "pos": [-0.075, 0.115, 0.185], "size": [0.17, 0.13], "turn": 180, "hole": 0.5, "sweep": 170, "facing": "front", "color": "#3B2A8C", "thick": 0.016, "line": false },
+      { "at": "body", "shape": "star", "points": 4, "hole": 0.6, "pos": [0.16, 0.74, 0.27], "size": [0.14, 0.14], "facing": "front", "color": "#FFD338", "thick": 0.016 }
+    ]
+  }
+}

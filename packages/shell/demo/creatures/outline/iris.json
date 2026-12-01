@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "id": "iris",
+  "name": "Iris",
+  "body": [
+    { "name": "ball", "kind": "ball", "at": [0, 0.3, 0], "r": 0.3, "colour": "#FFFFFF" }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0, 0.3, 0.3], "r": [0.2, 0.2, 0.2], "colour": "#3D8BFF", "soft": 0.005 },
+    { "kind": "ball", "at": [0, 0.3, 0.33], "r": [0.105, 0.105, 0.2], "colour": "#221E3D", "soft": 0.005 },
+    { "kind": "ball", "at": [0.06, 0.36, 0.34], "r": [0.035, 0.035, 0.2], "colour": "#FFFFFF", "soft": 0.005 }
+  ],
+  "move": { "gait": "glide", "hover": 0.4, "squash": 0.3, "sway": 0.7, "bounce": 0.7, "speed": 0.9 },
+  "sizes": [0.4, 0.5, 0.56, 0.62],
+  "look": {
+    "style": "outline",
+    "flats": [
+      { "at": "body", "shape": "poly", "pos": [0.5, 0.42, -0.02], "size": [0.5, 0.34], "turn": 12, "facing": "front", "color": "#FFFFFF", "thick": 0.016, "path": [[-1, -0.5], [-0.5, 0.55], [0.3, 1], [1, 0.8], [0.62, 0.25], [0.9, -0.05], [0.35, -0.4], [0.5, -0.8], [-0.2, -1]], "sway": [0, 0.05, 0], "rate": 1.6 },
+      { "at": "body", "shape": "poly", "pos": [-0.5, 0.42, -0.02], "size": [0.5, 0.34], "turn": -12, "facing": "front", "color": "#FFFFFF", "thick": 0.016, "path": [[1, -0.5], [0.2, -1], [-0.5, -0.8], [-0.35, -0.4], [-0.9, -0.05], [-0.62, 0.25], [-1, 0.8], [-0.3, 1], [0.5, 0.55]], "sway": [0, 0.05, 0], "rate": 1.6 },
+      { "at": "body", "shape": "arc", "pos": [0, 0.7, 0], "size": [0.5, 0.2], "turn": 180, "hole": 0.82, "sweep": 150, "facing": "viewer", "color": "#FFD338", "thick": 0.016 }
+    ]
+  }
+}

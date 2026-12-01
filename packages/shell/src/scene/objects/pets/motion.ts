@@ -10,14 +10,14 @@ export type Foot = { fore: number; lift: number };
  * Right first, then left. `y` lifts all of it off the floor and `rise` lifts the trunk on its legs.
  * `stand` is how far one that sits is up on all fours, and `nod` tips its head on its neck.
  * `pen` is how far a pen is out, `pad` a game pad held in both hands, `phone` a receiver in the right hand,
- * `glad` how pleased it looks, all 0 to 1.
+ * `glad` how pleased it looks, `say` how far its mouth is open on a word, all 0 to 1. `spin` is whole turns on the spot, in radians.
  */
-export type Motion = { y: number; rise: number; stand: number; nod: number; pitch: number; roll: number; yaw: number; stretch: number; arms: [Arm, Arm]; feet: [Foot, Foot]; pen: number; pad: number; phone: number; glad: number };
+export type Motion = { y: number; rise: number; stand: number; nod: number; pitch: number; roll: number; yaw: number; stretch: number; arms: [Arm, Arm]; feet: [Foot, Foot]; pen: number; pad: number; phone: number; glad: number; say: number; spin: number };
 
-export const rest = (): Motion => ({ y: 0, rise: 0, stand: 0, nod: 0, pitch: 0, roll: 0, yaw: 0, stretch: 0, arms: [{ swing: 0, out: 0 }, { swing: 0, out: 0 }], feet: [{ fore: 0, lift: 0 }, { fore: 0, lift: 0 }], pen: 0, pad: 0, phone: 0, glad: 0 });
+export const rest = (): Motion => ({ y: 0, rise: 0, stand: 0, nod: 0, pitch: 0, roll: 0, yaw: 0, stretch: 0, arms: [{ swing: 0, out: 0 }, { swing: 0, out: 0 }], feet: [{ fore: 0, lift: 0 }, { fore: 0, lift: 0 }], pen: 0, pad: 0, phone: 0, glad: 0, say: 0, spin: 0 });
 
 /** How far it travels in one full cycle of its gait, at a walk and at a run. */
-export const CYCLE: Record<Gait, readonly [number, number]> = { trot: [0.36, 0.66], waddle: [0.27, 0.4], hop: [0.44, 0.62], scurry: [0.2, 0.3] };
+export const CYCLE: Record<Gait, readonly [number, number]> = { trot: [0.36, 0.66], waddle: [0.27, 0.4], hop: [0.44, 0.62], scurry: [0.2, 0.3], amble: [0.36, 0.62], stride: [0.34, 0.52], glide: [0.5, 0.7] };
 
 const TAU = Math.PI * 2;
 const smooth = (a: number, b: number, x: number) => {
@@ -50,6 +50,40 @@ export function stride(gait: Gait, phase: number, pace: number): Motion {
     m.yaw = -Math.cos(p) * 0.06 * a * (1 - run);
     m.roll = -Math.sin(p) * 0.035 * a * (1 - run);
     m.stretch = Math.sin(p - 1.9) * 0.04 * run;
+  } else if (gait === "amble") {
+    // Stood on four legs the whole time: diagonal pairs at a walk, a bound at a run, the back level throughout.
+    const f = 0.38 + 0.25 * run;
+    const front = [p, p + Math.PI * (1 - run) + 0.5 * run];
+    const hind = [p + Math.PI + 0.3 * run, p + Math.PI * run + 0.8 * run];
+    m.arms = front.map((q) => ({ swing: (Math.cos(q) * f + Math.max(0, -Math.sin(q)) * 0.2) * a, out: 0 })) as [Arm, Arm];
+    m.feet = hind.map((q) => leg(q, (0.07 + 0.05 * run) * a, (0.045 + 0.03 * run) * a)) as [Foot, Foot];
+    m.rise = (0.5 - 0.5 * Math.cos(2 * p)) * 0.012 * a * (1 - run);
+    m.y = Math.max(0, Math.sin(p - 1.9)) * 0.07 * run;
+    m.pitch = Math.sin(p - 0.5) * 0.12 * run * a;
+    m.nod = Math.sin(2 * p) * 0.04 * a;
+    m.yaw = -Math.cos(p) * 0.05 * a * (1 - run);
+    m.roll = -Math.sin(p) * 0.03 * a * (1 - run);
+    m.stretch = Math.sin(p - 1.9) * 0.03 * run;
+  } else if (gait === "stride") {
+    // Upright on two legs, each arm going forward with the other foot, leaning into it as it runs.
+    const reach = (0.08 + 0.035 * run) * a;
+    const high = (0.05 + 0.03 * run) * a;
+    m.feet = [leg(p, reach, high), leg(p + Math.PI, reach, high)];
+    const arm = (0.5 + 0.4 * run) * a;
+    m.arms = [{ swing: Math.cos(p + Math.PI) * arm, out: 0.06 * a }, { swing: Math.cos(p) * arm, out: 0.06 * a }];
+    m.roll = -Math.sin(p) * 0.06 * a;
+    m.yaw = -Math.cos(p) * 0.07 * a;
+    m.rise = (0.5 - 0.5 * Math.cos(2 * p)) * 0.02 * a;
+    m.y = Math.max(0, Math.sin(2 * p - 0.6)) * 0.035 * run;
+    m.pitch = (0.05 + 0.15 * run) * a + Math.sin(2 * p) * 0.025 * a;
+  } else if (gait === "glide") {
+    // No steps: it leans into the way it is going and rides along, rising and settling as it goes.
+    m.pitch = (0.1 + 0.07 * run) * a;
+    m.roll = Math.sin(p) * 0.05 * a;
+    m.y = (0.5 - 0.5 * Math.cos(p)) * 0.022 * a;
+    m.stretch = Math.sin(p) * 0.02 * a;
+    m.arms = [{ swing: (-0.3 + Math.sin(p) * 0.06) * a, out: 0.1 * a }, { swing: (-0.3 - Math.sin(p) * 0.06) * a, out: 0.1 * a }];
+    m.feet = [{ fore: -0.04 * a, lift: 0.012 * a }, { fore: -0.04 * a, lift: 0.012 * a }];
   } else if (gait === "waddle" || gait === "scurry") {
     // Two feet, one after the other, the body rocking over whichever is down.
     const low = gait === "scurry";
@@ -207,7 +241,7 @@ export function fidget(gait: Gait, u: number, t: number): Motion {
     m.arms = [{ swing: 0, out: flap * k }, { swing: 0, out: flap * k }];
     m.stretch = 0.04 * k;
     m.roll = Math.sin(t * 22) * 0.02 * k;
-  } else if (gait === "hop") {
+  } else if (gait === "hop" || gait === "glide") {
     m.arms = [{ swing: 0.5 * k, out: 0 }, { swing: 0.5 * k, out: 0 }];
     m.stretch = 0.07 * k;
     m.pitch = -0.08 * k;
@@ -226,7 +260,7 @@ export function fidget(gait: Gait, u: number, t: number): Motion {
 export function mix(a: Motion, b: Motion, k: number): Motion {
   const l = (x: number, y: number) => x + (y - x) * k;
   return {
-    y: l(a.y, b.y), rise: l(a.rise, b.rise), stand: l(a.stand, b.stand), nod: l(a.nod, b.nod), pitch: l(a.pitch, b.pitch), roll: l(a.roll, b.roll), yaw: l(a.yaw, b.yaw), stretch: l(a.stretch, b.stretch), pen: l(a.pen, b.pen), pad: l(a.pad, b.pad), phone: l(a.phone, b.phone), glad: l(a.glad, b.glad),
+    y: l(a.y, b.y), rise: l(a.rise, b.rise), stand: l(a.stand, b.stand), nod: l(a.nod, b.nod), pitch: l(a.pitch, b.pitch), roll: l(a.roll, b.roll), yaw: l(a.yaw, b.yaw), stretch: l(a.stretch, b.stretch), pen: l(a.pen, b.pen), pad: l(a.pad, b.pad), phone: l(a.phone, b.phone), glad: l(a.glad, b.glad), say: l(a.say, b.say), spin: l(a.spin, b.spin),
     arms: [0, 1].map((i) => ({ swing: l(a.arms[i]!.swing, b.arms[i]!.swing), out: l(a.arms[i]!.out, b.arms[i]!.out) })) as [Arm, Arm],
     feet: [0, 1].map((i) => ({ fore: l(a.feet[i]!.fore, b.feet[i]!.fore), lift: l(a.feet[i]!.lift, b.feet[i]!.lift) })) as [Foot, Foot],
   };

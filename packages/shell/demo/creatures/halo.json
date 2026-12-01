@@ -1,0 +1,28 @@
+{
+  "v": 1,
+  "id": "halo",
+  "name": "Halo",
+  "look": { "style": "felt" },
+  "body": [
+    { "name": "sheet", "kind": "limb", "a": [0, 0.3, 0], "b": [0, 0.62, 0], "ra": 0.27, "rb": 0.25, "colour": "#F1E9FF" },
+    { "name": "hem", "kind": "ball", "at": [0.17, 0.11, 0.02], "r": [0.11, 0.12, 0.11], "colour": "#F1E9FF", "melt": 0.06, "mirror": true },
+    { "name": "hem front", "kind": "ball", "at": [0, 0.1, 0.15], "r": 0.1, "colour": "#F1E9FF", "melt": 0.06 },
+    { "name": "hem back", "kind": "ball", "at": [0, 0.1, -0.15], "r": 0.1, "colour": "#F1E9FF", "melt": 0.06 },
+    { "name": "halo", "kind": "ring", "at": [0, 1.0, 0], "r": 0.16, "thick": 0.028, "colour": "#FFD338", "melt": 0.01 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0, 0.12, 0], "r": [0.4, 0.14, 0.4], "colour": "#C9B6FF", "soft": 0.12 },
+    { "kind": "ball", "at": [0.17, 0.44, 0.2], "r": 0.05, "colour": "#FF8FA8", "soft": 0.03, "mirror": true }
+  ],
+  "eyes": { "x": 0, "y": 0.6, "r": 0.085 },
+  "mouth": { "y": 0.42 },
+  "arms": {
+    "pivot": [0.23, 0.46, 0.04],
+    "tip": [0.37, 0.34, 0.1],
+    "parts": [
+      { "name": "arm", "kind": "limb", "a": [0.22, 0.46, 0.04], "b": [0.36, 0.35, 0.1], "ra": 0.06, "rb": 0.045, "colour": "#F1E9FF" }
+    ]
+  },
+  "wings": { "at": [0.2, 0.52, -0.16], "size": 0.6 },
+  "move": { "gait": "glide", "hover": 0.1, "speed": 0.9, "bounce": 1.3, "squash": 1.3 }
+}

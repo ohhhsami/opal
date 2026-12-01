@@ -339,6 +339,9 @@ importers:
 
   packages/shell:
     dependencies:
+      '@egg/schema':
+        specifier: workspace:*
+        version: link:../schema
       '@react-three/fiber':
         specifier: 9.8.2
         version: 9.8.2(@types/react@19.3.0)(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)

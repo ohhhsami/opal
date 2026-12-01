@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "id": "crawl",
+  "name": "Crawl",
+  "body": [
+    { "name": "head", "kind": "ball", "at": [0.42, 0.26, 0.06], "r": [0.24, 0.24, 0.22], "colour": "#FF8B1F" },
+    { "name": "ring", "kind": "ball", "at": [0.14, 0.2, 0], "r": 0.2, "colour": "#FFD338", "melt": 0.012 },
+    { "name": "ring", "kind": "ball", "at": [-0.12, 0.2, 0], "r": 0.19, "colour": "#FF8B1F", "melt": 0.012 },
+    { "name": "ring", "kind": "ball", "at": [-0.36, 0.18, 0], "r": 0.17, "colour": "#FFD338", "melt": 0.012 },
+    { "name": "end", "kind": "ball", "at": [-0.56, 0.15, 0], "r": 0.14, "colour": "#FF8B1F", "melt": 0.012 },
+    { "name": "feeler", "kind": "limb", "a": [0.36, 0.46, 0.08], "b": [0.3, 0.66, 0.1], "ra": 0.02, "rb": 0.02, "colour": "#221E3D", "melt": 0.008 },
+    { "name": "feeler", "kind": "limb", "a": [0.5, 0.46, 0.08], "b": [0.58, 0.66, 0.1], "ra": 0.02, "rb": 0.02, "colour": "#221E3D", "melt": 0.008 },
+    { "name": "bead", "kind": "ball", "at": [0.3, 0.68, 0.1], "r": 0.04, "colour": "#FF4D5E", "melt": 0.008 },
+    { "name": "bead", "kind": "ball", "at": [0.58, 0.68, 0.1], "r": 0.04, "colour": "#FF4D5E", "melt": 0.008 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0.34, 0.3, 0.26], "r": [0.03, 0.045, 0.06], "colour": "#221E3D", "soft": 0.005 },
+    { "kind": "ball", "at": [0.5, 0.3, 0.26], "r": [0.03, 0.045, 0.06], "colour": "#221E3D", "soft": 0.005 },
+    { "kind": "box", "at": [0.42, 0.19, 0.26], "half": [0.07, 0.014, 0.06], "round": 0.005, "colour": "#221E3D", "soft": 0.005 }
+  ],
+  "move": { "gait": "hop", "bounce": 0.6, "sway": 1.3, "speed": 1.1, "squash": 1.4 },
+  "sizes": [0.42, 0.5, 0.56, 0.6],
+  "look": { "style": "outline" }
+}

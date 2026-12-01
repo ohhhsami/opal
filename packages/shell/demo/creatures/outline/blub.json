@@ -1,0 +1,39 @@
+{
+  "v": 1,
+  "id": "blub",
+  "name": "Blub",
+  "body": [
+    { "name": "whale", "kind": "ball", "at": [0, 0.3, 0], "r": [0.36, 0.3, 0.4], "colour": "#14B8B0" }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0, 0.08, 0.1], "r": [0.36, 0.17, 0.42], "colour": "#EFFFF8", "soft": 0.008 },
+    { "kind": "ball", "at": [0.25, 0.25, 0.3], "r": 0.05, "colour": "#FF8FA8", "soft": 0.008, "mirror": true }
+  ],
+  "eyes": { "x": 0.2, "y": 0.36, "r": 0.04 },
+  "mouth": { "y": 0.24 },
+  "arms": {
+    "pivot": [0.33, 0.2, 0.05],
+    "tip": [0.5, 0.1, 0],
+    "parts": [{ "name": "fin", "kind": "ball", "at": [0.42, 0.15, 0.02], "r": [0.13, 0.04, 0.09], "tilt": [0, 0, -0.5], "colour": "#14B8B0" }]
+  },
+  "tail": {
+    "pivot": [0, 0.3, -0.36],
+    "speed": 3,
+    "swing": 0.35,
+    "parts": [
+      { "kind": "limb", "a": [0, 0.3, -0.34], "b": [0, 0.42, -0.54], "ra": 0.12, "rb": 0.05, "colour": "#14B8B0" },
+      { "name": "fluke", "kind": "ball", "at": [0.1, 0.48, -0.57], "r": [0.12, 0.035, 0.08], "tilt": [0, 0, 0.35], "colour": "#14B8B0", "melt": 0.03 },
+      { "name": "fluke", "kind": "ball", "at": [-0.1, 0.48, -0.57], "r": [0.12, 0.035, 0.08], "tilt": [0, 0, -0.35], "colour": "#14B8B0", "melt": 0.03 }
+    ],
+    "paints": []
+  },
+  "move": { "gait": "glide", "hover": 0.3, "sway": 1.5, "bounce": 1.2, "speed": 0.8, "squash": 1.2 },
+  "look": {
+    "style": "outline",
+    "flats": [
+      { "at": "body", "shape": "drop", "pos": [0, 0.8, 0.05], "size": [0.1, 0.17], "facing": "viewer", "color": "#5CC8FF", "sway": [0, 0.04, 0], "rate": 1.1 },
+      { "at": "body", "shape": "drop", "pos": [-0.13, 0.72, 0.05], "size": [0.08, 0.14], "turn": 35, "facing": "viewer", "color": "#5CC8FF", "sway": [-0.02, 0.03, 0], "rate": 1.1 },
+      { "at": "body", "shape": "drop", "pos": [0.13, 0.72, 0.05], "size": [0.08, 0.14], "turn": -35, "facing": "viewer", "color": "#5CC8FF", "sway": [0.02, 0.03, 0], "rate": 1.1 }
+    ]
+  }
+}

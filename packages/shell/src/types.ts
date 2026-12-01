@@ -1,3 +1,5 @@
+import type { CreatureRef } from "@egg/schema/creature";
+
 export type ShellPath = "canvas" | "css3d" | "flat";
 
 export type Stage = "egg" | "hatched" | "fledgling" | "flying" | "soaring";
@@ -20,8 +22,11 @@ export type RoomObject = {
   color?: string;
   label: string;
   stage?: Stage;
-  /** What kind of creature a hatchling is. Left out, it follows from the id. */
-  species?: Species;
+  /**
+   * What creature a hatchling is: one of the ten, a Monster, or `own:<id>` for one the page has been given
+   * (plan/37-creatures.md). Left out, or naming nothing the page has, it follows from the id.
+   */
+  species?: Species | CreatureRef;
   /** Something that never changes for this hatchling, so it is always the same creature. */
   seed?: string;
   dot?: boolean;

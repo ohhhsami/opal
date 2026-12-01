@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "peach",
+  "name": "Peach",
+  "look": { "style": "felt" },
+  "body": [
+    { "name": "head", "kind": "ball", "at": [0, 0.4, 0], "r": [0.43, 0.4, 0.39], "colour": "#FFA47A" },
+    { "name": "stem", "kind": "cone", "a": [0, 0.77, 0], "b": [0.02, 0.9, 0], "ra": 0.035, "rb": 0.026, "round": 0.012, "colour": "#B5672F", "melt": 0.02 },
+    { "name": "leaf", "kind": "ball", "at": [0.14, 0.9, 0], "r": [0.14, 0.03, 0.075], "tilt": [0, 0, 0.45], "colour": "#3FCF7F", "melt": 0.02 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0, 0.66, 0.2], "r": [0.3, 0.2, 0.22], "colour": "#FFC59A", "soft": 0.09 },
+    { "kind": "ball", "at": [0.27, 0.3, 0.27], "r": 0.07, "colour": "#FF7F96", "soft": 0.04, "mirror": true }
+  ],
+  "eyes": { "x": 0.16, "y": 0.42, "r": 0.058 },
+  "mouth": { "y": 0.29 },
+  "move": { "gait": "glide", "hover": 0.14, "sway": 1.4, "squash": 1.2, "speed": 0.85 }
+}

@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { checkLook, clampLook, CREATURE_LOOKS, FLAT_SHAPES, LOOK_DEFAULTS, LOOK_LIMITS } from "../src/creature-look.ts";
+
+describe("clampLook", () => {
+  it("makes a whole look out of nothing, and never refuses", () => {
+    for (const raw of [undefined, null, 7, "outline", [], { style: 3 }, { line: "red", fill: [], flats: {} }]) {
+      const look = clampLook(raw);
+      expect(CREATURE_LOOKS).toContain(look.style);
+      expect(look.style).toBe("felt");
+      expect(look.line).toEqual({ color: LOOK_DEFAULTS.line, weight: LOOK_DEFAULTS.weight });
+      expect(look.fill.shade).toBe(LOOK_DEFAULTS.shade);
+      expect(look.flats).toEqual([]);
+    }
+  });
+
+  it("keeps a look that is already right exactly as written", () => {
+    const written = clampLook({
+      style: "outline",
+      line: { color: "#22aaff", weight: 1.5 },
+      fill: { shade: 0 },
+      flats: [{ at: "head", shape: "ring", hole: 0.7, pos: [0, 1.1, 0], size: [0.4, 0.4], facing: "up", color: "#ffe066", spin: 0.2, marks: [{ shape: "disc", pos: [0.1, 0], size: [0.05, 0.05], color: "#2a1b3d" }] }],
+    });
+    expect(clampLook(written)).toEqual(written);
+    expect(checkLook(written).fixed).toEqual([]);
+    expect(written.flats[0]).toMatchObject({ at: "head", shape: "ring", hole: 0.7, facing: "up", line: true, thick: LOOK_DEFAULTS.thick, turn: 0, tilt: [0, 0], sway: [0, 0, 0] });
+  });
+
+  it("brings numbers into range and says so", () => {
+    const { look, fixed } = checkLook({ style: "outline", line: { weight: 40 }, fill: { shade: -2 }, flats: [{ shape: "disc", size: [90, 0], pos: [0, 12, 0], thick: 5, spin: 40, turn: 1000 }] });
+    expect(look.line.weight).toBe(3);
+    expect(look.fill.shade).toBe(0);
+    const flat = look.flats[0]!;
+    expect(flat.size).toEqual([3, 0.01]);
+    expect(flat.pos).toEqual([0, 3, 0]);
+    expect(flat.thick).toBe(1);
+    expect(flat.spin).toBe(2);
+    expect(flat.turn).toBe(360);
+    expect(fixed.some((f) => f.startsWith("look.line.weight"))).toBe(true);
+    expect(fixed.some((f) => f.startsWith("look.flats[0].size"))).toBe(true);
+  });
+
+  it("takes one number for a size, and says so when a place is not numbers", () => {
+    expect(clampLook({ flats: [{ size: 0.4 }] }).flats[0]!.size).toEqual([0.4, 0.4]);
+    const { look, fixed } = checkLook({ flats: [{ pos: "high", size: [0.2] }] });
+    expect(look.flats[0]!.pos).toEqual([0, 0, 0]);
+    expect(look.flats[0]!.size).toEqual([0.2, 0.3]);
+    expect(fixed).toEqual(["look.flats[0].pos: not 3 numbers, 0 used"]);
+  });
+
+  it("takes only colours it can read, and writes them one way", () => {
+    expect(clampLook({ line: { color: "#F40" } }).line.color).toBe("#ff4400");
+    expect(clampLook({ line: { color: "#AaBbCc" } }).line.color).toBe("#aabbcc");
+    for (const bad of ["red", "#12", "rgb(1,2,3)", 5, null]) expect(clampLook({ line: { color: bad } }).line.color).toBe(LOOK_DEFAULTS.line);
+    const { fixed } = checkLook({ line: { color: "tomato" } });
+    expect(fixed).toHaveLength(1);
+  });
+
+  it("cuts lists that are too long", () => {
+    const flats = Array.from({ length: 40 }, () => ({ shape: "box", marks: Array.from({ length: 60 }, () => ({ shape: "disc" })) }));
+    const { look, fixed } = checkLook({ flats });
+    expect(look.flats).toHaveLength(LOOK_LIMITS.flats);
+    expect(look.flats[0]!.marks).toHaveLength(LOOK_LIMITS.marks);
+    expect(fixed.length).toBeGreaterThan(0);
+    expect(fixed.length).toBeLessThanOrEqual(24);
+  });
+
+  it("gives every shape what it needs to be drawn and nothing else", () => {
+    for (const shape of FLAT_SHAPES) {
+      const flat = clampLook({ flats: [{ shape }] }).flats[0]!;
+      expect(flat.shape).toBe(shape);
+      expect(flat.round !== undefined).toBe(shape === "box");
+      expect(flat.hole !== undefined).toBe(shape === "ring" || shape === "arc" || shape === "star");
+      expect(flat.sweep !== undefined).toBe(shape === "arc");
+      expect(flat.points !== undefined).toBe(shape === "star");
+      expect(flat.path !== undefined).toBe(shape === "poly");
+      expect(flat.rows !== undefined).toBe(shape === "pixels");
+    }
+    expect(clampLook({ flats: [{ shape: "blob" }] }).flats[0]!.shape).toBe("disc");
+  });
+
+  it("makes a shape of your own drawable", () => {
+    expect(clampLook({ flats: [{ shape: "poly", path: [[0, 0]] }] }).flats[0]!.path).toHaveLength(3);
+    const long = Array.from({ length: 80 }, (_, i) => [Math.cos(i), Math.sin(i) * 9]);
+    const path = clampLook({ flats: [{ shape: "poly", path: long }] }).flats[0]!.path!;
+    expect(path).toHaveLength(LOOK_LIMITS.path);
+    expect(path.every(([x, y]) => Math.abs(x) <= 1 && Math.abs(y) <= 1)).toBe(true);
+  });
+
+  it("makes a picture in squares drawable", () => {
+    const flat = clampLook({ flats: [{ shape: "pixels", rows: ["x.x", 5, "y".repeat(40), ...Array.from({ length: 30 }, () => "x")], inks: { x: "#f00", y: "nope", long: "#00f", ".": "#0f0" } }] }).flats[0]!;
+    expect(flat.rows).toHaveLength(LOOK_LIMITS.grid);
+    expect(flat.rows![1]).toBe("");
+    expect(flat.rows![2]).toHaveLength(LOOK_LIMITS.grid);
+    expect(flat.inks).toEqual({ x: "#ff0000", y: LOOK_DEFAULTS.ink });
+    expect(clampLook({ flats: [{ shape: "pixels", rows: ["...", "   "] }] }).flats[0]!.rows).toEqual(["x"]);
+  });
+
+  it("hangs a part only where a creature has somewhere", () => {
+    expect(clampLook({ flats: [{ at: "head" }] }).flats[0]!.at).toBe("head");
+    expect(clampLook({ flats: [{ at: "the moon!" }] }).flats[0]!.at).toBe("body");
+    expect(clampLook({ flats: [{ at: "hat" }] }, ["root", "body", "head"]).flats[0]!.at).toBe("body");
+    expect(clampLook({ flats: [{ at: "head" }] }, ["root", "body", "head"]).flats[0]!.at).toBe("head");
+  });
+
+  it("keeps a trail only when it has copies", () => {
+    expect(clampLook({ flats: [{ trail: { count: 0 } }] }).flats[0]!.trail).toBeUndefined();
+    expect(clampLook({ flats: [{ trail: { count: 99, step: [0, 0, -9], shrink: 3 } }] }).flats[0]!.trail).toEqual({ count: LOOK_LIMITS.trail, step: [0, 0, -1], shrink: 1.2 });
+    expect(clampLook({ flats: [{ line: false }] }).flats[0]!.line).toBe(false);
+  });
+});

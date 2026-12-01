@@ -3,6 +3,7 @@ import type { ConnectOptions, VoiceEngine, VoiceSession, VoiceStatus } from "./c
 import { drawerRunner, type DrawerRunner } from "./gpt-live-drawer.ts";
 import { openLink, type Link, type LinkDeps, type ServerEvent } from "./gpt-live-link.ts";
 import { watchLevels, type LevelWatch } from "./levels.ts";
+import { routeRemote } from "./tone.ts";
 import { turnLog, type Turn } from "./turns.ts";
 
 /** A task the voice handed over under client delegation. It carries no text: read the transcript. */
@@ -45,12 +46,16 @@ export function browserDeps(): GptLiveDeps {
       audio.autoplay = true;
       audio.srcObject = stream as MediaStream;
       void audio.play().catch(() => {});
+      // The hatchling's voice tone, when it has one, is a pass between the stream and the speakers.
+      const tone = routeRemote(stream as MediaStream, audio);
       const stop = () => {
+        tone.close();
         audio.pause();
         audio.srcObject = null;
       };
       return (fadeMs) => {
         if (!fadeMs || audio.paused) return stop();
+        if (audio.muted) return tone.fade(fadeMs).then(stop);
         // An ease out, so the voice falls away rather than being cut.
         const from = audio.volume, start = performance.now();
         return new Promise<void>((resolve) => {

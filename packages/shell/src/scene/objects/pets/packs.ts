@@ -1,0 +1,125 @@
+// Which creatures there are (plan/37-creatures.md): the ten of the room, the Monsters, and those the page has
+// been given as documents. A reference names one anywhere a creature is chosen; this turns it into a sculpture.
+import { OWN_CREATURE, ownCreatureId } from "@egg/schema/creature";
+import type { CreatureDoc, CreatureRef } from "@egg/schema/creature";
+import { SPECIES, speciesFor } from "../../../types.ts";
+import type { Species } from "../../../types.ts";
+import { compileCreature } from "./compile.ts";
+import type { Form } from "./form.ts";
+import { MONSTERS } from "./monsters/index.ts";
+import { dropSculpt, sculpt, sculptForm } from "./sculpt.ts";
+import type { Sculpt } from "./sculpt.ts";
+
+export type PackName = "Egg" | "Monsters" | "Yours";
+/** One creature as a picker shows it. `element` and `colour` are a Monster's. */
+export type PackEntry = { ref: CreatureRef; name: string; element?: string; colour?: string };
+export type Pack = { name: PackName; creatures: PackEntry[] };
+
+const owned = new Map<string, CreatureDoc>();
+const watching = new Set<() => void>();
+const isSpecies = (ref: string): ref is Species => (SPECIES as readonly string[]).includes(ref);
+
+/** Every pack, in the order their tabs go. Yours holds what the page has been given. */
+export function packs(): Pack[] {
+  return [
+    { name: "Egg", creatures: SPECIES.map((s) => ({ ref: s, name: s[0]!.toUpperCase() + s.slice(1) })) },
+    { name: "Monsters", creatures: Object.entries(MONSTERS).map(([ref, m]) => ({ ref, name: m.info.name, element: m.info.element, colour: m.info.colour })) },
+    { name: "Yours", creatures: [...owned.values()].map((d) => ({ ref: OWN_CREATURE + d.id, name: d.name || d.id })) },
+  ];
+}
+
+/**
+ * Gives the page a made creature, so `own:<id>` means it from now on. The document is taken as clamped. Giving
+ * the same id again replaces it: what is already standing keeps its old body until it is made again.
+ */
+export function registerCreature(doc: CreatureDoc): CreatureRef {
+  owned.set(doc.id, doc);
+  watching.forEach((fn) => fn());
+  return OWN_CREATURE + doc.id;
+}
+
+export function forgetCreature(id: string): void {
+  const doc = owned.get(id);
+  if (!doc) return;
+  owned.delete(id);
+  dropCreature(doc);
+  watching.forEach((fn) => fn());
+}
+
+/** The document a reference names, when the page has it. */
+export function ownedCreature(ref: CreatureRef): CreatureDoc | null {
+  const id = ownCreatureId(ref);
+  return id === null ? null : (owned.get(id) ?? null);
+}
+
+/** Told whenever a made creature arrives or goes, so what was drawn as a stand-in can be made again. */
+export function onCreatures(fn: () => void): () => void {
+  watching.add(fn);
+  return () => void watching.delete(fn);
+}
+
+/**
+ * What a reference comes to. `known` is false when it named nothing the page has: a made creature whose
+ * document has not arrived, or a name from nowhere. Then `ref` is the creature the seed's hash gives, as an
+ * unchosen hatchling has always been.
+ */
+export type Resolved = { ref: CreatureRef; pack: PackName; known: boolean; doc?: CreatureDoc };
+
+export function resolveCreature(ref: CreatureRef | null | undefined, seed?: string): Resolved {
+  if (ref) {
+    if (isSpecies(ref)) return { ref, pack: "Egg", known: true };
+    if (Object.hasOwn(MONSTERS, ref)) return { ref, pack: "Monsters", known: true };
+    const doc = ownedCreature(ref);
+    if (doc) return { ref, pack: "Yours", known: true, doc };
+  }
+  return { ref: speciesFor(seed ?? ref ?? ""), pack: "Egg", known: false };
+}
+
+const forms = new Map<string, Form>();
+const monsters = new Map<string, Sculpt>();
+const made = new WeakMap<CreatureDoc, Sculpt>();
+const compiled = new WeakMap<CreatureDoc, Form>();
+const grown = (stage: number): number => Math.min(4, Math.max(1, Math.round(stage)));
+
+/** A creature's form at a stage: a Monster has one for each, the others one for all. */
+export function formOf(what: Resolved | CreatureDoc, stage: number): Form {
+  const doc = "pack" in what ? what.doc : what;
+  if (doc) {
+    let form = compiled.get(doc);
+    if (!form) compiled.set(doc, (form = compileCreature(doc)));
+    return form;
+  }
+  const { ref, pack } = what as Resolved;
+  if (pack === "Egg") return sculpt(ref as Species).form;
+  const key = `${ref}@${grown(stage)}`;
+  let form = forms.get(key);
+  if (!form) forms.set(key, (form = MONSTERS[ref]!.form(grown(stage))));
+  return form;
+}
+
+/**
+ * A creature's sculpture at a stage, made the first time it is needed and shared after: by reference for the
+ * ten, by reference and stage for a Monster, by the document itself for a made one.
+ */
+export function sculptCreature(what: Resolved | CreatureDoc, stage: number): Sculpt {
+  const doc = "pack" in what ? what.doc : what;
+  if (doc) {
+    let s = made.get(doc);
+    if (!s) made.set(doc, (s = sculptForm(formOf(doc, stage))));
+    return s;
+  }
+  const { ref, pack } = what as Resolved;
+  if (pack === "Egg") return sculpt(ref as Species);
+  const key = `${ref}@${grown(stage)}`;
+  let s = monsters.get(key);
+  if (!s) monsters.set(key, (s = sculptForm(formOf(what, stage))));
+  return s;
+}
+
+/** Gives back the sculpture of a document nothing shows any more, as a preview does each time it is written again. */
+export function dropCreature(doc: CreatureDoc): void {
+  const s = made.get(doc);
+  if (s) dropSculpt(s);
+  made.delete(doc);
+  compiled.delete(doc);
+}

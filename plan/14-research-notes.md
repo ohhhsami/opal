@@ -149,3 +149,42 @@ Three hosted services ended or were absorbed within about a year. A simple log E
 
 Small, fast, non-generative judge models answer typed questions (yes or no, a choice, a score) with a confidence. Providers the owner has named: TypeSafe Jev, Cloudflare Clef, a local Clef, and OpenAI Decisions. Only the OpenAI Decisions API was checked against its public documentation in this research. How Egg uses them is in [05-agent-runtime.md](05-agent-runtime.md).
 
+## Creatures written as documents (checked 2026-12-01)
+
+What the creature document, its clamps and its moves rely on ([37-creatures.md](37-creatures.md)). Read by search and from the pages themselves; where only a summary was seen it says so.
+
+**A model writing a 3D figure**
+- Parts written as a short list of named primitives come out far better than meshes, and meaning comes out better than geometry: across general models, part-match is about half. So the format is few solids, a closed list of five kinds, and a name on each. Sources: https://arxiv.org/html/2606.11152v2, https://arxiv.org/html/2604.02580v1 (four in ten errors were invented names).
+- The common faults are parts that float free, parts wholly inside others, and a wrong front or left. Placement relative to a parent beats absolute coordinates for the first of these (rooted chairs 94.5% against 73 to 90%). Egg keeps absolute coordinates in one small box, because limbs must turn about pivots written in the same frame, and answers the fault another way: a pair is written once and mirrored, eyes are set on the front surface by a ray, and a measured check says which solid touches nothing or will not show. Sources: https://ar5iv.labs.arxiv.org/html/2009.08026, https://arxiv.org/html/2402.09052v1, https://arxiv.org/html/2312.09067v2.
+- A check must be deterministic and must say numbers: a picture judge passed a model with gaps between its parts. Validity feedback fixes what will not run and hardly moves the shape, so what is said back is measured geometry, not only what was out of range. Sources: https://arxiv.org/html/2603.26512v1, https://arxiv.org/html/2606.01057v1.
+- Rewrites stop paying after the second: plan one or two rounds of "what was wrong", not a loop. Sources: https://arxiv.org/html/2410.05340v2, https://arxiv.org/html/2406.00144v1.
+- No study was found of a model writing lists of distance-field solids, nor of clamps for zero-length limbs, bad radii or dull colours: those clamps are Egg's own.
+
+**Solids**
+- Exact distances for the rounded box, the flat-ended cone, the ring and the tapered limb, and the melt between solids (it swells the join by up to the melt, and is not the same in another order, so solids melt in the order written). A tapered limb has no surface when its ends differ by more than its length; a melt wider than a solid swallows it. Source: https://iquilezles.org/articles/distfunctions/, https://iquilezles.org/articles/smin/.
+- The sculpting grid loses anything thinner than about a cell, which is where the least radius comes from. Source: https://0fps.net/2012/07/12/smooth-voxel-terrain-part-2/.
+
+**What reads as a small friendly figure** (for the skill that says how to write one)
+- Two to three heads tall, the head a half or a third of the height, eyes low on the head and near each other, a small mouth, no neck. Round face and big eyes are rated cuter. One or two features carry the whole figure, and it should be known by its outline alone. Sources: https://tips.clip-studio.com/en-us/articles/4863, https://pmc.ncbi.nlm.nih.gov/articles/PMC3260535 (summary only).
+
+**The same moves on any body**
+- A move asks for what a part is for (a hand, a foot), not for a bone; a body without the part takes a written variant; a hand's place is said outright (up is up, whatever the arm's rest); parts no move drives get a damped lag that never feeds back. Egg's moves follow all four. Source: Hecker et al., SIGGRAPH 2008, https://doi.org/10.1145/1360612.1360626.
+- Follow-through from a spring or a damper that is the same at any frame rate; a new move starts from the pose it found, which is why any move can be cut into at any moment; a quarter of a second is the usual cross-fade. Sources: https://theorangeduck.com/page/spring-roll-call, https://issuetracker.unity3d.com/issues/anim-wrong-default-transition-duration-with-empty-states-or-blendshape-clips.
+- Timing: a blink about every 3.5 s; a breath every 3 to 5 s; a jump gathers for a few frames, is in the air a third to two thirds of a second, and sinks into its landing over about an eighth; stretch on one axis is paid for on the other two. Sources: https://en.wikipedia.org/wiki/Blinking, https://mocaponline.com/blogs/mocap-news/platformer-animation-guide.
+- No source gives the fallbacks themselves (a wave with no arm, a walk with no feet): those are Egg's.
+
+## Figure outlines (checked 2026-12-01)
+
+**Drawing it with three.js r187, WebGPURenderer on WebGL 2**
+- A second copy of each part, turned inside out (`BackSide`) and grown along its normals in clip space through `material.vertexNode`, holds a line of constant pixel width on a rig of separate meshes, mirrored parts included, with MSAA. Checked here in headless Chrome. The shadow pass ignores `vertexNode`, so the copy must not cast.
+- Hard-edged shapes tear the copy open unless their normals are joined at each corner; a second attribute holds them.
+- A line round the whole figure only, with none where its own parts overlap, needs a stencil id per figure, and the renderer has no stencil buffer unless its host asks (`stencil: true`, or `stencilBuffer` on a pass). A look cannot ask.
+- three's own `toonOutlinePass` is the same copy but needs the host's pipeline, takes one colour for everything and does not hold its width. Edge detection (`sobel`, `outline()`, id or normal edges by MRT) and jump flooding all need a pass of the host's; r187 has no jump-flood example.
+- The cost is draw calls, not pixels: a published 4,000 meshes take 10.3 ms on this backend against 4.5 ms on `WebGLRenderer`, and `BundleGroup` gives nothing on WebGL. Measured here: [38-figure-look.md](38-figure-look.md).
+- Sources: the installed three (`src/nodes/display/ToonOutlinePassNode.js`, `src/materials/nodes/NodeMaterial.js`, `src/renderers/common/Renderer.js`), https://threejs.org/docs/pages/ToonOutlinePassNode.html , https://github.com/mrdoob/three.js/issues/31757 , https://github.com/mrdoob/three.js/issues/30560 , https://discourse.threejs.org/t/webgpurenderer-2x-slower-cpu-and-5-10x-slower-first-frame-than-webglrenderer-on-many-mesh-scenes-r183-same-on-both-backends/91904
+
+## Creatures as files, and 3D files to go by (checked 2026-12-02)
+
+For [37-creatures.md](37-creatures.md), read from three.js r187's own source and release notes.
+- `GLTFExporter.parseAsync(scene, { binary, animations })` writes position, rotation and scale tracks found by each node's name, on groups as well as meshes, and vertex colours as they are. It has no way to say hidden (no visibility track, here or in the loader), so hiding is a stepped scale to nothing. It reads only classic standard and basic materials: node materials come out with default numbers, so a creature is built with plain ones for its file. No renderer is needed without packed textures. Sources: https://threejs.org/docs/pages/GLTFExporter.html, https://github.com/mrdoob/three.js/releases/tag/r187.
+- `GLTFLoader` gives classic materials, which the WebGPU renderer draws as they are. Meshopt needs only three's own decoder module; Draco and KTX2 need decoder files served beside the page, and only files using them fail. A `.vrm` reads as plain glTF, and the older kind faces the other way. OBJ, STL, PLY and FBX loaders are all current; PLY may keep wide numbers that must be narrowed to draw; FBX turns itself upright. Source: https://github.com/mrdoob/three.js/wiki/Migration-Guide.

@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry } from "three/webgpu";
 import type { Species } from "../../../types.ts";
 import { BIRDS } from "./birds.ts";
-import type { Form, Limb } from "./form.ts";
+import { CELL } from "./cell.ts";
+import type { Box, Form, Limb } from "./form.ts";
 import { surface } from "./mesher.ts";
 import { PETS } from "./pets.ts";
 import { ball, colourer, field, paint, part } from "./sdf.ts";
@@ -9,7 +10,7 @@ import type { Paint, Part, Shape, V3 } from "./sdf.ts";
 
 export const FORMS: Record<Species, () => Form> = { ...BIRDS, ...PETS };
 
-export type Sculpt = { form: Form; dist: Shape; body: BufferGeometry; tail: BufferGeometry | null; head: BufferGeometry | null; arm: BufferGeometry; foot: BufferGeometry };
+export type Sculpt = { form: Form; dist: Shape; body: BufferGeometry; tail: BufferGeometry | null; head: BufferGeometry | null; arm: BufferGeometry | null; foot: BufferGeometry | null };
 
 /** Meshes the solids and paints the result. */
 export function solid(parts: Part[], paints: Paint[], min: V3, max: V3, cell: number): BufferGeometry {
@@ -27,9 +28,31 @@ export function solid(parts: Part[], paints: Paint[], min: V3, max: V3, cell: nu
 }
 
 /** A right limb, with the body's paint where it crosses it, set about its own pivot so it can turn there. */
-function limbOf(l: Limb, paints: Paint[]): BufferGeometry {
+function limbOf(l: Limb, paints: Paint[], box?: Box): BufferGeometry | null {
+  if (!l.parts.length) return null;
   const [x, y, z] = l.pivot;
-  return solid(l.parts, paints, [x - 0.32, y - 0.5, z - 0.4], [x + 0.36, y + 0.3, z + 0.44], 0.013).translate(-x, -y, -z);
+  const [min, max] = box ?? [[x - 0.32, y - 0.5, z - 0.4], [x + 0.36, y + 0.3, z + 0.44]];
+  return solid(l.parts, paints, min, max, CELL).translate(-x, -y, -z);
+}
+
+/** A form's sculpture, made now and kept by nobody: `sculpt` and the packs keep theirs. */
+export function sculptForm(form: Form): Sculpt {
+  const b = form.boxes;
+  const whole = b?.body ?? [[-0.62, -0.06, -0.72], [0.62, 1.44, 0.58]];
+  return {
+    form,
+    dist: field([...form.parts, ...(form.head?.parts ?? [])]),
+    body: solid(form.parts, form.paints, whole[0], whole[1], CELL),
+    tail: form.tail ? solid(form.tail.parts, form.tail.paints, ...(b?.tail ?? ([[-0.3, -0.2, -0.45], [0.5, 0.62, 0.3]] as const)), CELL) : null,
+    head: form.head ? solid(form.head.parts, form.paints, ...(b?.head ?? ([[-0.62, 0.2, -0.72], [0.62, 1.44, 0.58]] as const)), CELL) : null,
+    arm: limbOf(form.arms, form.paints, b?.arm),
+    foot: limbOf(form.feet, form.paints, b?.foot),
+  };
+}
+
+/** Gives a sculpture's meshes back. Anything still drawing them sculpts nothing: they are sent again when next drawn. */
+export function dropSculpt(s: Sculpt): void {
+  for (const g of [s.body, s.tail, s.head, s.arm, s.foot]) g?.dispose();
 }
 
 const sculpts = new Map<Species, Sculpt>();
@@ -38,16 +61,7 @@ const sculpts = new Map<Species, Sculpt>();
 export function sculpt(species: Species): Sculpt {
   const known = sculpts.get(species);
   if (known) return known;
-  const form = FORMS[species]();
-  const made: Sculpt = {
-    form,
-    dist: field([...form.parts, ...(form.head?.parts ?? [])]),
-    body: solid(form.parts, form.paints, [-0.62, -0.06, -0.72], [0.62, 1.44, 0.58], 0.013),
-    tail: form.tail ? solid(form.tail.parts, form.tail.paints, [-0.3, -0.2, -0.45], [0.5, 0.62, 0.3], 0.013) : null,
-    head: form.head ? solid(form.head.parts, form.paints, [-0.62, 0.2, -0.72], [0.62, 1.44, 0.58], 0.013) : null,
-    arm: limbOf(form.arms, form.paints),
-    foot: limbOf(form.feet, form.paints),
-  };
+  const made = sculptForm(FORMS[species]());
   sculpts.set(species, made);
   return made;
 }

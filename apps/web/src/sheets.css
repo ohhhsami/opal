@@ -204,3 +204,14 @@ a.egg-button { text-decoration: none; flex: none; }
 .usage-tip-row i { width: 10px; height: 10px; border-radius: 3.5px; }
 .usage-tip-cost { text-align: right; }
 .usage-none { font-size: 13px; }
+
+/* The voice picker: voices as chips, then the lines to hear them say. */
+.voice-pop { width: min(440px, calc(100vw - 32px)); }
+.voice-picker { display: grid; gap: var(--egg-3); }
+.voice-lines { display: grid; gap: 2px; padding-top: var(--egg-3); box-shadow: inset 0 1px 0 var(--egg-line); }
+.voice-line { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; color: var(--egg-ink-2); font-size: 13px; transition: background var(--egg-fast) var(--egg-ease), color var(--egg-fast) var(--egg-ease); }
+.voice-line:hover, .voice-line[aria-pressed="true"] { background: color-mix(in oklch, var(--egg-accent) 9%, transparent); color: var(--egg-ink); }
+.voice-line svg { flex: none; color: var(--egg-accent); }
+.voice-line:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.voice-now { display: inline-flex; align-items: center; gap: 6px; }
+.voice-now svg { color: var(--egg-accent); }

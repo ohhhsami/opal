@@ -1,6 +1,6 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
-import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, sameWords, sayer, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
-import type { BoardItem, Bubble, InkStroke } from "@egg/schema";
+import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, sameWords, sayer, setVoiceTone, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
+import { type BoardItem, type Bubble, type InkStroke, toneOf } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
@@ -134,6 +134,8 @@ export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); 
 
 /** The hatchling that is heard and answered aloud: the one with the floor. */
 const speaker = (): string => floor() ?? "h_first";
+// The voice wears the tone of the hatchling that has the floor, whichever voice speaks.
+watchState(() => setVoiceTone(toneOf(getState().definition?.hatchlings?.[speaker()])));
 const NOTHING: Bubble[] = [];
 /** What the speaker has said to the owner: the thread for the first hatchling, its own conversation for a helper. */
 const saidBy = (who: string): Bubble[] => (who === "h_first" ? getState().bubbles : getState().talkBubbles[`w.${who}`] ?? NOTHING);

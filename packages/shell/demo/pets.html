@@ -3,14 +3,34 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hatchlings</title>
+    <title>Creatures</title>
     <style>
-      html, body { height: 100%; margin: 0; background: #fff; overflow: hidden; }
+      html, body { height: 100%; margin: 0; background: #fff; overflow: hidden; font: 500 14px/1 ui-rounded, system-ui, sans-serif; color: #221e3d; }
       canvas { display: block; width: 100vw; height: 100vh; }
+      nav { position: fixed; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 14px; pointer-events: none; }
+      nav:empty { display: none; }
+      #who { top: 0; }
+      #how { bottom: 0; }
+      #age { top: 50%; left: auto; flex-direction: column; transform: translateY(-50%); }
+      #file { top: 50%; right: auto; flex-direction: column; transform: translateY(-50%); }
+      #ref { position: fixed; left: 96px; top: 96px; bottom: 70px; width: 300px; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+      #ref:empty { display: none; }
+      #ref img { width: 100%; border-radius: 14px; box-shadow: 0 0 0 1.5px #e7e0ff; }
+      #ref pre { grid-column: 1 / -1; margin: 0; font: 11px/1.35 ui-monospace, monospace; white-space: pre-wrap; color: #4b3bb0; }
+      #note { position: fixed; left: 14px; bottom: 64px; max-width: 46ch; line-height: 1.35; color: #6a4ce0; }
+      button { --c: #6a4ce0; pointer-events: auto; font: inherit; color: var(--c); background: #fff; border: 0; border-radius: 999px; padding: 9px 14px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 28%, #fff), 0 6px 16px -8px color-mix(in srgb, var(--c) 60%, #fff); cursor: pointer; transition: transform 0.12s, background 0.12s; }
+      button:hover { transform: translateY(-1px); }
+      button.on { background: var(--c); color: #fff; }
     </style>
   </head>
   <body>
     <canvas id="c"></canvas>
+    <nav id="who"></nav>
+    <nav id="age"></nav>
+    <nav id="how"></nav>
+    <nav id="file"></nav>
+    <div id="ref"></div>
+    <div id="note"></div>
     <script type="module" src="./pets.ts"></script>
   </body>
 </html>

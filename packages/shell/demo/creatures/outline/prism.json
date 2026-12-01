@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "id": "prism",
+  "name": "Prism",
+  "body": [
+    { "name": "cone", "kind": "cone", "a": [0, 0, 0], "b": [0, 0.78, 0], "ra": 0.33, "rb": 0.02, "round": 0.03, "colour": "#8B5CF6" }
+  ],
+  "paints": [
+    { "kind": "box", "at": [0, 0.07, 0], "half": [0.5, 0.07, 0.5], "round": 0.01, "colour": "#5CC8FF", "soft": 0.006 },
+    { "kind": "box", "at": [0, 0.62, 0], "half": [0.5, 0.05, 0.5], "round": 0.01, "colour": "#FFD338", "soft": 0.006 }
+  ],
+  "eyes": { "x": 0, "y": 0.3, "r": 0.075 },
+  "move": { "gait": "glide", "hover": 0.22, "squash": 0, "sway": 0.8, "bounce": 0.6 },
+  "look": {
+    "style": "outline",
+    "line": { "color": "#3D6BFF" },
+    "flats": [
+      { "at": "body", "shape": "ring", "hole": 0.86, "pos": [0, 0.36, 0], "size": [1.02, 1.02], "facing": "up", "tilt": [18, 0], "color": "#FFE066", "thick": 0.016, "sway": [0, 0.03, 0], "rate": 0.3 },
+      { "at": "body", "shape": "star", "points": 4, "hole": 0.62, "pos": [0, 0.98, 0], "size": [0.2, 0.2], "facing": "viewer", "color": "#FFFFFF", "spin": 0.25 }
+    ]
+  }
+}

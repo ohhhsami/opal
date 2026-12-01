@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./world": "./src/world.ts",
-    "./own-world": "./src/own-world.ts"
+    "./own-world": "./src/own-world.ts",
+    "./creature": "./src/creature.ts",
+    "./creature-look": "./src/creature-look.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

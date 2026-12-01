@@ -16,3 +16,5 @@ export * from "./placement.ts";
 export * from "./arrangements.ts";
 export * from "./typed-reply.ts";
 export * from "./sections.ts";
+export * from "./tone.ts";
+export * from "./tone-dsp.ts";

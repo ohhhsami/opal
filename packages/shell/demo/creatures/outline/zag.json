@@ -1,0 +1,31 @@
+{
+  "v": 1,
+  "id": "zag",
+  "name": "Zag",
+  "body": [
+    { "name": "peg", "kind": "limb", "a": [0, 0.04, 0], "b": [0, 0.52, 0], "ra": 0.03, "rb": 0.03, "colour": "#FFD338" }
+  ],
+  "feet": {
+    "float": true,
+    "pivot": [0.15, 0.06, 0.02],
+    "tip": [0.16, 0.02, 0.1],
+    "parts": [{ "name": "boot", "kind": "ball", "at": [0.16, 0.045, 0.04], "r": [0.08, 0.045, 0.12], "colour": "#3D6BFF" }]
+  },
+  "move": { "gait": "hop", "bounce": 1.6, "sway": 0.9, "speed": 1.4, "squash": 0.4 },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body", "shape": "poly", "pos": [0, 0.56, 0], "size": [0.62, 0.92], "facing": "viewer", "color": "#FFD338", "thick": 0.07,
+        "path": [[0.1, 1], [-0.9, 0.05], [-0.22, 0.05], [-0.62, -1], [0.9, 0.22], [0.2, 0.22], [0.72, 1]],
+        "marks": [
+          { "shape": "box", "round": 0.3, "pos": [-0.11, 0.2], "size": [0.1, 0.03], "turn": -22, "color": "#2a1b3d" },
+          { "shape": "box", "round": 0.3, "pos": [0.11, 0.2], "size": [0.1, 0.03], "turn": 22, "color": "#2a1b3d" },
+          { "shape": "disc", "pos": [-0.1, 0.13], "size": [0.05, 0.06], "color": "#2a1b3d" },
+          { "shape": "disc", "pos": [0.1, 0.13], "size": [0.05, 0.06], "color": "#2a1b3d" },
+          { "shape": "arc", "pos": [0, 0.0], "size": [0.14, 0.1], "turn": 180, "color": "#2a1b3d", "hole": 0.66, "sweep": 150 }
+        ]
+      }
+    ]
+  }
+}

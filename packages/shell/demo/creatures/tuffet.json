@@ -1,0 +1,43 @@
+{
+  "v": 1,
+  "id": "tuffet",
+  "name": "Tuffet",
+  "look": { "style": "felt" },
+  "body": [
+    { "name": "seat", "kind": "box", "at": [0, 0.43, -0.02], "half": [0.25, 0.16, 0.33], "round": 0.12, "colour": "#8B6BFF" },
+    { "name": "cushion", "kind": "box", "at": [0, 0.6, -0.05], "half": [0.2, 0.05, 0.25], "round": 0.05, "colour": "#FF8FC7", "melt": 0.03 },
+    { "name": "ear", "kind": "cone", "a": [0.15, 0.56, 0.25], "b": [0.19, 0.79, 0.23], "ra": 0.075, "rb": 0, "round": 0.02, "colour": "#8B6BFF", "melt": 0.03, "mirror": true },
+    { "name": "nose", "kind": "ball", "at": [0, 0.43, 0.315], "r": [0.04, 0.03, 0.03], "colour": "#FF8FC7", "melt": 0.008 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0.2, 0.39, 0.3], "r": 0.05, "colour": "#FF8FC7", "soft": 0.03, "mirror": true }
+  ],
+  "eyes": { "x": 0.11, "y": 0.5, "r": 0.045 },
+  "mouth": { "y": 0.375 },
+  "arms": {
+    "pivot": [0.16, 0.3, 0.2],
+    "tip": [0.16, 0.02, 0.22],
+    "parts": [
+      { "name": "front leg", "kind": "limb", "a": [0.16, 0.3, 0.2], "b": [0.16, 0.06, 0.2], "ra": 0.06, "rb": 0.05, "colour": "#6A4CE0" },
+      { "name": "front paw", "kind": "ball", "at": [0.16, 0.036, 0.215], "r": [0.06, 0.036, 0.07], "colour": "#FFF5E4", "melt": 0.02 }
+    ]
+  },
+  "feet": {
+    "pivot": [0.16, 0.3, -0.24],
+    "tip": [0.16, 0.02, -0.22],
+    "parts": [
+      { "name": "hind leg", "kind": "limb", "a": [0.16, 0.3, -0.24], "b": [0.16, 0.06, -0.24], "ra": 0.06, "rb": 0.05, "colour": "#6A4CE0" },
+      { "name": "hind paw", "kind": "ball", "at": [0.16, 0.036, -0.225], "r": [0.06, 0.036, 0.07], "colour": "#FFF5E4", "melt": 0.02 }
+    ]
+  },
+  "tail": {
+    "pivot": [0, 0.5, -0.33],
+    "speed": 9,
+    "swing": 0.5,
+    "parts": [
+      { "name": "cord", "kind": "limb", "a": [0, 0.5, -0.33], "b": [0, 0.66, -0.46], "ra": 0.035, "rb": 0.03, "colour": "#8B6BFF" },
+      { "name": "tassel", "kind": "ball", "at": [0, 0.7, -0.48], "r": 0.07, "colour": "#FF8FC7", "melt": 0.02 }
+    ]
+  },
+  "move": { "gait": "amble", "bounce": 1.1 }
+}

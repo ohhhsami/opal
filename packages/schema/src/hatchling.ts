@@ -10,6 +10,14 @@ export type HatchlingKind = (typeof HATCHLING_KINDS)[number];
 export const HATCHLING_SPECIES = ["chick", "puppy", "kitten", "duckling", "bunny", "penguin", "fox", "owl", "hamster", "bluebird"] as const;
 export type HatchlingSpecies = (typeof HATCHLING_SPECIES)[number];
 
+/** How its voice sounds: a pass over whichever voice speaks, on this computer. "plain" leaves it as it is. */
+export const CUTE_TONES = ["cute", "chirpy", "soft", "tiny"] as const;
+export const VOICE_TONES = [...CUTE_TONES, "plain", "goblin", "orc", "robot", "pixel", "glitch"] as const;
+export type VoiceTone = (typeof VOICE_TONES)[number];
+/** Every hatchling sounds cute until a body of another kind asks for another voice. */
+export const DEFAULT_TONE: VoiceTone = "cute";
+export const toneOf = (h: { tone?: VoiceTone } | undefined): VoiceTone => h?.tone ?? DEFAULT_TONE;
+
 /** "c_orders" for a whole collection, "c_orders.f_price" for one field, "*" for everything. */
 const ScopeRef = z.string().regex(/^(\*|c_[a-z0-9_]+(\.f_[a-z0-9_]+)?)$/);
 
@@ -76,6 +84,8 @@ export const Hatchling = z.strictObject({
   name: z.string().max(24).nullable().default(null),
   /** The creature it is, chosen by the owner. Left out, it follows from the egg's name and the id. */
   species: z.enum(HATCHLING_SPECIES).optional(),
+  /** How its voice sounds. Left out, cute. */
+  tone: z.enum(VOICE_TONES).optional(),
   job: z.string().min(1).max(120),
   kind: z.enum(HATCHLING_KINDS),
   runs: z.enum(["local", "cloud+local"]).default("local"),

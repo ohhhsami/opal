@@ -1,0 +1,85 @@
+# 38 The look of a figure
+
+What this file decides: how a person's own figure is drawn, the outline look, and how to design a figure for it. Serves E14, E16. Owner asked for it on 2026-12-01. What a creature is, and how one is made, is in [37-creatures.md](37-creatures.md). Rendering details are in [Figure outlines](14-research-notes.md#figure-outlines-checked-2026-12-01).
+
+## What the owner asked for
+
+Each person chooses a distinct silhouette. Some figures are animals, some are objects, some are hardly a body at all. Flat drawn parts sit beside solid ones. Colour is flat. A coloured line runs round each figure in place of a black one.
+
+## The manner, in ten rules
+
+1. **One pen for everyone.** One line colour, vermilion `#ff4f3a`, and one weight, whatever the figure. That sameness is what makes a crowd of unlike things one crowd. A figure may ask for another colour or a heavier pen; it should have a reason.
+2. **The pen is as wide on the page, near or far.** About 3 px in a picture 1080 high. So a small far figure is rimmed in colour and a large near one is finely drawn. It gives a little only at the ends: 2 px for a figure small in the picture, up to 5 for one that fills it.
+3. **The line goes round every form**, and wherever one form passes in front of another: an arm over a body, a hat over a head. A small bump on a form (a nose on a muzzle) draws none. It is never black and never a darker shade of the fill.
+4. **What is inside a form is paint, not line.** A mouth, a stripe, a patch, teeth, glasses: flat colour with a hard edge.
+5. **Colour is flat.** The same from every side: no gradient, no gloss, no texture. At most one tone of it on the side turned from the light, with a hard edge, as a drawn shadow.
+6. **Few colours, and bright.** Two to four a figure, plus white and ink. No grey.
+7. **Eyes are ink.** Dots or upright ovals, with no glint. Or one eye. Or none. Or a face drawn on a card.
+8. **Flat beside solid.** A figure may be solid, or a card, or both: a halo, a flame, a leaf, a screen, a tail of squares, a face. A card lies flat on the figure or turns to face whoever looks. A picture in squares is welcome.
+9. **Every figure is a different kind.** Never a kit of parts with the pieces swapped. One idea each, read at a glance at 40 px tall: mostly a head and a little more.
+10. **It hangs in white.** No ground is needed. What it throws on a floor is a shadow in colour.
+
+## Kinds of body
+
+What a hatchling designs from. One kind, one idea, then the rest follows.
+
+| Kind | Made of | In the demo |
+|---|---|---|
+| Creature | Melted solids, eyes, limbs, a tail | `blub`, `burr`, `crawl`, the ten |
+| Thing | One object everyone knows, with a small face | `kettle`, `wick`, `pear`, `cap`, `nimbus` |
+| Small person | A big head, a little body, one thing worn | `kid`, `topper` |
+| Head and hands | One round body, hands that float beside it, no legs | `mitt` |
+| Card | A flat shape that faces the viewer, a face drawn on it, hands or feet that float | `smile`, `lub`, `zag` |
+| Card on a base | A drawn figure standing on a solid foot | `standee`, `kite` |
+| Blocks | Boxes, or a picture in squares cut thick | `telly`, `bit`, `totem` |
+| Sign | One plain solid and one mark: an eye, a ring, a badge | `prism`, `iris`, `pawn` |
+
+- **Silhouette first.** Ears, a spout, a flame, a hat, a ring: one thing that sticks out and no second.
+- **Then colour.** A main one, one or two more, white, ink. Put the light one where the face is.
+- **Then the face.** Ink eyes low and wide apart are friendly; a brow, teeth or one eye are not. A thing needs only a small face. A sign needs none.
+- **Then one part that moves by itself**: a halo that bobs, a flame that sways, a trail that follows, a star that turns. One.
+- **Then how it goes**: its gait and its tuning ([37-creatures.md](37-creatures.md)). A thing is stiff, a blob is soft, a card hops.
+- A figure with no solid at all still needs something to stand in for its body: a thin peg hidden inside the card.
+
+## Flat parts
+
+A look carries up to 12. Each is a shape cut from card, written as data: no picture file and no script (`packages/schema/src/creature-look.ts`).
+
+- **Shapes**: `disc`, `box` (corners square to round), `ring`, `arc` (a smile until it is turned), `star`, `heart`, `drop`, `moon`, `poly` (a shape of your own, up to 32 corners), `pixels` (rows of characters, each character a colour).
+- **Where**: `pos` on the creature, in its own units; `at` names the anchor it moves with (`CREATURE_ANCHORS`).
+- **How it lies**: `front`, `side`, `up`, or `viewer` (always facing whoever looks); `tilt` and `turn` from there.
+- **Marks**: up to 16 shapes drawn on its face, each its own colour: eyes, a mouth, a symbol. Marks have no line.
+- **Thick**: card is thin; thick enough, a picture in squares is a figure of blocks.
+- **A trail**: copies behind it, each a step on and a little smaller.
+- **By itself** it may turn (`spin`) and drift (`sway`, `rate`); each copy of a trail drifts after the one before.
+- **`line: false`** for a card that is a surface of something else: a screen, a badge, a moustache.
+
+## How it is drawn
+
+- **Materials.** The look gives back the room's materials as unlit colour (`looks/fill.ts`): the coat from the sculpture's own colours, wings white, the collar in the line's colour, eyes and mouth ink. Glints are left undrawn.
+- **Hard paint.** A sculpture's colours melt into each other. The look tells every point which two of the creature's colours it lies between and how far along (`looks/sharp.ts`), and the edge is drawn where it is halfway, one pixel soft at any size. Felt keeps the sculpture as it was: the look works on a copy.
+- **The one tone.** Where a solid turns from the world's key light, its colour under lilac, hard-edged. `fill.shade` is how strong, 0 to 1.
+- **The line.** Every lined part is drawn a second time, inside out and grown along its normals, in the line's colour (`looks/line.ts`). The growing is done in the picture, so the width is in pixels. A shape with hard edges gets one joined normal a corner, so the line does not tear. The copy is set back three pen widths in depth, which is what keeps a nose from drawing a ring on a muzzle.
+- **Why that way.** A look can add things to a creature and choose its materials, and nothing else: it cannot give the room or the world a pass of its own. The grown copy needs none, follows a rig of separate parts with no bookkeeping, and draws the inner lines the manner has. A line round the whole figure only would need a stencil buffer, which the renderer does not have unless its host asks.
+- **Cards.** A flat part is one mesh: its shape as card, its marks just off its face, its trail (`looks/card.ts`, `looks/shapes.ts`). Its line is the same grown copy, its way out lying in its own plane, so a corner stays a corner.
+- **Motion.** Turning, drifting and facing the viewer are worked out where the part is drawn, from the clock (`looks/motion.ts`). A look has no tick, and a creature moves exactly as it would in felt.
+- One line material and one card material serve every figure; each part says its own colour and pen as it is drawn.
+
+## How it sits in Egg
+
+- **The line means a person.** Egg's own creatures are felt: soft, lit, with wet eyes and no line. A figure someone made for themselves is drawn. Seen together, which is which needs no label (E16).
+- **It is the same body.** Sculpted the same way, with the same eyes, mouth, moves and stages as a felt creature. Any creature can wear either look, the ten included; only what it is made of and one pass differ.
+- **It stands in the world's light.** Its one tone falls on the side away from the world's key light and is lilac, the colour of the world's own shadows on white. On a floor it throws the same coloured shadow a felt creature does.
+- **Egg's white, not the film's.** White with the world's pools of pastel, no rings, and nothing grey: the line is a colour, the tone is a colour, the shadow is a colour.
+- [35-world.md](35-world.md) says the world has no outlines. That is the world's own things. A person's figure is the one exception, and it is on purpose.
+
+## As built
+
+Built and looked at on 2026-12-01, in headless Chrome on this Mac.
+
+- **Schema**: `packages/schema/src/creature-look.ts`: `CreatureLook` (style, line, fill, flats), `checkLook` (clamps and says what it changed), `clampLook`. `packages/schema/test/creature-look.test.ts`, 11 tests.
+- **Look**: `packages/shell/src/scene/objects/looks/`: `outline.ts` (`OUTLINE`), `fill.ts`, `sharp.ts`, `line.ts`, `card.ts`, `shapes.ts`, `flats.ts`, `motion.ts`. `look.ts` has `FELT`, unchanged.
+- **Demo**: `packages/shell/demo/looks.html`. The ten in the look and a crowd of 22 figures of different kinds, each a creature document in `packages/shell/demo/creatures/outline/`. `?show=ten`, `crowd` or `hundred`; `?sheet` stands the crowd in rows; `?look=felt` and `?look=fill` for comparing.
+- **Cost**, measured here with the frame cap off, 1920 by 1080, everyone moving: a hundred figures in the look draw at 75 to 87 pictures a second (10.8 ms of the processor a picture); the same hundred in felt at 66 to 84; with the flat fill and no line at 88 to 106, so the line is about 2.3 ms a hundred figures. At twice the pixels each way, 65. Two hundred, 46. The cost is draw calls, one more for each lined part, not pixels.
+- **Detail limits.** Folds and wrinkles use paint or marks. A mark sits on a flat card and cannot wrap around a curved surface.
+- **Not built here**: a figure in the world, and making one inside Egg ([37-creatures.md](37-creatures.md), the last two threads).

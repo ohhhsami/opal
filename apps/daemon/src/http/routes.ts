@@ -1,6 +1,6 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type BubbleAttachment, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
+import { Card, type BubbleAttachment, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { App } from "../app.ts";
@@ -222,6 +222,13 @@ export function routes(r: Router, app: App): void {
     if (species && !(HATCHLING_SPECIES as readonly string[]).includes(species)) throw new HttpError(400, "No such creature");
     const { species: _was, ...rest } = h;
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(species ? { ...rest, species: species as HatchlingSpecies } : rest) }], `Make ${h.name ?? "the hatchling"} a ${species || "creature of its own"}`);
+  });
+  r.post("/api/hatchlings/:id/tone", async (c) => {
+    const h = hatchling(c.params.id!);
+    const tone = String((await c.body()).tone ?? DEFAULT_TONE);
+    if (!(VOICE_TONES as readonly string[]).includes(tone)) throw new HttpError(400, "No such voice");
+    const { tone: _was, ...rest } = h;
+    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone: tone as VoiceTone }) }], `Give ${h.name ?? "the hatchling"} a ${tone} voice`);
   });
   r.post("/api/voice/session", async (c) => { const b = await c.body<{ sdp: string; resume?: { role: "user" | "assistant"; text: string }[]; delegation?: "responses" | "client" }>(); return createVoiceSession(s(), b.sdp, b.resume, b.delegation); });
 

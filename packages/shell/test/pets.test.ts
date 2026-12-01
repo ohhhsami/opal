@@ -52,7 +52,7 @@ describe("species", () => {
 });
 
 describe("moving", () => {
-  const gaits = ["trot", "waddle", "hop", "scurry"] as const;
+  const gaits = ["trot", "waddle", "hop", "scurry", "amble", "stride", "glide"] as const;
   const turns = Array.from({ length: 64 }, (_, i) => (i / 64) * Math.PI * 2);
 
   it("stands still when it is not going anywhere", () => {
@@ -64,7 +64,7 @@ describe("moving", () => {
   });
 
   it("steps with its feet in turn on two legs, and in diagonal pairs on four", () => {
-    for (const g of ["waddle", "scurry"] as const) {
+    for (const g of ["waddle", "scurry", "stride"] as const) {
       let both = 0;
       for (const p of turns) {
         const m = stride(g, p, 0.45);

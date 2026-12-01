@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "id": "kettle",
+  "name": "Kettle",
+  "body": [
+    { "name": "pot", "kind": "ball", "at": [0, 0.33, 0], "r": [0.35, 0.33, 0.31], "colour": "#FF7A9C" },
+    { "name": "spout", "kind": "cone", "a": [0.28, 0.36, 0], "b": [0.55, 0.6, 0], "ra": 0.085, "rb": 0.045, "round": 0.02, "colour": "#FF7A9C", "melt": 0.05 },
+    { "name": "handle", "kind": "ring", "at": [-0.37, 0.38, 0], "r": 0.15, "thick": 0.035, "tilt": [1.5708, 0, 0], "colour": "#FFFFFF", "melt": 0.01 },
+    { "name": "lid", "kind": "ball", "at": [0, 0.65, 0], "r": [0.2, 0.06, 0.18], "colour": "#FFFFFF", "melt": 0.01 },
+    { "name": "knob", "kind": "ball", "at": [0, 0.74, 0], "r": 0.055, "colour": "#FFD338", "melt": 0.01 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0, 0.12, 0], "r": [0.4, 0.09, 0.4], "colour": "#FFFFFF", "soft": 0.008 },
+    { "kind": "ball", "at": [0.2, 0.3, 0.26], "r": 0.05, "colour": "#FFD338", "soft": 0.008, "mirror": true }
+  ],
+  "eyes": { "x": 0.11, "y": 0.42, "r": 0.042 },
+  "mouth": { "y": 0.32 },
+  "move": { "gait": "glide", "hover": 0.1, "squash": 0.25, "sway": 1.2, "lean": 0.05 },
+  "look": {
+    "style": "outline",
+    "flats": [
+      { "at": "body", "shape": "disc", "pos": [0.6, 0.76, 0], "size": [0.13, 0.13], "facing": "viewer", "color": "#FFFFFF", "trail": { "count": 2, "step": [0.03, 0.15, 0], "shrink": 0.75 }, "sway": [0.025, 0.01, 0], "rate": 0.7 }
+    ]
+  }
+}

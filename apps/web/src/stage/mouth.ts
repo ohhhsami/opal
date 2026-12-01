@@ -1,5 +1,6 @@
 // The voice of the local ears: sentences in, sound out, one after another. It can be paused where it is,
-// carried on, or stopped, and it knows what it has said so far.
+// carried on, or stopped, and it knows what it has said so far. It wears the voice tone in force.
+import { toneChain } from "@egg/voice";
 
 type Reply = { id: number; ok?: boolean; error?: string; audio?: Float32Array; rate?: number };
 
@@ -44,7 +45,10 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   const context = new AudioContext();
   const analyser = context.createAnalyser();
   analyser.fftSize = 512;
-  analyser.connect(context.destination);
+  // The level is read before the tone, so the face moves the same in every tone.
+  const tone = toneChain(context);
+  analyser.connect(tone.input);
+  tone.output.connect(context.destination);
   const samples = new Float32Array(analyser.fftSize);
   const bufferOf = (out: Reply) => { const b = context.createBuffer(1, out.audio!.length, out.rate ?? 24_000); b.copyToChannel(out.audio as Float32Array<ArrayBuffer>, 0); return b; };
   const acks: { text: string; buffer: AudioBuffer }[] = [];
@@ -146,6 +150,6 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       for (const s of samples) sum += s * s;
       return Math.min(1, Math.sqrt(sum / samples.length) * 4);
     },
-    close() { hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); acking?.source.stop(); } catch { /* already over */ } playing = null; acking = null; tell(); worker.terminate(); void context.close(); },
+    close() { hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); acking?.source.stop(); } catch { /* already over */ } playing = null; acking = null; tell(); worker.terminate(); tone.close(); void context.close(); },
   };
 }

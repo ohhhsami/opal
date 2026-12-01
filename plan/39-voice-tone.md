@@ -1,0 +1,49 @@
+# Voice tone
+
+How a hatchling's voice sounds. Serves E7, E10, E14, E15, E16.
+
+## What it is
+
+- A pass over whichever voice speaks: GPT-Live ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)) or Kokoro on this computer ([25-local-ears.md](25-local-ears.md)). It sits between the voice and the speakers, in the page, so it works with no network.
+- **Cute by default.** Every hatchling sounds cute until the owner says otherwise. Nothing asks.
+- **Asked only for a different body.** When a hatchling makes a creature that is not one of Egg's own ([37-creatures.md](37-creatures.md), Making one), it asks what it should sound like, with the picker below.
+- Kept in the hatchling's file as `tone`. Left out, cute.
+- The voice wears the tone of the hatchling that has the floor ([26-several-at-once.md](26-several-at-once.md)). One voice, many hatchlings: a helper given the floor sounds like itself.
+
+## The picker
+
+- On the hatchling's sheet, About, Voice: the voice's name, which opens a panel floating over the page.
+- Cute voices on the first line, the others on the second. Pressing one picks it and says "Hi! I'm so happy to see you." in it.
+- Under them, the lines to hear it say: three greetings and one whole sentence. Pressing a line says it in the voice picked.
+- The lines are said once by Kokoro with Egg's own voice and kept as small sound files (`apps/web/src/stage/voice-samples/`, about 360 KB), so every tone is heard at once, offline, with either engine. `node apps/web/scripts/voice-samples.ts` says them again after the lines change.
+- `VoicePicker` stands alone, for the making of a creature.
+
+## How it sounds
+
+| Tone | Made of |
+|---|---|
+| Cute | Pitch up four semitones, a little brighter |
+| Chirpy | Pitch up six semitones, a lilt (the pitch rising and falling a third of a semitone, about five times a second), brighter |
+| Soft | Pitch up two and a half semitones, warmer, the top rounded off |
+| Tiny | Pitch up eight semitones, no low end |
+| Plain | No pass |
+| Goblin | Pitch up five semitones, soft clipping, a nasal peak near 1.7 kHz, no low end |
+| Orc | Pitch down about seven semitones, heavy clipping, more low end, darker top |
+| Robot | Ring modulation at 55 Hz and a short metal echo |
+| Pixel | Five bits, a sixth of the sample rate, slightly up |
+| Glitch | About three events a second: a stutter, a dropout or a pitch bend, and slightly fewer bits |
+
+Every tone is levelled near plain and ends in a limiter, so none clips.
+
+## How it is built
+
+- `packages/voice/src/tone-dsp.ts`: the sound work, one class, no imports. Pitch is two taps on a delay line, each faded in and out, so it adds about 45 ms and moves formants with pitch: a smaller or larger creature, not the same throat higher.
+- `packages/voice/src/tone.ts`: the tones as numbers, and the chain: an AudioWorklet (the class sent as its own source, through a blob address), then Web Audio's own clipping, filters, echo and limiter. Until the worklet loads, the voice is plain.
+- Kokoro: the mouth's sound goes analyser, tone, speakers. The level is read before the tone, so the face moves the same in every tone.
+- GPT-Live: on plain, the remote stream plays from an audio element as before. With a tone, which is now the default, that element is muted and the stream goes through the chain. The element stays because Chrome has needed one playing for Web Audio to hear a remote stream.
+- A tone is a handful of numbers, so more are one more row in `TONES`.
+
+## Not yet
+
+- Echo cancellation with GPT-Live through Web Audio rather than an element: not yet heard through a real loudspeaker and microphone. Cute being the default makes this the usual path.
+- Formant-keeping pitch (a squeaky voice that is still the same throat). Not needed for creatures.

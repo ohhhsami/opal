@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "id": "pear",
+  "name": "Pear",
+  "body": [
+    { "name": "bottom", "kind": "ball", "at": [0, 0.34, 0], "r": [0.31, 0.3, 0.28], "colour": "#C9EA54" },
+    { "name": "top", "kind": "ball", "at": [0, 0.62, 0], "r": [0.2, 0.22, 0.19], "colour": "#C9EA54", "melt": 0.14 },
+    { "name": "stalk", "kind": "cone", "a": [0, 0.8, 0], "b": [0.04, 0.95, 0], "ra": 0.022, "rb": 0.028, "round": 0.01, "colour": "#8A5A2B", "melt": 0.01 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0.19, 0.36, 0.2], "r": 0.05, "colour": "#FF8FA8", "soft": 0.008, "mirror": true },
+    { "kind": "ball", "at": [-0.2, 0.2, 0.16], "r": [0.14, 0.12, 0.14], "colour": "#E9F99A", "soft": 0.008 }
+  ],
+  "eyes": { "x": 0.1, "y": 0.42, "r": 0.036 },
+  "mouth": { "y": 0.34 },
+  "arms": {
+    "pivot": [0.28, 0.36, 0.02],
+    "tip": [0.42, 0.24, 0.05],
+    "parts": [{ "kind": "limb", "a": [0.27, 0.36, 0.02], "b": [0.42, 0.25, 0.05], "ra": 0.035, "rb": 0.04, "colour": "#8A5A2B" }]
+  },
+  "feet": {
+    "pivot": [0.12, 0.08, 0],
+    "tip": [0.13, 0.03, 0.08],
+    "parts": [{ "kind": "ball", "at": [0.13, 0.04, 0.04], "r": [0.07, 0.045, 0.1], "colour": "#8A5A2B" }]
+  },
+  "move": { "gait": "waddle", "bounce": 1.1, "sway": 1.3 },
+  "look": {
+    "style": "outline",
+    "flats": [
+      { "at": "body", "shape": "drop", "pos": [0.17, 0.93, 0], "size": [0.17, 0.3], "turn": -62, "facing": "front", "color": "#3FCF7F", "thick": 0.024, "marks": [{ "shape": "box", "round": 1, "pos": [0, -0.02], "size": [0.014, 0.16], "color": "#1FA35C" }] }
+    ]
+  }
+}

@@ -70,6 +70,78 @@ export function limb(a: V3, b: V3, r1: number, r2: number): Shape {
   };
 }
 
+/** A block with rounded edges: `half` is how far it reaches from its middle, `round` the radius of its edges. */
+export function box(c: V3, half: V3, round: number, tilt?: V3): Shape {
+  const m = tilt ? inverseRotation(tilt) : null;
+  const r = Math.min(round, half[0], half[1], half[2]);
+  const [hx, hy, hz] = [half[0] - r, half[1] - r, half[2] - r];
+  return (x, y, z) => {
+    let px = x - c[0];
+    let py = y - c[1];
+    let pz = z - c[2];
+    if (m) {
+      const qx = m[0]! * px + m[1]! * py + m[2]! * pz;
+      const qy = m[3]! * px + m[4]! * py + m[5]! * pz;
+      pz = m[6]! * px + m[7]! * py + m[8]! * pz;
+      px = qx;
+      py = qy;
+    }
+    const qx = Math.abs(px) - hx;
+    const qy = Math.abs(py) - hy;
+    const qz = Math.abs(pz) - hz;
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
+  };
+}
+
+/**
+ * A flat-ended cone from a to b, with a radius at each end: a cylinder when they are the same. `round` softens
+ * its edges without making it any bigger.
+ */
+export function cone(a: V3, b: V3, r1: number, r2: number, round = 0): Shape {
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1e-6;
+  const e = Math.min(round, long * 0.45, Math.max(r1, r2));
+  // Drawn in by its rounding at every face, then grown back by it.
+  const ux = (b[0] - a[0]) / long, uy = (b[1] - a[1]) / long, uz = (b[2] - a[2]) / long;
+  const ax = a[0] + ux * e, ay = a[1] + uy * e, az = a[2] + uz * e;
+  const bx = (long - 2 * e) * ux, by = (long - 2 * e) * uy, bz = (long - 2 * e) * uz;
+  const ra = Math.max(0, r1 - e);
+  const rb = Math.max(0, r2 - e);
+  const rba = rb - ra;
+  const baba = bx * bx + by * by + bz * bz;
+  const k = rba * rba + baba;
+  return (x, y, z) => {
+    const px = x - ax, py = y - ay, pz = z - az;
+    const papa = px * px + py * py + pz * pz;
+    const paba = (px * bx + py * by + pz * bz) / baba;
+    const across = Math.sqrt(Math.max(0, papa - paba * paba * baba));
+    const cax = Math.max(0, across - (paba < 0.5 ? ra : rb));
+    const cay = Math.abs(paba - 0.5) - 0.5;
+    const f = Math.min(1, Math.max(0, (rba * (across - ra) + paba * baba) / k));
+    const cbx = across - ra - f * rba;
+    const cby = paba - f;
+    const sign = cbx < 0 && cay < 0 ? -1 : 1;
+    return sign * Math.sqrt(Math.min(cax * cax + cay * cay * baba, cbx * cbx + cby * cby * baba)) - e;
+  };
+}
+
+/** A ring lying flat round c: `r` from its middle to the middle of the band, `thick` the band's own radius. */
+export function ring(c: V3, r: number, thick: number, tilt?: V3): Shape {
+  const m = tilt ? inverseRotation(tilt) : null;
+  return (x, y, z) => {
+    let px = x - c[0];
+    let py = y - c[1];
+    let pz = z - c[2];
+    if (m) {
+      const qx = m[0]! * px + m[1]! * py + m[2]! * pz;
+      const qy = m[3]! * px + m[4]! * py + m[5]! * pz;
+      pz = m[6]! * px + m[7]! * py + m[8]! * pz;
+      px = qx;
+      py = qy;
+    }
+    return Math.hypot(Math.hypot(px, pz) - r, py) - thick;
+  };
+}
+
 export const part = (shape: Shape, color: string, k = 0.05): Part => ({ shape, color, k, mirror: false });
 /** The same solid on both sides: define it on the right (+x). */
 export const pair = (shape: Shape, color: string, k = 0.05): Part => ({ shape, color, k, mirror: true });
