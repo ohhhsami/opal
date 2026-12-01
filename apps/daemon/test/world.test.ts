@@ -169,7 +169,8 @@ describe("the world tool", () => {
     const html = (sent.at(-1)!.body!.scene as { screens: { html: string }[] }).screens[0]!.html;
     expect(html).toMatch(/^<img src="data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]{1000,}" style="width:100%">$/);
     expect(html.length).toBeLessThanOrEqual(60_000);
-  });
+    // ffmpeg is started several times here: with the whole suite running beside it that takes longer than a test is usually given.
+  }, 60_000);
 
   it("changes a world's name, who sees it and where it starts, and removes a scene", async () => {
     const { tool, sent } = await setup();
