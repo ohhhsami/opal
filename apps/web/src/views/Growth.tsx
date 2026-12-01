@@ -43,8 +43,8 @@ export function Growth({ subject }: { subject: string }) {
     <header className="growth-head">
       <div><div className="growth-name">{name}</div>{h && <div className="egg-ink-2">{h.job}</div>}</div>
       <span className="growth-head-end">
-        {/* A hatchling can be opened from the day it is made, before its growth has ever been reviewed. */}
-        {h && h.kind !== "first" && <button type="button" className="egg-button" onClick={() => go({ overlay: "hatchling", subject })}>Details</button>}
+        {/* Any hatchling, the first too, can be opened from the day it is made, before its growth has ever been reviewed. */}
+        {h && <button type="button" className="egg-button" onClick={() => go({ overlay: "hatchling", subject })}>Details</button>}
         <button type="button" className="egg-button" onClick={() => (h ? talkTo(h.id) : talkTo("h_first", `About ${name}: `))}><Icon name="message-circle" size={14} />Talk</button>
         <button type="button" className="egg-icon-button" aria-label="Review again" onClick={() => void post("/api/growth/review").catch((e: Error) => toast(e.message))}><Icon name="refresh-cw" size={14} /></button>
       </span>

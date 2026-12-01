@@ -12,7 +12,7 @@ How a hatchling's voice sounds. Serves E7, E10, E14, E15, E16.
 
 ## The picker
 
-- On the hatchling's sheet, under its name: the voice's name, which opens a panel floating over the page. A hatchling sets the one the owner picked when making a creature with `creature` voice.
+- On the hatchling's sheet, under its name: the voice's name, which opens a panel floating over the page. The first hatchling's sheet opens from its growth (the blob by the line, then its growth glyph, then Details), since pressing it in the room talks to it. A hatchling sets the one the owner picked when making a creature with `creature` voice.
 - Cute voices on the first line, the others on the second. Pressing one picks it and says "Hi! I'm so happy to see you." in it.
 - Under them, the lines to hear it say: three greetings and one whole sentence. Pressing a line says it in the voice picked.
 - The lines are said once by Kokoro with Egg's own voice and kept as small sound files (`apps/web/src/stage/voice-samples/`, about 360 KB), so every tone is heard at once, offline, with either engine. `node apps/web/scripts/voice-samples.ts` says them again after the lines change.
