@@ -148,5 +148,20 @@ One unit tall, standing on y = 0, +z its front, +x its right. A pair is written 
 - Point, clap, laugh and sad: one name and one pose each.
 - The room's `Roamer` draws every hatchling felt. It needs one line to pass a look once the app knows which.
 - A solid cannot be cut out of another.
-- Not built by this thread: the Take and Save buttons in the world, the open switch and the dropped file in Egg, and handing a reference to the hatchling. The functions they call are above.
+- Not built by this thread: the Take and Save buttons in the world. Making one in Egg is below.
 - Draco-packed glTF and KTX2 textures need decoder files served beside the page; they are refused for now.
+
+## As built: making one, in Egg (2026-12-01)
+
+- **Kept**: `creatures/<id>.json` in the definition (`Definition.creatures`, clamped on load, the file named by its id). Ids are 16 of a-z and 2-7 (`CREATURE_ID`, `newCreatureId`), the same on the network, so `own:<id>` means one thing everywhere. A hatchling's `species` is any reference (`CREATURE_REF`).
+- **Daemon** (`apps/daemon/src/creatures/`): `Creatures` holds drafts (up to 12, in memory) and keeps them. The `creature` tool: list, read, write (a draft, `for: hatchling | me`), voice (sets the tone the owner picked), remove. `make-a-creature` skill. Keep for a hatchling writes the creature and the hatchling's `species` in one edit; for the owner, `POST /figures` and `PUT /figures/look` on the network. Routes: drafts, keep, drop, a creature from a file (`POST /api/creatures`), open, remove, and `/api/hatchlings/:id/species` taking any reference. Events `creature.draft` and `creature.draft.drop`.
+- **Page**: the creature picker (`PetPicker.tsx`) has the three packs as tabs. Yours has Make (what it should be, and to go by: the creature it is now or a 3D file, handed over as notes and four pictures) and From file. Under the grid, the picked creature: File (`.creature.json`, made ones), Model (GLB, every creature), Open or Closed, Remove. The turntable (`stage/CreatureDraft.tsx`) floats at the bottom right with the moves as chips and Keep. Made creatures are handed to the shell as the definition arrives (`species.ts`); the room, the faces and the cursor draw any reference.
+- **Proven** in Chrome on staging: a Monster picked and walking in the room; a sample from a file worn; File, Model and Open; Make asked the real hatchling, which gave three ideas as a choice, wrote the one picked, and it stood on the turntable, played its moves, and was kept as the hatchling's body. `apps/daemon/test/creatures.test.ts`.
+
+## As built: figures in the world (2026-12-01)
+
+- **Kept** with the account in the Accounts object: up to 50 documents, clamped on every write, 64 KB each, ids unique across the network. The reference the account wears is kept too (`PUT /figures/look`), so it follows the person to another browser; `egg-world-look` stays the fast path. Routes in `FIGURE_ROUTES` (`@egg/schema/world`); `GET /figures/:id` is open to anyone. Inside Egg the page writes through `egg:call`, which now passes `/figures`.
+- **Picker** (`world/me.ts`): Egg, Monsters, Yours. Yours lists the account's figures, adds one from a `.creature.json`, and inside Egg asks the first hatchling to make one. The worn made figure has Open, Save, Model and Remove.
+- **Drawn** with `makeCreature`, made figures in the outline look. One the page does not hold is fetched once; its name's stand-in shows until then.
+- **A person's card** (`world/person.ts`): Wear or Model for a pack creature; Take, Save and Model for an open made figure; only "Closed" for a closed one. A pack creature has no document, so it saves as a model only.
+- Proven in headless Chrome with two accounts against `wrangler dev`; `apps/cloud/test/figures.test.ts`. The Make tile inside Egg is not yet looked at.

@@ -2,6 +2,7 @@
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
 import { publishTool } from "../publish/tool.ts";
 import { worldTool } from "../world/tool.ts";
+import { creatureTool } from "../creatures/tool.ts";
 import { checkFiles, formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
 import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
@@ -334,6 +335,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     ...(s.network.url ? [publishTool(s, run)] : []),
     // Worlds of the owner's own, built scene by scene (plan/36-own-worlds.md).
     worldTool(s, run),
+    // Creatures: a body for a hatchling, or the owner's figure in the world (plan/37-creatures.md).
+    creatureTool(s, run),
     // Files it makes, in any format, and HTML rendered into documents, pictures and motion graphics.
     ...(run.cwd ? fileTools(s, run, run.cwd) : []),
     // People the owner added, reached through a connected channel (plan/30-reaching-others.md).

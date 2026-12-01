@@ -6,6 +6,8 @@ import type { Account } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import { accountById, accountByName, addAccount, approveLink, bumpCounter, disown, disownWorld, endSessions, keepChallenge, mayTry, migrateAccounts, own, ownedBy, ownedSource, ownedWorlds, ownWorld, passkey, sessionLive, startLink, takeChallenge, takeLink, type Owned } from "./accounts.ts";
 import { randomId } from "./token.ts";
+import type { CreatureDoc } from "@egg/schema/creature";
+import { dropFigure, figure, figuresOf, keepFigure, lookOf, migrateFigures, ownerOf, setLook, type Kept } from "../figures/store.ts";
 
 const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64url = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
@@ -28,6 +30,7 @@ export class Accounts extends DurableObject<Env> {
     super(ctx, env);
     this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
     migrateAccounts(this.#sql);
+    migrateFigures(this.#sql);
   }
 
   async registerOptions(name: string, origin: string, from: string): Promise<Answer<unknown>> {
@@ -106,4 +109,17 @@ export class Accounts extends DurableObject<Env> {
   ownWorld(account: string, world: string): boolean { return ownWorld(this.#sql, account, world, MOST_WORLDS, new Date()); }
   disownWorld(account: string, world: string): void { disownWorld(this.#sql, account, world); }
   ownedWorlds(account: string): string[] { return ownedWorlds(this.#sql, account); }
+
+  /** A person's own figures (plan/37-creatures.md) and the reference they wear. */
+  figuresMine(account: string): { figures: CreatureDoc[]; look: string } { return { figures: figuresOf(this.#sql, account), look: lookOf(this.#sql, account) }; }
+  figure(id: string): CreatureDoc | null { return figure(this.#sql, id); }
+  /** `id` null: a new figure, under an id nobody has. */
+  keepFigure(account: string, id: string | null, raw: unknown): Kept {
+    let at = id;
+    while (at === null || (id === null && ownerOf(this.#sql, at) !== null)) at = randomId(16);
+    return keepFigure(this.#sql, account, at, raw, new Date());
+  }
+  dropFigure(account: string, id: string): boolean { return dropFigure(this.#sql, account, id); }
+  setLook(account: string, look: unknown): string { return setLook(this.#sql, account, look); }
+  ownsFigure(account: string, id: string): boolean { return ownerOf(this.#sql, id) === account; }
 }

@@ -7,6 +7,7 @@ import type { Pin } from "./pins.ts";
 import type { Suggestion } from "./suggestions.ts";
 import type { ChannelCall, OutMessage } from "./contacts.ts";
 import type { ChannelName } from "./channels.ts";
+import type { CreatureDoc } from "./creature.ts";
 
 /** One event vocabulary for every agent interface. */
 export type RunEvent =
@@ -291,7 +292,16 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "pins"; pins: Pin[] }
   /** What the heartbeat raised that is still open, whole each time. */
   | { type: "nudges"; nudges: Suggestion[] }
+  /** A creature a hatchling has written and the owner has not kept yet, on the turntable (plan/37-creatures.md). */
+  | { type: "creature.draft"; draft: CreatureDraft }
+  /** The draft is gone: kept, or let go. */
+  | { type: "creature.draft.drop"; id: string }
 );
+/**
+ * A made creature waiting for Keep. `for` is whose body it is: a hatchling's (kept in the egg) or the owner's own
+ * figure in the world (kept on the network). `fixed` is what the clamp changed; `seen` what looking at it found.
+ */
+export type CreatureDraft = { id: string; doc: CreatureDoc; for: "hatchling" | "me"; hatchling?: string; fixed: string[]; seen: string[]; at: string };
 export type StreamEventBody = StreamEvent extends infer E ? (E extends { seq: number } ? Omit<E, "seq" | "at"> : never) : never;
 
 /** The one focus signal: what the user is indicating right now, whatever the source. */

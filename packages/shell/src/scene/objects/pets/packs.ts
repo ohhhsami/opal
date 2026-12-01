@@ -17,6 +17,9 @@ export type Pack = { name: PackName; creatures: PackEntry[] };
 
 const owned = new Map<string, CreatureDoc>();
 const watching = new Set<() => void>();
+let version = 0;
+/** Counts made creatures arriving and going, for a page that redraws when they do. */
+export const creaturesVersion = (): number => version;
 const isSpecies = (ref: string): ref is Species => (SPECIES as readonly string[]).includes(ref);
 
 /** Every pack, in the order their tabs go. Yours holds what the page has been given. */
@@ -33,7 +36,10 @@ export function packs(): Pack[] {
  * the same id again replaces it: what is already standing keeps its old body until it is made again.
  */
 export function registerCreature(doc: CreatureDoc): CreatureRef {
+  const was = owned.get(doc.id);
   owned.set(doc.id, doc);
+  if (was && was !== doc) dropCreature(was);
+  version++;
   watching.forEach((fn) => fn());
   return OWN_CREATURE + doc.id;
 }
@@ -43,6 +49,7 @@ export function forgetCreature(id: string): void {
   if (!doc) return;
   owned.delete(id);
   dropCreature(doc);
+  version++;
   watching.forEach((fn) => fn());
 }
 

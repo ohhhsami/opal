@@ -62,7 +62,7 @@ describe("the world tool", () => {
     expect(tool.label({ action: "list" })).toBe("looking at your worlds");
     expect(tool.label({ action: "write" })).toBe("building a world");
     const brief = buildBrief(h, egg.definition, "");
-    expect(brief).toContain("render, publish, world, ask_user");
+    expect(brief).toContain("render, publish, world, creature, ask_user");
     expect(brief).toContain("load the build-a-world skill");
   });
 
@@ -207,7 +207,9 @@ describe("the world page's calls through Egg", () => {
     expect(worldCall("GET", "/worlds?q=tea%20room")).toBe(true);
     expect(worldCall("PUT", `/worlds/${ID}/scenes/level-2`)).toBe(true);
     expect(worldCall("DELETE", `/worlds/${ID}`)).toBe(true);
-    for (const path of ["/sites/mine", "/account/visit", "/worldsx", "/worlds/../account/visit", "/worlds/%2e%2e/sites", "/worlds//x", "/worlds/a#b", "https://else.test/worlds", "/worlds/a b", 7, undefined]) expect(worldCall("GET", path)).toBe(false);
+    expect(worldCall("GET", "/figures/mine")).toBe(true);
+    expect(worldCall("PUT", "/figures/look")).toBe(true);
+    for (const path of ["/sites/mine", "/account/visit", "/worldsx", "/figuresx", "/figures/../account", "/worlds/../account/visit", "/worlds/%2e%2e/sites", "/worlds//x", "/worlds/a#b", "https://else.test/worlds", "/worlds/a b", 7, undefined]) expect(worldCall("GET", path)).toBe(false);
     for (const method of ["get", "TRACE", "CONNECT", "", null]) expect(worldCall(method, "/worlds")).toBe(false);
   });
 

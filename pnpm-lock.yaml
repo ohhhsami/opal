@@ -111,6 +111,9 @@ importers:
       '@egg/schema':
         specifier: workspace:*
         version: link:../../packages/schema
+      '@egg/shell':
+        specifier: workspace:*
+        version: link:../../packages/shell
       '@egg/voice':
         specifier: workspace:*
         version: link:../../packages/voice

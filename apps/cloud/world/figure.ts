@@ -1,16 +1,19 @@
-// A person, real or not: one of Egg's creatures, fully grown and on the wing (the room's own sculpted hatchlings,
-// packages/shell). It hangs in the air on quick wingbeats; moving, it turns to where it is going, lies forward
+// A person, real or not: any creature, fully grown and on the wing (the room's own sculpted hatchlings, a Monster,
+// or a figure someone made, packages/shell). A made figure is drawn in the outline look (plan/38-figure-look.md). It hangs in the air on quick wingbeats; moving, it turns to where it is going, lies forward
 // into the air, banks into its turns and noses up or down as it climbs or sinks. Low and still, it lands and stands.
 import * as THREE from "three";
 import { FAR, clamp, ease, hash, normalizeAngle, turnTo } from "./config.ts";
 import type { Billboard, Ctx, Figure } from "./ctx.ts";
 import { dotTexture } from "./draw.ts";
-import { SPECIES, makePet, sculpt, speciesFor, type Species } from "./egg.ts";
+import { isMade, isSpecies, monster, refFor, speciesFor as standInFor } from "./creatures.ts";
+import { OUTLINE, makeCreature, onCreatures, resolveCreature, sculpt, speciesFor as eggSpeciesFor, type Made, type Species } from "./egg.ts";
+import { figureDoc, want } from "./figures.ts";
 import { mats } from "./stuff.ts";
 
 /** A figure that can also be put somewhere at once, without the jump being read as a flight. */
 export type Placed = Figure & { place(at: THREE.Vector3, face?: number): void };
-export type FigureOpts = { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number };
+/** `standIn` is what the stand-in for a made figure not yet held is picked by: a person's name. */
+export type FigureOpts = { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number; standIn?: string };
 
 /** A move this long in one frame is being put somewhere, not flying there. */
 const JUMP = 120;
@@ -20,12 +23,11 @@ const LAND = { height: 0.6, after: 0.5 } as const;
 const MIDDLE = 0.36;
 const smooth = (x: number): number => x * x * (3 - 2 * x);
 
-/** The creature a person is: the one they chose when it is one of Egg's, else the one their id gives them. */
-export const speciesOf = (seed: string, look?: string): Species => (SPECIES.includes(look as Species) ? (look as Species) : speciesFor(seed));
-
-const coats = new Map<Species, string>();
-/** A creature's main colour, read from its own sculpture: what it is from too far off to draw. */
-export function coatOf(species: Species): string {
+const coats = new Map<string, string>();
+/** A creature's main colour: what it is from too far off to draw. One of the ten's is read from its own sculpture. */
+export function coatOf(ref: string): string {
+  if (!isSpecies(ref)) return (isMade(ref) ? figureDoc(ref)?.body[0]?.colour : monster(ref)?.colour) ?? "#ffc94d";
+  const species: Species = ref;
   let coat = coats.get(species);
   if (coat) return coat;
   const colours = sculpt(species).body.getAttribute("color");
@@ -39,27 +41,55 @@ export function coatOf(species: Species): string {
 
 const dots = new Map<string, THREE.CanvasTexture>();
 
+/**
+ * The body a reference stands for now. A made figure the page does not hold yet is the stand-in its seed gives,
+ * and is asked for; the figure is made again when it comes.
+ */
+const held = (ref: string): boolean => !isMade(ref) || resolveCreature(ref).known;
+function body(ref: string, standIn: string, stage: number, phase: number): Made {
+  const known = held(ref);
+  if (!known) void want(ref);
+  return makeCreature(known ? ref : standIn, stage, mats, { phase, look: known && isMade(ref) ? OUTLINE : undefined });
+}
+
 export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Placed {
-  const species = speciesOf(seed, opts.look);
+  // `look` is a reference already chosen by the caller; left out, the one of the ten the seed gives.
+  const ref = opts.look && refFor(opts.look, "") === opts.look ? opts.look : eggSpeciesFor(seed);
+  const standIn = standInFor(opts.standIn ?? seed);
   const scale = opts.scale ?? 14;
   const phase = (hash(seed) % 628) / 100;
-  const pet = makePet(species, clamp(Math.round(opts.stage ?? 4), 3, 4), mats, phase);
+  const stage = clamp(Math.round(opts.stage ?? 4), 3, 4);
+  let pet = body(ref, standIn, stage, phase);
 
   // The creature turns about its own middle, so a bank or a climb does not swing it off the spot.
   const group = new THREE.Group();
   const tip = new THREE.Group();
   tip.position.y = MIDDLE * scale;
-  pet.group.position.y = -MIDDLE * scale;
-  pet.group.scale.setScalar(scale);
-  tip.add(pet.group);
+  const hang = (): void => {
+    pet.group.position.y = -MIDDLE * scale;
+    pet.group.scale.setScalar(scale);
+    tip.add(pet.group);
+  };
+  hang();
   group.add(tip);
+  // A made figure that was not held is drawn as itself the moment it comes.
+  const dot = (coat: string): THREE.CanvasTexture => {
+    let texture = dots.get(coat);
+    if (!texture) dots.set(coat, (texture = dotTexture(coat)));
+    return texture;
+  };
+  const stop = held(ref) ? null : onCreatures(() => {
+    if (!held(ref)) return;
+    stop?.();
+    tip.remove(pet.group);
+    pet = body(ref, standIn, stage, phase);
+    hang();
+    if (far) far.material.map = dot(coatOf(ref));
+  });
 
   let far: Billboard | null = null;
   if (opts.far) {
-    const coat = coatOf(species);
-    let texture = dots.get(coat);
-    if (!texture) dots.set(coat, (texture = dotTexture(coat)));
-    far = ctx.billboard(texture, scale * 0.9, scale * 0.9, { opacity: 0.9, fog: true, order: 7 });
+    far = ctx.billboard(dot(coatOf(held(ref) ? ref : standIn)), scale * 0.9, scale * 0.9, { opacity: 0.9, fog: true, order: 7 });
     far.material.userData.shared = true;
     far.position.y = MIDDLE * scale;
     far.visible = false;
@@ -128,6 +158,7 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
       pet.tick(t, { busy: false, hover: false, still: false, pace, turn, alt: 0, down: landed });
     },
     dispose() {
+      stop?.();
       if (far) ctx.drop(far);
       group.parent?.remove(group);
     },

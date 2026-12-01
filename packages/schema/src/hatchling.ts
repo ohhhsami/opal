@@ -1,5 +1,6 @@
 // A hatchling is a file: an agent with a job, a scope the daemon enforces, and a budget.
 import { z } from "zod";
+import { CREATURE_REF } from "./creature.ts";
 import { HatchlingId } from "./ids.ts";
 import { Lesson } from "./lesson.ts";
 
@@ -82,8 +83,11 @@ export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export const Hatchling = z.strictObject({
   id: HatchlingId,
   name: z.string().max(24).nullable().default(null),
-  /** The creature it is, chosen by the owner. Left out, it follows from the egg's name and the id. */
-  species: z.enum(HATCHLING_SPECIES).optional(),
+  /**
+   * The creature it is, chosen by the owner: a reference (plan/37-creatures.md), one of the ten, a Monster, or
+   * `own:<id>` for one made in this egg. Left out, it follows from the egg's name and the id.
+   */
+  species: z.string().regex(CREATURE_REF).optional(),
   /** How its voice sounds. Left out, cute. */
   tone: z.enum(VOICE_TONES).optional(),
   job: z.string().min(1).max(120),

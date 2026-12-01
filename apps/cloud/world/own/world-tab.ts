@@ -2,7 +2,7 @@
 // back to Everyone and to other worlds. Its owner also has its name and the line about it, who sees it, who may
 // build it (account names) and Remove, which asks once.
 import { OWN_LIMITS, type OwnWorld } from "@egg/schema/own-world";
-import { face, isSpecies, speciesFor } from "../creatures.ts";
+import { face } from "../creatures.ts";
 import type { Ctx, Services } from "../ctx.ts";
 import { el, icon, iconButton } from "../parts.ts";
 import { patchWorld, removeWorld, type WorldPatch } from "./api.ts";
@@ -114,7 +114,7 @@ export function createWorldTab(ctx: Ctx, slot: HTMLElement, inside: () => number
     const key = all.map((p) => `${p.id}|${p.name}|${p.look}`).join("\n");
     if (key === drawn) return;
     drawn = key;
-    people.replaceChildren(...all.map((p) => el("div", "row", {}, face(isSpecies(p.look) ? p.look : speciesFor(p.name)), el("span", "row-title", {}, p.name))));
+    people.replaceChildren(...all.map((p) => el("div", "row", {}, face(p.look, "span", p.name), el("span", "row-title", {}, p.name))));
     peopleGroup.hidden = all.length === 0;
   };
 

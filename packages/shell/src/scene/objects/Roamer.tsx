@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { Group, Mesh } from "three/webgpu";
 import type { Engine } from "../../engine/engine.ts";
 import { speciesFor, STAGES } from "../../types.ts";
@@ -9,6 +9,7 @@ import { GEO } from "./geometry.ts";
 import type { Materials } from "./materials.ts";
 import { momentPose } from "./moments.ts";
 import { makePet } from "./pets/pet.ts";
+import { creaturesVersion, onCreatures } from "./pets/packs.ts";
 
 const DREAMS = [0, 1, 2];
 /** Hatchlings share the room with each other now, so each is a little smaller than one standing alone was. */
@@ -28,7 +29,9 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
   const stage = Math.max(0, STAGES.indexOf(object.stage ?? "hatched"));
   // Each one keeps its own time, so a room of them never moves in step.
   const phase = useMemo(() => [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) / 40, [seed]);
-  const pet = useMemo(() => (stage === 0 ? null : makePet(species, stage, mats, phase)), [species, stage, mats, phase]);
+  // A made creature arriving, or written again, makes it again: until then it is its stand-in.
+  const made = useSyncExternalStore(onCreatures, creaturesVersion);
+  const pet = useMemo(() => (stage === 0 ? null : makePet(species, stage, mats, phase)), [species, stage, mats, phase, made]);
 
   useFrame(({ clock }, delta) => {
     const g = group.current;

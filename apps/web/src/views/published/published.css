@@ -65,7 +65,7 @@
 .share-sheet { width: min(380px, calc(100vw - 32px)); }
 
 /* While a published thing is open, the way around is icons only, resting mid-height in the middle of the gutter beside it. */
-.rail[aria-label="Published"] { transition: width 240ms var(--egg-ease), top 420ms var(--egg-ease), left 420ms var(--egg-ease), translate 420ms var(--egg-ease); }
+.rail[aria-label="Published"] { transition: width 240ms var(--egg-ease), top 420ms var(--egg-ease), left 420ms var(--egg-ease), translate 420ms var(--egg-ease), opacity 320ms var(--egg-ease); }
 .rail[data-centre] { top: 50%; translate: 0 -50%; left: calc((var(--rail-space) + 8px - 54px) / 2); }
 
 /* A published thing opened inside Egg. */
@@ -84,3 +84,9 @@
 /* In the world nothing of Egg's own sits over the window: not the line the owner talks into, nor the work shown above it. */
 .app[data-world] > :is(.chrome-talk, .wisps) { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 200ms; }
 .app[data-world] .pub-everyone { padding: 62px 14px 14px calc(var(--rail-space) + 8px); }
+/* After a while in the world the rail goes off to the left and the window takes the gutter; the gap left is the edge that brings it back. */
+.pub-everyone { position: relative; transition: padding-left 420ms var(--egg-ease); }
+.app[data-world][data-tucked] .pub-everyone { padding-left: 14px; }
+.app[data-world][data-tucked] .rail[aria-label="Published"] { translate: calc(-100% - 48px) -50%; opacity: 0; pointer-events: none; }
+.pub-edge { position: absolute; z-index: 1; left: 0; top: 62px; bottom: 14px; width: 14px; }
+@media (prefers-reduced-motion: reduce) { .pub-everyone { transition: none; } }

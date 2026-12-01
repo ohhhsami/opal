@@ -1,0 +1,23 @@
+/* Creatures (plan/37-creatures.md): the packs in the picker, making one, and the turntable a new one waits on. */
+.pet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--egg-2); flex-wrap: wrap; }
+.pet-add { color: var(--egg-accent); box-shadow: inset 0 0 0 1px var(--egg-line-strong); }
+.pet-picked { display: flex; align-items: center; justify-content: space-between; gap: var(--egg-2); flex-wrap: wrap; padding-top: var(--egg-3); box-shadow: inset 0 1px 0 var(--egg-line); }
+.pet-picked-name { font-weight: 600; font-size: 13.5px; }
+.pet-picked .chip, .pet-make .chip, .creature-draft .chip { display: inline-flex; align-items: center; gap: 5px; }
+.pet-picked .chip:disabled { opacity: 0.5; cursor: progress; }
+.pet-make { display: grid; gap: var(--egg-3); border-radius: 14px; transition: box-shadow var(--egg-fast) var(--egg-ease); }
+.pet-make[data-over] { box-shadow: 0 0 0 2px var(--egg-accent); }
+.pet-make-head { display: flex; align-items: center; gap: var(--egg-2); font-weight: 600; font-size: 13.5px; }
+.pet-make textarea { resize: none; font: inherit; }
+.pet-make .egg-button { justify-self: end; display: inline-flex; align-items: center; gap: 6px; }
+
+.creature-draft { position: fixed; z-index: 40; right: 16px; bottom: 88px; width: 272px; display: grid; gap: var(--egg-2); padding: var(--egg-3);
+  border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 28px 64px -20px var(--egg-shadow); animation: bubble-in 200ms var(--egg-ease); }
+.creature-draft-head { display: flex; align-items: center; gap: var(--egg-2); }
+.creature-draft-name { flex: 1; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creature-draft-stage { width: 100%; aspect-ratio: 1; border-radius: 14px; cursor: grab; touch-action: none; background: radial-gradient(circle at 50% 45%, #ffffff, color-mix(in oklch, var(--egg-accent) 10%, white)); }
+.creature-draft-stage:active { cursor: grabbing; }
+.creature-draft-moves .chip { padding: 4px 9px; font-size: 12px; }
+.creature-draft .egg-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.hatchling-voice { margin-top: 6px; }
+.hatchling-voice .chip { display: inline-flex; align-items: center; gap: 5px; }

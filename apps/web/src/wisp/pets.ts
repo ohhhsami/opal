@@ -1,6 +1,6 @@
 // A hatchling's cursor at rest is the hatchling itself: the same balls, gathered into its creature, wearing its
 // colours, with a face. When it goes to work the balls let go and pour into the shape of what it is doing.
-import type { Species } from "@egg/shell";
+import { packs, resolveCreature, type Species } from "@egg/shell";
 import { type Look, rgb } from "./gl.ts";
 import { BALLS, type Shape } from "./shapes.ts";
 
@@ -71,9 +71,30 @@ function build(o: Spec): WispPet {
   return { shape: { scale: 24, r: 6, strokes: () => [], body }, look: { paint, eye: o.eye ?? [0.42, 0.04, 0.16], snout: [o.snout[0] / 0.46, o.snout[1] / 0.46, o.snout[2]], snoutColour: o.snoutColour } };
 }
 
-const made = new Map<Species, WispPet>();
-export function wispPet(species: Species): WispPet {
-  let pet = made.get(species);
-  if (!pet) made.set(species, (pet = build(SPECS[species])));
+/** A creature that is not one of the ten: a round body in its own colours, with a lighter belly. */
+function plain(coat: string, accent: string): Spec {
+  const light = mix(coat, "#FFFFFF", 0.6);
+  return { coat, belly: light, feet: accent, arm: coat, parts: [], snout: [0.07, 0.05, 0.3], snoutColour: accent };
+}
+function mix(a: string, b: string, k: number): string {
+  const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(p(a, i) * (1 - k) + p(b, i) * k).toString(16).padStart(2, "0")).join("")}`;
+}
+const HEX = /^#[0-9a-f]{6}$/i;
+function specOf(ref: string): Spec {
+  const r = resolveCreature(ref);
+  if (r.pack === "Egg") return SPECS[r.ref as Species];
+  if (r.doc) {
+    const colours = r.doc.body.map((b) => b.colour).filter((c) => HEX.test(c));
+    return plain(colours[0] ?? "#FFC94D", colours.find((c) => c !== colours[0]) ?? NOSE);
+  }
+  const m = packs().find((p) => p.name === "Monsters")?.creatures.find((c) => c.ref === r.ref);
+  return plain(m?.colour && HEX.test(m.colour) ? m.colour : "#FFC94D", NOSE);
+}
+
+const made = new Map<string, WispPet>();
+export function wispPet(ref: string): WispPet {
+  let pet = made.get(ref);
+  if (!pet) made.set(ref, (pet = build(specOf(ref))));
   return pet;
 }

@@ -254,6 +254,15 @@
         "cd apps/cloud && exec npx wrangler dev --port 8811 --inspector-port 9311 --enable-containers=false --persist-to .wrangler/world-dev"
       ],
       "port": 8811
+    },
+    {
+      "name": "creatures-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4538 EGG_HOME=$PWD/.staging/creatures/eggs EGG_CONFIG_DIR=$PWD/.staging/creatures/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5179 --strictPort"
+      ],
+      "port": 5179
     }
   ]
 }

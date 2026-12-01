@@ -3,7 +3,7 @@
 // moves to it.
 import type { Definition } from "@egg/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { speciesOf } from "../species.ts";
+import { drawnAs } from "../species.ts";
 import { getState, setState, talkTo, useStore } from "../state.ts";
 import { hatchlingName } from "../stage/Face.tsx";
 import { glowPalette } from "../views/Backdrop.tsx";
@@ -111,7 +111,7 @@ function One({ id, index, hue, act: latest, accent, dark, pressable, calling }: 
   const act = useDwell(latest);
   // Once hatched, it rests as the creature it is in the room. Before that it is still a loose pool.
   const egg = useStore((s) => id === "h_first" && ((s.growth.h_first ?? s.growth.egg)?.stage ?? "egg") === "egg");
-  const pet = useMemo(() => (egg ? null : wispPet(speciesOf(definition, id))), [egg, definition, id]);
+  const pet = useMemo(() => (egg ? null : wispPet(drawnAs(definition, id))), [egg, definition, id]);
   // A finished mark fades back to rest on its own.
   const [, wake] = useState(0);
   useEffect(() => {

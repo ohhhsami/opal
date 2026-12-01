@@ -1,6 +1,7 @@
 // The definition: what the app is. One entity per file, loaded from a map of path to text.
 import { z } from "zod";
 import { Collection } from "./collection.ts";
+import { clampCreature, CREATURE_ID, type CreatureDoc } from "./creature.ts";
 import { Hatchling } from "./hatchling.ts";
 import type { ModuleFocus } from "./focus.ts";
 import { EggFile, Page, Recipe, View } from "./page.ts";
@@ -16,11 +17,13 @@ export type Definition = {
   notes: Record<string, string>;
   migrations: Record<string, unknown>;
   deferred: Record<string, unknown>;
+  /** Creatures made in this egg, as documents (plan/37-creatures.md). A hatchling's body names one as `own:<id>`. */
+  creatures: Record<string, CreatureDoc>;
 };
 
 export type LoadIssue = { file: string; path: string; code: "VALIDATION_FAILED" | "INTEGRITY_ERROR"; rule: string; message: string };
 
-export const DEFINITION_DIRS = ["collections", "views", "pages", "hatchlings", "recipes", "migrations", "notes"] as const;
+export const DEFINITION_DIRS = ["collections", "views", "pages", "hatchlings", "recipes", "migrations", "notes", "creatures"] as const;
 
 const KINDS: { dir: string; schema: z.ZodType; key: "collections" | "views" | "pages" | "hatchlings" | "recipes" }[] = [
   { dir: "collections", schema: Collection, key: "collections" },
@@ -35,7 +38,7 @@ export const filePathOf = (kind: "collections" | "views" | "pages" | "hatchlings
 export function emptyDefinition(name = "Egg"): Definition {
   return {
     egg: EggFile.parse({ name, format: 1 }),
-    rules: "", collections: {}, views: {}, pages: {}, hatchlings: {}, recipes: {}, notes: {}, migrations: {}, deferred: {},
+    rules: "", collections: {}, views: {}, pages: {}, hatchlings: {}, recipes: {}, notes: {}, migrations: {}, deferred: {}, creatures: {},
   };
 }
 
@@ -70,6 +73,14 @@ export function loadDefinition(files: Record<string, string>): { definition: Def
     if (dir === "hatchlings" && name?.endsWith(".notes.md")) { definition.notes[name.replace(".notes.md", "")] = files[file]!; continue; }
     if (dir === "migrations" && name?.endsWith(".json")) { const raw = json(file); if (raw) definition.migrations[name.replace(".json", "")] = raw; continue; }
     if (dir === "notes" && name === "deferred" && rest[0]?.endsWith(".json")) { const raw = json(file); if (raw) definition.deferred[rest[0].replace(".json", "")] = raw; continue; }
+    // A creature is clamped, never refused: what is wrong with it was said when it was written.
+    if (dir === "creatures" && name?.endsWith(".json") && !rest.length) {
+      const id = name.slice(0, -5);
+      if (!CREATURE_ID.test(id)) { issues.push({ file, path: "/", code: "VALIDATION_FAILED", rule: "layout", message: "A creature's file is named by its id" }); continue; }
+      const raw = json(file);
+      if (raw !== undefined) definition.creatures[id] = { ...clampCreature(raw).doc, id };
+      continue;
+    }
     const kind = KINDS.find((k) => k.dir === dir);
     if (!kind || !name?.endsWith(".json") || rest.length) {
       if (!file.startsWith(".") && !file.endsWith(".md")) issues.push({ file, path: "/", code: "VALIDATION_FAILED", rule: "layout", message: "This file does not belong in a definition" });

@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type OwnerRequest, type WorkItem } from "@egg/schema";
+import { type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -193,6 +193,8 @@ function onEvent(ev: StreamEvent): void {
     case "notice": toast(ev.text); break;
     case "pins": setState({ pins: ev.pins }); break;
     case "nudges": setState({ nudges: ev.nudges }); break;
+    case "creature.draft": setState((st) => ({ creatureDrafts: [...st.creatureDrafts.filter((d) => d.id !== ev.draft.id), ev.draft] })); break;
+    case "creature.draft.drop": setState((st) => ({ creatureDrafts: st.creatureDrafts.filter((d) => d.id !== ev.id) })); break;
   }
 }
 
@@ -263,6 +265,7 @@ export async function connect(): Promise<void> {
   // Messages to other people that wait for a yes live in the cloud, beside the channels.
   if (snap.cloud) void get<{ waiting: OutMessage[] }>("/api/people").then((p) => setState({ messages: p.waiting })).catch(() => undefined);
   void get<{ calls: ChannelCall[] }>("/api/calls").then((r) => setState({ calls: r.calls })).catch(() => undefined);
+  void get<{ drafts: CreatureDraft[] }>("/api/creatures/drafts").then((r) => setState({ creatureDrafts: r.drafts })).catch(() => undefined);
   source?.close();
   source = new EventSource(`/api/events?since=${snap.seq}`);
   // The stream opening a second time, on this connection or a new one, means the daemon went away and came

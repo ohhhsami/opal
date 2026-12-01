@@ -1,0 +1,75 @@
+// The hatchling's way to make a creature (plan/37-creatures.md): a body for itself or another hatchling, or the
+// owner's own figure in the world. It writes a document; the owner sees it on a turntable and keeps it, or asks
+// for changes in the same thread. Nothing here calls a model: the hatchling is the one making it.
+import { CREATURE_MOVES, type CreatureDoc, DEFAULT_TONE, serialise, VOICE_TONES, type VoiceTone } from "@egg/schema";
+import { readFileSync } from "node:fs";
+import { z } from "zod";
+import { madePath } from "../make/keep.ts";
+import type { EggTool } from "../runs/driver.ts";
+import type { RunContext } from "../runs/tools.ts";
+import type { Services } from "../services.ts";
+
+const ACTIONS = ["list", "read", "write", "voice", "remove"] as const;
+type Action = (typeof ACTIONS)[number];
+const LABELS: Record<Action, string> = { list: "looking at creatures", read: "looking at a creature", write: "making a creature", voice: "choosing a voice", remove: "removing a creature" };
+
+export const CREATURE_TOOL_SAYS = `Makes creatures: a body for a hatchling, or the owner's own figure in the world. Only when the owner asked. Load the make-a-creature skill first: it has the document format and the two looks. action: list (the creatures kept in this egg, and drafts on the turntable). read {id}: a kept one or a draft, as JSON. write {document | file, for: hatchling|me, hatchling?, draft?, id?}: puts it on the owner's turntable as a draft and says what the clamp changed and what looking at it found; fix and write again with the same draft to replace it. for hatchling: whose body (its id; yours when left out). for me: the owner's figure in the world. id: a kept creature you are changing. The owner presses Keep: you never keep it. voice {tone, hatchling?}: the voice the owner picked for a hatchling (${VOICE_TONES.join(", ")}); yours when no hatchling is named. remove {id}: only when the owner asked. Moves every creature has: ${CREATURE_MOVES.join(", ")}.`;
+
+const said = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+const pretty = (doc: CreatureDoc): string => JSON.stringify(doc, null, 1);
+
+export function creatureTool(s: Services, run: RunContext): EggTool {
+  const acts: Record<Action, (a: Record<string, unknown>) => Promise<string>> = {
+    list: async () => {
+      const kept = s.creatures.list().map((d) => `${d.id} "${d.name || "unnamed"}"${d.open ? ", open" : ""}${Object.values(s.egg.definition.hatchlings).filter((h) => h.species === `own:${d.id}`).map((h) => `, worn by ${h.id}`).join("")}`);
+      const drafts = s.creatures.pending().map((d) => `draft ${d.id} "${d.doc.name || "unnamed"}" for ${d.for === "me" ? "the owner" : d.hatchling ?? "a hatchling"}`);
+      return [...kept, ...drafts].join("\n") || "No creatures yet.";
+    },
+    read: async (a) => {
+      const id = said(a.id);
+      const doc = s.egg.definition.creatures[id] ?? s.creatures.pending().find((d) => d.id === id)?.doc;
+      return doc ? pretty(doc) : "Not done. No such creature: list shows them.";
+    },
+    write: async (a) => {
+      let doc: unknown = a.document;
+      if (said(a.file)) {
+        const path = run.cwd ? madePath(said(a.file), run.cwd) : null;
+        if (!path) return "Not done. The file must be in your working folder.";
+        try { doc = JSON.parse(readFileSync(path, "utf8")); } catch (e) { return `Not done. ${said(a.file)} is not JSON: ${(e as Error).message}`; }
+      }
+      if (!doc || typeof doc !== "object" || Array.isArray(doc)) return "Not done. Give the whole document, or the file it is in.";
+      const whose = a.for === "me" ? "me" : "hatchling";
+      const hatchling = whose === "hatchling" ? said(a.hatchling) || run.hatchling.id : undefined;
+      if (hatchling && !s.egg.definition.hatchlings[hatchling]) return `Not done. No hatchling ${hatchling}.`;
+      const keepId = said(a.id);
+      if (keepId && !s.egg.definition.creatures[keepId] && whose === "hatchling") return "Not done. No kept creature with that id.";
+      return s.creatures.write(doc, { for: whose, hatchling, draft: said(a.draft) || undefined, keepId: keepId || undefined }).text;
+    },
+    voice: async (a) => {
+      const tone = said(a.tone) as VoiceTone;
+      if (!(VOICE_TONES as readonly string[]).includes(tone)) return `Not done. tone is one of ${VOICE_TONES.join(", ")}.`;
+      const h = s.egg.definition.hatchlings[said(a.hatchling) || run.hatchling.id];
+      if (!h) return "Not done. No such hatchling.";
+      const { tone: _was, ...rest } = h;
+      await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone }) }], `Give ${h.name ?? "the hatchling"} a ${tone} voice`);
+      return `${h.name ?? h.id} now sounds ${tone}.`;
+    },
+    remove: async (a) => {
+      await s.creatures.remove(said(a.id));
+      return "Removed.";
+    },
+  };
+  return {
+    name: "creature", label: (a) => LABELS[a.action as Action] ?? "making a creature",
+    description: CREATURE_TOOL_SAYS,
+    shape: {
+      action: z.enum(ACTIONS), id: z.string().max(40).optional(), draft: z.string().max(40).optional(), for: z.enum(["hatchling", "me"]).optional(),
+      hatchling: z.string().max(40).optional(), tone: z.string().max(20).optional(), document: z.record(z.string(), z.unknown()).optional(), file: z.string().max(1000).optional(),
+    },
+    handler: async (a) => {
+      const action = a.action as Action;
+      if (!acts[action]) return `Not done. action is one of ${ACTIONS.join(", ")}.`;
+      try { return await acts[action](a); } catch (e) { return `Not done. ${(e as Error).message}`; }
+    },
+  };
+}

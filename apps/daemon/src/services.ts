@@ -5,6 +5,7 @@ import { InStep } from "./cloud/in-step.ts";
 import { WorkingComputers } from "./cloud/working.ts";
 import { LocalHalf } from "./cloud/local-half.ts";
 import { Network } from "./publish/network.ts";
+import { Creatures } from "./creatures/keep.ts";
 import { Phone } from "./cloud/phone.ts";
 import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
 import type { Egg } from "./egg.ts";
@@ -64,6 +65,8 @@ export class Services {
   readonly phone: Phone;
   /** The network this copy publishes to, and the owner's account on it. */
   readonly network: Network;
+  /** Creatures made in this egg, and those waiting on the turntable (plan/37-creatures.md). */
+  readonly creatures: Creatures;
   /** False under test, where the cloud is a stand-in and no socket should be opened to it. */
   private readonly live: boolean;
   readonly spend: Spend;
@@ -120,6 +123,7 @@ export class Services {
     });
     this.cloud = new LocalHalf(this, options.fetcher);
     this.network = new Network(this, options.fetcher);
+    this.creatures = new Creatures(this);
     this.errands = new Errands(this);
     this.inStep = new InStep(this);
     this.working = new WorkingComputers(this);

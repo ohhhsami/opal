@@ -29,7 +29,7 @@ export type Me = {
    * floors, walls), and player.ts then leaves `pos` alone. The view and the figure still follow. Null: free flight.
    */
   driver: ((dt: number, t: number) => void) | null;
-  /** The creature this person is: one of Egg's species. Set by the panel's picker; the figure and what is told to others follow the `look` event. */
+  /** The creature this person is: a creature's reference (plan/37-creatures.md), or empty. Set by the panel's picker; the figure and what is told to others follow the `look` event. */
   look: string;
   /** Where free flight may go. The shared world: any x and z, 12 to 360 high. A world of your own: inside its box. */
   limits: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
@@ -75,6 +75,8 @@ export type Events = {
   net: { connected: boolean };
   /** The person chose another creature to be. */
   look: { look: string };
+  /** Someone else was clicked, or with null let go of. */
+  person: { id: string | null };
   /** Which panel tab is showing. */
   tab: { tab: Tab };
   /** A key that no part took: Escape closes things in order. Return true from a handler through `ctx.escape`. */
@@ -83,8 +85,11 @@ export type Events = {
 
 export type Services = {
   /** figure.ts */
-  /** `look` is the creature (one of Egg's species; else the one the seed gives). `stage` is how grown: 3 and 4 fly. `outline` is kept for callers and no longer drawn. */
-  figures: { make(seed: string, opts?: { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number }): Figure };
+  /**
+   * `look` is the creature's reference; left out, the one of the ten the seed gives. A made one not yet held is the
+   * stand-in `standIn` gives until it comes. `stage` is how grown: 3 and 4 fly. `outline` is kept for callers and not drawn.
+   */
+  figures: { make(seed: string, opts?: { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number; standIn?: string }): Figure };
   /** bubbles.ts */
   bubbles: { make(accent: string): Bubble };
   /** land.ts: the standing world. */

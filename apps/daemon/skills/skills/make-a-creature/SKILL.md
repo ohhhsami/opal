@@ -1,0 +1,107 @@
+---
+name: make-a-creature
+description: How to make a creature with the creature tool - a body for a hatchling, or the owner's own figure in the world. The document format, the two looks, what makes a figure read at a glance, and the steps with the owner. Use whenever the owner asks for a creature, a body, an avatar, a figure, a character or a mascot, or to change one.
+---
+
+# Make a creature
+
+A creature is one JSON document. Egg sculpts it on the page: no model file, no picture. You write the document with the `creature` tool; the owner sees it on a turntable, presses its moves, and keeps it. You never keep it.
+
+## With the owner
+
+1. **Ideas first.** Answer with three ideas, one short line each: a name, three words, its colours, its shape (use `offer` or `ask_user` with three options). Nothing is written until one is picked. If they say more, give three again.
+2. **Write it.** `creature` write with the whole document and `for`: `hatchling` (a hatchling's body: yours unless they named another, then its id) or `me` (the owner's own figure in the world).
+3. **Read what comes back.** It says what the clamp changed and what looking at it found (a solid that touches nothing, eyes with no body behind them). Fix and write again with the same `draft`. One or two rounds.
+4. **Change.** When the owner asks for a change, write the whole document again with the same `draft`. It changes in front of them.
+5. **Its voice.** For a hatchling's body that is not one of Egg's own, ask what it should sound like, with three or four of the tones as options (cute, chirpy, soft, tiny, plain, goblin, orc, robot, pixel, glitch), the cute ones first. Set the one picked with `creature` voice {tone, hatchling}. The owner can hear each under the hatchling's Voice.
+6. Say one short line and stop. The owner presses Keep.
+
+If the owner gave something to go by (a creature, or a 3D file), its notes are in the request: its colours by share, how wide it is at each height, and sometimes a rough document. Go by it; do not copy a character that exists.
+
+## The document
+
+One unit tall, standing on y = 0. +z is its front, +x its right. A pair (arms, feet, cheeks) is written once on +x with `"mirror": true` or as `arms`/`feet`.
+
+- `v`: 1. `name`: up to 48 characters.
+- `body`: up to 24 solids, melted together in the order written. `head`: `{ pivot, parts }` for a head that nods; left out, the head is part of the body.
+- Solids: `ball` (`at`, `r` or `[rx, ry, rz]`, `tilt`), `limb` (`a`, `b`, `ra`, `rb`), `box` (`at`, `half`, `round`, `tilt`), `cone` (`a`, `b`, `ra`, `rb`, `round`), `ring` (`at`, `r`, `thick`, `tilt`). Each has `colour` and may have `name`, `melt` (how softly it joins), `mirror`.
+- `paints`: up to 24 shapes of colour laid on the surface (`soft` is the edge): a belly, cheeks, stripes.
+- `eyes`: `{ x, y, r }` on the front (`x` 0 is one eye in the middle). `mouth`: `{ y }`. Both optional.
+- `arms`, `feet`: `{ pivot, tip, float, parts }`. `float: true` hangs in the air beside the body. Left out, it has none and its moves do without.
+- `tail`: `{ pivot, speed, swing, parts, paints }`. `wings`: `{ at, size, colour?, tip? }`.
+- `move`: `gait` (trot, amble, stride, waddle, scurry, hop, glide) and `speed`, `bounce`, `sway`, `swing`, `squash` (1 is usual), `lean`, `hover`. A thing is stiff (low squash), a blob is soft.
+- `look`: `{ "style": "felt" }` (Egg's own soft lit material, for a hatchling) or `{ "style": "outline", "flats": [...] }` (flat colour, a vermilion line round it, flat card parts beside solid ones: a person's figure).
+- `open`: whether others in the world may take a copy. Leave it out: the owner decides.
+
+Flat parts (outline only, up to 12): `{ at, shape, pos, size, facing, color, ... }`. Shapes: disc, box, ring, arc, star, heart, drop, moon, poly (`path`), pixels (`rows`, `inks`). `facing`: front, side, up, viewer. `marks` draws eyes or a symbol on a card. `trail`, `spin`, `sway`, `rate` make it move by itself.
+
+## What makes it read
+
+- **One idea.** A silhouette first: one thing that sticks out (ears, a spout, a flame, a hat) and no second.
+- **Few colours, bright.** Two to four, plus white. No grey: Egg has none.
+- **A friendly face.** Ink eyes low and wide apart. A thing needs only a small face.
+- **One part that moves by itself**, at most.
+- It need not be an animal: a kettle, a cloud, a card with a face, a head and floating hands.
+
+## Felt, for a hatchling
+
+```json
+{
+  "v": 1,
+  "id": "gumdrop",
+  "name": "Gumdrop",
+  "look": { "style": "felt" },
+  "body": [
+    { "name": "body", "kind": "ball", "at": [0, 0.34, 0], "r": [0.36, 0.34, 0.33], "colour": "#27C9B8" },
+    { "name": "crown", "kind": "ball", "at": [0, 0.6, 0], "r": [0.26, 0.2, 0.25], "colour": "#27C9B8", "melt": 0.14 },
+    { "name": "sprout", "kind": "limb", "a": [0, 0.76, 0], "b": [0.05, 0.93, -0.02], "ra": 0.028, "rb": 0.02, "colour": "#27C9B8", "melt": 0.02 },
+    { "name": "bobble", "kind": "ball", "at": [0.06, 0.96, -0.02], "r": 0.055, "colour": "#FFD338", "melt": 0.012 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0, 0.26, 0.26], "r": [0.2, 0.18, 0.14], "colour": "#B8F5EA", "soft": 0.05 },
+    { "kind": "ball", "at": [0.21, 0.43, 0.24], "r": 0.055, "colour": "#FF8FA8", "soft": 0.03, "mirror": true }
+  ],
+  "eyes": { "x": 0.13, "y": 0.54, "r": 0.05 },
+  "mouth": { "y": 0.42 },
+  "arms": {
+    "pivot": [0.3, 0.42, 0.04],
+    "tip": [0.5, 0.3, 0.1],
+    "float": true,
+    "parts": [
+      { "name": "mitt", "kind": "ball", "at": [0.5, 0.3, 0.1], "r": [0.085, 0.08, 0.075], "colour": "#FFD338" },
+      { "name": "thumb", "kind": "ball", "at": [0.455, 0.365, 0.13], "r": 0.036, "colour": "#FFD338", "melt": 0.03 }
+    ]
+  },
+  "move": { "gait": "hop", "bounce": 1.2, "squash": 1.5, "sway": 1.1 }
+}
+```
+
+## Outline, for a person
+
+```json
+{
+  "v": 1,
+  "id": "kettle",
+  "name": "Kettle",
+  "body": [
+    { "name": "pot", "kind": "ball", "at": [0, 0.33, 0], "r": [0.35, 0.33, 0.31], "colour": "#FF7A9C" },
+    { "name": "spout", "kind": "cone", "a": [0.28, 0.36, 0], "b": [0.55, 0.6, 0], "ra": 0.085, "rb": 0.045, "round": 0.02, "colour": "#FF7A9C", "melt": 0.05 },
+    { "name": "handle", "kind": "ring", "at": [-0.37, 0.38, 0], "r": 0.15, "thick": 0.035, "tilt": [1.5708, 0, 0], "colour": "#FFFFFF", "melt": 0.01 },
+    { "name": "lid", "kind": "ball", "at": [0, 0.65, 0], "r": [0.2, 0.06, 0.18], "colour": "#FFFFFF", "melt": 0.01 },
+    { "name": "knob", "kind": "ball", "at": [0, 0.74, 0], "r": 0.055, "colour": "#FFD338", "melt": 0.01 }
+  ],
+  "paints": [
+    { "kind": "ball", "at": [0, 0.12, 0], "r": [0.4, 0.09, 0.4], "colour": "#FFFFFF", "soft": 0.008 },
+    { "kind": "ball", "at": [0.2, 0.3, 0.26], "r": 0.05, "colour": "#FFD338", "soft": 0.008, "mirror": true }
+  ],
+  "eyes": { "x": 0.11, "y": 0.42, "r": 0.042 },
+  "mouth": { "y": 0.32 },
+  "move": { "gait": "glide", "hover": 0.1, "squash": 0.25, "sway": 1.2, "lean": 0.05 },
+  "look": {
+    "style": "outline",
+    "flats": [
+      { "at": "body", "shape": "disc", "pos": [0.6, 0.76, 0], "size": [0.13, 0.13], "facing": "viewer", "color": "#FFFFFF", "trail": { "count": 2, "step": [0.03, 0.15, 0], "shrink": 0.75 }, "sway": [0.025, 0.01, 0], "rate": 0.7 }
+    ]
+  }
+}
+```

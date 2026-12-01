@@ -14,6 +14,7 @@
     "@egg/blocks": "workspace:*",
     "@egg/checker": "workspace:*",
     "@egg/schema": "workspace:*",
+    "@egg/shell": "workspace:*",
     "@egg/voice": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "docx": "9.16.2",

@@ -3,13 +3,13 @@
 import * as THREE from "three";
 import { WORLD_TALK, reactionOf, type Person, type WorldTell } from "@egg/schema/world";
 import { CAMERA, OVERHEAD, PERSON, STYLE, accent, clamp, ease } from "./config.ts";
-import type { Billboard, Bubble, Ctx, Figure } from "./ctx.ts";
-import { isSpecies, speciesFor } from "./creatures.ts";
+import type { Billboard, Bubble, Ctx, Figure, Pickable } from "./ctx.ts";
+import { refFor } from "./creatures.ts";
 import { pillTexture } from "./draw.ts";
 import { drawn } from "./net.ts";
 
 type Said = Extract<WorldTell, { type: "said" }>;
-type One = { id: string; name: string; look: string; figure: Figure; label: Billboard; bubble: Bubble; pos: THREE.Vector3; to: THREE.Vector3 };
+type One = { id: string; name: string; look: string; figure: Figure; label: Billboard; bubble: Bubble; pos: THREE.Vector3; to: THREE.Vector3; pick?: Pickable };
 
 /** A name is this tall in the world, whatever its length. */
 const LABEL = { order: 9, height: 3.5 };
@@ -31,6 +31,7 @@ export function init(ctx: Ctx): void {
   const remove = (id: string): void => {
     const one = all.get(id);
     if (!one) return;
+    if (one.pick) ctx.pickables.delete(one.pick);
     one.figure.dispose();
     one.figure.group.parent?.remove(one.figure.group);
     ctx.drop(one.label);
@@ -42,8 +43,8 @@ export function init(ctx: Ctx): void {
   const add = (person: Person, from?: THREE.Vector3): void => {
     const colour = accent(person.id, 3);
     // Each is the creature they chose, else the one their name gives them: the one the panel shows for them.
-    const look = isSpecies(person.look) ? person.look : speciesFor(person.name);
-    const figure: Figure & { place?: (at: THREE.Vector3, face?: number) => void } = ctx.use.figures.make(person.id, { scale: PERSON.other, look, far: true });
+    const look = refFor(person.look, person.name);
+    const figure: Figure & { place?: (at: THREE.Vector3, face?: number) => void } = ctx.use.figures.make(person.id, { scale: PERSON.other, look, far: true, standIn: person.name });
     const pill = pillTexture(person.name, colour, { mark: "dot" });
     const label = ctx.billboard(pill.texture, (LABEL.height * pill.width) / pill.height, LABEL.height, { opacity: 0, fog: false, depthTest: false, order: LABEL.order });
     const to = new THREE.Vector3(person.x, person.y, person.z);
@@ -52,6 +53,9 @@ export function init(ctx: Ctx): void {
     if (figure.place) figure.place(one.pos);
     else figure.group.position.copy(one.pos);
     ctx.layers.people.add(figure.group, label);
+    // Clicking someone shows who they are and what they wear, to save or take (person.ts).
+    one.pick = { mesh: figure.group, priority: 1, pick: () => ctx.emit("person", { id: person.id }) };
+    ctx.pickables.add(one.pick);
     all.set(person.id, one);
     drawn.set(person.id, one.pos);
     const now = talking.get(person.id);
@@ -63,7 +67,7 @@ export function init(ctx: Ctx): void {
     if (person.id === ctx.use.net.id()) return;
     const one = all.get(person.id);
     if (!one) return add(person);
-    if (one.name !== person.name || one.look !== (isSpecies(person.look) ? person.look : speciesFor(person.name))) {
+    if (one.name !== person.name || one.look !== refFor(person.look, person.name)) {
       const from = one.pos.clone();
       remove(person.id);
       return add(person, from);

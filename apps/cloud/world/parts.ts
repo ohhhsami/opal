@@ -1,7 +1,7 @@
 // What the page's panels are built with: an element, an icon, the head of a panel (where this is, who is here and
 // who you are) and a strip of tabs with a view for each. The shared world's panel and a built world's panel are
 // both made of these, so they look and behave alike.
-import { createMe } from "./creatures.ts";
+import { createMe } from "./me.ts";
 import type { Ctx, Tab } from "./ctx.ts";
 import { iconSvg } from "./draw.ts";
 import type { IconName } from "./icon-paths.ts";

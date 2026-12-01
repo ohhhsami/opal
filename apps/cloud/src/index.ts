@@ -5,6 +5,7 @@ import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
 import { network } from "./network/router.ts";
 import { own } from "./own/router.ts";
+import { figures } from "./figures/router.ts";
 import { world } from "./world/router.ts";
 import { matchRoute } from "./routes.ts";
 import { channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
@@ -25,7 +26,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/" && request.method === "GET") return json({ egg: "cloud", ok: true });
     // The network is open to visitors: it asks for no cloud token.
-    const open = (await world(request, env)) ?? (await own(request, env)) ?? (await network(request, env));
+    const open = (await world(request, env)) ?? (await own(request, env)) ?? (await figures(request, env)) ?? (await network(request, env));
     if (open) return open;
     const route = matchRoute(request.method, url.pathname);
     if (!route) return fail(404, "unknown route");

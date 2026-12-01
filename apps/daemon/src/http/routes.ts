@@ -1,6 +1,6 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type BubbleAttachment, type EggRecord, fieldOf, HATCHLING_SPECIES, type HatchlingSpecies, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
+import { Card, type BubbleAttachment, type EggRecord, fieldOf, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { App } from "../app.ts";
@@ -28,6 +28,7 @@ import { answerCloud, answerRoutes } from "./answers.ts";
 import { HttpError, type Router } from "./router.ts";
 import { publishRoutes } from "../publish/routes.ts";
 import { worldRoutes } from "../world/routes.ts";
+import { creatureRoutes } from "../creatures/routes.ts";
 import { askPicture, type PictureAsk } from "../data/picture-ask.ts";
 
 export function routes(r: Router, app: App): void {
@@ -208,6 +209,7 @@ export function routes(r: Router, app: App): void {
   phoneRoutes(r, s);
   publishRoutes(r, s);
   worldRoutes(r, s);
+  creatureRoutes(r, s);
   r.delete("/api/hatchlings/:id", (c) => owner(letGo(s(), hatchling(c.params.id!))));
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
@@ -215,13 +217,6 @@ export function routes(r: Router, app: App): void {
     if (!h) throw new HttpError(404, "No such hatchling");
     const name = String((await c.body()).name ?? "").trim().slice(0, 24);
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise({ ...h, name: name || null }) }], `Name ${name}`);
-  });
-  r.post("/api/hatchlings/:id/species", async (c) => {
-    const h = hatchling(c.params.id!);
-    const species = String((await c.body()).species ?? "");
-    if (species && !(HATCHLING_SPECIES as readonly string[]).includes(species)) throw new HttpError(400, "No such creature");
-    const { species: _was, ...rest } = h;
-    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(species ? { ...rest, species: species as HatchlingSpecies } : rest) }], `Make ${h.name ?? "the hatchling"} a ${species || "creature of its own"}`);
   });
   r.post("/api/hatchlings/:id/tone", async (c) => {
     const h = hatchling(c.params.id!);

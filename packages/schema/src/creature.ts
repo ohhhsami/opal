@@ -32,6 +32,17 @@ export const CREATURE_LIMITS = { bytes: 64 * 1024, owned: 50, name: 48, body: 24
 export type CreatureRef = string;
 export const OWN_CREATURE = "own:";
 export const ownCreatureId = (ref: CreatureRef): string | null => (ref.startsWith(OWN_CREATURE) ? ref.slice(OWN_CREATURE.length) : null);
+/** A made creature's id: 16 of a-z and 2-7, the same in an egg and on the network, so `own:<id>` means one thing everywhere. */
+export const CREATURE_ID = /^[a-z2-7]{16}$/;
+/** What a reference may be: a pack creature's name, or `own:` and a made one's id. */
+export const CREATURE_REF = /^(own:[a-z2-7]{16}|[a-z][a-z0-9-]{0,31})$/;
+export const isCreatureRef = (v: unknown): v is CreatureRef => typeof v === "string" && CREATURE_REF.test(v);
+/** A new made creature's id. */
+export function newCreatureId(): string {
+  const abc = "abcdefghijklmnopqrstuvwxyz234567";
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map((b) => abc[b & 31]).join("");
+}
 
 /**
  * A pair of limbs, written on the right (+x) and mirrored. `pivot` is the shoulder or hip it turns about, `tip`

@@ -69,7 +69,7 @@ export function Hatchling({ id }: { id: string }) {
       <div className="hatchling">
         <header className="hatchling-head">
           <PetChooser id={id} />
-          <div className="hatchling-title"><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div></div>
+          <div className="hatchling-title"><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div><div className="hatchling-voice"><VoiceChooser id={id} /></div></div>
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}
@@ -87,7 +87,6 @@ export function Hatchling({ id }: { id: string }) {
                 <dt>Reads</dt><dd>{names(h.scope.read)}</dd>
                 <dt>Changes</dt><dd>{names(h.scope.write)}</dd>
                 <dt>Why</dt><dd>{h.why}</dd>
-                <dt>Voice</dt><dd><VoiceChooser id={id} /></dd>
                 {think && <><dt>Thinks with</dt><dd><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : THINKER[think.agent][think.by]}</span></dd></>}
               </dl>
               {h.kind !== "first" && (parting

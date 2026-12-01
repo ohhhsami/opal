@@ -26,6 +26,7 @@ export { mountCreatureStage } from "../../../packages/shell/src/creature-stage.t
 export type { CreatureStage, CreatureStageOpts } from "../../../packages/shell/src/creature-stage.ts";
 export { FELT } from "../../../packages/shell/src/scene/objects/looks/look.ts";
 export type { Look } from "../../../packages/shell/src/scene/objects/looks/look.ts";
+export { OUTLINE } from "../../../packages/shell/src/scene/objects/looks/outline.ts";
 export { Life } from "../../../packages/shell/src/life/life.ts";
 export type { Pose, Resident } from "../../../packages/shell/src/life/life.ts";
 export { BALL_R } from "../../../packages/shell/src/life/ball.ts";

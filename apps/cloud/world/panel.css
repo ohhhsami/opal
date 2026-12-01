@@ -26,7 +26,7 @@ body[data-loading] #ui > .panel { translate: -14px 0; }
 .panel-worlds > .icon:first-child { color: var(--egg-accent); }
 .panel-worlds > .icon:last-child { rotate: 180deg; color: var(--egg-ink-3); }
 
-/* ---- The ten creatures ---- */
+/* ---- The choice of creature: a pack a tab (more in creature.css) ---- */
 .picker { position: fixed; z-index: 30; left: var(--x, 16px); top: var(--y, 72px); width: 340px; padding: 10px; border-radius: 22px; background: color-mix(in oklch, var(--egg-surface) 95%, transparent); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 28px 64px -20px var(--egg-shadow); animation: rise-in 160ms var(--egg-ease); }
 .picker-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .picker-one { all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: 5px; padding: 8px 0 7px; border-radius: 16px; cursor: pointer; color: var(--egg-ink-2); font-size: 11.5px; transition: background 120ms, scale 160ms var(--egg-ease); }

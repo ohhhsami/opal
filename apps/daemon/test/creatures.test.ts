@@ -1,0 +1,74 @@
+// Making a creature in Egg (plan/37-creatures.md): the tool puts a draft on the turntable, Keep makes it the
+// hatchling's body in the definition or the owner's figure on the network, and nothing is anyone's before Keep.
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { FakeDriver } from "../src/runs/fake.ts";
+import { eggTools } from "../src/runs/tools.ts";
+import { Services } from "../src/services.ts";
+import { newEgg } from "./fixture.ts";
+
+const settings = { egg: "Test", agent: "fake" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "" }, sandbox: false };
+const BODY = { name: "Puff", body: [{ kind: "ball", at: [0, 0.4, 0], r: 0.4, colour: "#7FC8FF" }], eyes: { x: 0.12, y: 0.5, r: 0.05 }, move: { gait: "glide", hover: 0.1 } };
+type Sent = { method: string; path: string; body?: Record<string, unknown> };
+
+async function setup() {
+  const egg = await newEgg();
+  const sent: Sent[] = [];
+  const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+    const path = String(input).replace("https://net.test", "");
+    const method = init?.method ?? "GET";
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    sent.push({ method, path, body });
+    if (path === "/figures" && method === "POST") return Response.json({ doc: { ...body.doc, id: "abcdefghijklmnop" }, fixed: [] });
+    return Response.json({ ok: true });
+  }) as typeof fetch;
+  const s = new Services(egg, { driver: new FakeDriver(), settings: settings as never, keys: { cloudUrl: "https://net.test", cloudToken: "t", networkToken: "tok", networkAccount: { id: "a_ada", name: "ada" } } as never, fetcher });
+  const h = Object.values(egg.definition.hatchlings)[0]!;
+  const tool = eggTools(s, { id: "run_1", hatchling: h, tree: null, cwd: mkdtempSync(join(tmpdir(), "egg-creature-")) }).find((t) => t.name === "creature")!;
+  const events: { type: string }[] = [];
+  egg.stream.subscribe((ev) => void events.push(ev));
+  return { egg, s, h, tool, sent, events };
+}
+
+describe("making a creature", () => {
+  it("is offered to every hatchling and puts a draft on the turntable, nothing kept", async () => {
+    const { egg, s, tool, events } = await setup();
+    expect(tool).toBeTruthy();
+    const said = await tool.handler({ action: "write", document: { ...BODY, junk: 1 } });
+    expect(said).toMatch(/On the turntable as draft/);
+    expect(said).toMatch(/unknown: junk/);
+    expect(s.creatures.pending()).toHaveLength(1);
+    expect(events.some((e) => e.type === "creature.draft")).toBe(true);
+    expect(Object.keys(egg.definition.creatures)).toHaveLength(0);
+  });
+
+  it("writes the same draft again in place, and Keep makes it the hatchling's body", async () => {
+    const { egg, s, h, tool } = await setup();
+    await tool.handler({ action: "write", document: BODY });
+    const draft = s.creatures.pending()[0]!.id;
+    await tool.handler({ action: "write", draft, document: { ...BODY, name: "Puff two" } });
+    expect(s.creatures.pending()).toHaveLength(1);
+    const ref = await s.creatures.keep(draft);
+    expect(ref).toMatch(/^own:[a-z2-7]{16}$/);
+    const id = ref.slice(4);
+    expect(egg.definition.creatures[id]?.name).toBe("Puff two");
+    expect(egg.definition.hatchlings[h.id]?.species).toBe(ref);
+    expect(s.creatures.pending()).toHaveLength(0);
+    await s.creatures.setOpen(id, true);
+    expect(egg.definition.creatures[id]?.open).toBe(true);
+    await s.creatures.remove(id);
+    expect(egg.definition.creatures[id]).toBeUndefined();
+    expect(egg.definition.hatchlings[h.id]?.species).toBeUndefined();
+  });
+
+  it("keeps the owner's figure on the network and wears it there", async () => {
+    const { s, tool, sent } = await setup();
+    await tool.handler({ action: "write", for: "me", document: BODY });
+    const ref = await s.creatures.keep(s.creatures.pending()[0]!.id);
+    expect(ref).toBe("own:abcdefghijklmnop");
+    expect(sent.map((x) => `${x.method} ${x.path}`)).toEqual(["POST /figures", "PUT /figures/look"]);
+    expect(sent[1]!.body).toEqual({ look: ref });
+  });
+});

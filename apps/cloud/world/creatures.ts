@@ -1,15 +1,16 @@
-// Which creature a person is in the world: one of Egg's ten species. A picture for each: Egg's own sculpted
-// portrait (packages/shell, drawn once a species on a small canvas of its own and kept), over a small flat face
-// that shows until the portrait is drawn, or for good where it cannot be. And the chip at the top of the panel that
-// shows the person's creature and name and opens the choice of creature.
-import type { Ctx } from "./ctx.ts";
-import { creaturePortrait } from "./egg.ts";
+// Which creature a person is in the world: any creature's reference (plan/37-creatures.md): one of Egg's ten, a
+// Monster, or a figure someone made (`own:<id>`). A picture for each: Egg's own sculpted portrait (packages/shell,
+// drawn once on a small canvas of its own and kept), over a small flat face that shows until the portrait is drawn,
+// or for good where it cannot be. A made figure's picture is in the outline look, as it is drawn in the world.
+import type { CreatureDoc } from "@egg/schema/creature";
+import { creatureOf } from "@egg/schema/world";
+import { OUTLINE, creaturePortrait, packs } from "./egg.ts";
+import { figureDoc, want } from "./figures.ts";
 import { el } from "./parts.ts";
 
 /** The same ten as HATCHLING_SPECIES in @egg/schema, in the same order. */
 export const SPECIES = ["chick", "puppy", "kitten", "duckling", "bunny", "penguin", "fox", "owl", "hamster", "bluebird"] as const;
 export type Species = (typeof SPECIES)[number];
-const KEY = "egg-world-look";
 const INK = "#2a2350";
 
 type Ears = "none" | "crest" | "point" | "long" | "round" | "flop" | "tuft";
@@ -64,17 +65,68 @@ export function faceSvg(species: string): string {
   return `<svg viewBox="0 0 48 48" aria-hidden="true">${ears(look)}<circle fill="${look.body}" cx="24" cy="29" r="15.5"/>${patch}${whites}${eyes}${nose}${blush}</svg>`;
 }
 
+export const isMade = (ref: string): boolean => ref.startsWith("own:");
+/** The creature a person is: the reference they wear when it names one there is, else the one of the ten their name gives them. */
+export function refFor(look: unknown, seed: string): string {
+  const ref = creatureOf(look);
+  return ref && (isSpecies(ref) || isMade(ref) || monster(ref)) ? ref : speciesFor(seed);
+}
+
+let monsters: Map<string, { name: string; colour: string }> | null = null;
+/** A Monster's name and colour, when the reference is one. */
+export function monster(ref: string): { name: string; colour: string } | null {
+  monsters ??= new Map(packs().find((p) => p.name === "Monsters")!.creatures.map((c) => [c.ref, { name: c.name, colour: c.colour ?? "#ffc94d" }]));
+  return monsters.get(ref) ?? null;
+}
+/** Which pack a reference is from, as the picker's tabs name them. */
+export const packOf = (ref: string): "Egg" | "Monsters" | "Yours" => (isSpecies(ref) ? "Egg" : isMade(ref) ? "Yours" : monster(ref) ? "Monsters" : "Egg");
+/** What a creature is called. A made one the page does not hold yet is "Figure". */
+export function creatureName(ref: string): string {
+  if (isSpecies(ref)) return speciesName(ref);
+  if (isMade(ref)) return figureDoc(ref)?.name || "Figure";
+  return monster(ref)?.name ?? speciesName(ref);
+}
+
+const serials = new WeakMap<CreatureDoc, number>();
+let serial = 0;
+const serialOf = (doc: CreatureDoc): number => {
+  let n = serials.get(doc);
+  if (n === undefined) serials.set(doc, (n = ++serial));
+  return n;
+};
+/** A plain disc in a creature's colour: what shows of a Monster or a made figure until its portrait is drawn. */
+const disc = (colour: string): string => `<svg viewBox="0 0 48 48" aria-hidden="true"><circle fill="${/^#[0-9a-fA-F]{3,8}$/.test(colour) ? colour : "#ffc94d"}" cx="24" cy="29" r="15.5"/></svg>`;
+
 /**
- * Puts a creature's picture in a circle. The flat face is there at once; the sculpted portrait takes its place when
- * it has been drawn, unless the circle has been given another creature by then.
+ * Puts a creature's picture in a circle. A face or a disc is there at once; the sculpted portrait takes its place
+ * when it has been drawn, unless the circle has been given another creature by then. A made figure the page does
+ * not hold is asked for, and shows its stand-in until it comes.
  */
-export function paint(node: HTMLElement, species: string): void {
-  const kind: Species = isSpecies(species) ? species : "chick";
-  if (node.dataset.creature === kind) return;
-  node.dataset.creature = kind;
-  node.innerHTML = faceSvg(kind);
-  void creaturePortrait(kind).then((url) => {
-    if (node.dataset.creature !== kind) return;
+export function paint(node: HTMLElement, look: string, seed = ""): void {
+  const ref = refFor(look, seed);
+  const doc = isMade(ref) ? figureDoc(ref) : null;
+  const key = doc ? `${ref}#${serialOf(doc)}` : ref;
+  if (node.dataset.creature === key) return;
+  node.dataset.creature = key;
+  let drawn: Promise<string>;
+  if (isSpecies(ref)) {
+    node.innerHTML = faceSvg(ref);
+    drawn = creaturePortrait(ref);
+  } else if (doc) {
+    node.innerHTML = disc(doc.body[0]?.colour ?? "#ffc94d");
+    drawn = creaturePortrait(doc, OUTLINE);
+  } else if (isMade(ref)) {
+    // Not held yet: the stand-in's face, and the figure once it comes.
+    const stand = speciesFor(seed || ref);
+    node.innerHTML = faceSvg(stand);
+    void want(ref).then((got) => { if (got && node.dataset.creature === key) paint(node, ref, seed); });
+    drawn = creaturePortrait(stand);
+  } else {
+    node.innerHTML = disc(monster(ref)?.colour ?? "#ffc94d");
+    drawn = creaturePortrait(ref);
+  }
+  void drawn.then((url) => {
+    if (node.dataset.creature !== key) return;
     const picture = new Image();
     picture.alt = "";
     picture.decoding = "async";
@@ -88,74 +140,8 @@ export function paint(node: HTMLElement, species: string): void {
 }
 
 /** A creature's picture in a circle. */
-export function face(species: string, tag: "span" | "button" = "span"): HTMLElement {
+export function face(look: string, tag: "span" | "button" = "span", seed = ""): HTMLElement {
   const node = el(tag, "face", tag === "button" ? { type: "button" } : {});
-  paint(node, species);
+  paint(node, look, seed);
   return node;
-}
-
-function stored(): string {
-  try { const look = localStorage.getItem(KEY); return isSpecies(look) ? look : ""; } catch { return ""; }
-}
-
-/**
- * The chip that says who the person is: their creature's face and their name. Pressing it opens the ten creatures;
- * choosing one sets `ctx.me.look`, keeps it for next time and tells the other parts with the `look` event.
- */
-export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: string): void } {
-  const picture = el("span", "face");
-  const words = el("span", "me-name");
-  const chip = el("button", "me", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" }, picture, words);
-  let who = "";
-  const shown = (): Species => (isSpecies(ctx.me.look) ? ctx.me.look : speciesFor(who));
-  const draw = (): void => {
-    paint(picture, shown());
-    chip.setAttribute("aria-label", `Creature: ${speciesName(shown())}`);
-  };
-
-  // What was chosen before is who the person is from the start. The others hear of it once they are all up.
-  const kept = stored();
-  if (kept) {
-    ctx.me.look = kept;
-    queueMicrotask(() => ctx.emit("look", { look: kept }));
-  }
-  ctx.on("look", draw);
-
-  let pop: HTMLElement | null = null;
-  const close = (): void => {
-    if (!pop) return;
-    pop.remove();
-    pop = null;
-    chip.setAttribute("aria-expanded", "false");
-  };
-  const choose = (species: Species): void => {
-    ctx.me.look = species;
-    try { localStorage.setItem(KEY, species); } catch { /* kept for this visit only */ }
-    ctx.emit("look", { look: species });
-    close();
-    ctx.canvas.focus({ preventScroll: true });
-  };
-  const open = (): void => {
-    const now = shown();
-    const grid = el("div", "picker-grid", { role: "group", "aria-label": "Creature" }, ...SPECIES.map((species) => {
-      const one = el("button", "picker-one", { type: "button", "aria-pressed": String(species === now) }, face(species), el("span", "", {}, speciesName(species)));
-      one.addEventListener("click", () => choose(species));
-      return one;
-    }));
-    pop = el("div", "picker glass", { role: "dialog", "aria-label": "Creature" }, grid);
-    // Under the head of the panel the chip is in, edge to edge with it. A small window lays it along the bottom instead (panel.css).
-    const r = chip.getBoundingClientRect();
-    const left = chip.closest(".panel")?.getBoundingClientRect().left ?? r.left;
-    pop.style.setProperty("--x", `${Math.round(Math.max(8, Math.min(innerWidth - 348, left)))}px`);
-    pop.style.setProperty("--y", `${Math.round(r.bottom + 10)}px`);
-    ctx.ui.append(pop);
-    chip.setAttribute("aria-expanded", "true");
-    (grid.querySelector<HTMLElement>('[aria-pressed="true"]') ?? grid.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
-  };
-  chip.addEventListener("click", () => (pop ? close() : open()));
-  addEventListener("pointerdown", (e) => { if (pop && e.target instanceof Node && !pop.contains(e.target) && !chip.contains(e.target)) close(); }, true);
-  ctx.onEscape(() => { if (!pop) return false; close(); chip.focus({ preventScroll: true }); return true; });
-
-  draw();
-  return { chip, name(value) { who = value; words.textContent = value; draw(); } };
 }

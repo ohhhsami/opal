@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { WORLD } from "@egg/schema/world";
 import { CAMERA, PERSON, SPRINT, TILT, VIEW, clamp, normalizeAngle } from "./config.ts";
-import { isSpecies, speciesFor } from "./creatures.ts";
+import { refFor } from "./creatures.ts";
 import type { Ctx } from "./ctx.ts";
 import { makeFigure } from "./figure.ts";
 import { pick } from "./picking.ts";
@@ -35,9 +35,10 @@ export function init(ctx: Ctx): void {
   const me = ctx.me;
   const canvas = ctx.canvas;
   // The person is the creature they chose, else the one their name gives them: the one the panel shows.
-  const creature = (): string => (isSpecies(me.look) ? me.look : speciesFor(ctx.use.net?.account()?.name ?? ctx.meta?.me?.name ?? ""));
+  const name = (): string => ctx.use.net?.account()?.name ?? ctx.meta?.me?.name ?? "";
+  const creature = (): string => refFor(me.look, name());
   let species = creature();
-  let figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species });
+  let figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species, standIn: name() });
   figure.place(me.pos, me.yaw + Math.PI);
   ctx.layers.player.add(figure.group);
   const again = (): void => {
@@ -45,7 +46,7 @@ export function init(ctx: Ctx): void {
     species = creature();
     const facing = figure.group.rotation.y;
     figure.dispose();
-    figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species });
+    figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species, standIn: name() });
     figure.place(me.pos, facing);
     ctx.layers.player.add(figure.group);
   };

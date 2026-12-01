@@ -1,5 +1,7 @@
 // The world: the contract between the worker that keeps it and the page that draws it (plan/35-world.md).
-// No imports: the world's page takes this file alone.
+// No imports but the creature's document, which brings no zod: the world's page takes these files alone.
+import { isCreatureRef } from "./creature.ts";
+import type { CreatureDoc } from "./creature.ts";
 
 /** Numbers both sides agree on. Distances are world units: a person is about 12 tall. */
 export const WORLD = {
@@ -81,10 +83,27 @@ export type WorldStream = { builtAt: string; cells: CellRange; pillars: WorldPil
 export type WorldHit = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: boolean; thumb: string; topics: string[]; updatedAt: string; place: WorldThing | null };
 
 /** Someone in the world, as others are told of them. */
-/** `look` is the creature they chose to be (one of Egg's species), or empty for the one their id gives them. */
+/** `look` is the creature they chose to be, as a reference (plan/37-creatures.md), or empty for the one their name gives them. */
 export type Person = { id: string; name: string; x: number; y: number; z: number; heading: number; moving: boolean; look: string };
-/** A look as it may be passed on: a short lower-case word, else none. */
-export const creatureOf = (value: unknown): string => (typeof value === "string" && /^[a-z]{1,16}$/.test(value) ? value : "");
+/** A look as it may be passed on: a creature's reference (a pack creature's name, or `own:<id>`), else none. */
+export const creatureOf = (value: unknown): string => (isCreatureRef(value) ? value : "");
+
+/**
+ * A person's own figures, kept on the network with their account (plan/37-creatures.md). A figure's id is 16 of
+ * a-z2-7 and unique on the whole network, so `own:<id>` names it anywhere. Reading one is open; the rest are the owner's.
+ */
+export const FIGURE_ROUTES = {
+  mine: "GET /figures/mine",     // -> FiguresMine. Any session of the account, a visiting one too.
+  look: "PUT /figures/look",     // { look } -> { look }. The reference the account wears.
+  add: "POST /figures",          // { doc } -> FigureKept. A new id, unless doc.id is already one of the caller's.
+  get: "GET /figures/:id",       // -> { doc }. Anyone.
+  put: "PUT /figures/:id",       // { doc } -> FigureKept. The owner's.
+  remove: "DELETE /figures/:id", // -> { ok }. The owner's.
+} as const;
+export const isFigureId = (v: unknown): v is string => typeof v === "string" && /^[a-z2-7]{16}$/.test(v);
+export type FiguresMine = { figures: CreatureDoc[]; look: string };
+/** The document as kept, and what the clamp changed in it. */
+export type FigureKept = { doc: CreatureDoc; fixed: string[] };
 
 export const SHARE_KINDS = ["screen", "camera", "audio", "voice", "game"] as const;
 export type ShareKind = (typeof SHARE_KINDS)[number];

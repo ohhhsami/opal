@@ -34,6 +34,7 @@ import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
 import { Waiting, WaitingBell } from "./Waiting.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
+import { CreatureDrafts } from "../stage/CreatureDraft.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
 import { Site, siteEmbed } from "./Site.tsx";
 import { getSizes, setSizes, useSizes } from "../sizes.ts";
@@ -273,6 +274,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {nav.overlay === "module" && nav.subject && <ModuleLook id={nav.subject} />}
       {nav.overlay === "page" && nav.subject && <PageLook id={nav.subject} />}
       <Mini dark={dark} />
+      <CreatureDrafts />
       <Wisps accent={accent} dark={dark} />
       {rail && <Rail slim={slim} />}
       {room && !canvas && !nav.record && <Greeting />}

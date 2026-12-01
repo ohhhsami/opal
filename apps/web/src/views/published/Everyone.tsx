@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { get, post } from "../../api.ts";
 import { toast } from "../../state.ts";
 import { signIn, usePublishing, visit } from "./store.ts";
+import { useTuck } from "./tuck.ts";
 import { follow, type ThreadTell } from "./world-thread.ts";
 
 type FromWorld = { type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; n?: number; method?: string; path?: string; body?: unknown };
@@ -21,6 +22,7 @@ export function Everyone({ active }: { active: boolean }) {
   const following = useRef<{ thread: string; asked(): void; stop(): void } | null>(null);
   useEffect(() => { if (active) setWanted(true); }, [active]);
   useEffect(() => () => following.current?.stop(), []);
+  const tuck = useTuck(active);
 
   useEffect(() => {
     if (!wanted || !network) return;
@@ -65,10 +67,10 @@ export function Everyone({ active }: { active: boolean }) {
 
   // Arriving puts the keys in the world: flying is how this place is used.
   useEffect(() => { if (active && url) frame.current?.focus({ preventScroll: true }); }, [active, url]);
-
   return (
     <section className="pub-stop pub-everyone" data-in={active || undefined} aria-label="Everyone">
-      <div className="pub-world egg-surface">
+      {tuck.tucked && <div className="pub-edge" aria-hidden onPointerEnter={tuck.show} />}
+      <div className="pub-world egg-surface" ref={tuck.world}>
         {url && <iframe ref={frame} key={url} src={url} title="Everyone" allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
       </div>
     </section>
