@@ -1,0 +1,305 @@
+{
+ "v": 1,
+ "id": "visor",
+ "name": "Visor",
+ "body": [
+  {
+   "name": "torso",
+   "kind": "box",
+   "at": [
+    0,
+    0.41,
+    0
+   ],
+   "half": [
+    0.15,
+    0.1,
+    0.1
+   ],
+   "round": 0.07,
+   "colour": "#FFFFFF"
+  },
+  {
+   "name": "head",
+   "kind": "box",
+   "at": [
+    0.0,
+    0.8,
+    0.0
+   ],
+   "half": [
+    0.216,
+    0.2088,
+    0.2016
+   ],
+   "round": 0.1584,
+   "colour": "#FFFFFF"
+  },
+  {
+   "name": "neck",
+   "kind": "cone",
+   "a": [
+    0.0,
+    0.44,
+    0.0
+   ],
+   "b": [
+    0.0,
+    0.6128,
+    0.0
+   ],
+   "ra": 0.072,
+   "rb": 0.0504,
+   "round": 0.0144,
+   "colour": "#3D8BFF",
+   "melt": 0.02
+  },
+  {
+   "name": "aerial",
+   "kind": "limb",
+   "a": [
+    0.1296,
+    0.9728,
+    -0.036
+   ],
+   "b": [
+    0.1872,
+    1.1312,
+    -0.0576
+   ],
+   "ra": 0.014,
+   "rb": 0.014,
+   "colour": "#3D8BFF",
+   "melt": 0.01
+  },
+  {
+   "name": "tip",
+   "kind": "ball",
+   "at": [
+    0.1872,
+    1.1456,
+    -0.0576
+   ],
+   "r": 0.0324,
+   "colour": "#FF3DA5",
+   "melt": 0.005
+  }
+ ],
+ "paints": [
+  {
+   "kind": "box",
+   "at": [
+    0.0,
+    0.8144,
+    0.1584
+   ],
+   "half": [
+    0.2304,
+    0.0648,
+    0.0864
+   ],
+   "round": 0.0144,
+   "colour": "#2A1B3D",
+   "soft": 0.004
+  }
+ ],
+ "arms": {
+  "pivot": [
+   0.15,
+   0.47,
+   0
+  ],
+  "tip": [
+   0.26,
+   0.3,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "arm",
+    "kind": "limb",
+    "a": [
+     0.15,
+     0.47,
+     0
+    ],
+    "b": [
+     0.26,
+     0.3,
+     0.03
+    ],
+    "ra": 0.022,
+    "rb": 0.019799999999999998,
+    "colour": "#3D8BFF"
+   },
+   {
+    "name": "hand",
+    "kind": "ball",
+    "at": [
+     0.26,
+     0.29,
+     0.03
+    ],
+    "r": 0.033,
+    "colour": "#3D8BFF",
+    "melt": 0.01
+   }
+  ]
+ },
+ "feet": {
+  "pivot": [
+   0.08,
+   0.34,
+   0
+  ],
+  "tip": [
+   0.08,
+   0.02,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "leg",
+    "kind": "limb",
+    "a": [
+     0.08,
+     0.34,
+     0
+    ],
+    "b": [
+     0.08,
+     0.04,
+     0.01
+    ],
+    "ra": 0.026,
+    "rb": 0.026,
+    "colour": "#3D8BFF"
+   },
+   {
+    "name": "foot",
+    "kind": "ball",
+    "at": [
+     0.08,
+     0.035,
+     0.04
+    ],
+    "r": [
+     0.0416,
+     0.035,
+     0.0676
+    ],
+    "colour": "#FFFFFF",
+    "melt": 0.01
+   }
+  ]
+ },
+ "move": {
+  "gait": "stride",
+  "bounce": 0.8,
+  "sway": 0.8,
+  "swing": 1,
+  "speed": 1,
+  "squash": 0.3
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "pixels",
+    "pos": [
+     0.0,
+     0.8144,
+     0.2052
+    ],
+    "size": [
+     0.36,
+     0.1152
+    ],
+    "facing": "front",
+    "color": "#2A1B3D",
+    "thick": 0.02,
+    "line": false,
+    "rows": [
+     "xxxxxxxxxxxx",
+     "ccxxxxxxxxxx",
+     "xxxxxxxxxxxx"
+    ],
+    "frames": [
+     [
+      "xxxxxxxxxxxx",
+      "xxccxxxxxxxx",
+      "xxxxxxxxxxxx"
+     ],
+     [
+      "xxxxxxxxxxxx",
+      "xxxxccxxxxxx",
+      "xxxxxxxxxxxx"
+     ],
+     [
+      "xxxxxxxxxxxx",
+      "xxxxxxccxxxx",
+      "xxxxxxxxxxxx"
+     ],
+     [
+      "xxxxxxxxxxxx",
+      "xxxxxxxxccxx",
+      "xxxxxxxxxxxx"
+     ],
+     [
+      "xxxxxxxxxxxx",
+      "xxxxxxxxxxcc",
+      "xxxxxxxxxxxx"
+     ],
+     [
+      "xxxxxxxxxxxx",
+      "xxxxxxxxccxx",
+      "xxxxxxxxxxxx"
+     ],
+     [
+      "xxxxxxxxxxxx",
+      "xxxxxxccxxxx",
+      "xxxxxxxxxxxx"
+     ]
+    ],
+    "inks": {
+     "x": "#2A1B3D",
+     "c": "#2FD3E6"
+    },
+    "fps": 8
+   }
+  ],
+  "swarms": [
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0.0,
+     0.8,
+     0.0
+    ],
+    "count": 6,
+    "rings": 2,
+    "tilt": 35,
+    "reach": [
+     0.396,
+     0.396,
+     0.396
+    ],
+    "speed": 0.5,
+    "shape": "box",
+    "round": 0.2,
+    "size": [
+     0.0432,
+     0.0432
+    ],
+    "colours": [
+     "#2FD3E6",
+     "#FF3DA5",
+     "#FFD338"
+    ],
+    "thick": 0.03
+   }
+  ]
+ }
+}

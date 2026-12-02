@@ -1,11 +1,13 @@
 // The outline look (plan/38-figure-look.md): flat colour, a coloured line round every part, flat drawn parts
-// beside the solid ones, and swarms. It is the room's materials with the light taken out, and one pass that draws the line.
+// beside the solid ones, swarms, hair, and blobs. It is the room's materials with the light taken out, and one pass that draws the line.
 import { Color, MeshBasicNodeMaterial } from "three/webgpu";
 import type { Mesh } from "three/webgpu";
 import type { CreatureLook } from "@egg/schema";
 import type { Materials } from "../materials.ts";
 import { flatMaterials, isLined, isUnseen } from "./fill.ts";
 import { hang } from "./flats.ts";
+import { blobsOn } from "./blobs.ts";
+import { hairOn } from "./hair.ts";
 import { lineRound } from "./line.ts";
 import { sharpened } from "./sharp.ts";
 import { swarmOn } from "./swarm.ts";
@@ -54,5 +56,7 @@ export const OUTLINE: Look = {
     }
     hang(creature, look, colour);
     swarmOn(creature, look, colour);
+    hairOn(creature, look, colour);
+    blobsOn(creature, look, colour);
   },
 };

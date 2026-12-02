@@ -4,6 +4,9 @@ import { Vector3 } from "three/webgpu";
 import { cardOf } from "../src/scene/objects/looks/card.ts";
 import { building, geometryOf } from "../src/scene/objects/looks/build.ts";
 import { cubes } from "../src/scene/objects/looks/voxels.ts";
+import { HAIR_POINTS, styled } from "../src/scene/objects/looks/hair.ts";
+import { ballsAt } from "../src/scene/objects/looks/blobs.ts";
+import { melt } from "../src/scene/objects/looks/melt.ts";
 
 const one = (flat: object) => clampLook({ style: "outline", flats: [flat] }).flats[0]!;
 
@@ -41,5 +44,61 @@ describe("the experimental parts, as meshes", () => {
     const tumbling = cardOf(one({ shape: "box", size: [0.4, 0.1], tumble: [0.5, 0, 0] }), new Vector3());
     expect(tumbling.boundingSphere!.radius).toBeGreaterThanOrEqual(still.boundingSphere!.radius);
     expect(tumbling.boundingSphere!.center.length()).toBe(0);
+  });
+
+  it("styles every lock from a root on the scalp, never inside it, as long as it is written", () => {
+    for (const hair of [{ count: 12, cover: 360, rise: 30, length: 1.2 }, { count: 5, cover: 30, rise: 80, length: 0.8, lift: 0.3, curl: 1 }, { count: 1, lift: 1, length: 0.2 }]) {
+      const h = clampLook({ style: "outline", hair: [{ pos: [0, 0.6, 0], r: 0.25, width: 0.04, ...hair }] }).hair![0]!;
+      const locks = styled(h);
+      expect(locks).toHaveLength(h.count);
+      const middle = new Vector3(...h.pos);
+      for (const lock of locks) {
+        expect(lock).toHaveLength(HAIR_POINTS);
+        expect(lock[0]!.distanceTo(middle)).toBeCloseTo(h.r, 5);
+        for (const p of lock.slice(1)) expect(p.distanceTo(middle)).toBeGreaterThanOrEqual(h.r + h.width - 1e-6);
+        let long = 0;
+        for (let k = 1; k < lock.length; k++) long += lock[k]!.distanceTo(lock[k - 1]!);
+        // Waves and the scalp make it a little longer than written, never shorter.
+        expect(long).toBeGreaterThanOrEqual(h.length * 0.98);
+        expect(long).toBeLessThan(h.length * 1.6);
+      }
+    }
+  });
+
+  it("melts one ball into a closed surface its own size, every point facing out", () => {
+    const out = { position: new Float32Array(30000), normal: new Float32Array(30000), colour: new Float32Array(30000), count: 0 };
+    const count = melt([{ x: 0.1, y: 0.5, z: 0, r: 0.2, colour: [1, 0, 0] }], 0.5, 20, out);
+    expect(count).toBeGreaterThan(300);
+    expect(count % 3).toBe(0);
+    for (let i = 0; i < count; i++) {
+      const p = new Vector3(out.position[i * 3]! - 0.1, out.position[i * 3 + 1]! - 0.5, out.position[i * 3 + 2]!);
+      expect(p.length()).toBeCloseTo(0.2, 1);
+      expect(p.normalize().dot(new Vector3(out.normal[i * 3], out.normal[i * 3 + 1], out.normal[i * 3 + 2]))).toBeGreaterThan(0.9);
+    }
+  });
+
+  it("joins two near balls into one surface and leaves two far ones apart", () => {
+    const out = () => ({ position: new Float32Array(60000), normal: new Float32Array(60000), colour: new Float32Array(60000), count: 0 });
+    const between = (gap: number) => {
+      const o = out();
+      melt([{ x: -gap, y: 0, z: 0, r: 0.15, colour: [1, 1, 1] }, { x: gap, y: 0, z: 0, r: 0.15, colour: [1, 1, 1] }], 0.6, 24, o);
+      // Is there surface where the two would meet, near the middle?
+      let near = 0;
+      for (let i = 0; i < o.count; i++) if (Math.abs(o.position[i * 3]!) < 0.03) near += 1;
+      return near;
+    };
+    expect(between(0.17)).toBeGreaterThan(0);
+    expect(between(0.6)).toBe(0);
+  });
+
+  it("moves every kind of blob, and keeps the large ball still in the middle", () => {
+    for (const kind of ["drift", "orbit", "drip", "rise"]) {
+      const b = clampLook({ style: "outline", blobs: [{ kind, count: 8, size: 0.15, reach: [0.3, 0.3, 0.3] }] }).blobs![0]!;
+      const now = ballsAt(b, 1);
+      const later = ballsAt(b, 1.7);
+      expect(now.length).toBeGreaterThan(0);
+      expect(now.some((p, i) => later[i] && (p.x !== later[i]!.x || p.y !== later[i]!.y))).toBe(true);
+      if (kind !== "drift") expect([now[0]!.x, now[0]!.y, now[0]!.z]).toEqual(b.pos);
+    }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLook, clampLook, CREATURE_LOOKS, FLAT_SHAPES, LOOK_DEFAULTS, LOOK_LIMITS } from "../src/creature-look.ts";
+import { checkLook, clampLook, CREATURE_LOOKS, FLAT_SHAPES, BLOB_LIMITS, HAIR_LIMITS, LOOK_DEFAULTS, LOOK_LIMITS } from "../src/creature-look.ts";
 
 describe("clampLook", () => {
   it("makes a whole look out of nothing, and never refuses", () => {
@@ -150,6 +150,34 @@ describe("the experimental parts", () => {
     const look = clampLook({ style: "outline", bare: false, swarms: [] });
     expect("bare" in look).toBe(false);
     expect("swarms" in look).toBe(false);
+    expect("hair" in look).toBe(false);
+  });
+
+  it("keeps hair as written", () => {
+    const hair = { at: "head", pos: [0, 0.66, 0], r: 0.27, count: 20, turn: 0, cover: 250, rise: 35, length: 1.2, width: 0.05, taper: 0.4, colours: ["#ffb020", "#ffc94d"], lift: 0, curl: 0.3, stiff: 0.05, line: true };
+    const { look, fixed } = checkLook({ style: "outline", hair: [hair] });
+    expect(fixed).toEqual([]);
+    expect(look.hair).toEqual([hair]);
+  });
+
+  it("brings hair into range and says so", () => {
+    const { look, fixed } = checkLook({ hair: [{ at: "elbow", count: 500, length: 9, stiff: -1, colours: ["gold"] }, {}, {}, {}, {}] }, ["root", "body", "head"]);
+    const h = look.hair![0]!;
+    expect(look.hair).toHaveLength(HAIR_LIMITS.sets);
+    expect(h.at).toBe("head");
+    expect(h.count).toBe(HAIR_LIMITS.locks);
+    expect(h.length).toBe(3);
+    expect(h.stiff).toBe(0);
+    expect(h.colours).toEqual([LOOK_DEFAULTS.ink]);
+    for (const what of ["hair[0].at", "hair[0].count", "hair[0].length", "hair[0].stiff", "hair[0].colours[0]", "hair"]) expect(fixed.some((f) => f.startsWith(`look.${what}`)), what).toBe(true);
+  });
+
+  it("keeps blobs as written, and brings them into range", () => {
+    const blob = { kind: "drip", at: "body", pos: [0, 0.4, 0], count: 8, size: 0.2, colours: ["#2f7bff"], reach: [0.2, 0.35, 0.15], speed: 0.7, melt: 0.6, line: true };
+    expect(checkLook({ style: "outline", blobs: [blob] })).toEqual({ look: expect.objectContaining({ blobs: [blob] }), fixed: [] });
+    const { look, fixed } = checkLook({ blobs: [{ kind: "lava", count: 99, size: 5, melt: 3 }, {}, {}, {}] });
+    expect(look.blobs).toHaveLength(BLOB_LIMITS.sets);
+    expect(look.blobs![0]).toMatchObject({ kind: "drift", count: BLOB_LIMITS.balls, size: 0.6, melt: 1 });
+    for (const what of ["blobs[0].kind", "blobs[0].count", "blobs[0].size", "blobs[0].melt", "blobs"]) expect(fixed.some((f) => f.startsWith(`look.${what}`)), what).toBe(true);
   });
 });
-

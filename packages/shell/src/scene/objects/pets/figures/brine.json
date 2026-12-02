@@ -1,0 +1,267 @@
+{
+ "v": 1,
+ "id": "brine",
+ "name": "Brine",
+ "body": [
+  {
+   "name": "body",
+   "kind": "cone",
+   "a": [
+    0,
+    0.4,
+    0
+   ],
+   "b": [
+    0,
+    0.78,
+    0
+   ],
+   "ra": 0.12,
+   "rb": 0.04,
+   "round": 0.04,
+   "colour": "#2F7BFF"
+  }
+ ],
+ "arms": {
+  "pivot": [
+   0.08,
+   0.62,
+   0
+  ],
+  "tip": [
+   0.22,
+   0.44,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "arm",
+    "kind": "limb",
+    "a": [
+     0.08,
+     0.62,
+     0
+    ],
+    "b": [
+     0.22,
+     0.44,
+     0.03
+    ],
+    "ra": 0.02,
+    "rb": 0.018000000000000002,
+    "colour": "#2FD3E6"
+   },
+   {
+    "name": "hand",
+    "kind": "ball",
+    "at": [
+     0.22,
+     0.43,
+     0.03
+    ],
+    "r": 0.03,
+    "colour": "#2FD3E6",
+    "melt": 0.01
+   }
+  ]
+ },
+ "feet": {
+  "pivot": [
+   0.07,
+   0.44,
+   0
+  ],
+  "tip": [
+   0.07,
+   0.02,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "leg",
+    "kind": "limb",
+    "a": [
+     0.07,
+     0.44,
+     0
+    ],
+    "b": [
+     0.07,
+     0.04,
+     0.01
+    ],
+    "ra": 0.026,
+    "rb": 0.026,
+    "colour": "#2FD3E6"
+   },
+   {
+    "name": "foot",
+    "kind": "ball",
+    "at": [
+     0.07,
+     0.035,
+     0.04
+    ],
+    "r": [
+     0.0416,
+     0.035,
+     0.0676
+    ],
+    "colour": "#2FD3E6",
+    "melt": 0.01
+   }
+  ]
+ },
+ "move": {
+  "gait": "stride",
+  "bounce": 0.8,
+  "sway": 0.8,
+  "swing": 1,
+  "speed": 0.8,
+  "squash": 0.3
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "disc",
+    "pos": [
+     -0.0864,
+     0.9864,
+     0.2448
+    ],
+    "size": [
+     0.0936,
+     0.0936
+    ],
+    "facing": "viewer",
+    "color": "#FFFFFF",
+    "thick": 0.02,
+    "marks": [
+     {
+      "shape": "disc",
+      "pos": [
+       0.0,
+       -0.0108
+      ],
+      "size": [
+       0.0468,
+       0.0468
+      ],
+      "color": "#2A1B3D"
+     }
+    ]
+   },
+   {
+    "at": "body",
+    "shape": "disc",
+    "pos": [
+     0.0864,
+     0.9864,
+     0.2448
+    ],
+    "size": [
+     0.0936,
+     0.0936
+    ],
+    "facing": "viewer",
+    "color": "#FFFFFF",
+    "thick": 0.02,
+    "marks": [
+     {
+      "shape": "disc",
+      "pos": [
+       0.0,
+       -0.0108
+      ],
+      "size": [
+       0.0468,
+       0.0468
+      ],
+      "color": "#2A1B3D"
+     }
+    ]
+   },
+   {
+    "at": "root",
+    "shape": "disc",
+    "pos": [
+     0,
+     0.01,
+     0
+    ],
+    "size": [
+     0.55,
+     0.42
+    ],
+    "facing": "up",
+    "color": "#7FE7FF",
+    "thick": 0.01,
+    "sway": [
+     0.02,
+     0,
+     0.02
+    ],
+    "rate": 0.4
+   }
+  ],
+  "swarms": [
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0.0,
+     0.9576,
+     0.0
+    ],
+    "count": 150,
+    "rings": 5,
+    "tilt": 70,
+    "reach": [
+     0.2448,
+     0.288,
+     0.2448
+    ],
+    "speed": 0.3,
+    "shape": "drop",
+    "size": [
+     0.036,
+     0.0468
+    ],
+    "colours": [
+     "#2F7BFF",
+     "#2FD3E6",
+     "#7FE7FF"
+    ],
+    "line": false
+   },
+   {
+    "kind": "flock",
+    "at": "body",
+    "pos": [
+     0.0,
+     0.9576,
+     0.0
+    ],
+    "count": 50,
+    "reach": [
+     0.1584,
+     0.1728,
+     0.144
+    ],
+    "speed": 0.8,
+    "shape": "drop",
+    "size": [
+     0.0252,
+     0.0324
+    ],
+    "colours": [
+     "#FFFFFF",
+     "#B8F3FF"
+    ],
+    "line": false
+   }
+  ]
+ }
+}

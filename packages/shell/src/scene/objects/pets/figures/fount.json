@@ -1,0 +1,247 @@
+{
+ "v": 1,
+ "id": "fount",
+ "name": "Fount",
+ "body": [
+  {
+   "name": "trunk",
+   "kind": "box",
+   "at": [
+    0,
+    0.36,
+    0
+   ],
+   "half": [
+    0.13,
+    0.13,
+    0.1
+   ],
+   "round": 0.07,
+   "colour": "#FF4F9A"
+  },
+  {
+   "name": "neck",
+   "kind": "limb",
+   "a": [
+    0,
+    0.46,
+    0
+   ],
+   "b": [
+    0,
+    0.62,
+    0
+   ],
+   "ra": 0.045,
+   "rb": 0.045,
+   "colour": "#2FD3E6",
+   "melt": 0.01
+  }
+ ],
+ "arms": {
+  "pivot": [
+   0.12,
+   0.44,
+   0
+  ],
+  "tip": [
+   0.24,
+   0.26,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "arm",
+    "kind": "limb",
+    "a": [
+     0.12,
+     0.44,
+     0
+    ],
+    "b": [
+     0.24,
+     0.26,
+     0.03
+    ],
+    "ra": 0.03,
+    "rb": 0.027,
+    "colour": "#FF4F9A"
+   },
+   {
+    "name": "hand",
+    "kind": "ball",
+    "at": [
+     0.24,
+     0.25,
+     0.03
+    ],
+    "r": 0.045,
+    "colour": "#FFD3B0",
+    "melt": 0.01
+   }
+  ]
+ },
+ "feet": {
+  "pivot": [
+   0.07,
+   0.24,
+   0
+  ],
+  "tip": [
+   0.07,
+   0.02,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "leg",
+    "kind": "limb",
+    "a": [
+     0.07,
+     0.24,
+     0
+    ],
+    "b": [
+     0.07,
+     0.04,
+     0.01
+    ],
+    "ra": 0.034,
+    "rb": 0.034,
+    "colour": "#3B2A8C"
+   },
+   {
+    "name": "foot",
+    "kind": "ball",
+    "at": [
+     0.07,
+     0.035,
+     0.04
+    ],
+    "r": [
+     0.054400000000000004,
+     0.035,
+     0.0884
+    ],
+    "colour": "#FFFFFF",
+    "melt": 0.01
+   }
+  ]
+ },
+ "move": {
+  "gait": "stride",
+  "bounce": 0.9,
+  "sway": 0.9,
+  "swing": 1,
+  "speed": 0.9
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "disc",
+    "pos": [
+     -0.08,
+     0.66,
+     0.2
+    ],
+    "size": [
+     0.09,
+     0.09
+    ],
+    "facing": "viewer",
+    "color": "#FFFFFF",
+    "thick": 0.02,
+    "marks": [
+     {
+      "shape": "disc",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       0.045,
+       0.045
+      ],
+      "color": "#2A1B3D"
+     }
+    ]
+   },
+   {
+    "at": "body",
+    "shape": "disc",
+    "pos": [
+     0.08,
+     0.66,
+     0.2
+    ],
+    "size": [
+     0.09,
+     0.09
+    ],
+    "facing": "viewer",
+    "color": "#FFFFFF",
+    "thick": 0.02,
+    "marks": [
+     {
+      "shape": "disc",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       0.045,
+       0.045
+      ],
+      "color": "#2A1B3D"
+     }
+    ]
+   }
+  ],
+  "blobs": [
+   {
+    "kind": "drift",
+    "at": "body",
+    "pos": [
+     0,
+     0.64,
+     0
+    ],
+    "count": 5,
+    "size": 0.14,
+    "reach": [
+     0.08,
+     0.05,
+     0.06
+    ],
+    "speed": 0.7,
+    "melt": 0.7,
+    "colours": [
+     "#2FD3E6"
+    ]
+   },
+   {
+    "kind": "rise",
+    "at": "body",
+    "pos": [
+     0,
+     0.7,
+     0
+    ],
+    "count": 10,
+    "size": 0.1,
+    "reach": [
+     0.14,
+     0.55,
+     0.14
+    ],
+    "speed": 0.8,
+    "melt": 0.6,
+    "colours": [
+     "#2FD3E6"
+    ]
+   }
+  ]
+ }
+}

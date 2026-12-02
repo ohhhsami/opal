@@ -49,15 +49,22 @@ describe("the figures", () => {
       let swarms = 0;
       pet.group.traverse((o) => { if (o.name === "flat-swarm") swarms += 1; });
       expect(swarms, name).toBe(doc.look.swarms?.length ?? 0);
+      let hair = 0;
+      pet.group.traverse((o) => { if (o.name === "hair") hair += 1; });
+      expect(hair, name).toBe(doc.look.hair?.length ?? 0);
+      let blobs = 0;
+      pet.group.traverse((o) => { if (o.name === "blob") blobs += 1; });
+      expect(blobs, name).toBe(doc.look.blobs?.length ?? 0);
       pet.tick(1, { busy: false, hover: false, still: false, pace: 0.5, walked: 1 });
     }
     // One of the ten says nothing about its look, and stays felt.
     let lined = 0;
     makePet("fox", 4, mats).group.traverse((o) => { if (o.name === "line") lined += 1; });
     expect(lined).toBe(0);
-  });
+    // Sculpting every figure takes a few seconds, more as the list grows.
+  }, 30_000);
 
-  it("are many, and of every kind: billboards, sprites, swarms, voxels and tumbling parts among them", () => {
+  it("are many, and of every kind: billboards, sprites, swarms, voxels, tumbling parts, hair and blobs among them", () => {
     const docs = Object.values(FIGURES);
     expect(docs.length).toBeGreaterThanOrEqual(99);
     const has = (test: (d: (typeof docs)[number]) => boolean) => docs.filter(test).length;
@@ -68,5 +75,8 @@ describe("the figures", () => {
     expect(has((d) => d.look.flats.some((f) => !!f.frames))).toBeGreaterThanOrEqual(5);
     expect(has((d) => d.look.flats.some((f) => f.facing === "upright"))).toBeGreaterThanOrEqual(5);
     expect(has((d) => d.look.flats.some((f) => !!f.tumble))).toBeGreaterThanOrEqual(3);
+    expect(has((d) => (d.look.hair ?? []).length > 0)).toBeGreaterThanOrEqual(8);
+    expect(has((d) => (d.look.hair ?? []).some((h) => h.length >= 1))).toBeGreaterThanOrEqual(1);
+    expect(has((d) => (d.look.blobs ?? []).length > 0)).toBeGreaterThanOrEqual(5);
   });
 });

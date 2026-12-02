@@ -1,0 +1,120 @@
+{
+ "v": 1,
+ "id": "bead",
+ "name": "Bead",
+ "body": [
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.03,
+    0
+   ],
+   "b": [
+    0,
+    0.8,
+    0
+   ],
+   "ra": 0.03,
+   "rb": 0.03,
+   "colour": "#2F7BFF"
+  }
+ ],
+ "move": {
+  "gait": "glide",
+  "hover": 0.3,
+  "squash": 0,
+  "sway": 0.5,
+  "bounce": 0.5,
+  "speed": 0.8
+ },
+ "look": {
+  "style": "outline",
+  "bare": true,
+  "flats": [
+   {
+    "at": "body",
+    "shape": "disc",
+    "pos": [
+     -0.08,
+     0.55,
+     0.42
+    ],
+    "size": [
+     0.1,
+     0.1
+    ],
+    "facing": "viewer",
+    "color": "#FFFFFF",
+    "thick": 0.02,
+    "marks": [
+     {
+      "shape": "disc",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       0.05,
+       0.05
+      ],
+      "color": "#2A1B3D"
+     }
+    ]
+   },
+   {
+    "at": "body",
+    "shape": "disc",
+    "pos": [
+     0.08,
+     0.55,
+     0.42
+    ],
+    "size": [
+     0.1,
+     0.1
+    ],
+    "facing": "viewer",
+    "color": "#FFFFFF",
+    "thick": 0.02,
+    "marks": [
+     {
+      "shape": "disc",
+      "pos": [
+       0,
+       0
+      ],
+      "size": [
+       0.05,
+       0.05
+      ],
+      "color": "#2A1B3D"
+     }
+    ]
+   }
+  ],
+  "blobs": [
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0,
+     0.5,
+     0
+    ],
+    "count": 7,
+    "size": 0.18,
+    "reach": [
+     0.46,
+     0.12,
+     0.28
+    ],
+    "speed": 0.6,
+    "melt": 0.4,
+    "colours": [
+     "#2FD3E6"
+    ]
+   }
+  ]
+ }
+}

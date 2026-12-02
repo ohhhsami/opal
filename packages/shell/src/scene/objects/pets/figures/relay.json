@@ -1,0 +1,270 @@
+{
+ "v": 1,
+ "id": "relay",
+ "name": "Relay",
+ "body": [
+  {
+   "name": "torso",
+   "kind": "box",
+   "at": [
+    0,
+    0.26,
+    0
+   ],
+   "half": [
+    0.11,
+    0.09,
+    0.09
+   ],
+   "round": 0.02,
+   "colour": "#3B2A8C"
+  },
+  {
+   "name": "head",
+   "kind": "box",
+   "at": [
+    0.0,
+    0.516,
+    0.0
+   ],
+   "half": [
+    0.216,
+    0.216,
+    0.2016
+   ],
+   "round": 0.0288,
+   "colour": "#3B2A8C"
+  },
+  {
+   "name": "jack",
+   "kind": "box",
+   "at": [
+    0.2232,
+    0.516,
+    0.0
+   ],
+   "half": [
+    0.0288,
+    0.0576,
+    0.0576
+   ],
+   "round": 0.0144,
+   "colour": "#7CFF6B",
+   "mirror": true,
+   "melt": 0.005
+  }
+ ],
+ "arms": {
+  "pivot": [
+   0.11,
+   0.31,
+   0
+  ],
+  "tip": [
+   0.22,
+   0.16,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "arm",
+    "kind": "limb",
+    "a": [
+     0.11,
+     0.31,
+     0
+    ],
+    "b": [
+     0.22,
+     0.16,
+     0.03
+    ],
+    "ra": 0.018,
+    "rb": 0.0162,
+    "colour": "#7CFF6B"
+   },
+   {
+    "name": "hand",
+    "kind": "ball",
+    "at": [
+     0.22,
+     0.15,
+     0.03
+    ],
+    "r": 0.026999999999999996,
+    "colour": "#7CFF6B",
+    "melt": 0.01
+   }
+  ]
+ },
+ "feet": {
+  "pivot": [
+   0.06,
+   0.2,
+   0
+  ],
+  "tip": [
+   0.06,
+   0.02,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "leg",
+    "kind": "limb",
+    "a": [
+     0.06,
+     0.2,
+     0
+    ],
+    "b": [
+     0.06,
+     0.04,
+     0.01
+    ],
+    "ra": 0.02,
+    "rb": 0.02,
+    "colour": "#7CFF6B"
+   },
+   {
+    "name": "foot",
+    "kind": "ball",
+    "at": [
+     0.06,
+     0.035,
+     0.04
+    ],
+    "r": [
+     0.032,
+     0.035,
+     0.052000000000000005
+    ],
+    "colour": "#3B2A8C",
+    "melt": 0.01
+   }
+  ]
+ },
+ "move": {
+  "gait": "stride",
+  "bounce": 1.2,
+  "sway": 0.8,
+  "swing": 1,
+  "speed": 1,
+  "squash": 0
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "pixels",
+    "pos": [
+     0.0,
+     0.516,
+     0.2052
+    ],
+    "size": [
+     0.3456,
+     0.3024
+    ],
+    "facing": "front",
+    "color": "#2A1B3D",
+    "thick": 0.02,
+    "line": false,
+    "rows": [
+     "kkkkkkkk",
+     "kcckkcck",
+     "kcckkcck",
+     "kkkkkkkk",
+     "kkkkkkkk",
+     "kgkgkgkk",
+     "kkkkkkkk"
+    ],
+    "frames": [
+     [
+      "kkkkkkkk",
+      "kcckkcck",
+      "kcckkcck",
+      "kkkkkkkk",
+      "kkkkkkkk",
+      "kkgkgkgk",
+      "kkkkkkkk"
+     ],
+     [
+      "kkkkkkkk",
+      "kcckkcck",
+      "kcckkcck",
+      "kkkkkkkk",
+      "kkkkkkkk",
+      "kgkgkgkk",
+      "kkkkkkkk"
+     ],
+     [
+      "kkkkkkkk",
+      "kkkkkkkk",
+      "kkkkkkkk",
+      "kkkkkkkk",
+      "kkkkkkkk",
+      "kkgkgkgk",
+      "kkkkkkkk"
+     ],
+     [
+      "kkkkkkkk",
+      "kcckkcck",
+      "kcckkcck",
+      "kkkkkkkk",
+      "kkkkkkkk",
+      "kggkggkk",
+      "kkkkkkkk"
+     ],
+     [
+      "kkkkkkkk",
+      "kcckkcck",
+      "kcckkcck",
+      "kkkkkkkk",
+      "kkkkkkkk",
+      "kkggggkk",
+      "kkkkkkkk"
+     ]
+    ],
+    "fps": 5,
+    "inks": {
+     "k": "#2A1B3D",
+     "c": "#2FD3E6",
+     "g": "#7CFF6B"
+    }
+   }
+  ],
+  "swarms": [
+   {
+    "kind": "rise",
+    "at": "body",
+    "pos": [
+     0.0,
+     0.7464,
+     0.0
+    ],
+    "count": 26,
+    "reach": [
+     0.1728,
+     0.396,
+     0.1728
+    ],
+    "speed": 0.9,
+    "tilt": 0,
+    "shape": "box",
+    "round": 0,
+    "size": [
+     0.0324,
+     0.0324
+    ],
+    "colours": [
+     "#2FD3E6",
+     "#7CFF6B",
+     "#FF3DA5"
+    ],
+    "line": false
+   }
+  ]
+ }
+}

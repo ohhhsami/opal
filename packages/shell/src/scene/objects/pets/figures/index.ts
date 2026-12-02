@@ -3,6 +3,32 @@
 // about in the world, and they are what the make-a-creature skill shows as examples.
 import { clampCreature } from "@egg/schema/creature";
 import type { CreatureDoc } from "@egg/schema/creature";
+import brine from "./brine.json" with { type: "json" };
+import froth from "./froth.json" with { type: "json" };
+import gup from "./gup.json" with { type: "json" };
+import holo from "./holo.json" with { type: "json" };
+import maw from "./maw.json" with { type: "json" };
+import midge from "./midge.json" with { type: "json" };
+import relay from "./relay.json" with { type: "json" };
+import spout from "./spout.json" with { type: "json" };
+import visor from "./visor.json" with { type: "json" };
+import wen from "./wen.json" with { type: "json" };
+import brim from "./brim.json" with { type: "json" };
+import brow from "./brow.json" with { type: "json" };
+import lobe from "./lobe.json" with { type: "json" };
+import nosey from "./nosey.json" with { type: "json" };
+import pony from "./pony.json" with { type: "json" };
+import puff from "./puff.json" with { type: "json" };
+import specs from "./specs.json" with { type: "json" };
+import tress from "./tress.json" with { type: "json" };
+import twin from "./twin.json" with { type: "json" };
+import whisk from "./whisk.json" with { type: "json" };
+import bead from "./bead.json" with { type: "json" };
+import cumulus from "./cumulus.json" with { type: "json" };
+import fluff from "./fluff.json" with { type: "json" };
+import fount from "./fount.json" with { type: "json" };
+import slosh from "./slosh.json" with { type: "json" };
+import squall from "./squall.json" with { type: "json" };
 import ace from "./ace.json" with { type: "json" };
 import ahem from "./ahem.json" with { type: "json" };
 import atom from "./atom.json" with { type: "json" };
@@ -110,6 +136,9 @@ import zag from "./zag.json" with { type: "json" };
  * voxels, tumbling parts), then the first figures, the odd ones first.
  */
 const WRITTEN: unknown[] = [
+  cumulus, slosh, fount, squall, bead, fluff,
+  tress, specs, puff, pony, nosey, whisk, twin, brow, brim, lobe,
+  midge, holo, visor, relay, maw, wen, froth, gup, spout, brine,
   murmur, atom, pip, voxie, gyro, cutout, bust, ember, inky, regent, ace, ixion,
   saguaro, ahem, jar, scarab, badum, juggle, sconce, banner, kreisel, servo, beard, lantern,
   shack, bellow, lint, skip, cachet, luck, slab, chalk, lum, snoot, dancer, mala,

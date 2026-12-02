@@ -1,9 +1,16 @@
-// How a creature is drawn (plan/37-creatures.md, plan/38-figure-look.md). No imports but its clamps.
+// How a creature is drawn (plan/37-creatures.md, plan/38-figure-look.md). No imports but its clamps, its hair and its blobs.
 // A look is data a hatchling writes: a style, a line, a fill, and flat parts: shapes cut from card that hang from
-// the creature, and swarms of small ones that move by themselves. `clampLook` brings anything into a look that can
+// the creature, swarms of small ones that move by themselves, hair, and blobs. `clampLook` brings anything into a look that can
 // be drawn and never refuses.
 import { clamper } from "./creature-look-clamp.ts";
 import type { Clamper, Raw } from "./creature-look-clamp.ts";
+import { HAIR_LIMITS, hair } from "./creature-look-hair.ts";
+import type { Hair } from "./creature-look-hair.ts";
+import { BLOB_KINDS, BLOB_LIMITS, blob } from "./creature-look-blob.ts";
+import type { Blob, BlobKind } from "./creature-look-blob.ts";
+
+export { BLOB_KINDS, BLOB_LIMITS, HAIR_LIMITS };
+export type { Blob, BlobKind, Hair };
 
 /** Felt is the room's own material. Outline is flat colour with a coloured line round the figure. */
 export const CREATURE_LOOKS = ["felt", "outline"] as const;
@@ -132,6 +139,10 @@ export type CreatureLook = {
   /** The solids are not drawn: the figure is its flat parts and swarms alone, as a flock is or a face on nothing. */
   bare?: boolean;
   swarms?: Swarm[];
+  /** Locks that grow from a head and are simulated: they swing, trail and settle back. */
+  hair?: Hair[];
+  /** Balls that move by themselves and melt into one surface: a cloud, water, wax. */
+  blobs?: Blob[];
 };
 
 
@@ -269,6 +280,10 @@ export function checkLook(raw: unknown, anchors?: readonly string[]): { look: Cr
   if (r.bare === true) look.bare = true;
   const swarms = c.list(r.swarms, LOOK_LIMITS.swarms, "look.swarms").map((s, i) => swarm(c, s, `look.swarms[${i}]`, anchors));
   if (swarms.length) look.swarms = swarms;
+  const hairs = c.list(r.hair, HAIR_LIMITS.sets, "look.hair").map((h, i) => hair(c, h, `look.hair[${i}]`, anchors, LOOK_DEFAULTS.ink));
+  if (hairs.length) look.hair = hairs;
+  const blobs = c.list(r.blobs, BLOB_LIMITS.sets, "look.blobs").map((b, i) => blob(c, b, `look.blobs[${i}]`, anchors, LOOK_DEFAULTS.ink));
+  if (blobs.length) look.blobs = blobs;
   return { look, fixed };
 }
 

@@ -28,6 +28,7 @@ What a hatchling designs from. One kind, one idea, then the rest follows.
 | Creature | Melted solids, eyes, limbs, a tail | `blub`, `burr`, `crawl`, `gob`, `blot`, the ten |
 | Thing | One object everyone knows, with a small face or none | `kettle`, `wick`, `pear`, `cap`, `nimbus`, `watt`, `ooo` |
 | Small person | A big head, a little body, one thing worn | `kid`, `topper`, `noodle` |
+| Mini person | One feature far too large (spectacles, a nose, ears, brows, a hat, hair), built their own way: long legs, a round belly, a wardrobe's shoulders. Never creepy | `specs`, `tress`, `nosey`, `brow`, `puff`, `pony`, `lobe`, `brim`, `whisk`, `twin` |
 | Part of a body | One part and nothing else: a hand, a pair of legs, eyes | `palm`, `slacks`, `peeps`, `mitt` |
 | Card | A flat shape that faces the viewer, a face drawn on it, hands or feet that float | `smile`, `lub`, `zag`, `tri`, `mask` |
 | Card on a base | A drawn figure standing on a solid foot | `standee`, `kite` |
@@ -37,6 +38,8 @@ What a hatchling designs from. One kind, one idea, then the rest follows.
 | Cut-out | Cards that stand upright and turn round their own height to face whoever looks, as a paper theatre | `cutout` |
 | Drawn head | A card or a sprite for a head on a solid body: a 2D head on a 3D body | `bust` |
 | Swarm | Many small cards moving by themselves: round a nucleus, as a murmuration, rising as sparks, drifting as dust. With a body or with none | `atom`, `murmur`, `ember` |
+| Head of something | A head that swarms or carries one, on a small walking body | `midge`, `holo`, `visor`, `relay`, `maw`, `wen`, `froth`, `gup`, `spout`, `brine` |
+| Blob | Balls that melt into one moving surface: a cloud that boils, water that drips, foam that rises | `cumulus`, `squall`, `slosh`, `fount`, `bead`, `fluff` |
 | Tumbling | Parts that wheel over about their own axes: rings round a ball, a coin that flips | `gyro` |
 | Voxels | A picture in cubes, slices from front to back, with depth from every side | `voxie` |
 
@@ -45,6 +48,7 @@ What a hatchling designs from. One kind, one idea, then the rest follows.
 - **Then the face.** Ink eyes low and wide apart are friendly; a brow, teeth, three eyes or one are not. A thing needs only a small face. A sign needs none.
 - **Odd before sweet** (owner, 2026-12-02). A crowd of round friendly faces with pink cheeks is too sweet. Most figures should be strange: a part of a body, a thing with no face, too many eyes, a mouth and nothing else, something dark. Sweet is one in a few.
 - **Then one part that moves by itself**: a halo that bobs, a flame that sways, a trail that follows, a star that turns. One.
+- **Built its own way** (owner, 2026-12-02): legs, trunk, arms, hands and head are not one set of proportions. Long legs, short ones, a round belly, broad shoulders, stubby arms.
 - **Then how it goes**: its gait and its tuning ([37-creatures.md](37-creatures.md)). A thing is stiff, a blob is soft, a card hops.
 - A figure with no solid at all still needs something to stand in for its body: a thin peg hidden inside the card.
 
@@ -73,6 +77,22 @@ Owner asked on 2026-12-02 for three times as many figures and for odder ways of 
 - **A swarm** (`look.swarms`, up to 4): up to 160 small cards of one shape, each the next of a few colours, all facing whoever looks, moving about a middle by themselves. `orbit`: on rings tipped from level, as electrons or a halo of beads. `flock`: one leader's path and every bird a little behind it and off to one side, a long cloud that stretches and folds; `flap` beats each like a wing. `rise`: up from the middle, growing then shrinking away. `drift`: wandering in the air, breathing in size. `reach`, `speed`, `rings`, `tilt`, `spin` tune it.
 - A swarm is one mesh and, lined, two draws. Where each mote is now is worked out where it is drawn, from the clock and its own numbers: no tick.
 
+## Hair
+
+Owner asked on 2026-12-02 for hair that flows and moves (`look.hair`, up to 4 sets, `packages/schema/src/creature-look-hair.ts`).
+
+- **Written as** a row of roots round a ball (the scalp): `pos` and `r` the ball, `turn` which way the middle of the row faces (0 the back, 180 the face), `cover` how far round, `rise` how high. Each of `count` locks is `length` long and `width` thick, thinner by `taper` to the tip, in the next of `colours`. `lift` 0 falls from the head, 1 stands out; `curl` puts it in waves; `stiff` 0 swings and trails, 1 holds its style. A fringe, a tail, two pigtails, a moustache are each one set.
+- **Simulated** (`looks/hair.ts`): each lock is twelve points moved every picture, held at the root, kept its length, kept off the scalp and the floor, pulled by gravity and a little breeze, and pulled toward its style by `stiff`. It is the one part of a look that keeps state; it keeps it in its own mesh and steps when that mesh is drawn, so a creature's tick is untouched. A figure set down somewhere new starts again as styled.
+- **Drawn** as a tube of flat colour round each lock, with the line.
+
+## Blobs
+
+Owner asked on 2026-12-02 for metaballs, a swarm that melts, as a cloud or as water (`look.blobs`, up to 3 sets, `packages/schema/src/creature-look-blob.ts`).
+
+- **Written as** up to 16 balls of `size` round `pos`, moving by `kind`: `drift` wanders within `reach` (a cloud that boils); `orbit`, `drip` and `rise` keep one large ball still and send the others round it, falling from it shrinking, or up from it and gone. `melt` 0 barely joins them, 1 runs them together from far off. `speed` 1 is the usual pace.
+- **Melted** (`looks/melt.ts`): each ball pulls up to a little past its edge, the pulls add, and the surface is where they reach one ball's own pull at its edge, so a ball alone is its own size. Found cell by cell with three's marching-cubes tables, about 22 cells across; each point faces out by the pulls themselves.
+- **Drawn** (`looks/blobs.ts`) in flat colour with the line, made again when drawn, up to thirty times a second, from the clock: no state, no tick. One colour to a blob reads best; where colours meet, the larger ball has the say, with no blend. A ball too small for its cells is gone a little early rather than cut.
+
 ## How it is drawn
 
 - **Materials.** The look gives back the room's materials as unlit colour (`looks/fill.ts`): the coat from the sculpture's own colours, wings white, the collar in the line's colour, eyes and mouth ink. Glints are left undrawn.
@@ -98,11 +118,13 @@ Owner asked on 2026-12-02 for three times as many figures and for odder ways of 
 Built and looked at on 2026-12-01, in headless Chrome on this Mac.
 
 - **Schema**: `packages/schema/src/creature-look.ts`: `CreatureLook` (style, line, fill, flats), `checkLook` (clamps and says what it changed), `clampLook`. `packages/schema/test/creature-look.test.ts`, 11 tests.
-- **Look**: `packages/shell/src/scene/objects/looks/`: `outline.ts` (`OUTLINE`), `fill.ts`, `sharp.ts`, `line.ts`, `card.ts`, `build.ts`, `shapes.ts`, `voxels.ts`, `flats.ts`, `swarm.ts`, `motion.ts`. `look.ts` has `FELT`, unchanged.
-- **The figures**: 101 creature documents (33 on 2026-12-01, 68 more on 2026-12-02: 20 sprites, cut-outs and drawn heads, 20 swarms and tumbling parts, 20 voxels and odd solids, and the eight that proved each kind) in `packages/shell/src/scene/objects/pets/figures/`, in Egg's one list beside the ten and the Monsters (`packs.ts`), and the world's population (`world/creatures.ts`: `castOf`, `unchosen`). `packages/shell/test/figures.test.ts`: every one clamps unchanged and is drawn with its line and flat parts wherever a body is made by name.
+- **Look**: `packages/shell/src/scene/objects/looks/`: `outline.ts` (`OUTLINE`), `fill.ts`, `sharp.ts`, `line.ts`, `card.ts`, `build.ts`, `shapes.ts`, `voxels.ts`, `flats.ts`, `swarm.ts`, `hair.ts`, `blobs.ts`, `melt.ts`, `motion.ts`. `look.ts` has `FELT`, unchanged.
+- **The figures**: 127 creature documents (33 on 2026-12-01, 68 more on 2026-12-02: 20 sprites, cut-outs and drawn heads, 20 swarms and tumbling parts, 20 voxels and odd solids, and the eight that proved each kind; then ten heads on small walking bodies, each head swarms or carrying one: gnats, a globe of light, an android, a cube of lights, a heavy many-eyed head, wandering eyes, bubbles, a goldfish, a whale's fountain, water; then ten mini people, one feature each too large, half of them with hair; then six blobs: two clouds, a sloshing pool, a fountain, a drop, a cloud of hair) in `packages/shell/src/scene/objects/pets/figures/`, in Egg's one list beside the ten and the Monsters (`packs.ts`), and the world's population (`world/creatures.ts`: `castOf`, `unchosen`). `packages/shell/test/figures.test.ts`: every one clamps unchanged and is drawn with its line and flat parts wherever a body is made by name.
 - **Demo**: `packages/shell/demo/looks.html`. The ten in the look and the figures as a crowd. `?show=ten`, `crowd` or `hundred`; `?sheet` stands the crowd in rows; `?look=felt` and `?look=fill` for comparing.
 - **Cost**, measured here with the frame cap off, 1920 by 1080, everyone moving: a hundred figures in the look draw at 75 to 87 pictures a second (10.8 ms of the processor a picture); the same hundred in felt at 66 to 84; with the flat fill and no line at 88 to 106, so the line is about 2.3 ms a hundred figures. At twice the pixels each way, 65. Two hundred, 46. The cost is draw calls, one more for each lined part, not pixels.
 - **Detail limits.** Folds and wrinkles use paint or marks. A mark sits on a flat card and cannot wrap around a curved surface.
 - **Bare bodies, swarms, sprites, upright cards, voxels and tumble**, 2026-12-02: `packages/schema/test/creature-look.test.ts` (kept as written, clamped and said), `packages/shell/test/look-parts.test.ts` (outside faces of cubes only, every picture of a sprite, bounds of a tumbling part), `packages/shell/test/figures.test.ts` (every kind is in the list). Looked at in headless Chrome, each figure from two sides, sprites at four moments. A hundred figures with swarms, uncapped at 1920 by 1080: 69 pictures a second. `node packages/shell/demo/check-figures.ts` clamps every figure and says what changed.
+- **Hair**, 2026-12-02: `creature-look.test.ts` (kept as written, clamped and said), `look-parts.test.ts` (roots on the scalp, never inside it, as long as written), `figures.test.ts` (drawn wherever a body is made by name). Looked at in headless Chrome standing and walking: pigtails and a ponytail swing out on the turns, long hair rests on the floor.
+- **Blobs**, 2026-12-02: `creature-look.test.ts` (kept as written, clamped and said), `look-parts.test.ts` (one ball melts to its own size facing out, two near ones join and two far ones do not, every kind moves), `figures.test.ts` (drawn wherever a body is made by name, at least five). Looked at in headless Chrome over three moments: clouds boil, drops leave and join.
 - **Left for later**: small paints laid on another paint can come out in a blend of the two (under about r 0.03), a fault of the hard paint (`sharp.ts`) older than these figures. A bare figure saved as a model is its hidden solids only. Upright parts off the middle each turn about their own middle, so two of them can cross from the side.
 - **Not built here**: a figure in the world, and making one inside Egg ([37-creatures.md](37-creatures.md), the last two threads).

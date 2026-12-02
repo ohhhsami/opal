@@ -1,0 +1,284 @@
+{
+ "v": 1,
+ "id": "holo",
+ "name": "Holo",
+ "body": [
+  {
+   "name": "torso",
+   "kind": "box",
+   "at": [
+    0,
+    0.48,
+    0
+   ],
+   "half": [
+    0.15,
+    0.12,
+    0.11
+   ],
+   "round": 0.06,
+   "colour": "#3B2A8C"
+  },
+  {
+   "name": "neck",
+   "kind": "cone",
+   "a": [
+    0,
+    0.56,
+    0
+   ],
+   "b": [
+    0,
+    0.72,
+    0
+   ],
+   "ra": 0.05,
+   "rb": 0.05,
+   "round": 0.01,
+   "colour": "#2FD3E6",
+   "melt": 0.01
+  }
+ ],
+ "arms": {
+  "pivot": [
+   0.15,
+   0.54,
+   0
+  ],
+  "tip": [
+   0.24,
+   0.36,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "arm",
+    "kind": "limb",
+    "a": [
+     0.15,
+     0.54,
+     0
+    ],
+    "b": [
+     0.24,
+     0.36,
+     0.03
+    ],
+    "ra": 0.026,
+    "rb": 0.0234,
+    "colour": "#3B2A8C"
+   },
+   {
+    "name": "hand",
+    "kind": "ball",
+    "at": [
+     0.24,
+     0.35,
+     0.03
+    ],
+    "r": 0.039,
+    "colour": "#3B2A8C",
+    "melt": 0.01
+   }
+  ]
+ },
+ "feet": {
+  "pivot": [
+   0.08,
+   0.4,
+   0
+  ],
+  "tip": [
+   0.08,
+   0.02,
+   0.03
+  ],
+  "parts": [
+   {
+    "name": "leg",
+    "kind": "limb",
+    "a": [
+     0.08,
+     0.4,
+     0
+    ],
+    "b": [
+     0.08,
+     0.04,
+     0.01
+    ],
+    "ra": 0.028,
+    "rb": 0.028,
+    "colour": "#3B2A8C"
+   },
+   {
+    "name": "foot",
+    "kind": "ball",
+    "at": [
+     0.08,
+     0.035,
+     0.04
+    ],
+    "r": [
+     0.044800000000000006,
+     0.035,
+     0.0728
+    ],
+    "colour": "#3B2A8C",
+    "melt": 0.01
+   }
+  ]
+ },
+ "move": {
+  "gait": "stride",
+  "bounce": 0.8,
+  "sway": 0.8,
+  "swing": 1,
+  "speed": 1,
+  "squash": 0.3
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "box",
+    "round": 0.5,
+    "pos": [
+     -0.0864,
+     0.912,
+     0.0
+    ],
+    "size": [
+     0.0936,
+     0.0324
+    ],
+    "facing": "viewer",
+    "color": "#FF3DA5",
+    "thick": 0.02
+   },
+   {
+    "at": "body",
+    "shape": "box",
+    "round": 0.5,
+    "pos": [
+     0.0864,
+     0.912,
+     0.0
+    ],
+    "size": [
+     0.0936,
+     0.0324
+    ],
+    "facing": "viewer",
+    "color": "#FF3DA5",
+    "thick": 0.02
+   },
+   {
+    "at": "body",
+    "shape": "ring",
+    "hole": 0.7,
+    "pos": [
+     0,
+     0.7,
+     0
+    ],
+    "size": [
+     0.36,
+     0.36
+    ],
+    "facing": "up",
+    "color": "#2FD3E6",
+    "thick": 0.03,
+    "spin": 0.3
+   }
+  ],
+  "swarms": [
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0.0,
+     0.8976,
+     0.0
+    ],
+    "count": 132,
+    "rings": 6,
+    "tilt": 90,
+    "reach": [
+     0.2592,
+     0.3024,
+     0.2592
+    ],
+    "speed": 0.2,
+    "shape": "box",
+    "round": 0,
+    "size": [
+     0.0202,
+     0.0202
+    ],
+    "colours": [
+     "#2FD3E6",
+     "#3D8BFF"
+    ],
+    "line": false
+   },
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0.0,
+     0.84,
+     0.0
+    ],
+    "count": 40,
+    "rings": 1,
+    "tilt": 0,
+    "reach": [
+     0.36,
+     0.36,
+     0.36
+    ],
+    "speed": 0.7,
+    "shape": "box",
+    "round": 0,
+    "size": [
+     0.036,
+     0.0101
+    ],
+    "colours": [
+     "#FF3DA5"
+    ],
+    "line": false
+   },
+   {
+    "kind": "rise",
+    "at": "body",
+    "pos": [
+     0,
+     0.71,
+     0
+    ],
+    "count": 30,
+    "reach": [
+     0.1584,
+     0.36,
+     0.1584
+    ],
+    "speed": 0.6,
+    "tilt": 0,
+    "shape": "box",
+    "round": 0,
+    "size": [
+     0.0158,
+     0.0158
+    ],
+    "colours": [
+     "#2FD3E6",
+     "#B9A7FF"
+    ],
+    "line": false
+   }
+  ]
+ }
+}
