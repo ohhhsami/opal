@@ -6,7 +6,11 @@
 .picker-grid { max-height: min(52dvh, 360px); overflow-y: auto; overscroll-behavior: contain; }
 .picker-add .face { color: var(--egg-accent); background: color-mix(in oklch, var(--egg-accent) 9%, var(--egg-surface)); }
 .picker-bar { display: flex; align-items: center; gap: 4px; padding: 6px 4px 0 8px; box-shadow: inset 0 1px 0 var(--egg-line); }
-.picker-bar[hidden], .picker-make[hidden] { display: none; }
+.picker-bar[hidden], .picker-making[hidden], .picker-lines[hidden] { display: none; }
+.picker-making { display: grid; gap: 8px; }
+.picker-lines { max-height: min(34dvh, 260px); }
+.picker-lines .games-line { max-width: 94%; }
+.picker-lines .games-words { font-size: 13px; padding: 8px 12px; }
 .picker-open { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--egg-ink-2); cursor: pointer; }
 .picker-make { display: flex; align-items: center; gap: 6px; }
 .picker-make .field { flex: 1; min-width: 0; }

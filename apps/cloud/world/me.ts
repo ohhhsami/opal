@@ -3,11 +3,13 @@
 // it in this browser and with the account, and tells the other parts with the `look` event. A guest has Egg's list
 // only, and their name over it to change.
 import { creatureOf } from "@egg/schema/world";
-import { inEgg, onEgg, tellEgg } from "./api.ts";
+import type { FiguresMine } from "@egg/schema/world";
+import { inEgg } from "./api.ts";
 import type { Ctx } from "./ctx.ts";
 import { creatureName, face, packOf, paint, refFor } from "./creatures.ts";
 import { packs } from "./egg.ts";
 import { pickDocFile, saveDoc, saveModel } from "./figure-files.ts";
+import { createFigureMake } from "./figure-make.ts";
 import { addFigure, isMine, keepLook, loadMine, myFigures, onMine, putFigure, removeFigure } from "./figures.ts";
 import { seg, toggle } from "./own/form.ts";
 import { rename } from "./guest.ts";
@@ -15,10 +17,6 @@ import { el, icon, iconButton } from "./parts.ts";
 
 const KEY = "egg-world-look";
 type PackName = "Egg" | "Yours";
-/** While a figure is being made, the account's figures are read this often, so it shows the moment it is kept. */
-const MAKING_MS = 6000;
-/** What the first hatchling is told, besides what the person typed. */
-const MAKE_BRIEF = "Make a figure for me to wear in the world: a creature document in the outline look (plan/37-creatures.md, plan/38-figure-look.md). Keep it as my figure on the network and wear it.";
 
 function stored(): string {
   try { return creatureOf(localStorage.getItem(KEY)); } catch { return ""; }
@@ -70,7 +68,6 @@ export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: strin
   let tab: PackName = packOf(shown());
   const grid = el("div", "picker-grid", { role: "group", "aria-label": "Creature" });
   const bar = el("div", "picker-bar");
-  const making = el("form", "picker-make");
   /** The Make field, once opened, stays open while the picker is. */
   let makeOpen = false;
   const close = (): void => {
@@ -125,47 +122,28 @@ export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: strin
     const tiles = refs.map((ref) => tile(ref, now));
     if (tab === "Yours") {
       tiles.push(action("upload", "File", () => void pickDocFile().then((doc) => doc && addFigure(doc).then((made) => choose(`own:${made.id}`))).catch(fail)));
-      if (inEgg) tiles.push(action("wand", "Make", () => { makeOpen = !makeOpen; render(); if (makeOpen) field.focus(); }));
+      if (inEgg) tiles.push(action("wand", "Make", () => { makeOpen = !makeOpen; render(); if (makeOpen) maker.focus(); }));
     }
     grid.replaceChildren(...tiles);
     grid.dataset.pack = tab;
     drawBar(tab === "Yours" ? now : "");
-    making.hidden = tab !== "Yours" || !makeOpen;
+    making.hidden = tab !== "Yours" || !(makeOpen || maker.started());
   }
 
-  // Make: one field, what it should be. The first hatchling makes it, inside Egg only.
-  const field = el("input", "field", { type: "text", maxlength: "300", placeholder: "What should it be", "aria-label": "What should it be", enterkeyhint: "send" });
-  const send = iconButton("send", "Make", { className: "btn-primary" });
-  send.type = "submit";
-  const state = el("span", "pill");
-  state.hidden = true;
-  making.append(field, send, state);
+  // Make: a conversation with the first hatchling, inside Egg only (figure-make.ts). What is kept there is worn here.
+  const worn = (got: FiguresMine): boolean => {
+    const came = isMine(got.look) && got.look !== before;
+    if (came && got.look !== ctx.me.look) wear(ctx, got.look, false);
+    if (came) before = got.look;
+    render();
+    return came;
+  };
+  let before = "";
+  const maker = createFigureMake({ toast: (text) => ctx.toast(text), kept: worn });
+  const making = maker.root;
   making.hidden = true;
-  let thread = "";
-  let polling = 0;
-  const stopPolling = (): void => { clearInterval(polling); polling = 0; };
-  making.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const text = field.value.trim();
-    if (!text) return;
-    thread = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    tellEgg({ type: "egg:ask", text, context: MAKE_BRIEF, thread });
-    field.value = "";
-    state.hidden = false;
-    state.textContent = "Asked";
-    stopPolling();
-    polling = window.setInterval(() => void loadMine(true).catch(() => undefined), MAKING_MS);
-  });
-  onEgg((m) => {
-    if (m.thread !== thread) return;
-    state.hidden = m.state === "idle";
-    state.textContent = m.state === "failed" ? "Not made" : m.state === "asked" ? "Asked" : "Making";
-    if (m.state === "failed") { stopPolling(); if (m.error) ctx.toast(m.error); }
-    if (m.state === "idle") {
-      stopPolling();
-      void loadMine(true).then((got) => { if (got.look && got.look !== ctx.me.look) wear(ctx, got.look, false); render(); }).catch(() => undefined);
-    }
-  });
+  // What is worn when it is asked for is what the figure that comes is told apart from.
+  making.addEventListener("submit", () => { before = ctx.me.look; }, true);
   onMine(render);
 
   const open = (): void => {
