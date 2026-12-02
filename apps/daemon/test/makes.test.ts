@@ -31,7 +31,7 @@ describe("something made apart", () => {
     await until(() => s.talks.bubbles(talk).length >= 2);
     const [turn] = driver.seen;
     expect(turn!.tools).toEqual(expect.arrayContaining(["world", "creature", "file", "render"]));
-    for (const off of ["stork", "delegate", "beside", "message", "card", "ask_user", "offer"]) expect(turn!.tools).not.toContain(off);
+    for (const off of ["bus", "delegate", "beside", "message", "card", "ask_user", "offer"]) expect(turn!.tools).not.toContain(off);
     expect(turn!.brief).toContain("Your job here: make one thing");
     expect(turn!.brief).not.toContain("Your goal: delegate");
     expect(turn!.writes).toBe(true);

@@ -45,7 +45,7 @@ describe("delivered records", () => {
       return json({});
     }) as typeof fetch;
     const s = new Services(egg, { driver: new FakeDriver(), settings, keys: { cloudUrl: "https://cloud.test", cloudToken: "t" }, fetcher });
-    await s.stork.arrive({ id: "h_reader", name: "Wren", job: "A reading each morning", kind: "researcher", runs: "cloud+local", schedule: "manual", scope: { read: ["c_readings"], write: ["c_readings"], definition: false, internet: true }, approval: { auto: ["record.create", "record.update"], ask: [] }, budget: { tokensPerRun: 30000, runsPerDay: 2 }, createdBy: "h_first", why: "Readings" } as never);
+    await s.bus.arrive({ id: "h_reader", name: "Wren", job: "A reading each morning", kind: "researcher", runs: "cloud+local", schedule: "manual", scope: { read: ["c_readings"], write: ["c_readings"], definition: false, internet: true }, approval: { auto: ["record.create", "record.update"], ask: [] }, budget: { tokensPerRun: 30000, runsPerDay: 2 }, createdBy: "h_first", why: "Readings" } as never);
     const started = vi.spyOn(s.runs, "startWhenFree").mockResolvedValue(null);
     expect((await s.cloud.pull(egg.definition.hatchlings.h_reader!)).map((r) => r.outcome)).toEqual(["applied"]);
     expect(started).toHaveBeenCalledOnce();

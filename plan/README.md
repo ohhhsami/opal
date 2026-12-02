@@ -21,7 +21,7 @@ Do not read every file for every task.
 | [03-pages-and-views.md](03-pages-and-views.md) | The UI format, switching presentations, fixing fields, navigation | E3, E5, E17 |
 | [04-ui-library.md](04-ui-library.md) | The block vocabulary, quiet rendering, least input, no scrolling, the rules against over-explaining, the checker | E5, E6, E16, E18 |
 | [05-agent-runtime.md](05-agent-runtime.md) | How hatchlings run on coding agents, the Egg tools, sandboxing, judges | E1, E2 |
-| [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) | What a hatchling is, how the first one grows the app, the bus | E2, E7, E9 |
+| [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) | What a hatchling is, how the first one grows the app, the bus | E2, E7, E9 |
 | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) | Bubbles, the GPT-Live voice session, fast canvas drawing, arrangements | E10, E11 |
 | [08-pointing-and-gestures.md](08-pointing-and-gestures.md) | The focus signal, hand tracking, point and talk, point and ask | E12, E16 |
 | [09-cloud-halves.md](09-cloud-halves.md) | Each hatchling's virtual computer, and the inbox to the local app | E8 |

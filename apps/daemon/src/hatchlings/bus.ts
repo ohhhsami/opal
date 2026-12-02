@@ -1,4 +1,5 @@
-// The stork: a provisioning routine, not an agent. A hatchling requests a newcomer and the stork sets it up.
+// The bus: what brings a new hatchling. A provisioning routine, not an agent: a hatchling sends for a newcomer and
+// this sets it up. The room shows it as a bus driving in (plan/06-hatchlings-and-bus.md, The bus).
 // Adding a hatchling always asks the user.
 import { type Definition, fieldOf, Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
 import { budgetOn } from "../config.ts";
@@ -6,14 +7,14 @@ import type { Services } from "../services.ts";
 import { twinOf } from "./grow.ts";
 import { askedName, newName, type Rng } from "./names.ts";
 
-export class Stork {
+export class Bus {
   private s: Services;
   /** What a newcomer's name is drawn with. A test sets its own, to know the name in advance. */
   rng: Rng = Math.random;
   constructor(services: Services) { this.s = services; }
 
   /**
-   * Validates a proposed hatchling file and raises the arrival card. The stork names the newcomer itself, new each
+   * Validates a proposed hatchling file and raises the arrival card. The bus names the newcomer itself, new each
    * time; a name in the file is kept only when it is in `said`, the owner's own words that asked for it.
    */
   request(file: unknown, requester: Hatchling, run?: string, said?: string): Proposal {
@@ -26,7 +27,7 @@ export class Stork {
     if (!scopeWithin(h.scope, requester.scope) || h.scope.definition === true) throw new Error("Its scope is wider than yours. Narrow it");
     // One hatchling per job: one of each kind in each place, and none beside a module's keeper in its module.
     // A need an existing one could meet grows that one (grow, merge, a routine) instead.
-    const coming = this.s.proposals.list("waiting").filter((p) => p.kind === "stork").flatMap((p) => { const x = (p.payload as { hatchling?: Hatchling }).hatchling; return x ? [x] : []; });
+    const coming = this.s.proposals.list("waiting").filter((p) => p.kind === "bus").flatMap((p) => { const x = (p.payload as { hatchling?: Hatchling }).hatchling; return x ? [x] : []; });
     const twin = twinOf(def, h, coming);
     if (twin) throw new Error(`${twin.name ?? twin.id} already does this job: "${twin.job}". ${def.hatchlings[twin.id] ? `Grow it instead: a routine on it, or grow for more reach` : "It is on its way"}`);
     // Names on arrival cards still waiting are taken too, so two newcomers never share one.
@@ -34,7 +35,7 @@ export class Stork {
     const named: Hatchling = { ...h, name: askedName(h.name, said, taken) ?? newName(taken, this.rng), createdBy: requester.id };
     const leaves = named.runs === "cloud+local" || named.scope.internet !== false;
     return this.s.proposals.create({
-      hatchling: requester.id, run, kind: "stork", title: `${named.name} would like to join`, why: named.why, payload: { hatchling: named },
+      hatchling: requester.id, run, kind: "bus", title: `${named.name} would like to join`, why: named.why, payload: { hatchling: named },
       preview: {
         name: named.name, job: named.job, kind: named.kind, routines: routinesOf(named).map((r) => r.name), runs: named.runs,
         reads: named.scope.read, changes: named.scope.write, definition: named.scope.definition,
@@ -57,7 +58,7 @@ export class Stork {
     if (h.runs === "cloud+local") await this.s.cloud.provision(h).catch((e: Error) => egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` }));
     this.s.scheduler.register(h);
     egg.stream.emit({ type: "arrival", hatchling: h.id });
-    if (h.runs === "local" && !busy) void this.s.runs.start({ hatchling: h.id, request: "Introduce yourself: take a first look at what you are responsible for and report what you found in one sentence.", origin: "stork" });
+    if (h.runs === "local" && !busy) void this.s.runs.start({ hatchling: h.id, request: "Introduce yourself: take a first look at what you are responsible for and report what you found in one sentence.", origin: "bus" });
     return h;
   }
 }

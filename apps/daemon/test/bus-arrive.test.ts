@@ -1,7 +1,7 @@
 // A helper brought in to build a new module arrives even though the collections it will build do not exist yet.
 import { emptyDefinition, FIRST_HATCHLING, type Hatchling } from "@egg/schema";
 import { describe, expect, it } from "vitest";
-import { withoutUnbuilt } from "../src/hatchlings/stork.ts";
+import { withoutUnbuilt } from "../src/hatchlings/bus.ts";
 
 describe("a helper for a module not built yet", () => {
   it("keeps only the collections and fields that exist", () => {

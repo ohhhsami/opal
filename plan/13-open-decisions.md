@@ -9,12 +9,12 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | Voice engine | OpenAI GPT-Live. The owner named it and wants the latest technology | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) |
 | Voice with nothing hosted | An alternative to GPT-Live, picked in settings: open models on this computer that listen, and speak with Kokoro | [25-local-ears.md](25-local-ears.md) |
 | Virtual computers | Each helper can keep files, run commands, install software and browse the web | [09-cloud-halves.md](09-cloud-halves.md) |
-| Budgets | Off by default: nothing is stopped or refused for cost. A switch in Settings turns each hatchling's budget on. The owner decided on 2026-11-27 | [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) |
+| Budgets | Off by default: nothing is stopped or refused for cost. A switch in Settings turns each hatchling's budget on. The owner decided on 2026-11-27 | [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) |
 | Who hosts the cloud halves | The owner's own Cloudflare account, for now | [09-cloud-halves.md](09-cloud-halves.md) |
 | Git | Automatic and invisible | [11-git-and-history.md](11-git-and-history.md) |
 | Technology in general | The newest good option, checked online | [16-technology-choices.md](16-technology-choices.md) |
 | 3D path | HTML-in-Canvas is the primary path. It was proven in Chrome 158 on 2026-11-24. CSS 3D, then flat, are the fallbacks | [15-spatial-shell.md](15-spatial-shell.md) |
-| Where a hatchling is taught | Only on its own computer in the cloud. Not in a browser on this Mac | [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) |
+| Where a hatchling is taught | Only on its own computer in the cloud. Not in a browser on this Mac | [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) |
 | UI format | A2UI 1.0 with Egg's catalogue, rendered by Egg's own renderer | [03-pages-and-views.md](03-pages-and-views.md) |
 | Publishing | Websites and documents go online on an Egg account, public or private, some used together. The owner asked on 2026-11-30, and for sign-in to be secure | [34-publishing.md](34-publishing.md) |
 | Hatchling CLI | Available with the local user's normal computer permissions, through Claude Bash or the ACP terminal | [05-agent-runtime.md](05-agent-runtime.md), owner decided 2026-11-27 |

@@ -20,7 +20,7 @@ import { BoardLines } from "./hatchlings/board-lines.ts";
 import { Nudges } from "./hatchlings/nudges.ts";
 import { Pins } from "./pins.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
-import { Stork } from "./hatchlings/stork.ts";
+import { Bus } from "./hatchlings/bus.ts";
 import { type Judge, noJudge, openaiJudge } from "./judges/index.ts";
 import { AcpDriver } from "./runs/acp.ts";
 import { ClaudeDriver } from "./runs/claude.ts";
@@ -48,7 +48,7 @@ export class Services {
   judge: Judge;
   readonly stage: Stage;
   readonly proposals: Proposals;
-  readonly stork: Stork;
+  readonly bus: Bus;
   readonly keepers: Keepers;
   readonly runs: Runs;
   /** A minute after the owner's work ends, the hatchling looks back for anything missed. */
@@ -103,7 +103,7 @@ export class Services {
       await this.runs.start({ hatchling, request: task, origin: "chat", busy: "beside", extra: took });
     })().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     this.proposals = new Proposals(this);
-    this.stork = new Stork(this);
+    this.bus = new Bus(this);
     this.keepers = new Keepers(this);
     this.runs = new Runs(this);
     this.lookBack = new LookBack(this);

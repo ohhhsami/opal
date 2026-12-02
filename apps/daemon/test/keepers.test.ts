@@ -21,7 +21,7 @@ async function twoModules() {
   await new Promise((r) => setTimeout(r, 20));
   return { egg, s };
 }
-const keeperCards = (s: Services) => s.proposals.list("waiting").filter((p) => p.kind === "stork");
+const keeperCards = (s: Services) => s.proposals.list("waiting").filter((p) => p.kind === "bus");
 
 describe("keepers", () => {
   it("every module with a collection gets its own keeper, each asked for once", async () => {
@@ -42,17 +42,17 @@ describe("keepers", () => {
     expect(s.keepers.ensure()).toEqual([]);
   });
 
-  it("the stork refuses a second keeper, or anyone beside a keeper in its module, and brings one for the whole egg", async () => {
+  it("the bus refuses a second keeper, or anyone beside a keeper in its module, and brings one for the whole egg", async () => {
     const { egg, s } = await twoModules();
     const first = egg.definition.hatchlings.h_first!;
     const [health] = keeperCards(s).filter((p) => (p.payload as { hatchling: { module: string } }).hatchling.module === "health");
     await s.proposals.decide(health!.id, true);
     const keeper = Object.values(egg.definition.hatchlings).find((h) => h.module === "health")!;
-    expect(() => s.stork.request({ ...keeper, id: "h_health_2", name: null }, first)).toThrow(/already does/);
+    expect(() => s.bus.request({ ...keeper, id: "h_health_2", name: null }, first)).toThrow(/already does/);
     const analyst = { ...keeper, kind: "analyst" as const, job: "Review the Health module weekly and report what it finds", name: null };
-    expect(() => s.stork.request({ ...analyst, id: "h_a1" }, first)).toThrow(/already does.*Grow it/);
+    expect(() => s.bus.request({ ...analyst, id: "h_a1" }, first)).toThrow(/already does.*Grow it/);
     const { module: _m, ...wide } = { ...analyst, job: "Review how the whole week went", scope: { ...analyst.scope, read: ["c_weigh", "c_trips"], write: [] } };
-    expect(() => s.stork.request({ ...wide, id: "h_a2" }, first)).not.toThrow();
-    expect(() => s.stork.request({ ...wide, id: "h_a3", job: "Something else entirely" }, first)).toThrow(/on its way/);
+    expect(() => s.bus.request({ ...wide, id: "h_a2" }, first)).not.toThrow();
+    expect(() => s.bus.request({ ...wide, id: "h_a3", job: "Something else entirely" }, first)).toThrow(/on its way/);
   });
 });

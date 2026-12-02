@@ -76,7 +76,7 @@ POST /ops
 - A batch is atomic. It all applies or none of it does.
 - Each op is validated against the definition: the collection exists, the field exists, the value fits the type.
 - Each batch is written to the journal with before and after values. Undo reverses a batch.
-- A hatchling's batch is limited to the collections and fields in its scope ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)).
+- A hatchling's batch is limited to the collections and fields in its scope ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)).
 
 ### Records for a collection still being built
 

@@ -39,7 +39,7 @@ async function withKeeper() {
   ], "Health");
   await egg.store.flush();
   await new Promise((r) => setTimeout(r, 20));
-  const card = s.proposals.list("waiting").find((p) => p.kind === "stork")!;
+  const card = s.proposals.list("waiting").find((p) => p.kind === "bus")!;
   driver.script({ say: "Hello." });
   await s.proposals.decide(card.id, true);
   for (let i = 0; i < 250 && s.runs.running().length; i++) await new Promise((r) => setTimeout(r, 20));

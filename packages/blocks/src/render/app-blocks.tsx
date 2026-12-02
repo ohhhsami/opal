@@ -99,7 +99,7 @@ type Arrival = { name: string; job: string; reads: string[]; changes: string[]; 
 export function ProposalMain({ p }: { p: Proposal }) {
   const rt = useEgg();
   // An arrival, a hatchling growing, or two becoming one: what it does, the reach it gains, the cost.
-  const a = p.kind === "stork" || p.kind === "grow" || p.kind === "merge" ? (p.preview as Arrival) : null;
+  const a = p.kind === "bus" || p.kind === "grow" || p.kind === "merge" ? (p.preview as Arrival) : null;
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const reasons = (p.payload as { reasons?: string[] } | undefined)?.reasons;
   return (

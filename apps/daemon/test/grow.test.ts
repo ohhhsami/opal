@@ -22,21 +22,21 @@ async function start() {
 }
 
 describe("one hatchling per job", () => {
-  it("the stork sends a second analyst back to grow the first, whatever its job is called", async () => {
+  it("the bus sends a second analyst back to grow the first, whatever its job is called", async () => {
     const { s, first } = await start();
-    await s.stork.arrive({ ...analyst, name: "Wren" });
-    expect(() => s.stork.request(analyst2, first)).toThrow(/Wren already does this job.*Grow it/);
+    await s.bus.arrive({ ...analyst, name: "Wren" });
+    expect(() => s.bus.request(analyst2, first)).toThrow(/Wren already does this job.*Grow it/);
   });
 
   it("refuses one that is already on its way", async () => {
     const { s, first } = await start();
-    s.stork.request(analyst, first);
-    expect(() => s.stork.request(analyst2, first)).toThrow(/on its way/);
+    s.bus.request(analyst, first);
+    expect(() => s.bus.request(analyst2, first)).toThrow(/on its way/);
   });
 
   it("grows a hatchling: a new job at once, more reach on a card the user decides", async () => {
     const { egg, s, first } = await start();
-    const wren = await s.stork.arrive({ ...analyst, name: "Wren" });
+    const wren = await s.bus.arrive({ ...analyst, name: "Wren" });
     await grow(s, first, wren, { job: "Review the week and the meals" }, "Meals too");
     expect(egg.definition.hatchlings.h_week?.job).toBe("Review the week and the meals");
     expect(s.proposals.list("waiting").filter((p) => p.kind === "grow")).toHaveLength(0);

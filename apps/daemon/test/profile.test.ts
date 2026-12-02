@@ -25,7 +25,7 @@ async function withKeeper(keys = {}) {
   ], "Health");
   await egg.store.flush();
   await new Promise((r) => setTimeout(r, 20));
-  const card = s.proposals.list("waiting").find((p) => p.kind === "stork")!;
+  const card = s.proposals.list("waiting").find((p) => p.kind === "bus")!;
   driver.script({ say: "Hello." });
   await s.proposals.decide(card.id, true);
   await settled(s);

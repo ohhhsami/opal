@@ -54,13 +54,13 @@ Both halves are one hatchling, and the link runs both ways. The local half gives
 | A screen the user can watch live | A desktop inside the machine (wallpaper, a taskbar with Files, Browser and Terminal, a clock), streamed to the app as VNC. The worker joins the VNC port to the socket through a small process in the machine, as it does the terminal | A WebSocket opened to a container port was cut by the platform about two seconds in, every time (found 2026-11-25) |
 | Taking over for sign-in, passkeys, CAPTCHAs | The same screen on a second, interactive port. The worker picks the port | Hatchlings never try to bypass a CAPTCHA |
 | Sleeps when idle, wakes for work | The object saves the machine and stops it after 10 idle minutes, or right after a scheduled run. A stopped machine is not billed. The object wakes it on schedule or when the user opens it | Wake is a few seconds plus restoring the snapshot |
-| Schedules and triggers | Routines, as many per hatchling as it needs ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)). The Agents SDK scheduler holds the next time of each, with the routine as its payload. Webhooks, each at its own signed address. Email triggers later | |
+| Schedules and triggers | Routines, as many per hatchling as it needs ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). The Agents SDK scheduler holds the next time of each, with the routine as its payload. Webhooks, each at its own signed address. Email triggers later | |
 | A library of files and results | A Library view per hatchling in the app, listing what it produced, with download and "add to the egg" | |
 | Shared skills | Agent Skills folders, kept in a shared store for the egg | |
 | Secrets the model never sees | A vault in the cloud worker. Outbound requests pass through the worker, which injects credentials | The machine writes `{{vault:NAME}}` in a header. The worker swaps it in for the bound hosts only |
 | Approvals: allow once, always allow, deny | Approval cards in the app, with rules remembered per hatchling | |
 | Network controls | An allow list on outbound traffic, enforced in the worker | The machine has no direct internet. Only HTTP and HTTPS leave, through the worker |
-| Teaching a task by recording it | The owner takes the screen and shows a routine in the machine's browser. A recorder attached to that browser notes each step; runs play them back with Playwright and think only at a step that fails | Kept in the routine, not as a skill. See [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) |
+| Teaching a task by recording it | The owner takes the screen and shows a routine in the machine's browser. A recorder attached to that browser notes each step; runs play them back with Playwright and think only at a step that fails | Kept in the routine, not as a skill. See [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) |
 
 ## What survives sleep
 
@@ -100,7 +100,7 @@ It cannot see the user's machine. The local half sends it a digest when the app 
 - an extract of only the collections and fields in the hatchling's read scope
 - its own notes file
 
-It is sent before every run the local half starts, and a minute after the egg changes in what the hatchling reads, or in its definition. Nothing outside the scope leaves the machine. The arrival card in [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) tells the user exactly what will be sent.
+It is sent before every run the local half starts, and a minute after the egg changes in what the hatchling reads, or in its definition. Nothing outside the scope leaves the machine. The arrival card in [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) tells the user exactly what will be sent.
 
 ## The inbox
 

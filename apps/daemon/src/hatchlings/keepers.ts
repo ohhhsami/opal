@@ -1,5 +1,5 @@
 // Every module has a keeper: a hatchling of its own that tidies it, studies how it is used, researches when it
-// has a cloud half, and offers something better. Egg asks the stork for one when a module first has a collection.
+// has a cloud half, and offers something better. Egg sends the bus for one when a module first has a collection.
 // The user still approves the arrival; a declined keeper is not asked for again.
 import { DEFAULT_TASK, type Hatchling, modulesOf, type Proposal, routinesOf, scopeAllows, stepsOf, withRoutines } from "@egg/schema";
 import type { Services } from "../services.ts";
@@ -38,7 +38,7 @@ export class Keepers {
     if (!first) return [];
     const kept = new Set(Object.values(def.hatchlings).filter((h) => h.kind === "keeper").map((h) => h.module));
     for (const p of [...this.s.proposals.list("waiting"), ...this.s.proposals.list("declined")]) {
-      const h = p.kind === "stork" ? (p.payload as { hatchling?: Hatchling }).hatchling : undefined;
+      const h = p.kind === "bus" ? (p.payload as { hatchling?: Hatchling }).hatchling : undefined;
       if (h?.kind === "keeper") kept.add(h.module);
     }
     const cloud = !!(this.s.keys.cloudUrl && this.s.keys.cloudToken);
@@ -48,7 +48,7 @@ export class Keepers {
       const keeper = Object.values(def.hatchlings).find((h) => h.kind === "keeper" && h.module === m.id);
       if (keeper) { const p = this.widen(keeper, m); if (p) raised.push(p); continue; }
       if (kept.has(m.id) || m.collections.length === 0) continue;
-      try { raised.push(this.s.stork.request(keeperFor(m, cloud, taken), first)); }
+      try { raised.push(this.s.bus.request(keeperFor(m, cloud, taken), first)); }
       catch (e) { this.s.egg.stream.emit({ type: "notice", text: `Keeper for ${m.name}: ${(e as Error).message.slice(0, 80)}` }); }
     }
     return raised;

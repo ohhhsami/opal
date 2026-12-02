@@ -11,6 +11,15 @@ import { signal } from "../stage.ts";
 /** A proposal once answered. `failed`: why it could not go in. */
 export type Decided = Proposal & { failed?: string };
 
+/**
+ * A proposal as it is kept. An arrival card raised before the bus was kept with the kind "stork": it is read as
+ * "bus", so a card still waiting in an older egg opens and can be answered. Nothing writes the old kind any more.
+ */
+function stored(row: { json: string; status: string }): Proposal {
+  const p = JSON.parse(row.json) as Omit<Proposal, "kind"> & { kind: Proposal["kind"] | "stork" };
+  return { ...p, kind: p.kind === "stork" ? "bus" : p.kind, status: row.status as Proposal["status"] };
+}
+
 export class Proposals {
   private s: Services;
   constructor(services: Services) { this.s = services; }
@@ -43,12 +52,12 @@ export class Proposals {
   list(status?: Proposal["status"]): Proposal[] {
     const rows = status ? this.s.egg.db.all<{ json: string; status: string }>("SELECT json, status FROM proposals WHERE status = ? ORDER BY at DESC", status)
       : this.s.egg.db.all<{ json: string; status: string }>("SELECT json, status FROM proposals ORDER BY at DESC LIMIT 100");
-    return rows.map((r) => ({ ...JSON.parse(r.json), status: r.status }));
+    return rows.map(stored);
   }
 
   get(id: string): Proposal | undefined {
     const row = this.s.egg.db.get<{ json: string; status: string }>("SELECT json, status FROM proposals WHERE id = ?", id);
-    return row && { ...JSON.parse(row.json), status: row.status };
+    return row && stored(row);
   }
 
   private settle(p: Proposal, status: Proposal["status"]): Proposal {
@@ -96,7 +105,7 @@ export class Proposals {
       void this.s.inStep.decided(p, false, comment).catch(() => undefined);
       // A newcomer declined: the job it was asked in for is the first hatchling's to find another way for.
       const asked = (p.payload as { request?: string | null }).request;
-      if (p.kind === "stork" && asked) this.s.runs.requests.reopen(asked, "You declined the helper");
+      if (p.kind === "bus" && asked) this.s.runs.requests.reopen(asked, "You declined the helper");
       return this.settle(p, "declined");
     }
     try {
@@ -121,17 +130,17 @@ export class Proposals {
         case "structure":
           await applyStructure(egg, (p.payload as { action: unknown }).action, p.hatchling);
           break;
-        case "stork": {
+        case "bus": {
           const file = (p.payload as { hatchling: unknown }).hatchling;
           // A card raised mid-build may name collections the build has not landed yet: it arrives once it has.
           if (p.run && this.s.runs.inFlight(p.run)) {
-            void this.s.runs.ended(p.run).then(async () => { await this.s.stork.arrive(file, !!(p.payload as { task?: string }).task); this.firstJob(p, file); }).catch((e: Error) => {
+            void this.s.runs.ended(p.run).then(async () => { await this.s.bus.arrive(file, !!(p.payload as { task?: string }).task); this.firstJob(p, file); }).catch((e: Error) => {
               egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) });
               this.settle(p, "stale");
             });
             break;
           }
-          await this.s.stork.arrive(file, !!(p.payload as { task?: string }).task);
+          await this.s.bus.arrive(file, !!(p.payload as { task?: string }).task);
           this.firstJob(p, file);
           break;
         }

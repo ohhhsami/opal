@@ -138,7 +138,7 @@ export function scopeAllows(refs: string[], collection: string, field?: string):
   return refs.some((r) => r === "*" || r === collection || (field !== undefined && r === `${collection}.${field}`));
 }
 
-/** Is `inner` no wider than `outer`? The stork refuses a newcomer with more reach than its requester. */
+/** Is `inner` no wider than `outer`? The bus refuses a newcomer with more reach than its requester. */
 export function scopeWithin(inner: Scope, outer: Scope): boolean {
   const covers = (wide: string[], ref: string) => wide.includes("*") || wide.includes(ref) || wide.includes(ref.split(".")[0]!);
   const defs = (s: Scope) => (s.definition === true ? ["collections", "views", "pages", "recipes", "migrations"] : s.definition || []);

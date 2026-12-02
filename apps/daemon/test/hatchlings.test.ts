@@ -51,19 +51,19 @@ describe("the first hatchling", () => {
   });
 });
 
-describe("the stork and proposals", () => {
+describe("the bus and proposals", () => {
   it("brings a tidier only after approval, and holds its deletes as a preview", async () => {
-    const driver = new FakeDriver([{ calls: [{ tool: "stork", args: { hatchling: tidier } }], say: "A tidier could help." }]);
+    const driver = new FakeDriver([{ calls: [{ tool: "bus", args: { hatchling: tidier } }], say: "A tidier could help." }]);
     const { egg, s } = await start(driver, true);
     applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", collection: "c_orders", id: "r_a", data: { f_name: "Chairs" } }, { op: "record.create", collection: "c_orders", id: "r_b", data: { f_name: "chairs" } }] });
     await s.runs.start({ hatchling: "h_first", request: "keep it tidy", origin: "chat" });
     const [arrival] = s.proposals.list("waiting");
-    expect(arrival?.kind).toBe("stork");
+    expect(arrival?.kind).toBe("bus");
     expect(egg.definition.hatchlings.h_tidy).toBeUndefined();
 
     driver.script({ say: "I am here." }, { calls: [{ tool: "ops", args: { reason: "Merge 2 records for Chairs", ops: [{ op: "record.delete", id: "r_b" }] } }], say: "One duplicate found." });
     await s.proposals.decide(arrival!.id, true);
-    // The stork named it: a made name, the one its card showed.
+    // The bus named it: a made name, the one its card showed.
     const name = egg.definition.hatchlings.h_tidy?.name;
     expect(name).toMatch(/^[A-Z][a-z]{2,5}$/);
     expect(arrival!.title).toBe(`${name} would like to join`);
@@ -80,13 +80,13 @@ describe("the stork and proposals", () => {
   it("a newcomer accepted while the build that makes its collection is still going arrives once it lands", async () => {
     let release!: () => void;
     const held = new Promise<void>((r) => { release = r; });
-    const driver = new FakeDriver([{ files: { "collections/c_orders.json": orders }, calls: [{ tool: "stork", args: { hatchling: tidier } }], say: "Orders, and a tidier." }]);
+    const driver = new FakeDriver([{ files: { "collections/c_orders.json": orders }, calls: [{ tool: "bus", args: { hatchling: tidier } }], say: "Orders, and a tidier." }]);
     const drive = driver.drive.bind(driver);
     driver.drive = async (o) => { const r = await drive(o); await held; return r; };
     const { egg, s } = await start(driver);
     const run = s.runs.start({ hatchling: "h_first", request: "track my orders", origin: "chat" });
     let arrival;
-    while (!(arrival = s.proposals.list("waiting").find((p) => p.kind === "stork"))) await new Promise((r) => setTimeout(r, 10));
+    while (!(arrival = s.proposals.list("waiting").find((p) => p.kind === "bus"))) await new Promise((r) => setTimeout(r, 10));
     expect(egg.definition.collections.c_orders).toBeUndefined();
     expect((await s.proposals.decide(arrival.id, true)).status).toBe("accepted");
     release();
@@ -99,20 +99,20 @@ describe("the stork and proposals", () => {
   it("refuses a newcomer with wider reach or a duplicate job", async () => {
     const { egg, s } = await start(new FakeDriver(), true);
     const first = egg.definition.hatchlings.h_first!;
-    expect(() => s.stork.request({ ...tidier, scope: { ...tidier.scope, definition: ["rules"] } }, first)).toThrow(/wider/);
-    s.stork.request(tidier, first);
-    await s.stork.arrive({ ...tidier, name: "Pip" });
-    expect(() => s.stork.request({ ...tidier, id: "h_tidy2" }, first)).toThrow(/already does/);
+    expect(() => s.bus.request({ ...tidier, scope: { ...tidier.scope, definition: ["rules"] } }, first)).toThrow(/wider/);
+    s.bus.request(tidier, first);
+    await s.bus.arrive({ ...tidier, name: "Pip" });
+    expect(() => s.bus.request({ ...tidier, id: "h_tidy2" }, first)).toThrow(/already does/);
   });
 
   it("names each newcomer itself, new each time, and keeps a name only when the owner asked for it", async () => {
     const { egg, s } = await start(new FakeDriver(), true);
     const first = egg.definition.hatchlings.h_first!;
-    const named = (file: object, said?: string) => (s.stork.request(file, first, undefined, said).payload as { hatchling: { name: string } }).hatchling.name;
+    const named = (file: object, said?: string) => (s.bus.request(file, first, undefined, said).payload as { hatchling: { name: string } }).hatchling.name;
     const analyst = { ...tidier, id: "h_look", kind: "analyst", job: "Study the orders" };
     const researcher = { ...tidier, id: "h_find", kind: "researcher", job: "Find suppliers" };
     // Chance that keeps giving the same numbers still never gives two newcomers one name.
-    s.stork.rng = () => 0.42;
+    s.bus.rng = () => 0.42;
     const a = named(tidier);
     const b = named({ ...analyst, name: "Pip" }, "someone to study my orders");
     expect(a).toMatch(/^[A-Z][a-z]{2,5}$/);
@@ -122,8 +122,8 @@ describe("the stork and proposals", () => {
     expect(named({ ...researcher, name: "Biscuit" }, "Bring a researcher and call it Biscuit")).toBe("Biscuit");
     // Another egg, other numbers: another name.
     const other = await start(new FakeDriver(), true);
-    other.s.stork.rng = () => 0.77;
-    expect((other.s.stork.request(tidier, other.egg.definition.hatchlings.h_first!).payload as { hatchling: { name: string } }).hatchling.name).not.toBe(a);
+    other.s.bus.rng = () => 0.77;
+    expect((other.s.bus.request(tidier, other.egg.definition.hatchlings.h_first!).payload as { hatchling: { name: string } }).hatchling.name).not.toBe(a);
   });
 
   it("remembers a declined growth path and the comment that came with it", async () => {
@@ -158,7 +158,7 @@ describe("the local half of a cloud hatchling", () => {
     }) as typeof fetch;
     const { egg, s } = await start(new FakeDriver(), true, fetcher, { cloudUrl: "https://cloud.test", cloudToken: "t" });
     applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", collection: "c_orders", id: "r_a", data: { f_name: "Chairs", f_total: 10, f_contact: "secret" } }] });
-    await s.stork.arrive({ ...researcher, name: "Wren" });
+    await s.bus.arrive({ ...researcher, name: "Wren" });
     const results = await s.cloud.pull(egg.definition.hatchlings.h_prices!);
     expect(results.map((r) => r.outcome)).toEqual(["applied", "held", "stale", "rejected"]);
     expect(recordsOf(egg.db, "c_orders")[0]!.data).toMatchObject({ f_total: 99, f_name: "Chairs" });
@@ -178,7 +178,7 @@ describe("the local half of a cloud hatchling", () => {
       return json({});
     }) as typeof fetch;
     const { egg, s } = await start(new FakeDriver(), true, fetcher, { cloudUrl: "https://cloud.test", cloudToken: "t" });
-    await s.stork.arrive({ ...tidier, id: "h_prices", kind: "researcher", runs: "cloud+local", job: "Keep totals current", scope: { read: ["c_orders.f_name"], write: [], definition: false, internet: true }, name: "Wren" } as never);
+    await s.bus.arrive({ ...tidier, id: "h_prices", kind: "researcher", runs: "cloud+local", job: "Keep totals current", scope: { read: ["c_orders.f_name"], write: [], definition: false, internet: true }, name: "Wren" } as never);
     const seen: unknown[] = [];
     egg.stream.subscribe((e) => { if (e.type === "approvals") seen.push(e.approvals.map((a) => a.id)); });
     await s.cloud.pullAll();

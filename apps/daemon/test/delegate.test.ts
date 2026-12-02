@@ -38,7 +38,7 @@ describe("the first hatchling hands the work to helpers", () => {
 
   it("hands a task to a helper already here: it starts at once, speaks in the conversation, and carries the request", async () => {
     const { driver, s } = await open();
-    await s.stork.arrive(researcher("h_research", "Wren") as never, true);
+    await s.bus.arrive(researcher("h_research", "Wren") as never, true);
     s.chat("Find me three coffee roasters in Melbourne.");
     await until(() => driver.drives.length === 1);
     expect(await tool(driver.drives[0]!, "delegate").handler({ to: "h_research", task: "Find three coffee roasters in Melbourne for the user's shop.", title: "Roasters" })).toContain("Handed to Wren");
@@ -62,7 +62,7 @@ describe("the first hatchling hands the work to helpers", () => {
     const { driver, s } = await open();
     s.runs.requests.paceGoal = () => 5;
     s.judge = (async (_state: unknown, qs: { name?: string }[]) => (qs[0]?.name === "left" ? [{ type: "choice", name: "left", choice: "none", confidence: 0.9 }] : null)) as never;
-    await s.stork.arrive(researcher("h_research", "Wren") as never, true);
+    await s.bus.arrive(researcher("h_research", "Wren") as never, true);
     s.chat("Hello, I just want to set up my own coffee shop with suppliers nearby.", "h_first", undefined, undefined, [], true);
     await until(() => driver.drives.length === 1);
     await tool(driver.drives[0]!, "delegate").handler({ to: "h_research", task: "Find coffee suppliers near the user.", title: "Coffee shop" });
@@ -83,13 +83,13 @@ describe("the first hatchling hands the work to helpers", () => {
     const { driver, s } = await open();
     s.chat("Give me a daily BaZi reading.");
     await until(() => driver.drives.length === 1);
-    const out = String(await tool(driver.drives[0]!, "stork").handler({ hatchling: researcher("h_bazi", null as never) as never, task: "Write today's BaZi reading for the user.", title: "BaZi" }));
+    const out = String(await tool(driver.drives[0]!, "bus").handler({ hatchling: researcher("h_bazi", null as never) as never, task: "Write today's BaZi reading for the user.", title: "BaZi" }));
     expect(out).toContain("starts on the task");
     driver.drives[0]!.finish("I asked to bring a helper for your readings.");
     await until(() => s.runs.running().length === 0);
     expect(asked(s)[0]).toMatchObject({ status: "waiting" });
     expect(asked(s)[0]!.note).toMatch(/^Waiting for you to let .+ join$/);
-    const card = s.proposals.list("waiting").find((p) => p.kind === "stork")!;
+    const card = s.proposals.list("waiting").find((p) => p.kind === "bus")!;
     await s.proposals.decide(card.id, true);
     await until(() => driver.drives.length === 2);
     expect(driver.drives[1]!.prompt).toContain("Write today's BaZi reading");
@@ -99,10 +99,10 @@ describe("the first hatchling hands the work to helpers", () => {
 
     s.chat("And a tarot reading too.");
     await until(() => driver.drives.length === 3);
-    await tool(driver.drives[2]!, "stork").handler({ hatchling: { ...researcher("h_tarot", null as never), kind: "analyst", job: "Tarot readings" } as never, task: "Draw a tarot card for the user." });
+    await tool(driver.drives[2]!, "bus").handler({ hatchling: { ...researcher("h_tarot", null as never), kind: "analyst", job: "Tarot readings" } as never, task: "Draw a tarot card for the user." });
     driver.drives[2]!.finish("Asked.");
     await until(() => s.runs.running().length === 0);
-    await s.proposals.decide(s.proposals.list("waiting").find((p) => p.kind === "stork")!.id, false);
+    await s.proposals.decide(s.proposals.list("waiting").find((p) => p.kind === "bus")!.id, false);
     expect(asked(s)[1]).toMatchObject({ status: "open", note: "You declined the helper" });
   });
 });

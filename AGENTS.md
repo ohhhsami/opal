@@ -41,4 +41,4 @@ Open it in Chrome 157 or later. `pnpm dev` runs the daemon and Vite together on 
 
 ## Vocabulary
 
-Egg, hatchling, first hatchling, stork, module, stage, growth. They are defined in `plan/00-brief.md`. Use these words in code and interface.
+Egg, hatchling, first hatchling, bus, module, stage, growth. They are defined in `plan/00-brief.md`. Use these words in code and interface.

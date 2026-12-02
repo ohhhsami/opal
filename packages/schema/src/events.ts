@@ -189,7 +189,7 @@ export type BoardItem = z.infer<typeof BoardItem>;
 export const ARRANGEMENTS = ["answer", "plan", "impact", "review", "compare", "timeline", "interview"] as const;
 export type Arrangement = (typeof ARRANGEMENTS)[number];
 
-export type ProposalKind = "data-ops" | "definition" | "structure" | "stork" | "scope" | "grow" | "merge" | "question" | "conflict";
+export type ProposalKind = "data-ops" | "definition" | "structure" | "bus" | "scope" | "grow" | "merge" | "question" | "conflict";
 export type Proposal = {
   id: string;
   at: string;

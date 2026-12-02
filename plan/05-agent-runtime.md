@@ -1,6 +1,6 @@
 # 05 Agent runtime
 
-What this file decides: how a hatchling's thinking actually runs on the user's machine, what it can touch, and how small judge models are used. What hatchlings are and how they are created is in [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md). Versions and sources are in [16-technology-choices.md](16-technology-choices.md).
+What this file decides: how a hatchling's thinking actually runs on the user's machine, what it can touch, and how small judge models are used. What hatchlings are and how they are created is in [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md). Versions and sources are in [16-technology-choices.md](16-technology-choices.md).
 
 ## Egg does not own an agent loop
 
@@ -71,7 +71,7 @@ The server for ACP agents is built on `@modelcontextprotocol/sdk` 1.x, which sto
 | `egg.render` | Turns an HTML file into a PDF, a picture or a video, frame by frame ([33-files.md](33-files.md)) |
 | `egg.ask_user` | Asks a question with options, as often as needed |
 | `egg.pin` | Pins a page to the top of the rail, or unpins one. Three between all hatchlings ([03-pages-and-views.md](03-pages-and-views.md)) |
-| `egg.stork` | Requests a new hatchling |
+| `egg.bus` | Requests a new hatchling |
 | `egg.message` | Talks to other hatchlings and waits for their replies ([17-conversation.md](17-conversation.md)) |
 | `egg.other_work` | Reads the work in flight beside it, the work finished here, what is not done, and other conversations ([26-several-at-once.md](26-several-at-once.md)) |
 | `egg.alternatives` | Only on a goal: there is no way to reach it, so the ways that come closest go to the owner to pick ([26-several-at-once.md](26-several-at-once.md)) |

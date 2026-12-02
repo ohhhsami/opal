@@ -34,7 +34,7 @@ export type RunContext = { id: string; hatchling: Hatchling; tree: string | null
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
  * puts nothing on the owner's canvas. Its questions and choices are its words in its own conversation.
  */
-const NOT_WHEN_MAKING = new Set(["stork", "delegate", "grow", "merge", "beside", "message", "message_person", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives"]);
+const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
@@ -205,12 +205,12 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
     },
     {
-      name: "stork", label: () => "calling the bus",
+      name: "bus", label: () => "calling the bus",
       description: "Asks the user to let a new helper join. Pass a whole hatchling file: {id:\"h_…\", name:null (Egg names it; a name only when the user asked for that very name), job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:\"r_…\", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. A hatchling may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the user's request goes with it. The user approves every arrival.",
       shape: { hatchling: z.record(z.string(), z.unknown()), task: z.string().optional(), title: z.string().max(28).optional() },
       handler: async (a) => {
         // The owner's own words go with it: a name in the file counts only when they asked for it.
-        const p = s.stork.request(a.hatchling, h, run.id, s.runs.get(run.id)?.request);
+        const p = s.bus.request(a.hatchling, h, run.id, s.runs.get(run.id)?.request);
         const task = typeof a.task === "string" ? a.task.trim() : "";
         if (!task) return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`;
         // The request this run carries waits on the owner's yes, then goes to the newcomer with its first job.
@@ -222,11 +222,11 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "delegate", label: (a) => `handing work to ${s.talks.name(String(a.to ?? ""))}`,
-      description: `Hands a piece of work to a helper that is already here, and does not wait: it starts at once beside whatever else is going on, its words come into this conversation, and the user's request goes with it. Write the whole task, with what the user wants and anything it needs to know. Name it in one to three words. Helpers: ${Object.values(egg.definition.hatchlings).filter((x) => x.kind !== "first").map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""}: ${x.job})`).join("; ") || "none yet: ask the stork for one, with the task"}.`,
+      description: `Hands a piece of work to a helper that is already here, and does not wait: it starts at once beside whatever else is going on, its words come into this conversation, and the user's request goes with it. Write the whole task, with what the user wants and anything it needs to know. Name it in one to three words. Helpers: ${Object.values(egg.definition.hatchlings).filter((x) => x.kind !== "first").map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""}: ${x.job})`).join("; ") || "none yet: call the bus for one, with the task"}.`,
       shape: { to: z.string(), task: z.string().min(1), title: z.string().max(28).optional() },
       handler: async (a) => {
         const to = egg.definition.hatchlings[String(a.to)];
-        if (!to || to.kind === "first") return "No such helper. Ask the stork for one, with the task.";
+        if (!to || to.kind === "first") return "No such helper. Call the bus for one, with the task.";
         const task = String(a.task).trim();
         void s.runs.start({ hatchling: to.id, request: task, origin: "chat", busy: "beside", from: run.id, here: true, title: typeof a.title === "string" ? stripEmoji(a.title).trim() || undefined : undefined,
           extra: `${s.talks.name(h.id)} hands you this from the user's conversation. Do it fully, then say in a sentence or two what you did. Your words go to the user.` })
@@ -352,5 +352,5 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   // The first hatchling delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make;
   if (run.make) return tools.filter((t) => !NOT_WHEN_MAKING.has(t.name) && (t.name !== "computer" || (h.runs === "cloud+local" && s.cloud.connected)));
-  return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "stork" || t.name === "grow" || t.name === "merge" || t.name === "delegate" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));
+  return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "bus" || t.name === "grow" || t.name === "merge" || t.name === "delegate" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));
 }

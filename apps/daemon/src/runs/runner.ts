@@ -32,7 +32,7 @@ export type WhileBusy = "stop" | "pause" | "beside";
 /** Runs beside a hatchling's own have no cap (the owner, 2026-11-30): each gets a folder of its own. */
 export const MAX_BESIDE = Number.POSITIVE_INFINITY;
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
-export type StartInput = { hatchling: string; request: string; origin: "chat" | "stork" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
+export type StartInput = { hatchling: string; request: string; origin: "chat" | "bus" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
   /** The owner wrote through this chat channel, and the answer goes back through it. */
   channel?: ChannelName;
   /** Set on a run beside that does one part of a turn asking for several things: the whole turn it was split from. */
@@ -204,7 +204,7 @@ export class Runs {
   private handOver(h: Hatchling): string {
     if (h.kind !== "first" || !this.s.settings.delegateOnly) return "";
     const helpers = Object.values(this.s.egg.definition.hatchlings).filter((x) => x.kind !== "first");
-    return `You hand work over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here: ${helpers.map((x) => `${x.id} (${this.s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""})`).join("; ")}. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, ask the stork for one with the task. Do not note it for later instead.`;
+    return `You hand work over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here: ${helpers.map((x) => `${x.id} (${this.s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""})`).join("; ")}. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, call the bus for one with the task. Do not note it for later instead.`;
   }
 
   /** What runs beside a memory's own did since it last heard, taken once. Its runs beside keep no memory, so this is how it knows. */
@@ -563,7 +563,7 @@ export class Runs {
         egg.db.setMeta(`meanwhile:${ownKey}`, JSON.stringify([...list, { title: a.title, request: input.request, said: spoken, status: this.get(run.id)?.status ?? "done" }]));
       }
       // A keeper's work is its module's. Anyone else's is put against the modules the change touched, or none.
-      const kind: SpendKind = input.origin === "schedule" || input.origin === "action" ? "routine" : input.origin === "review" || input.origin === "stork" ? "review" : merged ? "build" : "think";
+      const kind: SpendKind = input.origin === "schedule" || input.origin === "action" ? "routine" : input.origin === "review" || input.origin === "bus" ? "review" : merged ? "build" : "think";
       const modules = h.module ? [h.module] : merged ? modulesTouched(modulesBefore, egg.definition) : [];
       try { for (const u of used) this.s.spend.share({ ...u, kind, hatchling: h.id, run: run.id }, modules); } catch { /* the ledger never fails a run */ }
     }

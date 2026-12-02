@@ -84,9 +84,9 @@ A keeper does work the first hatchling hands it before its own upkeep, by the sh
 
 ## The bus
 
-A new hatchling comes by bus. Behind the bus is a provisioning routine in the daemon: code, not an agent. A hatchling sends for a newcomer and the routine sets it up. The code keeps the name `stork` for the request: the tool, the proposal's kind and the run's origin.
+A new hatchling comes by bus. Behind the bus is a provisioning routine in the daemon: code, not an agent. A hatchling sends for a newcomer and the routine sets it up. In code it is `bus` throughout: the tool, the class, the proposal's kind, the run's origin. Before 2026-12-02 the kind and the origin were kept as `stork`. An arrival card kept that way is read as `bus` when it is loaded, so one still waiting opens and can be answered; a past run's origin is only ever compared with the owner's own, so it is left as it was.
 
-1. A hatchling calls `egg.stork` with a proposed hatchling file.
+1. A hatchling calls `egg.bus` with a proposed hatchling file.
 2. The routine validates it:
    - the scope is no wider than the requester's
    - a budget is set, for when the owner turns Budget on

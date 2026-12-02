@@ -2,7 +2,7 @@
 // a creature's Make. Each is a conversation of its own (a talk `m.<job>`) with the hatchling asked, apart from its
 // threads and its helpers. The hatchling makes it itself, in a folder beside its own, with one memory for the job
 // (runs/brief.ts, MAKING). Nothing here stops, pauses or steers its own work, hands work to a helper or calls the
-// stork. The hatchling hears of it afterwards, as of work done beside it.
+// bus. The hatchling hears of it afterwards, as of work done beside it.
 import { type BubbleAttachment, newId } from "@egg/schema";
 import { shortTitle } from "./runs/topics.ts";
 import type { Services } from "./services.ts";

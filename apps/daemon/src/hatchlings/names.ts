@@ -1,4 +1,4 @@
-// A newcomer's name (plan/06-hatchlings-and-stork.md, The stork): put together from sounds, new each time, by the
+// A newcomer's name (plan/06-hatchlings-and-bus.md, The bus): put together from sounds, new each time, by the
 // daemon. No model is asked and no list is read out: both hand the same few names to every egg.
 
 /** A number from 0 up to 1, as `Math.random` gives. A test passes its own so a name can be told in advance. */

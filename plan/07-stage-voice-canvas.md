@@ -136,7 +136,7 @@ Card kinds are a small fixed set: `note`, `table`, `chart`, `diagram`, `image`, 
 - `image` is a picture kept in the egg, with a caption of a few words, or up to six `frames` in order: a story in scenes, an identity in its pieces. Finding and making them: [31-pictures.md](31-pictures.md).
 - `embed` is the sandboxed HTML escape hatch from [04-ui-library.md](04-ui-library.md).
 
-`ask_user` renders a choice card with two or more options, as often as the hatchling needs to know; the owner may also answer in their own words. Questions are always a tool call, never markup inside spoken text. The thinker also has `offer`: a choice card of more it could do next, which waits for nobody and starts the picked task as a new turn ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)).
+`ask_user` renders a choice card with two or more options, as often as the hatchling needs to know; the owner may also answer in their own words. Questions are always a tool call, never markup inside spoken text. The thinker also has `offer`: a choice card of more it could do next, which waits for nobody and starts the picked task as a new turn ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)).
 
 The tools are strict function tools, defined in `packages/voice`. Content is flattened: every field is present and unused ones are null. A query is a collection plus conditions that must all hold. A `view` card takes a saved view id, or a query, fields and layout that the page turns into a view spec.
 

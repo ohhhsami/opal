@@ -28,7 +28,7 @@ The owner talks to the first hatchling, as in the room. Talking to another hatch
 | Asleep or Egg closed | The first hatchling's cloud half | Answer from the last digest, research, browse, draft, and propose into the inbox |
 
 - The worker treats the Mac as awake only while a nudge socket is open and the daemon takes the message within 5 seconds. Otherwise the cloud half answers.
-- The first hatchling has no cloud half today ([06-hatchlings-and-stork.md](06-hatchlings-and-stork.md)). Pairing a channel provisions one. It is a cloud half like any other: it only proposes.
+- The first hatchling has no cloud half today ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). Pairing a channel provisions one. It is a cloud half like any other: it only proposes.
 - Its digest is the definition, its notes, and the collections the owner allows on the pairing card. See [13-open-decisions.md](13-open-decisions.md).
 
 ## When the Mac is asleep

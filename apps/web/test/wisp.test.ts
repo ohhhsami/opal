@@ -67,6 +67,7 @@ describe("reading a run", () => {
     expect(egg("query", { spec: { collection: "c_orders" } })).toEqual({ shape: "read", target: { collection: "c_orders" } });
     expect(egg("ops", { ops: [{ op: "record.update", id: "r_1", set: {} }] })).toEqual({ shape: "data", target: { record: "r_1" } });
     expect(egg("ops", { ops: [{ op: "record.create", collection: "c_orders", data: {} }] })).toEqual({ shape: "data", target: { collection: "c_orders" } });
+    expect(egg("bus", { hatchling: {} })).toEqual({ shape: "bus", target: null });
     // A card is pointed at by the call that draws it, from the moment the agent begins to write it, so the cursor
     // goes to that card's own place on the canvas and stays with it as the canvas moves.
     expect(egg("card", { kind: "note" })).toEqual({ shape: "draw", target: { card: "1" } });
