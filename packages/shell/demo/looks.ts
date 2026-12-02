@@ -1,5 +1,5 @@
 // The outline look (plan/38-figure-look.md). The page shows the ten creatures in it on the floor, and over them a
-// crowd of figures of other kinds, each a creature document in demo/creatures/outline.
+// crowd of figures of other kinds, each a creature document in src/scene/objects/pets/figures.
 // ?show=ten, crowd or hundred shows one of those alone; ?only=mitt,telly picks documents; ?species=fox picks creatures.
 // ?felt puts the felt one behind each of the ten. ?count=100 sets the hundred. ?sheet stands the crowd still in rows.
 // ?stage=2, ?turn=0.6, ?pace=0.5, ?far=20, ?y=0.3, ?fov=30 as in demo/pets. ?t=3 freezes a moment.
@@ -29,7 +29,7 @@ const lookOf = (own?: object) => {
   return clampLook({ ...o, style: "outline", line: { ...o.line, ...JSON.parse(JSON.stringify(said.line)) }, fill: { ...o.fill, ...JSON.parse(JSON.stringify(said.fill)) } });
 };
 
-const written = import.meta.glob("./creatures/outline/*.json", { eager: true, import: "default" }) as Record<string, unknown>;
+const written = import.meta.glob("../src/scene/objects/pets/figures/*.json", { eager: true, import: "default" }) as Record<string, unknown>;
 const docs: CreatureDoc[] = Object.entries(written).sort(([a], [b]) => a.localeCompare(b)).map(([path, raw]) => {
   const { doc, fixed } = clampCreature(raw);
   if (fixed.length) console.info(path, fixed);

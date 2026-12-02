@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import { ease, hash } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
-import { BALL_R, GEO, Life, SPECIES, makePet, type Pet, type Resident, type Species, type Table } from "./egg.ts";
+import { castOf } from "./creatures.ts";
+import { BALL_R, GEO, Life, makePet, type Pet, type Resident, type Table } from "./egg.ts";
 import type { IconName } from "./icon-paths.ts";
 import { PRETEND, makeBubble, type OwnBubble } from "./bubbles.ts";
 import { YARD, onYard, type YardFrame } from "./plaza-layout.ts";
@@ -32,7 +33,7 @@ const DREAMS = 3;
 /** Further than this from the view, a yard is not drawn. */
 const UNSEEN = 560;
 
-type One = { id: string; species: Species; stage: number; pet: Pet; group: THREE.Group; heading: number; turn: number; shown: number; bubble: OwnBubble | null; spoke: boolean; dreams: THREE.Mesh[] };
+type One = { id: string; species: string; stage: number; pet: Pet; group: THREE.Group; heading: number; turn: number; shown: number; bubble: OwnBubble | null; spoke: boolean; dreams: THREE.Mesh[] };
 type Laid = { group: THREE.Group; grown: number };
 
 export type Yard = {
@@ -100,9 +101,8 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
     return { group, grown: 0 };
   }
 
-  // The ten who may live here: every one a different creature.
-  const first = seed % SPECIES.length;
-  const cast = STAGES.map((stage, i) => ({ id: `${key}-${i}`, species: SPECIES[(first + i * 3) % SPECIES.length]!, stage }));
+  // The ten who may live here, every one different: two in three a figure, the rest the ten and the Monsters.
+  const cast = STAGES.map((stage, i) => ({ id: `${key}-${i}`, species: castOf(seed, i, 2, 3), stage }));
   const here = new Map<string, One>();
   let wanted = 0;
   let asleep = new Set<string>();

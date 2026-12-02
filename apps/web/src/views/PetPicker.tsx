@@ -1,5 +1,5 @@
 // Which creature a hatchling is. Its picture opens a panel floating over the page (nothing below moves): the packs
-// as tabs (Egg, Monsters, Yours), a dense grid of the creatures' own pictures, one click to pick. Resting on one
+// as tabs (Egg, which is the ten, the Monsters and the figures in one list, and Yours), a dense grid of the creatures' own pictures, one click to pick. Resting on one
 // shows it large in the hatchling's picture. Yours also makes a new one, or takes one from a file. Under the grid,
 // the creature picked can be saved, and a made one opened to others or removed (plan/37-creatures.md).
 import { Icon, useEgg } from "@egg/blocks";
@@ -14,7 +14,7 @@ import { nameOf as hatchlingName } from "../stage/floor.ts";
 import { CreatureMake } from "./CreatureMake.tsx";
 
 const FILTER_FROM = 24;
-const TABS: PackName[] = ["Egg", "Monsters", "Yours"];
+const TABS: PackName[] = ["Egg", "Yours"];
 
 /** A creature's picture, once drawn. */
 function usePortrait(ref: CreatureRef): string | undefined {

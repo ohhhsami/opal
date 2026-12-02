@@ -42,7 +42,7 @@ White first, colour as accent. This is the room's own register ([15-spatial-shel
 
 ## The person
 
-- **One of Egg's ten creatures**, fully grown and winged, about 10 tall: the one chosen in the panel (kept on this computer, sent as `look`), else the one the person's name gives. The picker and the chip show the room's sculpted portraits.
+- **Any creature of Egg's list or one of your own** ([37-creatures.md](37-creatures.md)), fully grown, about 10 tall: the one chosen in the panel (kept on this computer, sent as `look`), else the figure the person's name gives. A person who has chosen nobody is a figure, drawn with a line ([38-figure-look.md](38-figure-look.md)), never one of the ten: the ten are Egg's own, for whoever picks one. The picker and the chip show the room's sculpted portraits.
 - **It flies.** Standing still it hangs on quick wingbeats. Moving, it turns to where it is going, lies forward, banks into turns and noses up or down as it climbs or sinks, and leaves a pearl bead every 3.2 units. Low and still, it lands and stands.
 - Keys: W A S D or arrows, E up, Q down. 48 a second across, 34 up and down, nothing to bump into, 0 to 360 high. Holding Shift builds from one to five times the speed over ten seconds.
 - The view follows from behind: drag to look round, wheel for distance (20 to 150). It circles a point over the person's head, so they sit low in the picture. Past a third of a radian of tilt, forward follows the view, so looking up and pressing W climbs.
@@ -58,8 +58,8 @@ White first, colour as accent. This is the room's own register ([15-spatial-shel
 
 ## Who else is there
 
-- **Hatchlings live on the plazas.** Each end of a plaza is a yard run by the room's own life ([22-room-life.md](22-room-life.md)): up to ten hatchlings of mixed species and ages play the pen's game of the moment (catch, tag, football, follow the leader), bounce on the pad, sleep in the nest, sit round a table and talk in turns with drawn bubbles; the winged ones fly over it. Who talks and who sleeps changes every minute or so. The eight yards nearest what the person looks at are filled (10, 8, 6, 5, 4, 4, 3, 3), whatever the size of the world.
-- **Others are on the wing round the topics**: one alone and thinking, two talking, a group, some chasing each other round a topic. They fly in, hang there, show a bubble, move on, leave. Each page makes its own; none are sent.
+- **Hatchlings live on the plazas.** Each end of a plaza is a yard run by the room's own life ([22-room-life.md](22-room-life.md)): up to ten of mixed kinds and ages (two in three a figure, the rest the ten and the Monsters) play the pen's game of the moment (catch, tag, football, follow the leader), bounce on the pad, sleep in the nest, sit round a table and talk in turns with drawn bubbles; the winged ones fly over it. Who talks and who sleeps changes every minute or so. The eight yards nearest what the person looks at are filled (10, 8, 6, 5, 4, 4, 3, 3), whatever the size of the world.
+- **Others are on the wing round the topics**: one alone and thinking, two talking, a group, some chasing each other round a topic. Five in six are figures and one is one of the ten or a Monster, and no two of a party are the same (owner, 2026-12-02: the odd figures are most of who is about; a world of the ten alone was too sweet). They fly in, hang there, show a bubble, move on, leave. Each page makes its own; none are sent.
 - **A new thing is carried in.** For ten minutes after a thing is published, one of them flies to where it stands with a lacquer parcel and says its title.
 - **Signed in, you are seen.** A visitor who is not signed in flies, searches, reads and watches. They are not shown to others and cannot talk or share.
 - **Arriving**, everyone looks at the pillar that matters most, each from a spot a little to one side, so two people do not stand in one another.
@@ -84,7 +84,7 @@ All of it is by distance. Numbers are in `WORLD_TALK` in `packages/schema/src/wo
 
 ## What the owner sees first
 
-One window. The world behind a ring of light while it loads, then: a panel at the top left, nothing else. The panel: Everyone and how many are here; who you are, as your creature's face and your name, which opens the ten creatures to choose from (kept in the browser as `egg-world-look`, told to the other parts as `look`); Talk, Share, Live, Search; and at its foot the way to Worlds. A visitor not signed in sees one Sign in, and only Live and Search. No heading, no instructions (E16). At 720 px and below the panel spans the width and folds to its tabs, and everything else rises from the bottom as a sheet.
+One window. The world behind a ring of light while it loads, then: a panel at the top left, nothing else. The panel: Everyone and how many are here; who you are, as your creature's face and your name, which opens Egg's creatures and your own to choose from (kept in the browser as `egg-world-look`, told to the other parts as `look`); Talk, Share, Live, Search; and at its foot the way to Worlds. A visitor not signed in sees one Sign in, and only Live and Search. No heading, no instructions (E16). At 720 px and below the panel spans the width and folds to its tabs, and everything else rises from the bottom as a sheet.
 
 Inside Egg the top right belongs to what is waiting for the owner (cards about 320 px wide and up to 420 px tall), so there the inspector sits at the bottom right, small. Egg's talk line is hidden while the world shows, so the bottom is the page's own.
 

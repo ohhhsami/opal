@@ -12,6 +12,7 @@ import { makeCreature } from "../src/scene/objects/pets/creature.ts";
 import { inspectCreature } from "../src/scene/objects/pets/inspect.ts";
 import { rest } from "../src/scene/objects/pets/motion.ts";
 import { askOf, hasOf, MOVE_SECONDS } from "../src/scene/objects/pets/moves.ts";
+import { FIGURES } from "../src/scene/objects/pets/figures/index.ts";
 import { MONSTERS } from "../src/scene/objects/pets/monsters/index.ts";
 import { dropCreature, forgetCreature, ownedCreature, packs, registerCreature, resolveCreature, sculptCreature } from "../src/scene/objects/pets/packs.ts";
 import { makePet } from "../src/scene/objects/pets/pet.ts";
@@ -139,23 +140,25 @@ describe("compiling a document", () => {
 
 describe("references and packs", () => {
   it("resolves the ten, a Monster and a made creature, and falls back by the seed's hash", () => {
-    expect(resolveCreature("fox")).toEqual({ ref: "fox", pack: "Egg", known: true });
-    for (const name of Object.keys(MONSTERS)) expect(resolveCreature(name)).toMatchObject({ pack: "Monsters", known: true });
+    expect(resolveCreature("fox")).toEqual({ ref: "fox", pack: "Egg", from: "ten", known: true });
+    for (const name of Object.keys(MONSTERS)) expect(resolveCreature(name)).toMatchObject({ pack: "Egg", from: "monster", known: true });
+    for (const [name, doc] of Object.entries(FIGURES)) expect(resolveCreature(name)).toEqual({ ref: name, pack: "Egg", from: "figure", known: true, doc });
     const lost = resolveCreature("own:nobody", "e_1:h_first");
-    expect(lost).toEqual({ ref: speciesFor("e_1:h_first"), pack: "Egg", known: false });
+    expect(lost).toEqual({ ref: speciesFor("e_1:h_first"), pack: "Egg", from: "ten", known: false });
     expect(SPECIES).toContain(resolveCreature("dragon").ref);
     expect(resolveCreature("dragon").ref).toBe(speciesFor("dragon"));
     expect(resolveCreature(undefined, "seed").ref).toBe(speciesFor("seed"));
 
     const ref = registerCreature(lump);
     expect(ref).toBe("own:lump");
-    expect(resolveCreature(ref)).toMatchObject({ pack: "Yours", known: true, doc: lump });
+    expect(resolveCreature(ref)).toMatchObject({ pack: "Yours", from: "made", known: true, doc: lump });
     expect(ownedCreature(ref)).toBe(lump);
+    // One list of everything Egg brings (the ten, the Monsters, the figures), and what was made.
     const all = packs();
-    expect(all.map((p) => p.name)).toEqual(["Egg", "Monsters", "Yours"]);
-    expect(all[0]!.creatures.map((c) => c.ref)).toEqual([...SPECIES]);
-    expect(all[1]!.creatures.length).toBe(Object.keys(MONSTERS).length);
-    expect(all[2]!.creatures).toContainEqual({ ref, name: "lump" });
+    expect(all.map((p) => p.name)).toEqual(["Egg", "Yours"]);
+    expect(all[0]!.creatures.map((c) => c.ref)).toEqual([...SPECIES, ...Object.keys(MONSTERS), ...Object.keys(FIGURES)]);
+    expect(new Set(all[0]!.creatures.map((c) => c.ref)).size).toBe(all[0]!.creatures.length);
+    expect(all[1]!.creatures).toContainEqual({ ref, name: "lump", from: "made" });
     forgetCreature("lump");
     expect(resolveCreature(ref).known).toBe(false);
   });

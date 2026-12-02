@@ -1,0 +1,80 @@
+{
+ "v": 1,
+ "id": "ooo",
+ "name": "Ooo",
+ "body": [
+  {
+   "kind": "ring",
+   "at": [
+    0,
+    0.06,
+    0
+   ],
+   "r": 0.26,
+   "thick": 0.055,
+   "colour": "#3D6BFF"
+  },
+  {
+   "kind": "ring",
+   "at": [
+    0,
+    0.24,
+    0
+   ],
+   "r": 0.21,
+   "thick": 0.05,
+   "colour": "#FF3DA5",
+   "melt": 0.006
+  },
+  {
+   "kind": "ring",
+   "at": [
+    0,
+    0.4,
+    0
+   ],
+   "r": 0.16,
+   "thick": 0.045,
+   "colour": "#FFD338",
+   "melt": 0.006
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.64,
+    0
+   ],
+   "r": 0.13,
+   "colour": "#FFFFFF",
+   "melt": 0.006
+  }
+ ],
+ "paints": [
+  {
+   "kind": "ball",
+   "at": [
+    0.03,
+    0.65,
+    0.13
+   ],
+   "r": [
+    0.04,
+    0.05,
+    0.06
+   ],
+   "colour": "#221E3D",
+   "soft": 0.005
+  }
+ ],
+ "move": {
+  "gait": "hop",
+  "bounce": 2,
+  "squash": 2,
+  "sway": 0.6,
+  "speed": 1.2
+ },
+ "look": {
+  "style": "outline"
+ }
+}

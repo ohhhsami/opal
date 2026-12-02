@@ -13,14 +13,16 @@ What this file decides: a creature as a document, so a hatchling can make one wh
 
 ## Packs
 
-| Pack | Is |
+Two lists and no more (owner, 2026-12-02): everything Egg brings is one list, and what was made is the other.
+
+| List | Is |
 |---|---|
-| Egg | The ten sculpted creatures. The default: nothing changes for an egg that never chooses |
-| Monsters | Small collectable monsters of Egg's own invention, in the manner of the monster-collecting games and cartoons of Japan: one clear idea each, an element, a strong silhouette. Each has a form for every stage, so growing is evolving |
+| Egg | Three kinds together, in this order. **The ten** sculpted creatures: a hatchling that never chooses is one of them, by its name. **The Monsters**: small collectable monsters of Egg's own invention, in the manner of the monster-collecting games and cartoons of Japan: one clear idea each, an element, a strong silhouette, a form for every stage, so growing is evolving. **The figures**: drawn bodies of every kind, in the outline look ([38-figure-look.md](38-figure-look.md)), the odd ones first |
 | Yours | What a hatchling made for this owner |
 
-- A pack is chosen by its tab wherever a creature is picked; the pictures are the room's sculpted portraits.
-- No pack copies a character that exists. The Monsters are new designs.
+- A list is chosen by its tab wherever a creature is picked; the pictures are the room's sculpted portraits, each drawn in its own look.
+- A creature is drawn in the look its own document asks for wherever a body is made: a figure is drawn with its line and flat parts in the room as in the world. The ten and the Monsters ask for none, and are felt.
+- Nothing in either list copies a character that exists. The Monsters and the figures are new designs.
 
 ## Looks
 
@@ -118,7 +120,7 @@ One unit tall, standing on y = 0, +z its front, +x its right. A pair is written 
 - `makeCreature(refOrDoc, stage, mats, { look?, lookDoc?, phase?, seed? }) -> Made`: `{ group, tick(t, mood), play(move | null, once?), playing(), anchors, height, ref, known }`. It calls the look's `materials` before building and its `dress` once after.
 - `makePet(ref, stage, mats, phase)` is the same thing without a look, and now takes any reference; `Species`, `SPECIES`, `speciesFor` and `sculpt` are as they were. `RoomObject.species` may hold any reference, so the room draws a made hatchling with no other change.
 - **Anchors**: all eight, always. At rest each one's own frame is the creature's (one unit tall, on the floor, facing +z), so a part is placed by where it is on the creature and the anchor only says what it moves with.
-- **Packs** (`packs.ts`): `packs()` lists Egg, Monsters and Yours. `registerCreature(doc)`, `forgetCreature(id)`, `ownedCreature(ref)`, `onCreatures(fn)`. `resolveCreature(ref, seed?) -> { ref, pack, known, doc? }`: a reference the page does not have comes back as the creature the seed's hash gives, with `known` false. `sculptCreature` keeps one sculpture by reference for the ten, by reference and stage for a Monster, by document for a made one; `dropCreature(doc)` gives one back.
+- **Lists** (`packs.ts`): `packs()` lists Egg (the ten, the Monsters, then the figures of `pets/figures/`, each entry saying which it is from) and Yours. `resolveCreature` says `from` (`ten`, `monster`, `figure`, `made`) beside `pack`. `makePet` and `makeCreature` draw a document in the look it asks for (`looks/worn.ts`). `registerCreature(doc)`, `forgetCreature(id)`, `ownedCreature(ref)`, `onCreatures(fn)`. `resolveCreature(ref, seed?) -> { ref, pack, known, doc? }`: a reference the page does not have comes back as the creature the seed's hash gives, with `known` false. `sculptCreature` keeps one sculpture by reference for the ten, by reference and stage for a Monster, by document for a made one; `dropCreature(doc)` gives one back.
 - **Moves** (`moves.ts`): each is a pose from moment to moment, written against what the body has. A new move starts from whatever pose it found, over a quarter of a second, so any move can cut into any other. Where a hand goes is said outright, so an arm already held up has less far to turn. Tuning shapes every pose; floating hands arrive a moment after the body.
 - A creature at stage 3 or 4 is on the wing unless its mood says down, wings or none; `hover` is how high it stands; asleep it comes down.
 - `creaturePortrait(refOrDoc, look?)`, `forgetPortrait(ref)`.
@@ -161,7 +163,7 @@ One unit tall, standing on y = 0, +z its front, +x its right. A pair is written 
 ## As built: figures in the world (2026-12-01)
 
 - **Kept** with the account in the Accounts object: up to 50 documents, clamped on every write, 64 KB each, ids unique across the network. The reference the account wears is kept too (`PUT /figures/look`), so it follows the person to another browser; `egg-world-look` stays the fast path. Routes in `FIGURE_ROUTES` (`@egg/schema/world`); `GET /figures/:id` is open to anyone. Inside Egg the page writes through `egg:call`, which now passes `/figures`.
-- **Picker** (`world/me.ts`): Egg, Monsters, Yours. Yours lists the account's figures, adds one from a `.creature.json`, and inside Egg asks the first hatchling to make one, made apart. The worn made figure has Open, Save, Model and Remove.
+- **Picker** (`world/me.ts`): Egg and Yours. Yours lists the account's figures, adds one from a `.creature.json`, and inside Egg asks the first hatchling to make one, made apart. The worn made figure has Open, Save, Model and Remove.
 - **Drawn** with `makeCreature`, made figures in the outline look. One the page does not hold is fetched once; its name's stand-in shows until then.
 - **A person's card** (`world/person.ts`): Wear or Model for a pack creature; Take, Save and Model for an open made figure; only "Closed" for a closed one. A pack creature has no document, so it saves as a model only.
 - Proven in headless Chrome with two accounts against `wrangler dev`; `apps/cloud/test/figures.test.ts`. The Make tile inside Egg is not yet looked at.

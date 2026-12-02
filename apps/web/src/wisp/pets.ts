@@ -83,12 +83,12 @@ function mix(a: string, b: string, k: number): string {
 const HEX = /^#[0-9a-f]{6}$/i;
 function specOf(ref: string): Spec {
   const r = resolveCreature(ref);
-  if (r.pack === "Egg") return SPECS[r.ref as Species];
+  if (r.from === "ten") return SPECS[r.ref as Species];
   if (r.doc) {
     const colours = r.doc.body.map((b) => b.colour).filter((c) => HEX.test(c));
     return plain(colours[0] ?? "#FFC94D", colours.find((c) => c !== colours[0]) ?? NOSE);
   }
-  const m = packs().find((p) => p.name === "Monsters")?.creatures.find((c) => c.ref === r.ref);
+  const m = packs()[0]!.creatures.find((c) => c.ref === r.ref);
   return plain(m?.colour && HEX.test(m.colour) ? m.colour : "#FFC94D", NOSE);
 }
 

@@ -1,6 +1,7 @@
 import type { CreatureAnchor, CreatureMove, CreatureRef } from "@egg/schema/creature";
 import type { Group, Object3D } from "three/webgpu";
 import { Vector3 } from "three/webgpu";
+import { wornBy } from "../looks/worn.ts";
 import type { Materials } from "../materials.ts";
 import { PLAIN } from "./form.ts";
 import { hindLeg } from "./legs.ts";
@@ -41,10 +42,16 @@ const copy = (m: Motion): Motion => mix(m, m, 0);
 /**
  * One hatchling, alive: it breathes, blinks, glances about, fidgets, wags, walks on its own legs in its own
  * gait, writes at the board with a pen, curls up to sleep, and smiles when you point at it. `i` is its stage, 1 (newly hatched) to 4 (soaring).
- * `phase` keeps a room of them out of step. `species` is any reference: one of the ten, a Monster, or `own:<id>`.
+ * `phase` keeps a room of them out of step. `species` is any reference: one of the ten, a Monster, a figure, or `own:<id>`.
  */
 export function makePet(species: CreatureRef, i: number, mats: Materials, phase = 0): Creature {
-  return animate(buildRig(sculptCreature(resolveCreature(species), i), i, mats), phase);
+  const found = resolveCreature(species);
+  // Felt, unless its own document asks to be drawn another way.
+  const look = wornBy(found.doc);
+  const says = found.doc?.look;
+  const pet = animate(buildRig(sculptCreature(found, i), i, look && says ? look.materials(mats, says) : mats), phase);
+  if (look && says) look.dress({ group: pet.group, anchors: pet.anchors }, says);
+  return pet;
 }
 
 /** Brings a built body to life. */

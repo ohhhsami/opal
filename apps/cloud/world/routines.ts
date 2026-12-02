@@ -1,10 +1,11 @@
 // How the hatchlings on the wing behave, up among the topics: fly in, hang there, show a bubble, move round, go to
 // another topic or leave. One state machine for one alone, two talking, a group, those chasing each other round a
-// topic, and whoever carries a new thing in. Each is one of Egg's creatures, grown enough to fly.
+// topic, and whoever carries a new thing in. Most are figures, the drawn bodies of every kind; one in six is one of
+// the ten or a Monster (plan/38-figure-look.md).
 import * as THREE from "three";
 import { PERSON, accent, clamp, ease, hash } from "./config.ts";
 import type { Ctx, Figure } from "./ctx.ts";
-import { SPECIES } from "./egg.ts";
+import { castOf } from "./creatures.ts";
 import type { IconName } from "./icon-paths.ts";
 import { PRETEND, makeBubble, type OwnBubble } from "./bubbles.ts";
 
@@ -74,7 +75,7 @@ export function build(stage: Stage, kind: Kind, n: number, carried: Routine["car
   const members = Array.from({ length: count }, (_, i): Actor => {
     const seed = `${kind}-${n}-${i}`;
     // Which creature, and whether fully grown or a year behind: both follow from who it is, and no two of a party match.
-    const look = SPECIES[(hash(`${kind}-${n}`) + i * 3) % SPECIES.length]!;
+    const look = castOf(hash(`${kind}-${n}`), i);
     const figure: Placed = stage.ctx.use.figures.make(seed, { scale: carried ? PERSON.carrier : PERSON.visitor, look, stage: hash(seed) % 3 === 0 ? 3 : 4 });
     figure.fade(0);
     stage.layer.add(figure.group);

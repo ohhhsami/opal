@@ -30,7 +30,7 @@ const LOOKS: Record<Species, Look> = {
 
 export const isSpecies = (value: unknown): value is Species => typeof value === "string" && (SPECIES as readonly string[]).includes(value);
 export const speciesName = (species: string): string => species.charAt(0).toUpperCase() + species.slice(1);
-/** The creature someone is when they have chosen none: always the same one for the same name. */
+/** One of the ten by a name, always the same one: the face shown while a made figure is on its way. */
 export function speciesFor(seed: string): Species {
   let h = 0;
   for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
@@ -66,25 +66,47 @@ export function faceSvg(species: string): string {
 }
 
 export const isMade = (ref: string): boolean => ref.startsWith("own:");
-/** The creature a person is: the reference they wear when it names one there is, else the one of the ten their name gives them. */
+/** The creature a person is: the reference they wear when it names one there is, else the figure their name gives them. */
 export function refFor(look: unknown, seed: string): string {
   const ref = creatureOf(look);
-  return ref && (isSpecies(ref) || isMade(ref) || monster(ref)) ? ref : speciesFor(seed);
+  return ref && (isSpecies(ref) || isMade(ref) || brought(ref)) ? ref : unchosen(seed);
+}
+/**
+ * Who a person is in the world when they have chosen nobody: a figure, always the same one for the same name. The
+ * line means a person (plan/38-figure-look.md); the ten stay Egg's own, for whoever picks one.
+ */
+export function unchosen(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  const figures = figureRefs();
+  return figures[h % figures.length]!;
 }
 
-let monsters: Map<string, { name: string; colour: string }> | null = null;
-/** A Monster's name and colour, when the reference is one. */
-export function monster(ref: string): { name: string; colour: string } | null {
-  monsters ??= new Map(packs().find((p) => p.name === "Monsters")!.creatures.map((c) => [c.ref, { name: c.name, colour: c.colour ?? "#ffc94d" }]));
-  return monsters.get(ref) ?? null;
+let known: Map<string, { name: string; colour: string }> | null = null;
+/** The name and colour of a Monster or a figure of Egg's list, when the reference is one. The ten have faces of their own. */
+export function brought(ref: string): { name: string; colour: string } | null {
+  known ??= new Map(packs()[0]!.creatures.filter((c) => c.from !== "ten").map((c) => [c.ref, { name: c.name, colour: c.colour ?? "#ffc94d" }]));
+  return known.get(ref) ?? null;
 }
-/** Which pack a reference is from, as the picker's tabs name them. */
-export const packOf = (ref: string): "Egg" | "Monsters" | "Yours" => (isSpecies(ref) ? "Egg" : isMade(ref) ? "Yours" : monster(ref) ? "Monsters" : "Egg");
+/** The figures of Egg's list: the drawn bodies of every kind, who are most of who is about in the world. */
+export const figureRefs = (): string[] => packs()[0]!.creatures.filter((c) => c.from === "figure").map((c) => c.ref);
+/** The others of Egg's list: the ten and the Monsters. */
+export const animalRefs = (): string[] => packs()[0]!.creatures.filter((c) => c.from !== "figure").map((c) => c.ref);
+/**
+ * Who someone about in the world is, when nobody chose: the `i`th of a party numbered `n`. A figure `share` times
+ * in `of`, else one of the ten or a Monster; no two of a party the same.
+ */
+export function castOf(n: number, i: number, share = 5, of = 6): string {
+  const from = (n + i * 5) % of < share ? figureRefs() : animalRefs();
+  return from[(n + i * 7) % from.length]!;
+}
+/** Which list a reference is from, as the picker's tabs name them. */
+export const packOf = (ref: string): "Egg" | "Yours" => (isMade(ref) ? "Yours" : "Egg");
 /** What a creature is called. A made one the page does not hold yet is "Figure". */
 export function creatureName(ref: string): string {
   if (isSpecies(ref)) return speciesName(ref);
   if (isMade(ref)) return figureDoc(ref)?.name || "Figure";
-  return monster(ref)?.name ?? speciesName(ref);
+  return brought(ref)?.name ?? speciesName(ref);
 }
 
 const serials = new WeakMap<CreatureDoc, number>();
@@ -122,7 +144,7 @@ export function paint(node: HTMLElement, look: string, seed = ""): void {
     void want(ref).then((got) => { if (got && node.dataset.creature === key) paint(node, ref, seed); });
     drawn = creaturePortrait(stand);
   } else {
-    node.innerHTML = disc(monster(ref)?.colour ?? "#ffc94d");
+    node.innerHTML = disc(brought(ref)?.colour ?? "#ffc94d");
     drawn = creaturePortrait(ref);
   }
   void drawn.then((url) => {

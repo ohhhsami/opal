@@ -25,18 +25,19 @@ What a hatchling designs from. One kind, one idea, then the rest follows.
 
 | Kind | Made of | In the demo |
 |---|---|---|
-| Creature | Melted solids, eyes, limbs, a tail | `blub`, `burr`, `crawl`, the ten |
-| Thing | One object everyone knows, with a small face | `kettle`, `wick`, `pear`, `cap`, `nimbus` |
-| Small person | A big head, a little body, one thing worn | `kid`, `topper` |
-| Head and hands | One round body, hands that float beside it, no legs | `mitt` |
-| Card | A flat shape that faces the viewer, a face drawn on it, hands or feet that float | `smile`, `lub`, `zag` |
+| Creature | Melted solids, eyes, limbs, a tail | `blub`, `burr`, `crawl`, `gob`, `blot`, the ten |
+| Thing | One object everyone knows, with a small face or none | `kettle`, `wick`, `pear`, `cap`, `nimbus`, `watt`, `ooo` |
+| Small person | A big head, a little body, one thing worn | `kid`, `topper`, `noodle` |
+| Part of a body | One part and nothing else: a hand, a pair of legs, eyes | `palm`, `slacks`, `peeps`, `mitt` |
+| Card | A flat shape that faces the viewer, a face drawn on it, hands or feet that float | `smile`, `lub`, `zag`, `tri`, `mask` |
 | Card on a base | A drawn figure standing on a solid foot | `standee`, `kite` |
-| Blocks | Boxes, or a picture in squares cut thick | `telly`, `bit`, `totem` |
+| Blocks | Boxes, or a picture in squares cut thick | `telly`, `bit`, `totem`, `static` |
 | Sign | One plain solid and one mark: an eye, a ring, a badge | `prism`, `iris`, `pawn` |
 
 - **Silhouette first.** Ears, a spout, a flame, a hat, a ring: one thing that sticks out and no second.
 - **Then colour.** A main one, one or two more, white, ink. Put the light one where the face is.
-- **Then the face.** Ink eyes low and wide apart are friendly; a brow, teeth or one eye are not. A thing needs only a small face. A sign needs none.
+- **Then the face.** Ink eyes low and wide apart are friendly; a brow, teeth, three eyes or one are not. A thing needs only a small face. A sign needs none.
+- **Odd before sweet** (owner, 2026-12-02). A crowd of round friendly faces with pink cheeks is too sweet. Most figures should be strange: a part of a body, a thing with no face, too many eyes, a mouth and nothing else, something dark. Sweet is one in a few.
 - **Then one part that moves by itself**: a halo that bobs, a flame that sways, a trail that follows, a star that turns. One.
 - **Then how it goes**: its gait and its tuning ([37-creatures.md](37-creatures.md)). A thing is stiff, a blob is soft, a card hops.
 - A figure with no solid at all still needs something to stand in for its body: a thin peg hidden inside the card.
@@ -67,7 +68,8 @@ A look carries up to 12. Each is a shape cut from card, written as data: no pict
 
 ## How it sits in Egg
 
-- **The line means a person.** Egg's own creatures are felt: soft, lit, with wet eyes and no line. A figure someone made for themselves is drawn. Seen together, which is which needs no label (E16).
+- **The line means a person.** Egg's own creatures are felt: soft, lit, with wet eyes and no line. A figure is drawn. Seen together, which is which needs no label (E16).
+- **Figures are most of who is about in the world** ([35-world.md](35-world.md)): five in six of those on the wing, two in three in the yards, and anyone who has chosen nobody. The ten and the Monsters are there for whoever picks one.
 - **It is the same body.** Sculpted the same way, with the same eyes, mouth, moves and stages as a felt creature. Any creature can wear either look, the ten included; only what it is made of and one pass differ.
 - **It stands in the world's light.** Its one tone falls on the side away from the world's key light and is lilac, the colour of the world's own shadows on white. On a floor it throws the same coloured shadow a felt creature does.
 - **Egg's white, not the film's.** White with the world's pools of pastel, no rings, and nothing grey: the line is a colour, the tone is a colour, the shadow is a colour.
@@ -79,7 +81,8 @@ Built and looked at on 2026-12-01, in headless Chrome on this Mac.
 
 - **Schema**: `packages/schema/src/creature-look.ts`: `CreatureLook` (style, line, fill, flats), `checkLook` (clamps and says what it changed), `clampLook`. `packages/schema/test/creature-look.test.ts`, 11 tests.
 - **Look**: `packages/shell/src/scene/objects/looks/`: `outline.ts` (`OUTLINE`), `fill.ts`, `sharp.ts`, `line.ts`, `card.ts`, `shapes.ts`, `flats.ts`, `motion.ts`. `look.ts` has `FELT`, unchanged.
-- **Demo**: `packages/shell/demo/looks.html`. The ten in the look and a crowd of 22 figures of different kinds, each a creature document in `packages/shell/demo/creatures/outline/`. `?show=ten`, `crowd` or `hundred`; `?sheet` stands the crowd in rows; `?look=felt` and `?look=fill` for comparing.
+- **The figures**: 33 creature documents in `packages/shell/src/scene/objects/pets/figures/`, in Egg's one list beside the ten and the Monsters (`packs.ts`), and the world's population (`world/creatures.ts`: `castOf`, `unchosen`). `packages/shell/test/figures.test.ts`: every one clamps unchanged and is drawn with its line and flat parts wherever a body is made by name.
+- **Demo**: `packages/shell/demo/looks.html`. The ten in the look and the figures as a crowd. `?show=ten`, `crowd` or `hundred`; `?sheet` stands the crowd in rows; `?look=felt` and `?look=fill` for comparing.
 - **Cost**, measured here with the frame cap off, 1920 by 1080, everyone moving: a hundred figures in the look draw at 75 to 87 pictures a second (10.8 ms of the processor a picture); the same hundred in felt at 66 to 84; with the flat fill and no line at 88 to 106, so the line is about 2.3 ms a hundred figures. At twice the pixels each way, 65. Two hundred, 46. The cost is draw calls, one more for each lined part, not pixels.
 - **Detail limits.** Folds and wrinkles use paint or marks. A mark sits on a flat card and cannot wrap around a curved surface.
 - **Not built here**: a figure in the world, and making one inside Egg ([37-creatures.md](37-creatures.md), the last two threads).

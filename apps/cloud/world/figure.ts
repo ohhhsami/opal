@@ -5,8 +5,8 @@ import * as THREE from "three";
 import { FAR, clamp, ease, hash, normalizeAngle, turnTo } from "./config.ts";
 import type { Billboard, Ctx, Figure } from "./ctx.ts";
 import { dotTexture } from "./draw.ts";
-import { isMade, isSpecies, monster, refFor, speciesFor as standInFor } from "./creatures.ts";
-import { OUTLINE, makeCreature, onCreatures, resolveCreature, sculpt, speciesFor as eggSpeciesFor, type Made, type Species } from "./egg.ts";
+import { brought, isMade, isSpecies, refFor, speciesFor as standInFor, unchosen } from "./creatures.ts";
+import { OUTLINE, makeCreature, onCreatures, resolveCreature, sculpt, type Made, type Species } from "./egg.ts";
 import { figureDoc, want } from "./figures.ts";
 import { mats } from "./stuff.ts";
 
@@ -26,7 +26,7 @@ const smooth = (x: number): number => x * x * (3 - 2 * x);
 const coats = new Map<string, string>();
 /** A creature's main colour: what it is from too far off to draw. One of the ten's is read from its own sculpture. */
 export function coatOf(ref: string): string {
-  if (!isSpecies(ref)) return (isMade(ref) ? figureDoc(ref)?.body[0]?.colour : monster(ref)?.colour) ?? "#ffc94d";
+  if (!isSpecies(ref)) return (isMade(ref) ? figureDoc(ref)?.body[0]?.colour : brought(ref)?.colour) ?? "#ffc94d";
   const species: Species = ref;
   let coat = coats.get(species);
   if (coat) return coat;
@@ -53,8 +53,8 @@ function body(ref: string, standIn: string, stage: number, phase: number): Made 
 }
 
 export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Placed {
-  // `look` is a reference already chosen by the caller; left out, the one of the ten the seed gives.
-  const ref = opts.look && refFor(opts.look, "") === opts.look ? opts.look : eggSpeciesFor(seed);
+  // `look` is a reference already chosen by the caller; left out, the figure the seed gives.
+  const ref = opts.look && refFor(opts.look, "") === opts.look ? opts.look : unchosen(seed);
   const standIn = standInFor(opts.standIn ?? seed);
   const scale = opts.scale ?? 14;
   const phase = (hash(seed) % 628) / 100;

@@ -12,7 +12,7 @@ import { seg, toggle } from "./own/form.ts";
 import { el, icon, iconButton } from "./parts.ts";
 
 const KEY = "egg-world-look";
-type PackName = "Egg" | "Monsters" | "Yours";
+type PackName = "Egg" | "Yours";
 /** While a figure is being made, the account's figures are read this often, so it shows the moment it is kept. */
 const MAKING_MS = 6000;
 /** What the first hatchling is told, besides what the person typed. */
@@ -116,7 +116,9 @@ export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: strin
     if (!pop) return;
     const now = shown();
     const all = packs();
-    const refs = tab === "Yours" ? myFigures().map((d) => `own:${d.id}`) : all.find((p) => p.name === tab)!.creatures.map((c) => c.ref);
+    // Egg's list is one list; here, where a person picks who they are, its figures come before its animals.
+    const brought = all.find((p) => p.name === "Egg")!.creatures;
+    const refs = tab === "Yours" ? myFigures().map((d) => `own:${d.id}`) : [...brought.filter((c) => c.from === "figure"), ...brought.filter((c) => c.from !== "figure")].map((c) => c.ref);
     const tiles = refs.map((ref) => tile(ref, now));
     if (tab === "Yours") {
       tiles.push(action("upload", "File", () => void pickDocFile().then((doc) => doc && addFigure(doc).then((made) => choose(`own:${made.id}`))).catch(fail)));
@@ -166,7 +168,7 @@ export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: strin
   const open = (): void => {
     tab = packOf(shown());
     if (tab === "Yours" && !isMine(shown())) tab = "Egg";
-    const track = seg<PackName>([{ value: "Egg", label: "Egg" }, { value: "Monsters", label: "Monsters" }, { value: "Yours", label: "Yours" }], tab, (next) => { tab = next; render(); }, "Pack");
+    const track = seg<PackName>([{ value: "Egg", label: "Egg" }, { value: "Yours", label: "Yours" }], tab, (next) => { tab = next; render(); }, "Pack");
     track.dataset.fill = "";
     track.classList.add("picker-packs");
     pop = el("div", "picker glass", { role: "dialog", "aria-label": "Creature" }, track, grid, bar, making);

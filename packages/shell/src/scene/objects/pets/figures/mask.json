@@ -1,0 +1,197 @@
+{
+ "v": 1,
+ "id": "mask",
+ "name": "Mask",
+ "body": [
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.03,
+    0
+   ],
+   "b": [
+    0,
+    0.52,
+    0
+   ],
+   "ra": 0.03,
+   "rb": 0.03,
+   "colour": "#FFFFFF"
+  }
+ ],
+ "move": {
+  "gait": "glide",
+  "hover": 0.34,
+  "sway": 1.4,
+  "speed": 0.7,
+  "bounce": 0.6,
+  "squash": 0.2,
+  "lean": 0.06
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "box",
+    "round": 0.85,
+    "pos": [
+     0,
+     0.44,
+     0
+    ],
+    "size": [
+     0.62,
+     0.86
+    ],
+    "facing": "viewer",
+    "color": "#FFFFFF",
+    "thick": 0.06,
+    "marks": [
+     {
+      "shape": "moon",
+      "pos": [
+       -0.13,
+       0.1
+      ],
+      "size": [
+       0.13,
+       0.16
+      ],
+      "turn": -100,
+      "color": "#221E3D"
+     },
+     {
+      "shape": "moon",
+      "pos": [
+       0.13,
+       0.1
+      ],
+      "size": [
+       0.13,
+       0.16
+      ],
+      "turn": -80,
+      "color": "#221E3D"
+     },
+     {
+      "shape": "ring",
+      "hole": 0.5,
+      "pos": [
+       0,
+       -0.2
+      ],
+      "size": [
+       0.09,
+       0.11
+      ],
+      "color": "#221E3D"
+     },
+     {
+      "shape": "disc",
+      "pos": [
+       0,
+       0.3
+      ],
+      "size": [
+       0.07,
+       0.07
+      ],
+      "color": "#FF4D5E"
+     },
+     {
+      "shape": "box",
+      "round": 1,
+      "pos": [
+       -0.2,
+       -0.08
+      ],
+      "size": [
+       0.1,
+       0.022
+      ],
+      "turn": 20,
+      "color": "#FF4D5E"
+     },
+     {
+      "shape": "box",
+      "round": 1,
+      "pos": [
+       0.2,
+       -0.08
+      ],
+      "size": [
+       0.1,
+       0.022
+      ],
+      "turn": -20,
+      "color": "#FF4D5E"
+     }
+    ]
+   },
+   {
+    "at": "body",
+    "shape": "box",
+    "round": 0.2,
+    "pos": [
+     -0.36,
+     0.5,
+     0
+    ],
+    "size": [
+     0.08,
+     0.08
+    ],
+    "facing": "viewer",
+    "color": "#FF4D5E",
+    "trail": {
+     "count": 4,
+     "step": [
+      -0.06,
+      -0.1,
+      0
+     ],
+     "shrink": 0.88
+    },
+    "sway": [
+     0.04,
+     0,
+     0
+    ],
+    "rate": 0.7
+   },
+   {
+    "at": "body",
+    "shape": "box",
+    "round": 0.2,
+    "pos": [
+     0.36,
+     0.5,
+     0
+    ],
+    "size": [
+     0.08,
+     0.08
+    ],
+    "facing": "viewer",
+    "color": "#FF4D5E",
+    "trail": {
+     "count": 4,
+     "step": [
+      0.06,
+      -0.1,
+      0
+     ],
+     "shrink": 0.88
+    },
+    "sway": [
+     -0.04,
+     0,
+     0
+    ],
+    "rate": 0.7
+   }
+  ]
+ }
+}
