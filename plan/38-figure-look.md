@@ -33,6 +33,12 @@ What a hatchling designs from. One kind, one idea, then the rest follows.
 | Card on a base | A drawn figure standing on a solid foot | `standee`, `kite` |
 | Blocks | Boxes, or a picture in squares cut thick | `telly`, `bit`, `totem`, `static` |
 | Sign | One plain solid and one mark: an eye, a ring, a badge | `prism`, `iris`, `pawn` |
+| Sprite | A picture in squares that faces the viewer and plays its pictures in turn: a walk, a blink | `pip` |
+| Cut-out | Cards that stand upright and turn round their own height to face whoever looks, as a paper theatre | `cutout` |
+| Drawn head | A card or a sprite for a head on a solid body: a 2D head on a 3D body | `bust` |
+| Swarm | Many small cards moving by themselves: round a nucleus, as a murmuration, rising as sparks, drifting as dust. With a body or with none | `atom`, `murmur`, `ember` |
+| Tumbling | Parts that wheel over about their own axes: rings round a ball, a coin that flips | `gyro` |
+| Voxels | A picture in cubes, slices from front to back, with depth from every side | `voxie` |
 
 - **Silhouette first.** Ears, a spout, a flame, a hat, a ring: one thing that sticks out and no second.
 - **Then colour.** A main one, one or two more, white, ink. Put the light one where the face is.
@@ -54,6 +60,18 @@ A look carries up to 12. Each is a shape cut from card, written as data: no pict
 - **A trail**: copies behind it, each a step on and a little smaller.
 - **By itself** it may turn (`spin`) and drift (`sway`, `rate`); each copy of a trail drifts after the one before.
 - **`line: false`** for a card that is a surface of something else: a screen, a badge, a moustache.
+- **Upright** (`facing: "upright"`): it stands and turns round its own height to face whoever looks, so a flat figure is never seen edge on and never lies down.
+- **Pictures in turn**: a picture in squares may carry up to seven more (`frames`), shown one after another `fps` times a second.
+- **Voxels**: a picture in cubes, `layers` of rows from front to back, up to 16 each way. Only the outside faces are built.
+- **Tumble**: turns over and over about its own width, height and depth (`tumble`, turns a second).
+
+## Bare bodies and swarms
+
+Owner asked on 2026-12-02 for three times as many figures and for odder ways of being drawn: billboards, a drawn head on a solid body, rings that keep turning, particles orbiting like a nucleus, a murmuration, voxels, pixel sprites.
+
+- **Bare** (`look.bare`): none of the solids is drawn. They are still there to carry the parts and move them, so a figure may be a sprite, a flock or a face on nothing, and still walk, wave and fly.
+- **A swarm** (`look.swarms`, up to 4): up to 160 small cards of one shape, each the next of a few colours, all facing whoever looks, moving about a middle by themselves. `orbit`: on rings tipped from level, as electrons or a halo of beads. `flock`: one leader's path and every bird a little behind it and off to one side, a long cloud that stretches and folds; `flap` beats each like a wing. `rise`: up from the middle, growing then shrinking away. `drift`: wandering in the air, breathing in size. `reach`, `speed`, `rings`, `tilt`, `spin` tune it.
+- A swarm is one mesh and, lined, two draws. Where each mote is now is worked out where it is drawn, from the clock and its own numbers: no tick.
 
 ## How it is drawn
 
@@ -80,9 +98,11 @@ A look carries up to 12. Each is a shape cut from card, written as data: no pict
 Built and looked at on 2026-12-01, in headless Chrome on this Mac.
 
 - **Schema**: `packages/schema/src/creature-look.ts`: `CreatureLook` (style, line, fill, flats), `checkLook` (clamps and says what it changed), `clampLook`. `packages/schema/test/creature-look.test.ts`, 11 tests.
-- **Look**: `packages/shell/src/scene/objects/looks/`: `outline.ts` (`OUTLINE`), `fill.ts`, `sharp.ts`, `line.ts`, `card.ts`, `shapes.ts`, `flats.ts`, `motion.ts`. `look.ts` has `FELT`, unchanged.
-- **The figures**: 33 creature documents in `packages/shell/src/scene/objects/pets/figures/`, in Egg's one list beside the ten and the Monsters (`packs.ts`), and the world's population (`world/creatures.ts`: `castOf`, `unchosen`). `packages/shell/test/figures.test.ts`: every one clamps unchanged and is drawn with its line and flat parts wherever a body is made by name.
+- **Look**: `packages/shell/src/scene/objects/looks/`: `outline.ts` (`OUTLINE`), `fill.ts`, `sharp.ts`, `line.ts`, `card.ts`, `build.ts`, `shapes.ts`, `voxels.ts`, `flats.ts`, `swarm.ts`, `motion.ts`. `look.ts` has `FELT`, unchanged.
+- **The figures**: 101 creature documents (33 on 2026-12-01, 68 more on 2026-12-02: 20 sprites, cut-outs and drawn heads, 20 swarms and tumbling parts, 20 voxels and odd solids, and the eight that proved each kind) in `packages/shell/src/scene/objects/pets/figures/`, in Egg's one list beside the ten and the Monsters (`packs.ts`), and the world's population (`world/creatures.ts`: `castOf`, `unchosen`). `packages/shell/test/figures.test.ts`: every one clamps unchanged and is drawn with its line and flat parts wherever a body is made by name.
 - **Demo**: `packages/shell/demo/looks.html`. The ten in the look and the figures as a crowd. `?show=ten`, `crowd` or `hundred`; `?sheet` stands the crowd in rows; `?look=felt` and `?look=fill` for comparing.
 - **Cost**, measured here with the frame cap off, 1920 by 1080, everyone moving: a hundred figures in the look draw at 75 to 87 pictures a second (10.8 ms of the processor a picture); the same hundred in felt at 66 to 84; with the flat fill and no line at 88 to 106, so the line is about 2.3 ms a hundred figures. At twice the pixels each way, 65. Two hundred, 46. The cost is draw calls, one more for each lined part, not pixels.
 - **Detail limits.** Folds and wrinkles use paint or marks. A mark sits on a flat card and cannot wrap around a curved surface.
+- **Bare bodies, swarms, sprites, upright cards, voxels and tumble**, 2026-12-02: `packages/schema/test/creature-look.test.ts` (kept as written, clamped and said), `packages/shell/test/look-parts.test.ts` (outside faces of cubes only, every picture of a sprite, bounds of a tumbling part), `packages/shell/test/figures.test.ts` (every kind is in the list). Looked at in headless Chrome, each figure from two sides, sprites at four moments. A hundred figures with swarms, uncapped at 1920 by 1080: 69 pictures a second. `node packages/shell/demo/check-figures.ts` clamps every figure and says what changed.
+- **Left for later**: small paints laid on another paint can come out in a blend of the two (under about r 0.03), a fault of the hard paint (`sharp.ts`) older than these figures. A bare figure saved as a model is its hidden solids only. Upright parts off the middle each turn about their own middle, so two of them can cross from the side.
 - **Not built here**: a figure in the world, and making one inside Egg ([37-creatures.md](37-creatures.md), the last two threads).

@@ -1,0 +1,153 @@
+{
+ "v": 1,
+ "id": "luck",
+ "name": "Luck",
+ "body": [
+  {
+   "kind": "cone",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.38,
+    0
+   ],
+   "ra": 0.17,
+   "rb": 0.08,
+   "round": 0.03,
+   "colour": "#B6F03C"
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.47,
+    0
+   ],
+   "r": 0.095,
+   "colour": "#B6F03C",
+   "melt": 0.02
+  }
+ ],
+ "arms": {
+  "pivot": [
+   0.08,
+   0.32,
+   0
+  ],
+  "tip": [
+   0.2,
+   0.56,
+   0.03
+  ],
+  "parts": [
+   {
+    "kind": "limb",
+    "a": [
+     0.08,
+     0.32,
+     0
+    ],
+    "b": [
+     0.19,
+     0.55,
+     0.03
+    ],
+    "ra": 0.028,
+    "rb": 0.024,
+    "colour": "#B6F03C"
+   },
+   {
+    "kind": "ball",
+    "at": [
+     0.2,
+     0.57,
+     0.03
+    ],
+    "r": 0.035,
+    "colour": "#B6F03C",
+    "melt": 0.01
+   }
+  ]
+ },
+ "move": {
+  "gait": "hop",
+  "squash": 0.9,
+  "bounce": 1.1,
+  "sway": 0.8
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "voxels",
+    "layers": [
+     [
+      "xxxxx",
+      "xxxxx",
+      "xxoxx",
+      "xxxxx",
+      "xxxxx"
+     ],
+     [
+      "xoxxx",
+      "oxxxo",
+      "xxxxx",
+      "xxxxo",
+      "xoxox"
+     ],
+     [
+      "xxxxx",
+      "xxxxx",
+      "oxxxx",
+      "xxxxx",
+      "xxoxx"
+     ],
+     [
+      "xxxox",
+      "xxxxo",
+      "xxxxx",
+      "oxxxo",
+      "xoxox"
+     ],
+     [
+      "xxxxx",
+      "xoxox",
+      "xoxox",
+      "xoxox",
+      "xxxxx"
+     ]
+    ],
+    "inks": {
+     "o": "#2A1B3D"
+    },
+    "pos": [
+     0,
+     0.9,
+     0
+    ],
+    "size": [
+     0.3,
+     0.3
+    ],
+    "facing": "front",
+    "color": "#FF4D8D",
+    "tumble": [
+     0.3,
+     0.45,
+     0.17
+    ],
+    "sway": [
+     0,
+     0.04,
+     0
+    ],
+    "rate": 0.8
+   }
+  ]
+ }
+}

@@ -1,0 +1,50 @@
+{
+  "v": 1,
+  "id": "torus",
+  "name": "Torus",
+  "body": [
+    {
+      "name": "ring",
+      "kind": "ring",
+      "at": [0, 0.5, 0],
+      "r": 0.37,
+      "thick": 0.13,
+      "tilt": [1.5707963267948966, 0, 0],
+      "colour": "#5CE1E6"
+    }
+  ],
+  "paints": [
+    {
+      "kind": "ball",
+      "at": [0, 0.87, 0.1],
+      "r": [0.085, 0.085, 0.06],
+      "colour": "#FFFFFF",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0, 0.87, 0.13],
+      "r": [0.055, 0.055, 0.06],
+      "colour": "#FF3DA5",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0, 0.87, 0.14],
+      "r": [0.028, 0.028, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    }
+  ],
+  "move": {
+    "gait": "glide",
+    "hover": 0,
+    "squash": 0.2,
+    "bounce": 0.6,
+    "sway": 1.6,
+    "speed": 1
+  },
+  "look": {
+    "style": "outline"
+  }
+}

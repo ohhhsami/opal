@@ -1,0 +1,217 @@
+{
+ "v": 1,
+ "id": "cutout",
+ "name": "Cutout",
+ "body": [
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.03,
+    0
+   ],
+   "b": [
+    0,
+    0.97,
+    0
+   ],
+   "ra": 0.03,
+   "rb": 0.03,
+   "colour": "#FFFFFF"
+  }
+ ],
+ "move": {
+  "gait": "hop",
+  "squash": 0,
+  "bounce": 1.1,
+  "sway": 0.6,
+  "speed": 1.3
+ },
+ "look": {
+  "style": "outline",
+  "bare": true,
+  "flats": [
+   {
+    "at": "body",
+    "shape": "poly",
+    "path": [
+     [
+      -0.55,
+      1
+     ],
+     [
+      0.55,
+      1
+     ],
+     [
+      0.8,
+      0.2
+     ],
+     [
+      1,
+      -0.2
+     ],
+     [
+      0.7,
+      -1
+     ],
+     [
+      -0.7,
+      -1
+     ],
+     [
+      -1,
+      -0.2
+     ],
+     [
+      -0.8,
+      0.2
+     ]
+    ],
+    "pos": [
+     0,
+     0.32,
+     0
+    ],
+    "size": [
+     0.5,
+     0.5
+    ],
+    "facing": "upright",
+    "color": "#FF3DA5",
+    "thick": 0.012,
+    "marks": [
+     {
+      "shape": "box",
+      "round": 0,
+      "pos": [
+       0,
+       0.05
+      ],
+      "size": [
+       0.08,
+       0.4
+      ],
+      "color": "#FFFFFF"
+     },
+     {
+      "shape": "box",
+      "round": 0,
+      "pos": [
+       0,
+       0.05
+      ],
+      "size": [
+       0.3,
+       0.08
+      ],
+      "color": "#FFFFFF"
+     }
+    ]
+   },
+   {
+    "at": "head",
+    "shape": "disc",
+    "pos": [
+     0,
+     0.78,
+     0
+    ],
+    "size": [
+     0.42,
+     0.42
+    ],
+    "facing": "upright",
+    "color": "#FFE0C2",
+    "thick": 0.012,
+    "marks": [
+     {
+      "shape": "disc",
+      "pos": [
+       -0.08,
+       0.03
+      ],
+      "size": [
+       0.05,
+       0.07
+      ],
+      "color": "#2A1B3D"
+     },
+     {
+      "shape": "disc",
+      "pos": [
+       0.08,
+       0.03
+      ],
+      "size": [
+       0.05,
+       0.07
+      ],
+      "color": "#2A1B3D"
+     },
+     {
+      "shape": "arc",
+      "pos": [
+       0,
+       -0.06
+      ],
+      "size": [
+       0.14,
+       0.1
+      ],
+      "hole": 0.7,
+      "sweep": 160,
+      "color": "#2A1B3D"
+     },
+     {
+      "shape": "moon",
+      "pos": [
+       0,
+       0.16
+      ],
+      "size": [
+       0.44,
+       0.16
+      ],
+      "turn": 0,
+      "color": "#3B2A8C"
+     }
+    ]
+   },
+   {
+    "at": "footL",
+    "shape": "box",
+    "round": 0.6,
+    "pos": [
+     -0.1,
+     0.04,
+     0
+    ],
+    "size": [
+     0.12,
+     0.1
+    ],
+    "facing": "upright",
+    "color": "#2A1B3D",
+    "thick": 0.012
+   },
+   {
+    "at": "footR",
+    "shape": "box",
+    "round": 0.6,
+    "pos": [
+     0.1,
+     0.04,
+     0
+    ],
+    "size": [
+     0.12,
+     0.1
+    ],
+    "facing": "upright",
+    "color": "#2A1B3D",
+    "thick": 0.012
+   }
+  ]
+ }
+}

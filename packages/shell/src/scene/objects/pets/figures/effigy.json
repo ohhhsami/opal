@@ -1,0 +1,66 @@
+{
+  "v": 1,
+  "id": "effigy",
+  "name": "Effigy",
+  "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.62, 0], "ra": 0.015, "rb": 0.015, "colour": "#3D6BFF"}],
+  "head": {
+    "pivot": [0, 0.62, 0],
+    "parts": [
+      {"name": "head", "kind": "ball", "at": [0, 0.8, 0], "r": [0.19, 0.18, 0.18], "colour": "#FF8B1F"},
+      {
+        "name": "pin",
+        "kind": "limb",
+        "a": [0.08, 0.9, 0.06],
+        "b": [0.2, 1.02, 0.12],
+        "ra": 0.014,
+        "rb": 0.014,
+        "colour": "#FFFFFF",
+        "melt": 0.004
+      },
+      {"name": "pinhead", "kind": "ball", "at": [0.21, 1.03, 0.12], "r": 0.035, "colour": "#FF3DA5", "melt": 0.004}
+    ]
+  },
+  "paints": [
+    {"kind": "ball", "at": [0.075, 0.83, 0.16], "r": [0.04, 0.04, 0.05], "colour": "#2A1B3D", "soft": 0.004, "mirror": true},
+    {"kind": "box", "at": [0, 0.71, 0.16], "half": [0.08, 0.014, 0.04], "round": 0.004, "colour": "#FFFFFF", "soft": 0.003}
+  ],
+  "move": {"gait": "hop", "squash": 0.1, "bounce": 0.8, "sway": 1.4, "speed": 0.8},
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "poly",
+        "pos": [0, 0.33, 0],
+        "size": [0.62, 0.62],
+        "facing": "upright",
+        "color": "#3D6BFF",
+        "thick": 0.04,
+        "path": [
+          [-0.35, 1],
+          [0.35, 1],
+          [0.35, 0.55],
+          [1, 0.5],
+          [1, 0.18],
+          [0.35, 0.22],
+          [0.46, -1],
+          [0.1, -1],
+          [0, -0.55],
+          [-0.1, -1],
+          [-0.46, -1],
+          [-0.35, 0.22],
+          [-1, 0.18],
+          [-1, 0.5],
+          [-0.35, 0.55]
+        ],
+        "marks": [
+          {"shape": "box", "round": 0, "pos": [0, 0.2], "size": [0.012, 0.03], "color": "#FFFFFF"},
+          {"shape": "box", "round": 0, "pos": [0, 0.14], "size": [0.012, 0.03], "color": "#FFFFFF"},
+          {"shape": "box", "round": 0, "pos": [0, 0.08], "size": [0.012, 0.03], "color": "#FFFFFF"},
+          {"shape": "box", "round": 0, "pos": [0, 0.02], "size": [0.012, 0.03], "color": "#FFFFFF"},
+          {"shape": "box", "round": 0.1, "pos": [0.08, 0.13], "size": [0.09, 0.08], "turn": 14, "color": "#FFD84D"}
+        ]
+      }
+    ]
+  }
+}

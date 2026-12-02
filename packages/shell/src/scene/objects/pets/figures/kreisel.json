@@ -1,0 +1,134 @@
+{
+ "v": 1,
+ "id": "kreisel",
+ "name": "Kreisel",
+ "body": [
+  {
+   "kind": "cone",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.4,
+    0
+   ],
+   "ra": 0.025,
+   "rb": 0.34,
+   "round": 0.02,
+   "colour": "#FF4FD8"
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.44,
+    0
+   ],
+   "r": [
+    0.34,
+    0.13,
+    0.34
+   ],
+   "colour": "#FF4FD8",
+   "melt": 0.03
+  },
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.52,
+    0
+   ],
+   "b": [
+    0,
+    0.74,
+    0
+   ],
+   "ra": 0.035,
+   "rb": 0.035,
+   "colour": "#8A5CFF",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.76,
+    0
+   ],
+   "r": 0.05,
+   "colour": "#8A5CFF",
+   "melt": 0.01
+  }
+ ],
+ "paints": [
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.29,
+    0.21
+   ],
+   "r": [
+    0.11,
+    0.1,
+    0.08
+   ],
+   "colour": "#FFFFFF",
+   "soft": 0.005
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.29,
+    0.27
+   ],
+   "r": [
+    0.055,
+    0.07,
+    0.06
+   ],
+   "colour": "#2A1B3D",
+   "soft": 0.005
+  }
+ ],
+ "move": {
+  "gait": "glide",
+  "squash": 0.1,
+  "sway": 1.8,
+  "lean": 0.06,
+  "bounce": 0.3
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "star",
+    "points": 12,
+    "hole": 0.2,
+    "pos": [
+     0,
+     0.45,
+     0
+    ],
+    "size": [
+     0.88,
+     0.88
+    ],
+    "facing": "up",
+    "color": "#FFD84D",
+    "thick": 0.03,
+    "tumble": [
+     0,
+     0,
+     1.4
+    ]
+   }
+  ]
+ }
+}

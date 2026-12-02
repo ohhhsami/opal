@@ -33,7 +33,17 @@ One unit tall, standing on y = 0. +z is its front, +x its right. A pair (arms, f
 - `look`: `{ "style": "felt" }` (Egg's own soft lit material, for a hatchling) or `{ "style": "outline", "flats": [...] }` (flat colour, a vermilion line round it, flat card parts beside solid ones: a person's figure).
 - `open`: whether others in the world may take a copy. Leave it out: the owner decides.
 
-Flat parts (outline only, up to 12): `{ at, shape, pos, size, facing, color, ... }`. Shapes: disc, box, ring, arc, star, heart, drop, moon, poly (`path`), pixels (`rows`, `inks`). `facing`: front, side, up, viewer. `marks` draws eyes or a symbol on a card. `trail`, `spin`, `sway`, `rate` make it move by itself.
+Flat parts (outline only, up to 12): `{ at, shape, pos, size, facing, color, ... }`. Shapes: disc, box, ring, arc, star, heart, drop, moon, poly (`path`), pixels (`rows`, `inks`), voxels (`layers`, `inks`). `facing`: front, side, up, viewer, upright. `marks` draws eyes or a symbol on a card. `trail`, `spin`, `sway`, `rate` make it move by itself.
+
+Odder bodies (outline only). Any of these may be the whole figure:
+
+- **A sprite**: pixels with `frames` (more pictures, each a list of rows) shown in turn `fps` times a second: a walk, a blink, a flicker. Up to 8 pictures of 16 by 16.
+- **A billboard**: `facing: "viewer"` always faces whoever looks; `"upright"` stands and turns round its own height, as a cut-out on a stand. A drawn head (`at: "head"`) on a solid body is a 2D head on a 3D body.
+- **Voxels**: `shape: "voxels"`, `layers` slices from front to back, each a list of rows, one character a cube. Up to 16 slices.
+- **Tumble**: `tumble: [x, y, z]` turns a part over and over about its own axes, in turns a second: rings round a ball wheel like a gyroscope.
+- **Limits the clamp keeps**: no solid radius or paint half-size under 0.014; `stride` and `scurry` need `feet`, or it hops. A solid hidden inside a thin card can show its line through it: keep the card thicker than the solid, or make the figure bare.
+- **Bare**: `look.bare: true` draws none of the solids. Keep one thin solid one unit tall so the body still moves the parts.
+- **Swarms** (`look.swarms`, up to 4): `{ kind, at, pos, count, shape, size, colours, reach, speed, rings, tilt, flap, spin, line }`, many small cards that move by themselves about `pos`, up to 160. `orbit` round the middle on `rings` tipped `tilt` degrees (electrons, a halo of beads), `flock` a murmuration that stretches and folds (`flap` beats each like a wing), `rise` up and gone (sparks, bubbles, smoke; `tilt` 30 to 60 fans it out as it climbs), `drift` wandering (dust, snow, fireflies). `reach` is how far each way.
 
 ## What makes it read
 

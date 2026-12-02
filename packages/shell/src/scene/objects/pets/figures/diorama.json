@@ -1,0 +1,102 @@
+{
+  "v": 1,
+  "id": "diorama",
+  "name": "Diorama",
+  "body": [
+    {"name": "stage", "kind": "box", "at": [0, 0.04, 0], "half": [0.34, 0.04, 0.17], "round": 0.02, "colour": "#FFD84D"},
+    {"kind": "limb", "a": [0, 0.06, -0.12], "b": [0, 0.9, -0.12], "ra": 0.014, "rb": 0.014, "colour": "#FF3DA5"}
+  ],
+  "move": {"gait": "hop", "squash": 0.1, "bounce": 0.6, "sway": 0.4, "speed": 0.6},
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "box",
+        "round": 0.08,
+        "pos": [0, 0.5, -0.12],
+        "size": [0.6, 0.82],
+        "facing": "front",
+        "color": "#FF3DA5",
+        "thick": 0.04,
+        "marks": [
+          {"shape": "moon", "pos": [0.14, 0.24], "size": [0.12, 0.12], "turn": 30, "color": "#FFD84D"},
+          {"shape": "star", "points": 4, "hole": 0.6, "pos": [-0.16, 0.28], "size": [0.05, 0.05], "color": "#FFFFFF"},
+          {"shape": "star", "points": 4, "hole": 0.6, "pos": [-0.04, 0.16], "size": [0.035, 0.035], "color": "#FFFFFF"}
+        ]
+      },
+      {
+        "at": "body",
+        "shape": "poly",
+        "pos": [-0.04, 0.44, -0.04],
+        "size": [0.36, 0.5],
+        "facing": "front",
+        "color": "#2A1B3D",
+        "thick": 0.02,
+        "path": [[-0.3, -1], [-0.2, 0.3], [-0.05, 0.75], [0.25, 1], [0.75, 0.92], [0.85, 0.72], [0.35, 0.66], [0.15, 0.35], [0.15, -1]],
+        "marks": [{"shape": "disc", "pos": [0.08, 0.2], "size": [0.035, 0.035], "color": "#FFD84D"}],
+        "sway": [0, 0.02, 0],
+        "rate": 0.5
+      },
+      {
+        "at": "body",
+        "shape": "arc",
+        "sweep": 180,
+        "hole": 0.45,
+        "pos": [0.13, 0.26, -0.04],
+        "size": [0.16, 0.16],
+        "turn": 180,
+        "facing": "front",
+        "color": "#2A1B3D",
+        "thick": 0.02
+      },
+      {
+        "at": "body",
+        "shape": "poly",
+        "pos": [0, 0.17, 0.04],
+        "size": [0.6, 0.2],
+        "facing": "front",
+        "color": "#5CE1E6",
+        "thick": 0.02,
+        "path": [[-1, -1], [-1, 0.4], [-0.75, 1], [-0.5, 0.4], [-0.25, 1], [0, 0.4], [0.25, 1], [0.5, 0.4], [0.75, 1], [1, 0.4], [1, -1]],
+        "sway": [0.03, 0, 0],
+        "rate": 0.6
+      },
+      {
+        "at": "body",
+        "shape": "poly",
+        "pos": [-0.25, 0.5, 0.12],
+        "size": [0.16, 0.82],
+        "facing": "front",
+        "color": "#8B5CF6",
+        "thick": 0.02,
+        "path": [[-1, 1], [1, 1], [0.2, 0.3], [-0.2, -0.4], [0.1, -1], [-1, -1]]
+      },
+      {
+        "at": "body",
+        "shape": "poly",
+        "pos": [0.25, 0.5, 0.12],
+        "size": [0.16, 0.82],
+        "facing": "front",
+        "color": "#8B5CF6",
+        "thick": 0.02,
+        "path": [[1, 1], [-1, 1], [-0.2, 0.3], [0.2, -0.4], [-0.1, -1], [1, -1]]
+      },
+      {
+        "at": "body",
+        "shape": "box",
+        "round": 0,
+        "pos": [0, 0.89, 0.12],
+        "size": [0.66, 0.1],
+        "facing": "front",
+        "color": "#8B5CF6",
+        "thick": 0.02,
+        "marks": [
+          {"shape": "disc", "pos": [-0.2, -0.05], "size": [0.04, 0.04], "color": "#FFD84D"},
+          {"shape": "disc", "pos": [0, -0.05], "size": [0.04, 0.04], "color": "#FFD84D"},
+          {"shape": "disc", "pos": [0.2, -0.05], "size": [0.04, 0.04], "color": "#FFD84D"}
+        ]
+      }
+    ]
+  }
+}

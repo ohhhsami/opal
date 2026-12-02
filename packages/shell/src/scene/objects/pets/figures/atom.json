@@ -1,0 +1,155 @@
+{
+ "v": 1,
+ "id": "atom",
+ "name": "Atom",
+ "body": [
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.47,
+    0
+   ],
+   "r": 0.26,
+   "colour": "#FF4D5E"
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0.22,
+    0.6,
+    0.1
+   ],
+   "r": 0.22,
+   "colour": "#3D8BFF",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    -0.2,
+    0.64,
+    -0.08
+   ],
+   "r": 0.22,
+   "colour": "#FF4D5E",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0.05,
+    0.22,
+    0.14
+   ],
+   "r": 0.22,
+   "colour": "#3D8BFF",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    -0.2,
+    0.3,
+    0.16
+   ],
+   "r": 0.21,
+   "colour": "#3D8BFF",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0.2,
+    0.27,
+    -0.15
+   ],
+   "r": 0.21,
+   "colour": "#FF4D5E",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0.02,
+    0.7,
+    0.12
+   ],
+   "r": 0.2,
+   "colour": "#FF4D5E",
+   "melt": 0.02
+  }
+ ],
+ "move": {
+  "gait": "glide",
+  "hover": 0.5,
+  "squash": 0.3,
+  "sway": 0.6,
+  "bounce": 0.6
+ },
+ "look": {
+  "style": "outline",
+  "swarms": [
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0,
+     0.52,
+     0
+    ],
+    "count": 3,
+    "rings": 3,
+    "tilt": 62,
+    "reach": [
+     1.15,
+     1.15,
+     1.15
+    ],
+    "speed": 1.4,
+    "shape": "disc",
+    "size": [
+     0.18,
+     0.18
+    ],
+    "colours": [
+     "#FFD84D"
+    ],
+    "thick": 0.02
+   },
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0,
+     0.52,
+     0
+    ],
+    "count": 96,
+    "rings": 3,
+    "tilt": 62,
+    "reach": [
+     1.15,
+     1.15,
+     1.15
+    ],
+    "speed": 0,
+    "shape": "disc",
+    "size": [
+     0.03,
+     0.03
+    ],
+    "colours": [
+     "#B9A7FF"
+    ],
+    "line": false
+   }
+  ]
+ },
+ "sizes": [
+  0.32,
+  0.4,
+  0.45,
+  0.5
+ ]
+}

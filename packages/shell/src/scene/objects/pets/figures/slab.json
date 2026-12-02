@@ -1,0 +1,37 @@
+{
+  "v": 1,
+  "id": "slab",
+  "name": "Slab",
+  "body": [
+    {
+      "name": "slab",
+      "kind": "box",
+      "at": [0, 0.5, 0],
+      "half": [0.21, 0.5, 0.07],
+      "round": 0.015,
+      "colour": "#4B2BC9"
+    }
+  ],
+  "paints": [
+    {
+      "kind": "ring",
+      "at": [0, 0.64, 0.07],
+      "r": 0.1,
+      "thick": 0.026,
+      "tilt": [1.5707963267948966, 0, 0],
+      "colour": "#FFD338",
+      "soft": 0.004
+    }
+  ],
+  "move": {
+    "gait": "glide",
+    "hover": 0.04,
+    "squash": 0,
+    "bounce": 0.2,
+    "sway": 0.2,
+    "speed": 0.7
+  },
+  "look": {
+    "style": "outline"
+  }
+}

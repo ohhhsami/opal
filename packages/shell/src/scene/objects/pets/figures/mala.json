@@ -1,0 +1,112 @@
+{
+ "v": 1,
+ "id": "mala",
+ "name": "Mala",
+ "body": [
+  {
+   "kind": "cone",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.4,
+    0
+   ],
+   "ra": 0.27,
+   "rb": 0.09,
+   "round": 0.03,
+   "colour": "#FF8B1F"
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.64,
+    0
+   ],
+   "r": [
+    0.23,
+    0.3,
+    0.23
+   ],
+   "colour": "#8A5CFF",
+   "melt": 0.04
+  }
+ ],
+ "paints": [
+  {
+   "kind": "box",
+   "at": [
+    0.085,
+    0.62,
+    0.2
+   ],
+   "half": [
+    0.045,
+    0.014,
+    0.06
+   ],
+   "round": 0.004,
+   "colour": "#2A1B3D",
+   "soft": 0.005,
+   "mirror": true
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.76,
+    0.2
+   ],
+   "r": [
+    0.03,
+    0.06,
+    0.05
+   ],
+   "colour": "#2A1B3D",
+   "soft": 0.005
+  }
+ ],
+ "move": {
+  "gait": "glide",
+  "hover": 0.06,
+  "squash": 0.3,
+  "sway": 0.4,
+  "bounce": 0.3
+ },
+ "look": {
+  "style": "outline",
+  "swarms": [
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0,
+     0.66,
+     0
+    ],
+    "count": 18,
+    "rings": 1,
+    "tilt": 32,
+    "reach": [
+     0.4,
+     0.4,
+     0.4
+    ],
+    "speed": 0.35,
+    "shape": "disc",
+    "size": [
+     0.075,
+     0.075
+    ],
+    "colours": [
+     "#FFD84D",
+     "#FF4FD8"
+    ]
+   }
+  ]
+ }
+}

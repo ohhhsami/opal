@@ -1,33 +1,27 @@
 // A flat part as something to draw (plan/38-figure-look.md): its shape cut from card of some thickness, the marks
 // drawn on its face, and the copies that trail behind it, all one mesh. Each point knows its colour, the way out
 // for the line, and which copy it belongs to.
-import { BufferAttribute, BufferGeometry, Color, ShapeUtils, Sphere, Vector2, Vector3 } from "three/webgpu";
+import { ShapeUtils, Sphere, Vector2, Vector3 } from "three/webgpu";
+import type { BufferGeometry } from "three/webgpu";
 import type { FlatMark, FlatPart, FlatShape, ShapeSays } from "@egg/schema";
+import { building, geometryOf, point, rgb } from "./build.ts";
+import type { Build, Place } from "./build.ts";
 import { cutOf, gridOf, waysOut } from "./shapes.ts";
 import type { P2 } from "./shapes.ts";
+import { cubes } from "./voxels.ts";
 
 /** How far a mark stands off the face it is drawn on, and each mark off the one under it. */
 const LIFT = 0.003;
 
-type Build = { position: number[]; colour: number[]; hull: number[]; copy: number[]; index: number[] };
-/** Where a shape goes on the card: its middle, how it is turned, how much smaller, and which copy it is. */
-type Place = { x: number; y: number; z: number; turn: number; scale: number; copy: number };
-
-const rgb = (hex: string): [number, number, number] => new Color(hex).toArray() as [number, number, number];
-
-function point(b: Build, p: P2, z: number, place: Place, colour: readonly number[], out: P2 | null): number {
-  const [c, s] = [Math.cos(place.turn), Math.sin(place.turn)];
-  b.position.push(place.x + (p[0] * c - p[1] * s) * place.scale, place.y + (p[0] * s + p[1] * c) * place.scale, place.z + z);
-  b.colour.push(colour[0]!, colour[1]!, colour[2]!);
-  if (out) b.hull.push(out[0] * c - out[1] * s, out[0] * s + out[1] * c, 0);
-  else b.hull.push(0, 0, 0);
-  b.copy.push(place.copy);
-  return b.position.length / 3 - 1;
-}
-
 /** A shape as card: a face, a back, and an edge between them. With no thickness it is a face alone: a mark. */
-function slab(b: Build, shape: FlatShape, size: readonly [number, number], says: ShapeSays, thick: number, colour: string, place: Place): void {
-  if (shape === "pixels") return squares(b, size, says, thick, colour, place);
+export function slab(b: Build, shape: FlatShape, size: readonly [number, number], says: ShapeSays, thick: number, colour: string, place: Place): void {
+  if (shape === "voxels") return cubes(b, size, says, colour, place);
+  if (shape === "pixels") {
+    // Each picture of several is drawn in its place, and only the one shown now is seen (`motion.ts`).
+    if (!says.frames?.length) return squares(b, size, says, thick, colour, place);
+    [says.rows ?? [], ...says.frames].forEach((rows, frame) => squares(b, size, { ...says, rows }, thick, colour, { ...place, frame }));
+    return;
+  }
   const cut = cutOf(shape, size[0], size[1], says);
   const rings = [cut.outer, ...cut.holes];
   const outs = rings.map(waysOut);
@@ -80,6 +74,8 @@ function squares(b: Build, size: readonly [number, number], says: ShapeSays, thi
       const full = (dx: number, dy: number) => (filled(gx + dx, gy + dy) ? 1 : 0);
       const x = full(-1, -1) + full(-1, 0) - full(0, -1) - full(0, 0);
       const y = full(-1, 0) + full(0, 0) - full(-1, -1) - full(0, -1);
+      // Two squares meeting only at this corner leave no way out by the count: each takes its own, away from itself.
+      if (x === 0 && y === 0) return [cx * 2 - 1, 1 - cy * 2];
       return [Math.sign(x), Math.sign(y)];
     };
     const at = corners.map(([cx, cy]) => [left + (col + cx) * grid.cell, top - (row + cy) * grid.cell] as P2);
@@ -99,14 +95,14 @@ function squares(b: Build, size: readonly [number, number], says: ShapeSays, thi
   }
 }
 
-const said = (m: FlatMark | FlatPart): ShapeSays => ({ round: m.round, hole: m.hole, sweep: m.sweep, points: m.points, path: m.path, rows: m.rows, inks: m.inks });
+export const said = (m: ShapeSays): ShapeSays => ({ round: m.round, hole: m.hole, sweep: m.sweep, points: m.points, path: m.path, rows: m.rows, inks: m.inks, frames: m.frames, layers: m.layers });
 
 /**
  * The whole of one flat part. `step` is where each copy of a trail goes, in the part's own plane. The middle of
  * the part is the middle of the mesh, which is what it turns about and faces the viewer about.
  */
 export function cardOf(part: FlatPart, step: Vector3): BufferGeometry {
-  const b: Build = { position: [], colour: [], hull: [], copy: [], index: [] };
+  const b = building();
   const copies = part.trail?.count ?? 0;
   for (let k = copies; k >= 0; k--) {
     const scale = (part.trail?.shrink ?? 1) ** k;
@@ -115,15 +111,11 @@ export function cardOf(part: FlatPart, step: Vector3): BufferGeometry {
   part.marks.forEach((m: FlatMark, i) => {
     slab(b, m.shape, m.size, said(m), 0, m.color, { x: m.pos[0], y: m.pos[1], z: part.thick / 2 + LIFT * (i + 1), turn: (m.turn * Math.PI) / 180, scale: 1, copy: 0 });
   });
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(b.position), 3));
-  g.setAttribute("color", new BufferAttribute(new Float32Array(b.colour), 3));
-  g.setAttribute("hull", new BufferAttribute(new Float32Array(b.hull), 3));
-  g.setAttribute("copy", new BufferAttribute(new Float32Array(b.copy), 1));
-  g.setIndex(b.index);
-  g.computeBoundingSphere();
+  const g = geometryOf(b);
   // It may drift, and its copies with it: what must be in view for it to be drawn is that much wider.
   const reach = Math.hypot(...part.sway) + 0.05;
-  g.boundingSphere = new Sphere(g.boundingSphere!.center, g.boundingSphere!.radius + reach);
+  const sphere = g.boundingSphere!;
+  // One that tumbles turns about its own middle, which is where the mesh's nought is.
+  g.boundingSphere = part.tumble ? new Sphere(new Vector3(), sphere.center.length() + sphere.radius + reach) : new Sphere(sphere.center, sphere.radius + reach);
   return g;
 }

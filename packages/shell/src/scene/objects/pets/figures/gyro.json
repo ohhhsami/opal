@@ -1,0 +1,114 @@
+{
+ "v": 1,
+ "id": "gyro",
+ "name": "Gyro",
+ "body": [
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.5,
+    0
+   ],
+   "r": 0.5,
+   "colour": "#FFE066"
+  }
+ ],
+ "paints": [
+  {
+   "kind": "ball",
+   "at": [
+    0.17,
+    0.55,
+    0.46
+   ],
+   "r": 0.08,
+   "colour": "#2A1B3D",
+   "soft": 0.004,
+   "mirror": true
+  }
+ ],
+ "move": {
+  "gait": "glide",
+  "hover": 0.5,
+  "squash": 0.2,
+  "sway": 0.5
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "ring",
+    "hole": 0.88,
+    "pos": [
+     0,
+     0.5,
+     0
+    ],
+    "size": [
+     1.45,
+     1.45
+    ],
+    "facing": "front",
+    "color": "#FF4D5E",
+    "thick": 0.06,
+    "tumble": [
+     0.31,
+     0,
+     0
+    ]
+   },
+   {
+    "at": "body",
+    "shape": "ring",
+    "hole": 0.88,
+    "pos": [
+     0,
+     0.5,
+     0
+    ],
+    "size": [
+     1.7,
+     1.7
+    ],
+    "facing": "side",
+    "color": "#3D8BFF",
+    "thick": 0.06,
+    "tumble": [
+     0,
+     0.23,
+     0.17
+    ]
+   },
+   {
+    "at": "body",
+    "shape": "ring",
+    "hole": 0.9,
+    "pos": [
+     0,
+     0.5,
+     0
+    ],
+    "size": [
+     1.95,
+     1.95
+    ],
+    "facing": "up",
+    "color": "#3FCF7F",
+    "thick": 0.06,
+    "tumble": [
+     0.12,
+     0,
+     -0.27
+    ]
+   }
+  ]
+ },
+ "sizes": [
+  0.3,
+  0.36,
+  0.4,
+  0.44
+ ]
+}

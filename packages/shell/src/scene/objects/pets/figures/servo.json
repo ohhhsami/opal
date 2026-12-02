@@ -1,0 +1,76 @@
+{
+  "v": 1,
+  "id": "servo",
+  "name": "Servo",
+  "body": [
+    {
+      "name": "core",
+      "kind": "box",
+      "at": [0, 0.72, -0.03],
+      "half": [0.14, 0.14, 0.12],
+      "round": 0.02,
+      "colour": "#3D6BFF"
+    }
+  ],
+  "feet": {
+    "pivot": [0.09, 0.52, 0],
+    "tip": [0.09, 0.02, 0.06],
+    "parts": [
+      {
+        "name": "leg",
+        "kind": "limb",
+        "a": [0.09, 0.53, 0],
+        "b": [0.09, 0.06, 0],
+        "ra": 0.02,
+        "rb": 0.02,
+        "colour": "#2A1B3D"
+      },
+      {
+        "name": "shoe",
+        "kind": "box",
+        "at": [0.09, 0.03, 0.04],
+        "half": [0.055, 0.03, 0.085],
+        "round": 0.02,
+        "colour": "#FF4D5E",
+        "melt": 0.01
+      }
+    ]
+  },
+  "move": {
+    "gait": "stride",
+    "squash": 0,
+    "bounce": 0.9,
+    "sway": 0.5,
+    "speed": 1.1,
+    "swing": 1.2
+  },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "voxels",
+        "pos": [0, 0.7475, 0],
+        "size": [0.55, 0.495],
+        "facing": "front",
+        "color": "#3D6BFF",
+        "layers": [
+          ["..........", "..........", "..........", "...yyyy...", "...ykky...", "...ykky...", "...yyyy...", "..........", ".........."],
+          ["..........", "..........", "..........", "..bbbbbb..", "..bbbbbb..", "..bbbbbb..", "..bbbbbb..", "..bbkkbb..", ".........."],
+          ["..........", "..........", "..bbbbbb..", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", "..bbbbbb.."],
+          ["..........", "..........", "..bbbbbb..", ".bbbbbbbb.", "rbbbbbbbbr", "rbbbbbbbbr", ".bbbbbbbb.", ".bbbbbbbb.", "..bbbbbb.."],
+          [".....r....", ".....k....", "..bbbbbb..", ".bbbbbbbb.", "rbbbbbbbbr", "rbbbbbbbbr", ".bbbbbbbb.", ".bbbbbbbb.", "..bbbbbb.."],
+          ["..........", "..........", "..bbbbbb..", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", "..bbbbbb.."],
+          ["..........", "..........", "..bbbbbb..", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", ".bbbbbbbb.", "..bbbbbb.."],
+          ["..........", "..........", "..........", "..bbbbbb..", "..bbbbbb..", "..bbbbbb..", "..bbbbbb..", "..bbbbbb..", ".........."]
+        ],
+        "inks": {
+          "b": "#3D6BFF",
+          "y": "#FFD338",
+          "k": "#2A1B3D",
+          "r": "#FF4D5E"
+        }
+      }
+    ]
+  }
+}

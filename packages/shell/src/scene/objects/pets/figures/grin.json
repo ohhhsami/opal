@@ -1,0 +1,94 @@
+{
+  "v": 1,
+  "id": "grin",
+  "name": "Grin",
+  "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#FF3DA5"}],
+  "move": {"gait": "hop", "squash": 0, "bounce": 0.9, "sway": 0.3, "speed": 1.1},
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "pixels",
+        "facing": "upright",
+        "thick": 0.04,
+        "pos": [0, 0.47, 0],
+        "size": [1, 0.94],
+        "color": "#FF3DA5",
+        "rows": [
+          "...pppp..pppp...",
+          ".pppppppppppppp.",
+          "pppppppppppppppp",
+          "pkkkkkkkkkkkkkkp",
+          "pppppppppppppppp",
+          "pppppppppppppppp",
+          ".pppppppppppppp.",
+          "...pppppppppp...",
+          "......k..k......",
+          "......k..k......",
+          "......k..k......",
+          "......k..k......",
+          "......k..k......",
+          "......k..k......",
+          ".....kk..kk....."
+        ],
+        "frames": [
+          [
+            "...pppp..pppp...",
+            ".pppppppppppppp.",
+            "ppppwwwwwwwwpppp",
+            "pppkkkttttkkkppp",
+            "ppppwwwwwwwwpppp",
+            "pppppppppppppppp",
+            ".pppppppppppppp.",
+            "...pppppppppp...",
+            "......k..k......",
+            "......k..k......",
+            ".....k....k.....",
+            ".....k....k.....",
+            "....k......k....",
+            "....k......k....",
+            "...kk......kk..."
+          ],
+          [
+            "...pppp..pppp...",
+            ".pppppppppppppp.",
+            "pppwwwwwwwwwwppp",
+            "ppkkkkkkkkkkkkpp",
+            "ppkkkttttttkkkpp",
+            "pppwwwwwwwwwwppp",
+            ".pppppppppppppp.",
+            "...pppppppppp...",
+            "......k..k......",
+            "......k..k......",
+            "......k..k......",
+            "......k..k......",
+            "......k..k......",
+            "......k..k......",
+            ".....kk..kk....."
+          ],
+          [
+            "...pppp..pppp...",
+            ".pppppppppppppp.",
+            "ppppwwwwwwwwpppp",
+            "pppkkkttttkkkppp",
+            "ppppwwwwwwwwpppp",
+            "pppppppppppppppp",
+            ".pppppppppppppp.",
+            "...pppppppppp...",
+            "......k..k......",
+            "......k..k......",
+            ".....k....k.....",
+            ".....k....k.....",
+            "....k......k....",
+            "....k......k....",
+            "...kk......kk..."
+          ]
+        ],
+        "fps": 4,
+        "inks": {"p": "#FF3DA5", "w": "#FFFFFF", "k": "#2A1B3D", "t": "#5CE1E6"}
+      }
+    ]
+  }
+}

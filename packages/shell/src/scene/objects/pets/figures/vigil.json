@@ -1,0 +1,99 @@
+{
+  "v": 1,
+  "id": "vigil",
+  "name": "Vigil",
+  "body": [
+    {
+      "name": "robe",
+      "kind": "cone",
+      "a": [0, 0, 0],
+      "b": [0, 0.62, 0],
+      "ra": 0.3,
+      "rb": 0.17,
+      "round": 0.04,
+      "colour": "#3B1F8C"
+    },
+    {
+      "name": "hood",
+      "kind": "ball",
+      "at": [0, 0.66, 0],
+      "r": [0.21, 0.19, 0.2],
+      "colour": "#3B1F8C",
+      "melt": 0.06
+    },
+    {
+      "name": "point",
+      "kind": "cone",
+      "a": [0, 0.72, -0.02],
+      "b": [0, 1, -0.1],
+      "ra": 0.17,
+      "rb": 0.012,
+      "round": 0.01,
+      "colour": "#3B1F8C",
+      "melt": 0.05
+    }
+  ],
+  "paints": [
+    {
+      "kind": "ball",
+      "at": [0, 0.7, 0.17],
+      "r": [0.12, 0.15, 0.1],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0, 0.8, 0.22],
+      "r": [0.034, 0.034, 0.1],
+      "colour": "#FFE066",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0, 0.7, 0.24],
+      "r": [0.034, 0.034, 0.1],
+      "colour": "#FFE066",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0, 0.6, 0.22],
+      "r": [0.034, 0.034, 0.1],
+      "colour": "#FFE066",
+      "soft": 0.004
+    },
+    {
+      "kind": "box",
+      "at": [0, 0.03, 0],
+      "half": [0.4, 0.03, 0.4],
+      "round": 0.005,
+      "colour": "#FF3DA5",
+      "soft": 0.004
+    }
+  ],
+  "move": {
+    "gait": "glide",
+    "hover": 0.04,
+    "squash": 0.2,
+    "bounce": 0.3,
+    "sway": 0.5,
+    "speed": 0.7
+  },
+  "look": {
+    "style": "outline",
+    "swarms": [
+      {
+        "kind": "drift",
+        "at": "body",
+        "pos": [0, 0.6, 0],
+        "count": 4,
+        "reach": [0.5, 0.35, 0.5],
+        "speed": 0.7,
+        "shape": "disc",
+        "size": [0.05, 0.05],
+        "colours": ["#FFE066"],
+        "line": false
+      }
+    ]
+  }
+}

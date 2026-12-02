@@ -1,0 +1,64 @@
+{
+  "v": 1,
+  "id": "ace",
+  "name": "Ace",
+  "body": [
+    {"name": "suit", "kind": "box", "at": [0, 0.4, 0], "half": [0.14, 0.17, 0.09], "round": 0.04, "colour": "#3D6BFF"},
+    {
+      "name": "neck",
+      "kind": "limb",
+      "a": [0, 0.55, 0],
+      "b": [0, 0.62, 0],
+      "ra": 0.025,
+      "rb": 0.025,
+      "colour": "#2A1B3D",
+      "melt": 0.01
+    }
+  ],
+  "paints": [{"kind": "ball", "at": [0, 0.45, 0.09], "r": [0.03, 0.1, 0.04], "colour": "#FFD84D", "soft": 0.005}],
+  "arms": {
+    "pivot": [0.14, 0.52, 0],
+    "tip": [0.26, 0.28, 0.03],
+    "parts": [
+      {"kind": "limb", "a": [0.14, 0.52, 0], "b": [0.26, 0.28, 0.03], "ra": 0.035, "rb": 0.03, "colour": "#3D6BFF"},
+      {"kind": "ball", "at": [0.26, 0.28, 0.03], "r": 0.045, "colour": "#FFFFFF", "melt": 0.008}
+    ]
+  },
+  "feet": {
+    "pivot": [0.07, 0.24, 0],
+    "tip": [0.07, 0.02, 0.04],
+    "parts": [
+      {"kind": "limb", "a": [0.07, 0.24, 0], "b": [0.07, 0.06, 0], "ra": 0.025, "rb": 0.025, "colour": "#2A1B3D"},
+      {"kind": "ball", "at": [0.07, 0.035, 0.03], "r": [0.05, 0.035, 0.075], "colour": "#FF3DA5", "melt": 0.01}
+    ]
+  },
+  "move": {"gait": "stride", "bounce": 0.8, "swing": 1, "squash": 0.4},
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "head",
+        "shape": "box",
+        "round": 0.12,
+        "pos": [0, 0.8, 0],
+        "size": [0.34, 0.48],
+        "turn": -6,
+        "facing": "viewer",
+        "color": "#FFFFFF",
+        "thick": 0.02,
+        "marks": [
+          {"shape": "pixels", "pos": [-0.11, 0.18], "size": [0.06, 0.075], "color": "#FF3DA5", "rows": [".x.", "x.x", "xxx", "x.x"]},
+          {
+            "shape": "pixels",
+            "pos": [0.11, -0.18],
+            "size": [0.06, 0.075],
+            "turn": 180,
+            "color": "#FF3DA5",
+            "rows": [".x.", "x.x", "xxx", "x.x"]
+          },
+          {"shape": "poly", "pos": [0, 0], "size": [0.22, 0.28], "color": "#FF3DA5", "path": [[0, 1], [-1, 0], [0, -1], [1, 0]]}
+        ]
+      }
+    ]
+  }
+}

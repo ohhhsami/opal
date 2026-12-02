@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "whim",
+  "name": "Whim",
+  "body": [
+    {
+      "name": "puddle",
+      "kind": "ball",
+      "at": [0, 0.14, 0],
+      "r": [0.34, 0.14, 0.3],
+      "colour": "#FF8B1F"
+    },
+    {
+      "name": "lump",
+      "kind": "ball",
+      "at": [-0.03, 0.25, 0.02],
+      "r": [0.22, 0.14, 0.2],
+      "colour": "#FF8B1F",
+      "melt": 0.08
+    },
+    {
+      "name": "string",
+      "kind": "limb",
+      "a": [0.13, 0.3, 0.04],
+      "b": [0.13, 0.86, 0.04],
+      "ra": 0.014,
+      "rb": 0.014,
+      "colour": "#2A1B3D",
+      "melt": 0.01
+    }
+  ],
+  "paints": [
+    {
+      "kind": "ball",
+      "at": [-0.1, 0.33, 0.16],
+      "r": [0.03, 0.04, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0.04, 0.34, 0.16],
+      "r": [0.03, 0.04, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    }
+  ],
+  "move": {
+    "gait": "glide",
+    "squash": 1.4,
+    "bounce": 0.6,
+    "sway": 1,
+    "speed": 0.8
+  },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "voxels",
+        "pos": [0.13, 0.86, 0.04],
+        "size": [0.24, 0.24],
+        "facing": "front",
+        "color": "#FF3DA5",
+        "tumble": [0.3, 0.2, 0.1],
+        "layers": [
+          ["ybp", "pyb", "bpy"],
+          ["pyb", "bpy", "ybp"],
+          ["bpy", "ybp", "pyb"]
+        ],
+        "inks": {
+          "p": "#FF3DA5",
+          "y": "#FFD338",
+          "b": "#3D6BFF"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,171 @@
+{
+ "v": 1,
+ "id": "pappus",
+ "name": "Pappus",
+ "body": [
+  {
+   "kind": "cone",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.05,
+    0
+   ],
+   "ra": 0.14,
+   "rb": 0.04,
+   "round": 0.02,
+   "colour": "#3FCF7F"
+  },
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.03,
+    0
+   ],
+   "b": [
+    0.03,
+    0.64,
+    0
+   ],
+   "ra": 0.022,
+   "rb": 0.018,
+   "colour": "#3FCF7F",
+   "melt": 0.016
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0.03,
+    0.74,
+    0
+   ],
+   "r": 0.15,
+   "colour": "#FFFFFF",
+   "melt": 0.02
+  }
+ ],
+ "move": {
+  "gait": "hop",
+  "squash": 0.8,
+  "sway": 1.4,
+  "bounce": 0.8
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "star",
+    "points": 12,
+    "hole": 0.72,
+    "pos": [
+     0.03,
+     0.74,
+     -0.02
+    ],
+    "size": [
+     0.56,
+     0.56
+    ],
+    "facing": "viewer",
+    "color": "#B9A7FF",
+    "thick": 0.01,
+    "line": false,
+    "spin": 0.02
+   },
+   {
+    "at": "body",
+    "shape": "star",
+    "points": 12,
+    "hole": 0.72,
+    "pos": [
+     0.03,
+     0.74,
+     -0.03
+    ],
+    "size": [
+     0.5,
+     0.5
+    ],
+    "turn": 15,
+    "facing": "viewer",
+    "color": "#2FD3E6",
+    "thick": 0.01,
+    "line": false,
+    "spin": 0.02
+   }
+  ],
+  "swarms": [
+   {
+    "kind": "rise",
+    "at": "body",
+    "pos": [
+     0.05,
+     0.8,
+     0
+    ],
+    "count": 12,
+    "reach": [
+     0.3,
+     0.75,
+     0.25
+    ],
+    "speed": 0.3,
+    "shape": "poly",
+    "path": [
+     [
+      -1,
+      1
+     ],
+     [
+      -0.15,
+      0.05
+     ],
+     [
+      -0.12,
+      -1
+     ],
+     [
+      0.12,
+      -1
+     ],
+     [
+      0.15,
+      0.05
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      0,
+      0.35
+     ],
+     [
+      -0.5,
+      1
+     ]
+    ],
+    "size": [
+     0.07,
+     0.1
+    ],
+    "colours": [
+     "#8A5CFF",
+     "#2FD3E6"
+    ],
+    "spin": 0.08,
+    "line": false
+   }
+  ]
+ }
+}

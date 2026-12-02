@@ -1,0 +1,86 @@
+{
+  "v": 1,
+  "id": "eyeful",
+  "name": "Eyeful",
+  "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#3B2A8C"}],
+  "move": {"gait": "hop", "squash": 0, "bounce": 1.2, "sway": 0.5, "speed": 0.9},
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "pixels",
+        "facing": "upright",
+        "thick": 0.04,
+        "pos": [0, 0.5, 0],
+        "size": [0.92, 1],
+        "color": "#3B2A8C",
+        "rows": [
+          "....vvvv....",
+          "..vvvvvvvv..",
+          ".vvWWvvvvvv.",
+          ".vvWkvvvWWvv",
+          "vvvvvvvvWkvv",
+          "vWWWvvvvvvvv",
+          "vWkWvvWWvvvv",
+          "vWWWvvWkvvvv",
+          "vvvvvvvvvWWv",
+          ".vvvWWvvvWkv",
+          "..vvWkvvvvv.",
+          "...vvvvvvv..",
+          "...pp..pp..."
+        ],
+        "frames": [
+          [
+            "....vvvv....",
+            "..vvvvvvvv..",
+            ".vvvvvvvvvv.",
+            ".vvkkvvvWWvv",
+            "vvvvvvvvWkvv",
+            "vWWWvvvvvvvv",
+            "vWkWvvWWvvvv",
+            "vWWWvvWkvvvv",
+            "vvvvvvvvvvvv",
+            ".vvvWWvvvkkv",
+            "..vvWkvvvvv.",
+            "...vvvvvvv..",
+            "..pp....pp.."
+          ],
+          [
+            "....vvvv....",
+            "..vvvvvvvv..",
+            ".vvWWvvvvvv.",
+            ".vvWkvvvvvvv",
+            "vvvvvvvvkkvv",
+            "vvvvvvvvvvvv",
+            "vkkkvvWWvvvv",
+            "vvvvvvWkvvvv",
+            "vvvvvvvvvWWv",
+            ".vvvWWvvvWkv",
+            "..vvWkvvvvv.",
+            "...vvvvvvv..",
+            "...pp..pp..."
+          ],
+          [
+            "....vvvv....",
+            "..vvvvvvvv..",
+            ".vvWWvvvvvv.",
+            ".vvWkvvvWWvv",
+            "vvvvvvvvWkvv",
+            "vWWWvvvvvvvv",
+            "vWkWvvvvvvvv",
+            "vWWWvvkkvvvv",
+            "vvvvvvvvvWWv",
+            ".vvvvvvvvWkv",
+            "..vvkkvvvvv.",
+            "...vvvvvvv..",
+            "..pp....pp.."
+          ]
+        ],
+        "fps": 3,
+        "inks": {"v": "#3B2A8C", "W": "#FFFFFF", "k": "#2A1B3D", "p": "#FF3DA5"}
+      }
+    ]
+  }
+}

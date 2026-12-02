@@ -1,20 +1,34 @@
-// How a creature is drawn (plan/37-creatures.md, plan/38-figure-look.md). No imports.
+// How a creature is drawn (plan/37-creatures.md, plan/38-figure-look.md). No imports but its clamps.
 // A look is data a hatchling writes: a style, a line, a fill, and flat parts: shapes cut from card that hang from
-// the creature. `clampLook` brings anything into a look that can be drawn and never refuses.
+// the creature, and swarms of small ones that move by themselves. `clampLook` brings anything into a look that can
+// be drawn and never refuses.
+import { clamper } from "./creature-look-clamp.ts";
+import type { Clamper, Raw } from "./creature-look-clamp.ts";
 
 /** Felt is the room's own material. Outline is flat colour with a coloured line round the figure. */
 export const CREATURE_LOOKS = ["felt", "outline"] as const;
 export type CreatureLookName = (typeof CREATURE_LOOKS)[number];
 
 /** What a flat part, or a mark drawn on one, is cut as. */
-export const FLAT_SHAPES = ["disc", "box", "ring", "arc", "star", "heart", "drop", "moon", "poly", "pixels"] as const;
+export const FLAT_SHAPES = ["disc", "box", "ring", "arc", "star", "heart", "drop", "moon", "poly", "pixels", "voxels"] as const;
 export type FlatShape = (typeof FLAT_SHAPES)[number];
 
-/** How a flat part lies: across the creature, along its side, level, or always turned to whoever looks. */
-export const FLAT_FACINGS = ["front", "side", "up", "viewer"] as const;
+/**
+ * How a flat part lies: across the creature, along its side, level, always turned to whoever looks, or standing
+ * up and turning round its own height to face whoever looks, as a cut-out on a stand does.
+ */
+export const FLAT_FACINGS = ["front", "side", "up", "viewer", "upright"] as const;
 export type FlatFacing = (typeof FLAT_FACINGS)[number];
 
-export const LOOK_LIMITS = { flats: 12, marks: 16, path: 32, grid: 16, inks: 8, trail: 12, anchor: 16 } as const;
+export const LOOK_LIMITS = { flats: 12, marks: 16, path: 32, grid: 16, inks: 8, trail: 12, anchor: 16, frames: 8, layers: 16, swarms: 4, motes: 160, colours: 6 } as const;
+
+/**
+ * How the motes of a swarm move. `orbit`: round the middle on rings, as round a nucleus or a halo of beads.
+ * `flock`: a murmuration, one long cloud that stretches, folds and turns. `rise`: up from the middle and gone, as
+ * sparks, bubbles or a flame. `drift`: wandering in the air about the middle, as dust, snow or fireflies.
+ */
+export const SWARM_KINDS = ["orbit", "flock", "rise", "drift"] as const;
+export type SwarmKind = (typeof SWARM_KINDS)[number];
 export const LOOK_DEFAULTS = { line: "#ff4f3a", weight: 1, shade: 0.5, thick: 0.02, ink: "#2a1b3d", card: "#ffffff" } as const;
 
 /** What every shape may say about itself. Each shape reads only what it needs. */
@@ -33,6 +47,11 @@ export type ShapeSays = {
   rows?: string[];
   /** The colour of each character in `rows`. One not listed is the part's own colour. */
   inks?: Record<string, string>;
+  /** Pixels only: more pictures after `rows`, each a list of rows, shown one after another `fps` times a second. */
+  frames?: string[][];
+  fps?: number;
+  /** Voxels: a picture in cubes, as slices from front to back, each a list of rows as `rows` is. */
+  layers?: string[][];
 };
 
 /** Something drawn on the face of a flat part: an eye, a mouth, a symbol. Its place is on the part, from its middle. */
@@ -66,6 +85,38 @@ export type FlatPart = ShapeSays & {
   /** Drifts this far each way and back, `rate` times a second. Each copy in a trail follows the one before. */
   sway: [number, number, number];
   rate: number;
+  /** Turns over and over about its own width, height and depth, in turns a second: a ring that wheels, a coin that flips. */
+  tumble?: [number, number, number];
+};
+
+/**
+ * A swarm: many small cut shapes that move by themselves about a middle, all facing whoever looks. Places and
+ * sizes in the creature's units. Each mote takes the next of `colours`.
+ */
+export type Swarm = ShapeSays & {
+  kind: SwarmKind;
+  at: string;
+  pos: [number, number, number];
+  count: number;
+  shape: FlatShape;
+  size: [number, number];
+  colours: string[];
+  /** How far from the middle it goes, each way. */
+  reach: [number, number, number];
+  /** How fast, 1 being its usual pace. */
+  speed: number;
+  /**
+   * Orbit: how many rings the motes are shared over, and how far each ring is tipped from level, in degrees.
+   * Rise: `tilt` is how far it fans out as it climbs; 0 narrows like a flame, 30 opens a little, 60 opens wide.
+   */
+  rings: number;
+  tilt: number;
+  /** How hard each mote beats like a wing, 0 to 1. */
+  flap: number;
+  /** Turns in its own plane, in turns a second. */
+  spin: number;
+  line: boolean;
+  thick: number;
 };
 
 export type CreatureLook = {
@@ -78,58 +129,11 @@ export type CreatureLook = {
   /** The fill is flat. `shade` is how strong the one drawn tone on a solid's shaded side is, 0 (none) to 1. */
   fill: { shade: number };
   flats: FlatPart[];
+  /** The solids are not drawn: the figure is its flat parts and swarms alone, as a flock is or a face on nothing. */
+  bare?: boolean;
+  swarms?: Swarm[];
 };
 
-type Raw = Record<string, unknown>;
-const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-
-/** Clamps as they go, and say what they changed. */
-function clamper(fixed: string[]) {
-  const said = (where: string, what: string) => {
-    if (fixed.length < 24) fixed.push(`${where}: ${what}`);
-  };
-  const object = (v: unknown): Raw => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : {});
-  const number = (v: unknown, least: number, most: number, otherwise: number, where: string): number => {
-    if (v === undefined) return otherwise;
-    if (typeof v !== "number" || !Number.isFinite(v)) {
-      said(where, `not a number, ${otherwise} used`);
-      return otherwise;
-    }
-    if (v < least || v > most) said(where, `${v} brought to ${Math.min(most, Math.max(least, v))}`);
-    return Math.min(most, Math.max(least, v));
-  };
-  const colour = (v: unknown, otherwise: string, where: string): string => {
-    if (v === undefined) return otherwise;
-    if (typeof v !== "string" || !HEX.test(v)) {
-      said(where, `not a colour like #ff4f3a, ${otherwise} used`);
-      return otherwise;
-    }
-    const h = v.toLowerCase();
-    return h.length === 4 ? `#${h[1]}${h[1]}${h[2]}${h[2]}${h[3]}${h[3]}` : h;
-  };
-  const oneOf = <T extends string>(v: unknown, all: readonly T[], otherwise: T, where: string): T => {
-    if (all.includes(v as T)) return v as T;
-    if (v !== undefined) said(where, `not one of ${all.join(", ")}; ${otherwise} used`);
-    return otherwise;
-  };
-  const list = (v: unknown, most: number, where: string): unknown[] => {
-    if (v === undefined) return [];
-    if (!Array.isArray(v)) {
-      said(where, "not a list, left out");
-      return [];
-    }
-    if (v.length > most) said(where, `cut to ${most}`);
-    return v.slice(0, most);
-  };
-  /** Two or three numbers. One number alone is taken for each, so a size may be said once. */
-  const numbers = <N extends 2 | 3>(v: unknown, n: N, least: number, most: number, otherwise: number, where: string) => {
-    if (v !== undefined && !Array.isArray(v) && typeof v !== "number") said(where, `not ${n} numbers, ${otherwise} used`);
-    return Array.from({ length: n }, (_, i) => number(Array.isArray(v) ? v[i] : typeof v === "number" ? v : undefined, least, most, otherwise, where)) as N extends 2 ? [number, number] : [number, number, number];
-  };
-  return { said, object, number, colour, oneOf, list, numbers };
-}
-
-type Clamper = ReturnType<typeof clamper>;
 
 function shapeSays(c: Clamper, r: Raw, shape: FlatShape, where: string): ShapeSays {
   const says: ShapeSays = {};
@@ -147,6 +151,19 @@ function shapeSays(c: Clamper, r: Raw, shape: FlatShape, where: string): ShapeSa
     const rows = c.list(r.rows, LOOK_LIMITS.grid, `${where}.rows`).map((row) => (typeof row === "string" ? row.slice(0, LOOK_LIMITS.grid) : ""));
     says.rows = rows.some((row) => /[^. ]/.test(row)) ? rows : ["x"];
     if (says.rows !== rows) c.said(`${where}.rows`, "no squares, one used");
+    const inks: Record<string, string> = {};
+    for (const [k, v] of Object.entries(c.object(r.inks)).slice(0, LOOK_LIMITS.inks)) if (k.length === 1 && k !== "." && k !== " ") inks[k] = c.colour(v, LOOK_DEFAULTS.ink, `${where}.inks.${k}`);
+    says.inks = inks;
+    const frames = c.list(r.frames, LOOK_LIMITS.frames - 1, `${where}.frames`).map((f) => c.list(f, LOOK_LIMITS.grid, `${where}.frames`).map((row) => (typeof row === "string" ? row.slice(0, LOOK_LIMITS.grid) : "")));
+    if (frames.length) {
+      says.frames = frames;
+      says.fps = c.number(r.fps, 0.5, 24, 6, `${where}.fps`);
+    }
+  }
+  if (shape === "voxels") {
+    const layers = c.list(r.layers, LOOK_LIMITS.layers, `${where}.layers`).map((l) => c.list(l, LOOK_LIMITS.grid, `${where}.layers`).map((row) => (typeof row === "string" ? row.slice(0, LOOK_LIMITS.grid) : "")));
+    says.layers = layers.some((l) => l.some((row) => /[^. ]/.test(row))) ? layers : [["x"]];
+    if (says.layers !== layers) c.said(`${where}.layers`, "no cubes, one used");
     const inks: Record<string, string> = {};
     for (const [k, v] of Object.entries(c.object(r.inks)).slice(0, LOOK_LIMITS.inks)) if (k.length === 1 && k !== "." && k !== " ") inks[k] = c.colour(v, LOOK_DEFAULTS.ink, `${where}.inks.${k}`);
     says.inks = inks;
@@ -195,7 +212,42 @@ function flat(c: Clamper, raw: unknown, where: string, anchors: readonly string[
     const count = Math.round(c.number(t.count, 0, LOOK_LIMITS.trail, 4, `${where}.trail.count`));
     if (count > 0) part.trail = { count, step: c.numbers(t.step, 3, -1, 1, 0, `${where}.trail.step`), shrink: c.number(t.shrink, 0.5, 1.2, 0.85, `${where}.trail.shrink`) };
   }
+  if (r.tumble !== undefined) {
+    const tumble = c.numbers(r.tumble, 3, -2, 2, 0, `${where}.tumble`);
+    if (tumble.some((v) => v !== 0)) part.tumble = tumble;
+  }
   return part;
+}
+
+function swarm(c: Clamper, raw: unknown, where: string, anchors: readonly string[] | undefined): Swarm {
+  const r = c.object(raw);
+  let shape = c.oneOf(r.shape, FLAT_SHAPES, "disc", `${where}.shape`);
+  if (shape === "voxels") {
+    c.said(`${where}.shape`, "a mote is flat, pixels used");
+    shape = "pixels";
+  }
+  let at = typeof r.at === "string" && /^[a-zA-Z]{1,16}$/.test(r.at) ? r.at : "body";
+  if (anchors && !anchors.includes(at)) at = "body";
+  if (r.at !== undefined && at !== r.at) c.said(`${where}.at`, "not an anchor, body used");
+  const colours = c.list(r.colours, LOOK_LIMITS.colours, `${where}.colours`).map((v, i) => c.colour(v, LOOK_DEFAULTS.ink, `${where}.colours[${i}]`));
+  return {
+    kind: c.oneOf(r.kind, SWARM_KINDS, "drift", `${where}.kind`),
+    at,
+    pos: c.numbers(r.pos, 3, -3, 3, 0, `${where}.pos`),
+    count: Math.round(c.number(r.count, 1, LOOK_LIMITS.motes, 12, `${where}.count`)),
+    shape,
+    size: c.numbers(r.size, 2, 0.005, 1, 0.06, `${where}.size`),
+    colours: colours.length ? colours : [LOOK_DEFAULTS.ink],
+    reach: c.numbers(r.reach, 3, 0, 3, 0.5, `${where}.reach`),
+    speed: c.number(r.speed, 0, 4, 1, `${where}.speed`),
+    rings: Math.round(c.number(r.rings, 1, 6, 1, `${where}.rings`)),
+    tilt: c.number(r.tilt, -90, 90, 0, `${where}.tilt`),
+    flap: c.number(r.flap, 0, 1, 0, `${where}.flap`),
+    spin: c.number(r.spin, -2, 2, 0, `${where}.spin`),
+    line: r.line !== false,
+    thick: c.number(r.thick, 0.004, 1, LOOK_DEFAULTS.thick, `${where}.thick`),
+    ...shapeSays(c, r, shape, where),
+  };
 }
 
 /**
@@ -214,6 +266,9 @@ export function checkLook(raw: unknown, anchors?: readonly string[]): { look: Cr
     fill: { shade: c.number(fill.shade, 0, 1, LOOK_DEFAULTS.shade, "look.fill.shade") },
     flats: c.list(r.flats, LOOK_LIMITS.flats, "look.flats").map((f, i) => flat(c, f, `look.flats[${i}]`, anchors)),
   };
+  if (r.bare === true) look.bare = true;
+  const swarms = c.list(r.swarms, LOOK_LIMITS.swarms, "look.swarms").map((s, i) => swarm(c, s, `look.swarms[${i}]`, anchors));
+  if (swarms.length) look.swarms = swarms;
   return { look, fixed };
 }
 

@@ -1,0 +1,76 @@
+{
+  "v": 1,
+  "id": "skip",
+  "name": "Skip",
+  "body": [
+    {
+      "name": "peg",
+      "kind": "box",
+      "at": [0, 0.5, 0],
+      "half": [0.3, 0.5, 0.3],
+      "round": 0.01,
+      "colour": "#3D6BFF"
+    }
+  ],
+  "move": {
+    "gait": "hop",
+    "squash": 0,
+    "bounce": 0.6,
+    "sway": 0.7,
+    "speed": 0.9
+  },
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "voxels",
+        "pos": [0, 0.5, 0],
+        "size": [0.75, 1],
+        "facing": "front",
+        "color": "#3D6BFF",
+        "layers": [
+          [".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", "........."],
+          [".........", "..ccccc..", ".........", ".........", "..bbbbb..", "..bbbbb..", "..ccccc..", "..bbbbb..", "..bbbbb..", "..bbbbb..", "..bbbbb..", "..bbbbb.."],
+          [".........", ".ccccccc.", ".........", ".........", ".bbkkkbb.", ".bbkkkbb.", ".cckkkcc.", ".bbkkkbb.", ".bbkkkbb.", ".bbkkkbb.", ".bbkkkbb.", ".bbbbbbb."],
+          [".........", ".ccccccc.", "...y.y...", "...y.y...", ".bkkkkkb.", ".bkkkkkb.", ".ckkkkkc.", ".bkkkkkb.", ".bkkkkkb.", ".bkkkkkb.", ".bkkkkkb.", ".bbbbbbb."],
+          ["...ccc...", ".ccccccc.", "..kkkkk..", "..kkkkk..", ".bkkkkkb.", ".bkkkkkb.", ".ckkkkkc.", ".bkkkkkb.", ".bkkkkkb.", ".bkkkkkb.", ".bkkkkkb.", ".bbbbbbb."],
+          [".........", ".ccccccc.", "..kkkkk..", "..kkkkk..", ".bkkkkkb.", ".bkkkkkb.", ".ckkkkkc.", ".bkkkkkb.", ".bkkkkkb.", ".bkkkkkb.", ".bkkkkkb.", ".bbbbbbb."],
+          [".........", ".ccccccc.", ".bbbbbbb.", ".bbbbbbb.", ".bbkkkbb.", ".bbkkkbb.", ".cckkkcc.", ".bbkkkbb.", ".bbkkkbb.", ".bbkkkbb.", ".bbkkkbb.", ".bbbbbbb."],
+          [".........", "..ccccc..", "..bbbbb..", "..bbbbb..", "..bbbbb..", "..bbbbb..", "..ccccc..", "..bbbbb..", "..bbbbb..", "..bbbbb..", "..bbbbb..", "..bbbbb.."],
+          [".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", "........."]
+        ],
+        "inks": {
+          "b": "#3D6BFF",
+          "c": "#5CE1E6",
+          "k": "#2A1B3D",
+          "y": "#FFD338"
+        }
+      }
+    ],
+    "swarms": [
+      {
+        "kind": "drift",
+        "at": "body",
+        "pos": [0, 1.08, 0],
+        "count": 6,
+        "reach": [0.42, 0.2, 0.42],
+        "speed": 1.6,
+        "shape": "poly",
+        "path": [
+          [-1, 0.5],
+          [-0.2, 0],
+          [0, -0.6],
+          [0.2, 0],
+          [1, 0.5],
+          [0, 0.2]
+        ],
+        "size": [0.12, 0.08],
+        "flap": 1,
+        "colours": ["#2A1B3D"],
+        "line": false
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 // The outline look (plan/38-figure-look.md): flat colour, a coloured line round every part, flat drawn parts
-// beside the solid ones. It is the room's materials with the light taken out, and one pass that draws the line.
-import { Color } from "three/webgpu";
+// beside the solid ones, and swarms. It is the room's materials with the light taken out, and one pass that draws the line.
+import { Color, MeshBasicNodeMaterial } from "three/webgpu";
 import type { Mesh } from "three/webgpu";
 import type { CreatureLook } from "@egg/schema";
 import type { Materials } from "../materials.ts";
@@ -8,7 +8,18 @@ import { flatMaterials, isLined, isUnseen } from "./fill.ts";
 import { hang } from "./flats.ts";
 import { lineRound } from "./line.ts";
 import { sharpened } from "./sharp.ts";
+import { swarmOn } from "./swarm.ts";
 import type { Look } from "./look.ts";
+
+let none: MeshBasicNodeMaterial | null = null;
+/** A material that draws nothing at all. */
+function nothing(): MeshBasicNodeMaterial {
+  if (none) return none;
+  none = new MeshBasicNodeMaterial({ colorWrite: false, depthWrite: false });
+  none.name = "nothing";
+  none.userData.shared = true;
+  return none;
+}
 
 const sets = new WeakMap<Materials, Map<string, Materials>>();
 
@@ -27,7 +38,13 @@ export const OUTLINE: Look = {
     creature.group.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
-      if (isUnseen(mesh.material)) mesh.visible = false;
+      // A bare figure is its flat parts and swarms alone: its solids are there to move them, and are not drawn.
+      if (look.bare) {
+        // What the rig shows again later (an eye that opens, a pen it picks up) still draws nothing.
+        mesh.visible = false;
+        mesh.material = nothing();
+        mesh.castShadow = false;
+      } else if (isUnseen(mesh.material)) mesh.visible = false;
       else if (isLined(mesh.material)) parts.push(mesh);
     });
     for (const part of parts) {
@@ -36,5 +53,6 @@ export const OUTLINE: Look = {
       lineRound(part, creature.group, colour, look.line.weight);
     }
     hang(creature, look, colour);
+    swarmOn(creature, look, colour);
   },
 };

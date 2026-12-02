@@ -1,0 +1,49 @@
+{
+  "v": 1,
+  "id": "stack",
+  "name": "Stack",
+  "body": [
+    {
+      "name": "peg",
+      "kind": "box",
+      "at": [0, 0.5, 0],
+      "half": [0.2, 0.5, 0.2],
+      "round": 0.01,
+      "colour": "#FF7A9C"
+    }
+  ],
+  "move": {
+    "gait": "hop",
+    "squash": 0.2,
+    "bounce": 1,
+    "sway": 1.8,
+    "speed": 0.9
+  },
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "voxels",
+        "pos": [0, 0.5, 0],
+        "size": [0.5833, 1],
+        "facing": "front",
+        "color": "#FF7A9C",
+        "layers": [
+          [".ppp...", ".ppp...", ".ppp...", "..bbb..", "..bbb..", "..bbb..", "...yyy.", "...yyy.", "...yyy.", "..ppp..", "..kpk..", "..pkp.."],
+          ["ppppp..", "kpppp..", "ppppp..", ".bbbbb.", ".bbbbb.", ".bbbbb.", "..yyyyy", "..yyyyk", "..yyyyy", ".ppppp.", ".ppppp.", ".ppppp."],
+          ["ppppp..", "ppppp..", "kpppp..", ".bbbbb.", ".bbbbb.", ".bbbbb.", "..yyyyy", "..yyyyy", "..yyyyk", ".ppppp.", ".ppppp.", ".ppppp."],
+          ["ppppp..", "kpppp..", "ppppp..", ".bbbbb.", ".bbbbb.", ".bbbbb.", "..yyyyy", "..yyyyk", "..yyyyy", ".ppppp.", ".ppppp.", ".ppppp."],
+          [".ppp...", ".ppp...", ".ppp...", "..bbb..", "..kbk..", "..bkb..", "...yyy.", "...yyy.", "...yyy.", "..ppp..", "..ppp..", "..ppp.."]
+        ],
+        "inks": {
+          "p": "#FF7A9C",
+          "y": "#FFD338",
+          "b": "#3D6BFF",
+          "k": "#2A1B3D"
+        }
+      }
+    ]
+  }
+}

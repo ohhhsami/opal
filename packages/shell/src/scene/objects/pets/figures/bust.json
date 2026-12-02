@@ -1,0 +1,183 @@
+{
+ "v": 1,
+ "id": "bust",
+ "name": "Bust",
+ "body": [
+  {
+   "kind": "cone",
+   "a": [
+    0,
+    0.12,
+    0
+   ],
+   "b": [
+    0,
+    0.52,
+    0
+   ],
+   "ra": 0.2,
+   "rb": 0.1,
+   "round": 0.04,
+   "colour": "#FF8B1F"
+  }
+ ],
+ "paints": [
+  {
+   "kind": "box",
+   "at": [
+    0,
+    0.34,
+    0.14
+   ],
+   "half": [
+    0.2,
+    0.03,
+    0.12
+   ],
+   "round": 0.01,
+   "colour": "#FFFFFF",
+   "soft": 0.004
+  }
+ ],
+ "arms": {
+  "pivot": [
+   0.13,
+   0.44,
+   0
+  ],
+  "tip": [
+   0.3,
+   0.24,
+   0.03
+  ],
+  "parts": [
+   {
+    "kind": "limb",
+    "a": [
+     0.13,
+     0.44,
+     0
+    ],
+    "b": [
+     0.29,
+     0.25,
+     0.03
+    ],
+    "ra": 0.035,
+    "rb": 0.03,
+    "colour": "#FF8B1F"
+   },
+   {
+    "kind": "ball",
+    "at": [
+     0.3,
+     0.23,
+     0.03
+    ],
+    "r": 0.045,
+    "colour": "#2A1B3D",
+    "melt": 0.008
+   }
+  ]
+ },
+ "feet": {
+  "pivot": [
+   0.08,
+   0.12,
+   0
+  ],
+  "tip": [
+   0.08,
+   0.02,
+   0.05
+  ],
+  "parts": [
+   {
+    "kind": "limb",
+    "a": [
+     0.08,
+     0.13,
+     0
+    ],
+    "b": [
+     0.08,
+     0.05,
+     0
+    ],
+    "ra": 0.04,
+    "rb": 0.04,
+    "colour": "#2A1B3D"
+   },
+   {
+    "kind": "ball",
+    "at": [
+     0.08,
+     0.035,
+     0.03
+    ],
+    "r": [
+     0.055,
+     0.035,
+     0.08
+    ],
+    "colour": "#2A1B3D",
+    "melt": 0.01
+   }
+  ]
+ },
+ "move": {
+  "gait": "stride",
+  "bounce": 1,
+  "swing": 1.2
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "head",
+    "shape": "pixels",
+    "pos": [
+     0,
+     0.76,
+     0
+    ],
+    "size": [
+     0.56,
+     0.56
+    ],
+    "facing": "viewer",
+    "color": "#5CE1E6",
+    "thick": 0.03,
+    "rows": [
+     "..xxxx..",
+     ".xxxxxx.",
+     "xxwwxwwx",
+     "xxwkxwkx",
+     "xxxxxxxx",
+     ".xxpppx.",
+     "..xxxx..",
+     "...xx..."
+    ],
+    "frames": [
+     [
+      "..xxxx..",
+      ".xxxxxx.",
+      "xxxxxxxx",
+      "xxkkxkkx",
+      "xxxxxxxx",
+      ".xxpppx.",
+      "..xxxx..",
+      "...xx..."
+     ]
+    ],
+    "fps": 0.7,
+    "inks": {
+     "x": "#5CE1E6",
+     "w": "#FFFFFF",
+     "k": "#2A1B3D",
+     "p": "#FF3DA5"
+    }
+   }
+  ]
+ }
+}

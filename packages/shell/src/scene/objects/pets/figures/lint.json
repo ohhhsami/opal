@@ -1,0 +1,177 @@
+{
+ "v": 1,
+ "id": "lint",
+ "name": "Lint",
+ "body": [
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.03,
+    0
+   ],
+   "b": [
+    0,
+    0.97,
+    0
+   ],
+   "ra": 0.03,
+   "rb": 0.03,
+   "colour": "#B9A7FF"
+  }
+ ],
+ "move": {
+  "gait": "glide",
+  "hover": 0.2,
+  "squash": 0,
+  "sway": 0.9,
+  "bounce": 0.5
+ },
+ "look": {
+  "style": "outline",
+  "bare": true,
+  "flats": [
+   {
+    "at": "body",
+    "shape": "disc",
+    "pos": [
+     0.08,
+     0.7,
+     0.15
+    ],
+    "size": [
+     0.06,
+     0.09
+    ],
+    "facing": "viewer",
+    "color": "#2A1B3D",
+    "line": false
+   },
+   {
+    "at": "body",
+    "shape": "disc",
+    "pos": [
+     -0.08,
+     0.7,
+     0.15
+    ],
+    "size": [
+     0.06,
+     0.09
+    ],
+    "facing": "viewer",
+    "color": "#2A1B3D",
+    "line": false
+   },
+   {
+    "at": "body",
+    "shape": "ring",
+    "hole": 0.5,
+    "pos": [
+     0,
+     0.57,
+     0.15
+    ],
+    "size": [
+     0.06,
+     0.07
+    ],
+    "facing": "viewer",
+    "color": "#2A1B3D",
+    "line": false
+   }
+  ],
+  "swarms": [
+   {
+    "kind": "drift",
+    "at": "body",
+    "pos": [
+     0,
+     0.7,
+     0
+    ],
+    "count": 80,
+    "reach": [
+     0.25,
+     0.17,
+     0.16
+    ],
+    "speed": 0.35,
+    "shape": "pixels",
+    "rows": [
+     "x"
+    ],
+    "size": [
+     0.05,
+     0.05
+    ],
+    "colours": [
+     "#B9A7FF",
+     "#FF7AC8",
+     "#8FD3FF"
+    ],
+    "line": false
+   },
+   {
+    "kind": "drift",
+    "at": "body",
+    "pos": [
+     0,
+     0.45,
+     0
+    ],
+    "count": 50,
+    "reach": [
+     0.2,
+     0.14,
+     0.13
+    ],
+    "speed": 0.4,
+    "shape": "pixels",
+    "rows": [
+     "x"
+    ],
+    "size": [
+     0.04,
+     0.04
+    ],
+    "colours": [
+     "#B9A7FF",
+     "#FF7AC8",
+     "#8FD3FF"
+    ],
+    "line": false
+   },
+   {
+    "kind": "drift",
+    "at": "body",
+    "pos": [
+     0.03,
+     0.22,
+     0
+    ],
+    "count": 22,
+    "reach": [
+     0.1,
+     0.12,
+     0.08
+    ],
+    "speed": 0.5,
+    "shape": "pixels",
+    "rows": [
+     "x"
+    ],
+    "size": [
+     0.035,
+     0.035
+    ],
+    "colours": [
+     "#B9A7FF",
+     "#FF7AC8",
+     "#8FD3FF"
+    ],
+    "line": false
+   }
+  ]
+ }
+}

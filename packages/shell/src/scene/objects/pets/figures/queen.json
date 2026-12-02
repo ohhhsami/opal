@@ -1,0 +1,145 @@
+{
+ "v": 1,
+ "id": "queen",
+ "name": "Queen",
+ "body": [
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.16,
+    0
+   ],
+   "r": [
+    0.33,
+    0.16,
+    0.33
+   ],
+   "colour": "#FFB21F"
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.37,
+    0
+   ],
+   "r": [
+    0.29,
+    0.13,
+    0.29
+   ],
+   "colour": "#FFB21F",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.55,
+    0
+   ],
+   "r": [
+    0.22,
+    0.11,
+    0.22
+   ],
+   "colour": "#FFB21F",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.7,
+    0
+   ],
+   "r": [
+    0.14,
+    0.09,
+    0.14
+   ],
+   "colour": "#FFB21F",
+   "melt": 0.02
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.8,
+    0
+   ],
+   "r": 0.05,
+   "colour": "#FF4FD8",
+   "melt": 0.01
+  }
+ ],
+ "paints": [
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.13,
+    0.3
+   ],
+   "r": [
+    0.1,
+    0.085,
+    0.08
+   ],
+   "colour": "#2A1B3D",
+   "soft": 0.005
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0.035,
+    0.15,
+    0.32
+   ],
+   "r": 0.024,
+   "colour": "#FFFFFF",
+   "soft": 0.005,
+   "mirror": true
+  }
+ ],
+ "move": {
+  "gait": "hop",
+  "squash": 0.5,
+  "bounce": 0.6,
+  "sway": 0.6
+ },
+ "look": {
+  "style": "outline",
+  "swarms": [
+   {
+    "kind": "flock",
+    "at": "body",
+    "pos": [
+     0,
+     0.45,
+     0
+    ],
+    "count": 24,
+    "reach": [
+     0.85,
+     0.45,
+     0.6
+    ],
+    "speed": 1.8,
+    "flap": 0.8,
+    "shape": "disc",
+    "size": [
+     0.065,
+     0.05
+    ],
+    "colours": [
+     "#FFD84D",
+     "#FFD84D",
+     "#2A1B3D"
+    ],
+    "thick": 0.01
+   }
+  ]
+ }
+}

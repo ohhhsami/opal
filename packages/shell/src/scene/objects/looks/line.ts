@@ -5,7 +5,7 @@ import { attribute, cameraProjectionMatrix, clamp, length, mix, modelViewMatrix,
 import { BackSide, BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicNodeMaterial } from "three/webgpu";
 import type { Object3D } from "three/webgpu";
 import type { Node } from "three/webgpu";
-import { inPicture, inView, placed, said, turned } from "./motion.ts";
+import { inPicture, inView, placed, said, shown, turned } from "./motion.ts";
 import type { FlatMotion } from "./motion.ts";
 
 /**
@@ -31,15 +31,16 @@ const shared: { solid?: MeshBasicNodeMaterial; flat?: MeshBasicNodeMaterial } = 
  * `out` is the way out from the surface as the view sees it, and `reach` how far: where two flat faces meet it is
  * more than one, so a corner stays a corner.
  */
-function grown(clip: Node<"vec4">, out: Node<"vec3">, reach: Node<"float">): Node<"vec4"> {
+export function grown(clip: Node<"vec4">, out: Node<"vec3">, reach: Node<"float">): Node<"vec4"> {
   const wide = said.number("lineWide");
   const pen = screenSize.y.mul(PEN.usual / 1080).mul(said.number("linePen"));
   const perUnit = lens.mul(screenSize.y).mul(0.5).div(clip.w);
   const px = clamp(wide.mul(perUnit), pen.mul(PEN.fine).max(screenDPR.mul(PEN.least)), pen.mul(PEN.heavy));
   const step = normalize(out).xy.mul(reach).mul(px).mul(2).div(screenSize).mul(clip.w);
   // Set back a little way, so a small bump on a form (a nose on a muzzle) draws no line of its own: the line is
-  // drawn where one form passes in front of another, or of nothing.
-  const back = clip.w.add(px.div(perUnit).mul(PEN.back));
+  // drawn where one form passes in front of another, or of nothing. A part made of steps (cubes) is set back by a
+  // step as well, so a step on its own surface draws no line either.
+  const back = clip.w.add(px.div(perUnit).mul(PEN.back)).add(said.number("lineStep"));
   const depth = depthA.mul(back).add(depthB).div(back).mul(clip.w);
   return vec4(clip.xy.add(step), mix(clip.z, depth, perspective), clip.w);
 }
@@ -56,7 +57,7 @@ export function lineMaterial(kind: "solid" | "flat"): MeshBasicNodeMaterial {
   const hull = attribute("hull", "vec3");
   m.vertexNode = kind === "solid"
     ? grown(times(cameraProjectionMatrix, times(modelViewMatrix, vec4(positionLocal, 1))), times(modelViewMatrix, vec4(hull, 0)).xyz, length(hull))
-    : grown(inPicture(positionLocal), inView(turned(hull)), length(hull));
+    : grown(inPicture(positionLocal), inView(turned(hull)), length(hull).mul(shown()));
   if (kind === "flat") m.positionNode = placed(positionLocal);
   m.colorNode = said.colour("lineColour");
   m.userData.shared = true;
@@ -80,8 +81,10 @@ export function hullOf(geometry: BufferGeometry): BufferGeometry {
   if (geometry.index) g.setIndex(geometry.index);
   for (const group of geometry.groups) g.addGroup(group.start, group.count, group.materialIndex);
   g.setAttribute("hull", geometry.getAttribute("hull") ?? joined(geometry));
-  const copy = geometry.getAttribute("copy");
-  if (copy) g.setAttribute("copy", copy);
+  for (const name of ["copy", "frame", "mote"]) {
+    const a = geometry.getAttribute(name);
+    if (a) g.setAttribute(name, a);
+  }
   g.boundingSphere = geometry.boundingSphere;
   g.boundingBox = geometry.boundingBox;
   // Every figure of the same sculpture draws its line from this one: nobody letting go of a figure may free it.
@@ -139,19 +142,23 @@ function joined(geometry: BufferGeometry): BufferAttribute {
 
 /**
  * Draws the line round one part: a grown copy that goes wherever the part goes. `root` is the figure it belongs
- * to, and `weight` how heavy its pen is, 1 being everyone's.
+ * to, and `weight` how heavy its pen is, 1 being everyone's. `step` is how deep a step on its surface may be, in
+ * the figure's units, and still draw no line: one cube, for a picture in cubes.
  */
-export function lineRound(part: Mesh, root: Object3D, colour: Color, weight: number, motion?: FlatMotion): Mesh {
-  const line = new Mesh(hullOf(part.geometry), lineMaterial(motion ? "flat" : "solid"));
+export function lineRound(part: Mesh, root: Object3D, colour: Color, weight: number, motion?: FlatMotion, material?: MeshBasicNodeMaterial, step = 0): Mesh {
+  const line = new Mesh(hullOf(part.geometry), material ?? lineMaterial(motion ? "flat" : "solid"));
   line.name = "line";
   line.userData.lineColour = colour;
   line.userData.linePen = weight;
   line.userData.lineWide = weight * PEN.near;
-  Object.assign(line.userData, motion);
+  line.userData.lineStep = step;
+  Object.assign(line.userData, motion, part.userData.swarm ? { ...part.userData } : {});
   // How large the figure stands this frame, for the heavier pen of one that is very near.
   line.onBeforeRender = () => {
     const e = root.matrixWorld.elements;
-    line.userData.lineWide = weight * PEN.near * Math.hypot(e[4]!, e[5]!, e[6]!);
+    const scale = Math.hypot(e[4]!, e[5]!, e[6]!);
+    line.userData.lineWide = weight * PEN.near * scale;
+    line.userData.lineStep = step * scale;
   };
   line.frustumCulled = part.frustumCulled;
   line.castShadow = false;

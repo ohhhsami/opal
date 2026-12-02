@@ -1,0 +1,102 @@
+{
+ "v": 1,
+ "id": "voxie",
+ "name": "Voxie",
+ "body": [
+  {
+   "kind": "box",
+   "at": [
+    0,
+    0.5,
+    0
+   ],
+   "half": [
+    0.43,
+    0.5,
+    0.36
+   ],
+   "round": 0.01,
+   "colour": "#3FCF7F"
+  }
+ ],
+ "move": {
+  "gait": "hop",
+  "squash": 0.1,
+  "bounce": 1.2,
+  "speed": 1.1
+ },
+ "look": {
+  "style": "outline",
+  "bare": true,
+  "flats": [
+   {
+    "at": "body",
+    "shape": "voxels",
+    "pos": [
+     0,
+     0.5,
+     0
+    ],
+    "size": [
+     1,
+     1
+    ],
+    "facing": "front",
+    "color": "#3FCF7F",
+    "layers": [
+     [
+      "......",
+      "ww..ww",
+      "wk..wk",
+      "gggggg",
+      "grrrrg",
+      "gggggg",
+      ".g..g."
+     ],
+     [
+      "......",
+      "ww..ww",
+      "ww..ww",
+      "gggggg",
+      "gggggg",
+      "gggggg",
+      ".g..g."
+     ],
+     [
+      "......",
+      "......",
+      "gggggg",
+      "gggggg",
+      "gggggg",
+      "gggggg",
+      "......"
+     ],
+     [
+      "......",
+      "......",
+      "gggggg",
+      "gggggg",
+      "gggggg",
+      "gggggg",
+      ".g..g."
+     ],
+     [
+      "......",
+      "......",
+      "......",
+      "gggggg",
+      "gggggg",
+      "......",
+      "......"
+     ]
+    ],
+    "inks": {
+     "g": "#3FCF7F",
+     "w": "#FFFFFF",
+     "k": "#2A1B3D",
+     "r": "#FF3DA5"
+    }
+   }
+  ]
+ }
+}

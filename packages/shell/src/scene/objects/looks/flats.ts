@@ -20,12 +20,20 @@ function lying(part: FlatPart): Quaternion {
   const q = new Quaternion();
   if (part.facing === "side") q.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
   if (part.facing === "up") q.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
-  if (part.facing === "viewer") return q;
+  if (part.facing === "viewer" || part.facing === "upright") return q;
   const about = (x: number, y: number, z: number, degrees: number) => q.multiply(new Quaternion().setFromAxisAngle(new Vector3(x, y, z), (degrees * Math.PI) / 180));
   about(1, 0, 0, part.tilt[0]);
   about(0, 1, 0, part.tilt[1]);
   about(0, 0, 1, part.turn);
   return q;
+}
+
+/** How deep one cube of a picture in cubes is. */
+function stepOf(part: FlatPart): number {
+  const layers = part.layers ?? [];
+  const rows = Math.max(1, ...layers.map((l) => l.length));
+  const cols = Math.max(1, ...layers.flatMap((l) => l.map((r) => r.length)));
+  return Math.min(part.size[0] / cols, part.size[1] / rows);
 }
 
 /** Hangs every flat part of the look on the creature. */
@@ -52,17 +60,21 @@ export function hang(creature: Dressed, look: CreatureLook, line: Color): void {
     const viewer = part.facing === "viewer";
     const motion: FlatMotion = {
       flatSpin: part.spin * Math.PI * 2,
-      flatTurn: viewer ? (part.turn * Math.PI) / 180 : 0,
+      flatTurn: viewer || part.facing === "upright" ? (part.turn * Math.PI) / 180 : 0,
       flatSway: new Vector3(...part.sway).applyQuaternion(own),
       flatRate: part.rate,
       flatLag: LAG,
       flatViewer: viewer ? 1 : 0,
+      flatUpright: part.facing === "upright" ? 1 : 0,
+      flatTumble: new Vector3(...(part.tumble ?? [0, 0, 0])),
+      flatFrames: part.shape === "pixels" ? 1 + (part.frames?.length ?? 0) : 1,
+      flatFps: part.fps ?? 0,
     };
     const mesh = new Mesh(card, cardMaterial());
     mesh.name = "flat-card";
     mesh.castShadow = true;
     Object.assign(mesh.userData, motion);
-    if (part.line) lineRound(mesh, creature.group, line, look.line.weight, motion);
+    if (part.line) lineRound(mesh, creature.group, line, look.line.weight, motion, undefined, part.shape === "voxels" ? stepOf(part) * 1.2 : 0);
     holder.add(mesh);
     anchor.add(holder);
   });

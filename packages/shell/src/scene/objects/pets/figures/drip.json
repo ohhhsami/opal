@@ -1,0 +1,92 @@
+{
+  "v": 1,
+  "id": "drip",
+  "name": "Drip",
+  "body": [
+    {"name": "puddle", "kind": "ball", "at": [0, 0.02, 0], "r": [0.32, 0.02, 0.24], "colour": "#8B5CF6"},
+    {"kind": "limb", "a": [0, 0.5, 0], "b": [0, 0.95, 0], "ra": 0.015, "rb": 0.015, "colour": "#8B5CF6"}
+  ],
+  "move": {"gait": "glide", "squash": 0.3, "bounce": 0.3, "sway": 0.6, "speed": 0.6, "hover": 0},
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "pixels",
+        "facing": "upright",
+        "thick": 0.04,
+        "pos": [0, 0.5, 0],
+        "size": [0.82, 0.96],
+        "color": "#8B5CF6",
+        "rows": [
+          "....ggggg...",
+          "..ggggggggg.",
+          ".gggggggggg.",
+          ".ggkggggkgg.",
+          ".ggkggggkggg",
+          "gggggggggkgg",
+          "ggggkkkkkggg",
+          "gggkgggggkgg",
+          ".gggggggggg.",
+          ".gg.g..g.gg.",
+          ".g..g..g..g.",
+          ".g.....g....",
+          ".......g....",
+          "............"
+        ],
+        "frames": [
+          [
+            "....ggggg...",
+            "..ggggggggg.",
+            ".gggggggggg.",
+            ".ggkggggkgg.",
+            ".ggkggggkggg",
+            "gggtgggggkgg",
+            "ggggkkkkkggg",
+            "gggkgggggkgg",
+            ".gggggggggg.",
+            ".gg.g..g.gg.",
+            ".g..g..g.gg.",
+            ".g..g..g....",
+            ".g.....g....",
+            ".......g...."
+          ],
+          [
+            "....ggggg...",
+            "..ggggggggg.",
+            ".gggggggggg.",
+            ".ggkggggkgg.",
+            ".ggkggggkggg",
+            "gggtgggggkgg",
+            "gggtkkkkkggg",
+            "gggkgggggkgg",
+            ".gggggggggg.",
+            ".gg.g..g.gg.",
+            ".gg.g..g.gg.",
+            ".g..g..g..g.",
+            ".g.....g....",
+            ".g.....g...."
+          ],
+          [
+            "....ggggg...",
+            "..ggggggggg.",
+            ".gggggggggg.",
+            ".ggkggggkgg.",
+            ".ggkggggkggg",
+            "gggtgggggkgg",
+            "gggtkkkkkggg",
+            "gggkgggggkgg",
+            ".gggggggggg.",
+            ".gg.g..g.gg.",
+            ".g..g..g..g.",
+            ".g.....g....",
+            "............",
+            ".......g...."
+          ]
+        ],
+        "fps": 2.5,
+        "inks": {"g": "#8B5CF6", "k": "#2A1B3D", "w": "#FFFFFF", "t": "#5CE1E6"}
+      }
+    ]
+  }
+}

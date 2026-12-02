@@ -1,0 +1,76 @@
+{
+  "v": 1,
+  "id": "banner",
+  "name": "Banner",
+  "body": [
+    {"name": "pole", "kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.93, 0], "ra": 0.025, "rb": 0.025, "colour": "#2A1B3D"},
+    {"name": "knob", "kind": "ball", "at": [0, 0.95, 0], "r": 0.045, "colour": "#FFD84D", "melt": 0.01}
+  ],
+  "move": {"gait": "hop", "squash": 0, "bounce": 1, "sway": 0.8, "speed": 1},
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "pixels",
+        "pos": [0.33, 0.7, 0],
+        "size": [0.6, 0.5],
+        "facing": "front",
+        "color": "#3D6BFF",
+        "thick": 0.02,
+        "rows": [
+          ".......bbbbb",
+          "bbb..bbbbbbb",
+          "bbbbbbbwbbbb",
+          "bbbbbwwwwbb.",
+          "bbbbwkkwwbb.",
+          "bbbwwkkwbbbb",
+          "bbbwwwwbbbbb",
+          "bbbbwbbbbbbb",
+          "bbbbbbb.....",
+          "...bb......."
+        ],
+        "frames": [
+          [
+            "..........bb",
+            "bbbbb....bbb",
+            "bbbbbbbbbbbb",
+            "bbbbwbbbbbb.",
+            "bbbwwwwwbbb.",
+            "bbbwwkkwwbbb",
+            "bbbbwkkwwbbb",
+            "bbbbbwwwbbbb",
+            "bbbbbbbbbb..",
+            ".....bbbb..."
+          ],
+          [
+            "...bb.......",
+            "bbbbbbb.....",
+            "bbbbwbbbbbbb",
+            "bbbwwwwbbbbb",
+            "bbbwwkkwbbbb",
+            "bbbbwkkwwbb.",
+            "bbbbbwwwwbb.",
+            "bbbbbbbwbbbb",
+            "bbb..bbbbbbb",
+            ".......bbbbb"
+          ],
+          [
+            ".....bbbb...",
+            "bbbbbbbbbb..",
+            "bbbbbwwwbbbb",
+            "bbbbwkkwwbbb",
+            "bbbwwkkwwbbb",
+            "bbbwwwwwbbb.",
+            "bbbbwbbbbbb.",
+            "bbbbbbbbbbbb",
+            "bbbbb....bbb",
+            "..........bb"
+          ]
+        ],
+        "fps": 4,
+        "inks": {"b": "#3D6BFF", "w": "#FFFFFF", "k": "#2A1B3D"}
+      }
+    ]
+  }
+}

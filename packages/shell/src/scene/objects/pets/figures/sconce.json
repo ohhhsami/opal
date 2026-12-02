@@ -1,0 +1,77 @@
+{
+  "v": 1,
+  "id": "sconce",
+  "name": "Sconce",
+  "body": [
+    {
+      "name": "peg",
+      "kind": "box",
+      "at": [0, 0.5, 0],
+      "half": [0.35, 0.5, 0.35],
+      "round": 0.01,
+      "colour": "#6B3DFF"
+    }
+  ],
+  "move": {
+    "gait": "glide",
+    "hover": 0.08,
+    "squash": 0,
+    "bounce": 0.4,
+    "sway": 1.4,
+    "speed": 0.8
+  },
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "voxels",
+        "pos": [0, 0.5, 0],
+        "size": [0.6923, 1],
+        "facing": "front",
+        "color": "#6B3DFF",
+        "layers": [
+          [".........", ".........", ".........", "kkkkkkkkk", ".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", "kkkkkkkkk"],
+          [".........", ".........", ".........", "kkkkkkkkk", ".kwwwwwk.", ".wwwwwww.", ".w..w..w.", ".w..w..w.", ".www.www.", ".kwwwwwk.", ".kw.w.wk.", ".kwwwwwk.", "kkkkkkkkk"],
+          [".........", ".........", "..kkkkk..", "kkkkkkkkk", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", "kkkkkkkkk"],
+          [".........", ".........", "..kkkkk..", "kkkkkkkkk", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", "kkkkkkkkk"],
+          ["...kkk...", "...k.k...", "..kkkkk..", "kkkkkkkkk", ".vyyyyyv.", ".vyyyyyv.", "..yyyyy..", "..yyyyy..", "..yyyyy..", "..yyyyy..", ".vyyyyyv.", ".vyyyyyv.", "kkkkkkkkk"],
+          [".........", ".........", "..kkkkk..", "kkkkkkkkk", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", "kkkkkkkkk"],
+          [".........", ".........", "..kkkkk..", "kkkkkkkkk", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", ".vyyyyyv.", "kkkkkkkkk"],
+          [".........", ".........", ".........", "kkkkkkkkk", ".kvvvvvk.", ".kvvvvvk.", ".kvv.vvk.", ".kvv.vvk.", ".kvv.vvk.", ".kvv.vvk.", ".kvvvvvk.", ".kvvvvvk.", "kkkkkkkkk"],
+          [".........", ".........", ".........", "kkkkkkkkk", ".........", ".........", ".........", ".........", ".........", ".........", ".........", ".........", "kkkkkkkkk"]
+        ],
+        "inks": {
+          "v": "#6B3DFF",
+          "k": "#2A1B3D",
+          "w": "#FFFFFF",
+          "y": "#FFD338"
+        }
+      }
+    ],
+    "swarms": [
+      {
+        "kind": "drift",
+        "at": "body",
+        "pos": [0, 0.55, 0],
+        "count": 5,
+        "reach": [0.55, 0.35, 0.55],
+        "speed": 1.3,
+        "shape": "poly",
+        "path": [
+          [-1, 0.6],
+          [0, -0.2],
+          [1, 0.6],
+          [0.6, -0.8],
+          [0, -0.5],
+          [-0.6, -0.8]
+        ],
+        "size": [0.07, 0.05],
+        "flap": 0.9,
+        "colours": ["#FFFFFF", "#FFD338"],
+        "thick": 0.008
+      }
+    ]
+  }
+}

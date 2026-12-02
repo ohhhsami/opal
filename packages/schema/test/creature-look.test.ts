@@ -108,3 +108,48 @@ describe("clampLook", () => {
     expect(clampLook({ flats: [{ line: false }] }).flats[0]!.line).toBe(false);
   });
 });
+
+describe("the experimental parts", () => {
+  it("keeps sprites, voxels, tumbling and upright parts, bare bodies and swarms as written", () => {
+    const written = clampLook({
+      style: "outline",
+      bare: true,
+      flats: [
+        { shape: "pixels", rows: ["x.", ".x"], frames: [[".x", "x."]], fps: 4, facing: "upright", inks: { x: "#ff0000" } },
+        { shape: "voxels", layers: [["xx"], ["x."]], inks: { x: "#00ff00" } },
+        { shape: "ring", tumble: [0.3, 0, -0.2] },
+      ],
+      swarms: [{ kind: "orbit", count: 3, rings: 3, tilt: 60, reach: [0.5, 0.5, 0.5], colours: ["#ffd84d"] }, { kind: "flock", count: 120, flap: 0.8, shape: "poly", path: [[-1, 0], [0, -1], [1, 0]] }],
+    });
+    expect(clampLook(written)).toEqual(written);
+    expect(checkLook(written).fixed).toEqual([]);
+    expect(written.bare).toBe(true);
+    expect(written.flats[0]!.frames).toEqual([[".x", "x."]]);
+    expect(written.flats[1]!.layers).toEqual([["xx"], ["x."]]);
+    expect(written.flats[2]!.tumble).toEqual([0.3, 0, -0.2]);
+    expect(written.swarms!.map((s) => s.kind)).toEqual(["orbit", "flock"]);
+  });
+
+  it("brings swarms and the rest into range and says so", () => {
+    const { look, fixed } = checkLook({ swarms: [{ kind: "boids", count: 9999, shape: "voxels", rings: 40, colours: ["red", "#fff", 1, 2, 3, 4, 5, 6] }, {}, {}, {}, {}], flats: [{ shape: "voxels", layers: [["..."]] }, { tumble: [0, 0, 0] }, { shape: "pixels", frames: Array(20).fill(["x"]), fps: 200 }] });
+    const s = look.swarms![0]!;
+    expect(look.swarms).toHaveLength(LOOK_LIMITS.swarms);
+    expect(s.kind).toBe("drift");
+    expect(s.count).toBe(LOOK_LIMITS.motes);
+    expect(s.shape).toBe("pixels");
+    expect(s.rings).toBe(6);
+    expect(s.colours).toHaveLength(LOOK_LIMITS.colours);
+    expect(look.flats[0]!.layers).toEqual([["x"]]);
+    expect(look.flats[1]!.tumble).toBeUndefined();
+    expect(look.flats[2]!.frames).toHaveLength(LOOK_LIMITS.frames - 1);
+    expect(look.flats[2]!.fps).toBe(24);
+    for (const what of ["swarms[0].kind", "swarms[0].count", "swarms[0].shape", "swarms[0].colours[0]", "flats[0].layers", "flats[2].fps"]) expect(fixed.some((f) => f.startsWith(`look.${what}`)), what).toBe(true);
+  });
+
+  it("says nothing of swarms or bareness when there are none", () => {
+    const look = clampLook({ style: "outline", bare: false, swarms: [] });
+    expect("bare" in look).toBe(false);
+    expect("swarms" in look).toBe(false);
+  });
+});
+

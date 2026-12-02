@@ -1,0 +1,232 @@
+{
+ "v": 1,
+ "id": "orrery",
+ "name": "Orrery",
+ "body": [
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.68,
+    0
+   ],
+   "r": 0.22,
+   "colour": "#FFB21F"
+  },
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.56,
+    0
+   ],
+   "b": [
+    0.22,
+    0.04,
+    0.13
+   ],
+   "ra": 0.024,
+   "rb": 0.018,
+   "colour": "#2A1B3D",
+   "melt": 0.016
+  },
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.56,
+    0
+   ],
+   "b": [
+    -0.22,
+    0.04,
+    0.13
+   ],
+   "ra": 0.024,
+   "rb": 0.018,
+   "colour": "#2A1B3D",
+   "melt": 0.016
+  },
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.56,
+    0
+   ],
+   "b": [
+    0,
+    0.04,
+    -0.26
+   ],
+   "ra": 0.024,
+   "rb": 0.018,
+   "colour": "#2A1B3D",
+   "melt": 0.016
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0.22,
+    0.035,
+    0.13
+   ],
+   "r": 0.035,
+   "colour": "#2A1B3D",
+   "melt": 0.01
+  },
+  {
+   "kind": "ball",
+   "at": [
+    -0.22,
+    0.035,
+    0.13
+   ],
+   "r": 0.035,
+   "colour": "#2A1B3D",
+   "melt": 0.01
+  },
+  {
+   "kind": "ball",
+   "at": [
+    0,
+    0.035,
+    -0.26
+   ],
+   "r": 0.035,
+   "colour": "#2A1B3D",
+   "melt": 0.01
+  }
+ ],
+ "eyes": {
+  "x": 0,
+  "y": 0.7,
+  "r": 0.055
+ },
+ "move": {
+  "gait": "glide",
+  "squash": 0.2,
+  "sway": 0.5,
+  "bounce": 0.4
+ },
+ "look": {
+  "style": "outline",
+  "swarms": [
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0,
+     0.68,
+     0
+    ],
+    "count": 2,
+    "rings": 1,
+    "tilt": 30,
+    "reach": [
+     0.4,
+     0.4,
+     0.4
+    ],
+    "speed": 1.2,
+    "shape": "disc",
+    "size": [
+     0.12,
+     0.12
+    ],
+    "colours": [
+     "#3D8BFF",
+     "#FF4D5E"
+    ]
+   },
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0,
+     0.68,
+     0
+    ],
+    "count": 36,
+    "rings": 1,
+    "tilt": 30,
+    "reach": [
+     0.4,
+     0.4,
+     0.4
+    ],
+    "speed": 0,
+    "shape": "disc",
+    "size": [
+     0.022,
+     0.022
+    ],
+    "colours": [
+     "#B9A7FF"
+    ],
+    "line": false
+   },
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0,
+     0.68,
+     0
+    ],
+    "count": 3,
+    "rings": 1,
+    "tilt": 18,
+    "reach": [
+     0.66,
+     0.66,
+     0.66
+    ],
+    "speed": 0.6,
+    "shape": "disc",
+    "size": [
+     0.16,
+     0.16
+    ],
+    "colours": [
+     "#3FCF7F",
+     "#8A5CFF",
+     "#2FD3E6"
+    ]
+   },
+   {
+    "kind": "orbit",
+    "at": "body",
+    "pos": [
+     0,
+     0.68,
+     0
+    ],
+    "count": 56,
+    "rings": 1,
+    "tilt": 18,
+    "reach": [
+     0.66,
+     0.66,
+     0.66
+    ],
+    "speed": 0,
+    "shape": "disc",
+    "size": [
+     0.02,
+     0.02
+    ],
+    "colours": [
+     "#B9A7FF"
+    ],
+    "line": false
+   }
+  ]
+ },
+ "sizes": [
+  0.5,
+  0.6,
+  0.66,
+  0.72
+ ]
+}

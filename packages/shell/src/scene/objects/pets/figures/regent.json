@@ -1,0 +1,62 @@
+{
+  "v": 1,
+  "id": "regent",
+  "name": "Regent",
+  "body": [
+    {
+      "name": "egg",
+      "kind": "ball",
+      "at": [0, 0.4, 0],
+      "r": [0.29, 0.4, 0.27],
+      "colour": "#3D8BFF"
+    }
+  ],
+  "arms": {
+    "pivot": [0.26, 0.42, 0],
+    "tip": [0.42, 0.34, 0.08],
+    "float": true,
+    "parts": [
+      {
+        "name": "mitt",
+        "kind": "ball",
+        "at": [0.42, 0.34, 0.08],
+        "r": [0.065, 0.075, 0.06],
+        "colour": "#FFFFFF"
+      }
+    ]
+  },
+  "move": {
+    "gait": "hop",
+    "squash": 0.8,
+    "bounce": 0.8,
+    "sway": 0.9,
+    "speed": 0.8
+  },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "voxels",
+        "pos": [0, 0.86, 0],
+        "size": [0.42, 0.24],
+        "facing": "front",
+        "color": "#FFD338",
+        "turn": 7,
+        "layers": [
+          ["y..y..y", "y..y..y", "yyyyyyy", "yyypyyy"],
+          [".......", ".......", "y.....y", "y.....y"],
+          [".......", ".......", "y.....y", "y.....y"],
+          ["y.....y", "y.....y", "y.....y", "p.....p"],
+          [".......", ".......", "y.....y", "y.....y"],
+          [".......", ".......", "y.....y", "y.....y"],
+          ["y..y..y", "y..y..y", "yyyyyyy", "yyypyyy"]
+        ],
+        "inks": {
+          "y": "#FFD338",
+          "p": "#FF3DA5"
+        }
+      }
+    ]
+  }
+}

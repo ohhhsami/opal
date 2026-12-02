@@ -1,0 +1,122 @@
+{
+ "v": 1,
+ "id": "ogle",
+ "name": "Ogle",
+ "body": [
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.03,
+    0
+   ],
+   "b": [
+    0,
+    0.97,
+    0
+   ],
+   "ra": 0.03,
+   "rb": 0.03,
+   "colour": "#2A1B3D"
+  }
+ ],
+ "move": {
+  "gait": "glide",
+  "hover": 0.3,
+  "squash": 0,
+  "sway": 0.5,
+  "bounce": 0.4
+ },
+ "look": {
+  "style": "outline",
+  "bare": true,
+  "swarms": [
+   {
+    "kind": "orbit",
+    "at": "root",
+    "pos": [
+     0,
+     0.55,
+     0
+    ],
+    "count": 7,
+    "rings": 1,
+    "tilt": 22,
+    "reach": [
+     0.42,
+     0.42,
+     0.42
+    ],
+    "speed": 0.4,
+    "shape": "disc",
+    "size": [
+     0.17,
+     0.17
+    ],
+    "colours": [
+     "#FFFFFF"
+    ],
+    "thick": 0.006
+   },
+   {
+    "kind": "orbit",
+    "at": "root",
+    "pos": [
+     0,
+     0.55,
+     0
+    ],
+    "count": 7,
+    "rings": 1,
+    "tilt": 22,
+    "reach": [
+     0.42,
+     0.42,
+     0.42
+    ],
+    "speed": 0.4,
+    "shape": "disc",
+    "size": [
+     0.1,
+     0.1
+    ],
+    "colours": [
+     "#3D8BFF",
+     "#3FCF7F",
+     "#FF8B1F",
+     "#FF4FD8"
+    ],
+    "thick": 0.02,
+    "line": false
+   },
+   {
+    "kind": "orbit",
+    "at": "root",
+    "pos": [
+     0,
+     0.55,
+     0
+    ],
+    "count": 7,
+    "rings": 1,
+    "tilt": 22,
+    "reach": [
+     0.42,
+     0.42,
+     0.42
+    ],
+    "speed": 0.4,
+    "shape": "disc",
+    "size": [
+     0.05,
+     0.05
+    ],
+    "colours": [
+     "#2A1B3D"
+    ],
+    "thick": 0.034,
+    "line": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,165 @@
+{
+ "v": 1,
+ "id": "neve",
+ "name": "Neve",
+ "body": [
+  {
+   "kind": "cone",
+   "a": [
+    0,
+    0,
+    0
+   ],
+   "b": [
+    0,
+    0.18,
+    0
+   ],
+   "ra": 0.32,
+   "rb": 0.27,
+   "round": 0.03,
+   "colour": "#FF4FD8"
+  },
+  {
+   "kind": "box",
+   "at": [
+    0,
+    0.35,
+    0
+   ],
+   "half": [
+    0.08,
+    0.014,
+    0.07
+   ],
+   "round": 0.006,
+   "colour": "#FF8B1F"
+  },
+  {
+   "kind": "box",
+   "at": [
+    0,
+    0.46,
+    -0.065
+   ],
+   "half": [
+    0.08,
+    0.1,
+    0.014
+   ],
+   "round": 0.006,
+   "colour": "#FF8B1F",
+   "melt": 0.01
+  },
+  {
+   "kind": "limb",
+   "a": [
+    0.065,
+    0.34,
+    0.055
+   ],
+   "b": [
+    0.065,
+    0.19,
+    0.055
+   ],
+   "ra": 0.014,
+   "rb": 0.014,
+   "colour": "#FF8B1F",
+   "mirror": true,
+   "melt": 0.008
+  },
+  {
+   "kind": "limb",
+   "a": [
+    0.065,
+    0.34,
+    -0.055
+   ],
+   "b": [
+    0.065,
+    0.19,
+    -0.055
+   ],
+   "ra": 0.014,
+   "rb": 0.014,
+   "colour": "#FF8B1F",
+   "mirror": true,
+   "melt": 0.008
+  }
+ ],
+ "paints": [
+  {
+   "kind": "box",
+   "at": [
+    0,
+    0.09,
+    0.3
+   ],
+   "half": [
+    0.2,
+    0.02,
+    0.05
+   ],
+   "round": 0.004,
+   "colour": "#FFFFFF",
+   "soft": 0.005
+  }
+ ],
+ "move": {
+  "gait": "hop",
+  "squash": 0.2,
+  "bounce": 0.6,
+  "sway": 0.4
+ },
+ "look": {
+  "style": "outline",
+  "flats": [
+   {
+    "at": "body",
+    "shape": "ring",
+    "hole": 0.95,
+    "pos": [
+     0,
+     0.54,
+     0
+    ],
+    "size": [
+     0.72,
+     0.72
+    ],
+    "facing": "viewer",
+    "color": "#B9E6FF",
+    "thick": 0.01
+   }
+  ],
+  "swarms": [
+   {
+    "kind": "drift",
+    "at": "body",
+    "pos": [
+     0,
+     0.54,
+     0
+    ],
+    "count": 28,
+    "reach": [
+     0.22,
+     0.2,
+     0.18
+    ],
+    "speed": 0.5,
+    "shape": "disc",
+    "size": [
+     0.04,
+     0.04
+    ],
+    "colours": [
+     "#8FD3FF",
+     "#B9A7FF"
+    ],
+    "line": false
+   }
+  ]
+ }
+}

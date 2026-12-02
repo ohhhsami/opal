@@ -1,0 +1,133 @@
+{
+  "v": 1,
+  "id": "wyrm",
+  "name": "Wyrm",
+  "body": [
+    {
+      "name": "ring",
+      "kind": "ball",
+      "at": [0, 0.13, -0.2],
+      "r": 0.13,
+      "colour": "#3FCF7F"
+    },
+    {
+      "name": "ring",
+      "kind": "ball",
+      "at": [0, 0.27, -0.25],
+      "r": 0.13,
+      "colour": "#3FCF7F",
+      "melt": 0.06
+    },
+    {
+      "name": "ring",
+      "kind": "ball",
+      "at": [0, 0.44, -0.22],
+      "r": 0.13,
+      "colour": "#3FCF7F",
+      "melt": 0.06
+    },
+    {
+      "name": "ring",
+      "kind": "ball",
+      "at": [0, 0.6, -0.13],
+      "r": 0.13,
+      "colour": "#3FCF7F",
+      "melt": 0.06
+    },
+    {
+      "name": "ring",
+      "kind": "ball",
+      "at": [0, 0.73, -0.01],
+      "r": 0.14,
+      "colour": "#3FCF7F",
+      "melt": 0.06
+    },
+    {
+      "name": "head",
+      "kind": "ball",
+      "at": [0, 0.83, 0.1],
+      "r": [0.17, 0.17, 0.16],
+      "colour": "#3FCF7F",
+      "melt": 0.06
+    }
+  ],
+  "paints": [
+    {
+      "kind": "box",
+      "at": [0, 0.18, 0],
+      "half": [0.3, 0.025, 0.4],
+      "round": 0.01,
+      "colour": "#FF3DA5",
+      "soft": 0.005
+    },
+    {
+      "kind": "box",
+      "at": [0, 0.36, 0],
+      "half": [0.3, 0.025, 0.4],
+      "round": 0.01,
+      "colour": "#FF3DA5",
+      "soft": 0.005
+    },
+    {
+      "kind": "box",
+      "at": [0, 0.53, 0],
+      "half": [0.3, 0.025, 0.4],
+      "round": 0.01,
+      "colour": "#FF3DA5",
+      "soft": 0.005
+    },
+    {
+      "kind": "ball",
+      "at": [-0.045, 0.84, 0.25],
+      "r": [0.042, 0.042, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0.045, 0.84, 0.25],
+      "r": [0.042, 0.042, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [-0.11, 0.87, 0.25],
+      "r": [0.03, 0.03, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0.11, 0.87, 0.25],
+      "r": [0.03, 0.03, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [-0.06, 0.93, 0.25],
+      "r": [0.024, 0.024, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    },
+    {
+      "kind": "ball",
+      "at": [0.06, 0.93, 0.25],
+      "r": [0.024, 0.024, 0.06],
+      "colour": "#2A1B3D",
+      "soft": 0.004
+    }
+  ],
+  "move": {
+    "gait": "glide",
+    "squash": 0.8,
+    "bounce": 0.5,
+    "sway": 1.9,
+    "speed": 0.8,
+    "lean": 0.1
+  },
+  "look": {
+    "style": "outline"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "v": 1,
+  "id": "stool",
+  "name": "Stool",
+  "body": [
+    {
+      "name": "seat",
+      "kind": "cone",
+      "a": [0, 0.82, 0],
+      "b": [0, 0.93, 0],
+      "ra": 0.31,
+      "rb": 0.31,
+      "round": 0.03,
+      "colour": "#FF8B1F"
+    },
+    {
+      "name": "pad",
+      "kind": "ball",
+      "at": [0, 0.94, 0],
+      "r": [0.26, 0.06, 0.26],
+      "colour": "#FF3DA5",
+      "melt": 0.01
+    },
+    {
+      "name": "leg",
+      "kind": "limb",
+      "a": [0, 0.84, -0.18],
+      "b": [0, 0.03, -0.28],
+      "ra": 0.035,
+      "rb": 0.03,
+      "colour": "#3D6BFF",
+      "melt": 0.01
+    }
+  ],
+  "feet": {
+    "pivot": [0.16, 0.84, 0.09],
+    "tip": [0.24, 0.02, 0.14],
+    "parts": [
+      {
+        "name": "leg",
+        "kind": "limb",
+        "a": [0.16, 0.84, 0.09],
+        "b": [0.24, 0.03, 0.14],
+        "ra": 0.035,
+        "rb": 0.03,
+        "colour": "#3D6BFF"
+      }
+    ]
+  },
+  "move": {
+    "gait": "stride",
+    "squash": 0,
+    "bounce": 0.7,
+    "sway": 0.6,
+    "speed": 0.9,
+    "swing": 0.8
+  },
+  "look": {
+    "style": "outline"
+  }
+}

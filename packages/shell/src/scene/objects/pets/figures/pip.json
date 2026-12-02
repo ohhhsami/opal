@@ -1,0 +1,121 @@
+{
+ "v": 1,
+ "id": "pip",
+ "name": "Pip",
+ "body": [
+  {
+   "kind": "limb",
+   "a": [
+    0,
+    0.03,
+    0
+   ],
+   "b": [
+    0,
+    0.97,
+    0
+   ],
+   "ra": 0.03,
+   "rb": 0.03,
+   "colour": "#8B5CF6"
+  }
+ ],
+ "move": {
+  "gait": "hop",
+  "squash": 0,
+  "bounce": 0.6,
+  "sway": 0.2,
+  "speed": 1.2
+ },
+ "look": {
+  "style": "outline",
+  "bare": true,
+  "flats": [
+   {
+    "at": "body",
+    "shape": "pixels",
+    "pos": [
+     0,
+     0.5,
+     0
+    ],
+    "size": [
+     0.85,
+     1
+    ],
+    "facing": "upright",
+    "color": "#8B5CF6",
+    "thick": 0.04,
+    "rows": [
+     "...hhhh...",
+     "..hhhhhh..",
+     ".hhsssshh.",
+     ".hsessesh.",
+     ".hssssssh.",
+     "..hsmmsh..",
+     "..bbbbbb..",
+     ".bbbccbbb.",
+     "sbbbccbbbs",
+     "..bbbbbb..",
+     "..bb..bb..",
+     "..ff..ff.."
+    ],
+    "frames": [
+     [
+      "...hhhh...",
+      "..hhhhhh..",
+      ".hhsssshh.",
+      ".hsessesh.",
+      ".hssssssh.",
+      "..hsmmsh..",
+      "..bbbbbb..",
+      ".bbbccbbb.",
+      "sbbbccbbbs",
+      "..bbbbbb..",
+      ".bb....bb.",
+      ".ff....ff."
+     ],
+     [
+      "...hhhh...",
+      "..hhhhhh..",
+      ".hhsssshh.",
+      ".hsessesh.",
+      ".hssssssh.",
+      "..hsmmsh..",
+      "..bbbbbb..",
+      ".bbbccbbb.",
+      "sbbbccbbbs",
+      "..bbbbbb..",
+      "..bb..bb..",
+      "..ff..ff.."
+     ],
+     [
+      "...hhhh...",
+      "..hhhhhh..",
+      ".hhsssshh.",
+      ".hsHssHsh.",
+      ".hssssssh.",
+      "..hsmmsh..",
+      "..bbbbbb..",
+      ".bbbccbbb.",
+      "sbbbccbbbs",
+      "..bbbbbb..",
+      "..bb..bb..",
+      "..ff..ff.."
+     ]
+    ],
+    "fps": 4,
+    "inks": {
+     "h": "#8B5CF6",
+     "s": "#FFD3B0",
+     "e": "#2A1B3D",
+     "H": "#FFD3B0",
+     "m": "#F0507A",
+     "b": "#3FCF7F",
+     "c": "#FFD84D",
+     "f": "#2A1B3D"
+    }
+   }
+  ]
+ }
+}

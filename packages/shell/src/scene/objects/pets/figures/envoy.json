@@ -1,0 +1,122 @@
+{
+  "v": 1,
+  "id": "envoy",
+  "name": "Envoy",
+  "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#FFFFFF"}],
+  "move": {"gait": "hop", "squash": 0, "bounce": 1, "sway": 0.5, "speed": 1},
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "pixels",
+        "facing": "upright",
+        "thick": 0.04,
+        "pos": [0, 0.475, 0],
+        "size": [0.95, 0.95],
+        "color": "#FFFFFF",
+        "rows": [
+          "..............",
+          "..............",
+          "..............",
+          "..............",
+          "bbbbbbbbbbbbbb",
+          "wbbbbbbbbbbbbw",
+          "wwbbbbbbbbbbww",
+          "wwwbbbbbbbbwww",
+          "wwwwbbbbbbwwww",
+          "wwwwwbrrbwwwww",
+          "wwwwwwrrwwwwww",
+          "wwwwwwwwwwwwww",
+          "...k......k...",
+          "..kk.....kk..."
+        ],
+        "frames": [
+          [
+            "..............",
+            "..............",
+            "..............",
+            "..............",
+            "bbbbbbbbbbbbbb",
+            "wbbbbbbbbbbbbw",
+            "wwbbbbbbbbbbww",
+            "wwwbbbbbbbbwww",
+            "wwwwbbbbbbwwww",
+            "wwwwwbrrbwwwww",
+            "wwwwwwrrwwwwww",
+            "wwwwwwwwwwwwww",
+            "....k....k....",
+            "....kk...kk..."
+          ],
+          [
+            "..............",
+            "..............",
+            "..............",
+            "..............",
+            "bbbbbbbbbbbbbb",
+            "wbbbbbbbbbbbbw",
+            "wwbbbbbbbbbbww",
+            "wwwbbbbbbbbwww",
+            "wwwwbbbbbbwwww",
+            "wwwwwbrrbwwwww",
+            "wwwwwwrrwwwwww",
+            "wwwwwwwwwwwwww",
+            "...k......k...",
+            "..kk.....kk..."
+          ],
+          [
+            ".....brrb.....",
+            "...bbbbbbbb...",
+            ".bbbbbbbbbbbb.",
+            "bbbbbbbbbbbbbb",
+            "wkkkkkkkkkkkkw",
+            "wwkkkeeeekkkww",
+            "wwwkkerrekkwww",
+            "wwwwkeeeekwwww",
+            "wwwwwkkkkwwwww",
+            "wwwwwwwwwwwwww",
+            "wwwwwwwwwwwwww",
+            "wwwwwwwwwwwwww",
+            "....k....k....",
+            "....kk...kk..."
+          ],
+          [
+            ".....brrb.....",
+            "...bbbbbbbb...",
+            ".bbbbbbbbbbbb.",
+            "bbbbbbbbbbbbbb",
+            "wkkkkkkkkkkkkw",
+            "wwkkkeeeekkkww",
+            "wwwkkrreekkwww",
+            "wwwwkeeeekwwww",
+            "wwwwwkkkkwwwww",
+            "wwwwwwwwwwwwww",
+            "wwwwwwwwwwwwww",
+            "wwwwwwwwwwwwww",
+            "...k......k...",
+            "..kk.....kk..."
+          ],
+          [
+            ".....brrb.....",
+            "...bbbbbbbb...",
+            ".bbbbbbbbbbbb.",
+            "bbbbbbbbbbbbbb",
+            "wkkkkkkkkkkkkw",
+            "wwkkkeeeekkkww",
+            "wwwkkeerrkkwww",
+            "wwwwkeeeekwwww",
+            "wwwwwkkkkwwwww",
+            "wwwwwwwwwwwwww",
+            "wwwwwwwwwwwwww",
+            "wwwwwwwwwwwwww",
+            "....k....k....",
+            "....kk...kk..."
+          ]
+        ],
+        "fps": 3,
+        "inks": {"w": "#FFFFFF", "b": "#5CE1E6", "r": "#FF3DA5", "k": "#2A1B3D", "e": "#FFD84D"}
+      }
+    ]
+  }
+}

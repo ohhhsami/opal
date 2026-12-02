@@ -1,0 +1,122 @@
+{
+  "v": 1,
+  "id": "glitch",
+  "name": "Glitch",
+  "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#5CE1E6"}],
+  "move": {"gait": "hop", "squash": 0, "bounce": 0.6, "sway": 0.2, "speed": 1},
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "pixels",
+        "facing": "upright",
+        "thick": 0.04,
+        "pos": [0, 0.49, 0],
+        "size": [0.84, 0.98],
+        "color": "#5CE1E6",
+        "rows": [
+          "....hhhh....",
+          "...hhhhhh...",
+          "...hhhhhh...",
+          "...hhhhhh...",
+          "....hhhh....",
+          "...cccccc...",
+          "..cccccccc..",
+          "..cccccccc..",
+          "..c.cccc.c..",
+          "..c.cccc.c..",
+          "....cccc....",
+          "....k..k....",
+          "....k..k....",
+          "...kk..kk..."
+        ],
+        "frames": [
+          [
+            "....hhhh....",
+            ".mmhhhhhh...",
+            ".....hhhhhhm",
+            "...mmhhhhhh.",
+            "....hhhh....",
+            "...cccccc...",
+            "..cccccccc..",
+            "cccccccc..mm",
+            "c.cccc.c....",
+            "..c.cccc.c..",
+            "....cccc....",
+            "....k..k....",
+            "....k..k....",
+            "...kk..kk..."
+          ],
+          [
+            "....hhhh....",
+            "...hhhhhh...",
+            "...hhhhhh...",
+            "...hhhhhh...",
+            "....hhhh....",
+            "...cccccc...",
+            "..cccccccc..",
+            "..cccccccc..",
+            "..c.cccc.c..",
+            "..c.cccc.c..",
+            "....cccc....",
+            "....k..k....",
+            "....k..k....",
+            "...kk..kk..."
+          ],
+          [
+            "....mmmm....",
+            "...chhhhhm..",
+            "...ckmkchm..",
+            "...hchkhch..",
+            "....mchm....",
+            "...cccccc...",
+            "...cccccccc.",
+            ".cccccccc...",
+            "..c.cccc.c..",
+            "..c.cccc.c..",
+            "....cccc....",
+            "....k...k...",
+            "....k..k....",
+            "...kk..kk..."
+          ],
+          [
+            "....hhhh....",
+            "...hhhhhh...",
+            "...hhhhhh...",
+            "...hhhhhh...",
+            "....hhhh....",
+            "...cccccc...",
+            "..cccccccc..",
+            "..cccccccc..",
+            "..c.cccc.c..",
+            "..c.cccc.c..",
+            "....cccc....",
+            "....k..k....",
+            "....k..k....",
+            "...kk..kk..."
+          ],
+          [
+            "....hhhh....",
+            "...hhhhhh...",
+            "...hhhhhh...",
+            "...hhhhhh...",
+            "....hhhh....",
+            "..mcccccc...",
+            "....cccccccc",
+            "....cccccccc",
+            "....c.cccc.c",
+            "..c.cccc.c..",
+            "..yy.cccc...",
+            "....k..k....",
+            "....k..k....",
+            "...kk..kk..."
+          ]
+        ],
+        "fps": 5,
+        "inks": {"h": "#FFD84D", "c": "#5CE1E6", "k": "#2A1B3D", "m": "#FF3DA5", "y": "#3D6BFF"}
+      }
+    ]
+  }
+}

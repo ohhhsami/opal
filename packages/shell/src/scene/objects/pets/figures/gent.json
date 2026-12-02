@@ -1,0 +1,75 @@
+{
+  "v": 1,
+  "id": "gent",
+  "name": "Gent",
+  "body": [
+    {"name": "base", "kind": "cone", "a": [0, 0, 0], "b": [0, 0.06, 0], "ra": 0.14, "rb": 0.11, "round": 0.02, "colour": "#FFD84D"},
+    {"kind": "limb", "a": [0, 0.04, 0], "b": [0, 0.6, 0], "ra": 0.014, "rb": 0.014, "colour": "#2A1B3D"}
+  ],
+  "move": {"gait": "glide", "squash": 0, "bounce": 0.6, "sway": 0.5, "speed": 0.7, "lean": 0.06},
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "box",
+        "round": 0,
+        "pos": [-0.04, 0.2, -0.01],
+        "size": [0.045, 0.26],
+        "facing": "upright",
+        "color": "#2A1B3D",
+        "thick": 0.032
+      },
+      {
+        "at": "body",
+        "shape": "box",
+        "round": 0,
+        "pos": [0.05, 0.2, -0.01],
+        "size": [0.045, 0.26],
+        "facing": "upright",
+        "color": "#2A1B3D",
+        "thick": 0.032
+      },
+      {
+        "at": "body",
+        "shape": "poly",
+        "pos": [0, 0.48, 0],
+        "size": [0.36, 0.4],
+        "facing": "upright",
+        "color": "#3FCF7F",
+        "thick": 0.032,
+        "path": [[-0.5, 1], [0.4, 1], [0.7, 0.2], [0.6, -0.6], [0.2, -0.6], [0.1, -0.2], [-0.3, -0.2], [-0.6, -1], [-0.9, -1], [-0.7, 0.2]],
+        "marks": [
+          {"shape": "disc", "pos": [0.08, 0.08], "size": [0.03, 0.03], "color": "#FFD84D"},
+          {"shape": "disc", "pos": [0.1, 0], "size": [0.03, 0.03], "color": "#FFD84D"},
+          {"shape": "disc", "pos": [0.1, -0.08], "size": [0.03, 0.03], "color": "#FFD84D"}
+        ]
+      },
+      {
+        "at": "head",
+        "shape": "poly",
+        "pos": [0, 0.79, 0.005],
+        "size": [0.3, 0.26],
+        "facing": "upright",
+        "color": "#FFE0C2",
+        "thick": 0.032,
+        "path": [[-0.8, 0.6], [-0.4, 1], [0.3, 1], [0.5, 0.6], [0.5, 0.3], [1, -0.1], [0.5, -0.2], [0.4, -0.7], [0, -1], [-0.6, -0.8], [-0.9, 0]],
+        "marks": [
+          {"shape": "disc", "pos": [0.035, 0.03], "size": [0.03, 0.04], "color": "#2A1B3D"},
+          {"shape": "ring", "hole": 0.72, "pos": [0.035, 0.03], "size": [0.075, 0.075], "color": "#FFD84D"}
+        ]
+      },
+      {
+        "at": "head",
+        "shape": "poly",
+        "pos": [0, 0.99, 0.01],
+        "size": [0.3, 0.26],
+        "facing": "upright",
+        "color": "#2A1B3D",
+        "thick": 0.032,
+        "path": [[-1, -1], [1, -1], [1, -0.75], [0.6, -0.75], [0.55, 1], [-0.55, 1], [-0.6, -0.75], [-1, -0.75]],
+        "marks": [{"shape": "box", "round": 0, "pos": [0, -0.07], "size": [0.17, 0.035], "color": "#FF3DA5"}]
+      }
+    ]
+  }
+}
