@@ -52,7 +52,7 @@ export class Stage {
         (SELECT MAX(at) FROM stage s WHERE s.thread = t.id) AS last,
         (SELECT COUNT(*) FROM stage s WHERE s.thread = t.id AND s.kind = 'bubble') AS bubbles,
         (SELECT COUNT(*) FROM stage s WHERE s.thread = t.id AND s.kind = 'card') AS cards
-       FROM threads t ORDER BY COALESCE(last, t.created_at) DESC`);
+       FROM threads t ORDER BY COALESCE(last, t.created_at) DESC, t.rowid DESC`);
     return rows.map((r) => {
       const first = r.title ? null : this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE thread = ? AND kind = 'bubble' ORDER BY at, rowid LIMIT 6", r.id).map((x) => JSON.parse(x.json) as Bubble).find((x) => x.who === "user" && x.text);
       const title = r.title ?? first?.text ?? "";
