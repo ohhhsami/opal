@@ -45,6 +45,16 @@ export const reactionOf = (text: string): Reaction | null => {
   const name = /^:([a-z]+):$/.exec(text.trim())?.[1] as Reaction | undefined;
   return name && (REACTIONS as readonly string[]).includes(name) ? name : null;
 };
+/** What a guest may send: the glad ones, and nothing else. A guest has no words. */
+export const GUEST_REACTIONS: readonly Reaction[] = ["heart", "like", "laugh", "wow", "fire", "party", "clap", "love", "cheer"];
+
+/** A guest's name when they give none: two words from these, picked by chance. */
+const GUEST_FIRST = ["Bright", "Calm", "Kind", "Lucky", "Merry", "Quiet", "Sunny", "Swift", "Tiny", "Brave", "Gentle", "Jolly", "Mellow", "Bouncy", "Cosy", "Sleepy"];
+const GUEST_SECOND = ["Otter", "Finch", "Panda", "Fox", "Wren", "Koala", "Robin", "Lynx", "Moth", "Seal", "Hare", "Newt", "Puffin", "Badger", "Heron", "Bunny"];
+export function guestName(random: () => number = Math.random): string {
+  const pick = (from: readonly string[]): string => from[Math.floor(random() * from.length) % from.length]!;
+  return `${pick(GUEST_FIRST)} ${pick(GUEST_SECOND)}`;
+}
 
 export type WorldBounds = { minX: number; maxX: number; minZ: number; maxZ: number };
 
@@ -73,7 +83,7 @@ export const WORLD_ROUTES = {
   worldStream: "GET /world/stream",        // ?x0=&x1=&z0=&z1= cells -> WorldStream
   worldSearch: "GET /world/search",        // ?q= -> { hits: WorldHit[] }
   worldLives: "GET /world/lives",          // ?x0=&x1=&z0=&z1= cells, ?x=&y=&z= the viewer, ?have= miniature keys held -> { worlds: OwnLiveSeen[] }. Worlds of someone's own with people in them, standing near.
-  worldSocket: "GET /world/socket",        // WebSocket. ?t= a visiting token, else the cookie. Without either: a guest.
+  worldSocket: "GET /world/socket",        // WebSocket. ?t= a visiting token, else the cookie. Without either: a guest, named by ?n=.
 } as const;
 
 export type WorldMeta = { world: string; builtAt: string; bounds: WorldBounds; pillars: number; tags: number; things: number; people: number; me: { id: string; name: string } | null };
@@ -84,7 +94,8 @@ export type WorldHit = { id: string; title: string; about: string; owner: string
 
 /** Someone in the world, as others are told of them. */
 /** `look` is the creature they chose to be, as a reference (plan/37-creatures.md), or empty for the one their name gives them. */
-export type Person = { id: string; name: string; x: number; y: number; z: number; heading: number; moving: boolean; look: string };
+/** `guest`: not signed in. Seen, named by themself, hears; sends only the glad reactions. */
+export type Person = { id: string; name: string; x: number; y: number; z: number; heading: number; moving: boolean; look: string; guest?: true };
 /** A look as it may be passed on: a creature's reference (a pack creature's name, or `own:<id>`), else none. */
 export const creatureOf = (value: unknown): string => (isCreatureRef(value) ? value : "");
 
@@ -133,6 +144,8 @@ export type ShareBrief = Pick<Share, "id" | "host" | "hostName" | "kind" | "titl
 export type WorldSend =
   | { type: "here"; x: number; y: number; z: number; heading: number; moving: boolean; look?: string }
   | { type: "say"; text: string }
+  /** A guest names themself. Ignored from anyone signed in: their name is their account's. */
+  | { type: "name"; name: string }
   | { type: "opened"; thing: string }
   | { type: "share:start"; kind: Exclude<ShareKind, "voice">; title?: string; aspect?: number; video: boolean; audio: boolean; thing?: string; anchor?: string }
   | { type: "share:title"; id: string; title: string }
@@ -148,7 +161,8 @@ export type WorldSend =
 
 /** What the world sends. */
 export type WorldTell =
-  | { type: "ready"; me: { id: string; name: string } | null; id: string; guest: boolean }
+  /** `name`: what the world calls this person, a guest's own name included. */
+  | { type: "ready"; me: { id: string; name: string } | null; id: string; guest: boolean; name: string }
   | { type: "people"; people: Person[] }
   | { type: "person"; person: Person }
   | { type: "gone"; id: string }

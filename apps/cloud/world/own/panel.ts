@@ -13,7 +13,7 @@ const TABS: TabDef[] = [
   { id: "share", label: "Share" },
   { id: "live", label: "Live" },
 ];
-const GUEST: Tab[] = ["world", "live"];
+const GUEST: Tab[] = ["chat", "world", "live"];
 
 export type OwnPanel = {
   box: HTMLElement;
@@ -50,14 +50,12 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
   box.append(head.root, modeRow, actions, play, builder);
   ctx.ui.append(box);
 
-  let signedIn: boolean | undefined;
   const account = (who: { name: string } | null): void => {
-    signedIn = !!who;
     head.account(who);
     tabs.allow(who ? TABS.map((t) => t.id) : GUEST, who ? "chat" : "world");
   };
-  /** Everyone the world shows, and the person themself once they are someone to it. */
-  const inside = (): number => (use.net?.people().size ?? 0) + (signedIn && use.net?.connected() ? 1 : 0);
+  /** Everyone the world shows, and the person themself once they are in it: a guest is seen too. */
+  const inside = (): number => (use.net?.people().size ?? 0) + (use.net?.connected() ? 1 : 0);
   const facts = (): void => {
     const world = store.world;
     head.title.textContent = world?.name ?? "";

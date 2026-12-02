@@ -1,5 +1,6 @@
 // The page's calls to the network, and its words with Egg when it is shown inside Egg.
 import type { CellRange, WorldHit, WorldMeta, WorldStream } from "@egg/schema/world";
+import { nameNow } from "./guest-name.ts";
 
 // Opened inside Egg, the owner's visiting session comes in the address, after the #, and is taken out of it at once.
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -24,6 +25,8 @@ export function socketUrl(): string {
   const query = new URLSearchParams(token ? { t: token } : {});
   const from = new URLSearchParams(location.search);
   for (const key of ["x", "y", "z"]) if (own && from.has(key)) query.set(key, from.get(key)!);
+  // Heard only from a guest: a signed-in person is called by their account.
+  query.set("n", nameNow());
   const text = query.toString();
   return `${location.origin.replace(/^http/, "ws")}${own ? `/worlds/${own}/socket` : "/world/socket"}${text ? `?${text}` : ""}`;
 }

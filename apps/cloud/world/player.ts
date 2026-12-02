@@ -35,7 +35,7 @@ export function init(ctx: Ctx): void {
   const me = ctx.me;
   const canvas = ctx.canvas;
   // The person is the creature they chose, else the one their name gives them: the one the panel shows.
-  const name = (): string => ctx.use.net?.account()?.name ?? ctx.meta?.me?.name ?? "";
+  const name = (): string => ctx.use.net?.account()?.name ?? ctx.meta?.me?.name ?? ctx.use.net?.name() ?? "";
   const creature = (): string => refFor(me.look, name());
   let species = creature();
   let figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species, standIn: name() });
@@ -53,6 +53,7 @@ export function init(ctx: Ctx): void {
   ctx.on("look", again);
   ctx.on("meta", again);
   ctx.on("tell", (told) => { if (told.type === "ready") again(); });
+  ctx.on("named", again);
   const trail = makeTrail(ctx);
   let reading = false;
   ctx.on("read", ({ thing }) => { reading = thing !== null; });

@@ -103,8 +103,8 @@ async function pictures(owner: Awaited<ReturnType<typeof account>>, ids: string[
   return done;
 }
 
-function enter(token?: string) {
-  const ws = new WebSocket(`${base.replace(/^http/, "ws")}/world/socket${token ? `?t=${token}` : ""}`);
+function enter(token?: string, name?: string) {
+  const ws = new WebSocket(`${base.replace(/^http/, "ws")}/world/socket${token ? `?t=${token}` : name ? `?n=${encodeURIComponent(name)}` : ""}`);
   const seen: WorldTell[] = [];
   const ready = new Promise<void>((resolve, reject) => {
     ws.onerror = () => reject(new Error("socket refused"));
@@ -152,20 +152,22 @@ check("the world's page runs only the network's scripts and may use the camera",
 // The room.
 const a = enter(ada.visit);
 const b = enter(bo.visit);
-const g = enter();
+const g = enter(undefined, "Pip Walker");
 await Promise.all([a.ready, b.ready, g.ready]);
-check("signed in, you are someone; otherwise a guest", a.got("ready")[0]?.me?.name === ada.name && g.got("ready")[0]?.guest === true);
+check("signed in, you are someone; otherwise a guest, under their own name", a.got("ready")[0]?.me?.name === ada.name && g.got("ready")[0]?.guest === true && g.got("ready")[0]?.name === "Pip Walker");
 a.at(0); await wait(150); b.at(60); g.at(10); await wait(400);
 check("a newcomer is told who is here", b.got("people")[0]?.people.some((p) => p.id === a.id()));
 check("the others are told of the newcomer", a.got("person").some((m) => m.person.id === b.id() && m.person.x === 60));
 // Others may be in the world while this runs: the guest must see these two, whoever else is there.
-check("a guest sees people and is not seen", [a.id(), b.id()].every((id) => g.got("people")[0]?.people.some((p) => p.id === id)) && !a.seen.some((m) => m.type === "person" && m.person.id === g.id()));
+check("a guest sees people and is seen, marked as a guest", [a.id(), b.id()].every((id) => g.got("people")[0]?.people.some((p) => p.id === id)) && a.seen.some((m) => m.type === "person" && m.person.id === g.id() && m.person.name === "Pip Walker" && m.person.guest === true));
 a.send({ type: "say", text: "hello there" }); await wait(300);
 check("words are read nearby, by a guest too", b.got("said")[0]?.text === "hello there" && b.got("said")[0]?.full === true && g.got("said")[0]?.full === true && a.got("said")[0]?.who === a.id());
 b.at(900); await wait(250); a.send({ type: "say", text: ":heart:" }); await wait(300);
 check("from far off only that someone spoke", b.got("said")[1]?.full === false && b.got("said")[1]?.text === "");
 g.send({ type: "say", text: "hi" }); await wait(200);
 check("a guest may not talk", g.got("refused").length === 1 && a.got("said").length === 2);
+g.send({ type: "say", text: ":clap:" }); await wait(300);
+check("a guest may cheer", a.got("said").length === 3 && a.got("said")[2]?.who === g.id() && a.got("said")[2]?.text === ":clap:");
 b.at(40); await wait(250);
 a.send({ type: "share:start", kind: "screen", title: "Demo", video: true, audio: false }); await wait(400);
 const share = b.got("share").at(-1)?.share;

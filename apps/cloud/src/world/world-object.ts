@@ -3,7 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { DIRECTORY_SHARDS, type Account, type SiteCard } from "@egg/schema";
 import type { OwnLive, OwnLiveSeen, OwnMini, Vec } from "@egg/schema/own-world";
-import { tidy, type CellRange, type WorldSend, type WorldStream, type WorldTell, type WorldThing } from "@egg/schema/world";
+import { tidy, WORLD_TALK, type CellRange, type WorldSend, type WorldStream, type WorldTell, type WorldThing } from "@egg/schema/world";
 import { shardName } from "../network/directory.ts";
 import { randomId } from "../network/token.ts";
 import { findLives, livesIn, nearest, placed, seenLive, staleLives, tidyMini, type At, type Lived } from "../own/lives.ts";
@@ -59,7 +59,7 @@ export class World extends DurableObject<Env> {
 
   async meta(): Promise<Built & { people: number }> {
     const built = builtOf(this.#sql);
-    return { ...(built.builtAt ? built : await this.rebuild()), people: [...this.#room.people.values()].filter((p) => p.here && !p.guest).length };
+    return { ...(built.builtAt ? built : await this.rebuild()), people: [...this.#room.people.values()].filter((p) => p.here).length };
   }
   stream(range: Partial<CellRange>): WorldStream { return streamOf(this.#sql, range); }
   places(ids: string[]): Record<string, WorldThing> { return Object.fromEntries(placesOf(this.#sql, ids)); }
@@ -166,16 +166,18 @@ export class World extends DurableObject<Env> {
     const header = request.headers.get("x-egg-account");
     const account = header ? (JSON.parse(decodeURIComponent(header)) as Account) : null;
     const id = account ? account.id : `g_${randomId(10)}`;
-    const name = account ? account.name : "visitor";
+    // A guest names themself in the address, or is named by chance.
+    const asked = account ? "" : tidy(new URL(request.url).searchParams.get("n"), WORLD_TALK.nameMax);
     // The same person in a second window: the first is let go, and only then is the new one put in its place.
     const old = this.#sockets.get(id);
     if (old) { this.#gone(id, old); try { old.close(1012, "superseded"); } catch { /* already closed */ } }
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
+    this.#room.enter(id, account ? account.name : asked, !account);
+    const name = this.#room.people.get(id)!.name;
     server.serializeAttachment({ id, name, guest: !account, x: 0, y: 0, z: 0, heading: 0, here: false } satisfies Kept);
     this.#sockets.set(id, server);
-    this.#room.enter(id, name, !account);
-    this.#tell(id, { type: "ready", me: account, id, guest: !account });
+    this.#tell(id, { type: "ready", me: account, id, guest: !account, name });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -188,13 +190,15 @@ export class World extends DurableObject<Env> {
     if (!m || typeof m !== "object" || typeof m.type !== "string") return;
     if (m.type === "opened") return void this.#openedBy(kept.id, tidy(m.thing, 40));
     this.#room.receive(kept.id, m);
+    // A guest's new name is kept at once, so a woken room still knows it.
+    if (m.type === "name") { const me = this.#room.people.get(kept.id); if (me && me.name !== kept.name) socket.serializeAttachment({ ...kept, name: me.name } satisfies Kept); return; }
     if (m.type !== "here") return;
     // Now and then a person's place is written to their socket, so a woken room knows where they were.
     const now = Date.now();
     if (now - (this.#saved.get(kept.id) ?? 0) < SAVE_MS) return;
     this.#saved.set(kept.id, now);
     const me = this.#room.people.get(kept.id);
-    if (me) socket.serializeAttachment({ ...kept, x: me.x, y: me.y, z: me.z, heading: me.heading, here: true } satisfies Kept);
+    if (me) socket.serializeAttachment({ ...kept, name: me.name, x: me.x, y: me.y, z: me.z, heading: me.heading, here: true } satisfies Kept);
   }
 
   /** One open of a thing by one person in one visit counts once. It moves the thing up the next time the world is laid out. */

@@ -21,20 +21,33 @@ function room() {
 }
 
 describe("who is in the world", () => {
-  it("tells a newcomer who is here, and the others of the newcomer, but never of a guest", () => {
+  it("tells a newcomer who is here, and the others of the newcomer, a guest as one", () => {
     const w = room();
     w.come("ada", 0);
     w.come("guest", 10, true);
     w.clear();
     w.come("bob", 5);
-    expect(w.got("bob", "people")[0]).toMatchObject({ people: [{ id: "ada", x: 0 }] });
+    expect(w.got("bob", "people")[0]).toMatchObject({ people: [{ id: "ada", x: 0 }, { id: "guest", x: 10, guest: true }] });
+    expect((w.got("bob", "people")[0] as { people: { guest?: true }[] }).people[0]).not.toHaveProperty("guest");
     expect(w.got("ada", "person")).toHaveLength(1);
     expect(w.got("guest", "person")).toHaveLength(1);
     w.clear();
     w.at("guest", 12);
-    expect(w.told.filter((t) => t.m.type === "person")).toHaveLength(0);
-    w.r.leave("bob");
-    expect(w.got("ada", "gone")).toEqual([{ type: "gone", id: "bob" }]);
+    expect(w.got("ada", "person")).toMatchObject([{ person: { id: "guest", x: 12, guest: true } }]);
+    w.r.leave("guest");
+    expect(w.got("ada", "gone")).toEqual([{ type: "gone", id: "guest" }]);
+  });
+
+  it("names a guest by chance when they give none, and lets only a guest rename", () => {
+    const w = room();
+    w.come("ada", 0);
+    w.r.enter("g1", "  ", true); w.at("g1", 4);
+    expect(w.r.people.get("g1")!.name).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+    w.clear();
+    w.r.receive("g1", { type: "name", name: " Pip\u0007 " });
+    expect(w.got("ada", "person")).toMatchObject([{ person: { id: "g1", name: "Pip" } }]);
+    w.r.receive("ada", { type: "name", name: "Someone else" });
+    expect(w.r.people.get("ada")!.name).toBe("ada");
   });
 
   it("tells those far off of a move only now and then", () => {
@@ -65,6 +78,18 @@ describe("talking", () => {
     w.r.receive("guest", { type: "say", text: "hi" });
     expect(w.got("guest", "refused")).toHaveLength(1);
     expect(w.got("ada", "said")).toHaveLength(1);
+  });
+
+  it("lets a guest send the glad reactions and nothing else", () => {
+    const w = room();
+    w.come("ada", 0); w.come("guest", 3, true);
+    w.clear();
+    w.r.receive("guest", { type: "say", text: ":angry:" });
+    w.tick(300); w.r.receive("guest", { type: "say", text: ":sad:" });
+    expect(w.got("guest", "refused")).toHaveLength(2);
+    expect(w.got("ada", "said")).toHaveLength(0);
+    w.tick(300); w.r.receive("guest", { type: "say", text: ":clap:" });
+    expect(w.got("ada", "said")).toMatchObject([{ who: "guest", text: ":clap:", full: true }]);
   });
 
   it("lets reactions come faster than words, and stops at forty a minute", () => {

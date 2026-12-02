@@ -1,6 +1,7 @@
 // The chip at the top of the panel that shows the person's creature and name, and the choice of creature it opens:
 // a tab for each pack (Egg, Monsters, Yours) on one track (plan/37-creatures.md). Choosing sets `ctx.me.look`, keeps
-// it in this browser and with the account, and tells the other parts with the `look` event.
+// it in this browser and with the account, and tells the other parts with the `look` event. A guest has Egg's list
+// only, and their name over it to change.
 import { creatureOf } from "@egg/schema/world";
 import { inEgg, onEgg, tellEgg } from "./api.ts";
 import type { Ctx } from "./ctx.ts";
@@ -9,6 +10,7 @@ import { packs } from "./egg.ts";
 import { pickDocFile, saveDoc, saveModel } from "./figure-files.ts";
 import { addFigure, isMine, keepLook, loadMine, myFigures, onMine, putFigure, removeFigure } from "./figures.ts";
 import { seg, toggle } from "./own/form.ts";
+import { rename } from "./guest.ts";
 import { el, icon, iconButton } from "./parts.ts";
 
 const KEY = "egg-world-look";
@@ -29,15 +31,16 @@ function store(look: string): void {
 export function wear(ctx: Ctx, look: string, keep = true): void {
   ctx.me.look = look;
   store(look);
-  if (keep) keepLook(look);
+  if (keep && !ctx.use.net.guest()) keepLook(look);
   ctx.emit("look", { look });
 }
 
-export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: string): void } {
+export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: string, signed: boolean): void } {
   const picture = el("span", "face");
   const words = el("span", "me-name");
   const chip = el("button", "me", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" }, picture, words);
   let who = "";
+  let signed = false;
   const shown = (): string => refFor(ctx.me.look, who);
   const draw = (): void => {
     paint(picture, shown(), who);
@@ -167,11 +170,21 @@ export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: strin
 
   const open = (): void => {
     tab = packOf(shown());
-    if (tab === "Yours" && !isMine(shown())) tab = "Egg";
+    if (tab === "Yours" && (!signed || !isMine(shown()))) tab = "Egg";
     const track = seg<PackName>([{ value: "Egg", label: "Egg" }, { value: "Yours", label: "Yours" }], tab, (next) => { tab = next; render(); }, "Pack");
     track.dataset.fill = "";
     track.classList.add("picker-packs");
-    pop = el("div", "picker glass", { role: "dialog", "aria-label": "Creature" }, track, grid, bar, making);
+    // A guest's own figures would be kept with an account they do not have: they see Egg's list, under their name.
+    track.hidden = !signed;
+    const naming = el("form", "picker-name");
+    if (!signed) {
+      const field = el("input", "field", { type: "text", maxlength: "40", value: who, "aria-label": "Name", autocomplete: "nickname", enterkeyhint: "done", spellcheck: "false" });
+      naming.append(field);
+      // Enter lets go of the field, which keeps the name.
+      naming.addEventListener("submit", (e) => { e.preventDefault(); field.blur(); });
+      field.addEventListener("change", () => rename(ctx, field.value));
+    } else naming.hidden = true;
+    pop = el("div", "picker glass", { role: "dialog", "aria-label": "Creature" }, naming, track, grid, bar, making);
     // Under the head of the panel the chip is in, edge to edge with it. A small window lays it along the bottom instead (panel.css).
     const r = chip.getBoundingClientRect();
     const left = chip.closest(".panel")?.getBoundingClientRect().left ?? r.left;
@@ -180,7 +193,7 @@ export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: strin
     ctx.ui.append(pop);
     chip.setAttribute("aria-expanded", "true");
     render();
-    void loadMine().then(render, () => undefined);
+    if (signed) void loadMine().then(render, () => undefined);
     (grid.querySelector<HTMLElement>('[aria-pressed="true"]') ?? track.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
   };
   chip.addEventListener("click", () => (pop ? close() : open()));
@@ -190,11 +203,12 @@ export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: strin
   draw();
   return {
     chip,
-    name(value) {
+    name(value, account) {
       who = value;
+      signed = account;
       words.textContent = value;
       draw();
-      if (value) sync();
+      if (value && account) sync();
     },
   };
 }

@@ -1,6 +1,7 @@
 // The panel at the top left. In the world everyone shares: where this is and how many are here, who you are (your
 // creature opens the choice of one), the tabs Talk, Share, Live and Search, and the way to worlds people build. A
-// visitor not signed in sees one Sign in, and only what they can use. A world someone builds has a panel of its own
+// visitor not signed in (a guest) sees one Sign in, and only what they can use: Talk with the glad reactions, Live
+// and Search. A world someone builds has a panel of its own
 // (own/panel.ts). Each tab's own part fills its slot.
 import { tellEgg } from "./api.ts";
 import type { Ctx, Tab } from "./ctx.ts";
@@ -18,7 +19,7 @@ const TABS: TabDef[] = [
   { id: "live", label: "Live" },
   { id: "search", label: "Search" },
 ];
-const GUEST: Tab[] = ["search", "live"];
+const GUEST: Tab[] = ["chat", "live", "search"];
 
 export function init(ctx: Ctx): void {
   initTips();
@@ -47,7 +48,7 @@ export function init(ctx: Ctx): void {
 
   const account = (who: { name: string } | null): void => {
     head.account(who);
-    tabs.allow(who ? TABS.map((t) => t.id) : GUEST, who ? "chat" : "search");
+    tabs.allow(who ? TABS.map((t) => t.id) : GUEST, "chat");
   };
   ctx.on("meta", (meta) => {
     count.textContent = `${meta.people} here`;

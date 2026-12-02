@@ -1,9 +1,9 @@
 // The room everyone in a world is in: who is where, what they say, and what they carry above their heads.
 // It knows nothing of sockets or storage: the object hands it people and a way to tell them things, so it is tested as it is.
-import { creatureOf, slotOf, tidy, WORLD_TALK, type Person, type Share, type ShareBrief, type ShareKind, type WorldSend, type WorldTell } from "@egg/schema/world";
+import { creatureOf, GUEST_REACTIONS, guestName, reactionOf, slotOf, tidy, WORLD_TALK, type Person, type Share, type ShareBrief, type ShareKind, type WorldSend, type WorldTell } from "@egg/schema/world";
 import { far2, nearest, newPace, said, tooFast, type Pace } from "./talk.ts";
 
-export type Member = Person & { guest: boolean; here: boolean; pace: Pace; farAt: number };
+export type Member = Omit<Person, "guest"> & { guest: boolean; here: boolean; pace: Pace; farAt: number };
 type Held = Share & { audience: Set<string> };
 type Ask = { anchor: string; host: string; who: string; kind: ShareKind };
 export type ThingBrief = { id: string; title: string; thumb: string };
@@ -22,8 +22,9 @@ export class Room {
   private readonly deps: RoomDeps;
   constructor(deps: RoomDeps) { this.deps = deps; }
 
+  /** A guest with no name of their own gets one by chance. */
   enter(id: string, name: string, guest: boolean): void {
-    this.people.set(id, { id, name: tidy(name, WORLD_TALK.nameMax) || "visitor", guest, x: 0, y: 0, z: 0, heading: 0, moving: false, look: "", here: false, pace: newPace(), farAt: 0 });
+    this.people.set(id, { id, name: tidy(name, WORLD_TALK.nameMax) || (guest ? guestName() : "visitor"), guest, x: 0, y: 0, z: 0, heading: 0, moving: false, look: "", here: false, pace: newPace(), farAt: 0 });
   }
 
   leave(id: string): void {
@@ -36,7 +37,7 @@ export class Room {
       this.asks.delete(k);
       this.deps.tell(ask.host, { type: "join:cancelled", anchor: ask.anchor, who: id });
     }
-    if (me.here && !me.guest) this.all({ type: "gone", id });
+    if (me.here) this.all({ type: "gone", id });
     this.settle();
   }
 
@@ -46,6 +47,7 @@ export class Room {
     switch (m.type) {
       case "here": return this.moved(me, m);
       case "say": return this.say(me, m.text);
+      case "name": return this.rename(me, m.name);
       case "share:start": return this.start(me, m.kind, m);
       case "share:title": { const s = this.shares.get(m.id); if (s && s.host === id && s.role === "origin") { s.title = tidy(m.title, WORLD_TALK.titleMax) || DEFAULT_TITLE[s.kind]; this.show(s); } return; }
       case "share:stop": { const s = m.id ? this.shares.get(m.id) : [...this.shares.values()].find((x) => x.host === id && x.kind !== "voice"); if (s && s.host === id) { this.end(s); this.settle(); } return; }
@@ -63,7 +65,16 @@ export class Room {
   private all(message: WorldTell, but?: string): void {
     for (const one of this.people.values()) if (one.here && one.id !== but) this.deps.tell(one.id, message);
   }
-  private person = (m: Member): Person => ({ id: m.id, name: m.name, x: m.x, y: m.y, z: m.z, heading: m.heading, moving: m.moving, look: m.look });
+  private person = (m: Member): Person => ({ id: m.id, name: m.name, x: m.x, y: m.y, z: m.z, heading: m.heading, moving: m.moving, look: m.look, ...(m.guest ? { guest: true as const } : {}) });
+
+  /** A guest's own name, told to everyone at once. A blank one keeps the old. */
+  private rename(me: Member, raw: unknown): void {
+    if (!me.guest) return;
+    const name = tidy(raw, WORLD_TALK.nameMax);
+    if (!name || name === me.name || tooFast(me.pace, name, this.deps.now())) return;
+    me.name = name;
+    if (me.here) this.all({ type: "person", person: this.person(me) }, me.id);
+  }
 
   private moved(me: Member, m: { x: number; y: number; z: number; heading: number; moving: boolean; look?: string }): void {
     if (m.look !== undefined) me.look = creatureOf(m.look);
@@ -76,25 +87,24 @@ export class Room {
     const first = !me.here;
     me.here = true;
     if (first) {
-      this.deps.tell(me.id, { type: "people", people: [...this.people.values()].filter((p) => p.here && !p.guest && p.id !== me.id).map(this.person) });
+      this.deps.tell(me.id, { type: "people", people: [...this.people.values()].filter((p) => p.here && p.id !== me.id).map(this.person) });
       this.deps.tell(me.id, { type: "shares", shares: [...this.shares.values()].map(({ audience: _a, ...s }) => s) });
     }
-    if (!me.guest) {
-      const now = this.deps.now();
-      // Those near hear of every move. Those far hear of it now and then: they see only a dot.
-      const far = first || now - me.farAt >= WORLD_TALK.farMs;
-      if (far) me.farAt = now;
-      const reach = WORLD_TALK.nearRadius ** 2;
-      const message: WorldTell = { type: "person", person: this.person(me) };
-      for (const one of this.people.values()) if (one.here && one.id !== me.id && (far || far2(me, one) <= reach)) this.deps.tell(one.id, message);
-    }
+    const now = this.deps.now();
+    // Those near hear of every move. Those far hear of it now and then: they see only a dot.
+    const far = first || now - me.farAt >= WORLD_TALK.farMs;
+    if (far) me.farAt = now;
+    const reach = WORLD_TALK.nearRadius ** 2;
+    const message: WorldTell = { type: "person", person: this.person(me) };
+    for (const one of this.people.values()) if (one.here && one.id !== me.id && (far || far2(me, one) <= reach)) this.deps.tell(one.id, message);
     if (this.shares.size) this.settle();
   }
 
   private say(me: Member, raw: string): void {
     if (!me.here) return;
-    if (me.guest) return this.deps.tell(me.id, { type: "refused", what: "say", message: "Sign in to talk" });
     const text = said(raw);
+    // A guest is seen and hears, and may cheer: the glad reactions and nothing else.
+    if (me.guest) { const reaction = reactionOf(text); if (!reaction || !GUEST_REACTIONS.includes(reaction)) return this.deps.tell(me.id, { type: "refused", what: "say", message: "Sign in to talk" }); }
     if (!text) return;
     const now = this.deps.now();
     const why = tooFast(me.pace, text, now);
@@ -202,7 +212,7 @@ export class Room {
       for (const id of add) this.deps.tell(id, { type: "watch", id: share.id, on: true });
       for (const id of remove) this.deps.tell(id, { type: "watch", id: share.id, on: false });
       this.deps.tell(share.host, { type: "audience", id: share.id, add, remove });
-      const viewers = [...next].filter((id) => !this.people.get(id)?.guest).length;
+      const viewers = next.size;
       if (viewers !== share.viewers) { share.viewers = viewers; this.show(share); }
     }
   }

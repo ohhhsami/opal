@@ -35,7 +35,7 @@ export const small = (): boolean => matchMedia("(max-width: 720px)").matches;
 
 /**
  * The head of a panel: the place's name in the serif face, a line of facts under it, and at the end who you are
- * (your creature and name, which opens the choice of creature) or, for a visitor not signed in, the one Sign in.
+ * (your creature and name, which opens the choice of creature). A guest has their own name there and the one Sign in.
  */
 export function createHead(ctx: Ctx, signIn: () => void) {
   const title = el("strong", "panel-title");
@@ -46,14 +46,22 @@ export function createHead(ctx: Ctx, signIn: () => void) {
   enter.hidden = true;
   enter.addEventListener("click", signIn);
   const root = el("header", "panel-head", {}, el("div", "panel-place", {}, title, facts), me.chip, enter);
+  // A guest's name comes with the line to the world, and again whenever they change it.
+  let guest = "";
+  let now: { name: string } | null | undefined;
+  const account = (who: { name: string } | null | undefined): void => {
+    now = who;
+    me.chip.hidden = !who && !guest;
+    enter.hidden = who !== null;
+    if (who) me.name(who.name, true);
+    else if (guest) me.name(guest, false);
+  };
+  ctx.on("tell", (told) => { if (told.type === "ready") guest = told.guest ? told.name : ""; });
+  ctx.on("named", ({ name }) => { if (guest) { guest = name; account(now); } });
   return {
     root, title, facts,
     /** Who the person is, or null for a visitor not signed in. Undefined: not known yet, and neither is shown. */
-    account(who: { name: string } | null | undefined): void {
-      me.chip.hidden = !who;
-      enter.hidden = who !== null;
-      if (who) me.name(who.name);
-    },
+    account,
   };
 }
 

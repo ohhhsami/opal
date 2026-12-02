@@ -4,7 +4,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Account } from "@egg/schema";
 import { OWN_LIMITS, type OwnLive, type OwnRole, type OwnScene, type OwnSeen, type OwnSend, type OwnTell, type OwnWorld as OwnWorldT, type SceneProblem, type Vec } from "@egg/schema/own-world";
-import type { WorldSend, WorldTell } from "@egg/schema/world";
+import { tidy, WORLD_TALK, type WorldSend, type WorldTell } from "@egg/schema/world";
 import { randomId } from "../network/token.ts";
 import type { Sql } from "../store/sql.ts";
 import { Room } from "../world/room.ts";
@@ -162,17 +162,19 @@ export class OwnWorld extends DurableObject<Env> {
     const header = request.headers.get("x-egg-account");
     const account = header ? (JSON.parse(decodeURIComponent(header)) as Account) : null;
     const id = account ? account.id : `g_${randomId(10)}`;
-    const name = account ? account.name : "visitor";
+    // A guest names themself in the address, or is named by chance.
+    const asked = account ? "" : tidy(new URL(request.url).searchParams.get("n"), WORLD_TALK.nameMax);
     const first = !!account && this.#signedIn() === 0;
     // The same person in a second window: the first is let go, and only then is the new one put in its place.
     const old = this.#sockets.get(id);
     if (old) { this.#gone(id, old, true); try { old.close(1012, "superseded"); } catch { /* already closed */ } }
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
+    this.#room.enter(id, account ? account.name : asked, !account);
+    const name = this.#room.people.get(id)!.name;
     server.serializeAttachment({ id, name, guest: !account, x: 0, y: 0, z: 0, heading: 0, here: false } satisfies Kept);
     this.#sockets.set(id, server);
-    this.#room.enter(id, name, !account);
-    this.#tell(id, { type: "ready", me: account, id, guest: !account });
+    this.#tell(id, { type: "ready", me: account, id, guest: !account, name });
     this.#tell(id, { type: "own:state", state: Object.fromEntries([...this.#state].map(([key, held]) => [key, held.value])), now: Date.now(), role: roleIn(world, account) });
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + BEAT_MS);
     // The first one in: where they came from is where this world stands in the shared one, for as long as anyone is here.
@@ -197,13 +199,15 @@ export class OwnWorld extends DurableObject<Env> {
       case "opened": return;
     }
     this.#room.receive(kept.id, m);
+    // A guest's new name is kept at once, so a woken room still knows it.
+    if (m.type === "name") { const me = this.#room.people.get(kept.id); if (me && me.name !== kept.name) socket.serializeAttachment({ ...kept, name: me.name } satisfies Kept); return; }
     if (m.type !== "here") return;
     // Now and then a person's place is written to their socket, so a woken room knows where they were.
     const now = Date.now();
     if (now - (this.#saved.get(kept.id) ?? 0) < SAVE_MS) return;
     this.#saved.set(kept.id, now);
     const me = this.#room.people.get(kept.id);
-    if (me) socket.serializeAttachment({ ...kept, x: me.x, y: me.y, z: me.z, heading: me.heading, here: true } satisfies Kept);
+    if (me) socket.serializeAttachment({ ...kept, name: me.name, x: me.x, y: me.y, z: me.z, heading: me.heading, here: true } satisfies Kept);
   }
 
   #role(kept: Kept): OwnRole {

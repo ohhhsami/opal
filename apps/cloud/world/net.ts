@@ -25,6 +25,8 @@ export function init(ctx: Ctx): void {
   let sentAt = 0;
   let id = "";
   let account: { id: string; name: string } | null = null;
+  let name = "";
+  let guest = false;
 
   const send = (message: WorldSend): boolean => {
     if (!socket || socket.readyState !== WebSocket.OPEN) return false;
@@ -43,7 +45,7 @@ export function init(ctx: Ctx): void {
     let told: WorldTell;
     try { told = JSON.parse(data) as WorldTell; } catch { return; }
     if (!told || typeof told.type !== "string") return;
-    if (told.type === "ready") { id = told.id; account = told.me; }
+    if (told.type === "ready") { id = told.id; account = told.me; name = told.name; guest = told.guest; }
     else if (told.type === "people") { people.clear(); for (const person of told.people) people.set(person.id, person); }
     else if (told.type === "person") people.set(told.person.id, told.person);
     else if (told.type === "gone") people.delete(told.id);
@@ -84,6 +86,7 @@ export function init(ctx: Ctx): void {
   addEventListener("focus", back);
   document.addEventListener("visibilitychange", back);
 
+  ctx.on("named", (named) => { if (guest) name = named.name; });
   // A new creature is told at once, not at the next move.
   ctx.on("look", () => { if (up) here(); });
 
@@ -97,6 +100,8 @@ export function init(ctx: Ctx): void {
     connected: () => up,
     id: () => id,
     account: () => account,
+    name: () => name,
+    guest: () => guest,
     people: () => people,
     drawnAt: (who) => (who && who === id ? ctx.me.pos : drawn.get(who) ?? null),
   };

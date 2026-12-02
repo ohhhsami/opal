@@ -75,6 +75,8 @@ export type Events = {
   net: { connected: boolean };
   /** The person chose another creature to be. */
   look: { look: string };
+  /** A guest chose the name they are seen under. */
+  named: { name: string };
   /** Someone else was clicked, or with null let go of. */
   person: { id: string | null };
   /** Which panel tab is showing. */
@@ -127,6 +129,9 @@ export type Services = {
     /** Who this page is to the world. Empty until it is ready. */
     id(): string;
     account(): { id: string; name: string } | null;
+    /** What the world calls this person: the account's name, or a guest's own. Empty until it is ready. */
+    name(): string;
+    guest(): boolean;
     /** The people in the world, as last told, and where each figure is drawn now. */
     people(): Map<string, Person>;
     drawnAt(id: string): THREE.Vector3 | null;

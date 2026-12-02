@@ -6,6 +6,7 @@ import { init as bubbles } from "./bubbles.ts";
 import { init as chat } from "./chat.ts";
 import { init as decor } from "./decor.ts";
 import { init as figures } from "./figure.ts";
+import { init as guest } from "./guest.ts";
 import { init as inspector } from "./inspector.ts";
 import { init as land } from "./land.ts";
 import { init as live } from "./live.ts";
@@ -38,8 +39,8 @@ async function start(): Promise<void> {
   if (new URLSearchParams(location.search).has("debug")) (window as unknown as { world: unknown }).world = ctx;
   // Whoever offers something to the others comes up before whoever uses it. A world of someone's own has the same
   // person, talk and sharing, and its own scene, building and play in place of the standing world.
-  const shared = [figures, bubbles, decor, land, plazas, player, travel, picking, panel, net, people, person, visitors, chat, searching, inspector, shares, sharePanel, live, worlds];
-  const ownWorld = [figures, bubbles, ownScene, player, travel, picking, panel, net, people, person, chat, shares, sharePanel, live, ownPlay, ownBuild, worlds];
+  const shared = [figures, bubbles, decor, land, plazas, player, travel, picking, panel, net, people, person, visitors, chat, guest, searching, inspector, shares, sharePanel, live, worlds];
+  const ownWorld = [figures, bubbles, ownScene, player, travel, picking, panel, net, people, person, chat, guest, shares, sharePanel, live, ownPlay, ownBuild, worlds];
   for (const init of own ? ownWorld : shared) init(ctx);
 
   if (!own) {

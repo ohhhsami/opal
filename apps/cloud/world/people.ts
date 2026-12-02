@@ -45,7 +45,8 @@ export function init(ctx: Ctx): void {
     // Each is the creature they chose, else the one their name gives them: the one the panel shows for them.
     const look = refFor(person.look, person.name);
     const figure: Figure & { place?: (at: THREE.Vector3, face?: number) => void } = ctx.use.figures.make(person.id, { scale: PERSON.other, look, far: true, standIn: person.name });
-    const pill = pillTexture(person.name, colour, { mark: "dot" });
+    // The dot is an account's. A guest's name is only what they typed.
+    const pill = pillTexture(person.name, colour, person.guest ? {} : { mark: "dot" });
     const label = ctx.billboard(pill.texture, (LABEL.height * pill.width) / pill.height, LABEL.height, { opacity: 0, fog: false, depthTest: false, order: LABEL.order });
     const to = new THREE.Vector3(person.x, person.y, person.z);
     const one: One = { id: person.id, name: person.name, look, figure, label, bubble: ctx.use.bubbles.make(colour), pos: from ?? to.clone(), to };

@@ -1,6 +1,7 @@
 // Talk (plan/35-world.md): one field and twelve reactions. What is said is a bubble over a head and nothing else:
 // no list, nothing kept. The page's own bubble is not drawn here either; it comes back from the world like anyone's.
-import { REACTIONS, WORLD_TALK } from "@egg/schema/world";
+// A guest has no field, and only the glad reactions.
+import { GUEST_REACTIONS, REACTIONS, WORLD_TALK, type Reaction } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
 import { iconSvg } from "./draw.ts";
 import { el } from "./parts.ts";
@@ -18,7 +19,7 @@ export function init(ctx: Ctx): void {
   const field = el("input", "field chat-field", { type: "text", maxlength: String(WORLD_TALK.sayMax), placeholder: "Say something", "aria-label": "Say something", autocomplete: "off", enterkeyhint: "send" });
   const reactions = REACTIONS.map((name) => {
     const label = name.charAt(0).toUpperCase() + name.slice(1);
-    const button = el("button", "chat-reaction", { type: "button", "aria-label": label });
+    const button = el("button", "chat-reaction", { type: "button", "aria-label": label, "data-reaction": name });
     // The page's own drawing, by name: nothing anyone typed.
     button.innerHTML = iconSvg(name, 22);
     button.addEventListener("click", (e) => {
@@ -32,12 +33,12 @@ export function init(ctx: Ctx): void {
   // The panel is there once every part has come up.
   queueMicrotask(() => ctx.use.panel.slot("chat").append(view));
 
-  // Someone not signed in watches: they are not shown to others and cannot talk. The panel does not show them this
-  // tab, and has the one way in at its top.
+  // Someone not signed in is seen and hears, and may cheer: no words, only the glad reactions. The way in is at the
+  // panel's top.
   let ready = false;
   const guest = (is: boolean): void => {
-    field.disabled = is;
-    for (const button of reactions) button.disabled = is;
+    field.hidden = is;
+    for (const button of reactions) button.hidden = is && !GUEST_REACTIONS.includes(button.dataset.reaction as Reaction);
   };
   ctx.on("meta", (meta) => { if (!ready) guest(!meta.me); });
   ctx.on("tell", (told) => {
@@ -75,7 +76,7 @@ export function init(ctx: Ctx): void {
   addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
     e.preventDefault();
-    if (field.disabled) return;
+    if (field.hidden) return;
     ctx.use.panel.show("chat");
     field.focus();
     field.select();

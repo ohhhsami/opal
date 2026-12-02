@@ -13,4 +13,5 @@
 .chat-reaction:active svg { scale: 0.92; }
 .chat-reaction:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
 .chat-reaction:disabled { opacity: 0.4; cursor: default; }
+.chat-reaction[hidden], .chat-field[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .chat-reaction, .chat-reaction svg { transition-duration: 0.01ms; } }
