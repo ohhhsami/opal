@@ -4,16 +4,19 @@ import { type Definition, fieldOf, Hatchling, type Proposal, routinesOf, scopeWi
 import { budgetOn } from "../config.ts";
 import type { Services } from "../services.ts";
 import { twinOf } from "./grow.ts";
-
-const NAMES = ["Pip", "Wren", "Kit", "Juno", "Fig", "Moss", "Nib", "Tuck", "Bea", "Otis", "Lark", "Sol", "Dot", "Quill", "Rue", "Finn", "Io", "Peck"];
-
+import { askedName, newName, type Rng } from "./names.ts";
 
 export class Stork {
   private s: Services;
+  /** What a newcomer's name is drawn with. A test sets its own, to know the name in advance. */
+  rng: Rng = Math.random;
   constructor(services: Services) { this.s = services; }
 
-  /** Validates a proposed hatchling file and raises the arrival card. */
-  request(file: unknown, requester: Hatchling, run?: string): Proposal {
+  /**
+   * Validates a proposed hatchling file and raises the arrival card. The stork names the newcomer itself, new each
+   * time; a name in the file is kept only when it is in `said`, the owner's own words that asked for it.
+   */
+  request(file: unknown, requester: Hatchling, run?: string, said?: string): Proposal {
     const def = this.s.egg.definition;
     const parsed = Hatchling.safeParse(file);
     if (!parsed.success) throw new Error(`Not a valid hatchling file: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
@@ -27,9 +30,8 @@ export class Stork {
     const twin = twinOf(def, h, coming);
     if (twin) throw new Error(`${twin.name ?? twin.id} already does this job: "${twin.job}". ${def.hatchlings[twin.id] ? `Grow it instead: a routine on it, or grow for more reach` : "It is on its way"}`);
     // Names on arrival cards still waiting are taken too, so two newcomers never share one.
-    const waiting = coming.map((x) => x.name);
-    const taken = new Set([...Object.values(def.hatchlings).map((x) => x.name), ...waiting]);
-    const named: Hatchling = { ...h, name: h.name ?? NAMES.find((n) => !taken.has(n)) ?? `H${Object.keys(def.hatchlings).length}`, createdBy: requester.id };
+    const taken = [...Object.values(def.hatchlings), ...coming].map((x) => x.name);
+    const named: Hatchling = { ...h, name: askedName(h.name, said, taken) ?? newName(taken, this.rng), createdBy: requester.id };
     const leaves = named.runs === "cloud+local" || named.scope.internet !== false;
     return this.s.proposals.create({
       hatchling: requester.id, run, kind: "stork", title: `${named.name} would like to join`, why: named.why, payload: { hatchling: named },

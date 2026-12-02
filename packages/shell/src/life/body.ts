@@ -10,7 +10,8 @@ export type Pose = { x: number; z: number; y: number; heading: number; pace: num
 /** Hatchlings who talked to each other lately: the talk, and who was in it. */
 export type Meeting = { id: string; who: string[] };
 
-export type Mode = "wander" | "chase" | "flee" | "catch" | "kick" | "bounce" | "lead" | "follow" | "nap" | "work" | "meet" | "game" | "call";
+/** `led`: with nothing it has to do, on the bus or on its way in from it (engine/living.ts). The life leaves it be: no game takes it, and nothing keeps it in the pen. */
+export type Mode = "wander" | "chase" | "flee" | "catch" | "kick" | "bounce" | "lead" | "follow" | "nap" | "work" | "meet" | "game" | "call" | "led";
 /** The games the pen takes up in turn. */
 export const GAMES = ["catch", "tag", "football", "train"] as const;
 export type GameName = (typeof GAMES)[number];
@@ -46,6 +47,10 @@ export type Body = Pose & Required<Resident> & {
   jumpAt: number;
   jumpH: number;
   rest: number;
+  /** Which bean bag is its own while it sleeps (past the last of them, a place on the floor), or -1. */
+  bag: number;
+  /** Getting up: awake, and walking clear of the bean bags before it does anything else. */
+  up: boolean;
   /** On its way to a seat: which way round a table it goes (1 or -1), and where and when it last got anywhere. */
   flip: number;
   stuckAt: number;

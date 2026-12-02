@@ -205,11 +205,12 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
     },
     {
-      name: "stork", label: () => "calling the stork",
-      description: "Asks the user to let a new helper join. Pass a whole hatchling file: {id:\"h_…\", name:null, job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:\"r_…\", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. A hatchling may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the user's request goes with it. The user approves every arrival.",
+      name: "stork", label: () => "calling the bus",
+      description: "Asks the user to let a new helper join. Pass a whole hatchling file: {id:\"h_…\", name:null (Egg names it; a name only when the user asked for that very name), job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:\"r_…\", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. A hatchling may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the user's request goes with it. The user approves every arrival.",
       shape: { hatchling: z.record(z.string(), z.unknown()), task: z.string().optional(), title: z.string().max(28).optional() },
       handler: async (a) => {
-        const p = s.stork.request(a.hatchling, h, run.id);
+        // The owner's own words go with it: a name in the file counts only when they asked for it.
+        const p = s.stork.request(a.hatchling, h, run.id, s.runs.get(run.id)?.request);
         const task = typeof a.task === "string" ? a.task.trim() : "";
         if (!task) return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`;
         // The request this run carries waits on the owner's yes, then goes to the newcomer with its first job.

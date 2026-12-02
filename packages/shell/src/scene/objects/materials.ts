@@ -1,6 +1,8 @@
 import { attribute, cos, dot, float, length, mix, normalView, positionViewDirection, smoothstep, time, uniform, uv, vec3 } from "three/tsl";
 import { Color, DoubleSide, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
 import { shadowColour } from "../shadowColour.ts";
+import { sackMaterial } from "./sackMaterial.ts";
+import { tileMaterial } from "./tileMaterial.ts";
 
 /** Soft, matte materials shared by every object in the room. Only these carry the accent colour. */
 export type Materials = ReturnType<typeof makeMaterials>;
@@ -48,10 +50,17 @@ export function makeMaterials() {
     if (!m) felts.set(color, (m = soft(color, 0.92)));
     return m;
   };
-  // The play mat: the accent, washed pale by day and sunk into ink by night, with a deeper edge.
+  // A bean bag's cloth: brushed, in a colour of its own, its seams and the patch on top a shade deeper.
+  const sacks = new Map<string, MeshPhysicalNodeMaterial>();
+  const sack = (color: string) => {
+    let m = sacks.get(color);
+    if (!m) sacks.set(color, (m = sackMaterial(color)));
+    return m;
+  };
+  // The pen's floor: carpet tiles in tints of the accent, washed pale by day and sunk into ink by night.
   const paper = uniform(new Color("#ffffff"));
-  const mat = new MeshStandardNodeMaterial({ roughness: 0.95, metalness: 0 });
-  mat.colorNode = mix(accent, paper, 0.8);
+  const carpet = tileMaterial(accent, paper);
+  // The easel's legs: the accent, washed the same way, deeper.
   const matEdge = new MeshStandardNodeMaterial({ roughness: 0.9, metalness: 0 });
   matEdge.colorNode = mix(accent, paper, 0.42);
   const ink = soft("#2b2b30", 0.5);
@@ -84,7 +93,9 @@ export function makeMaterials() {
     tint,
     tile,
     felt,
-    mat,
+    sack,
+    carpet: carpet.material,
+    layCarpet: carpet.lay,
     matEdge,
     ink,
     glyph,
@@ -103,9 +114,10 @@ export function makeMaterials() {
       strength.value = dark ? 0.45 : 0.32;
       lift.value = dark ? 0.03 : 0;
       paper.value.set(dark ? "#17142e" : "#ffffff");
+      carpet.setDark(dark);
       // In the white room a contact shadow is colour too.
       if (dark) pool.value.set("#000000"); else shadowColour(look.accent, pool.value);
     },
-    dispose: () => [shell, body, tint, ink, glyph, clay, eye, glint, mouth, contact, mat, matEdge, ...tiles.values(), ...felts.values()].forEach((m) => m.dispose()),
+    dispose: () => [shell, body, tint, ink, glyph, clay, eye, glint, mouth, contact, carpet.material, matEdge, ...tiles.values(), ...felts.values(), ...sacks.values()].forEach((m) => m.dispose()),
   };
 }

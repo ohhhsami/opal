@@ -38,7 +38,8 @@ function tool(name: string, input: unknown, id?: string): Act {
     case "card": return { shape: "draw", target: id ? { card: id } : { stage: true } };
     case "file": case "render": return { shape: "draw", target: { stage: true } };
     case "ask_user": return { shape: "ask", target: null };
-    case "stork": return { shape: "stork", target: null };
+    // The request keeps the name `stork` in code; what brings the newcomer is the bus.
+    case "stork": return { shape: "bus", target: null };
     case "schema": case "catalogue": return { shape: "read", target: null };
     case "defer": case "no_block_fits": return { shape: "write", target: null };
   }

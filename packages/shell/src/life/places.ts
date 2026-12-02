@@ -1,9 +1,10 @@
-// Where each hatchling with something to do goes, and which way it faces there: asleep in the nest, round a table,
+// Where each hatchling with something to do goes, and which way it faces there: asleep on a bean bag, round a table,
 // on a step at a board, or sat at its TV. Called each frame; the life decides who has which duty.
-import { AT_BOARD, nestSpot, seatAt, STEP, type Table } from "./areas.ts";
+import { AT_BOARD, seatAt, STEP, type Table } from "./areas.ts";
 import type { Areas } from "./areas.ts";
 import type { Body, Meeting, Mode } from "./body.ts";
 import { type Layout, PER_BOARD, workSpot } from "./layout.ts";
+import { bedDown } from "./naps.ts";
 
 /** Facing the TV, which is behind the pen: its back to you. */
 export const AT_TV = Math.PI;
@@ -17,13 +18,7 @@ export function queue(bodies: Iterable<Body>, mode: Mode): Body[] {
 
 export function placeAll(bodies: Map<string, Body>, meetings: Meeting[], tables: Table[], areas: Areas, layout: Layout, t: number): void {
   const all = [...bodies.values()];
-  queue(all, "nap").forEach((b, k) => {
-    const s = nestSpot(areas, k);
-    b.tx = s.x;
-    b.tz = s.z;
-    b.rest = s.y;
-    b.face = 0.35;
-  });
+  bedDown(queue(all, "nap").filter((b) => !b.up), all, areas);
   const seated = new Set<string>();
   meetings.forEach((m, i) => {
     const table = tables[i];

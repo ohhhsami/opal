@@ -84,7 +84,7 @@ export type State = {
   /** The bell is open: everything waiting is listed, put away or not. */
   bell: boolean;
   moment: { kind: "arrival" | "growth" | "first-launch"; object: string; key: string } | null;
-  /** New hatchlings the stork brought while home was in view, the latest last. Each plays once. */
+  /** New hatchlings the bus brought while home was in view, the latest last. Each plays once. */
   arrivals: { kind: "arrival"; object: string; key: string }[];
   focus: Focus | null;
   nav: Nav;

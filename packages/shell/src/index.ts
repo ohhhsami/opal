@@ -16,7 +16,7 @@ export { REFERENCE_FILES, referenceFromFile, referenceOf } from "./creature-refe
 export type { Reference } from "./creature-reference.ts";
 export { mountCreatureStage } from "./creature-stage.ts";
 export type { CreatureStage, CreatureStageOpts } from "./creature-stage.ts";
-export { creaturesVersion, forgetCreature, onCreatures, ownedCreature, packs, registerCreature, resolveCreature } from "./scene/objects/pets/packs.ts";
+export { creaturesVersion, figureFor, forgetCreature, onCreatures, ownedCreature, packs, registerCreature, resolveCreature } from "./scene/objects/pets/packs.ts";
 export type { Pack, PackEntry, PackName, Resolved } from "./scene/objects/pets/packs.ts";
 export { inspectCreature } from "./scene/objects/pets/inspect.ts";
 export { FELT } from "./scene/objects/looks/look.ts";

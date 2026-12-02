@@ -1,6 +1,6 @@
-# 06 Hatchlings and the stork
+# 06 Hatchlings and the bus
 
-What this file decides: what a hatchling is, how the first one grows the app, and how the stork brings more. Serves E2, E7 and E9 in [00-brief.md](00-brief.md). How runs execute is in [05-agent-runtime.md](05-agent-runtime.md). Cloud halves are in [09-cloud-halves.md](09-cloud-halves.md).
+What this file decides: what a hatchling is, how the first one grows the app, and how the bus brings more. Serves E2, E7 and E9 in [00-brief.md](00-brief.md). How runs execute is in [05-agent-runtime.md](05-agent-runtime.md). Cloud halves are in [09-cloud-halves.md](09-cloud-halves.md).
 
 ## A hatchling is a file
 
@@ -66,7 +66,7 @@ A need is answered with something built, never with advice on a card. If the use
 2. **Ask, if needed,** with options, as often as it needs to know.
 3. **Propose a plan** for a new module or app. On the canvas, using the plan arrangement ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)): the modules, each module's overview, the setup the app needs, which helpers do the work, what is left for later.
 4. **Wait for approval.** One choice card. Kept on purpose: the owner chose to keep this when they removed the other limits.
-5. **Hand the build over:** to the module's keeper if it has one; else it asks the stork for the module's keeper (kind keeper, with the module's id) with the build, and the plan, as its task.
+5. **Hand the build over:** to the module's keeper if it has one; else it sends for the module's keeper (kind keeper, with the module's id) with the build, and the plan, as its task.
 6. **Say who is building what.**
 
 ### Who does the work
@@ -74,7 +74,7 @@ A need is answered with something built, never with advice on a card. If the use
 Every turn, before acting, the first hatchling looks at the map and its notes: what the ask is really for, what the egg already has, what is missing, and who should do it (E2, E7):
 
 - **A helper here fits** (the keeper of the module the ask touches, a researcher for outside facts, a tidier, an analyst): `delegate` hands it the whole task. It starts at once, beside whatever that helper is doing, its words come into the owner's conversation under its face and the task's name, and the owner's request goes with it, so it is done when the helper's work is ([26-several-at-once.md](26-several-at-once.md)). Several pieces: several delegations, at once.
-- **None fits:** it asks the stork for one, with `task`: the work it should do first. The owner decides on the arrival card; meanwhile the request waits on them ("Waiting for you to let Wren join"). On their yes the newcomer arrives and starts on the task, without introducing itself, and takes the request. On their no the request is open again for the first hatchling to find another way.
+- **None fits:** it sends for one, with `task`: the work it should do first. The owner decides on the arrival card; meanwhile the request waits on them ("Waiting for you to let Wren join"). On their yes the newcomer arrives and starts on the task, without introducing itself, and takes the request. On their no the request is open again for the first hatchling to find another way.
 - **What the user says about themselves** (a date, a place, a measure) goes in the task to the helper whose module keeps it, so it is saved.
 - **Small asks** (a field, a rename, a view, filling something in) need no plan: straight to the module's keeper. An ask that changes or removes what exists: what it touches on a card first.
 - **Help that should keep happening:** a routine on the helper it fits, grown when it needs more reach. One helper per job.
@@ -82,41 +82,43 @@ Every turn, before acting, the first hatchling looks at the map and its notes: w
 
 A keeper does work the first hatchling hands it before its own upkeep, by the shared rules, building what was planned.
 
-## The stork
+## The bus
 
-The stork is a provisioning routine in the daemon. It is code, not an agent. A hatchling requests a newcomer and the stork sets it up.
+A new hatchling comes by bus. Behind the bus is a provisioning routine in the daemon: code, not an agent. A hatchling sends for a newcomer and the routine sets it up. The code keeps the name `stork` for the request: the tool, the proposal's kind and the run's origin.
 
 1. A hatchling calls `egg.stork` with a proposed hatchling file.
-2. The stork validates it:
+2. The routine validates it:
    - the scope is no wider than the requester's
    - a budget is set, for when the owner turns Budget on
    - no hatchling here, or on its way, already does the job (below, One hatchling per job)
 3. The user sees an arrival card and approves or declines: who is coming, what it will do, what it may read and change, whether data leaves the machine, and, with Budget on, the most it may spend a day.
-4. On approval the stork (a card raised during a build waits for that build to land, since the newcomer may read what it makes):
+4. On approval the routine (a card raised during a build waits for that build to land, since the newcomer may read what it makes):
    - writes the hatchling file through the gate
    - provisions the cloud half if there is one: creates its virtual computer, which builds itself from a plain image the first time it wakes
    - registers its routines
    - starts an introduction run, where the newcomer reports what it found on its first look
-5. If the owner is looking at home, the stork flies the egg in and it hatches there ([15-spatial-shell.md](15-spatial-shell.md), Moments).
+5. If the owner is looking at home, the bus drives in along the back of the room, the newcomer steps off and walks straight to its work ([15-spatial-shell.md](15-spatial-shell.md), Moments). However many come together it is one bus (owner, 2026-12-02): they step off in turn, each going to its own task, and the bus leaves when the last is out. One sent for while it still stands there gets off it too; only once it is pulling away does a later one mean another visit. The others at its windows are figures from Egg's list, and stay aboard.
 
 Adding a hatchling always asks the user. Changing a hatchling's scope always asks the user.
+
+**The daemon names the newcomer** (owner, 2026-12-02, after the same names kept turning up). The daemon puts a name together from sounds, new each time: one or two syllables, three to six letters, about 24,000 possible (`hatchlings/names.ts`). Never one a hatchling here or on a waiting card has, nor one a letter away from it; never a rough word, and never a word that would be heard as speech when the hatchling is called. No model picks it and no list is read out: both give every egg the same few. A name in the requested file is kept only when the owner asked for that very name in the words that started the run. Hatchlings already here keep their names.
 
 **On this computer every hatchling may change anything** in the egg: every collection's data and the whole definition, as the first hatchling may, whatever its file's scope says (`onThisMac`). Work in its own module can need a change in another. Its approval settings still apply, and so does the gate, which holds what is destructive. Every hatchling may also search and read the whole web from this Mac (the owner, 2026-11-30). The file's scope still decides what its cloud half reaches and what its routines watch. Decided by the owner on 2026-11-30, after a keeper could not add a lift log to its own module.
 
 ## Every module has a keeper
 
-Each module gets a hatchling of its own (E7). For a new module the first hatchling asks the stork for it, with the build as its first task, so the keeper builds its own module. The daemon also asks for one the first time a module has a collection and again on launch for any module still without one.
+Each module gets a hatchling of its own (E7). For a new module the first hatchling sends for it, with the build as its first task, so the keeper builds its own module. The daemon also asks for one the first time a module has a collection and again on launch for any module still without one.
 
 - Its module is its concern, not a fence. Its file's scope is the module's collections, plus its pages and views; that is what its cloud half may touch and what its routines watch. On this computer it may change anything (below).
 - It arrives with two routines. Daily care, at 09:00: it tidies, studies how the module is used, and offers one thing that would make it better; with a computer in the cloud it also researches outside facts there. Tidy what is new: when its module's records change.
 - The user approves the arrival like any other. A declined keeper is not asked for again.
-- The stork treats hatchlings of different modules as never duplicating each other, and allows one keeper per module.
+- Hatchlings of different modules never count as duplicating each other, and a module has one keeper.
 
 ## One hatchling per job
 
-A new need goes to a hatchling already here before the stork brings another (E7). Decided by the owner on 2026-11-27, after eggs kept gaining hatchlings for jobs one already had.
+A new need goes to a hatchling already here before the bus brings another (E7). Decided by the owner on 2026-11-27, after eggs kept gaining hatchlings for jobs one already had.
 
-- **Twins.** Two hatchlings do the same job when they are the same kind in the same place: the same module, or the whole egg. A module's keeper also does the job of any other hatchling whose reach lies in its module. The stork refuses a twin of one in the egg or on an arrival card, whatever its job is called, and tells the first hatchling which one to grow.
+- **Twins.** Two hatchlings do the same job when they are the same kind in the same place: the same module, or the whole egg. A module's keeper also does the job of any other hatchling whose reach lies in its module. A twin of one in the egg or on an arrival card is refused, whatever its job is called, and the first hatchling is told which one to grow.
 - **Grow.** The first hatchling's `grow` tool changes a hatchling here: a new job wording is saved at once; more it may read, change or fetch is a card the owner decides, laid on the file as it is when accepted. A keeper never grows past its module. A new regular job is a routine on it.
 - **Merge.** Its `merge` tool raises a card: one hatchling takes over another's routines, reach, budget and notes, and the other leaves the egg (undo brings it back). The one that stays keeps its name, creature and history. Together they have at most 12 routines; a routine whose name clashes gets the other's name after it.
 - **Twins from before.** Whenever the egg changes and on launch, Egg raises a merge card for each pair of twins already in it, once. A module's keeper stays; otherwise the one with more routines, then more runs. A declined or withdrawn card is not raised again.

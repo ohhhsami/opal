@@ -2,6 +2,7 @@
 import type { Areas } from "./areas.ts";
 import { RUN, turn, WALK } from "./body.ts";
 import type { Body } from "./body.ts";
+import { mayNap } from "./naps.ts";
 
 /** How near a place it flies on through counts as reached. */
 export const PASS = 0.4;
@@ -37,8 +38,12 @@ export function skySpot(a: Areas, rand: () => number): { x: number; z: number; a
   return { ...p, alt: HEIGHTS[0] + rand() * (HEIGHTS[1] - HEIGHTS[0]) };
 }
 
-/** True while it is up in the air and free to go where it likes: those on the floor are no concern of its. */
-export const aloft = (b: Pick<Body, "flies" | "egg" | "mode">): boolean => b.flies && !b.egg && ["wander", "chase", "flee", "lead", "follow"].includes(b.mode);
+/**
+ * True while it is up in the air and free to go where it likes: those on the floor are no concern of its. On its
+ * way to bed it is in the air until it is over its own bean bag.
+ */
+export const aloft = (b: Pick<Body, "flies" | "egg" | "mode" | "there" | "up">): boolean =>
+  b.flies && !b.egg && (["wander", "chase", "flee", "lead", "follow"].includes(b.mode) || (b.mode === "nap" && !b.there && !b.up));
 
 /**
  * One step of flight toward a place `d` away in the direction (ux, uz). It swings round in an arc, slows to
@@ -117,7 +122,7 @@ export function drift(b: Body, dt: number): void {
 export function soar(life: { bodies: Map<string, Body>; t: number; rand: () => number; areas: Areas }, b: Body): void {
   const all = [...life.bodies.values()];
   const others = all.filter((o) => o !== b && o.flies && !o.egg);
-  if (b.tired > b.naps && !all.some((o) => o.mode === "nap" && o.until !== Infinity)) {
+  if (b.tired > b.naps && mayNap(all, life.areas)) {
     Object.assign(b, { mode: "nap", until: life.t + 26 + life.rand() * 22, since: life.t, speed: WALK, there: false, through: false, loop: 0 });
     return;
   }

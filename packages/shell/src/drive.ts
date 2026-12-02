@@ -45,7 +45,7 @@ export function useDrive(core: ShellCore, p: DriveProps): void {
     if (p.moment) core.startMoment(p.moment);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [core, momentKey]);
-  // Each arrival plays once, however often the list is given again; one more in the list is one more stork.
+  // Each arrival plays once, however often the list is given again; those given together come on one bus.
   const played = useRef(new Set<string>());
   const arrivalsKey = p.arrivals.map((a) => a.key).join("|");
   useEffect(() => {

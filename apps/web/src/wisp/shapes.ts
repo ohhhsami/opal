@@ -142,8 +142,17 @@ export const SHAPES = {
   } },
   /** A grounder: two links, pulling together. */
   link: { scale: 21, r: 3.3, strokes: (t) => { const d = 0.44 + 0.07 * sin(t * 2.4); return [ring(-d, 0, 0.42, 0.5), ring(d, 0, 0.42, 0.5, Math.PI)]; } },
-  /** The stork: an egg, rocking. */
-  stork: { scale: 21, r: 3.6, strokes: (t) => [arc(0, 0.08, 0.62, 0.82, 0, TAU * (16 / 17), 1, 0.2 * sin(t * 3))] },
+  /** Asking for a newcomer: the bus that brings one, on its way, its wheels turning. */
+  bus: { scale: 21, r: 3.2, strokes: (t) => {
+    const x = 0.1 * sin(t * 2.2);
+    const body: Pt[] = [[-0.86, 0.3], [-0.86, -0.3], [-0.68, -0.54], [0.7, -0.54], [0.86, -0.34], [0.86, 0.3], [-0.86, 0.3]];
+    return [
+      { w: 0.6, pts: body.map(([px, py]): Pt => [px + x, py]) },
+      line([-0.5 + x, -0.14], [0.52 + x, -0.14], 0.14),
+      ring(-0.46 + x, 0.46, 0.15, 0.13, t * 5),
+      ring(0.46 + x, 0.46, 0.15, 0.13, t * 5),
+    ];
+  } },
   /** Finished. */
   done: { scale: 21, r: 4.2, strokes: () => [{ w: 1, pts: [[-0.82, 0.02], [-0.28, 0.6], [0.86, -0.62]] }] },
   /** It went wrong. */

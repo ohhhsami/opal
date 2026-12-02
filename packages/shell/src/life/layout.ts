@@ -1,7 +1,8 @@
 // The room as it fills up (plan/22-room-life.md, "When the room fills up"). The back row runs left to right: the
-// nest, a TV for each hatchling whose computer in the cloud is at work, and the boards, a new one to the right
+// bean bags, a TV for each hatchling whose computer in the cloud is at work, and the boards, a new one to the right
 // when one is full. Tables for talks stand left of the pen, each new one further left. When the whole is wider
 // than the window shows, the camera pans and draws back to fit, up to ZOOM_MAX; past that, each area has a ceiling.
+import { BAG, bagsThatFit, nestFor, WAYS } from "./areas.ts";
 import type { Areas } from "./areas.ts";
 
 /** A TV and console: how far apart they stand, how big, and where its hatchling sits in front of it. */
@@ -20,11 +21,12 @@ const TABLE_PITCH = 1.35;
 const TABLE_ROWS = [-0.5, 1.1];
 /** How much of a table and the hatchlings round it stands out from its middle. */
 const TABLE_REACH = 0.85;
-export const LIMITS = { tvs: 8, boards: 4, tables: 4, booths: 3 } as const;
+export const LIMITS = { tvs: 8, boards: 4, tables: 4, booths: 3, bags: BAG.max } as const;
 /** How far back the camera may draw to fit the room, as a multiple of where it stands with the room empty. */
 export const ZOOM_MAX = 1.6;
 
-export type Want = { tvs: number; workers: number; lines: number; tables: number; booths?: number };
+/** `bags` is how many bean bags are wanted: one for each hatchling, between the fewest and the most there may be. */
+export type Want = { tvs: number; workers: number; lines: number; tables: number; booths?: number; bags?: number };
 export type BoardPlace = { x: number; y: number; z: number; w: number; h: number };
 export type Layout = {
   /** Each TV's place on the floor, and where its hatchling sits. As many as are given a TV. */
@@ -34,6 +36,7 @@ export type Layout = {
   tables: { x: number; z: number }[];
   /** Where the k-th phone booth stands. Its hatchling stands at its middle. */
   booths: { x: number; z: number }[];
+  /** The bean bags: where the cluster lies now, and how many. */
   nest: Areas["nest"];
   /** Where the camera centres on the floor, and how far it draws back. */
   view: { cx: number; zoom: number };
@@ -47,7 +50,7 @@ export const boardsFor = (workers: number, lines: number): number => Math.max(1,
 /**
  * Lays out the room for what is wanted. `seen` is how far to either side the window shows with the camera where
  * it stands for an empty room. What does not fit even drawn back as far as it may go is cut: tables first, then
- * boards, then TVs, never below one board.
+ * bean bags down to the fewest, then boards, then TVs, never below one board.
  */
 export function arrange(a: Areas, want: Want, seen: number): Layout {
   let n = {
@@ -55,12 +58,15 @@ export function arrange(a: Areas, want: Want, seen: number): Layout {
     boards: clampN(boardsFor(want.workers, want.lines), 1, LIMITS.boards),
     tables: clampN(want.tables, 0, LIMITS.tables),
     booths: clampN(want.booths ?? 0, 0, LIMITS.booths),
+    // As many bean bags as fit in the back row before anything has to move for them.
+    bags: clampN(want.bags ?? BAG.min, BAG.min, bagsThatFit(a)),
   };
   for (;;) {
     const out = place(a, n, seen);
     if (out.view.zoom <= ZOOM_MAX + 1e-6) return out;
     if (n.tables > 1) n = { ...n, tables: n.tables - 1 };
     else if (n.booths > 1) n = { ...n, booths: n.booths - 1 };
+    else if (n.bags > BAG.min) n = { ...n, bags: n.bags - 1 };
     else if (n.boards > 1) n = { ...n, boards: n.boards - 1 };
     else if (n.tvs > 1) n = { ...n, tvs: n.tvs - 1 };
     else if (n.tables > 0) n = { ...n, tables: 0 };
@@ -68,15 +74,17 @@ export function arrange(a: Areas, want: Want, seen: number): Layout {
   }
 }
 
-function place(a: Areas, n: { tvs: number; boards: number; tables: number; booths: number }, seen: number): Layout {
+function place(a: Areas, n: { tvs: number; boards: number; tables: number; booths: number; bags: number }, seen: number): Layout {
   const back = a.pen.z - a.pen.rz;
   const half = (n.tvs * TV.pitch) / 2;
   const tvs = Array.from({ length: n.tvs }, (_, k) => {
     const x = (k - (n.tvs - 1) / 2) * TV.pitch;
     return { x, z: back - TV.back, seat: { x, z: back + TV.seat } };
   });
-  // TVs take the middle of the back row: the nest gives way to the left, the boards to the right.
-  const nest = { ...a.nest, x: Math.min(a.nest.x, -(half + a.nest.r + 0.2)) };
+  // TVs take the middle of the back row: the bean bags give way to the left, with the way round them kept
+  // clear, and the boards to the right.
+  const home = nestFor(a.reach, n.bags);
+  const nest = { ...home, x: n.tvs ? Math.min(home.x, -(half + home.r + WAYS.room - 0.1)) : home.x };
   const first = Math.max(a.board.x, half + 0.35 + a.board.w / 2);
   const boards = Array.from({ length: n.boards }, (_, i) => ({ ...a.board, x: first + i * (a.board.w + BOARD_GAP) }));
   const table0 = -(a.pen.rx + 0.8);

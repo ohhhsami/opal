@@ -1,6 +1,6 @@
 // How hatchlings keep out of each other's way: they steer round whoever is ahead, and where two would still
 // overlap they are moved apart, so no two ever share the floor.
-import { inPen } from "./areas.ts";
+import { inPen, onPen, penEdge } from "./areas.ts";
 import type { Areas } from "./areas.ts";
 
 /** How much floor one hatchling takes: no two stand closer than twice this. */
@@ -38,16 +38,19 @@ export function apart(bodies: Mover[], areas: Areas): void {
   const up = bodies;
   const fixed = (b: Mover) => b.asleep > 0.5 || (b.there && (b.mode === "work" || b.mode === "catch" || b.mode === "bounce" || b.mode === "nap" || b.mode === "meet" || b.mode === "game" || b.mode === "call"));
   const loose = up.filter((b) => ROAMING.includes(b.mode) && !b.aloft);
-  // One pressed against the pen's edge cannot give way outward, so it slides along the edge instead.
+  // One pressed against the pen's edge cannot give way outward, so it slides along the edge instead. In a corner
+  // that carries it out along one side: being kept in the pen straight after sees to which.
   const pinned = new Set<Mover>();
   const slide = (b: Mover, dx: number, dz: number, by: number) => {
-    const nx = (b.x - areas.pen.x) / areas.pen.rx ** 2;
-    const nz = (b.z - areas.pen.z) / areas.pen.rz ** 2;
-    const n = Math.hypot(nx, nz) || 1;
-    const sign = -nz * dx + nx * dz >= 0 ? 1 : -1;
-    b.x += (-nz / n) * sign * by;
-    b.z += (nx / n) * sign * by;
+    const edge = penEdge(areas, b.x, b.z, 0.05);
+    const n = Math.hypot(edge.x, edge.z);
+    if (!n) { const d = Math.hypot(dx, dz) || 1; b.x += (dx / d) * by; b.z += (dz / d) * by; return; }
+    const sign = -edge.z * dx + edge.x * dz >= 0 ? 1 : -1;
+    b.x += (-edge.z / n) * sign * by;
+    b.z += (edge.x / n) * sign * by;
   };
+  // Only those in the pen are kept in it: one on its way back from somewhere else walks in.
+  const kept = loose.filter((b) => onPen(areas, b.x, b.z, 0.05));
   for (let pass = 0; pass < 6; pass++) {
     for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) {
       const p = up[i]!;
@@ -67,7 +70,7 @@ export function apart(bodies: Mover[], areas: Areas): void {
       if (pinned.has(q)) slide(q, dx, dz, over * qs * 1.5);
       else { q.x += (dx / d) * over * qs; q.z += (dz / d) * over * qs; }
     }
-    for (const b of loose) {
+    for (const b of kept) {
       const p = inPen(areas, b.x, b.z, 0.05);
       if (p.x !== b.x || p.z !== b.z) pinned.add(b);
       b.x = p.x;

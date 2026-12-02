@@ -6,15 +6,13 @@ export type MomentPose = { y: number; dx: number; grow: number; spin: number; sh
 const NONE: MomentPose = { y: 0, dx: 0, grow: 1, spin: 0, shadow: 1 };
 
 /**
- * How a moment moves the object it is about: a newcomer is not there until it hatches from the egg the stork
- * brought (`Arrival.tsx` draws the stork and the egg), growth swells and turns it, a launch grows it.
+ * How a moment moves the object it is about: a newcomer rides the bus and steps down from it (`Arrival.tsx` draws
+ * the bus; the engine has the newcomer where the bus has it), growth swells and turns it, a launch grows it.
  */
 export function momentPose(engine: Engine, id: string, now: number): MomentPose {
-  const a = engine.arrivalOf(id, now);
-  if (a) {
-    const egg = a.egg.shown ? 0.75 * Math.max(0, 1 - a.egg.y / 1.4) : 0;
-    return { y: a.hop, dx: 0, grow: a.pet, spin: 0, shadow: Math.max(egg, a.pet) };
-  }
+  const a = engine.arrivalOf(id);
+  // Aboard it has no pool on the floor: the bus has one. It gets its own as it steps down.
+  if (a) return { y: a.y, dx: 0, grow: a.grow, spin: 0, shadow: 1 - a.aboard };
   const t = engine.momentT(id, now);
   if (t < 0) return NONE;
   const kind = engine.moment?.kind;

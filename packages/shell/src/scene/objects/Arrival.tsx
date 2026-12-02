@@ -1,80 +1,69 @@
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
-import type { Group, Mesh } from "three/webgpu";
+import { useEffect, useRef } from "react";
+import type { Group } from "three/webgpu";
+import { ridersFor } from "../../engine/arrival.ts";
 import type { Engine } from "../../engine/engine.ts";
-import { LANES } from "../../engine/arrival.ts";
-import type { ArrivalFrame } from "../../engine/arrival.ts";
-import { GEO } from "./geometry.ts";
+import { makeBus } from "./bus.ts";
+import type { Bus } from "./bus.ts";
 import type { Materials } from "./materials.ts";
-import { makeStork } from "./pets/stork.ts";
+import { FIGURES } from "./pets/figures/index.ts";
+import { makePet } from "./pets/pet.ts";
+import type { Pet } from "./pets/pet.ts";
 
-/** The egg on the floor is the size of a hatchling's. */
-const EGG = 0.44;
-
-/**
- * One stork's visit, in its lane: it flies in with the egg in a sling and lets it fall into the pen, the egg
- * rocks, and it breaks in two as the hatchling pops out (`Roamer` grows it). The stork is sculpted the first
- * time this lane is used.
- */
-function Lane({ lane, engine, mats }: { lane: number; engine: Engine; mats: Materials }) {
-  const holder = useRef<Group>(null);
-  const stork = useRef<ReturnType<typeof makeStork> | null>(null);
-  const egg = useRef<Group>(null);
-  const whole = useRef<Mesh>(null);
-  const cap = useRef<Mesh>(null);
-  const base = useRef<Mesh>(null);
-
-  useFrame(() => {
-    const now = performance.now();
-    const a: { land: { x: number; z: number }; frame: ArrivalFrame } | undefined =
-      engine.level === "room" ? engine.arriving(now).find((x) => engine.arrivals.get(x.object)?.lane === lane) : undefined;
-    if (a && !stork.current && holder.current) {
-      stork.current = makeStork(mats);
-      holder.current.add(stork.current.group);
-    }
-    const s = stork.current;
-    if (s) {
-      s.group.visible = !!a && a.frame.stork.shown;
-      if (a) s.pose(a.frame.stork);
-    }
-    const e = egg.current;
-    if (!e) return;
-    e.visible = !!a && (a.frame.egg.shown || (a.frame.shell > 0 && a.frame.shell < 1));
-    if (!a || !e.visible) return;
-    const f = a.frame;
-    e.position.set(a.land.x, f.egg.y, a.land.z);
-    e.rotation.z = f.egg.tilt;
-    const sq = f.egg.squash;
-    e.scale.set(EGG / Math.sqrt(sq), EGG * sq, EGG / Math.sqrt(sq));
-    if (whole.current) whole.current.visible = f.egg.shown;
-    // Broken: the cap springs up and tumbles off, the base tips the other way, and both are gone in a moment.
-    const k = f.shell;
-    const left = Math.max(0.0001, 1 - k * k);
-    for (const [m, up, side, turn] of [[cap.current, 0.9, 0.5, -1.4], [base.current, 0, -0.18, 0.5]] as const) {
-      if (!m) continue;
-      m.visible = !f.egg.shown && k < 1;
-      m.position.set(side * k, up * Math.sin(Math.PI * Math.min(1, k * 1.2)) + (up ? 0.58 : 0) * (1 - left), 0);
-      m.rotation.z = turn * k;
-      m.scale.setScalar(left);
-    }
-  });
-
-  return (
-    <group ref={holder}>
-      <group ref={egg} visible={false}>
-        <mesh ref={whole} geometry={GEO.egg} material={mats.shell} castShadow />
-        <mesh ref={cap} geometry={GEO.shellCap} material={mats.shell} castShadow />
-        <mesh ref={base} geometry={GEO.shellBase} material={mats.shell} castShadow />
-      </group>
-    </group>
-  );
-}
+/** The figures a rider may be: all of Egg's own. */
+const LIBRARY = Object.keys(FIGURES);
+/** Riders are the size of a hatchling in the room, so the newcomer among them is one of them. */
+const SIZE = 0.88;
 
 /**
- * New hatchlings' arrivals, while you are at home. Several can come at once, one stork to a lane, each with its
- * own place in the pen and its own height in the air, so they never meet. Skipped like any moment; folded away
- * with the room.
+ * A newcomer's arrival, while you are at home: a bus drives in along the very back of the room with figures at
+ * its windows, stops, and opens its door; the newcomers step off (`Roamer` draws each, where the engine has it)
+ * and it drives away. The riders are other figures from Egg's list, different ones each visit, and stay aboard.
+ * The bus is built the first time one comes; its riders are made one a frame, each sculpted once and shared.
  */
 export function Arrival({ engine, mats }: { engine: Engine; mats: Materials }) {
-  return <>{LANES.map((_, k) => <Lane key={k} lane={k} engine={engine} mats={mats} />)}</>;
+  const holder = useRef<Group>(null);
+  const bus = useRef<Bus | null>(null);
+  const riders = useRef<{ key: string; todo: number[]; pets: Pet[] }>({ key: "", todo: [], pets: [] });
+  const shown = useRef(0);
+  useEffect(() => () => bus.current?.dispose(), []);
+
+  useFrame(({ clock }, delta) => {
+    const here = engine.arrivals.bus();
+    if (here && !bus.current && holder.current) {
+      bus.current = makeBus(mats);
+      holder.current.add(bus.current.group);
+    }
+    const b = bus.current;
+    if (!b) return;
+    // It is part of the room: it folds away with it when you travel into something.
+    const want = engine.level === "room" && here?.frame.shown ? 1 : 0;
+    shown.current = here ? shown.current + (want - shown.current) * (engine.reduced ? 1 : 1 - Math.exp(-delta * 9)) : 0;
+    b.group.visible = shown.current > 0.01;
+    b.group.scale.setScalar(Math.max(0.0001, shown.current));
+    const r = riders.current;
+    if (!here) {
+      // Gone: its riders leave their seats. Their sculptures are shared, and stay.
+      if (r.key) for (const seat of b.seats) seat.clear();
+      riders.current = { key: "", todo: [], pets: [] };
+      return;
+    }
+    b.pose(here.frame);
+    if (r.key !== here.key) {
+      for (const seat of b.seats) seat.clear();
+      riders.current = { key: here.key, todo: ridersFor(here.key, b.seats.length, LIBRARY.length), pets: [] };
+    } else if (r.todo.length) {
+      // One a frame, so a figure that has yet to be sculpted never holds up more than that.
+      const seat = b.seats[r.pets.length]!;
+      const pet = makePet(LIBRARY[r.todo.shift()!]!, 1, mats, r.pets.length * 1.7);
+      pet.group.scale.setScalar(SIZE);
+      // Each looks out at you, turned a little its own way.
+      pet.group.rotation.y = ((r.pets.length * 37) % 5 - 2) * 0.14;
+      seat.add(pet.group);
+      r.pets.push(pet);
+    }
+    for (const pet of r.pets) pet.tick(clock.elapsedTime, { busy: false, hover: false, still: engine.reduced });
+  });
+
+  return <group ref={holder} />;
 }

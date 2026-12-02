@@ -1,12 +1,12 @@
 // One yard of a plaza and the hatchlings who live in it. Their life is the room's own (packages/shell life): they
 // play in the pen, and the pen has a game of the moment (catch, tag, football, follow the leader); they bounce on the
-// pad; one at a time tires and sleeps in the nest; those who are talking sit round a table and take turns; the
+// pad; those who tire sleep on the bean bags; those who are talking sit round a table and take turns; the
 // grown ones fly over it all. This draws what that life says, with the room's furniture, at the size of the world.
 import * as THREE from "three";
 import { ease, hash } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
 import { castOf } from "./creatures.ts";
-import { BALL_R, GEO, Life, makePet, type Pet, type Resident, type Table } from "./egg.ts";
+import { BAG, BALL_R, GEO, Life, bagGeometry, bagsOf, makePet, type Pet, type Resident, type Table } from "./egg.ts";
 import type { IconName } from "./icon-paths.ts";
 import { PRETEND, makeBubble, type OwnBubble } from "./bubbles.ts";
 import { YARD, onYard, type YardFrame } from "./plaza-layout.ts";
@@ -14,7 +14,7 @@ import { slab } from "./shapes.ts";
 import { mats, shared } from "./stuff.ts";
 
 /** The room's furniture, in the room's own units. One of each shape for every yard. */
-const NEST = shared(new THREE.TorusGeometry(0.4, 0.13, 18, 56).rotateX(Math.PI / 2));
+const SACK = shared(bagGeometry());
 const PAD = { base: shared(new THREE.CylinderGeometry(1, 1, 0.07, 56)), top: shared(new THREE.CylinderGeometry(0.8, 0.8, 0.02, 56)) };
 const TABLE = {
   round: shared(new THREE.CylinderGeometry(1, 1, 0.045, 56)), square: shared(slab(0.94, 0.94, 0.05)),
@@ -65,7 +65,7 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
     return mesh;
   };
 
-  // The furniture: a springy pad and a ball in the pen, a nest behind it.
+  // The furniture: a springy pad and a ball in the pen, bean bags behind it.
   const { pad } = life.areas;
   const spring = new THREE.Group();
   spring.position.set(pad.x, 0, pad.z);
@@ -75,14 +75,10 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
   const ball = part(GEO.sphere, mats.tile(LOOKS[(seed >> 3) % LOOKS.length]!), root);
   ball.scale.setScalar(BALL_R);
   part(GEO.band, mats.glyph, ball, false).scale.setScalar(0.93);
-  const nest = new THREE.Group();
-  const rim = part(NEST, mats.felt(LOOKS[(seed >> 5) % LOOKS.length]!), nest);
-  rim.position.y = 0.11;
-  rim.scale.set(1, 0.85, 1);
-  const cushion = part(GEO.sphere, mats.felt("#ffffff"), nest, false);
-  cushion.position.y = 0.04;
-  cushion.scale.set(0.4, 0.1, 0.4);
-  root.add(spring, nest);
+  // As many bean bags as the room has at most; the life says how many are out and where each lies.
+  const bags = new THREE.Group();
+  for (let k = 0; k < BAG.max; k++) part(SACK, mats.sack(LOOKS[((seed >> 5) + k * 3) % LOOKS.length]!), bags).visible = false;
+  root.add(spring, bags);
 
   const tables = new Map<string, Laid>();
   function table(t: Table): Laid {
@@ -160,9 +156,15 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
       const b = life.ball;
       ball.position.set(b.x, b.y, b.z);
       ball.rotation.set(b.spin, b.roll, 0, "YXZ");
-      const bed = life.layout.nest;
-      nest.position.set(bed.x, 0, bed.z);
-      nest.scale.setScalar(bed.r / 0.46);
+      const out = bagsOf(life.layout.nest);
+      bags.children.forEach((bag, k) => {
+        const at = out[k];
+        bag.visible = !!at;
+        if (!at) return;
+        bag.position.set(at.x, 0, at.z);
+        bag.rotation.y = at.turn;
+        bag.scale.setScalar(at.size);
+      });
 
       const laid = new Set(life.tables.map((tb) => tb.id));
       for (const tb of life.tables) if (!tables.has(tb.id)) tables.set(tb.id, table(tb));

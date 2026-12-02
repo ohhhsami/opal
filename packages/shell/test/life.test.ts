@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { areasFor, nestSpot } from "../src/life/areas.ts";
-import { workSpot } from "../src/life/layout.ts";
+import { areasFor, BAG, bagsOf, inPen, penFloor, TILE } from "../src/life/areas.ts";
+import { arrange, workSpot } from "../src/life/layout.ts";
 import { Life } from "../src/life/life.ts";
 import type { Resident } from "../src/life/life.ts";
-import { BODY } from "../src/life/steer.ts";
+import { nappers } from "../src/life/naps.ts";
+import { SEAT } from "../src/scene/objects/beanBag.ts";
+import { apart, BODY } from "../src/life/steer.ts";
+import type { Mover } from "../src/life/steer.ts";
 
 const run = (life: Life, seconds: number, each?: () => void) => {
   for (let i = 0; i < seconds * 30; i++) {
@@ -12,16 +15,59 @@ const run = (life: Life, seconds: number, each?: () => void) => {
   }
 };
 const four: Resident[] = ["a", "b", "c", "d"].map((id) => ({ id, want: "play" }));
-const inside = (life: Life, x: number, z: number, slack = 0.05) => ((x - life.areas.pen.x) / life.areas.pen.rx) ** 2 + ((z - life.areas.pen.z) / life.areas.pen.rz) ** 2 <= (1 + slack) ** 2;
+/** On the pen's rectangle of floor, or within `slack` of it. */
+const inside = (life: Life, x: number, z: number, slack = 0.05) => Math.abs(x - life.areas.pen.x) <= life.areas.pen.rx + slack && Math.abs(z - life.areas.pen.z) <= life.areas.pen.rz + slack;
 
 describe("the hatchlings' life in the room", () => {
   it("keeps the areas apart and inside what can be seen", () => {
     for (const reach of [1.9, 2.6, 3.6]) {
       const a = areasFor(reach);
       expect(a.nest.x - a.nest.r).toBeGreaterThanOrEqual(-reach - 0.01);
+      expect(a.nest.x + a.nest.r).toBeLessThan(a.board.x - a.board.w / 2);
       expect(a.board.x + a.board.w / 2).toBeLessThanOrEqual(reach + 0.01);
       expect(a.pen.rx).toBeGreaterThan(1);
+      // The bean bags lie behind the pen, clear of its tiles.
+      const floor = penFloor(a);
+      for (const bag of bagsOf(a.nest)) expect(bag.z + BAG.r).toBeLessThan(floor.z - floor.d / 2);
     }
+  });
+
+  it("lays the pen as a rectangle of whole tiles, and keeps a point inside it by its sides", () => {
+    for (const reach of [1.9, 2.2, 2.6, 2.9, 3.6]) {
+      const a = areasFor(reach);
+      const floor = penFloor(a);
+      for (const side of [floor.w, floor.d]) expect(Math.abs(side / TILE - Math.round(side / TILE))).toBeLessThan(1e-6);
+      expect(floor.w / 2).toBeGreaterThan(a.pen.rx);
+      // The pad lies square on the tiles, inside the pen.
+      expect(Math.abs(a.pad.x - a.pen.x) + a.pad.r).toBeLessThan(a.pen.rx);
+      expect(Math.abs(a.pad.z - a.pen.z) + a.pad.r).toBeLessThan(a.pen.rz);
+    }
+    const a = areasFor(2.6);
+    // A corner is as much the pen as its middle: a point there stays, and one past two sides comes back to the corner.
+    const corner = { x: a.pen.x + a.pen.rx - 0.15, z: a.pen.z + a.pen.rz - 0.15 };
+    expect(inPen(a, corner.x, corner.z)).toEqual(corner);
+    expect(inPen(a, 9, 9)).toEqual(corner);
+    expect(inPen(a, 0.2, -9).x).toBe(0.2);
+    expect(inPen(a, 0.2, -9).z).toBeCloseTo(a.pen.z - a.pen.rz + 0.15);
+  });
+
+  it("slides one pressed against a side along it, and one in a corner out along a side", () => {
+    const a = areasFor(2.6);
+    const body = (id: string, x: number, z: number, mode: string): Mover => ({ id, x, z, tx: x, tz: z, asleep: 0, other: null, mode, there: mode !== "wander" });
+    // Against the right side, pushed straight at it by one who holds its place.
+    const side = body("s", a.pen.x + a.pen.rx - 0.05, a.pen.z + 0.3, "wander");
+    const holds = body("h", side.x - 0.3, side.z, "catch");
+    apart([holds, side], a);
+    expect(side.x).toBeCloseTo(a.pen.x + a.pen.rx - 0.05);
+    expect(Math.hypot(side.x - holds.x, side.z - holds.z)).toBeGreaterThan(BODY * 2 - 0.01);
+    expect(holds.x).toBe(side.x - 0.3);
+    // In the front right corner, pushed into it.
+    const cornered = body("c", a.pen.x + a.pen.rx - 0.05, a.pen.z + a.pen.rz - 0.05, "wander");
+    const other = body("o", cornered.x - 0.2, cornered.z - 0.2, "catch");
+    apart([other, cornered], a);
+    expect(Math.hypot(cornered.x - other.x, cornered.z - other.z)).toBeGreaterThan(BODY * 2 - 0.01);
+    expect(Math.abs(cornered.x - a.pen.x)).toBeLessThanOrEqual(a.pen.rx - 0.05 + 1e-9);
+    expect(Math.abs(cornered.z - a.pen.z)).toBeLessThanOrEqual(a.pen.rz - 0.05 + 1e-9);
   });
 
   it("plays in the pen: everyone moves, nobody leaves it but to nap, and the ball stays in", () => {
@@ -50,10 +96,28 @@ describe("the hatchlings' life in the room", () => {
     expect(napped).toBeGreaterThan(100);
   });
 
-  it("never has two napping of their own accord at once", () => {
+  it("lets about a third nap of their own accord at once, each on a bean bag of its own, and keeps the rest at play", () => {
+    expect([1, 3, 4, 6, 9, 12].map(nappers)).toEqual([1, 1, 1, 2, 3, 4]);
+    const few = new Life(11);
+    few.sync(four);
+    run(few, 300, () => expect(four.filter((r) => few.pose(r.id)!.asleep > 0.9).length).toBeLessThanOrEqual(1));
+    const nine: Resident[] = "abcdefghi".split("").map((id) => ({ id, want: "play" }));
     const life = new Life(11);
-    life.sync(four);
-    run(life, 300, () => expect(four.filter((r) => life.pose(r.id)!.asleep > 0.9).length).toBeLessThanOrEqual(1));
+    life.setReach(2.9);
+    life.sync(nine);
+    expect(life.areas.nest.bags).toBe(BAG.max);
+    let most = 0;
+    run(life, 600, () => {
+      const asleep = nine.map((r) => life.bodies.get(r.id)!).filter((b) => b.mode === "nap" && !b.up && b.bag >= 0);
+      most = Math.max(most, asleep.length);
+      expect(asleep.length).toBeLessThanOrEqual(3);
+      // Whoever is asleep is on a bag, and no two have the same one.
+      const bags = bagsOf(life.areas.nest);
+      for (const b of asleep.filter((b) => b.asleep > 0.9)) expect(Math.hypot(b.x - bags[b.bag]!.x, b.z - bags[b.bag]!.z)).toBeLessThan(0.1);
+      expect(new Set(asleep.map((b) => b.bag)).size).toBe(asleep.length);
+      for (const b of asleep) expect(b.bag).toBeLessThan(bags.length);
+    });
+    expect(most).toBeGreaterThan(1);
   });
 
   it("walks to the board when there is work, stays, and comes back to the pen after", () => {
@@ -163,20 +227,84 @@ describe("the hatchlings' life in the room", () => {
     }
   });
 
-  it("starts one that should sleep in the nest, asleep, and an egg beside it", () => {
+  it("draws a bean bag's seat just above where its sleeper lies: nobody floats over a bag or stands through it", () => {
+    // Pressed, the bag is drawn 0.86 as high (`BeanBags.tsx`).
+    const sunk = SEAT * 0.86 - BAG.rest;
+    expect(sunk).toBeGreaterThan(0);
+    expect(sunk).toBeLessThan(0.06);
+  });
+
+  it("starts one that should sleep on a bean bag, asleep and sunk into it, and an egg on another", () => {
     const life = new Life(2);
     life.sync([...four, { id: "s", want: "sleep" }, { id: "e", want: "play", egg: true }]);
-    const s = life.pose("s")!;
-    const first = nestSpot(life.areas, 0);
-    const spots = [first, nestSpot(life.areas, 1)];
+    const s = { ...life.pose("s")! };
+    const e = life.pose("e")!;
+    const bags = bagsOf(life.areas.nest);
+    const bagOf = (p: { x: number; z: number }) => bags.findIndex((b) => Math.hypot(p.x - b.x, p.z - b.z) < 0.01);
     expect(s.asleep).toBe(1);
-    expect(spots.some((p) => Math.hypot(s.x - p.x, s.z - p.z) < 0.01)).toBe(true);
+    expect(bagOf(s)).toBeGreaterThanOrEqual(0);
+    expect(bagOf(e)).toBeGreaterThanOrEqual(0);
+    expect(bagOf(e)).not.toBe(bagOf(s));
+    // Lying on it, not on the floor, and lower than the bag stands.
+    expect(s.y).toBeGreaterThan(0.05);
+    expect(s.y).toBeLessThan(0.2);
     run(life, 120);
     expect(life.pose("s")!.asleep).toBeGreaterThan(0.95);
+    expect(bagOf(life.pose("s")!)).toBe(bagOf(s));
     life.sync([...four, { id: "s", want: "play" }]);
     run(life, 15);
     expect(life.pose("s")!.asleep).toBeLessThan(0.05);
     expect(life.pose("e")).toBeUndefined();
+  });
+
+  it("has four bean bags at least and one more for each hatchling up to eight, each sleeper on its own, the floor only past the last", () => {
+    const sleepers = (n: number): Resident[] => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, want: "sleep" }));
+    const count = (n: number, reach = 2.6) => {
+      const life = new Life(3);
+      life.setReach(reach);
+      life.sync(sleepers(n));
+      return life;
+    };
+    expect([1, 4, 5, 7, 8, 12].map((n) => count(n, 2.9).areas.nest.bags)).toEqual([4, 4, 5, 7, 8, 8]);
+    // A narrower window has room for fewer.
+    expect(count(12, 2.6).areas.nest.bags).toBe(6);
+    expect(count(12, 1.9).areas.nest.bags).toBe(BAG.min);
+    const life = count(10, 2.9);
+    const bags = bagsOf(life.areas.nest);
+    for (let i = 0; i < bags.length; i++) for (let j = i + 1; j < bags.length; j++) expect(Math.hypot(bags[i]!.x - bags[j]!.x, bags[i]!.z - bags[j]!.z)).toBeGreaterThan(BODY * 2 + 0.05);
+    const all = [...life.bodies.values()];
+    const on = all.filter((b) => b.bag < bags.length);
+    expect(on).toHaveLength(8);
+    expect(new Set(on.map((b) => b.bag)).size).toBe(8);
+    for (const b of on) expect(b.y).toBeGreaterThan(0.05);
+    for (const b of all.filter((b) => b.bag >= bags.length)) expect(b.y).toBe(0);
+    // One on a bag gets up: one from the floor stirs, goes over and takes it.
+    const leaver = on[0]!;
+    const freed = leaver.bag;
+    life.sync(sleepers(10).map((r) => (r.id === leaver.id ? { ...r, want: "play" } : r)));
+    run(life, 20);
+    const taker = all.find((b) => b.bag === freed)!;
+    expect(taker.id).not.toBe(leaver.id);
+    expect(Math.hypot(taker.x - bags[freed]!.x, taker.z - bags[freed]!.z)).toBeLessThan(0.1);
+    expect(taker.asleep).toBeGreaterThan(0.9);
+    expect(all.filter((b) => b.mode === "nap" && b.bag >= bags.length)).toHaveLength(1);
+  });
+
+  it("moves the bean bags left for TVs and brings them back when the TVs go", () => {
+    const life = new Life(5);
+    const who: Resident[] = "abcdef".split("").map((id) => ({ id, want: "play" }));
+    life.sync(who);
+    const home = { ...life.areas.nest };
+    const board = life.layout.boards[0]!.x;
+    life.sync(who.map((r, i) => (i < 4 ? { ...r, want: "game" } : r)));
+    expect(life.areas.nest.x).toBeLessThan(home.x);
+    expect(life.areas.nest.x + life.areas.nest.r).toBeLessThan(life.layout.tvs[0]!.x);
+    // Its whole width is in what the camera fits.
+    const l = arrange(areasFor(2.6), { tvs: 4, workers: 0, lines: 0, tables: 0, bags: 6 }, 2.6);
+    expect(l.nest.x - l.nest.r).toBeGreaterThanOrEqual(l.view.cx - 2.6 * l.view.zoom - 0.01);
+    life.sync(who);
+    expect(life.areas.nest).toEqual(home);
+    expect(life.layout.boards[0]!.x).toBe(board);
   });
 
   it("never lets two share the floor, whatever they are playing", () => {

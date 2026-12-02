@@ -18,7 +18,7 @@ export const shared = <T extends Material | BufferGeometry>(it: T): T => {
   it.userData.shared = true;
   return it;
 };
-for (const m of [made.shell, made.body, made.tint, made.ink, made.glyph, made.clay, made.eye, made.glint, made.mouth, made.contact, made.mat, made.matEdge]) shared(m);
+for (const m of [made.shell, made.body, made.tint, made.ink, made.glyph, made.clay, made.eye, made.glint, made.mouth, made.contact, made.carpet, made.matEdge]) shared(m);
 for (const g of Object.values(GEO)) shared(g);
 
 /** A colour moved toward white by `k`: 0 is itself, 1 is white. */
@@ -88,11 +88,12 @@ function shade(): ShadowNodeMaterial {
   return (shadeOf = shared(m));
 }
 
-/** The world's materials. `tile` is lacquer and `felt` is felt, each in any colour, one material a colour. */
+/** The world's materials. `tile` is lacquer, `felt` is felt and `sack` is a bean bag's cloth, each in any colour, one material a colour. */
 export const mats = {
   ...made,
   tile: (colour: string) => shared(made.tile(colour)),
   felt: (colour: string) => shared(made.felt(colour)),
+  sack: (colour: string) => shared(made.sack(colour)),
   pearl,
   wash,
   shade,

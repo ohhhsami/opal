@@ -15,7 +15,7 @@ Egg is UI first. It is not a chat app with widgets attached.
 | Egg | One user's app: its definition, its data and its hatchlings. As a thing you see, an egg is only the beginning: it sits in the room at first launch, and the moment the first hatchling does anything it is gone and a hatchling stands in its place |
 | Hatchling | An agent with a job inside the egg |
 | First hatchling | The one you talk to after setup. It plans and builds the app |
-| Stork | The step that brings a new hatchling into the egg and sets it up |
+| Bus | What brings a new hatchling into the egg. The step behind it sets the newcomer up |
 | Module | A part of the app built around one purpose: some collections, pages and views |
 | Stage | The surface where you converse with a hatchling: speech bubbles plus a canvas |
 | Growth | The maturity of a module or hatchling, and where it could go next |
@@ -30,7 +30,7 @@ Other files cite these by number.
 - **E4 Flexible database.** The app can be anything, so the data structure must change easily.
 - **E5 Simple, flexible views.** Flexible and very simple. Most things are editable in place as nodes. The same data switches easily between table, cards, calendar and other presentations.
 - **E6 Quiet, governed UI.** Visually simpler than a traditional component library: no heavy signalling such as a box around every text field. The vocabulary stays wide so it can govern what gets generated and stop the over-explaining typical of AI-generated UI.
-- **E7 The stork brings automated hatchlings.** They clean up structure, ground data against the internet, research periodically, and analyse what exists so the dashboard gets a more useful layout or information.
+- **E7 The bus brings automated hatchlings.** They clean up structure, ground data against the internet, research periodically, and analyse what exists so the dashboard gets a more useful layout or information.
 - **E8 Half in the cloud, half local.** An automated hatchling has a virtual computer in the cloud for half of itself. That half sends analysis, tasks and findings to the half on the local machine, which makes the changes in the app.
 - **E9 Traditional interaction, with help on request.** Mouse clicks and keyboard input. You can ask a hatchling to do things in the app: fill in, summarise and so on.
 - **E10 Graceful, bubble by bubble, speech first.** Conversation is driven mainly by speech through OpenAI's GPT-Live API, one short bubble at a time. Open models on this computer are the alternative.

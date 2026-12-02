@@ -1,23 +1,27 @@
 // The hatchlings' life at room level. They play in the pen, and the pen has a game of the moment that changes
 // every few minutes: catch, tag, football, follow the leader. Between bouts they wander or bounce on the pad.
-// They never walk through each other. One at a time tires and naps in the nest. One with work to do walks to
+// They never walk through each other. A few at a time tire and nap on a bean bag. One with work to do walks to
 // the board, hops up on a step and stays there, facing it, until it is done. No three.js here: the scene only draws what this says.
-import { areasFor, inPen, tableFor } from "./areas.ts";
+import { areasFor, inPen, onPen, penSpot, tableFor } from "./areas.ts";
 import type { Areas, Table } from "./areas.ts";
 import { Ball } from "./ball.ts";
 import { Catch } from "./catch.ts";
 import { GAMES, mulberry, NEAR, RUN, turn, WALK } from "./body.ts";
 import type { Body, GameName, Meeting, Mode, Pose, Resident } from "./body.ts";
+import { choose } from "./play.ts";
 import { arrange, type Layout, LIMITS } from "./layout.ts";
+import { bedOf, getUp } from "./naps.ts";
 import { boardsOf, boothsOf, placeAll, tvsOf } from "./places.ts";
 import { apart, around, BODY, ROAMING } from "./steer.ts";
-import { aloft, beside, drift, flyStep, HEIGHTS, inSky, skySpot, nearest, own, PASS, shy, soar } from "./wing.ts";
+import { aloft, beside, drift, flyStep, HEIGHTS, inSky, skySpot, nearest, own, PASS, shy } from "./wing.ts";
 
 export { GAMES, RUN } from "./body.ts";
 export type { GameName, Meeting, Pose, Resident, Want } from "./body.ts";
 
 export class Life {
   areas: Areas = areasFor(2.6);
+  /** The areas with the back row at rest: what the room is laid out from each time. */
+  private home: Areas = this.areas;
   /** The back row, the boards, the TVs and the tables as the room fills, and how the camera fits it. */
   layout: Layout = arrange(this.areas, { tvs: 0, workers: 0, lines: 0, tables: 0, booths: 0 }, 2.6);
   /** How far the window shows to either side, and how many lines the boards have to hold. */
@@ -32,7 +36,7 @@ export class Life {
   /** The talks as given, kept so they are seated again whenever who is here or the room's room changes. */
   private talks: Meeting[] = [];
   private inTheWay: { id: string; x: number; z: number; asleep: number; aloft?: boolean }[] = [];
-  private catching = new Catch(this);
+  readonly catching = new Catch(this);
   rand: () => number;
   /** The game of the moment, and when the pen tires of it. */
   playing: GameName = "catch";
@@ -47,7 +51,7 @@ export class Life {
   setReach(reach: number): void {
     const before = this.areas.reach;
     this.seen = reach;
-    this.areas = areasFor(reach);
+    this.home = this.areas = areasFor(reach);
     this.rearrange(this.areas.reach !== before);
     const p = inPen(this.areas, this.ball.x, this.ball.z);
     if (!this.ball.held && this.areas.reach !== before) this.ball.drop(p.x, p.z);
@@ -75,10 +79,11 @@ export class Life {
     const gamers = all.filter((b) => b.want === "game" && !sat.has(b.id)).length;
     const workers = all.filter((b) => b.want === "work" && !sat.has(b.id)).length;
     const callers = all.filter((b) => b.want === "call" && !sat.has(b.id)).length;
-    const want = { tvs: gamers, workers, lines: this.lines, tables: seated.length, booths: callers };
-    let next = arrange(this.areas, want, this.seen);
+    // A bean bag for each one here, an egg too.
+    const want = { tvs: gamers, workers, lines: this.lines, tables: seated.length, booths: callers, bags: this.bodies.size };
+    let next = arrange(this.home, want, this.seen);
     // Those whose computer is at work with no TV free go to a board instead.
-    if (next.tvs.length < gamers) next = arrange(this.areas, { ...want, workers: workers + gamers - next.tvs.length }, this.seen);
+    if (next.tvs.length < gamers) next = arrange(this.home, { ...want, workers: workers + gamers - next.tvs.length }, this.seen);
     // Those past the tables there is room for carry on their talk where they are.
     const meetings = seated.slice(0, next.tables.length);
     const moved = JSON.stringify(next) !== JSON.stringify(this.layout) || JSON.stringify(meetings) !== JSON.stringify(this.meetings);
@@ -88,7 +93,7 @@ export class Life {
     this.meetings = meetings;
     this.tables = [];
     this.setTables();
-    const settled = [...this.bodies.values()].filter((b) => b.there && (b.mode === "nap" || b.mode === "work" || b.mode === "meet" || b.mode === "game" || b.mode === "call"));
+    const settled = [...this.bodies.values()].filter((b) => b.there && !b.up && (b.mode === "nap" || b.mode === "work" || b.mode === "meet" || b.mode === "game" || b.mode === "call"));
     this.duties();
     settled.forEach((b) => this.arrive(b));
   }
@@ -102,14 +107,12 @@ export class Life {
       const b = this.bodies.get(r.id);
       if (b) { b.want = r.want; b.flies = !!r.flies; b.egg = !!r.egg; continue; }
       fresh.push(r.id);
-      const a = this.areas.pen;
-      const angle = this.rand() * Math.PI * 2;
-      const d = Math.sqrt(this.rand()) * 0.8;
+      const at = penSpot(this.areas, this.rand, 0.3);
       this.bodies.set(r.id, {
         id: r.id, want: r.want, flies: !!r.flies, egg: !!r.egg,
-        x: a.x + Math.cos(angle) * a.rx * d, z: a.z + Math.sin(angle) * a.rz * d, y: 0, heading: (this.rand() - 0.5) * 0.8, pace: 0, walked: 0, aloft: false, alt: HEIGHTS[0] + own(r.id, 1) * (HEIGHTS[1] - HEIGHTS[0]), asleep: 0, working: false,
+        x: at.x, z: at.z, y: 0, heading: (this.rand() - 0.5) * 0.8, pace: 0, walked: 0, aloft: false, alt: HEIGHTS[0] + own(r.id, 1) * (HEIGHTS[1] - HEIGHTS[0]), asleep: 0, working: false,
         seated: false, talking: false, gaming: false, calling: false, mode: "wander", tx: 0, tz: 0, speed: WALK, until: 0, next: this.rand() * 2.5, since: this.t, other: null, there: true, face: null,
-        tired: this.rand() * 40, naps: 55 + this.rand() * 60, vel: 0, through: false, loop: 0, cx: 0, cz: 0, wide: 0, dir: 1, turn: 0, tier: (own(r.id, 2) < 0.5 ? -1 : 1) * (0.28 + own(r.id, 3) * 0.3), jumpAt: -1, jumpH: 0, rest: 0, flip: 1, stuckAt: 0, away: 0, sx: 0, sz: 0,
+        tired: this.rand() * 40, naps: 55 + this.rand() * 60, vel: 0, through: false, loop: 0, cx: 0, cz: 0, wide: 0, dir: 1, turn: 0, tier: (own(r.id, 2) < 0.5 ? -1 : 1) * (0.28 + own(r.id, 3) * 0.3), jumpAt: -1, jumpH: 0, rest: 0, bag: -1, up: false, flip: 1, stuckAt: 0, away: 0, sx: 0, sz: 0,
       });
       const made = this.bodies.get(r.id)!;
       made.tx = made.x;
@@ -152,6 +155,7 @@ export class Life {
 
   /** Everyone goes straight to where they belong and holds still: for reduced motion. */
   settle(): void {
+    for (const b of this.bodies.values()) if (b.up) this.free(b, 0);
     this.duties();
     for (const b of this.bodies.values()) this.arrive(b);
   }
@@ -187,8 +191,11 @@ export class Life {
     for (const b of this.bodies.values()) {
       // Talking comes first: one who is answering another does it at the table, not at the board or the TV.
       const duty: Mode | null = b.egg ? "nap" : this.meetings.some((m) => m.who.includes(b.id)) ? "meet" : b.want === "sleep" ? "nap" : b.want === "game" ? (tvs.has(b.id) ? "game" : "work") : b.want === "work" ? "work" : b.want === "call" && booths.has(b.id) ? "call" : null;
+      // One getting up walks clear of the bean bags before it takes up anything else.
+      if (b.up && duty !== "nap") continue;
       if (duty && (b.mode !== duty || (duty === "nap" && b.until !== Infinity))) {
         this.release(b);
+        b.up = false;
         if (b.mode !== duty) b.since = this.t;
         b.mode = duty;
         b.through = false;
@@ -199,7 +206,8 @@ export class Life {
         b.until = Infinity;
         b.speed = duty === "nap" ? WALK : RUN;
         b.there = false;
-      } else if (!duty && (b.mode === "work" || b.mode === "meet" || b.mode === "game" || b.mode === "call" || (b.mode === "nap" && b.until === Infinity))) this.free(b, 0.4);
+      } else if (!duty && b.mode === "nap" && b.until === Infinity) this.rise(b);
+      else if (!duty && (b.mode === "work" || b.mode === "meet" || b.mode === "game" || b.mode === "call")) this.free(b, 0.4);
     }
     placeAll(this.bodies, this.meetings, this.tables, this.areas, this.layout, this.t);
   }
@@ -214,6 +222,8 @@ export class Life {
   steps(): { x: number; z: number; h: number }[] { return [...this.bodies.values()].filter((b) => b.mode === "work" && b.rest > 0).map((b) => ({ x: b.tx, z: b.tz, h: b.rest })); }
 
   private arrive(b: Body): void {
+    // A sleeper is put on its own bag, not at a turn on the way to it.
+    if (b.mode === "nap") { const bed = bedOf(b, this.areas); b.tx = bed.x; b.tz = bed.z; b.rest = bed.y; }
     b.x = b.tx;
     b.z = b.tz;
     b.there = true;
@@ -230,6 +240,7 @@ export class Life {
   /** Back to the pen with nothing in particular to do. */
   free(b: Body, wait: number): void {
     this.release(b);
+    b.up = false;
     b.mode = "wander";
     b.other = null;
     b.face = null;
@@ -238,6 +249,11 @@ export class Life {
     b.tx = p.x;
     b.tz = p.z;
     b.speed = WALK;
+  }
+
+  /** Awake: it gets up and walks clear of the bean bags, and is free once it is. */
+  private rise(b: Body): void {
+    Object.assign(b, { up: true, until: this.t, there: false, speed: WALK });
   }
 
   /** Lets go of whatever it shared: the game it was in, the one it was chasing. */
@@ -258,12 +274,13 @@ export class Life {
         // One hanging in the air moves off as soon as another comes near, and one hemmed in gives up where it was going.
         if (b.aloft) {
           const crowd = nearest(this.bodies.values(), b);
-          if (b.there ? crowd < 1.1 : crowd < 0.7 && this.t >= b.next + 1.2) { b.loop = 0; b.next = this.t; this.choose(b); break; }
+          if (b.there ? crowd < 1.1 : crowd < 0.7 && this.t >= b.next + 1.2) { b.loop = 0; b.next = this.t; choose(this, b); break; }
         }
-        if (b.there && this.t >= b.next) this.choose(b);
+        if (b.there && this.t >= b.next) choose(this, b);
         break;
       case "nap":
-        if (this.t >= b.until) { b.tired = 0; b.naps = 55 + this.rand() * 60; this.free(b, 1.2); }
+        if (b.up) { if (!getUp(b, this.areas)) this.free(b, 0.6); }
+        else if (this.t >= b.until) { b.tired = 0; b.naps = 55 + this.rand() * 60; this.rise(b); }
         break;
       case "chase":
         if (!o || this.t >= b.until) { this.free(b, 0.6); break; }
@@ -337,67 +354,9 @@ export class Life {
     }
   }
 
-  private choose(b: Body): void {
-    if (b.flies) return soar(this, b);
-    const all = [...this.bodies.values()];
-    // Those on the wing have games of their own, up in the air.
-    const free = all.filter((o) => o !== b && o.mode === "wander" && !o.egg && !o.flies);
-    const r = this.rand();
-    if (b.tired > b.naps && !all.some((o) => o.mode === "nap" && o.until !== Infinity)) {
-      b.mode = "nap";
-      b.until = this.t + 26 + this.rand() * 22;
-      b.since = this.t;
-      b.speed = WALK;
-      b.there = false;
-      return;
-    }
-    const kickers = all.filter((o) => o.mode === "kick").length;
-    const ballFree = !this.catching.game && !this.ball.held;
-    // Mostly the game of the moment. Now and then something else, or nothing much.
-    const mood = r < 0.72 ? this.playing : r < 0.8 ? "bounce" : r < 0.87 ? GAMES[Math.floor(this.rand() * GAMES.length)]! : "roam";
-    if (mood === "catch" && free.length && ballFree && !kickers) return this.catching.start(b, free);
-    if (mood === "tag" && free.length) {
-      const o = free[Math.floor(this.rand() * free.length)]!;
-      const until = this.t + 12 + this.rand() * 10;
-      Object.assign(b, { mode: "chase", other: o.id, until, speed: RUN * 1.06, next: this.t + 0.4, there: false, face: null });
-      Object.assign(o, { mode: "flee", other: b.id, until, speed: RUN, next: 0, there: false, face: null });
-      return;
-    }
-    if (mood === "football" && ballFree && kickers < 3) {
-      Object.assign(b, { mode: "kick", speed: RUN, until: this.t + 10 + this.rand() * 10, next: 0, there: false, face: null });
-      return;
-    }
-    if (mood === "train" && free.length && !all.some((o) => o.mode === "lead")) {
-      const until = this.t + 16 + this.rand() * 12;
-      Object.assign(b, { mode: "lead", speed: RUN * 0.72, until, there: true, face: null, other: null });
-      let ahead = b;
-      for (const o of [...free].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z)).slice(0, 4)) {
-        Object.assign(o, { mode: "follow", other: ahead.id, speed: RUN, there: false, face: null });
-        ahead = o;
-      }
-      return;
-    }
-    if (mood === "bounce" && !all.some((o) => o.mode === "bounce")) {
-      Object.assign(b, { mode: "bounce", tx: this.areas.pad.x, tz: this.areas.pad.z, speed: RUN, until: this.t + 5 + this.rand() * 4, there: false, face: 0 });
-      return;
-    }
-    // Somewhere nobody else is standing or heading.
-    let p = this.spot(0.25);
-    for (let tries = 0; tries < 6 && all.some((o) => o !== b && (Math.hypot(o.x - p.x, o.z - p.z) < BODY * 3 || Math.hypot(o.tx - p.x, o.tz - p.z) < BODY * 3)); tries++) p = this.spot(0.25);
-    b.tx = p.x;
-    b.tz = p.z;
-    b.speed = this.rand() < 0.55 ? RUN * 0.8 : WALK;
-    b.there = false;
-    b.next = this.t + 0.7 + this.rand() * 2.4;
-    // Standing about, it mostly looks out at you.
-    b.face = this.rand() < 0.7 ? (this.rand() - 0.5) * 0.9 : null;
-  }
-
-  private spot(margin: number): { x: number; z: number } {
-    const a = this.areas.pen;
-    const angle = this.rand() * Math.PI * 2;
-    const d = Math.sqrt(this.rand());
-    return inPen(this.areas, a.x + Math.cos(angle) * a.rx * d, a.z + Math.sin(angle) * a.rz * d, margin);
+  /** A place on the pen's floor. */
+  spot(margin: number): { x: number; z: number } {
+    return penSpot(this.areas, this.rand, margin);
   }
 
   jump(b: Body, height: number): void {
@@ -413,7 +372,7 @@ export class Life {
       b.tx = p.x;
       b.tz = p.z;
     }
-    if (b.mode === "wander" && !b.aloft && !b.there && Math.hypot(b.tx - b.x, b.tz - b.z) < BODY * 3) {
+    if (b.mode === "wander" && !b.aloft && !b.there && Math.hypot(b.tx - b.x, b.tz - b.z) < BODY * 3 && onPen(this.areas, b.x, b.z)) {
       // Someone is standing where it meant to go: near enough.
       for (const o of this.bodies.values()) if (o !== b && Math.hypot(o.x - b.tx, o.z - b.tz) < BODY * 2) { b.tx = b.x; b.tz = b.z; break; }
     }
@@ -433,7 +392,7 @@ export class Life {
     } else if (d > NEAR && !holdsStill && !waits) {
       const way = around(this.inTheWay, b, dx / d, dz / d, d);
       // In the air, keeping clear of the others comes before getting anywhere.
-      const [ux, uz] = b.aloft && b.mode !== "chase" ? shy(this.bodies.values(), b, way[0], way[1], dt) : way;
+      const [ux, uz] = b.aloft && b.mode !== "chase" && b.mode !== "nap" ? shy(this.bodies.values(), b, way[0], way[1], dt) : way;
       let stepped = Math.min(d, b.speed * dt);
       if (b.flies) {
         stepped = flyStep(b, ux, uz, d, dt);
@@ -449,18 +408,21 @@ export class Life {
       if (b.mode === "work" && !b.flies && d > 0.3 && d - stepped <= 0.3) this.jump(b, 0.16);
       b.there = false;
     } else {
-      if (d <= NEAR) b.there = true;
+      // One that has just lain down has no place yet: it is not there until it has one and is at it.
+      if (d <= NEAR && !(b.mode === "nap" && b.bag < 0 && !b.up)) b.there = true;
+      // One with a place of its own settles onto it exactly: the last little way is a glide, not a step.
+      if (d <= NEAR && d > 1e-4 && !ROAMING.includes(b.mode) && b.mode !== "catch" && b.mode !== "bounce") { const k = 1 - Math.exp(-dt * 8); b.x += dx * k; b.z += dz * k; }
       if (b.flies && !holdsStill) {
         drift(b, dt);
         pace = Math.min(1, b.vel / RUN);
       } else b.vel = 0;
       if (b.face !== null) b.heading = turn(b.heading, b.face, dt * 5);
     }
-    if (b.aloft) {
-      // Its arc may carry it wide: it stays in the room's air, and never across the face of the board.
+    if (b.aloft && b.mode !== "nap") {
+      // Its arc may carry it wide: it stays in the room's air, and never across the face of the board. One come
+      // up from a bean bag outside that air flies in: it is never put there.
       const p = inSky(this.areas, b.x, b.z);
-      b.x = p.x;
-      b.z = p.z;
+      if (Math.hypot(p.x - b.x, p.z - b.z) < 0.1) { b.x = p.x; b.z = p.z; }
     }
     b.pace += (pace - b.pace) * (1 - Math.exp(-dt * 10));
     b.working = b.mode === "work" && b.there;
@@ -477,7 +439,7 @@ export class Life {
       else b.jumpAt = -1;
     }
     if (b.mode === "bounce" && b.there) y += Math.abs(Math.sin(this.t * 4.4)) * 0.5;
-    if (b.mode === "nap") y += b.rest * Math.max(0, 1 - d / 0.35);
+    if (b.mode === "nap") y += b.up ? b.rest : b.rest * Math.max(0, 1 - d / 0.35);
     if (b.mode === "work") y += b.rest * Math.min(1, Math.max(0, 1.5 - d / 0.2));
     b.y = y;
   }

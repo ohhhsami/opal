@@ -75,10 +75,40 @@ export function onCreatures(fn: () => void): () => void {
   return () => void watching.delete(fn);
 }
 
+const FIGURE_REFS = Object.keys(FIGURES);
+const unchosen = new Map<string, CreatureRef>();
+/** A number from text, well stirred, so texts that differ by a letter land far apart. */
+function stirred(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * The body of a hatchling that never chose one (plan/37-creatures.md): one of the figures, the same every time
+ * for the same seed, wherever it is drawn. Every figure is scored against the seed and the highest is it, so a
+ * figure added to the list takes only the hatchlings it wins and every other stays who it was.
+ */
+export function figureFor(seed: string, among: readonly string[] = FIGURE_REFS): CreatureRef {
+  const own = among === FIGURE_REFS;
+  const kept = own ? unchosen.get(seed) : undefined;
+  if (kept) return kept;
+  let best = "", top = -1;
+  for (const ref of among) {
+    const score = stirred(`${ref}\n${seed}`);
+    if (score > top || (score === top && ref < best)) { best = ref; top = score; }
+  }
+  if (!best) return speciesFor(seed);
+  if (own) { if (unchosen.size > 2000) unchosen.clear(); unchosen.set(seed, best); }
+  return best;
+}
+
 /**
  * What a reference comes to. `known` is false when it named nothing the page has: a made creature whose
- * document has not arrived, or a name from nowhere. Then `ref` is the creature the seed's hash gives, as an
- * unchosen hatchling has always been.
+ * document has not arrived, a name from nowhere, or no reference at all. Then `ref` is the figure the seed gives,
+ * which is what a hatchling that never chose is.
  */
 export type Resolved = { ref: CreatureRef; pack: PackName; from: Origin; known: boolean; doc?: CreatureDoc };
 
@@ -90,7 +120,9 @@ export function resolveCreature(ref: CreatureRef | null | undefined, seed?: stri
     const doc = ownedCreature(ref);
     if (doc) return { ref, pack: "Yours", from: "made", known: true, doc };
   }
-  return { ref: speciesFor(seed ?? ref ?? ""), pack: "Egg", from: "ten", known: false };
+  const stand = figureFor(seed ?? ref ?? "");
+  const doc = FIGURES[stand];
+  return doc ? { ref: stand, pack: "Egg", from: "figure", known: false, doc } : { ref: stand, pack: "Egg", from: "ten", known: false };
 }
 
 const forms = new Map<string, Form>();

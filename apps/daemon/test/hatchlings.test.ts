@@ -63,7 +63,10 @@ describe("the stork and proposals", () => {
 
     driver.script({ say: "I am here." }, { calls: [{ tool: "ops", args: { reason: "Merge 2 records for Chairs", ops: [{ op: "record.delete", id: "r_b" }] } }], say: "One duplicate found." });
     await s.proposals.decide(arrival!.id, true);
-    expect(egg.definition.hatchlings.h_tidy?.name).toBe("Pip");
+    // The stork named it: a made name, the one its card showed.
+    const name = egg.definition.hatchlings.h_tidy?.name;
+    expect(name).toMatch(/^[A-Z][a-z]{2,5}$/);
+    expect(arrival!.title).toBe(`${name} would like to join`);
     // Its introduction run goes first, and closes its own working folder: every hatchling here may edit.
     for (let i = 0; i < 100 && !(await s.runs.start({ hatchling: "h_tidy", request: "Tidy now.", origin: "action" })); i++) await new Promise((r) => setTimeout(r, 100));
     const merge = s.proposals.list("waiting").find((p) => p.kind === "data-ops");
@@ -89,7 +92,7 @@ describe("the stork and proposals", () => {
     release();
     expect((await run)?.merged).toBe(true);
     await new Promise((r) => setTimeout(r, 50));
-    expect(egg.definition.hatchlings.h_tidy?.name).toBe("Pip");
+    expect(egg.definition.hatchlings.h_tidy?.name).toBe(arrival.title.replace(" would like to join", ""));
     expect(s.proposals.get(arrival.id)?.status).toBe("accepted");
   });
 
@@ -100,6 +103,27 @@ describe("the stork and proposals", () => {
     s.stork.request(tidier, first);
     await s.stork.arrive({ ...tidier, name: "Pip" });
     expect(() => s.stork.request({ ...tidier, id: "h_tidy2" }, first)).toThrow(/already does/);
+  });
+
+  it("names each newcomer itself, new each time, and keeps a name only when the owner asked for it", async () => {
+    const { egg, s } = await start(new FakeDriver(), true);
+    const first = egg.definition.hatchlings.h_first!;
+    const named = (file: object, said?: string) => (s.stork.request(file, first, undefined, said).payload as { hatchling: { name: string } }).hatchling.name;
+    const analyst = { ...tidier, id: "h_look", kind: "analyst", job: "Study the orders" };
+    const researcher = { ...tidier, id: "h_find", kind: "researcher", job: "Find suppliers" };
+    // Chance that keeps giving the same numbers still never gives two newcomers one name.
+    s.stork.rng = () => 0.42;
+    const a = named(tidier);
+    const b = named({ ...analyst, name: "Pip" }, "someone to study my orders");
+    expect(a).toMatch(/^[A-Z][a-z]{2,5}$/);
+    expect(b).toMatch(/^[A-Z][a-z]{2,5}$/);
+    expect(b).not.toBe("Pip");
+    expect(b.toLowerCase()).not.toBe(a.toLowerCase());
+    expect(named({ ...researcher, name: "Biscuit" }, "Bring a researcher and call it Biscuit")).toBe("Biscuit");
+    // Another egg, other numbers: another name.
+    const other = await start(new FakeDriver(), true);
+    other.s.stork.rng = () => 0.77;
+    expect((other.s.stork.request(tidier, other.egg.definition.hatchlings.h_first!).payload as { hatchling: { name: string } }).hatchling.name).not.toBe(a);
   });
 
   it("remembers a declined growth path and the comment that came with it", async () => {

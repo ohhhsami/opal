@@ -9,7 +9,7 @@ What this file decides: a creature as a document, so a hatchling can make one wh
 - **Looked at, too.** What numbers cannot show is measured and said, and changed by nobody: a solid that touches nothing, one that will not show, eyes with no body behind them. One or two rounds of this is the budget ([14-research-notes.md](14-research-notes.md)).
 - **Sculpted on the page.** No model file is loaded and nothing is fetched but the document. A document is small enough to send to everyone near.
 - **It need not be an animal.** A body may have no legs, hands that float, a head and nothing else, flat parts that face the viewer. What it lacks, its moves do without.
-- **A reference** names a creature anywhere one is chosen: a pack creature by its name (`fox`), a made one by `own:<id>`. An unknown reference falls back to the creature the name's hash gives, as now.
+- **A reference** names a creature anywhere one is chosen: a pack creature by its name (`fox`), a made one by `own:<id>`. An unknown reference, or none, is the figure its seed gives (below, Packs).
 
 ## Packs
 
@@ -17,12 +17,13 @@ Two lists and no more (owner, 2026-12-02): everything Egg brings is one list, an
 
 | List | Is |
 |---|---|
-| Egg | Three kinds together, in this order. **The ten** sculpted creatures: a hatchling that never chooses is one of them, by its name. **The Monsters**: small collectable monsters of Egg's own invention, in the manner of the monster-collecting games and cartoons of Japan: one clear idea each, an element, a strong silhouette, a form for every stage, so growing is evolving. **The figures**: drawn bodies of every kind, in the outline look ([38-figure-look.md](38-figure-look.md)), the odd ones first |
+| Egg | Three kinds together, in this order. **The ten** sculpted creatures. **The Monsters**: small collectable monsters of Egg's own invention, in the manner of the monster-collecting games and cartoons of Japan: one clear idea each, an element, a strong silhouette, a form for every stage, so growing is evolving. **The figures**: drawn bodies of every kind, in the outline look ([38-figure-look.md](38-figure-look.md)), the odd ones first |
 | Yours | What a hatchling made for this owner |
 
 - A list is chosen by its tab wherever a creature is picked; the pictures are the room's sculpted portraits, each drawn in its own look.
 - A creature is drawn in the look its own document asks for wherever a body is made: a figure is drawn with its line and flat parts in the room as in the world. The ten and the Monsters ask for none, and are felt.
 - Nothing in either list copies a character that exists. The Monsters and the figures are new designs.
+- **With nothing chosen, a hatchling is a figure** (owner, 2026-12-02): the first hatchling and every helper, those already in an egg too. Which one follows from the egg's name and the hatchling's id, so it is the same in the room, on the rail, in portraits, as the cursor and as the picker's current choice. Every figure is scored against that seed and the highest is it (`figureFor`), so a figure added to the list takes only the hatchlings it wins and the rest stay who they were. At the egg stage it is still an egg. Its voice stays cute ([39-voice-tone.md](39-voice-tone.md)).
 
 ## Looks
 
@@ -120,7 +121,7 @@ One unit tall, standing on y = 0, +z its front, +x its right. A pair is written 
 - `makeCreature(refOrDoc, stage, mats, { look?, lookDoc?, phase?, seed? }) -> Made`: `{ group, tick(t, mood), play(move | null, once?), playing(), anchors, height, ref, known }`. It calls the look's `materials` before building and its `dress` once after.
 - `makePet(ref, stage, mats, phase)` is the same thing without a look, and now takes any reference; `Species`, `SPECIES`, `speciesFor` and `sculpt` are as they were. `RoomObject.species` may hold any reference, so the room draws a made hatchling with no other change.
 - **Anchors**: all eight, always. At rest each one's own frame is the creature's (one unit tall, on the floor, facing +z), so a part is placed by where it is on the creature and the anchor only says what it moves with.
-- **Lists** (`packs.ts`): `packs()` lists Egg (the ten, the Monsters, then the figures of `pets/figures/`, each entry saying which it is from) and Yours. `resolveCreature` says `from` (`ten`, `monster`, `figure`, `made`) beside `pack`. `makePet` and `makeCreature` draw a document in the look it asks for (`looks/worn.ts`). `registerCreature(doc)`, `forgetCreature(id)`, `ownedCreature(ref)`, `onCreatures(fn)`. `resolveCreature(ref, seed?) -> { ref, pack, known, doc? }`: a reference the page does not have comes back as the creature the seed's hash gives, with `known` false. `sculptCreature` keeps one sculpture by reference for the ten, by reference and stage for a Monster, by document for a made one; `dropCreature(doc)` gives one back.
+- **Lists** (`packs.ts`): `packs()` lists Egg (the ten, the Monsters, then the figures of `pets/figures/`, each entry saying which it is from) and Yours. `resolveCreature` says `from` (`ten`, `monster`, `figure`, `made`) beside `pack`. `makePet` and `makeCreature` draw a document in the look it asks for (`looks/worn.ts`). `registerCreature(doc)`, `forgetCreature(id)`, `ownedCreature(ref)`, `onCreatures(fn)`. `resolveCreature(ref, seed?) -> { ref, pack, known, doc? }`: a reference the page does not have, or none, comes back as the figure `figureFor(seed)` gives, with `known` false. `figureFor` is exported once (`@egg/shell`) and is what the room (`Roamer`) and the page (`apps/web/src/species.ts`) both ask. `sculptCreature` keeps one sculpture by reference for the ten, by reference and stage for a Monster, by document for a made one; `dropCreature(doc)` gives one back.
 - **Moves** (`moves.ts`): each is a pose from moment to moment, written against what the body has. A new move starts from whatever pose it found, over a quarter of a second, so any move can cut into any other. Where a hand goes is said outright, so an arm already held up has less far to turn. Tuning shapes every pose; floating hands arrive a moment after the body.
 - A creature at stage 3 or 4 is on the wing unless its mood says down, wings or none; `hover` is how high it stands; asleep it comes down.
 - `creaturePortrait(refOrDoc, look?)`, `forgetPortrait(ref)`.

@@ -32,7 +32,7 @@ export type RoomProps = {
   /** Called when something inside the shell asks to travel, so the app can follow. */
   onTravel?: (target: TravelTarget) => void;
   moment?: Moment | null;
-  /** New hatchlings brought by the stork, oldest first. Each new key plays once; several come at once, apart. */
+  /** New hatchlings brought by the bus, oldest first. Each new key plays once; several at once ride the one bus. */
   arrivals?: Moment[];
   children: ReactNode;
 };

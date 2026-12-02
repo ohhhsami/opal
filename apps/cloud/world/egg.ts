@@ -30,5 +30,6 @@ export { OUTLINE } from "../../../packages/shell/src/scene/objects/looks/outline
 export { Life } from "../../../packages/shell/src/life/life.ts";
 export type { Pose, Resident } from "../../../packages/shell/src/life/life.ts";
 export { BALL_R } from "../../../packages/shell/src/life/ball.ts";
-export { nestSpot } from "../../../packages/shell/src/life/areas.ts";
+export { BAG, bagsOf, nestSpot } from "../../../packages/shell/src/life/areas.ts";
+export { bagGeometry } from "../../../packages/shell/src/scene/objects/beanBag.ts";
 export type { Table } from "../../../packages/shell/src/life/areas.ts";

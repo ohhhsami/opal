@@ -58,13 +58,11 @@ export class Ball {
     this.x += this.vx * dt;
     this.z += this.vz * dt;
     const p = inPen(areas, this.x, this.z, BALL_R);
-    if (p.x !== this.x || p.z !== this.z) {
-      // The pen's edge sends it back in, softer.
-      this.x = p.x;
-      this.z = p.z;
-      this.vx *= -0.5;
-      this.vz *= -0.5;
-    }
+    // The pen's edge sends it back in, softer: off a side, only its way across that side turns round.
+    if (p.x !== this.x) this.vx *= -0.5;
+    if (p.z !== this.z) this.vz *= -0.5;
+    this.x = p.x;
+    this.z = p.z;
     const speed = Math.hypot(this.vx, this.vz);
     if (speed > 0.02) {
       this.spin += (speed * dt) / BALL_R;

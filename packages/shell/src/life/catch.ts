@@ -5,6 +5,9 @@ import { RUN } from "./body.ts";
 import type { Body, Game, Pose } from "./body.ts";
 import type { Life } from "./life.ts";
 
+/** How far in from the pen's sides the players stand. */
+const EDGE = 0.42;
+
 export class Catch {
   game: Game | null = null;
   private life: Life;
@@ -17,11 +20,13 @@ export class Catch {
     const players = [b, ...near];
     const a = this.life.areas.pen;
     const ring = Math.min(0.5 + players.length * 0.1, a.rz - 0.25);
-    const cx = a.x + (this.life.rand() - 0.5) * Math.max(0, a.rx - ring - 0.3) * 1.6;
+    // Anywhere on the pen's floor the ring fits, far enough from its sides that nobody is shut in a corner behind a player.
+    const cx = a.x + (this.life.rand() - 0.5) * Math.max(0, a.rx - ring * 1.25 - EDGE) * 2;
+    const cz = a.z + (this.life.rand() - 0.5) * Math.max(0, a.rz - ring - EDGE) * 2;
     const start = this.life.rand() * Math.PI * 2;
     players.forEach((p, i) => {
       const angle = start + (i / players.length) * Math.PI * 2;
-      const at = inPen(this.life.areas, cx + Math.cos(angle) * ring * 1.25, a.z + Math.sin(angle) * ring, 0.32);
+      const at = inPen(this.life.areas, cx + Math.cos(angle) * ring * 1.25, cz + Math.sin(angle) * ring, EDGE);
       Object.assign(p, { mode: "catch", tx: at.x, tz: at.z, speed: RUN, there: false, face: null, other: null });
     });
     this.game = { players: players.map((p) => p.id), holder: 0, to: 0, state: "gather", t0: this.life.t, dur: 0, from: [0, 0, 0], apex: 0, until: this.life.t + 16 + this.life.rand() * 10, leapt: false, home: { x: b.tx, z: b.tz } };

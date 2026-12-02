@@ -7,7 +7,10 @@ export type Stage = "egg" | "hatched" | "fledgling" | "flying" | "soaring";
 export const SPECIES = ["chick", "puppy", "kitten", "duckling", "bunny", "penguin", "fox", "owl", "hamster", "bluebird"] as const;
 export type Species = (typeof SPECIES)[number];
 
-/** The creature a hatchling is, the same every time for the same seed. */
+/**
+ * One of the ten for a seed, the same every time. A hatchling that never chose a body is not one of these any
+ * more: it is a figure, by `figureFor` (`scene/objects/pets/packs.ts`).
+ */
 export function speciesFor(seed: string): Species {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
@@ -24,7 +27,7 @@ export type RoomObject = {
   stage?: Stage;
   /**
    * What creature a hatchling is: one of the ten, a Monster, or `own:<id>` for one the page has been given
-   * (plan/37-creatures.md). Left out, or naming nothing the page has, it follows from the id.
+   * (plan/37-creatures.md). Left out, or naming nothing the page has, it is the figure its seed gives.
    */
   species?: Species | CreatureRef;
   /** Something that never changes for this hatchling, so it is always the same creature. */

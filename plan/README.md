@@ -21,7 +21,7 @@ Do not read every file for every task.
 | [03-pages-and-views.md](03-pages-and-views.md) | The UI format, switching presentations, fixing fields, navigation | E3, E5, E17 |
 | [04-ui-library.md](04-ui-library.md) | The block vocabulary, quiet rendering, least input, no scrolling, the rules against over-explaining, the checker | E5, E6, E16, E18 |
 | [05-agent-runtime.md](05-agent-runtime.md) | How hatchlings run on coding agents, the Egg tools, sandboxing, judges | E1, E2 |
-| [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) | What a hatchling is, how the first one grows the app, the stork | E2, E7, E9 |
+| [06-hatchlings-and-stork.md](06-hatchlings-and-stork.md) | What a hatchling is, how the first one grows the app, the bus | E2, E7, E9 |
 | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) | Bubbles, the GPT-Live voice session, fast canvas drawing, arrangements | E10, E11 |
 | [08-pointing-and-gestures.md](08-pointing-and-gestures.md) | The focus signal, hand tracking, point and talk, point and ask | E12, E16 |
 | [09-cloud-halves.md](09-cloud-halves.md) | Each hatchling's virtual computer, and the inbox to the local app | E8 |
@@ -36,7 +36,7 @@ Do not read every file for every task.
 | [19-mini-window.md](19-mini-window.md) | A small live picture of the screen a hatchling is working on when it is not the one in front of you, a new page shown as it is written, the cursor as a dot on it | E1, E9, E11, E16 |
 | [20-whiteboard.md](20-whiteboard.md) | The owner's own hand on the canvas: drawing, notes, text, shapes, sections, tables, badges, stickers, picking, groups and the style bar | E10, E11, E16 |
 | [21-usage.md](21-usage.md) | The ledger of tokens and voice time, what they cost, who pays, and the usage sheet | E1, E16, E18 |
-| [22-room-life.md](22-room-life.md) | What the room shows at home: hatchlings playing in a pen, sleeping in a nest, working at a whiteboard that lists what is ahead, sitting at a table when they talk, and in a phone booth when they write through a channel | E7, E14, E16 |
+| [22-room-life.md](22-room-life.md) | What the room shows at home: hatchlings playing in a pen, sleeping on bean bags, working at a whiteboard that lists what is ahead, sitting at a table when they talk, and in a phone booth when they write through a channel | E7, E14, E16 |
 | [23-channels.md](23-channels.md) | Talking to a hatchling from a phone through a chat app, who answers when the Mac is asleep, pairing, approvals in the chat | E8, E16 |
 | [25-local-ears.md](25-local-ears.md) | Voice with nothing hosted: a detector and a transcriber on this computer, the pause that sends a turn, holding a reply you talk over and steering from the mark | E10, E15 |
 | [26-several-at-once.md](26-several-at-once.md) | Asking for something while a hatchling works: stop, pause or run beside. Several things in one turn run at once. Who has the floor, the faces of those waiting, calling a hatchling by name | E9, E10, E11, E16 |

@@ -66,8 +66,12 @@ export function Demo() {
   const [dark, setDark] = useState(false);
   const [stage, setStage] = useState(1);
   const [birds, setBirds] = useState(Number(new URLSearchParams(location.search).get("birds") ?? 5));
+  // Those the bus has brought since the page opened. `?arrive=work` gives each a run going, `tv` a computer at work, `rest` nothing ahead.
+  const [arrivals, setArrivals] = useState<Moment[]>([]);
+  const [first] = useState(birds);
   const [working, setWorking] = useState(Number(new URLSearchParams(location.search).get("work") ?? -1));
   const q = new URLSearchParams(location.search);
+  const arrive = q.get("arrive");
   const [talking, setTalking] = useState(Number(q.get("talks") ?? 0));
   // `?tv=2`: the first two after the first have their computer at work. `?workers=3`: three at the boards.
   const tvs = Number(q.get("tv") ?? 0);
@@ -91,12 +95,15 @@ export function Demo() {
   const objects: RoomObject[] = Array.from({ length: birds }, (_, i): RoomObject => ({
     id: i === 0 ? "egg" : `bird${i}`,
     kind: i === 0 && stage === 0 ? "egg" : "hatchling",
-    species: SPECIES[(i + 2) % SPECIES.length],
+    // With nothing chosen each is the figure its seed gives, as in the app. `?egg=Name` is another egg's seeds,
+    // `?body=fox` gives all of them one body, `?ten` the ten sculpted creatures in turn.
+    species: q.has("ten") ? SPECIES[(i + 2) % SPECIES.length] : (q.get("body") ?? undefined),
+    seed: `${q.get("egg") ?? "Demo"}:${i === 0 ? "h_first" : `h_${i}`}`,
     label: NAMES[i] ?? `Hatchling ${i + 1}`,
-    stage: STAGES[i === 0 ? stage : 1 + (i % 4)],
-    busy: i === working || (i > tvs && i <= tvs + workers),
-    computer: i > 0 && i <= tvs,
-    resting: i === 5 && i > tvs + workers,
+    stage: STAGES[i === 0 ? stage : i >= first ? 1 : 1 + (i % 4)],
+    busy: i === working || (i > tvs && i <= tvs + workers) || (i >= first && arrive === "work"),
+    computer: (i > 0 && i <= tvs) || (i >= first && arrive === "tv"),
+    resting: (i === 5 && i > tvs + workers && i < first) || (i >= first && arrive === "rest"),
   }));
   const board: BoardRow[] = [
     ...(working >= 0 ? [{ id: "now", who: objects[working]!.id, text: "Tidy what is new", now: true }] : []),
@@ -109,6 +116,12 @@ export function Demo() {
     // `?rows=20` adds lines, to see the board past what it holds.
     ...Array.from({ length: Number(new URLSearchParams(location.search).get("rows") ?? 0) }, (_, i) => ({ id: `x${i}`, who: "bird1", text: `Routine ${i + 1}`, when: "Fri 10:00" })),
   ].filter((r) => objects.some((o) => o.id === r.who));
+
+  /** `n` newcomers at once: they come on one bus. */
+  const bus = (n: number) => {
+    setBirds((b) => b + n);
+    setArrivals((a) => [...a, ...Array.from({ length: n }, (_, k): Moment => ({ kind: "arrival", object: `bird${birds + k}`, key: `a${Date.now()}:${k}` }))]);
+  };
 
   const focusKey = level === "room" ? "" : level === "module" ? module : level === "page" ? PAGES[page]! : `r${record}`;
   const inside = level !== "room";
@@ -128,6 +141,7 @@ export function Demo() {
         level={level}
         focusKey={focusKey}
         moment={moment}
+        arrivals={arrivals}
         onPick={(id) => {
           if (id === "egg") {
             setStage((s) => (s + 1) % 5);
@@ -199,7 +213,8 @@ export function Demo() {
         <button onClick={go("record")}>record</button>
         <button onClick={() => (setPage((p) => Math.max(0, p - 1)), inside || setLevel("page"))}>‹</button>
         <button onClick={() => (setPage((p) => Math.min(2, p + 1)), inside || setLevel("page"))}>›</button>
-        <button onClick={() => (setBirds((b) => b + 1), setMoment({ kind: "arrival", object: `bird${birds}`, key: `a${Date.now()}` }))}>stork</button>
+        <button onClick={() => bus(1)}>bus</button>
+        <button onClick={() => bus(3)}>bus 3</button>
         <button onClick={() => setWorking((w) => (w + 2) % (birds + 1) - 1)}>work</button>
         <button onClick={() => setTalking((t) => (t + 1) % 3)}>talk</button>
         <button onClick={() => setDark((d) => !d)}>dark</button>

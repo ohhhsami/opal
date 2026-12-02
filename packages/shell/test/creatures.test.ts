@@ -14,13 +14,13 @@ import { rest } from "../src/scene/objects/pets/motion.ts";
 import { askOf, hasOf, MOVE_SECONDS } from "../src/scene/objects/pets/moves.ts";
 import { FIGURES } from "../src/scene/objects/pets/figures/index.ts";
 import { MONSTERS } from "../src/scene/objects/pets/monsters/index.ts";
-import { dropCreature, forgetCreature, ownedCreature, packs, registerCreature, resolveCreature, sculptCreature } from "../src/scene/objects/pets/packs.ts";
+import { dropCreature, figureFor, forgetCreature, ownedCreature, packs, registerCreature, resolveCreature, sculptCreature } from "../src/scene/objects/pets/packs.ts";
 import { makePet } from "../src/scene/objects/pets/pet.ts";
 import type { Creature, Mood } from "../src/scene/objects/pets/pet.ts";
 import { PLAIN } from "../src/scene/objects/pets/form.ts";
 import { box, cone, field, ring } from "../src/scene/objects/pets/sdf.ts";
 import { sculpt, sculptForm } from "../src/scene/objects/pets/sculpt.ts";
-import { SPECIES, speciesFor } from "../src/types.ts";
+import { SPECIES } from "../src/types.ts";
 
 const mats = makeMaterials();
 const sample = (id: string): CreatureDoc => SAMPLES.find((s) => s.doc.id === id)!.doc;
@@ -139,15 +139,17 @@ describe("compiling a document", () => {
 });
 
 describe("references and packs", () => {
-  it("resolves the ten, a Monster and a made creature, and falls back by the seed's hash", () => {
+  it("resolves the ten, a Monster and a made creature, and falls back to the figure the seed gives", () => {
     expect(resolveCreature("fox")).toEqual({ ref: "fox", pack: "Egg", from: "ten", known: true });
     for (const name of Object.keys(MONSTERS)) expect(resolveCreature(name)).toMatchObject({ pack: "Egg", from: "monster", known: true });
     for (const [name, doc] of Object.entries(FIGURES)) expect(resolveCreature(name)).toEqual({ ref: name, pack: "Egg", from: "figure", known: true, doc });
     const lost = resolveCreature("own:nobody", "e_1:h_first");
-    expect(lost).toEqual({ ref: speciesFor("e_1:h_first"), pack: "Egg", from: "ten", known: false });
-    expect(SPECIES).toContain(resolveCreature("dragon").ref);
-    expect(resolveCreature("dragon").ref).toBe(speciesFor("dragon"));
-    expect(resolveCreature(undefined, "seed").ref).toBe(speciesFor("seed"));
+    const stand = figureFor("e_1:h_first");
+    expect(lost).toEqual({ ref: stand, pack: "Egg", from: "figure", known: false, doc: FIGURES[stand] });
+    expect(Object.keys(FIGURES)).toContain(resolveCreature("dragon").ref);
+    expect(resolveCreature("dragon").ref).toBe(figureFor("dragon"));
+    expect(resolveCreature(undefined, "seed").ref).toBe(figureFor("seed"));
+    expect(resolveCreature(null, "seed")).toMatchObject({ from: "figure", known: false });
 
     const ref = registerCreature(lump);
     expect(ref).toBe("own:lump");
@@ -216,7 +218,7 @@ describe("a made creature", () => {
     calls.length = 0;
     makeCreature("fox", 2, mats, { look });
     expect(calls).toEqual(["materials felt", "dress felt 8 true"]);
-    expect(makeCreature("own:nobody", 2, mats, { look: FELT, seed: "s" })).toMatchObject({ known: false, ref: speciesFor("s") });
+    expect(makeCreature("own:nobody", 2, mats, { look: FELT, seed: "s" })).toMatchObject({ known: false, ref: figureFor("s") });
   });
 
   it("plays every move on a body with no limbs, each one its own", () => {

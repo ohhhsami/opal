@@ -3,17 +3,18 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { Group, Mesh } from "three/webgpu";
 import type { Engine } from "../../engine/engine.ts";
-import { speciesFor, STAGES } from "../../types.ts";
+import { STAGES } from "../../types.ts";
 import type { RoomObject } from "../../types.ts";
 import { GEO } from "./geometry.ts";
 import type { Materials } from "./materials.ts";
 import { momentPose } from "./moments.ts";
 import { makePet } from "./pets/pet.ts";
-import { creaturesVersion, onCreatures } from "./pets/packs.ts";
+import { creaturesVersion, onCreatures, resolveCreature } from "./pets/packs.ts";
+import { ROOM_SIZE } from "./sparkHands.ts";
 
 const DREAMS = [0, 1, 2];
 /** Hatchlings share the room with each other now, so each is a little smaller than one standing alone was. */
-const SIZE = 0.88;
+const SIZE = ROOM_SIZE;
 
 /**
  * A hatchling in the room. Where it is and what it is doing come from the room's life: it runs about the pen,
@@ -25,12 +26,13 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
   const dreams = useRef<Group>(null);
   const s = useRef({ scale: 0, lift: 0, heading: 0, turn: 0 });
   const seed = object.seed ?? object.id;
-  const species = object.species ?? speciesFor(seed);
   const stage = Math.max(0, STAGES.indexOf(object.stage ?? "hatched"));
   // Each one keeps its own time, so a room of them never moves in step.
   const phase = useMemo(() => [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7) / 40, [seed]);
   // A made creature arriving, or written again, makes it again: until then it is its stand-in.
   const made = useSyncExternalStore(onCreatures, creaturesVersion);
+  // With nothing chosen, or a body the page does not hold yet, it is the figure its seed gives, as everywhere it is drawn.
+  const species = resolveCreature(object.species, seed).ref;
   const pet = useMemo(() => (stage === 0 ? null : makePet(species, stage, mats, phase)), [species, stage, mats, phase, made]);
 
   useFrame(({ clock }, delta) => {

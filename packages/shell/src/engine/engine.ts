@@ -5,8 +5,10 @@ import { DEPTH, DUR, D_FOCUS, FOV, MOMENT_MS } from "./constants.ts";
 import { syncLabels, syncPanels } from "./dom.ts";
 import { layoutObjects } from "./layout.ts";
 import type { Table } from "../life/areas.ts";
-import { ARRIVAL_S, arrivalAt, landingFor, schedule } from "./arrival.ts";
-import type { ArrivalFrame } from "./arrival.ts";
+import { ARRIVAL_S } from "./arrival.ts";
+import type { RiderFrame } from "./arrival.ts";
+import { Arrivals } from "./arrivals.ts";
+import { stopFor } from "./back-row.ts";
 import { Living, reachFor } from "./living.ts";
 import { makeEntry } from "./panels.ts";
 import type { PanelEntry } from "./panels.ts";
@@ -55,8 +57,8 @@ export class Engine implements ShellCore {
   onScreenPick: ((objectId: string) => void) | undefined;
   screens: TvScreens | undefined;
   moment: RunningMoment | null = null;
-  /** Newcomers on their way by stork: when each sets off (ms), its lane, and where its egg lands. */
-  readonly arrivals = new Map<string, { t0: number; lane: number; land: { x: number; z: number } }>();
+  /** The bus's visits: the newcomers it brings, and where it and they are. */
+  readonly arrivals = new Arrivals();
   fps = 0;
   /** Development only: lets a test step and time frames by hand. */
   debug: { renderer: unknown; render(now: number): void } | null = null;
@@ -251,7 +253,7 @@ export class Engine implements ShellCore {
   startMoment(m: Moment, now = performance.now()): void {
     if (this.reduced) return;
     const dur = MOMENT_MS[m.kind];
-    if (m.kind === "arrival") return this.arrive(m.object, now);
+    if (m.kind === "arrival") return this.arrive(m.object, now, m.key);
     this.moment = { ...m, t0: now, dur };
     if (m.kind === "first-launch" && this.level === "room") {
       this.camFrom.pos.copy(this.station.pos).add(new Vector3(0, 1.6, 7));
@@ -279,33 +281,18 @@ export class Engine implements ShellCore {
   }
 
   /**
-   * A newcomer brought by the stork. Several may come at once: each in a lane of its own, a little after the one
-   * before (engine/arrival.ts). One already on its way is left to come.
+   * A newcomer comes by bus (engine/arrival.ts). Several at once ride the one bus and step off in turn; one asked
+   * for while it stands there gets off it too. One already on its way is left to come.
    */
-  arrive(object: string, now = performance.now()): void {
-    if (this.reduced || this.arrivals.has(object)) return;
-    const coming = [...this.arrivals.values()].map((a) => ({ lane: a.lane, t0: a.t0 / 1000 }));
-    const { lane, t0 } = schedule(coming, now / 1000);
-    const land = landingFor(lane, this.living.life.areas.pen);
-    this.arrivals.set(object, { t0: t0 * 1000, lane, land });
-    this.living.held.set(object, land);
-    this.touch(t0 * 1000 - now + ARRIVAL_S * 1000 + 300);
+  arrive(object: string, now = performance.now(), key = object): void {
+    if (this.reduced) return;
+    this.arrivals.ask(object, key, now / 1000, () => stopFor(this.living.life.layout, this.stations.resolve("room", "", () => undefined, 0).pos, this.camera.aspect));
+    this.touch(ARRIVAL_S * 1000 + 300);
   }
 
-  private landed(object: string): void {
-    this.arrivals.delete(object);
-    this.living.letGo(object);
-  }
-
-  /** Each stork on its way, and its egg and newcomer, this frame. Those still waiting their turn are not yet here. */
-  arriving(now: number): { object: string; land: { x: number; z: number }; frame: ArrivalFrame }[] {
-    return [...this.arrivals].filter(([, a]) => now >= a.t0).map(([object, a]) => ({ object, land: a.land, frame: arrivalAt((now - a.t0) / 1000, a.land, a.lane) }));
-  }
-
-  /** Where one newcomer is in its arrival, or null for one not arriving. Waiting its turn, it is not hatched yet. */
-  arrivalOf(object: string, now: number): ArrivalFrame | null {
-    const a = this.arrivals.get(object);
-    return a ? arrivalAt(Math.max(0, (now - a.t0) / 1000), a.land, a.lane) : null;
+  /** Where one newcomer is while the bus has it, or null for one it has not. */
+  arrivalOf(object: string): RiderFrame | null {
+    return this.arrivals.of(object);
   }
 
   // ---- panels --------------------------------------------------------------------------------
@@ -428,7 +415,7 @@ export class Engine implements ShellCore {
   }
 
   isActive(now: number): boolean {
-    return now < this.activeUntil || this.camMoving || !!this.moment || this.arrivals.size > 0 || this.anyPanelMoving();
+    return now < this.activeUntil || this.camMoving || !!this.moment || this.arrivals.busy || this.living.led.size > 0 || this.anyPanelMoving();
   }
 
   /** Advance camera and panels to `now`. */
@@ -445,7 +432,7 @@ export class Engine implements ShellCore {
     this.lastPos.copy(this.camera.position);
     this.lastNow = now;
     if (this.moment && now - this.moment.t0 >= this.moment.dur) this.moment = null;
-    for (const [id, a] of this.arrivals) if (now - a.t0 >= ARRIVAL_S * 1000) this.landed(id);
+    this.arrivals.step(now / 1000, this.living);
     if (this.level === "room") {
       this.living.step(dt, this.reduced, this.objectAt);
       const f = this.filled();
