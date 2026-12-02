@@ -10,6 +10,8 @@ The first build of anything in Egg is thin on purpose. The user may have explain
 
 Every module and every hatchling. A marker is small: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
 
+A module's marker sits by its name on its home tile and on its open page. A hatchling's sits on its row in the list the blob by the line opens. Growth in search opens the egg's own view when it has one, else the first hatchling's.
+
 ## Stages
 
 Five stages. Names are a proposal, see [13-open-decisions.md](13-open-decisions.md).

@@ -1,6 +1,6 @@
 // The turntable (plan/37-creatures.md, Making one): what a hatchling has just written, turning, with its moves as
 // chips. Drag turns it. Keep makes it the hatchling's body, or the owner's figure in the world; until then nothing
-// is anyone's. Asking for a change in the thread makes it again here.
+// is anyone's. Asking for a change in the thread makes it again here. A hatchling's body shows its voice too.
 import { Icon } from "@egg/blocks";
 import { CREATURE_MOVES, type CreatureDraft as Draft, type CreatureMove } from "@egg/schema";
 import { type CreatureStage, FELT, mountCreatureStage, OUTLINE, prefersReducedMotion } from "@egg/shell";
@@ -9,6 +9,7 @@ import { del, post } from "../api.ts";
 import "../creatures.css";
 import { toast, useStore } from "../state.ts";
 import { nameOf } from "./floor.ts";
+import { VoiceChooser } from "../views/VoicePicker.tsx";
 
 export function CreatureDrafts() {
   const drafts = useStore((s) => s.creatureDrafts);
@@ -49,6 +50,7 @@ function Turntable({ draft }: { draft: Draft }) {
       <div className="link-chips creature-draft-moves" role="group" aria-label="Moves">
         {CREATURE_MOVES.filter((m) => m !== "stand").map((m) => <button type="button" key={m} className="chip" aria-pressed={m === move} onClick={() => play(m)}>{m[0]!.toUpperCase() + m.slice(1)}</button>)}
       </div>
+      {draft.for === "hatchling" && draft.hatchling && definition.hatchlings[draft.hatchling] && <div className="creature-draft-voice"><span className="egg-ink-3">Voice</span><VoiceChooser id={draft.hatchling} /></div>}
       <button type="button" className="egg-button sheet-cta" disabled={busy} onClick={() => void keep()}><Icon name="check" size={15} />Keep</button>
     </aside>
   );

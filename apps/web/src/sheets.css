@@ -213,5 +213,5 @@ a.egg-button { text-decoration: none; flex: none; }
 .voice-line:hover, .voice-line[aria-pressed="true"] { background: color-mix(in oklch, var(--egg-accent) 9%, transparent); color: var(--egg-ink); }
 .voice-line svg { flex: none; color: var(--egg-accent); }
 .voice-line:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
-.voice-now { display: inline-flex; align-items: center; gap: 6px; }
+.voice-now { display: inline-flex; align-items: center; gap: 6px; width: fit-content; justify-self: start; align-self: center; flex: none; }
 .voice-now svg { color: var(--egg-accent); }

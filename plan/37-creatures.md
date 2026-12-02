@@ -44,7 +44,7 @@ Nothing here takes a model key: a hatchling makes it, on the owner's own agent (
 
 1. **Ask.** One field: what should it be. Said or typed.
 2. **Ideas first.** The hatchling answers with three, each one line of its reply: a name, three words, its colours and its shape. The owner picks one, or says more and gets three again. Nothing is sculpted until one is picked.
-3. **The creature.** It is sculpted and stands on a turntable. Under it, the moves as chips: pressing one plays it. Drag turns it.
+3. **The creature.** It is sculpted and stands on a turntable. Under it, the moves as chips: pressing one plays it. Drag turns it. For a hatchling's body, the turntable also shows its voice ([39-voice-tone.md](39-voice-tone.md)).
 4. **Change or keep.** The owner says what to change in the same conversation and it is made again in front of them, or presses Keep. Until Keep nothing is theirs and nothing is sent anywhere.
 5. **Its voice.** Only for a hatchling's body that is not one of Egg's own: the hatchling asks what it should sound like and shows the voice picker, cute first, each voice heard saying a greeting and a sentence ([39-voice-tone.md](39-voice-tone.md)). An Egg creature stays cute and nothing asks.
 

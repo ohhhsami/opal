@@ -12,6 +12,7 @@ const ACTIONS: SearchHit[] = [
   { ref: "action:timeline", kind: "action", title: "Timeline" },
   { ref: "action:growth", kind: "action", title: "Growth" },
   { ref: "action:settings", kind: "action", title: "Settings" },
+  { ref: "action:usage", kind: "action", title: "Usage" },
   { ref: "action:hands", kind: "action", title: "Hand pointing" },
 ];
 

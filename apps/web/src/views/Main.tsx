@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { toggleHands } from "../hands.ts";
-import { go, talkTo, toast, useStore } from "../state.ts";
+import { getState, go, talkTo, toast, useStore } from "../state.ts";
 import { CanvasPanel, TalkDock } from "../stage/Stage.tsx";
 import { screenChanged } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
@@ -155,7 +155,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       if (id === "action:timeline") go({ overlay: "timeline" });
       if (id === "action:settings") go({ overlay: "settings" });
       if (id === "action:usage") go({ overlay: "usage" });
-      if (id === "action:growth") go({ overlay: "growth", subject: "egg" });
+      if (id === "action:growth") go({ overlay: "growth", subject: getState().growth.egg ? "egg" : "h_first" });
       if (id === "action:home" || id === "action:sitemap") go({ room: true, record: null, overlay: null, stage: "closed" });
       if (id === "action:hands") toggleHands();
     };

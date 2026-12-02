@@ -19,5 +19,6 @@
 .creature-draft-stage:active { cursor: grabbing; }
 .creature-draft-moves .chip { padding: 4px 9px; font-size: 12px; }
 .creature-draft .egg-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.creature-draft-voice { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
 .hatchling-voice { margin-top: 6px; }
 .hatchling-voice .chip { display: inline-flex; align-items: center; gap: 5px; }
