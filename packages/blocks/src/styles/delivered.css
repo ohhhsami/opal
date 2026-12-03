@@ -1,6 +1,8 @@
 /* A deck is a run of pages. Scrolling snaps one page at a time, and what a page holds fades up as it arrives. */
 .egg-deck { position: relative; display: flex; min-width: 0; outline: none; }
-.egg-deck[data-fill] { height: 100%; flex: 1; min-height: 0; }
+.egg-deck[data-fill], .egg-deck-away[data-fill] { height: 100%; flex: 1; min-height: 0; }
+/* Presenting: over the whole app, and the whole screen where the browser gives it. */
+.egg-deck[data-presenting] { position: fixed; inset: 0; z-index: 1000; height: auto; background: var(--egg-surface); }
 .egg-deck-scroll { flex: 1; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; }
 .egg-deck-scroll::-webkit-scrollbar { display: none; }
 .egg-deck-page { box-sizing: border-box; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; justify-content: center; padding: var(--egg-5) calc(var(--egg-6) + 20px) var(--egg-5) var(--egg-5); view-timeline: --egg-page block; }
@@ -29,11 +31,27 @@
 .egg-deck-dots button[aria-current] { height: 18px; background: var(--egg-accent); }
 .egg-deck-dots button:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
 .egg-deck-count { font-size: var(--egg-text-s); writing-mode: vertical-rl; }
-.egg-deck-present { opacity: 0; transition: opacity var(--egg-fast); }
-.egg-deck:hover .egg-deck-present, .egg-deck-present:focus-visible, .egg-deck[data-presenting] .egg-deck-present { opacity: 1; }
+/* Present is always in sight, at the foot of the rail. */
+.egg-deck-present { all: unset; cursor: pointer; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--egg-accent); background: var(--egg-accent-soft); transition: background var(--egg-fast), color var(--egg-fast); }
+.egg-deck-present:hover { background: var(--egg-accent); color: var(--egg-on-accent); }
+.egg-deck-present:focus-visible, .egg-deck-turn:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+/* Presenting: back, where you are, next and the way out sit under the page, so each press lands on the same spot.
+   The page keeps that room clear. */
+.egg-deck-bar { position: absolute; left: 50%; bottom: var(--egg-5); translate: -50% 0; z-index: 2; display: flex; align-items: center; gap: var(--egg-1); padding: 6px; border-radius: 999px; background: color-mix(in oklch, var(--egg-surface) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 40px -18px var(--egg-shadow); animation: egg-bar-in 260ms var(--egg-ease) both; }
+@keyframes egg-bar-in { from { opacity: 0; translate: -50% 12px; } }
+.egg-deck-turn { all: unset; cursor: pointer; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; color: var(--egg-ink-2); transition: background var(--egg-fast), color var(--egg-fast), scale var(--egg-fast); }
+.egg-deck-turn:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.egg-deck-turn:active { scale: 0.94; }
+.egg-deck-turn[data-next] { width: 76px; background: var(--egg-accent); color: var(--egg-on-accent); }
+.egg-deck-turn[data-next]:hover { background: color-mix(in oklch, var(--egg-accent) 86%, black); color: var(--egg-on-accent); }
+.egg-deck-turn[data-exit] { width: 36px; height: 36px; margin-inline: var(--egg-2) 4px; color: var(--egg-ink-3); }
+.egg-deck-turn[aria-disabled="true"] { opacity: 0.32; cursor: default; scale: none; }
+.egg-deck-at { min-width: 58px; text-align: center; font-size: var(--egg-text-s); color: var(--egg-ink-2); }
+.egg-deck[data-presenting] .egg-deck-page { padding-bottom: calc(var(--egg-5) + 80px); }
+@media (prefers-reduced-motion: reduce) { .egg-deck-bar { animation: none; } }
 .egg-deck[data-presenting] .egg-notes, .egg-deck[data-presenting] .egg-block-handle { display: none; }
-.egg-deck:fullscreen { background: var(--egg-surface); }
-.egg-deck:fullscreen .egg-deck-page > .egg-block, .egg-deck:fullscreen .egg-deck-page > .egg-block > .egg-block-body { max-width: 980px; }
+.egg-deck[data-presenting] .egg-deck-page > .egg-block, .egg-deck[data-presenting] .egg-deck-page > .egg-block > .egg-block-body { max-width: 980px; }
+.egg-deck[data-presenting] .egg-deck-rail { right: var(--egg-4); }
 
 /* The first page of a delivered record: its title and its facts. */
 .egg-cover { display: flex; flex-direction: column; gap: var(--egg-5); width: 100%; max-width: 760px; margin-inline: auto; }

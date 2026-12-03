@@ -104,12 +104,12 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     addEventListener("wheel", pinch, { passive: false });
     return () => removeEventListener("wheel", pinch);
   }, []);
-  // A record opened over its page closes when you click anywhere that is not the record. At the side, the page
-  // beside it is live, so a click there is for the page.
+  // A record opened over its page closes when you click anywhere that is not the record, or a part of it drawn
+  // above the app (a deck being presented). At the side, the page beside it is live, so a click there is for the page.
   useEffect(() => {
     if (!nav.record || sizes.record === "side") return;
     const down = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], .chrome, .sheet-back, .toasts, .waiting')) return;
+      if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], [data-egg-above], .chrome, .sheet-back, .toasts, .waiting')) return;
       go({ record: null });
     };
     addEventListener("pointerdown", down, true);

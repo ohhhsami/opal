@@ -1,6 +1,7 @@
 // Presentation blocks. A deck is a run of pages you scroll through one at a time: each snaps into place and its
-// content fades in as it arrives. Presenting fills the screen and hides the notes.
-import { createContext, type KeyboardEvent, useContext, useEffect, useRef, useState } from "react";
+// content fades in as it arrives. Presenting fills the screen, hides the notes and puts back and next under the page.
+import { createContext, type KeyboardEvent, type MouseEvent, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
 import type { BlockProps } from "../core/registry.ts";
@@ -37,11 +38,13 @@ export function Deck({ c }: BlockProps<{ children: string[] }>) {
     }, { root, threshold: 0.55 });
     for (const page of root.querySelectorAll(":scope > .egg-deck-page")) io.observe(page);
     return () => io.disconnect();
-  }, [count]);
+  }, [count, presenting]);
 
   // One flick turns one page, however far the wheel or the trackpad runs on. Pages fit, so nothing inside scrolls.
   const atRef = useRef(0);
   atRef.current = at;
+  /** The page a turn is on its way to, until the scroll settles. */
+  const heading = useRef<number | null>(null);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -59,9 +62,11 @@ export function Deck({ c }: BlockProps<{ children: string[] }>) {
       quietUntil = now + QUIET_MS;
       go(atRef.current + by);
     };
+    const settled = () => { heading.current = null; };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [count]);
+    el.addEventListener("scrollend", settled);
+    return () => { el.removeEventListener("wheel", onWheel); el.removeEventListener("scrollend", settled); };
+  }, [count, presenting]);
 
   // A record that is a presentation takes the keys as it opens, so the arrows turn its pages at once.
   const fills = !!s.deck?.fill;
@@ -73,19 +78,33 @@ export function Deck({ c }: BlockProps<{ children: string[] }>) {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  const go = (i: number) => {
-    const page = scroller.current?.querySelector<HTMLElement>(`:scope > [data-page="${Math.min(Math.max(i, 0), count - 1)}"]`);
+  const go = (i: number, glide = true) => {
+    const to = Math.min(Math.max(i, 0), count - 1);
+    const el = scroller.current;
+    if (!el) return;
+    // Every page is as tall as the scroller, so a page's place is its number.
+    if (!glide) { heading.current = null; el.scrollTop = to * el.clientHeight; return; }
+    heading.current = to;
+    const page = el.querySelector<HTMLElement>(`:scope > [data-page="${to}"]`);
     page?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   };
+  /** One page on from where the deck is heading, so presses in a row each turn a page. */
+  const step = (by: number) => go((heading.current ?? atRef.current) + by);
 
+  // Presenting, the deck leaves its panel and is drawn over the whole app, then asks for the screen. Inside a panel
+  // of the room a page's moving art is not painted once that page goes full screen (seen in Chrome 158).
+  // It comes back to its panel on the page it was showing.
+  const composed = useRef(false);
+  useLayoutEffect(() => { go(atRef.current, false); }, [presenting]);
   const present = () => {
+    if (presenting) { setPresenting(false); if (document.fullscreenElement) void document.exitFullscreen(); return; }
+    const here = atRef.current;
+    composed.current = !!deck.current?.closest(".egg-composed");
+    flushSync(() => setPresenting(true));
     const el = deck.current;
-    if (!el) return;
-    if (presenting) { setPresenting(false); if (document.fullscreenElement === el) void document.exitFullscreen(); return; }
-    setPresenting(true);
-    el.focus();
-    // A frame may refuse fullscreen. Presenting then stays in place, with the notes hidden.
-    el.requestFullscreen?.().then(() => go(at), () => undefined);
+    el?.focus({ preventScroll: true });
+    // A frame may refuse fullscreen. Presenting then fills the window.
+    el?.requestFullscreen?.().then(() => go(here, false), () => undefined);
   };
 
   const onKey = (e: KeyboardEvent) => {
@@ -93,15 +112,27 @@ export function Deck({ c }: BlockProps<{ children: string[] }>) {
     if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     const next = ["ArrowDown", "ArrowRight", "PageDown"].includes(e.key) || (e.key === " " && target.tagName !== "BUTTON");
     const back = ["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key);
-    if (next || back) { e.preventDefault(); go(at + (next ? 1 : -1)); }
-    else if (e.key === "Escape" && presenting && !document.fullscreenElement) present();
+    if (next || back) { e.preventDefault(); step(next ? 1 : -1); }
+    // Escape ends presenting and nothing else: the record or the page under it stays open.
+    else if (e.key === "Escape" && presenting) { e.preventDefault(); e.stopPropagation(); present(); }
+  };
+
+  // While presenting, a press on the page itself is next. What is pressed to use or to edit keeps its press.
+  const onPage = (e: MouseEvent) => {
+    if (!presenting || getSelection()?.toString()) return;
+    if ((e.target as HTMLElement).closest("a, button, input, textarea, select, label, summary, video, audio, iframe, [contenteditable], [role='button'], [role='textbox']")) return;
+    // A press beside a line of text leaves the caret in it. The deck takes the keys back, so the arrows still turn pages.
+    deck.current?.focus({ preventScroll: true });
+    step(1);
   };
 
   const fill = s.deck?.fill;
-  return (
-    <div ref={deck} className="egg-deck" tabIndex={0} data-presenting={presenting || undefined} data-fill={fill || undefined}
-      style={fill ? undefined : { height: `calc(var(--egg-row) * ${DECK_ROWS})` }} onKeyDown={onKey}>
-      <div ref={scroller} className="egg-deck-scroll">
+  const place = fill ? undefined : { height: `calc(var(--egg-row) * ${DECK_ROWS})` };
+  const body = (
+    <div ref={deck} className={presenting ? `egg-deck egg-surface${composed.current ? " egg-composed" : ""}` : "egg-deck"} tabIndex={0}
+      data-presenting={presenting || undefined} data-egg-panel={presenting ? "" : undefined} data-egg-above={presenting ? "" : undefined} data-fill={fill || undefined}
+      style={presenting ? undefined : place} onKeyDown={onKey}>
+      <div ref={scroller} className="egg-deck-scroll" onClick={onPage}>
         {cover && <section className="egg-deck-page" data-page={0} data-cover>{cover}</section>}
         {c.children.map((id, i) => <section key={id} className="egg-deck-page" data-page={i + (cover ? 1 : 0)}><PageAt.Provider value={i + 1}>{s.render(id)}</PageAt.Provider></section>)}
       </div>
@@ -109,10 +140,20 @@ export function Deck({ c }: BlockProps<{ children: string[] }>) {
         {count <= MAX_DOTS
           ? <span className="egg-deck-dots">{Array.from({ length: count }, (_, i) => <button key={i} type="button" aria-label={String(i + 1)} aria-current={i === at || undefined} onClick={() => go(i)} />)}</span>
           : <span className="egg-ink-3 egg-num egg-deck-count">{at + 1} / {count}</span>}
-        <button type="button" className="egg-icon-button egg-deck-present" aria-label="Present" aria-pressed={presenting} onClick={present}><Icon name={presenting ? "minimize-2" : "maximize-2"} size={14} /></button>
+        {!presenting && <button type="button" className="egg-deck-present" aria-label="Present" onClick={present}><Icon name="play" size={13} filled /></button>}
       </nav>
+      {presenting && (
+        <nav className="egg-deck-bar">
+          <button type="button" className="egg-deck-turn" aria-label="Back" data-keys="←" aria-disabled={at === 0} onClick={() => step(-1)}><Icon name="chevron-left" size={20} /></button>
+          <span className="egg-num egg-deck-at">{at + 1} / {count}</span>
+          <button type="button" className="egg-deck-turn" data-next aria-label="Next" data-keys="→" aria-disabled={at >= count - 1} onClick={() => step(1)}><Icon name="chevron-right" size={22} /></button>
+          <button type="button" className="egg-deck-turn" data-exit aria-label="Exit" data-keys="Esc" onClick={present}><Icon name="x" size={16} /></button>
+        </nav>
+      )}
     </div>
   );
+  // Its place in the panel is kept while it is away.
+  return presenting ? <><div className="egg-deck-away" data-fill={fill || undefined} style={place} />{createPortal(body, document.body)}</> : body;
 }
 
 type SlideProps = { title?: string; children: string[]; tone?: Tone; visual?: VisualKind | "none"; icon?: string; image?: string };

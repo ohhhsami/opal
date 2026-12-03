@@ -8,13 +8,23 @@ A collection whose records a hatchling delivers carries `present`, the format ea
 
 | `present` | Use when | How it shows |
 |---|---|---|
-| `presentation` | Read through once, in order: a daily reading, a briefing, findings | A run of pages. The cover is the record's title and short fields; then one idea per page. Scrolling moves one page at a time, snapping, and each page's parts fade up as it arrives. Present fills the screen |
+| `presentation` | Read through once, in order: a daily reading, a briefing, findings | A run of pages. The cover is the record's title and short fields; then one idea per page. Scrolling moves one page at a time, snapping, and each page's parts fade up as it arrives. Present fills the screen, with Next to press through it |
 | `document` | Kept and looked up: research, a guide, a reference | One measured column (760 wide, centred): the title, the short fields, then the design in sections, each part fading up as it comes into view. It is a long read, so it may scroll (E18) |
 | `action` | Something to do now: a plan for today, a checklist, a decision | A page that fits its panel: the Todo, Buttons or Form to act, and little else |
 
 A collection without `present` keeps the editable record of [27-room-to-work.md](27-room-to-work.md): short fields as one list, long text as full-width sections, then notes.
 
 Pages choose the same way by kind: a `page` is worked in and fits; a `deck` is read through, and scrolls page by page as above. Every deck does, not only delivered ones.
+
+## Presenting
+
+Every deck has Present, always in sight at the foot of its rail of dots (owner, 2026-12-03: a full screen to click next, next).
+
+- It fills the screen. Where the browser refuses the screen, it fills the window.
+- Under the page, in one place so each press lands on the same spot: Back, where you are (3 / 12), Next (the large one), and Exit. The page keeps that room clear (E16: no control on content).
+- A press on the page itself is also Next, except on something to use or edit. The arrows, Space, Page Up and Page Down turn pages; presses in a row each turn one. Escape ends presenting and nothing under it.
+- Speaker notes and block handles are hidden. Leaving returns to the same page in the panel.
+- While presenting, the deck is drawn above the app, outside its panel. On the HTML-in-Canvas path a page's shader art is not painted when an element inside a panel goes full screen (Chrome 158, 2026-12-03).
 
 ## The design lives in the record
 
