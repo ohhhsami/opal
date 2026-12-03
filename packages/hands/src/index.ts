@@ -52,6 +52,7 @@ export { createHold } from "./core/hold.ts";
 export { createPan, createZoom } from "./core/motion.ts";
 export { createPointerMapper, fromView, toView } from "./core/pointer.ts";
 export { createPoseReader, fingerStraightness, palmCentre } from "./core/pose.ts";
+export { createDwell } from "./core/dwell.ts";
 export { createFocus, createStepper } from "./core/focus.ts";
 export { centreOf, nearestTarget, nextTarget, rectDistance } from "./core/spatial.ts";
 export type { Dir } from "./core/spatial.ts";

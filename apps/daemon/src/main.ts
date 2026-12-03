@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { SITES_HOST } from "@egg/schema";
 import { App } from "./app.ts";
 import { attachScreenProxy, SCREEN_PATH } from "./cloud/screen-proxy.ts";
+import { siteReader } from "./data/read-rendered.ts";
+import { setSiteReader } from "./data/search-sites.ts";
 import { attachTokenTerminal, TERMINAL_PATH } from "./cloud/token-terminal.ts";
 import { CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
@@ -78,6 +80,8 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   const forgetOwnApi = setOwnApi(router, (server.address() as { port: number }).port);
   // The port is this daemon's before it touches the egg: a second copy started by mistake stops at the line
   // above, and never tidies up, commits in or marks as interrupted the work of the one already running.
+  // A website page built by its scripts is read in Chrome for search, from this daemon's own address. Not under test.
+  if (!process.env.VITEST) setSiteReader(siteReader((server.address() as { port: number }).port, SITES_HOST));
   await app.wake();
   awake = true;
   return { app, port, close: async () => { forgetOwnApi(); closeScreens(); closeTokenTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };

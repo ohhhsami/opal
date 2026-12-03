@@ -81,6 +81,8 @@ export function startHands(opts: StartHandsOptions): HandsHandle {
       onZoom: opts.onZoom,
       onLean: opts.onLean,
       onPan: opts.onPan,
+      onHolding: opts.onHolding,
+      onHold: (t) => opts.onHold?.(toHandTarget(t)),
       onGrab(t) {
         shown.grab = true;
         opts.onGrab?.(t ? toHandTarget(t) : null);

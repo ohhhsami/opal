@@ -69,5 +69,5 @@ chmod 1777 /tmp/.X11-unix
 chown -R egg:egg /workspace
 
 chmod 755 /opt/egg/bin/*
-for tool in egg-propose egg-approve egg-remember egg-supervise; do ln -sf /opt/egg/bin/egg-tool.mjs "/usr/local/bin/$tool"; done
+for tool in egg-propose egg-approve egg-remember egg-supervise egg-app egg-pay; do ln -sf /opt/egg/bin/egg-tool.mjs "/usr/local/bin/$tool"; done
 ln -sf /opt/egg/bin/egg-browser /usr/local/bin/egg-browser

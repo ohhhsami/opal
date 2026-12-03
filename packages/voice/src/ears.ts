@@ -2,6 +2,7 @@
 // They hear the user, send what was said after a pause, and hold a reply the user talks over. Nothing is spoken.
 // The detector and the transcriber are passed in, so this file has no model in it and runs in a test.
 import type { VoiceStatus } from "./contract.ts";
+import { BANDS, bandsOfFrame } from "./bands.ts";
 import { turnTaker, type TurnOut } from "./turn-taking.ts";
 
 export type EarsDetector = { start(): Promise<void>; pause(): Promise<void>; destroy(): Promise<void> };
@@ -36,7 +37,8 @@ export type EarsOptions = {
   clearWords?: number;
 };
 
-export type EarsSession = { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number };
+/** `bands` fills BANDS numbers (bands.ts): how loud the microphone is at each pitch. */
+export type EarsSession = { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number; bands(into: Float32Array): void };
 
 const RATE = 16_000;
 /** How often the stretch being spoken is transcribed so far. */
@@ -65,6 +67,7 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
   let lastInterim = 0;
   let busy = false;
   let level = 0;
+  const heard = new Float32Array(BANDS);
   let muted = false;
   let closed = false;
 
@@ -110,6 +113,7 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       let sum = 0;
       for (const s of frame) sum += s * s;
       level = muted ? 0 : Math.min(1, Math.sqrt(sum / frame.length) * 4);
+      if (muted) heard.fill(0); else bandsOfFrame(frame, RATE, heard);
       const copy = frame.slice();
       if (speaking) {
         if (samples < MAX_SAMPLES) { frames.push(copy); samples += copy.length; }
@@ -144,5 +148,6 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       emit({ type: "status", status: "closed" });
     },
     micLevel: () => level,
+    bands: (into) => into.set(heard),
   };
 }

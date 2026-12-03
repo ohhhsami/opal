@@ -2,6 +2,7 @@
 // No camera, no DOM. Time comes from the frames.
 import { DEFAULT_ASPECT, DEFAULT_POINT_HAND, DEFAULT_PROFILE, HANDS, type HandsConstants } from "../constants.ts";
 import type { CameraProfile, Gesture, Handedness, LandmarkFrame, Point, TargetRect, View } from "../types.ts";
+import { createDwell } from "./dwell.ts";
 import { createFocus } from "./focus.ts";
 import { createPan, createZoom } from "./motion.ts";
 import { createPointerMapper, toView } from "./pointer.ts";
@@ -22,6 +23,10 @@ export type EngineEvents<T extends TargetRect> = {
   onGrab?: (t: T | null) => void;
   onPan?: (dx: number, dy: number) => void;
   onRelease?: () => void;
+  /** How far a hold of the dragging fist on what is lit has got, 0 to 1. */
+  onHolding?: (share: number) => void;
+  /** The dragging fist stayed closed and still on what is lit. Once per closing. */
+  onHold?: (t: T) => void;
   onZoom?: (factor: number, cx: number, cy: number) => void;
   /** A hand came into view, or left it for longer than the grace period. */
   onHand?: (present: boolean) => void;
@@ -53,6 +58,7 @@ export function createEngine<T extends TargetRect>(o: EngineOptions<T>): Engine 
   const mapper = createPointerMapper(c);
   const focus = createFocus<T>(c);
   const pan = createPan(c);
+  const dwell = createDwell(c);
   const zoom = createZoom(c);
 
   let profile = o.profile ?? DEFAULT_PROFILE;
@@ -70,6 +76,7 @@ export function createEngine<T extends TargetRect>(o: EngineOptions<T>): Engine 
   let lastActiveAt = -Infinity;
   let sent = { x: NaN, y: NaN, visible: false };
   let sentLean = { x: 0, y: 0 };
+  let sentShare = 0;
 
   return {
     setProfile(p) {
@@ -128,7 +135,7 @@ export function createEngine<T extends TargetRect>(o: EngineOptions<T>): Engine 
       driving = nowDriving;
       const visible = pos !== null && hands.length > 0 && t - lastActiveAt <= c.focusLingerMs;
 
-      // The highlight: stepping and stability. The hand only points: nothing is pressed by it.
+      // The highlight: stepping and stability. The pointing hand only points: nothing is pressed by it.
       const lit = focus.update(visible, driving ? pos : null, visible ? o.targets(t) : [], view, t);
       const at = lit.attached ? centreOf(lit.attached) : pos;
       if (at && (at.x !== sent.x || at.y !== sent.y || visible !== sent.visible)) {
@@ -144,8 +151,16 @@ export function createEngine<T extends TargetRect>(o: EngineOptions<T>): Engine 
 
       // The dragging fist: what was lit when it closed is what it carries.
       if (nowGrabbing && !grabbing) ev.onGrab?.(lit.attached);
-      const moved = pan.update(nowGrabbing && dragger ? place(palmCentre(dragger.landmarks)) : null);
+      const fistAt = nowGrabbing && dragger ? place(palmCentre(dragger.landmarks)) : null;
+      const moved = pan.update(fistAt);
       if (moved) ev.onPan?.(moved.dx, moved.dy);
+      // Held still on what is lit, it presses. Once it travels it is a drag, and presses nothing.
+      const held = dwell.update(fistAt !== null, lit.attached ? lit.attached.ref : null, fistAt ?? { x: 0, y: 0 }, t);
+      if (dwell.share() !== sentShare) {
+        sentShare = dwell.share();
+        ev.onHolding?.(sentShare);
+      }
+      if (held && lit.attached) ev.onHold?.(lit.attached);
       if (!nowGrabbing && grabbing) ev.onRelease?.();
       grabbing = nowGrabbing;
 

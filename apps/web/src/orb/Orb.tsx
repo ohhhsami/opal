@@ -1,7 +1,8 @@
 // Chief in front of you: an orb of glass and colour over the blurred room. It rises out of the place its cursor
 // rests, by the line, and goes back into it. Its cursor is the same orb, small (Cursor.tsx): one thing at two sizes.
 import { useEffect, useMemo, useRef } from "react";
-import { levels } from "../stage/voice.ts";
+import { BANDS } from "@egg/voice";
+import { bands as readBands, levels } from "../stage/voice.ts";
 import { glowPalette } from "../views/Backdrop.tsx";
 import { homeOf } from "../wisp/Wisps.tsx";
 import { createBounce } from "./bounce.ts";
@@ -12,6 +13,11 @@ import type { Mode } from "./presence.ts";
 import { REST as SMALL } from "./small.ts";
 import { spoken } from "./spoken.ts";
 import { BALLS, sample, SHAPES, type ShapeName } from "../wisp/shapes.ts";
+
+/** How a voice is spread over the bands, low to high, for words written with no voice to move it by. */
+const SPEECH = [0.75, 0.95, 1, 0.85, 0.7, 0.55, 0.42, 0.3];
+/** What the microphone hears with no one speaking: under this a band counts as quiet. */
+const FLOOR = 0.14;
 
 /** How far it leans toward the pointer at most, as a share of its size. */
 const LEAN = 0.075;
@@ -54,7 +60,9 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
     const waves = new Float32Array(WAVES * 2).fill(-1);
     const born = new Float32Array(WAVES).fill(-9);
     let nextWave = 0;
-    const look: OrbLook = { listen: 0, talk: 0, work: 0, level: 0, form: 0, nod: 0, squeeze: 0, lean: [0, 0], hop: 0, splash, waves };
+    // The voice pitch by pitch, as heard and as drawn: quick to rise, a little slower to fall.
+    const heardBands = new Float32Array(BANDS), bands = new Float32Array(BANDS);
+    const look: OrbLook = { listen: 0, talk: 0, work: 0, level: 0, form: 0, nod: 0, squeeze: 0, lean: [0, 0], hop: 0, splash, waves, bands };
     // Where the pointer is, or null once it has left the window. The orb leans toward it, more the nearer it is.
     let mouse: { x: number; y: number } | null = null;
     const moved = (e: PointerEvent) => { mouse = { x: e.clientX, y: e.clientY }; };
@@ -116,6 +124,19 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
       const heard = levels();
       const level = forcedLevel() ?? (m === "talking" ? spoken(t) : m === "listening" ? Math.max(heard.mic, 0.12) : 0);
       look.level = ease(Math.min(1, level * 1.6), look.level, level > look.level ? 22 : 9);
+      if (m === "talking" || m === "listening") {
+        readBands(m === "talking" ? "out" : "mic", heardBands);
+        let sum = 0;
+        for (const b of heardBands) sum += b;
+        // Words written with no voice, or a level set by hand: a voice's spread, in the rhythm of speech.
+        if (forcedLevel() !== undefined || (m === "talking" && sum < 0.5)) {
+          for (let i = 0; i < BANDS; i++) heardBands[i] = FLOOR + (1 - FLOOR) * Math.min(1, level * 1.3 * SPEECH[i]! * (0.55 + 0.45 * Math.sin(t * (4.3 + 1.9 * i) + i * 2.3)));
+        }
+      } else heardBands.fill(0);
+      for (let i = 0; i < BANDS; i++) {
+        const to = still ? 0 : Math.max(0, (heardBands[i]! - FLOOR) / (1 - FLOOR));
+        bands[i] = ease(to, bands[i]!, to > bands[i]! ? 30 : 11);
+      }
       // It bounces with its words, on the spring a figure nods on (nod.ts): up a little, drawn out taller while it
       // moves fast, a little flatter as it comes down past level. Each word sends a wave of light out from its edge.
       const n = still ? nod.rest() : nod.step(dt, t, m === "talking", level);

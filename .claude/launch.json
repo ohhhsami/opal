@@ -335,6 +335,33 @@
         "export EGG_PORT=4618 EGG_HOME=$PWD/.staging/polish/eggs EGG_CONFIG_DIR=$PWD/.staging/polish/config; exec node apps/daemon/src/main.ts"
       ],
       "port": 4618
+    },
+    {
+      "name": "mini-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4628 EGG_HOME=$PWD/.staging/mini/eggs EGG_CONFIG_DIR=$PWD/.staging/mini/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5167 --strictPort"
+      ],
+      "port": 5167
+    },
+    {
+      "name": "apps-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4648 EGG_HOME=$PWD/.staging/apps/eggs EGG_CONFIG_DIR=$PWD/.staging/apps/config; (cd apps/cloud && node .staging/apps-cloud.ts) & node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5165 --strictPort"
+      ],
+      "port": 5165
+    },
+    {
+      "name": "search-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4638 EGG_HOME=$PWD/.staging/search/eggs EGG_CONFIG_DIR=$PWD/.staging/search/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5166 --strictPort"
+      ],
+      "port": 5166
     }
   ]
 }

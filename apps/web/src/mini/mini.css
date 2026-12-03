@@ -1,11 +1,21 @@
 /* The mini window: another screen, small, at the lower left. It is a picture you can press to go there. */
-.mini { all: unset; box-sizing: border-box; position: fixed; z-index: 22; left: 22px; bottom: 26px; display: block; overflow: hidden; border-radius: 18px; cursor: pointer; background: var(--egg-surface);
+.mini { box-sizing: border-box; position: fixed; z-index: 22; left: 22px; bottom: 26px; display: block; overflow: hidden; border-radius: 18px; background: var(--egg-surface);
   box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 0 0 4px color-mix(in oklch, var(--egg-accent) 12%, transparent), 0 24px 56px -22px var(--egg-shadow); animation: mini-in 320ms var(--egg-ease); transition: box-shadow 180ms, transform 180ms var(--egg-ease); }
-.mini:disabled { cursor: default; }
-.mini:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 0 0 5px color-mix(in oklch, var(--egg-accent) 16%, transparent), 0 30px 60px -22px var(--egg-shadow); }
-.mini:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.mini-shot { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; }
+.mini-shot:disabled { cursor: default; }
+.mini:has(.mini-shot:not(:disabled):hover) { transform: translateY(-2px); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 0 0 5px color-mix(in oklch, var(--egg-accent) 16%, transparent), 0 30px 60px -22px var(--egg-shadow); }
+.mini:has(:focus-visible) { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* A screen that is still being made wears the accent, as a card being written does. */
 .mini[data-fresh] { box-shadow: 0 0 0 1px color-mix(in oklch, var(--egg-accent) 34%, transparent), 0 0 0 5px color-mix(in oklch, var(--egg-accent) 14%, transparent), 0 24px 56px -22px var(--egg-shadow); }
+/* Minimise, in the top right corner. Drawn in, it is a line with the page's name and the way to open it again. */
+.mini-toggle { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 9px; background: color-mix(in oklab, var(--egg-surface) 86%, transparent); backdrop-filter: blur(8px); box-shadow: 0 0 0 0.5px var(--egg-line); }
+.mini[data-small] { display: flex; align-items: center; gap: 4px; height: 40px; max-width: min(320px, 30vw); padding: 0 7px 0 0; border-radius: 20px; }
+.mini[data-small] .mini-toggle { position: static; flex: none; box-shadow: none; background: transparent; }
+.mini-line { all: unset; flex: 1; min-width: 0; display: flex; align-items: center; height: 100%; padding: 0 6px 0 16px; cursor: pointer; font-weight: 500; }
+.mini-line:disabled { cursor: default; }
+.mini-line:not(:disabled):hover { color: var(--egg-accent); }
+.mini-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-name-shim { width: 110px; height: 14px; border-radius: 7px; }
 .mini-view { transform-origin: 0 0; pointer-events: none; }
 .mini-view .panel { border-radius: 0; box-shadow: none; }
 .mini-view * { view-transition-name: none !important; }
@@ -24,4 +34,6 @@
 /* The way around ends above it. */
 .app:has(.mini) .rail { max-height: calc(100vh - 370px); }
 @media (max-width: 1280px) { .app:has(.mini) .rail { max-height: calc(100vh - 440px); } }
+.app:has(.mini[data-small]) .rail { max-height: calc(100vh - 190px); }
+@media (max-width: 1280px) { .app:has(.mini[data-small]) .rail { max-height: calc(100vh - 220px); } }
 @media (prefers-reduced-motion: reduce) { .mini, .mini[data-fresh] .egg-block { animation: none; } }

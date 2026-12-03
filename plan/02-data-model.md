@@ -44,7 +44,8 @@ Changing the structure means editing the definition. The stored records are not 
 | `records` | `id`, `collection`, `data` (JSON keyed by field id), `body` (JSON blocks), timestamps, `created_by`, `deleted_at` |
 | `links` | Relations: `from_id`, `field`, `to_id`, `position`. Queried in both directions |
 | `journal` | Every data change: `seq`, `batch`, `at`, `actor`, `run`, `kind`, `target`, `before`, `after`, `definition_commit` |
-| `search` | Full-text index over record text and page titles, plus a vector table for meaning search |
+| `search` | Full-text index of every place search can open (below), plus a vector table for meaning search |
+| `indexed` | What search has read and when it last changed: a website file, a kept file, an embed as last shown |
 | `files` | Attachment index. The files themselves live in `files/` |
 | `usage` | Light counters for the growth review |
 | `pins`, `visits` | What is pinned to the rail and by whom, and how often each page is opened per day ([03-pages-and-views.md](03-pages-and-views.md)) |
@@ -118,11 +119,33 @@ The first four need no migration. The rest are migration files in the definition
 
 ## Search
 
-One search covers pages, records, hatchlings and actions. It powers the search palette in [03-pages-and-views.md](03-pages-and-views.md) and the page tool `find`.
+One search covers pages, records, websites, files, hatchlings and actions. It powers the search palette in [03-pages-and-views.md](03-pages-and-views.md) and the page tool `find`.
+
+**It reads inside everything, by structure** (the owner, 2026-12-04). Nothing is crawled and no model reads anything: each thing is indexed as it is written, from its own shape, so the index is exact, free and never behind. One row is one place a hit can open.
+
+| What | Read when | A row for |
+|---|---|---|
+| Page | The definition reloads | The page, then each tab, fold, section, slide, heading, paragraph, point and fact on it. The texts come from the block schemas, so a new block is found the day it is defined (`placesOf`) |
+| Record | It is written | The record with its fields and notes, then each place in its design ([29-delivered-records.md](29-delivered-records.md)) |
+| Website (`sites/`) | The definition reloads, files that changed only | Each HTML file, cut at its headings |
+| Embed with inline HTML | The definition reloads | Its headings and text |
+| What a script writes | The page is shown | The bridge tells the app the page's title, headings and every word on it; that replaces what was read from the file until the file changes. A page built by script that nobody has opened is read once in Chrome behind the scenes |
+| Kept file | A moment after it is kept | Its text: PDF, Word, slides, sheets, HTML, Markdown, plain text. A picture, film or sound has none and is left out |
+
+- Each row keeps where it is (`home`, `place`) and the way to it (`crumb`: Guide › Training › Warm-up). A hit opens the page, record or website at that place ([03-pages-and-views.md](03-pages-and-views.md)).
+- A file is opened where it is shown: a File block on a page, else a record that holds it, else by itself.
+- At most two places of one thing are listed, so a long page or file never fills the results.
+- The index is rebuilt from what it indexes. When its shape changes (`INDEX_VERSION`), each egg rebuilds once on opening.
 
 It is hybrid:
-- **Keyword.** SQLite's full-text index.
-- **Meaning.** A small embedding model runs locally in the daemon. Vectors are stored in SQLite with the sqlite-vec extension. Nothing is sent to a provider.
+- **Keyword.** SQLite's full-text index. From the start of a word first, then letters anywhere in one.
+- **Meaning.** A small embedding model runs locally in the daemon. Vectors are stored in SQLite with the sqlite-vec extension. Nothing is sent to a provider. Not built yet.
 - The two result lists are merged by rank.
 
 Keyword search works alone if the embedding model is not installed.
+
+**Looking deeper** (the owner, 2026-12-04). When the words find nothing, or not the thing, the palette offers one more step, asked for by hand. A small model (the reader, [05-agent-runtime.md](05-agent-runtime.md)) is given what was typed and a numbered list of every place in the egg, names and ways only, no body text, at most 700 lines. It answers with numbers from that list and up to six other words to look for, so it can only point at places that exist. Egg lists the places picked, then what those words find by keyword.
+- It is nobody: not Chief, not a helper. No run, no conversation, no memory, no tools. Its cost is in the ledger as a check ([21-usage.md](21-usage.md)).
+- It never runs unasked, and the index itself stays without a model. No agent, a failure or an answer that cannot be read: nothing more is listed.
+
+Code: `apps/daemon/src/data/search*.ts` (`search-ask.ts` looks deeper), `read-rendered.ts`; `packages/blocks/src/defs/places.ts`; `packages/schema/src/search.ts`.

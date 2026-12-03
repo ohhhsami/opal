@@ -2,8 +2,9 @@
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
-import { embedBridge, SITES_HOST } from "@egg/schema";
+import { embedBridge, type SeenPage, SITES_HOST } from "@egg/schema";
 import type { BlockProps } from "../core/registry.ts";
+import { useRevealed } from "../core/reveal.ts";
 import { useEgg, useSurface, type EggRecord, type Op } from "../core/runtime.ts";
 import { FilePreview } from "./preview/FilePreview.tsx";
 
@@ -125,7 +126,7 @@ export function embedDocument(html: string, tokens: string, data: unknown = {}, 
 const SITE_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
 
 /** HTML in a frame with scripts and the network, at a fixed height in rows: inline with no origin, or a website at `src`. */
-export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections = [], recordIds = [], onOps, mini = false, scroll = false, src }: { html: string; rows: number; title?: string; data?: Record<string, unknown>; collections?: string[]; recordIds?: string[]; onOps?: (ops: Op[]) => Promise<void>; mini?: boolean; scroll?: boolean; src?: string }) {
+export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections = [], recordIds = [], onOps, mini = false, scroll = false, src, onSeen, find }: { html: string; rows: number; title?: string; data?: Record<string, unknown>; collections?: string[]; recordIds?: string[]; onOps?: (ops: Op[]) => Promise<void>; mini?: boolean; scroll?: boolean; src?: string; /** What the page says is written on it, each time that changes. */ onSeen?: (said: SeenPage) => void; /** Words to bring into view and mark, asked `n` times. */ find?: { texts: string[]; n: number } }) {
   const rt = useEgg();
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -134,6 +135,12 @@ export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections
   const [full, setFull] = useState(false);
   const latest = useRef(data);
   latest.current = data;
+  const seen = useRef(onSeen);
+  seen.current = onSeen;
+  const finding = useRef(find);
+  finding.current = find;
+  // Asked again while the frame is already up: it is told at once. A frame still loading is told when it is ready.
+  useEffect(() => { if (find && frameReady.current) frame.current?.contentWindow?.postMessage({ type: "egg:find", texts: find.texts }, "*"); }, [find?.n]);
   // Built again only when the html or the theme changes; later data arrives by message, so the frame does not reload.
   const doc = useMemo(() => (tokens === null || src ? null : embedDocument(html, tokens, latest.current, scroll)), [html, tokens, scroll, src]);
   // Read once the commit's effects have all run, and again whenever the theme is changed from settings.
@@ -157,7 +164,10 @@ export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || !event.data || typeof event.data !== "object") return;
       const message = event.data as { type?: unknown; id?: unknown; ops?: unknown };
-      if (message.type === "egg:ready") { frameReady.current = true; send("egg:data", { data }); }
+      if (message.type === "egg:ready") { frameReady.current = true; send("egg:data", { data }); send("egg:home"); if (finding.current) send("egg:find", { texts: finding.current.texts }); }
+      // Egg's own keys reach it from inside the frame too.
+      if (message.type === "egg:key") window.dispatchEvent(new CustomEvent("egg:key", { detail: String((message as { key?: unknown }).key ?? "") }));
+      if (message.type === "egg:content") { const said = message as Partial<SeenPage>; seen.current?.({ file: String(said.file ?? ""), title: String(said.title ?? ""), heads: Array.isArray(said.heads) ? said.heads.map(String) : [], text: String(said.text ?? "") }); }
       if (message.type !== "egg:ops") return;
       const id = typeof message.id === "string" ? message.id.slice(0, 100) : "";
       const list = Array.isArray(message.ops) ? message.ops : [];
@@ -234,5 +244,13 @@ export function Embed({ c }: BlockProps<{ html?: string; site?: string; size?: k
   const collections = [...new Set([...Object.values(surface.page?.data ?? {}).map((q) => q.collection), ...(surface.collection ? [surface.collection.id] : [])])];
   const recordIds = recordIdsIn(surface.model.data, surface.record ? [surface.record.id] : []);
   const onOps = collections.length || recordIds.size ? (ops: Op[]) => rt.ops(ops, "Embedded page") : undefined;
-  return <EmbedFrame html={c.html ?? ""} src={c.site ? `${siteBase(c.site)}index.html?v=${version}` : undefined} rows={EMBED_ROWS[c.size ?? "medium"]} title={surface.page?.title ?? "Embed"} data={{ ...surface.model.data, currentRecord: surface.model.record }} collections={collections} recordIds={[...recordIds]} onOps={onOps} mini={surface.address.startsWith("mini:")} scroll={surface.components.get("root")?.component === "Embed"} />;
+  // Search may ask for one page of the website, and for words on it. Alone on its page, the embed is the root.
+  const asked = useRevealed();
+  const mine = asked && (asked.block === c.id || c.id === "root") ? asked : null;
+  const [file, setFile] = useState("index.html");
+  useEffect(() => { if (mine?.file && /^[A-Za-z0-9_.\-/]+$/.test(mine.file)) setFile(mine.file); }, [mine?.n]);
+  const mini = surface.address.startsWith("mini:");
+  const page = surface.page && surface.address === `page:${surface.page.id}` && !mini ? surface.page.id : null;
+  const onSeen = page && rt.seen ? (said: SeenPage) => rt.seen?.({ page, block: c.id }, said) : undefined;
+  return <EmbedFrame onSeen={onSeen} find={mine?.find?.length ? { texts: mine.find, n: mine.n } : undefined} html={c.html ?? ""} src={c.site ? `${siteBase(c.site)}${file}?v=${version}` : undefined} rows={EMBED_ROWS[c.size ?? "medium"]} title={surface.page?.title ?? "Embed"} data={{ ...surface.model.data, currentRecord: surface.model.record }} collections={collections} recordIds={[...recordIds]} onOps={onOps} mini={surface.address.startsWith("mini:")} scroll={surface.components.get("root")?.component === "Embed"} />;
 }

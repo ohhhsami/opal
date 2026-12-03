@@ -2,19 +2,42 @@
 // or put away: a proposal, a choice, what a hatchling's cloud computer asks to do, a message to someone, or what
 // the heartbeat raised (plan/32-heartbeat.md). Putting one away leaves it waiting where it was raised.
 import { canAlways, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@egg/blocks";
-import { CHANNEL_INFO } from "@egg/schema";
-import { useEffect, useState } from "react";
+import { CHANNEL_INFO, takesOver } from "@egg/schema";
+import { type MouseEvent as Press, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { Choices } from "../stage/Choices.tsx";
 import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
+import { TakeOver } from "./TakeOver.tsx";
 import "./waiting.css";
 import { nameOf } from "../stage/floor.ts";
 
 /** No scrolling (E18): a few show, and a count says how many more there are. The bell's list holds more. */
 const SHOWN = 3;
 const LISTED = 5;
+/** What a card cuts to keep its size: two lines of each, and one line of each fact. */
+const CUT = ".egg-proposal-title, .waiting-question, .egg-proposal-main > .egg-ink-2, .egg-proposal-main > .egg-ink-3, .egg-proposal-facts, .egg-proposal-facts > span";
+
+/** A card keeps its size. When that cuts something, a chevron in its head, or a press on the words, shows all of it. */
+function useWhole() {
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || open) return;
+    const look = () => setCut([...el.querySelectorAll<HTMLElement>(CUT)].some((n) => !n.getClientRects().length || n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1));
+    look();
+    const seen = new ResizeObserver(look);
+    seen.observe(el);
+    return () => seen.disconnect();
+  });
+  const can = cut || open;
+  // A press on the words, unless it was a drag to select them.
+  const press = (e: Press) => { if (can && (e.target as Element).closest?.(CUT) && getSelection()?.isCollapsed !== false) setOpen(!open); };
+  return { box, open, can, press, toggle: () => setOpen(!open) };
+}
 
 function One({ w, listed }: { w: Item; listed?: boolean }) {
   const rt = useEgg();
@@ -23,6 +46,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   // What the heartbeat raised may concern several: all are named, and the first is the one that acts.
   const name = w.kind === "nudge" ? w.nudge.hatchlings.map((h) => nameOf(rt.definition, h)).join(", ") : nameOf(rt.definition, by ?? "h_first");
   const k = usePressing();
+  const whole = useWhole();
   const decide = (key: string, accept: boolean, always = false) => { if (w.kind === "proposal") k.press(key, () => rt.decide(w.proposal.id, accept, undefined, always)); };
   // What a cloud computer asks is answered there. It stays, turning, until the cloud took the answer.
   const allow = (decision: "once" | "always" | "deny") => { if (w.kind === "approval") k.press(decision, () => allowCloud(w.hatchling, w.approval.id, decision)); };
@@ -40,10 +64,11 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   const open = () => (w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
   const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? w.approval.action : w.kind === "message" ? `To ${w.message.name}` : w.kind === "nudge" ? w.nudge.title : w.card.content.question;
   return (
-    <div className="waiting-toast egg-surface" role="alertdialog" aria-label={label}>
+    <div ref={whole.box} className="waiting-toast egg-surface" role="alertdialog" aria-label={label} data-cut={whole.can || undefined} data-open={whole.open || undefined} onClick={whole.press}>
       <header className="waiting-head">
         <span className="egg-pulse" />
         <button type="button" className="egg-bare waiting-who" onClick={open}>{name}</button>
+        {whole.can && <button type="button" className="egg-icon-button" aria-label={whole.open ? "Show less" : "Show all"} aria-expanded={whole.open} onClick={whole.toggle}><Icon name={whole.open ? "chevron-up" : "chevron-down"} size={14} /></button>}
         {!listed && <button type="button" className="egg-icon-button" aria-label="Dismiss" onClick={() => dismiss(w.key)}><Icon name="x" size={14} /></button>}
       </header>
       {w.kind === "proposal" ? <>
@@ -66,9 +91,11 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       </> : w.kind === "approval" ? <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.approval.action}</span>{w.approval.detail && <span className="egg-ink-2">{w.approval.detail}</span>}</div>
         <div className="waiting-actions">
-          <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
-          <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>
-          <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
+          {takesOver(w.approval) ? <TakeOver hatchling={w.hatchling} name={name} k={k} answer={allow} /> : <>
+            <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
+            {!w.approval.onceOnly && <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>}
+            <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
+          </>}
         </div>
       </> : w.kind === "nudge" ? <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.nudge.title}</span>{w.nudge.detail && <span className="egg-ink-2">{w.nudge.detail}</span>}</div>
@@ -121,13 +148,16 @@ export function Waiting() {
   if (!all.length) return null;
   const shown = bell ? LISTED : SHOWN;
   return (
-    <>
-      <div className="waiting" data-list={bell || undefined}>
-        {all.slice(0, shown).map((w) => <One key={w.key} w={w} listed={bell} />)}
-        {all.length > shown && <span className="waiting-more egg-num">+{all.length - shown}</span>}
-      </div>
-      {/* The room blurred round them, at home. After the column, which it is anchored to. */}
-      <div className="waiting-halo" aria-hidden><i /><i /><i /><i /></div>
-    </>
+    <div className="waiting" data-list={bell || undefined}>
+      {all.slice(0, shown).map((w) => <One key={w.key} w={w} listed={bell} />)}
+      {all.length > shown && <span className="waiting-more egg-num">+{all.length - shown}</span>}
+    </div>
   );
+}
+
+/** The room blurred round them, at home. Outside the column, so it stays under the greeting and the top bar. */
+export function WaitingHalo() {
+  const bell = useStore((s) => s.bell);
+  if (!useWaiting(bell).length) return null;
+  return <div className="waiting-halo" aria-hidden><i /><i /><i /><i /></div>;
 }

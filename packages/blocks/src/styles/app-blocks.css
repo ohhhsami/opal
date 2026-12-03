@@ -23,7 +23,22 @@
 .egg-search-line .egg-input { color: var(--egg-ink); }
 .egg-search-line .egg-input:hover, .egg-search-line .egg-input:focus { background: transparent; box-shadow: none; }
 .egg-search-hits { display: flex; flex-direction: column; }
-.egg-search-snippet { flex: 0 1 45% !important; text-align: right; font-size: var(--egg-text-s); }
+/* A hit: what it is called, a few of the words around the match, and at the end the way to it. */
+.egg-search-hit { gap: var(--egg-3); }
+.egg-search-what { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: var(--egg-2); overflow: hidden; }
+.egg-search-title { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+.egg-search-snippet { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--egg-text-s); }
+.egg-search-crumb { flex: 0 1 auto; max-width: 42%; overflow: hidden; text-overflow: ellipsis; font-size: var(--egg-text-s); }
+/* The row that asks for a deeper look, and the wait for it. */
+.egg-search-deeper { color: var(--egg-accent); }
+.egg-menu-item.egg-search-looking, .egg-menu-item.egg-search-looking:hover { cursor: default; justify-content: flex-start; background: none; }
+.egg-menu-item.egg-search-looking > span.egg-pulse { flex: none; margin: 0 4px; }
+.egg-menu-item.egg-search-deeper svg { color: inherit; }
+.egg-search-keys { flex: none; font: inherit; font-size: var(--egg-text-s); color: var(--egg-ink-3); padding: 1px 7px; border-radius: 7px; background: var(--egg-hover); }
+/* The place a hit opened at: lit for a moment, the words looked for marked. */
+[data-egg-found] { border-radius: var(--egg-radius); animation: egg-found 2.6s var(--egg-ease) both; }
+@keyframes egg-found { 0%, 55% { box-shadow: 0 0 0 3px color-mix(in oklch, var(--egg-accent) 16%, transparent), 0 0 0 1.5px color-mix(in oklch, var(--egg-accent) 70%, transparent); } 100% { box-shadow: 0 0 0 3px transparent, 0 0 0 1.5px transparent; } }
+::highlight(egg-find) { background: color-mix(in oklch, var(--egg-tone-amber) 55%, transparent); color: inherit; }
 .egg-linkcard { all: unset; cursor: pointer; display: flex; align-items: center; gap: var(--egg-3); height: calc(var(--egg-row) * 1.6); padding: 0 var(--egg-3); border-radius: var(--egg-radius); background: var(--egg-surface-2); font-weight: 500; }
 .egg-linkcard:hover { background: var(--egg-hover); }
 .egg-linkcard svg { color: var(--egg-accent); }

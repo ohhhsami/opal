@@ -17,6 +17,8 @@ const TABLES = [
      id TEXT PRIMARY KEY, at TEXT NOT NULL, run TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL,
      expires_at TEXT NOT NULL, status TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS rules (action TEXT PRIMARY KEY, at TEXT NOT NULL)`,
+  // A yes that was used by the call it was raised for: plan/43-app-actions.md, plan/44-wallet.md.
+  `CREATE TABLE IF NOT EXISTS spent (approval TEXT PRIMARY KEY, at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS runs (
      id TEXT PRIMARY KEY, at TEXT NOT NULL, day TEXT NOT NULL, trigger TEXT NOT NULL, task TEXT, base_commit TEXT,
      status TEXT NOT NULL, outcome TEXT, tokens INTEGER NOT NULL DEFAULT 0, log_offset INTEGER NOT NULL DEFAULT 0,

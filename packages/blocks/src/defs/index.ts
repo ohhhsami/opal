@@ -14,6 +14,7 @@ export * from "./props.ts";
 export * from "./actions.ts";
 export * from "./icons.ts";
 export * from "./catalogue.ts";
+export * from "./places.ts";
 export { VIEW_ROWS } from "./families/collection.ts";
 export { FIELD_BLOCK } from "./families/field.ts";
 

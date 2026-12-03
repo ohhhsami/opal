@@ -1,11 +1,12 @@
 // Blocks that keep secondary content one press away: a drawer, a dialog, a popover, and folds. At rest each is
 // a button or a title, so the page stays short and nothing scrolls.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
 import { Layer } from "../core/layer.tsx";
 import { Popover as Pop } from "../core/popover.tsx";
 import { type BlockProps, registerBlock } from "../core/registry.ts";
+import { useRevealed } from "../core/reveal.ts";
 import { useSurface } from "../core/runtime.ts";
 
 type Over = { label: string; icon?: string; child: string; size?: "small" | "medium" | "large" };
@@ -25,6 +26,8 @@ function Overlay(kind: "drawer" | "dialog") {
     const s = useSurface();
     const [open, setOpen] = useState(false);
     const at = useRef<HTMLSpanElement>(null);
+    const asked = useRevealed();
+    useEffect(() => { if (asked?.path.includes(c.child)) setOpen(true); }, [asked?.n]);
     return (
       <span ref={at} className="egg-open">
         <OpenButton c={c} open={open} onOpen={() => setOpen(true)} />
@@ -47,6 +50,8 @@ function Popover({ c }: BlockProps<Over>) {
 function Accordion({ c }: BlockProps<{ items: { label: string; child: string }[] }>) {
   const s = useSurface();
   const [at, setAt] = useState<number | null>(0);
+  const asked = useRevealed();
+  useEffect(() => { const i = asked ? c.items.findIndex((t) => asked.path.includes(t.child)) : -1; if (i >= 0) setAt(i); }, [asked?.n]);
   const rename = (i: number, label: string) => s.patch(c.id, { items: c.items.map((t, j) => (j === i ? { ...t, label } : t)) }, "Rename a fold");
   const pick = (i: number) => { const next = at === i ? null : i; if (document.startViewTransition) document.startViewTransition(() => setAt(next)); else setAt(next); };
   return (

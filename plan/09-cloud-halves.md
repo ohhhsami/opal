@@ -61,6 +61,8 @@ Both halves are one hatchling, and the link runs both ways. The local half gives
 | Secrets the model never sees | A vault in the cloud worker. Outbound requests pass through the worker, which injects credentials | The machine writes `{{vault:NAME}}` in a header. The worker swaps it in for the bound hosts only |
 | Approvals: allow once, always allow, deny | Approval cards in the app, with rules remembered per hatchling | |
 | Network controls | An allow list on outbound traffic, enforced in the worker | The machine has no direct internet. Only HTTP and HTTPS leave, through the worker |
+| Using the owner's apps | `egg-app`, through the worker, with the sign-ins the owner made on the Mac. No credential in the machine | [43-app-actions.md](43-app-actions.md) |
+| Paying at a shop | `egg-pay`: a card per payment, then the worker types the prepaid card into the checkout | [44-wallet.md](44-wallet.md) |
 | Teaching a task by recording it | The owner takes the screen and shows a routine in the machine's browser. A recorder attached to that browser notes each step; runs play them back with Playwright and think only at a step that fails | Kept in the routine, not as a skill. See [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) |
 
 ## What survives sleep
@@ -142,7 +144,7 @@ Details that matter:
 ## Oversight
 
 - **Activity log.** Every command, page visit and file change is recorded in the hatchling's object and readable in the app.
-- **Approvals.** Actions outside a hatchling's standing rules pause for an approval card. A card raised by a scheduled run expires if unanswered, and the run reports that it stopped. The local half sees a waiting card on its minute pull (the state it already reads says one is waiting, so nothing extra is asked otherwise) and sends the page an `approvals` event; the page shows it as a toast that stays ([17-conversation.md](17-conversation.md)), so it can take up to a minute to appear.
+- **Approvals.** Actions outside a hatchling's standing rules pause for an approval card. A card raised by a scheduled run expires if unanswered, and the run reports that it stopped. The local half sees a waiting card on its minute pull (the state it already reads says one is waiting, so nothing extra is asked otherwise) and sends the page an `approvals` event; the page shows it as a toast that stays ([17-conversation.md](17-conversation.md)), so it can take up to a minute to appear. A card whose action starts "Take over screen" (a CAPTCHA, a sign-in; `takesOver` in the schema) has no Always: Open screen shows the computer full window, in control, and Done or Not done answers it, there or on the card (E16). Done is "approved" to the run, which checks the page and goes on.
 - **Only the user gives instructions.** Text in a web page, an email or a file is data. A hatchling never treats it as a request.
 - **Budget.** Off by default: a run is never stopped or refused for cost. The owner turns it on in Settings, and the local half sends that with each provision. With it on, it is enforced in the object. A run that would exceed it stops and says so. The day's run count holds back routines only (clock, webhook, and those the local half starts with `POST /h/:id/run?from=routine`); a task from the owner's conversation or phone always starts.
 - **Sources.** Every finding from the internet carries where it came from.

@@ -1,4 +1,4 @@
-// The way around, beside the page: home first, then what is pinned, then each module with its pages. Home is the
+// The way around, beside the page, as icons that open to their names when rested on: home first, then what is pinned, then each module with its pages. Home is the
 // room. A module opens on its overview. Hatchlings are not here: they are switched from the blob by the line you
 // talk into. Any page, and any one record, can be pinned to the top, by the owner or, for a few, by a hatchling.
 import { Icon, useEgg } from "@egg/blocks";
@@ -8,7 +8,8 @@ import { post } from "../api.ts";
 import { setPin } from "../pins.ts";
 import { go, useStore } from "../state.ts";
 import { lookOf } from "./Look.tsx";
-import { goTo, leave, turn, usePublishing } from "./published/store.ts";
+import { kindIcon, pinThing, usePinnedThings } from "./published/pinned.ts";
+import { goTo, leave, turn, usePublishing, visit } from "./published/store.ts";
 
 /** A rail longer than the window scrolls. This marks which of its ends have more beyond them, so those ends fade. */
 function useEnds() {
@@ -33,10 +34,15 @@ function useEnds() {
 
 /**
  * Published has its own way around, not the egg's pages: back home, everyone's, and what the owner put online, in
- * the order they lie (Everyone is above Published). While a thing is open it rests mid-height beside it, as icons.
+ * the order they lie (Everyone is above Published), then the things pinned from it, each opening the thing itself.
+ * While a thing is open it rests mid-height beside it.
  */
-function PublishedRail({ slim }: { slim: boolean }) {
+function PublishedRail() {
   const place = usePublishing((s) => s.place);
+  const open = usePublishing((s) => s.visit?.id ?? null);
+  const pinned = usePinnedThings();
+  // A pinned thing open is where you are; otherwise the part of Published it was opened from.
+  const atPin = !!open && pinned.some((p) => p.id === open);
   // Beside a thing that is open, and beside the world, the rail rests mid-height as icons.
   const visiting = usePublishing((s) => !!s.visit || s.place === "everyone");
   const row = (label: string, icon: string, current: boolean, act: () => void) => (
@@ -44,12 +50,22 @@ function PublishedRail({ slim }: { slim: boolean }) {
   );
   const rail = useEnds();
   return (
-    <nav ref={rail} className="rail egg-surface" aria-label="Published" data-slim={slim || undefined} data-centre={visiting || undefined}>
+    <nav ref={rail} className="rail egg-surface" aria-label="Published" data-slim data-centre={visiting || undefined}>
       {row("Home", "home", false, () => { leave(); turn(false); })}
       <div className="rail-group">
-        {row("Everyone", "globe", place === "everyone", () => { leave(); goTo("everyone"); })}
-        {row("Published", "upload", place === "mine", () => { leave(); goTo("mine"); })}
+        {row("Everyone", "globe", place === "everyone" && !atPin, () => { leave(); goTo("everyone"); })}
+        {row("Published", "upload", place === "mine" && !atPin, () => { leave(); goTo("mine"); })}
       </div>
+      {pinned.length > 0 && (
+        <div className="rail-group">
+          {pinned.map((p) => (
+            <div className="rail-row" key={p.id}>
+              <button type="button" className="rail-item" aria-current={open === p.id ? "page" : undefined} onClick={() => void visit(p.id, p.title)}><Icon name={kindIcon(p)} size={16} /><span>{p.title}</span></button>
+              <button type="button" className="rail-pin" aria-label="Unpin" aria-pressed onClick={() => pinThing(p, false)}><Icon name="pin" size={14} filled /></button>
+            </div>
+          ))}
+        </div>
+      )}
     </nav>
   );
 }
@@ -73,12 +89,12 @@ function PinnedRecord({ id, current, children }: { id: string; current: boolean;
 
 const byOrder = (a: Page, b: Page) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
 
-export function Rail({ slim }: { slim: boolean }) {
+export function Rail() {
   const side = usePublishing((s) => s.side);
-  return side ? <PublishedRail slim={slim} /> : <PagesRail slim={slim} />;
+  return side ? <PublishedRail /> : <PagesRail />;
 }
 
-function PagesRail({ slim }: { slim: boolean }) {
+function PagesRail() {
   const definition = useStore((s) => s.definition);
   const nav = useStore((s) => s.nav);
   const pins = useStore((s) => s.pins);
@@ -100,7 +116,7 @@ function PagesRail({ slim }: { slim: boolean }) {
     const it = at.getBoundingClientRect();
     if (it.top < box.top + 40) el.scrollTop -= box.top + 40 - it.top;
     else if (it.bottom > box.bottom - 40) el.scrollTop += it.bottom - box.bottom + 40;
-  }, [here, atHome, nav.overlay, slim]);
+  }, [here, atHome, nav.overlay]);
 
   const item = (p: Page, label = p.title) => {
     const mine = pins.some((x) => x.page === p.id && x.by === "user");
@@ -119,7 +135,7 @@ function PagesRail({ slim }: { slim: boolean }) {
   };
 
   return (
-    <nav ref={rail} className="rail egg-surface" aria-label="Pages" data-slim={slim || undefined} data-tip-side="right">
+    <nav ref={rail} className="rail egg-surface" aria-label="Pages" data-slim data-tip-side="right">
       <button type="button" className="rail-item" aria-current={atHome ? "page" : undefined} onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="home" size={16} /><span>Home</span></button>
       {pins.length > 0 && (
         <div className="rail-pins">

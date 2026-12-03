@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { type BlockProps, registerBlock } from "../core/registry.ts";
+import { useRevealed } from "../core/reveal.ts";
 import { useSurface } from "../core/runtime.ts";
 
 /**
@@ -94,6 +95,12 @@ function FitPage({ c }: BlockProps<{ children: string[] }>) {
     el.addEventListener("wheel", wheel, { passive: false });
     return () => { clearTimeout(idle); el.removeEventListener("wheel", wheel); };
   }, [count]);
+  // A place search asked for is shown on the fold that holds it.
+  const asked = useRevealed();
+  useEffect(() => {
+    const i = asked && folds ? folds.findIndex((group) => group.some((id) => asked.path.includes(id))) : -1;
+    if (i >= 0) setAt(i);
+  }, [asked?.n, folds]);
   const current = folds ? folds[Math.min(at, folds.length - 1)]! : c.children;
   return (
     <div className="egg-page" ref={ref} data-folded={folds ? "" : undefined}>
@@ -120,6 +127,8 @@ function Section({ c }: BlockProps<{ title?: string; children: string[] }>) {
 function Tabs({ c }: BlockProps<{ tabs: { label: string; child: string }[]; look?: "line" | "pills" | "side" }>) {
   const s = useSurface();
   const [at, setAt] = useState(0);
+  const asked = useRevealed();
+  useEffect(() => { const i = asked ? c.tabs.findIndex((t) => asked.path.includes(t.child)) : -1; if (i >= 0) setAt(i); }, [asked?.n]);
   const tab = c.tabs[Math.min(at, c.tabs.length - 1)];
   const rename = (i: number, label: string) => s.patch(c.id, { tabs: c.tabs.map((t, j) => (j === i ? { ...t, label } : t)) }, "Rename a tab");
   return (

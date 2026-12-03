@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS batches (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEX
 CREATE TABLE IF NOT EXISTS journal (seq INTEGER PRIMARY KEY AUTOINCREMENT, batch INTEGER NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, run TEXT,
   kind TEXT NOT NULL, target TEXT NOT NULL, before TEXT, after TEXT, definition_commit TEXT);
 CREATE INDEX IF NOT EXISTS journal_batch ON journal(batch);
-CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(ref UNINDEXED, kind UNINDEXED, collection UNINDEXED, title, text, tokenize = 'unicode61 remove_diacritics 2');
+CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(ref UNINDEXED, kind UNINDEXED, collection UNINDEXED, title, text, home UNINDEXED, place UNINDEXED, crumb UNINDEXED, src UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
+CREATE TABLE IF NOT EXISTS indexed (key TEXT PRIMARY KEY, stamp TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, name TEXT NOT NULL, mime TEXT, size INTEGER, at TEXT NOT NULL, source TEXT);
 CREATE TABLE IF NOT EXISTS usage (key TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, last_at TEXT);
 CREATE TABLE IF NOT EXISTS growth (subject TEXT PRIMARY KEY, record TEXT NOT NULL);
@@ -53,6 +54,8 @@ export class Db {
     this.path = path;
     this.db = new Ctor(path);
     this.db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;");
+    // The search index is rebuilt from what it indexes, so an older shape of it is dropped, not migrated (data/search-index.ts).
+    if (this.all<{ name: string }>("PRAGMA table_info(search)").length && !this.all<{ name: string }>("PRAGMA table_info(search)").some((c) => c.name === "home")) this.db.exec("DROP TABLE search");
     this.db.exec(SCHEMA);
     // Added after the first eggs were made: the commit that undid a change, so the change can be redone.
     if (!this.all<{ name: string }>("PRAGMA table_info(timeline)").some((c) => c.name === "undo_commit")) this.db.exec("ALTER TABLE timeline ADD COLUMN undo_commit TEXT");

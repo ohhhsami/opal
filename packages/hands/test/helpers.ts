@@ -37,12 +37,14 @@ export type Log = {
   grab: (string | null)[];
   pan: Point[];
   release: number;
+  holding: number[];
+  hold: string[];
   zoom: { factor: number; cx: number; cy: number }[];
   hand: boolean[];
 };
 
 export function loggedEngine(targets: TargetRect[] | (() => TargetRect[]) = page): { engine: Engine; log: Log } {
-  const log: Log = { pointer: [], attach: [], target: [], lean: [], gesture: [], grab: [], pan: [], release: 0, zoom: [], hand: [] };
+  const log: Log = { pointer: [], attach: [], target: [], lean: [], gesture: [], grab: [], pan: [], release: 0, holding: [], hold: [], zoom: [], hand: [] };
   const engine = createEngine<TargetRect>({
     view: () => view,
     targets: typeof targets === "function" ? targets : () => targets,
@@ -55,6 +57,8 @@ export function loggedEngine(targets: TargetRect[] | (() => TargetRect[]) = page
       onGrab: (t) => log.grab.push(t ? t.label : null),
       onPan: (dx, dy) => log.pan.push({ x: dx, y: dy }),
       onRelease: () => { log.release++; },
+      onHolding: (share) => log.holding.push(share),
+      onHold: (t) => log.hold.push(t.label),
       onZoom: (factor, cx, cy) => log.zoom.push({ factor, cx, cy }),
       onHand: (present) => log.hand.push(present),
     },

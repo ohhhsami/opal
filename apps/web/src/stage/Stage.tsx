@@ -12,7 +12,7 @@ import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
-import { useWorkOpen, watch, WorkOpen, WorkRow } from "./Work.tsx";
+import { watch } from "./Work.tsx";
 import { BubbleContent } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named, nameOf } from "./floor.ts";
@@ -264,9 +264,7 @@ export function TalkDock() {
     addEventListener("pointerdown", away, true);
     return () => removeEventListener("pointerdown", away, true);
   }, [chat]);
-  // A piece of work opened from the row takes the conversation's place until it is closed.
-  const working = useWorkOpen();
-  return <>{working ? <WorkOpen /> : chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<WorkRow /><TalkLine /></>;
+  return <>{chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<TalkLine /></>;
 }
 
 /** The canvas as a main surface: cards on a sheet the size of a page. */

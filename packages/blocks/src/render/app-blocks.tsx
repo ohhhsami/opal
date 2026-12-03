@@ -33,8 +33,16 @@ export function Crumbs({ pageId }: { pageId: string }) {
   return <nav className="egg-crumbs">{path.map((p, i) => <span key={p.id}>{i > 0 && <Icon name="chevron-right" size={12} />}<button type="button" className="egg-bare" aria-current={i === path.length - 1 ? "page" : undefined} onClick={() => rt.open({ page: p.id })}>{p.title}</button></span>)}</nav>;
 }
 
-export function openHit(rt: ReturnType<typeof useEgg>, hit: SearchHit): void {
-  if (hit.kind === "page") rt.open({ page: hit.ref });
+/** The words to mark where a hit opens: what was typed, then its longer words, then the hit's own title. */
+const marks = (q: string, hit: SearchHit) => [q.trim(), ...q.split(/\s+/).filter((w) => w.length > 2).sort((x, y) => y.length - x.length), hit.title].filter(Boolean);
+
+export function openHit(rt: ReturnType<typeof useEgg>, hit: SearchHit, q = ""): void {
+  const at = hit.at;
+  // A place inside something: the page, the record or the website opens at it.
+  if (at?.page && rt.definition.pages[at.page]) rt.open({ page: at.page, at: { block: at.block, file: at.file, find: marks(q, hit) } });
+  else if (at?.record) rt.open({ record: at.record, at: { block: at.block, find: marks(q, hit) } });
+  else if (at?.doc) rt.open({ file: at.doc });
+  else if (hit.kind === "page") rt.open({ page: hit.ref });
   else if (hit.kind === "record") rt.open({ record: hit.ref });
   else if (hit.kind === "hatchling") rt.open({ talk: hit.ref });
   else if (hit.kind === "collection") { const page = Object.values(rt.definition.pages).find((p) => p.components.some((c) => c.collection === hit.ref || rt.definition.views[String(c.view)]?.collection === hit.ref)); if (page) rt.open({ page: page.id }); }
@@ -42,23 +50,53 @@ export function openHit(rt: ReturnType<typeof useEgg>, hit: SearchHit): void {
   else window.dispatchEvent(new CustomEvent("egg:action", { detail: hit.ref }));
 }
 
-const HIT_ICON: Record<string, string> = { page: "file-text", record: "circle-dot", hatchling: "bird", action: "corner-down-left", collection: "database" };
+const HIT_ICON: Record<string, string> = { page: "file-text", record: "circle-dot", hatchling: "bird", action: "corner-down-left", collection: "database", place: "hash", file: "file" };
+const iconOf = (h: SearchHit) => (h.kind === "place" && h.at?.file ? "globe" : HIT_ICON[h.kind]);
 
-export function SearchBox({ placeholder, autoFocus, onDone }: { placeholder?: string; autoFocus?: boolean; onDone?: () => void }) {
+/** How far a deeper look has got for what is typed: asked for, or back with what it suggests. */
+type Deeper = { q: string; hits?: SearchHit[]; words?: string[] };
+
+/** `keys` is the shortcut that opens this box, shown at the end of its line until something is typed. */
+export function SearchBox({ placeholder, autoFocus, onDone, keys }: { placeholder?: string; autoFocus?: boolean; onDone?: () => void; keys?: string }) {
   const rt = useEgg();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [at, setAt] = useState(0);
+  const [deeper, setDeeper] = useState<Deeper | null>(null);
   // Answers can come back out of order while typing: only the answer to the latest text is shown.
   const asked = useRef(0);
-  const run = (text: string) => { setQ(text); setAt(0); const n = ++asked.current; void rt.search(text).then((h) => { if (n === asked.current) setHits(h); }).catch(() => { if (n === asked.current) setHits([]); }); };
+  const run = (text: string) => { setQ(text); setAt(0); setDeeper(null); const n = ++asked.current; void rt.search(text).then((h) => { if (n === asked.current) setHits(h); }).catch(() => { if (n === asked.current) setHits([]); }); };
   // The box closes first, then the hit opens: a hit that opens a sheet of its own must not be closed with the box.
-  const go = (hit: SearchHit | undefined) => { if (!hit) return; setQ(""); setHits([]); onDone?.(); openHit(rt, hit); };
+  const go = (hit: SearchHit | undefined) => { if (!hit) return; const typed = [q, ...(deeper?.words ?? [])].join(" "); setQ(""); setHits([]); setDeeper(null); onDone?.(); openHit(rt, hit, typed); };
+  // When the words find too little, one more row asks for a deeper look. What it suggests takes the list's place.
+  const plain = hits.slice(0, 9);
+  const found = deeper?.hits?.length ? [...deeper.hits, ...plain.filter((h) => !deeper.hits!.some((d) => d.ref === h.ref))].slice(0, 9) : plain;
+  const canLook = !!rt.searchDeeper && q.trim().length >= 3 && !deeper;
+  const look = () => {
+    const text = q;
+    const n = asked.current;
+    setDeeper({ q: text });
+    setAt(0);
+    void rt.searchDeeper!(text).then((r) => r, () => ({ hits: [], words: [] })).then((r) => { if (n === asked.current) setDeeper({ q: text, ...r }); });
+  };
+  const rows = found.length + (canLook ? 1 : 0);
+  const enter = () => { if (canLook && at >= found.length) look(); else go(found[at]); };
   return (
     <div className="egg-search">
       <div className="egg-search-line"><Icon name="search" size={15} /><input className="egg-input" autoFocus={autoFocus} value={q} placeholder={placeholder} onChange={(e) => run(e.target.value)} onFocus={() => { if (!q) run(""); }}
-        onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setAt(Math.min(at + 1, hits.length - 1)); } if (e.key === "ArrowUp") { e.preventDefault(); setAt(Math.max(at - 1, 0)); } if (e.key === "Enter") go(hits[at]); if (e.key === "Escape") onDone?.(); }} /></div>
-      {hits.length > 0 && <div className="egg-search-hits">{hits.slice(0, 9).map((h, i) => <button type="button" key={h.ref} className="egg-menu-item" aria-pressed={i === at} onMouseEnter={() => setAt(i)} onClick={() => go(h)}><Icon name={HIT_ICON[h.kind]} size={14} /><span>{h.title}</span>{h.snippet && <span className="egg-ink-3 egg-search-snippet">{h.snippet}</span>}</button>)}</div>}
+        onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setAt(Math.min(at + 1, rows - 1)); } if (e.key === "ArrowUp") { e.preventDefault(); setAt(Math.max(at - 1, 0)); } if (e.key === "Enter") enter(); if (e.key === "Escape") onDone?.(); }} />{keys && !q && <kbd className="egg-search-keys">{keys}</kbd>}</div>
+      {(rows > 0 || deeper) && <div className="egg-search-hits">
+        {found.map((h, i) => (
+          <button type="button" key={h.ref} className="egg-menu-item egg-search-hit" aria-pressed={i === at} onMouseEnter={() => setAt(i)} onClick={() => go(h)}>
+            <Icon name={iconOf(h)} size={14} />
+            <span className="egg-search-what"><span className="egg-search-title">{h.title}</span>{h.snippet && <span className="egg-ink-3 egg-search-snippet">{h.snippet}</span>}</span>
+            {h.crumb && <span className="egg-ink-3 egg-search-crumb">{h.crumb}</span>}
+          </button>
+        ))}
+        {canLook && <button type="button" className="egg-menu-item egg-search-hit egg-search-deeper" aria-pressed={at >= found.length} onMouseEnter={() => setAt(found.length)} onClick={look}><Icon name="sparkles" size={14} /><span>Look deeper</span></button>}
+        {deeper && !deeper.hits && <div className="egg-menu-item egg-search-hit egg-search-looking" role="status"><span className="egg-pulse" /><span className="egg-ink-3">Looking</span></div>}
+        {deeper?.hits && !deeper.hits.length && <div className="egg-menu-item egg-search-hit egg-ink-3" role="status"><Icon name="search" size={14} /><span>{plain.length ? "Nothing more" : "No matches"}</span></div>}
+      </div>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ export * from "./gpt-live.ts";
 export * from "./gpt-live-link.ts";
 export * from "./gpt-live-drawer.ts";
 export * from "./levels.ts";
+export * from "./bands.ts";
 export * from "./turn-taking.ts";
 export * from "./ears.ts";
 export * from "./speaking.ts";

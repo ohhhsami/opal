@@ -1,35 +1,17 @@
-// The row above the line: every piece of work in flight, each with its short name, how it is going and what it is
-// doing now (plan/26-several-at-once.md). Shown once more than one thing is going on, so work beside is never
-// invisible. Pressing a chip opens that work to watch: its steps as they happen and its words as they are written.
+// The column under what waits for the owner, at the top right: every piece of work in flight, each with its short
+// name, how it is going and what it is doing now (plan/26-several-at-once.md). Shown once more than one thing is
+// going on, so work beside is never invisible. Pressing a chip opens that work in a card above it (work-room.ts):
+// its steps as they happen and its words as they are written.
 import { Icon } from "@egg/blocks";
 import type { OwnerRequest, RunStatus } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { post } from "../api.ts";
 import { getState, setState, talkTo, useStore } from "../state.ts";
 import { Face } from "./Face.tsx";
 import { Choices } from "./Choices.tsx";
 import { useRunLog } from "./work.ts";
+import { remember, useMakeRoom } from "./work-room.ts";
 import "./work.css";
-
-/** The row stays one line and scrolls sideways when there is more than fits (the owner asked, 2026-11-30). */
-function useSideways() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    // A mouse wheel turns the row; a trackpad already moves it sideways.
-    const wheel = (e: WheelEvent) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } };
-    const edges = () => { el.dataset.left = String(el.scrollLeft > 2); el.dataset.right = String(el.scrollLeft + el.clientWidth < el.scrollWidth - 2); };
-    edges();
-    el.addEventListener("wheel", wheel, { passive: false });
-    el.addEventListener("scroll", edges, { passive: true });
-    const seen = new ResizeObserver(edges);
-    seen.observe(el);
-    return () => { el.removeEventListener("wheel", wheel); el.removeEventListener("scroll", edges); seen.disconnect(); };
-  });
-  return ref;
-}
 
 const STATE: Partial<Record<RunStatus, string>> = { queued: "Waiting for a place", waiting: "Waiting for you", paused: "Put down", checking: "Landing", done: "Done", failed: "Failed", stopped: "Stopped", "over-budget": "Over budget" };
 
@@ -39,30 +21,12 @@ function useItems() {
   return Object.entries(work).flatMap(([hatchling, list]) => list.map((w) => ({ ...w, hatchling })));
 }
 const stateOf = (w: Item) => (w.ended ? (w.status === "done" ? "done" : "ended") : w.status);
-/**
- * Opening a piece of work swaps it into the place of the conversation, and closing it swaps the conversation back
- * (the owner, 2026-11-30). Its chip grows into the panel and the panel shrinks back into its chip, while the
- * conversation steps down behind the row, so nothing jumps.
- */
-const chip = (id: string | null) => (id ? document.querySelector<HTMLElement>(`.work-chip[data-work="${CSS.escape(id)}"]`) : null);
+
+/** Opens a piece of work above its chip, or closes it (null). */
 export function watch(run: string | null): void {
-  const was = getState().watching;
-  if (was === run) return;
-  const change = () => flushSync(() => setState({ watching: run }));
-  if (!document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
-  // One name at a time: the chip before it opens, then the panel; the panel, then the chip it closes into. The
-  // conversation is named only for the swap, so the other transitions of the page leave it alone.
-  const thread = () => document.querySelector<HTMLElement>(".chrome-talk > .thread");
-  const name = (el: HTMLElement | null | undefined, n: string) => { if (el) el.style.viewTransitionName = n; };
-  const from = was ? null : chip(run);
-  name(from, "work-open");
-  name(thread(), "talk-thread");
-  const t = document.startViewTransition(() => {
-    name(from, "");
-    change();
-    if (!run) { name(chip(was), "work-open"); name(thread(), "talk-thread"); }
-  });
-  void t.finished.finally(() => { name(chip(was), ""); name(thread(), ""); });
+  if (getState().watching === run) return;
+  remember();
+  setState({ watching: run });
 }
 
 /** What is open to watch, if anything: a piece of work, or something asked that is not done. */
@@ -75,30 +39,31 @@ function useOpen() {
   return { items, left, watching, open: items.find((w) => w.run === watching), openAsk: left.find((r) => r.id === watching) };
 }
 
-/** Whether a piece of work is open, in the place of the conversation. */
-export const useWorkOpen = () => { const { open, openAsk } = useOpen(); return !!(open || openAsk); };
-
-/** The work open to watch, where the conversation is. */
-export function WorkOpen() {
-  const { open, openAsk } = useOpen();
-  return open ? <WorkPanel w={open} /> : openAsk ? <RequestPanel r={openAsk} /> : null;
-}
-
 export function WorkRow() {
   const { items, left, watching, open, openAsk } = useOpen();
-  const row = useSideways();
+  const row = useRef<HTMLDivElement>(null);
+  const panel = open ? <WorkPanel key={`card-${open.run}`} w={open} /> : openAsk ? <RequestPanel key={`card-${openAsk.id}`} r={openAsk} /> : null;
+  useMakeRoom(row, panel ? watching : null);
   // The panel goes with its work.
   useEffect(() => { if (watching && !open && !openAsk) setState({ watching: null }); }, [watching, open, openAsk]);
+  // Escape, or a press anywhere but the chips and the panel, closes it.
+  useEffect(() => {
+    if (!watching) return;
+    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".work-panel, .work-chip")) watch(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
+    addEventListener("mousedown", down, true);
+    addEventListener("keydown", key);
+    return () => { removeEventListener("mousedown", down, true); removeEventListener("keydown", key); };
+  }, [watching]);
   if (!(items.length > 1 || items.some((w) => w.beside) || open || left.length)) return null;
   return (
-    <div className="work-dock">
-      <div className="work-row" role="list" aria-label="Work in flight" ref={row}>
-        {/* What waits on the owner, the amber chips, comes first, so it is never past the edge (the owner, 2026-12-03). */}
+    <div className="work-row" role="list" aria-label="Work in flight" ref={row}>
+        {/* What waits on the owner, the amber chips, comes first (the owner, 2026-12-03). */}
         {[...items.map((w) => {
           const state = stateOf(w);
           // What it does now, in its own few words, or how it waits.
           const doing = w.ended ? null : w.status === "running" || w.status === "checking" ? w.line : STATE[w.status] ?? null;
-          return { amber: state === "waiting", el: (
+          return { key: w.run, amber: state === "waiting", el: (
             <button key={w.run} type="button" role="listitem" className="work-chip" data-work={w.run} data-state={state} aria-pressed={watching === w.run} aria-label={`${w.title}: ${doing ?? "Working"}`} onClick={() => watch(watching === w.run ? null : w.run)}>
               {w.hatchling !== "h_first" && <Face id={w.hatchling} size={16} />}
               <Mark state={state} goal={w.goal} />
@@ -106,15 +71,14 @@ export function WorkRow() {
               {doing && <span className="work-doing">{doing}</span>}
             </button>
           ) };
-        }), ...left.map((r) => ({ amber: true, el: (
+        }), ...left.map((r) => ({ key: r.id, amber: true, el: (
           <button key={r.id} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
             {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
             <Mark state="open" goal={r.goal} />
             <span className="work-title">{r.title}</span>
             <span className="work-doing">{r.note ?? "Not done"}</span>
           </button>
-        ) }))].sort((a, b) => Number(b.amber) - Number(a.amber)).map((c) => c.el)}
-      </div>
+        ) }))].sort((a, b) => Number(b.amber) - Number(a.amber)).flatMap((c) => (c.key === watching && panel ? [panel, c.el] : [c.el]))}
     </div>
   );
 }
@@ -144,11 +108,6 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
   const keep = (goal: string) => { watch(null); void post(`/api/requests/${r.id}/goal`, { text: goal }).catch(() => undefined); };
   const answer = (words: string) => { watch(null); void post(`/api/requests/${r.id}/answer`, { text: words }).catch(() => undefined); };
   const send = asks ? answer : keep;
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, []);
   return (
     <section className="work-panel" aria-label={r.title} data-state={r.status === "waiting" ? "waiting" : "open"}>
       <header className="work-panel-head">
@@ -179,11 +138,6 @@ function WorkPanel({ w }: { w: Item }) {
   const state = stateOf(w);
   const live = !w.ended && (w.status === "running" || w.status === "checking");
   useEffect(() => { words.current?.scrollTo({ top: words.current.scrollHeight }); }, [log.text]);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, []);
   const steps = log.steps.slice(-5);
   return (
     <section className="work-panel" aria-label={w.title} data-state={state}>

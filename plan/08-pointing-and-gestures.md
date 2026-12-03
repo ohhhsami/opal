@@ -26,7 +26,7 @@ With a target focused, the user speaks and the drawer behind the voice calls a p
 - "What is this?" gets a one-sentence spoken answer. This replaces all helper text in the interface (E16). The answer draws on the reason the hatchling recorded for that block or field ([04-ui-library.md](04-ui-library.md)).
 - "Split this into first and last name" changes the field itself ([03-pages-and-views.md](03-pages-and-views.md)).
 
-Speech is the click, and the only one. The hand is a pointer: it presses nothing and opens nothing, however long it rests (owner, 2026-12-03). There is no pinch-to-click and no hold-to-choose.
+Speech is the click. The pointing hand is only a pointer: it presses nothing and opens nothing, however long it rests (owner, 2026-12-03). There is no pinch-to-click. The one press by hand is the other fist: anywhere but on the canvas, closed on what is lit and held still for about 700 ms, it presses it (owner, 2026-12-04). The highlight fills while the hold runs, so the press is seen coming.
 
 A destructive action through pointing and voice needs a spoken yes or a real click.
 
@@ -45,6 +45,7 @@ Starting constants. Begin from these and tune them by feel:
 | Fist position smoothing | median of 3, then one-euro with min cutoff 1, beta 0.006, derivative cutoff 1.5 |
 | Dead zone | 4 px |
 | Two fists count as together | closed within 500 ms of each other |
+| A hold that presses | 700 ms, within 32 px, once per closing of the fist |
 | Jump re-anchor | a move larger than 25% of the view width |
 | Gesture on / off hold | 140 ms on, 120 ms off |
 | Hand lost grace | 200 ms |
@@ -65,7 +66,7 @@ Keep the set small. Every gesture added is another one to misread.
 | Gesture | Does |
 |---|---|
 | Right fist | Points: moves the highlight, a step at a time |
-| Left fist | Drags: the card that is lit, or the canvas. On a page, scrolls a long read |
+| Left fist | On the canvas, drags: the card that is lit, or the canvas. Anywhere else, held still, presses what is lit; moved, scrolls a long read |
 | Both fists, closed together | On the canvas, zoom about the midpoint, clamped 0.1 to 4 |
 | Open hand | Lets go. The highlight stays a moment, then goes |
 
@@ -74,6 +75,7 @@ No keyboard key is required to use the hand.
 - **Each hand has a job** (owner, 2026-12-03): one points, the other drags. The right points unless the owner swaps them, in the hands sheet. The choice is kept on this computer.
 - Only a closed fist does anything. The owner chose it over a pointing finger on 2026-12-03: it is easier to hold and steadier to read. A pointing finger does nothing.
 - **What the dragging fist takes** is settled as it closes: the card that is lit then, or the card around a lit button, and with no card lit the canvas. A card is moved as a press on it by mouse would move it, and kept where it is let go. The lit stop stays lit for as long as the drag lasts, and the highlight does not step meanwhile, so what is carried stays in hand.
+- **A hold presses**, off the canvas. The control pressed is the lit one, or the one inside the lit field or card, and an input takes the keyboard. A fist that travels more than 32 px is dragging: it presses nothing until it has opened and closed again. One closing presses once at most, and only what was lit as it closed. Nothing lit, nothing pressed. On the canvas a hold presses nothing, and in the hands sheet neither, where moves are only tried.
 - **Zoom or two jobs.** Two fists zoom only if they closed within 500 ms of each other. Closed further apart, each hand does its own job: this is how a card is held lit by one fist and dragged by the other.
 - Which hand is which comes from the model, steadied (a flip takes 15 confident frames), and from the camera's short setup, which asks for the right hand.
 - Pose is read from the landmarks: straightness is a finger's chord over its length. The model's own gesture label only settles an unclear fist or palm.
@@ -91,8 +93,8 @@ Field-level precision from a laptop camera is the hard part. The answer is to st
 - **Stepping.** Each time the fist has travelled one step, the highlight moves one stop that way: left, right, up or down, whichever the fist mostly went. A step takes the same travel whether the next stop is 8 px away or across the screen. A slanted move makes no step sideways. Going back takes a whole step back, so a hand at rest never flickers between neighbours.
 - **The next stop.** One straight ahead always wins, however far, so a row stays a row and a column a column. With none straight ahead, the nearest off to the side, if it is more ahead than aside. At the edge the highlight stays.
 - **Bringing the hand back.** Opening the hand keeps the highlight for the linger. A fist that closes again within it carries on from the lit stop, wherever the hand now is.
-- **When the lit stop goes away** (a page changes, a sheet opens), the stop nearest to where it was is lit.
-- **What shows.** The lit stop gets a ring in the accent colour with a soft tint and glow, taking the stop's own corners. It glides from stop to stop, and leans a few px the way the fist is going so the next step is felt before it lands. A small chip names what the hatchling will hear. A dot shows where the fist is only when there is nothing on screen to light.
+- **When the lit stop goes away** (a page changes, a sheet opens), the stop nearest to where it was is lit. If for a moment there is no stop at all, the place is kept until there is one.
+- **What shows.** The lit stop gets a ring in the accent colour with a soft tint and glow, taking the stop's own corners. It glides from stop to stop, leans a few px the way the fist is going so the next step is felt before it lands, and fills from the left while a hold runs. A small chip names what the hatchling will hear. A dot shows where the fist is only when there is nothing on screen to light.
 - **What the voice hears.** The lit stop's address. A plain button inside a card speaks for the card. A plain button with no address around it says nothing to the voice, and shows no chip.
 - Changes are pushed to the voice model after 250 ms of stability. The ring moves at once. The chip waits for the 250 ms.
 
@@ -103,7 +105,7 @@ Field-level precision from a laptop camera is the hard part. The answer is to st
 
 ## The hands sheet
 
-Turning hands on always goes through one sheet, so the camera is never a surprise (`apps/web/src/views/Hands.tsx`).
+The first time hands are turned on, it is through one sheet, so the camera is never a surprise (`apps/web/src/views/Hands.tsx`). After that the hand button only turns them on and off (owner, 2026-12-04).
 
 - **Before the camera.** One button turns it on, with one line saying the picture stays on this computer. If the camera was allowed before, the picture shows at once.
 - **What the camera sees.** The picture, mirrored, with the hand drawn over it and a mark that says whether a hand is in view.
@@ -112,7 +114,9 @@ Turning hands on always goes through one sheet, so the camera is never a surpris
 - **Swap hands.** One button gives the two hands each other's job. The moves are renamed at once.
 - **When it fails.** A blocked camera says so, says where to allow it, and offers to try again. No camera says that instead.
 - **Which camera.** A picker, when there is more than one.
-- The hand button turns hands off when they are on, and opens the sheet when they are off. Settings has a row for it too.
+- **The hand button** turns hands off when they are on. Off, it opens the sheet only if hands have never come on on this computer; after that it turns them on at once, with the camera last picked. The top bar's lit hand and dot say the camera is on.
+- **Settings** has a row, Hands, with Set up: the way back to the sheet at any time.
+- A camera never used before still gets its short setup: the sheet opens for it, once. A start from the button that fails says why in one line.
 - Two steps: show the right hand (sets hand swap), then move it to the right (sets mirroring).
 
 ## Testing without a camera
@@ -133,5 +137,5 @@ Include a fake-hand driver, switched on by a URL flag, that replays recorded lan
 
 - **Precision.** Removed by the highlight: nothing is aimed at.
 - **Arm fatigue.** The hand is optional and short. Mouse and keyboard remain the main way to use the app (E9).
-- **Misread gestures.** Mitigated by the small gesture set and hold timers. A misread costs little: a hand can move the highlight, drag or zoom, never press.
+- **Misread gestures.** Mitigated by the small gesture set and hold timers. A press takes two things at once, a stop lit by one hand and the other fist held still on it, so one misread does not press.
 - **A hand taken for the other.** The wrong job runs. Mitigated by the steadied reading, the setup, and the sheet lighting the move it sees.

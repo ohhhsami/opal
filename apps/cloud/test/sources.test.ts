@@ -319,6 +319,8 @@ describe("the routes", () => {
     expect(matchRoute("GET", "/sources/composio/apps/gmail")).toMatchObject({ name: "sourceApp" });
     expect(matchRoute("GET", "/sources/composio/apps")).toMatchObject({ name: "sourceApps" });
     expect(matchRoute("POST", "/sources/composio/apps/gmail/link")).toMatchObject({ name: "sourceLink" });
+    expect(matchRoute("GET", "/actions")).toMatchObject({ name: "actionsFind" });
+    expect(matchRoute("POST", "/actions/GMAIL_SEND_EMAIL")).toMatchObject({ name: "actionRun", params: { action: "GMAIL_SEND_EMAIL" } });
   });
 
   it("names the owner to a source the same way each time, by the worker's address", async () => {

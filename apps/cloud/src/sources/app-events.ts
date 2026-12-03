@@ -26,7 +26,7 @@ export type AppEventsDeps = {
 };
 
 const sealName = (source: SourceName): string => `source:${source}`;
-type Held = { creds: SourceCreds; user: string };
+export type Held = { creds: SourceCreds; user: string };
 
 /** Who the owner is to a source: one name per worker, the same each time it connects. Nothing secret in it. */
 export async function sourceUser(origin: string): Promise<string> {
@@ -58,7 +58,7 @@ export class AppEvents {
 
   /** Stops every trigger at the source and forgets the key. The triggers stay in their routines, waiting for a key. */
   async remove(source: SourceName): Promise<boolean> {
-    const held = await this.#held(source);
+    const held = await this.held(source);
     if (held) {
       const src = this.#d.source(source);
       for (const row of triggersFrom(this.#d.sql, source)) if (row.instance) await src.drop(held.creds, row.instance).catch(() => undefined);
@@ -68,8 +68,8 @@ export class AppEvents {
     return dropSource(this.#d.sql, source);
   }
 
-  async apps(source: SourceName, search: string): Promise<SourceApp[]> {
-    return this.#d.source(source).apps((await this.#need(source)).creds, search.trim().slice(0, 60));
+  async apps(source: SourceName, search: string, all = false): Promise<SourceApp[]> {
+    return this.#d.source(source).apps((await this.#need(source)).creds, search.trim().slice(0, 60), all);
   }
 
   /** An app's events, and whether the owner has signed in to it. Finding it signed in starts what waited for that. */
@@ -90,7 +90,7 @@ export class AppEvents {
 
   /** The browser came back from a sign-in. True when the app is now signed in to; what waited for it starts. */
   async back(source: SourceName, app: string): Promise<boolean> {
-    const held = await this.#held(source);
+    const held = await this.held(source);
     const account = held ? await this.#d.source(source).account(held.creds, held.user, app).catch(() => null) : null;
     if (account) await this.settle(source, app, account);
     return !!account;
@@ -126,7 +126,7 @@ export class AppEvents {
 
   /** The source's call. null means the caller is not the source: the worker answers 404. */
   async hook(source: SourceName, hooked: Hooked): Promise<Answer | null> {
-    const held = await this.#held(source);
+    const held = await this.held(source);
     if (!held) return null;
     const src = this.#d.source(source);
     const now = this.#d.now();
@@ -146,7 +146,7 @@ export class AppEvents {
 
   async #make(row: TriggerRow, accounts: Map<string, string | null>): Promise<void> {
     const { sql } = this.#d;
-    const held = await this.#held(row.source);
+    const held = await this.held(row.source);
     if (!held) return setTrigger(sql, row, null, "no-source");
     const src = this.#d.source(row.source);
     try {
@@ -162,19 +162,20 @@ export class AppEvents {
   }
 
   async #leave(row: TriggerRow): Promise<void> {
-    const held = row.instance ? await this.#held(row.source) : null;
+    const held = row.instance ? await this.held(row.source) : null;
     if (held) await this.#d.source(row.source).drop(held.creds, row.instance!).catch(() => undefined);
     dropTrigger(this.#d.sql, row);
   }
 
-  async #held(source: SourceName): Promise<Held | null> {
+  /** The owner's key and who they are to the source, opened. For the Hub only: plan/43-app-actions.md uses it too. */
+  async held(source: SourceName): Promise<Held | null> {
     const row = getSource(this.#d.sql, source);
     const text = row ? await this.#d.open(sealName(source), { iv: row.iv, ct: row.ct }) : null;
     try { return text ? (JSON.parse(text) as Held) : null; } catch { return null; }
   }
 
   async #need(source: SourceName): Promise<Held> {
-    const held = await this.#held(source);
+    const held = await this.held(source);
     if (!held) throw new SourceError("Add the key first");
     return held;
   }

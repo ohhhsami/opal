@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// One tool under four names. These are a run's only ways to reach outside its machine, and none changes the egg.
+// One tool under six names. These are a run's only ways to reach outside its machine, and none changes the egg.
 //   egg-propose <kind> '<payload json>' --why "..." [--source URL]... [--ask] [--key KEY]
 //   egg-propose file <path under /workspace/library> --why "..."
 //   egg-approve "<action>" "<what and why>"      prints approved | denied | expired, then what the owner added, if anything
 //   egg-remember "<fact>"
 //   egg-supervise add <name> "<command>" | rm <name> | list
+//   egg-app list | find <app> "<what>" | run <ACTION> '<args json>'   the owner's apps: plan/43-app-actions.md
+//   egg-pay <amount> <currency> "<shop>" "<what>"                       the owner's card, typed into the open checkout
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
@@ -37,7 +39,60 @@ function fail(message, code = 1) {
   process.exit(code);
 }
 
-if (name === "egg-propose") {
+/** Waits for the owner's answer to a card. Ends the program on anything but a yes. */
+async function answered(card) {
+  console.error(`Waiting for the owner: ${card.action}`);
+  let data = card;
+  while (data.status === "waiting") {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    ({ data } = await call("GET", `/approval/${card.id}`));
+  }
+  if (data.status === "deny") fail(`denied${data.remark ? `\nThe owner added: ${data.remark}` : ""}`, 1);
+  if (data.status === "expired") fail("expired", 2);
+  if (data.remark) console.error(`The owner added: ${data.remark}`);
+}
+
+/** One call that may need the owner's yes first: asks, waits, then calls again with the yes. */
+async function withYes(path, body) {
+  let { data } = await call("POST", path, body);
+  if (data.ask) {
+    await answered(data.ask);
+    ({ data } = await call("POST", path, { ...body, approval: data.ask.id }));
+  }
+  if (!data.ok) fail(data.error ?? data.errors?.join("\n") ?? "failed");
+  return data;
+}
+
+const argText = (a) => `  ${a.key}${a.required ? "" : "?"}: ${a.type}${a.about ? `  ${a.about}` : ""}`;
+
+if (name === "egg-app") {
+  const [op = "list", first = "", second = ""] = words;
+  if (op === "list") {
+    const { data } = await call("POST", "/app", { op });
+    if (!data.ok) fail(data.error ?? "failed");
+    if (!data.apps.length) console.log("No apps. The owner signs in to apps in Settings, Apps.");
+    for (const a of data.apps) console.log(`${a.app}\t${a.name}`);
+  } else if (op === "find") {
+    if (!first) fail(`usage: egg-app find <app> "<what>"`);
+    const { data } = await call("POST", "/app", { op, app: first, query: second });
+    if (!data.ok) fail(data.error ?? "failed");
+    if (!data.actions.length) console.log("Nothing found. Try other words.");
+    for (const a of data.actions) console.log(`${a.action}  ${a.name}  (${a.reads ? "reads" : "changes: asks the owner"})\n  ${a.does}\n${a.args.map(argText).join("\n")}\n`);
+  } else if (op === "run") {
+    if (!first) fail(`usage: egg-app run <ACTION> '<args json>'`);
+    let args = {};
+    try { args = JSON.parse(second === "-" ? readFileSync(0, "utf8") : second || "{}"); } catch (error) { fail(`args are not JSON: ${error.message}`); }
+    const data = await withYes("/app", { op, action: first, args });
+    console.log(data.data);
+  } else {
+    fail("usage: egg-app list | find <app> \"<what>\" | run <ACTION> '<args json>'");
+  }
+} else if (name === "egg-pay") {
+  const [amount, currency, shop, what = ""] = words;
+  if (!amount || !currency || !shop || !(Number(amount) > 0)) fail(`usage: egg-pay <amount> <currency> "<shop>" "<what>"`);
+  const data = await withYes("/pay", { amount: Number(amount), currency, shop, what });
+  console.log(`${data.filled}\nThe card is typed in. Check the total on the page is ${Number(amount).toFixed(2)} ${currency.toUpperCase()}, then place the order. If it differs, stop and say so.`);
+} else if (name === "egg-propose") {
   const [kind, raw] = words;
   if (!kind || !raw || !flags.why) fail(`usage: egg-propose <kind> '<payload json>' --why "..." [--source URL]`);
   let payload;

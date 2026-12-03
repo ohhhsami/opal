@@ -1,7 +1,7 @@
 /* Published: left of the room. Home turns to it sideways; the room slides off to the right and blurs away. */
 .app > .egg-room { transition: translate 620ms var(--egg-ease), filter 420ms var(--egg-ease); }
 .app[data-side] > .egg-room { translate: 22vw 0; filter: blur(80px); }
-.app[data-side] > :is(.greeting, .home-scroll, .wisps) { opacity: 0; pointer-events: none; transition: opacity 240ms; }
+.app[data-side] > :is(.greeting, .home-scroll) { opacity: 0; pointer-events: none; transition: opacity 240ms; }
 .pub-frost { position: fixed; inset: 0; z-index: 17; pointer-events: none; opacity: 0; background: color-mix(in oklch, var(--egg-room) 42%, transparent); transition: opacity 420ms var(--egg-ease); }
 .app[data-side] > .pub-frost { opacity: 1; }
 
@@ -15,7 +15,7 @@
 /* What the owner published: a gallery of pictures, a page at a time. The space is measured, and only whole rows are shown. */
 .pub-mine { height: 100%; padding-top: 84px; padding-bottom: 122px; gap: 14px; }
 /* What waits for the owner sits at the top right: on a wide window the gallery stands clear of it, as home's tiles do. */
-@media (min-width: 1280px) { .app:has(.waiting-toast) .pub-mine { padding-inline: max(calc(var(--rail-space) + 64px), 350px); } }
+@media (min-width: 1280px) { .app:has(.waiting-toast, .work-chip) .pub-mine { padding-inline: max(calc(var(--rail-space) + 64px), 350px); } }
 .pub-gallery { flex: 1; min-height: 0; width: 100%; max-width: 1180px; display: grid; place-items: center; }
 .pub-tiles { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 18px; }
 .pub-tile { box-sizing: border-box; width: calc((100% - (var(--columns) - 1) * 18px) / var(--columns)); display: flex; flex-direction: column; padding: 8px 8px 0; border-radius: 24px; background: color-mix(in oklch, var(--egg-surface) 78%, transparent); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 0 0 0.5px var(--egg-line), 0 18px 36px -24px var(--egg-shadow); transition: translate 260ms var(--egg-ease), box-shadow 260ms var(--egg-ease); animation: pub-rise 720ms cubic-bezier(0.2, 1.2, 0.4, 1) both; animation-delay: calc(180ms + var(--i, 0) * 55ms); }
@@ -28,6 +28,10 @@
 .pub-tile-blank[data-seen="public"] { color: var(--egg-tone-green); background: radial-gradient(120% 120% at 20% 10%, color-mix(in oklch, var(--egg-tone-green) 20%, var(--egg-surface)), color-mix(in oklch, var(--egg-tone-blue) 10%, var(--egg-surface)) 60%, color-mix(in oklch, var(--egg-tone-amber) 16%, var(--egg-surface))); }
 .pub-tile-foot { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 2px 0 8px; }
 .pub-tile-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--egg-ink); }
+/* The pin shows on a tile rested on, and stays lit once pinned. */
+.pub-tile-pin { opacity: 0; transition: opacity 140ms; }
+.pub-tile:is(:hover, :focus-within) .pub-tile-pin, .pub-tile-pin[aria-pressed="true"] { opacity: 1; }
+.pub-tile-pin[aria-pressed="true"] { color: var(--egg-accent); }
 .pub-tile-seen { flex: none; display: grid; place-items: center; color: var(--egg-tone-violet); }
 .pub-tile-seen[data-seen="public"] { color: var(--egg-tone-green); }
 /* Who is here now: quiet at none, lit while anyone is in it. */
@@ -72,7 +76,7 @@
 
 /* While a published thing is open, the way around is icons only, resting mid-height in the middle of the gutter beside it. */
 .rail[aria-label="Published"] { transition: width 240ms var(--egg-ease), background 240ms, box-shadow 240ms, top 420ms var(--egg-ease), left 420ms var(--egg-ease), translate 420ms var(--egg-ease), opacity 320ms var(--egg-ease); }
-.rail[data-centre] { top: 50%; translate: 0 -50%; left: calc((var(--rail-space) + 8px - 54px) / 2); }
+.rail[data-centre] { z-index: 37; top: 50%; translate: 0 -50%; left: calc((var(--rail-space) + 8px - 54px) / 2); }
 
 /* A published thing opened inside Egg. */
 .pub-visit { position: fixed; z-index: 36; background: var(--egg-surface); top: 62px; bottom: 14px; left: calc(var(--rail-space) + 8px); right: 14px; display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 70px -30px var(--egg-shadow); animation: pub-rise 420ms var(--egg-ease) both; }

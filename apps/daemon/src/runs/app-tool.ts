@@ -11,6 +11,8 @@ import type { RunContext } from "./tools.ts";
 const NOT_FOR_TOOLS = [/^\/api\/events$/, /^\/api\/voice\/session$/, /^\/api\/wake$/, /^\/api\/build$/];
 /** With delegateOnly, Chief hands data work over: these change data directly. */
 const DATA = [/^\/api\/ops$/, /^\/api\/quickadd$/, /^\/api\/fill$/];
+/** With delegateOnly, Chief hands work in the owner's apps over too: plan/43-app-actions.md. */
+const APPS = /^\/api\/apps\/run$/;
 const MAX_ANSWER = 24_000;
 const MAX_CODE = 1_500;
 
@@ -49,6 +51,7 @@ export function appTool(s: Services, run: RunContext): EggTool {
       // Only a turn the user gave can speak for them: reading is open, changing is theirs to ask for.
       if (method !== "GET" && run.origin !== "chat") return "Not done: only the user's own turn can change things through the app.";
       if (method !== "GET" && s.settings.delegateOnly && DATA.some((p) => p.test(pathOf(path)))) return "You hand data work to a helper: delegate it.";
+      if (s.settings.delegateOnly && APPS.test(pathOf(path))) return "You hand work in the user's apps to a helper with its own computer (runs cloud+local): delegate it. It uses the apps the user signed in to.";
       let res: Response;
       try {
         res = await fetch(api.base + path, {

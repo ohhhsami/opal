@@ -4,6 +4,7 @@ import { type Collection, type Component, type EggRecord, type Page, serialise }
 import { type ReactNode, useMemo } from "react";
 import { BlockFrame } from "./block-frame.tsx";
 import { rendererOf } from "./registry.ts";
+import { useShowRevealed } from "./reveal.ts";
 import { SurfaceProvider, type SurfaceCtx, useEgg, useSurface } from "./runtime.ts";
 
 function Block({ id }: { id: string }) {
@@ -16,6 +17,9 @@ function Block({ id }: { id: string }) {
   if (!Renderer) return null;
   return <BlockFrame c={c}><Renderer c={c} /></BlockFrame>;
 }
+
+/** Brings the place search asked for into view, once it is drawn. */
+function Shown() { useShowRevealed(); return null; }
 
 type Props = {
   /** The page being shown, or null for a stage card. */
@@ -54,5 +58,5 @@ export function Surface({ page, components, data, address, record = null, collec
     deck,
     flow,
   };
-  return <SurfaceProvider value={ctx}><Block id="root" /></SurfaceProvider>;
+  return <SurfaceProvider value={ctx}><Shown /><Block id="root" /></SurfaceProvider>;
 }

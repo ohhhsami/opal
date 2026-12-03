@@ -10,7 +10,7 @@ import { Sheet } from "./overlays.tsx";
 /** Each hand has a job. Which hand has which is the owner's to swap. */
 const moves = (points: Handedness): { gesture: Gesture; icon: string; label: string; does: string }[] => [
   { gesture: "fist", icon: "pointer", label: `${points} fist`, does: "Move the highlight" },
-  { gesture: "grab", icon: "grab", label: `${points === "Right" ? "Left" : "Right"} fist`, does: "Drag the canvas or a card" },
+  { gesture: "grab", icon: "grab", label: `${points === "Right" ? "Left" : "Right"} fist`, does: "On the canvas, drag. Elsewhere, hold to press" },
   { gesture: "two-fists", icon: "zoom-in", label: "Both fists", does: "Zoom the canvas" },
   { gesture: "palm", icon: "hand", label: "Open hand", does: "Let go" },
 ];

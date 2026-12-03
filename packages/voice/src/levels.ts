@@ -1,13 +1,17 @@
 // Sound levels from an AnalyserNode, and a steady on/off signal derived from them.
-export type Meter = { level(): number; stop(): void };
+import { bandsOf, tuneAnalyser } from "./bands.ts";
+
+/** `bands` fills BANDS numbers (bands.ts): how loud it is at each pitch. */
+export type Meter = { level(): number; bands(into: Float32Array): void; stop(): void };
 
 /** A 0 to 1 level for a stream. */
 export function meter(context: AudioContext, stream: MediaStream): Meter {
   const source = context.createMediaStreamSource(stream);
   const analyser = context.createAnalyser();
-  analyser.fftSize = 512;
+  tuneAnalyser(analyser);
   source.connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
+  const bins = new Float32Array(analyser.frequencyBinCount);
   return {
     level() {
       analyser.getFloatTimeDomainData(samples);
@@ -15,11 +19,12 @@ export function meter(context: AudioContext, stream: MediaStream): Meter {
       for (const s of samples) sum += s * s;
       return Math.min(1, Math.sqrt(sum / samples.length) * 4);
     },
+    bands: (into) => bandsOf(analyser, context.sampleRate, into, bins),
     stop: () => source.disconnect(),
   };
 }
 
-export type LevelWatch = { micLevel(): number; outLevel(): number; stop(): void };
+export type LevelWatch = { micLevel(): number; outLevel(): number; bands(which: "mic" | "out", into: Float32Array): void; stop(): void };
 
 /** Meters for the microphone and the voice, reporting when each starts and stops being heard. */
 export function watchLevels(options: {
@@ -38,11 +43,12 @@ export function watchLevels(options: {
   const heard = activity();
   const spoke = activity();
   const micLevel = () => (options.muted() ? 0 : micMeter.level());
-  const outLevel = () => {
+  const out = () => {
     const stream = outMeter ? null : options.remote();
     if (stream) outMeter = meter(options.context, stream);
-    return outMeter?.level() ?? 0;
+    return outMeter;
   };
+  const outLevel = () => out()?.level() ?? 0;
   const report = (what: "listening" | "speaking", on: boolean | null) => {
     if (on === null || state[what] === on) return;
     state[what] = on;
@@ -56,6 +62,10 @@ export function watchLevels(options: {
   return {
     micLevel,
     outLevel,
+    bands(which, into) {
+      const from = which === "mic" ? (options.muted() ? null : micMeter) : out();
+      if (from) from.bands(into); else into.fill(0);
+    },
     stop() {
       clearInterval(timer);
       micMeter.stop();

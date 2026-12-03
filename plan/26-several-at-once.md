@@ -58,7 +58,7 @@ Every turn the owner gives that starts work is a **request**, kept until it is r
 | Stopped by the owner (the stop button, a chip's stop, "cancel", "never mind") | Dropped |
 
 - Only the owner drops one. Nothing closes a request because the talk moved on.
-- **It stays in view.** Each request not done and not being worked on is a chip in the row, a hollow amber ring with its name and why it is not done; waiting for the owner, amber. Pressing it shows what was asked and two ways on: Carry on, which starts it again beside whatever else is going on (in its topic's memory, when it had one), and Drop.
+- **It stays in view.** Each request not done and not being worked on is a chip in the column, a hollow amber ring with its name and why it is not done; waiting for the owner, amber. Pressing it shows what was asked and two ways on: Carry on, which starts it again beside whatever else is going on (in its topic's memory, when it had one), and Drop.
 - **The hatchling is reminded.** Each turn of its own memory begins with what is still not done in that conversation, so it finishes one when the owner's words are about it.
 - **A reply that says it could not** ("I couldn't find…", or something else done in its place) leaves the request open, "Could not find a way", when the judge is sure.
 
@@ -83,23 +83,24 @@ The owner asked on 2026-11-30 that a hatchling check its own work after it ends,
 
 - **A minute after the last of what the owner asked in a conversation has ended**, with nothing else in flight there, the hatchling looks back: one run in its own memory of that conversation, origin `review`, told the whole conversation and what is still not done.
 - It checks the egg itself (the map, pages, records, `other_work`), not earlier replies, for every request, detail and promise, and finishes what was missed the way it was asked. It redoes, improves and adds nothing.
-- **Nothing missed, nothing said** (E16): it ends with "Nothing missed." and that is not shown. Otherwise its one sentence on what it finished is said. Its chip in the row is "Look back" (E11).
+- **Nothing missed, nothing said** (E16): it ends with "Nothing missed." and that is not shown. Otherwise its one sentence on what it finished is said. Its chip in the column is "Look back" (E11).
 - Once for each time the owner spoke. A look, and what it hands out, never sets off another.
 - The owner speaking to that hatchling puts it off, and stops a look in flight; it comes again a minute after that work ends. Work the owner stopped is not looked back at.
 - A thread with Chief is its to look at, whoever did the work; a helper's own talk is the helper's. Only the conversation in front is looked at.
 
 ## Seeing the work
 
-Work beside is never invisible (E11). Once more than one thing is going on, a row above the line shows each piece of work in flight: a chip with its name, its state, and what it does now in its own few words ("drawing", "asking you").
+Work beside is never invisible (E11). Once more than one thing is going on, a column at the top right, under what waits for the owner's yes or no ([32-heartbeat.md](32-heartbeat.md)), shows each piece of work in flight: a chip with its name, its state, and what it does now in its own few words ("drawing", "asking you"). Until 2026-12-04 it was a row above the line; the owner moved it.
 
 - Working: a dot in the accent that breathes. Its tooltip is what it is doing now.
 - Waiting for you: an amber ring that calls. Put down: a hollow ring. Waiting for a place: a hollow accent ring.
-- The amber chips, waiting for you or asked and not done, lead the row, so none is past the edge (the owner, 2026-12-03).
+- The amber chips, waiting for you or asked and not done, lead the column, so none is past the edge (the owner, 2026-12-03).
 - Done: a green tick, for a moment, then it goes. Stopped or failed: a grey cross, the same.
-- Another hatchling's work carries its face; in the open panel, pressing the face opens that hatchling's conversation. The row holds what is not done in the open thread and in every helper's own conversation. Every chip is in the row: one line that scrolls sideways when there is more than fits, by trackpad or mouse wheel, fading at the edge that has more. This trades against E18, no scrolling; the owner asked for it on 2026-11-30.
-- **Pressing a chip opens that work to watch**, in the conversation's place and at its size: the chip grows into the panel while the conversation steps down behind the row, and closing it plays the same the other way (the owner, 2026-11-30: a panel beside the line looked unrelated to its chip). Saying something on the line swaps the conversation back. The panel shows its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape or the cross closes it; it goes with its work.
+- Over a website or a file that fills the screen, what was just said fades out; the column stays, as what waits for the owner does. News (something said, a piece of work starting, changing state or ending, something asked, a hatchling starting or stopping) brings them back for a few seconds; resting on the line brings them back while it is rested on. What a busy chip is doing now is not news (the owner, 2026-12-04). As built: `apps/web/src/stage/quiet.ts`.
+- Another hatchling's work carries its face; in the open panel, pressing the face opens that hatchling's conversation. The column holds what is not done in the open thread and in every helper's own conversation. Every chip is in it, one under another, and it scrolls when there is more than fits. This trades against E18, no scrolling; the owner asked for it on 2026-11-30.
+- **Pressing a chip opens that work to watch** in a card just above it, in the column (the owner, 2026-12-04; it used to take the conversation's place). The chip stays where it was pressed: what is above slides up by the card's height and what slides past the top of the column hides; when there is not that much above, the chip and what is under it move down by the rest. As built: `apps/web/src/stage/work-room.ts`. Saying something on the line closes it. The panel shows its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape, the cross or a press elsewhere closes it; it goes with its work.
 
-In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, with the question it waits on, and the snapshot carries it. `GET /api/runs/:id/log` gives a run's steps and words so far, for a page opened after it began; `POST /api/runs/:id/stop` stops one run. In the page, `stage/work.ts` keeps the work and each run's steps and words from the run events, and `stage/Work.tsx` draws the row and the panel.
+In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, with the question it waits on, and the snapshot carries it. `GET /api/runs/:id/log` gives a run's steps and words so far, for a page opened after it began; `POST /api/runs/:id/stop` stops one run. In the page, `stage/work.ts` keeps the work and each run's steps and words from the run events, and `stage/Work.tsx` draws the column and the panel.
 
 In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>` or `<hatchling>.b1`, `.b2`), and `runs/busy.ts` decides. `Runs.steer` gives a run more words; `meanwhile:<session>` in meta holds what runs beside did until their hatchling's own memory hears it. `runs/topics.ts` keeps each conversation's topics in meta (`topics:<thread>`), each with its memory `topic:<run id>`. Status `paused` is a run put down. A `run` event from a run beside carries `beside: true`.
 

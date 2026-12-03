@@ -1,5 +1,5 @@
 // Quiet sheets over the room: the search palette, the timeline and settings.
-import { Icon, SearchBox, useEgg } from "@egg/blocks";
+import { FilePreview, Icon, SearchBox, useEgg } from "@egg/blocks";
 import type { TimelineEntry } from "@egg/schema";
 import { type ReactNode, useEffect, useState } from "react";
 import { get, post } from "../api.ts";
@@ -19,9 +19,17 @@ export function Sheet({ children, wide, title, onClose, after }: { children: Rea
   );
 }
 
+/** The shortcut as this computer writes it. */
+const KEYS = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+
 /** One shortcut opens it. It searches pages, records, hatchlings and actions, and is the fastest way to move. */
 export function Palette() {
-  return <Sheet><SearchBox autoFocus onDone={() => go({ overlay: null })} /></Sheet>;
+  return <Sheet><SearchBox autoFocus keys={KEYS} onDone={() => go({ overlay: null })} /></Sheet>;
+}
+
+/** A kept file that no page or record shows, opened from search: the file as it is. */
+export function FileSheet({ id }: { id: string }) {
+  return <Sheet wide><FilePreview file={id} rows={18} /></Sheet>;
 }
 
 const when = (at: string) => {

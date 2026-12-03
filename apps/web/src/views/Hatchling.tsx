@@ -3,7 +3,7 @@
 // its growth (where it stands and what it could do next), activity, library, approvals, a terminal and its reach.
 // With no computer yet, a tab gives it one.
 import { Icon, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
-import { STAGE_NAMES } from "@egg/schema";
+import { STAGE_NAMES, takesOver } from "@egg/schema";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile, Run } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { del, get } from "../api.ts";
@@ -14,6 +14,7 @@ import { PetChooser } from "./PetPicker.tsx";
 import { VoiceChooser } from "./VoicePicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
 import { Sheet } from "./overlays.tsx";
+import { TakeOver } from "./TakeOver.tsx";
 import { Terminal } from "./Terminal.tsx";
 import { allowCloud } from "../waiting.ts";
 import { Face } from "../stage/Face.tsx";
@@ -87,7 +88,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {tab === "runs" && runs.map((r) => <div className="timeline-row" key={r.id}><span className="egg-ink-3 timeline-when">{time(r.startedAt)}</span><span className="timeline-what"><span>{r.request}</span>{r.note && <span className="egg-ink-3">{r.note}</span>}</span><span className="egg-ink-2">{r.status}</span></div>)}
           {tab === "activity" && activity.map((a) => <div className="timeline-row" key={a.seq}><span className="egg-ink-3 timeline-when">{time(a.at)}</span><span className="timeline-what"><span>{a.text}</span></span><span className="egg-ink-2">{a.kind}</span></div>)}
           {tab === "library" && library.map((f) => <div className="timeline-row" key={f.key}><span className="egg-ink-3 timeline-when">{time(f.at)}</span><a className="egg-link timeline-what" href={`/api/cloud/${id}/file?key=${encodeURIComponent(f.key)}`} target="_blank" rel="noreferrer">{f.name}</a><span className="egg-ink-2 egg-num">{Math.ceil(f.size / 1024)} KB</span></div>)}
-          {tab === "approvals" && approvals.map((a) => <CloudAsk key={a.id} hatchling={id} a={a} done={changed} />)}
+          {tab === "approvals" && approvals.map((a) => <CloudAsk key={a.id} hatchling={id} name={nameOf(rt.definition, id)} a={a} done={changed} />)}
           {tab === "about" && (
             <div className="hatchling-about">
               <dl className="hatchling-facts">
@@ -110,15 +111,17 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
 }
 
 /** What its cloud computer asks. The pressed answer turns until the cloud took it, and a refusal says why. */
-function CloudAsk({ hatchling, a, done }: { hatchling: string; a: Approval; done: () => void }) {
+function CloudAsk({ hatchling, name, a, done }: { hatchling: string; name: string; a: Approval; done: () => void }) {
   const k = usePressing();
   const allow = (decision: "once" | "always" | "deny") => k.press(decision, () => allowCloud(hatchling, a.id, decision).finally(done));
   return (
     <div className="egg-proposal">
       <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><span className="egg-ink-2">{a.detail}</span></div>
-      <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
-      <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>
-      <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
+      {takesOver(a) ? <TakeOver hatchling={hatchling} name={name} k={k} answer={allow} /> : <>
+        <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
+        {!a.onceOnly && <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>}
+        <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
+      </>}
       <PressNote p={k} />
     </div>
   );

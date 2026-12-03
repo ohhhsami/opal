@@ -149,6 +149,13 @@ How Egg uses this is in [41-app-events.md](41-app-events.md). Read from the docs
 - The body: `{id, type, timestamp, metadata: {trigger_id, trigger_slug, toolkit_slug, connected_account_id, user_id}, data}`. Any 2xx acknowledges; anything else is retried. How often is not documented.
 - Sources: https://docs.composio.dev/docs/setting-up-triggers/subscribing-to-events , https://docs.composio.dev/reference/api-reference/webhook-events/composio_trigger_message
 
+**Actions (checked 2026-12-04).** How Egg uses them: [43-app-actions.md](43-app-actions.md).
+- `GET /tools?toolkit_slug=&query=&limit=` lists an app's actions. Each has `slug`, `name`, `description`, `human_description`, `toolkit.slug`, `input_parameters` (a JSON Schema), `tags`, `is_deprecated`. `query` is a soft full-text filter. `GET /tools/{slug}` is one.
+- Every action carries a hint among its `tags`: `readOnlyHint`, `createHint`, `updateHint` or `destructiveHint`. Composio sets them on a best-effort basis and says to list actions by name for anything that must be gated.
+- `POST /tools/execute/{slug}` with `user_id`, `connected_account_id`, `arguments` answers `{data, error, successful, log_id}`. A failed action is a 200 with `successful: false`.
+- Sessions (the tool router) and a per-user MCP address exist too, with their own approvals. Egg does not use them: each puts a credential in the caller.
+- Sources: the OpenAPI file above, https://docs.composio.dev/docs/sessions/tool-access , https://docs.composio.dev/docs/governance/approvals
+
 **Price.**
 - The free plan (Hobby): 100,000 tool calls a month, and 50,000 trigger events a month of which up to 10,000 on apps Composio signs the user in to. It stops at the cap. Trigger events are metered apart from tool calls, per event delivered, not per poll. The paid plan is 29 dollars a month, then 0.003 dollars an event.
 - Self-hosting is for enterprise plans only: read on the pricing page earlier the same day, and not looked for again in the second reading.

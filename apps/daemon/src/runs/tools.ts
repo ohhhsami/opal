@@ -37,7 +37,7 @@ export type RunContext = { id: string; hatchling: Hatchling; tree: string | null
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
  * puts nothing on the owner's canvas. Its questions and choices are its words in its own conversation.
  */
-const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives", "app"]);
+const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "nudges", "routine", "asking", "pin", "alternatives", "app"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"} | {kind:"app",app,event,settings?} (something happening in an app the user connected; cloud hatchlings only; names from the apps tool)`;
@@ -206,6 +206,16 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         if (!choices.length) return "Give each choice a label and a task.";
         s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id, a.several === true);
         return "Offer shown. Do not wait for it: finish your turn.";
+      },
+    },
+    {
+      name: "nudges", label: (a) => (a.put_away ? "putting a card away" : "looking at the heartbeat's cards"),
+      description: `The heartbeat's cards waiting for the user that name you${h.kind === "first" ? " (as Chief: all of them)" : ""}. Pass put_away with a card's id to take it back when it is done, settled or no longer true; never one that still needs the user.`,
+      shape: { put_away: z.string().optional() },
+      handler: async (a) => {
+        if (a.put_away) return s.nudges.putAway(String(a.put_away), h.id) ? "Put away." : "No such card waiting that names you.";
+        const open = s.nudges.of(h.id);
+        return open.length ? open.map((n) => `${n.id}: ${n.title}${n.detail ? ` (${n.detail})` : ""}`).join("\n") : "No cards waiting.";
       },
     },
     {

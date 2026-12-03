@@ -54,7 +54,7 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
 
   /** http://egg.internal/h/<id>/... The machine can only ever speak for its own hatchling. */
   async #inside(request: Request, url: URL, id: string, agent: Agent): Promise<Response> {
-    const match = /^\/h\/([^/]+)\/(model|propose|approval|memory|supervise|say|message|call)(\/.*)?$/.exec(url.pathname);
+    const match = /^\/h\/([^/]+)\/(model|propose|approval|memory|supervise|say|message|call|app|pay)(\/.*)?$/.exec(url.pathname);
     if (!match || match[1] !== id) return fail(404, "unknown path");
     const [, , what, rest = ""] = match;
     if (what === "model") return modelProxy(request, rest, url.search, agent, this.env);
@@ -83,6 +83,14 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
       case "call": {
         const result = await agent.ring(text("text"));
         return json(result, result.ok ? 200 : 400);
+      }
+      case "app": {
+        const result = await agent.app(body);
+        return json(result, "error" in result ? 400 : 200);
+      }
+      case "pay": {
+        const result = await agent.pay(body);
+        return json(result, "error" in result ? 400 : 200);
       }
       case "say": {
         const result = await agent.say(text("text"));

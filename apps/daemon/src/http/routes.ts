@@ -10,6 +10,9 @@ import { matchRelations, parseLine } from "../data/quickadd.ts";
 import { labeller, query } from "../data/query.ts";
 import { allRecords, getRecord, recordsOf } from "../data/records.ts";
 import { search } from "../data/search.ts";
+import { lookDeeper } from "../data/search-ask.ts";
+import { indexFilesSoon } from "../data/search-files.ts";
+import { indexSeen } from "../data/search-sites.ts";
 import { safePath } from "../definition/files.ts";
 import { siteType } from "../definition/sites.ts";
 import { promoteCard } from "../definition/promote.ts";
@@ -23,6 +26,7 @@ import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
 import { sourceRoutes } from "../cloud/sources.ts";
+import { walletRoutes } from "../cloud/wallet.ts";
 import { cloudRoutes } from "../cloud/routes.ts";
 import { ownerName } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
@@ -112,9 +116,17 @@ export function routes(r: Router, app: App): void {
   });
   r.get("/api/search", (c) => {
     const q = c.query.get("q") ?? "";
-    const hits = search(egg().db, q);
+    const hits = search(egg().db, q, 20, egg().definition);
     if (q.trim().length > 2 && !hits.length) signal(egg(), "search-empty", null, { q });
     return { hits };
+  });
+  // The owner asked search to look deeper: a small model, nobody's, points at where what they mean may be (data/search-ask.ts).
+  r.post("/api/search/deeper", async (c) => lookDeeper(s(), String((await c.body<{ q?: string }>()).q ?? "")));
+  // An embed or a website, shown, says what is written on it: its scripts' words included (data/search-sites.ts).
+  r.post("/api/search/seen", async (c) => {
+    const b = await c.body<{ page?: string; block?: string; file?: string; title?: string; heads?: string[]; text?: string }>();
+    indexSeen(egg().db, egg().definition, egg().store.dir, { page: String(b.page ?? ""), block: String(b.block ?? "") }, { file: String(b.file ?? ""), title: String(b.title ?? ""), heads: Array.isArray(b.heads) ? b.heads : [], text: String(b.text ?? "") });
+    return { ok: true };
   });
   r.post("/api/use", async (c) => { const key = String((await c.body()).key).slice(0, 80); countUse(egg(), key); if (key.startsWith("page:")) s().pins.visit(key.slice(5)); });
   // The owner's own pins on the rail. A hatchling pins with its tool.
@@ -228,6 +240,7 @@ export function routes(r: Router, app: App): void {
   teachRoutes(r, s);
   phoneRoutes(r, s);
   sourceRoutes(r, s);
+  walletRoutes(r, s);
   publishRoutes(r, s);
   worldRoutes(r, s);
   creatureRoutes(r, s);
@@ -288,6 +301,7 @@ export function routes(r: Router, app: App): void {
     writeFileSync(join(egg().dir, "files", id), bytes);
     const name = decodeURIComponent(String(c.req.headers["x-file-name"] ?? "file")).slice(0, 200);
     egg().db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, 'user')", id, name, String(c.req.headers["content-type"] ?? ""), bytes.length, new Date().toISOString());
+    indexFilesSoon(egg().db, egg().dir);
     return { id, name, mime: String(c.req.headers["content-type"] ?? "application/octet-stream"), size: bytes.length };
   });
   r.get("/api/files", () => ({ files: egg().db.all("SELECT id, name, mime, size, at, source FROM files ORDER BY at DESC LIMIT 200") }));

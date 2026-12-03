@@ -4,6 +4,7 @@ import "./render/index.ts";
 export * from "./defs/index.ts";
 export * from "./core/runtime.ts";
 export * from "./core/registry.ts";
+export { reveal, type Reveal } from "./core/reveal.ts";
 export * from "./core/surface.tsx";
 export * from "./core/surface-model.ts";
 export * from "./core/addr.tsx";

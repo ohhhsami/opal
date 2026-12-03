@@ -47,6 +47,7 @@ Composio is the first implementation (`sources/composio.ts`): plain HTTPS to its
 - Composio signs the owner in with its own registration of each app, so the owner registers nothing. Only apps that have events and such a sign-in are listed.
 - Connect opens the app's sign-in in the browser. When it is done the browser lands on `<cloud>/source/composio/back/<app>/<signature>`, the signature an HMAC of "source:composio/app" keyed with the cloud token, and reads Connected. The worker never trusts what that address says: it asks the source whether the account is there.
 - The editor looks every few seconds while a sign-in is open, so it turns to connected by itself.
+- The same sign-in lets a hatchling act in the app: [43-app-actions.md](43-app-actions.md). Settings, Apps lists every app signed in to and adds more, events or not.
 - A trigger whose app is not signed in to is kept and waits. It starts the moment the app is.
 
 ## Keeping the source in step

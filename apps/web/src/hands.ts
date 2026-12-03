@@ -1,10 +1,11 @@
 // The hand as a third source of the focus signal: a closed fist moves a highlight from one thing on screen to
-// the next, as a TV remote does. It only points: it presses nothing, and what is said does the rest. The other
-// hand's fist drags: the card that is lit, or the canvas. Off by default, and turned on from its own sheet, where
-// you see what the camera sees before anything follows your hand.
-import { createCalibration, createHandsOverlay, type Handedness, type HandsHandle, handsDriverFromUrl, type LandmarkFrame, type LandmarkTrack, startHands } from "@egg/hands";
+// the next, as a TV remote does. It only points. The other hand's fist acts: on the canvas it drags the card that
+// is lit, or the canvas; anywhere else, held still a moment, it presses what is lit. Off by default. The first
+// time, it is turned on from its own sheet, where you see what the camera sees before anything follows your hand.
+import { CONTROL_SELECTOR, createCalibration, createHandsOverlay, type Handedness, type HandsHandle, handsDriverFromUrl, type HandTarget, type LandmarkFrame, type LandmarkTrack, startHands } from "@egg/hands";
 import { parseRef, setFocus } from "./focus.ts";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
+import { handButtonDoes, handsCamera, handsPointHand, markHandsReady, setHandsCamera, setHandsPointHand } from "./hands-prefs.ts";
 import { getState, go, setState, toast } from "./state.ts";
 import { canvas, hold, panBy, zoomBy } from "./stage/canvas-store.ts";
 import { beginMove, clearSelection, nudge, pick, settleSelection } from "./stage/selection.ts";
@@ -16,15 +17,20 @@ let video: HTMLVideoElement | null = null;
 const watchers = new Set<(frame: LandmarkFrame) => void>();
 const live = (patch: Partial<HandsLive>) => setState((s) => ({ handsLive: { ...s.handsLive, ...patch } }));
 
-// Which hand points is the owner's choice, kept on this computer. The other hand drags.
-const POINT = "egg.hands.point";
-export function handsPointHand(): Handedness {
-  try { return localStorage.getItem(POINT) === "Left" ? "Left" : "Right"; } catch { return "Right"; }
+/** Pressing what is lit: the control itself, or the one inside a field or a card. An input takes the keys. */
+function press(t: HandTarget): void {
+  const el = t.element as HTMLElement;
+  const control = el.matches(CONTROL_SELECTOR) ? el : (el.querySelector<HTMLElement>(CONTROL_SELECTOR) ?? el);
+  control.focus?.({ preventScroll: true });
+  control.click();
 }
+
+// Which hand points is the owner's choice, kept on this computer. The other hand drags.
+export { handsPointHand };
 /** The two hands change jobs. Returns the hand that points now. */
 export function swapHandJobs(): Handedness {
   const hand: Handedness = handsPointHand() === "Right" ? "Left" : "Right";
-  try { localStorage.setItem(POINT, hand); } catch { /* It lasts for this session only. */ }
+  setHandsPointHand(hand);
   running?.setPointHand(hand);
   return hand;
 }
@@ -61,8 +67,11 @@ export function stopHands(): void {
   setState((s) => ({ hands: false, handsLive: { ...HANDS_OFF, ...(s.handsLive.status === "error" ? { status: "error", detail: s.handsLive.detail } : {}) } }));
 }
 
+/** Turns hands on. A camera named here was picked in the sheet, and is the one used from then on. */
 export function startHandsNow(deviceId?: string): void {
   if (running) stopHands();
+  if (deviceId) setHandsCamera(deviceId);
+  const remembered = deviceId ? undefined : handsCamera();
   setState({ handsLive: { ...HANDS_OFF, status: "starting" } });
   // The top bar keeps the hand lit, with a dot, while the camera is on.
   overlay = createHandsOverlay(document.body, { indicator: false });
@@ -71,10 +80,12 @@ export function startHandsNow(deviceId?: string): void {
   /** The card in the dragging hand. Null when it has the canvas, or the page. */
   let carried: string | null = null;
   const onCanvas = () => getState().nav.stage !== "closed";
+  // A held fist presses anywhere but on the canvas, where it drags, and in the hands sheet, where moves are only tried.
+  const presses = () => !onCanvas() && getState().nav.overlay !== "hands";
   running = startHands({
     ...o.handlers,
     video: handsVideo(),
-    deviceId,
+    deviceId: deviceId ?? remembered,
     driver: handsDriverFromUrl(location.search),
     // With `?hands=fake`, a track put here is replayed in place of the built-in tour.
     fakeTrack: (globalThis as { __eggHandTrack?: LandmarkTrack }).__eggHandTrack,
@@ -95,6 +106,8 @@ export function startHandsNow(deviceId?: string): void {
       else panBy(dx, dy);
       o.handlers.onPan?.();
     },
+    onHolding: (share) => o.handlers.onHolding?.(presses() ? share : 0),
+    onHold: (t) => { if (presses()) press(t); },
     // Let go: the card keeps its new place, as after a drag by mouse.
     onRelease: () => {
       o.handlers.onRelease?.();
@@ -111,10 +124,19 @@ export function startHandsNow(deviceId?: string): void {
       if (seen !== getState().handsLive.seen) live({ seen });
       for (const w of watchers) w(frame);
     },
-    onCamera: (c) => { live({ camera: c.label, known: c.known, mirror: c.profile.mirror }); if (!c.known) calibrateHands(); },
+    // A camera never used before gets its short setup, which is shown in the sheet.
+    onCamera: (c) => {
+      live({ camera: c.label, known: c.known, mirror: c.profile.mirror });
+      if (c.known) return;
+      if (getState().nav.overlay !== "hands") go({ overlay: "hands" });
+      calibrateHands();
+    },
     onStatus: (s, detail) => {
       o.handlers.onStatus?.(s, detail);
+      if (s === "on") markHandsReady();
       if (s !== "error") { live({ status: s, detail: null }); return; }
+      // The camera picked before may be gone: forget it, and try whichever there is.
+      if (remembered) { setHandsCamera(null); queueMicrotask(() => startHandsNow()); return; }
       live({ status: "error", detail: detail ?? "Camera unavailable" });
       // The sheet shows why. Anywhere else, say it once.
       if (getState().nav.overlay !== "hands") toast(detail ?? "Camera unavailable");
@@ -136,8 +158,10 @@ export function calibrateHands(): void {
 }
 export const skipHandsSetup = (): void => calibration?.skip();
 
-/** The hand button. Turning hands on always goes through the sheet, so the camera is never a surprise. */
+/** The hand button. It shows the sheet the first time only: after that it turns hands on and off. Settings opens the sheet. */
 export function toggleHands(): void {
-  if (running) stopHands();
+  const does = handButtonDoes(running !== null);
+  if (does === "stop") stopHands();
+  else if (does === "start") startHandsNow();
   else go({ overlay: "hands" });
 }

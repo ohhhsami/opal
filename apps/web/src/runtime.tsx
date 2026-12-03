@@ -1,5 +1,5 @@
 // The runtime blocks render against, built from the live stores.
-import { type EggRuntime, RuntimeProvider } from "@egg/blocks";
+import { type EggRuntime, reveal, RuntimeProvider } from "@egg/blocks";
 import { type BubbleAttachment, type Definition, display, type EggRecord, fieldOf, type QuerySpec, runQuery } from "@egg/schema";
 import { eq } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
@@ -102,11 +102,17 @@ export function EggProvider({ children, dark, definition: given, quiet }: { chil
       if (t.stage) return go({ stage: "open" });
       if (t.talk) return talkTo(t.talk);
       if (t.growth) return go({ overlay: "growth", subject: t.growth });
+      // A kept file no page or record shows opens by itself.
+      if (t.file) return go({ overlay: "file", subject: t.file });
+      // Opened at a place: the page or the record's design shows that block, and marks the words looked for.
+      if (t.at && (t.page || t.record)) reveal({ page: t.record ? undefined : t.page, record: t.record, ...t.at });
       if (t.record) return go({ record: t.record, overlay: null });
       if (t.page) go({ room: false, page: t.page, record: null, overlay: null, stage: "closed" });
     },
     use: (key) => { if (!quiet) void post("/api/use", { key }).catch(() => undefined); },
     search: async (text) => (await get<{ hits: never[] }>(`/api/search?q=${encodeURIComponent(text)}`)).hits,
+    searchDeeper: (text) => post<{ hits: never[]; words: string[] }>("/api/search/deeper", { q: text }),
+    seen: quiet || given ? undefined : (at, said) => { void post("/api/search/seen", { ...at, ...said }).catch(() => undefined); },
     fileUrl: (id) => `/api/files/${encodeURIComponent(id)}`,
     decide: (id, accept, comment, always) => decide(id, accept, comment, always),
   };

@@ -1,7 +1,7 @@
 // Events in apps that start routines (plan/41-app-events.md). The source and the owner's key live in the cloud
 // worker. This side passes the key up once, lists apps and their events for the routine editor and for hatchlings,
 // checks an app trigger with its source before it is saved, and shows the owner where to connect an app.
-import { fitSettings, type Hatchling, type Routine, SOURCE_INFO, type SourceApp, type SourceAppDetail, type SourceName, SOURCES, type SourceState, type SourceTriggerState } from "@egg/schema";
+import { fitSettings, type Hatchling, type Routine, SOURCE_INFO, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, SOURCES, type SourceState, type SourceTriggerState } from "@egg/schema";
 import { z } from "zod";
 import { HttpError, type Router } from "../http/router.ts";
 import type { EggTool } from "../runs/driver.ts";
@@ -44,8 +44,14 @@ export class Sources {
     return this.status();
   }
 
-  async apps(source: SourceName, search: string): Promise<SourceApp[]> {
-    return (await this.call<{ apps?: SourceApp[] }>("GET", this.at(source, `/apps?q=${encodeURIComponent(search.slice(0, 60))}`))).apps ?? [];
+  /** Apps with events, for a routine's trigger. With `all`, every app the source signs in to: plan/43-app-actions.md. */
+  async apps(source: SourceName, search: string, all = false): Promise<SourceApp[]> {
+    return (await this.call<{ apps?: SourceApp[] }>("GET", this.at(source, `/apps?q=${encodeURIComponent(search.slice(0, 60))}${all ? "&all=1" : ""}`))).apps ?? [];
+  }
+
+  /** The apps the owner signed in to, which cloud hatchlings may act in. */
+  async signedIn(source: SourceName): Promise<SourceApp[]> {
+    return (await this.call<{ apps?: SourceApp[] }>("GET", this.at(source, "/signed-in"))).apps ?? [];
   }
 
   app(source: SourceName, app: string): Promise<SourceAppDetail> {
@@ -55,6 +61,16 @@ export class Sources {
   /** Where the owner signs in to an app. */
   async link(source: SourceName, app: string): Promise<string> {
     return (await this.call<{ url: string }>("POST", this.at(source, `/apps/${encodeURIComponent(app)}/link`))).url;
+  }
+
+  /** What can be done in an app the owner signed in to: plan/43-app-actions.md. */
+  async actions(app: string, query: string): Promise<SourceAction[]> {
+    return (await this.call<{ actions?: SourceAction[] }>("GET", `/actions?app=${encodeURIComponent(app)}&q=${encodeURIComponent(query.slice(0, 120))}`)).actions ?? [];
+  }
+
+  /** Does one as the owner's account. Whether Chief may is decided before this: its app tool. */
+  run(action: string, args: Record<string, unknown>): Promise<SourceRan> {
+    return this.call<SourceRan>("POST", `/actions/${encodeURIComponent(action)}`, { args });
   }
 
   /** Where each of a hatchling's app triggers stands at its source, by trigger id. Empty when the cloud cannot say. */
@@ -137,7 +153,17 @@ export function sourceRoutes(r: Router, services: () => Services): void {
   r.get("/api/sources", () => call(sources().status()));
   r.post("/api/sources/:source", async (c) => { const { fields } = await c.body<{ fields?: unknown }>(); return call(sources().connect(source(c.params.source), trimmed(fields))); });
   r.delete("/api/sources/:source", (c) => call(sources().remove(source(c.params.source))));
-  r.get("/api/sources/:source/apps", (c) => call(sources().apps(source(c.params.source), c.query.get("q") ?? "").then((apps) => ({ apps }))));
+  r.get("/api/sources/:source/apps", (c) => call(sources().apps(source(c.params.source), c.query.get("q") ?? "", c.query.get("all") === "1").then((apps) => ({ apps }))));
+  // Acting in an app the owner signed in to. Chief reaches these through its app tool; with delegateOnly it hands the work to a helper instead.
+  r.get("/api/apps/actions", (c) => call(sources().actions(app(c.query.get("app") ?? ""), c.query.get("q") ?? "").then((actions) => ({ actions }))));
+  r.post("/api/apps/run", async (c) => {
+    const b = await c.body<{ action?: unknown; args?: unknown }>();
+    const action = typeof b.action === "string" && /^[A-Za-z0-9_]{1,120}$/.test(b.action) ? b.action : null;
+    if (!action) throw new HttpError(400, "Name an action, as GET /api/apps/actions shows it");
+    const args = b.args && typeof b.args === "object" && !Array.isArray(b.args) ? (b.args as Record<string, unknown>) : {};
+    return call(sources().run(action, args));
+  });
+  r.get("/api/sources/:source/signed-in", (c) => call(sources().signedIn(source(c.params.source)).then((apps) => ({ apps }))));
   r.get("/api/sources/:source/apps/:app", (c) => call(sources().app(source(c.params.source), app(c.params.app))));
   r.post("/api/sources/:source/apps/:app/link", (c) => call(sources().link(source(c.params.source), app(c.params.app)).then((url) => ({ url }))));
 }

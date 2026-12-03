@@ -12,6 +12,8 @@ export type HandsOverlay = {
   target(t: Named | null): void;
   /** The highlight leans the way the fist is going, so the next step is felt before it lands. */
   lean(x: number, y: number): void;
+  /** The highlight fills as a hold nears a press. */
+  holding(share: number): void;
   /** While something is dragged the highlight sticks to it, with no glide. */
   grab(on: boolean): void;
   /** Measures the lit stop again, once the page has drawn. For a stop the app has just moved. */
@@ -23,6 +25,7 @@ export type HandsOverlay = {
     onAttach(t: Named | null): void;
     onTarget(t: Named | null): void;
     onLean(x: number, y: number): void;
+    onHolding(share: number): void;
     onGrab(): void;
     onPan(): void;
     onRelease(): void;
@@ -60,11 +63,12 @@ export function createHandsOverlay(parent: Element = document.body, { indicator 
   const ring = make(
     doc,
     layer,
-    `position:absolute;left:0;top:0;display:none;box-sizing:border-box;border:2.5px solid ${ACCENT};border-radius:12px;background:${tint(9)};` +
+    `position:absolute;left:0;top:0;display:none;box-sizing:border-box;overflow:hidden;border:2.5px solid ${ACCENT};border-radius:12px;background:${tint(9)};` +
       `box-shadow:0 0 0 4px ${tint(20)},0 14px 32px -12px ${tint(60)};` +
       (still ? "" : `transition:${GLIDES}`),
   );
   ring.setAttribute("data-egg-hands-ring", "");
+  const fill = make(doc, ring, `position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:${tint(24)}`);
   const chip = make(
     doc,
     layer,
@@ -136,6 +140,9 @@ export function createHandsOverlay(parent: Element = document.body, { indicator 
       lean = still ? { x: 0, y: 0 } : { x, y };
       layout();
     },
+    holding(share) {
+      fill.style.transform = `scaleX(${share})`;
+    },
     grab(on) {
       if (!still) ring.style.transition = on ? "none" : GLIDES;
       layout();
@@ -153,6 +160,7 @@ export function createHandsOverlay(parent: Element = document.body, { indicator 
       onAttach: (t) => overlay.attach(t),
       onTarget: (t) => overlay.target(t),
       onLean: (x, y) => overlay.lean(x, y),
+      onHolding: (share) => overlay.holding(share),
       onGrab: () => overlay.grab(true),
       onPan: () => overlay.refresh(),
       onRelease: () => overlay.grab(false),

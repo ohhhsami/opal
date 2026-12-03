@@ -1,7 +1,8 @@
 import { type Hatchling, serialise } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import { applyOps } from "../src/data/ops.ts";
-import { BEAT_MS, readBeat } from "../src/hatchlings/heartbeat.ts";
+import { BEAT_MS, readBeat, tieToFailures } from "../src/hatchlings/heartbeat.ts";
+import { eggTools } from "../src/runs/tools.ts";
 import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
@@ -118,5 +119,65 @@ describe("the heartbeat", () => {
     expect(readBeat("not json")).toEqual([]);
     expect(readBeat(`{"nudges": [{"title": "${"word ".repeat(20)}", "task": "x"}]}`)).toEqual([]);
     expect(readBeat(`Sure: {"nudges": [{"title": "Plan Tokyo packing", "task": "Make a packing list."}]}`)).toEqual([{ kind: "improve", title: "Plan Tokyo packing", detail: "", hatchlings: ["h_first"], label: "Do it", task: "Make a packing list." }]);
+  });
+
+  describe("failed runs", () => {
+    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const run = (s: Services, id: string, hatchling: string, status: string, endedMin: number, note: string | null = null) =>
+      s.egg.db.run("INSERT INTO runs (id, hatchling, request, status, started_at, ended_at, note) VALUES (?, ?, 'Update the rules', ?, ?, ?, ?)", id, hatchling, status, ago(endedMin + 1), ago(endedMin), note);
+    const RERUN = (runs: string[]) => JSON.stringify({ nudges: [{ kind: "do", title: "Re-run failed rule updates", detail: "Two updates failed", who: ["h_tidy"], label: "Re-run", task: "Run the two updates again.", runs }] });
+
+    it("leaves out a failure once a later run of the same hatchling worked", async () => {
+      const { s, driver } = await setup(() => NONE);
+      run(s, "run_a", "h_tidy", "failed", 40, "You've hit your limit · resets Dec 6");
+      run(s, "run_b", "h_first", "failed", 30);
+      run(s, "run_c", "h_tidy", "done", 20);
+      await s.heartbeat.beat(new Date());
+      const prompt = driver.calls[0]!.prompt;
+      expect(prompt).toContain("run_b h_first");
+      expect(prompt).not.toContain("run_a");
+    });
+
+    it("takes back a nudge about failed runs when the hatchling's next run works, and never raises it again in other words", async () => {
+      let reply = RERUN(["run_a", "run_made_up"]);
+      const { s } = await setup(() => reply);
+      run(s, "run_a", "h_tidy", "failed", 40);
+      await s.heartbeat.beat(new Date());
+      expect(s.nudges.list()).toHaveLength(1);
+      // The same failure under another title is not raised twice.
+      reply = RERUN(["run_a"]).replace("Re-run failed rule updates", "Retry the rule updates");
+      s.egg.db.setMeta("heartbeat:key", "changed");
+      await s.heartbeat.beat(later(new Date(), BEAT_MS));
+      expect(s.nudges.list()).toHaveLength(1);
+      // Another hatchling's run working changes nothing; its own does.
+      run(s, "run_x", "h_first", "done", 1);
+      expect(s.nudges.settle()).toBe(0);
+      run(s, "run_c", "h_tidy", "done", 1);
+      s.egg.stream.emit({ type: "run", run: "run_c", hatchling: "h_tidy", event: { type: "status", status: "done" } });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(s.nudges.list()).toEqual([]);
+    });
+
+    it("ties a failure nudge that names no run to its hatchlings' standing failures", () => {
+      const standing = [{ id: "run_a", hatchling: "h_tidy" }, { id: "run_b", hatchling: "h_other" }];
+      const [failure, other] = tieToFailures([...readBeat(RERUN([])), ...readBeat(TWO).slice(0, 1)], standing);
+      expect(failure!.runs).toEqual(["run_a"]);
+      expect(other).not.toHaveProperty("runs");
+      expect(readBeat(RERUN(["run_a", "not-a-run"]))[0]!.runs).toEqual(["run_a"]);
+    });
+
+    it("lets a hatchling put away a nudge that names it, and Chief any", async () => {
+      const { s } = await setup(() => NONE);
+      const [mine, chiefs] = s.nudges.raise([
+        { kind: "do", title: "Tidy orders", detail: "", hatchlings: ["h_tidy"], label: "Do it", task: "x" },
+        { kind: "do", title: "Plan the week", detail: "", hatchlings: ["h_first"], label: "Do it", task: "y" },
+      ]);
+      const tool = (id: string) => eggTools(s, { id: "run_x", hatchling: s.egg.definition.hatchlings[id]!, tree: null }).find((t) => t.name === "nudges")!;
+      expect(await tool("h_tidy").handler({})).toBe(`${mine!.id}: Tidy orders`);
+      expect(await tool("h_tidy").handler({ put_away: chiefs!.id })).toMatch(/No such card/);
+      expect(await tool("h_tidy").handler({ put_away: mine!.id })).toBe("Put away.");
+      expect(await tool("h_first").handler({ put_away: chiefs!.id })).toBe("Put away.");
+      expect(s.nudges.list()).toEqual([]);
+    });
   });
 });

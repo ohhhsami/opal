@@ -22,7 +22,7 @@ let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: 
 const fail = (why: string) => { const said = why.charAt(0).toUpperCase() + why.slice(1); set({ failed: said }); toast(said); };
 let session: VoiceSession | null = null;
 /** The ears on this computer, when they are what hears the user. They speak nothing: turns go to the thinker. */
-let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number } | null = null;
+let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number; bands(into: Float32Array): void } | null = null;
 /** The voice the local ears answer with, when they speak. */
 let mouth: Mouth | null = null;
 let voiceOf: { stop(): void; cut(): void } | null = null;
@@ -39,6 +39,13 @@ export const voiceNow = (): Voice => voice;
 export const watchVoice = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
 export const voiceLive = () => voice.status === "live" || voice.status === "standby";
 export const levels = () => ({ mic: session?.micLevel() ?? ears?.micLevel() ?? 0, out: session?.outLevel() ?? mouth?.level() ?? 0 });
+/** How loud the microphone or the voice is at each of BANDS pitches (@egg/voice bands.ts), into `into`. */
+export function bands(which: "mic" | "out", into: Float32Array): void {
+  if (session) session.bands(which, into);
+  else if (which === "mic" && ears) ears.bands(into);
+  else if (which === "out" && mouth) mouth.bands(into);
+  else into.fill(0);
+}
 
 // The voice is billed by the second. The service says how many seconds the session has used so far; the page
 // passes on the difference, told apart by whether the voice was conversing or standing by, a few times a minute.

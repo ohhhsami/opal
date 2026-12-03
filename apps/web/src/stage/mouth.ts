@@ -1,6 +1,6 @@
 // The voice of the local ears: sentences in, sound out, one after another. It can be paused where it is,
 // carried on, or stopped, and it knows what it has said so far. It wears the voice tone in force.
-import { toneChain } from "@egg/voice";
+import { bandsOf, toneChain, tuneAnalyser } from "@egg/voice";
 
 type Reply = { id: number; ok?: boolean; error?: string; audio?: Float32Array; rate?: number };
 
@@ -22,6 +22,8 @@ export type Mouth = {
   /** Speaking, or about to. */
   busy(): boolean;
   level(): number;
+  /** How loud it is at each of BANDS pitches (bands.ts), into `into`. */
+  bands(into: Float32Array): void;
   close(): void;
 };
 
@@ -44,12 +46,13 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
 
   const context = new AudioContext();
   const analyser = context.createAnalyser();
-  analyser.fftSize = 512;
+  tuneAnalyser(analyser);
   // The level is read before the tone, so the face moves the same in every tone.
   const tone = toneChain(context);
   analyser.connect(tone.input);
   tone.output.connect(context.destination);
   const samples = new Float32Array(analyser.fftSize);
+  const bins = new Float32Array(analyser.frequencyBinCount);
   const bufferOf = (out: Reply) => { const b = context.createBuffer(1, out.audio!.length, out.rate ?? 24_000); b.copyToChannel(out.audio as Float32Array<ArrayBuffer>, 0); return b; };
   const acks: { text: string; buffer: AudioBuffer }[] = [];
   void (async () => { for (const text of ACKS) { const out = await speak(text); if (out.audio?.length) acks.push({ text, buffer: bufferOf(out) }); } })();
@@ -150,6 +153,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       for (const s of samples) sum += s * s;
       return Math.min(1, Math.sqrt(sum / samples.length) * 4);
     },
+    bands(into) { if ((!playing && !acking) || paused) into.fill(0); else bandsOf(analyser, context.sampleRate, into, bins); },
     close() { hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); acking?.source.stop(); } catch { /* already over */ } playing = null; acking = null; tell(); worker.terminate(); tone.close(); void context.close(); },
   };
 }

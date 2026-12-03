@@ -61,7 +61,7 @@ Things to know:
 | Formulas | Egg's own small expression evaluator | | |
 | Making files | `docx` 9.16.2, `exceljs` 4.4.0, SheetJS `xlsx` 0.20.3 (from cdn.sheetjs.com: the npm copy stopped at 0.18.5), `pptxgenjs` 4.0.1, `pdfkit` 0.21.0, on the agents' `NODE_PATH`. Checked on npm on 2026-11-30 | Stable | Python libraries when the computer has them |
 | HTML to PDF, picture and video | Chrome through `playwright-core` 1.65.1 with `page.clock`, encoded by ffmpeg (the computer's, else `ffmpeg-static` 5.3.0) | Stable | Chromium from Playwright when Chrome is missing |
-| Previewing files | `pdfjs-dist` 6.5.438, `docx-preview` 0.4.1, SheetJS 0.20.3, `@aiden0z/pptx-renderer` 1.4.0 (Apache-2.0, checked against PowerPoint output; `pptx-preview` dropped pptxgenjs chart slides), `@lottiefiles/dotlottie-web` 0.83.2. Checked 2026-11-30 | New | Download |
+| Previewing files | `pdfjs-dist` 6.5.438, `docx-preview` 0.4.1, SheetJS 0.20.3, `@aiden0z/pptx-renderer` 1.4.0 (Apache-2.0, checked against PowerPoint output; `pptx-preview` dropped pptxgenjs chart slides), `@lottiefiles/dotlottie-web` 0.83.2. Checked 2026-11-30. The daemon uses the same `pdfjs-dist` (its legacy build, which runs in Node) and SheetJS to read the text of kept files for search; Word and slides are unzipped and read as XML with no library | New | Download |
 
 Licence notes that shaped these choices:
 - BlockNote's column layout and exporters, schedule-x's drag and drop, and FullCalendar's timeline are paid or copyleft. Egg's layout blocks are its own, so it needs only a text editor inside a block.

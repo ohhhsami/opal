@@ -55,6 +55,8 @@ export type VoiceSession = {
   micLevel(): number;
   /** 0 to 1. */
   outLevel(): number;
+  /** How loud the microphone or the voice is at each of BANDS pitches (bands.ts), into `into`. */
+  bands(which: "mic" | "out", into: Float32Array): void;
 };
 
 export type VoiceEngine = { connect(options: ConnectOptions): Promise<VoiceSession> };

@@ -1,9 +1,9 @@
 // What a block may ask of the app it is rendered in. The app provides it; blocks never reach past it.
-import type { Card, Collection, Component, Definition, EggRecord, Field, Focus, GrowthRecord, Hatchling, Op, Page, Proposal, QueryResult, QuerySpec, View } from "@egg/schema";
+import type { Card, Collection, Component, Definition, EggRecord, Field, Focus, GrowthRecord, Hatchling, Op, Page, Proposal, QueryResult, QuerySpec, SearchHit, SeenPage, View } from "@egg/schema";
 import { createContext, useContext } from "react";
 
 export type StructurePreview = { summary: string; destructive: boolean; columns: { before: string[]; after: string[] }; rows: { id: string; before: string[]; after: string[]; attention?: boolean }[]; suggestion?: { separator?: string } };
-export type SearchHit = { ref: string; kind: "record" | "page" | "hatchling" | "action" | "collection"; collection?: string; title: string; snippet?: string };
+export type { SearchHit } from "@egg/schema";
 
 export type EggRuntime = {
   definition: Definition;
@@ -21,13 +21,18 @@ export type EggRuntime = {
   /** Whole-file changes to the definition, as the user. */
   edit: (changes: { path: string; content: string | null }[], reason: string) => Promise<void>;
   structure: { preview: (action: unknown) => Promise<StructurePreview>; apply: (action: unknown) => Promise<void> };
-  open: (target: { page?: string; record?: string; growth?: string; talk?: string; stage?: boolean }) => void;
+  /** `at` opens a page or a record at one place on it: a block, a page of a website, the words looked for. `file` shows a kept file by itself. */
+  open: (target: { page?: string; record?: string; growth?: string; talk?: string; stage?: boolean; file?: string; at?: { block?: string; file?: string; find?: string[] } }) => void;
   /** Sends a turn to the hatchling. */
   ask: (text: string, context?: string, hatchling?: string) => void;
   setFocus: (focus: Omit<Focus, "at"> | null) => void;
   /** A light usage counter, for the growth review. */
   use: (key: string) => void;
   search: (text: string) => Promise<SearchHit[]>;
+  /** Asked for when the words find too little: where what was meant may be, and other words for it. Left out where there is no agent to ask. */
+  searchDeeper?: (text: string) => Promise<{ hits: SearchHit[]; words: string[] }>;
+  /** An embed or a website on a page tells what is written on it, so search finds it. Left out where nothing is kept. */
+  seen?: (at: { page: string; block: string }, said: SeenPage) => void;
   upload: (file: File) => Promise<{ id: string; name: string }>;
   fileUrl: (id: string) => string;
   proposals: Proposal[];

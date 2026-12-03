@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
 import type { BlockProps } from "../core/registry.ts";
+import { useRevealed } from "../core/reveal.ts";
 import { useSurface } from "../core/runtime.ts";
 
 export function Heading({ c }: BlockProps<{ text: string; level?: "1" | "2" | "3" }>) {
@@ -40,6 +41,8 @@ export function Divider() {
 export function Toggle({ c }: BlockProps<{ title: string; child: string; open?: boolean }>) {
   const s = useSurface();
   const [open, setOpen] = useState(c.open === true);
+  const asked = useRevealed();
+  useEffect(() => { if (asked?.path.includes(c.child)) setOpen(true); }, [asked?.n]);
   return (
     <div className="egg-toggle">
       <div className="egg-toggle-head">

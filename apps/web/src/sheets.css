@@ -67,6 +67,21 @@
 /* A channel that is paired carries a small green mark, picked or not. */
 .chip[data-on]::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--egg-tone-green); vertical-align: middle; }
 .link-form[data-stack] > .well { flex: none; }
+/* Apps signed in to are marks, not buttons. Adding one: a search, then the apps that match. */
+.chip[data-static] { cursor: default; }
+.link-search { display: flex; gap: 8px; width: 100%; }
+/* The wallet: what card to use, fields side by side, and the latest payments. */
+.link-form > .link-note { justify-content: flex-start; font-size: 12.5px; color: var(--egg-ink-3); }
+.link-form .link-fields { display: flex; gap: 8px; justify-content: stretch; }
+.link-fields > .well { flex: 1; }
+/* A field whose value alone would not say what it is keeps its label above it. */
+.link-labelled { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--egg-ink-3); }
+.link-labelled > .well { flex: none; width: 100%; color: var(--egg-ink); font-size: 14px; }
+.link-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.link-list > li { display: grid; grid-template-columns: 1fr auto 72px 72px; gap: 10px; color: var(--egg-ink-2); }
+.link-list > li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--egg-ink); }
+.link-list > li > [data-state="filled"] { color: var(--egg-tone-green); }
+.link-list > li > [data-state="denied"], .link-list > li > [data-state="failed"] { color: var(--egg-tone-red); }
 .link-form[data-stack] textarea.well { height: 76px; padding: 9px 12px; white-space: pre-wrap; overflow: auto; resize: none; font-family: var(--egg-font-mono, ui-monospace, monospace); font-size: 12px; }
 .link-busy > button + button { margin-left: 0; }
 .chip:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }

@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type SourceApp, type SourceAppDetail, type SourceName, type SourceState, type SourceWant } from "@egg/schema";
+import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletPut, type WalletState } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
@@ -11,7 +11,9 @@ import { adapters } from "./channels/all.ts";
 import type { Answer, Creds, Hooked, Incoming } from "./channels/adapter.ts";
 import { migrateChannels } from "./store/channels.ts";
 import { sources } from "./sources/all.ts";
+import { AppActions } from "./sources/app-actions.ts";
 import { AppEvents } from "./sources/app-events.ts";
+import { Wallet } from "./wallet/wallet.ts";
 import { migrateSources } from "./store/sources.ts";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
 import { deleteEntry, listEntries, migrateVault, putEntry, sealedFor, type VaultEntry } from "./store/vault.ts";
@@ -25,6 +27,8 @@ export class Hub extends DurableObject<Env> {
   /** Phone calls that are live, each with its socket: plan/40-calls.md. */
   #calls: Calls;
   #apps: AppEvents;
+  #actions: AppActions;
+  #wallet: Wallet;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -70,6 +74,13 @@ export class Hub extends DurableObject<Env> {
       source: (name) => from[name],
       fire: (hatchling, trigger, event) => env.HATCHLING.getByName(hatchling).appEvent(trigger, event),
       background: (work) => ctx.waitUntil(work),
+      now: () => new Date(),
+    });
+    this.#actions = new AppActions({ held: (name) => this.#apps.held(name), source: (name) => from[name] });
+    this.#wallet = new Wallet({
+      sql: this.#sql,
+      seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
+      open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
       now: () => new Date(),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -151,13 +162,31 @@ export class Hub extends DurableObject<Env> {
   source(source: SourceName): SourceState { return this.#apps.state(source); }
   sourceConnect(source: SourceName, fields: Record<string, string>, origin: string): Promise<SourceState> { return this.#apps.connect(source, fields, origin); }
   sourceRemove(source: SourceName): Promise<boolean> { return this.#apps.remove(source); }
-  sourceApps(source: SourceName, search: string): Promise<SourceApp[]> { return this.#apps.apps(source, search); }
+  sourceApps(source: SourceName, search: string, all = false): Promise<SourceApp[]> { return this.#apps.apps(source, search, all); }
   sourceApp(source: SourceName, app: string): Promise<SourceAppDetail> { return this.#apps.app(source, app); }
   sourceLink(source: SourceName, app: string, back: string): Promise<string> { return this.#apps.link(source, app, back); }
   sourceBack(source: SourceName, app: string): Promise<boolean> { return this.#apps.back(source, app); }
   sourceHook(source: SourceName, hooked: Hooked): Promise<Answer | null> { return this.#apps.hook(source, hooked); }
   /** A hatchling's object says what its file waits for now. An empty list when it is removed. */
   sourceSync(hatchling: string, wants: SourceWant[]): Promise<void> { return this.#apps.sync(hatchling, wants); }
+
+  // Acting in those apps: plan/43-app-actions.md. Whether a run may is its own object's to decide.
+
+  appsSignedIn(source: SourceName = "composio"): Promise<SourceApp[]> { return this.#actions.signedIn(source); }
+  appActions(app: string, query: string, source: SourceName = "composio"): Promise<SourceAction[]> { return this.#actions.actions(source, app, query); }
+  appAction(action: string, source: SourceName = "composio"): Promise<SourceAction | null> { return this.#actions.action(source, action); }
+  appRun(action: SourceAction, args: Record<string, unknown>, source: SourceName = "composio"): Promise<SourceRan> { return this.#actions.run(source, action, args); }
+
+  // The wallet: plan/44-wallet.md. The card is opened only by walletOpen, for a fill the owner said Once to.
+
+  wallet(): WalletState { return this.#wallet.state(); }
+  walletPut(input: WalletPut): Promise<WalletState | { error: string }> { return this.#wallet.put(input); }
+  walletRemove(): WalletState { return this.#wallet.remove(); }
+  walletCheck(amount: number, currency: string): string | null { return this.#wallet.check(amount, currency); }
+  paymentAsk(ask: PaymentAsk): Payment { return this.#wallet.ask(ask); }
+  payment(hatchling: string, approval: string): Payment | null { return this.#wallet.find(hatchling, approval); }
+  walletOpen(hatchling: string, approval: string): Promise<{ card: WalletCard; payment: Payment } | { error: string }> { return this.#wallet.open(hatchling, approval); }
+  paymentSettle(hatchling: string, approval: string, state: PaymentState, note: string | null = null): void { this.#wallet.settle(hatchling, approval, state, note); }
 
   /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */
   listening(): boolean { return this.ctx.getWebSockets().length > 0; }

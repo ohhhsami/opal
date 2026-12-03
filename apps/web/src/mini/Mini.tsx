@@ -2,7 +2,7 @@
 // something that is not on the screen in front of you. A page that exists is shown as it is, filling in as the
 // work lands. A page that is being made is shown as far as it has been written, with a shimmer in the place of
 // each block still to come. The hatchling's cursor works on it as a dot.
-import { Surface } from "@egg/blocks";
+import { Icon, Surface } from "@egg/blocks";
 import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { EggProvider } from "../runtime.tsx";
 import { getState, go, setState, useStore } from "../state.ts";
@@ -63,8 +63,15 @@ const Shim = ({ id, writing }: { id?: string; writing?: boolean }) => (
   <div className="mini-shim" data-draft={id} data-writing={writing || undefined}><span className="shim" style={{ width: "34%" }} /><span className="shim" /><span className="shim" style={{ width: "72%" }} /></div>
 );
 
-export function Mini({ dark }: { dark: boolean }) {
+/**
+ * `small` is where it starts: drawn in to a line with the page's name when a website or file fills the screen, so
+ * it does not sit on it. The owner's own press holds until the window closes.
+ */
+export function Mini({ dark, small: smallFirst = false }: { dark: boolean; small?: boolean }) {
   const mini = useStore((s) => s.mini);
+  const [chosen, choose] = useState<boolean | null>(null);
+  useEffect(() => { if (!mini) choose(null); }, [mini]);
+  const small = chosen ?? smallFirst;
   const base = useStore((s) => s.definition);
   const drafts = useStore((s) => s.drafts);
   const [width, setWidth] = useState(() => Math.max(220, Math.min(320, innerWidth * 0.24)));
@@ -88,23 +95,33 @@ export function Mini({ dark }: { dark: boolean }) {
   const empty = !page.components.some((c) => c.id === "root");
   const skeleton = <div className="mini-blank"><Shim writing /><Shim /><Shim /></div>;
   const open = () => { if (view.real) go({ room: false, page: page.id, record: null, stage: "closed", overlay: null }); };
+  const title = page.title ? <span className="mini-name">{page.title}</span> : <span className="shim mini-name-shim" />;
+  if (small) return (
+    <div className="mini" data-small data-fresh={view.fresh || undefined}>
+      <button type="button" className="mini-line" disabled={!view.real} onClick={open}>{title}</button>
+      <button type="button" className="egg-icon-button mini-toggle" aria-label="Open the mini window" onClick={() => choose(false)}><Icon name="maximize-2" size={13} /></button>
+    </div>
+  );
   return (
-    <button type="button" className="mini" data-fresh={view.fresh || undefined} disabled={!view.real} aria-label={page.title || "Mini window"} style={{ width, height: H * scale }} onClick={open}>
-      <div className="mini-view" inert style={{ width: W, height: H, transform: `scale(${scale})` }}>
-        <EggProvider dark={dark} definition={definition} quiet>
-          <div className="panel egg-surface" data-kind={page.kind}>
-            <header className="panel-head">{page.title ? <span className="panel-title">{page.title}</span> : <span className="shim mini-title" />}</header>
-            <div className="panel-body">
-              {empty ? skeleton : (
-                <Boundary key={`${page.id}:${page.components.length}`} fallback={skeleton}>
-                  <Surface page={page} components={page.components} data={page.data} address={`mini:${page.id}`} placeholder={(id) => <Shim key={id} id={id} writing={id === missing[0]} />} />
-                </Boundary>
-              )}
+    <div className="mini" data-fresh={view.fresh || undefined} style={{ width, height: H * scale }}>
+      <button type="button" className="mini-shot" disabled={!view.real} aria-label={page.title || "Mini window"} onClick={open}>
+        <div className="mini-view" inert style={{ width: W, height: H, transform: `scale(${scale})` }}>
+          <EggProvider dark={dark} definition={definition} quiet>
+            <div className="panel egg-surface" data-kind={page.kind}>
+              <header className="panel-head">{page.title ? <span className="panel-title">{page.title}</span> : <span className="shim mini-title" />}</header>
+              <div className="panel-body">
+                {empty ? skeleton : (
+                  <Boundary key={`${page.id}:${page.components.length}`} fallback={skeleton}>
+                    <Surface page={page} components={page.components} data={page.data} address={`mini:${page.id}`} placeholder={(id) => <Shim key={id} id={id} writing={id === missing[0]} />} />
+                  </Boundary>
+                )}
+              </div>
             </div>
-          </div>
-        </EggProvider>
-      </div>
-    </button>
+          </EggProvider>
+        </div>
+      </button>
+      <button type="button" className="egg-icon-button mini-toggle" aria-label="Minimise" onClick={() => choose(true)}><Icon name="minimize-2" size={13} /></button>
+    </div>
   );
 }
 

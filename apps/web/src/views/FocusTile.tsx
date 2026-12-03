@@ -5,7 +5,7 @@ import { type CSSProperties, useMemo, useState } from "react";
 import { go, talkTo, toast, useStore } from "../state.ts";
 import { ops } from "../sync.ts";
 
-const SHOWN = 3;
+const SHOWN = 5;
 const LANE_ICON = { ask: "mail", todo: "circle", idea: "sparkles" } as const;
 const INLINE = ["text", "number", "money", "url", "email", "phone", "person"];
 
@@ -22,14 +22,14 @@ export function FocusTile({ m, all, proposals, style }: { m: Module; all: EggRec
   return (
     <div className="home-tile focus-tile egg-surface" style={style}>
       <div className="home-tile-name">
-        <button type="button" className="egg-bare module-chip" style={{ "--swatch": m.color } as CSSProperties} aria-label="Colour and icon" onClick={() => go({ overlay: "module", subject: m.id })}><Icon name={m.icon ?? "box"} size={18} /></button>
+        <button type="button" className="egg-bare module-chip" style={{ "--swatch": m.color } as CSSProperties} aria-label="Colour and icon" onClick={() => go({ overlay: "module", subject: m.id })}><Icon name={m.icon ?? "box"} size={22} /></button>
         <button type="button" className="egg-bare home-tile-open" onClick={() => open()}><span>{m.name}</span></button>
-        <Marker subject={m.id} size={16} />
+        <Marker subject={m.id} size={18} />
       </div>
       {rows.length > 0 && (
         <ul className="focus-rows">
           {rows.slice(0, SHOWN).map((row) => row.kind === "proposal"
-            ? <li key={row.p.id}><span className="focus-mark" data-lane="ask"><Icon name="mail" size={14} /></span><button type="button" className="egg-bare focus-title" onClick={() => talkTo(row.p.hatchling)}>{row.p.title}</button></li>
+            ? <li key={row.p.id}><span className="focus-mark" data-lane="ask"><Icon name="mail" size={17} /></span><button type="button" className="egg-bare focus-title" onClick={() => talkTo(row.p.hatchling)}>{row.p.title}</button></li>
             : <ItemRow key={`${row.i.lane}:${row.i.record.id}`} item={row.i} onOpen={() => open(row.i.record.id)} />)}
           {more > 0 && <li className="focus-more"><button type="button" className="egg-bare" onClick={() => open()}>+{more}</button></li>}
         </ul>
@@ -38,7 +38,7 @@ export function FocusTile({ m, all, proposals, style }: { m: Module; all: EggRec
         ? <QuickForm action={quick} collection={definition.collections[quick.collection]} onDone={(id) => { setQuick(null); if (id) open(id); }} />
         : focus.quick.length > 0 && (
           <div className="focus-quick">
-            {focus.quick.map((a) => <button type="button" key={a.label} className="focus-chip" onClick={() => void act(a, definition, setQuick, open)}><Icon name={a.icon ?? "plus"} size={13} />{a.label}</button>)}
+            {focus.quick.map((a) => <button type="button" key={a.label} className="focus-chip" onClick={() => void act(a, definition, setQuick, open)}><Icon name={a.icon ?? "plus"} size={16} />{a.label}</button>)}
           </div>
         )}
     </div>
@@ -47,7 +47,7 @@ export function FocusTile({ m, all, proposals, style }: { m: Module; all: EggRec
 
 function ItemRow({ item, onOpen }: { item: FocusItem; onOpen: () => void }) {
   const check = item.lane === "todo" && item.done;
-  const mark = <Icon name={LANE_ICON[item.lane]} size={14} />;
+  const mark = <Icon name={LANE_ICON[item.lane]} size={17} />;
   return (
     <li>
       {check
@@ -107,7 +107,7 @@ function QuickForm({ action, collection, onDone }: { action: QuickAction; collec
         <input key={f!.id} className="focus-input" autoFocus={i === 0} placeholder={f!.name} inputMode={["number", "money"].includes(f!.type) ? "decimal" : undefined}
           value={draft[f!.id] ?? ""} onChange={(e) => setDraft({ ...draft, [f!.id]: e.target.value })} />
       ))}
-      <button type="submit" className="focus-chip" data-tone="accent" aria-label={action.label}><Icon name="check" size={13} /></button>
+      <button type="submit" className="focus-chip" data-tone="accent" aria-label={action.label}><Icon name="check" size={16} /></button>
     </form>
   );
 }

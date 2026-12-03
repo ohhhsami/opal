@@ -49,6 +49,7 @@ const MESSAGE_LETTERS = ["s", "a", "d"];
 const MAIN = "main";
 /** For a phone call, where the answer is said. */
 const SPOKEN = "Say once, always or deny.";
+const SPOKEN_ONCE = "Say once or deny.";
 const SPOKEN_SEND = "Say send, always or deny.";
 const DECIDED: Record<Decision, string> = { once: "allowed once", always: "always allowed", deny: "denied" };
 const sealName = (channel: ChannelName): string => `channel:${channel}`;
@@ -188,8 +189,8 @@ export class Phone {
 
   /** An approval card from a cloud run. Its three answers are numbered: buttons where the platform has them, lines where it has none. */
   async approval(channel: ChannelName, hatchling: string, name: string, card: Approval): Promise<void> {
-    const asked: Asked = { hatchling, approval: card.id };
-    await this.#card(channel, `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}`, asked, SPOKEN).catch(() => false);
+    const asked: Asked = { hatchling, approval: card.id, ...(card.onceOnly ? { once: true as const } : {}) };
+    await this.#card(channel, `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}`, asked, card.onceOnly ? SPOKEN_ONCE : SPOKEN).catch(() => false);
   }
 
   /** Something Egg on the Mac asks: a change it holds for a yes. It goes to the main channel. False when there is none. */
@@ -305,7 +306,10 @@ export class Phone {
 
 /** A card's answers, in the order of their numbers. */
 function optionsOf(asked: Asked): Option[] {
-  if ("approval" in asked) return ["Once", "Always", "Deny"].map((text, i) => ({ text, data: `ap|${asked.hatchling}|${asked.approval}|${APPROVAL_LETTERS[i]}` }));
+  if ("approval" in asked) {
+    const letters = asked.once ? ["o", "d"] : APPROVAL_LETTERS;
+    return letters.map((letter) => ({ text: { o: "Once", a: "Always", d: "Deny" }[letter]!, data: `ap|${asked.hatchling}|${asked.approval}|${letter}` }));
+  }
   if ("message" in asked) return ["Send", "Always", "Deny"].map((text, i) => ({ text, data: `ms|${asked.message}|${MESSAGE_LETTERS[i]}` }));
   return asked.options.map((text, i) => ({ text, data: `lo|${asked.local}|${i}` }));
 }

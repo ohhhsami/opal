@@ -37,6 +37,10 @@ export const HANDS = {
   sideWeight: 3,
   stabilityMs: 250,
 
+  /** The dragging fist, closed on what is lit and held this still for this long, presses it. */
+  dwellMs: 700,
+  dwellRadiusPx: 32,
+
   panMinPx: 1,
   /** Two fists zoom only if they closed within this of each other. Further apart, each hand does its own job. */
   zoomTogetherMs: 500,

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { allRecords } from "../data/records.ts";
 import type { Services } from "../services.ts";
 import { greetingNotes } from "./greeting.ts";
-import type { NudgeDraft } from "./nudges.ts";
+import { type NudgeDraft, standingFailures } from "./nudges.ts";
 
 export const BEAT_MS = 15 * 60_000;
 /** While the owner is talking, the beat waits: a hatchling is already with them. */
@@ -28,7 +28,7 @@ Raise at most ${MAX_NUDGES}, the most useful first. Never raise what is listed a
 For each, name the hatchlings it concerns by id, the one that should act first. Pick the hatchling whose job or module it is; Chief for anything else.
 Answer with one JSON object and nothing else.
 Nothing worth raising: {"nudges": []}
-Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<at most 8 words: what it rests on, with the names, dates or numbers>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>"}]}
+Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<at most 8 words: what it rests on, with the names, dates or numbers>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>", "runs": ["<id of each failed run it rests on, if any>"]}]}
 No emoji, no quotation marks inside the strings, no exclamation marks.`;
 
 /** The date a record is about, for overdue things: its first dated field. */
@@ -58,10 +58,28 @@ export function readBeat(text: string): NudgeDraft[] {
       const task = typeof n.task === "string" ? n.task.trim().slice(0, 600) : "";
       const who = Array.isArray(n.who) ? n.who.filter((x): x is string => typeof x === "string").slice(0, 4) : [];
       if (!title || !task) return [];
-      return [{ kind: n.kind === "do" ? "do" as const : "improve" as const, title, detail: plain(n.detail, 12, 90) ?? "", hatchlings: who.length ? who : ["h_first"], label: plain(n.label, 4, 24) ?? "Do it", task }];
+      const runs = Array.isArray(n.runs) ? n.runs.filter((x): x is string => typeof x === "string" && x.startsWith("run_")).slice(0, 8) : [];
+      return [{ kind: n.kind === "do" ? "do" as const : "improve" as const, title, detail: plain(n.detail, 12, 90) ?? "", hatchlings: who.length ? who : ["h_first"], label: plain(n.label, 4, 24) ?? "Do it", task, ...(runs.length ? { runs } : {}) }];
     });
   } catch { return []; }
 }
+
+const dayBefore = (now: Date) => new Date(now.getTime() - 24 * 3600_000).toISOString();
+
+/**
+ * Keeps each nudge's failed runs to those that still stand. One that reads as a failure but names none is tied to
+ * the standing failures of the hatchlings it names, so it still goes once they are got past.
+ */
+export function tieToFailures(drafts: NudgeDraft[], standing: { id: string; hatchling: string }[]): NudgeDraft[] {
+  const ids = new Set(standing.map((f) => f.id));
+  return drafts.map(({ runs, ...d }) => {
+    const named = (runs ?? []).filter((r) => ids.has(r));
+    const guessed = named.length || !FAILURE.test(`${d.title} ${d.detail} ${d.task}`) ? [] : standing.filter((f) => d.hatchlings.includes(f.hatchling)).map((f) => f.id);
+    const tied = named.length ? named : guessed;
+    return tied.length ? { ...d, runs: tied } : d;
+  });
+}
+const FAILURE = /\b(fail(ed|s|ure)?|re-?run|retry|limit|quota)\b/i;
 
 const norm = (q: string) => q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
@@ -104,9 +122,8 @@ export class Heartbeat {
     const counts = new Map<string, number>();
     for (const r of records) counts.set(r.collection, (counts.get(r.collection) ?? 0) + 1);
     const empty = Object.values(d.collections).filter((c) => !counts.get(c.id)).map((c) => c.name);
-    const failed = egg.db.all<{ hatchling: string; request: string; status: string; note: string | null }>(
-      "SELECT hatchling, request, status, note FROM runs WHERE status IN ('failed', 'over-budget') AND ended_at > ? ORDER BY ended_at DESC LIMIT 5",
-      new Date(now.getTime() - 24 * 3600_000).toISOString());
+    // A failure a later run of the same hatchling got past is not news: the limit lifted, the sign-in came back.
+    const failed = standingFailures(egg.db, dayBefore(now)).slice(0, 5);
     const waiting = proposals.list("waiting");
     const offers = stage.offers();
     const grown = growth.all().map((g) => {
@@ -123,7 +140,7 @@ export class Heartbeat {
       waiting.length ? `Waiting for the user's yes or no: ${waiting.slice(0, 5).map((p) => `${p.title} (from ${p.hatchling})`).join("; ")}` : "",
       offers.length ? `Offers on the canvas: ${offers.map((o) => o.question).join("; ")}` : "",
       approvals ? `Cloud approvals waiting: ${approvals}` : "",
-      failed.length ? `Runs that failed today:\n${failed.map((f) => `- ${f.hatchling}: ${f.request.slice(0, 80)}${f.note ? ` (${f.note.slice(0, 80)})` : ""}`).join("\n")}` : "",
+      failed.length ? `Runs that failed today:\n${failed.map((f) => `- ${f.id} ${f.hatchling}: ${f.request.slice(0, 80)}${f.note ? ` (${f.note.slice(0, 80)})` : ""}`).join("\n")}` : "",
       egg.store.problems.length ? `Problems in the app's definition: ${egg.store.problems.length}` : "",
       empty.length ? `Collections with no records yet: ${empty.slice(0, 6).join(", ")}` : "",
       grown.length ? `Growth review:\n${grown.slice(0, 8).join("\n")}` : "",
@@ -143,8 +160,12 @@ export class Heartbeat {
       const key = createHash("sha256").update(notes.slice(1).join("\n")).digest("hex").slice(0, 16);
       if (this.db.meta(KEY) === key) return [];
       this.db.setMeta(KEY, key);
-      const seen = new Set(this.s.nudges.recent(now).map((x) => norm(x.title)));
-      const found = (await this.look(notes)).filter((n) => !seen.has(norm(n.title)));
+      const recent = this.s.nudges.recent(now);
+      const seen = new Set(recent.map((x) => norm(x.title)));
+      const raisedRuns = new Set(recent.flatMap((x) => x.runs));
+      const found = tieToFailures(await this.look(notes), standingFailures(this.db, dayBefore(now)))
+        // Failures already raised are not raised again under other words.
+        .filter((n) => !seen.has(norm(n.title)) && !(n.runs?.length && n.runs.every((r) => raisedRuns.has(r))));
       const raised = this.s.nudges.raise(found, now);
       return found.filter((f) => raised.some((r) => r.title === f.title));
     } finally { this.busy = false; }

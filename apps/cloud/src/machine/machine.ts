@@ -210,10 +210,12 @@ export class Machine {
   }
 
   /** Runs a command to the end. For long work use `detach` and poll. */
-  async run(command: string[], options: { root?: boolean; cwd?: string } = {}): Promise<Output> {
+  async run(command: string[], options: { root?: boolean; cwd?: string; stdin?: string } = {}): Promise<Output> {
     // Until the machine is built there is no workspace to run in.
     const cwd = options.cwd ?? (this.state.baseImage ? WORKSPACE : "/");
-    const process = await this.container.exec(command, { cwd, env: this.env(), ...(options.root ? {} : { user: USER }) });
+    // What goes on the input is never on the command line, where any program on the machine could read it.
+    const stdin = options.stdin === undefined ? {} : { stdin: new Blob([options.stdin]).stream() };
+    const process = await this.container.exec(command, { cwd, env: this.env(), ...stdin, ...(options.root ? {} : { user: USER }) });
     const output = await process.output();
     return { code: output.exitCode, out: text(output.stdout), err: text(output.stderr) };
   }

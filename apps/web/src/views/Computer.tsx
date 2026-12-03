@@ -2,7 +2,7 @@
 // the full window. The full window shows the screen as large as the room allows, with Watching and Take control.
 import { Icon } from "@egg/blocks";
 import type { CloudState } from "@egg/schema";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Screen, type ScreenStatus } from "./Screen.tsx";
 
@@ -36,9 +36,9 @@ export function ComputerTile({ hatchling, state, open, missing = false }: { hatc
 
 const LABEL: Record<ScreenStatus, string> = { waking: "Waking the computer", live: "Live", asleep: "Not answering" };
 
-/** The screen, full window. Esc or the corner button closes it. */
-export function ComputerWindow({ hatchling, name, close }: { hatchling: string; name: string; close: () => void }) {
-  const [control, setControl] = useState(false);
+/** The screen, full window. Esc or the corner button closes it. `taking` opens it in control; `answer` sits in its top bar. */
+export function ComputerWindow({ hatchling, name, close, taking = false, answer }: { hatchling: string; name: string; close: () => void; taking?: boolean; answer?: ReactNode }) {
+  const [control, setControl] = useState(taking);
   const [status, setStatus] = useState<ScreenStatus>("waking");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -52,6 +52,7 @@ export function ComputerWindow({ hatchling, name, close }: { hatchling: string; 
         <span className="computer-window-name">{name}</span>
         <span className="egg-ink-3 computer-state" data-status={status}>{status !== "asleep" && <span className="egg-pulse" />}{LABEL[status]}</span>
         <span className="rt-grow" />
+        {answer}
         <button type="button" className="egg-icon-button" aria-label="Close" title="Close" onClick={close}><Icon name="minimize-2" size={16} /></button>
       </div>
       <div className="computer-window-screen" data-status={status}>

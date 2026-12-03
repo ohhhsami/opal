@@ -4,6 +4,7 @@ import { lookOf, mimeOf, newId, type FileLook } from "@egg/schema";
 import { copyFileSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve, sep } from "node:path";
+import { indexFilesSoon } from "../data/search-files.ts";
 import type { Egg } from "../egg.ts";
 
 export const MAX_FILE_BYTES = 1024 * 1024 * 1024;
@@ -30,5 +31,6 @@ export function keepFile(egg: Egg, path: string, source: string, name = basename
   mkdirSync(join(egg.dir, "files"), { recursive: true });
   copyFileSync(path, join(egg.dir, "files", id));
   egg.db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, clean, mime, size, new Date().toISOString(), source.slice(0, 500));
+  indexFilesSoon(egg.db, egg.dir);
   return { id, name: clean, mime, size, look: lookOf(clean, mime) };
 }

@@ -114,6 +114,22 @@ describe("the highlight", () => {
     expect(r.attachedChanged).toBe(true);
   });
 
+  it("keeps its place while every stop is gone for a moment, as when a page changes", () => {
+    const focus = createFocus<TargetRect>();
+    focus.update(true, on("Status"), page, view, 0);
+    expect(focus.update(true, null, [], view, 33).attached).toBeNull();
+    expect(focus.update(true, null, [], view, 66).attached).toBeNull();
+    // The hand rests all the while. The stops come back: the one that was lit is lit again.
+    expect(focus.update(true, null, page, view, 99).attached?.label).toBe("Status");
+  });
+
+  it("forgets its place once the highlight is put away", () => {
+    const focus = createFocus<TargetRect>();
+    focus.update(true, on("Status"), page, view, 0);
+    focus.update(false, null, [], view, 33);
+    expect(focus.update(true, on("Back"), page, view, 66).attached?.label).toBe("Back");
+  });
+
   it("follows a stop whose rect moves", () => {
     const focus = createFocus<TargetRect>();
     focus.update(true, on("Status"), page, view, 0);

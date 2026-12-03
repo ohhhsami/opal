@@ -76,12 +76,14 @@ export function createFocus<T extends TargetRect>(c: HandsConstants = HANDS): Fo
         for (const dir of stepper.update(hand, stepPx, jumpPx)) next = nextTarget(next, dir, targets, c.sideWeight) ?? next;
       } else {
         // Nothing lit yet: start at what the hand is nearest. What was lit has gone: go to what is nearest where it was.
-        const from = show ? (ref !== null && last ? last : hand) : null;
+        const from = show ? (last ?? hand) : null;
         next = from ? nearestTarget(from, targets) : null;
         stepper.update(null, stepPx, jumpPx);
         stepper.update(hand, stepPx, jumpPx);
       }
-      last = next ? centreOf(next) : null;
+      // With every stop gone for a moment (a page changing), where it was is kept, to light the nearest when they are back.
+      if (next) last = centreOf(next);
+      else if (!show) last = null;
 
       const nextRef = next ? next.ref : null;
       const attachedChanged = nextRef !== ref;

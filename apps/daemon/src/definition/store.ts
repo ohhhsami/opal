@@ -39,7 +39,7 @@ export class DefinitionStore {
     this.current = definition;
     this.problems = issues;
     this.commit = await this.git.head();
-    indexDefinition(this.db, definition);
+    indexDefinition(this.db, definition, this.dir);
     if (announce) this.stream.emit({ type: "definition", commit: this.commit, reason });
   }
 

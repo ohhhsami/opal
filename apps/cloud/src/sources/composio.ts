@@ -1,7 +1,7 @@
 // Composio as a source of app events, through its REST API 3.1 over plain HTTPS (docs.composio.dev and the
 // OpenAPI file at backend.composio.dev/api/v3.1/openapi.json, read 2026-12-03). No SDK. A project has one delivery
 // address; every event is a POST to it, signed with the address's secret. Facts and sources: plan/14-research-notes.md.
-import type { SourceApp, SourceEvent, SourceField } from "@egg/schema";
+import type { SourceAction, SourceApp, SourceArg, SourceEvent, SourceField } from "@egg/schema";
 import { asRecord, asText, parseJson } from "../channels/adapter.ts";
 import { base64, hmac, sameSig } from "../channels/sign.ts";
 import { SourceError, type Delivery, type Source, type SourceCreds } from "./source.ts";
@@ -33,6 +33,36 @@ export function fieldsOf(config: unknown): SourceField[] {
   }
   // What must be filled in comes first, and is never cut.
   return out.sort((a, b) => Number(b.required) - Number(a.required)).slice(0, Math.max(FIELDS, out.filter((f) => f.required).length));
+}
+
+/** An action's arguments, from the JSON Schema Composio gives for them. What must be given comes first. */
+export function argsOf(schema: unknown): SourceArg[] {
+  const s = asRecord(schema);
+  const required = Array.isArray(s?.required) ? s.required.map(String) : [];
+  const typeOf = (p: Json): string => {
+    if (Array.isArray(p.enum) && p.enum.length) return p.enum.slice(0, 12).map(String).join("|");
+    if (p.type === "array") return `${typeOf(asRecord(p.items) ?? {})}[]`;
+    return typeof p.type === "string" ? p.type : Array.isArray(p.anyOf) ? p.anyOf.map((x) => typeOf(asRecord(x) ?? {})).filter((x) => x !== "null").join("|") || "any" : "any";
+  };
+  const out: SourceArg[] = [];
+  for (const [key, raw] of Object.entries(asRecord(s?.properties) ?? {})) {
+    const p = asRecord(raw);
+    if (!p) continue;
+    out.push({ key, type: typeOf(p).slice(0, 80), required: required.includes(key), about: (asText(p.description) ?? asText(p.title) ?? "").replace(/\s+/g, " ").trim().slice(0, 160) });
+  }
+  return out.sort((a, b) => Number(b.required) - Number(a.required)).slice(0, 30);
+}
+
+/** One of Composio's tools as an action. It reads only when the hint says so and no other hint does. */
+export function actionOf(t: Json): SourceAction | null {
+  const action = asText(t.slug);
+  const kit = asRecord(t.toolkit);
+  const app = asText(kit?.slug);
+  if (!action || !app) return null;
+  const tags = Array.isArray(t.tags) ? t.tags.map(String) : [];
+  const reads = tags.includes("readOnlyHint") && !tags.some((x) => x === "createHint" || x === "updateHint" || x === "destructiveHint");
+  const does = (asText(t.human_description) ?? asText(t.description) ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+  return { action, app, appName: asText(kit?.name) ?? app, name: (asText(t.name) ?? action).slice(0, 60), does, args: argsOf(t.input_parameters), reads };
 }
 
 const appOf = (t: Json): SourceApp | null => {
@@ -79,10 +109,11 @@ export function composio(fetcher: typeof fetch = fetch): Source {
     async remove(creds) {
       if (creds.subscription) await api(creds.key, "DELETE", `/webhook_subscriptions/${encodeURIComponent(creds.subscription)}`, undefined, {});
     },
-    async apps(creds, search) {
+    async apps(creds, search, all = false) {
       const found = items(await api(creds.key, "GET", `/toolkits${q({ ...(search ? { search } : {}), sort_by: "usage", limit: 100 })}`));
-      // Only apps that have events, and that Composio can sign the owner in to without the owner registering an app of their own.
-      return found.filter((t) => !t.deprecated && Number(asRecord(t.meta)?.triggers_count ?? 0) > 0 && (t.no_auth === true || (Array.isArray(t.composio_managed_auth_schemes) && t.composio_managed_auth_schemes.length > 0)))
+      // Only apps that Composio can sign the owner in to without the owner registering an app of their own, and for
+      // a routine's trigger, only those that have events.
+      return found.filter((t) => !t.deprecated && (all || Number(asRecord(t.meta)?.triggers_count ?? 0) > 0) && (t.no_auth === true || (Array.isArray(t.composio_managed_auth_schemes) && t.composio_managed_auth_schemes.length > 0)))
         .flatMap((t) => appOf(t) ?? []).slice(0, 40);
     },
     async app(creds, app) {
@@ -99,6 +130,25 @@ export function composio(fetcher: typeof fetch = fetch): Source {
       // Checked again here: what a filter means is the source's to change.
       const mine = found.find((a) => a.status === "ACTIVE" && a.is_disabled !== true && asText(asRecord(a.toolkit)?.slug)?.toLowerCase() === app.toLowerCase());
       return asText(mine?.id);
+    },
+    async signedIn(creds, user) {
+      const found = items(await api(creds.key, "GET", `/connected_accounts${q({ user_ids: user, statuses: "ACTIVE", limit: 100 })}`));
+      const slugs = found.filter((a) => a.status === "ACTIVE" && a.is_disabled !== true).flatMap((a) => asText(asRecord(a.toolkit)?.slug)?.toLowerCase() ?? []);
+      return [...new Set(slugs)].sort();
+    },
+    async actions(creds, app, query) {
+      const found = items(await api(creds.key, "GET", `/tools${q({ toolkit_slug: app.toLowerCase(), ...(query ? { query } : {}), include_deprecated: false, limit: 12 })}`));
+      return found.filter((t) => t.is_deprecated !== true).flatMap((t) => actionOf(t) ?? []).filter((a) => a.app.toLowerCase() === app.toLowerCase());
+    },
+    async action(creds, action) {
+      const found = await api(creds.key, "GET", `/tools/${encodeURIComponent(action)}`, undefined, {});
+      return actionOf(found);
+    },
+    async run(creds, user, account, action, args) {
+      const made = await api(creds.key, "POST", `/tools/execute/${encodeURIComponent(action)}`, { user_id: user, connected_account_id: account, arguments: args });
+      // A refused action is still a 200: `successful` says which.
+      if (made.successful !== true) return { ok: false, data: (asText(made.error) ?? "The app did not do it").slice(0, 600) };
+      return { ok: true, data: JSON.stringify(made.data ?? {}) };
     },
     async link(creds, user, app, back) {
       const made = await api(creds.key, "POST", "/connected_accounts/link", { auth_config_id: await authConfig(creds.key!, app), user_id: user, callback_url: back });

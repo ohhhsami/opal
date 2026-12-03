@@ -7,6 +7,8 @@ import type { ChatBegun, Decided, Decision } from "./channels/phone.ts";
 import type { Core, Identity } from "./core.ts";
 import { errorText, fail, json, readJson } from "./http.ts";
 import { approvalStatus, askApproval, propose, remember, supervise, type Proposed } from "./inside.ts";
+import { appCall, type AppAnswer, type AppAsk } from "./inside-apps.ts";
+import { payCall, type PayAnswer, type PayAsk } from "./inside-pay.ts";
 import { IDLE_MS, Machine } from "./machine/machine.ts";
 import { startSupervised, type Supervised } from "./machine/processes.ts";
 import { Screen } from "./machine/screen.ts";
@@ -191,6 +193,16 @@ export class HatchlingAgent extends Agent<Env> {
       this.ctx.waitUntil(hub.channelApproval(this.name, this.#identity()?.hatchling.name ?? "Your hatchling", card));
     }
     return card;
+  }
+
+  /** A run acting in an app the owner signed in to: plan/43-app-actions.md. */
+  async app(body: AppAsk): Promise<AppAnswer> {
+    return this.#identity() ? appCall(this.#core, (action, detail) => this.askApproval(action, detail), body) : { ok: false, error: "not provisioned" };
+  }
+
+  /** A run paying at a shop: plan/44-wallet.md. */
+  async pay(body: PayAsk): Promise<PayAnswer> {
+    return this.#identity() ? payCall(this.#core, (action, detail) => this.askApproval(action, detail), body) : { ok: false, error: "not provisioned" };
   }
 
   // The owner's chat. Called by the Hub, which has checked that the message came from the paired chat.

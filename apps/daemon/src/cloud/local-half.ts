@@ -9,6 +9,7 @@ import { applyOps, OpsError } from "../data/ops.ts";
 import { DESIGN_HOW, undesigned } from "../data/design.ts";
 
 import { recordsOf } from "../data/records.ts";
+import { indexFilesSoon } from "../data/search-files.ts";
 import { allowedDirs, destructiveReasons, outsideScope } from "../definition/classify.ts";
 import { safePath, writeFiles } from "../definition/files.ts";
 import { itemTitles } from "../definition/items.ts";
@@ -253,6 +254,8 @@ export class LocalHalf {
         mkdirSync(join(egg.dir, "files"), { recursive: true });
         writeFileSync(join(egg.dir, "files", id), Buffer.from(bytes));
         egg.db.run("INSERT OR REPLACE INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, file.name, file.mime ?? null, file.size, item.at, h.id);
+        egg.db.run("DELETE FROM indexed WHERE key = ?", `file:${id}`);
+        indexFilesSoon(egg.db, egg.dir);
         return { seq, outcome: "applied" };
       }
       case "question": {

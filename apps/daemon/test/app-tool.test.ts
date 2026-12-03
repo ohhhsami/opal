@@ -46,6 +46,20 @@ describe("the app tool", () => {
   });
 });
 
+describe("Chief in the owner's apps", () => {
+  it("hands app work to a helper by default, and can do it itself when delegating is off", async () => {
+    const { s, d, tool } = await daemon();
+    try {
+      const run = { method: "POST" as const, path: "/api/apps/run", body: { action: "GMAIL_SEND_EMAIL", args: { to: "a@b.c" } } };
+      s.settings.delegateOnly = true;
+      expect(await tool("chat")!.handler(run)).toMatch(/delegate it/);
+      s.settings.delegateOnly = false;
+      expect(await tool("chat")!.handler(run)).not.toMatch(/delegate it/);
+      expect(await tool("schedule")!.handler(run)).toMatch(/only the user's own turn/);
+    } finally { await d.close(); }
+  });
+});
+
 describe("a failed run", () => {
   it("says when the agent's limit is reached, and until when", () => {
     expect(failedLine("Claude Code returned an error result: You've hit your Fable limit · resets Dec 6 at 4am (Asia/Singapore). Switch to another model")).toBe("My agent's usage limit is reached until Dec 6 at 4am. Switch the agent or model in Settings.");

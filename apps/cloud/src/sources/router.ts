@@ -5,7 +5,7 @@ import { sameSecret } from "../auth.ts";
 import { errorText, fail, json, readJson, readText } from "../http.ts";
 import type { Match } from "../routes.ts";
 
-const NAMES = new Set(["sources", "sourcePut", "sourceDelete", "sourceApps", "sourceApp", "sourceLink", "sourceHook", "sourceBack"]);
+const NAMES = new Set(["sources", "sourcePut", "sourceDelete", "sourceApps", "sourceApp", "sourceLink", "sourceSignedIn", "sourceHook", "sourceBack", "actionsFind", "actionRun"]);
 const APP = /^[A-Za-z0-9_.-]{1,80}$/;
 /** What a sign-in's return address is signed over. */
 const backSig = (token: string, source: SourceName, app: string): Promise<string> => hookSig(token, `source:${source}`, app);
@@ -42,6 +42,7 @@ export async function sourceAsked(route: Match, request: Request, url: URL, env:
   if (!NAMES.has(route.name)) return null;
   const hub = env.HUB.getByName("egg");
   if (route.name === "sources") return json({ sources: await Promise.all(SOURCES.map((s) => hub.source(s))) });
+  if (route.name === "actionsFind" || route.name === "actionRun") return actions(route, request, url, hub);
   const source = sourceOf(route);
   if (!source) return fail(404, "unknown route");
   const app = route.params.app ?? "";
@@ -57,7 +58,9 @@ export async function sourceAsked(route: Match, request: Request, url: URL, env:
       case "sourceDelete":
         return json({ removed: await hub.sourceRemove(source) });
       case "sourceApps":
-        return json({ apps: await hub.sourceApps(source, url.searchParams.get("q") ?? "") });
+        return json({ apps: await hub.sourceApps(source, url.searchParams.get("q") ?? "", url.searchParams.get("all") === "1") });
+      case "sourceSignedIn":
+        return json({ apps: await hub.appsSignedIn(source) });
       case "sourceApp":
         return json(await hub.sourceApp(source, app));
       case "sourceLink":
@@ -65,6 +68,24 @@ export async function sourceAsked(route: Match, request: Request, url: URL, env:
       default:
         return fail(404, "unknown route");
     }
+  } catch (cause) {
+    return fail(400, errorText(cause));
+  }
+}
+
+/** Chief on the Mac acting in an app (plan/43-app-actions.md). The Mac decides whether it may; this only does it. */
+async function actions(route: Match, request: Request, url: URL, hub: DurableObjectStub<import("../hub.ts").Hub>): Promise<Response> {
+  try {
+    if (route.name === "actionsFind") {
+      const app = url.searchParams.get("app") ?? "";
+      if (!APP.test(app)) return fail(400, "Name an app");
+      return json({ actions: await hub.appActions(app, url.searchParams.get("q") ?? "") });
+    }
+    const action = await hub.appAction(route.params.action ?? "");
+    if (!action) return fail(404, "No such action");
+    const body = (await readJson(request, 256 * 1024)) as { args?: unknown } | null;
+    const args = body?.args && typeof body.args === "object" && !Array.isArray(body.args) ? (body.args as Record<string, unknown>) : {};
+    return json(await hub.appRun(action, args));
   } catch (cause) {
     return fail(400, errorText(cause));
   }

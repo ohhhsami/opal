@@ -13,6 +13,7 @@ import { Backdrop } from "./Backdrop.tsx";
 import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
 import { Mini } from "../mini/Mini.tsx";
+import { useNews } from "../stage/quiet.ts";
 import { ModuleLook, PageLook } from "./Look.tsx";
 import { PublishedLayer } from "./published/Published.tsx";
 import { Visit } from "./published/Visit.tsx";
@@ -23,7 +24,7 @@ import "./published/published.css";
 import { HomeOverview } from "./HomeOverview.tsx";
 import { Greeting } from "./Greeting.tsx";
 import { Hands } from "./Hands.tsx";
-import { Palette, Timeline } from "./overlays.tsx";
+import { FileSheet, Palette, Timeline } from "./overlays.tsx";
 import { Rail } from "./Rail.tsx";
 import { Settings } from "./Settings.tsx";
 import { seedOf, speciesOf } from "../species.ts";
@@ -32,7 +33,8 @@ import { ComputerWindow } from "./Computer.tsx";
 import { tvScreens } from "./tv-screens.ts";
 import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
-import { Waiting, WaitingBell } from "./Waiting.tsx";
+import { Waiting, WaitingBell, WaitingHalo } from "./Waiting.tsx";
+import { WorkRow } from "../stage/Work.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { Front, useFrontHelper } from "../orb/Front.tsx";
 import { Loading } from "../orb/Loading.tsx";
@@ -109,7 +111,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   useEffect(() => {
     if (!nav.record || sizes.record === "side") return;
     const down = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], [data-egg-above], .chrome, .sheet-back, .toasts, .waiting')) return;
+      if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], [data-egg-above], .chrome, .sheet-back, .toasts, .side-column')) return;
       go({ record: null });
     };
     addEventListener("pointerdown", down, true);
@@ -161,9 +163,16 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       if (id === "action:home" || id === "action:sitemap") go({ room: true, record: null, overlay: null, stage: "closed" });
       if (id === "action:hands") toggleHands();
     };
+    // A website or an embed has the keyboard while it is being used: it passes Egg's own keys on (the bridge).
+    const framed = (e: Event) => {
+      const k = (e as CustomEvent<string>).detail;
+      if (k === "k") go({ overlay: nav.overlay === "palette" ? null : "palette" });
+      if (k === "j") go({ stage: nav.stage === "closed" ? "open" : "closed" });
+    };
     addEventListener("keydown", key);
     addEventListener("egg:action", action);
-    return () => { removeEventListener("keydown", key); removeEventListener("egg:action", action); };
+    addEventListener("egg:key", framed);
+    return () => { removeEventListener("keydown", key); removeEventListener("egg:action", action); removeEventListener("egg:key", framed); };
   }, [nav, page?.id]);
 
   // The hatchlings' day, for the room: the whiteboard's lines, who is at a table talking, who sleeps.
@@ -198,22 +207,20 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     if (id.startsWith("hatchling:")) go({ overlay: "hatchling", subject: id.slice(10) });
   };
 
-  // The way around sits beside the page once there is anything to go to. It narrows to icons when space is short.
+  // The way around sits beside the page once there is anything to go to: icons, with the names when rested on.
   const turned = usePublishing((s) => s.side);
   const rail = Object.keys(definition.pages).length > 0 || turned;
-  // A panel made full takes the screen inside the rail and the top bar; the rail narrows to icons for it.
+  // A panel made full takes the screen inside the rail and the top bar.
   const recordSize = nav.record ? sizes.record : null;
   // A page that is one Embed is a site: drawn flat over the room, outside the scene, filling the space.
   const site = !!page && !nav.record && nav.stage !== "open" && !!siteEmbed(page);
   const shareOf = site && page ? shareSource(page) : null;
   const canShare = useCanShare(shareOf);
   const full = recordSize === "full" || (!!page && sizes.page && !nav.record) || site;
-  // A published thing opened inside Egg takes the width too: the rail gives way to it.
+  // A published thing opened inside Egg takes the width too.
   const visiting = usePublishing((s) => !!s.visit);
-  // Everyone is one window onto the world: it takes the width the same way.
-  const inWorld = usePublishing((s) => s.side && s.place === "everyone");
-  const slim = view.w < 1180 || nav.stage === "open" || full || recordSize === "side" || visiting || inWorld;
-  const side = rail ? (slim ? 104 : 254) : 60;
+  const news = useNews();
+  const side = rail ? 104 : 60;
   const fullWidth = Math.max(560, view.w - side * 2);
   const fullHeight = Math.max(420, view.h - 132);
   // At the side, the record and the page share the width between the rails: the page gives up what the record takes.
@@ -270,30 +277,33 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
         </span>
       </div>
 
-      <div className="chrome chrome-talk egg-surface"><TalkDock /></div>
+      <div className="chrome chrome-talk egg-surface" data-quiet={site || undefined} data-news={news || undefined}><TalkDock /></div>
       {nav.overlay === "palette" && <Palette />}
       {nav.overlay === "timeline" && <Timeline />}
       {nav.overlay === "settings" && <Settings status={status} onStatus={onStatus} />}
       {nav.overlay === "hands" && <Hands />}
       {nav.overlay === "usage" && <Usage />}
+      {nav.overlay === "file" && nav.subject && <FileSheet key={nav.subject} id={nav.subject} />}
       {/* A hatchling's growth is a tab of its own window, never a place apart. */}
       {nav.overlay === "growth" && nav.subject && (definition.hatchlings[nav.subject] ? <Hatchling key={nav.subject} id={nav.subject} open="growth" /> : <Growth subject={nav.subject} />)}
       {nav.overlay === "hatchling" && nav.subject && <Hatchling key={nav.subject} id={nav.subject} />}
       {nav.overlay === "module" && nav.subject && <ModuleLook id={nav.subject} />}
       {nav.overlay === "page" && nav.subject && <PageLook id={nav.subject} />}
-      <Mini dark={dark} />
+      <Mini dark={dark} small={site || visiting} />
       <CreatureDrafts />
       <Wisps accent={accent} dark={dark} />
       <Front accent={accent} dark={dark} />
       <Loading accent={accent} dark={dark} />
-      {rail && <Rail slim={slim} />}
+      {rail && <Rail />}
       {room && !canvas && !nav.record && <Greeting />}
       {rail && room && !canvas && !nav.record && <HomeOverview />}
       {rail && room && !canvas && !nav.record && <PublishedLayer />}
       <Visit />
       <ShareSheet />
       <Tips />
-      <Waiting />
+      {/* What waits for the owner, then the work in flight, in one column at the top right. */}
+      <div className="side-column"><Waiting /><WorkRow /></div>
+      <WaitingHalo />
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
     </div>
   );

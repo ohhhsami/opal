@@ -8,6 +8,9 @@
 // are given here as points, and lit as sheets of light at different depths in the glass. `form` is how far.
 // Struck, it bounces (`hop`) and throws off a few drops of itself, which fall and are gone (`splash`).
 // With each word it speaks a wave of light leaves its edge, its colours split as through a lens (`waves`).
+// The voice itself, pitch by pitch (`bands`), runs across its middle as three soft waves of light, as light runs
+// on the floor of a pool: broken into a moving web where the water gathers it, never a drawn line.
+import { BANDS } from "@egg/voice";
 import { BALLS } from "../wisp/shapes.ts";
 
 /** How many words' waves can be out at once, and how long one runs in seconds. */
@@ -36,6 +39,7 @@ uniform vec3 uSplash;
 uniform vec2 uWave[${WAVES}];
 uniform vec3 uPts[${BALLS}];
 uniform float uForm;
+uniform float uBand[${BANDS}];
 out vec4 o;
 
 const float TAU = 6.2831853;
@@ -47,6 +51,21 @@ float noise(vec3 x) {
              mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+// Cells of light, as the surface of water gathers it: small on the edges between cells, so a web of thin lines.
+float cells(vec2 p, float t) {
+  vec2 i = floor(p), f = fract(p);
+  float f1 = 8.0, f2 = 8.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y));
+    vec2 d = g + 0.5 + 0.42 * sin(t + TAU * hash2(i + g)) - f;
+    float dd = dot(d, d);
+    if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) f2 = dd;
+  }
+  return sqrt(f2) - sqrt(f1);
+}
+// One wave of the voice across the ball: two swells, gone to nothing at its ends.
+float swell(float x, vec4 a) { float env = 1.0 - x * x; env *= env; return env * (a.x * sin(x * a.z + uTime * (1.9 + 0.4 * a.z) + a.z) + a.y * sin(x * a.w - uTime * (2.4 + 0.3 * a.w))); }
 
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / (0.5 * uRes.y);
@@ -67,6 +86,8 @@ void main() {
   float drop = (noise(vec3(cos(ang) * 1.3, sin(ang) * 1.3, t * 0.32)) - 0.5) * 0.034 + (noise(vec3(cos(ang) * 2.6 + 7.0, sin(ang) * 2.6, t * 0.5)) - 0.5) * 0.008;
   // The surface gives with the voice: a few slow waves round it, deeper the louder it is.
   float give = uTalk * loud * (0.014 * sin(2.0 * ang + t * 3.1) + 0.009 * sin(3.0 * ang - t * 2.3) + 0.004 * sin(5.0 * ang + t * 4.6));
+  // And with each pitch of it, a little: low ones in long slow waves round it, high ones in short quick ones.
+  for (int b = 0; b < ${BANDS}; b++) { float fb = float(b); give += (uTalk + 0.6 * uListen) * uBand[b] * 0.0045 * sin((fb + 2.0) * ang + t * (1.3 + 0.37 * fb) + 1.7 * fb); }
   float R = 0.56 * (1.0 + 0.06 * uTalk * loud - 0.045 * uListen + 0.01 * sin(t * 1.3)) * (1.0 + give + drop);
   vec2 q = p / R;
   float r = length(q);
@@ -130,6 +151,37 @@ void main() {
   // The core: white light at the heart of it, brighter and wider with its own voice. It gives way to an icon.
   float core = exp(-dot(w, w) / (0.045 + 0.09 * uTalk * loud + 0.02 * uListen));
   col = mix(col, vec3(1.0), core * (0.72 + 0.2 * uTalk * loud) * (1.0 - 0.45 * uWork) * (1.0 - uForm));
+
+  // The voice, pitch by pitch: three waves of light across the middle, low, middle and high, each as tall as its
+  // pitches are loud. Water bends them and gathers their light into a moving web, so they are light, not lines.
+  float voice = max(uTalk, uListen) * (1.0 - uForm);
+  if (voice > 0.01) {
+    float sum = 0.0;
+    for (int b = 0; b < ${BANDS}; b++) sum += uBand[b];
+    float on = voice * smoothstep(0.03, 0.22, sum / ${BANDS.toFixed(1)});
+    if (on > 0.003) {
+      float web = exp(-7.0 * cells(q * 2.4 + flow * 1.4 + vec2(0.0, t * 0.1), t * 0.9));
+      vec2 at = q + flow * 0.2;
+      float x = at.x / 0.97;
+      float fade = smoothstep(1.0, 0.5, abs(x)) * smoothstep(1.0, 0.8, r) * on;
+      vec3 lit = vec3(0.0);
+      for (int j = 0; j < 3; j++) {
+        int b = j * 2 + (j == 2 ? 1 : 0);
+        vec4 a = vec4(0.5 * (uBand[b] + uBand[b + 1]) * 0.5, 0.2 * uBand[min(b + 2, ${BANDS - 1})], 2.4 + 1.1 * float(j), 4.6 + 1.6 * float(j));
+        float y = swell(x, a), slope = (swell(x + 0.01, a) - swell(x - 0.01, a)) * 50.0;
+        float d = (at.y - y) / sqrt(1.0 + slope * slope);
+        float wide = 0.036 + 0.06 * (a.x + a.y);
+        float line = exp(-d * d / (wide * wide)), body = exp(-d * d / (wide * wide * 14.0));
+        vec3 tint = uCol[j + 1];
+        col = mix(col, tint, body * 0.2 * fade);
+        lit += mix(tint, vec3(1.0), 0.28) * line * (0.12 + 0.95 * web) * fade;
+      }
+      // Where waves cross their light gathers, but softly: it never runs to a hard white.
+      col = 1.0 - (1.0 - col) * (1.0 - 0.75 * lit / (1.0 + lit));
+      // And all through the glass, faintly, the same web of light, with the voice.
+      col = mix(col, vec3(1.0), web * 0.09 * on * smoothstep(1.0, 0.45, r));
+    }
+  }
 
   // What it is doing: not a drawn icon but light. Three wide, soft sheets of it hang at different depths in the
   // glass, each the figure of the act in a colour of its own, fanned out round the middle and turning slowly. They
@@ -267,7 +319,7 @@ void main() {
  * a number that tells one splash from the next, and how hard.
  * `waves` is, for each of the last WAVES words, how long ago it began in seconds (under 0: none) and how hard, in turn.
  */
-export type OrbLook = { listen: number; talk: number; work: number; level: number; form: number; nod: number; squeeze: number; /** Which way it leans toward the pointer, x right and y up, each -1 to 1. */ lean: [number, number]; hop?: number; splash?: [number, number, number]; waves?: Float32Array };
+export type OrbLook = { listen: number; talk: number; work: number; level: number; form: number; nod: number; squeeze: number; /** Which way it leans toward the pointer, x right and y up, each -1 to 1. */ lean: [number, number]; hop?: number; splash?: [number, number, number]; waves?: Float32Array; /** How loud the voice is at each of BANDS pitches, low to high, 0 to 1. */ bands?: Float32Array };
 /** `pts` is x, y, radius for each ball of the icon, in the ball's own measure: 1 is its edge, y up. */
 export type OrbPainter = { draw(time: number, spin: number, look: OrbLook, pts: Float32Array): void; setColours(hex: readonly string[], dark: boolean): void; dispose(): void };
 
@@ -302,6 +354,8 @@ export function createOrbPainter(canvas: HTMLCanvasElement): OrbPainter | null {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(program, name);
+  const uBand = u("uBand");
+  const quiet = new Float32Array(BANDS);
   const uRes = u("uRes"), uTime = u("uTime"), uCol = u("uCol"), uDark = u("uDark"), uLevel = u("uLevel"), uListen = u("uListen"), uTalk = u("uTalk"), uWork = u("uWork"), uSpin = u("uSpin"), uPts = u("uPts"), uForm = u("uForm"), uNod = u("uNod"), uLean = u("uLean"), uHop = u("uHop"), uSplash = u("uSplash"), uWave = u("uWave");
   const none = new Float32Array(WAVES * 2).fill(-1);
   gl.clearColor(0, 0, 0, 0);
@@ -313,6 +367,7 @@ export function createOrbPainter(canvas: HTMLCanvasElement): OrbPainter | null {
       gl.uniform2f(uLean, look.lean[0], look.lean[1]);
       gl.uniform1f(uHop, look.hop ?? 0);
       gl.uniform2fv(uWave, look.waves ?? none);
+      gl.uniform1fv(uBand, look.bands ?? quiet);
       gl.uniform3f(uSplash, look.splash?.[0] ?? -1, look.splash?.[1] ?? 0, look.splash?.[2] ?? 1);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(uRes, canvas.width, canvas.height);

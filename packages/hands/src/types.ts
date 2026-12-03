@@ -59,6 +59,10 @@ export type HandsEvents = {
   onPan?: (dx: number, dy: number) => void;
   /** It opened, or left. */
   onRelease?: () => void;
+  /** How far a hold of the dragging fist on what is lit has got, 0 to 1. */
+  onHolding?: (share: number) => void;
+  /** The dragging fist stayed closed and still on what is lit, for about 700 ms. Once per closing. */
+  onHold?: (t: HandTarget) => void;
   /** Two fists: incremental factor about a viewport point. Caller clamps 0.1..4. */
   onZoom?: (factor: number, cx: number, cy: number) => void;
   onStatus?: (s: HandsStatus, detail?: string) => void;

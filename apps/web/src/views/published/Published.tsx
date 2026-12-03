@@ -7,10 +7,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { go } from "../../state.ts";
 import { Everyone } from "./Everyone.tsx";
 import { SignIn } from "./Account.tsx";
+import { kindIcon, pinThing, useIsPinned } from "./pinned.ts";
 import { refresh, setPlace, share, signOut, turn, usePublishing, visit, type Published as Site } from "./store.ts";
 
-const kindIcon = (c: { kind: string; together: boolean }) => (c.together ? "users" : c.kind === "document" ? "file-text" : "layout-dashboard");
-/** A tile is a picture, 16 to 10, over one line: its name, who is here, who can see it, its sharing. */
+/** A tile is a picture, 16 to 10, over one line: its name, who is here, who can see it, its pin, its sharing. */
 const TILE = { min: 232, gap: 18, foot: 46, pad: 16, most: 4 } as const;
 
 /** How many tiles the space holds in whole rows, so the gallery is a page and never a scroll. */
@@ -39,6 +39,7 @@ function Tile({ site, i }: { site: Site; i: number }) {
   const picture = site.thumb && !broken ? `${site.url}/thumb?v=${site.thumb}` : null;
   const open = site.visibility === "public";
   const here = site.here ?? 0;
+  const pinned = useIsPinned(site.id);
   return (
     <li className="pub-tile egg-surface" style={{ ["--i" as string]: i }}>
       <button type="button" className="pub-tile-open" aria-label={site.title} onClick={() => void visit(site.id, site.title)}>
@@ -48,6 +49,7 @@ function Tile({ site, i }: { site: Site; i: number }) {
         <span className="pub-tile-name">{site.title}</span>
         <span className="pub-tile-here egg-num" data-live={here > 0 || undefined} aria-label={`${here} here now`} data-tip={`${here} here now`}><Icon name="users" size={13} filled={here > 0} />{here}</span>
         <span className="pub-tile-seen" data-seen={site.visibility} aria-label={open ? "Public" : "Private"} data-tip={open ? "Public" : "Private"}><Icon name={open ? "globe" : "lock"} size={14} /></span>
+        <button type="button" className="egg-icon-button pub-tile-pin" aria-label={pinned ? "Unpin" : "Pin"} aria-pressed={pinned} onClick={() => pinThing(site, !pinned)}><Icon name="pin" size={15} filled={pinned} /></button>
         <button type="button" className="egg-icon-button" aria-label="Sharing" onClick={() => share({ source: site.source, title: site.title })}><Icon name="settings" size={15} /></button>
       </div>
     </li>
@@ -130,7 +132,7 @@ export function PublishedLayer() {
     return () => { clearTimeout(blurred); setRoomBlur("side", 0); app?.removeAttribute("data-side"); };
   }, [side]);
   useEffect(() => () => turn(false), []);
-  // In Everyone the window is the whole place: the app marks it, so the rail goes to icons and the line the owner
+  // In Everyone the window is the whole place: the app marks it, so the line the owner
   // talks into steps aside (owner, 2026-11-30: "the ai bar is still there for no reason").
   useEffect(() => {
     const app = document.querySelector<HTMLElement>(".app");

@@ -1,6 +1,6 @@
 // A run: wake the machine, start the agent inside it, watch it from short ticks, save, sleep.
 // The agent process is detached and the ticks are stored schedules, so a run survives the object leaving memory.
-import { newId, type CloudAgent, type People } from "@egg/schema";
+import { newId, type CloudAgent, type People, type SourceApp } from "@egg/schema";
 import { systemFinding, type Core } from "../core.ts";
 import { errorText } from "../http.ts";
 import { BIN, EGG_DIR } from "../machine/env.ts";
@@ -164,6 +164,8 @@ export class RunLoop {
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
       memory: getMeta<string>(sql, "memory") ?? "", vault, budget: this.#core.identity().budget === true, people,
       phone: await (async () => (await env.HUB.getByName("egg").channel("call")).paired)().catch(() => false),
+      apps: await (async () => (await env.HUB.getByName("egg").appsSignedIn()).map((a: SourceApp) => a.app))().catch(() => []),
+      wallet: await (async () => (await env.HUB.getByName("egg").wallet()).card)().catch(() => null),
     }));
   }
 

@@ -11,6 +11,7 @@ import { setFormats, useFormats } from "../formats.ts";
 import { voiceChanged } from "../stage/voice.ts";
 import { go, setState, toast, useStore } from "../state.ts";
 import { Apps } from "./Apps.tsx";
+import { Wallet } from "./Wallet.tsx";
 import { Channels } from "./Channels.tsx";
 import { People } from "./People.tsx";
 import { Sheet } from "./overlays.tsx";
@@ -165,6 +166,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Channels />
         <People />
         <Apps />
+        <Wallet />
         <Link icon="hand" label="Hands" state={hands ? "On" : "Off"} ok={hands ? true : null} action="Set up" onAction={() => go({ overlay: "hands" })} />
       </section>
     </Sheet>

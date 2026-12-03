@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DataCtx } from "./data/context.ts";
 import { Db } from "./data/db.ts";
+import { ensureIndex } from "./data/search-index.ts";
 import { Gate } from "./definition/gate.ts";
 import { commitMessage, Git } from "./definition/git.ts";
 import { seedFiles } from "./definition/seed.ts";
@@ -41,6 +42,7 @@ export class Egg {
     writeFileSync(join(dir, ".gitignore"), "*\n"); // data, attachments, run logs and worktrees are never tracked
     await egg.git.commitAll(commitMessage("Create the egg", { Actor: "egg" }));
     await egg.store.reload("Create the egg", false);
+    ensureIndex(egg.db, egg.store.current, egg.dir);
     return egg;
   }
 
@@ -51,6 +53,8 @@ export class Egg {
     // Nothing is ever left uncommitted: a stray change on the main tree becomes a recovery commit first.
     await egg.git.commitAll(commitMessage("Recover uncommitted changes", { Actor: "egg" }));
     await egg.store.reload("Open", false);
+    // An egg from before search read inside pages, designs and files is indexed again, once.
+    ensureIndex(egg.db, egg.store.current, egg.dir);
     return egg;
   }
 

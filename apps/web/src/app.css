@@ -94,8 +94,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .rail-pin:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .rail-pin[aria-pressed="true"], .rail-pin[data-by="hatchling"] { color: var(--egg-accent); }
 .rail-pins { display: flex; flex-direction: column; gap: 2px; }
-.rail[data-slim] .rail-pin { display: none; }
-.rail[data-slim] .rail-row > .rail-item { padding-right: 11px; }
+.rail[data-slim]:not(:hover, :has(:focus-visible)) .rail-pin { display: none; }
+.rail[data-slim]:not(:hover, :has(:focus-visible)) .rail-row > .rail-item { padding-right: 11px; }
 .rail[data-slim] .rail-pins { padding-bottom: 6px; margin-bottom: 4px; box-shadow: inset 0 -1px 0 var(--egg-line); }
 /* Home: the room, and below it each module's tile. The scroll snaps to one or the other. Going down, the greeting
    rides up and away, the hatchlings' cursors fade and the room blurs past recognising; once the scroll rests on the
@@ -110,7 +110,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .app:has(> .home-scroll) .wisps { animation: home-gone linear both; animation-timeline: --home; animation-range: 0 40vh; }
 @keyframes home-gone { to { opacity: 0; } }
 @keyframes home-lift { to { translate: 0 -100vh; } }
-.home-overview { pointer-events: auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 16px; padding: 96px calc(var(--rail-space) + 24px) 132px; }
+.home-overview { pointer-events: auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 22px; padding: 96px calc(var(--rail-space) + 24px) 132px; }
 .home-title { flex: 0 0 100%; margin: 0 0 10px; text-align: center; font-family: var(--egg-font-display); font-size: clamp(30px, 3.3vw, 44px); font-weight: 400; line-height: 1.05; letter-spacing: -0.015em; color: var(--egg-ink); opacity: 0; translate: 0 14px; filter: blur(8px); transition: opacity 200ms var(--egg-ease), translate 200ms var(--egg-ease), filter 200ms var(--egg-ease); }
 .home-overview[data-in] > .home-title { opacity: 1; translate: 0 0; filter: none; transition-duration: 640ms, 820ms, 560ms; transition-delay: 60ms; }
 .home-overview > .home-tile { opacity: 0; translate: 0 28px; scale: 0.97; filter: blur(8px); transition: opacity 200ms var(--egg-ease), translate 200ms var(--egg-ease), scale 200ms var(--egg-ease), filter 200ms var(--egg-ease), transform 180ms var(--egg-ease), box-shadow 180ms, background 180ms; }
@@ -128,11 +128,14 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .home-tile-stats > span { display: flex; flex-direction: column; gap: 1px; }
 .home-tile-stats b { font-family: var(--egg-font-display); font-size: 26px; font-weight: 400; line-height: 1; color: var(--egg-ink); }
 .home-tile-stats small { font-size: 11px; color: var(--egg-ink-3); }
-.focus-tile { cursor: default; width: 264px; gap: 8px; padding: 14px 14px 12px; }
+/* A module's tile is large: room for five rows and the quick actions under them. */
+.focus-tile { cursor: default; width: clamp(360px, 36vw, 540px); min-height: 300px; gap: 14px; padding: 22px 24px 20px; border-radius: 28px; }
+.focus-tile > .home-tile-name { font-size: 18px; gap: 10px; }
+.focus-tile .module-chip { width: 32px; height: 32px; margin: -4px -2px -4px -4px; border-radius: 9px; }
 .focus-tile:hover { transform: none; }
 .focus-tile > .home-tile-name { width: 100%; }
-.focus-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.focus-rows li { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 13px; color: var(--egg-ink); }
+.focus-rows { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.focus-rows li { display: flex; align-items: center; gap: 12px; min-height: 38px; font-size: 15.5px; color: var(--egg-ink); }
 .focus-mark { display: inline-flex; flex: none; color: var(--egg-ink-3); }
 .focus-mark[data-lane="ask"] { color: var(--egg-tone-violet); }
 .focus-mark[data-lane="idea"] { color: var(--egg-tone-amber); }
@@ -141,25 +144,30 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .focus-check:hover svg { filter: drop-shadow(0 0 4px color-mix(in oklch, var(--egg-accent) 40%, transparent)); }
 .focus-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .focus-title:hover { color: var(--egg-accent); }
-.focus-due { flex: none; font-size: 11px; color: var(--egg-ink-3); }
+.focus-due { flex: none; font-size: 13px; color: var(--egg-ink-3); }
 .focus-due[data-late] { color: var(--egg-tone-red); }
-.focus-more { color: var(--egg-ink-3); font-size: 12px; padding-left: 22px; }
-.focus-quick, .focus-form { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
-.focus-chip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; font-weight: 550; cursor: pointer; color: var(--egg-accent); background: color-mix(in oklch, var(--egg-accent) 10%, transparent); transition: background 140ms, transform 140ms var(--egg-ease); }
+.focus-more { color: var(--egg-ink-3); font-size: 14px; padding-left: 30px; }
+.focus-quick, .focus-form { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.focus-chip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 550; cursor: pointer; color: var(--egg-accent); background: color-mix(in oklch, var(--egg-accent) 10%, transparent); transition: background 140ms, transform 140ms var(--egg-ease); }
 .focus-chip:hover { background: color-mix(in oklch, var(--egg-accent) 17%, transparent); transform: translateY(-1px); }
-.focus-chip[data-tone="accent"] { color: var(--egg-on-accent); background: var(--egg-accent); padding: 0 9px; }
+.focus-chip[data-tone="accent"] { color: var(--egg-on-accent); background: var(--egg-accent); padding: 0 13px; }
 .focus-chip:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
 .focus-form { flex-wrap: nowrap; }
-.focus-input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 28px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-ink) 5%, transparent); }
+.focus-input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 38px; padding: 0 16px; border-radius: 999px; font-size: 15px; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-ink) 5%, transparent); }
 .focus-input::placeholder { color: var(--egg-ink-3); }
 .rail[data-slim] { width: 54px; }
 .rail[data-slim] .rail-item { padding: 0 11px; }
 .rail[data-slim] .rail-item > span:last-child { opacity: 0; transition: opacity 100ms; }
-.rail[data-slim] .rail-name { display: none; }
+/* A module's name keeps its row as a line between groups, and is read when the rail opens. */
+.rail[data-slim] .rail-name { position: relative; overflow: hidden; white-space: nowrap; color: transparent; transition: color 100ms; }
+.rail[data-slim] .rail-name::after { content: ""; position: absolute; left: 10px; right: 10px; top: 50%; height: 1px; background: var(--egg-line); transition: opacity 100ms; }
+.rail[data-slim]:is(:hover, :has(:focus-visible)) .rail-name { color: var(--egg-ink-3); transition: color 160ms 180ms; }
+.rail[data-slim]:is(:hover, :has(:focus-visible)) button.rail-name:hover { color: var(--egg-ink); }
+.rail[data-slim]:is(:hover, :has(:focus-visible)) .rail-name::after { opacity: 0; }
 /* Narrowed to icons, it opens over the page when rested on, names beside the icons. The page does not move. */
 .rail[data-slim]:is(:hover, :has(:focus-visible)) { width: 206px; background: color-mix(in oklch, var(--egg-surface) 92%, transparent); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 44px -20px var(--egg-shadow); transition: width 220ms var(--egg-ease) 80ms, background 220ms 80ms, box-shadow 220ms 80ms, --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
 .rail[data-slim]:is(:hover, :has(:focus-visible)) .rail-item > span:last-child { opacity: 1; transition: opacity 160ms 180ms; }
-.rail[data-slim] .rail-group { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--egg-line); }
+.rail[data-slim] .rail-group:not(:has(> .rail-name)) { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--egg-line); }
 .chrome-end { margin-left: auto; display: inline-flex; gap: var(--egg-1); }
 /* What is not live waits behind the arrow, and slides out when the bar is rested on. */
 .chrome-more { display: inline-flex; gap: var(--egg-1); max-width: 0; margin-left: calc(-1 * var(--egg-1)); opacity: 0; visibility: hidden; overflow: clip; transition: max-width 260ms var(--egg-ease), margin 260ms var(--egg-ease), opacity 180ms, visibility 0s 260ms; }
@@ -223,6 +231,11 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* A reply the user is talking over: held where it was. */
 .caption[data-held], .bubble[data-held] { opacity: 0.35; }
 .captions .egg-activity-line { pointer-events: none; padding: 4px 12px; border-radius: 12px; background: color-mix(in oklch, var(--egg-surface) 70%, transparent); backdrop-filter: blur(14px); }
+/* Over a website or a file filling the screen, what is above the line fades out. News brings it back for a while,
+   and so does resting on the line; what is shown stays while it is rested on (stage/quiet.ts). */
+.chrome-talk > .captions { transition: opacity 220ms var(--egg-ease), translate 220ms var(--egg-ease), visibility 0s; }
+.chrome-talk[data-quiet]:not([data-news], :focus-within, :has(.talk:hover, .caption:hover)) > .captions:not(:has([data-draft])) { opacity: 0; translate: 0 8px; visibility: hidden; transition: opacity 260ms var(--egg-ease) 500ms, translate 260ms var(--egg-ease) 500ms, visibility 0s 760ms; }
+@media (prefers-reduced-motion: reduce) { .chrome-talk > .captions { translate: none !important; } }
 .thread { display: flex; flex-direction: column; gap: var(--egg-2); max-height: min(56vh, 540px); padding: 10px 14px 14px; border-radius: 26px; background: color-mix(in oklch, var(--egg-surface) 90%, transparent); backdrop-filter: blur(30px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 80px -30px var(--egg-shadow); animation: bubble-in 220ms var(--egg-ease); }
 .thread-head { display: flex; align-items: center; gap: 6px; flex: none; }
 .thread-title { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 10px; font-size: 13.5px; font-weight: 550; color: var(--egg-ink); cursor: pointer; }

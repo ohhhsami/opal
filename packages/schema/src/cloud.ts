@@ -55,9 +55,15 @@ export const CLOUD_ROUTES = {
   sources: "GET /sources",              // -> { sources: SourceState[] }. Sources of app events: plan/41-app-events.md.
   sourcePut: "PUT /sources/:source",    // body SourcePut. Checks the key with the source, points its deliveries here, keeps both sealed. -> SourceState
   sourceDelete: "DELETE /sources/:source", // removes its triggers there, the delivery address and the key
-  sourceApps: "GET /sources/:source/apps?q=", // -> { apps: SourceApp[] }
+  sourceApps: "GET /sources/:source/apps?q=&all=", // -> { apps: SourceApp[] }. Those with events; with all=1, every app the source signs in to
   sourceApp: "GET /sources/:source/apps/:app", // -> SourceAppDetail: its events, and whether the owner signed in to it
   sourceLink: "POST /sources/:source/apps/:app/link", // -> { url }: the app's sign-in, for the owner's browser
+  sourceSignedIn: "GET /sources/:source/signed-in", // -> { apps: SourceApp[] }: the apps the owner signed in to, for actions: plan/43-app-actions.md
+  actionsFind: "GET /actions?app=&q=",  // -> { actions: SourceAction[] }: what can be done in an app the owner signed in to, for Chief on the Mac
+  actionRun: "POST /actions/:action",   // body { args }. Does it as the owner's account. -> SourceRan. The Mac decides whether Chief may: plan/43-app-actions.md
+  wallet: "GET /wallet",                // -> WalletState: plan/44-wallet.md
+  walletPut: "PUT /wallet",             // body WalletPut. Seals the card and its limits. -> WalletState
+  walletDelete: "DELETE /wallet",       // forgets the card. The payments stay listed. -> WalletState
   sourceHook: "POST /source/:source",   // the source's deliveries. No bearer: each source signs its calls its own way.
   sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
 } as const;
@@ -126,4 +132,7 @@ export type CloudRun = { id: string; status: "starting" | "running" | "finishing
 
 export type ActivityEntry = { seq: number; at: string; run: string | null; kind: "command" | "visit" | "file" | "model" | "approval" | "note" | "error"; text: string };
 export type LibraryFile = { key: string; name: string; size: number; at: string; mime?: string };
-export type Approval = { id: string; at: string; run: string; action: string; detail: string; expiresAt: string; status: "waiting" | "once" | "always" | "deny" | "expired"; remark?: string };
+export type Approval = { id: string; at: string; run: string; action: string; detail: string; expiresAt: string; status: "waiting" | "once" | "always" | "deny" | "expired"; remark?: string; /** Once or Deny only: a payment. */ onceOnly?: true };
+/** The action a run names when the owner must use its screen (a CAPTCHA, a sign-in). The app answers it with Open screen, then Done or Not done. */
+export const TAKE_OVER = "Take over screen";
+export const takesOver = (a: Pick<Approval, "action">): boolean => a.action.trim().toLowerCase().startsWith(TAKE_OVER.toLowerCase());

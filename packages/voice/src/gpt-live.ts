@@ -273,6 +273,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     },
     micLevel: () => levels?.micLevel() ?? 0,
     outLevel: () => levels?.outLevel() ?? 0,
+    bands: (which, into) => { if (levels) levels.bands(which, into); else into.fill(0); },
   };
 }
 
