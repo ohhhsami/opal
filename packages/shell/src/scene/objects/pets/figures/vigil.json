@@ -79,6 +79,7 @@
     "sway": 0.5,
     "speed": 0.7
   },
+  "trail": {"shape": "diamond", "fill": "soft", "way": "stay", "size": 1.4, "rate": 0.6, "life": 1.8, "colours": ["#FFD338"]},
   "look": {
     "style": "outline",
     "swarms": [

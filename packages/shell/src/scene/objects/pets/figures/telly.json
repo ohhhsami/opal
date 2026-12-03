@@ -29,6 +29,7 @@
     ]
   },
   "move": { "gait": "stride", "squash": 0.2, "bounce": 0.7, "sway": 0.6 },
+  "trail": {"shape": "dash", "way": "step", "size": 1.1, "rate": 0.9},
   "look": {
     "style": "outline",
     "flats": [

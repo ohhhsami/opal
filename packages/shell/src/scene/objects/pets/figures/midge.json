@@ -120,6 +120,7 @@
   "speed": 1.2,
   "squash": 0.3
  },
+ "trail": {"shape": "dot", "way": "flicker", "size": 0.4, "rate": 1.6, "life": 0.9, "spread": 1.4},
  "look": {
   "style": "outline",
   "flats": [

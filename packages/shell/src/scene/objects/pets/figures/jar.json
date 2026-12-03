@@ -140,6 +140,7 @@
   "bounce": 0.7,
   "sway": 0.5
  },
+ "trail": {"shape": "dot", "way": "flicker", "size": 0.5, "rate": 0.8, "life": 1.2, "spread": 1.2, "colours": ["#FFD338"]},
  "look": {
   "style": "outline",
   "swarms": [

@@ -33,6 +33,7 @@
     ]
   },
   "move": {"gait": "stride", "bounce": 0.8, "swing": 1, "squash": 0.4},
+  "trail": {"shape": "diamond", "way": "tumble", "size": 0.9, "rate": 0.8, "colours": ["#3D6BFF", "#FF4D5E"]},
   "look": {
     "style": "outline",
     "flats": [

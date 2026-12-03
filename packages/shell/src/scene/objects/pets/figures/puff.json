@@ -201,6 +201,7 @@
   "swing": 1.1,
   "sway": 1.1
  },
+ "trail": {"shape": "dot", "fill": "soft", "way": "swell", "size": 1.2, "rate": 0.7},
  "look": {
   "style": "outline",
   "flats": [],

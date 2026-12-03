@@ -55,6 +55,7 @@
     "speed": 0.9,
     "swing": 0.8
   },
+  "trail": {"shape": "plus", "way": "weave", "floor": true, "size": 0.7, "rate": 1.2, "life": 1.5},
   "look": {
     "style": "outline"
   }

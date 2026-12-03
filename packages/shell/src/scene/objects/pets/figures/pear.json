@@ -24,6 +24,7 @@
     "parts": [{ "kind": "ball", "at": [0.13, 0.04, 0.04], "r": [0.07, 0.045, 0.1], "colour": "#8A5A2B" }]
   },
   "move": { "gait": "waddle", "bounce": 1.1, "sway": 1.3 },
+  "trail": {"shape": "petal", "way": "fall", "size": 0.9, "rate": 0.5, "life": 1.5, "colours": ["#7BD63C"]},
   "look": {
     "style": "outline",
     "flats": [

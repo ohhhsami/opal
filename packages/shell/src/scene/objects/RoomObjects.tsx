@@ -14,6 +14,7 @@ import type { Materials } from "./materials.ts";
 import { ModuleTile } from "./ModuleTile.tsx";
 import { momentPose } from "./moments.ts";
 import { Roamer } from "./Roamer.tsx";
+import { Trails } from "./trails/Trails.tsx";
 import { WorkSparks } from "./WorkSparks.tsx";
 
 const FOOTPRINT = { egg: 0.95, module: 0.9, hatchling: 0.7 } as const;
@@ -103,7 +104,7 @@ export function RoomObjects({ engine, snap }: { engine: Engine; snap: SceneSnaps
   }, [mats, snap.accent, snap.dark]);
   return (
     <>
-      {snap.objects.some((o) => o.kind === "hatchling" && !o.orb) ? <><Furniture engine={engine} snap={snap} mats={mats} /><WorkSparks engine={engine} snap={snap} /><Arrival engine={engine} mats={mats} /></> : null}
+      {snap.objects.some((o) => o.kind === "hatchling" && !o.orb) ? <><Furniture engine={engine} snap={snap} mats={mats} /><WorkSparks engine={engine} snap={snap} /><Trails engine={engine} snap={snap} /><Arrival engine={engine} mats={mats} /></> : null}
       {snap.objects.map((o) => (o.kind === "hatchling" ? <Roamer key={o.id} object={o} engine={engine} mats={mats} /> : <Placed key={o.id} object={o} engine={engine} mats={mats} />))}
     </>
   );

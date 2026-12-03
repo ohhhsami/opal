@@ -103,6 +103,7 @@
   "speed": 0.8,
   "bounce": 0.5
  },
+ "trail": {"shape": "dot", "way": "fall", "size": 1.4, "rate": 0.6, "life": 1.6, "spread": 0.5},
  "look": {
   "style": "outline",
   "flats": [

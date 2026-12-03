@@ -27,6 +27,7 @@
   "sway": 0.3,
   "bounce": 0.2
  },
+ "trail": {"shape": "streak", "size": 0.6, "life": 2.2, "spread": 0},
  "look": {
   "style": "outline",
   "bare": true,

@@ -126,13 +126,19 @@ describe("the hatchlings' life in the room", () => {
     run(life, 10);
     life.sync(four.map((r) => (r.id === "b" ? { ...r, want: "work" } : r)));
     expect(life.pose("b")!.working).toBe(false);
+    // On its way there it is bound for its duty, and nobody at play is.
+    run(life, 0.5);
+    expect(life.bound("b")).toBe(true);
+    expect(["a", "c", "d"].some((id) => life.bound(id))).toBe(false);
     run(life, 12);
     const spot = workSpot(life.layout.boards, 0);
     expect(life.pose("b")!.working).toBe(true);
+    expect(life.bound("b")).toBe(false);
     expect(Math.hypot(life.pose("b")!.x - spot.x, life.pose("b")!.z - spot.z)).toBeLessThan(0.1);
     run(life, 30);
     expect(life.pose("b")!.working).toBe(true);
     life.sync(four);
+    expect(life.bound("b")).toBe(false);
     run(life, 12);
     expect(life.pose("b")!.working).toBe(false);
     expect(inside(life, life.pose("b")!.x, life.pose("b")!.z, 0.3)).toBe(true);

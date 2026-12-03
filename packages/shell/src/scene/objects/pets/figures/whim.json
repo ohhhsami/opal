@@ -52,6 +52,7 @@
     "sway": 1,
     "speed": 0.8
   },
+  "trail": {"shape": "streak", "size": 0.5, "life": 1.8, "spread": 2},
   "look": {
     "style": "outline",
     "flats": [

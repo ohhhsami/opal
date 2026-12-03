@@ -31,6 +31,7 @@
     ]
   },
   "move": {"gait": "amble", "bounce": 0.6, "swing": 0.8, "lean": 0.08, "speed": 0.8},
+  "trail": {"shape": "dash", "way": "rise", "size": 0.7, "rate": 0.7, "life": 0.9},
   "look": {
     "style": "outline",
     "flats": [

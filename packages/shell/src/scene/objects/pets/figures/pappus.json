@@ -55,6 +55,7 @@
   "sway": 1.4,
   "bounce": 0.8
  },
+ "trail": {"shape": "plus", "way": "rise", "size": 0.6, "rate": 0.9, "life": 2.2, "spread": 1.6},
  "look": {
   "style": "outline",
   "flats": [

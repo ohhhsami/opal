@@ -20,6 +20,7 @@
     ]
   },
   "move": {"gait": "amble", "bounce": 1.2, "swing": 1.5, "sway": 1.2},
+  "trail": {"shape": "zigzag", "way": "stay", "size": 1.4, "rate": 0.7, "life": 1.4},
   "look": {
     "style": "outline",
     "flats": [

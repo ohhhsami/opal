@@ -7,6 +7,7 @@
     { "name": "head", "kind": "ball", "at": [0, 0.66, 0], "r": 0.2, "colour": "#FFFFFF", "melt": 0.012 }
   ],
   "move": { "gait": "glide", "hover": 0.08, "squash": 0.3, "sway": 0.9, "bounce": 0.8 },
+  "trail": {"shape": "square", "way": "weave", "floor": true, "size": 1.3, "rate": 1.4, "life": 1.6, "colours": ["#8B5CF6"]},
   "look": {
     "style": "outline",
     "line": { "color": "#8A7DFF" },

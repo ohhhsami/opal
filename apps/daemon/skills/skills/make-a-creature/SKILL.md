@@ -30,6 +30,7 @@ One unit tall, standing on y = 0. +z is its front, +x its right. A pair (arms, f
 - `arms`, `feet`: `{ pivot, tip, float, parts }`. `float: true` hangs in the air beside the body. Left out, it has none and its moves do without.
 - `tail`: `{ pivot, speed, swing, parts, paints }`. `wings`: `{ at, size, colour?, tip? }`.
 - `move`: `gait` (trot, amble, stride, waddle, scurry, hop, glide) and `speed`, `bounce`, `sway`, `swing`, `squash` (1 is usual), `lean`, `hover`. A thing is stiff (low squash), a blob is soft.
+- `trail`: what it leaves behind it as it walks to its work, small and soon gone, so give it one that is its own. `shape`: bits (`dot`, `square`, `triangle`, `diamond`, `plus`, `dash`, `chevron`, `arc`, `zigzag`, `drop`, `petal`) or a ribbon (`flag`, `streak`, `track`). `fill`: `solid`, `line`, `soft`. `way`, for bits: `stay`, `rise`, `fall`, `scatter`, `orbit`, `step`, `swell`, `tumble`, `flicker`, `weave`. `floor: true` lays it on the floor (prints, ripples). `size`, `rate`, `life`, `spread` (1 is usual). `colours`: up to three, else its body's. A pixel thing leaves squares that `step`, a wet one drops, a caped one a `flag`.
 - `look`: `{ "style": "felt" }` (Egg's own soft lit material, for a hatchling) or `{ "style": "outline", "flats": [...] }` (flat colour, a vermilion line round it, flat card parts beside solid ones: a person's figure).
 - `open`: whether others in the world may take a copy. Leave it out: the owner decides.
 

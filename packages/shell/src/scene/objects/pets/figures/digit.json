@@ -4,6 +4,7 @@
   "name": "Digit",
   "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#FFD84D"}],
   "move": {"gait": "hop", "squash": 0, "bounce": 0.7, "sway": 0.4, "speed": 1.1},
+  "trail": {"shape": "square", "fill": "line", "way": "step", "size": 0.9},
   "look": {
     "style": "outline",
     "bare": true,

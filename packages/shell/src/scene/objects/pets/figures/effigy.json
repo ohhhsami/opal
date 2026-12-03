@@ -25,6 +25,7 @@
     {"kind": "box", "at": [0, 0.71, 0.16], "half": [0.08, 0.014, 0.04], "round": 0.004, "colour": "#FFFFFF", "soft": 0.003}
   ],
   "move": {"gait": "hop", "squash": 0.1, "bounce": 0.8, "sway": 1.4, "speed": 0.8},
+  "trail": {"shape": "dash", "way": "scatter", "size": 0.8, "life": 0.8},
   "look": {
     "style": "outline",
     "flats": [

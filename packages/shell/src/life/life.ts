@@ -153,6 +153,12 @@ export class Life {
     return this.bodies.get(id);
   }
 
+  /** On its way to its board, a table, its TV or a booth, and not there yet: the only time it leaves a trace. */
+  bound(id: string): boolean {
+    const b = this.bodies.get(id);
+    return !!b && !b.there && !b.up && (b.mode === "work" || b.mode === "meet" || b.mode === "game" || b.mode === "call");
+  }
+
   /** Everyone goes straight to where they belong and holds still: for reduced motion. */
   settle(): void {
     for (const b of this.bodies.values()) if (b.up) this.free(b, 0);

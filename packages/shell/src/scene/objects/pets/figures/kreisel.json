@@ -103,6 +103,7 @@
   "lean": 0.06,
   "bounce": 0.3
  },
+ "trail": {"shape": "track", "size": 0.6, "life": 1.5, "spread": 2.2},
  "look": {
   "style": "outline",
   "flats": [

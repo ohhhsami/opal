@@ -11,6 +11,7 @@
   ],
   "eyes": { "x": 0, "y": 0.3, "r": 0.075 },
   "move": { "gait": "glide", "hover": 0.22, "squash": 0, "sway": 0.8, "bounce": 0.6 },
+  "trail": {"shape": "flag", "size": 0.5, "life": 1.5, "spread": 0.6, "colours": ["#FF4D5E", "#FFD338", "#3D8BFF"]},
   "look": {
     "style": "outline",
     "line": { "color": "#3D6BFF" },

@@ -2,11 +2,14 @@
 // shell that sculpts it, and the network that keeps a person's figure. No imports but the look and the solids,
 // and no zod, so the world page takes it by subpath.
 import { checkLook, type CreatureLook } from "./creature-look.ts";
+import { clampTrail, type CreatureTrail } from "./creature-trail.ts";
 import { colour, CREATURE_BOX, fit, flipped, least, middle, moved, num, paints, reach, solids, UNSET, vec, within } from "./creature-solid.ts";
 import type { CreaturePaint, CreatureShape, CreatureSolid, Say, Vec3 } from "./creature-solid.ts";
 
 export { CREATURE_BOX, CREATURE_SHAPES, moved as movedShape, reach as shapeBox } from "./creature-solid.ts";
 export type { CreaturePaint, CreatureShape, CreatureSolid, Vec3 } from "./creature-solid.ts";
+export { clampTrail, TRAIL_FILLS, TRAIL_RIBBONS, TRAIL_SHAPES, TRAIL_WAYS } from "./creature-trail.ts";
+export type { CreatureTrail, TrailFill, TrailShape, TrailWay } from "./creature-trail.ts";
 
 /** Every creature can be shown doing each of these. */
 export const CREATURE_MOVES = ["stand", "walk", "run", "fly", "jump", "wave", "cheer", "dance", "sit", "sleep", "talk"] as const;
@@ -83,6 +86,8 @@ export type CreatureDoc = {
   /** The height of a collar in the egg's colour. */
   collar?: number;
   move: CreatureTune;
+  /** What it leaves behind it as it moves about. Left out, it takes one that follows from its body. */
+  trail?: CreatureTrail;
   /** How tall it stands at each stage, newly hatched to soaring. */
   sizes: [number, number, number, number];
 };
@@ -103,7 +108,7 @@ export function copyCreature(doc: CreatureDoc, by?: string): CreatureDoc {
 export const CREATURE_SIZES: CreatureDoc["sizes"] = [0.52, 0.68, 0.74, 0.8];
 export const CREATURE_TUNE: CreatureTune = { gait: "hop", speed: 1, bounce: 1, sway: 1, swing: 1, squash: 1, lean: 0, hover: 0 };
 
-const KNOWN = ["v", "id", "name", "open", "after", "look", "body", "head", "paints", "eyes", "mouth", "arms", "feet", "tail", "wings", "collar", "move", "sizes"];
+const KNOWN = ["v", "id", "name", "open", "after", "look", "body", "head", "paints", "eyes", "mouth", "arms", "feet", "tail", "wings", "collar", "move", "trail", "sizes"];
 const COAT = "#FFC94D";
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : null);
@@ -379,6 +384,9 @@ export function clampCreature(raw: unknown): { doc: CreatureDoc; fixed: string[]
     gait = instead;
   }
   doc.move = { gait, speed: tuned(mv.speed, "speed", 0.5, 2, 1, say), bounce: tuned(mv.bounce, "bounce", 0, 2, 1, say), sway: tuned(mv.sway, "sway", 0, 2, 1, say), swing: tuned(mv.swing, "swing", 0, 2, 1, say), squash: tuned(mv.squash, "squash", 0, 2, 1, say), lean: tuned(mv.lean, "lean", -0.3, 0.5, 0, say), hover };
+
+  const trail = clampTrail(r.trail, say);
+  if (trail) doc.trail = trail;
 
   if (r.sizes !== undefined && r.sizes !== null) {
     const list = Array.isArray(r.sizes) ? r.sizes.map(num) : [];

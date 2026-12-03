@@ -15,6 +15,7 @@
   "eyes": { "x": 0.08, "y": 0.34, "r": 0.034 },
   "mouth": { "y": 0.25 },
   "move": { "gait": "hop", "squash": 0.5, "bounce": 0.9, "sway": 0.7 },
+  "trail": {"shape": "drop", "way": "rise", "size": 0.9, "rate": 0.8, "life": 0.8, "colours": ["#FFB21F", "#FF8B1F"]},
   "look": {
     "style": "outline",
     "flats": [

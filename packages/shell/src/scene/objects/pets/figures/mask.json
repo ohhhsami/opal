@@ -29,6 +29,7 @@
   "squash": 0.2,
   "lean": 0.06
  },
+ "trail": {"shape": "streak", "size": 1.1, "life": 1.1, "spread": 1.2, "colours": ["#FF4D5E", "#3D6BFF"]},
  "look": {
   "style": "outline",
   "flats": [

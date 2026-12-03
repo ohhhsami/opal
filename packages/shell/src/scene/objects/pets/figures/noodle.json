@@ -198,6 +198,7 @@
   "speed": 0.9,
   "squash": 1.6
  },
+ "trail": {"shape": "arc", "way": "weave", "size": 1.1, "rate": 1.2},
  "sizes": [
   0.6,
   0.78,

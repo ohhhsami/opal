@@ -173,6 +173,7 @@
   "speed": 0.75,
   "lean": 0.12
  },
+ "trail": {"shape": "zigzag", "way": "orbit", "size": 0.8, "rate": 0.7},
  "look": {
   "style": "outline",
   "flats": [],

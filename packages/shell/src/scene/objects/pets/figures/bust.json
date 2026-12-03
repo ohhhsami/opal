@@ -130,6 +130,7 @@
   "bounce": 1,
   "swing": 1.2
  },
+ "trail": {"shape": "triangle", "way": "fall", "size": 0.6, "rate": 0.8, "spread": 0.7},
  "look": {
   "style": "outline",
   "flats": [

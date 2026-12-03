@@ -137,6 +137,7 @@
   "speed": 1,
   "squash": 0.3
  },
+ "trail": {"shape": "square", "fill": "line", "way": "flicker", "rate": 0.8, "life": 0.6, "colours": ["#2FD3E6"]},
  "look": {
   "style": "outline",
   "flats": [

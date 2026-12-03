@@ -19,6 +19,7 @@
     "sway": 0.6,
     "speed": 0.6
   },
+  "trail": {"shape": "arc", "way": "swell", "size": 1.3, "rate": 0.5, "life": 1.2},
   "look": {
     "style": "outline",
     "bare": true,

@@ -12,6 +12,7 @@
     ]
   },
   "move": {"gait": "stride", "squash": 0.1, "bounce": 1, "swing": 1.1, "speed": 0.9},
+  "trail": {"shape": "square", "fill": "line", "way": "stay", "floor": true, "size": 1.5, "rate": 0.5, "life": 2},
   "look": {
     "style": "outline",
     "flats": [

@@ -27,6 +27,7 @@
   "sway": 0.5,
   "bounce": 0.4
  },
+ "trail": {"shape": "dot", "fill": "line", "way": "orbit", "size": 0.9, "rate": 0.7, "life": 1.2},
  "look": {
   "style": "outline",
   "bare": true,

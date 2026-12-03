@@ -27,6 +27,7 @@
   "sway": 0.4,
   "bounce": 0.3
  },
+ "trail": {"shape": "petal", "way": "scatter", "size": 0.6, "rate": 1.2},
  "look": {
   "style": "outline",
   "bare": true,

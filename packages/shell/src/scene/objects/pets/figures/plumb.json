@@ -146,6 +146,7 @@
   "bounce": 0.4,
   "speed": 0.7
  },
+ "trail": {"shape": "diamond", "way": "fall", "size": 0.8, "rate": 0.5, "spread": 0.2},
  "look": {
   "style": "outline",
   "swarms": [

@@ -176,6 +176,7 @@
   "sway": 1.2,
   "speed": 1.1
  },
+ "trail": {"shape": "streak", "size": 1.6, "life": 0.9, "spread": 1.4},
  "look": {
   "style": "outline",
   "flats": [

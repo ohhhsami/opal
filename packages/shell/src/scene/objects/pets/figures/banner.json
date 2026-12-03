@@ -7,6 +7,7 @@
     {"name": "knob", "kind": "ball", "at": [0, 0.95, 0], "r": 0.045, "colour": "#FFD84D", "melt": 0.01}
   ],
   "move": {"gait": "hop", "squash": 0, "bounce": 1, "sway": 0.8, "speed": 1},
+  "trail": {"shape": "flag", "size": 1.2, "life": 1.2, "colours": ["#3D6BFF", "#FFD84D"]},
   "look": {
     "style": "outline",
     "flats": [

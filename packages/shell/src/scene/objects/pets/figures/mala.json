@@ -77,6 +77,7 @@
   "sway": 0.4,
   "bounce": 0.3
  },
+ "trail": {"shape": "dot", "way": "weave", "size": 0.8, "rate": 1.6, "life": 1.4, "spread": 0.6},
  "look": {
   "style": "outline",
   "swarms": [

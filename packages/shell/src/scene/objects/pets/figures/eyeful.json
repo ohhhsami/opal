@@ -4,6 +4,7 @@
   "name": "Eyeful",
   "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#3B2A8C"}],
   "move": {"gait": "hop", "squash": 0, "bounce": 1.2, "sway": 0.5, "speed": 0.9},
+  "trail": {"shape": "dot", "fill": "line", "way": "stay", "size": 1.2, "rate": 0.6, "life": 1.2},
   "look": {
     "style": "outline",
     "bare": true,

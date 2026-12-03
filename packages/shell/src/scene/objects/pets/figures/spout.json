@@ -187,6 +187,7 @@
   "speed": 0.8,
   "squash": 0.3
  },
+ "trail": {"shape": "drop", "way": "scatter", "size": 0.7, "life": 0.9},
  "look": {
   "style": "outline",
   "flats": [],

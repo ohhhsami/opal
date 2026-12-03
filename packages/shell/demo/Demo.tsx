@@ -96,8 +96,9 @@ export function Demo() {
     id: i === 0 ? "egg" : `bird${i}`,
     kind: i === 0 && stage === 0 ? "egg" : "hatchling",
     // With nothing chosen each is the figure its seed gives, as in the app. `?egg=Name` is another egg's seeds,
-    // `?body=fox` gives all of them one body, `?ten` the ten sculpted creatures in turn.
-    species: q.has("ten") ? SPECIES[(i + 2) % SPECIES.length] : (q.get("body") ?? undefined),
+    // `?body=fox` gives all of them one body, `?bodies=banner,kid,fox` those in turn (to see their trails side
+    // by side), `?ten` the ten sculpted creatures in turn.
+    species: q.has("ten") ? SPECIES[(i + 2) % SPECIES.length] : (q.get("bodies")?.split(",")[i] ?? q.get("body") ?? undefined),
     seed: `${q.get("egg") ?? "Demo"}:${i === 0 ? "h_first" : `h_${i}`}`,
     label: NAMES[i] ?? `Hatchling ${i + 1}`,
     stage: STAGES[i === 0 ? stage : i >= first ? 1 : 1 + (i % 4)],

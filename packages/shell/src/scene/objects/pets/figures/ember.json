@@ -65,6 +65,7 @@
   "sway": 1.4,
   "bounce": 0.8
  },
+ "trail": {"shape": "diamond", "way": "rise", "size": 0.5, "rate": 1.6, "colours": ["#FF8B1F", "#FF4D5E"]},
  "look": {
   "style": "outline",
   "swarms": [

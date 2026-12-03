@@ -19,6 +19,7 @@
     "sway": 0.7,
     "speed": 0.9
   },
+  "trail": {"shape": "chevron", "way": "rise", "size": 0.8, "rate": 0.7, "life": 0.8},
   "look": {
     "style": "outline",
     "bare": true,

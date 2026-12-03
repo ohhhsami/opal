@@ -19,6 +19,7 @@
     "sway": 1.8,
     "speed": 0.9
   },
+  "trail": {"shape": "square", "way": "fall", "size": 0.9, "rate": 0.6, "spread": 0.4},
   "look": {
     "style": "outline",
     "bare": true,

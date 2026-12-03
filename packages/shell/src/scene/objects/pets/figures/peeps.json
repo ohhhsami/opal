@@ -218,6 +218,7 @@
   "speed": 0.9,
   "bounce": 0.7
  },
+ "trail": {"shape": "dot", "way": "rise", "size": 0.5, "rate": 1.2, "colours": ["#FFD338"]},
  "look": {
   "style": "outline"
  }

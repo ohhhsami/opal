@@ -28,6 +28,7 @@
   "bounce": 0.3,
   "speed": 0.7
  },
+ "trail": {"shape": "dot", "fill": "soft", "way": "stay", "size": 2.2, "rate": 0.7, "life": 1.4, "spread": 1.5, "colours": ["#8FD3FF"]},
  "look": {
   "style": "outline",
   "bare": true,

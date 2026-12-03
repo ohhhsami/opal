@@ -23,5 +23,6 @@
     "parts": [{ "kind": "ball", "at": [0.09, 0.03, 0.05], "r": [0.065, 0.04, 0.09], "colour": "#FFF5E4" }]
   },
   "move": { "gait": "waddle", "bounce": 1.2, "sway": 1.5, "speed": 0.9 },
+  "trail": {"shape": "dot", "way": "scatter", "size": 0.45, "rate": 1.6, "life": 1.1, "spread": 0.7, "colours": ["#FF4D5E"]},
   "look": { "style": "outline" }
 }

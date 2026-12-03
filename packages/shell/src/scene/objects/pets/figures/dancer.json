@@ -4,6 +4,7 @@
   "name": "Dancer",
   "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.95, 0], "ra": 0.014, "rb": 0.014, "colour": "#2A1B3D"}],
   "move": {"gait": "hop", "squash": 0, "bounce": 1.4, "sway": 0.5, "speed": 0.8},
+  "trail": {"shape": "streak", "size": 1.2, "life": 1.3, "spread": 2.2, "colours": ["#FF3DA5"]},
   "look": {
     "style": "outline",
     "bare": true,

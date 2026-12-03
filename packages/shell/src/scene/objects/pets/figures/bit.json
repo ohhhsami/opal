@@ -7,6 +7,7 @@
     { "name": "post", "kind": "box", "at": [0.2, 0.1, 0], "half": [0.06, 0.1, 0.045], "round": 0.01, "colour": "#3FCF7F", "mirror": true, "melt": 0.01 }
   ],
   "move": { "gait": "hop", "squash": 0, "bounce": 1.5, "sway": 0.4, "speed": 1.2 },
+  "trail": {"shape": "square", "way": "stay", "size": 0.5, "rate": 2.2, "life": 0.8, "spread": 2},
   "look": {
     "style": "outline",
     "flats": [

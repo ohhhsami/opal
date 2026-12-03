@@ -193,11 +193,30 @@ describe("clampCreature", () => {
     expect(CREATURE_FILE.ext).toBe(".creature.json");
   });
 
-  it("brings in nothing but the look and the solids, so a page can take it by itself", () => {
-    for (const file of ["creature.ts", "creature-solid.ts"]) {
+  it("brings in nothing but the look, the solids and the trail, so a page can take it by itself", () => {
+    for (const file of ["creature.ts", "creature-solid.ts", "creature-trail.ts"]) {
       const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
       const from = [...source.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
-      for (const f of from) expect(["./creature-look.ts", "./creature-solid.ts"]).toContain(f);
+      for (const f of from) expect(["./creature-look.ts", "./creature-solid.ts", "./creature-trail.ts"]).toContain(f);
     }
+  });
+
+  it("keeps a trail as written, brings its numbers in, and says what it changed", () => {
+    const body = [{ kind: "ball", at: [0, 0.5, 0], r: 0.5, colour: "#FF8B1F" }];
+    expect(clampCreature({ body }).doc.trail).toBeUndefined();
+    const plain = clampCreature({ body, trail: { shape: "flag", colours: ["#3D6BFF", "#FFD84D"] } });
+    expect(plain.fixed).toEqual([]);
+    expect(plain.doc.trail).toEqual({ shape: "flag", fill: "solid", way: "stay", floor: false, size: 1, rate: 1, life: 1, spread: 1, colours: ["#3D6BFF", "#FFD84D"] });
+    // A line on the floor is on the floor without being told.
+    expect(clampCreature({ body, trail: { shape: "track" } }).doc.trail!.floor).toBe(true);
+    const wild = clampCreature({ body, trail: { shape: "comet", way: "rise", size: 40, rate: "lots", colours: ["red", "#fff", "#000000", "#123456", "#abcdef"] } });
+    expect(wild.doc.trail).toMatchObject({ shape: "dot", way: "rise", size: 2.5, rate: 1 });
+    expect(wild.doc.trail!.colours).toEqual(["#fff", "#000000", "#123456"]);
+    expect(wild.fixed.filter((f) => f.startsWith("trail.")).length).toBe(5);
+    expect(clampCreature({ body, trail: "sparkly" }).doc.trail).toBeUndefined();
+    // Clamped again it is the same, and says nothing.
+    const again = clampCreature(wild.doc);
+    expect(again.doc.trail).toEqual(wild.doc.trail);
+    expect(again.fixed.filter((f) => f.startsWith("trail"))).toEqual([]);
   });
 });

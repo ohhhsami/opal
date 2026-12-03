@@ -31,6 +31,7 @@
     "sway": 0.2,
     "speed": 0.7
   },
+  "trail": {"shape": "track", "size": 2.2, "life": 1.2, "spread": 0},
   "look": {
     "style": "outline"
   }

@@ -11,6 +11,7 @@
     { "kind": "ball", "at": [0.06, 0.36, 0.34], "r": [0.035, 0.035, 0.2], "colour": "#FFFFFF", "soft": 0.005 }
   ],
   "move": { "gait": "glide", "hover": 0.4, "squash": 0.3, "sway": 0.7, "bounce": 0.7, "speed": 0.9 },
+  "trail": {"shape": "petal", "way": "orbit", "size": 0.9, "rate": 0.7, "life": 1.2},
   "sizes": [0.4, 0.5, 0.56, 0.62],
   "look": {
     "style": "outline",

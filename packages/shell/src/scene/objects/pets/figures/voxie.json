@@ -25,6 +25,7 @@
   "bounce": 1.2,
   "speed": 1.1
  },
+ "trail": {"shape": "square", "way": "step", "size": 1.2, "rate": 0.9},
  "look": {
   "style": "outline",
   "bare": true,

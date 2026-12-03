@@ -31,6 +31,7 @@
     ]
   },
   "move": {"gait": "stride", "bounce": 0.8, "swing": 1.4, "speed": 0.8},
+  "trail": {"shape": "plus", "way": "stay", "size": 0.9, "rate": 0.8, "life": 1.2, "spread": 1.5},
   "look": {
     "style": "outline",
     "flats": [

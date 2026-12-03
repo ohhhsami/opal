@@ -109,6 +109,7 @@
   "bounce": 0.6,
   "sway": 0.6
  },
+ "trail": {"shape": "diamond", "fill": "line", "way": "stay", "size": 1.1, "rate": 0.6, "life": 1.4},
  "look": {
   "style": "outline",
   "swarms": [

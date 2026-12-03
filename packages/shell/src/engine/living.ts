@@ -39,6 +39,8 @@ export class Living {
   readonly led = new Map<string, Lead>();
   /** How far each one held has gone on its own feet: what its body has walked in all, and how much of the bus's count that is. */
   private strode = new Map<string, { all: number; seen: number }>();
+  /** How high each one's body is drawn off the floor: on the wing, hanging, on a step. The scene says, as it draws them. */
+  readonly lift = new Map<string, number>();
   /** The hatchling under the pointer, and the one a line on the board is about. */
   hover: string | null = null;
   point: string | null = null;
@@ -62,6 +64,7 @@ export class Living {
     for (const o of objects) if (o.kind === "hatchling") this.roamers.add(o.id);
     for (const id of [...this.led.keys()]) if (!this.roamers.has(id)) this.led.delete(id);
     for (const id of [...this.strode.keys()]) if (!this.held.has(id)) this.strode.delete(id);
+    for (const id of [...this.lift.keys()]) if (!this.roamers.has(id)) this.lift.delete(id);
     this.life.sync(
       objects.filter((o) => o.kind === "hatchling").map((o) => ({
         id: o.id,

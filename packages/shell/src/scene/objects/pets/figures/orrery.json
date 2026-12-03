@@ -109,6 +109,7 @@
   "sway": 0.5,
   "bounce": 0.4
  },
+ "trail": {"shape": "dot", "way": "orbit", "rate": 0.6, "life": 2, "spread": 2},
  "look": {
   "style": "outline",
   "swarms": [

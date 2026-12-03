@@ -201,6 +201,7 @@
   "speed": 1,
   "squash": 0.3
  },
+ "trail": {"shape": "plus", "way": "flicker", "size": 0.7, "rate": 0.8, "life": 0.7},
  "look": {
   "style": "outline",
   "flats": [

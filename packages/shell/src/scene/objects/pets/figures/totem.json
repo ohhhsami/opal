@@ -18,6 +18,7 @@
     { "kind": "ball", "at": [0, 0.83, 0.14], "r": [0.045, 0.028, 0.06], "colour": "#C2185B", "soft": 0.005 }
   ],
   "move": { "gait": "hop", "squash": 0, "bounce": 0.8, "sway": 1.6, "speed": 0.8 },
+  "trail": {"shape": "flag", "size": 1.5, "life": 0.7, "spread": 0.5, "colours": ["#3D6BFF", "#FFD338", "#FF7A9C"]},
   "sizes": [0.7, 0.85, 0.95, 1.05],
   "look": {
     "style": "outline",

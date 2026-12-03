@@ -152,6 +152,7 @@
   "speed": 1,
   "squash": 0
  },
+ "trail": {"shape": "chevron", "way": "step", "size": 0.9, "rate": 0.9, "colours": ["#7CFF6B"]},
  "look": {
   "style": "outline",
   "flats": [

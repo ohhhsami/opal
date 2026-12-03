@@ -230,6 +230,7 @@
   "speed": 1,
   "squash": 0.3
  },
+ "trail": {"shape": "dot", "fill": "line", "way": "weave", "size": 0.7, "rate": 1.2, "life": 1.2, "spread": 1.4},
  "look": {
   "style": "outline",
   "flats": [

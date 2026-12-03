@@ -116,6 +116,7 @@ A pinch never zooms the browser page. On the canvas it zooms the canvas; anywher
 - They respond to camera velocity. During travel their parallax is what tells you that you moved.
 - Density drops in front of the focused panel. They never sit over content you are reading.
 - Work bits: what comes off a hatchling's pen at the board and its console and pad at its TV (`plan/22-room-life.md`). One object for the whole room, 256 bits at most, shared out when several work at once. Unlit, in the hatchling's own colour, the accent and the accent's opposite, at full colour: deep enough for the white room, lighter at night, never grey. Nobody at work: nothing drawn and no frames asked for. Room level only, folded away on travel. Reduced motion: none.
+- Traces: what a hatchling leaves behind it on its way to its board, a table, its TV or a booth (`plan/22-room-life.md`, Traces). Small and gone in about a second. One instanced sprite for the bits, 1024 at most, and one mesh for the ribbons, 30 strips at most. Unlit, in the creature's own colours at full colour, as work bits are. Nobody on their way and nothing left to fade: nothing drawn and no frames asked for. Room level only, folded away on travel. Reduced motion: none.
 
 ## 3D icons
 

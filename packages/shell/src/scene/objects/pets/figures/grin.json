@@ -4,6 +4,7 @@
   "name": "Grin",
   "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#FF3DA5"}],
   "move": {"gait": "hop", "squash": 0, "bounce": 0.9, "sway": 0.3, "speed": 1.1},
+  "trail": {"shape": "arc", "way": "stay", "size": 1.2, "rate": 0.5, "life": 1.3},
   "look": {
     "style": "outline",
     "bare": true,

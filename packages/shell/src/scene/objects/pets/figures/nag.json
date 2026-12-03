@@ -129,6 +129,7 @@
   "squash": 0.5,
   "sway": 0.8
  },
+ "trail": {"shape": "zigzag", "way": "rise", "size": 0.9, "rate": 0.7, "colours": ["#B6F03C"]},
  "look": {
   "style": "outline",
   "swarms": [

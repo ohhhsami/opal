@@ -28,6 +28,7 @@
   "bounce": 0.5,
   "speed": 0.8
  },
+ "trail": {"shape": "dot", "fill": "line", "way": "weave", "size": 0.9, "rate": 1.3, "life": 1.3},
  "look": {
   "style": "outline",
   "bare": true,

@@ -7,6 +7,7 @@
     {"kind": "limb", "a": [0, 0.06, -0.12], "b": [0, 0.9, -0.12], "ra": 0.014, "rb": 0.014, "colour": "#FF3DA5"}
   ],
   "move": {"gait": "hop", "squash": 0.1, "bounce": 0.6, "sway": 0.4, "speed": 0.6},
+  "trail": {"shape": "square", "way": "tumble", "size": 0.7, "rate": 1.3, "colours": ["#FFD84D", "#FF3DA5", "#3D6BFF"]},
   "look": {
     "style": "outline",
     "flats": [

@@ -16,6 +16,7 @@
   "eyes": { "x": 0.11, "y": 0.42, "r": 0.042 },
   "mouth": { "y": 0.32 },
   "move": { "gait": "glide", "hover": 0.1, "squash": 0.25, "sway": 1.2, "lean": 0.05 },
+  "trail": {"shape": "dot", "fill": "soft", "way": "rise", "size": 1.5, "rate": 0.7, "life": 1.4, "spread": 0.6},
   "look": {
     "style": "outline",
     "flats": [

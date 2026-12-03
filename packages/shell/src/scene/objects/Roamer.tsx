@@ -67,6 +67,9 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
     // At a table it talks with its hands on its turn; at its TV it plays with the pad.
     const own = pet?.tick(clock.elapsedTime, { busy: false, working: at.working, hover: pointed, still: engine.reduced, pace: at.pace, walked: at.walked, asleep: at.asleep, down: at.seated || at.gaming, air: at.working ? 0 : at.y, turn: v.turn, alt: at.alt, talk: at.seated ? (at.talking ? 1 : 0) : undefined, gaming: at.gaming, call: at.calling ? (engine.living.calls.get(object.id)?.dir === "in" ? 0 : 1) : undefined }) ?? 0;
 
+    // What it leaves behind it comes off its body, wherever that is (trails/Trails.tsx).
+    engine.living.lift.set(object.id, height + own * SIZE * v.scale);
+
     const p = pool.current;
     if (p) {
       p.position.set(at.x + m.dx, 0.014, at.z);

@@ -4,6 +4,7 @@
   "name": "Beard",
   "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#FF8B1F"}],
   "move": {"gait": "glide", "hover": 0.15, "squash": 0.2, "sway": 1.2, "bounce": 0.7, "speed": 0.8},
+  "trail": {"shape": "arc", "way": "fall", "size": 0.8, "rate": 0.8},
   "look": {
     "style": "outline",
     "bare": true,

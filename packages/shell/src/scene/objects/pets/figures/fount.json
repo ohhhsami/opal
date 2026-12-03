@@ -135,6 +135,7 @@
   "swing": 1,
   "speed": 0.9
  },
+ "trail": {"shape": "dot", "way": "fall", "size": 0.6, "rate": 1.8, "life": 1.1, "spread": 1.4, "colours": ["#2FD3E6", "#FF4F9A"]},
  "look": {
   "style": "outline",
   "flats": [

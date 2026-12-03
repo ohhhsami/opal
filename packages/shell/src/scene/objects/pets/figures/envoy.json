@@ -4,6 +4,7 @@
   "name": "Envoy",
   "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#FFFFFF"}],
   "move": {"gait": "hop", "squash": 0, "bounce": 1, "sway": 0.5, "speed": 1},
+  "trail": {"shape": "dash", "way": "stay", "floor": true, "rate": 0.9, "life": 1.8, "spread": 0, "colours": ["#3D6BFF"]},
   "look": {
     "style": "outline",
     "bare": true,

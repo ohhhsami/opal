@@ -127,6 +127,7 @@
     "speed": 0.8,
     "lean": 0.1
   },
+  "trail": {"shape": "dot", "fill": "line", "way": "stay", "size": 1.1, "rate": 1.1, "life": 1.2, "spread": 0.2},
   "look": {
     "style": "outline"
   }

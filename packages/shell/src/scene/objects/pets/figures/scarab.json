@@ -19,6 +19,7 @@
     "sway": 0.4,
     "speed": 1.2
   },
+  "trail": {"shape": "dot", "fill": "line", "way": "stay", "floor": true, "size": 1.3, "rate": 0.5, "life": 1.8},
   "look": {
     "style": "outline",
     "bare": true,

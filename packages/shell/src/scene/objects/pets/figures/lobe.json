@@ -207,6 +207,7 @@
   "bounce": 1.2,
   "sway": 1.4
  },
+ "trail": {"shape": "arc", "way": "scatter", "size": 0.8, "rate": 0.7, "life": 0.9},
  "look": {
   "style": "outline",
   "flats": [],

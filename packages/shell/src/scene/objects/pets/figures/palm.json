@@ -162,6 +162,7 @@
   "bounce": 0.8,
   "lean": -0.05
  },
+ "trail": {"shape": "dash", "way": "weave", "size": 0.9, "rate": 1.5, "life": 0.9},
  "look": {
   "style": "outline"
  }

@@ -186,6 +186,7 @@
   "bounce": 0.5,
   "swing": 0.8
  },
+ "trail": {"shape": "zigzag", "way": "flicker", "size": 1.1, "rate": 0.8, "life": 0.5, "colours": ["#FFE066"]},
  "sizes": [
   0.6,
   0.76,

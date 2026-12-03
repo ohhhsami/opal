@@ -119,6 +119,7 @@
   "swing": 1.2,
   "speed": 1.1
  },
+ "trail": {"shape": "dash", "way": "fall", "rate": 1.6, "life": 0.9, "spread": 0.3, "colours": ["#3D8BFF"]},
  "look": {
   "style": "outline",
   "flats": [

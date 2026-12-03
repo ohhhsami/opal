@@ -175,6 +175,7 @@
   "swing": 1.2,
   "sway": 1.4
  },
+ "trail": {"shape": "petal", "way": "weave", "size": 0.8, "rate": 1.3, "life": 1.1},
  "look": {
   "style": "outline",
   "flats": [
