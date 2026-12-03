@@ -8,9 +8,19 @@ export type Creds = Record<string, string>;
 export type Ref = Record<string, string>;
 export type To = { chat: string; ref: Ref };
 
-/** What a platform's call means to Egg. Anything that is not a private text or a button press is "other". */
+/** Sound as bytes, with its media type. */
+export type Sound = { bytes: Uint8Array; type: string };
+/** A voice note ready to send. `keep` gives it an address under the worker for ten minutes, for a platform that fetches. */
+export type Note = Sound & { ms: number; keep(): Promise<string> };
+/** A voice note longer than this is not heard. */
+export const VOICE_SECONDS = 300;
+export const VOICE_BYTES = 8 * 1024 * 1024;
+
+/** What a platform's call means to Egg. Anything that is not a private text, a voice note or a button press is "other". */
 export type Incoming =
   | { kind: "text"; id: string; chat: string; text: string; ref?: Ref }
+  /** A voice note. `voice` is what `hear` needs to fetch it. `forwarded` when it is someone else's, passed on. */
+  | { kind: "voice"; id: string; chat: string; voice: Ref; seconds: number; forwarded?: boolean; ref?: Ref }
   | { kind: "button"; id: string; chat: string; data: string; ref?: Ref; press?: Ref }
   | { kind: "other"; id: string; chat: string | null }
   /** A phone call ringing: plan/40-calls.md. `chat` is the caller's number, null when it gave none. */
@@ -40,6 +50,10 @@ export interface Adapter {
   receive(hooked: Hooked, creds: Creds | null): Promise<Received | null>;
   send(creds: Creds, to: To, text: string, buttons?: Button[]): Promise<void>;
   typing?(creds: Creds, to: To): Promise<void>;
+  /** A voice note's bytes, on a platform that has voice notes. null when it cannot be had or is too big. */
+  hear?(creds: Creds, voice: Ref): Promise<Sound | null>;
+  /** Sends a voice note, with its words where the platform shows them. */
+  speak?(creds: Creds, to: To, note: Note, text: string): Promise<void>;
   /** After a button was pressed: puts `text` where the buttons were. Without it the text is sent as a message. */
   settle?(creds: Creds, to: To, press: Ref, text: string): Promise<void>;
   /** A link that opens the chat with the code in it, when the platform has one. */
@@ -64,6 +78,16 @@ export async function pictureAt(fetcher: typeof fetch, url: string): Promise<Pic
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return `data:${type};base64,${btoa(text)}`;
+}
+
+/** The bytes at an address, or null when there are none or too many. */
+export async function soundAt(fetcher: typeof fetch, url: string, init: RequestInit = {}, fallback = "audio/ogg"): Promise<Sound | null> {
+  const response = await fetcher.call(globalThis, url, init).catch(() => null);
+  if (!response?.ok || Number(response.headers.get("content-length") ?? 0) > VOICE_BYTES) return null;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > VOICE_BYTES) return null;
+  const type = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+  return { bytes, type: /^audio\//.test(type) ? type : fallback };
 }
 
 export const OK: Answer = { status: 200, body: `{"ok":true}`, type: "application/json" };

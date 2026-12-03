@@ -88,7 +88,7 @@ export class HatchlingAgent extends Agent<Env> {
       after: (seconds, callback) => this.#after(seconds, callback),
       background: (work) => ctx.waitUntil(this.keepAliveWhile(work).catch((cause) => this.#log("error", errorText(cause)))),
       watched: () => this.#watched(),
-      say: (text) => env.HUB.getByName("egg").channelSay(chatChannel(sql), text),
+      say: (text, reply) => env.HUB.getByName("egg").channelSay(chatChannel(sql), text, reply),
       ended: (run) => afterRun(this.#core, this.#loop, run),
     };
     this.#loop = new RunLoop(this.#core);
@@ -208,8 +208,8 @@ export class HatchlingAgent extends Agent<Env> {
   // The owner's chat. Called by the Hub, which has checked that the message came from the paired chat.
 
   /** A message the local half did not take. It becomes a run; the run's last words are the reply. */
-  async chat(channel: ChannelName, text: string): Promise<ChatBegun> {
-    return this.#identity() ? beginChat(this.#core, this.#loop, channel, [text]) : { ok: false, reason: "not-provisioned" };
+  async chat(channel: ChannelName, text: string, spoken = false): Promise<ChatBegun> {
+    return this.#identity() ? beginChat(this.#core, this.#loop, channel, [text], spoken) : { ok: false, reason: "not-provisioned" };
   }
 
   /** An approval answered in the chat, by its button or its number. The same store the app writes to. */

@@ -1,6 +1,7 @@
 // What the Hub keeps about a chat channel: what the owner typed, sealed, the one paired chat and how to reach it,
 // the calls already seen, and the messages still waiting to see who answers them.
 import type { ChannelName, ChannelState } from "@egg/schema";
+import type { Sound } from "../channels/adapter.ts";
 import type { Sealed } from "../vault-crypto.ts";
 import { migrateCalls } from "./calls.ts";
 import { migrateContacts } from "./contacts.ts";
@@ -15,6 +16,8 @@ export type ChannelRow = {
   chat: string | null; code: string | null; code_expires: string | null;
   /** JSON. `shown` is what a link to the bot needs. `chat_ref` is how to reach the paired chat. `asked` is the cards waiting for a number, the newest last. */
   shown: string | null; chat_ref: string | null; asked: string | null;
+  /** The language of the owner's last message here when it was a voice note. null when they last typed. */
+  voice: string | null;
 };
 /** A card waiting for its number: a cloud run's approval, a message to someone, or something Egg on the Mac asks. */
 export type Asked = ({ hatchling: string; approval: string; /** A payment: Once or Deny. */ once?: true } | { message: string } | { local: string; title: string; options: string[] }) & { at?: string };
@@ -23,7 +26,10 @@ export const ASKED_MS = 24 * 3600_000;
 const ASKED_KEPT = 10;
 /** What the owner answered to something Egg on the Mac asked, until the Mac takes it. `option` counts from 0. */
 export type Answer = { id: string; option: number; remark: string };
-export type Pending = { id: string; channel: ChannelName; text: string; at: string; due: number; state: "waiting" | "local" | "cloud" };
+/** `spoken` is 1 when the message was a voice note: its text is what was heard. */
+export type Pending = { id: string; channel: ChannelName; text: string; at: string; due: number; state: "waiting" | "local" | "cloud"; spoken?: number };
+/** A voice note on its way out is kept this long, for a platform that fetches it. */
+export const NOTE_MS = 10 * 60_000;
 
 export function migrateChannels(sql: Sql): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS channels (
@@ -31,11 +37,13 @@ export function migrateChannels(sql: Sql): void {
     chat TEXT, code TEXT, code_expires TEXT, last_update INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL,
     shown TEXT, chat_ref TEXT, asked TEXT)`);
   // A table made before there were several channels lacks these.
-  for (const column of ["shown", "chat_ref", "asked"]) {
+  for (const column of ["shown", "chat_ref", "asked", "voice"]) {
     try { sql.exec(`ALTER TABLE channels ADD COLUMN ${column} TEXT`); } catch { /* It is there. */ }
   }
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_seen (channel TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (channel, id))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_pending (id TEXT PRIMARY KEY, channel TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, due INTEGER NOT NULL, state TEXT NOT NULL)`);
+  try { sql.exec(`ALTER TABLE chat_pending ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0`); } catch { /* It is there. */ }
+  sql.exec(`CREATE TABLE IF NOT EXISTS chat_notes (id TEXT PRIMARY KEY, type TEXT NOT NULL, bytes TEXT NOT NULL, at TEXT NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_answers (id TEXT PRIMARY KEY, option INTEGER NOT NULL, remark TEXT NOT NULL, at TEXT NOT NULL)`);
   migrateContacts(sql);
   migrateCalls(sql);
@@ -70,6 +78,26 @@ export function pairChat(sql: Sql, channel: ChannelName, chat: string, ref: Reco
 
 export function setRef(sql: Sql, channel: ChannelName, ref: Record<string, string>): void {
   sql.exec(`UPDATE channels SET chat_ref = ? WHERE channel = ?`, JSON.stringify(ref), channel);
+}
+
+/** How the owner last wrote here: by voice, in this language, or typed. A reply goes back the same way. */
+export function setVoice(sql: Sql, channel: ChannelName, language: string | null): void {
+  sql.exec(`UPDATE channels SET voice = ? WHERE channel = ?`, language, channel);
+}
+
+/** Keeps a voice note on its way out, and gives its name. Older ones go. Kept as base64: a minute said is well under a row's size. */
+export function keepNote(sql: Sql, sound: Sound, now: Date, random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
+  sql.exec(`DELETE FROM chat_notes WHERE at < ?`, new Date(now.getTime() - NOTE_MS).toISOString());
+  const id = Array.from(random(16), (b) => b.toString(16).padStart(2, "0")).join("");
+  let text = "";
+  for (let i = 0; i < sound.bytes.length; i += 0x8000) text += String.fromCharCode(...sound.bytes.subarray(i, i + 0x8000));
+  sql.exec(`INSERT INTO chat_notes (id, type, bytes, at) VALUES (?, ?, ?, ?)`, id, sound.type, btoa(text), now.toISOString());
+  return id;
+}
+
+export function noteOf(sql: Sql, id: string, now: Date): Sound | null {
+  const row = sql.exec<{ type: string; bytes: string }>(`SELECT type, bytes FROM chat_notes WHERE id = ? AND at >= ?`, id, new Date(now.getTime() - NOTE_MS).toISOString())[0];
+  return row ? { type: row.type, bytes: Uint8Array.from(atob(row.bytes), (c) => c.charCodeAt(0)) } : null;
 }
 
 const sameCard = (a: Asked, b: Asked): boolean =>
@@ -120,7 +148,7 @@ export function stateOf(row: ChannelRow | null, channel: ChannelName, now: Date,
 export function addPending(sql: Sql, p: Pending): void {
   // A day is long past any use for these.
   sql.exec(`DELETE FROM chat_pending WHERE at < ?`, new Date(Date.parse(p.at) - 24 * 3600_000).toISOString());
-  sql.exec(`INSERT INTO chat_pending (id, channel, text, at, due, state) VALUES (?, ?, ?, ?, ?, ?)`, p.id, p.channel, p.text, p.at, p.due, p.state);
+  sql.exec(`INSERT INTO chat_pending (id, channel, text, at, due, state, spoken) VALUES (?, ?, ?, ?, ?, ?, ?)`, p.id, p.channel, p.text, p.at, p.due, p.state, p.spoken ? 1 : 0);
 }
 
 /** Moves a waiting message to whoever asked first. null when the other side already has it. */

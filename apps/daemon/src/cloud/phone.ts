@@ -13,6 +13,7 @@ import { PeopleLink, peopleRoutes } from "./people.ts";
 // Node's own WebSocket takes request headers. The browser typing that is in scope does not know that.
 const Socket = WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket;
 const PING_MS = 30_000;
+const SPOKEN = "They sent a voice note. Their words here are what was heard, so a name may be misspelt. Your answer is read aloud to them: a few sentences, nothing that only reads well.";
 const FROM_PHONE = "The user sent this from their phone, through a chat app. They cannot see the app or the canvas now. Answer in short plain sentences that hold what they need to read. No emoji, no markdown. Make no canvas card unless they ask for something to find later.";
 
 /** `hook` is the address a platform calls: some are pasted into the platform's own console by the owner. */
@@ -191,12 +192,13 @@ export class Phone {
     if (!taken.ok) return;
     const say = (text: string) => {
       this.calls.ownerLine(channel, "out", text);
-      return this.s.cloud.call("POST", `/channels/${channel}/say`, { text: text.slice(0, 12_000) }).catch(() => undefined);
+      // A reply: the worker says it as a voice note when the owner sent one.
+      return this.s.cloud.call("POST", `/channels/${channel}/say`, { text: text.slice(0, 12_000), reply: true }).catch(() => undefined);
     };
     this.s.stage.bubble("user", taken.text, { channel });
     this.calls.ownerLine(channel, "in", taken.text);
     try {
-      const extra = [FROM_PHONE, this.s.growth.commentsFor()].filter(Boolean).join("\n\n");
+      const extra = [FROM_PHONE, taken.spoken ? SPOKEN : "", this.s.growth.commentsFor()].filter(Boolean).join("\n\n");
       const out = await this.s.runs.start({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", extra, channel });
       // A newer turn replaced this one: its own reply is the answer.
       if (!out) return;

@@ -8,7 +8,8 @@ import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
 import { adapters } from "./channels/all.ts";
-import type { Answer, Creds, Hooked, Incoming } from "./channels/adapter.ts";
+import type { Answer, Creds, Hooked, Incoming, Sound } from "./channels/adapter.ts";
+import { workersSpeech, type Runner } from "./channels/speech.ts";
 import { migrateChannels } from "./store/channels.ts";
 import { sources } from "./sources/all.ts";
 import { AppActions } from "./sources/app-actions.ts";
@@ -60,7 +61,9 @@ export class Hub extends DurableObject<Env> {
       listeners: () => ctx.getWebSockets().length,
       nudge: (message) => this.nudge(message),
       wakeAt: (ms) => this.#wake(ms),
-      chat: (hatchling, channel, text) => env.HATCHLING.getByName(hatchling).chat(channel, text),
+      chat: (hatchling, channel, text, spoken) => env.HATCHLING.getByName(hatchling).chat(channel, text, spoken),
+      // Voice notes are heard and said by Workers AI, on the owner's own account.
+      speech: env.AI ? workersSpeech(env.AI as unknown as Runner) : null,
       decide: (hatchling, approval, decision, remark) => env.HATCHLING.getByName(hatchling).decideApproval(approval, decision, remark),
       ring: (call) => this.#calls.incoming(call),
       now: () => new Date(),
@@ -120,7 +123,10 @@ export class Hub extends DurableObject<Env> {
   /** Something that reached the worker another way than the channel's address: a mail. */
   channelEvent(channel: ChannelName, event: Incoming): Promise<void> { return this.#phone.event(channel, event); }
   channelTake(id: string): ChannelTaken { return this.#phone.take(id); }
-  channelSay(channel: ChannelName, text: string): Promise<boolean> { return this.#phone.say(channel, text); }
+  /** `reply` is a hatchling's answer to the owner's message: a voice note when they sent one. */
+  channelSay(channel: ChannelName, text: string, reply = false): Promise<boolean> { return this.#phone.say(channel, text, [], reply); }
+  /** A voice note on its way out, for a platform that fetches it. */
+  channelNote(id: string): Sound | null { return this.#phone.note(id); }
   channels(): ChannelsState { return this.#phone.states(); }
   /** The owner picks where cards go. null when it is not a paired chat. */
   channelMain(channel: ChannelName): ChannelsState | null { return this.#phone.setMain(channel) ? this.#phone.states() : null; }

@@ -50,7 +50,7 @@ Rules:
 
 - What is sent is exactly the text on the card, or the owner's change to it.
 - No files, pages or records go out unless the card shows them.
-- Text only, as for the owner's chat.
+- Text only. A voice note from a person is not heard: voice notes are the owner's ([23-channels.md](23-channels.md)).
 - The first message to a contact starts with "<owner>'s assistant here." A first mail has the subject "From <owner>'s assistant".
 - Always is per contact, never per channel or for everyone.
 - A cap: 20 messages to other people in any 24 hours, across all hatchlings. Past it every message needs a card, even with Always.

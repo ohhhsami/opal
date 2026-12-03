@@ -130,6 +130,7 @@ Read [23-channels.md](23-channels.md), [24-channel-catalogue.md](24-channel-cata
 - Email, Slack, Microsoft Teams, Google Chat, LINE and SMS: built 2026-11-26, proven by tests and against a stand-in cloud, not against the platforms.
 - Then the next fit A channels, in the order of file 24, from WhatsApp on.
 - Messaging other people ([30-reaching-others.md](30-reaching-others.md)): built 2026-11-30, proven by tests and against a stand-in cloud, not against the platforms.
+- Voice notes on Telegram and LINE, heard and said by Workers AI: built 2026-12-04, proven by tests, not against Workers AI or the platforms.
 - The main channel, numbered options and a remark after the number, and changes held on the Mac asked in the chat: built 2026-12-03, proven by tests and in Settings against a stand-in cloud, not against the platforms or the deployed worker.
 - Phone calls ([40-calls.md](40-calls.md)): built 2026-12-03, proven by tests only. Not run against Telnyx or OpenAI: no account or number exists yet.
 

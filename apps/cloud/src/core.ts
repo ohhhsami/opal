@@ -25,8 +25,8 @@ export type Core = {
   background(work: () => Promise<void>): void;
   /** Someone has the screen or a terminal open. */
   watched(): boolean;
-  /** Sends a line to the owner's paired chat. False when there is none. */
-  say(text: string): Promise<boolean>;
+  /** Sends a line to the owner's paired chat. False when there is none. `reply` is the answer to their message: said, when they spoke. */
+  say(text: string, reply?: boolean): Promise<boolean>;
   /** A run is over and saved. */
   ended(run: Run): Promise<void>;
 };

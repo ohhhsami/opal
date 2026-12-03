@@ -1,21 +1,26 @@
-// Telegram, through its Bot API (10.5, checked 2026-11-26). A webhook brings updates in; plain HTTPS calls send replies.
+// Telegram, through its Bot API (10.5, checked 2026-12-04). A webhook brings updates in; plain HTTPS calls send replies.
 // Nothing stays connected. The token is only ever in the address of a call to api.telegram.org.
+// A voice note comes in as Ogg Opus, fetched with getFile (20 MB at most), and goes out with sendVoice, which takes MP3.
 
 import { sameSecret } from "../auth.ts";
-import { ChannelError, pictureAt, splitText, type Adapter, type Button, type Incoming } from "./adapter.ts";
+import { ChannelError, pictureAt, soundAt, splitText, VOICE_BYTES, type Adapter, type Button, type Incoming, type Sound } from "./adapter.ts";
 
 const API = "https://api.telegram.org";
 /** Telegram's limit for one message. */
 export const MAX_TEXT = 4096;
 
-/** What an update means to Egg. Anything that is not a private text or a button press is "other". */
+/** A voice note's caption. */
+const MAX_CAPTION = 1024;
+
+/** What an update means to Egg. Anything that is not a private text, a voice note or a button press is "other". */
 export type Update =
   | { kind: "text"; update: number; chat: string; text: string }
+  | { kind: "voice"; update: number; chat: string; file: string; seconds: number; forwarded: boolean }
   | { kind: "button"; update: number; chat: string; data: string; query: string; message: number | null }
   | { kind: "other"; update: number; chat: string | null };
 
 type Chat = { id?: unknown; type?: unknown };
-type Message = { message_id?: unknown; chat?: Chat; text?: unknown };
+type Message = { message_id?: unknown; chat?: Chat; text?: unknown; voice?: { file_id?: unknown; duration?: unknown; file_size?: unknown }; forward_origin?: unknown };
 type Raw = { update_id?: unknown; message?: Message; callback_query?: { id?: unknown; data?: unknown; message?: Message } };
 
 const privateChat = (chat: Chat | undefined): string | null => (chat && chat.type === "private" && (typeof chat.id === "number" || typeof chat.id === "string") ? String(chat.id) : null);
@@ -36,6 +41,11 @@ export function parseUpdate(raw: unknown): Update | null {
   }
   const chat = privateChat(u.message?.chat);
   if (chat && typeof u.message?.text === "string" && u.message.text.trim()) return { kind: "text", update, chat, text: u.message.text.trim().slice(0, 8000) };
+  const voice = u.message?.voice;
+  // One too big to fetch is "other": the owner is told what a chat takes.
+  if (chat && voice && typeof voice.file_id === "string" && !(typeof voice.file_size === "number" && voice.file_size > VOICE_BYTES)) {
+    return { kind: "voice", update, chat, file: voice.file_id, seconds: typeof voice.duration === "number" ? voice.duration : 0, forwarded: !!u.message?.forward_origin };
+  }
   return { kind: "other", update, chat };
 }
 
@@ -83,6 +93,24 @@ export class Telegram {
     }
   }
 
+  /** A file the bot was sent. Its address holds the token, so it is fetched here. */
+  async file(id: string): Promise<Sound | null> {
+    const file = await this.call<{ file_path?: string }>("getFile", { file_id: id }).catch(() => null);
+    return file?.file_path ? soundAt(this.#fetch, `${API}/file/bot${this.#token}/${file.file_path}`) : null;
+  }
+
+  /** A voice note, with its words under it when they fit. */
+  async voice(chat: string, sound: Sound, ms: number, text: string): Promise<void> {
+    const form = new FormData();
+    form.set("chat_id", chat);
+    form.set("voice", new Blob([sound.bytes as Uint8Array<ArrayBuffer>], { type: sound.type }), sound.type === "audio/ogg" ? "voice.ogg" : "voice.mp3");
+    if (ms > 0) form.set("duration", String(Math.max(1, Math.round(ms / 1000))));
+    if (text && text.length <= MAX_CAPTION) form.set("caption", text);
+    const response = await this.#fetch.call(globalThis, `${API}/bot${this.#token}/sendVoice`, { method: "POST", body: form });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; description?: string } | null;
+    if (!data?.ok) throw new TelegramError(`Telegram sendVoice: ${data?.description ?? response.status}`.slice(0, 200));
+  }
+
   /** Shows "typing" for a few seconds. Never worth failing over. */
   async typing(chat: string): Promise<void> {
     await this.call("sendChatAction", { chat_id: chat, action: "typing" }).catch(() => undefined);
@@ -102,6 +130,7 @@ export class Telegram {
 const toIncoming = (u: Update): Incoming => {
   const id = String(u.update);
   if (u.kind === "text") return { kind: "text", id, chat: u.chat, text: u.text };
+  if (u.kind === "voice") return { kind: "voice", id, chat: u.chat, voice: { file: u.file }, seconds: u.seconds, ...(u.forwarded ? { forwarded: true } : {}) };
   if (u.kind === "button") return { kind: "button", id, chat: u.chat, data: u.data, press: u.message === null ? {} : { message: String(u.message) } };
   return { kind: "other", id, chat: u.chat };
 };
@@ -131,6 +160,8 @@ export function telegram(fetcher: typeof fetch = fetch): Adapter {
     },
     send: (creds, to, text, buttons) => bot(creds).send(to.chat, text, buttons),
     typing: (creds, to) => bot(creds).typing(to.chat),
+    hear: (creds, voice) => bot(creds).file(voice.file ?? ""),
+    speak: (creds, to, note, text) => bot(creds).voice(to.chat, note, note.ms, text),
     async settle(creds, to, press, text) {
       if (press.message) await bot(creds).edit(to.chat, Number(press.message), text);
       else await bot(creds).send(to.chat, text);

@@ -53,7 +53,8 @@ export const CHANNEL_INFO: Record<ChannelName, ChannelInfo> = {
 };
 
 export const ChannelPut = z.strictObject({ fields: z.record(z.string().max(20), z.string().max(8000)) });
-export const ChannelSay = z.strictObject({ text: z.string().min(1).max(12_000) });
+/** `reply` when it answers the owner's message: it goes back as a voice note when they sent one. */
+export const ChannelSay = z.strictObject({ text: z.string().min(1).max(12_000), reply: z.boolean().optional() });
 /** Something Egg on the Mac asks the owner in their chat. `title` names it again when it is answered. A reply is an option's number. */
 export const ChannelAsk = z.strictObject({ id: z.string().min(1).max(80).regex(/^[\w.:-]+$/), title: z.string().min(1).max(120), text: z.string().min(1).max(1200), options: z.array(z.string().min(1).max(24)).min(1).max(9) });
 export type ChannelAsk = z.infer<typeof ChannelAsk>;
@@ -80,4 +81,5 @@ export function channelFieldsError(channel: ChannelName, fields: Record<string, 
 export type ChannelState = { channel: ChannelName; bot: string | null; paired: boolean; code: string | null; codeExpiresAt: string | null; link: string | null };
 /** `main` is where approval cards go: the one the owner picked, else the first they paired. null with none paired. */
 export type ChannelsState = { channels: ChannelState[]; main: ChannelName | null };
-export type ChannelTaken = { ok: true; text: string } | { ok: false };
+/** `spoken` when the message was a voice note: `text` is what was heard, and the reply is said. */
+export type ChannelTaken = { ok: true; text: string; spoken?: boolean } | { ok: false };

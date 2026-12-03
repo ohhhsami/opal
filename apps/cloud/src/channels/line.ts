@@ -1,10 +1,14 @@
 // LINE, through its Messaging API (developers.line.biz, checked 2026-11-26). LINE calls the worker for each message,
 // signed with the channel secret. A reply within a minute uses the call's own reply token, which is free. Anything
 // later is a push, which LINE counts against the account's monthly messages.
-import { asRecord, asText, call, ChannelError, parseJson, pictureAt, splitText, type Adapter, type Button, type Creds, type Incoming, type Received, type Ref } from "./adapter.ts";
+// A voice note comes in as an audio message whose bytes are at api-data.line.me. One goes out as an address LINE
+// fetches (MP3 or M4A, with its length), so the worker keeps it for ten minutes. Checked 2026-12-04.
+import { asRecord, asText, call, ChannelError, parseJson, pictureAt, soundAt, splitText, type Adapter, type Button, type Creds, type Incoming, type Received, type Ref, type To } from "./adapter.ts";
 import { base64, hmac, sameSig } from "./sign.ts";
 
 const API = "https://api.line.me";
+/** Where the bytes of what a person sent are. */
+const DATA = "https://api-data.line.me";
 /** LINE's limit for one text. */
 export const MAX_TEXT = 5000;
 /** A reply token is good for a minute. */
@@ -31,7 +35,9 @@ export function parseLine(body: string): Incoming[] {
     } else if (e.type === "message") {
       const message = asRecord(e.message);
       const text = message?.type === "text" ? asText(message.text)?.trim() : null;
-      out.push(text ? { kind: "text", id, chat, text: text.slice(0, 8000), ref } : { kind: "other", id, chat });
+      const heard = message?.type === "audio" && asRecord(message.contentProvider)?.type === "line" ? asText(message.id) : null;
+      if (heard) out.push({ kind: "voice", id, chat, voice: { message: heard }, seconds: typeof message!.duration === "number" ? Math.round(message!.duration / 1000) : 0, ref });
+      else out.push(text ? { kind: "text", id, chat, text: text.slice(0, 8000), ref } : { kind: "other", id, chat });
     }
   }
   return out;
@@ -57,11 +63,21 @@ export function line(fetcher: typeof fetch = fetch, now: () => number = Date.now
   };
   const api = async (creds: Creds, method: string, path: string, body?: unknown): Promise<Record<string, unknown>> =>
     call(fetcher, "LINE", `${API}${path}`, { method, headers: { authorization: `Bearer ${await token(creds)}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  /** Up to five at a time. A reply token works once: when it has been used or has run out, the same go as a push. */
+  const deliver = async (creds: Creds, to: To, messages: unknown[]): Promise<void> => {
+    for (let i = 0; i < messages.length; i += 5) {
+      const batch = messages.slice(i, i + 5);
+      const fresh = i === 0 && to.ref.reply && now() - Number(to.ref.at ?? 0) < REPLY_MS;
+      if (fresh && (await api(creds, "POST", "/v2/bot/message/reply", { replyToken: to.ref.reply, messages: batch }).then(() => true, () => false))) continue;
+      await api(creds, "POST", "/v2/bot/message/push", { to: to.chat, messages: batch });
+    }
+  };
   return {
     buttons: true,
     buttonBytes: 300,
     async connect(fields, hook) {
-      const creds = { id: fields.id!, secret: fields.secret! };
+      // The worker's own address is kept: a voice note is sent as an address under it.
+      const creds = { id: fields.id!, secret: fields.secret!, origin: new URL(hook).origin };
       const me = await api(creds, "GET", "/v2/bot/info");
       await api(creds, "PUT", "/v2/bot/channel/webhook/endpoint", { endpoint: hook });
       const set = await api(creds, "GET", "/v2/bot/channel/webhook/endpoint");
@@ -83,13 +99,15 @@ export function line(fetcher: typeof fetch = fetch, now: () => number = Date.now
         if (parts.length === 1 && last.length <= TEMPLATE_TEXT) messages[0] = template(last, buttons);
         else messages.push(template("Your answer", buttons));
       }
-      for (let i = 0; i < messages.length; i += 5) {
-        const batch = messages.slice(i, i + 5);
-        const fresh = i === 0 && to.ref.reply && now() - Number(to.ref.at ?? 0) < REPLY_MS;
-        // A reply token works once. When it has been used or has run out, the same words go as a push.
-        if (fresh && (await api(creds, "POST", "/v2/bot/message/reply", { replyToken: to.ref.reply, messages: batch }).then(() => true, () => false))) continue;
-        await api(creds, "POST", "/v2/bot/message/push", { to: to.chat, messages: batch });
-      }
+      await deliver(creds, to, messages);
+    },
+    async hear(creds, voice) {
+      return soundAt(fetcher, `${DATA}/v2/bot/message/${encodeURIComponent(voice.message ?? "")}/content`, { headers: { authorization: `Bearer ${await token(creds)}` } }, "audio/mp4");
+    },
+    async speak(creds, to, note, text) {
+      // A bot connected before voice notes has no address to give. The caller then sends the words.
+      if (!creds.origin || note.ms <= 0) throw new ChannelError("LINE: no address for a voice note");
+      await deliver(creds, to, [{ type: "audio", originalContentUrl: `${creds.origin}${await note.keep()}`, duration: note.ms }, ...splitText(text, MAX_TEXT).slice(0, 4).map((part) => ({ type: "text", text: part }))]);
     },
     async typing(creds, to) {
       await api(creds, "POST", "/v2/bot/chat/loading/start", { chatId: to.chat, loadingSeconds: 20 });

@@ -66,9 +66,18 @@ describe("a message while Egg is running", () => {
     expect(calls[0]).toMatchObject({ method: "POST", path: "/channels/telegram/take/msg_abc" });
     expect(driver.prompts[0]).toContain("what is open?");
     expect(driver.prompts[0]).toContain("from their phone");
-    expect(calls.at(-1)).toEqual({ method: "POST", path: "/channels/telegram/say", body: { text: "Two orders are open." } });
+    expect(calls.at(-1)).toEqual({ method: "POST", path: "/channels/telegram/say", body: { text: "Two orders are open.", reply: true } });
     // The Mac shows the same exchange.
     expect(bubbles).toEqual(["user via telegram: what is open?", "hatchling via telegram: Two orders are open."]);
+  });
+
+  it("tells Chief a voice note's answer is read aloud", async () => {
+    const { s, driver } = await world({ on: true, reads: [] }, { ok: true, text: "what is open?", spoken: true });
+    await s.phone.nudged({ type: "chat", channel: "telegram", id: "msg_abc" });
+    expect(driver.prompts[0]).toContain("read aloud");
+    const typed = await world({ on: true, reads: [] });
+    await typed.s.phone.nudged({ type: "chat", channel: "telegram", id: "msg_abc" });
+    expect(typed.driver.prompts[0]).not.toContain("read aloud");
   });
 
   it("does nothing when the cloud half already has the message", async () => {
@@ -81,7 +90,7 @@ describe("a message while Egg is running", () => {
   it("sends the words only, never a canvas block", async () => {
     const { s, calls } = await world({ on: true, reads: [] }, undefined, 'Here it is.\n<canvas>{"kind":"note","content":{"text":"x"}}</canvas>');
     await s.phone.nudged({ type: "chat", channel: "telegram", id: "msg_abc" });
-    expect(calls.at(-1)!.body).toEqual({ text: "Here it is." });
+    expect(calls.at(-1)!.body).toEqual({ text: "Here it is.", reply: true });
     expect(plain("A\n```js\ncode\n```\nB")).toBe("A\n \nB");
     expect(plain("<canvas>only a card</canvas>")).toBe("");
   });

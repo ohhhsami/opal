@@ -2,13 +2,14 @@
 // pair one chat, and pass each message to the local half if it takes it in time, else to the cloud half.
 // A channel adds no way to change the egg. Design: plan/23-channels.md.
 import { canBeMain, CHANNEL_TAKE_MS, CHANNELS, PHONE_HATCHLING, shortId, type Approval, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Nudge } from "@egg/schema";
-import { addAnswer, addAsked, addPending, askedOf, claim, dropAsked, dropChannel, firstSight, getChannel, jsonOf, newCode, nextDue, overdue, pairChat, putChannel, setRef, stateOf, takeAnswers, type Asked, type ChannelRow, type Pending } from "../store/channels.ts";
+import { addAnswer, addAsked, addPending, askedOf, claim, dropAsked, dropChannel, firstSight, getChannel, jsonOf, keepNote, newCode, nextDue, noteOf, overdue, pairChat, putChannel, setRef, setVoice, stateOf, takeAnswers, type Asked, type ChannelRow, type Pending } from "../store/channels.ts";
 import { getMeta as peopleMeta, setMeta as setPeopleMeta } from "../store/contacts.ts";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
 import { People } from "./people.ts";
-import { OK, type Adapter, type Answer, type Button, type Creds, type Hooked, type Incoming, type Ref, type To } from "./adapter.ts";
+import { OK, VOICE_SECONDS, type Adapter, type Answer, type Button, type Creds, type Hooked, type Incoming, type Ref, type Sound, type To } from "./adapter.ts";
 import { cardFor, readReply, type Option } from "./cards.ts";
+import { SPOKEN_CHARS, type Heard, type Speech } from "./speech.ts";
 
 export type Decision = "once" | "always" | "deny";
 /** What a hatchling's object answers when handed a message. */
@@ -27,7 +28,10 @@ export type PhoneDeps = {
   nudge(message: Nudge): void;
   /** Calls `due` again at this time. */
   wakeAt(ms: number): Promise<void>;
-  chat(hatchling: string, channel: ChannelName, text: string): Promise<ChatBegun>;
+  /** `spoken` when the message was a voice note and the answer will be said. */
+  chat(hatchling: string, channel: ChannelName, text: string, spoken?: boolean): Promise<ChatBegun>;
+  /** Hears a voice note and says a reply as one. Without it every channel is text only. */
+  speech?: Speech | null;
   /** `remark` is what the owner added after the number. */
   decide(hatchling: string, approval: string, decision: Decision, remark: string): Promise<Decided>;
   /** A phone call is ringing, already known to be from the platform: plan/40-calls.md. */
@@ -38,6 +42,9 @@ export type PhoneDeps = {
 const SAID = {
   paired: "Paired. Say anything.",
   textOnly: "Text only for now.",
+  textOrVoice: "Text and voice notes only.",
+  tooLong: "Too long. Keep it under five minutes.",
+  notHeard: "I could not hear that. Type it.",
   "not-provisioned": "I am not set up in the cloud yet. Open Egg on your Mac once.",
   "over-budget": "Today's budget is spent. Back tomorrow.",
   failed: "That did not reach me. Try again.",
@@ -157,19 +164,62 @@ export class Phone {
     }
     if (JSON.stringify(ref) !== row.chat_ref) setRef(this.#d.sql, channel, ref);
     if (e.kind === "button") return this.#decided(channel, adapter, creds, to, e.data, e.press ?? null, "");
-    if (e.kind === "other") return adapter.send(creds, to, SAID.textOnly);
-    if (/^\/start\b/.test(e.text)) return;
+    if (e.kind === "other") return adapter.send(creds, to, adapter.hear && this.#d.speech ? SAID.textOrVoice : SAID.textOnly);
+    let text = "";
+    if (e.kind === "voice") {
+      await adapter.typing?.(creds, to).catch(() => undefined);
+      const heard = await this.#listen(adapter, creds, e);
+      if (typeof heard === "string") return adapter.send(creds, to, heard);
+      // The reply goes back the way the owner wrote: a voice note for a voice note.
+      setVoice(this.#d.sql, channel, heard.language);
+      // Someone else's words passed on are data, as a forwarded text is.
+      text = e.forwarded ? `Forwarded voice note, someone else's words: "${heard.text}"` : heard.text;
+    } else {
+      text = e.text;
+      if (row.voice) setVoice(this.#d.sql, channel, null);
+    }
+    if (/^\/start\b/.test(text)) return;
     // A number answers the newest card still waiting here. What follows the number is the owner's remark.
     const asked = askedOf(row, this.#d.now()).at(-1);
-    const reply = asked ? readReply(e.text, optionsOf(asked).length) : null;
+    const reply = asked ? readReply(text, optionsOf(asked).length) : null;
     if (asked && reply) return this.#decided(channel, adapter, creds, to, optionsOf(asked)[reply.option]!.data, null, reply.remark);
-    await this.#heard(channel, adapter, creds, to, e.text);
+    await this.#heard(channel, adapter, creds, to, text, e.kind === "voice");
+  }
+
+  /** A voice note as words, or the line to send back when it cannot be heard. */
+  async #listen(adapter: Adapter, creds: Creds, e: Extract<Incoming, { kind: "voice" }>): Promise<Heard | string> {
+    const speech = this.#d.speech;
+    if (!speech || !adapter.hear) return SAID.textOnly;
+    if (e.seconds > VOICE_SECONDS) return SAID.tooLong;
+    const sound = await adapter.hear(creds, e.voice).catch(() => null);
+    const heard = sound ? await speech.hear(sound).catch(() => null) : null;
+    return heard?.text.trim() ? { language: heard.language, text: heard.text.trim().slice(0, 8000) } : SAID.notHeard;
+  }
+
+  /** A reply said as a voice note, in the language the owner spoke. False when it cannot be: the words are sent. */
+  async #spoken(channel: ChannelName, creds: Creds, to: To, text: string, language: string): Promise<boolean> {
+    const speech = this.#d.speech;
+    const adapter = this.#d.adapter(channel);
+    if (!speech || !adapter.speak || text.length > SPOKEN_CHARS) return false;
+    try {
+      const said = await speech.speak(text, language);
+      if (!said) return false;
+      await adapter.speak(creds, to, { ...said, keep: async () => `/channel/${channel}/voice/${keepNote(this.#d.sql, said, this.#d.now())}.mp3` }, text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** A voice note on its way out, for a platform that fetches it. Its name is the only key. */
+  note(id: string): Sound | null {
+    return /^[0-9a-f]{32}$/.test(id) ? noteOf(this.#d.sql, id, this.#d.now()) : null;
   }
 
   /** The local half takes a message it was nudged about. Only one side ever gets it. */
   take(id: string): ChannelTaken {
     const taken = claim(this.#d.sql, id, "local");
-    return taken ? { ok: true, text: taken.text } : { ok: false };
+    return taken ? { ok: true, text: taken.text, ...(taken.spoken ? { spoken: true } : {}) } : { ok: false };
   }
 
   /** Messages the local half did not take in time go to the cloud half. */
@@ -179,11 +229,13 @@ export class Phone {
     if (next !== null) await this.#d.wakeAt(next);
   }
 
-  /** Something a hatchling says to the owner. False when no chat is paired. */
-  async say(channel: ChannelName, text: string, buttons: Button[] = []): Promise<boolean> {
+  /** Something a hatchling says to the owner. False when no chat is paired. `reply` is its answer to their message: said, when they spoke. */
+  async say(channel: ChannelName, text: string, buttons: Button[] = [], reply = false): Promise<boolean> {
     const held = await this.#held(channel);
     if (!held?.row.chat || !text.trim()) return false;
-    await this.#d.adapter(channel).send(held.creds, { chat: held.row.chat, ref: jsonOf<Ref>(held.row.chat_ref) ?? {} }, text, buttons);
+    const to: To = { chat: held.row.chat, ref: jsonOf<Ref>(held.row.chat_ref) ?? {} };
+    if (reply && !buttons.length && held.row.voice && (await this.#spoken(channel, held.creds, to, text.trim(), held.row.voice))) return true;
+    await this.#d.adapter(channel).send(held.creds, to, text, buttons);
     return true;
   }
 
@@ -224,10 +276,10 @@ export class Phone {
     return text.replace(/^\/start\s+/, "").trim().split(/\s+/)[0]!.toUpperCase() === row.code;
   }
 
-  async #heard(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, text: string): Promise<void> {
+  async #heard(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, text: string, spoken = false): Promise<void> {
     const now = this.#d.now();
     const local = this.#d.listeners() > 0;
-    const pending: Pending = { id: `msg_${shortId()}`, channel, text, at: now.toISOString(), due: now.getTime() + (local ? CHANNEL_TAKE_MS : 0), state: "waiting" };
+    const pending: Pending = { id: `msg_${shortId()}`, channel, text, at: now.toISOString(), due: now.getTime() + (local ? CHANNEL_TAKE_MS : 0), state: "waiting", ...(spoken ? { spoken: 1 } : {}) };
     addPending(this.#d.sql, pending);
     await adapter.typing?.(creds, to).catch(() => undefined);
     if (!local) return this.#toCloud(pending);
@@ -237,7 +289,7 @@ export class Phone {
 
   async #toCloud(p: Pending): Promise<void> {
     if (!claim(this.#d.sql, p.id, "cloud")) return;
-    const begun = await this.#d.chat(PHONE_HATCHLING, p.channel, p.text).catch((): { ok: false; reason: "failed" } => ({ ok: false, reason: "failed" }));
+    const begun = await this.#d.chat(PHONE_HATCHLING, p.channel, p.text, !!p.spoken).catch((): { ok: false; reason: "failed" } => ({ ok: false, reason: "failed" }));
     if (!begun.ok) await this.say(p.channel, SAID[begun.reason]).catch(() => false);
   }
 

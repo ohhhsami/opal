@@ -51,6 +51,10 @@ export default {
       const answer = await env.HUB.getByName("egg").channelHook(channel!, hooked);
       return answer ? new Response(answer.body, { status: answer.status, headers: { "content-type": answer.type } }) : fail(404, "unknown route");
     }
+    if (route.name === "channelVoice") {
+      const note = await env.HUB.getByName("egg").channelNote((route.params.note ?? "").replace(/\.mp3$/, ""));
+      return note ? new Response(note.bytes as Uint8Array<ArrayBuffer>, { headers: { "content-type": note.type, "content-length": String(note.bytes.length), "cache-control": "private, max-age=600" } }) : fail(404, "unknown route");
+    }
     const auth = await checkBearer(request.headers.get("Authorization"), env.EGG_CLOUD_TOKEN);
     if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
     if (auth !== "ok") return fail(401, "unauthorized");
@@ -105,7 +109,7 @@ export default {
       case "channelSay": {
         const body = ChannelSay.safeParse(await readJson(request, 64 * 1024));
         if (!body.success) return fail(400, "invalid body");
-        return json({ sent: await hub.channelSay(channel!, body.data.text) });
+        return json({ sent: await hub.channelSay(channel!, body.data.text, body.data.reply ?? false) });
       }
       case "people":
         return json(await hub.people());

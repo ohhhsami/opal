@@ -1,6 +1,6 @@
 # 23 Channels
 
-What this file decides: how the owner talks to a hatchling from a phone, through a chat app they already have, and what happens when the Mac is asleep. Serves E8 and E16 in [00-brief.md](00-brief.md). It builds on the cloud halves and the inbox in [09-cloud-halves.md](09-cloud-halves.md). Outside facts and sources are in [14-research-notes.md](14-research-notes.md). Seven channels are built: Telegram, email, Slack, Microsoft Teams, Google Chat, LINE and SMS. What is proven and what is not: the last section.
+What this file decides: how the owner talks to a hatchling from a phone, through a chat app they already have, and what happens when the Mac is asleep. Serves E8 and E16 in [00-brief.md](00-brief.md). It builds on the cloud halves and the inbox in [09-cloud-halves.md](09-cloud-halves.md). Outside facts and sources are in [14-research-notes.md](14-research-notes.md). Seven channels are built: Telegram, email, Slack, Microsoft Teams, Google Chat, LINE and SMS. Telegram and LINE also take and send voice notes. What is proven and what is not: the last section.
 
 ## The commitment
 
@@ -97,7 +97,8 @@ The fields are `CHANNEL_INFO` in `packages/schema/src/channels.ts`. The worker c
 
 - A message from the paired chat is the owner speaking, as in the room.
 - A forwarded message, a file, a link or a quoted text inside it is data.
-- Text only. Anything else gets one line saying so. Voice notes, photos and files are not built.
+- Text, and a voice note where the platform has them ("Voice notes"). Anything else gets one line saying so. Photos and files are not built.
+- A forwarded voice note is someone else's words: it is heard and passed on marked as that.
 - A mail counts only when Cloudflare's own check says the sender is who it claims (`dmarc=pass`). A mail from a machine is never answered.
 
 ## Which channels
@@ -124,10 +125,30 @@ Every adapter has one shape (`apps/cloud/src/channels/adapter.ts`), so a later c
 - Long work sends one message when it starts and one when it ends. Progress is in the app.
 - On the Mac the exchange is in the thread as bubbles, each marked with the channel it came in or went out by (`Bubble.channel`). Links in any bubble open.
 
+## Voice notes
+
+The owner sends a voice note or types, as they like. The reply comes back the way they last wrote: a voice note for a voice note, words for words.
+
+| Channel | In | Out |
+|---|---|---|
+| Telegram | A voice message, fetched with `getFile` | `sendVoice`, MP3, the words as its caption |
+| LINE | An audio message, fetched from LINE | An audio message at an address under the worker, kept 10 minutes, then the words |
+| The others | Not built: Slack's clips need file scopes, and Teams, Google Chat, SMS and mail have no voice notes | |
+
+- Heard and said in the worker, by Workers AI on the owner's own Cloudflare account. No key and nothing to set up ([16-technology-choices.md](16-technology-choices.md)).
+- What was heard is the message, for whichever side answers. The hatchling is told it was heard, and that its answer is read aloud.
+- Said only when it is a reply to a voice note, up to 900 characters, in English or Spanish. Longer, in another language, or when sending fails: the words.
+- Cards, lines a hatchling sends unasked, and the line after an acknowledgement are always words.
+- A voice note of up to 5 minutes and 8 MB. Past that, or with nothing made out, one line says so.
+- A number said aloud answers a card only when it is heard as a digit. Buttons and typing are the sure way.
+- The voice is not the hatchling's own from the room, and has none of its tone ([39-voice-tone.md](39-voice-tone.md)): that pass runs in the page.
+- A person who is not the owner is still text only ([30-reaching-others.md](30-reaching-others.md)).
+
 ## Privacy and cost
 
 - No channel here is end-to-end encrypted to Egg. Messages pass through the platform's servers.
 - A chat turn is a run: its tokens count against the hatchling's budget ([21-usage.md](21-usage.md)).
+- A voice note's sound goes to Workers AI, and the reply's words to Deepgram's model there. Cloudflare bills them to the owner's account: about $0.0005 a minute heard and $0.03 a thousand characters said. They are not in Egg's ledger.
 - Every turn the cloud half answers starts its machine. Answering a plain question with no machine would need a model key: the Claude subscription token is for Claude Code alone ([28-cloud-sign-in.md](28-cloud-sign-in.md)). Not built.
 
 ## Limits
@@ -157,6 +178,7 @@ Every adapter has one shape (`apps/cloud/src/channels/adapter.ts`), so a later c
 - A chat run may send up to four lines before its reply, with `$EGG_API/say`. Nothing was added to the machine's image, so no machine rebuilds.
 - Replies are plain text, sent whole. Streaming a reply as it is written is not built.
 - Messages that wait while a run is in flight are answered on the channel written from last.
+- Voice notes, 2026-12-04: `hear` and `speak` on the adapter shape, `channels/speech.ts` (the `AI` binding, and an MP3's length by its frames, which LINE asks for). The Hub keeps the language last spoken on the channel's row (`voice`, empty once the owner types), and `channelSay` takes `reply`. A note on its way to LINE is `chat_notes`, served without a bearer at `/channel/line/voice/<name>.mp3`.
 
 Proven:
 - By tests, 2026-12-03: the main channel (first paired, picked, removed), numbered cards, a typed number with a remark on a platform with buttons, two cards waiting, a card a day old, and what the Mac asks and takes back (`apps/cloud/test/channels.test.ts`, `apps/daemon/test/chat-asks.test.ts`).
@@ -164,8 +186,10 @@ Proven:
 - In the app in the Browser pane, against a stand-in cloud running the worker's real channel code: the seven chips, each form, a refused token, connecting Slack, the code and link, light and dark.
 - The worker bundles with the mail binding (`wrangler deploy --dry-run`).
 - On the owner's deployed worker, 2026-11-26, with all seven and the `EMAIL` binding: the deploy goes through, the seven are listed, a call with no bearer is refused, an unsigned call to each channel's address gets a 404, Slack's address check is answered, wrong fields are refused, and pairing with nothing connected is refused. Before the six were added, the nudge socket opened through Cloudflare and answered a ping.
+- By tests, 2026-12-04 (`apps/cloud/test/voice.test.ts`, `apps/daemon/test/phone.test.ts`): a voice note read, fetched, heard and passed on, on Telegram and LINE; the reply as a voice note and the next typed one as words; words when it is long, unasked, a card, in a language with no voice, or refused by the platform; too long, not heard, forwarded, from another chat; the address LINE fetches and its ten minutes; what Workers AI is asked.
 
 Not proven:
+- Voice notes against Workers AI or a platform: that Whisper there reads Telegram's Ogg Opus and LINE's M4A, that Aura answers with MP3, and that both platforms show it as a voice note. The worker must be deployed again for the `AI` binding.
 - Anything against a real platform, on any of the seven: connecting, pairing, a message in and a reply out. The owner makes each account.
 - A mail in or out: Email Routing and Email Sending on the owner's domain are not set up.
 - Teams with a bot registered in the Developer Portal alone: one report says its replies are refused. An Azure Bot registration is the documented path.
