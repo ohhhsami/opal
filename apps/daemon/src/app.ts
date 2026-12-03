@@ -1,4 +1,5 @@
 // The daemon's state: at most one open egg, and the setup that leads to it.
+import { CloudBuild } from "./cloud/build.ts";
 import { CloudSetup } from "./cloud/setup.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -33,6 +34,7 @@ export class App {
   }
 
   readonly cloudSetup = new CloudSetup();
+  readonly cloudBuild = new CloudBuild();
 
   async status(): Promise<Record<string, unknown>> {
     const keys = loadKeys();
@@ -47,6 +49,8 @@ export class App {
       // What a cloud hatchling will think with: the owner's choice, else a subscription before a key.
       cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),
       cloudSetup: this.cloudSetup.state,
+      // True once the worker has said it is another build than the one this copy carries.
+      cloudUpdate: this.cloudBuild.update === true,
       models: settings.models,
       // What the hatchlings think with: the setting, else what the agent itself chose last time.
       thinker: settings.models.thinker ?? this.services?.spend.thinker() ?? null,

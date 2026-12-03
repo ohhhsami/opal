@@ -95,8 +95,13 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     const t = setInterval(() => void get<Status>("/api/status").then(onStatus).catch(() => undefined), 1500);
     return () => clearInterval(t);
   }, [setup.status]);
-  const connect = () => void post<Status>("/api/cloud/setup").then(onStatus).catch((e: Error) => toast(e.message));
   const cloud = status.keys.cloud;
+  // With a cloud connected, the same deploy runs again as an update: the address and the token stay.
+  const connect = () => void post<Status>(cloud ? "/api/cloud/update" : "/api/cloud/setup").then(onStatus).catch((e: Error) => toast(e.message));
+  // Whether the worker is the build this copy carries is asked when Settings opens, and after a deploy ends.
+  useEffect(() => {
+    if (cloud && setup.status !== "running") void get<Status>("/api/cloud/build").then(onStatus).catch(() => undefined);
+  }, [cloud, setup.status]);
   const thinks = (agent: "claude" | "codex") => {
     const can = agent === "claude" ? status.keys.anthropic || status.keys.claudeToken : status.keys.openai;
     if (!can) return toast(agent === "claude" ? "Add a Claude subscription token or an Anthropic key first" : "Add an OpenAI key first");
@@ -148,10 +153,10 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? "Uses this Mac's sign-in" : status.thinker ? modelName(status.thinker) : "Ready") : status.agent.detail || "Not found"} ok={status.agent.ok} />
         <AccountRow />
         <Link icon="cloud" label="Cloud"
-          state={cloud ? "Connected" : setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : "Not set up"}
-          ok={cloud ? true : setup.status === "failed" ? false : null}
-          action={cloud || setup.status === "running" ? undefined : setup.status === "failed" ? "Try again" : "Set up"} onAction={connect}>
-          {setup.status === "running" && !cloud && <div className="link-busy"><span className="egg-pulse" /><span>{setup.detail || "A Cloudflare sign-in may open in your browser"}</span></div>}
+          state={setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : cloud ? "Connected" : "Not set up"}
+          ok={setup.status === "failed" ? false : cloud ? true : null}
+          action={setup.status === "running" ? undefined : setup.status === "failed" ? "Try again" : !cloud ? "Set up" : status.cloudUpdate ? "Update" : undefined} onAction={connect}>
+          {setup.status === "running" && <div className="link-busy"><span className="egg-pulse" /><span>{setup.detail || "A Cloudflare sign-in may open in your browser"}</span></div>}
           {cloud && (
             <div className="link-pick">
               <span>Hatchlings there think with</span>

@@ -148,11 +148,19 @@ Details that matter:
 
 ## Models and keys
 
-- **Nothing about the cloud is done in a terminal.** Settings has a Set up button: Egg signs the owner in to Cloudflare in the browser, deploys the worker, and connects itself. Model keys are the ones in Settings. Egg sends them to the worker whenever they change and when it starts. `pnpm cloud:deploy` does the same for anyone who prefers a terminal.
+- **Nothing about the cloud is done in a terminal.** Settings has a Set up button: Egg signs the owner in to Cloudflare in the browser, deploys the worker, and connects itself. Once connected, the same row offers Update when the worker is another build ("Updating the worker"). Model keys are the ones in Settings. Egg sends them to the worker whenever they change and when it starts. `pnpm cloud:deploy` does the same for anyone who prefers a terminal.
 - **Any provider Egg supports.** A cloud hatchling thinks with an agent that runs in its machine: Claude for an Anthropic key, OpenAI's agent for an OpenAI key. Settings chooses which; with one key, it is that one. Adding a provider is a row in the worker's provider table, a branch in `egg-run`, and a parser for that agent's output.
 - Keys are kept in the worker, sealed with the vault key, in a store of their own that no hatchling can list. The machine never holds one: every model call leaves through the worker, which adds the key and counts the tokens against the hatchling's budget, the same way for every provider.
 - A copy of Egg sends only the keys it holds. It never removes one another copy sent.
 - A run by key is metered: the cost is real and per run. A run by sign-in uses the owner's own subscription, as local runs do.
+
+## Updating the worker
+
+- **The build.** Twelve letters: a hash of the files the worker is made from, which are `src`, `container`, `frame`, `world` and the config in `apps/cloud`, and every file those import from the rest of Egg, followed import by import. It changes exactly when a deploy would change the worker. The deploy gives it to the worker as `EGG_BUILD`, the worker says it back on `GET /keys`, and the daemon works its own out from the same files (`apps/daemon/src/cloud/build.ts`).
+- **Update.** The daemon asks when Settings opens. Another build, or a worker too old to say one: the Cloud row offers Update. The same build, or no answer: nothing is offered. Update runs the deploy Set up runs, as `deploy.sh update`: the address, the token and the vault key stay, and it stops sooner than make new ones. Steps and a failure show in the row as for Set up. When it ends, keys are sent again and every cloud hatchling is set up again as it is, so a routine an older worker refused is taken.
+- **Hatchlings at work are not stopped,** and Update does not wait for them. Cloudflare gives an object the new code within five minutes and does not restart a machine its object manages ([14-research-notes.md](14-research-notes.md)). A run is its own process in the machine, and the new object picks it up from its ticks. An open screen or terminal may drop and is opened again. A machine whose build files changed is brought up to date on its next wake.
+- **One worker, two copies.** Staging and the copy in use share the worker, and a hash has no order. Update is offered to whichever copy differs, and the last one pressed decides what runs.
+- Built 2026-12-03 and proven by tests against a stand-in for the deploy. Not run against Cloudflare: `--var` on a real deploy, a real worker saying its build, and a run carrying on through an update.
 
 ## Subscriptions and signing in
 

@@ -29,7 +29,7 @@ export const CLOUD_ROUTES = {
   vaultPut: "PUT /vault/:name",         // body { value, hosts: string[] }. The model never sees the value.
   vaultList: "GET /vault",              // -> { names: { name, hosts }[] }
   keysPut: "PUT /keys",                 // body ModelKeys. The app sends what is in its settings. Null removes one.
-  keysList: "GET /keys",                // -> { providers: string[] }. Names only, from MODEL_CREDENTIALS; a key never comes back.
+  keysList: "GET /keys",                // -> { providers: string[], build: string | null }. Names only, from MODEL_CREDENTIALS; a key never comes back. `build` is which build the worker is.
   nudge: "GET /nudge",                  // WebSocket: a message whenever any inbox grows. Only a nudge.
   channels: "GET /channels",            // -> { channels: ChannelState[] }
   channelPut: "PUT /channels/:channel", // body ChannelPut. Checks what the owner typed with the platform and keeps it sealed. -> ChannelState

@@ -1,5 +1,6 @@
-// Setting the cloud up from inside the app: the same steps as `pnpm cloud:deploy`, run by the daemon, so nobody
-// needs a terminal. Cloudflare's sign-in opens in the browser. Nothing here asks for or holds a model key.
+// Setting the cloud up from inside the app, and deploying it again when this copy carries a newer worker: the same
+// steps as `pnpm cloud:deploy`, run by the daemon, so nobody needs a terminal. Cloudflare's sign-in opens in the
+// browser. Nothing here asks for or holds a model key.
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 
@@ -13,11 +14,14 @@ export class CloudSetup {
   private command: string[];
   constructor(command: string[] = ["bash", join(ROOT, "apps", "cloud", "deploy.sh")]) { this.command = command; }
 
-  /** Starts the setup unless one is already running. `done` is called when it has finished, either way. */
-  start(done: (ok: boolean) => void = () => undefined): CloudSetupState {
+  /**
+   * Starts the setup unless one is already running. `done` is called when it has finished, either way. `extra`
+   * goes to the script: "update" deploys again and never makes a new address, token or vault key.
+   */
+  start(done: (ok: boolean) => void = () => undefined, extra: string[] = []): CloudSetupState {
     if (this.state.status === "running") return this.state;
     this.state = { status: "running", step: "Starting", detail: "" };
-    const [bin, ...args] = this.command;
+    const [bin, ...args] = [...this.command, ...extra];
     const child = spawn(bin!, args, { cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
     let last = "";
     const read = (chunk: Buffer) => {
