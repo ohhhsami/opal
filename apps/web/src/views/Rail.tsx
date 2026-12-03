@@ -35,7 +35,7 @@ function useEnds() {
 /**
  * Published has its own way around, not the egg's pages: back home, everyone's, and what the owner put online, in
  * the order they lie (Everyone is above Published), then the things pinned from it, each opening the thing itself.
- * While a thing is open it rests mid-height beside it.
+ * It rests mid-height, as icons, wherever you are in Published: on the gallery, beside the world, beside a thing that is open.
  */
 function PublishedRail() {
   const place = usePublishing((s) => s.place);
@@ -43,14 +43,12 @@ function PublishedRail() {
   const pinned = usePinnedThings();
   // A pinned thing open is where you are; otherwise the part of Published it was opened from.
   const atPin = !!open && pinned.some((p) => p.id === open);
-  // Beside a thing that is open, and beside the world, the rail rests mid-height as icons.
-  const visiting = usePublishing((s) => !!s.visit || s.place === "everyone");
   const row = (label: string, icon: string, current: boolean, act: () => void) => (
     <button type="button" className="rail-item" aria-current={current ? "page" : undefined} onClick={act}><Icon name={icon} size={16} /><span>{label}</span></button>
   );
   const rail = useEnds();
   return (
-    <nav ref={rail} className="rail egg-surface" aria-label="Published" data-slim data-centre={visiting || undefined}>
+    <nav ref={rail} className="rail egg-surface" aria-label="Published" data-slim>
       {row("Home", "home", false, () => { leave(); turn(false); })}
       <div className="rail-group">
         {row("Everyone", "globe", place === "everyone" && !atPin, () => { leave(); goTo("everyone"); })}

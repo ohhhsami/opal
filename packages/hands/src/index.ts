@@ -30,7 +30,7 @@ export { HANDS_ASSET_BASE, HANDS_MODEL_FILE, HANDS_WASM_DIR, HANDS_WASM_FILES, h
 export { handsDriverFromUrl } from "./flags.ts";
 export type { HandsDriver } from "./flags.ts";
 export { createRecorder, playTrack, runTrack } from "./fake/play.ts";
-export { concatTracks, demoTrack, synth, synthFist, synthGrab, synthTwoFists } from "./fake/synth.ts";
+export { concatTracks, demoTrack, synth, synthFist, synthGrab, synthHover, synthTwoFists } from "./fake/synth.ts";
 export type { Synth, SynthHand, SynthOptions, SynthPose } from "./fake/synth.ts";
 
 // Camera profile and its short setup.

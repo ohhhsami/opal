@@ -35,7 +35,7 @@ export type StartHandsOptions = HandsEvents & {
   onFrame?: (frame: LandmarkFrame) => void;
   /** The camera is live. `known` is false the first time this camera is used. */
   onCamera?: (camera: { label: string; profile: CameraProfile; known: boolean }) => void;
-  /** The hand whose fist moves the highlight. The other one's fist drags. Defaults to the right. */
+  /** The hand that only points, with its fist. The other points with its open hand, and its fist acts. Defaults to the right. */
   pointHand?: Handedness;
   /** Viewport size. Defaults to the window. */
   view?: () => View;

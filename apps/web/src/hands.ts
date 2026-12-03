@@ -1,13 +1,13 @@
-// The hand as a third source of the focus signal: a closed fist moves a highlight from one thing on screen to
-// the next, as a TV remote does. It only points. The other hand's fist acts: on the canvas it drags the card that
-// is lit, or the canvas; anywhere else, held still a moment, it presses what is lit. Off by default. The first
+// The hand as a third source of the focus signal: it moves a highlight from one thing on screen to the next, as
+// a TV remote does. One hand does it all: open, it moves the highlight; closed, it acts on what is lit. A card on
+// the canvas is moved; anything else, with the fist held still a moment, is pressed. The other hand's fist only points. Off by default. The first
 // time, it is turned on from its own sheet, where you see what the camera sees before anything follows your hand.
 import { CONTROL_SELECTOR, createCalibration, createHandsOverlay, type Handedness, type HandsHandle, handsDriverFromUrl, type HandTarget, type LandmarkFrame, type LandmarkTrack, startHands } from "@egg/hands";
 import { parseRef, setFocus } from "./focus.ts";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import { handButtonDoes, handsCamera, handsPointHand, markHandsReady, setHandsCamera, setHandsPointHand } from "./hands-prefs.ts";
 import { getState, go, setState, toast } from "./state.ts";
-import { canvas, hold, panBy, zoomBy } from "./stage/canvas-store.ts";
+import { canvas, hold, zoomBy } from "./stage/canvas-store.ts";
 import { beginMove, clearSelection, nudge, pick, settleSelection } from "./stage/selection.ts";
 
 let running: HandsHandle | null = null;
@@ -77,11 +77,11 @@ export function startHandsNow(deviceId?: string): void {
   overlay = createHandsOverlay(document.body, { indicator: false });
   const o = overlay;
   let at = { x: 0, y: 0, visible: false };
-  /** The card in the dragging hand. Null when it has the canvas, or the page. */
+  /** The card in the acting hand, on the canvas. */
   let carried: string | null = null;
+  /** The fist closed on something that a hold may press. */
+  let pressable = false;
   const onCanvas = () => getState().nav.stage !== "closed";
-  // A held fist presses anywhere but on the canvas, where it drags, and in the hands sheet, where moves are only tried.
-  const presses = () => !onCanvas() && getState().nav.overlay !== "hands";
   running = startHands({
     ...o.handlers,
     video: handsVideo(),
@@ -91,28 +91,27 @@ export function startHandsNow(deviceId?: string): void {
     fakeTrack: (globalThis as { __eggHandTrack?: LandmarkTrack }).__eggHandTrack,
     pointHand: handsPointHand(),
     onPointer: (p) => { at = p; o.handlers.onPointer?.(p); },
-    // The dragging fist takes the lit card, as a press on it would. With no card lit, it takes the canvas.
+    // The fist closes on what is lit. A card on the canvas is taken, as a press on it by mouse would take it.
+    // Anything else may be pressed by holding, except in the hands sheet, where moves are only tried.
     onGrab: (t) => {
       o.handlers.onGrab?.();
-      if (!onCanvas()) return;
-      hold(true);
-      const id = t?.addressed && t.kind === "card" ? parseRef(t.ref).card : undefined;
+      const id = onCanvas() && t?.addressed && t.kind === "card" ? parseRef(t.ref).card : undefined;
       carried = id && canvas().pos[id] ? id : null;
-      if (carried) { pick(carried, false); beginMove(); }
+      pressable = !carried && getState().nav.overlay !== "hands";
+      if (carried) { hold(true); pick(carried, false); beginMove(); }
     },
     onPan: (dx, dy) => {
       if (!onCanvas()) (at.visible ? document.elementFromPoint(at.x, at.y) : null)?.closest(".egg-view-body, .egg-reading")?.scrollBy(0, -dy);
       else if (carried) nudge(dx, dy, canvas().zoom);
-      else panBy(dx, dy);
       o.handlers.onPan?.();
     },
-    onHolding: (share) => o.handlers.onHolding?.(presses() ? share : 0),
-    onHold: (t) => { if (presses()) press(t); },
+    onHolding: (share) => o.handlers.onHolding?.(pressable ? share : 0),
+    onHold: (t) => { if (pressable) press(t); },
     // Let go: the card keeps its new place, as after a drag by mouse.
     onRelease: () => {
       o.handlers.onRelease?.();
-      if (carried) { settleSelection(); clearSelection(); carried = null; }
-      hold(false);
+      if (carried) { settleSelection(); clearSelection(); carried = null; hold(false); }
+      pressable = false;
     },
     // What is lit is pushed after 250 ms of stability. A plain button with no address says nothing to the voice.
     onTarget: (t) => { const heard = t?.addressed ? t : null; o.handlers.onTarget?.(heard); setFocus(heard ? { ref: heard.ref, kind: heard.kind, label: heard.label, source: "hand" } : null); },

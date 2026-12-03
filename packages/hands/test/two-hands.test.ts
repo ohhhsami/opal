@@ -1,11 +1,12 @@
-// Each hand has a job: one fist points, the other drags. Closed together, the two zoom.
+// One hand does it all: open it moves the highlight, closed it acts on what is lit. The other hand's fist only points.
+// Closed together, the two zoom.
 import { describe, expect, it } from "vitest";
 import { HANDS } from "../src/constants.ts";
 import { runTrack } from "../src/fake/play.ts";
 import { createDwell } from "../src/core/dwell.ts";
 import { synth, synthGrab, type SynthHand } from "../src/fake/synth.ts";
 import type { Point } from "../src/types.ts";
-import { byLabel, centre, loggedEngine, page, steps, sum, view } from "./helpers.ts";
+import { byLabel, centre, loggedEngine, page, STEP, steps, sum, view } from "./helpers.ts";
 
 const on = (label: string) => centre(byLabel(label));
 const right = (at: Point, pose: "fist" | "palm" = "fist"): SynthHand => ({ at, pose, side: "Right", anchor: "palm" });
@@ -13,17 +14,71 @@ const left = (at: Point, pose: "fist" | "palm" = "fist"): SynthHand => ({ at, po
 const from = { x: 1200, y: 600 };
 const to = { x: 900, y: 480 };
 
-describe("the dragging fist", () => {
+describe("the acting hand, open", () => {
+  it("moves the highlight a step at a time, as the pointing fist does", () => {
+    const { engine, log } = loggedEngine();
+    const start = on("Name");
+    runTrack(engine.feed, synth({ view }).show([left(start, "palm")]).hold(400).to([left(steps(start, 0, 1.5), "palm")], 300).hold(200).track());
+    expect(log.gesture).toEqual(["hover"]);
+    expect(log.attach).toEqual(["Name", "Status"]);
+    expect(log.grab).toEqual([]);
+  });
+
+  it("lights what its fist then acts on, and closing the fist does not step the highlight", () => {
+    const { engine, log } = loggedEngine();
+    const stop = on("Back");
+    runTrack(engine.feed, synth({ view }).show([left(stop, "palm")]).hold(500).to([left(stop)], 150).hold(HANDS.dwellMs + 400).to([left(stop, "palm")], 150).hold(200).track());
+    expect(log.gesture).toEqual(["hover", "grab", "hover"]);
+    expect(log.attach).toEqual(["Back"]);
+    expect(log.grab).toEqual(["Back"]);
+    expect(log.hold).toEqual(["Back"]);
+    expect(log.release).toBe(1);
+  });
+
+  it("carries what it lit: the fist's travel is a drag, and the highlight stays", () => {
+    const { engine, log } = loggedEngine();
+    const card = on("Order 2");
+    runTrack(engine.feed, synth({ view }).show([left(card, "palm")]).hold(500).to([left(card)], 150).hold(200).to([left(steps(card, -3, -1))], 600).hold(HANDS.dwellMs).track());
+    expect(log.attach).toEqual(["Order 2"]);
+    expect(log.grab).toEqual(["Order 2"]);
+    expect(sum(log.pan.map((p) => p.x))).toBeCloseTo(-3 * STEP, 0);
+    expect(log.hold).toEqual([]);
+  });
+
+  it("gives way to the pointing fist while that is closed", () => {
+    const { engine, log } = loggedEngine();
+    const start = on("Name");
+    const track = synth({ view })
+      .show([right(start), left(from, "palm")])
+      .hold(400)
+      .to([right(start), left(steps(from, 4, 0), "palm")], 500)
+      .hold(200)
+      .track();
+    runTrack(engine.feed, track);
+    expect(log.gesture).toEqual(["fist"]);
+    expect(log.attach).toEqual(["Name"]);
+  });
+
+  it("is one hand only: the pointing hand, open, moves nothing", () => {
+    const { engine, log } = loggedEngine();
+    const start = on("Name");
+    runTrack(engine.feed, synth({ view }).show([right(start, "palm")]).hold(400).to([right(steps(start, 0, 2), "palm")], 300).hold(200).track());
+    expect(log.gesture).toEqual(["palm"]);
+    expect(log.attach).toEqual([]);
+  });
+});
+
+describe("the acting fist", () => {
   it("drags by the distance it travels, with nothing lit, and lets go when it opens", () => {
     const { engine, log } = loggedEngine();
     runTrack(engine.feed, synthGrab({ view }, from, to));
-    expect(log.gesture).toEqual(["grab", "palm"]);
+    expect(log.gesture).toEqual(["grab", "hover"]);
     expect(log.grab).toEqual([null]);
     expect(sum(log.pan.map((p) => p.x))).toBeCloseTo(to.x - from.x, 0);
     expect(sum(log.pan.map((p) => p.y))).toBeCloseTo(to.y - from.y, 0);
     expect(log.release).toBe(1);
-    // It does not point: nothing is lit, and nothing is zoomed.
-    expect(log.attach).toEqual([]);
+    // A fist that was never open has lit nothing. Once it opens, it points.
+    expect(log.attach).toEqual(["Order 2"]);
     expect(log.zoom).toEqual([]);
   });
 
@@ -247,11 +302,12 @@ describe("two fists", () => {
       .hold(200)
       .track();
     runTrack(engine.feed, track);
-    expect(log.gesture).toEqual(["palm", "two-fists"]);
+    expect(log.gesture).toEqual(["hover", "two-fists"]);
     expect(log.zoom.length).toBeGreaterThan(0);
     expect(log.grab).toEqual([]);
     expect(log.pan).toEqual([]);
-    expect(log.attach).toEqual([]);
+    // What the open hand lit does not step while the two zoom. It goes after the linger.
+    expect(log.attach).toEqual(["Total", null]);
   });
 
   it("do not zoom when one closed well after the other", () => {
@@ -270,7 +326,7 @@ describe("two fists", () => {
 });
 
 describe("swapping the hands' jobs", () => {
-  it("makes the left fist point and the right fist drag", () => {
+  it("makes the left fist point and the right hand act", () => {
     const { engine, log } = loggedEngine();
     engine.setPointHand("Left");
     const start = on("Name");
@@ -280,7 +336,9 @@ describe("swapping the hands' jobs", () => {
     runTrack(engine.feed, synthGrab({ view }, from, to, 600, "Right"), 5000);
     expect(log.grab).toEqual([null]);
     expect(sum(log.pan.map((p) => p.x))).toBeCloseTo(to.x - from.x, 0);
-    expect(log.attach).toEqual(["Name", "Status", null]);
+    // The right hand, open again, is the one that points now.
+    expect(log.attach).toEqual(["Name", "Status", null, "Order 2"]);
+    expect(log.gesture[log.gesture.length - 1]).toBe("hover");
   });
 
   it("is the right hand that points unless told otherwise", () => {

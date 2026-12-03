@@ -74,9 +74,9 @@
 .share-note { font-size: 13px; color: var(--egg-ink-2); }
 .share-sheet { width: min(380px, calc(100vw - 32px)); }
 
-/* While a published thing is open, the way around is icons only, resting mid-height in the middle of the gutter beside it. */
+/* Everywhere in Published, the way around is icons only, resting mid-height in the middle of the gutter. */
 .rail[aria-label="Published"] { transition: width 240ms var(--egg-ease), background 240ms, box-shadow 240ms, top 420ms var(--egg-ease), left 420ms var(--egg-ease), translate 420ms var(--egg-ease), opacity 320ms var(--egg-ease); }
-.rail[data-centre] { z-index: 37; top: 50%; translate: 0 -50%; left: calc((var(--rail-space) + 8px - 54px) / 2); }
+.rail[aria-label="Published"] { z-index: 37; top: 50%; translate: 0 -50%; left: calc((var(--rail-space) + 8px - 54px) / 2); }
 
 /* A published thing opened inside Egg. */
 .pub-visit { position: fixed; z-index: 36; background: var(--egg-surface); top: 62px; bottom: 14px; left: calc(var(--rail-space) + 8px); right: 14px; display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 70px -30px var(--egg-shadow); animation: pub-rise 420ms var(--egg-ease) both; }

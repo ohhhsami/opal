@@ -7,13 +7,16 @@ import { calibrateHands, handsPointHand, handsVideo, onHandsFrame, parkHandsVide
 import { go, useStore } from "../state.ts";
 import { Sheet } from "./overlays.tsx";
 
-/** Each hand has a job. Which hand has which is the owner's to swap. */
-const moves = (points: Handedness): { gesture: Gesture; icon: string; label: string; does: string }[] => [
-  { gesture: "fist", icon: "pointer", label: `${points} fist`, does: "Move the highlight" },
-  { gesture: "grab", icon: "grab", label: `${points === "Right" ? "Left" : "Right"} fist`, does: "On the canvas, drag. Elsewhere, hold to press" },
-  { gesture: "two-fists", icon: "zoom-in", label: "Both fists", does: "Zoom the canvas" },
-  { gesture: "palm", icon: "hand", label: "Open hand", does: "Let go" },
-];
+/** One hand does it all: open it points, closed it acts. The other only points. Which is which is the owner's to swap. */
+const moves = (points: Handedness): { gesture: Gesture; icon: string; label: string; does: string }[] => {
+  const acts = points === "Right" ? "Left" : "Right";
+  return [
+    { gesture: "hover", icon: "hand", label: `${acts} hand, open`, does: "Move the highlight" },
+    { gesture: "grab", icon: "grab", label: `${acts} fist`, does: "Move the card, or hold to press" },
+    { gesture: "fist", icon: "pointer", label: `${points} fist`, does: "Move the highlight" },
+    { gesture: "two-fists", icon: "zoom-in", label: "Both fists", does: "Zoom the canvas" },
+  ];
+};
 const STEP = { "raise-right": ["1", "Raise your right hand"], "move-right": ["2", "Move it to your right"] } as const;
 // Which of the 21 points of a hand are joined: the palm, then each finger.
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]] as const;
@@ -84,7 +87,7 @@ export function Hands() {
           {live.status === "off" && (
             <div className="hands-empty">
               <span><Icon name="camera" size={26} /></span>
-              <b>Move a highlight with your fist, and talk</b>
+              <b>Move a highlight with your hand, and talk</b>
               <small>The picture stays on this computer</small>
               <button type="button" className="egg-button" data-tone="accent" onClick={() => startHandsNow()}>Turn on camera</button>
             </div>

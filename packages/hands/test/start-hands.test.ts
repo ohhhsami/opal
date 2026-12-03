@@ -278,6 +278,6 @@ describe("startHands with the fake-hand driver", () => {
     });
     vi.advanceTimersByTime(20000);
     hands.stop();
-    expect([...gestures].sort()).toEqual(["fist", "grab", "none", "palm", "two-fists"]);
+    expect([...gestures].sort()).toEqual(["fist", "grab", "hover", "none", "two-fists"]);
   });
 });

@@ -19,8 +19,8 @@ export type LandmarkFrame = { t: number; hands: HandObservation[] };
 export type LandmarkTrack = { aspect?: number; frames: LandmarkFrame[] };
 
 export type Pose = "point" | "fist" | "palm" | "none";
-/** `fist`: the pointing hand's fist, moving the highlight. `grab`: the other hand's fist, dragging. */
-export type Gesture = "fist" | "grab" | "two-fists" | "palm" | "none";
+/** `fist`: the pointing hand moves the highlight. `hover`: the acting hand, open, moves it. `grab`: its fist acts. */
+export type Gesture = "fist" | "hover" | "grab" | "two-fists" | "palm" | "none";
 export type HandsStatus = "off" | "starting" | "on" | "lost" | "error";
 
 export type Point = { x: number; y: number };

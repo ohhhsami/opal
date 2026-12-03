@@ -174,6 +174,7 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
       x += look.lean[0] * size * LEAN * e; y -= look.lean[1] * size * LEAN * e;
       const scale = (SMALL + (size - SMALL) * e) / BALL;
       drawn.x = x; drawn.y = y; drawn.r = (SMALL + (size - SMALL) * e) / 2;
+      look.px = drawn.r * 2;
       el.style.display = "";
       el.style.opacity = String(Math.min(1, k * 7));
       el.style.transform = `translate3d(${(x - BOX / 2).toFixed(1)}px, ${(y - BOX / 2).toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
