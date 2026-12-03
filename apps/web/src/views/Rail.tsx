@@ -3,12 +3,33 @@
 // talk into. Any page, and any one record, can be pinned to the top, by the owner or, for a few, by a hatchling.
 import { Icon, StageGlyph, useEgg } from "@egg/blocks";
 import { moduleHome, type Page, pageModule, type Pin } from "@egg/schema";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { post } from "../api.ts";
 import { setPin } from "../pins.ts";
 import { go, useStore } from "../state.ts";
 import { lookOf } from "./Look.tsx";
 import { goTo, leave, turn, usePublishing } from "./published/store.ts";
+
+/** A rail longer than the window scrolls. This marks which of its ends have more beyond them, so those ends fade. */
+function useEnds() {
+  const ref = useRef<HTMLElement>(null);
+  const mark = () => {
+    const el = ref.current;
+    el?.toggleAttribute("data-above", el.scrollTop > 1);
+    el?.toggleAttribute("data-below", el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  };
+  // What it lists changes with a render; how much of it fits changes with the window.
+  useEffect(mark);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const seen = new ResizeObserver(mark);
+    seen.observe(el);
+    el.addEventListener("scroll", mark, { passive: true });
+    return () => { seen.disconnect(); el.removeEventListener("scroll", mark); };
+  }, []);
+  return ref;
+}
 
 /**
  * Published has its own way around, not the egg's pages: back home, everyone's, and what the owner put online, in
@@ -21,8 +42,9 @@ function PublishedRail({ slim }: { slim: boolean }) {
   const row = (label: string, icon: string, current: boolean, act: () => void) => (
     <button type="button" className="rail-item" aria-current={current ? "page" : undefined} data-tip={slim ? label : undefined} onClick={act}><Icon name={icon} size={16} /><span>{label}</span></button>
   );
+  const rail = useEnds();
   return (
-    <nav className="rail egg-surface" aria-label="Published" data-slim={slim || undefined} data-centre={visiting || undefined} data-tip-side="right">
+    <nav ref={rail} className="rail egg-surface" aria-label="Published" data-slim={slim || undefined} data-centre={visiting || undefined} data-tip-side="right">
       {row("Home", "home", false, () => { leave(); turn(false); })}
       <div className="rail-group">
         {row("Everyone", "globe", place === "everyone", () => { leave(); goTo("everyone"); })}
@@ -71,6 +93,17 @@ function PagesRail({ slim }: { slim: boolean }) {
   // Each page opened is counted, so a hatchling can see which ones the owner comes back to.
   useEffect(() => { if (here) void post("/api/use", { key: `page:${here}` }).catch(() => undefined); }, [here]);
   useEffect(() => { if (nav.record) void post("/api/use", { key: `page:${nav.record}` }).catch(() => undefined); }, [nav.record]);
+  // In a rail longer than the window, the page you are on is brought clear of the faded ends.
+  const rail = useEnds();
+  useEffect(() => {
+    const el = rail.current;
+    const at = el?.querySelector('[aria-current="page"]');
+    if (!el || !at) return;
+    const box = el.getBoundingClientRect();
+    const it = at.getBoundingClientRect();
+    if (it.top < box.top + 40) el.scrollTop -= box.top + 40 - it.top;
+    else if (it.bottom > box.bottom - 40) el.scrollTop += it.bottom - box.bottom + 40;
+  }, [here, atHome, nav.overlay, slim]);
 
   const item = (p: Page, label = p.title) => {
     const mine = pins.some((x) => x.page === p.id && x.by === "user");
@@ -89,7 +122,7 @@ function PagesRail({ slim }: { slim: boolean }) {
   };
 
   return (
-    <nav className="rail egg-surface" aria-label="Pages" data-slim={slim || undefined} data-tip-side="right">
+    <nav ref={rail} className="rail egg-surface" aria-label="Pages" data-slim={slim || undefined} data-tip-side="right">
       <button type="button" className="rail-item" aria-current={atHome ? "page" : undefined} data-tip={slim ? "Home" : undefined} onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="home" size={16} /><span>Home</span></button>
       <button type="button" className="rail-item" aria-current={nav.overlay === "growth" ? "page" : undefined} data-tip={slim ? "Growth" : undefined} onClick={() => go({ overlay: "growth", subject: grown })}><StageGlyph stage={growth[grown]?.stage ?? "egg"} size={16} dot={fresh} /><span>Growth</span></button>
       {pins.length > 0 && (

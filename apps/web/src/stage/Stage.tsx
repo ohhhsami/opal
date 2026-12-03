@@ -170,7 +170,9 @@ function TalkLine() {
     return () => removeEventListener("egg:talk", on);
   }, []);
   // When the voice is on, the line says whether it can hear you yet.
-  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" ? (v.muted ? "Muted" : "Listening") : undefined;
+  // When it went off by itself, the line says why in its first few words, until the next start.
+  const failed = v.status === "off" ? v.failed : null;
+  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" ? (v.muted ? "Muted" : "Listening") : failed ? failed.split(". ")[0]!.replace(/\.$/, "") : undefined;
   const talk = useStore((s) => (s.nav.chat ? s.nav.talk : null));
   const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => nameOf(s.definition, m)).join(" · ") : ""; });
   const send = () => {
@@ -204,7 +206,7 @@ function TalkLine() {
   return (
     <>
     {chat && attachments.length > 0 && <div className="attachment-tray">{attachments.map((file) => <span className="attachment-chip" key={file.id}>{file.name}<button type="button" aria-label={`Remove ${file.name}`} onClick={() => setAttachments((all) => all.filter((f) => f.id !== file.id))}>×</button></span>)}</div>}
-    <div className="talk" data-voice={voiceOn || undefined} data-status={v.status} data-muted={v.muted || undefined}>
+    <div className="talk" data-voice={voiceOn || undefined} data-status={v.status} data-muted={v.muted || undefined} data-failed={failed ? "" : undefined}>
       <HatchlingSwitch />
       <input ref={files} type="file" multiple hidden onChange={async (e) => {
         const picked = [...(e.currentTarget.files ?? [])].slice(0, Math.max(0, 8 - attachments.length));
@@ -220,7 +222,7 @@ function TalkLine() {
       <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={hint ?? (goal ? "Goal" : talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Chief"} />
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
-        ? <button type="button" className="egg-icon-button" aria-label="Talk" data-mic onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>
+        ? <button type="button" className="egg-icon-button talk-mic" aria-label="Talk" data-mic data-tip={failed ? "Try again" : undefined} data-failed={failed ? "" : undefined} onClick={() => void startVoice()}><Icon name={failed ? "mic-off" : "mic"} size={16} /></button>
         : <><button type="button" className="egg-icon-button talk-live" data-mic aria-label={v.muted ? "Unmute" : "Mute"} aria-pressed={!v.muted} data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
             <button type="button" className="egg-icon-button" aria-label="End voice" onClick={endVoice}><Icon name="x" size={14} /></button></>)}
       <button type="button" className="egg-icon-button talk-chat" aria-label="Conversation" aria-pressed={chat} data-dot={(!chat && waiting > 0) || undefined} onClick={() => go({ chat: !chat })}><Icon name="message-circle" size={16} filled={chat} /></button>

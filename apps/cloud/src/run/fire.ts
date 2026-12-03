@@ -20,7 +20,7 @@ export type Fired = { ok: true; run: string | null; reason?: string };
 export async function fire(core: Pick<Core, "sql" | "log">, loop: Pick<RunLoop, "begin">, found: { routine: Routine; trigger: { id: string } }, label: string, woke: string, body: string, now = Date.now()): Promise<Fired> {
   const key = `hook:${found.trigger.id}`;
   if (found.routine.paused) return { ok: true, run: null, reason: "paused" };
-  if (teaching(core)) { core.log("note", `${label}: dropped, it is being taught`); return { ok: true, run: null, reason: "teaching" }; }
+  if (teaching(core, now)) { core.log("note", `${label}: dropped, it is being taught`); return { ok: true, run: null, reason: "teaching" }; }
   if (now - (getMeta<number>(core.sql, key) ?? 0) < FIRE_GAP_MS) { core.log("note", `${label}: too soon, dropped`); return { ok: true, run: null, reason: "too-soon" }; }
   setMeta(core.sql, key, now);
   core.log("note", `${label} fired`);

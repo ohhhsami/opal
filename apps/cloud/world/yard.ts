@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { ease, hash } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
 import { castOf } from "./creatures.ts";
-import { BAG, BALL_R, GEO, Life, bagGeometry, bagsOf, makePet, type Pet, type Resident, type Table } from "./egg.ts";
+import { BAG, BALL_R, GEO, Life, OUTLINE, bagGeometry, bagsOf, makeCreature, type Pet, type Resident, type Table } from "./egg.ts";
 import type { IconName } from "./icon-paths.ts";
 import { PRETEND, makeBubble, type OwnBubble } from "./bubbles.ts";
 import { YARD, onYard, type YardFrame } from "./plaza-layout.ts";
@@ -124,7 +124,8 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
   }
 
   function add(c: (typeof cast)[number]): One {
-    const pet = makePet(c.species, c.stage, mats, (hash(c.id) % 997) / 40);
+    // In the world every body has the line, as the people flying over have (plan/38-figure-look.md).
+    const pet = makeCreature(c.species, c.stage, mats, { phase: (hash(c.id) % 997) / 40, look: OUTLINE });
     const group = new THREE.Group();
     group.add(pet.group);
     group.scale.setScalar(0.0001);

@@ -26,7 +26,7 @@ What this file decides: the public area as a place. Everyone is one white 3D wor
 
 ## How it looks
 
-White first, colour as accent. This is the room's own register ([15-spatial-shell.md](15-spatial-shell.md)) at the size of a city: sculpted felt, pearl and lacquer, soft coloured shadows. No grey, no outlines, no hairlines.
+White first, colour as accent. This is the room's own register ([15-spatial-shell.md](15-spatial-shell.md)) at the size of a city: sculpted felt, pearl and lacquer, soft coloured shadows. No grey, no hairlines, and no outlines but the line round every body ([38-figure-look.md](38-figure-look.md)).
 
 - **A light field all round**, drawn on one ball round the view: pools of pastel that wander in the sky, still pools on the floor, both white at the horizon. Fog to `#fbfaff` from 180 to 1728.
 - **One soft key light** from above and in front, a rose light opposite it that throws no shadow (a world is seen from every side), a fill that is rose from below, and the room's reflections.
@@ -42,7 +42,7 @@ White first, colour as accent. This is the room's own register ([15-spatial-shel
 
 ## The person
 
-- **Any creature of Egg's list or one of your own** ([37-creatures.md](37-creatures.md)), fully grown, about 10 tall: the one chosen in the panel (kept on this computer, sent as `look`), else the figure the person's name gives. A person who has chosen nobody is a figure, drawn with a line ([38-figure-look.md](38-figure-look.md)), never one of the ten: the ten are Egg's own, for whoever picks one. The picker and the chip show the room's sculpted portraits.
+- **Any creature of Egg's list or one of your own** ([37-creatures.md](37-creatures.md)), fully grown, about 10 tall: the one chosen in the panel (kept on this computer, sent as `look`), else the figure the person's name gives. A person who has chosen nobody is a figure, drawn with a line ([38-figure-look.md](38-figure-look.md)), never one of the ten: the ten are Egg's own, for whoever picks one. Whoever they are, the body has the line. The picker and the chip show the room's sculpted portraits.
 - **It flies.** Standing still it hangs on quick wingbeats. Moving, it turns to where it is going, lies forward, banks into turns and noses up or down as it climbs or sinks, and leaves a pearl bead every 3.2 units. Low and still, it lands and stands.
 - Keys: W A S D or arrows, E up, Q down. 48 a second across, 34 up and down, nothing to bump into, 0 to 360 high. Holding Shift builds from one to five times the speed over ten seconds.
 - The view follows from behind: drag to look round, wheel for distance (20 to 150). It circles a point over the person's head, so they sit low in the picture. Past a third of a radian of tilt, forward follows the view, so looking up and pressing W climbs.

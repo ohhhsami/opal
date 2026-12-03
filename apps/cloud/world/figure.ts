@@ -1,5 +1,5 @@
 // A person, real or not: any creature, fully grown and on the wing (the room's own sculpted hatchlings, a Monster,
-// or a figure someone made, packages/shell). A made figure is drawn in the outline look (plan/38-figure-look.md). It hangs in the air on quick wingbeats; moving, it turns to where it is going, lies forward
+// or a figure someone made, packages/shell). Every body in the world is drawn in the outline look (plan/38-figure-look.md). It hangs in the air on quick wingbeats; moving, it turns to where it is going, lies forward
 // into the air, banks into its turns and noses up or down as it climbs or sinks. Low and still, it lands and stands.
 import * as THREE from "three";
 import { FAR, clamp, ease, hash, normalizeAngle, turnTo } from "./config.ts";
@@ -49,7 +49,8 @@ const held = (ref: string): boolean => !isMade(ref) || resolveCreature(ref).know
 function body(ref: string, standIn: string, stage: number, phase: number): Made {
   const known = held(ref);
   if (!known) void want(ref);
-  return makeCreature(known ? ref : standIn, stage, mats, { phase, look: known && isMade(ref) ? OUTLINE : undefined });
+  // The line is round everyone here: the ten, the Monsters and a stand-in as much as a figure.
+  return makeCreature(known ? ref : standIn, stage, mats, { phase, look: OUTLINE });
 }
 
 export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Placed {

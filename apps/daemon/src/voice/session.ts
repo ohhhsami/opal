@@ -9,7 +9,7 @@ export function voiceError(status: number, body: string): string {
   let code = "";
   try { const e = (JSON.parse(body) as { error?: { message?: string; code?: string; type?: string } }).error; said = e?.message ?? ""; code = e?.code ?? e?.type ?? ""; } catch { /* not JSON */ }
   if (status === 401) return "OpenAI did not accept the key. Check it in settings.";
-  if (/credit|quota|billing/i.test(`${code} ${said}`)) return "Your OpenAI account has no credits left. Add credits at platform.openai.com, then try again.";
+  if (/credit|quota|billing/i.test(`${code} ${said}`)) return "Your OpenAI account has no credits left. Add credits at platform.openai.com.";
   if (status === 429) return "OpenAI is limiting requests right now. Try again in a moment.";
   if (status === 403 || status === 404) return `OpenAI will not open a voice session for this key${said ? `: ${said.split(". ")[0]}` : ""}.`;
   return `Voice did not start${said ? `: ${said.split(". ")[0]}` : ` (${status})`}.`;

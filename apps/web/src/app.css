@@ -55,7 +55,14 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 .chrome-share:hover { background: var(--egg-hover); }
 .chrome-name { font-family: var(--egg-font-display); font-size: 22px; letter-spacing: -0.01em; }
 /* The way around, beside the page. */
-.rail { position: fixed; z-index: 20; left: 22px; top: 74px; width: 206px; max-height: calc(100vh - 190px); overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 20px; background: color-mix(in oklch, var(--egg-surface) 62%, transparent); backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong); transition: width 240ms var(--egg-ease); }
+.rail { position: fixed; z-index: 20; left: 22px; top: 74px; width: 206px; max-height: calc(100vh - 190px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 20px; background: color-mix(in oklch, var(--egg-surface) 62%, transparent); backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong); transition: width 240ms var(--egg-ease); }
+/* Longer than the window, it scrolls: nothing in it is squeezed to make room, and the end with more beyond it fades. */
+nav.rail > * { flex: none; }
+@property --rail-above { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --rail-below { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.rail { mask-image: linear-gradient(to bottom, transparent, #000 var(--rail-above), #000 calc(100% - var(--rail-below)), transparent); mask-clip: no-clip; transition: width 240ms var(--egg-ease), --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
+.rail[data-above] { --rail-above: 40px; }
+.rail[data-below] { --rail-below: 40px; }
 .rail-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 11px; font-size: 13.5px; color: var(--egg-ink-2); cursor: pointer; white-space: nowrap; overflow: hidden; transition: background 140ms, color 140ms; }
 .rail-item > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .rail-item svg, .rail-item .egg-stage { flex: none; }
@@ -186,6 +193,9 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .talk[data-voice] .egg-input::placeholder { font-weight: 500; color: var(--egg-accent); }
 .talk[data-status="connecting"] .egg-input::placeholder, .talk[data-status="reconnecting"] .egg-input::placeholder, .talk[data-muted] .egg-input::placeholder, .talk[data-status="standby"] .egg-input::placeholder { color: var(--egg-ink-3); }
 .talk-live[data-status="connecting"], .talk-live[data-status="reconnecting"] { color: var(--egg-ink-3); animation: egg-pulse 1.2s var(--egg-ease) infinite; }
+/* The voice went off by itself: the line says why and the microphone is marked, until it is pressed again. */
+.talk[data-failed] .egg-input::placeholder { font-weight: 500; color: var(--egg-tone-red); }
+.talk-mic[data-failed] { color: var(--egg-tone-red); }
 
 .stage .canvas { margin: 6px 14px 14px; border-radius: 20px; }
 /* The foot of the window: the line you talk into, and above it what was just said or the whole thread. */

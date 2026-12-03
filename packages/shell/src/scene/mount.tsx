@@ -21,6 +21,7 @@ export function mountScene(engine: Engine, canvas: HTMLCanvasElement, room: HTML
   let dead = false;
   let loop: Loop | null = null;
   let observer: ResizeObserver | null = null;
+  let devices: ResizeObserver | null = null;
   let root: ReturnType<typeof createRoot<HTMLCanvasElement>> | null = null;
   let renderer: WebGPURenderer | null = null;
 
@@ -80,18 +81,23 @@ export function mountScene(engine: Engine, canvas: HTMLCanvasElement, room: HTML
     const store = root.render(<Scene engine={engine} handle={handle} />);
     const state = (): RootState => store.getState();
 
-    observer = new ResizeObserver((entries) => {
+    const fit = (entries: ResizeObserverEntry[]) => {
       const m = measure(entries[0]);
       if (m.w < 1 || m.h < 1) return;
       engine.setViewport(m.w, m.h, m.dpr);
       state().setDpr(m.ratio);
       state().setSize(m.w, m.h);
       loop?.kick();
-    });
+    };
+    // The room is watched in CSS pixels and in device pixels. The browser's zoom changes the first and leaves
+    // the second as it was; a move to another screen can do the reverse. One observer holds one box per element.
+    observer = new ResizeObserver(fit);
+    observer.observe(room);
     try {
-      observer.observe(room, { box: "device-pixel-content-box" });
+      devices = new ResizeObserver(fit);
+      devices.observe(room, { box: "device-pixel-content-box" });
     } catch {
-      observer.observe(room);
+      devices = null;
     }
 
     if (import.meta.env?.DEV) engine.debug = { renderer, render: (now) => state().advance(now / 1000) };
@@ -111,6 +117,7 @@ export function mountScene(engine: Engine, canvas: HTMLCanvasElement, room: HTML
     dead = true;
     loop?.stop();
     observer?.disconnect();
+    devices?.disconnect();
     teardown.set(
       canvas,
       started.then(() => {

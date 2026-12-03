@@ -4,7 +4,7 @@ import { voiceError } from "../src/voice/session.ts";
 describe("why voice did not start", () => {
   it("says an account is out of credits, not a status number", () => {
     const body = JSON.stringify({ error: { message: "You have no credits remaining. Add credits to continue.", type: "insufficient_quota" } });
-    expect(voiceError(429, body)).toBe("Your OpenAI account has no credits left. Add credits at platform.openai.com, then try again.");
+    expect(voiceError(429, body)).toBe("Your OpenAI account has no credits left. Add credits at platform.openai.com.");
   });
   it("points at the key when it is refused", () => {
     expect(voiceError(401, "{}")).toContain("key");

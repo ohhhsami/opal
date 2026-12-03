@@ -14,9 +14,12 @@ import { runTool } from "./tools.ts";
 
 /** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held.
  *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one.
- *  `fetched` is how much of what hears is here while it starts, 0 to 1. Null when that is not known. */
-type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null };
-let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0, fetched: null };
+ *  `fetched` is how much of what hears is here while it starts, 0 to 1. Null when that is not known.
+ *  `failed` is why the voice went off by itself, until it is started again or ended by hand. Null when it did not. */
+type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null; failed: string | null };
+let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0, fetched: null, failed: null };
+/** The voice went off by itself: the reason is said once, and stays on the line until the next start. */
+const fail = (why: string) => { const said = why.charAt(0).toUpperCase() + why.slice(1); set({ failed: said }); toast(said); };
 let session: VoiceSession | null = null;
 /** The ears on this computer, when they are what hears the user. They speak nothing: turns go to the thinker. */
 let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number } | null = null;
@@ -134,7 +137,7 @@ export function autoVoice(): void {
 }
 
 /** The user ends the voice: it stays off until they turn it on again. */
-export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); }
+export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); set({ failed: null }); }
 
 /** The hatchling that is heard and answered aloud: the one with the floor. */
 const speaker = (): string => floor() ?? "h_first";
@@ -205,6 +208,9 @@ const MISHEARD = "This turn was spoken, and transcribed on this computer. The tr
 const RESTATE = " Your reply is said aloud. Begin it with one short, simple sentence that says what you understood they want, such as \"You want me to build it.\" One clause only: no \"and\", no comma. Skip it when the turn is only a greeting, thanks, or a yes or no to your question.";
 const heardNote = () => (getState().speaks ? MISHEARD + RESTATE : MISHEARD);
 
+/** A refused microphone in Egg's words. Anything else as it was said. */
+const micOr = (e: Error): string => (e.name === "NotAllowedError" ? "Allow the microphone to talk" : e.message);
+
 /** The local ears: what is said goes to the thinker after a pause, and talking over a reply holds it. */
 async function startEars(mine: number): Promise<void> {
   try {
@@ -231,7 +237,7 @@ async function startEars(mine: number): Promise<void> {
           const until = Date.now() + 8000;
           const t = setInterval(() => { if (!getState().live[to] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
         }
-        else if (e.type === "error") { toast(e.message); if (e.fatal) stopVoice(); }
+        else if (e.type === "error") { if (e.fatal) { fail(e.message); stopVoice(); } else toast(e.message); }
       },
     }, getState().hear, () => mouth?.recent() ?? "", (share) => { if (mine === gen && voice.status === "connecting") set({ fetched: share }); });
     if (mine !== gen) return void opened.close().catch(() => undefined);
@@ -244,7 +250,7 @@ async function startEars(mine: number): Promise<void> {
     if (mine !== gen) return;
     ears = null;
     set({ status: "off" });
-    toast((e as Error).name === "NotAllowedError" ? "Allow the microphone to talk" : (e as Error).message);
+    fail(micOr(e as Error));
   }
 }
 
@@ -254,7 +260,7 @@ export async function startVoice(): Promise<void> {
   localStorage.removeItem(OFF);
   yielded = false;
   const mine = ++gen;
-  set({ status: "connecting", fetched: null });
+  set({ status: "connecting", fetched: null, failed: null });
   if (getState().ears === "local") return startEars(mine);
   const grouper = bubbler();
   const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };
@@ -273,7 +279,7 @@ export async function startVoice(): Promise<void> {
         else if (e.type === "assistant") { done(grouper.push("hatchling", e.delta, Date.now())); drafts(); }
         else if (e.type === "listening") { if (e.on) turnStarts(); set({ listening: e.on }); }
         else if (e.type === "speaking") set({ speaking: e.on });
-        else if (e.type === "error" && e.fatal) toast(e.message);
+        else if (e.type === "error" && e.fatal) fail(e.message);
       },
     });
     if (mine !== gen) return void opened.close().catch(() => undefined);
@@ -295,7 +301,7 @@ export async function startVoice(): Promise<void> {
     if (mine !== gen) return;
     session = null;
     set({ status: "off" });
-    toast((e as Error).message);
+    fail(micOr(e as Error));
   }
 }
 
@@ -322,6 +328,7 @@ export function stopVoice(gently = false): void {
 export function voiceChanged(): void {
   const on = !!session || !!ears;
   stopVoice();
+  set({ failed: null });
   if (on && getState().voice) void startVoice();
 }
 

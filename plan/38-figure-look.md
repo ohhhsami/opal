@@ -124,7 +124,7 @@ Owner asked on 2026-12-02 for metaballs, a swarm that melts, as a cloud or as wa
 - **It is the same body.** Sculpted the same way, with the same eyes, mouth, moves and stages as a felt creature. Any creature can wear either look, the ten included; only what it is made of and one pass differ.
 - **It stands in the world's light.** Its one tone falls on the side away from the world's key light and is lilac, the colour of the world's own shadows on white. On a floor it throws the same coloured shadow a felt creature does.
 - **Egg's white, not the film's.** White with the world's pools of pastel, no rings, and nothing grey: the line is a colour, the tone is a colour, the shadow is a colour.
-- [35-world.md](35-world.md) says the world has no outlines. That is the world's own things. A person's figure is the one exception, and it is on purpose.
+- [35-world.md](35-world.md) says the world has no outlines. That is the world's own things. Bodies are the one exception, and it is on purpose: every creature in the world has the line, whichever list it is from (owner, 2026-12-03).
 
 ## As built
 
