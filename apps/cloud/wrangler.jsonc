@@ -46,7 +46,9 @@
     "MODEL_BASE_URL": "https://api.anthropic.com",
     "EGG_INSTANCE": "standard-2",
     // Hosts every machine may reach for installs, whatever the hatchling's own internet scope.
-    "EGG_BASE_HOSTS": "registry.npmjs.org,pypi.org,files.pythonhosted.org,deb.debian.org,security.debian.org,github.com,*.githubusercontent.com,codeload.github.com"
+    "EGG_BASE_HOSTS": "registry.npmjs.org,pypi.org,files.pythonhosted.org,deb.debian.org,security.debian.org,github.com,*.githubusercontent.com,codeload.github.com",
+    // Which build this is (plan/09-cloud-halves.md, "Updating the worker"). The deploy script fills it in.
+    "EGG_BUILD": ""
   },
   // Model keys are not secrets of the worker: the app sends them, and they are kept sealed with the vault key.
   "secrets": { "required": ["EGG_CLOUD_TOKEN", "EGG_VAULT_KEY"] }

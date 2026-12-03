@@ -8,6 +8,8 @@ Needs a Cloudflare account on the Workers Paid plan with R2 turned on. No Docker
 
 In Egg: Settings, Cloud, Set up. Egg signs you in to Cloudflare in your browser, creates the workspace bucket, makes the two secrets it needs, deploys, and connects itself. The model keys are the ones in Settings: Egg sends them to the worker.
 
+Later, when this copy of Egg carries a newer worker than the one deployed, the same row offers Update. It deploys again and keeps the address, the token and the vault key.
+
 From a terminal, the same thing: `pnpm cloud:deploy`, in the folder of the copy of Egg you use. Running it again deploys new code and leaves the secrets alone.
 
 ## A subscription instead of a key

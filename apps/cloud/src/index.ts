@@ -1,6 +1,7 @@
 // The cloud worker. It checks the daemon's token and routes each request in CLOUD_ROUTES to the object that owns it.
 import { getAgentByName } from "agents";
 import { checkBearer, sameSecret } from "./auth.ts";
+import { keysAnswer } from "./build.ts";
 import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
 import { network } from "./network/router.ts";
@@ -60,7 +61,7 @@ export default {
       case "nudge":
         return hub.fetch(request);
       case "keysList":
-        return json({ providers: await hub.modelProviders() });
+        return json(keysAnswer(await hub.modelProviders(), env));
       case "keysPut": {
         const body = ModelKeys.safeParse(await readJson(request, 16 * 1024));
         if (!body.success) return fail(400, "invalid keys", body.error.issues.map((i) => i.message));

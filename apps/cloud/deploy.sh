@@ -3,7 +3,10 @@
 # itself from Settings; it is here for anyone who prefers a terminal. No Docker: each hatchling's machine starts
 # from Cloudflare's own plain image and builds itself the first time it wakes. It asks for nothing: Cloudflare's
 # sign-in opens in the browser, and model keys are sent by Egg from its own settings, never typed here.
+# `deploy.sh update` is what Update in Settings runs: the same deploy, for a worker that is already there. It stops
+# sooner than make a new token or vault key.
 set -euo pipefail
+MODE="${1:-}"
 cd "$(dirname "$0")"
 ROOT="$(cd ../.. && pwd)"
 SECRETS=".secrets.env"
@@ -28,6 +31,9 @@ fi
 # The vault key must never change once set: what it locked could not be opened again. So secrets are made once.
 first=1
 if npx wrangler secret list 2>/dev/null | grep -q "EGG_VAULT_KEY"; then first=0; fi
+if [ "$MODE" = update ] && [ "$first" = 1 ]; then
+  stop "The worker's secrets could not be read, so nothing was changed. Try again."
+fi
 token=""
 args=()
 if [ "$first" = 1 ]; then
@@ -40,8 +46,12 @@ else
 fi
 
 say "Deploying"
+# Which build this is: a hash of the files the worker is made from. The worker says it back, and Egg offers Update
+# when the two differ (plan/09-cloud-halves.md).
+build="$(node -e 'import(process.argv[1]).then((m) => console.log(m.cloudBuild()))' "$ROOT/apps/daemon/src/cloud/build.ts")"
+[ -n "$build" ] || stop "Could not tell which build this is."
 out="$(mktemp)"
-npx wrangler deploy ${args[@]+"${args[@]}"} 2>&1 | tee "$out"
+npx wrangler deploy --var "EGG_BUILD:$build" ${args[@]+"${args[@]}"} 2>&1 | tee "$out"
 url="$(grep -Eo 'https://[a-z0-9.-]+\.workers\.dev' "$out" | head -1 || true)"
 rm -f "$out"
 [ -n "$url" ] || stop "The deploy did not finish with an address. Read what it printed above."

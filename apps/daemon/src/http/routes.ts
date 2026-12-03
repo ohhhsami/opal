@@ -22,6 +22,7 @@ import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
 import { sourceRoutes } from "../cloud/sources.ts";
+import { cloudRoutes } from "../cloud/routes.ts";
 import { ownerName } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
 import type { Services } from "../services.ts";
@@ -62,8 +63,8 @@ export function routes(r: Router, app: App): void {
     return app.status();
   });
 
-  // Setting the cloud up, from the app. It runs in the background; the app asks how it is going.
-  r.post("/api/cloud/setup", async () => { app.cloudSetup.start((ok) => { if (ok) app.services?.reconfigure(); }); return app.status(); });
+  // Setting the cloud up and updating its worker, from the app.
+  cloudRoutes(r, { setup: app.cloudSetup, build: app.cloudBuild, status: () => app.status(), changed: () => app.services?.reconfigure() });
 
   // Everything the app needs to draw itself, in one call. After this it follows the event stream.
   r.get("/api/snapshot", async () => {
