@@ -17,13 +17,13 @@
 .waiting-toast[data-open] :is(.egg-proposal-title, .waiting-question, .egg-proposal-main > .egg-ink-2) { display: block; overflow: visible; overflow-wrap: anywhere; white-space: pre-wrap; }
 .waiting-toast[data-open] .egg-proposal-main > .egg-ink-2 { margin-top: 2px; }
 .waiting-toast[data-open] .egg-proposal-main { flex: none; max-height: min(52dvh, 440px); overflow-y: auto; overscroll-behavior: contain; }
-/* At home the room blurs round them: whole for 10px, then less and less over the next 300px. Four light blurs,
-   each reaching further out than the one above it, so the blur itself thins towards the edge and nothing just
-   fades. It is a layer of its own, anchored to the column: under the greeting and the top bar, which stay sharp,
-   and outside the toasts, whose own blur would be all a layer inside them could see. */
+/* What is behind blurs round them, at home and over a page alike: whole for 10px, then less and less over the next
+   300px. Four light blurs, each reaching further out than the one above it, so the blur itself thins towards the
+   edge and nothing just fades. It is a layer of its own, anchored to the column: over the room, a page or a
+   website, under the greeting, the rail and the top bar, which stay sharp, and outside the toasts, whose own blur
+   would be all a layer inside them could see. */
 .waiting { anchor-name: --waiting; }
-.waiting-halo { display: none; }
-.app:has(.greeting) .waiting-halo { display: block; position: fixed; z-index: 17; pointer-events: none; position-anchor: --waiting; inset: calc(anchor(top) - 310px) calc(anchor(right) - 310px) calc(anchor(bottom) - 310px) calc(anchor(left) - 310px); }
+.waiting-halo { position: fixed; z-index: 17; pointer-events: none; position-anchor: --waiting; inset: calc(anchor(top) - 310px) calc(anchor(right) - 310px) calc(anchor(bottom) - 310px) calc(anchor(left) - 310px); }
 .waiting-halo > i { position: absolute; inset: 0; backdrop-filter: blur(var(--blur)); animation: halo-in 420ms var(--egg-ease) backwards;
   --a: var(--from); --b: calc(var(--from) + var(--over) * 0.25); --c: calc(var(--from) + var(--over) * 0.5); --d: calc(var(--from) + var(--over) * 0.75); --e: calc(var(--from) + var(--over));
   --fade: transparent var(--a), rgb(0 0 0 / 0.16) var(--b), rgb(0 0 0 / 0.5) var(--c), rgb(0 0 0 / 0.84) var(--d), #000 var(--e), #000 calc(100% - var(--e)), rgb(0 0 0 / 0.84) calc(100% - var(--d)), rgb(0 0 0 / 0.5) calc(100% - var(--c)), rgb(0 0 0 / 0.16) calc(100% - var(--b)), transparent calc(100% - var(--a));
@@ -34,8 +34,6 @@
 .waiting-halo > i:nth-child(4) { --from: 180px; --over: 120px; --blur: 9px; }
 @keyframes halo-in { from { backdrop-filter: blur(0px); } }
 @media (prefers-reduced-motion: reduce) { .waiting-halo > i { animation: none; } }
-/* Home's tiles keep clear of it. */
-.app:has(.waiting-toast, .work-chip) .home-overview { padding-inline: max(calc(var(--rail-space) + 24px), 350px); }
 /* The bell's list: the same things, quieter and closer, as one column of what waits. */
 .waiting[data-list] { gap: 6px; }
 .waiting[data-list] .waiting-toast { padding: 8px 10px 10px 12px; gap: 6px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 20px 44px -22px var(--egg-shadow); animation-duration: 140ms; }

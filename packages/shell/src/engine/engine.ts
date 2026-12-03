@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, TravelTarget, TvScreens } from "../types.ts";
 import type { PanelProps, ShellCore, Snapshot } from "../core.ts";
-import { DEPTH, DUR, D_FOCUS, FOV, MOMENT_MS } from "./constants.ts";
+import { DEPTH, DUR, FOV, MOMENT_MS } from "./constants.ts";
 import { syncLabels, syncPanels } from "./dom.ts";
 import { layoutObjects } from "./layout.ts";
 import type { Table } from "../life/areas.ts";
@@ -9,13 +9,15 @@ import { ARRIVAL_S } from "./arrival.ts";
 import type { RiderFrame } from "./arrival.ts";
 import { Arrivals } from "./arrivals.ts";
 import { stopFor } from "./back-row.ts";
+import { placeFresh, takeOver } from "./fresh.ts";
+import type { Left } from "./fresh.ts";
 import { Living, reachFor } from "./living.ts";
 import { makeEntry } from "./panels.ts";
 import type { PanelEntry } from "./panels.ts";
 import { copyPose, easeOut, makePose, mixPose, samePose } from "./pose.ts";
 import { applyPanelSize, defaultWidth } from "./sizing.ts";
 import type { View } from "./sizing.ts";
-import { slotTarget, unitsPerPx } from "./slots.ts";
+import { slotTarget } from "./slots.ts";
 import { RoomFill, type BoothPlace, type TvPlace } from "./room-fill.ts";
 import { Stations } from "./stations.ts";
 import type { Station } from "./stations.ts";
@@ -75,6 +77,8 @@ export class Engine implements ShellCore {
   private lastPos = new Vector3();
   private lastNow = 0;
   private peekId: string | null = null;
+  /** Panels taken away since the last frame, by the element each was drawn in. */
+  private left = new Map<HTMLElement, Left>();
   private started = false;
   private activeUntil = 0;
   private listeners = new Set<() => void>();
@@ -219,7 +223,8 @@ export class Engine implements ShellCore {
     this.key = key;
     this.camT0 = now;
     this.camDur = dur;
-    for (const p of this.panels.values()) if (p.fresh) this.placeFresh(p);
+    // A panel that comes in from a side starts where the camera is now, so the row moves along as one.
+    for (const p of this.panels.values()) if (p.fresh && (dd !== 0 || !p.props.from)) this.placeFresh(p);
     this.relayout(now, first ? 0 : Math.max(dur, DUR.peek));
     this.labelsDirty = true;
     this.touch(dur + 500);
@@ -308,13 +313,14 @@ export class Engine implements ShellCore {
     this.applySize(p);
     p.w = el.offsetWidth || p.w;
     p.h = el.offsetHeight || p.h;
-    this.placeFresh(p);
+    if (!takeOver(p, this.slotOf(p), this.left.get(el))) this.placeFresh(p);
     this.relayout(performance.now(), this.started ? DUR.slot : 0);
     this.touch(DUR.slot + 300);
     this.emit({ panels: [...this.panels.values()] });
     return () => {
       if (this.panels.get(id) !== p) return;
       this.panels.delete(id);
+      this.left.set(el, { slot: this.slotOf(p), pose: copyPose(makePose(), p.cur) });
       if (this.peekId === id) this.peekId = null;
       if (this.path === "canvas") (this.canvas as CanvasWithGeometry | null)?.clearElementGeometry?.(el);
       this.relayout(performance.now(), DUR.slot);
@@ -352,16 +358,8 @@ export class Engine implements ShellCore {
     applyPanelSize(p.el, p.props, this.view);
   }
 
-  /** A new panel starts folded: at the station's origin, or just behind where a peek will land. */
   private placeFresh(p: PanelEntry): void {
-    const slot = this.slotOf(p);
-    slotTarget(p.target, slot === "peek" ? "focus" : "hidden", p.w, p.h, this.context(0));
-    copyPose(p.cur, p.target.pose);
-    if (slot === "peek") {
-      p.cur.opacity = 0;
-      p.cur.scale = unitsPerPx(D_FOCUS, this.view.h) * 0.94;
-    }
-    copyPose(p.from, p.cur);
+    placeFresh(p, this.slotOf(p), this.context(0));
   }
 
   private context(index: number) {
@@ -440,6 +438,7 @@ export class Engine implements ShellCore {
       if (this.living.hover || this.living.point) this.labelsDirty = true;
     }
 
+    this.left.clear();
     for (const p of this.panels.values()) {
       p.fresh = false;
       if (p.moving) {

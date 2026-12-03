@@ -76,6 +76,8 @@ describe("the checker", () => {
     expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg(ok))).toEqual([]);
     expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg({ asks: { collection: "c_nope" } }))).toContain("query-collection");
     expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg({ quick: [{ label: "X", collection: "c_tasks", ask: ["f_gone"] }] }))).toContain("quick-field");
+    expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg({ metrics: [{ label: "Open", value: { collection: "c_tasks", aggregate: { fn: "count" } }, max: 10 }] }))).toEqual([]);
+    expect(rules(page([root("a"), { id: "a", component: "QuickAdd", collection: "c_tasks" }]), egg({ metrics: [{ label: "Open", value: { collection: "c_tasks" } }] }))).toContain("focus-metric");
   });
 
   it("tells a hatchling that many of one thing is a collection, not a page each", () => {

@@ -371,6 +371,24 @@
         "export EGG_AGENT=fake EGG_PORT=4658 CODEX_PATH=$PWD/.staging/chatgpt/codex EGG_HOME=$PWD/.staging/chatgpt/eggs EGG_CONFIG_DIR=$PWD/.staging/chatgpt/config; node .staging/chatgpt/cloud.mjs & node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5164 --strictPort"
       ],
       "port": 5164
+    },
+    {
+      "name": "tiles-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4668 EGG_HOME=$PWD/.staging/tiles/eggs EGG_CONFIG_DIR=$PWD/.staging/tiles/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5163 --strictPort"
+      ],
+      "port": 5163
+    },
+    {
+      "name": "flow-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4678 EGG_HOME=$PWD/.staging/flow/eggs EGG_CONFIG_DIR=$PWD/.staging/flow/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5162 --strictPort"
+      ],
+      "port": 5162
     }
   ]
 }

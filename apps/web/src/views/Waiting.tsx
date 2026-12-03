@@ -155,7 +155,7 @@ export function Waiting() {
   );
 }
 
-/** The room blurred round them, at home. Outside the column, so it stays under the greeting and the top bar. */
+/** What is behind blurred round them, wherever they show. Outside the column, so it stays under the greeting and the top bar. */
 export function WaitingHalo() {
   const bell = useStore((s) => s.bell);
   if (!useWaiting(bell).length) return null;

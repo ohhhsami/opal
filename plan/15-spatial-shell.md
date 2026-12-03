@@ -54,6 +54,7 @@ Each level is a place the camera rests. A module's place is at its object on the
 |---|---|
 | `focus` | Square to the camera, centred, 1:1. At room level it sits at the bottom, clear of the objects |
 | `left`, `right` | Either side of the focus panel, turned inward, dimmed and blurred (14 px) |
+| `far-left`, `far-right` | Past the side panel, one step further along the row, unseen. Where a side panel leaves to and a new one comes in from |
 | `peek` | In front of the focus panel, 1:1. The focus panel steps back, dims and blurs (6 px) |
 | `beside` | Square to the camera at the right of the focus panel, 1:1. The focus panel moves over to make room. The stage uses it |
 | `stage` | Behind the focus plane, wide, 1:1 |
@@ -67,7 +68,7 @@ The egg stands front and centre at first launch. Once it hatches the room is bar
 |---|---|---|
 | Enter | Camera moves forward into the object, which opens into its panels | 450 to 650 ms |
 | Back | Camera pulls out, panels fold back into the object | 350 to 500 ms |
-| Sibling | Camera slides sideways | 300 to 400 ms |
+| Sibling | Camera slides sideways, and the row of pages moves along by one | 300 to 400 ms |
 | Search jump | A short push with a cut | 200 to 250 ms |
 | Peek a record | The panel lifts toward you, the camera stays | 200 ms |
 
@@ -76,6 +77,8 @@ The egg stands front and centre at first launch. Once it hatches the room is bar
 - Motion never blocks input. You can click or type at the destination as soon as it is visible.
 - With the system's reduced motion setting: the same room, but the camera cuts, panels cross-fade and particles stand still. It does not switch to the flat path.
 - As built: enter 600 ms into a module and 480 into a page, back 420, sibling 350, search jump 230, peek 200.
+- **The row is one thing** (owner, 2026-12-04: it must move like a cover flow). A page keeps its panel for as long as it is in the row. Going to the page at a side, that panel turns to face you, the one in front turns to the side, the one beyond fades out past it and a new one fades in past the other side. A jump further along carries everything off the same way. Nothing is taken away and made again, and nothing comes up from where panels fold to: that is for Enter only. In the app, `views/page-row.ts` keeps the row; in the shell, `engine/fresh.ts` says where a new panel starts.
+- **A record at the side slides out from the right**, a little further right and unseen at first. The camera stays: the record keeps the page's place. Another record opened while one is there is the same sheet with new content, and does not move. The pages at the sides fade out past their sides, and come back from there.
 - Changes inside a panel (a view switching from table to board) use the browser's View Transitions. Camera moves do not.
 
 ## Light, shadow, material

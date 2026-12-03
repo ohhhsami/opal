@@ -85,6 +85,8 @@ export type State = {
   dismissed: string[];
   /** The bell is open: everything waiting is listed, put away or not. */
   bell: boolean;
+  /** The work in flight is put away: its chips are hidden until its icon in the top bar is pressed again. Kept on this computer. */
+  workHidden: boolean;
   moment: { kind: "arrival" | "growth" | "first-launch"; object: string; key: string } | null;
   /** New hatchlings the bus brought while home was in view, the latest last. Each plays once. */
   arrivals: { kind: "arrival"; object: string; key: string }[];
@@ -102,8 +104,18 @@ export type State = {
   handsLive: HandsLive;
 };
 
+const WORK_HIDDEN = "egg.workHidden";
+function workWasHidden(): boolean {
+  try { return globalThis.localStorage?.getItem(WORK_HIDDEN) === "1"; } catch { return false; }
+}
+/** Puts the work in flight away, or brings it back. */
+export function hideWork(hidden: boolean): void {
+  setState(hidden ? { workHidden: true, watching: null } : { workHidden: false });
+  try { if (hidden) localStorage.setItem(WORK_HIDDEN, "1"); else localStorage.removeItem(WORK_HIDDEN); } catch { /* this session only */ }
+}
+
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false, workHidden: workWasHidden(),
   moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

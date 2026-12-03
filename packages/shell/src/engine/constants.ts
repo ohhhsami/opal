@@ -13,6 +13,8 @@ export const SIDE_ANGLE = (26 * Math.PI) / 180;
 export const BLUR_SIDE = 14;
 export const BLUR_BACK = 6;
 export const SIDE_GAP = 0.28;
+/** How much further along the row, in world units, a panel past the side panels is. */
+export const FAR_STEP = 2.2;
 
 export const ROOM_PITCH = (10 * Math.PI) / 180;
 export const INNER_PITCH = (6 * Math.PI) / 180;

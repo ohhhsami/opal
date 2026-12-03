@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import type { Level, Slot } from "../types.ts";
-import { BLUR_BACK, BLUR_SIDE, D_FOCUS, D_PEEK, D_STAGE, SIDE_ANGLE, SIDE_GAP, TAN_HALF_FOV } from "./constants.ts";
+import { BLUR_BACK, BLUR_SIDE, D_FOCUS, D_PEEK, D_STAGE, FAR_STEP, SIDE_ANGLE, SIDE_GAP, TAN_HALF_FOV } from "./constants.ts";
 import type { Pose } from "./pose.ts";
 import type { View } from "./sizing.ts";
 import type { Station } from "./stations.ts";
@@ -52,18 +52,21 @@ export function slotTarget(out: Target, slot: Slot, w: number, h: number, c: Slo
     return out;
   }
 
-  if (slot === "left" || slot === "right") {
-    const sign = slot === "left" ? -1 : 1;
+  if (slot === "left" || slot === "right" || slot === "far-left" || slot === "far-right") {
+    const sign = slot === "left" || slot === "far-left" ? -1 : 1;
+    // Past the side panel, one more step along the row, and unseen.
+    const far = slot === "far-left" || slot === "far-right" ? FAR_STEP : 0;
     const s = unitsPerPx(D_FOCUS, view.h);
     const half = (w * s) / 2;
-    const x = sign * ((c.focusWidth * s) / 2 + SIDE_GAP + half * Math.cos(SIDE_ANGLE) + c.index * 0.9);
-    const back = 0.3 + half * Math.sin(SIDE_ANGLE) + c.index * 0.8;
+    const x = sign * ((c.focusWidth * s) / 2 + SIDE_GAP + half * Math.cos(SIDE_ANGLE) + c.index * 0.9 + far);
+    const back = 0.3 + half * Math.sin(SIDE_ANGLE) + c.index * 0.8 + far * 0.4;
     p.pos.copy(station.pos).addScaledVector(fwd, D_FOCUS + back).addScaledVector(right, x);
     p.quat.multiply(turn.setFromAxisAngle(Y, -sign * SIDE_ANGLE));
     p.scale = s;
     p.dim = c.level === "module" ? 0.18 : 0.5;
     // Out of focus, more than a panel that only steps back: it is further off and turned away.
     p.blur = BLUR_SIDE;
+    if (far) p.opacity = 0;
     return out;
   }
 

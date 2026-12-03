@@ -1,5 +1,5 @@
-// A module's focus names queries and quick actions; each must point at real collections and fields.
-import { type Definition, fieldOf } from "@egg/schema";
+// A module's focus names queries, metrics and quick actions; each must point at real collections and fields.
+import { type Definition, fieldOf, givesNumber } from "@egg/schema";
 import { checkQuery } from "./data.ts";
 import type { Report } from "./types.ts";
 
@@ -14,6 +14,11 @@ export function checkFocus(def: Definition, report: Report): void {
       const c = checkQuery(q, def, "egg.json", `${at}/${lane}`, report);
       if (c && q.aggregate) report("egg.json", `${at}/${lane}/aggregate`, "focus-rows", "A focus lane lists records, so it takes no aggregate");
     }
+    (focus.metrics ?? []).forEach((metric, j) => {
+      const here = `${at}/metrics/${j}/value`;
+      const c = checkQuery(metric.value, def, "egg.json", here, report);
+      if (c && !givesNumber(metric.value)) report("egg.json", here, "focus-metric", "A metric is one number, so its query takes an aggregate and no group");
+    });
     focus.quick.forEach((a, j) => {
       const here = `${at}/quick/${j}`;
       const c = def.collections[a.collection];

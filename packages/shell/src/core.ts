@@ -1,6 +1,7 @@
 import type { BoardRow, RoomMeeting, Level, Moment, RoomObject, ShellPath, Slot, TravelTarget, TvScreens } from "./types.ts";
 
-export type PanelProps = { slot: Slot; width?: number; height?: number };
+/** `from` is the side a new panel comes in from, past the side panels. Left out, it unfolds from where panels fold to. */
+export type PanelProps = { slot: Slot; width?: number; height?: number; from?: "left" | "right" };
 
 export type Snapshot = { objects: RoomObject[]; accent: string; dark: boolean; level: Level; board: BoardRow[] };
 

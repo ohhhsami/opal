@@ -29,15 +29,17 @@ export function HomeOverview() {
       <div className="home-frost" aria-hidden />
       <div className="home-scroll" ref={scroller}>
         <div className="home-stop" aria-hidden />
-        <section className="home-stop home-overview" data-in={below || undefined} aria-labelledby="home-title">
+        <section className="home-stop home-overview" style={{ "--n": modules.length + (loose.length > 0 ? 1 : 0) } as CSSProperties} data-in={below || undefined} aria-labelledby="home-title">
           <h2 className="home-title" id="home-title">Mission Control</h2>
-          {modules.map((m, i) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} style={order(i)} />)}
-          {loose.length > 0 && (
-            <button type="button" className="home-tile egg-surface" style={order(modules.length)} onClick={() => talkTo("h_first")}>
-              <span className="home-tile-name"><Icon name="bell" size={16} /><span>Waiting</span></span>
-              <span className="home-tile-stats"><span><b className="egg-num">{loose.length}</b><small>To approve</small></span></span>
-            </button>
-          )}
+          <div className="home-tiles">
+            {modules.map((m, i) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} style={order(i)} />)}
+            {loose.length > 0 && (
+              <button type="button" className="home-tile egg-surface" style={order(modules.length)} onClick={() => talkTo("h_first")}>
+                <span className="home-tile-name"><Icon name="bell" size={16} /><span>Waiting</span></span>
+                <span className="home-tile-stats"><span><b className="egg-num">{loose.length}</b><small>To approve</small></span></span>
+              </button>
+            )}
+          </div>
         </section>
       </div>
     </>

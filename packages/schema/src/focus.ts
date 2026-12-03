@@ -1,5 +1,6 @@
 // A module's focus: what its tile in the room shows. Not how much is in it, but what wants the user now:
-// what to do, what someone asked of them, what is suggested, and the actions they take most often.
+// what to do, what someone asked of them, what is suggested, the actions they take most often, and the few
+// figures they move (those are worked out in focus-metrics.ts).
 import { z } from "zod";
 import { type Collection, fieldOf } from "./collection.ts";
 import { iso } from "./dates.ts";
@@ -20,6 +21,17 @@ export const QuickAction = z.strictObject({
 });
 export type QuickAction = z.infer<typeof QuickAction>;
 
+/** One figure the owner moves, such as today's food against its limit. With `max` it is drawn as a bar. */
+export const FocusMetric = z.strictObject({
+  label: z.string().min(1).max(24),
+  /** A query that gives one number: an aggregate, not grouped. */
+  value: QuerySpecSchema,
+  /** The limit or goal the number is read against. */
+  max: z.number().positive().optional(),
+  format: z.enum(["number", "money", "percent", "duration"]).optional(),
+});
+export type FocusMetric = z.infer<typeof FocusMetric>;
+
 export const ModuleFocus = z.strictObject({
   /** Things to actually do: open, due soon. */
   todo: QuerySpecSchema.optional(),
@@ -28,6 +40,8 @@ export const ModuleFocus = z.strictObject({
   /** Things suggested to do, by a hatchling or a source. */
   ideas: QuerySpecSchema.optional(),
   quick: z.array(QuickAction).max(3).default([]),
+  /** The figures that matter most, three at the most. Left out: the meters on the module's overview. None: []. */
+  metrics: z.array(FocusMetric).max(3).optional(),
 });
 export type ModuleFocus = z.infer<typeof ModuleFocus>;
 

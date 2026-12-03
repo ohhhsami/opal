@@ -44,7 +44,7 @@ export const shellCss = /* css */ `
 .egg-room:has(.egg-panel[data-slot="peek"]) .egg-panel:not([data-slot="peek"]) { pointer-events: none; }
 /* A panel at the side takes no clicks of its own. Its drawn edge runs under the focus panel, and on the canvas
    path it took the clicks meant for the focus panel's edge. The app listens on the room for a click on a side panel. */
-.egg-room .egg-panel[data-slot="left"], .egg-room .egg-panel[data-slot="right"] { pointer-events: none; }
+.egg-room .egg-panel:is([data-slot="left"], [data-slot="right"], [data-slot="far-left"], [data-slot="far-right"]) { pointer-events: none; }
 .egg-room[data-path="css3d"] .egg-panel {
   will-change: transform;
   backface-visibility: hidden;
@@ -103,6 +103,8 @@ export const shellCss = /* css */ `
 .egg-room[data-path="flat"][data-level="room"] .egg-panel[data-slot="focus"] { top: auto; bottom: 40px; translate: -50% 0; }
 .egg-room[data-path="flat"] .egg-panel[data-slot="left"] { left: calc(50% - var(--egg-focus-w) / 2 - 24px); translate: -100% -50%; --egg-o: 0.45; z-index: 0; filter: blur(14px); }
 .egg-room[data-path="flat"] .egg-panel[data-slot="right"] { left: calc(50% + var(--egg-focus-w) / 2 + 24px); translate: 0 -50%; --egg-o: 0.45; z-index: 0; filter: blur(14px); }
+.egg-room[data-path="flat"] .egg-panel[data-slot="far-left"] { left: calc(50% - var(--egg-focus-w) / 2 - 24px); translate: -100% -50%; --egg-o: 0; visibility: hidden; z-index: 0; filter: blur(14px); }
+.egg-room[data-path="flat"] .egg-panel[data-slot="far-right"] { left: calc(50% + var(--egg-focus-w) / 2 + 24px); translate: 0 -50%; --egg-o: 0; visibility: hidden; z-index: 0; filter: blur(14px); }
 .egg-room[data-path="flat"] .egg-panel[data-slot="stage"] { z-index: 0; }
 .egg-room[data-path="flat"] .egg-panel[data-slot="beside"] { left: auto; right: 32px; translate: 0 -50%; z-index: 2; }
 .egg-room[data-path="flat"] .egg-layer:has([data-slot="beside"]) .egg-panel[data-slot="focus"] { left: 32px; translate: 0 -50%; }

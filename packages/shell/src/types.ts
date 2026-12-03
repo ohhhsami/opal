@@ -79,8 +79,11 @@ export type BoardRow = {
 
 export type Level = "room" | "module" | "page" | "record";
 
-/** `beside` sits square to the camera at the right of the focus panel, which moves over to make room. */
-export type Slot = "focus" | "left" | "right" | "peek" | "stage" | "beside" | "hidden";
+/**
+ * `beside` sits square to the camera at the right of the focus panel, which moves over to make room.
+ * `far-left` and `far-right` are past the side panels and unseen: where a side panel leaves to and comes in from.
+ */
+export type Slot = "focus" | "left" | "right" | "far-left" | "far-right" | "peek" | "stage" | "beside" | "hidden";
 
 export type TravelTarget = { level: Level; key: string };
 

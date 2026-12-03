@@ -1,0 +1,35 @@
+/* A module's tile is large: room for five rows and the quick actions under them. */
+.focus-tile { cursor: default; min-width: 0; min-height: 300px; gap: 14px; padding: 22px 24px 20px; border-radius: 28px; }
+.focus-tile > .home-tile-name { font-size: 18px; gap: 10px; }
+.focus-tile .module-chip { width: 32px; height: 32px; margin: -4px -2px -4px -4px; border-radius: 9px; }
+.focus-tile:hover { transform: none; }
+.focus-tile > .home-tile-name { width: 100%; }
+/* Under the name, the few figures the owner moves, in a line. Then the rows. */
+.focus-metrics { display: flex; flex-wrap: wrap; gap: 14px 32px; padding: 2px 0 4px; }
+.focus-metric { display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 132px; max-width: 100%; text-align: left; cursor: pointer; }
+.focus-metric-value { font-size: 24px; font-weight: 500; letter-spacing: -0.04em; line-height: 1; white-space: nowrap; color: var(--egg-ink); }
+.focus-metric-value > span { color: var(--egg-ink-3); }
+.focus-metric > .egg-meter { display: block; width: 100%; }
+.focus-metric > small { font-size: 12.5px; color: var(--egg-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-metric:hover > small { color: var(--egg-accent); }
+.focus-rows { flex: 1; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.focus-rows li { display: flex; align-items: center; gap: 12px; min-height: 38px; font-size: 15.5px; color: var(--egg-ink); }
+.focus-mark { display: inline-flex; flex: none; color: var(--egg-ink-3); }
+.focus-mark[data-lane="ask"] { color: var(--egg-tone-violet); }
+.focus-mark[data-lane="idea"] { color: var(--egg-tone-amber); }
+.focus-check { color: var(--egg-accent); border-radius: 50%; transition: transform 140ms var(--egg-ease); }
+.focus-check:hover { transform: scale(1.15); }
+.focus-check:hover svg { filter: drop-shadow(0 0 4px color-mix(in oklch, var(--egg-accent) 40%, transparent)); }
+.focus-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.focus-title:hover { color: var(--egg-accent); }
+.focus-due { flex: none; font-size: 13px; color: var(--egg-ink-3); }
+.focus-due[data-late] { color: var(--egg-tone-red); }
+.focus-more { color: var(--egg-ink-3); font-size: 14px; padding-left: 30px; }
+.focus-quick, .focus-form { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.focus-chip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 550; cursor: pointer; color: var(--egg-accent); background: color-mix(in oklch, var(--egg-accent) 10%, transparent); transition: background 140ms, transform 140ms var(--egg-ease); }
+.focus-chip:hover { background: color-mix(in oklch, var(--egg-accent) 17%, transparent); transform: translateY(-1px); }
+.focus-chip[data-tone="accent"] { color: var(--egg-on-accent); background: var(--egg-accent); padding: 0 13px; }
+.focus-chip:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.focus-form { flex-wrap: nowrap; }
+.focus-input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 38px; padding: 0 16px; border-radius: 999px; font-size: 15px; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-ink) 5%, transparent); }
+.focus-input::placeholder { color: var(--egg-ink-3); }

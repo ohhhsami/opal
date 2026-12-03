@@ -34,13 +34,14 @@ import { tvScreens } from "./tv-screens.ts";
 import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
 import { Waiting, WaitingBell, WaitingHalo } from "./Waiting.tsx";
-import { WorkRow } from "../stage/Work.tsx";
+import { WorkRow, WorkToggle } from "../stage/Work.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { Front, useFrontHelper } from "../orb/Front.tsx";
 import { Loading } from "../orb/Loading.tsx";
 import { hatchlingName } from "../stage/Face.tsx";
 import { CreatureDrafts } from "../stage/CreatureDraft.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
+import { treeOrder, usePageRow } from "./page-row.ts";
 import { Site, siteEmbed } from "./Site.tsx";
 import { getSizes, setSizes, useSizes } from "../sizes.ts";
 
@@ -217,6 +218,10 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const shareOf = site && page ? shareSource(page) : null;
   const canShare = useCanShare(shareOf);
   const full = recordSize === "full" || (!!page && sizes.page && !nav.record) || site;
+  // The pages in the room. Each keeps its panel while it is in the row, so a move to the page at a side
+  // carries the row along by one. No pages at the sides while something else has the width.
+  const sides = !!page && nav.stage !== "open" && !full && recordSize !== "side";
+  const row = usePageRow(page, sides ? prev : undefined, sides ? next : undefined, treeOrder(tree));
   // A published thing opened inside Egg takes the width too.
   const visiting = usePublishing((s) => !!s.visit);
   const news = useNews();
@@ -238,7 +243,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     : { slot: "peek" as const, width: Math.min(680, width - 40), height: Math.min(720, height - 20) };
 
   // The top bar shows only what is live: the canvas when it is open or holds something, the camera while it is on,
-  // and the bell while anything waits. The rest is behind the arrow.
+  // the work in flight while there is any, and the bell while anything waits. The rest is behind the arrow.
   const canvasPinned = canvas || cards > 0;
   const canvasButton = <button type="button" className="egg-icon-button" aria-label="Canvas" data-keys="⌘J" aria-pressed={canvas} data-dot={(!canvas && cards > 0) || undefined} onClick={() => go({ stage: canvas ? "closed" : "open" })}><Icon name="layout-dashboard" size={16} filled={canvas} /></button>;
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
@@ -246,10 +251,11 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   return (
     <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={nav.record ?? (canvas ? "stage" : room ? "room" : page!.id)} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
-        {page && <Panel id={`page:${page.id}`} slot={room || canvas || site ? "hidden" : "focus"} width={width} height={height}>{!site && <PagePanel page={page} live={!room && !canvas} full={sizes.page} />}</Panel>}
-        {!room && !canvas && !full && recordSize !== "side" && prev && <Panel id={`page:${prev.id}`} slot="left" width={width} height={height}><PagePanel page={prev} live={false} /></Panel>}
-        {!room && !canvas && !full && recordSize !== "side" && next && <Panel id={`page:${next.id}`} slot="right" width={width} height={height}><PagePanel page={next} live={false} /></Panel>}
+      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
+        {row.map((s) => {
+          const front = s.slot === "focus";
+          return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
+        })}
         {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={sizes.record} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
       </Room>
@@ -273,6 +279,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
           {((room && !canvas) || (site && page && canShare)) && <button type="button" className="egg-button chrome-share" onClick={() => (room ? turn(true) : share({ source: shareOf!, title: page!.title }))}><Icon name="upload" size={14} />Share</button>}
           {camera && handsButton}
           {canvasPinned && canvasButton}
+          <WorkToggle />
           <WaitingBell />
         </span>
       </div>

@@ -1,20 +1,23 @@
-// One module's tile in the room: what wants the user now, and the actions they take most. No counts.
-import { Icon, Marker } from "@egg/blocks";
-import { type Collection, type Definition, type EggRecord, fieldOf, type FocusItem, focusItems, inferFocus, type ModuleFocus, needsPlace, newId, type Proposal, type QuickAction, quickData } from "@egg/schema";
+// One module's tile in the room: what wants the user now, the few figures they move, and the actions they take
+// most. No counts of what is in it.
+import { formatNumber, Icon, Marker } from "@egg/blocks";
+import { type Collection, type Definition, type EggRecord, fieldOf, type FocusItem, focusItems, focusMetrics, inferFocus, type MetricValue, type ModuleFocus, needsPlace, newId, type Page, type Proposal, type QuickAction, quickData } from "@egg/schema";
 import { type CSSProperties, useMemo, useState } from "react";
 import { go, talkTo, toast, useStore } from "../state.ts";
 import { ops } from "../sync.ts";
+import "./focus-tile.css";
 
 const SHOWN = 5;
 const LANE_ICON = { ask: "mail", todo: "circle", idea: "sparkles" } as const;
 const INLINE = ["text", "number", "money", "url", "email", "phone", "person"];
 
-type Module = { id: string; name: string; icon?: string; color: string; focus?: ModuleFocus; collections: string[]; home: { id: string } };
+type Module = { id: string; name: string; icon?: string; color: string; focus?: ModuleFocus; collections: string[]; home: Page };
 
 export function FocusTile({ m, all, proposals, style }: { m: Module; all: EggRecord[]; proposals: Proposal[]; style?: CSSProperties }) {
   const definition = useStore((s) => s.definition);
   const focus = useMemo(() => m.focus ?? inferFocus(m.collections.map((id) => definition.collections[id]!).filter(Boolean)), [m, definition]);
   const items = useMemo(() => focusItems(focus, definition.collections, all), [focus, definition, all]);
+  const metrics = useMemo(() => focusMetrics(focus, m.home, definition.collections, all), [focus, m.home, definition, all]);
   const [quick, setQuick] = useState<QuickAction | null>(null);
   const open = (record?: string) => go({ room: false, page: m.home.id, record: record ?? null });
   const rows = [...proposals.map((p) => ({ kind: "proposal" as const, p })), ...items.map((i) => ({ kind: "item" as const, i }))];
@@ -26,6 +29,7 @@ export function FocusTile({ m, all, proposals, style }: { m: Module; all: EggRec
         <button type="button" className="egg-bare home-tile-open" onClick={() => open()}><span>{m.name}</span></button>
         <Marker subject={m.id} size={18} />
       </div>
+      {metrics.length > 0 && <div className="focus-metrics">{metrics.map((x) => <Metric key={x.label} m={x} onOpen={() => open()} />)}</div>}
       {rows.length > 0 && (
         <ul className="focus-rows">
           {rows.slice(0, SHOWN).map((row) => row.kind === "proposal"
@@ -42,6 +46,18 @@ export function FocusTile({ m, all, proposals, style }: { m: Module; all: EggRec
           </div>
         )}
     </div>
+  );
+}
+
+/** One figure, against its goal as a bar when it has one. It opens the overview, where it can be changed. */
+function Metric({ m, onOpen }: { m: MetricValue; onOpen: () => void }) {
+  const value = m.value ?? 0;
+  return (
+    <button type="button" className="egg-bare focus-metric" onClick={onOpen}>
+      <span className="focus-metric-value egg-num">{formatNumber(value, m.format, m.currency)}{m.max !== undefined && <span> / {formatNumber(m.max, m.format, m.currency)}</span>}</span>
+      {m.max !== undefined && <span className="egg-meter"><span style={{ width: `${Math.max(0, Math.min(100, (value / m.max) * 100))}%` }} /></span>}
+      <small>{m.label}</small>
+    </button>
   );
 }
 

@@ -1,12 +1,12 @@
 // The column under what waits for the owner, at the top right: every piece of work in flight, each with its short
 // name, how it is going and what it is doing now (plan/26-several-at-once.md). Shown once more than one thing is
 // going on, so work beside is never invisible. Pressing a chip opens that work in a card above it (work-room.ts):
-// its steps as they happen and its words as they are written.
+// its steps as they happen and its words as they are written. Its icon in the top bar puts the column away.
 import { Icon } from "@egg/blocks";
 import type { OwnerRequest, RunStatus } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
-import { getState, setState, talkTo, useStore } from "../state.ts";
+import { getState, hideWork, setState, talkTo, useStore } from "../state.ts";
 import { Face } from "./Face.tsx";
 import { Choices } from "./Choices.tsx";
 import { useRunLog } from "./work.ts";
@@ -26,7 +26,8 @@ const stateOf = (w: Item) => (w.ended ? (w.status === "done" ? "done" : "ended")
 export function watch(run: string | null): void {
   if (getState().watching === run) return;
   remember();
-  setState({ watching: run });
+  // Opening a piece of work brings the column back if it was put away.
+  setState(run && getState().workHidden ? { watching: run, workHidden: false } : { watching: run });
 }
 
 /** What is open to watch, if anything: a piece of work, or something asked that is not done. */
@@ -39,8 +40,27 @@ function useOpen() {
   return { items, left, watching, open: items.find((w) => w.run === watching), openAsk: left.find((r) => r.id === watching) };
 }
 
+/** Whether there is work to show: more than one thing going on, something beside, or something asked and not done. */
+function useAny(): { any: boolean; amber: boolean } {
+  const { items, left, open } = useOpen();
+  return { any: items.length > 1 || items.some((w) => w.beside) || !!open || left.length > 0, amber: left.length > 0 || items.some((w) => stateOf(w) === "waiting") };
+}
+
+/**
+ * The work's icon in the top bar, there while there is any. Pressing it puts the column of chips away, and again
+ * brings it back (the owner, 2026-12-04: the chips covered what was under them). Put away, it carries a dot:
+ * accent while something works, amber when something waits on the owner.
+ */
+export function WorkToggle() {
+  const { any, amber } = useAny();
+  const hidden = useStore((s) => s.workHidden);
+  if (!any) return null;
+  return <button type="button" className="egg-icon-button work-toggle" aria-label="Work" aria-pressed={!hidden} data-dot={hidden || undefined} data-tone={hidden && amber ? "amber" : undefined} onClick={() => hideWork(!hidden)}><Icon name="list-checks" size={16} filled={!hidden} /></button>;
+}
+
 export function WorkRow() {
   const { items, left, watching, open, openAsk } = useOpen();
+  const hidden = useStore((s) => s.workHidden);
   const row = useRef<HTMLDivElement>(null);
   const panel = open ? <WorkPanel key={`card-${open.run}`} w={open} /> : openAsk ? <RequestPanel key={`card-${openAsk.id}`} r={openAsk} /> : null;
   useMakeRoom(row, panel ? watching : null);
@@ -49,13 +69,13 @@ export function WorkRow() {
   // Escape, or a press anywhere but the chips and the panel, closes it.
   useEffect(() => {
     if (!watching) return;
-    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".work-panel, .work-chip")) watch(null); };
+    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".work-panel, .work-chip, .work-toggle")) watch(null); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
     addEventListener("mousedown", down, true);
     addEventListener("keydown", key);
     return () => { removeEventListener("mousedown", down, true); removeEventListener("keydown", key); };
   }, [watching]);
-  if (!(items.length > 1 || items.some((w) => w.beside) || open || left.length)) return null;
+  if (hidden || !(items.length > 1 || items.some((w) => w.beside) || open || left.length)) return null;
   return (
     <div className="work-row" role="list" aria-label="Work in flight" ref={row}>
         {/* What waits on the owner, the amber chips, comes first (the owner, 2026-12-03). */}
