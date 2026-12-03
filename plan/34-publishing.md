@@ -86,6 +86,7 @@ Found by walking each flow as a newcomer on 2026-11-30, after the owner could no
 - **Escape closes the share sheet and nothing behind it.**
 - **Inside Egg the frame's corner is at the top left**, clear of what waits for the owner at the top right.
 - **A search that is still out shows it** on the search field, so a slow list is never read as an empty one.
+- **The address comes with its code** (owner, 2026-12-03). Under the address in the share sheet is a QR code of it, so a phone opens the thing by its camera. Always dark on white, whatever the theme. Pressing it copies it as a picture. When a hatchling publishes with the `publish` tool, that sheet opens, so every publish ends with the address and its code in sight.
 
 ## As built
 
@@ -93,6 +94,6 @@ Found by walking each flow as a newcomer on 2026-11-30, after the owner could no
 - The frame and the sign-in page are `apps/cloud/frame/`, bundled into `public/_egg` by `scripts/frame.ts` before every dev start and deploy.
 - The room keeps Yjs updates as they come and folds them into one past 200. It never holds the document, so waking from hibernation loads nothing.
 - Daemon: `apps/daemon/src/publish/`. The session is `networkToken` in the keys file. `networkUrl` names another network.
-- App: `apps/web/src/views/published/`.
+- App: `apps/web/src/views/published/`. The code is `Qr.tsx`; the tool's `published` event on the stream is what opens the sheet.
 - `node apps/cloud/scripts/try-network.ts <address>` walks the network end to end against a running worker, with a passkey that lives in the script.
 - What is and is not proven: the last row of [12-build-phases.md](12-build-phases.md).

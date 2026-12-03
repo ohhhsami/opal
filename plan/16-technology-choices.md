@@ -114,6 +114,7 @@ Not adopted, and why:
 | The public list | SQLite FTS5 in Durable Objects, 16 shards merged by bm25. D1 (10 GB a database, read replicas) is the next step up; Cloudflare AI Search and Vectorize add meaning search later. Limits read on 2026-11-30 | Stable | |
 | The world ([35-world.md](35-world.md)) | three.js 0.187.0's `WebGPURenderer` held to its WebGL 2 backend (the owner asked for WebGL), node materials in TSL, the room's creatures and materials from `packages/shell`; Geist from Fontsource as one file; presence, talk and shares in one Durable Object on hibernating WebSockets; sound and picture between people by WebRTC with `stun.cloudflare.com:3478`, the object only passing introductions | Stable | Cloudflare Realtime (an SFU) when a share must reach more than 20, or people behind strict networks need a relay |
 | The network's browser scripts | Bundled by esbuild 0.28.2 from `apps/cloud/frame` into Workers static assets, by wrangler's build command | Stable | |
+| The code for a published address | [`qr`](https://www.npmjs.com/package/qr) 0.7.2 (Paul Miller, no dependencies, about 5 KB) for the modules only; Egg draws them itself as SVG. Its reader, `qr/decode.js`, is used in the tests. Checked on npm on 2026-12-03 | Stable | `lean-qr` 2.7.4 |
 
 Not adopted, and why:
 - The Agents SDK's experimental Telegram channel and Chat SDK: both want the bot's token fixed when the worker starts and bring a chat-agent message model. Egg's token is typed in Settings and sealed in the Hub, and its hatchling object drives a machine.

@@ -52,6 +52,12 @@
 .share .seg button { height: 28px; padding: 0 10px; font-size: 12.5px; }
 .share-address { display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 12px; border-radius: 12px; background: var(--egg-accent-soft); font-family: var(--egg-font-mono); font-size: 11.5px; color: var(--egg-ink-2); }
 .share-address > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The address as a code for a phone's camera: always dark on white, whatever the theme. */
+.share-qr { all: unset; box-sizing: border-box; display: block; width: 156px; height: 156px; padding: 4px; border-radius: 20px; cursor: pointer; background: white; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 14px 28px -20px var(--egg-shadow); transition: translate 260ms var(--egg-ease), box-shadow 260ms var(--egg-ease); }
+.share-qr:hover { translate: 0 -2px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 20px 34px -20px var(--egg-shadow); }
+.share-qr:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.share-qr svg { display: block; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .share-qr { transition: none; } }
 .share-edit { display: flex; flex-direction: column; gap: 8px; max-width: 100%; }
 .share-edit .seg { width: auto; }
 .share-edit .seg button { padding: 0 8px; font-size: 12px; }

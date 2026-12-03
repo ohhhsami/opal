@@ -292,6 +292,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "arrival"; hatchling: string }
   | { type: "open"; target: string }
   | { type: "notice"; text: string }
+  /** A hatchling put a thing online: its sharing opens, with the address and its code (plan/34-publishing.md). */
+  | { type: "published"; source: string; title: string }
   /** What is pinned to the rail, whole each time. */
   | { type: "pins"; pins: Pin[] }
   /** What the heartbeat raised that is still open, whole each time. */

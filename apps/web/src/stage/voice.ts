@@ -267,7 +267,8 @@ export async function startVoice(): Promise<void> {
       onBackendUsage: (u) => void post("/api/spend", { kind: "canvas", ...u, page: onPage() }).catch(() => undefined),
       onEvent: (e: VoiceEvent) => {
         if (mine !== gen) return;
-        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); pusher?.reset(); screenChanged(); } if (e.status === "closed") stopVoice(); }
+        // A start that fails closes too, with no session yet. That one is left to the catch below, which says why.
+        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); pusher?.reset(); screenChanged(); } if (e.status === "closed" && session) stopVoice(); }
         else if (e.type === "user") { done(grouper.push("user", e.delta, Date.now())); drafts(); }
         else if (e.type === "assistant") { done(grouper.push("hatchling", e.delta, Date.now())); drafts(); }
         else if (e.type === "listening") { if (e.on) turnStarts(); set({ listening: e.on }); }

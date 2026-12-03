@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { del, post } from "../../api.ts";
 import { toast } from "../../state.ts";
 import { SignIn } from "./Account.tsx";
+import { Qr } from "./Qr.tsx";
 import { refresh, share, usePublishing, type Published } from "./store.ts";
 
 /** One choice out of a few. Its own copy: the one in Settings brings the whole settings sheet with it. */
@@ -43,6 +44,7 @@ export function SharePanel({ source, title }: { source: string; title: string })
         <span>{site.url.replace(/^https?:\/\//, "")}</span>
         <button type="button" className="egg-icon-button" aria-label="Copy the address" onClick={() => { void navigator.clipboard.writeText(site.url); toast("Copied"); }}><Icon name="copy" size={15} /></button>
       </div>
+      <Qr text={site.url} />
       {site.together && (
         <div className="share-edit">
           <span className="share-label"><Icon name="pen" size={14} />Edits</span>

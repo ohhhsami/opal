@@ -96,8 +96,13 @@ describe("publishing", () => {
     const { s, egg } = await world();
     const h = Object.values(egg.definition.hatchlings)[0]!;
     const tool = eggTools(s, { id: "run_1", hatchling: h, tree: null }).find((t) => t.name === "publish")!;
+    const events: { type: string }[] = [];
+    egg.stream.subscribe((ev) => void events.push(ev));
     expect(await tool.handler({ page: "p_board" })).toContain(`privately at https://net.test/s/${SITE}`);
+    // The owner is shown where it went: the page opens that thing's sharing, with the address and its code.
+    expect(events.filter((e) => e.type === "published")).toMatchObject([{ source: "page:p_board", title: "Team board" }]);
     expect(await tool.handler({ page: "p_missing" })).toContain("Not published");
+    expect(events.filter((e) => e.type === "published")).toHaveLength(1);
     const out = await world({});
     const t2 = eggTools(out.s, { id: "run_1", hatchling: h, tree: null }).find((t) => t.name === "publish")!;
     expect(await t2.handler({ page: "p_board" })).toContain("not signed in");
