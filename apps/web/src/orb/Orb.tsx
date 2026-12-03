@@ -14,7 +14,7 @@ import { REST as SMALL } from "./small.ts";
 import { spoken } from "./spoken.ts";
 import { BALLS, sample, SHAPES, type ShapeName } from "../wisp/shapes.ts";
 
-/** How a voice is spread over the bands, low to high, for words written with no voice to move it by. */
+/** How a voice is spread over the bands, low to high, for a level set by hand to move it by. */
 const SPEECH = [0.75, 0.95, 1, 0.85, 0.7, 0.55, 0.42, 0.3];
 /** What the microphone hears with no one speaking: under this a band counts as quiet. */
 const FLOOR = 0.14;
@@ -124,12 +124,11 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
       const heard = levels();
       const level = forcedLevel() ?? (m === "talking" ? spoken(t) : m === "listening" ? Math.max(heard.mic, 0.12) : 0);
       look.level = ease(Math.min(1, level * 1.6), look.level, level > look.level ? 22 : 9);
-      if (m === "talking" || m === "listening") {
-        readBands(m === "talking" ? "out" : "mic", heardBands);
-        let sum = 0;
-        for (const b of heardBands) sum += b;
-        // Words written with no voice, or a level set by hand: a voice's spread, in the rhythm of speech.
-        if (forcedLevel() !== undefined || (m === "talking" && sum < 0.5)) {
+      // Only your voice runs through it: while it speaks it only pulses, so who is speaking is plain.
+      if (m === "listening") {
+        readBands("mic", heardBands);
+        // A level set by hand: a voice's spread, in the rhythm of speech.
+        if (forcedLevel() !== undefined) {
           for (let i = 0; i < BANDS; i++) heardBands[i] = FLOOR + (1 - FLOOR) * Math.min(1, level * 1.3 * SPEECH[i]! * (0.55 + 0.45 * Math.sin(t * (4.3 + 1.9 * i) + i * 2.3)));
         }
       } else heardBands.fill(0);

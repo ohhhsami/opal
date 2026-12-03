@@ -8,7 +8,7 @@
 // are given here as points, and lit as sheets of light at different depths in the glass. `form` is how far.
 // Struck, it bounces (`hop`) and throws off a few drops of itself, which fall and are gone (`splash`).
 // With each word it speaks a wave of light leaves its edge, its colours split as through a lens (`waves`).
-// The voice itself, pitch by pitch (`bands`), runs across its middle as three soft waves of light, as light runs
+// Your voice, pitch by pitch (`bands`), runs across its middle while it listens as three soft waves of light, as light runs
 // on the floor of a pool: broken into a moving web where the water gathers it, never a drawn line.
 import { BANDS } from "@egg/voice";
 import { BALLS } from "../wisp/shapes.ts";
@@ -86,8 +86,8 @@ void main() {
   float drop = (noise(vec3(cos(ang) * 1.3, sin(ang) * 1.3, t * 0.32)) - 0.5) * 0.034 + (noise(vec3(cos(ang) * 2.6 + 7.0, sin(ang) * 2.6, t * 0.5)) - 0.5) * 0.008;
   // The surface gives with the voice: a few slow waves round it, deeper the louder it is.
   float give = uTalk * loud * (0.014 * sin(2.0 * ang + t * 3.1) + 0.009 * sin(3.0 * ang - t * 2.3) + 0.004 * sin(5.0 * ang + t * 4.6));
-  // And with each pitch of it, a little: low ones in long slow waves round it, high ones in short quick ones.
-  for (int b = 0; b < ${BANDS}; b++) { float fb = float(b); give += (uTalk + 0.6 * uListen) * uBand[b] * 0.0045 * sin((fb + 2.0) * ang + t * (1.3 + 0.37 * fb) + 1.7 * fb); }
+  // And with each pitch of your voice, a little: low ones in long slow waves round it, high ones in short quick ones.
+  for (int b = 0; b < ${BANDS}; b++) { float fb = float(b); give += uListen * uBand[b] * 0.0045 * sin((fb + 2.0) * ang + t * (1.3 + 0.37 * fb) + 1.7 * fb); }
   float R = 0.56 * (1.0 + 0.06 * uTalk * loud - 0.045 * uListen + 0.01 * sin(t * 1.3)) * (1.0 + give + drop);
   vec2 q = p / R;
   float r = length(q);
@@ -152,9 +152,9 @@ void main() {
   float core = exp(-dot(w, w) / (0.045 + 0.09 * uTalk * loud + 0.02 * uListen));
   col = mix(col, vec3(1.0), core * (0.72 + 0.2 * uTalk * loud) * (1.0 - 0.45 * uWork) * (1.0 - uForm));
 
-  // The voice, pitch by pitch: three waves of light across the middle, low, middle and high, each as tall as its
+  // Your voice, pitch by pitch, while it listens (its own only pulses it): three waves of light across the middle, low, middle and high, each as tall as its
   // pitches are loud. Water bends them and gathers their light into a moving web, so they are light, not lines.
-  float voice = max(uTalk, uListen) * (1.0 - uForm);
+  float voice = uListen * (1.0 - uForm);
   if (voice > 0.01) {
     float sum = 0.0;
     for (int b = 0; b < ${BANDS}; b++) sum += uBand[b];
