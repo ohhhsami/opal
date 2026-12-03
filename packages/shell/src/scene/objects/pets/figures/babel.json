@@ -1,0 +1,65 @@
+{
+  "v": 1,
+  "id": "babel",
+  "name": "Babel",
+  "body": [
+    {
+      "name": "torso",
+      "kind": "cone",
+      "a": [0, 0.26, 0],
+      "b": [0, 0.44, 0],
+      "ra": 0.11,
+      "rb": 0.07,
+      "round": 0.03,
+      "colour": "#FFD84D"
+    }
+  ],
+  "head": {
+    "pivot": [0, 0.44, 0],
+    "parts": [{"name": "globe", "kind": "ball", "at": [0, 0.72, 0], "r": 0.22, "colour": "#3B2A8C"}]
+  },
+  "arms": {
+    "pivot": [0.09, 0.42, 0],
+    "tip": [0.2, 0.22, 0.02],
+    "parts": [
+      {"kind": "limb", "a": [0.09, 0.42, 0], "b": [0.2, 0.24, 0.02], "ra": 0.022, "rb": 0.019, "colour": "#2A1B3D"},
+      {"kind": "ball", "at": [0.2, 0.22, 0.02], "r": 0.032, "colour": "#FF3DA5", "melt": 0.008}
+    ]
+  },
+  "feet": {
+    "pivot": [0.06, 0.27, 0],
+    "tip": [0.06, 0.02, 0.04],
+    "parts": [
+      {"kind": "limb", "a": [0.06, 0.27, 0], "b": [0.06, 0.05, 0], "ra": 0.022, "rb": 0.022, "colour": "#2A1B3D"},
+      {"kind": "ball", "at": [0.06, 0.035, 0.03], "r": [0.045, 0.035, 0.06], "colour": "#FF3DA5", "melt": 0.01}
+    ]
+  },
+  "move": {"gait": "stride", "bounce": 0.8, "swing": 1.2, "speed": 0.85},
+  "trail": {"shape": "plus", "way": "orbit", "size": 0.7, "rate": 0.9, "life": 1},
+  "look": {
+    "style": "outline",
+    "swarms": [
+      {
+        "kind": "orbit",
+        "at": "head",
+        "pos": [0, 0.72, 0],
+        "count": 60,
+        "rings": 6,
+        "tilt": 70,
+        "reach": [0.27, 0.27, 0.27],
+        "speed": 0.45,
+        "shape": "text",
+        "rows": ["ABCDEFGHIJKLMNOPQRSTUVWXYZ"],
+        "bold": 1.4,
+        "size": [0.06, 0.1],
+        "colours": [
+          "#FFD84D",
+          "#FF3DA5",
+          "#2FD3E6"
+        ],
+        "line": false,
+        "thick": 0.01
+      }
+    ]
+  }
+}

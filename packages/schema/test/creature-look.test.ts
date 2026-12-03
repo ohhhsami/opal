@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLook, clampLook, CREATURE_LOOKS, FLAT_SHAPES, BLOB_LIMITS, HAIR_LIMITS, LOOK_DEFAULTS, LOOK_LIMITS } from "../src/creature-look.ts";
+import { checkLook, clampLook, CREATURE_LOOKS, FLAT_SHAPES, BLOB_LIMITS, HAIR_LIMITS, LOOK_DEFAULTS, LOOK_LIMITS, TEXT_LIMITS } from "../src/creature-look.ts";
 
 describe("clampLook", () => {
   it("makes a whole look out of nothing, and never refuses", () => {
@@ -73,7 +73,8 @@ describe("clampLook", () => {
       expect(flat.sweep !== undefined).toBe(shape === "arc");
       expect(flat.points !== undefined).toBe(shape === "star");
       expect(flat.path !== undefined).toBe(shape === "poly");
-      expect(flat.rows !== undefined).toBe(shape === "pixels");
+      expect(flat.rows !== undefined).toBe(shape === "pixels" || shape === "text");
+      expect(flat.bold !== undefined).toBe(shape === "text");
     }
     expect(clampLook({ flats: [{ shape: "blob" }] }).flats[0]!.shape).toBe("disc");
   });
@@ -179,5 +180,46 @@ describe("the experimental parts", () => {
     expect(look.blobs).toHaveLength(BLOB_LIMITS.sets);
     expect(look.blobs![0]).toMatchObject({ kind: "drift", count: BLOB_LIMITS.balls, size: 0.6, melt: 1 });
     for (const what of ["blobs[0].kind", "blobs[0].count", "blobs[0].size", "blobs[0].melt", "blobs"]) expect(fixed.some((f) => f.startsWith(`look.${what}`)), what).toBe(true);
+  });
+});
+
+describe("text", () => {
+  it("keeps letters as written: lines, pictures in turn, colour by character and by place", () => {
+    const written = clampLook({
+      style: "outline",
+      flats: [{ shape: "text", rows: ["^-^", "/|\\"], frames: [["-_-", " . "]], fps: 2, bold: 1.5, tints: ["a a", "bbb"], inks: { a: "#ff3da5", ".": "#3d6bff" }, line: false }],
+      swarms: [{ kind: "rise", shape: "text", rows: ["01"], speed: -1.2 }],
+    });
+    expect(clampLook(written)).toEqual(written);
+    expect(checkLook(written).fixed).toEqual([]);
+    const flat = written.flats[0]!;
+    expect(flat.rows).toEqual(["^-^", "/|\\"]);
+    expect(flat.frames).toEqual([["-_-", " . "]]);
+    expect(flat.inks).toEqual({ a: "#ff3da5", ".": "#3d6bff" });
+    expect(flat.tints).toEqual(["a a", "bbb"]);
+    expect(flat.bold).toBe(1.5);
+    // A swarm of letters keeps its shape, and may run backwards: digits that fall.
+    expect(written.swarms![0]!.shape).toBe("text");
+    expect(written.swarms![0]!.speed).toBe(-1.2);
+  });
+
+  it("brings letters into range and says so", () => {
+    const { look, fixed } = checkLook({ flats: [
+      { shape: "text", rows: ["caf\u00e9 \u30c4", 7, "x".repeat(60), ...Array.from({ length: 40 }, () => "y")], bold: 9, frames: Array(20).fill(["a"]), fps: 99 },
+      { shape: "text", rows: ["   ", ""] },
+      { shape: "text" },
+    ] });
+    const [a, b, c] = look.flats;
+    expect(a!.rows).toHaveLength(TEXT_LIMITS.lines);
+    expect(a!.rows![0]).toBe("caf? ?");
+    expect(a!.rows![1]).toBe("");
+    expect(a!.rows![2]).toHaveLength(TEXT_LIMITS.chars);
+    expect(a!.bold).toBe(2);
+    expect(a!.frames).toHaveLength(TEXT_LIMITS.frames - 1);
+    expect(a!.fps).toBe(24);
+    expect(b!.rows).toEqual(["?"]);
+    expect(c!.rows).toEqual(["?"]);
+    expect(c!.bold).toBe(1);
+    for (const what of ["flats[0].rows", "flats[0].bold", "flats[0].frames", "flats[0].fps", "flats[1].rows"]) expect(fixed.some((f) => f.startsWith(`look.${what}`)), what).toBe(true);
   });
 });

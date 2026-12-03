@@ -3,6 +3,16 @@
 // about in the world, and they are what the make-a-creature skill shows as examples.
 import { clampCreature } from "@egg/schema/creature";
 import type { CreatureDoc } from "@egg/schema/creature";
+import babel from "./babel.json" with { type: "json" };
+import cipher from "./cipher.json" with { type: "json" };
+import eek from "./eek.json" with { type: "json" };
+import glaze from "./glaze.json" with { type: "json" };
+import huh from "./huh.json" with { type: "json" };
+import kao from "./kao.json" with { type: "json" };
+import prompt from "./prompt.json" with { type: "json" };
+import semi from "./semi.json" with { type: "json" };
+import slash from "./slash.json" with { type: "json" };
+import typo from "./typo.json" with { type: "json" };
 import brine from "./brine.json" with { type: "json" };
 import froth from "./froth.json" with { type: "json" };
 import gup from "./gup.json" with { type: "json" };
@@ -132,10 +142,11 @@ import wyrm from "./wyrm.json" with { type: "json" };
 import zag from "./zag.json" with { type: "json" };
 
 /**
- * As written, in the order the list shows them: the odd ways of being drawn first (swarms, sprites, cut-outs,
- * voxels, tumbling parts), then the first figures, the odd ones first.
+ * As written, in the order the list shows them: the odd ways of being drawn first (letters, swarms, sprites,
+ * cut-outs, voxels, tumbling parts), then the first figures, the odd ones first.
  */
 const WRITTEN: unknown[] = [
+  typo, kao, glaze, slash, cipher, semi, babel, eek, prompt, huh,
   cumulus, slosh, fount, squall, bead, fluff,
   tress, specs, puff, pony, nosey, whisk, twin, brow, brim, lobe,
   midge, holo, visor, relay, maw, wen, froth, gup, spout, brine,

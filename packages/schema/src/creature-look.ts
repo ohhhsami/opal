@@ -8,8 +8,9 @@ import { HAIR_LIMITS, hair } from "./creature-look-hair.ts";
 import type { Hair } from "./creature-look-hair.ts";
 import { BLOB_KINDS, BLOB_LIMITS, blob } from "./creature-look-blob.ts";
 import type { Blob, BlobKind } from "./creature-look-blob.ts";
+import { TEXT_LIMITS, textSays } from "./creature-look-text.ts";
 
-export { BLOB_KINDS, BLOB_LIMITS, HAIR_LIMITS };
+export { BLOB_KINDS, BLOB_LIMITS, HAIR_LIMITS, TEXT_LIMITS };
 export type { Blob, BlobKind, Hair };
 
 /** Felt is the room's own material. Outline is flat colour with a coloured line round the figure. */
@@ -17,7 +18,7 @@ export const CREATURE_LOOKS = ["felt", "outline"] as const;
 export type CreatureLookName = (typeof CREATURE_LOOKS)[number];
 
 /** What a flat part, or a mark drawn on one, is cut as. */
-export const FLAT_SHAPES = ["disc", "box", "ring", "arc", "star", "heart", "drop", "moon", "poly", "pixels", "voxels"] as const;
+export const FLAT_SHAPES = ["disc", "box", "ring", "arc", "star", "heart", "drop", "moon", "poly", "pixels", "voxels", "text"] as const;
 export type FlatShape = (typeof FLAT_SHAPES)[number];
 
 /**
@@ -50,7 +51,7 @@ export type ShapeSays = {
   points?: number;
   /** A shape of your own: its corners in order, each from -1 to 1 across the size. */
   path?: [number, number][];
-  /** A picture in squares: one string a row, one character a square. `.` and space are empty. */
+  /** A picture in squares: one string a row, one character a square. `.` and space are empty. Text: the lines themselves. */
   rows?: string[];
   /** The colour of each character in `rows`. One not listed is the part's own colour. */
   inks?: Record<string, string>;
@@ -59,6 +60,10 @@ export type ShapeSays = {
   fps?: number;
   /** Voxels: a picture in cubes, as slices from front to back, each a list of rows as `rows` is. */
   layers?: string[][];
+  /** Text: colour by place, rows as `rows` are, each character naming an ink. */
+  tints?: string[];
+  /** Text: how heavy the pen is, 1 being usual. */
+  bold?: number;
 };
 
 /** Something drawn on the face of a flat part: an eye, a mouth, a symbol. Its place is on the part, from its middle. */
@@ -110,7 +115,7 @@ export type Swarm = ShapeSays & {
   colours: string[];
   /** How far from the middle it goes, each way. */
   reach: [number, number, number];
-  /** How fast, 1 being its usual pace. */
+  /** How fast, 1 being its usual pace. Under nought it runs backwards: what rises falls, as rain does. */
   speed: number;
   /**
    * Orbit: how many rings the motes are shared over, and how far each ring is tipped from level, in degrees.
@@ -179,6 +184,7 @@ function shapeSays(c: Clamper, r: Raw, shape: FlatShape, where: string): ShapeSa
     for (const [k, v] of Object.entries(c.object(r.inks)).slice(0, LOOK_LIMITS.inks)) if (k.length === 1 && k !== "." && k !== " ") inks[k] = c.colour(v, LOOK_DEFAULTS.ink, `${where}.inks.${k}`);
     says.inks = inks;
   }
+  if (shape === "text") Object.assign(says, textSays(c, r, where, LOOK_DEFAULTS.ink));
   return says;
 }
 
@@ -250,7 +256,7 @@ function swarm(c: Clamper, raw: unknown, where: string, anchors: readonly string
     size: c.numbers(r.size, 2, 0.005, 1, 0.06, `${where}.size`),
     colours: colours.length ? colours : [LOOK_DEFAULTS.ink],
     reach: c.numbers(r.reach, 3, 0, 3, 0.5, `${where}.reach`),
-    speed: c.number(r.speed, 0, 4, 1, `${where}.speed`),
+    speed: c.number(r.speed, -4, 4, 1, `${where}.speed`),
     rings: Math.round(c.number(r.rings, 1, 6, 1, `${where}.rings`)),
     tilt: c.number(r.tilt, -90, 90, 0, `${where}.tilt`),
     flap: c.number(r.flap, 0, 1, 0, `${where}.flap`),

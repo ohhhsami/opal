@@ -67,7 +67,7 @@ export function hang(creature: Dressed, look: CreatureLook, line: Color): void {
       flatViewer: viewer ? 1 : 0,
       flatUpright: part.facing === "upright" ? 1 : 0,
       flatTumble: new Vector3(...(part.tumble ?? [0, 0, 0])),
-      flatFrames: part.shape === "pixels" ? 1 + (part.frames?.length ?? 0) : 1,
+      flatFrames: part.shape === "pixels" || part.shape === "text" ? 1 + (part.frames?.length ?? 0) : 1,
       flatFps: part.fps ?? 0,
     };
     const mesh = new Mesh(card, cardMaterial());
