@@ -11,7 +11,7 @@ import { makeCreature } from "./scene/objects/pets/creature.ts";
 
 const SIZE = 256;
 
-type Studio = { canvas: HTMLCanvasElement; renderer: WebGPURenderer; scene: Scene; camera: PerspectiveCamera; mats: ReturnType<typeof makeMaterials> };
+type Studio = { canvas: HTMLCanvasElement; renderer: WebGPURenderer; scene: Scene; camera: PerspectiveCamera; mats: ReturnType<typeof makeMaterials>; key: DirectionalLight; fill: AmbientLight };
 let studio: Promise<Studio> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 const done = new Map<string, Promise<string>>();
@@ -33,11 +33,12 @@ async function open(): Promise<Studio> {
   scene.environmentIntensity = 0.35;
   const key = new DirectionalLight(0xffffff, 0.6 * Math.PI);
   key.position.set(-3.5, 12, 6.5);
-  scene.add(key, new AmbientLight(0xfff4e6, 0.4 * Math.PI));
+  const fill = new AmbientLight(0xfff4e6, 0.4 * Math.PI);
+  scene.add(key, fill);
   const camera = new PerspectiveCamera(24, 1, 0.1, 50);
   camera.position.set(0, 0.82, 2.05);
   camera.lookAt(0, 0.33, 0);
-  return { canvas, renderer, scene, camera, mats: makeMaterials() };
+  return { canvas, renderer, scene, camera, mats: makeMaterials(), key, fill };
 }
 
 async function draw(what: CreatureRef | CreatureDoc, look?: Look): Promise<string> {
@@ -94,8 +95,8 @@ export function forgetPortrait(ref: CreatureRef): void {
 /** The sides something is drawn from to be looked over: its front, its left side with its front to the right, its back, and a little turned. */
 export const VIEWS = ["front", "side", "back", "turned"] as const;
 export type View = (typeof VIEWS)[number];
-/** One picture: as an image, and as how much of each pixel is covered (0 to 255, row by row), for its outline. */
-export type Seen = { url: string; alpha: Uint8ClampedArray; size: number };
+/** One picture: as an image, as how much of each pixel is covered (0 to 255, row by row), for its outline, and as its pixels (r, g, b, a). */
+export type Seen = { url: string; alpha: Uint8ClampedArray; size: number; rgba: Uint8ClampedArray };
 const TURN: Record<View, number> = { front: 0, side: Math.PI / 2, back: Math.PI, turned: -0.6 };
 /** A picture shows this much, in the units of what it draws: one and a half across and up, the floor at the bottom. */
 export const PICTURE_SPAN = 1.5;
@@ -103,8 +104,9 @@ export const PICTURE_SPAN = 1.5;
 /**
  * Pictures of anything, square on, in the room's light and with nothing behind it. `build` makes the thing with
  * the studio's materials, one unit tall, standing on y = 0 and facing +z. Drawn in turn with the portraits.
+ * `flat` lights it evenly from everywhere, so each part shows in its own colour with no shade on it.
  */
-export function picturesOf(build: (mats: ReturnType<typeof makeMaterials>) => Object3D, views: readonly View[] = VIEWS, size = 384): Promise<Record<View, Seen>> {
+export function picturesOf(build: (mats: ReturnType<typeof makeMaterials>) => Object3D, views: readonly View[] = VIEWS, size = 384, flat = false): Promise<Record<View, Seen>> {
   const p = queue.then(async () => {
     const st = await (studio ??= open().catch((e) => { studio = null; throw e; }));
     const object = build(st.mats);
@@ -116,6 +118,13 @@ export function picturesOf(build: (mats: ReturnType<typeof makeMaterials>) => Ob
     const out = {} as Record<View, Seen>;
     st.renderer.setSize(size, size, false);
     st.scene.add(object);
+    const lit = { key: st.key.intensity, fill: st.fill.intensity, tint: st.fill.color.getHex(), around: st.scene.environmentIntensity };
+    if (flat) {
+      st.key.intensity = 0;
+      st.scene.environmentIntensity = 0;
+      st.fill.intensity = Math.PI;
+      st.fill.color.setHex(0xffffff);
+    }
     try {
       await st.renderer.compileAsync(st.scene, camera);
       for (const view of views) {
@@ -128,10 +137,14 @@ export function picturesOf(build: (mats: ReturnType<typeof makeMaterials>) => Ob
         const data = pen.getImageData(0, 0, size, size).data;
         const alpha = new Uint8ClampedArray(size * size);
         for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3]!;
-        out[view] = { url, alpha, size };
+        out[view] = { url, alpha, size, rgba: data };
       }
     } finally {
       st.scene.remove(object);
+      st.key.intensity = lit.key;
+      st.fill.intensity = lit.fill;
+      st.fill.color.setHex(lit.tint);
+      st.scene.environmentIntensity = lit.around;
       st.renderer.setSize(SIZE, SIZE, false);
     }
     return out;

@@ -1,14 +1,15 @@
-// Every hatchling's cursor, over the whole window. Chief's is always there, resting by the line you talk into.
-// A helper's appears while it runs. Each one finds the thing it is working on and moves to it. At home the one
+// Every hatchling's cursor, over the whole window. Chief's is always there, resting by the line you talk into:
+// its orb, small (orb/Cursor.tsx). A helper's is its creature in liquid (Wisp.tsx), and appears while it runs. Each one finds the thing it is working on and moves to it. At home the one
 // by the line rises to the front while you talk with it (orb/Front.tsx), and is not here meanwhile.
 import type { Definition } from "@egg/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { drawnAs } from "../species.ts";
 import { getState, setState, talkTo, useStore } from "../state.ts";
+import { Cursor } from "../orb/Cursor.tsx";
 import { hatchlingName } from "../stage/Face.tsx";
 import { glowPalette } from "../views/Backdrop.tsx";
 import { type Act, isOver, LINGER_MS, type Target } from "./act.ts";
-import { wispPet } from "./pets.ts";
+import { useWispPet } from "./fitted.ts";
 import type { ShapeName } from "./shapes.ts";
 import type { Rect } from "./sim.ts";
 import { Wisp } from "./Wisp.tsx";
@@ -102,15 +103,17 @@ export function useDwell(latest: Timed | undefined): Timed | undefined {
     if (queue.current.length > 6) queue.current.splice(0, queue.current.length - 6);
     if (!timer.current) timer.current = setTimeout(pump, Math.max(0, since.current + DWELL_MS - performance.now()));
   }, [latest]);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // The timer is forgotten with it: one left named here would stop the next mark from ever being shown.
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); timer.current = null; }, []);
   return showing;
 }
 
 function One({ id, index, hue, act: latest, accent, dark, pressable, calling }: { id: string; index: number; hue: number; act: Timed | undefined; accent: string; dark: boolean; pressable: boolean; calling: boolean }) {
   const definition = useStore((s) => s.definition);
   const act = useDwell(latest);
-  // A helper rests as the creature it is in the room. Chief has no body: it rests as a loose pool of its colours.
-  const pet = useMemo(() => (id === "h_first" ? null : wispPet(drawnAs(definition, id))), [definition, id]);
+  // A helper rests as the creature it is in the room. Chief has no body: its cursor is its orb.
+  const chief = id === "h_first";
+  const pet = useWispPet(chief ? null : drawnAs(definition, id));
   // A finished mark fades back to rest on its own.
   const [, wake] = useState(0);
   useEffect(() => {
@@ -131,7 +134,8 @@ function One({ id, index, hue, act: latest, accent, dark, pressable, calling }: 
     const every = target?.card ? 0 : 180;
     return () => { const now = performance.now(); if (now - at >= every) { at = now; rect = away && !resting ? locate(target, definition, true) ?? inMini(target) : locate(target, definition); } return rect; };
   }, [target, definition, away, resting]);
-  return <Wisp key={id} shape={shape} goal={where} home={() => homeOf(index)} colours={colours} dark={dark} seed={index + 1} pet={pet} name={hatchlingName(definition, id)} onPress={pressable ? () => talkTo(id) : undefined} calling={calling} />;
+  const all = { shape, goal: where, home: () => homeOf(index), colours, dark, seed: index + 1, name: hatchlingName(definition, id), onPress: pressable ? () => talkTo(id) : undefined, calling };
+  return chief ? <Cursor key={id} {...all} /> : <Wisp key={id} {...all} pet={pet} />;
 }
 
 export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {

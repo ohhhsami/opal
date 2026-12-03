@@ -1,13 +1,19 @@
 // Chief in front of you: an orb of glass and colour over the blurred room. It rises out of the place its cursor
-// rests, by the line, and goes back into it. Its colours are the cursor's own, so the two read as one thing.
+// rests, by the line, and goes back into it. Its cursor is the same orb, small (Cursor.tsx): one thing at two sizes.
 import { useEffect, useMemo, useRef } from "react";
 import { levels } from "../stage/voice.ts";
 import { glowPalette } from "../views/Backdrop.tsx";
 import { homeOf } from "../wisp/Wisps.tsx";
 import { forcedLevel, frontSpace } from "./Front.tsx";
 import { createOrbPainter, type OrbLook } from "./gl.ts";
+import { createNod } from "./nod.ts";
 import type { Mode } from "./presence.ts";
+import { REST as SMALL } from "./small.ts";
+import { spoken } from "./spoken.ts";
 import { BALLS, sample, SHAPES, type ShapeName } from "../wisp/shapes.ts";
+
+/** How far it leans toward the pointer at most, as a share of its size. */
+const LEAN = 0.075;
 
 /** How much of the ball the icon of an act takes, from its middle to the icon's edge. */
 const ICON = 0.48;
@@ -15,8 +21,7 @@ const ICON = 0.48;
 /** The canvas's side in CSS px, and how much of it the ball's diameter takes (gl.ts draws it at 0.56 of the half side). */
 const BOX = 480;
 const BALL = BOX * 0.56;
-/** The ball at rest by the line is the size of the cursor's pool. */
-const SMALL = 40;
+/** By the line it is the size of its cursor (SMALL): the same orb, resting there (Cursor.tsx). */
 
 /** How big the ball is for the space it has: large with the room to itself, smaller above an open conversation. */
 export const orbSize = (space: number): number => Math.max(110, Math.min(280, space * 0.5));
@@ -43,7 +48,14 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0, last = 0, t = 0, spin = 0, k = 0, vel = 0, veiled = 0;
     let painted = "";
-    const look: OrbLook = { listen: 0, talk: 0, work: 0, level: 0, form: 0 };
+    const look: OrbLook = { listen: 0, talk: 0, work: 0, level: 0, form: 0, nod: 0, squeeze: 0, lean: [0, 0] };
+    // Where the pointer is, or null once it has left the window. The orb leans toward it, more the nearer it is.
+    let mouse: { x: number; y: number } | null = null;
+    const moved = (e: PointerEvent) => { mouse = { x: e.clientX, y: e.clientY }; };
+    const left = () => { mouse = null; };
+    addEventListener("pointermove", moved, { passive: true });
+    document.documentElement.addEventListener("pointerleave", left);
+    const nod = createNod();
     const pts = new Float32Array(BALLS * 3);
     const to = new Float32Array(BALLS * 2);
     const tick = (now: number) => {
@@ -78,9 +90,12 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
       // How loud: the microphone while it listens, its own voice while it speaks. Words written with no voice
       // still move it, in the rhythm of speech.
       const heard = levels();
-      const said = heard.out > 0.02 ? heard.out : 0.3 + 0.3 * Math.abs(Math.sin(t * 9.1) * Math.sin(t * 2.7 + 1));
-      const level = forcedLevel() ?? (m === "talking" ? said : m === "listening" ? Math.max(heard.mic, 0.12) : 0);
+      const level = forcedLevel() ?? (m === "talking" ? spoken(t) : m === "listening" ? Math.max(heard.mic, 0.12) : 0);
       look.level = ease(Math.min(1, level * 1.6), look.level, level > look.level ? 22 : 9);
+      // It nods with its words (nod.ts). Flatter the further down it is; drawn out while it moves fast.
+      const n = still ? nod.rest() : nod.step(dt, t, m === "talking", level);
+      look.nod = n.at;
+      look.squeeze = 0.05 * n.at - 0.022 * n.speed;
       t += dt;
       spin += dt * (0.55 + 3.4 * look.work * (1 - 0.6 * look.form) + 0.9 * look.talk * look.level - 0.25 * look.listen);
       const space = frontSpace();
@@ -92,7 +107,20 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
       const cy = top + (space.bottom - top) * 0.47;
       // It rises along a soft curve, growing as it comes, and is whole a little before it arrives.
       const e = k * k * (3 - 2 * k);
-      const x = home.x + (space.cx - home.x) * e, y = home.y + (cy - home.y) * e;
+      let x = home.x + (space.cx - home.x) * e, y = home.y + (cy - home.y) * e;
+      // It leans toward the pointer: a little from anywhere on the screen, more as the pointer comes close, and
+      // not at all with the pointer on its middle.
+      let lx = 0, ly = 0;
+      if (mouse && !still && up) {
+        const dx = mouse.x - x, dy = mouse.y - y, far = Math.hypot(dx, dy);
+        const close = 1 / (1 + (far / (size * 1.6)) ** 2);
+        const pull = (0.35 + 0.65 * close) / (far + size * 0.35);
+        lx = dx * pull; ly = dy * pull;
+      }
+      const follow = still ? 1 : 1 - Math.exp(-dt * 5.5);
+      look.lean[0] += (lx - look.lean[0]) * follow;
+      look.lean[1] += (-ly - look.lean[1]) * follow;
+      x += look.lean[0] * size * LEAN * e; y -= look.lean[1] * size * LEAN * e;
       const scale = (SMALL + (size - SMALL) * e) / BALL;
       el.style.display = "";
       el.style.opacity = String(Math.min(1, k * 7));
@@ -105,7 +133,7 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
     wake.current();
     const lost = () => { el.style.display = "none"; };
     el.addEventListener("webglcontextlost", lost);
-    return () => { cancelAnimationFrame(frame); wake.current = () => undefined; el.removeEventListener("webglcontextlost", lost); paint.dispose(); live.current.onAmount(0, 0); };
+    return () => { cancelAnimationFrame(frame); wake.current = () => undefined; el.removeEventListener("webglcontextlost", lost); removeEventListener("pointermove", moved); document.documentElement.removeEventListener("pointerleave", left); paint.dispose(); live.current.onAmount(0, 0); };
   }, []);
 
   return <canvas ref={canvas} className="front-orb" aria-hidden style={{ width: BOX, height: BOX, display: "none" }} />;

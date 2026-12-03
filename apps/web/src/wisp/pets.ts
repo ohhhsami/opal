@@ -1,11 +1,14 @@
 // A hatchling's cursor at rest is the hatchling itself: the same balls, gathered into its creature, wearing its
 // colours, with a face. When it goes to work the balls let go and pour into the shape of what it is doing.
+// The ten are written here by hand. Every other creature is fitted from a picture of it (fit.ts, fitted.ts), and
+// until its picture is drawn it is a round body in its own colours.
 import { packs, resolveCreature, type Species } from "@egg/shell";
+import { CRISP, type Fit } from "./fit.ts";
 import { type Look, rgb } from "./gl.ts";
 import { BALLS, type Shape } from "./shapes.ts";
 
 /** x, y, radius in the cursor's square (y down), a colour, how strongly the colour holds, and what moves it. */
-type Ball = { x: number; y: number; r: number; c: string; w?: number; move?: "head" | "tail" | "ear" };
+type Ball = { x: number; y: number; r: number; c: string; w?: number; /** Laid over the rest, with an edge. */ over?: boolean; move?: "head" | "tail" | "ear" };
 type Spec = {
   coat: string; belly: string; feet: string; arm?: string; wide?: number;
   parts: Ball[];
@@ -15,6 +18,8 @@ type Spec = {
 };
 export type WispPet = { shape: Shape; look: Look };
 
+/** How firmly a colour laid over the rest holds (gl.ts). */
+const LAID = 40;
 const CREAM = "#FFF5E4", WHITE = "#FFFFFF", NOSE = "#4A2A3A", PINK = "#FF7F96";
 const HEAD_Y = -0.3;
 const both = (x: number, y: number, r: number, c: string, rest: Partial<Ball> = {}): Ball[] => [{ x, y, r, c, ...rest }, { x: -x, y, r, c, ...rest }];
@@ -40,20 +45,31 @@ const SPECS: Record<Species, Spec> = {
 
 function build(o: Spec): WispPet {
   const wide = o.wide ?? 0.36;
-  const balls: Ball[] = [
+  return alive([
     { x: 0, y: HEAD_Y, r: 0.46, c: o.coat, move: "head" },
     { x: 0, y: 0.42, r: wide, c: o.coat },
     ...both(0.21, 0.8, 0.12, o.feet, { w: 3 }),
     { x: 0, y: 0.5, r: 0.2, c: o.belly, w: 5 },
     ...both(wide + 0.07, 0.34, 0.13, o.arm ?? o.coat),
     ...o.parts,
-  ];
+  ], { eye: o.eye ?? [0.42, 0.04, 0.16], snout: [o.snout[0] / 0.46, o.snout[1] / 0.46, o.snout[2]], snoutColour: o.snoutColour });
+}
+
+/** A creature fitted from its picture: its own outline and colours, and its eyes where it has them. */
+export function fittedPet(f: Fit): WispPet {
+  return alive(f.balls, { eye: f.eye ?? [0.4, 0, 0.15], snout: [0, 0, 0], snoutColour: NOSE, blush: 0, bare: !f.eye, crisp: CRISP });
+}
+
+/** Balls given life: the first is the head, it breathes and hops, and what is marked moves. */
+function alive(given: Ball[], face: Omit<Look, "paint">): WispPet {
+  const balls = [...given];
+  const top = balls[0]!;
   // Any ball not needed hides in the head, so it is there to pour out when the work begins.
-  while (balls.length < BALLS) balls.push({ x: 0, y: HEAD_Y, r: 0.12, c: o.coat, move: "head" });
+  while (balls.length < BALLS) balls.push({ x: top.x, y: top.y, r: Math.min(0.12, top.r * 0.4), c: top.c, move: "head" });
   if (balls.length > BALLS) throw new Error("a creature has too many balls");
   const paint = new Float32Array(BALLS * 4);
   // A patch of colour holds firmly against the coat around it, so a belly or a mask stays clean.
-  balls.forEach((b, i) => paint.set([...rgb(b.c), b.w ? b.w * 2 : 1], i * 4));
+  balls.forEach((b, i) => paint.set([...rgb(b.c), b.over ? -LAID : b.w ? b.w * 2 : 1], i * 4));
   const body = (t: number, out: Float32Array) => {
     const u = (t % 5.6) / 0.6;
     const hop = u < 1 ? Math.sin(Math.PI * u) * 0.2 : 0;
@@ -68,7 +84,7 @@ function build(o: Spec): WispPet {
       out[i * 3] = x; out[i * 3 + 1] = y; out[i * 3 + 2] = r;
     });
   };
-  return { shape: { scale: 24, r: 6, strokes: () => [], body }, look: { paint, eye: o.eye ?? [0.42, 0.04, 0.16], snout: [o.snout[0] / 0.46, o.snout[1] / 0.46, o.snout[2]], snoutColour: o.snoutColour } };
+  return { shape: { scale: 24, r: 6, strokes: () => [], body }, look: { paint, ...face } };
 }
 
 /** A creature that is not one of the ten: a round body in its own colours, with a lighter belly. */

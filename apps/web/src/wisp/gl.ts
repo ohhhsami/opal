@@ -18,6 +18,8 @@ uniform vec3 uEye;
 uniform float uBlink;
 uniform vec3 uSnout;
 uniform vec3 uSnoutCol;
+uniform float uBlush;
+uniform float uCrisp;
 uniform vec2 uRes;
 uniform float uTime;
 uniform float uDark;
@@ -55,15 +57,20 @@ void main() {
     float d2 = dot(d, d);
     // At rest each ball wears the creature's own colour. At work they all run back to the glow.
     vec3 ci = mix(pal(float(i) / ${BALLS}.0 + uTime * 0.06), uPaint[i].rgb, uPet);
-    float wt = mix(1.0, uPaint[i].a, uPet);
+    // A weight under zero is a colour laid over the rest: its own inside its edge, and none of it outside.
+    float pa = uPaint[i].a;
+    float wt = mix(1.0, abs(pa), uPet);
     // A field that ends: only neighbours merge, so a stroke stays a stroke and a ring stays open.
     if (d2 < R2) {
       float a = 1.0 - d2 / R2;
       float w = a * a * a;
       f += w;
       g += (-6.0 * a * a / R2) * d;
-      cs += w * wt * ci;
-      cw += w * wt;
+      // A fitted creature's colours meet at an edge and do not run into each other.
+      float cwt = (uCrisp > 1.0 ? pow(w, mix(1.0, uCrisp, uPet)) : w) * wt;
+      if (pa < 0.0) cwt = mix(w, -pa * (0.25 + w) * smoothstep(1.1, 0.9, sqrt(d2) / r), uPet);
+      cs += cwt * ci;
+      cw += cwt;
     }
     float hw = exp(-d2 / (r * r * 15.0));
     halo += hw;
@@ -94,11 +101,14 @@ void main() {
     float aa = 1.2 * uPx / uFace.z;
     for (int s = -1; s <= 1; s += 2) {
       float b = 1.0 - smoothstep(0.0, 0.3, length(q - vec2(float(s) * (uEye.x + 0.36), uEye.y + 0.32)));
-      lit = mix(lit, vec3(1.0, 0.52, 0.64), b * 0.6 * k);
+      lit = mix(lit, vec3(1.0, 0.52, 0.64), b * 0.6 * k * uBlush);
     }
-    float sn = length((q - vec2(0.0, uSnout.z)) / uSnout.xy);
-    float edge = aa / min(uSnout.x, uSnout.y);
-    lit = mix(lit, uSnoutCol, smoothstep(1.0 + edge, 1.0 - edge, sn) * k);
+    // One with no beak or nose of its own is given none.
+    if (uSnout.x > 0.0) {
+      float sn = length((q - vec2(0.0, uSnout.z)) / uSnout.xy);
+      float edge = aa / min(uSnout.x, uSnout.y);
+      lit = mix(lit, uSnoutCol, smoothstep(1.0 + edge, 1.0 - edge, sn) * k);
+    }
     lit = eye(lit, q - vec2(uEye.x, uEye.y), aa, k);
     lit = eye(lit, q - vec2(-uEye.x, uEye.y), aa, k);
   }
@@ -114,8 +124,12 @@ void main() {
   o = vec4(rgb + grain, max(0.0, alpha + grain));
 }`;
 
-/** A creature's look: a colour and a weight for each ball, where its eyes sit on its head, and its beak or nose. */
-export type Look = { paint: Float32Array; eye: readonly [number, number, number]; snout: readonly [number, number, number]; snoutColour: string };
+/**
+ * A creature's look: a colour and a weight for each ball, where its eyes sit on its head, and its beak or nose
+ * (none when its size is 0). `blush` is how pink its cheeks are, 1 when left out. `bare` is one with no face drawn on it.
+ * `crisp` is how sharply one ball's colour gives way to the next, 1 when left out: soft, as liquid.
+ */
+export type Look = { paint: Float32Array; eye: readonly [number, number, number]; snout: readonly [number, number, number]; snoutColour: string; blush?: number; bare?: boolean; crisp?: number };
 /** `pet` is how much of a creature it is, 0 to 1. `blink` is how open its eyes are. */
 export type Painter = { draw(balls: Float32Array, time: number, pet?: number, blink?: number): void; setColours(hex: readonly string[], dark: boolean): void; setLook(look: Look | null): void; dispose(): void };
 
@@ -151,8 +165,10 @@ export function createPainter(canvas: HTMLCanvasElement, px: number): Painter | 
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(program, name);
   const uB = u("uB"), uCol = u("uCol"), uRes = u("uRes"), uTime = u("uTime"), uDark = u("uDark"), uPx = u("uPx");
-  const uPaint = u("uPaint"), uPet = u("uPet"), uFace = u("uFace"), uEye = u("uEye"), uBlink = u("uBlink"), uSnout = u("uSnout"), uSnoutCol = u("uSnoutCol");
-  let looks = false;
+  const uPaint = u("uPaint"), uPet = u("uPet"), uFace = u("uFace"), uEye = u("uEye"), uBlink = u("uBlink"), uSnout = u("uSnout"), uSnoutCol = u("uSnoutCol"), uBlush = u("uBlush"), uCrisp = u("uCrisp");
+  let looks = false, faced = true;
+  gl.uniform1f(uBlush, 1);
+  gl.uniform1f(uCrisp, 1);
   gl.uniform1f(uPx, px);
   gl.uniform1f(uPet, 0);
   gl.uniform4f(uFace, 0, 0, 1, 0);
@@ -165,7 +181,7 @@ export function createPainter(canvas: HTMLCanvasElement, px: number): Painter | 
       gl.uniform1f(uPet, k);
       gl.uniform1f(uBlink, blink);
       // The face sits on the first ball, which is the head, and follows it. It shows once the creature has formed.
-      gl.uniform4f(uFace, balls[0]!, balls[1]!, Math.max(1, balls[2]!), Math.max(0, k * 2.5 - 1.5));
+      gl.uniform4f(uFace, balls[0]!, balls[1]!, Math.max(1, balls[2]!), faced ? Math.max(0, k * 2.5 - 1.5) : 0);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform3fv(uB, balls);
@@ -184,6 +200,9 @@ export function createPainter(canvas: HTMLCanvasElement, px: number): Painter | 
       gl.uniform3f(uEye, ...look.eye);
       gl.uniform3f(uSnout, ...look.snout);
       gl.uniform3f(uSnoutCol, ...rgb(look.snoutColour));
+      gl.uniform1f(uBlush, look.blush ?? 1);
+      gl.uniform1f(uCrisp, look.crisp ?? 1);
+      faced = !look.bare;
     },
     // The context is left alive: the same canvas may be set up again at once, as it is when effects run twice in development.
     dispose() { gl.deleteProgram(program); gl.deleteBuffer(buffer); },

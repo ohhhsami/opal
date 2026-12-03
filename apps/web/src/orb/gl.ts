@@ -23,6 +23,8 @@ uniform float uListen;
 uniform float uTalk;
 uniform float uWork;
 uniform float uSpin;
+uniform vec2 uNod;
+uniform vec2 uLean;
 uniform vec3 uPts[${BALLS}];
 uniform float uForm;
 out vec4 o;
@@ -41,10 +43,18 @@ void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / (0.5 * uRes.y);
   float t = uTime;
   float loud = uLevel;
+  // A nod: it dips, and being liquid it gives as it does, a little flatter and wider, most at its foot. On the
+  // way down and back it is drawn out the other way.
+  float nod = uNod.x, squeeze = uNod.y;
+  p.y += 0.075 * nod;
+  p.y /= 1.0 - squeeze;
+  p.x /= 1.0 + squeeze * (0.6 - 0.7 * p.y);
   float ang = atan(p.y, p.x);
+  // It is a drop, never a drawn circle: its outline drifts in and out a little all the way round, slowly.
+  float drop = (noise(vec3(cos(ang) * 1.3, sin(ang) * 1.3, t * 0.32)) - 0.5) * 0.034 + (noise(vec3(cos(ang) * 2.6 + 7.0, sin(ang) * 2.6, t * 0.5)) - 0.5) * 0.008;
   // The surface gives with the voice: a few slow waves round it, deeper the louder it is.
-  float give = uTalk * loud * (0.022 * sin(3.0 * ang + t * 3.1) + 0.014 * sin(5.0 * ang - t * 2.3) + 0.007 * sin(8.0 * ang + t * 4.6));
-  float R = 0.56 * (1.0 + 0.06 * uTalk * loud - 0.045 * uListen + 0.01 * sin(t * 1.3)) * (1.0 + give);
+  float give = uTalk * loud * (0.014 * sin(2.0 * ang + t * 3.1) + 0.009 * sin(3.0 * ang - t * 2.3) + 0.004 * sin(5.0 * ang + t * 4.6));
+  float R = 0.56 * (1.0 + 0.06 * uTalk * loud - 0.045 * uListen + 0.01 * sin(t * 1.3)) * (1.0 + give + drop);
   vec2 q = p / R;
   float r = length(q);
   float aa = 2.0 / (R * 0.5 * uRes.y);
@@ -52,7 +62,9 @@ void main() {
   float z = sqrt(max(0.0, 1.0 - r * r));
 
   // Seen through glass the middle is magnified, and a slow flow pulls the colour about.
-  vec2 in2 = q * (0.7 + 0.3 * r * r);
+  // A nod tips it toward you: what is inside rides down with it.
+  // Leaning toward the pointer, what is inside goes a little further that way than the glass does.
+  vec2 in2 = q * (0.7 + 0.3 * r * r) + vec2(0.0, 0.14 * nod) - uLean * 0.11;
   vec3 flowAt = vec3(in2 * 1.7, t * 0.22);
   vec2 flow = vec2(noise(flowAt), noise(flowAt + 17.3)) - 0.5;
   vec2 w = in2 + flow * mix(0.34, 0.2, uListen);
@@ -148,7 +160,7 @@ void main() {
   float facing = 0.5 + 0.5 * dot(q / max(r, 1e-3), L);
   float rim = smoothstep(0.8, 0.985, r);
   col = mix(col, vec3(1.0), rim * (0.1 + 0.6 * facing * facing));
-  vec2 h = q - L * 0.56;
+  vec2 h = q - L * 0.56 + vec2(0.0, 0.1 * nod) + uLean * 0.06;
   col = mix(col, vec3(1.0), exp(-dot(h * vec2(1.0, 1.5), h * vec2(1.0, 1.5)) / 0.035) * 0.62);
   vec2 far = q + L * 0.5;
   col += lobes * exp(-dot(far, far) / 0.09) * 0.22 * z;
@@ -172,8 +184,11 @@ void main() {
   o = vec4(clamp(rgb, 0.0, 1.0) + grain, clamp(alpha + grain, 0.0, 1.0));
 }`;
 
-/** `form` is how far the icon of what it is doing has formed, 0 to 1. */
-export type OrbLook = { listen: number; talk: number; work: number; level: number; form: number };
+/**
+ * `form` is how far the figure of what it is doing has formed, 0 to 1. `nod` is how far it has dipped (1 is a full
+ * nod, under 0 is the lift after one) and `squeeze` how much flatter than round it is (under 0: drawn out taller).
+ */
+export type OrbLook = { listen: number; talk: number; work: number; level: number; form: number; nod: number; squeeze: number; /** Which way it leans toward the pointer, x right and y up, each -1 to 1. */ lean: [number, number] };
 /** `pts` is x, y, radius for each ball of the icon, in the ball's own measure: 1 is its edge, y up. */
 export type OrbPainter = { draw(time: number, spin: number, look: OrbLook, pts: Float32Array): void; setColours(hex: readonly string[], dark: boolean): void; dispose(): void };
 
@@ -208,12 +223,14 @@ export function createOrbPainter(canvas: HTMLCanvasElement): OrbPainter | null {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(program, name);
-  const uRes = u("uRes"), uTime = u("uTime"), uCol = u("uCol"), uDark = u("uDark"), uLevel = u("uLevel"), uListen = u("uListen"), uTalk = u("uTalk"), uWork = u("uWork"), uSpin = u("uSpin"), uPts = u("uPts"), uForm = u("uForm");
+  const uRes = u("uRes"), uTime = u("uTime"), uCol = u("uCol"), uDark = u("uDark"), uLevel = u("uLevel"), uListen = u("uListen"), uTalk = u("uTalk"), uWork = u("uWork"), uSpin = u("uSpin"), uPts = u("uPts"), uForm = u("uForm"), uNod = u("uNod"), uLean = u("uLean");
   gl.clearColor(0, 0, 0, 0);
   return {
     draw(time, spin, look, pts) {
       gl.uniform3fv(uPts, pts);
       gl.uniform1f(uForm, look.form);
+      gl.uniform2f(uNod, look.nod, look.squeeze);
+      gl.uniform2f(uLean, look.lean[0], look.lean[1]);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, time);

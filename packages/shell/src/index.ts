@@ -11,6 +11,8 @@ export { TILE_COLOURS, tileColour, tileIcons } from "./tiles.ts";
 export type { TileColour } from "./tiles.ts";
 export { FlatIcon as TileIcon } from "./FlatRoom.tsx";
 export { creaturePortrait, forgetPortrait } from "./portraits.ts";
+export { creatureFront } from "./creature-front.ts";
+export type { Front } from "./creature-front.ts";
 export { creatureGlb, creatureText, fileName, saveFile } from "./creature-file.ts";
 export { REFERENCE_FILES, referenceFromFile, referenceOf } from "./creature-reference.ts";
 export type { Reference } from "./creature-reference.ts";

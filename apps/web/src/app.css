@@ -164,6 +164,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .wisps { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
 .wisp-root { position: absolute; left: 0; top: 0; width: 260px; height: 260px; will-change: transform; }
 .wisp { position: absolute; inset: 0; }
+/* Chief's: its orb, small, in the middle of the same square (orb/Cursor.tsx sizes it). */
+.wisp-orb { position: absolute; left: 74px; top: 74px; transform-origin: 50% 50%; will-change: transform; }
 .wisp-pointer { display: none; position: absolute; left: 94px; top: 90px; width: 20px; height: 24px; overflow: visible; color: var(--egg-accent); filter: drop-shadow(0 1px 2px color-mix(in oklab, var(--egg-ink) 38%, transparent)); }
 .wisp-root[data-pointing="true"]:not([data-in-mini="true"]) .wisp-pointer { display: block; }
 .wisp-pointer path { fill: var(--egg-surface); stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
