@@ -9,9 +9,10 @@ import { BIN } from "./machine/env.ts";
 import { getApproval, spend } from "./store/approvals.ts";
 import { activeRun } from "./store/runs.ts";
 
-export type PayAsk = { amount?: unknown; currency?: unknown; shop?: unknown; what?: unknown; approval?: unknown };
+export type PayAsk = { amount?: unknown; currency?: unknown; shop?: unknown; what?: unknown; card?: unknown; approval?: unknown };
 export type PayAnswer = { ok: true; filled: string } | { ok: false; error: string } | { ok: false; ask: Approval };
 
+const USAGE = `usage: egg-pay <amount> <currency> "<shop>" "<what>" [--card <last four>]`;
 const text = (x: unknown, max: number): string => (typeof x === "string" ? x.trim().replace(/\s+/g, " ").slice(0, max) : "");
 
 export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAnswer> {
@@ -24,12 +25,12 @@ export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAn
     if (!id) {
       const amount = typeof body.amount === "number" ? round(body.amount) : Number.NaN;
       const currency = text(body.currency, 3).toUpperCase(), shop = text(body.shop, 60), what = text(body.what, 300);
-      if (!(amount > 0) || !/^[A-Z]{3}$/.test(currency) || !shop) return { ok: false, error: `usage: egg-pay <amount> <currency> "<shop>" "<what>"` };
-      const wrong = await hub.walletCheck(amount, currency);
-      if (wrong) return { ok: false, error: wrong };
-      const card = ask(payAction(amount, currency, shop), what || shop);
+      if (!(amount > 0) || !/^[A-Z]{3}$/.test(currency) || !shop) return { ok: false, error: USAGE };
+      const chosen = await hub.walletCheck(amount, currency, text(body.card, 40));
+      if ("error" in chosen) return { ok: false, error: chosen.error };
+      const card = ask(payAction(amount, currency, shop, chosen.label), what || shop);
       if ("error" in card) return { ok: false, error: card.error };
-      await hub.paymentAsk({ hatchling: core.id, by: hatchling.name ?? null, approval: card.id, shop, what, amount, currency });
+      await hub.paymentAsk({ hatchling: core.id, by: hatchling.name ?? null, approval: card.id, card: chosen.id, shop, what, amount, currency });
       return { ok: false, ask: card };
     }
     const card = getApproval(core.sql, id);

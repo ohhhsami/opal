@@ -70,7 +70,15 @@ export function routes(r: Router, app: App): void {
   });
 
   // Setting the cloud up and updating its worker, from the app.
-  cloudRoutes(r, { setup: app.cloudSetup, build: app.cloudBuild, status: () => app.status(), changed: () => app.services?.reconfigure() });
+  cloudRoutes(r, {
+    setup: app.cloudSetup, build: app.cloudBuild, status: () => app.status(), changed: () => app.services?.reconfigure(),
+    signIns: async () => {
+      const cloud = app.services?.cloud;
+      if (!cloud?.connected) return [];
+      // Chief's half for the phone has no terminal to sign in from, so only hatchlings made with a cloud half are listed.
+      return Promise.all(cloud.halves().filter((h) => egg().definition.hatchlings[h.id]?.runs === "cloud+local").map(async (h) => ({ id: h.id, name: h.name ?? h.id, signedIn: (await cloud.state(h.id).catch(() => null))?.machine?.signedIn ?? [] })));
+    },
+  });
 
   // Everything the app needs to draw itself, in one call. After this it follows the event stream.
   r.get("/api/snapshot", async () => {

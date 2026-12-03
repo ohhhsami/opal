@@ -56,29 +56,28 @@ const fromHere = (req: IncomingMessage): boolean => {
 };
 
 /**
- * Serves `/api/claude-token/terminal`: the page's keys go to the program, its screen comes back. The command is
- * fixed here; the page cannot choose it. One at a time. Speaks as the cloud terminal does: {"type":"ready"},
- * bytes, then {"type":"exit","code"}; the page sends bytes for keys and {"type":"resize","cols","rows"}.
- * Returns a function that ends whatever is running.
+ * Serves one fixed program on a terminal at `path`: the page's keys go to the program, its screen comes back.
+ * The command is fixed here; the page cannot choose it. One at a time. Speaks as the cloud terminal does:
+ * {"type":"ready"}, bytes, then {"type":"exit","code"}; the page sends bytes for keys and
+ * {"type":"resize","cols","rows"}. `without` names what the program is started without. Returns a function that
+ * ends whatever is running.
  */
-export function attachTokenTerminal(server: Server, command: () => string[] | null = () => { const bin = bundledClaude(); return bin ? [bin, "setup-token"] : null; }): () => void {
+export function attachTerminal(server: Server, path: RegExp, command: (url: URL) => string[] | null, o: { without?: string[]; after?: () => void } = {}): () => void {
   const pages = new WebSocketServer({ noServer: true });
   let running: IPty | null = null;
   const stop = (): void => { try { running?.kill("SIGHUP"); } catch { /* already gone */ } running = null; };
   server.on("upgrade", (req, socket, head) => {
     let url: URL;
     try { url = new URL(req.url ?? "/", "http://x"); } catch { socket.destroy(); return; }
-    if (!PATH.test(url.pathname)) return;
+    if (!path.test(url.pathname)) return;
     if (!fromHere(req)) return refuse(socket, 403);
     pages.handleUpgrade(req, socket, head, (page) => {
       page.on("error", () => undefined);
       const say = (frame: object): void => { if (page.readyState === page.OPEN) page.send(JSON.stringify(frame), { binary: false }); };
-      // A key or token already in the environment would only make the program warn. It makes a new token either way.
       const env: NodeJS.ProcessEnv = { ...process.env };
-      delete env.ANTHROPIC_API_KEY;
-      delete env.CLAUDE_CODE_OAUTH_TOKEN;
+      for (const name of o.without ?? []) delete env[name];
       stop();
-      const base = command();
+      const base = command(url);
       const program = base && onTerminal(base, size(url.searchParams.get("cols"), 40, 400, 100), size(url.searchParams.get("rows"), 10, 100, 24), env);
       if (!program) { say({ type: "error", text: "This is not available on this computer." }); page.close(1011); return; }
       running = program;
@@ -86,7 +85,7 @@ export function attachTokenTerminal(server: Server, command: () => string[] | nu
       const limit = setTimeout(() => program.kill("SIGHUP"), LIMIT_MS);
       say({ type: "ready" });
       program.onData((text) => { if (page.readyState === page.OPEN) page.send(Buffer.from(text, "utf8"), { binary: true }); });
-      program.onExit(({ exitCode }) => { over = true; clearTimeout(limit); if (running === program) running = null; say({ type: "exit", code: exitCode }); page.close(1000); });
+      program.onExit(({ exitCode }) => { over = true; clearTimeout(limit); if (running === program) running = null; o.after?.(); say({ type: "exit", code: exitCode }); page.close(1000); });
       page.on("message", (data, binary) => {
         if (over) return;
         if (binary) return program.write((data as Buffer).toString("utf8"));
@@ -102,3 +101,10 @@ export function attachTokenTerminal(server: Server, command: () => string[] | nu
   });
   return () => { stop(); for (const page of pages.clients) page.terminate(); pages.close(); };
 }
+
+/**
+ * Serves `/api/claude-token/terminal`: Anthropic's own `claude setup-token`. A key or token already in the
+ * environment would only make the program warn. It makes a new token either way.
+ */
+export const attachTokenTerminal = (server: Server, command: () => string[] | null = () => { const bin = bundledClaude(); return bin ? [bin, "setup-token"] : null; }): (() => void) =>
+  attachTerminal(server, PATH, command, { without: ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] });

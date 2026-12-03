@@ -18,6 +18,7 @@ import { getMeta, setMeta } from "../store/sql.ts";
 import { brief, rules } from "./brief.ts";
 import { parseStream, wholeLines, type Result } from "./stream-json.ts";
 import { safeKey } from "../routes.ts";
+import { cardLine } from "../wallet/wallet.ts";
 
 const TICK_SECONDS = 10;
 const HOUSEKEEP_SECONDS = 300;
@@ -165,7 +166,7 @@ export class RunLoop {
       memory: getMeta<string>(sql, "memory") ?? "", vault, budget: this.#core.identity().budget === true, people,
       phone: await (async () => (await env.HUB.getByName("egg").channel("call")).paired)().catch(() => false),
       apps: await (async () => (await env.HUB.getByName("egg").appsSignedIn()).map((a: SourceApp) => a.app))().catch(() => []),
-      wallet: await (async () => (await env.HUB.getByName("egg").wallet()).card)().catch(() => null),
+      wallet: await (async () => (await env.HUB.getByName("egg").wallet()).cards.map(cardLine))().catch(() => []),
     }));
   }
 

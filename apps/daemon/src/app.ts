@@ -5,6 +5,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings, speaksOf, budgetOn } from "./config.ts";
 import { Egg } from "./egg.ts";
+import { codexSignIn } from "./runs/codex-sign-in.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { Services } from "./services.ts";
 import { setReplyParser } from "./speak.ts";
@@ -57,7 +58,7 @@ export class App {
       ...(this.trouble && !this.services ? { trouble: this.trouble } : {}),
       staging: !IN_USE,
       agent: { name: driver.name, ...(await driver.available()) },
-      keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken },
+      keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt: (await codexSignIn()) === "chatgpt" },
       // What cloud hatchlings think with, and how setting the cloud up is going.
       // What a cloud hatchling will think with: the owner's choice, else a subscription before a key.
       cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),

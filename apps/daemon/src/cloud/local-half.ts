@@ -154,12 +154,14 @@ export class LocalHalf {
    * single count of tokens, with no model and no split, so it has no price here. Answers with the state it read.
    */
   private async spent(h: Hatchling): Promise<CloudState["status"]> {
-    const { budget, status } = await this.state(h.id);
+    const { budget, status, machine } = await this.state(h.id);
     this.s.working.saw(h.id, status);
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const k = this.s.keys;
-    const plan = this.agent === "codex" ? false : !!k.claudeToken;
+    // The machine says how its runs pay: a sign-in made on it and the subscription token are both the owner's plan.
+    const by = machine?.thinksWith?.by;
+    const plan = by && by !== "nothing" ? by !== "key" : this.agent === "codex" ? false : !!k.claudeToken;
     this.s.spend.add({ key: `cloud:${h.id}:${day}`, kind: "cloud", hatchling: h.id, module: h.module ?? null, billed: plan ? "plan" : "key", input: budget.tokensToday, usd: null });
     return status;
   }

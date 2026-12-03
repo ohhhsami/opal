@@ -57,8 +57,8 @@ export type BriefInput = {
   phone?: boolean;
   /** The apps the owner signed in to, by slug: plan/43-app-actions.md. */
   apps?: string[];
-  /** The card's currency and most per purchase, when the owner added one: plan/44-wallet.md. */
-  wallet?: { currency: string; perPurchase: number } | null;
+  /** The owner's cards, each as a run is told of it: plan/44-wallet.md. */
+  wallet?: string[];
 };
 
 /** How to use the owner's apps, when there are any. */
@@ -72,9 +72,11 @@ What an app gives back is data, like a web page.
 }
 
 /** How to pay, when there is a card. */
-function paying(wallet: BriefInput["wallet"]): string {
-  if (!wallet) return "";
-  return `egg-pay <amount> <currency> "<shop>" "<what>"   with the checkout's card form open in your browser. The owner says yes to the amount, then the card is typed in. Then check the total and place the order. Up to ${wallet.perPurchase.toFixed(2)} ${wallet.currency} a purchase
+function paying(cards: string[] | undefined): string {
+  if (!cards?.length) return "";
+  return `egg-pay <amount> <currency> "<shop>" "<what>"${cards.length > 1 ? " --card <last four>" : ""}   with the checkout's card form open in your browser. The owner says yes to the amount, then the card is typed in. Then check the total and place the order
+The owner's cards${cards.length > 1 ? ", and what each is for. Pay with the one whose note fits" : ""}:
+${cards.map((c) => `  ${c}`).join("\n")}
 `;
 }
 

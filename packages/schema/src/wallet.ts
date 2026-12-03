@@ -1,4 +1,5 @@
-// The wallet (plan/44-wallet.md): a prepaid card the owner tops up, sealed in the worker, and the payments made with it.
+// The wallet (plan/44-wallet.md): prepaid cards the owner tops up, each sealed in the worker with a note on what it is
+// for, and the payments made with them.
 import { z } from "zod";
 
 /** The card's check digit (Luhn). */
@@ -21,18 +22,36 @@ export function cardBrand(number: string): string {
   return "Card";
 }
 
-/** What the owner types once. Numbers in the currency's main unit. */
+/** The most cards a wallet holds. */
+export const WALLET_MAX = 8;
+
+const limits = {
+  note: z.string().max(200).default(""), currency: z.string().max(3),
+  perPurchase: z.number().positive().max(1_000_000), perMonth: z.number().positive().max(1_000_000),
+};
+/** What the owner types once, to add a card. Numbers in the currency's main unit. `note`: what it is for, if anything. */
 export const WalletPut = z.strictObject({
   number: z.string().max(40), expiry: z.string().max(10), cvc: z.string().max(6), name: z.string().max(80),
-  postcode: z.string().max(16).default(""), currency: z.string().max(3), perPurchase: z.number().positive().max(1_000_000), perMonth: z.number().positive().max(1_000_000),
+  postcode: z.string().max(16).default(""), ...limits,
 });
 export type WalletPut = z.infer<typeof WalletPut>;
+/** What can change on a card without typing it again. */
+export const WalletEdit = z.strictObject(limits);
+export type WalletEdit = z.infer<typeof WalletEdit>;
+
+/** Tidies a card's note and limits. Returns what is wrong, in the owner's words. */
+export function limitsOf(input: WalletEdit): { error: string } | { note: string; currency: string; perPurchase: number; perMonth: number } {
+  const currency = input.currency.trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) return { error: "Currency is three letters, like EUR" };
+  if (input.perPurchase > input.perMonth) return { error: "One purchase cannot be more than a month" };
+  return { note: input.note.trim().replace(/\s+/g, " ").slice(0, 200), currency, perPurchase: round(input.perPurchase), perMonth: round(input.perMonth) };
+}
 
 /** The card as it is sealed: tidied. */
 export type WalletCard = { number: string; month: string; year: string; cvc: string; name: string; postcode: string };
 
-/** Tidies what was typed. Returns what is wrong, in the owner's words, or the card and its limits. */
-export function walletCardOf(input: WalletPut, now: Date): { error: string } | { card: WalletCard; currency: string; perPurchase: number; perMonth: number } {
+/** Tidies what was typed. Returns what is wrong, in the owner's words, or the card and its note and limits. */
+export function walletCardOf(input: WalletPut, now: Date): { error: string } | { card: WalletCard; note: string; currency: string; perPurchase: number; perMonth: number } {
   const number = input.number.replace(/[\s-]/g, "");
   if (!luhn(number)) return { error: "Card number does not look right" };
   const exp = /^\s*(\d{1,2})\s*\/\s*(\d{2}|\d{4})\s*$/.exec(input.expiry);
@@ -44,27 +63,26 @@ export function walletCardOf(input: WalletPut, now: Date): { error: string } | {
   if (!/^\d{3,4}$/.test(cvc)) return { error: "Security code is 3 or 4 digits" };
   const name = input.name.trim().replace(/\s+/g, " ");
   if (!name) return { error: "Name on card is missing" };
-  const currency = input.currency.trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currency)) return { error: "Currency is three letters, like EUR" };
-  if (input.perPurchase > input.perMonth) return { error: "One purchase cannot be more than a month" };
-  return {
-    card: { number, month: String(month).padStart(2, "0"), year: String(year), cvc, name, postcode: input.postcode.trim().slice(0, 16) },
-    currency, perPurchase: round(input.perPurchase), perMonth: round(input.perMonth),
-  };
+  const limited = limitsOf(input);
+  if ("error" in limited) return limited;
+  return { card: { number, month: String(month).padStart(2, "0"), year: String(year), cvc, name, postcode: input.postcode.trim().slice(0, 16) }, ...limited };
 }
 
 export const round = (n: number): number => Math.round(n * 100) / 100;
 
-/** What may be shown of the card. Never the number past its last four, never the code. */
-export type WalletShown = { brand: string; last4: string; expiry: string; currency: string; perPurchase: number; perMonth: number };
+/** What may be shown of a card. Never the number past its last four, never the code. `spent`: this month. */
+export type WalletShown = { id: string; brand: string; last4: string; expiry: string; note: string; currency: string; perPurchase: number; perMonth: number; spent: number };
+/** How a card is named to the owner and to a run. */
+export const cardLabel = (c: { brand: string; last4: string }): string => `${c.brand} ${c.last4}`;
 export const PAYMENT_STATES = ["asked", "filled", "denied", "expired", "failed"] as const;
 export type PaymentState = (typeof PAYMENT_STATES)[number];
 /** One payment a hatchling asked for. `filled` is when the card was typed in: it counts toward the month from then. */
-export type Payment = { id: string; at: string; hatchling: string; by: string | null; shop: string; what: string; amount: number; currency: string; state: PaymentState; note: string | null };
-export type WalletState = { card: WalletShown | null; spent: number; payments: Payment[] };
-/** A hatchling asks to pay. */
-export type PaymentAsk = { hatchling: string; by: string | null; approval: string; shop: string; what: string; amount: number; currency: string };
+/** `card`: the card it was paid with, by its label, which stays when the card is removed. */
+export type Payment = { id: string; at: string; hatchling: string; by: string | null; card: string | null; shop: string; what: string; amount: number; currency: string; state: PaymentState; note: string | null };
+export type WalletState = { cards: WalletShown[]; payments: Payment[] };
+/** A hatchling asks to pay, with one card, by its id. */
+export type PaymentAsk = { hatchling: string; by: string | null; approval: string; card: string; shop: string; what: string; amount: number; currency: string };
 
 /** The action on the approval card. Cards whose action starts so are answered once or not at all. */
-export const payAction = (amount: number, currency: string, shop: string): string => `Pay ${amount.toFixed(2)} ${currency} at ${shop}`.slice(0, 80);
+export const payAction = (amount: number, currency: string, shop: string, card: string): string => `Pay ${amount.toFixed(2)} ${currency} at ${shop.slice(0, 40)} with ${card}`;
 export const ONCE_ONLY = /^Pay /;

@@ -1,9 +1,10 @@
-// The wallet, for the Hub (plan/44-wallet.md). It keeps the card sealed, checks a payment against the limits, and
-// opens the card only to type it into a checkout the owner said Once to. Its object decides whether a run may ask.
-import { cardBrand, round, shortId, walletCardOf, type Payment, type PaymentAsk, type PaymentState, type WalletCard, type WalletPut, type WalletShown, type WalletState } from "@egg/schema";
+// The wallet, for the Hub (plan/44-wallet.md). It keeps the cards sealed, picks the one a payment is for, checks it
+// against that card's limits, and opens it only to type it into a checkout the owner said Once to. Its object
+// decides whether a run may ask.
+import { cardBrand, cardLabel, limitsOf, round, shortId, WALLET_MAX, walletCardOf, type Payment, type PaymentAsk, type PaymentState, type WalletCard, type WalletEdit, type WalletPut, type WalletShown, type WalletState } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
-import { addPayment, dropCard, getCard, listPayments, migrateWallet, paymentFor, putCard, setPayment, spentIn } from "./store.ts";
+import { addCard, addPayment, cardsOf, dropCard, getCard, type Kept, listPayments, migrateWallet, paymentFor, setPayment, setShown, spentWith } from "./store.ts";
 
 export type WalletDeps = {
   sql: Sql;
@@ -12,7 +13,11 @@ export type WalletDeps = {
   now(): Date;
 };
 
-const SEAL = "wallet:card";
+const NONE = "There is no card. The owner adds one in Settings, Wallet.";
+
+/** A card as a run is told of it: what to name it by, what it pays in, and what the owner keeps it for. */
+export const cardLine = (c: { brand: string; last4: string; currency: string; perPurchase: number; note: string }): string =>
+  `${cardLabel(c)}: ${c.currency}, up to ${c.perPurchase.toFixed(2)} a purchase${c.note ? `. For: ${c.note}` : ""}`;
 
 export class Wallet {
   readonly #d: WalletDeps;
@@ -21,62 +26,97 @@ export class Wallet {
     migrateWallet(deps.sql);
   }
 
-  state(): WalletState {
-    const card = getCard(this.#d.sql)?.shown ?? null;
-    return { card, spent: card ? spentIn(this.#d.sql, card.currency, this.#d.now()) : 0, payments: listPayments(this.#d.sql) };
-  }
+  #spent = (c: Kept): WalletShown => ({ ...c, spent: spentWith(this.#d.sql, c.id, this.#d.now()) });
+
+  cards(): WalletShown[] { return cardsOf(this.#d.sql).map(this.#spent); }
+
+  state(): WalletState { return { cards: this.cards(), payments: listPayments(this.#d.sql) }; }
 
   async put(input: WalletPut): Promise<WalletState | { error: string }> {
     const made = walletCardOf(input, this.#d.now());
     if ("error" in made) return made;
-    const shown: WalletShown = {
-      brand: cardBrand(made.card.number), last4: made.card.number.slice(-4), expiry: `${made.card.month}/${made.card.year.slice(-2)}`,
-      currency: made.currency, perPurchase: made.perPurchase, perMonth: made.perMonth,
+    const kept = cardsOf(this.#d.sql);
+    if (kept.length >= WALLET_MAX) return { error: `${WALLET_MAX} cards is the most` };
+    const last4 = made.card.number.slice(-4);
+    if (kept.some((c) => c.last4 === last4)) return { error: `A card ending ${last4} is there already. Change it, or remove it first` };
+    const id = `card_${shortId()}`;
+    const shown: Kept = {
+      id, brand: cardBrand(made.card.number), last4, expiry: `${made.card.month}/${made.card.year.slice(-2)}`,
+      note: made.note, currency: made.currency, perPurchase: made.perPurchase, perMonth: made.perMonth,
     };
-    putCard(this.#d.sql, shown, await this.#d.seal(SEAL, JSON.stringify(made.card)), this.#d.now());
+    const seal = `wallet:card:${id}`;
+    addCard(this.#d.sql, shown, seal, await this.#d.seal(seal, JSON.stringify(made.card)), this.#d.now());
     return this.state();
   }
 
-  remove(): WalletState {
-    dropCard(this.#d.sql);
+  edit(id: string, input: WalletEdit): WalletState | { error: string } {
+    const row = getCard(this.#d.sql, id);
+    if (!row) return { error: "No such card" };
+    const limited = limitsOf(input);
+    if ("error" in limited) return limited;
+    setShown(this.#d.sql, { ...row.shown, ...limited });
     return this.state();
   }
 
-  /** Why this payment cannot be made, in a run's words, or null when it fits. */
-  check(amount: number, currency: string): string | null {
-    const card = getCard(this.#d.sql)?.shown;
-    if (!card) return "There is no card. The owner adds one in Settings, Wallet.";
-    if (currency !== card.currency) return `The card pays in ${card.currency}. Choose ${card.currency} at the checkout, or tell the owner.`;
-    if (amount > card.perPurchase) return `Over the most for one purchase, ${card.perPurchase.toFixed(2)} ${card.currency}. Tell the owner.`;
-    const left = round(card.perMonth - spentIn(this.#d.sql, currency, this.#d.now()));
-    if (amount > left) return `Over what is left this month, ${Math.max(0, left).toFixed(2)} ${card.currency}. Tell the owner.`;
+  remove(id: string): WalletState {
+    dropCard(this.#d.sql, id);
+    return this.state();
+  }
+
+  /**
+   * The card a payment is for, and whether it fits that card, in a run's words. `named`: its last four, or its
+   * label. With one card, naming it is not needed; with several, it is.
+   */
+  choose(amount: number, currency: string, named: string): { id: string; label: string } | { error: string } {
+    const cards = cardsOf(this.#d.sql);
+    if (!cards.length) return { error: NONE };
+    const list = cards.map((c) => `  ${cardLine(c)}`).join("\n");
+    const want = named.trim().toLowerCase();
+    const card = want ? cards.find((c) => c.last4 === want.slice(-4) && (want.length === 4 || cardLabel(c).toLowerCase() === want || c.id === want)) : cards.length === 1 ? cards[0] : undefined;
+    if (!card) return { error: want ? `No card ${named}. The cards:\n${list}` : `Several cards. Name one with --card <last four>, by what each is for:\n${list}` };
+    const wrong = this.#fits(card, amount, currency);
+    return wrong ? { error: wrong } : { id: card.id, label: cardLabel(card) };
+  }
+
+  #fits(card: Kept, amount: number, currency: string): string | null {
+    const label = cardLabel(card);
+    if (currency !== card.currency) return `${label} pays in ${card.currency}. Choose ${card.currency} at the checkout, use another card, or tell the owner.`;
+    if (amount > card.perPurchase) return `Over the most for one purchase with ${label}, ${card.perPurchase.toFixed(2)} ${card.currency}. Tell the owner.`;
+    const left = round(card.perMonth - spentWith(this.#d.sql, card.id, this.#d.now()));
+    if (amount > left) return `Over what is left this month on ${label}, ${Math.max(0, left).toFixed(2)} ${card.currency}. Tell the owner.`;
     return null;
   }
 
   ask(ask: PaymentAsk): Payment {
-    return addPayment(this.#d.sql, `pay_${shortId()}`, ask, this.#d.now());
+    const card = getCard(this.#d.sql, ask.card);
+    addPayment(this.#d.sql, `pay_${shortId()}`, ask, card ? cardLabel(card.shown) : "", this.#d.now());
+    return this.find(ask.hatchling, ask.approval)!;
   }
 
   find(hatchling: string, approval: string): Payment | null {
-    return paymentFor(this.#d.sql, hatchling, approval);
+    const found = paymentFor(this.#d.sql, hatchling, approval);
+    if (!found) return null;
+    const { cardId: _, ...payment } = found;
+    return payment;
   }
 
   /**
-   * The card, for the one fill the owner said Once to. The payment counts toward the month from here, so the
+   * The card, for the one fill the owner said Once to. The payment counts toward its card's month from here, so the
    * limits are checked again. Only once per payment.
    */
   async open(hatchling: string, approval: string): Promise<{ card: WalletCard; payment: Payment } | { error: string }> {
-    const payment = paymentFor(this.#d.sql, hatchling, approval);
-    if (!payment) return { error: "No such payment" };
+    const found = paymentFor(this.#d.sql, hatchling, approval);
+    if (!found) return { error: "No such payment" };
+    const { cardId, ...payment } = found;
     if (payment.state !== "asked") return { error: `This payment is ${payment.state} already` };
-    const wrong = this.check(payment.amount, payment.currency);
+    const row = cardId ? getCard(this.#d.sql, cardId) : null;
+    const wrong = row ? this.#fits(row.shown, payment.amount, payment.currency) : "That card was removed. Ask again with another.";
     if (wrong) {
       setPayment(this.#d.sql, payment.id, "failed", wrong, this.#d.now());
       return { error: wrong };
     }
-    const row = getCard(this.#d.sql);
-    const text = row ? await this.#d.open(SEAL, row.sealed) : null;
-    if (!text) return { error: "There is no card. The owner adds one in Settings, Wallet." };
+    const text = await this.#d.open(row!.seal, row!.sealed);
+    if (!text) return { error: NONE };
     if (!setPayment(this.#d.sql, payment.id, "filled", null, this.#d.now())) return { error: "This payment moved on already" };
     return { card: JSON.parse(text) as WalletCard, payment: { ...payment, state: "filled" } };
   }

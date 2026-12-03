@@ -2,6 +2,7 @@
 // build (plan/09-cloud-halves.md, "Updating the worker"). Both run in the background; the app asks how it goes.
 import { HttpError, type Router } from "../http/router.ts";
 import type { CloudBuild } from "./build.ts";
+import { codexSignIn } from "../runs/codex-sign-in.ts";
 import type { CloudSetup } from "./setup.ts";
 
 export type CloudDeps = {
@@ -10,6 +11,8 @@ export type CloudDeps = {
   status: () => Promise<Record<string, unknown>>;
   /** The worker changed: keys are sent again and every cloud hatchling is set up again as it is. */
   changed: () => void;
+  /** Every hatchling with a cloud half, and what its machine is signed in to. Empty with no egg or no cloud. */
+  signIns?: () => Promise<{ id: string; name: string; signedIn: string[] }[]>;
 };
 
 export function cloudRoutes(r: Router, d: CloudDeps): void {
@@ -31,4 +34,7 @@ export function cloudRoutes(r: Router, d: CloudDeps): void {
     d.setup.start((ok) => { if (ok) d.changed(); void d.build.check(); }, ["update"]);
     return d.status();
   });
+
+  // Where the ChatGPT subscription is signed in: this Mac, and each cloud hatchling's own machine.
+  r.get("/api/chatgpt", async () => ({ mac: (await codexSignIn()) === "chatgpt", cloud: ((await d.signIns?.()) ?? []).map((h) => ({ id: h.id, name: h.name, signedIn: h.signedIn.includes("codex") })) }));
 }

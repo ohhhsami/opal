@@ -9,6 +9,7 @@ import { attachScreenProxy, SCREEN_PATH } from "./cloud/screen-proxy.ts";
 import { siteReader } from "./data/read-rendered.ts";
 import { setSiteReader } from "./data/search-sites.ts";
 import { attachTokenTerminal, TERMINAL_PATH } from "./cloud/token-terminal.ts";
+import { attachChatgptTerminal, CHATGPT_PATH } from "./runs/codex-sign-in.ts";
 import { CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
@@ -70,10 +71,11 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
     socket.on("error", () => undefined);
     let path = "";
     try { path = new URL(req.url ?? "/", "http://x").pathname; } catch { /* nobody's */ }
-    if (![SCREEN_PATH, TERMINAL_PATH].some((p) => p.test(path))) socket.destroy();
+    if (![SCREEN_PATH, TERMINAL_PATH, CHATGPT_PATH].some((p) => p.test(path))) socket.destroy();
   });
   const closeScreens = attachScreenProxy(server, app);
   const closeTokenTerminal = attachTokenTerminal(server);
+  const closeChatgptTerminal = attachChatgptTerminal(server);
   const port = options.port ?? PORT;
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); }); });
   server.on("error", (e) => console.error("Egg: the server reported", e));
@@ -84,7 +86,7 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   if (!process.env.VITEST) setSiteReader(siteReader((server.address() as { port: number }).port, SITES_HOST));
   await app.wake();
   awake = true;
-  return { app, port, close: async () => { forgetOwnApi(); closeScreens(); closeTokenTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
+  return { app, port, close: async () => { forgetOwnApi(); closeScreens(); closeTokenTerminal(); closeChatgptTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

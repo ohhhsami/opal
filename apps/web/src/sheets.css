@@ -61,6 +61,9 @@
 /* A chat channel: the pairing code to send from the phone, and the collections its cloud half may see. */
 .link-code { font-family: var(--egg-font-mono, ui-monospace, monospace); font-size: 22px; font-weight: 600; letter-spacing: 0.22em; color: var(--egg-ink); user-select: all; }
 .link-pick[data-wrap] { flex-direction: column; align-items: flex-start; gap: 8px; }
+/* Inside a row's own well, which is already set in: no second indent, and the buttons at the far end. */
+.link-pick[data-flush] { padding: 0 0 2px; }
+.link-form[data-end] { justify-content: flex-end; }
 .link-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { all: unset; box-sizing: border-box; cursor: pointer; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; color: var(--egg-ink-2); background: var(--egg-surface); box-shadow: inset 0 0 0 1px var(--egg-line-strong); transition: background 140ms, color 140ms, box-shadow 140ms; }
 .chip[aria-pressed="true"] { color: var(--egg-on-accent); background: var(--egg-accent); box-shadow: none; }
@@ -80,6 +83,11 @@
 .link-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 .link-list > li { display: grid; grid-template-columns: 1fr auto 72px 72px; gap: 10px; color: var(--egg-ink-2); }
 .link-list > li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--egg-ink); }
+.link-list[data-payments] > li { grid-template-columns: 1fr auto auto 72px; }
+.wallet-cards { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.wallet-cards > li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; font-size: 12.5px; color: var(--egg-ink-2); }
+.wallet-card-name { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; color: var(--egg-ink); }
+.wallet-card-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--egg-ink-3); }
 .link-list > li > [data-state="filled"] { color: var(--egg-tone-green); }
 .link-list > li > [data-state="denied"], .link-list > li > [data-state="failed"] { color: var(--egg-tone-red); }
 .link-form[data-stack] textarea.well { height: 76px; padding: 9px 12px; white-space: pre-wrap; overflow: auto; resize: none; font-family: var(--egg-font-mono, ui-monospace, monospace); font-size: 12px; }

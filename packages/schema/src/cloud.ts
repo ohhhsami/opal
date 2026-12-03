@@ -62,8 +62,9 @@ export const CLOUD_ROUTES = {
   actionsFind: "GET /actions?app=&q=",  // -> { actions: SourceAction[] }: what can be done in an app the owner signed in to, for Chief on the Mac
   actionRun: "POST /actions/:action",   // body { args }. Does it as the owner's account. -> SourceRan. The Mac decides whether Chief may: plan/43-app-actions.md
   wallet: "GET /wallet",                // -> WalletState: plan/44-wallet.md
-  walletPut: "PUT /wallet",             // body WalletPut. Seals the card and its limits. -> WalletState
-  walletDelete: "DELETE /wallet",       // forgets the card. The payments stay listed. -> WalletState
+  walletPut: "POST /wallet",            // body WalletPut. Seals one more card, with its note and limits. -> WalletState
+  walletEdit: "PUT /wallet/:card",      // body WalletEdit: a card's note and limits. -> WalletState
+  walletDelete: "DELETE /wallet/:card", // forgets one card. Its payments stay listed. -> WalletState
   sourceHook: "POST /source/:source",   // the source's deliveries. No bearer: each source signs its calls its own way.
   sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
 } as const;

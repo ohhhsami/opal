@@ -56,6 +56,8 @@ describe("a question answered after a restart", () => {
     void before.stage.ask("Delete the routine?", ["I will delete it", "Leave it"], "h_first", undefined, run);
     const askId = (choice(before.stage)!.content as { askId: string }).askId;
 
+    // A run is named by the second it began in: a real restart is never within the same one.
+    await new Promise((r) => setTimeout(r, 1100));
     const driver = new SlowDriver();
     const s = new Services(egg, { driver, settings, keys: {} } as never);
     expect(s.runs.requests.get(id)).toMatchObject({ status: "open", note: "Stopped before it was done" });
@@ -66,7 +68,7 @@ describe("a question answered after a restart", () => {
     expect(s.runs.requests.get(id)).toMatchObject({ status: "working" });
     expect(s.stage.snapshot().bubbles.filter((b) => b.who === "user" && b.text === "Leave it")).toHaveLength(1);
     expect(choice(s.stage)).toBeUndefined();
-  });
+  }, 20_000);
 
   it("starts a turn for its hatchling when it was doing nothing the owner asked", async () => {
     const egg = await newEgg();

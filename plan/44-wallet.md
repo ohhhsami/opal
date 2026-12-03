@@ -1,22 +1,24 @@
 # 44 Wallet
 
-What this file decides: a hatchling paying at a shop with a card the owner keeps topped up. Serves E1, E8 and E16 in [00-brief.md](00-brief.md). The machine and its browser are in [09-cloud-halves.md](09-cloud-halves.md).
+What this file decides: a hatchling paying at a shop with one of the cards the owner keeps topped up. Serves E1, E8 and E16 in [00-brief.md](00-brief.md). The machine and its browser are in [09-cloud-halves.md](09-cloud-halves.md).
 
-Decided by the owner on 2026-12-04: a prepaid or virtual card the owner tops up, so its balance is the most that can ever go.
+Decided by the owner on 2026-12-04: prepaid or virtual cards the owner tops up, so each balance is the most that can ever go. Several cards, each with an optional note on what it is for.
 
-## The card
+## The cards
 
-- Settings, Wallet, Add card: number, expiry, security code, name on card, postcode, currency, the most per purchase, the most per month. The form's own label says what card: "Prepaid or virtual card".
+- Settings, Wallet, Add card: number, expiry, security code, name on card, postcode, what it is for (optional, like "groceries, travel"), currency, the most per purchase, the most per month. The form's own label says what card: "Prepaid or virtual card".
+- Up to 8 cards. Two with the same last four are refused, since a run names a card by them.
 - Checked before it leaves the page: the number by its check digit, an expiry not past, limits above zero.
-- It goes once to the owner's worker and is sealed in the Hub, in a store of its own with its own seal name. It is not in the vault, so no hatchling can list or name it. This Mac keeps nothing.
-- The row shows the brand and last four, the limits, this month's total, and the latest payments. Remove forgets the card. The list of payments stays.
+- Each goes once to the owner's worker and is sealed in the Hub under a seal name of its own, in a store of its own. It is not in the vault, so no hatchling can list or name it. This Mac keeps nothing.
+- The row lists each card: brand and last four, its note ("Anything" without one), this month's total of its limit, and Change. Change edits the note and limits without typing the card again, or removes it. Below, the latest payments, each with its card. A removed card's payments stay.
+- Each card has its own limits and its own month.
 
 ## Paying
 
 1. The hatchling reaches the shop's checkout in its browser, with the card form on screen.
-2. It runs `egg-pay <amount> <currency> "<shop>" "<what>"`.
-3. The worker checks: a card is there, the currency is the card's, the amount is within one purchase and within what is left this month.
-4. A card: `Pay 23.50 EUR at Shop`, with what is bought. Once or Deny. Never Always, wherever it is answered.
+2. It runs `egg-pay <amount> <currency> "<shop>" "<what>"`, with `--card <last four>` when there are several cards. Its brief lists the cards with their notes, and it picks the one whose note fits. Without `--card` and with several, it is told the list and asked to name one.
+3. The worker checks: the card is there, the currency is that card's, the amount is within its one purchase and within what is left on it this month.
+4. An approval card: `Pay 23.50 EUR at Shop with Visa 4242`, with what is bought. Once or Deny. Never Always, wherever it is answered.
 5. On Once, the worker opens the card and hands it to a program in the machine on its input (never its command line, a file or a log). The program attaches to the browser and types it into the checkout's fields, in the page or in a payment provider's frame. It prints which fields it filled, never their values.
 6. The hatchling checks the total on the page against what was approved, and places the order. A different total: it stops and says so.
 
@@ -33,9 +35,10 @@ Decided by the owner on 2026-12-04: a prepaid or virtual card the owner tops up,
 ## Not done
 
 - Agent payment schemes, where an agent pays without a card in the page (Stripe, Visa, Mastercard, Google each have one). They work only at shops that accept them. To be checked before the next step.
-- Refunds, receipts as records, several cards.
+- Refunds, receipts as records.
+- The worker choosing the card itself from the notes: the run chooses, and the owner sees which on the approval card.
 
 ## Built
 
-Built on 2026-12-04. The Hub's `Wallet` and its store (`apps/cloud/src/wallet/`), the run's side (`apps/cloud/src/inside-pay.ts`), `egg-pay`, `egg-card.mjs` in the machine, cards answered Once or Deny in the app and in chats, and Settings, Wallet. Proven by tests (`apps/cloud/test/wallet.test.ts`), by `egg-card.mjs` against a real Chrome on the owner's Mac (`EGG_BROWSER_TEST=1`, `apps/cloud/test/card.browser.test.ts`: a plain form, a provider's fields in frames of another origin, month and year lists, no form), and in the Browser pane against a stand-in cloud. Not proven: a real shop's checkout, a bank's own check, the deployed worker.
+Built on 2026-12-04. The Hub's `Wallet` and its store (`apps/cloud/src/wallet/`), the run's side (`apps/cloud/src/inside-pay.ts`), `egg-pay`, `egg-card.mjs` in the machine, cards answered Once or Deny in the app and in chats, and Settings, Wallet. Several cards with notes added the same day. Proven by tests (`apps/cloud/test/wallet.test.ts`, and the brief's list in `apps/cloud/test/run.test.ts`), by `egg-card.mjs` against a real Chrome on the owner's Mac (`EGG_BROWSER_TEST=1`, `apps/cloud/test/card.browser.test.ts`: a plain form, a provider's fields in frames of another origin, month and year lists, no form), and in the Browser pane against a stand-in cloud. Not proven: a real shop's checkout, a bank's own check, the deployed worker.
 

@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletPut, type WalletState } from "@egg/schema";
+import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
@@ -181,8 +181,9 @@ export class Hub extends DurableObject<Env> {
 
   wallet(): WalletState { return this.#wallet.state(); }
   walletPut(input: WalletPut): Promise<WalletState | { error: string }> { return this.#wallet.put(input); }
-  walletRemove(): WalletState { return this.#wallet.remove(); }
-  walletCheck(amount: number, currency: string): string | null { return this.#wallet.check(amount, currency); }
+  walletEdit(card: string, input: WalletEdit): WalletState | { error: string } { return this.#wallet.edit(card, input); }
+  walletRemove(card: string): WalletState { return this.#wallet.remove(card); }
+  walletCheck(amount: number, currency: string, card: string): { id: string; label: string } | { error: string } { return this.#wallet.choose(amount, currency, card); }
   paymentAsk(ask: PaymentAsk): Payment { return this.#wallet.ask(ask); }
   payment(hatchling: string, approval: string): Payment | null { return this.#wallet.find(hatchling, approval); }
   walletOpen(hatchling: string, approval: string): Promise<{ card: WalletCard; payment: Payment } | { error: string }> { return this.#wallet.open(hatchling, approval); }

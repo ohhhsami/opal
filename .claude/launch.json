@@ -362,6 +362,15 @@
         "export EGG_AGENT=fake EGG_PORT=4638 EGG_HOME=$PWD/.staging/search/eggs EGG_CONFIG_DIR=$PWD/.staging/search/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5166 --strictPort"
       ],
       "port": 5166
+    },
+    {
+      "name": "chatgpt-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4658 CODEX_PATH=$PWD/.staging/chatgpt/codex EGG_HOME=$PWD/.staging/chatgpt/eggs EGG_CONFIG_DIR=$PWD/.staging/chatgpt/config; node .staging/chatgpt/cloud.mjs & node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5164 --strictPort"
+      ],
+      "port": 5164
     }
   ]
 }

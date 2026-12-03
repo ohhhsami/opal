@@ -6,7 +6,7 @@
 //   egg-remember "<fact>"
 //   egg-supervise add <name> "<command>" | rm <name> | list
 //   egg-app list | find <app> "<what>" | run <ACTION> '<args json>'   the owner's apps: plan/43-app-actions.md
-//   egg-pay <amount> <currency> "<shop>" "<what>"                       the owner's card, typed into the open checkout
+//   egg-pay <amount> <currency> "<shop>" "<what>" [--card <last four>]   one of the owner's cards, typed into the open checkout
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
@@ -20,7 +20,7 @@ for (let i = 0; i < args.length; i++) {
   const arg = args[i];
   if (arg === "--source") flags.source.push(args[++i]);
   else if (arg === "--ask") flags.ask = true;
-  else if (arg === "--why" || arg === "--key") flags[arg.slice(2)] = args[++i];
+  else if (arg === "--why" || arg === "--key" || arg === "--card") flags[arg.slice(2)] = args[++i];
   else words.push(arg);
 }
 
@@ -89,8 +89,8 @@ if (name === "egg-app") {
   }
 } else if (name === "egg-pay") {
   const [amount, currency, shop, what = ""] = words;
-  if (!amount || !currency || !shop || !(Number(amount) > 0)) fail(`usage: egg-pay <amount> <currency> "<shop>" "<what>"`);
-  const data = await withYes("/pay", { amount: Number(amount), currency, shop, what });
+  if (!amount || !currency || !shop || !(Number(amount) > 0)) fail(`usage: egg-pay <amount> <currency> "<shop>" "<what>" [--card <last four>]`);
+  const data = await withYes("/pay", { amount: Number(amount), currency, shop, what, card: flags.card ?? "" });
   console.log(`${data.filled}\nThe card is typed in. Check the total on the page is ${Number(amount).toFixed(2)} ${currency.toUpperCase()}, then place the order. If it differs, stop and say so.`);
 } else if (name === "egg-propose") {
   const [kind, raw] = words;

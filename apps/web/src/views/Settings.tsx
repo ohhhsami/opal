@@ -13,6 +13,7 @@ import { go, setState, toast, useStore } from "../state.ts";
 import { Apps } from "./Apps.tsx";
 import { Wallet } from "./Wallet.tsx";
 import { Channels } from "./Channels.tsx";
+import { ChatgptRow } from "./ChatgptRow.tsx";
 import { People } from "./People.tsx";
 import { Sheet } from "./overlays.tsx";
 import { TerminalView } from "./TerminalView.tsx";
@@ -83,6 +84,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const hands = useStore((s) => s.hands);
   const [open, setOpen] = useState<null | "openai" | "anthropic">(null);
   const [key, setKey] = useState("");
+  const [chatgpt, setChatgpt] = useState(false);
   const theme = (patch: Partial<typeof egg.theme>) => void rt.edit([{ path: "egg.json", content: serialise({ ...egg, theme: { ...egg.theme, ...patch } }) }], "Change the theme");
   const shut = () => { setOpen(null); setKey(""); };
   const send = async (body: { keys?: Record<string, string>; settings?: Record<string, unknown> }, said = "Saved") => {
@@ -103,9 +105,10 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     if (cloud && setup.status !== "running") void get<Status>("/api/cloud/build").then(onStatus).catch(() => undefined);
   }, [cloud, setup.status]);
   const thinks = (agent: "claude" | "codex") => {
-    const can = agent === "claude" ? status.keys.anthropic || status.keys.claudeToken : status.keys.openai;
-    if (!can) return toast(agent === "claude" ? "Add a Claude subscription token or an Anthropic key first" : "Add an OpenAI key first");
-    void send({ settings: { cloudAgent: agent } }, "Saved").catch(() => undefined);
+    if (agent === "claude" && !status.keys.anthropic && !status.keys.claudeToken) return toast("Add a Claude subscription token or an Anthropic key first");
+    // OpenAI with no key is the ChatGPT subscription, which is signed in on each machine: its row opens to show where.
+    const bySignIn = agent === "codex" && !status.keys.openai;
+    void send({ settings: { cloudAgent: agent } }, bySignIn ? "Sign each hatchling in to ChatGPT" : "Saved").then(() => { if (bySignIn) setChatgpt(true); }).catch(() => undefined);
   };
   // What hears you: the hosted voice, which also speaks, or ears on this computer, which only listen.
   const hears = (ears: "live" | "local") => void send({ settings: { ears } }).then((st) => { setState({ ears, voice: ears === "local" || !!status.keys.openai, speaks: st.speaks ?? null }); voiceChanged(); }).catch(() => undefined);
@@ -139,6 +142,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         {keyRow("openai", "OpenAI")}
         {keyRow("anthropic", "Anthropic")}
         <ClaudeToken saved={!!status.keys.claudeToken} onSave={(claudeToken, said) => send({ keys: { claudeToken } }, said)} />
+        <ChatgptRow mac={!!status.keys.chatgpt} open={chatgpt} onOpen={setChatgpt} onStatus={onStatus} />
         <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each hatchling's" }] as const} value={status.budget ? "on" : "off"} onPick={(v) => void send({ settings: { budget: v === "on" } }).catch(() => undefined)} /></Field>
         <Field label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={status.heartbeat === false ? "off" : "on"} onPick={(v) => void send({ settings: { heartbeat: v === "on" } }).catch(() => undefined)} /></Field>
         <Field label="Polish"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "6 h" }] as const} value={status.polish === false ? "off" : "on"} onPick={(v) => void send({ settings: { polish: v === "on" } }).catch(() => undefined)} /></Field>
@@ -149,7 +153,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={status.ears ?? "live"} onPick={hears} /></Field>
         {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={status.speaks ? "on" : "off"} onPick={(v) => talks(v === "on")} /></Field>}
         <Field label="Hatchling brain"><Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }] as const} value={status.agent.name === "codex" ? "codex" : "claude"} onPick={(agent) => void send({ settings: { agent } }, "Saved").catch(() => undefined)} /></Field>
-        <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? "Uses this Mac's sign-in" : status.thinker ? modelName(status.thinker) : "Ready") : status.agent.detail || "Not found"} ok={status.agent.ok} />
+        <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? (status.keys.chatgpt ? "ChatGPT subscription" : "Uses this Mac's sign-in") : status.thinker ? modelName(status.thinker) : "Ready") : status.agent.detail || "Not found"} ok={status.agent.ok} />
         <AccountRow />
         <Link icon="cloud" label="Cloud"
           state={setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : cloud ? "Connected" : "Not set up"}
