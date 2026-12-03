@@ -101,28 +101,42 @@ void main() {
   // What it is doing: not a drawn icon but light. Three wide, soft sheets of it hang at different depths in the
   // glass, each the figure of the act in a colour of its own, fanned out round the middle and turning slowly. They
   // add where they cross, and a thin thread of white runs through where all of them meet: that is where it reads.
+  // A sheet has no edge: it is brightest on the figure's own line and fades out with the distance from it.
   if (uForm > 0.003) {
     col = mix(col, col * col * col, 0.78 * uForm * smoothstep(1.0, 0.5, r));
     vec3 light = vec3(0.0);
+    // Furthest back, the flare of a wide lens: thin level streaks through the figure's brightest points, each a
+    // length of its own, as light smears sideways in an anamorphic lens. Faint, and gone before the glass's edge.
+    float streak = 0.0;
+    for (int i = 0; i < ${BALLS}; i += 3) {
+      vec2 d = q + flow * 0.02 - uPts[i].xy;
+      float rr = uPts[i].z;
+      float n = fract(sin(float(i) * 12.9898) * 43758.5453);
+      float len = rr * (4.0 + 10.0 * n * n) * (1.0 + 0.15 * sin(t * 1.7 + float(i)));
+      float thin = rr * (0.22 + 0.2 * n);
+      streak += (0.5 + 0.5 * n) * exp(-d.x * d.x / (len * len) - d.y * d.y / (thin * thin));
+    }
+    light = mix(uCol[1], vec3(1.0), 0.6) * (streak / (streak + 1.4)) * 0.55 * smoothstep(1.0, 0.6, r);
     for (int L = 0; L < 4; L++) {
       float fl = float(L);
       bool thread = L == 3;
       float turn = t * 0.5 + fl * 2.094;
-      vec2 slide = thread ? vec2(0.0) : vec2(cos(turn), sin(turn)) * (0.095 + 0.025 * sin(t * 0.9 + fl));
+      vec2 slide = thread ? vec2(0.0) : vec2(cos(turn), sin(turn)) * (0.11 + 0.025 * sin(t * 0.9 + fl));
       float size = thread ? 1.0 : 0.88 + 0.12 * fl;
       float wide = thread ? 0.86 : 1.55 - 0.2 * fl;
       vec2 at = (q + flow * (thread ? 0.03 : 0.12 - 0.04 * fl)) / size - slide;
-      float f = 0.0;
+      float f = 0.0, haze = 0.0;
       for (int i = 0; i < ${BALLS}; i++) {
         vec2 d = at - uPts[i].xy;
         float rr = uPts[i].z * wide;
         float R2 = rr * rr * 4.0;
         float d2 = dot(d, d);
         if (d2 < R2) { float a = 1.0 - d2 / R2; f += a * a * a; }
+        haze += exp(-0.8 * d2 / (rr * rr));
       }
-      float lit = thread ? smoothstep(0.42, 1.25, f) : smoothstep(0.0, 1.5, f);
+      float lit = thread ? smoothstep(0.42, 1.25, f) : haze / (haze + 0.7);
       vec3 tint = thread ? vec3(1.0) : uCol[L + 1];
-      light = 1.0 - (1.0 - light) * (1.0 - tint * lit * (thread ? 0.92 : 0.7));
+      light = 1.0 - (1.0 - light) * (1.0 - tint * lit * (thread ? 0.92 : 0.78));
     }
     col = 1.0 - (1.0 - col) * (1.0 - light * uForm);
   }
