@@ -64,7 +64,7 @@ describe("the figures", () => {
     // Sculpting every figure takes a few seconds, more as the list grows.
   }, 30_000);
 
-  it("are many, and of every kind: billboards, sprites, swarms, voxels, tumbling parts, hair and blobs among them", () => {
+  it("are many, and of every kind: billboards, sprites, swarms, voxels, tumbling parts, hair, blobs and letters among them", () => {
     const docs = Object.values(FIGURES);
     expect(docs.length).toBeGreaterThanOrEqual(99);
     const has = (test: (d: (typeof docs)[number]) => boolean) => docs.filter(test).length;
@@ -78,5 +78,11 @@ describe("the figures", () => {
     expect(has((d) => (d.look.hair ?? []).length > 0)).toBeGreaterThanOrEqual(8);
     expect(has((d) => (d.look.hair ?? []).some((h) => h.length >= 1))).toBeGreaterThanOrEqual(1);
     expect(has((d) => (d.look.blobs ?? []).length > 0)).toBeGreaterThanOrEqual(5);
+    // Letters: on a solid body, as a whole figure, in pictures shown in turn, and as a swarm.
+    const lettered = (d: (typeof docs)[number]) => d.look.flats.some((f) => f.shape === "text");
+    expect(has(lettered)).toBeGreaterThanOrEqual(8);
+    expect(has((d) => lettered(d) && !d.look.bare)).toBeGreaterThanOrEqual(3);
+    expect(has((d) => d.look.flats.some((f) => f.shape === "text" && !!f.frames))).toBeGreaterThanOrEqual(5);
+    expect(has((d) => (d.look.swarms ?? []).some((s) => s.shape === "text"))).toBeGreaterThanOrEqual(2);
   });
 });

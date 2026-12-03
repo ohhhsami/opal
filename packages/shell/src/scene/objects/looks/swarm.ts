@@ -2,7 +2,7 @@
 // swarm is one mesh, and where each one is now is worked out where it is drawn, from the clock and the mote's own
 // numbers, so a swarm of a hundred and sixty costs two draws and no tick: an orbit round a nucleus, a murmuration
 // that stretches and folds, sparks that rise and go, dust that wanders.
-import { abs, attribute, float, cameraProjectionMatrix, ceil, cos, floor, fract, length, max, min, mix, mod, modelScale, modelViewMatrix, positionLocal, pow, sign, sin, smoothstep, time, vec3, vec4 } from "three/tsl";
+import { abs, attribute, float, cameraProjectionMatrix, ceil, cos, floor, fract, length, max, min, mix, mod, modelScale, modelViewMatrix, positionLocal, pow, sign, sin, smoothstep, step, time, vec3, vec4 } from "three/tsl";
 import { BackSide, BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, Sphere, Vector3 } from "three/webgpu";
 import type { BufferGeometry, Color, Object3D } from "three/webgpu";
 import type { Node } from "three/webgpu";
@@ -59,7 +59,9 @@ function where(kind: SwarmKind): { at: V; scale: F } {
     // Narrowing as it climbs, as a flame does; `tilt` opens it instead, as seeds fan from a head.
     const narrow = f.mul(said.number("swarmTilt").mul(180 / Math.PI / 30).sub(0.6)).add(1);
     const at = vec3(b.sub(0.5).mul(2).mul(r.x).mul(narrow).add(sin(time.mul(2.1).add(i)).mul(0.04)), f.mul(r.y), c.sub(0.5).mul(2).mul(r.z).mul(narrow).add(cos(time.mul(1.7).add(i)).mul(0.04)));
-    return { at, scale: smoothstep(0, 0.12, f).mul(pow(f.oneMinus(), 0.8)) };
+    // Run backwards it falls, and is then young at the top: it comes in there and thins away toward the floor.
+    const age = mix(f, f.oneMinus(), step(said.number("swarmSpeed"), float(-1e-6)));
+    return { at, scale: smoothstep(0, 0.12, age).mul(pow(age.oneMinus(), 0.8)) };
   }
   const at = vec3(sin(t.mul(a.mul(0.4).add(0.3)).add(b.mul(TAU))), sin(t.mul(b.mul(0.3).add(0.25)).add(c.mul(TAU))), sin(t.mul(c.mul(0.3).add(0.35)).add(a.mul(TAU)))).mul(r);
   return { at, scale: sin(time.mul(3).add(i)).mul(0.25).add(0.75) };
@@ -121,9 +123,12 @@ function motesOf(s: Swarm): BufferGeometry {
     const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
     return x - Math.floor(x);
   };
+  const written = (s.rows ?? []).join("").replace(/ /g, "") || "?";
   for (let i = 0; i < s.count; i++) {
     const before = b.position.length / 3;
-    slab(b, s.shape, s.size, shapeSaid(s), s.thick, s.colours[i % s.colours.length]!, { x: 0, y: 0, z: 0, turn: 0, scale: 1, copy: 0 });
+    // A swarm of text is one character a mote, each the next of what is written.
+    const says = s.shape === "text" ? { ...shapeSaid(s), rows: [written[i % written.length]!], frames: undefined } : shapeSaid(s);
+    slab(b, s.shape, s.size, says, s.thick, s.colours[i % s.colours.length]!, { x: 0, y: 0, z: 0, turn: 0, scale: 1, copy: 0 });
     // Out of step, but spread evenly along a flock and up a column of sparks.
     const a = s.kind === "orbit" ? rand(i, 1) : (i + rand(i, 1) * 0.8) / s.count;
     for (let v = before; v < b.position.length / 3; v++) numbers.push(i, a, rand(i, 2), rand(i, 3));

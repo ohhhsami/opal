@@ -7,6 +7,8 @@ import { cubes } from "../src/scene/objects/looks/voxels.ts";
 import { HAIR_POINTS, styled } from "../src/scene/objects/looks/hair.ts";
 import { ballsAt } from "../src/scene/objects/looks/blobs.ts";
 import { melt } from "../src/scene/objects/looks/melt.ts";
+import { ADVANCE, CELL, NIB, PITCH, glyph, hasGlyph } from "../src/scene/objects/looks/font.ts";
+import { layout } from "../src/scene/objects/looks/text.ts";
 
 const one = (flat: object) => clampLook({ style: "outline", flats: [flat] }).flats[0]!;
 
@@ -100,5 +102,64 @@ describe("the experimental parts, as meshes", () => {
       expect(now.some((p, i) => later[i] && (p.x !== later[i]!.x || p.y !== later[i]!.y))).toBe(true);
       if (kind !== "drift") expect([now[0]!.x, now[0]!.y, now[0]!.z]).toEqual(b.pos);
     }
+  });
+});
+
+describe("letters, as meshes", () => {
+  it("has every character on a keyboard, each drawn inside its own cell", () => {
+    for (let code = 33; code < 127; code++) {
+      const ch = String.fromCharCode(code);
+      expect(hasGlyph(ch), ch).toBe(true);
+      for (const fine of [false, true]) {
+        const strokes = glyph(ch, fine);
+        expect(strokes.length, ch).toBeGreaterThan(0);
+        for (const [x, y] of strokes.flat()) {
+          expect(Number.isFinite(x) && Number.isFinite(y), ch).toBe(true);
+          // An underline alone reaches into the next cell, so a row of them is one line.
+          if (ch !== "_") expect(x - NIB >= CELL.left && x + NIB <= CELL.left + ADVANCE, `${ch} across`).toBe(true);
+          expect(y - NIB >= CELL.foot && y + NIB <= CELL.foot + PITCH, `${ch} up`).toBe(true);
+        }
+      }
+    }
+    expect(hasGlyph(" ")).toBe(false);
+  });
+
+  it("fits lines into the part's size on cells that are all alike", () => {
+    const { unit, left, top, cols, rows } = layout(1.2, 1, [["ab", "abcd"], ["a", "b", "c"]]);
+    expect([cols, rows]).toEqual([4, 3]);
+    expect(unit).toBeCloseTo(Math.min(1.2 / (4 * ADVANCE), 1 / (3 * PITCH)), 9);
+    expect(left).toBeCloseTo((-4 * ADVANCE * unit) / 2, 9);
+    expect(top).toBeCloseTo((3 * PITCH * unit) / 2, 9);
+  });
+
+  it("cuts letters from card inside the part's size, with a way out for the line and every picture knowing which it is", () => {
+    const g = cardOf(one({ shape: "text", size: [0.6, 0.3], thick: 0.05, rows: ["^-^"], frames: [["-_-"]], fps: 2 }), new Vector3());
+    const position = g.getAttribute("position");
+    const hull = g.getAttribute("hull");
+    expect(position.count).toBeGreaterThan(100);
+    for (let i = 0; i < position.count; i++) {
+      expect(Math.abs(position.getX(i))).toBeLessThanOrEqual(0.3 + 1e-6);
+      expect(Math.abs(position.getY(i))).toBeLessThanOrEqual(0.15 + 1e-6);
+      expect(Math.abs(position.getZ(i))).toBeCloseTo(0.025, 6);
+      // The line grows in the card's own plane, and never by less than the pen.
+      expect(hull.getZ(i)).toBe(0);
+      expect(Math.hypot(hull.getX(i), hull.getY(i))).toBeGreaterThanOrEqual(1 - 1e-6);
+    }
+    expect([...new Set(Array.from(g.getAttribute("frame").array as Float32Array))].sort()).toEqual([0, 1]);
+  });
+
+  it("builds only the face of letters that have no line and always face whoever looks", () => {
+    const thin = cardOf(one({ shape: "text", rows: ["o"], line: false, facing: "upright", thick: 0.05 }), new Vector3());
+    const thick = cardOf(one({ shape: "text", rows: ["o"], line: false, facing: "front", thick: 0.05 }), new Vector3());
+    expect(thin.getIndex()!.count).toBeLessThan(thick.getIndex()!.count / 3);
+    for (let i = 0; i < thin.getAttribute("position").count; i++) expect(thin.getAttribute("position").getZ(i)).toBe(0);
+  });
+
+  it("colours a character by its place before its own ink, and its own ink before the part's colour", () => {
+    const g = cardOf(one({ shape: "text", rows: ["ab", "ab"], tints: ["x ", "  "], inks: { x: "#ff0000", a: "#00ff00" }, color: "#0000ff", line: false, facing: "viewer" }), new Vector3());
+    const [position, colour] = [g.getAttribute("position"), g.getAttribute("color")];
+    const seen = new Set<string>();
+    for (let i = 0; i < position.count; i++) seen.add(`${position.getX(i) < 0 ? "a" : "b"}${position.getY(i) > 0 ? 0 : 1}:${colour.getX(i)}${colour.getY(i)}${colour.getZ(i)}`);
+    expect([...seen].sort()).toEqual(["a0:100", "a1:010", "b0:001", "b1:001"]);
   });
 });

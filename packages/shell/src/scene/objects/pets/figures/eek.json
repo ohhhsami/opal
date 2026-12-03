@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "id": "eek",
+  "name": "Eek",
+  "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#14B8B0"}],
+  "move": {"gait": "glide", "hover": 0.25, "squash": 0, "bounce": 0.8, "sway": 1.3},
+  "trail": {"shape": "zigzag", "way": "fall", "size": 0.8, "rate": 0.7, "life": 1.2},
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "text",
+        "facing": "upright",
+        "pos": [0, 0.5, 0],
+        "size": [0.9, 1],
+        "color": "#14B8B0",
+        "thick": 0.05,
+        "bold": 1.2,
+        "rows": [
+          " .--. ",
+          "/ oo \\",
+          "|    |",
+          "\\/\\/\\/"
+        ],
+        "frames": [[" .--. ", "/ oo \\", "|    |", "/\\/\\/\\"]],
+        "fps": 3,
+        "inks": {"o": "#2A1B3D"},
+        "sway": [0, 0.03, 0],
+        "rate": 0.4
+      }
+    ]
+  }
+}

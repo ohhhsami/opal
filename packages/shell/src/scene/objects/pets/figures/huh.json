@@ -1,0 +1,56 @@
+{
+  "v": 1,
+  "id": "huh",
+  "name": "Huh",
+  "body": [{"kind": "limb", "a": [0, 0.03, 0], "b": [0, 0.97, 0], "ra": 0.03, "rb": 0.03, "colour": "#8B5CF6"}],
+  "move": {"gait": "hop", "squash": 0, "bounce": 1, "sway": 0.8, "speed": 0.9},
+  "trail": {"shape": "dot", "way": "rise", "size": 0.7, "rate": 0.7, "life": 1.2},
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "text",
+        "facing": "upright",
+        "pos": [0, 0.5, 0],
+        "size": [0.52, 1],
+        "color": "#8B5CF6",
+        "line": false,
+        "thick": 0.02,
+        "bold": 1.6,
+        "rows": [
+          "  ??????   ",
+          " ????????  ",
+          "???    ??? ",
+          "??      ???",
+          "        ???",
+          "       ??? ",
+          "     ????  ",
+          "    ???    ",
+          "    ???    ",
+          "    ???    ",
+          "           ",
+          "    ???    ",
+          "    ???    "
+        ],
+        "tints": [
+          "           ",
+          "           ",
+          "           ",
+          "           ",
+          "           ",
+          "           ",
+          "           ",
+          "           ",
+          "           ",
+          "           ",
+          "           ",
+          "ppppppppppp",
+          "ppppppppppp"
+        ],
+        "inks": {"p": "#FF3DA5"}
+      }
+    ]
+  }
+}
