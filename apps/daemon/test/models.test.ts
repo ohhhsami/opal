@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fromEgg, rangeOf } from "../src/models/serve.ts";
 import { type Fetcher, type Kept, keptPath, ModelStore } from "../src/models/store.ts";
 
@@ -86,7 +86,8 @@ describe("models kept by Egg", () => {
     const back = outside();
     expect((await all(await new ModelStore(dir, back.fetcher, now).open("huggingface.co", FILE))).equals(BYTES)).toBe(true);
     expect(back.asked).toEqual(["bytes=300-"]);
-    expect(readdirSync(join(dir, "huggingface.co", "onnx-community/small/resolve/main/onnx"))).toEqual(["model.onnx"]);
+    // The reader has its last byte a moment before the part is made the file.
+    await vi.waitFor(() => expect(readdirSync(join(dir, "huggingface.co", "onnx-community/small/resolve/main/onnx"))).toEqual(["model.onnx"]));
   });
 
   it("starts over when outside will not give the rest", async () => {
