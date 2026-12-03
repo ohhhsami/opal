@@ -79,7 +79,7 @@ Limits to know:
 
 ## Letting a hatchling go
 
-The owner lets a hatchling go from its sheet (About). Its file leaves the egg as a normal change, so undo brings it back. When a cloud hatchling's file is gone, by letting go or by an undo, the local half stops its run and sets its cloud half up again with every routine paused, so no clock or webhook wakes it. Its computer and workspace stay, and cost nothing asleep. When the file returns, it is set up as it is. The first hatchling stays.
+The owner lets a hatchling go from its sheet (About). Its file leaves the egg as a normal change, so undo brings it back. When a cloud hatchling's file is gone, by letting go or by an undo, the local half stops its run and sets its cloud half up again with every routine paused, so no clock or webhook wakes it. Its computer and workspace stay, and cost nothing asleep. When the file returns, it is set up as it is. Chief stays.
 
 ## One computer per hatchling
 
@@ -97,7 +97,7 @@ Estimated cost: about one to three dollars a month for a hatchling that is activ
 It cannot see the user's machine. The local half sends it a digest when the app is open and something relevant changed:
 
 - the definition at a named commit, so it knows the app's structure
-- the files it may change, as they are now: its module's pages, the views of what it reads, and the modules list when it may add pages. A proposal then edits the real file. The first hatchling's half, which answers the phone, gets only collections
+- the files it may change, as they are now: its module's pages, the views of what it reads, and the modules list when it may add pages. A proposal then edits the real file. Chief's half, which answers the phone, gets only collections
 - an extract of only the collections and fields in the hatchling's read scope
 - its own notes file
 

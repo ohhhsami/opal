@@ -23,7 +23,7 @@ export class Bus {
     if (!parsed.success) throw new Error(`Not a valid hatchling file: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
     const h = parsed.data;
     if (def.hatchlings[h.id]) throw new Error(`${h.id} already exists`);
-    if (h.kind === "first") throw new Error("An egg has one first hatchling");
+    if (h.kind === "first") throw new Error("An egg has one Chief");
     if (!scopeWithin(h.scope, requester.scope) || h.scope.definition === true) throw new Error("Its scope is wider than yours. Narrow it");
     // One hatchling per job: one of each kind in each place, and none beside a module's keeper in its module.
     // A need an existing one could meet grows that one (grow, merge, a routine) instead.
@@ -64,8 +64,8 @@ export class Bus {
 }
 
 /**
- * A helper brought in to build a new module names the collections it will make, and they do not exist yet when the
- * first hatchling only delegates. Those names are dropped on arrival so the file is valid: on this Mac it reaches
+ * A helper brought in to build a new module names the collections it will make, and they do not exist yet when
+ * Chief only delegates. Those names are dropped on arrival so the file is valid: on this Mac it reaches
  * every collection anyway (onThisMac), and the names only ever said what may leave the Mac.
  */
 export function withoutUnbuilt(h: Hatchling, def: Definition): Hatchling {

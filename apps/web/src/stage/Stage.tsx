@@ -15,7 +15,7 @@ import { TalkThread } from "./Talk.tsx";
 import { useWorkOpen, watch, WorkOpen, WorkRow } from "./Work.tsx";
 import { BubbleContent } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
-import { named } from "./floor.ts";
+import { named, nameOf } from "./floor.ts";
 import "./floor-watch.ts";
 import { autoVoice, endVoice, giveFloor, levels, sendTurn, setMuted, startVoice, thinkerSaid, useVoice } from "./voice.ts";
 
@@ -155,7 +155,7 @@ function TalkLine() {
   const canSpeak = useStore((s) => s.voice);
   const chat = useStore((s) => s.nav.chat);
   const waiting = useStore((s) => s.proposals.length);
-  // The line talks to the first hatchling unless a helper was picked. Its own conversation is open until shut.
+  // The line talks to Chief unless a helper was picked. Its own conversation is open until shut.
   const to = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
   const toName = useStore((s) => (to ? s.definition.hatchlings[to]?.name ?? "Hatchling" : ""));
   const who = to ?? "h_first";
@@ -172,7 +172,7 @@ function TalkLine() {
   // When the voice is on, the line says whether it can hear you yet.
   const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" ? (v.muted ? "Muted" : "Listening") : undefined;
   const talk = useStore((s) => (s.nav.chat ? s.nav.talk : null));
-  const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => s.definition.hatchlings[m]?.name ?? "Hatchling").join(" · ") : ""; });
+  const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => nameOf(s.definition, m)).join(" · ") : ""; });
   const send = () => {
     const words = text.trim();
     if (!words && !attachments.length) return;
@@ -217,7 +217,7 @@ function TalkLine() {
       }} />
       {!talk && <button type="button" className="egg-icon-button talk-attach" aria-label="Attach files or images" onClick={() => { go({ chat: true }); files.current?.click(); }}><Icon name="upload" size={16} /></button>}
       {!talk && <button type="button" className="egg-icon-button talk-goal" aria-label="Goal: keep at it until done" data-tip="Goal" aria-pressed={goal} onClick={() => { setGoal(!goal); if (!chat) go({ chat: true }); line.current?.focus(); }}><Icon name="target" size={16} /></button>}
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={hint ?? (goal ? "Goal" : talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to your hatchling"} />
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={hint ?? (goal ? "Goal" : talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Chief"} />
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button" aria-label="Talk" onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>

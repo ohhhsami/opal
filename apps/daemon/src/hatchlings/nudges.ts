@@ -33,7 +33,7 @@ export class Nudges {
 
   private changed(): void { this.s.egg.stream.emit({ type: "nudges", nudges: this.list() }); }
 
-  /** Raises new nudges, up to the open limit. Hatchlings that are not in the egg are left out; with none left, the first hatchling takes it. */
+  /** Raises new nudges, up to the open limit. Hatchlings that are not in the egg are left out; with none left, Chief takes it. */
   raise(drafts: NudgeDraft[], now = new Date()): Nudge[] {
     const known = this.s.egg.definition.hatchlings;
     const room = MAX_NUDGES - this.list(now).length;

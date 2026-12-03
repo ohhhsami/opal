@@ -1,4 +1,4 @@
-// Talks: every conversation that is not a thread with the first hatchling. The user with one helper, two hatchlings
+// Talks: every conversation that is not a thread with Chief. The user with one helper, two hatchlings
 // on their own, a group of hatchlings with or without the user, or the user and one hatchling about one thing being
 // made apart (makes.ts). A hatchling keeps its own memory across them; the
 // talk carries what was said, and each turn in it is given the last of that.
@@ -12,7 +12,7 @@ type Row = { id: string; kind: TalkInfo["kind"]; members: string; user: number; 
 /** How long a message waits for a busy hatchling, then for its reply. */
 const WAIT_MS = 5 * 60_000;
 
-const KIND: Record<string, string> = { first: "Hatchling", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
+const KIND: Record<string, string> = { first: "Chief", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
 
 /** Who sent a message, and who is waiting on whom, so a hatchling is never asked by one it is waiting on. */
 export type Chain = { depth: number; waiting: string[] };

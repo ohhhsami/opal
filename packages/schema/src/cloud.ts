@@ -58,7 +58,7 @@ export const CLOUD_ROUTES = {
   sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
 } as const;
 
-/** Who answers on a channel: the first hatchling. Its cloud half answers when the local half does not take the message. */
+/** Who answers on a channel: Chief. Its cloud half answers when the local half does not take the message. */
 export const PHONE_HATCHLING = "h_first";
 /** How long the local half has to take a message before the cloud half answers it. */
 export const CHANNEL_TAKE_MS = 5000;

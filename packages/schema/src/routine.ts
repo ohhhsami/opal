@@ -51,7 +51,7 @@ export function stepsOf(h: Pick<Hatchling, "kind" | "runs">): string[] {
 /** The routine an old hatchling file stands for. Its id is fixed, so its last run is still known. */
 export const LEGACY_ROUTINE = "r_main";
 
-/** A hatchling's routines. The first hatchling has none until the owner adds one: it works when talked to. */
+/** A hatchling's routines. Chief has none until the owner adds one: it works when talked to. */
 export function routinesOf(h: Hatchling): Routine[] {
   if (h.routines) return h.routines;
   if (h.kind === "first") return [];

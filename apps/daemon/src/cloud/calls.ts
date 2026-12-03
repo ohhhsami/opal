@@ -34,7 +34,7 @@ export class Calls {
     this.changed();
   }
 
-  /** The owner on a real phone call with the first hatchling (plan/40-calls.md), or null when no call is live. */
+  /** The owner on a real phone call with Chief (plan/40-calls.md), or null when no call is live. */
   phone(on: { name: string; dir: ChannelCall["dir"] } | null): void {
     const now = this.now();
     const id = on ? `${PHONE_HATCHLING}|call|${on.name}` : null;
@@ -65,12 +65,12 @@ export class Calls {
     // A message no longer waiting and not just sent was turned down or ran out: its booth goes now.
     const live = new Set([...p.waiting, ...p.recent].map((m) => `${m.hatchling}|${m.channel}|${m.name}`));
     for (const [id, h] of this.held) if (h.message && !live.has(id)) this.held.delete(id);
-    // Someone wrote back: the first hatchling answers the phone.
+    // Someone wrote back: Chief answers the phone.
     for (const c of p.contacts) if (fresh.has(c.id) && c.last?.dir === "in") this.line({ hatchling: PHONE_HATCHLING, channel: c.channel, name: c.name, picture: c.picture, dir: "in", text: c.last.text, at: c.last.at });
     this.changed();
   }
 
-  /** The owner writing to the first hatchling from their phone, and its answer going back. */
+  /** The owner writing to Chief from their phone, and its answer going back. */
   owner(p?: People | null): string {
     return (p ?? this.s.phone.people.last)?.owner || "You";
   }

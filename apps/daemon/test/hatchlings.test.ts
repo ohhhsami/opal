@@ -10,7 +10,7 @@ const start = async (driver: FakeDriver, seed = false, fetcher?: typeof fetch, k
 
 const tidier = { id: "h_tidy", name: null, job: "Keep orders tidy", kind: "tidier", runs: "local", schedule: "manual", scope: { read: ["c_orders"], write: ["c_orders"], definition: false, internet: false }, approval: { auto: ["record.update"], ask: ["record.delete"] }, budget: { tokensPerRun: 30000, runsPerDay: 2 }, createdBy: "h_first", why: "Duplicates creep in" };
 
-describe("the first hatchling", () => {
+describe("Chief", () => {
   it("builds from an empty egg, is sent back by the gate, fixes its work and speaks in bubbles", async () => {
     const driver = new FakeDriver([
       { files: { "collections/c_orders.json": orders, "views/v_orders_main.json": view, "pages/p_home.json": { ...page, components: [...page.components.slice(0, 1), { id: "stats", component: "StatRow", children: ["s_open"] }, { id: "s_open", component: "Stat", label: "This page shows all of your open orders", value: { "@path": "/data/open" } }, ...page.components.slice(3)] } },

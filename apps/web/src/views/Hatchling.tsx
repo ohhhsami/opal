@@ -13,6 +13,8 @@ import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx
 import { Sheet } from "./overlays.tsx";
 import { Terminal } from "./Terminal.tsx";
 import { allowCloud } from "../waiting.ts";
+import { Face } from "../stage/Face.tsx";
+import { nameOf } from "../stage/floor.ts";
 
 /** What a cloud hatchling thinks with, by how it pays: a sign-in made on its own machine, the subscription token that serves every hatchling, or a key. */
 const THINKER = { claude: { "sign-in": "Claude, signed in here", token: "Claude, by subscription", key: "Claude, by key" }, codex: { "sign-in": "ChatGPT, signed in here", token: "ChatGPT", key: "OpenAI, by key" } } as const;
@@ -65,16 +67,16 @@ export function Hatchling({ id }: { id: string }) {
   const changed = () => setFresh((n) => n + 1);
   const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
-    <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id)}><Icon name="message-circle" size={16} />Talk to {h.name ?? "Hatchling"}</button>}>
+    <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id)}><Icon name="message-circle" size={16} />Talk to {nameOf(rt.definition, id)}</button>}>
       <div className="hatchling">
         <header className="hatchling-head">
-          <PetChooser id={id} />
-          <div className="hatchling-title"><div className="growth-name">{h.name ?? "Hatchling"}</div><div className="egg-ink-2">{h.job}</div><div className="hatchling-voice"><VoiceChooser id={id} /></div></div>
+          {h.kind === "first" ? <Face id={id} size={76} /> : <PetChooser id={id} />}
+          <div className="hatchling-title"><div className="growth-name">{nameOf(rt.definition, id)}</div><div className="egg-ink-2">{h.job}</div>{h.kind !== "first" && <div className="hatchling-voice"><VoiceChooser id={id} /></div>}</div>
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}
         <div className="hatchling-body">
-          {tab === "routines" && profile && <Routines id={id} name={h.name ?? "Hatchling"} p={profile} cloud={cloud} teach={cloud ? "yes" : h.kind === "first" ? "no" : "computer"} needComputer={() => setTab("computer")} running={profile.work.running?.request ?? null} changed={changed} />}
+          {tab === "routines" && profile && <Routines id={id} name={nameOf(rt.definition, id)} p={profile} cloud={cloud} teach={cloud ? "yes" : h.kind === "first" ? "no" : "computer"} needComputer={() => setTab("computer")} running={profile.work.running?.request ?? null} changed={changed} />}
           {tab === "work" && profile && <Work p={profile} />}
           {tab === "computer" && profile && <NoComputer id={id} p={profile} changed={changed} />}
           {tab === "runs" && runs.map((r) => <div className="timeline-row" key={r.id}><span className="egg-ink-3 timeline-when">{time(r.startedAt)}</span><span className="timeline-what"><span>{r.request}</span>{r.note && <span className="egg-ink-3">{r.note}</span>}</span><span className="egg-ink-2">{r.status}</span></div>)}
@@ -97,7 +99,7 @@ export function Hatchling({ id }: { id: string }) {
           {tab === "terminal" && <Terminal hatchling={id} machine={state?.machine} startSignIn={autoSignIn ?? undefined} onEnded={() => { setAutoSignIn(null); setTimeout(() => setFresh((n) => n + 1), 2500); }} />}
         </div>
       </div>
-      {screen && <ComputerWindow hatchling={id} name={h.name ?? "Hatchling"} close={() => setScreen(false)} />}
+      {screen && <ComputerWindow hatchling={id} name={nameOf(rt.definition, id)} close={() => setScreen(false)} />}
     </Sheet>
   );
 }

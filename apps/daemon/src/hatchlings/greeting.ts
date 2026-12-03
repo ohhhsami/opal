@@ -1,4 +1,4 @@
-// The one line the first hatchling greets the owner with at home. It reads what the egg knows about the hours just
+// The one line Chief greets the owner with at home. It reads what the egg knows about the hours just
 // gone and just ahead (a workout planned this morning, a trip tomorrow, a meal just logged) and says one sentence
 // about it, the way someone who knows the owner's day would. It is the agent the hatchlings think with, on its small
 // model, with no tools. Kept until the day moves on or what it read changes; when it fails, the app says hello itself.

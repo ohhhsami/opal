@@ -86,7 +86,7 @@ The owner asked on 2026-11-30 that a hatchling check its own work after it ends,
 - **Nothing missed, nothing said** (E16): it ends with "Nothing missed." and that is not shown. Otherwise its one sentence on what it finished is said. Its chip in the row is "Look back" (E11).
 - Once for each time the owner spoke. A look, and what it hands out, never sets off another.
 - The owner speaking to that hatchling puts it off, and stops a look in flight; it comes again a minute after that work ends. Work the owner stopped is not looked back at.
-- A thread with the first hatchling is its to look at, whoever did the work; a helper's own talk is the helper's. Only the conversation in front is looked at.
+- A thread with Chief is its to look at, whoever did the work; a helper's own talk is the helper's. Only the conversation in front is looked at.
 
 ## Seeing the work
 
@@ -120,7 +120,7 @@ Several hatchlings can be working. One at a time has the floor: the one the line
 - **Another that has something for you waits.** When a hatchling without the floor says something to you, asks a question or places a card, its own creature comes to wait beside the blob by the line, with a pulsing accent dot. It is the same creature that works on screen, never a second picture of it in a circle (the owner, 2026-11-30). No text (E16). Up to three wait there (E18). Where there is no room further out to the left, they stand one above another. Its row in the list of hatchlings has a dot.
 - What it placed is on the canvas already. The canvas is not opened and the view is not moved.
 - **Turning to it** gives it the floor: press its creature, pick it from the blob, or call it by name. It then says the last things it held, up to three, and shows the card it placed. The dot goes.
-- **The floor stays** where you put it. Shutting the conversation does not give it back. Call the first hatchling by name, or pick it, to return.
+- **The floor stays** where you put it. Shutting the conversation does not give it back. Call Chief by name, or pick it, to return.
 - A talk between several hatchlings has no floor: nothing is said aloud there.
 
 ## Calling by name

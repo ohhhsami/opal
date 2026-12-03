@@ -23,7 +23,8 @@ Two lists and no more (owner, 2026-12-02): everything Egg brings is one list, an
 - A list is chosen by its tab wherever a creature is picked; the pictures are the room's sculpted portraits, each drawn in its own look.
 - A creature is drawn in the look its own document asks for wherever a body is made: a figure is drawn with its line and flat parts in the room as in the world. The ten and the Monsters ask for none, and are felt.
 - Nothing in either list copies a character that exists. The Monsters and the figures are new designs.
-- **With nothing chosen, a hatchling is a figure** (owner, 2026-12-02): the first hatchling and every helper, those already in an egg too. Which one follows from the egg's name and the hatchling's id, so it is the same in the room, on the rail, in portraits, as the cursor and as the picker's current choice. Every figure is scored against that seed and the highest is it (`figureFor`), so a figure added to the list takes only the hatchlings it wins and the rest stay who they were. At the egg stage it is still an egg. Its voice stays cute ([39-voice-tone.md](39-voice-tone.md)).
+- **Chief has no body** (owner, 2026-12-03). It is an orb ([22-room-life.md](22-room-life.md), In front of you), its face is a small orb, and `creature` refuses to write or keep a body or a voice for it.
+- **With nothing chosen, a helper is a figure** (owner, 2026-12-02): every helper, those already in an egg too. Which one follows from the egg's name and the hatchling's id, so it is the same in the room, on the rail, in portraits, as the cursor and as the picker's current choice. Every figure is scored against that seed and the highest is it (`figureFor`), so a figure added to the list takes only the hatchlings it wins and the rest stay who they were. At the egg stage it is still an egg. Its voice stays cute ([39-voice-tone.md](39-voice-tone.md)).
 
 ## Looks
 
@@ -41,7 +42,7 @@ Two lists and no more (owner, 2026-12-02): everything Egg brings is one list, an
 
 ## Making one
 
-Nothing here takes a model key: a hatchling makes it, on the owner's own agent ([05-agent-runtime.md](05-agent-runtime.md)). Inside Egg only. Made apart ([17-conversation.md](17-conversation.md)): a conversation of its own about this one creature, opened when Make is pressed, never the hatchling's thread and never handed to a helper. A body is made by the hatchling whose body it is; a figure by the first hatchling.
+Nothing here takes a model key: a hatchling makes it, on the owner's own agent ([05-agent-runtime.md](05-agent-runtime.md)). Inside Egg only. Made apart ([17-conversation.md](17-conversation.md)): a conversation of its own about this one creature, opened when Make is pressed, never the hatchling's thread and never handed to a helper. A body is made by the hatchling whose body it is; a figure by Chief.
 
 1. **Ask.** One field: what should it be. Said or typed.
 2. **Ideas first.** The hatchling answers with three, each one line of its reply: a name, three words, its colours and its shape. The owner picks one, or says more and gets three again. Nothing is sculpted until one is picked.
@@ -164,7 +165,7 @@ One unit tall, standing on y = 0, +z its front, +x its right. A pair is written 
 ## As built: figures in the world (2026-12-01)
 
 - **Kept** with the account in the Accounts object: up to 50 documents, clamped on every write, 64 KB each, ids unique across the network. The reference the account wears is kept too (`PUT /figures/look`), so it follows the person to another browser; `egg-world-look` stays the fast path. Routes in `FIGURE_ROUTES` (`@egg/schema/world`); `GET /figures/:id` is open to anyone. Inside Egg the page writes through `egg:call`, which now passes `/figures`.
-- **Picker** (`world/me.ts`): Egg and Yours. Yours lists the account's figures, adds one from a `.creature.json`, and inside Egg has Make: a conversation with the first hatchling in the picker itself (`world/figure-make.ts`), made apart. Its three ideas show there, the person picks or says more in the same field, and what is kept on Egg's turntable is found and worn here, whenever Keep is pressed. The brief names the skill and nothing of Egg's own files. The worn made figure has Open, Save, Model and Remove.
+- **Picker** (`world/me.ts`): Egg and Yours. Yours lists the account's figures, adds one from a `.creature.json`, and inside Egg has Make: a conversation with Chief in the picker itself (`world/figure-make.ts`), made apart. Its three ideas show there, the person picks or says more in the same field, and what is kept on Egg's turntable is found and worn here, whenever Keep is pressed. The brief names the skill and nothing of Egg's own files. The worn made figure has Open, Save, Model and Remove.
 - **Drawn** with `makeCreature`, made figures in the outline look. One the page does not hold is fetched once; its name's stand-in shows until then.
 - **A person's card** (`world/person.ts`): Wear or Model for a pack creature; Take, Save and Model for an open made figure; only "Closed" for a closed one. A pack creature has no document, so it saves as a model only.
 - Proven in headless Chrome with two accounts against `wrangler dev`; `apps/cloud/test/figures.test.ts`. Make inside Egg was run for real on a private staging against `wrangler dev` (2026-12-02): three ideas in the picker and nothing sculpted, one picked with a change, the figure on the turntable, Keep pressed after the hatchling had stopped, and the figure on the network and worn. The hatchling used the skill and the `creature` tool and read nothing else.

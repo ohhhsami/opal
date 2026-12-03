@@ -1,4 +1,4 @@
-// Every conversation, in three tabs. You: yours with the first hatchling (the threads), with each helper, and about
+// Every conversation, in three tabs. You: yours with Chief (the threads), with each helper, and about
 // each thing made apart (a game, a world, a figure, a body), by its name.
 // Hatchlings: two hatchlings talking on their own. Groups: several hatchlings, with you or without.
 // A row shows whose it is by face. Picking a face above the tabs keeps only the conversations that hatchling is in.

@@ -33,7 +33,9 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
   const made = useSyncExternalStore(onCreatures, creaturesVersion);
   // With nothing chosen, or a body the page does not hold yet, it is the figure its seed gives, as everywhere it is drawn.
   const species = resolveCreature(object.species, seed).ref;
-  const pet = useMemo(() => (stage === 0 ? null : makePet(species, stage, mats, phase)), [species, stage, mats, phase, made]);
+  // Chief has no body: at a table or in a phone booth it is an orb, and anywhere else it is not in the room.
+  const orb = !!object.orb;
+  const pet = useMemo(() => (orb || stage === 0 ? null : makePet(species, stage, mats, phase)), [orb, species, stage, mats, phase, made]);
 
   useFrame(({ clock }, delta) => {
     const g = group.current;
@@ -41,18 +43,22 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
     if (!g || !at) return;
     const v = s.current;
     const pointed = engine.living.hover === object.id || engine.living.point === object.id;
-    // Hatchlings live in the room and fold away when you travel into something.
-    const shown = engine.level === "room" ? 1 : 0;
+    // Hatchlings live in the room and fold away when you travel into something. One that has come to the front to
+    // talk to you is not in the room meanwhile.
+    const shown = engine.level === "room" && !object.front && (!orb || at.seated || at.calling) ? 1 : 0;
     const k = engine.reduced ? 1 : 1 - Math.exp(-delta * 9);
     v.scale += (shown - v.scale) * k;
     v.lift += ((pointed ? 1 : 0) - v.lift) * k;
     if (Math.abs(shown - v.scale) > 0.002) engine.touch(120);
 
     const m = momentPose(engine, object.id, performance.now());
-    const height = at.y + m.y + v.lift * 0.04;
+    // The orb hangs over its place at the table, and swells with its words on its turn.
+    const said = orb && at.talking && !engine.reduced ? Math.abs(Math.sin(clock.elapsedTime * 7.3 + phase)) * Math.abs(Math.sin(clock.elapsedTime * 2.1)) : 0;
+    const height = at.y + m.y + v.lift * 0.04 + (orb ? (at.calling ? 0.56 : 0.44) + (engine.reduced ? 0 : Math.sin(clock.elapsedTime * 1.5 + phase) * 0.02) : 0);
     g.position.set(at.x + m.dx, height, at.z);
     g.rotation.y = at.heading + m.spin;
-    g.scale.setScalar(Math.max(0.0001, SIZE * v.scale * m.grow * (1 + v.lift * 0.04)));
+    g.scale.setScalar(Math.max(0.0001, SIZE * v.scale * m.grow * (1 + v.lift * 0.04) * (1 + said * 0.14)));
+    if (orb && v.scale > 0.01) engine.touch(120);
     g.visible = v.scale > 0.01 && m.grow > 0.001;
     // How fast it is turning, for one on the wing to bank into.
     const swung = ((at.heading - v.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -98,7 +104,7 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
   return (
     <>
       <group ref={group} onClick={pick} onPointerOver={over} onPointerOut={out}>
-        {pet ? <primitive object={pet.group} /> : <mesh geometry={GEO.egg} material={mats.shell} scale={0.5} castShadow />}
+        {orb ? <mesh geometry={GEO.sphere} material={mats.orb} scale={0.19} castShadow /> : pet ? <primitive object={pet.group} /> : <mesh geometry={GEO.egg} material={mats.shell} scale={0.5} castShadow />}
         {object.dot ? <mesh geometry={GEO.sphere} material={mats.tint} position={[0.22, 0.62, 0.1]} scale={0.05} /> : null}
       </group>
       <group ref={dreams} visible={false}>

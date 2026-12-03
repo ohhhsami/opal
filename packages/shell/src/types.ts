@@ -41,6 +41,13 @@ export type RoomObject = {
   computer?: boolean;
   /** It is writing to someone through a chat channel, or being written to: it stands in a phone booth. */
   call?: RoomCall;
+  /**
+   * Chief. It has no body: it is in the room only while it talks with helpers, and then as a small orb of light
+   * over its place at their table.
+   */
+  orb?: boolean;
+  /** It has come to the front to talk to the owner (the app draws it there), so it is not in the room meanwhile. */
+  front?: boolean;
 };
 
 /**

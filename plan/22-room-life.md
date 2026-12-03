@@ -1,10 +1,12 @@
 # 22 The room's life
 
-What this file decides: what the room shows at home, now that the rail is the way around. The hatchlings live there: they play, sleep, work and talk, and the room shows which. Serves E7, E14 and E16 in [00-brief.md](00-brief.md). The room itself is in [15-spatial-shell.md](15-spatial-shell.md).
+What this file decides: what the room shows at home, now that the rail is the way around. The helpers live there: they play, sleep, work and talk, and the room shows which. Chief has no body: it is an orb in front of the room. Serves E7, E14 and E16 in [00-brief.md](00-brief.md). The room itself is in [15-spatial-shell.md](15-spatial-shell.md).
 
 ## What is in the room
 
-- **Hatchlings only.** No module stands in the room: the rail on the left is the navigation ([03-pages-and-views.md](03-pages-and-views.md)). At first launch there is one egg and nothing else. Once the first hatchling has done anything, the furniture is there.
+- **Helpers only.** No module stands in the room: the rail on the left is the navigation ([03-pages-and-views.md](03-pages-and-views.md)). At first launch there is one egg and nothing else.
+- **Bare until a helper comes.** Once the egg has hatched, the room is empty: Chief has no body and nothing is furnished for nobody. Chief's orb is there instead, the whole time (In front of you). The furniture pops up with the first helper, on a spring that goes a little past and settles, and folds away again if the last one leaves.
+- **Chief is never on the floor.** Its work is not on the board and it has no TV. It is in the room only as a small orb of its colours: over its seat at a table while it talks with helpers, and in a phone booth while it answers the phone.
 - **No shells.** A newly hatched one is small and stands on its own. Only a hatchling still at the egg stage is an egg, and it lies on a bean bag.
 - **Three areas**, spread to the width of the window, and a table when there is a talk. Plain studio things, not a nursery: square forms, one colour each, nothing with a rim or a fence:
 
@@ -54,8 +56,8 @@ What this file decides: what the room shows at home, now that the rail is the wa
 - **Glass on four sides**, framed in coral, with glints of light on the panes, so the hatchling inside is seen through it. Others walk round it.
 - **The sign on its roof**: the channel's icon on the channel's colour (mail, phone, or a chat bubble: no logos), an arrow the way the line goes, and who is at the other end: their profile picture where the platform gives one, else their first letters on a colour of their own.
 - **The bubble on its left**, toward the pen: the latest line, three lines at most. It pops up with each new line, holds a few seconds, and goes. A line going out is white; one coming in takes the channel's colour.
-- **How long**: while a message waits for the owner's yes (five minutes at most), and thirty seconds after the last line. One booth per hatchling: its latest person. On a phone call with the owner ([40-calls.md](40-calls.md)) the first hatchling's booth stands for the whole call, the phone icon on its sign, and thirty seconds after it ends.
-- **Who**: the hatchling that wrote. A person writing back, and the owner writing from their phone while Egg runs, are the first hatchling's: it answers the phone.
+- **How long**: while a message waits for the owner's yes (five minutes at most), and thirty seconds after the last line. One booth per hatchling: its latest person.
+- **Who**: the hatchling that wrote. A person writing back, and the owner writing from their phone while Egg runs, are Chief's: it answers the phone, as an orb at the receiver's height. On a phone call with the owner ([40-calls.md](40-calls.md)) its booth stands for the whole call, the phone icon on its sign, and thirty seconds after it ends. With no helper there is no booth, like the rest.
 - **At most three booths**. Past that, the rest carry on where they are.
 
 ## When the room fills up
@@ -72,16 +74,31 @@ The room grows sideways and keeps everything on the floor, rather than stacking 
 
 ## The board
 
-- A to-do list, drawn on the board itself at one texture pixel per screen pixel: work under way first, its box filled, then each routine's next time, soonest first. A box, a line, a time. Six lines; past five, the rest is a number.
+- A to-do list, drawn on the board itself at one texture pixel per screen pixel: work under way first, its box filled, then each routine's next time, soonest first. Helpers' only: what Chief does is not listed (`GET /api/room` leaves it out). A box, a line, a time. Six lines; past five, the rest is a number.
 - **Each line is one short sentence of its own**, never the owner's words copied or a routine's bare name (E16). The agent's small model (Haiku on Claude, the `reader` model when set), with no tools, writes every new line in one turn: told the task whole, the hatchling's job, the egg's lists and the lines already on the board. It names the very thing ("Tidy the Weight log's duplicate entries", not "Daily care") and keeps each line apart from the others. At most 8 words, 64 characters. Until it is in, or if it fails, the line is the task's first words; a task is asked about once. `apps/daemon/src/hatchlings/board-lines.ts`; a `board` event makes the room ask again.
-- **Pointing at a line** tints it, spells it out beside the board (who, what, when), and its hatchling lights up with its name under it. A click opens that hatchling, or talks to the first.
+- **Pointing at a line** tints it, spells it out beside the board (who, what, when), and its hatchling lights up with its name under it. A click opens that helper.
 - A hatchling's name shows only while it is pointed at, on itself or on its line (E16). An egg at first launch keeps its name.
 
 ## Talks
 
-- Hatchlings who talked to each other in the last minute, a pair or a group ([17-conversation.md](17-conversation.md)), get a table. They leave what they were doing, the board included, sit round its far side and ends so their faces show, and take turns to speak. The user's talk with one helper is not a table.
+- Hatchlings who talked to each other in the last minute, a pair or a group ([17-conversation.md](17-conversation.md)), get a table. They leave what they were doing, the board included, sit round its far side and ends so their faces show, and take turns to speak. Chief in a talk has a seat like the rest: its orb hovers over it and swells while it has the turn; a click on it talks to Chief. The user's talk with one helper is not a table.
 - Each talk's table is a plain top on one leg, in its own colour, round or square, following from the talk. Nothing on it. Tables stand left of the pen, the first nearest, the rest further left (see "When the room fills up"). A hatchling in two talks sits at the first.
 - A minute after the last word the table goes and they go back to the pen, the bean bags or the board.
+
+## In front of you
+
+Whoever the line talks to comes to the front at home, over the room, and the room blurs behind it.
+
+- **Chief is an orb.** A ball of glass with its colours turning inside, the same colours as its cursor. Idle it drifts. Listening, the colour draws in and soft ripples run toward the middle with your voice. Speaking, it pushes out and the surface gives with its own voice (with no audio, in the rhythm of speech). Thinking and working, it spins.
+- **Every act shows in the orb, as light.** What the cursor would pour itself into ([17-conversation.md](17-conversation.md), the cursor's shapes: reading, writing, a command, data, a check, drawing, asking, the web, the bus, done, failed and the rest) is lit inside the glass from the same strokes, never drawn as a flat icon (owner, 2026-12-03): three wide, soft sheets of light at different depths, each the figure in one of Chief's colours, fanned out round the middle and turning slowly, adding where they cross, with a thin white thread through where they meet. Not while it speaks or listens.
+- **A helper is its own body**, stood close and facing you: it talks with its hands while it speaks, and stands and listens otherwise. It is not also in the room meanwhile.
+- **When**: at home with the room in view (no page, canvas, record or sheet, not scrolled to the tiles, not turned to Published or a world), while the conversation is open, while you speak or type, while it speaks, and 2.4 seconds after the last word.
+- **Work sends it down.** Once it starts on something it shows that for one second, then goes down to its cursor by the line, which does the work from there. Found already at work, it stays down.
+- **The blur is half Mission Control's**: 40 px where the tiles ask for 80, with half the frost. The greeting blurs with the room. The two add when both are up.
+- **It rises from its cursor and goes back into it.** The cursor by the line is hidden while it is up. When the floor passes to another, the one in front goes down first.
+- **With no helper, Chief's orb never goes down** at home: it shows what it is doing for as long as it does it. The bare room is not blurred then and the greeting stays sharp, with the orb clear below it; both blur only while it listens or speaks.
+- **Reduced motion**: it is there or not, and holds still.
+- `apps/web/src/orb/`: `presence.ts` decides (no DOM, tested), `Front.tsx` reads the app and sets the blur, `Orb.tsx` and `gl.ts` draw Chief, `Helper.tsx` the helper. `window.__eggFront("talking", 0.6)` holds a look by hand.
 
 ## How it is built
 
@@ -93,5 +110,5 @@ The room grows sideways and keeps everything on the floor, rather than stacking 
 - The engine steps it each frame at room level and nowhere else. The scene only draws it: `Roamer.tsx` a hatchling, `Furniture.tsx` the tiles, pad, ball, steps and tables, `BeanBags.tsx` the bean bags. The tiles are `tileMaterial.ts`: drawn from the tile count alone, unlit, every seam filtered to the pixel. A bean bag's shape is `beanBag.ts` and its cloth `sackMaterial.ts`.
 - `scene/objects/pets/motion.ts` is how a hatchling holds itself: the gaits, the round at the board, the fidgets. Plain numbers, tested without a GPU. `pet.ts` puts them on the limbs. `demo/pets.html?species=kitten&strip=6&pace=0.45&t=3` shows a gait frame by frame, and `&work` the round at the board.
 - The bits off its work are `scene/objects/sparks.ts`: each a function of the time and of who makes it, seeded, nothing kept between frames. `sparkHands.ts` finds the pen's tip and the pad's buttons from the body's pose, `sparkTints.ts` the colours, and `WorkSparks.tsx` draws them (`plan/15-spatial-shell.md`, Particles).
-- `Room` takes `objects` (with `busy`, `resting` and `computer`), `board` (the lines), `meetings` (who talked) and `screens` (the live pictures). The app fills them from `GET /api/room`: runs going, routines' next times, talks with a word in the last minute. It asks again when a run starts or ends, the egg changes, a talk is made, and every 15 seconds while the room is in view.
+- `Room` takes `objects` (with `busy`, `resting`, `computer`, `orb` for Chief at a table and `front` for a helper in front of you), `board` (the lines), `meetings` (who talked) and `screens` (the live pictures). The app fills them from `GET /api/room`: runs going, routines' next times, talks with a word in the last minute. It asks again when a run starts or ends, the egg changes, a talk is made, and every 15 seconds while the room is in view.
 - The flat path shows the hatchlings as a row and the board as a list.

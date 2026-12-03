@@ -1,5 +1,5 @@
-// The owner talking to the first hatchling from a chat app. The channel lives in the cloud worker. This side keeps
-// the nudge socket open, takes a message while Egg is running so the first hatchling itself answers, and looks
+// The owner talking to Chief from a chat app. The channel lives in the cloud worker. This side keeps
+// the nudge socket open, takes a message while Egg is running so Chief itself answers, and looks
 // after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
 import { CHANNELS, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, PHONE_HATCHLING } from "@egg/schema";
 import { saveSettings } from "../config.ts";
@@ -44,7 +44,7 @@ export class Phone {
   get reads(): string[] { return (this.s.settings.phone?.reads ?? []).filter((c) => !!this.s.egg.definition.collections[c]); }
 
   /**
-   * The first hatchling as its cloud half knows it: the same hatchling, able to browse, and able to see only the
+   * Chief as its cloud half knows it: the same hatchling, able to browse, and able to see only the
    * collections the owner ticked. null until a channel is connected. It only ever proposes, like any cloud half.
    */
   half(): Hatchling | null {
@@ -66,7 +66,7 @@ export class Phone {
     return { cloud: true, channels: channels.map((c) => ({ ...c, hook: `${origin}/channel/${c.channel}` })), reads: this.reads, collections };
   }
 
-  /** Hands what the owner typed to the worker, which keeps it, and gives the first hatchling its cloud half. */
+  /** Hands what the owner typed to the worker, which keeps it, and gives Chief its cloud half. */
   async connect(channel: ChannelName, fields: Record<string, string>): Promise<PhoneStatus> {
     await this.s.cloud.call("PUT", `/channels/${channel}`, { fields });
     this.save({ on: true, reads: this.reads });
@@ -163,7 +163,7 @@ export class Phone {
     else await this.s.cloud.seeApprovals(h.id);
   }
 
-  /** Egg is running, so the first hatchling answers itself. The worker gives the message to one side only. */
+  /** Egg is running, so Chief answers itself. The worker gives the message to one side only. */
   async take(channel: ChannelName, id: string): Promise<void> {
     const taken = await this.s.cloud.call<ChannelTaken>("POST", `/channels/${channel}/take/${id}`);
     if (!taken.ok) return;

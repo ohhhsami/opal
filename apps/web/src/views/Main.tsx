@@ -34,6 +34,8 @@ import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
 import { Waiting, WaitingBell } from "./Waiting.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
+import { Front, useFrontHelper } from "../orb/Front.tsx";
+import { hatchlingName } from "../stage/Face.tsx";
 import { CreatureDrafts } from "../stage/CreatureDraft.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
 import { Site, siteEmbed } from "./Site.tsx";
@@ -175,18 +177,23 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     return c ? { icon: CHANNEL_INFO[c.channel].icon, tint: CHANNEL_INFO[c.channel].tint, name: c.name, picture: c.picture, dir: c.dir, text: c.text, at: c.at } : undefined;
   };
   const hatched = firstStage !== "egg";
+  // A helper that has come to the front to talk to you is not on the floor meanwhile.
+  const front = useFrontHelper();
+  // Chief has no body. It is the orb you talk to (orb/Front.tsx) and the cursor by the line; in the room it is
+  // only an orb over its place at a table, while it talks with helpers, or in a booth while it answers the phone.
+  const chiefCall = call("h_first");
+  const chiefIn = Object.values(definition.hatchlings).some((h) => h.kind !== "first") && (!!chiefCall || life.meetings.some((m) => m.who.includes("egg")));
   const objects: RoomObject[] = [
-    // The egg is only the beginning. Once the first hatchling has done anything, it is a hatchling in the room.
-    hatched
-      ? { id: "egg", kind: "hatchling", seed: seedOf(definition, "h_first"), species: speciesOf(definition, "h_first"), label: definition.hatchlings.h_first?.name ?? "Hatchling", stage: firstStage, busy: busy("h_first"), computer: life.computers.has("h_first"), call: call("h_first"), dot: proposals > 0 }
-      : { id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 },
-    // Modules are not in the room: the rail is the way to them. The room is where the hatchlings live.
-    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), resting: life.resting.has(h.id), computer: life.computers.has(h.id), call: call(h.id), dot: growth[h.id]?.fresh })),
+    // The egg is only the beginning: once Chief has done anything it is gone.
+    ...(!hatched ? [{ id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 } satisfies RoomObject]
+      : chiefIn ? [{ id: "egg", kind: "hatchling", orb: true, label: hatchlingName(definition, "h_first"), stage: "hatched", call: chiefCall } satisfies RoomObject] : []),
+    // Modules are not in the room: the rail is the way to them. The room is where the helpers live.
+    ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), resting: life.resting.has(h.id), computer: life.computers.has(h.id), call: call(h.id), dot: growth[h.id]?.fresh, front: front === h.id })),
   ];
   // A TV pressed opens that computer full window.
   const [screenOf, setScreenOf] = useState<string | null>(null);
   const pick = (id: string) => {
-    // Picking the first hatchling talks to it. Picking another opens it: its routine, its work, its computer.
+    // Picking the egg, or Chief's orb at a table, talks to Chief. Picking a helper opens it: its routine, its work, its computer.
     if (id === "egg") return talkTo("h_first");
     if (id.startsWith("hatchling:")) go({ overlay: "hatchling", subject: id.slice(10) });
   };
@@ -276,6 +283,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       <Mini dark={dark} />
       <CreatureDrafts />
       <Wisps accent={accent} dark={dark} />
+      <Front accent={accent} dark={dark} />
       {rail && <Rail slim={slim} />}
       {room && !canvas && !nav.record && <Greeting />}
       {rail && room && !canvas && !nav.record && <HomeOverview />}

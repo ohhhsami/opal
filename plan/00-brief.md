@@ -12,9 +12,10 @@ Egg is UI first. It is not a chat app with widgets attached.
 
 | Word | Meaning |
 |---|---|
-| Egg | One user's app: its definition, its data and its hatchlings. As a thing you see, an egg is only the beginning: it sits in the room at first launch, and the moment the first hatchling does anything it is gone and a hatchling stands in its place |
+| Egg | One user's app: its definition, its data and its hatchlings. As a thing you see, an egg is only the beginning: it sits in the room at first launch, and the moment Chief does anything it is gone. The room is then bare, with Chief as an orb in it, until the first helper comes |
 | Hatchling | An agent with a job inside the egg |
-| First hatchling | The one you talk to after setup. It plans and builds the app |
+| Chief | The first hatchling: the one you talk to after setup. It plans and builds the app, and hands work to helpers. It has no body: at home it is an orb |
+| Helper | Any hatchling but Chief. It has a body, and lives in the room |
 | Bus | What brings a new hatchling into the egg. The step behind it sets the newcomer up |
 | Module | A part of the app built around one purpose: some collections, pages and views |
 | Stage | The surface where you converse with a hatchling: speech bubbles plus a canvas |
@@ -25,7 +26,7 @@ Egg is UI first. It is not a chat app with widgets attached.
 Other files cite these by number.
 
 - **E1 UI first.** The app is driven by real UI on a real database that connects everything. Less chat.
-- **E2 One egg at the start.** After model and account setup there is only the first hatchling. You talk to it. From the ask, it decides how to expand the app: which modules, what dashboard or command centre you come back to, and what setup it needs (forms, workflows, quick adjustments).
+- **E2 One egg at the start.** After model and account setup there is only Chief. You talk to it. From the ask, it decides how to expand the app: which modules, what dashboard or command centre you come back to, and what setup it needs (forms, workflows, quick adjustments).
 - **E3 Mixed surfaces, clear navigation.** Normal pages, sheet-like views and presentation-like views. A proper sitemap, clear navigation and quick navigation search. When that is not enough, a file-explorer style navigation with customisable folders.
 - **E4 Flexible database.** The app can be anything, so the data structure must change easily.
 - **E5 Simple, flexible views.** Flexible and very simple. Most things are editable in place as nodes. The same data switches easily between table, cards, calendar and other presentations.

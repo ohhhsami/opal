@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { useStore } from "../state.ts";
 import { Sheet } from "./overlays.tsx";
+import { hatchlingName } from "../stage/Face.tsx";
 
 const PERIODS: { id: SpendPeriod; label: string }[] = [{ id: "day", label: "Day" }, { id: "week", label: "Week" }, { id: "month", label: "Month" }];
 const SPLITS: { id: SpendSplit; label: string }[] = [{ id: "hatchlings", label: "Hatchlings" }, { id: "modules", label: "Modules" }, { id: "kinds", label: "Activity" }];
@@ -42,7 +43,7 @@ export function Usage() {
     if (split === "kinds") return KIND[id as SpendKind] ?? "Other";
     if (id === null) return "Other";
     if (split === "modules") return definition.egg.modules.find((m) => m.id === id)?.name ?? "Other";
-    return definition.hatchlings[id]?.name ?? "Hatchling";
+    return hatchlingName(definition, id);
   };
   // A colour belongs to the same thing in every bar: it is given by rank over the whole period.
   const rank = new Map((report[split] as SpendRow[]).map((r, i) => [r.id, i]));

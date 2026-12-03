@@ -9,6 +9,7 @@ import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { allowCloud, dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
 import "./waiting.css";
+import { nameOf } from "../stage/floor.ts";
 
 /** No scrolling (E18): a few show, and a count says how many more there are. The bell's list holds more. */
 const SHOWN = 3;
@@ -18,7 +19,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   const rt = useEgg();
   const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.card.by;
   const [words, setWords] = useState(w.kind === "message" ? w.message.text : "");
-  const name = by ? rt.definition.hatchlings[by]?.name ?? "Hatchling" : "Hatchling";
+  const name = nameOf(rt.definition, by ?? "h_first");
   const k = usePressing();
   const decide = (key: string, accept: boolean, always = false) => { if (w.kind === "proposal") k.press(key, () => rt.decide(w.proposal.id, accept, undefined, always)); };
   // What a cloud computer asks is answered there. It stays, turning, until the cloud took the answer.

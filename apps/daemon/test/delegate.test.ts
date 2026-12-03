@@ -23,7 +23,7 @@ const open = async () => { const driver = new SlowDriver(); const s = new Servic
 const asked = (s: Services) => s.egg.db.all<{ hatchling: string; status: string; note: string | null }>("SELECT hatchling, status, note FROM requests ORDER BY at, rowid");
 const tool = (d: SlowDriver["drives"][number], name: string) => d.tools.find((t) => t.name === name)!;
 
-describe("the first hatchling hands the work to helpers", () => {
+describe("Chief hands the work to helpers", () => {
   it("is told its goal is to delegate, and with delegateOnly has no tools to build or change data", async () => {
     const driver = new SlowDriver();
     const s = new Services(await newEgg(), { driver, settings: { ...settings, delegateOnly: true }, keys: {} } as never);
@@ -45,7 +45,7 @@ describe("the first hatchling hands the work to helpers", () => {
     await until(() => driver.drives.length === 2);
     driver.drives[0]!.finish("Wren is finding roasters.");
     await until(() => s.runs.running("h_first").length === 0);
-    // The request went with the work: not done because the first hatchling's turn ended.
+    // The request went with the work: not done because Chief's turn ended.
     expect(asked(s)).toEqual([{ hatchling: "h_research", status: "working", note: null }]);
     driver.drives[1]!.finish("Roaster A, Roaster B and Roaster C.");
     await until(() => asked(s)[0]!.status === "done");

@@ -127,7 +127,7 @@ export class Growth {
     if (comment) this.comment(subject, comment, path);
   }
 
-  /** "Grow this" approves the path. It becomes a build task for the first hatchling. */
+  /** "Grow this" approves the path. It becomes a build task for Chief. */
   grow(subject: string, path: string): void {
     const set = this.setPath(subject, path, "approved");
     if (!set) return;
@@ -146,7 +146,7 @@ export class Growth {
     return `Usage so far:\n${rows.map((r) => `${r.key} opened ${r.count} times`).join("\n") || "none recorded"}\nNever opened: ${never.join(", ") || "none"}`;
   }
 
-  /** Comments the first hatchling should hear with its next build. */
+  /** Comments Chief should hear with its next build. */
   commentsFor(): string {
     const lines = this.all().flatMap((r) => r.comments.slice(-3).map((c) => `${r.subject}: ${c.text}`));
     return lines.length ? `The user's growth comments, which outrank other signals:\n${lines.join("\n")}` : "";

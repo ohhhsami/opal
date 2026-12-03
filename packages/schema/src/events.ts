@@ -220,7 +220,7 @@ export type TimelineEntry = {
 };
 
 /** `mark` is a place in the thread rather than something said: where the earlier part was summarised. */
-/** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with the first hatchling). */
+/** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Chief). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
 /** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
 export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];

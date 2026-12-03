@@ -61,6 +61,7 @@ export function Furniture({ engine, snap, mats }: { engine: Engine; snap: SceneS
   const ball = useRef<Mesh>(null);
   const steps = useRef<Group>(null);
   const shown = useRef(0);
+  const rise = useRef(0);
   const areas = useMemo(() => engine.living.life.areas, [engine, snap.reach]);
   const floor = useMemo(() => penFloor(areas), [areas]);
   useEffect(() => {
@@ -77,7 +78,10 @@ export function Furniture({ engine, snap, mats }: { engine: Engine; snap: SceneS
     const g = root.current;
     if (!g) return;
     const want = engine.level === "room" ? 1 : 0;
-    shown.current += (want - shown.current) * (engine.reduced ? 1 : 1 - Math.exp(-delta * 9));
+    // It pops up: a spring that goes a little past and settles. It folds away without the bounce.
+    if (engine.reduced) { shown.current = want; rise.current = 0; }
+    else if (want) { const dt = Math.min(delta, 0.05); rise.current += (121 * (1 - shown.current) - 12 * rise.current) * dt; shown.current += rise.current * dt; }
+    else { rise.current = 0; shown.current += (0 - shown.current) * (1 - Math.exp(-delta * 9)); }
     g.scale.setScalar(Math.max(0.0001, shown.current));
     g.visible = shown.current > 0.01;
     const b = engine.living.life.ball;

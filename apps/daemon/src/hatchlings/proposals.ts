@@ -103,7 +103,7 @@ export class Proposals {
       if (p.kind === "definition" || p.kind === "conflict") await egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);
       this.s.onDecision?.(p, false, comment);
       void this.s.inStep.decided(p, false, comment).catch(() => undefined);
-      // A newcomer declined: the job it was asked in for is the first hatchling's to find another way for.
+      // A newcomer declined: the job it was asked in for is Chief's to find another way for.
       const asked = (p.payload as { request?: string | null }).request;
       if (p.kind === "bus" && asked) this.s.runs.requests.reopen(asked, "You declined the helper");
       return this.settle(p, "declined");

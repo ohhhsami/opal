@@ -25,7 +25,7 @@ const when = (at: string) => new Date(at).toLocaleString(undefined, { weekday: "
 /** How many taught steps a card shows before it only counts the rest. */
 const SHOWN = 5;
 
-/** `teach`: this hatchling can be taught, or has no computer yet (then Teach leads to giving it one), or never (the first hatchling). */
+/** `teach`: this hatchling can be taught, or has no computer yet (then Teach leads to giving it one), or never (Chief). */
 export function Routines({ id, name, p, cloud, teach, needComputer, running, changed }: { id: string; name: string; p: Profile; cloud: boolean; teach: "yes" | "computer" | "no"; needComputer: () => void; running: string | null; changed: () => void }) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [teaching, setTeaching] = useState<RoutineView | null>(null);

@@ -39,7 +39,7 @@ export type ToEgg =
   /** `room`: the table to open it at, for a game shared in the world. */
   | { type: "egg:open"; id: string; title: string; room?: string }
   /**
-   * Ask the first hatchling for something: a game to play together, a world. `context` is what it must know and the
+   * Ask Chief for something: a game to play together, a world. `context` is what it must know and the
    * person did not type. With `thread`, Egg says back how it is going (FromEgg) until the hatchling is done.
    */
   | { type: "egg:ask"; text: string; context?: string; thread?: string }

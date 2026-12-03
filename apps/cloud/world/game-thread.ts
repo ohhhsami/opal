@@ -1,5 +1,5 @@
 // Making a game, as a conversation (plan/35-world.md). The person says what they want; the page hands it to Egg,
-// which asks the first hatchling and says back how it is going and what the hatchling says. The person may answer in
+// which asks Chief and says back how it is going and what the hatchling says. The person may answer in
 // the same thread. When the game is online it shows here, chosen and ready to share. No model is called from here:
 // outside Egg there is no thread at all.
 import { onEgg, tellEgg } from "./api.ts";

@@ -97,7 +97,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .home-stop { min-height: 100%; scroll-snap-align: start; }
 .home-scroll[data-away] { pointer-events: auto; }
 /* Blur the room itself so the effect includes pets drawn into the HTML-in-Canvas scene. */
-.app:has(> .home-scroll) > .egg-room { filter: blur(var(--home-blur, 0px)); }
+/* The rule that blurs it is in orb/front.css, where the blur for whoever stands in front of the room is added. */
 .home-frost { position: fixed; inset: 0; z-index: 17; pointer-events: none; opacity: var(--home-progress, 0); background: color-mix(in oklch, var(--egg-room) 42%, transparent); }
 .app:has(> .home-scroll) .wisps { animation: home-gone linear both; animation-timeline: --home; animation-range: 0 40vh; }
 @keyframes home-gone { to { opacity: 0; } }
@@ -368,6 +368,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .switch-pick > svg { margin-left: auto; color: var(--egg-accent); }
 .hface { display: inline-block; flex: none; }
 .hface img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* Chief has no body: its face is its orb. */
+.hface[data-orb] { border-radius: 50%; scale: 0.84; background: radial-gradient(circle at 36% 28%, #fff 0, #fff0 36%), radial-gradient(circle at 74% 72%, oklch(from var(--egg-accent) 0.74 0.2 calc(h + 80)) 0, transparent 60%), radial-gradient(circle at 22% 78%, oklch(from var(--egg-accent) 0.8 0.13 calc(h - 45)) 0, transparent 56%), oklch(from var(--egg-accent) 0.64 0.21 calc(h + 15)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 1px 6px color-mix(in oklch, var(--egg-accent) 30%, transparent); }
 .switch-row[data-busy] .hface { animation: switch-busy 1.4s ease-in-out infinite; }
 @keyframes switch-busy { 50% { transform: translateY(-2px); } }
 /* A hatchling with something for you, while another has the floor: its face waits above the blob, ringed and calling. */

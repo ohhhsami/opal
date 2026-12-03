@@ -74,6 +74,8 @@ export type State = {
   raised: Record<string, Raised>;
   /** What each hatchling is doing right now, for its cursor. */
   acts: Record<string, Act & { at: number }>;
+  /** When each hatchling's run in flight last used a tool, in ms. Gone when the run is over (orb/presence.ts). */
+  doing: Record<string, number>;
   /** Pages, collections and views a run is writing, before they are part of the app. */
   drafts: Draft[];
   /** The work the mini window shows: something a hatchling is doing that is not on the screen in front of you. */
@@ -101,7 +103,7 @@ export type State = {
 };
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false,
   moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

@@ -30,6 +30,9 @@ let gen = 0;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Voice>) => { voice = { ...voice, ...patch }; for (const l of listeners) l(); };
 export const useVoice = (): Voice => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => voice);
+/** The voice as it stands, and a call back on every change, for code outside the views. */
+export const voiceNow = (): Voice => voice;
+export const watchVoice = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
 export const voiceLive = () => voice.status === "live" || voice.status === "standby";
 export const speechActive = () => voice.listening;
 export const levels = () => ({ mic: session?.micLevel() ?? ears?.micLevel() ?? 0, out: session?.outLevel() ?? mouth?.level() ?? 0 });
@@ -137,7 +140,7 @@ const speaker = (): string => floor() ?? "h_first";
 // The voice wears the tone of the hatchling that has the floor, whichever voice speaks.
 watchState(() => setVoiceTone(toneOf(getState().definition?.hatchlings?.[speaker()])));
 const NOTHING: Bubble[] = [];
-/** What the speaker has said to the owner: the thread for the first hatchling, its own conversation for a helper. */
+/** What the speaker has said to the owner: the thread for Chief, its own conversation for a helper. */
 const saidBy = (who: string): Bubble[] => (who === "h_first" ? getState().bubbles : getState().talkBubbles[`w.${who}`] ?? NOTHING);
 
 /** A reply is in flight while the speaker's run is writing, or while it is still being said. A run waiting on a question is not one. */

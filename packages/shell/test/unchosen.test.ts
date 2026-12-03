@@ -29,7 +29,7 @@ describe("a hatchling that never chose a body", () => {
     expect(count.size).toBe(refs.length);
     expect(Math.max(...count.values())).toBeLessThan(share * 2.2);
     expect(Math.min(...count.values())).toBeGreaterThan(share * 0.3);
-    // The first hatchlings of eggs with different names are not all one figure.
+    // The Chiefs of eggs with different names are not all one figure.
     expect(new Set(Array.from({ length: 60 }, (_, i) => figureFor(`Egg ${i}:h_first`))).size).toBeGreaterThan(40);
   });
 

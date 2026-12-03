@@ -4,7 +4,7 @@ What this file decides: how the owner talks to a hatchling in a real phone call,
 
 ## The commitment
 
-The owner rings a number and talks to the first hatchling, whether the Mac is awake or not. A hatchling can ring the owner, and can ring a contact with one message the owner has seen. No audio passes through Egg.
+The owner rings a number and talks to Chief, whether the Mac is awake or not. A hatchling can ring the owner, and can ring a contact with one message the owner has seen. No audio passes through Egg.
 
 ## The path
 
@@ -16,7 +16,7 @@ The owner rings a number and talks to the first hatchling, whether the Mac is aw
 | The worker to the call | A sideband WebSocket to the session, held by the `Hub` for as long as the call lasts. Events and tools only, no audio |
 | OpenAI to Telnyx, for a call out | `POST /v1/live/sessions` with a SIP transport: Telnyx's proxy, and the digest credentials of a credential connection the worker made |
 
-The voice is GPT-Live itself, speaking as the first hatchling. It does no work. What the owner asks goes to the hatchling exactly as a chat message does.
+The voice is GPT-Live itself, speaking as Chief. It does no work. What the owner asks goes to the hatchling exactly as a chat message does.
 
 ## Who is let in
 

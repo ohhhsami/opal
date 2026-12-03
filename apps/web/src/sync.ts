@@ -171,6 +171,8 @@ function onEvent(ev: StreamEvent): void {
       const was = getState().acts[ev.hatchling];
       // Deltas arrive many times a second. Only a change of act is worth a render.
       if (act && (was?.shape !== act.shape || JSON.stringify(was.target) !== JSON.stringify(act.target))) setState((s) => ({ acts: { ...s.acts, [ev.hatchling]: { ...act, at: Date.now() } } }));
+      // It has started on something: whoever is in front of you goes back down to the line (orb/presence.ts).
+      if ((ev.event.type === "tool_use" || ev.event.type === "tool_start") && Date.now() - (getState().doing[ev.hatchling] ?? 0) > 400) setState((s) => ({ doing: { ...s.doing, [ev.hatchling]: Date.now() } }));
       // A run beside another writes in the background: only its finished words are shown, so two replies never mix.
       if (ev.event.type === "text_delta" && !ev.beside) { const t = ev.event.text; setState((s) => ({ live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); if (hasFloor(ev.hatchling)) said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
       drawing(ev.hatchling, ev.event);
@@ -187,7 +189,7 @@ function onEvent(ev: StreamEvent): void {
         const idle = over && !left;
         // Its own run's words end with that run, or when it is put down, whatever goes on beside it.
         const quiet = !ev.beside && (over || status === "paused");
-        setState((s) => ({ runsOf: { ...s.runsOf, [ev.hatchling]: runs }, running: { ...s.running, [ev.hatchling]: left ?? status }, ...(quiet ? { live: { ...s.live, [ev.hatchling]: "" } } : {}), ...(idle ? { activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling) } : {}) }));
+        setState((s) => ({ runsOf: { ...s.runsOf, [ev.hatchling]: runs }, running: { ...s.running, [ev.hatchling]: left ?? status }, ...(quiet ? { live: { ...s.live, [ev.hatchling]: "" } } : {}), ...(idle ? { doing: { ...s.doing, [ev.hatchling]: 0 }, activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling) } : {}) }));
         // Its drafts outlast it by a moment: what it made is still being taken into the app.
         if (over) setTimeout(() => setState((s) => (["queued", "running", "checking", "waiting"].includes(s.running[ev.hatchling] ?? "") ? {} : { drafts: s.drafts.filter((d) => d.by !== ev.hatchling) })), 3000);
       }

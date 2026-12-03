@@ -41,6 +41,7 @@ export function creatureTool(s: Services, run: RunContext): EggTool {
       const whose = a.for === "me" ? "me" : "hatchling";
       const hatchling = whose === "hatchling" ? said(a.hatchling) || run.hatchling.id : undefined;
       if (hatchling && !s.egg.definition.hatchlings[hatchling]) return `Not done. No hatchling ${hatchling}.`;
+      if (hatchling && s.egg.definition.hatchlings[hatchling]!.kind === "first") return "Not done. Chief has no body. Give `hatchling` the helper it is for, or `for: \"me\"` for the owner.";
       const keepId = said(a.id);
       if (keepId && !s.egg.definition.creatures[keepId] && whose === "hatchling") return "Not done. No kept creature with that id.";
       return s.creatures.write(doc, { for: whose, hatchling, draft: said(a.draft) || undefined, keepId: keepId || undefined }).text;
@@ -50,6 +51,7 @@ export function creatureTool(s: Services, run: RunContext): EggTool {
       if (!(VOICE_TONES as readonly string[]).includes(tone)) return `Not done. tone is one of ${VOICE_TONES.join(", ")}.`;
       const h = s.egg.definition.hatchlings[said(a.hatchling) || run.hatchling.id];
       if (!h) return "Not done. No such hatchling.";
+      if (h.kind === "first") return "Not done. Chief speaks plainly and has no voice to choose. Give `hatchling` the helper it is for.";
       const { tone: _was, ...rest } = h;
       await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone }) }], `Give ${h.name ?? "the hatchling"} a ${tone} voice`);
       return `${h.name ?? h.id} now sounds ${tone}.`;

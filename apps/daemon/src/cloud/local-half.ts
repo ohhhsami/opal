@@ -70,7 +70,7 @@ export class LocalHalf {
     for (const h of this.halves()) await this.provision(h).catch(() => undefined);
   }
 
-  /** Every hatchling with a cloud half: those made with one, and the first hatchling once a chat channel is connected. */
+  /** Every hatchling with a cloud half: those made with one, and Chief once a chat channel is connected. */
   halves(): Hatchling[] {
     const made = Object.values(this.s.egg.definition.hatchlings).filter((h) => h.runs === "cloud+local");
     const phone = this.s.phone?.half();
@@ -105,13 +105,13 @@ export class LocalHalf {
     const definition: Record<string, string> = {};
     for (const c of Object.values(def.collections)) {
       const fields = c.fields.filter((f) => !f.hidden && scopeAllows(h.scope.read, c.id, f.id));
-      // The first hatchling knows the shape of the whole app wherever it is. Records still follow its read scope.
+      // Chief knows the shape of the whole app wherever it is. Records still follow its read scope.
       if (!fields.length && h.kind !== "first") continue;
       definition[`collections/${c.id}.json`] = serialise({ ...c, fields: h.kind === "first" ? c.fields.filter((f) => !f.hidden) : fields });
       if (fields.length) extract[c.id] = recordsOf(egg.db, c.id).slice(0, 2000).map((r) => ({ id: r.id, ...Object.fromEntries(fields.map((f) => [f.id, r.data[f.id] ?? null])) }));
     }
     // What it may change, it is shown as it is now, so a proposal edits the real file and not a guess.
-    // The first hatchling's half answers the phone: it gets the collections the owner ticked, and no more.
+    // Chief's half answers the phone: it gets the collections the owner ticked, and no more.
     if (h.kind !== "first") Object.assign(definition, editable(h, def, egg.store.files));
     return { commit: egg.store.commit, definition, extract, notes: def.notes[h.id] ?? "", hatchling: h, sentAt: new Date().toISOString() };
   }

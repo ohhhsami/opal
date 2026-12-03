@@ -14,8 +14,6 @@ import { Apps } from "./Apps.tsx";
 import { Channels } from "./Channels.tsx";
 import { People } from "./People.tsx";
 import { Sheet } from "./overlays.tsx";
-import { PetChooser } from "./PetPicker.tsx";
-import { VoiceChooser } from "./VoicePicker.tsx";
 import { TerminalView } from "./TerminalView.tsx";
 
 const ACCENTS = ["blue", "violet", "green", "amber", "red", "ink"] as const;
@@ -128,8 +126,6 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Field label="Density"><Seg options={[{ id: "cosy", label: "Cosy", icon: "rows-3" }, { id: "compact", label: "Compact", icon: "rows-4" }] as const} value={egg.theme.density} onPick={(density) => theme({ density })} /></Field>
         <Field label="Time"><Seg options={[{ id: "12", label: "11:30am" }, { id: "24", label: "23:30" }] as const} value={formats.clock} onPick={(clock) => setFormats({ clock })} /></Field>
         <Field label="Degrees"><Seg options={[{ id: "c", label: "°C" }, { id: "f", label: "°F" }] as const} value={formats.degrees} onPick={(degrees) => setFormats({ degrees })} /></Field>
-        {rt.definition.hatchlings.h_first && <Field label="Hatchling"><PetChooser id="h_first" size="small" /></Field>}
-        {rt.definition.hatchlings.h_first && <Field label="Its voice"><VoiceChooser id="h_first" /></Field>}
       </section>
 
       <section className="group">

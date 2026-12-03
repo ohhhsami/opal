@@ -1,6 +1,6 @@
 // Phone calls, as this Mac sees them. The calls live in the cloud worker, which holds each one's voice time. This
 // side reads them when a call begins or ends and when Egg wakes: the voice time goes in the ledger, one row per
-// call, and the first hatchling stands in a booth for as long as the owner is on the line. It also gives the
+// call, and Chief stands in a booth for as long as the owner is on the line. It also gives the
 // hatchlings here their `call_owner` tool. Design: plan/40-calls.md.
 import { PHONE_HATCHLING, type CallRecord, type CallRung, type Hatchling } from "@egg/schema";
 import { z } from "zod";
@@ -21,7 +21,7 @@ export class CallLog {
 
   seen(calls: CallRecord[]): void {
     for (const c of calls) if (c.state === "ended") this.count(c);
-    // The owner on the line: the first hatchling answers the phone. A call to a contact has the booth of its message.
+    // The owner on the line: Chief answers the phone. A call to a contact has the booth of its message.
     const owner = calls.find((c) => c.who === "owner" && c.state !== "ended");
     // Named as the lines of the call will name them, so there is one booth and not two.
     this.s.phone.calls.phone(owner ? { name: this.s.phone.calls.owner(), dir: owner.dir } : null);
@@ -46,7 +46,7 @@ export class CallLog {
 export function callTool(s: Services, h: Hatchling): EggTool {
   return {
     name: "call_owner", label: () => "ringing your phone",
-    description: "Ring the owner's phone and say one line when they pick up. Only when the owner asked to be called, or something cannot wait: a call interrupts them. At most three a day across all hatchlings. After the line it is an ordinary call with the first hatchling. You get ringing or why not; do not wait for it.",
+    description: "Ring the owner's phone and say one line when they pick up. Only when the owner asked to be called, or something cannot wait: a call interrupts them. At most three a day across all hatchlings. After the line it is an ordinary call with Chief. You get ringing or why not; do not wait for it.",
     shape: { text: z.string().min(1).max(600) },
     handler: async (a) => {
       if (typeof a.text !== "string" || !a.text.trim()) return "text: say what to tell them when they pick up.";

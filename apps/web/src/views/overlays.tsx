@@ -37,7 +37,7 @@ export function Timeline() {
   const commit = useStore((s) => s.commit);
   const load = () => void get<{ entries: TimelineEntry[] }>("/api/timeline").then((r) => setEntries(r.entries));
   useEffect(load, [commit]);
-  const who = (actor: string) => (actor === "user" ? "You" : rt.definition.hatchlings[actor]?.name ?? (actor === "h_first" ? "Hatchling" : actor === "egg" ? "Egg" : actor));
+  const who = (actor: string) => (actor === "user" ? "You" : rt.definition.hatchlings[actor]?.name ?? (actor === "h_first" ? "Chief" : actor === "egg" ? "Egg" : actor));
   const turn = (id: string, way: "undo" | "redo") => void post(`/api/timeline/${id}/${way}`).then(load).catch((e: Error) => toast(e.message));
   return (
     <Sheet wide title="Timeline">

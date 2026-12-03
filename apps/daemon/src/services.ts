@@ -158,7 +158,7 @@ export class Services {
     const h = this.egg.definition.hatchlings[id];
     if (!h || this.hatching.has(id) || this.growth.get(id)) return;
     this.hatching.add(id);
-    void this.growth.review({ id, name: h.name ?? "Hatchling", kind: "hatchling" }, "first activity").catch(() => undefined).finally(() => this.hatching.delete(id));
+    void this.growth.review({ id, name: h.name ?? (h.kind === "first" ? "Chief" : "Hatchling"), kind: "hatchling" }, "first activity").catch(() => undefined).finally(() => this.hatching.delete(id));
   }
 
   reconfigure(): void {

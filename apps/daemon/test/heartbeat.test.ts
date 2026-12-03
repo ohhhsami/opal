@@ -73,7 +73,7 @@ describe("the heartbeat", () => {
     const open = s.nudges.list();
     expect(open).toHaveLength(2);
     expect(open[0]).toMatchObject({ kind: "do", title: "Chairs order is overdue", detail: "Due 2 days ago, still open", hatchlings: ["h_tidy", "h_first"], label: "Close it" });
-    // A hatchling the egg does not have is left out; with none left, the first hatchling takes it.
+    // A hatchling the egg does not have is left out; with none left, Chief takes it.
     expect(open[1]).toMatchObject({ kind: "improve", title: "Orders page never opened", hatchlings: ["h_first"] });
     // The task is the hatchling's, not shown.
     expect(open[0]).not.toHaveProperty("task");

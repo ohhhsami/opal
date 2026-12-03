@@ -7,7 +7,7 @@ import { getState, type Nav, setState } from "../state.ts";
 /** What a hatchling without the floor is holding for you: the last things it said, and what it wanted to show. */
 export type Raised = { at: number; said: string[]; card?: string };
 
-const KIND: Record<string, string> = { first: "Hatchling", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
+const KIND: Record<string, string> = { first: "Chief", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
 
 /** What a hatchling is called: the name the owner gave it, or its kind. */
 export const nameOf = (definition: Definition, id: string): string => { const h = definition.hatchlings[id]; return h ? h.name ?? KIND[h.kind] ?? "Hatchling" : "Hatchling"; };

@@ -256,7 +256,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       handler: async (a) => {
         const into = egg.definition.hatchlings[String(a.into)], from = egg.definition.hatchlings[String(a.from)];
         if (!into || !from || into.id === from.id) return "Name two hatchlings that are here.";
-        if (into.kind === "first" || from.kind === "first") return "The first hatchling is never merged.";
+        if (into.kind === "first" || from.kind === "first") return "Chief is never merged.";
         try { const p = mergeCard(s, into, from, String(a.job), String(a.why), run.id); return `Card raised (${p.id}). The user decides. Do not wait for it.`; }
         catch (e) { return `Not merged: ${(e as Error).message}`; }
       },
@@ -358,7 +358,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     // Apps whose events can start a routine (plan/41-app-events.md).
     ...(s.cloud.connected ? [appsTool(s)] : []),
   ];
-  // The first hatchling delegates: with delegateOnly it neither changes data nor runs work of its own beside.
+  // Chief delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make;
   if (run.make) return tools.filter((t) => !NOT_WHEN_MAKING.has(t.name) && (t.name !== "computer" || (h.runs === "cloud+local" && s.cloud.connected)));
   return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "bus" || t.name === "grow" || t.name === "merge" || t.name === "delegate" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));

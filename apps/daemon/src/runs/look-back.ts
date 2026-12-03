@@ -8,7 +8,7 @@ export const LOOK_AFTER_MS = 60_000;
 export const LOOK_REQUEST = "Look back";
 const NOTHING = "Nothing missed.";
 
-/** Who looks back, at which conversation. A thread with the first hatchling is its to look at, whoever did the work. */
+/** Who looks back, at which conversation. A thread with Chief is its to look at, whoever did the work. */
 export type Spot = { hatchling: string; talk?: string; thread: string };
 
 /** Whether a look's last words say it found nothing. */

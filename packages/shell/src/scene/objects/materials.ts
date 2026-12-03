@@ -28,6 +28,12 @@ export function makeMaterials() {
   shell.colorNode = mix(vec3(0.985, 0.975, 1), mix(accent, film, 0.5), fresnel.pow(2.2).mul(0.55));
   shell.emissiveNode = mix(accent, film, 0.4).mul(lift.add(fresnel.pow(2).mul(0.12)));
 
+  // Chief at a table: a small orb of light. Glass over a slow run of colour round the accent, lit from inside.
+  const orb = new MeshPhysicalNodeMaterial({ roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const run = cos(vec3(0, 2.1, 4.2).add(normalView.y.mul(2.6)).add(normalView.x.mul(1.8)).add(time.mul(0.9))).mul(0.5).add(0.5);
+  orb.colorNode = mix(mix(accent, run, 0.55), vec3(1, 1, 1), fresnel.pow(2.4).mul(0.65));
+  orb.emissiveNode = mix(accent, run, 0.6).mul(0.5);
+
   const body = soft("#ffffff", 0.85);
   // A module's tile: gloss over the accent, lighter toward the top, like a lacquered object.
   const tint = new MeshPhysicalNodeMaterial({ roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.16 });
@@ -89,6 +95,7 @@ export function makeMaterials() {
 
   return {
     shell,
+    orb,
     body,
     tint,
     tile,
@@ -118,6 +125,6 @@ export function makeMaterials() {
       // In the white room a contact shadow is colour too.
       if (dark) pool.value.set("#000000"); else shadowColour(look.accent, pool.value);
     },
-    dispose: () => [shell, body, tint, ink, glyph, clay, eye, glint, mouth, contact, carpet.material, matEdge, ...tiles.values(), ...felts.values(), ...sacks.values()].forEach((m) => m.dispose()),
+    dispose: () => [shell, orb, body, tint, ink, glyph, clay, eye, glint, mouth, contact, carpet.material, matEdge, ...tiles.values(), ...felts.values(), ...sacks.values()].forEach((m) => m.dispose()),
   };
 }

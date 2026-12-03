@@ -9,7 +9,7 @@ import { BALLS } from "../src/wisp/shapes.ts";
 const egg = (name: string, hatchlings: Record<string, { species?: string }>): Definition => ({ egg: { name }, hatchlings, creatures: {} }) as unknown as Definition;
 
 describe("the creature a hatchling is", () => {
-  it("is a figure when nothing was chosen, for the first hatchling and for helpers, the same every time", () => {
+  it("is a figure when nothing was chosen, for Chief and for helpers, the same every time", () => {
     const d = egg("Bakery", { h_first: {}, h_prices: {}, h_fox: { species: "fox" } });
     const figures = packs()[0]!.creatures.filter((c) => c.from === "figure").map((c) => c.ref);
     for (const id of ["h_first", "h_prices"]) {
@@ -23,7 +23,7 @@ describe("the creature a hatchling is", () => {
       expect(speciesOf(egg("Bakery", { [id]: {} }), id)).toBe(ref);
       expect(wispPet(ref).look.paint.length).toBe(BALLS * 4);
     }
-    // Eggs differ: thirty first hatchlings are not all one figure.
+    // Eggs differ: thirty Chiefs are not all one figure.
     expect(new Set(Array.from({ length: 30 }, (_, i) => speciesOf(egg(`Egg ${i}`, { h_first: {} }), "h_first"))).size).toBeGreaterThan(15);
     // A chosen creature stays the one chosen.
     expect(speciesOf(d, "h_fox")).toBe("fox");

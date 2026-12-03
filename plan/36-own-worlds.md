@@ -68,7 +68,7 @@ Nothing here takes a model key. What a model makes for a world, a hatchling make
 - **The build-a-world skill** says how a scene is written, what makes a space good to be in, how to lay out floors, walls and light, how to write a screen's page and rules.
 - **A screen's page, a rule, a whole scene, a world from nothing** are all the same thing to a hatchling: the scene document, edited.
 - **A picture on a wall** is the `picture` tool's picture, put into a screen's page. The hatchling writes `picture:<id>`; the tool puts the picture into the page itself, made smaller until the page fits, and shows it as a short name when the scene is read back.
-- **Asked from inside the world**: in Build, inside Egg, one field (Ask) sends what the owner typed to the first hatchling with which world and scene it is about and what is picked, made apart: one conversation per world, never its thread, never handed to a helper ([17-conversation.md](17-conversation.md)). The scene changes in front of them as the hatchling writes it.
+- **Asked from inside the world**: in Build, inside Egg, one field (Ask) sends what the owner typed to Chief with which world and scene it is about and what is picked, made apart: one conversation per world, never its thread, never handed to a helper ([17-conversation.md](17-conversation.md)). The scene changes in front of them as the hatchling writes it.
 - **A game** is still a published thing ([35-world.md](35-world.md)).
 
 ## Where it is reached

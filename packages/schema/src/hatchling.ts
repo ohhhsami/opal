@@ -15,9 +15,9 @@ export type HatchlingSpecies = (typeof HATCHLING_SPECIES)[number];
 export const CUTE_TONES = ["cute", "chirpy", "soft", "tiny"] as const;
 export const VOICE_TONES = [...CUTE_TONES, "plain", "goblin", "orc", "robot", "pixel", "glitch"] as const;
 export type VoiceTone = (typeof VOICE_TONES)[number];
-/** Every hatchling sounds cute until a body of another kind asks for another voice. */
+/** Every helper sounds cute until a body of another kind asks for another voice. Chief has no body and no tone: it speaks plainly. */
 export const DEFAULT_TONE: VoiceTone = "cute";
-export const toneOf = (h: { tone?: VoiceTone } | undefined): VoiceTone => h?.tone ?? DEFAULT_TONE;
+export const toneOf = (h: { tone?: VoiceTone; kind?: string } | undefined): VoiceTone => (h?.kind === "first" ? "plain" : h?.tone ?? DEFAULT_TONE);
 
 /** "c_orders" for a whole collection, "c_orders.f_price" for one field, "*" for everything. */
 const ScopeRef = z.string().regex(/^(\*|c_[a-z0-9_]+(\.f_[a-z0-9_]+)?)$/);
@@ -139,7 +139,7 @@ export const FIRST_HATCHLING: Hatchling = {
 
 /**
  * A hatchling working on the owner's Mac may change anything in the egg: every collection's data and the whole
- * definition, as the first hatchling may. Its module is what it looks after, not a fence: work there can need
+ * definition, as Chief may. Its module is what it looks after, not a fence: work there can need
  * changes elsewhere. What may leave the Mac still follows its file, and a cloud half keeps its file's scope.
  */
 export function onThisMac(h: Hatchling): Hatchling {

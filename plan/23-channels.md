@@ -20,15 +20,15 @@ A channel adds no way to change the egg. Everything still goes through the inbox
 
 ## Who answers
 
-The owner talks to the first hatchling, as in the room. Talking to another hatchling from the chat is not built.
+The owner talks to Chief, as in the room. Talking to another hatchling from the chat is not built.
 
 | Mac | Who answers | What it can do |
 |---|---|---|
-| Awake, Egg running | The first hatchling itself, on the Mac. The worker passes the message down the nudge socket and relays the reply | Everything, at once |
-| Asleep or Egg closed | The first hatchling's cloud half | Answer from the last digest, research, browse, draft, and propose into the inbox |
+| Awake, Egg running | Chief itself, on the Mac. The worker passes the message down the nudge socket and relays the reply | Everything, at once |
+| Asleep or Egg closed | Chief's cloud half | Answer from the last digest, research, browse, draft, and propose into the inbox |
 
 - The worker treats the Mac as awake only while a nudge socket is open and the daemon takes the message within 5 seconds. Otherwise the cloud half answers.
-- The first hatchling has no cloud half today ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). Pairing a channel provisions one. It is a cloud half like any other: it only proposes.
+- Chief has no cloud half today ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). Pairing a channel provisions one. It is a cloud half like any other: it only proposes.
 - Its digest is the definition, its notes, and the collections the owner allows on the pairing card. See [13-open-decisions.md](13-open-decisions.md).
 
 ## When the Mac is asleep
@@ -66,7 +66,7 @@ No command line (the rule in [09-cloud-halves.md](09-cloud-halves.md)). The same
 - Every message from any other chat is dropped, with no reply.
 - Messaging other people, and the invites that let them write back, are in [30-reaching-others.md](30-reaching-others.md). A person added there is not an owner's chat: they can write back, never instruct.
 - Removing a channel in Settings forgets what was typed, and removes the webhook where the worker set it.
-- The first hatchling keeps its cloud half for as long as any channel is connected.
+- Chief keeps its cloud half for as long as any channel is connected.
 
 | Channel | The owner types | Who sets the address | The link |
 |---|---|---|---|
@@ -136,7 +136,7 @@ Every adapter has one shape (`apps/cloud/src/channels/adapter.ts`), so a later c
 - A call already seen is dropped: `chat_seen` in the Hub, kept a day.
 - A message waits up to 5 seconds for the local half. The Hub's alarm hands it to the cloud half after that. One side gets it, never both.
 - Daemon: `apps/daemon/src/cloud/phone.ts` keeps the nudge socket open while Egg runs, and takes any channel. An inbox nudge is pulled at once, for every cloud half. Opening the socket pulls everything: that is the wake.
-- The first hatchling's cloud half is the same hatchling file with `runs: "cloud+local"`, the internet, and read and write limited to the ticked collections. The local file is unchanged.
+- Chief's cloud half is the same hatchling file with `runs: "cloud+local"`, the internet, and read and write limited to the ticked collections. The local file is unchanged.
 - Settings, Connected, Chat: a chip for each channel, its form, the code and link, the collections it may see, Remove.
 - A chat run may send up to four lines before its reply, with `$EGG_API/say`. Nothing was added to the machine's image, so no machine rebuilds.
 - Replies are plain text, sent whole. Streaming a reply as it is written is not built.

@@ -26,7 +26,7 @@ export function subjectsOf(def: Definition): { id: string; name: string; kind: "
   const modules = modulesOf(def).map((m) => ({ id: m.id, name: m.name, kind: "module" as const }));
   const loose = Object.values(def.collections).some((c) => !c.module) || Object.values(def.pages).some((p) => !p.module);
   const all = modules.length && !loose ? modules : [...modules, { id: "egg", name: def.egg.name, kind: "module" as const }];
-  return [...all, ...Object.values(def.hatchlings).map((h) => ({ id: h.id, name: h.name ?? "Hatchling", kind: "hatchling" as const }))];
+  return [...all, ...Object.values(def.hatchlings).map((h) => ({ id: h.id, name: h.name ?? (h.kind === "first" ? "Chief" : "Hatchling"), kind: "hatchling" as const }))];
 }
 
 export function moduleEvidence(egg: Egg, moduleId: string, comments: string[]): Evidence {

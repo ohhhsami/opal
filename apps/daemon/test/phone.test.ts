@@ -21,7 +21,7 @@ async function world(phone: { on: boolean; reads: string[] } | undefined, take: 
   return { egg, s, calls, driver };
 }
 
-describe("the first hatchling's cloud half", () => {
+describe("Chief's cloud half", () => {
   it("does not exist until a channel is connected", async () => {
     const { s } = await world(undefined);
     expect(s.phone.half()).toBeNull();
@@ -58,7 +58,7 @@ describe("the first hatchling's cloud half", () => {
 });
 
 describe("a message while Egg is running", () => {
-  it("is taken, answered by the first hatchling itself, and the reply sent to the chat", async () => {
+  it("is taken, answered by Chief itself, and the reply sent to the chat", async () => {
     const { s, calls, driver, egg } = await world({ on: true, reads: [] });
     const bubbles: string[] = [];
     egg.stream.subscribe((ev) => { if (ev.type === "bubble") bubbles.push(`${ev.bubble.who} via ${ev.bubble.channel}: ${ev.bubble.text}`); });
@@ -88,7 +88,7 @@ describe("a message while Egg is running", () => {
 });
 
 describe("a nudge about an inbox", () => {
-  it("pulls that hatchling at once, with the cloud half's scope for the first hatchling", async () => {
+  it("pulls that hatchling at once, with the cloud half's scope for Chief", async () => {
     const { s, calls } = await world({ on: true, reads: [] });
     await s.phone.nudged({ type: "inbox", hatchling: "h_first", seq: 3 });
     expect(calls.map((c) => c.path)).toEqual(["/h/h_first/inbox"]);

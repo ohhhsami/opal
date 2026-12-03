@@ -159,7 +159,7 @@ export class Requests {
 
   /** What is not done, for the hatchling's own memory at the start of its turn. */
   reminder(thread: string, hatchling: string, run: string, all = false): string {
-    // The first hatchling hands work out, so it is reminded of everything not done in the conversation, whoever has it.
+    // Chief hands work out, so it is reminded of everything not done in the conversation, whoever has it.
     const left = this.pending(thread, all ? undefined : hatchling).filter((r) => r.run !== run && r.status !== "working");
     if (!left.length) return "";
     return `Still not done for the user in this conversation. Do not forget them: finish one when the user's words are about it, and say so when you do.\n${left.map((r) => `- "${r.text}"${r.note ? ` (${r.note.toLowerCase()})` : ""}`).join("\n")}`;

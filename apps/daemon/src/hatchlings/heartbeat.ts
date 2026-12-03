@@ -25,10 +25,10 @@ Raise something only when it is clearly worth interrupting for, either:
 - do: something the user needs to do soon. Overdue, due today, a change or question waiting for them, a run that failed.
 - improve: a clear improvement a hatchling could make. A gap the growth review found, a page never opened, data that looks wrong or missing.
 Raise at most ${MAX_NUDGES}, the most useful first. Never raise what is listed as already raised. Never invent anything the notes do not say. Never nag about something minor.
-For each, name the hatchlings it concerns by id, the one that should act first. Pick the hatchling whose job or module it is; the first hatchling for anything else.
+For each, name the hatchlings it concerns by id, the one that should act first. Pick the hatchling whose job or module it is; Chief for anything else.
 Answer with one JSON object and nothing else.
 Nothing worth raising: {"nudges": []}
-Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<at most 8 words: what it rests on, with the names, dates or numbers>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first hatchling does when the user presses it, written to it, one or two sentences>"}]}
+Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<at most 8 words: what it rests on, with the names, dates or numbers>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>"}]}
 No emoji, no quotation marks inside the strings, no exclamation marks.`;
 
 /** The date a record is about, for overdue things: its first dated field. */
@@ -72,7 +72,7 @@ export class Heartbeat {
 
   private get db() { return this.s.egg.db; }
 
-  /** Whether a beat is due: on, its time come, a first hatchling, the owner not mid-talk, and room for another nudge. */
+  /** Whether a beat is due: on, its time come, Chief there, the owner not mid-talk, and room for another nudge. */
   due(now = new Date()): boolean {
     if (this.s.settings.heartbeat === false || this.busy || !this.s.egg.definition.hatchlings.h_first) return false;
     const last = Number(this.db.meta(LAST) ?? 0);
@@ -93,7 +93,7 @@ export class Heartbeat {
     const moduleName = (id?: string) => (id ? d.egg.modules.find((m) => m.id === id)?.name ?? id : null);
     const hatchlings = Object.values(d.hatchlings).map((h) => {
       const routines = routinesOf(h).filter((r) => !r.paused).map((r) => r.name ?? r.id);
-      return `- ${h.id} ${h.name ?? (h.id === "h_first" ? "First hatchling" : h.kind)}: ${h.job.slice(0, 120)}${h.module ? `. Module: ${moduleName(h.module)}` : ""}${routines.length ? `. Routines: ${routines.join(", ")}` : ""}${h.runs === "cloud+local" ? ". Has a cloud computer" : ""}`;
+      return `- ${h.id} ${h.name ?? (h.id === "h_first" ? "Chief" : h.kind)}: ${h.job.slice(0, 120)}${h.module ? `. Module: ${moduleName(h.module)}` : ""}${routines.length ? `. Routines: ${routines.join(", ")}` : ""}${h.runs === "cloud+local" ? ". Has a cloud computer" : ""}`;
     });
     const overdue = records.flatMap((r) => {
       const c = d.collections[r.collection];

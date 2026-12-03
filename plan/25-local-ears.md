@@ -51,7 +51,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 - While you are speaking no new sound is made, so hearing you is never slowed. Sound already made plays on until the hold.
 - **Its own voice is not you.** The microphone asks the browser for echo cancellation. As a second guard, a transcript whose words are mostly the words being spoken, or spoken in the last 1.2 s, is dropped.
 - What is shown of a reply above the line stays up while it is being said, and fades 1.5 s after the voice ends, not five seconds after it was written.
-- Only the first hatchling's replies in the thread are said. Talks with helpers are text.
+- Only Chief's replies in the thread are said. Talks with helpers are text.
 
 ## Where it runs
 

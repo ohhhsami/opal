@@ -1,5 +1,5 @@
 // Pins: pages, and single records opened as a page, kept at the top of the rail. The owner pins as many as they like. Hatchlings share a few places,
-// and the first hatchling looks once a day at whether any page has earned one: something on it is due soon, or
+// and Chief looks once a day at whether any page has earned one: something on it is due soon, or
 // the owner opens it often. A pin is how the app is used, not what it is, so it lives beside the data.
 import { type Hatchling, iso, MAX_HATCHLING_PINS, type Page, type Pin, PIN_REST_DAYS, stripEmoji } from "@egg/schema";
 import { labeller } from "./data/query.ts";
@@ -145,7 +145,7 @@ export class Pins {
     return true;
   }
 
-  /** The first hatchling looks at the pins. It says nothing in the conversation, and keeps its own memory of it. */
+  /** Chief looks at the pins. It says nothing in the conversation, and keeps its own memory of it. */
   look(now = new Date()): Promise<unknown> {
     return this.s.runs.start({ hatchling: "h_first", origin: "schedule", silent: true, memory: "pins", request: PIN_LOOK, extra: this.notes(now) });
   }

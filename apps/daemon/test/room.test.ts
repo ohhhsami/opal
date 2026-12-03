@@ -51,6 +51,19 @@ describe("what the room shows", () => {
     expect(roomNow(s).now).toEqual([]);
   });
 
+  it("leaves Chief off the board: it has no body in the room, so its work is not listed there", async () => {
+    const { s, driver } = await withKeeper();
+    driver.script({ say: "On it." });
+    const started = s.runs.start({ hatchling: "h_first", request: "Plan my week", origin: "chat" });
+    await new Promise((r) => setTimeout(r, 0));
+    const seen = roomNow(s);
+    await started.catch(() => undefined);
+    for (let i = 0; i < 250 && s.runs.running().length; i++) await new Promise((r) => setTimeout(r, 20));
+    expect(seen.now.filter((n) => n.hatchling === "h_first")).toEqual([]);
+    expect(seen.next.filter((n) => n.hatchling === "h_first")).toEqual([]);
+    expect(seen.computers.filter((c) => c.hatchling === "h_first")).toEqual([]);
+  });
+
   it("counts a talk between hatchlings for a minute after its last word, and never the user's talk with one helper", async () => {
     const { s, egg } = await withKeeper();
     const at = new Date().toISOString();

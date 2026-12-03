@@ -1,4 +1,5 @@
 // A hatchling's face: the picture of its creature, small. Used wherever a hatchling has to be told apart at a glance.
+// Chief has no body: its face is its orb, small.
 import type { Definition } from "@egg/schema";
 import { creaturePortrait, creaturesVersion, onCreatures } from "@egg/shell";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -9,6 +10,10 @@ import { useStore } from "../state.ts";
 export const hatchlingName = (d: Definition, id: string): string => nameOf(d, id);
 
 export function Face({ id, size = 28 }: { id: string; size?: number }) {
+  return id === "h_first" ? <span className="hface" data-orb style={{ width: size, height: size }} /> : <Figure id={id} size={size} />;
+}
+
+function Figure({ id, size }: { id: string; size: number }) {
   const species = useStore((s) => drawnAs(s.definition, id));
   const made = useSyncExternalStore(onCreatures, creaturesVersion);
   const [url, setUrl] = useState<string>();

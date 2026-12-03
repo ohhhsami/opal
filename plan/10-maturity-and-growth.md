@@ -10,7 +10,7 @@ The first build of anything in Egg is thin on purpose. The user may have explain
 
 Every module and every hatchling. A marker is small: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
 
-A module's marker sits by its name on its home tile and on its open page. A hatchling's sits on its row in the list the blob by the line opens. Growth in search opens the egg's own view when it has one, else the first hatchling's.
+A module's marker sits by its name on its home tile and on its open page. A hatchling's sits on its row in the list the blob by the line opens. Growth in search opens the egg's own view when it has one, else Chief's.
 
 ## Stages
 
@@ -24,7 +24,7 @@ Five stages. Names are a proposal, see [13-open-decisions.md](13-open-decisions.
 | Flying | Covers what was asked | Works without supervision |
 | Soaring | Maintains and improves itself | Improves other parts of the egg |
 
-A hatchling hatches the first time it does anything: says something, draws a card or starts a run. That first act triggers its first review, so the egg in the room cracks open the moment the first hatchling answers, not when an app exists.
+A hatchling hatches the first time it does anything: says something, draws a card or starts a run. That first act triggers its first review, so the egg in the room cracks open the moment Chief answers, not when an app exists.
 
 ## Signals
 
@@ -73,7 +73,7 @@ Clicking a marker opens the growth view for that subject. It keeps two things ap
 
 - **Now.** The five stages, with the one reached.
 - **What the next stage takes.** One bar per dimension and one for the overall level. The bars that fall short of the next stage are marked, with a line at the level needed. This is read from the same thresholds that compute the stage, so it is always true.
-- **Ideas.** What the reviewer suggests building: what it is, why, what it needs, and the estimated cost. Two actions: **Build** approves it as a task for the first hatchling, **Not this** declines it.
+- **Ideas.** What the reviewer suggests building: what it is, why, what it needs, and the estimated cost. Two actions: **Build** approves it as a task for Chief, **Not this** declines it.
 
 An idea is not a step to a stage. Building one changes the evidence, the review runs again, and the stage follows from the new scores. The view must never draw ideas as steps along the stage path.
 

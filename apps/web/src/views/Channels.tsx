@@ -1,4 +1,4 @@
-// Talking to the first hatchling from a chat app. There are several: one row holds them all, and a chip picks one.
+// Talking to Chief from a chat app. There are several: one row holds them all, and a chip picks one.
 // What the owner types goes once to their own cloud, which keeps it. Pairing is a code sent from the phone.
 import { CHANNEL_INFO, CHANNELS, type ChannelName, type ChannelState } from "@egg/schema";
 import { useEffect, useState } from "react";

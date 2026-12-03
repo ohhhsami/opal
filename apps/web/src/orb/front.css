@@ -1,0 +1,11 @@
+/* Whoever you talk to, in front of the room at home (orb/Front.tsx). `--front-k` is how far up it is, 0 to 1, and
+   `--front-blur` the room's blur for it: half of what Mission Control asks for. The two blurs add. */
+.app[data-front] > .egg-room, .app:has(> .home-scroll) > .egg-room { filter: blur(calc(var(--home-blur, 0px) + var(--front-blur, 0px))); }
+.front-frost { position: fixed; inset: 0; z-index: 17; pointer-events: none; opacity: calc(var(--front-veil, 0) * 0.5); background: color-mix(in oklch, var(--egg-room) 42%, transparent); }
+/* The greeting is behind it too. */
+.app[data-front] .greeting { filter: blur(calc(var(--front-veil, 0) * 10px)) opacity(calc(1 - var(--front-veil, 0) * 0.8)); }
+.front-orb, .front-helper { position: fixed; left: 0; top: 0; z-index: 19; pointer-events: none; will-change: transform, opacity; }
+.front-orb { transform-origin: 50% 50%; }
+.front-helper { transform-origin: 50% 100%; }
+/* The cursor by the line is the one in front, so it is not also by the line. */
+.app[data-front] .wisps > .wisp-root:first-child { opacity: calc(1 - min(1, var(--front-k, 0) * 6)); }

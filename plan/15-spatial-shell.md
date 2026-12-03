@@ -59,7 +59,7 @@ Each level is a place the camera rests. A module's place is at its object on the
 | `stage` | Behind the focus plane, wide, 1:1 |
 | `hidden` | Folded into the object it came from |
 
-The egg stands front and centre at first launch. After that the room holds the hatchlings and what they live among, at room level only. It all folds away when you travel into something.
+The egg stands front and centre at first launch. Once it hatches the room is bare, with Chief as an orb in front of it, until a helper comes: then it holds the helpers and what they live among ([22-room-life.md](22-room-life.md)), at room level only. It all folds away when you travel into something.
 
 ## Motion grammar
 
@@ -130,7 +130,7 @@ A pinch never zooms the browser page. On the canvas it zooms the canvas; anywher
 ## Hatchlings
 
 - A hatchling is a small cartoon creature of one of ten species: chick, duckling, penguin, owl, bluebird, puppy, kitten, bunny, hamster, fox. More are added by writing one more form.
-- The owner chooses its species in a panel that floats over the page, so nothing below moves, holding a dense grid of small pictures of the creatures themselves, all in view, one click to pick, the one rested on shown large; past two dozen species a Find field filters it; each picture is drawn from the same forms as the room the first time it is shown (`creaturePortrait`): in Settings for the first hatchling, and for any hatchling by its picture at the top of its own sheet. The choice is kept in the hatchling's file (`species`). Until one is chosen it is a figure ([37-creatures.md](37-creatures.md), Packs): the one the egg's name and the hatchling's id give, so it is always the same creature and eggs differ.
+- The owner chooses its species in a panel that floats over the page, so nothing below moves, holding a dense grid of small pictures of the creatures themselves, all in view, one click to pick, the one rested on shown large; past two dozen species a Find field filters it; each picture is drawn from the same forms as the room the first time it is shown (`creaturePortrait`): for any helper, by its picture at the top of its own sheet. Chief has no body to choose: its picture everywhere is a small orb. The choice is kept in the hatchling's file (`species`). Until one is chosen it is a figure ([37-creatures.md](37-creatures.md), Packs): the one the egg's name and the hatchling's id give, so it is always the same creature and eggs differ.
 - Each species is sculpted in code, not assembled from balls: soft solids melted into one surface, colour painted on, meshed once and shared (`packages/shell/src/scene/objects/pets`). Joins are kept tight so small parts read as forms, not bumps. The body is matte felt with a sheen in its own colour, no clear coat, so it never reads as plastic. Wet glossy eyes.
 - Stages: an egg, then small and standing on its own, then grown, then flying, then soaring on wide wings. No shell is left on a hatched one. Birds fly on their own wings, the others on pearl ones. Pets wear a collar in the egg's accent.
 - It is alive: it breathes, blinks, glances about, tilts its head, fidgets and wags, walks on its own legs in its own gait ([22-room-life.md](22-room-life.md)), and sinks into itself asleep with its eyes shut. Pointed at, its eyes close into a smile and its mouth opens. Reduced motion holds it still.

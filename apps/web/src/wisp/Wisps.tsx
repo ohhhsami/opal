@@ -1,6 +1,6 @@
-// Every hatchling's cursor, over the whole window. The first hatchling's is always there, resting by the line
-// you talk into. Another hatchling's appears while it runs. Each one finds the thing it is working on and
-// moves to it.
+// Every hatchling's cursor, over the whole window. Chief's is always there, resting by the line you talk into.
+// A helper's appears while it runs. Each one finds the thing it is working on and moves to it. At home the one
+// by the line rises to the front while you talk with it (orb/Front.tsx), and is not here meanwhile.
 import type { Definition } from "@egg/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { drawnAs } from "../species.ts";
@@ -72,7 +72,7 @@ function inMini(target: Target | null): Rect | null {
  * Just left of the line you talk into, one place further out for each extra hatchling. Where the window has no room
  * further out, the extras stand one above another instead, so none is pushed off the edge onto another.
  */
-function homeOf(index: number): { x: number; y: number } {
+export function homeOf(index: number): { x: number; y: number } {
   const talk = document.querySelector(".talk")?.getBoundingClientRect();
   if (!talk || !talk.width) return { x: innerWidth / 2 - 300 - index * 46, y: innerHeight - 51 };
   const x = talk.left - 40, y = talk.top + talk.height / 2;
@@ -82,7 +82,7 @@ function homeOf(index: number): { x: number; y: number } {
 
 /** Acts can come faster than the eye: each one is held long enough to be seen, and the rest wait their turn. */
 const DWELL_MS = 700;
-function useDwell(latest: Timed | undefined): Timed | undefined {
+export function useDwell(latest: Timed | undefined): Timed | undefined {
   const [showing, setShowing] = useState(latest);
   const queue = useRef<Timed[]>([]);
   const since = useRef(0);
@@ -109,9 +109,8 @@ function useDwell(latest: Timed | undefined): Timed | undefined {
 function One({ id, index, hue, act: latest, accent, dark, pressable, calling }: { id: string; index: number; hue: number; act: Timed | undefined; accent: string; dark: boolean; pressable: boolean; calling: boolean }) {
   const definition = useStore((s) => s.definition);
   const act = useDwell(latest);
-  // Once hatched, it rests as the creature it is in the room. Before that it is still a loose pool.
-  const egg = useStore((s) => id === "h_first" && ((s.growth.h_first ?? s.growth.egg)?.stage ?? "egg") === "egg");
-  const pet = useMemo(() => (egg ? null : wispPet(drawnAs(definition, id))), [egg, definition, id]);
+  // A helper rests as the creature it is in the room. Chief has no body: it rests as a loose pool of its colours.
+  const pet = useMemo(() => (id === "h_first" ? null : wispPet(drawnAs(definition, id))), [definition, id]);
   // A finished mark fades back to rest on its own.
   const [, wake] = useState(0);
   useEffect(() => {

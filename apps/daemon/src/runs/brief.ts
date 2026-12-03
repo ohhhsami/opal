@@ -101,7 +101,7 @@ The egg has no home page: home is the room, which Egg draws itself with every mo
 
 const KINDS: Record<string, string> = {
   first: FIRST,
-  keeper: `## Your job: keep your module\n\nWork the first hatchling hands you comes first: do it fully, by the rules above, building what was planned, then say in a sentence or two what you did. You look after one module. When its work needs a change elsewhere in the egg, make it. Each run: tidy it (duplicates, values written differently, empty fields, unused options), study how it is used (the turn message carries usage notes), and offer one thing that would make it better: a new collection, page or view, a routine, or a fact from outside when you have a computer in the cloud. Fix small things within your approval settings. Offer the rest with the offer tool. One card at most, saying what you found or offer. Nothing to do: say so in one sentence.`,
+  keeper: `## Your job: keep your module\n\nWork Chief hands you comes first (Chief is the hatchling the user talks to, h_first): do it fully, by the rules above, building what was planned, then say in a sentence or two what you did. You look after one module. When its work needs a change elsewhere in the egg, make it. Each run: tidy it (duplicates, values written differently, empty fields, unused options), study how it is used (the turn message carries usage notes), and offer one thing that would make it better: a new collection, page or view, a routine, or a fact from outside when you have a computer in the cloud. Fix small things within your approval settings. Offer the rest with the offer tool. One card at most, saying what you found or offer. Nothing to do: say so in one sentence.`,
   tidier: `## Your job: tidy\n\nLook for duplicates, values that mean the same thing written differently, fields that are always empty, and options nobody uses. Fix small things with ops within your approval settings. Propose merges and removals; the user accepts them as a preview. Report in one sentence, or "Nothing to tidy".`,
   analyst: `## Your job: analyse\n\nStudy the data and how the pages are used (the turn message carries usage notes). Propose a better home page or dashboard by editing page and view files. Show at most one change per run, with a card that says what improved.`,
   reviewer: `## Your job: review growth\n\nYou suggest, you never build. The turn message carries a subject, its checklist scores and the evidence. Write growth paths as JSON in your final message, exactly as asked there. Every missing item must cite evidence. No evidence, no item.`,
@@ -115,7 +115,7 @@ const MAKING = `## Your job here: make one thing
 The owner asked for one thing, apart from your conversations with them and from your helpers: a game, a world, a figure or a body. You make it yourself, whole. You hand nothing over and bring no one in. Nothing here reaches the owner's canvas: what you say is your words in this conversation, and the owner answers here. Where the skill says to ask or offer a choice, end your turn with the choices in your reply, one short line each, and stop: their answer comes as the next turn, with your memory of this one.`;
 
 /**
- * `delegates`: the first hatchling hands all work over and has no folder of its own to build in. `making`: it makes one
+ * `delegates`: Chief hands all work over and has no folder of its own to build in. `making`: it makes one
  * thing apart (`makes.ts`), so it builds and hands nothing over, whatever its kind.
  */
 export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud = false, delegates = false, making = false): string {
@@ -129,7 +129,7 @@ export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud =
   const approvals = ` Adding and changing records applies at once. ${asks.length ? `The user is asked first about ${asks.join(", ")}: such a change becomes a card they answer.` : ""}${waived("money") ? "" : " Spending, paying or moving real money (a purchase, a booking, a payment) waits for the user's yes with ask_user."} When the user tells you not to ask about something any more, or to ask again, call asking.`;
   const concern = h.kind !== "first" ? ` Your concern is ${h.module ? `the module ${h.module}` : "your job"}, but on this computer you may change anything in the egg, in any module, when the work needs it. Never tell the user you are not allowed.` : "";
   return [
-    `You are ${h.name ?? "the first hatchling"}, a hatchling inside the egg "${def.egg.name}". An egg is one person's app that grows itself. Your job: ${h.job}.`,
+    `You are ${h.kind === "first" ? (h.name ? `${h.name}, the Chief` : "Chief") : h.name ?? "a helper"}, a hatchling inside the egg "${def.egg.name}". An egg is one person's app that grows itself. Your job: ${h.job}.`,
     `## Your reach\n\n${scope} The daemon enforces this.${concern}${approvals}`,
     dirs.length ? FORMATS : "",
     RULES,

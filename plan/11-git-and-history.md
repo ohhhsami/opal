@@ -12,7 +12,7 @@ The owner's requirement: git in Egg is automatic. It is not a panel the user ope
 - Every commit is made by the daemon, on its own: one per hatchling run, one per burst of user edits. Nobody writes a commit message or presses commit.
 - The user never sees git words. No commit box, no staging, no branch menu, no merge screen. They see a timeline of changes in plain language, with undo.
 - Branches and worktrees are internal machinery. They are created and removed by the daemon.
-- A conflict is never shown as a git conflict. It becomes a question from the first hatchling: "two changes touched Orders, which should win?"
+- A conflict is never shown as a git conflict. It becomes a question from Chief: "two changes touched Orders, which should win?"
 - Nothing is ever left uncommitted. On startup the daemon commits any stray change on the main tree as a recovery commit before doing anything else.
 
 ## Two kinds of change, two histories
@@ -54,7 +54,7 @@ Every definition change made by a hatchling takes this path:
    - **Classify.** Additive changes (a new collection, page, view or field) are applied. Destructive or wide changes (a delete, a type change, removing a page, changing a hatchling's scope, editing the rules) wait for the user.
    - **Commit and merge.** One commit on main per run, with trailers.
 4. If validation fails, nothing merges. Errors go back to the hatchling until it passes, with no count of tries (the owner, 2026-11-30). Only a fix that makes no progress, the very same errors four times running, is given up: the failure is reported and the branch is kept for inspection.
-5. If main moved under the run and the same file changed, the daemon tries one rebase. When egg.json is the only file that clashed, it is merged by what it holds (`definition/merge-egg.ts`): runs side by side that each add a module both go in, and a setting one side changed and the other left alone takes the change. Only the same module or setting changed both ways is a clash. A real conflict becomes a proposal for the first hatchling to reconcile with the user. It is never resolved silently. Accept means the run's change wins each clash, and the rest of main stays; decline keeps main. Accepting never raises the same question again: a change that still cannot apply is dropped with a notice.
+5. If main moved under the run and the same file changed, the daemon tries one rebase. When egg.json is the only file that clashed, it is merged by what it holds (`definition/merge-egg.ts`): runs side by side that each add a module both go in, and a setting one side changed and the other left alone takes the change. Only the same module or setting changed both ways is a clash. A real conflict becomes a proposal for Chief to reconcile with the user. It is never resolved silently. Accept means the run's change wins each clash, and the rest of main stays; decline keeps main. Accepting never raises the same question again: a change that still cannot apply is dropped with a notice.
 
 The gate fails closed for changes that reach it. If the validator crashes, the change is rejected. The owner chose unrestricted local CLI access on 2026-11-27; a command can edit the worktree or the user's files and run git directly, bypassing this gate and the timeline. This is an intentional exception to E1 and E7. The hatchling brief should prefer the structured Egg tools so normal changes remain validated and visible.
 

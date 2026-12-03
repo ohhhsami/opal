@@ -130,7 +130,7 @@ export function createMe(ctx: Ctx): { chip: HTMLButtonElement; name(value: strin
     making.hidden = tab !== "Yours" || !(makeOpen || maker.started());
   }
 
-  // Make: a conversation with the first hatchling, inside Egg only (figure-make.ts). What is kept there is worn here.
+  // Make: a conversation with Chief, inside Egg only (figure-make.ts). What is kept there is worn here.
   const worn = (got: FiguresMine): boolean => {
     const came = isMine(got.look) && got.look !== before;
     if (came && got.look !== ctx.me.look) wear(ctx, got.look, false);

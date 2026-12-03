@@ -52,11 +52,11 @@ function keepsToModule(def: Definition, h: Hatchling): void {
 }
 
 /**
- * The first hatchling grows an existing hatchling. A new job wording alone is saved at once.
+ * Chief grows an existing hatchling. A new job wording alone is saved at once.
  * More reach always asks the owner: it raises a card and returns it.
  */
 export async function grow(s: Services, requester: Hatchling, target: Hatchling, g: Growth, why: string, run?: string): Promise<Proposal | Hatchling> {
-  if (target.kind === "first") throw new Error("The first hatchling grows by building, not by this");
+  if (target.kind === "first") throw new Error("Chief grows by building, not by this");
   const next = Hatchling.parse(widened(target, g));
   if (!scopeWithin(next.scope, requester.scope)) throw new Error("That reach is wider than yours. Narrow it");
   keepsToModule(s.egg.definition, next);

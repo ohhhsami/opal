@@ -38,7 +38,7 @@ export function routes(r: Router, app: App): void {
 
   r.get("/api/status", async () => app.status());
   r.get("/api/you", async () => ({ name: await ownerName() }));
-  // The first hatchling's one line at home. `sky` is the weather in a word or two, when the page knows it.
+  // Chief's one line at home. `sky` is the weather in a word or two, when the page knows it.
   const greetings = new WeakMap<Services, Greeting>();
   r.get("/api/greeting", async (c) => {
     const sv = s();

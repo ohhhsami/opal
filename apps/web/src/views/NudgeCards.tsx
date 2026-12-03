@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { setState, talkTo, toast, useStore } from "../state.ts";
 import "./nudge.css";
+import { nameOf } from "../stage/floor.ts";
 
 const KIND_ICON = { do: "bell", improve: "sparkles" } as const;
 
@@ -40,7 +41,7 @@ function useOpen() {
 
 function Card({ n }: { n: Suggestion }) {
   const rt = useEgg();
-  const names = n.hatchlings.map((h) => rt.definition.hatchlings[h]?.name ?? "Hatchling");
+  const names = n.hatchlings.map((h) => nameOf(rt.definition, h));
   const { open, toggle, on } = useOpen();
   return (
     <li className="nudge egg-surface" data-kind={n.kind} data-open={open || undefined} {...on}>

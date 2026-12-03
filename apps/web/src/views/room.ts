@@ -12,7 +12,7 @@ type RoomNow = {
   computers?: { hatchling: string; since: string }[];
 };
 
-/** The room object a hatchling is: the first stands where the egg was. */
+/** The room object a hatchling is. Chief's is `egg`: the egg at first launch, then an orb at a table while it talks with helpers. */
 export const roomId = (hatchling: string): string => (hatchling === "h_first" ? "egg" : `hatchling:${hatchling}`);
 export const hatchlingOf = (object: string): string => (object === "egg" ? "h_first" : object.replace(/^hatchling:/, ""));
 
@@ -49,14 +49,16 @@ export function useRoom(on: boolean): { board: BoardRow[]; meetings: RoomMeeting
   return useMemo(() => {
     if (!room) return { board: [], meetings: [], resting: new Set<string>(), computers: new Set<string>() };
     const busy = new Set(room.now.map((n) => n.hatchling));
+    // Chief has no body in the room, so nothing of its work is on the board. It still sits at a table, as an orb.
+    const helper = (id: string) => getState().definition.hatchlings[id]?.kind !== "first";
     const board: BoardRow[] = [
-      ...room.now.map((n): BoardRow => ({ id: `now:${n.hatchling}`, who: roomId(n.hatchling), text: n.text, now: true })),
-      ...room.next.map((n): BoardRow => ({ id: `${n.hatchling}/${n.routine}`, who: roomId(n.hatchling), text: n.text, when: whenText(n.at) })),
+      ...room.now.filter((n) => helper(n.hatchling)).map((n): BoardRow => ({ id: `now:${n.hatchling}`, who: roomId(n.hatchling), text: n.text, now: true })),
+      ...room.next.filter((n) => helper(n.hatchling)).map((n): BoardRow => ({ id: `${n.hatchling}/${n.routine}`, who: roomId(n.hatchling), text: n.text, when: whenText(n.at) })),
     ];
     const meetings = room.talks.map((t) => ({ id: t.id, who: t.members.map(roomId) }));
     const ahead = new Set(room.next.map((n) => n.hatchling));
-    // One with nothing ahead of it sleeps until it is asked. The first never does: it is the one you talk to.
+    // One with nothing ahead of it sleeps until it is asked.
     const resting = new Set(Object.entries(getState().definition.hatchlings).filter(([id, h]) => h.kind !== "first" && !ahead.has(id) && !busy.has(id)).map(([id]) => id));
-    return { board, meetings, resting, computers: new Set((room.computers ?? []).map((c) => c.hatchling)) };
+    return { board, meetings, resting, computers: new Set((room.computers ?? []).map((c) => c.hatchling).filter(helper)) };
   }, [room]);
 }

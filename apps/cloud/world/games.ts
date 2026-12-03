@@ -1,5 +1,5 @@
 // The game library (plan/35-world.md): a sheet with the person's own games, each with its picture, title, what it
-// is about and Share. Inside Egg it is also where a new one is made, as a conversation with the first hatchling
+// is about and Share. Inside Egg it is also where a new one is made, as a conversation with Chief
 // (game-thread.ts). On the web it says where games are made, and offers only what works there. Opened from the
 // panel's foot and from the Share tab's Game mode.
 import type { Ctx } from "./ctx.ts";

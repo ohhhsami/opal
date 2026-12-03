@@ -90,7 +90,10 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
   );
 }
 
-/** Everything at room level: the egg at first, then the hatchlings and the pen, nest and board they live among. */
+/**
+ * Everything at room level: the egg at first, then the helpers and the pen, bean bags and board they live among.
+ * With no helper the room is bare: the furniture pops up with the first one.
+ */
 export function RoomObjects({ engine, snap }: { engine: Engine; snap: SceneSnapshot }) {
   const mats = useMemo(makeMaterials, []);
   useEffect(() => () => mats.dispose(), [mats]);
@@ -100,7 +103,7 @@ export function RoomObjects({ engine, snap }: { engine: Engine; snap: SceneSnaps
   }, [mats, snap.accent, snap.dark]);
   return (
     <>
-      {snap.objects.some((o) => o.kind === "hatchling") ? <><Furniture engine={engine} snap={snap} mats={mats} /><WorkSparks engine={engine} snap={snap} /><Arrival engine={engine} mats={mats} /></> : null}
+      {snap.objects.some((o) => o.kind === "hatchling" && !o.orb) ? <><Furniture engine={engine} snap={snap} mats={mats} /><WorkSparks engine={engine} snap={snap} /><Arrival engine={engine} mats={mats} /></> : null}
       {snap.objects.map((o) => (o.kind === "hatchling" ? <Roamer key={o.id} object={o} engine={engine} mats={mats} /> : <Placed key={o.id} object={o} engine={engine} mats={mats} />))}
     </>
   );

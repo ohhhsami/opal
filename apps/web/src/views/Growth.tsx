@@ -38,7 +38,7 @@ export function Growth({ subject }: { subject: string }) {
   const g = rt.growth[subject];
   useEffect(() => { void post(`/api/growth/${subject}/seen`).catch(() => undefined); }, [subject]);
   const h = rt.definition.hatchlings[subject];
-  const name = h ? h.name ?? "Hatchling" : rt.definition.egg.modules.find((m) => m.id === subject)?.name ?? rt.definition.egg.name;
+  const name = h ? h.name ?? (h.kind === "first" ? "Chief" : "Hatchling") : rt.definition.egg.modules.find((m) => m.id === subject)?.name ?? rt.definition.egg.name;
   const head = (
     <header className="growth-head">
       <div><div className="growth-name">{name}</div>{h && <div className="egg-ink-2">{h.job}</div>}</div>

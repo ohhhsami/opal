@@ -27,14 +27,17 @@ export function taskLabel(request: string): string {
 }
 
 export function roomNow(s: Services, at = new Date()): RoomNow {
-  const hatchlings = Object.values(s.egg.definition.hatchlings);
+  // Chief has no body in the room: its work is not on the board and it has no TV. It still sits at a table.
+  const everyone = Object.values(s.egg.definition.hatchlings);
+  const hatchlings = everyone.filter((h) => h.kind !== "first");
   const here = new Set(hatchlings.map((h) => h.id));
+  const known = new Set(everyone.map((h) => h.id));
   const working = s.working.list();
   const src = (hatchling: string, task: string, quick: string): LineSource => ({ key: lineKey(task), task, hatchling, quick });
   // Work on its computer is work under way too, listed after the work on this one.
   const now = [
     ...s.runs.running().filter((r) => ACTIVE.includes(r.status) && here.has(r.hatchling)).map((r) => src(r.hatchling, r.request, taskLabel(r.request))),
-    ...working.map((w) => src(w.hatchling, w.task, w.text)),
+    ...working.filter((w) => here.has(w.hatchling)).map((w) => src(w.hatchling, w.task, w.text)),
   ];
   const ahead = hatchlings
     .flatMap((h) => routinesOf(h).map((r) => ({ hatchling: h.id, routine: r.id, name: r.name, task: routineTask(r), at: s.scheduler.next(h, r)?.toISOString() ?? null })))
@@ -44,12 +47,12 @@ export function roomNow(s: Services, at = new Date()): RoomNow {
   const lines = s.board.lines([...now, ...ahead.map((x) => src(x.hatchling, x.task, x.name))]);
   const talks = s.talks.list()
     .filter((t) => t.kind !== "helper" && at.getTime() - new Date(t.at).getTime() < TALK_FRESH_MS)
-    .map((t) => ({ id: t.id, members: t.members.filter((m) => here.has(m)) }))
+    .map((t) => ({ id: t.id, members: t.members.filter((m) => known.has(m)) }))
     .filter((t) => t.members.length > 1);
   return {
     now: now.map((x, i) => ({ hatchling: x.hatchling, text: lines[i]! })),
     next: ahead.map((x, i) => ({ hatchling: x.hatchling, routine: x.routine, text: lines[now.length + i]!, at: x.at })),
     talks,
-    computers: working.map((w) => ({ hatchling: w.hatchling, since: w.since })),
+    computers: working.filter((w) => here.has(w.hatchling)).map((w) => ({ hatchling: w.hatchling, since: w.since })),
   };
 }

@@ -1,4 +1,4 @@
-// Above the room at home: one line from the first hatchling, about the owner's day as it knows it (how the morning's
+// Above the room at home: one line from Chief, about the owner's day as it knows it (how the morning's
 // workout went, the trip tomorrow), over a quiet line of time, date, weather and what waits, and under it the
 // heartbeat's nudges (plan/32-heartbeat.md). Nothing else (E16).
 // Until the hatchling's line is ready, a plain hello by name holds its place. It rides up with the room when the
@@ -44,7 +44,7 @@ function useOwnerName(): string | null {
   return name;
 }
 
-/** The first hatchling's line, once it has one. Asked when the weather is known, or after a short wait without it. */
+/** Chief's line, once it has one. Asked when the weather is known, or after a short wait without it. */
 function useHatchlingLine(sky: string | null): string | null {
   const [line, setLine] = useState<string | null>(null);
   const [waited, setWaited] = useState(false);

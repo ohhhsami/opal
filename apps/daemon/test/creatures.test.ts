@@ -3,6 +3,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { serialise } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { eggTools } from "../src/runs/tools.ts";
@@ -11,6 +12,8 @@ import { newEgg } from "./fixture.ts";
 
 const settings = { egg: "Test", agent: "fake" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "" }, sandbox: false };
 const BODY = { name: "Puff", body: [{ kind: "ball", at: [0, 0.4, 0], r: 0.4, colour: "#7FC8FF" }], eyes: { x: 0.12, y: 0.5, r: 0.05 }, move: { gait: "glide", hover: 0.1 } };
+const tidier = { id: "h_tidy", name: "Pip", job: "Keep orders tidy", kind: "tidier", runs: "local", schedule: "manual", scope: { read: ["c_orders"], write: ["c_orders"], definition: false, internet: false }, approval: { auto: [], ask: ["record.delete"] }, budget: { tokensPerRun: 30000, runsPerDay: 20 }, createdBy: "h_first", why: "x" };
+
 type Sent = { method: string; path: string; body?: Record<string, unknown> };
 
 async function setup() {
@@ -25,7 +28,9 @@ async function setup() {
     return Response.json({ ok: true });
   }) as typeof fetch;
   const s = new Services(egg, { driver: new FakeDriver(), settings: settings as never, keys: { cloudUrl: "https://net.test", cloudToken: "t", networkToken: "tok", networkAccount: { id: "a_ada", name: "ada" } } as never, fetcher });
-  const h = Object.values(egg.definition.hatchlings)[0]!;
+  // Chief has no body: a creature is made for a helper.
+  await egg.store.userEdit([{ path: "hatchlings/h_tidy.json", content: serialise(tidier) }], "A helper");
+  const h = egg.definition.hatchlings.h_tidy!;
   const tool = eggTools(s, { id: "run_1", hatchling: h, tree: null, cwd: mkdtempSync(join(tmpdir(), "egg-creature-")) }).find((t) => t.name === "creature")!;
   const events: { type: string }[] = [];
   egg.stream.subscribe((ev) => void events.push(ev));
@@ -61,6 +66,14 @@ describe("making a creature", () => {
     await s.creatures.remove(id);
     expect(egg.definition.creatures[id]).toBeUndefined();
     expect(egg.definition.hatchlings[h.id]?.species).toBeUndefined();
+  });
+
+  it("refuses a body or a voice for Chief, which has neither", async () => {
+    const { egg, s, tool } = await setup();
+    expect(await tool.handler({ action: "write", hatchling: "h_first", document: BODY })).toMatch(/^Not done\. Chief has no body/);
+    expect(s.creatures.pending()).toHaveLength(0);
+    expect(await tool.handler({ action: "voice", hatchling: "h_first", tone: "robot" })).toMatch(/^Not done\. Chief speaks plainly/);
+    expect(egg.definition.hatchlings.h_first?.tone).toBeUndefined();
   });
 
   it("keeps the owner's figure on the network and wears it there", async () => {

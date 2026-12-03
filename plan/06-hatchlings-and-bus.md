@@ -34,7 +34,7 @@ What this file decides: what a hatchling is, how the first one grows the app, an
 - **Approval** says which kinds of change apply directly and which wait for the user. On this computer (decided by the owner on 2026-11-30, `hatchlings/approvals.ts`):
   - Adding and changing records, and links, apply at once, whatever the file says.
   - Three things ask: removing a record, any change to a money field, and a change that removes or retypes structure (the gate's held changes). Spending, paying or moving real money waits for the owner's yes too (`ask_user`).
-  - Once the owner says not to ask again, it does not: "Always" on the card, or their own words in a turn they gave (the `asking` tool, only on a turn from the owner). That kind goes into `auto`, per hatchling; the first hatchling can set it for one or all. Saying to ask again puts it back.
+  - Once the owner says not to ask again, it does not: "Always" on the card, or their own words in a turn they gave (the `asking` tool, only on a turn from the owner). That kind goes into `auto`, per hatchling; Chief can set it for one or all. Saying to ask again puts it back.
   - A new hatchling, a change of reach, the house rules and the egg's settings always ask. A cloud half keeps its file's rules.
 - **Budget** caps cost only when the owner turns Budget on in Settings. It is off by default: no run is stopped or refused for cost. With it on, a run that hits `tokensPerRun` stops and reports. `runsPerDay` counts only work nobody asked for in words: routines, reviews, messages between hatchlings. What the owner asks (a turn, run now, the turn that brings back what its computer found) is never refused by it and does not use it up.
 - A run answers with what it said. A hatchling that asked it, or a phone, gets those words, or why there were none.
@@ -46,7 +46,7 @@ Each hatchling also has a short notes file it curates: what it has learned about
 
 | Kind | Job | Runs |
 |---|---|---|
-| First hatchling | Talks with the user, plans, and hands the work to helpers | Local |
+| Chief | Talks with the user, plans, and hands the work to helpers | Local |
 | Keeper | Looks after one module: tidies it, studies its use, researches, offers something better. One per module | Cloud and local when a cloud is connected, else local |
 | Tidier | Cleans up structure: duplicates, unused fields, inconsistent values | Local |
 | Analyst | Studies the data and how it is used, proposes better dashboards | Local |
@@ -56,7 +56,7 @@ Each hatchling also has a short notes file it curates: what it has learned about
 
 A hatchling that needs the internet, or must work while the laptop is closed, gets a cloud half: its own virtual computer with a terminal, files, installable software and a browser ([09-cloud-halves.md](09-cloud-halves.md)). Work over the user's own data stays on the user's machine.
 
-## How the first hatchling grows the app
+## How Chief grows the app
 
 **Its goal is to delegate** (the owner, 2026-11-30). It is the one the user talks to: it listens, looks, plans, and hands each piece of work to the hatchling whose job it is, then says in a sentence who is doing what. It does not build, fill in data or research itself; it only answers a quick question from the map, its notes and `other_work`. Helpers do the work. This is enforced, not only asked: with the setting `delegateOnly` (on in the app) it has no folder to build in and no `ops` or `beside` tool, its brief says so, and each of its turns begins with the helpers here and the instruction to hand the work over, since its memory may hold turns from before, when it built things itself. Checked in staging with real Claude on 2026-11-30: "add the price per kilo to each bean supplier" went straight to the coffee shop's keeper, which added the field and filled prices with sources.
 
@@ -71,16 +71,16 @@ A need is answered with something built, never with advice on a card. If the use
 
 ### Who does the work
 
-Every turn, before acting, the first hatchling looks at the map and its notes: what the ask is really for, what the egg already has, what is missing, and who should do it (E2, E7):
+Every turn, before acting, Chief looks at the map and its notes: what the ask is really for, what the egg already has, what is missing, and who should do it (E2, E7):
 
 - **A helper here fits** (the keeper of the module the ask touches, a researcher for outside facts, a tidier, an analyst): `delegate` hands it the whole task. It starts at once, beside whatever that helper is doing, its words come into the owner's conversation under its face and the task's name, and the owner's request goes with it, so it is done when the helper's work is ([26-several-at-once.md](26-several-at-once.md)). Several pieces: several delegations, at once.
-- **None fits:** it sends for one, with `task`: the work it should do first. The owner decides on the arrival card; meanwhile the request waits on them ("Waiting for you to let Wren join"). On their yes the newcomer arrives and starts on the task, without introducing itself, and takes the request. On their no the request is open again for the first hatchling to find another way.
+- **None fits:** it sends for one, with `task`: the work it should do first. The owner decides on the arrival card; meanwhile the request waits on them ("Waiting for you to let Wren join"). On their yes the newcomer arrives and starts on the task, without introducing itself, and takes the request. On their no the request is open again for Chief to find another way.
 - **What the user says about themselves** (a date, a place, a measure) goes in the task to the helper whose module keeps it, so it is saved.
 - **Small asks** (a field, a rename, a view, filling something in) need no plan: straight to the module's keeper. An ask that changes or removes what exists: what it touches on a card first.
 - **Help that should keep happening:** a routine on the helper it fits, grown when it needs more reach. One helper per job.
 - Offers as often as something is worth offering, each with as many choices as it has. Something the user would want to decide is never only written in the hatchling's notes.
 
-A keeper does work the first hatchling hands it before its own upkeep, by the shared rules, building what was planned.
+A keeper does work Chief hands it before its own upkeep, by the shared rules, building what was planned.
 
 ## The bus
 
@@ -103,11 +103,11 @@ Adding a hatchling always asks the user. Changing a hatchling's scope always ask
 
 **The daemon names the newcomer** (owner, 2026-12-02, after the same names kept turning up). The daemon puts a name together from sounds, new each time: one or two syllables, three to six letters, about 24,000 possible (`hatchlings/names.ts`). Never one a hatchling here or on a waiting card has, nor one a letter away from it; never a rough word, and never a word that would be heard as speech when the hatchling is called. No model picks it and no list is read out: both give every egg the same few. A name in the requested file is kept only when the owner asked for that very name in the words that started the run. Hatchlings already here keep their names.
 
-**On this computer every hatchling may change anything** in the egg: every collection's data and the whole definition, as the first hatchling may, whatever its file's scope says (`onThisMac`). Work in its own module can need a change in another. Its approval settings still apply, and so does the gate, which holds what is destructive. Every hatchling may also search and read the whole web from this Mac (the owner, 2026-11-30). The file's scope still decides what its cloud half reaches and what its routines watch. Decided by the owner on 2026-11-30, after a keeper could not add a lift log to its own module.
+**On this computer every hatchling may change anything** in the egg: every collection's data and the whole definition, as Chief may, whatever its file's scope says (`onThisMac`). Work in its own module can need a change in another. Its approval settings still apply, and so does the gate, which holds what is destructive. Every hatchling may also search and read the whole web from this Mac (the owner, 2026-11-30). The file's scope still decides what its cloud half reaches and what its routines watch. Decided by the owner on 2026-11-30, after a keeper could not add a lift log to its own module.
 
 ## Every module has a keeper
 
-Each module gets a hatchling of its own (E7). For a new module the first hatchling sends for it, with the build as its first task, so the keeper builds its own module. The daemon also asks for one the first time a module has a collection and again on launch for any module still without one.
+Each module gets a hatchling of its own (E7). For a new module Chief sends for it, with the build as its first task, so the keeper builds its own module. The daemon also asks for one the first time a module has a collection and again on launch for any module still without one.
 
 - Its module is its concern, not a fence. Its file's scope is the module's collections, plus its pages and views; that is what its cloud half may touch and what its routines watch. On this computer it may change anything (below).
 - It arrives with two routines. Daily care, at 09:00: it tidies, studies how the module is used, and offers one thing that would make it better; with a computer in the cloud it also researches outside facts there. Tidy what is new: when its module's records change.
@@ -118,8 +118,8 @@ Each module gets a hatchling of its own (E7). For a new module the first hatchli
 
 A new need goes to a hatchling already here before the bus brings another (E7). Decided by the owner on 2026-11-27, after eggs kept gaining hatchlings for jobs one already had.
 
-- **Twins.** Two hatchlings do the same job when they are the same kind in the same place: the same module, or the whole egg. A module's keeper also does the job of any other hatchling whose reach lies in its module. A twin of one in the egg or on an arrival card is refused, whatever its job is called, and the first hatchling is told which one to grow.
-- **Grow.** The first hatchling's `grow` tool changes a hatchling here: a new job wording is saved at once; more it may read, change or fetch is a card the owner decides, laid on the file as it is when accepted. A keeper never grows past its module. A new regular job is a routine on it.
+- **Twins.** Two hatchlings do the same job when they are the same kind in the same place: the same module, or the whole egg. A module's keeper also does the job of any other hatchling whose reach lies in its module. A twin of one in the egg or on an arrival card is refused, whatever its job is called, and Chief is told which one to grow.
+- **Grow.** Chief's `grow` tool changes a hatchling here: a new job wording is saved at once; more it may read, change or fetch is a card the owner decides, laid on the file as it is when accepted. A keeper never grows past its module. A new regular job is a routine on it.
 - **Merge.** Its `merge` tool raises a card: one hatchling takes over another's routines, reach, budget and notes, and the other leaves the egg (undo brings it back). The one that stays keeps its name, creature and history. Together they have at most 12 routines; a routine whose name clashes gets the other's name after it.
 - **Twins from before.** Whenever the egg changes and on launch, Egg raises a merge card for each pair of twins already in it, once. A module's keeper stays; otherwise the one with more routines, then more runs. A declined or withdrawn card is not raised again.
 - A collection added to the module later is outside the keeper's scope until a scope change is approved. Egg raises the card itself ("Pip looks after Clients"), once per collection. Accepting it lets the keeper read, change and watch that collection; a declined one is not asked again.
@@ -137,7 +137,7 @@ A hatchling does as many jobs on its own as it needs. Each is a routine, listed 
 | app | Cloud | Something happens in an app the owner connected: new mail, a calendar event, a new issue. The same limits as a webhook. [41-app-events.md](41-app-events.md) |
 
 - A run of a routine is asked to do `Routine "<name>": <do>`, plus its steps, its dos under "Always", its donts under "Never", how to play back what it was taught, and what woke it.
-- The owner writes routines in the hatchling's Routines tab. A hatchling writes them, with their dos and donts, with its `routine` tool when the user asks, in chat, for something regular, timed or triggered: its own, or for the first hatchling any hatchling's. Routines never widen scope, and with Budget on, runs stay inside the budget.
+- The owner writes routines in the hatchling's Routines tab. A hatchling writes them, with their dos and donts, with its `routine` tool when the user asks, in chat, for something regular, timed or triggered: its own, or for Chief any hatchling's. Routines never widen scope, and with Budget on, runs stay inside the budget.
 - A hatchling file from before routines has a `schedule` and `watch` instead. It is read as one routine, `r_main`, and written the new way on its first edit.
 - A webhook's address is `<cloud>/hook/<hatchling>/<trigger>/<signature>`, the signature an HMAC of "hatchling/trigger" keyed with the cloud token. Changing a routine keeps its triggers' ids, so the address stays. Nothing secret goes in the definition. A webhook needs the hatchling's computer in the cloud, since this Mac is not on the internet.
 
@@ -145,7 +145,7 @@ A hatchling does as many jobs on its own as it needs. Each is a routine, listed 
 
 The owner shows a routine once instead of describing it (E9, E16). Decided by the owner on 2026-11-25: teaching happens only on the hatchling's own computer in the cloud ([09-cloud-halves.md](09-cloud-halves.md)), so the sign-ins used while teaching are the ones its runs have.
 
-1. **Teach**, on a routine's card, opens the hatchling's screen with the owner at the controls, and its browser. A hatchling with no computer is led to getting one first. The first hatchling cannot be taught.
+1. **Teach**, on a routine's card, opens the hatchling's screen with the owner at the controls, and its browser. A hatchling with no computer is led to getting one first. Chief cannot be taught.
 2. **Each thing the owner does is a step**, listed beside the screen as it happens: a page opened by its address, a click, text typed, an option chosen, a tick, Enter, a scroll. A step holds what to act on the way a person names it (its role and name, its label), with its place in the page as a last resort, and the same in plain words ("Click "Export" link"). A password is never kept: that step is only marked.
 3. **Done** puts the steps in the routine's editor. The owner rewords a step or takes it out; what a step does stays as recorded. Beside them are the two lists, Do and Don't. Save keeps all of it in the hatchling file, at most 60 steps. Nothing is kept until then.
 4. **A run plays the steps first**, with Playwright, with no model thinking. At the first step that cannot be done (the thing is gone, or several things fit equally) the playback stops and says which and why. The hatchling does that one step itself, judging from the plain words and what the page shows, then has the rest played from the next step.
@@ -155,7 +155,7 @@ The owner shows a routine once instead of describing it (E9, E16). Decided by th
 
 ## Up close
 
-Picking a hatchling other than the first in the room opens it. The first hatchling is talked to.
+Picking a hatchling other than the first in the room opens it. Chief is talked to.
 
 | Part | Shows |
 |---|---|
@@ -172,7 +172,7 @@ Picking a hatchling other than the first in the room opens it. The first hatchli
 - **Cloud halves** keep each routine's clock in the cloud, whether or not the laptop is open.
 - **Local hatchlings** are run by the daemon's scheduler while the app is open. On launch, a routine that missed its time runs once to catch up. It never runs several missed runs in a row.
 - A hatchling has one run of its own. A turn you give it while it works may run beside ([26-several-at-once.md](26-several-at-once.md)). A routine due while anything of its runs waits.
-- **The look at the pins.** Once a day while the app is open, the first hatchling looks at whether a page has earned a place at the top of the rail, or lost it ([03-pages-and-views.md](03-pages-and-views.md)). It is told what is pinned and by whom, and how often each page was opened in the last 14 days, and checks dates itself. It is the first hatchling because it is always local and sees every module. The look is Egg's own, not a routine in its file; it says nothing in the conversation and keeps a memory apart from every thread. A day when no page was opened and no hatchling holds a pin has no look, so it costs nothing. Any hatchling can also pin with its `pin` tool in a turn; a pin the user asked for in chat is the user's own.
+- **The look at the pins.** Once a day while the app is open, Chief looks at whether a page has earned a place at the top of the rail, or lost it ([03-pages-and-views.md](03-pages-and-views.md)). It is told what is pinned and by whom, and how often each page was opened in the last 14 days, and checks dates itself. It is Chief because it is always local and sees every module. The look is Egg's own, not a routine in its file; it says nothing in the conversation and keeps a memory apart from every thread. A day when no page was opened and no hatchling holds a pin has no look, so it costs nothing. Any hatchling can also pin with its `pin` tool in a turn; a pin the user asked for in chat is the user's own.
 
 ## What automated hatchlings produce
 

@@ -44,7 +44,7 @@ describe("offers", () => {
     expect(s.egg.db.all("SELECT key FROM meta WHERE key LIKE 'offer:%'")).toEqual([]);
   });
 
-  it("the first hatchling is told to look first and to offer what it would otherwise only note", async () => {
+  it("Chief is told to look first and to offer what it would otherwise only note", async () => {
     const { egg } = await setup();
     const brief = buildBrief(first(egg), egg.definition, "");
     expect(brief).toContain("### Look first");
