@@ -121,6 +121,11 @@ function onEvent(ev: StreamEvent): void {
       go({ overlay: "hatchling", subject: ev.hatchling });
       toast(`${ev.agent === "codex" ? "ChatGPT" : "Claude"} sign-in needed. Finish it, then retry.`);
       break;
+    // A routine waits for an app nobody signed in to: its hatchling's routines open, where Connect is.
+    case "connect-app":
+      go({ overlay: "hatchling", subject: ev.hatchling });
+      toast(`Connect ${ev.name}`);
+      break;
     case "computers": setState({ computers: ev.hatchlings }); break;
     case "board": setState((s) => ({ boardLines: s.boardLines + 1 })); break;
     case "bubble": {

@@ -26,6 +26,7 @@ Both halves are one hatchling, and the link runs both ways. The local half gives
 | The owner, talking to the hatchling in Egg | The local half answers. What needs the machine (browsing, research, downloads, programs) it hands to its cloud half with the `computer` tool. The tool does not wait: the turn ends, and when the cloud run ends the local half pulls the inbox and takes one short turn in the same conversation to say what came of it |
 | Its routines | The cloud half keeps their clock |
 | A webhook | Its own signed address |
+| An event in an app the owner connected | The source's one signed delivery address, then the hatchling whose trigger it is ([41-app-events.md](41-app-events.md)) |
 | The owner's phone, when the Mac does not answer | [23-channels.md](23-channels.md) |
 | The owner's answer to a question it asked | A run with the answer |
 

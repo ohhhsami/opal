@@ -3,13 +3,16 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelName, type ChannelState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People } from "@egg/schema";
+import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelName, type ChannelState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type SourceApp, type SourceAppDetail, type SourceName, type SourceState, type SourceWant } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
 import { adapters } from "./channels/all.ts";
 import type { Answer, Creds, Hooked, Incoming } from "./channels/adapter.ts";
 import { migrateChannels } from "./store/channels.ts";
+import { sources } from "./sources/all.ts";
+import { AppEvents } from "./sources/app-events.ts";
+import { migrateSources } from "./store/sources.ts";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
 import { deleteEntry, listEntries, migrateVault, putEntry, sealedFor, type VaultEntry } from "./store/vault.ts";
 import { open, seal } from "./vault-crypto.ts";
@@ -21,6 +24,7 @@ export class Hub extends DurableObject<Env> {
   #phone: Phone;
   /** Phone calls that are live, each with its socket: plan/40-calls.md. */
   #calls: Calls;
+  #apps: AppEvents;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -55,6 +59,17 @@ export class Hub extends DurableObject<Env> {
       chat: (hatchling, channel, text) => env.HATCHLING.getByName(hatchling).chat(channel, text),
       decide: (hatchling, approval, decision) => env.HATCHLING.getByName(hatchling).decideApproval(approval, decision),
       ring: (call) => this.#calls.incoming(call),
+      now: () => new Date(),
+    });
+    migrateSources(this.#sql);
+    const from = sources();
+    this.#apps = new AppEvents({
+      sql: this.#sql,
+      seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
+      open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
+      source: (name) => from[name],
+      fire: (hatchling, trigger, event) => env.HATCHLING.getByName(hatchling).appEvent(trigger, event),
+      background: (work) => ctx.waitUntil(work),
       now: () => new Date(),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -119,6 +134,19 @@ export class Hub extends DurableObject<Env> {
     const set = await this.ctx.storage.getAlarm();
     if (set === null || ms < set) await this.ctx.storage.setAlarm(ms);
   }
+
+  // Events in apps that start routines: plan/41-app-events.md. The key is sealed like a model key, and no hatchling can list or use it.
+
+  source(source: SourceName): SourceState { return this.#apps.state(source); }
+  sourceConnect(source: SourceName, fields: Record<string, string>, origin: string): Promise<SourceState> { return this.#apps.connect(source, fields, origin); }
+  sourceRemove(source: SourceName): Promise<boolean> { return this.#apps.remove(source); }
+  sourceApps(source: SourceName, search: string): Promise<SourceApp[]> { return this.#apps.apps(source, search); }
+  sourceApp(source: SourceName, app: string): Promise<SourceAppDetail> { return this.#apps.app(source, app); }
+  sourceLink(source: SourceName, app: string, back: string): Promise<string> { return this.#apps.link(source, app, back); }
+  sourceBack(source: SourceName, app: string): Promise<boolean> { return this.#apps.back(source, app); }
+  sourceHook(source: SourceName, hooked: Hooked): Promise<Answer | null> { return this.#apps.hook(source, hooked); }
+  /** A hatchling's object says what its file waits for now. An empty list when it is removed. */
+  sourceSync(hatchling: string, wants: SourceWant[]): Promise<void> { return this.#apps.sync(hatchling, wants); }
 
   /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */
   listening(): boolean { return this.ctx.getWebSockets().length > 0; }

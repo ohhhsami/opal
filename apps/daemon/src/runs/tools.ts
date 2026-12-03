@@ -26,6 +26,7 @@ import type { EggTool } from "./driver.ts";
 import { elsewhereTool } from "./elsewhere.ts";
 import { callTool } from "../cloud/call-log.ts";
 import { messageTool } from "../cloud/people.ts";
+import { appsTool } from "../cloud/sources.ts";
 import { fileTools } from "./file-tools.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
@@ -38,7 +39,7 @@ export type RunContext = { id: string; hatchling: Hatchling; tree: string | null
 const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
-const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
+const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"} | {kind:"app",app,event,settings?} (something happening in an app the user connected; cloud hatchlings only; names from the apps tool)`;
 
 const FAMILIES = ["text", "field", "collection", "summary", "record", "input", "layout", "navigation", "sheet", "presentation", "media", "hatchling", "feedback"] as const;
 
@@ -262,7 +263,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "routine", label: (a) => (a.remove ? "removing a routine" : "setting up a routine"),
-      description: `Adds, changes or removes one routine: a job a hatchling does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, or on a webhook. Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another hatchling's routine; without it, your own." : "Only your own routines."} Each routine shows in the hatchling's Routines tab.`,
+      description: `Adds, changes or removes one routine: a job a hatchling does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, on a webhook, or when something happens in an app (new mail, a calendar event, a new issue: look the app and event up with apps first). Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another hatchling's routine; without it, your own." : "Only your own routines."} Each routine shows in the hatchling's Routines tab.`,
       shape: {
         hatchling: z.string().optional(), id: z.string().optional(), remove: z.boolean().optional(),
         name: z.string().max(40).optional(), do: z.string().max(1000).optional(), steps: z.array(z.string().max(80)).max(8).optional(),
@@ -276,7 +277,10 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
           if (a.remove) { await removeRoutine(s, target, String(a.id ?? ""), h.id); return "Removed."; }
           const saved = await saveRoutine(s, target, { id: a.id as string | undefined, name: String(a.name ?? ""), do: String(a.do ?? ""), steps: a.steps as string[] | undefined, dos: a.dos as string[] | undefined, donts: a.donts as string[] | undefined, when: (a.when ?? []) as RoutineInput["when"], paused: a.paused as boolean | undefined }, h.id);
           const r = routinesOf(saved).find((x) => x.name === String(a.name ?? "").trim().slice(0, 40)) ?? routinesOf(saved).at(-1)!;
-          return `Saved ${r.id}: ${r.when.map((t) => triggerText(t, (c) => egg.definition.collections[c]?.name ?? c)).join(", ") || "when asked"}.`;
+          // An app nobody signed in to yet does not fail the routine: the user is shown where to connect it.
+          const unconnected = r.when.some((t) => t.kind === "app") ? await s.sources.askToConnect(saved, r).catch(() => []) : [];
+          const connect = unconnected.length ? ` ${unconnected.join(" and ")} ${unconnected.length > 1 ? "are" : "is"} not connected yet: the user now sees Connect on this routine. Say so in one sentence. It starts by itself once they connect. Do not wait.` : "";
+          return `Saved ${r.id}: ${r.when.map((t) => triggerText(t, (c) => egg.definition.collections[c]?.name ?? c)).join(", ") || "when asked"}.${connect}`;
         } catch (e) { return `Not saved: ${(e as Error).message}`; }
       },
     },
@@ -351,6 +355,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     ...(s.cloud.connected ? [messageTool(s, h)] : []),
     // Only once a phone is paired for calls: plan/40-calls.md.
     ...(s.cloud.connected && s.phone.callPaired ? [callTool(s, h)] : []),
+    // Apps whose events can start a routine (plan/41-app-events.md).
+    ...(s.cloud.connected ? [appsTool(s)] : []),
   ];
   // The first hatchling delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make;
