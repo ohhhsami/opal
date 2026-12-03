@@ -282,6 +282,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "calls"; calls: ChannelCall[] }
   /** The cloud run could not start without a model credential; open that machine's sign-in. */
   | { type: "cloud-auth-needed"; hatchling: string; agent: CloudAgent }
+  /** A routine waits for an app the owner has not signed in to: show them that hatchling's routines, where Connect is. */
+  | { type: "connect-app"; hatchling: string; source: string; app: string; name: string }
   /** Which hatchlings' computers in the cloud are at work now. */
   | { type: "computers"; hatchlings: string[] }
   /** The whiteboard has new lines written: ask for the room again. */

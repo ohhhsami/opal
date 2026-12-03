@@ -8,6 +8,7 @@ import { Network } from "./publish/network.ts";
 import { Creatures } from "./creatures/keep.ts";
 import { Makes } from "./makes.ts";
 import { Phone } from "./cloud/phone.ts";
+import { Sources } from "./cloud/sources.ts";
 import { type Keys, loadKeys, loadSettings, type Settings } from "./config.ts";
 import type { Egg } from "./egg.ts";
 import { Growth } from "./growth/review.ts";
@@ -64,6 +65,8 @@ export class Services {
   /** Which cloud computers are at work now: the room gives each a TV. */
   readonly working: WorkingComputers;
   readonly phone: Phone;
+  /** Events in apps that start routines: the source lives in the worker (plan/41-app-events.md). */
+  readonly sources: Sources;
   /** The network this copy publishes to, and the owner's account on it. */
   readonly network: Network;
   /** Creatures made in this egg, and those waiting on the turntable (plan/37-creatures.md). */
@@ -133,6 +136,7 @@ export class Services {
     queueMicrotask(() => void this.inStep.reconcile().catch(() => undefined));
     this.errands.watch();
     this.phone = new Phone(this);
+    this.sources = new Sources(this);
     this.live = !options.fetcher;
   }
 

@@ -17,6 +17,7 @@ export * from "./definition.ts";
 export * from "./structure.ts";
 export * from "./channels.ts";
 export * from "./contacts.ts";
+export * from "./sources.ts";
 export * from "./cloud.ts";
 export * from "./views.ts";
 export * from "./text.ts";

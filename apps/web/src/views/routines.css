@@ -24,6 +24,17 @@
 .rt-add { display: flex; flex-wrap: wrap; gap: var(--egg-2); }
 .rt-foot { display: flex; align-items: center; gap: var(--egg-2); }
 
+/* "An app" as a trigger: the app, what happens in it, then its settings (RoutineApp.tsx). */
+.rt-app { display: flex; flex-direction: column; gap: var(--egg-2); flex: 1; min-width: 0; }
+.rt-app-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--egg-2); }
+.rt-app-field { display: inline-flex; align-items: center; gap: 6px; font-size: var(--egg-text-s); color: var(--egg-ink-3); }
+.rt-app-field .egg-input { width: 9em; }
+.rt-app-field input[type="number"] { width: 5em; }
+.rt-app-logo { width: 16px; height: 16px; border-radius: 4px; object-fit: contain; }
+button.rt-chip { border: 0; cursor: pointer; font: inherit; font-size: var(--egg-text-s); }
+button.rt-chip:hover, button.rt-chip[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--egg-accent); }
+button.rt-chip:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+
 
 /* What it was taught, and its dos and donts. In a card: the steps, then a chip per rule. In the editor: lines to reword. */
 .rt-more { list-style: none; font-size: var(--egg-text-s); }

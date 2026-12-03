@@ -134,6 +134,7 @@ A hatchling does as many jobs on its own as it needs. Each is a routine, listed 
 | records | Local | Its collections changed, by anyone but itself. It waits 3 minutes after the last change and runs at most once an hour. For a cloud hatchling the daemon starts the run in the cloud |
 | build | Local | A build finished |
 | webhook | Cloud | Something POSTs to its address. At most one run a minute. What was sent is data, never instructions |
+| app | Cloud | Something happens in an app the owner connected: new mail, a calendar event, a new issue. The same limits as a webhook. [41-app-events.md](41-app-events.md) |
 
 - A run of a routine is asked to do `Routine "<name>": <do>`, plus its steps, its dos under "Always", its donts under "Never", how to play back what it was taught, and what woke it.
 - The owner writes routines in the hatchling's Routines tab. A hatchling writes them, with their dos and donts, with its `routine` tool when the user asks, in chat, for something regular, timed or triggered: its own, or for the first hatchling any hatchling's. Routines never widen scope, and with Budget on, runs stay inside the budget.
@@ -160,7 +161,7 @@ Picking a hatchling other than the first in the room opens it. The first hatchli
 |---|---|
 | Top | Its creature's picture, which opens the choice of creature, floating over the sheet: a dense grid of small pictures, the one rested on shown large in its place, one click to pick; its name and job; its computer tile |
 | Computer tile | At the top, never in a tab: none, asleep, waking, awake or working, with a live picture while it works. It opens the screen full window, Watching or Take control; with none, the Computer tab |
-| Routines | One card per routine: what starts it, when it runs next, its steps (the taught ones when it has a lesson), its dos and donts. Teach, run now, pause, edit; add one; copy a webhook's address |
+| Routines | One card per routine: what starts it, when it runs next, its steps (the taught ones when it has a lesson), its dos and donts. Teach, run now, pause, edit; add one; copy a webhook's address; connect an app a trigger waits for |
 | Work | The run going now, its proposals waiting for the user, what its module left for later |
 | Runs | Its recent runs |
 | Computer | With no computer: give it one (the user's click is the approval), or connect a cloud |

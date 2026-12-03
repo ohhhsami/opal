@@ -21,6 +21,7 @@ import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveR
 import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
+import { sourceRoutes } from "../cloud/sources.ts";
 import { ownerName } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
 import type { Services } from "../services.ts";
@@ -220,6 +221,7 @@ export function routes(r: Router, app: App): void {
   r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
   teachRoutes(r, s);
   phoneRoutes(r, s);
+  sourceRoutes(r, s);
   publishRoutes(r, s);
   worldRoutes(r, s);
   creatureRoutes(r, s);

@@ -5,6 +5,7 @@ import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
 import { network } from "./network/router.ts";
 import { own } from "./own/router.ts";
+import { sourceAsked, sourceOpen } from "./sources/router.ts";
 import { figures } from "./figures/router.ts";
 import { world } from "./world/router.ts";
 import { matchRoute } from "./routes.ts";
@@ -37,6 +38,9 @@ export default {
       if (!(await sameSecret(route.params.sig ?? "", expected))) return fail(404, "unknown route");
       return (await getAgentByName(env.HATCHLING, route.id!)).fetch(request);
     }
+    // A source's deliveries, and a sign-in coming back, carry no bearer either.
+    const sourced = await sourceOpen(route, request, url, env);
+    if (sourced) return sourced;
     const channel = route.params.channel as ChannelName | undefined;
     if (channel !== undefined && !CHANNELS.includes(channel)) return fail(404, "unknown route");
     // The platform's webhook carries no bearer either: it sends back the secret the worker gave it.
@@ -49,6 +53,8 @@ export default {
     if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
     if (auth !== "ok") return fail(401, "unauthorized");
 
+    const asked = await sourceAsked(route, request, url, env);
+    if (asked) return asked;
     const hub = env.HUB.getByName("egg");
     switch (route.name) {
       case "nudge":

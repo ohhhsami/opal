@@ -1,6 +1,6 @@
 // One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget (when on), approvals and machine.
 // It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
-import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
+import { appTriggerOf, appTriggersOf, Provision, routinesOf, routineTask, wantOf, type ActivityEntry, type Approval, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
 import { Agent } from "agents";
 import { handle, stateOf, type Hooks } from "./api.ts";
 import type { ChatBegun, Decided, Decision } from "./channels/phone.ts";
@@ -15,7 +15,9 @@ import { teaching } from "./machine/teach.ts";
 import { afterTerminal, decideThinking } from "./machine/sign-in.ts";
 import { matchRoute } from "./routes.ts";
 import { afterRun, beginChat, chatChannel, sayNow } from "./run/chat.ts";
+import { fire, type Fired as AppFired } from "./run/fire.ts";
 import { RunLoop } from "./run/loop.ts";
+import type { AppEvent } from "./sources/app-events.ts";
 import { nextRun, validZone } from "./run/schedule.ts";
 import { logActivity } from "./store/activity.ts";
 import { decide, expireApprovals } from "./store/approvals.ts";
@@ -127,6 +129,7 @@ export class HatchlingAgent extends Agent<Env> {
     const tz = validZone(request.headers.get("x-egg-timezone") ?? this.#identity()?.tz);
     setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent, budget: body.data.budget === true } satisfies Identity);
     await this.#plan();
+    this.#watch(hatchling);
     if (first) this.#log("note", `Provisioned: ${hatchling.job}`);
     await decideThinking(this.#core);
     return json({ ok: true, created: first, state: stateOf(this.#core) });
@@ -137,6 +140,27 @@ export class HatchlingAgent extends Agent<Env> {
     if (JSON.stringify(identity.hatchling) === JSON.stringify(hatchling)) return;
     setMeta(this.#sql, "identity", { ...identity, hatchling });
     if (JSON.stringify(routinesOf(identity.hatchling)) !== JSON.stringify(routinesOf(hatchling))) await this.#plan();
+    this.#watch(hatchling);
+  }
+
+  /**
+   * Tells the Hub which app events this file waits for (plan/41-app-events.md), when that changed, and each time
+   * while it waits for any, so one that could not be made at its source is tried again. The Hub keeps the source in step.
+   */
+  #watch(hatchling: Hatchling | null): void {
+    const wants = hatchling ? appTriggersOf(hatchling).map(wantOf) : [];
+    const key = JSON.stringify(wants);
+    if (!wants.length && key === (getMeta<string>(this.#sql, "sources.wants") ?? "[]")) return;
+    setMeta(this.#sql, "sources.wants", key);
+    this.ctx.waitUntil(this.env.HUB.getByName("egg").sourceSync(this.name, wants).catch((cause: unknown) => this.#log("error", `App events: ${errorText(cause)}`)));
+  }
+
+  /** Something happened in an app, for one of this hatchling's triggers. Called by the Hub, which has checked that it came from the source. */
+  async appEvent(trigger: string, event: AppEvent): Promise<AppFired> {
+    const identity = this.#identity();
+    const found = identity ? appTriggerOf(identity.hatchling, trigger) : null;
+    if (!found) return { ok: true, run: null, reason: "unknown" };
+    return fire(this.#core, this.#loop, found, found.trigger.name, `"${found.trigger.name}" happened in an app the owner connected.`, event.data);
   }
 
   // The machine's side. Called by the worker's outbound handler, which knows which machine is asking.
@@ -263,6 +287,8 @@ export class HatchlingAgent extends Agent<Env> {
   }
 
   async selfDestruct(): Promise<void> {
+    // Whatever it waited for in apps is no longer watched for.
+    await this.env.HUB.getByName("egg").sourceSync(this.name, []).catch(() => undefined);
     await this.destroy();
   }
 

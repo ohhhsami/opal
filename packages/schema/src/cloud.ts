@@ -46,6 +46,14 @@ export const CLOUD_ROUTES = {
   contactInvite: "POST /people/:contact/invite", // -> Contact with an invite, good for seven days
   message: "POST /messages",            // body MessageAsk. A hatchling on the Mac asks to message a contact. -> MessageAsked
   messageDecide: "POST /messages/:message", // body MessageDecide. The owner's answer from the app. -> MessageAsked
+  sources: "GET /sources",              // -> { sources: SourceState[] }. Sources of app events: plan/41-app-events.md.
+  sourcePut: "PUT /sources/:source",    // body SourcePut. Checks the key with the source, points its deliveries here, keeps both sealed. -> SourceState
+  sourceDelete: "DELETE /sources/:source", // removes its triggers there, the delivery address and the key
+  sourceApps: "GET /sources/:source/apps?q=", // -> { apps: SourceApp[] }
+  sourceApp: "GET /sources/:source/apps/:app", // -> SourceAppDetail: its events, and whether the owner signed in to it
+  sourceLink: "POST /sources/:source/apps/:app/link", // -> { url }: the app's sign-in, for the owner's browser
+  sourceHook: "POST /source/:source",   // the source's deliveries. No bearer: each source signs its calls its own way.
+  sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
 } as const;
 
 /** Who answers on a channel: the first hatchling. Its cloud half answers when the local half does not take the message. */

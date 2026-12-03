@@ -79,6 +79,19 @@ export function webhookOf(h: Hatchling, id: string): { routine: Routine; trigger
   return null;
 }
 
+export type AppTrigger = Extract<Trigger, { kind: "app" }>;
+
+/** Every app event this hatchling waits for. A paused routine waits for none. */
+export function appTriggersOf(h: Hatchling): AppTrigger[] {
+  return routinesOf(h).flatMap((r) => (r.paused ? [] : r.when.filter((t): t is AppTrigger => t.kind === "app")));
+}
+
+/** The app trigger with this id, and the routine it starts. */
+export function appTriggerOf(h: Hatchling, id: string): { routine: Routine; trigger: AppTrigger } | null {
+  for (const routine of routinesOf(h)) for (const t of routine.when) if (t.kind === "app" && t.id === id) return { routine, trigger: t };
+  return null;
+}
+
 /** What a run of this routine is asked to do: the job, its steps, the owner's rules, and how to play what was taught. */
 export function routineTask(r: Routine): string {
   const list = (title: string, lines: string[] | undefined, mark: (i: number) => string) => (lines?.length ? `\n${title}:\n${lines.map((s, i) => `${mark(i)} ${s}`).join("\n")}` : "");
@@ -94,6 +107,7 @@ export function triggerText(t: Trigger | Watch, collectionName: (id: string) => 
     case "records": return `${t.collections.map(collectionName).join(", ") || "Its records"} change`;
     case "webhook": return `Webhook: ${t.name}`;
     case "build": return "After each build";
+    case "app": return t.name;
   }
 }
 

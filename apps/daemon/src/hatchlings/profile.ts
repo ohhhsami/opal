@@ -1,10 +1,12 @@
 // What the owner sees of a hatchling up close: its routines (what each does, what starts it, when it next runs),
 // the work it has in progress, and whether it has a computer of its own. Also the edits the owner makes there.
 import { randomBytes } from "node:crypto";
-import { type Hatchling, hookSig, LESSON_MAX, LessonStep, type Proposal, Routine, routinesOf, type Run, serialise, type Trigger, triggerText, withRoutines } from "@egg/schema";
+import { type Hatchling, hookSig, LESSON_MAX, LessonStep, type Proposal, Routine, routinesOf, type Run, serialise, type SourceTriggerState, type Trigger, triggerText, type TriggerSettings, withRoutines } from "@egg/schema";
+import type { AppTriggerInput } from "../cloud/sources.ts";
 import type { Services } from "../services.ts";
 
-export type TriggerView = { id: string; kind: Trigger["kind"]; text: string; url: string | null; every?: string };
+/** `app` is an app trigger as it is kept, and `state` where it stands at its source, when the cloud could say. */
+export type TriggerView = { id: string; kind: Trigger["kind"]; text: string; url: string | null; every?: string; app?: { source: string; app: string; event: string; name: string; settings: TriggerSettings }; state?: SourceTriggerState };
 export type RoutineView = { id: string; name: string; do: string; steps: string[]; dos: string[]; donts: string[]; lesson: LessonStep[] | null; paused: boolean; when: TriggerView[]; next: string | null; last: string | null };
 export type Profile = {
   routines: RoutineView[];
@@ -13,7 +15,7 @@ export type Profile = {
 };
 
 /** A trigger as the owner writes it: no id yet for a new one. */
-export type TriggerInput = { id?: string; kind: "time"; every: string } | { id?: string; kind: "records"; collections?: string[] } | { id?: string; kind: "webhook"; name: string } | { id?: string; kind: "build" };
+export type TriggerInput = { id?: string; kind: "time"; every: string } | { id?: string; kind: "records"; collections?: string[] } | { id?: string; kind: "webhook"; name: string } | { id?: string; kind: "build" } | AppTriggerInput;
 /** `dos`, `donts` and `lesson` left out keep what the routine has. An empty list, or a null lesson, takes it away. */
 export type RoutineInput = { id?: string; name: string; do: string; steps?: string[]; when: TriggerInput[]; paused?: boolean; dos?: string[]; donts?: string[]; lesson?: LessonStep[] | null };
 
@@ -21,9 +23,11 @@ export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
   const def = s.egg.definition;
   const name = (id: string) => def.collections[id]?.name ?? id;
   const hooked = s.cloud.connected && h.runs === "cloud+local";
+  const states = hooked && routinesOf(h).some((r) => r.when.some((t) => t.kind === "app")) ? await s.sources.states(h) : {};
   const routines = await Promise.all(routinesOf(h).map(async (r) => {
     const when = await Promise.all(r.when.map(async (t): Promise<TriggerView> => ({
       id: t.id, kind: t.kind, text: triggerText(t, name), ...(t.kind === "time" ? { every: t.every } : {}),
+      ...(t.kind === "app" ? { app: { source: t.source, app: t.app, event: t.event, name: t.name, settings: t.settings ?? {} }, ...(states[t.id] ? { state: states[t.id] } : {}) } : {}),
       url: t.kind === "webhook" && hooked ? `${s.keys.cloudUrl!.replace(/\/+$/, "")}/hook/${h.id}/${t.id}/${await hookSig(s.keys.cloudToken!, h.id, t.id)}` : null,
     })));
     const lastRun = s.egg.db.get<{ started_at: string }>("SELECT started_at FROM runs WHERE hatchling = ? AND request LIKE ? ORDER BY started_at DESC LIMIT 1", h.id, `Routine "${r.name}"%`);
@@ -58,6 +62,11 @@ export function shapeRoutine(h: Hatchling, input: RoutineInput, before?: Routine
     if (t.kind === "webhook") {
       if (h.runs !== "cloud+local") throw new Error("A webhook needs its computer in the cloud");
       return { id, kind: "webhook", name: t.name.trim().slice(0, 40) || "Webhook" };
+    }
+    if (t.kind === "app") {
+      if (h.runs !== "cloud+local") throw new Error("An app event needs its computer in the cloud");
+      const settings = (t.settings ?? {}) as TriggerSettings;
+      return { id, kind: "app", source: t.source ?? "composio", app: t.app, event: t.event, name: (t.name ?? "").trim().slice(0, 60) || `${t.app}: ${t.event}`.slice(0, 60), ...(Object.keys(settings).length ? { settings } : {}) };
     }
     if (t.kind === "records") {
       const collections = (t.collections?.length ? t.collections : reads).filter((c) => reads.includes(c) || h.scope.read.includes("*"));
@@ -100,6 +109,11 @@ export async function saveRoutine(s: Services, h: Hatchling, input: RoutineInput
   if (input.id && !before) throw new Error("No such routine");
   if (!before && routines.length >= 12) throw new Error("At most 12 routines");
   if (!input.do?.trim()) throw new Error("Say what it does");
+  // An app trigger is checked with its source, which also names it (plan/41-app-events.md).
+  if (input.when.some((t) => t.kind === "app")) {
+    if (h.runs !== "cloud+local") throw new Error("An app event needs its computer in the cloud");
+    input = { ...input, when: await Promise.all(input.when.map((t) => (t.kind === "app" ? s.sources.fit(t, before) : t))) };
+  }
   const routine = shapeRoutine(h, input, before);
   const next = before ? routines.map((r) => (r.id === before.id ? routine : r)) : [...routines, routine];
   return save(s, withRoutines(h, next), `${h.name ?? h.id}: ${before ? "changes" : "adds"} the routine ${routine.name}`, author);

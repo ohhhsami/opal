@@ -92,6 +92,44 @@ Researched on 2026-11-26. How Egg uses this is in [23-channels.md](23-channels.m
 - Versions were not checked. Check before installing.
 - Sources: https://developers.cloudflare.com/agents/runtime/communication/chat-sdk/ , https://github.com/cloudflare/agents/tree/main/examples/chat-sdk-messenger , https://chat-sdk.dev/adapters
 
+## Composio (checked 2026-12-03)
+
+How Egg uses this is in [41-app-events.md](41-app-events.md). Read from the docs pages and from the live OpenAPI file, `https://backend.composio.dev/api/v3.1/openapi.json`. This area changes monthly: re-read before trusting it.
+
+**The API.**
+- Base `https://backend.composio.dev/api/v3.1`, header `x-api-key` with a project key. `/api/v3` is frozen and still supported; 3.1 is current.
+- Lists answer `{items, next_cursor, ...}`. Errors answer `{"error":{"message","code","slug","status",...}}`; a 429 answers `{"message"}` with no wrapper. Limits are per organisation per minute: 2,000 on the free plan.
+- A project's API key is made and copied at `https://dashboard.composio.dev/~/project/settings/api-keys`. Source: https://docs.composio.dev/docs/quickstart
+- Sources: https://docs.composio.dev/reference , https://docs.composio.dev/reference/errors , https://docs.composio.dev/reference/rate-limits
+
+**Apps and events.**
+- `GET /toolkits` (`search`, `sort_by`, `limit`): each has `slug`, `name`, `meta.logo`, `meta.triggers_count`, `composio_managed_auth_schemes` (not empty when Composio brings the sign-in), `no_auth`, `deprecated`.
+- `GET /triggers_types?toolkit_slugs=`: each has `slug`, `name`, `types` (`webhook`, `poll`), `config` (a JSON Schema of its settings) and `payload`.
+- Real time: Slack, Asana, Notion, Outlook, Gmail, Google Calendar. Polled, every 2 minutes by default: Google Drive, Google Sheets, OneDrive. Gmail by polling does not look back: the first poll only sets a baseline.
+- Source: https://docs.composio.dev/docs/triggers
+
+**Signing a user in.**
+- An auth config per app: `GET /auth_configs?toolkit_slug=`, or `POST /auth_configs` with `{"toolkit":{"slug"},"auth_config":{"type":"use_composio_managed_auth"}}`, which answers `auth_config.id` (`ac_...`).
+- `POST /connected_accounts/link` with `auth_config_id`, `user_id`, `callback_url` answers `redirect_url`, a hosted sign-in page. Afterwards the browser goes to the callback with `status` and `connected_account_id` added; the docs say these prove nothing by themselves.
+- `GET /connected_accounts?user_ids=&toolkit_slugs=&statuses=ACTIVE`: each has `id` (`ca_...`), `status`, `is_disabled`, `toolkit.slug`.
+- Sources: https://docs.composio.dev/docs/authentication/programmatic-auth-configs , https://docs.composio.dev/docs/tools-direct/authenticating-tools
+
+**Trigger instances.**
+- `POST /trigger_instances/{TRIGGER_SLUG}/upsert` with `user_id`, `connected_account_id`, `trigger_config` (and optionally `type`, `polling_interval` in minutes) answers `trigger_id` (`ti_...`). The same settings again answer the same instance.
+- `DELETE /trigger_instances/manage/{id}`. `PATCH` the same address with `{"status":"enable"|"disable"}`. Disabling a connected account disables its triggers, and enabling it again does not bring them back.
+- Sources: https://docs.composio.dev/docs/setting-up-triggers/creating-triggers , https://docs.composio.dev/docs/setting-up-triggers/managing-triggers
+
+**Deliveries.**
+- One address per project: `POST /webhook_subscriptions` with `webhook_url`, `enabled_events: ["composio.trigger.message"]`, `version: "V3"`. A second one is refused with 409, so an existing one is changed with `PATCH /webhook_subscriptions/{id}`. Every answer carries the `secret`.
+- Each delivery is a POST with `webhook-id` (the same on a retry), `webhook-timestamp` (seconds) and `webhook-signature`: `v1,` then base64 of HMAC-SHA256 over `{id}.{timestamp}.{body}`, keyed with the secret as it is. Composio's own SDK accepts any of several signatures in the header and allows 300 seconds either way.
+- The body: `{id, type, timestamp, metadata: {trigger_id, trigger_slug, toolkit_slug, connected_account_id, user_id}, data}`. Any 2xx acknowledges; anything else is retried. How often is not documented.
+- Sources: https://docs.composio.dev/docs/setting-up-triggers/subscribing-to-events , https://docs.composio.dev/reference/api-reference/webhook-events/composio_trigger_message
+
+**Price.**
+- The free plan (Hobby): 100,000 tool calls a month, and 50,000 trigger events a month of which up to 10,000 on apps Composio signs the user in to. It stops at the cap. Trigger events are metered apart from tool calls, per event delivered, not per poll. The paid plan is 29 dollars a month, then 0.003 dollars an event.
+- Self-hosting is for enterprise plans only: read on the pricing page earlier the same day, and not looked for again in the second reading.
+- Source: https://composio.dev/pricing/platform
+
 ## Sync engines
 
 Considered for the cloud to local hand-off and rejected in favour of a plain inbox.

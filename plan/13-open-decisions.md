@@ -17,6 +17,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | Where a hatchling is taught | Only on its own computer in the cloud. Not in a browser on this Mac | [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) |
 | UI format | A2UI 1.0 with Egg's catalogue, rendered by Egg's own renderer | [03-pages-and-views.md](03-pages-and-views.md) |
 | Publishing | Websites and documents go online on an Egg account, public or private, some used together. The owner asked on 2026-11-30, and for sign-in to be secure | [34-publishing.md](34-publishing.md) |
+| Events in apps as triggers | Composio as the first source, behind Egg's own small contract so another can be added. Chosen over Nango and Pipedream Connect as the least to build, and free at this scale. The owner decided on 2026-12-03 | [41-app-events.md](41-app-events.md) |
 | Hatchling CLI | Available with the local user's normal computer permissions, through Claude Bash or the ACP terminal | [05-agent-runtime.md](05-agent-runtime.md), owner decided 2026-11-27 |
 
 ## Still open
@@ -43,3 +44,5 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | 21 | Which network a copy publishes to | The owner's own worker, so the public list holds only what was published there | One shared network for every Egg user needs someone to run it, and is distribution: row 10 applies. A copy names its network by address, so the move is a setting | Before distribution |
 | 22 | What private means | Not in the list; opens for whoever has the address (16 random characters) | The owner asked for an address to share. The other choice is only named accounts, which needs every reader to sign in | Built |
 | 23 | How an account signs in | Passkeys only | Nothing to steal or phish, no mail service to set up. A lost device with no synced passkey loses the account: a second way in (mail code, a second passkey) is not built | Before distribution |
+| 24 | Which Composio project a worker uses | One project per worker: connecting replaces the project's one delivery address | A project has only one address. Two copies of Egg on one project would take it from each other | Built |
+| 25 | Apps that need the owner's own registration with the provider | Not listed. Only apps Composio signs the owner in to with its own registration | Nothing for the owner to set up at each provider (E15). The other choice is a form per app for a client id and secret | Built |

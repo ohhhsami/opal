@@ -48,12 +48,24 @@ export const Watch = z.discriminatedUnion("kind", [
 ]);
 export type Watch = z.infer<typeof Watch>;
 
-/** What starts a routine: a time, its records changing, a webhook, or a build. A routine with none runs when asked. */
+/** Where app events come from (plan/41-app-events.md). A trigger names its source, so another can be added beside the first. */
+export const SOURCES = ["composio"] as const;
+export type SourceName = (typeof SOURCES)[number];
+/** An app or one of its events, by the name its source gives it: "gmail", "GMAIL_NEW_GMAIL_MESSAGE". */
+const SourceSlug = z.string().regex(/^[A-Za-z0-9_.-]{1,80}$/);
+/** An event's few settings, as the owner filled them in. Never a secret: sign-ins are kept by the source. */
+export const TriggerSettings = z.record(z.string().regex(/^[A-Za-z0-9_.-]{1,60}$/), z.union([z.string().max(400), z.number(), z.boolean()]))
+  .refine((v) => Object.keys(v).length <= 12, "at most 12 settings");
+export type TriggerSettings = z.infer<typeof TriggerSettings>;
+
+/** What starts a routine: a time, its records changing, a webhook, an event in an app, or a build. A routine with none runs when asked. */
 export const Trigger = z.discriminatedUnion("kind", [
   z.strictObject({ id: TriggerId, kind: z.literal("time"), every: z.string().regex(EVERY) }),
   z.strictObject({ id: TriggerId, kind: z.literal("records"), collections: z.array(z.string().regex(/^c_[a-z0-9_]+$/)).default([]) }),
   z.strictObject({ id: TriggerId, kind: z.literal("webhook"), name: z.string().min(1).max(40) }),
   z.strictObject({ id: TriggerId, kind: z.literal("build") }),
+  /** Something happened in an app the owner connected. `name` is what the owner reads: "Gmail: New message". Needs a cloud half. */
+  z.strictObject({ id: TriggerId, kind: z.literal("app"), source: z.enum(SOURCES).default("composio"), app: SourceSlug, event: SourceSlug, name: z.string().min(1).max(60), settings: TriggerSettings.optional() }),
 ]);
 export type Trigger = z.infer<typeof Trigger>;
 

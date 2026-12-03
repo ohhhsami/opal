@@ -1,0 +1,71 @@
+// The worker's routes for sources of app events (plan/41-app-events.md). Two carry no bearer: the source's own
+// deliveries, which it signs its own way, and the browser coming back from a sign-in, whose address is signed.
+import { hookSig, sourceFieldsError, SourcePut, SOURCES, type SourceName } from "@egg/schema";
+import { sameSecret } from "../auth.ts";
+import { errorText, fail, json, readJson, readText } from "../http.ts";
+import type { Match } from "../routes.ts";
+
+const NAMES = new Set(["sources", "sourcePut", "sourceDelete", "sourceApps", "sourceApp", "sourceLink", "sourceHook", "sourceBack"]);
+const APP = /^[A-Za-z0-9_.-]{1,80}$/;
+/** What a sign-in's return address is signed over. */
+const backSig = (token: string, source: SourceName, app: string): Promise<string> => hookSig(token, `source:${source}`, app);
+
+function sourceOf(route: Match): SourceName | null {
+  const source = route.params.source as SourceName | undefined;
+  return source !== undefined && SOURCES.includes(source) ? source : null;
+}
+
+/** A page for the browser that came back from a sign-in. A label and nothing else. */
+const page = (label: string): Response => new Response(
+  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Egg</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#fff;color:#111;font:500 20px system-ui,sans-serif">${label}</body>`,
+  { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
+);
+
+/** The two routes with no bearer. null for any other route. */
+export async function sourceOpen(route: Match, request: Request, url: URL, env: Env): Promise<Response | null> {
+  if (route.name !== "sourceHook" && route.name !== "sourceBack") return null;
+  const source = sourceOf(route);
+  if (!source) return fail(404, "unknown route");
+  const hub = env.HUB.getByName("egg");
+  if (route.name === "sourceHook") {
+    const hooked = { url: request.url, headers: Object.fromEntries(request.headers), body: await readText(request, 1024 * 1024) };
+    const answer = await hub.sourceHook(source, hooked);
+    return answer ? new Response(answer.body, { status: answer.status, headers: { "content-type": answer.type } }) : fail(404, "unknown route");
+  }
+  const app = route.params.app ?? "";
+  if (!env.EGG_CLOUD_TOKEN || !APP.test(app) || !(await sameSecret(route.params.sig ?? "", await backSig(env.EGG_CLOUD_TOKEN, source, app)))) return fail(404, "unknown route");
+  return page((await hub.sourceBack(source, app)) ? "Connected" : "Not connected");
+}
+
+/** The daemon's routes, after the bearer was checked. null for any other route. */
+export async function sourceAsked(route: Match, request: Request, url: URL, env: Env): Promise<Response | null> {
+  if (!NAMES.has(route.name)) return null;
+  const hub = env.HUB.getByName("egg");
+  if (route.name === "sources") return json({ sources: await Promise.all(SOURCES.map((s) => hub.source(s))) });
+  const source = sourceOf(route);
+  if (!source) return fail(404, "unknown route");
+  const app = route.params.app ?? "";
+  if (route.params.app !== undefined && !APP.test(app)) return fail(404, "No such app");
+  try {
+    switch (route.name) {
+      case "sourcePut": {
+        const body = SourcePut.safeParse(await readJson(request, 8 * 1024));
+        const wrong = body.success ? sourceFieldsError(source, body.data.fields) : "Fill it in";
+        if (!body.success || wrong) return fail(400, wrong ?? "Fill it in");
+        return json(await hub.sourceConnect(source, body.data.fields, url.origin));
+      }
+      case "sourceDelete":
+        return json({ removed: await hub.sourceRemove(source) });
+      case "sourceApps":
+        return json({ apps: await hub.sourceApps(source, url.searchParams.get("q") ?? "") });
+      case "sourceApp":
+        return json(await hub.sourceApp(source, app));
+      case "sourceLink":
+        return json({ url: await hub.sourceLink(source, app, `${url.origin}/source/${source}/back/${app}/${await backSig(env.EGG_CLOUD_TOKEN, source, app)}`) });
+      default:
+        return fail(404, "unknown route");
+    }
+  } catch (cause) {
+    return fail(400, errorText(cause));
+  }
+}
