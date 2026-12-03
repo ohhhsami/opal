@@ -1,14 +1,14 @@
 // Who is in a phone booth in the room now (plan/30-reaching-others.md, "In the room"). A hatchling is in one while
 // a message it wrote waits for the owner, a little after it went, and a little after someone wrote to it through a
 // channel. The app gets the whole list whenever it changes, and draws the booths and their bubbles.
-import { PHONE_HATCHLING, type ChannelCall, type ChannelName, type People } from "@egg/schema";
+import { CALL_LIMITS, PHONE_HATCHLING, type ChannelCall, type ChannelName, type People } from "@egg/schema";
 import type { Services } from "../services.ts";
 
 /** How long a booth stays after the last line, and the longest one waits on the owner's yes. */
 export const CALL_MS = { after: 30_000, waiting: 5 * 60_000 };
 
 /** `message` is a booth for a message to someone: it ends at once if the owner turns the message down. */
-type Held = { call: ChannelCall; until: number; message: boolean };
+type Held = { call: ChannelCall; until: number; message: boolean; live?: boolean };
 
 export class Calls {
   private s: Services;
@@ -29,7 +29,26 @@ export class Calls {
     const was = this.held.get(id);
     // An older line never replaces a newer one.
     if (was && was.call.at > at) return;
-    this.held.set(id, { call: { ...call, id, at }, until: Math.max(was && was.call.at === at ? was.until : 0, Date.parse(at) + ms), message });
+    // On a real phone call the booth stays for the call, whatever the lines.
+    this.held.set(id, { call: { ...call, id, at }, until: Math.max(was?.live || (was && was.call.at === at) ? was.until : 0, Date.parse(at) + ms), message, ...(was?.live ? { live: true } : {}) });
+    this.changed();
+  }
+
+  /** The owner on a real phone call with the first hatchling (plan/40-calls.md), or null when no call is live. */
+  phone(on: { name: string; dir: ChannelCall["dir"] } | null): void {
+    const now = this.now();
+    const id = on ? `${PHONE_HATCHLING}|call|${on.name}` : null;
+    for (const [key, h] of this.held) {
+      if (!h.live || key === id) continue;
+      // The call ended: the booth goes a little after, like any line.
+      h.live = false;
+      h.until = Math.min(h.until, now + CALL_MS.after);
+    }
+    if (on && id) {
+      const was = this.held.get(id);
+      const call = was?.call ?? { id, hatchling: PHONE_HATCHLING, channel: "call" as const, name: on.name, picture: null, dir: on.dir, text: "", at: new Date(now).toISOString() };
+      this.held.set(id, { call, until: now + CALL_LIMITS.ownerMs + CALL_MS.after, message: false, live: true });
+    }
     this.changed();
   }
 

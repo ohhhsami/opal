@@ -1,6 +1,6 @@
 // One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget (when on), approvals and machine.
 // It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
-import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
+import { Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type CallRung, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
 import { Agent } from "agents";
 import { handle, stateOf, type Hooks } from "./api.ts";
 import type { ChatBegun, Decided, Decision } from "./channels/phone.ts";
@@ -192,6 +192,21 @@ export class HatchlingAgent extends Agent<Env> {
     const asked = await this.env.HUB.getByName("egg").message({ hatchling: this.name, by: identity.hatchling.name ?? undefined, to: to.slice(0, 60), text: text.slice(0, 4000) });
     this.#log("note", asked.ok ? `Message to ${to}: ${asked.status}` : `Message to ${to} refused: ${asked.error}`, activeRun(this.#sql)?.id ?? null);
     return asked;
+  }
+
+  /** A run asks to ring the owner's phone, with one line to say when they pick up: plan/40-calls.md. */
+  async ring(text: string): Promise<CallRung> {
+    const identity = this.#identity();
+    if (!identity) return { ok: false, error: "not provisioned" };
+    if (!text.trim()) return { ok: false, error: "text: say what to tell them" };
+    const rung = await this.env.HUB.getByName("egg").callRing({ hatchling: this.name, by: identity.hatchling.name?.slice(0, 60) ?? undefined, text: text.trim().slice(0, 600) });
+    this.#log("note", rung.ok ? "Rang the owner" : `Call to the owner refused: ${rung.error}`, activeRun(this.#sql)?.id ?? null);
+    return rung;
+  }
+
+  /** The name the owner gave it, for the voice on a call. */
+  hatchlingName(): string | null {
+    return this.#identity()?.hatchling.name ?? null;
   }
 
   /** A chat run telling the owner something before it is done. */

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@egg/schema": "workspace:*",
+    "@egg/voice": "workspace:*",
     "@simplewebauthn/server": "14.1.0",
     "agents": "0.34.0",
     "postal-mime": "4.2.1",

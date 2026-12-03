@@ -8,7 +8,7 @@ import { own } from "./own/router.ts";
 import { figures } from "./figures/router.ts";
 import { world } from "./world/router.ts";
 import { matchRoute } from "./routes.ts";
-import { channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
+import { CallRing, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
@@ -112,6 +112,12 @@ export default {
       case "messageDecide": {
         const body = MessageDecide.safeParse(await readJson(request, 16 * 1024));
         return body.success ? json(await hub.messageDecide(route.params.message ?? "", body.data.decision, body.data.text)) : fail(400, "invalid body");
+      }
+      case "calls":
+        return json({ calls: await hub.calls() });
+      case "ring": {
+        const body = CallRing.safeParse(await readJson(request, 4 * 1024));
+        return body.success ? json(await hub.callRing(body.data)) : fail(400, "invalid body");
       }
       case "vaultList":
         return json({ names: await hub.listSecrets() });

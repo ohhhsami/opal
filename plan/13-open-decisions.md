@@ -8,6 +8,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 |---|---|---|
 | Voice engine | OpenAI GPT-Live. The owner named it and wants the latest technology | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) |
 | Voice with nothing hosted | An alternative to GPT-Live, picked in settings: open models on this computer that listen, and speak with Kokoro | [25-local-ears.md](25-local-ears.md) |
+| Phone calls | Telnyx for the number, direct SIP into GPT-Live, a Singapore number. The owner decided on 2026-12-03 | [40-calls.md](40-calls.md) |
 | Virtual computers | Each helper can keep files, run commands, install software and browse the web | [09-cloud-halves.md](09-cloud-halves.md) |
 | Budgets | Off by default: nothing is stopped or refused for cost. A switch in Settings turns each hatchling's budget on. The owner decided on 2026-11-27 | [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) |
 | Who hosts the cloud halves | The owner's own Cloudflare account, for now | [09-cloud-halves.md](09-cloud-halves.md) |
@@ -35,6 +36,9 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | 13 | Chat channels | Telegram first, then email, Slack, Teams, Google Chat, LINE and SMS. The owner asked for many on 2026-11-26 | Each is an official webhook into the worker. See [23-channels.md](23-channels.md) | Phase 7 |
 | 14 | WhatsApp | Not built. Official Cloud API only, never an unofficial client | Meta bars general-purpose assistants on its platform, and whether a bot for its owner alone is allowed is not known. **Ask the owner before building it** | Phase 7 |
 | 15 | Who answers on the phone | The first hatchling: itself when the Mac is awake, a cloud half of it when not | One voice, as in the room. The other choice is to pick a hatchling per chat | Phase 7 |
+| 40 | A code keyed at the start of every call | Not built. The paired number is let in on its caller number alone | A caller's number can be faked by someone who knows both numbers, and Singapore has nothing to check it against. A code each time is safer and slower. See [40-calls.md](40-calls.md) | Before a call may do more than a chat |
+| 41 | Hours when a hatchling may ring the owner | Any hour, three rings a day across all hatchlings | The owner has not named quiet hours | Phase 7 |
+| 42 | The voice model on a call | `gpt-live-1`, one setting on the worker (`EGG_CALL_MODEL`) | It is the one Telnyx's guide names. `gpt-live-1.1` is not confirmed over SIP | The first real call |
 | 16 | What the first hatchling's cloud half may see | The definition, its notes, and the collections the owner ticks on the pairing card. None ticked to start | The first hatchling sees the whole egg locally. Sending all of it to the cloud is the owner's call | Phase 7 |
 | 17 | Who decides what a turn does to work in flight | The hatchling: a judge picks steer (and which work), beside, pause or stop, and a few words decide without one. The owner asked for it to be a decision on 2026-11-26, and on 2026-11-30 for steering or splitting to be decided by the decision model, seamlessly | The other choice is a card asking the owner each time, which E16 argues against. See [26-several-at-once.md](26-several-at-once.md) | Built |
 | 18 | Whether a helper keeps the floor when its conversation is shut | It keeps it, so it can talk and show things while you look at the app | Before, shutting the conversation went back to the first hatchling | Built |

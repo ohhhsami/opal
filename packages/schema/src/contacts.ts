@@ -13,6 +13,7 @@ export const CONTACT_ADDRESS: Partial<Record<ChannelName, ContactAddress>> = {
   email: { label: "Email address", pattern: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/, lower: true },
   sms: { label: "Phone number", pattern: /^\+[1-9]\d{6,14}$/ },
   slack: { label: "Member ID", pattern: /^[UW][A-Z0-9]{6,20}$/ },
+  call: { label: "Phone number", pattern: /^\+[1-9]\d{6,14}$/ },
 };
 
 export const INVITE_MS = 7 * 24 * 3600_000;

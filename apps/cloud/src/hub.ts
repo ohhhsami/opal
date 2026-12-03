@@ -3,7 +3,8 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import type { Approval, ChannelName, ChannelState, ChannelTaken, Contact, ContactPut, MessageAsk, MessageAsked, MessageDecision, ModelCredential, Nudge, People } from "@egg/schema";
+import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelName, type ChannelState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People } from "@egg/schema";
+import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
 import { adapters } from "./channels/all.ts";
@@ -18,6 +19,8 @@ export type { Nudge };
 export class Hub extends DurableObject<Env> {
   #sql: Sql;
   #phone: Phone;
+  /** Phone calls that are live, each with its socket: plan/40-calls.md. */
+  #calls: Calls;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -25,7 +28,21 @@ export class Hub extends DurableObject<Env> {
     migrateVault(this.#sql);
     migrateModelKeys(this.#sql);
     migrateChannels(this.#sql);
-    const all = adapters(env);
+    const key = (): Promise<string | null> => this.modelKey("openai");
+    this.#calls = new Calls({
+      sql: this.#sql, fetcher: (input, init) => fetch(input, init), key, socket: workerSocket,
+      model: () => env.EGG_CALL_MODEL || CALL_MODEL,
+      hatchling: async () => (await env.HATCHLING.getByName(PHONE_HATCHLING).hatchlingName()) ?? "",
+      creds: () => this.#phone.creds("call"),
+      said: (chat, text, id) => this.#phone.event("call", { kind: "text", id, chat, text }),
+      tell: (text) => this.#phone.tell(text),
+      nudge: () => this.nudge({ type: "call" }),
+      wakeAt: (ms) => this.#wake(ms),
+      background: (work) => ctx.waitUntil(work),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      now: () => new Date(),
+    });
+    const all = adapters(env, fetch, Date.now, { key, send: (creds, to, text) => this.#calls.send(creds, to, text) });
     this.#phone = new Phone({
       sql: this.#sql,
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
@@ -34,9 +51,10 @@ export class Hub extends DurableObject<Env> {
       background: (work) => ctx.waitUntil(work),
       listeners: () => ctx.getWebSockets().length,
       nudge: (message) => this.nudge(message),
-      wakeAt: (ms) => ctx.storage.setAlarm(ms),
+      wakeAt: (ms) => this.#wake(ms),
       chat: (hatchling, channel, text) => env.HATCHLING.getByName(hatchling).chat(channel, text),
       decide: (hatchling, approval, decision) => env.HATCHLING.getByName(hatchling).decideApproval(approval, decision),
+      ring: (call) => this.#calls.incoming(call),
       now: () => new Date(),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -90,12 +108,25 @@ export class Hub extends DurableObject<Env> {
   message(ask: MessageAsk): Promise<MessageAsked> { return this.#phone.people.ask(ask); }
   messageDecide(id: string, decision: MessageDecision, text?: string): Promise<MessageAsked> { return this.#phone.people.decide(id, decision, text); }
 
+  // Phone calls: plan/40-calls.md.
+
+  calls(): CallRecord[] { return this.#calls.list(); }
+  /** A hatchling rings the owner. */
+  callRing(ask: CallRing): Promise<CallRung> { return this.#calls.ring(ask); }
+
+  /** One alarm serves the waiting messages and the live calls: it is set to whichever is sooner. */
+  async #wake(ms: number): Promise<void> {
+    const set = await this.ctx.storage.getAlarm();
+    if (set === null || ms < set) await this.ctx.storage.setAlarm(ms);
+  }
+
   /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */
   listening(): boolean { return this.ctx.getWebSockets().length > 0; }
 
-  /** A message the local half did not take in time goes to the cloud half. */
+  /** A message the local half did not take in time goes to the cloud half. A live call is looked at. */
   override async alarm(): Promise<void> {
     await this.#phone.due();
+    await this.#calls.tick();
   }
 
   /** The keys in the app's settings. A null removes that provider's key. */

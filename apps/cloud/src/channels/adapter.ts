@@ -12,7 +12,9 @@ export type To = { chat: string; ref: Ref };
 export type Incoming =
   | { kind: "text"; id: string; chat: string; text: string; ref?: Ref }
   | { kind: "button"; id: string; chat: string; data: string; ref?: Ref; press?: Ref }
-  | { kind: "other"; id: string; chat: string | null };
+  | { kind: "other"; id: string; chat: string | null }
+  /** A phone call ringing: plan/40-calls.md. `chat` is the caller's number, null when it gave none. */
+  | { kind: "call"; id: string; chat: string | null; session: string };
 
 /** A call to the channel's address, as it arrived. The body is kept as text: signatures are over the bytes. */
 export type Hooked = { url: string; headers: Record<string, string>; body: string };
@@ -27,6 +29,10 @@ export interface Adapter {
   readonly buttons: boolean;
   /** The longest `data` a button can carry, in bytes. */
   readonly buttonBytes: number;
+  /** True when what is sent is said aloud: an approval then ends with words to say, not numbers to type. */
+  readonly spoken?: boolean;
+  /** "digits" when the pairing code must be keyed on a phone. */
+  readonly code?: "digits";
   /** Checks what the owner typed with the platform. Throws in the owner's words when it is wrong. */
   connect(fields: Creds, hook: string): Promise<Connected>;
   remove?(creds: Creds): Promise<void>;

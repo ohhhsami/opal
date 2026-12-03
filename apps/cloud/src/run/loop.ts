@@ -163,6 +163,7 @@ export class RunLoop {
     await machine.write(`${dir}/brief.md`, brief({
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
       memory: getMeta<string>(sql, "memory") ?? "", vault, budget: this.#core.identity().budget === true, people,
+      phone: await (async () => (await env.HUB.getByName("egg").channel("call")).paired)().catch(() => false),
     }));
   }
 

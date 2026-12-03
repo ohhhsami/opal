@@ -77,6 +77,7 @@ No command line (the rule in [09-cloud-halves.md](09-cloud-halves.md)). The same
 | Google Chat | A service account's key file | The owner pastes it as the app's HTTP endpoint, audience "HTTP endpoint URL" | None: find the app by name |
 | LINE | Channel ID and channel secret | The worker | Adds the account as a friend |
 | SMS | Twilio account SID, auth token, and the Twilio number | The worker | A new text with the code |
+| Phone call | OpenAI project ID and webhook secret, Telnyx API key and number | The owner pastes it as an OpenAI webhook. The worker sets Telnyx up | Rings the number. The code is six digits, keyed or said |
 
 The fields are `CHANNEL_INFO` in `packages/schema/src/channels.ts`. The worker checks them and the form is drawn from them.
 
@@ -98,6 +99,7 @@ The fields are `CHANNEL_INFO` in `packages/schema/src/channels.ts`. The worker c
 | Google Chat | Built | Chat app with an HTTP endpoint | Workspace account. Both event shapes are read |
 | LINE | Built | Messaging API, webhook | A reply within a minute is free. Later ones count against the account's monthly messages |
 | SMS | Built | Twilio, webhook | Paid per 160 characters. A trial account cannot carry a conversation |
+| Phone call | Built, not run | A Telnyx number, SIP into GPT-Live, OpenAI's webhook | A real call, spoken. Its own file: [40-calls.md](40-calls.md) |
 | WhatsApp | Only if the owner asks | Official Cloud API, webhook | Meta bars general-purpose assistants on it outside a contested exception: [13-open-decisions.md](13-open-decisions.md) |
 | WhatsApp by an unofficial client | Never | | Against WhatsApp's terms, the number can be banned, and it needs a socket held open |
 

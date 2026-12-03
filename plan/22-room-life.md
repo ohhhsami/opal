@@ -54,7 +54,7 @@ What this file decides: what the room shows at home, now that the rail is the wa
 - **Glass on four sides**, framed in coral, with glints of light on the panes, so the hatchling inside is seen through it. Others walk round it.
 - **The sign on its roof**: the channel's icon on the channel's colour (mail, phone, or a chat bubble: no logos), an arrow the way the line goes, and who is at the other end: their profile picture where the platform gives one, else their first letters on a colour of their own.
 - **The bubble on its left**, toward the pen: the latest line, three lines at most. It pops up with each new line, holds a few seconds, and goes. A line going out is white; one coming in takes the channel's colour.
-- **How long**: while a message waits for the owner's yes (five minutes at most), and thirty seconds after the last line. One booth per hatchling: its latest person.
+- **How long**: while a message waits for the owner's yes (five minutes at most), and thirty seconds after the last line. One booth per hatchling: its latest person. On a phone call with the owner ([40-calls.md](40-calls.md)) the first hatchling's booth stands for the whole call, the phone icon on its sign, and thirty seconds after it ends.
 - **Who**: the hatchling that wrote. A person writing back, and the owner writing from their phone while Egg runs, are the first hatchling's: it answers the phone.
 - **At most three booths**. Past that, the rest carry on where they are.
 

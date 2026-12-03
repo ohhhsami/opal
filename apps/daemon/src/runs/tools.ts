@@ -24,6 +24,7 @@ import type { Chain } from "../talks.ts";
 import { readTree } from "../definition/files.ts";
 import type { EggTool } from "./driver.ts";
 import { elsewhereTool } from "./elsewhere.ts";
+import { callTool } from "../cloud/call-log.ts";
 import { messageTool } from "../cloud/people.ts";
 import { fileTools } from "./file-tools.ts";
 
@@ -34,7 +35,7 @@ export type RunContext = { id: string; hatchling: Hatchling; tree: string | null
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
  * puts nothing on the owner's canvas. Its questions and choices are its words in its own conversation.
  */
-const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives"]);
+const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"}`;
@@ -348,6 +349,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     ...(run.cwd ? fileTools(s, run, run.cwd) : []),
     // People the owner added, reached through a connected channel (plan/30-reaching-others.md).
     ...(s.cloud.connected ? [messageTool(s, h)] : []),
+    // Only once a phone is paired for calls: plan/40-calls.md.
+    ...(s.cloud.connected && s.phone.callPaired ? [callTool(s, h)] : []),
   ];
   // The first hatchling delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make;

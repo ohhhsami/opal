@@ -35,6 +35,9 @@ importers:
       '@egg/schema':
         specifier: workspace:*
         version: link:../../packages/schema
+      '@egg/voice':
+        specifier: workspace:*
+        version: link:../../packages/voice
       '@simplewebauthn/server':
         specifier: 14.1.0
         version: 14.1.0

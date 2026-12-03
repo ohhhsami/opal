@@ -28,6 +28,8 @@ export type PhoneDeps = {
   wakeAt(ms: number): Promise<void>;
   chat(hatchling: string, channel: ChannelName, text: string): Promise<ChatBegun>;
   decide(hatchling: string, approval: string, decision: Decision): Promise<Decided>;
+  /** A phone call is ringing, already known to be from the platform: plan/40-calls.md. */
+  ring?(call: { session: string; chat: string | null }): Promise<void>;
   now(): Date;
 };
 
@@ -42,6 +44,9 @@ const DECISIONS: Record<string, Decision> = { o: "once", a: "always", d: "deny",
 /** For a platform with no buttons. */
 const NUMBERED = "Reply 1 for once, 2 for always, 3 to deny.";
 const NUMBERED_SEND = "Reply 1 to send, 2 for always, 3 to deny.";
+/** For a phone call, where the answer is said. */
+const SPOKEN = "Say once, always or deny.";
+const SPOKEN_SEND = "Say send, always or deny.";
 const DECIDED: Record<Decision, string> = { once: "allowed once", always: "always allowed", deny: "denied" };
 const sealName = (channel: ChannelName): string => `channel:${channel}`;
 
@@ -80,7 +85,8 @@ export class Phone {
 
   pair(channel: ChannelName): ChannelState | null {
     if (!getChannel(this.#d.sql, channel)) return null;
-    newCode(this.#d.sql, channel, this.#d.now());
+    // A code for a phone call is keyed on the phone, so it is digits.
+    newCode(this.#d.sql, channel, this.#d.now(), undefined, this.#d.adapter(channel).code === "digits" ? "0123456789" : undefined);
     return this.state(channel);
   }
 
@@ -106,7 +112,10 @@ export class Phone {
   async event(channel: ChannelName, e: Incoming): Promise<void> {
     const adapter = this.#d.adapter(channel);
     const held = await this.#held(channel);
-    if (!held || !firstSight(this.#d.sql, channel, e.id, this.#d.now()) || !e.chat) return;
+    if (!held || !firstSight(this.#d.sql, channel, e.id, this.#d.now())) return;
+    // A ringing call is accepted or rejected, never left: even one with no number.
+    if (e.kind === "call") return this.#d.ring?.({ session: e.session, chat: e.chat });
+    if (!e.chat) return;
     const { row, creds } = held;
     const ref = (e.kind !== "other" && e.ref) || jsonOf<Ref>(row.chat_ref) || {};
     const to: To = { chat: e.chat, ref };
@@ -160,7 +169,7 @@ export class Phone {
     const data = (letter: string): string => `ap|${hatchling}|${card.id}|${letter}`;
     const fits = adapter.buttons && new TextEncoder().encode(data("o")).length <= adapter.buttonBytes;
     const buttons = fits ? [{ text: "Once", data: data("o") }, { text: "Always", data: data("a") }, { text: "Deny", data: data("d") }] : [];
-    const how = fits ? "" : adapter.buttons ? "\nAnswer in Egg." : `\n${NUMBERED}`;
+    const how = fits ? "" : adapter.buttons ? "\nAnswer in Egg." : `\n${adapter.spoken ? SPOKEN : NUMBERED}`;
     const sent = await this.say(channel, `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}${how}`, buttons).catch(() => false);
     if (sent && !adapter.buttons) setAsked(this.#d.sql, channel, { hatchling, approval: card.id });
   }
@@ -188,6 +197,14 @@ export class Phone {
     if (!begun.ok) await this.say(p.channel, SAID[begun.reason]).catch(() => false);
   }
 
+  /** What the owner typed for a channel, opened: for the calls, which dial out with it. */
+  async creds(channel: ChannelName): Promise<Creds | null> {
+    return (await this.#held(channel))?.creds ?? null;
+  }
+
+  /** A line to the owner on the channel they last used. False when no chat is paired. */
+  tell(text: string): Promise<boolean> { return this.#tellOwner(text); }
+
   /** The owner's own chat: the channel they last wrote from, else any paired one. */
   ownerChannel(): ChannelName | null {
     const paired = CHANNELS.filter((c) => !!getChannel(this.#d.sql, c)?.chat);
@@ -203,7 +220,7 @@ export class Phone {
     const data = (letter: string): string => `ms|${card}|${letter}`;
     const fits = adapter.buttons && new TextEncoder().encode(data("s")).length <= adapter.buttonBytes;
     const buttons = fits ? [{ text: "Send", data: data("s") }, { text: "Always", data: data("a") }, { text: "Deny", data: data("d") }] : [];
-    const how = fits ? "" : adapter.buttons ? "\nAnswer in Egg." : `\n${NUMBERED_SEND}`;
+    const how = fits ? "" : adapter.buttons ? "\nAnswer in Egg." : `\n${adapter.spoken ? SPOKEN_SEND : NUMBERED_SEND}`;
     const sent = await this.say(channel, `${text}${how}`, buttons);
     if (sent && !adapter.buttons) setAsked(this.#d.sql, channel, { message: card });
     return sent;

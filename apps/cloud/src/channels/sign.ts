@@ -16,6 +16,26 @@ export async function hmac(hash: "SHA-1" | "SHA-256", key: string, data: string)
 /** Compares a signature the caller sent with the one expected, in constant time. */
 export const sameSig = (sent: string | undefined, expected: string): Promise<boolean> => (sent ? sameSecret(sent, expected) : Promise.resolve(false));
 
+/**
+ * Standard Webhooks (standardwebhooks.com), which OpenAI signs its webhooks with: a keyed SHA-256 over
+ * "id.timestamp.body". The key is the secret's base64 part. A call more than five minutes old is refused.
+ */
+export async function standardWebhook(secret: string, headers: Record<string, string>, body: string, now: number): Promise<boolean> {
+  const id = headers["webhook-id"], stamp = headers["webhook-timestamp"], sent = headers["webhook-signature"];
+  const seconds = Number(stamp);
+  if (!id || !stamp || !sent || !Number.isFinite(seconds) || Math.abs(now / 1000 - seconds) > 300) return false;
+  let key: Uint8Array<ArrayBuffer>;
+  try { key = secret.startsWith("whsec_") ? fromBase64(secret.slice(6)) : new Uint8Array(enc.encode(secret)); } catch { return false; }
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const expected = base64(new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(`${id}.${stamp}.${body}`))));
+  // A secret being rotated signs twice: any one matching is enough.
+  for (const part of sent.split(" ")) {
+    const [version, sig] = part.split(",");
+    if (version === "v1" && sig && (await sameSecret(sig, expected))) return true;
+  }
+  return false;
+}
+
 export type Claims = Record<string, unknown> & { iss?: string; aud?: string | string[]; exp?: number; nbf?: number };
 type Jwk = JsonWebKey & { kid?: string };
 type Keys = { at: number; keys: Jwk[] };

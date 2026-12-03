@@ -130,6 +130,7 @@ Read [23-channels.md](23-channels.md), [24-channel-catalogue.md](24-channel-cata
 - Email, Slack, Microsoft Teams, Google Chat, LINE and SMS: built 2026-11-26, proven by tests and against a stand-in cloud, not against the platforms.
 - Then the next fit A channels, in the order of file 24, from WhatsApp on.
 - Messaging other people ([30-reaching-others.md](30-reaching-others.md)): built 2026-11-30, proven by tests and against a stand-in cloud, not against the platforms.
+- Phone calls ([40-calls.md](40-calls.md)): built 2026-12-03, proven by tests only. Not run against Telnyx or OpenAI: no account or number exists yet.
 
 Done when, with a real bot: a message is answered with Egg closed, its change is in the egg after Egg opens, and the chat is told. A message from an unpaired chat gets nothing.
 
@@ -189,3 +190,16 @@ As of 2026-11-27. "Verified" means run for real, not only tested with stand-ins.
 | Odder figures | Three times the figures (101): pixel sprites with pictures in turn, upright cut-outs, drawn heads on solid bodies, voxels, parts that tumble, bare bodies, swarms that orbit, flock, rise and drift ([38-figure-look.md](38-figure-look.md)) | 2026-12-02, headless Chrome: every new figure from two sides, sprites at four moments, a hundred at once at 69 pictures a second uncapped; schema, mesh and figure tests | Inside Egg's picker and in the world: only the demo page was looked at |
 | Creatures in Egg | Making one in Egg ([37-creatures.md](37-creatures.md)): the packs as tabs in the creature picker, Make with ideas first and a turntable to Keep, From file, Save as file or model, Open, the `creature` tool and skill, made creatures in the room, faces and cursor. Looked at in Chrome on staging with the real hatchling, end to end. |
 | Figures in the world | Everyone with the packs as tabs, figures of your own kept on the account, made figures drawn in the outline look, a person's card with Take, Save and Model ([37-creatures.md](37-creatures.md)). Proven in headless Chrome with two accounts. |
+| Phone calls | A call with the first hatchling on a Telnyx number through GPT-Live over SIP: the signed webhook, pairing by a six-digit code keyed or said, accept and reject, the sideband and its three tools, replies and approvals spoken, a hatchling ringing the owner, a contact rung under the rules of file 30, limits, Telnyx set up from an API key, the ledger rows, the booth, the form in Settings ([40-calls.md](40-calls.md)) | 2026-12-03, by tests only, against a stand-in Telnyx, OpenAI and socket (`apps/cloud/test/calls.test.ts`, `call-setup.test.ts`, `apps/daemon/test/call-log.test.ts`). The form in the Browser pane against a stand-in cloud | Everything real. It has not been run against Telnyx or OpenAI: no account, number or SIP access exists. The rest is in file 40, "Not proven" |
+
+### To try a phone call
+
+The owner does these, in order. Nothing else is needed.
+
+1. OpenAI: a project with credit and GPT-Live SIP access. Its API key in Egg, Settings, where the OpenAI key goes. Note its project ID.
+2. Telnyx: an account, the papers for a Singapore number (file 14, "Calls"), a number bought once they pass, and an API key.
+3. Release Egg and deploy the cloud half, so the worker has the call route.
+4. Egg, Settings, Chat, Phone call: Copy address. In OpenAI, Webhooks, add a webhook to that address for `live.transport.incoming`, and copy its secret.
+5. Type the project ID, the webhook secret, the Telnyx key and the number. Connect. Egg sets Telnyx up.
+6. Ring the number from your own phone while the code shows, and key the six digits. The call goes on: talk.
+7. Ask a hatchling to call you.

@@ -47,6 +47,12 @@ A channel fits when its messages arrive at the worker as a webhook from an offic
 | Twitch | Yes | Chat socket | No | Public chat, not private |
 | X | Yes | Not read | No | |
 
+## Voice calls
+
+| Channel | Chat SDK adapter | Connects by | Checked | Note |
+|---|---|---|---|---|
+| Phone call | No | A Telnyx number, SIP into OpenAI GPT-Live. OpenAI's webhook rings the worker. A socket is held from the `Hub` only while a call lasts | Yes, 2026-12-03 | Built, not run. Fit A to ring, fit B for the length of a call. The owner asked for it: [40-calls.md](40-calls.md) |
+
 ## Fit C: not for Egg
 
 | Channel | Why not |

@@ -5,6 +5,7 @@ interface __BaseEnv_Env {
 	WORKSPACES: R2Bucket;
 	EMAIL: SendEmail;
 	EGG_MODEL: "claude-opus-5-5";
+	EGG_CALL_MODEL: "gpt-live-1";
 	MODEL_BASE_URL: "https://api.anthropic.com";
 	EGG_INSTANCE: "standard-2";
 	EGG_BASE_HOSTS: "registry.npmjs.org,pypi.org,files.pythonhosted.org,deb.debian.org,security.debian.org,github.com,*.githubusercontent.com,codeload.github.com";
@@ -30,7 +31,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "EGG_MODEL" | "MODEL_BASE_URL" | "EGG_INSTANCE" | "EGG_BASE_HOSTS" | "EGG_CLOUD_TOKEN" | "EGG_VAULT_KEY">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "EGG_MODEL" | "EGG_CALL_MODEL" | "MODEL_BASE_URL" | "EGG_INSTANCE" | "EGG_BASE_HOSTS" | "EGG_CLOUD_TOKEN" | "EGG_VAULT_KEY">> {}
 }
 declare module "*.txt" {
 	const value: string;

@@ -41,6 +41,8 @@
   "r2_buckets": [{ "binding": "WORKSPACES", "bucket_name": "egg-workspaces" }],
   "vars": {
     "EGG_MODEL": "claude-opus-5-5",
+    // The voice on a phone call (plan/40-calls.md). The one setting to change to try another GPT-Live model over SIP.
+    "EGG_CALL_MODEL": "gpt-live-1",
     "MODEL_BASE_URL": "https://api.anthropic.com",
     "EGG_INSTANCE": "standard-2",
     // Hosts every machine may reach for installs, whatever the hatchling's own internet scope.

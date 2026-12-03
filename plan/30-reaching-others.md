@@ -29,6 +29,7 @@ Some platforms do not let a bot write to someone first. There the person joins b
 |---|---|---|---|
 | Email | Yes, to anyone on Workers Paid. On the free plan only to addresses verified in the account | Type the address | 2026-11-30 |
 | SMS | Yes. Paid per message. A trial account reaches only verified numbers | Type the number | No |
+| Phone call | Yes: it rings them and says the message. Only to the country of the Telnyx number ([40-calls.md](40-calls.md)) | Type the number. No invite | 2026-12-03, not run |
 | Slack | Yes: `chat.postMessage` to a member ID opens the bot's DM. `chat:write` only | Type the member ID | 2026-11-30 |
 | Teams | Only once the app is installed for that person | Invite | No |
 | Google Chat | Only once the person has added the app | Invite | No |

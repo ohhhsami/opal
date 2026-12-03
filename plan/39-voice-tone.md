@@ -45,5 +45,6 @@ Every tone is levelled near plain and ends in a limiter, so none clips.
 
 ## Not yet
 
+- A phone call ([40-calls.md](40-calls.md)). The pass runs in the page and a call's sound never passes through Egg, so on a call a hatchling has GPT-Live's own voice.
 - Echo cancellation with GPT-Live through Web Audio rather than an element: not yet heard through a real loudspeaker and microphone. Cute being the default makes this the usual path.
 - Formant-keeping pitch (a squeaky voice that is still the same throat). Not needed for creatures.

@@ -52,7 +52,17 @@ export type BriefInput = {
   budget?: boolean;
   /** Names of the people the owner added that it may message. */
   people?: string[];
+  /** True when the owner's phone is paired for calls: plan/40-calls.md. */
+  phone?: boolean;
 };
+
+/** How to ring the owner. Rare: a call interrupts them. */
+function ringing(phone: boolean | undefined): string {
+  if (!phone) return "";
+  return `To ring the owner's phone: curl -s "$EGG_API/call" -H 'content-type: application/json' -d '{"text":"<one line to say when they pick up>"}'
+Only when they asked to be called, or it cannot wait. Three calls a day at most, across all hatchlings.
+`;
+}
 
 /** How to message someone the owner added. Each message waits for the owner's yes unless they said Always. */
 function messaging(people: string[] | undefined): string {
@@ -99,7 +109,7 @@ egg-propose definition-patch '{"summary":"...","files":[{"path":"...","content":
 egg-propose file <path under /workspace/library> --why "..."
 egg-remember "<a fact worth knowing on every later run>"
 egg-supervise add <name> "<command>"   keeps a program running across sleeps (also: rm, list)
-${taught(h)}${messaging(b.people)}${reach(h.scope.internet)}
+${taught(h)}${messaging(b.people)}${ringing(b.phone)}${reach(h.scope.internet)}
 ${b.vault.length ? `Vault names you may use: ${b.vault.map((v) => `${v.name} (${v.hosts.join(", ")})`).join("; ")}` : ""}`,
   ];
   return parts.filter(Boolean).join("\n\n");

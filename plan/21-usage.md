@@ -11,6 +11,7 @@ One table in the egg's database, `spend`. Every use of a model writes a row: whe
 | A run | When it ends, however it ends | `build` if its change merged, `think` if it changed nothing (an answer, or cards on the canvas), `routine` when a schedule or the owner's "run now" started it, `review` for growth reviews and a new hatchling's first look |
 | The voice | From the page, about every 15 seconds of use and when it stops | `voice`, in seconds |
 | The drawer | From the page, once per response of the model behind the voice | `canvas` |
+| A phone call | From the daemon, when the call has ended: it reads the worker's count of the call's seconds and its helper's tokens. One row each per call, written again and never twice ([40-calls.md](40-calls.md)) | `voice` |
 | The judge | Each request | `check` |
 | A cloud half | Each time its inbox is pulled, as one row per day that is written again | `cloud` |
 

@@ -194,6 +194,8 @@ export class People {
   #check(input: ContactPut, except = ""): Result<string | null> {
     if (nameTaken(this.#d.sql, input.name, except)) return { ok: false, error: `${input.name.trim()} is already a contact` };
     const address = contactAddress(input.channel, input.address);
+    // Nobody joins a phone line by an invite: a person to ring needs a number.
+    if (address.ok && !address.address && this.#d.adapter(input.channel).spoken) return { ok: false, error: "Phone number is missing" };
     return address.ok ? { ok: true, value: address.address } : address;
   }
 

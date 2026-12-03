@@ -54,6 +54,7 @@ Do not read every file for every task.
 | [37-creatures.md](37-creatures.md) | A creature as a document a hatchling writes: a body for the person and for a hatchling, packs (Egg, Monsters, Yours), the moves every creature has, ideas first then a turntable then Keep | E1, E7, E9, E14, E16 |
 | [38-figure-look.md](38-figure-look.md) | How a person's own figure is drawn: flat colour, a coloured line round it, flat parts beside solid ones | E14, E16 |
 | [39-voice-tone.md](39-voice-tone.md) | How a hatchling's voice sounds: cute by default (cute, chirpy, soft, tiny), others when its body differs (plain, goblin, orc, robot, pixel, glitch), as a pass after GPT-Live or Kokoro, in the page, offline. The picker, with lines to hear each say | E7, E10, E14, E16 |
+| [40-calls.md](40-calls.md) | A real phone call with a hatchling: a Telnyx number, SIP straight into GPT-Live, who is let in, what a call can do, calls out to the owner and to contacts, limits, setting it up | E8, E10, E16 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences

@@ -2,7 +2,7 @@
 // Shared by the worker, which checks what was typed, and the app, which draws the form. Design: plan/23-channels.md.
 import { z } from "zod";
 
-export const CHANNELS = ["telegram", "email", "slack", "teams", "google-chat", "line", "sms"] as const;
+export const CHANNELS = ["telegram", "email", "slack", "teams", "google-chat", "line", "sms", "call"] as const;
 export type ChannelName = (typeof CHANNELS)[number];
 
 export type ChannelField = { key: string; label: string; pattern: RegExp; secret?: boolean; long?: boolean };
@@ -39,6 +39,16 @@ export const CHANNEL_INFO: Record<ChannelName, ChannelInfo> = {
   sms: {
     name: "SMS", icon: "phone", tint: "#14b8b0", hook: false, setup: "https://console.twilio.com/",
     fields: [{ key: "sid", label: "Account SID", pattern: /^AC[0-9a-f]{32}$/i }, { key: "token", label: "Auth token", pattern: /^\S{16,64}$/, secret: true }, { key: "number", label: "Twilio number", pattern: /^\+[1-9]\d{6,14}$/ }],
+  },
+  // A real phone call, through Telnyx and GPT-Live: plan/40-calls.md. The OpenAI key is the one already in Settings.
+  call: {
+    name: "Phone call", icon: "phone", tint: "#ff5a36", hook: true, setup: "https://portal.telnyx.com/#/api-keys",
+    fields: [
+      { key: "project", label: "OpenAI project ID", pattern: /^proj_[A-Za-z0-9_-]{6,64}$/ },
+      { key: "secret", label: "OpenAI webhook secret", pattern: /^whsec_[A-Za-z0-9+/=_-]{16,200}$/, secret: true },
+      { key: "telnyx", label: "Telnyx API key", pattern: /^KEY[A-Za-z0-9_-]{16,200}$/, secret: true },
+      { key: "number", label: "Telnyx number", pattern: /^\+[1-9]\d{6,14}$/ },
+    ],
   },
 };
 

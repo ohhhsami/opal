@@ -46,6 +46,8 @@ export const CLOUD_ROUTES = {
   contactInvite: "POST /people/:contact/invite", // -> Contact with an invite, good for seven days
   message: "POST /messages",            // body MessageAsk. A hatchling on the Mac asks to message a contact. -> MessageAsked
   messageDecide: "POST /messages/:message", // body MessageDecide. The owner's answer from the app. -> MessageAsked
+  calls: "GET /calls",                  // -> { calls: CallRecord[] }. Phone calls of the last two days, live ones first: plan/40-calls.md
+  ring: "POST /calls",                  // body CallRing. A hatchling on the Mac rings the owner. -> CallRung
 } as const;
 
 /** Who answers on a channel: the first hatchling. Its cloud half answers when the local half does not take the message. */
@@ -57,7 +59,8 @@ export type Nudge =
   | { type: "inbox"; hatchling: string; seq: number }
   | { type: "approval"; hatchling: string; id: string }
   | { type: "chat"; channel: ChannelName; id: string }
-  | { type: "people" };
+  | { type: "people" }
+  | { type: "call" };
 
 /** Who answers when a hatchling thinks. Each provider has one agent that runs in the machine. */
 export const MODEL_PROVIDERS = ["anthropic", "openai"] as const;

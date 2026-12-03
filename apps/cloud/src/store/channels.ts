@@ -2,6 +2,7 @@
 // the calls already seen, and the messages still waiting to see who answers them.
 import type { ChannelName, ChannelState } from "@egg/schema";
 import type { Sealed } from "../vault-crypto.ts";
+import { migrateCalls } from "./calls.ts";
 import { migrateContacts } from "./contacts.ts";
 import type { Sql } from "./sql.ts";
 
@@ -31,6 +32,7 @@ export function migrateChannels(sql: Sql): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_seen (channel TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (channel, id))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_pending (id TEXT PRIMARY KEY, channel TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, due INTEGER NOT NULL, state TEXT NOT NULL)`);
   migrateContacts(sql);
+  migrateCalls(sql);
 }
 
 export function getChannel(sql: Sql, channel: ChannelName): ChannelRow | null {
@@ -49,8 +51,8 @@ export function dropChannel(sql: Sql, channel: ChannelName): boolean {
   return sql.exec(`DELETE FROM channels WHERE channel = ? RETURNING channel`, channel).length > 0;
 }
 
-export function newCode(sql: Sql, channel: ChannelName, now: Date, random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
-  const code = Array.from(random(6), (b) => ALPHABET[b % ALPHABET.length]).join("");
+export function newCode(sql: Sql, channel: ChannelName, now: Date, random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n)), alphabet = ALPHABET): string {
+  const code = Array.from(random(6), (b) => alphabet[b % alphabet.length]).join("");
   sql.exec(`UPDATE channels SET code = ?, code_expires = ? WHERE channel = ?`, code, new Date(now.getTime() + CODE_MS).toISOString(), channel);
   return code;
 }

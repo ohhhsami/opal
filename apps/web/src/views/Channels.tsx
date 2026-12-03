@@ -15,7 +15,11 @@ const NOTE: Partial<Record<ChannelName, string>> = {
   teams: "Give the bot this address",
   "google-chat": "Give the app this address",
   sms: "Each text is billed by Twilio",
+  call: "Give OpenAI's webhook this address",
 };
+
+/** Where Telnyx sends a call, for an owner who sets Telnyx up by hand. Egg does it from the API key otherwise. */
+const sipAddress = (project: string): string => `sip:${project.trim()}@sip.api.openai.com;transport=tls`;
 
 /** Slack makes the whole app from this: the scopes, the events and where to send them. */
 const slackApp = (hook: string): string => `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(JSON.stringify({
@@ -74,6 +78,7 @@ export function Channels() {
             : <input key={f.key} className="well" type={f.secret ? "password" : "text"} autoComplete="off" spellCheck={false} autoFocus={i === 0} placeholder={f.label} aria-label={f.label} value={fields[f.key] ?? ""} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />)}
           <span>
             {info.hook && picked !== "slack" && <button type="button" className="egg-button" onClick={() => copy(channel.hook)}>Copy address</button>}
+            {picked === "call" && <button type="button" className="egg-button" disabled={!/^proj_/.test((fields.project ?? "").trim())} onClick={() => copy(sipAddress(fields.project ?? ""))}>Copy SIP address</button>}
             <a className="egg-button" href={picked === "slack" ? slackApp(channel.hook) : info.setup} target="_blank" rel="noreferrer">{picked === "slack" ? "Make the app" : "Get them"}</a>
             <button type="submit" className="egg-button" data-tone="accent" disabled={!filled || busy}>Connect</button>
           </span>
@@ -83,12 +88,12 @@ export function Channels() {
       {picked && waiting && channel?.code && (
         <div className="link-pick">
           <span className="link-code" aria-label="Pairing code">{channel.code}</span>
-          {channel.link && <a className="egg-button" data-tone="accent" href={channel.link} target="_blank" rel="noreferrer">Open {info!.name}</a>}
+          {channel.link && <a className="egg-button" data-tone="accent" href={channel.link} target="_blank" rel="noreferrer">{picked === "call" ? "Call" : `Open ${info!.name}`}</a>}
         </div>
       )}
       {picked && channel?.bot && (
         <div className="link-busy">
-          <span>{channel.paired ? channel.bot : channel.code ? `Send the code to ${channel.bot}` : "Code ran out"}</span>
+          <span>{channel.paired ? channel.bot : channel.code ? picked === "call" ? `Call ${channel.bot} and key the code` : `Send the code to ${channel.bot}` : "Code ran out"}</span>
           {waiting && !channel.code && <button type="button" className="egg-button" disabled={busy} onClick={() => ask(post<Phone>(`/api/channels/${picked}/pair`))}>New code</button>}
           <button type="button" className="egg-button" disabled={busy} onClick={() => ask(del<Phone>(`/api/channels/${picked}`), "Removed")}>Remove</button>
         </div>

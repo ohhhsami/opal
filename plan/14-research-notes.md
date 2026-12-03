@@ -92,6 +92,29 @@ Researched on 2026-11-26. How Egg uses this is in [23-channels.md](23-channels.m
 - Versions were not checked. Check before installing.
 - Sources: https://developers.cloudflare.com/agents/runtime/communication/chat-sdk/ , https://github.com/cloudflare/agents/tree/main/examples/chat-sdk-messenger , https://chat-sdk.dev/adapters
 
+## Calls
+
+Read in OpenAI's and Telnyx's docs on 2026-12-03. Nothing here has been run. How Egg uses it is in [40-calls.md](40-calls.md).
+
+**GPT-Live over SIP.**
+- A call goes to `sip:<project id>@sip.api.openai.com;transport=tls`, port 5061, SRTP. Also `sip-eu` and `sip-in`. None in Asia. The project needs GPT-Live SIP access.
+- OpenAI then posts `live.transport.incoming` to the project's webhook: `data.type` is `sip`, with `data.session_id` and `data.sip_headers` (what the caller's side sent, not checked by OpenAI). Signed as Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature` (`v1,` and base64 HMAC-SHA256 of `id.timestamp.body`, keyed with the base64 part of the `whsec_` secret), five minutes of tolerance, sent again for up to 72 hours.
+- `POST /v1/live/sessions/{id}/accept` with `{ session: { type: "live", model, instructions, delegation } }` and no `audio.format`. `/reject` takes `{ status_code }`, `/refer` a `target_uri`, `/hangup` nothing.
+- The sideband is `wss://api.openai.com/v1/live/sessions/{id}/attach`, with the API key. It replays the last three seconds, so events are taken once by `event_id`. Instructions and model cannot change after the call starts. Only `session.delegation.responses` can, by `session.update`.
+- Words are put in the voice's mouth with `session.commentary.append` or `session.instructions.append`, 500 tokens at most. Keys pressed arrive as `transport.dtmf.received`. `session.usage.updated` and `session.closed` carry `usage.seconds`. `session.input_transcript.delta` has no end-of-turn mark.
+- A call out is `POST /v1/live/sessions` with `transport: { type: "sip", destination, trunk: { provider_url, auth: { type: "digest", username, password }, caller_number } }`, then `transport.ringing`, `transport.answered` or `transport.failed` on the sideband. Ringing lasts three minutes at most, a call two hours.
+- The guides use `gpt-live-1`. `gpt-live-1.1` over SIP is not stated.
+- A forum post of 2026-09-28, unconfirmed, reports calls from Telnyx refused with a 400. The key, the webhook and the SIP address must be of one project, or the session is not found.
+- Sources: https://developers.openai.com/api/docs/guides/voice-sip , https://developers.openai.com/api/docs/guides/webhooks , https://developers.openai.com/api/docs/guides/live-delegation , https://developers.openai.com/api/reference/resources/live/sideband-websocket
+
+**Telnyx.**
+- Its guide for GPT-Live: an FQDN connection to `sip.api.openai.com:5061`, TLS, SRTP, and the number's translated number set to the OpenAI project ID. It sends a header `OpenAI-Alpha: quicksilver=v3` that OpenAI's guide does not name. Egg does not send it.
+- API v2, with a bearer key: `GET /phone_numbers?filter[phone_number]=`, `POST /outbound_voice_profiles` (allowed countries, calls at once, a daily spend limit), `POST /fqdn_connections`, `POST /fqdns`, `POST /credential_connections` (user name of 4 to 32 letters and digits, password of 8 to 128), `PATCH /phone_numbers/{id}` (`connection_id`), `PATCH /phone_numbers/{id}/voice` (`translated_number`). The deletes, and the value that takes a number off a connection, were not found in the pages read.
+- For calls out its proxy is `sip.telnyx.com`, TLS on 5061, with a digest challenge. `sip.telnyx.asia` is a beta.
+- Media Streaming sends a call's audio over a WebSocket: the fallback in file 40. Not read in detail.
+- Singapore numbers: local, national and toll-free, no mobile. A person needs a passport or ID, a Singapore address, proof of it under three months old and what the number is for. About 72 hours to approve, about 5 US dollars a month.
+- Sources: https://developers.telnyx.com/docs/voice/sip-trunking/gpt-live-configuration-guide , https://developers.telnyx.com/api-reference/fqdn-connections/create-an-fqdn-connection , https://developers.telnyx.com/api-reference/credential-connections/create-a-credential-connection , https://developers.telnyx.com/api-reference/outbound-voice-profiles/create-an-outbound-voice-profile , https://developers.telnyx.com/api-reference/phone-number-configurations/update-a-phone-number-with-voice-settings , https://developers.telnyx.com/docs/voice/sip-trunking/sip-signaling-addresses , https://support.telnyx.com/en/articles/3739573-singapore-did-requirements
+
 ## Sync engines
 
 Considered for the cloud to local hand-off and rejected in favour of a plain inbox.

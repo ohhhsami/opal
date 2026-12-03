@@ -5,6 +5,7 @@ import { CHANNELS, type ChannelName, type ChannelState, type ChannelTaken, type 
 import { saveSettings } from "../config.ts";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
+import { CallLog } from "./call-log.ts";
 import { Calls } from "./calls.ts";
 import { PeopleLink, peopleRoutes } from "./people.ts";
 
@@ -33,7 +34,11 @@ export class Phone {
   readonly people: PeopleLink;
   /** Who is in a phone booth in the room now. */
   readonly calls: Calls;
-  constructor(services: Services) { this.s = services; this.people = new PeopleLink(services); this.calls = new Calls(services); }
+  /** Real phone calls: their voice time for the ledger, and the booth while one is live. */
+  readonly callLog: CallLog;
+  /** True once the owner's phone is paired for calls, as last read. Hatchlings then have `call_owner`. */
+  callPaired = false;
+  constructor(services: Services) { this.s = services; this.people = new PeopleLink(services); this.calls = new Calls(services); this.callLog = new CallLog(services); }
 
   get on(): boolean { return !!this.s.settings.phone?.on; }
   get reads(): string[] { return (this.s.settings.phone?.reads ?? []).filter((c) => !!this.s.egg.definition.collections[c]); }
@@ -56,6 +61,7 @@ export class Phone {
     const origin = this.s.keys.cloudUrl!.replace(/\/$/, "");
     // The cloud half is kept for as long as any channel is connected.
     const on = channels.some((c) => !!c.bot);
+    this.callPaired = channels.some((c) => c.channel === "call" && c.paired);
     if (on !== this.on && (on || this.on)) this.save({ on, reads: this.reads });
     return { cloud: true, channels: channels.map((c) => ({ ...c, hook: `${origin}/channel/${c.channel}` })), reads: this.reads, collections };
   }
@@ -111,6 +117,8 @@ export class Phone {
       // Whatever was proposed while this Mac slept is waiting. This is the wake.
       void this.s.cloud.pullAll().catch(() => undefined);
       void this.people.refresh().catch(() => undefined);
+      void this.callLog.refresh().catch(() => undefined);
+      void this.status().catch(() => undefined);
       this.ping = setInterval(() => {
         // A Mac that slept comes back to a socket that is gone without a word. Silence for two pings means that.
         if (Date.now() - this.heard > PING_MS * 2.5) return socket.close();
@@ -148,6 +156,7 @@ export class Phone {
   async nudged(n: Nudge): Promise<void> {
     if (n.type === "chat") return this.take(n.channel, n.id);
     if (n.type === "people") return this.people.refresh();
+    if (n.type === "call") return this.callLog.refresh();
     const h = n.hatchling === PHONE_HATCHLING ? this.half() : this.s.egg.definition.hatchlings[n.hatchling];
     if (!h || h.runs !== "cloud+local") return;
     if (n.type === "inbox") await this.s.cloud.pull(h);
