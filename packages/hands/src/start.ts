@@ -10,6 +10,7 @@ import { defaultProfile, loadProfile, saveProfile } from "./profile.ts";
 import type {
   CameraProfile,
   Gesture,
+  Handedness,
   HandsEvents,
   HandsStatus,
   HandTarget,
@@ -34,15 +35,15 @@ export type StartHandsOptions = HandsEvents & {
   onFrame?: (frame: LandmarkFrame) => void;
   /** The camera is live. `known` is false the first time this camera is used. */
   onCamera?: (camera: { label: string; profile: CameraProfile; known: boolean }) => void;
-  /** While true, dwell does not count. */
-  speechActive?: () => boolean;
+  /** The hand whose fist moves the highlight. The other one's fist drags. Defaults to the right. */
+  pointHand?: Handedness;
   /** Viewport size. Defaults to the window. */
   view?: () => View;
   /** Fake driver only: replay the track again when it ends. Defaults to true. */
   loop?: boolean;
 };
 
-export type HandsHandle = { stop(): void; setProfile(p: CameraProfile): void };
+export type HandsHandle = { stop(): void; setProfile(p: CameraProfile): void; setPointHand(hand: Handedness): void };
 
 const TARGET_REFRESH_MS = 100;
 
@@ -63,12 +64,12 @@ export function startHands(opts: StartHandsOptions): HandsHandle {
   }
 
   // What the app has been told, so that stop() only undoes what is showing.
-  const shown = { pointer: { x: 0, y: 0, visible: false }, attached: false, target: false, gesture: "none" as Gesture };
+  const shown = { pointer: { x: 0, y: 0, visible: false }, attached: false, target: false, grab: false, gesture: "none" as Gesture };
 
   const engine = createEngine<DomTarget>({
     view,
-    speechActive: opts.speechActive,
     profile: defaultProfile(),
+    pointHand: opts.pointHand,
     targets(t) {
       if (t - cachedAt >= TARGET_REFRESH_MS) {
         cached = collectTargets(root, view());
@@ -79,7 +80,15 @@ export function startHands(opts: StartHandsOptions): HandsHandle {
     events: {
       onZoom: opts.onZoom,
       onLean: opts.onLean,
-      onDwelling: opts.onDwelling,
+      onPan: opts.onPan,
+      onGrab(t) {
+        shown.grab = true;
+        opts.onGrab?.(t ? toHandTarget(t) : null);
+      },
+      onRelease() {
+        shown.grab = false;
+        opts.onRelease?.();
+      },
       onPointer(p) {
         shown.pointer = p;
         opts.onPointer?.(p);
@@ -96,7 +105,6 @@ export function startHands(opts: StartHandsOptions): HandsHandle {
         shown.target = t !== null;
         opts.onTarget?.(t ? toHandTarget(t) : null);
       },
-      onDwell: (t) => opts.onDwell?.(toHandTarget(t)),
       onHand(present) {
         if (running) setStatus(present ? "on" : "lost", present ? undefined : "hand");
       },
@@ -146,6 +154,7 @@ export function startHands(opts: StartHandsOptions): HandsHandle {
       stopped = true;
       running = false;
       stopDriver();
+      if (shown.grab) opts.onRelease?.();
       if (shown.pointer.visible) opts.onPointer?.({ ...shown.pointer, visible: false });
       if (shown.attached) opts.onAttach?.(null);
       if (shown.target) opts.onTarget?.(null);
@@ -156,5 +165,6 @@ export function startHands(opts: StartHandsOptions): HandsHandle {
       engine.setProfile(p);
       if (cameraLabel !== null) saveProfile(cameraLabel, p);
     },
+    setPointHand: (hand) => engine.setPointHand(hand),
   };
 }

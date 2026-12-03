@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { get, post } from "./api.ts";
 import { EggProvider } from "./runtime.tsx";
+import { Shot, shotOf } from "./Shot.tsx";
 import { useStore } from "./state.ts";
 import { connect } from "./sync.ts";
 import { Main } from "./views/Main.tsx";
 import { Setup } from "./views/Setup.tsx";
 
-export type Status = { egg: string | null; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; heartbeat?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean };
+export type Status = { egg: string | null; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; heartbeat?: boolean; polish?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean };
 
 function useDark(mode: "light" | "dark" | "auto"): boolean {
   const [system, setSystem] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
@@ -44,5 +45,8 @@ export function App() {
   if (status.trouble) return <div className="app-blank"><div className="app-trouble"><span>{status.trouble}</span><button type="button" className="chip" onClick={() => void post<Status>("/api/wake").then(async (s) => { if (s.egg) await connect(); setStatus(s); }).catch(() => setDown(true))}>Try again</button></div></div>;
   if (!status.egg) return <Setup status={status} onDone={(s) => { setStatus(s); void connect().catch(() => setDown(true)); }} />;
   if (!ready) return <div className="app-blank" />;
+  // A picture of one page, for the polish pass: that page alone, nothing else started.
+  const shot = shotOf();
+  if (shot) return <Shot id={shot} dark={dark} />;
   return <EggProvider dark={dark}><Main status={status} dark={dark} onStatus={setStatus} /></EggProvider>;
 }

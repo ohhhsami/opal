@@ -44,11 +44,46 @@ describe("offers", () => {
     expect(s.egg.db.all("SELECT key FROM meta WHERE key LIKE 'offer:%'")).toEqual([]);
   });
 
+  it("takes several options in one turn, and words of the owner's own as a task", async () => {
+    const { s } = await setup();
+    const started: string[] = [];
+    s.stage.onOffer = (_h, task) => started.push(task);
+    const a = s.stage.offer("More?", [{ label: "Meals", task: "add meals" }, { label: "Sleep", task: "add sleep" }], "h_first", true);
+    expect((choice(s)!.content as { several?: boolean }).several).toBe(true);
+    expect(s.stage.answer(a, ["Meals", "Sleep", "Not now"])).toBe(true);
+    const b = s.stage.offer("More?", [{ label: "Meals", task: "add meals" }], "h_first");
+    expect(s.stage.answer(b, ["  track water  "])).toBe(true);
+    expect(started).toEqual(["add meals\n\nadd sleep", "track water"]);
+  });
+
+  it("a question takes several options, or the owner's own words", async () => {
+    const { s } = await setup();
+    const tool = eggTools(s, { id: "run_x", hatchling: first(s.egg), tree: null }).find((t) => t.name === "ask_user")!;
+    const asked = tool.handler({ question: "Which days?", options: ["Mon", "Tue", "Wed"], several: true });
+    const content = choice(s)!.content as { askId: string; several?: boolean };
+    expect(content.several).toBe(true);
+    expect(s.stage.answer(content.askId, ["Mon", "Wed", "weekends too"])).toBe(true);
+    expect(await asked).toBe("The user answered: Mon, Wed, weekends too");
+    expect(s.stage.answer("ask_none", [" "])).toBe(false);
+  });
+
   it("Chief is told to look first and to offer what it would otherwise only note", async () => {
     const { egg } = await setup();
     const brief = buildBrief(first(egg), egg.definition, "");
     expect(brief).toContain("### Look first");
     expect(brief).toContain("offer tool");
     expect(brief).toContain("Writing it only in your notes is not enough");
+  });
+
+  it("a hatchling finds out what can be found and asks only what is personal", async () => {
+    const { s, egg } = await setup();
+    const keeper = { ...first(egg), id: "h_k", kind: "keeper" as const, scope: { ...first(egg).scope, internet: false as const } };
+    for (const h of [first(egg), keeper]) {
+      const brief = buildBrief(h, egg.definition, "");
+      expect(brief).toContain("ask only what is personal");
+      expect(brief).toContain("WebSearch");
+    }
+    const ask = eggTools(s, { id: "run_x", hatchling: first(egg), tree: null }).find((t) => t.name === "ask_user")!;
+    expect(ask.description).toContain("look up first");
   });
 });

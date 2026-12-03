@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { useEngine } from "./context.ts";
+import { wheelToReader } from "./panelWheel.ts";
 import type { Slot } from "./types.ts";
 
 export type PanelProps = { id: string; slot: Slot; width?: number; height?: number; children: ReactNode };
@@ -25,7 +26,9 @@ export function Panel({ id, slot, width, height, children }: PanelProps) {
       engine.measured(id, box ? box.inlineSize : el.offsetWidth, box ? box.blockSize : el.offsetHeight);
     });
     ro.observe(el);
+    const unwheel = wheelToReader(el);
     return () => {
+      unwheel();
       ro.disconnect();
       remove();
     };

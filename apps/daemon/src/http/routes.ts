@@ -172,10 +172,10 @@ export function routes(r: Router, app: App): void {
   });
   // The voice's drawer hands work over. It is a turn like any other: if the hatchling is working, the turn ends that, puts it down or runs beside it.
   r.post("/api/thinker", async (c) => {
-    const b = await c.body<{ task: string; refs?: string[]; hatchling?: string }>();
+    const b = await c.body<{ task: string; refs?: string[]; hatchling?: string; goal?: boolean }>();
     const hatchling = b.hatchling && egg().definition.hatchlings[b.hatchling] ? b.hatchling : "h_first";
     const before = new Set(s().runs.running(hatchling).map((r) => r.id));
-    await s().turn(b.task, hatchling, b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : undefined, undefined, true);
+    await s().turn(b.task, hatchling, b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : undefined, undefined, true, [], b.goal === true);
     await new Promise((res) => setTimeout(res, 50));
     return { operation: s().runs.running(hatchling).find((r) => !before.has(r.id))?.id ?? null };
   });
@@ -187,7 +187,7 @@ export function routes(r: Router, app: App): void {
   // Kept at as a goal, rewritten or as it is (plan/26-several-at-once.md).
   r.post("/api/requests/:id/answer", async (c) => { const b = await c.body<{ text?: string }>(); return { started: typeof b.text === "string" && s().answer(c.params.id!, b.text.slice(0, 4000)) }; });
   r.post("/api/requests/:id/goal", async (c) => { const b = await c.body<{ text?: string }>(); return { started: s().keepAt(c.params.id!, typeof b.text === "string" ? b.text.slice(0, 4000) : undefined) }; });
-  r.post("/api/answer", async (c) => { const b = await c.body<{ askId: string; option: string }>(); return { ok: s().stage.answer(b.askId, b.option) }; });
+  r.post("/api/answer", async (c) => { const b = await c.body<{ askId: string; option: string | string[] }>(); return { ok: s().stage.answer(b.askId, b.option) }; });
   r.post("/api/bubbles", async (c) => { const b = await c.body<{ who: "user" | "hatchling"; text: string; hatchling?: string }>(); return s().stage.bubble(b.who, b.text, { hatchling: b.hatchling }); });
   r.post("/api/cards", async (c) => { const b = await c.body<{ card: unknown; arrangement?: never }>(); return s().stage.card(b.card, b.arrangement); });
   r.delete("/api/cards/:id", (c) => s().stage.removeCard(c.params.id!));

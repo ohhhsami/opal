@@ -38,7 +38,6 @@ export const useVoice = (): Voice => useSyncExternalStore((l) => { listeners.add
 export const voiceNow = (): Voice => voice;
 export const watchVoice = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
 export const voiceLive = () => voice.status === "live" || voice.status === "standby";
-export const speechActive = () => voice.listening;
 export const levels = () => ({ mic: session?.micLevel() ?? ears?.micLevel() ?? 0, out: session?.outLevel() ?? mouth?.level() ?? 0 });
 
 // The voice is billed by the second. The service says how many seconds the session has used so far; the page
@@ -363,9 +362,9 @@ export function giveFloor(hatchling: string): void {
 }
 
 /** An answer to a choice card: to the daemon if a run asked, else to the voice as the user's turn. */
-export function answer(askId: string, option: string): void {
+export function answer(askId: string, option: string | string[]): void {
   if (askId.startsWith("local_")) {
     setState((s) => ({ cards: s.cards.filter((c) => c.content.askId !== askId) }));
-    sendTurn(option);
+    sendTurn(Array.isArray(option) ? option.join(", ") : option);
   } else void post("/api/answer", { askId, option });
 }

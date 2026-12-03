@@ -326,6 +326,15 @@
         "export EGG_AGENT=fake EGG_PORT=4608 EGG_HOME=$PWD/.staging/hands/eggs EGG_CONFIG_DIR=$PWD/.staging/hands/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5168 --strictPort"
       ],
       "port": 5168
+    },
+    {
+      "name": "polish-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4618 EGG_HOME=$PWD/.staging/polish/eggs EGG_CONFIG_DIR=$PWD/.staging/polish/config; exec node apps/daemon/src/main.ts"
+      ],
+      "port": 4618
     }
   ]
 }

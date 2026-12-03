@@ -51,6 +51,8 @@ export type Settings = {
   delegateOnly?: boolean;
   /** The heartbeat: every 15 minutes Chief glances over the egg on its small model. On unless turned off. */
   heartbeat?: boolean;
+  /** The polish pass: every few hours, pictures of changed pages are looked at and their layout made nicer, unseen. On unless turned off. */
+  polish?: boolean;
   /** Talking to Chief from a chat app. `on` once a bot is connected; `reads` are the collections its cloud half may see. */
   phone?: { on: boolean; reads: string[] };
 };

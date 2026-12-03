@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentDriver, DriveOptions, DriveResult, EggTool } from "../src/runs/driver.ts";
-import { goalNote, stuck, waitBefore } from "../src/runs/goals.ts";
+import { goalInWords, goalNote, stuck, waitBefore } from "../src/runs/goals.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
 
@@ -171,5 +171,21 @@ describe("goal pacing", () => {
     expect(stuck([f, f, f])).toBe(true);
     expect(stuck([f, f, { end: "owner", said: "", owner: true }, f])).toBe(false);
     expect(goalNote([f, { end: "owner", said: "", owner: true }])).toContain("This is try 2.");
+  });
+});
+
+describe("a goal set by its words", () => {
+  it("takes /goal off the start, and hears a goal said in so many words", () => {
+    expect(goalInWords("/goal ship the bakery page")).toEqual({ goal: true, text: "ship the bakery page" });
+    for (const said of ["My goal is a weekly meal plan.", "Make it a goal: find a flat under 1200.", "Keep at it until the import works.", "Don't stop until you find their hours.", "Goal: book the dentist."]) expect(goalInWords(said)).toEqual({ goal: true, text: said });
+    for (const said of ["What is the goal of this page?", "Stop", "Track my goals for the week", "/goals"]) expect(goalInWords(said).goal).toBe(false);
+  });
+  it("makes a typed /goal turn a goal, without the slash", async () => {
+    const { driver, s } = await open();
+    s.judge = said("done") as never;
+    s.chat("/goal Find the opening hours of the bakery.");
+    await until(() => driver.drives.length === 1);
+    expect(first(s)).toMatchObject({ goal: 1, text: "Find the opening hours of the bakery." });
+    driver.drives[0]!.finish("Found them.");
   });
 });

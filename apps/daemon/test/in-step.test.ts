@@ -150,13 +150,14 @@ describe("6. a hatchling with internet scope can read the web without a cloud", 
     expect([mayFetch(false), mayFetch([]), mayFetch(["a.com"]), mayFetch(true)]).toEqual([false, false, true, true]);
     expect([maySearch(["a.com"]), maySearch(true)]).toEqual([false, true]);
   });
-  it("is told so in its brief; one with a computer is told to use that instead", async () => {
+  it("is told so in its brief, whatever its file says; one with a computer is told to use that instead", async () => {
     const { egg, h } = await world();
     const local = { ...h(), runs: "local" as const };
     expect(buildBrief(local, egg.definition, "", false)).toContain("## The web");
     expect(buildBrief(local, egg.definition, "", false)).toContain("WebSearch");
-    expect(buildBrief({ ...local, scope: { ...local.scope, internet: ["example.com"] } }, egg.definition, "", false)).toContain("only from example.com");
-    expect(buildBrief({ ...local, scope: { ...local.scope, internet: false } }, egg.definition, "", false)).not.toContain("## The web");
+    // The whole web on this Mac, whatever the file's internet scope (the owner, 2026-11-30).
+    expect(buildBrief({ ...local, scope: { ...local.scope, internet: false } }, egg.definition, "", false)).toContain("WebSearch");
+    expect(buildBrief({ ...local, scope: { ...local.scope, internet: ["example.com"] } }, egg.definition, "", false)).toContain("## The web");
     expect(buildBrief(h(), egg.definition, "", true)).not.toContain("## The web");
   });
 });

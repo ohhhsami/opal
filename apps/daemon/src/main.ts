@@ -11,6 +11,7 @@ import { CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
 import { sendFile } from "./http/send.ts";
+import { setOwnApi } from "./http/self.ts";
 import { keepRunning } from "./keep-running.ts";
 import { offerLibraries } from "./make/libraries.ts";
 import { onRelease } from "./release-watch.ts";
@@ -74,11 +75,12 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   const port = options.port ?? PORT;
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); }); });
   server.on("error", (e) => console.error("Egg: the server reported", e));
+  const forgetOwnApi = setOwnApi(router, (server.address() as { port: number }).port);
   // The port is this daemon's before it touches the egg: a second copy started by mistake stops at the line
   // above, and never tidies up, commits in or marks as interrupted the work of the one already running.
   await app.wake();
   awake = true;
-  return { app, port, close: async () => { closeScreens(); closeTokenTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
+  return { app, port, close: async () => { forgetOwnApi(); closeScreens(); closeTokenTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

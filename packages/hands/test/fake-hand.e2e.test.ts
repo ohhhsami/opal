@@ -51,7 +51,7 @@ describe("the highlight with the fake hand", () => {
   });
 
   it("does not move while a shaky hand rests, for three seconds", () => {
-    const { engine, log } = loggedEngine(page, () => true);
+    const { engine, log } = loggedEngine();
     runTrack(engine.feed, synth({ view, jitter: 0.003, seed: 3 }).show(fist(on("Status"))).hold(3000).track());
     expect(log.attach).toEqual(["Status"]);
     expect(log.target).toEqual(["Status"]);
@@ -84,7 +84,7 @@ describe("the highlight with the fake hand", () => {
   });
 
   it("leans towards the next step, and straightens when the fist opens", () => {
-    const { engine, log } = loggedEngine(page, () => true);
+    const { engine, log } = loggedEngine();
     const a = on("Name");
     runTrack(engine.feed, synth({ view }).show(fist(a)).hold(400).to(fist(steps(a, 0.6)), 300).hold(600).to(open(steps(a, 0.6)), 150).hold(300).track());
     expect(log.attach).toEqual(["Name"]);
@@ -119,34 +119,16 @@ describe("the highlight with the fake hand", () => {
     expect(log.target).toEqual(["Name", "Total"]);
   });
 
-  it("chooses by holding still, once, and shows the hold filling", () => {
+  it("only points: a fist held still for five seconds lights one stop, tells the voice once, and does no more", () => {
     const { engine, log } = loggedEngine();
-    runTrack(engine.feed, synth({ view }).show(fist(on("Name"))).hold(HANDS.dwellMs + 1500).track());
-    expect(log.dwell).toEqual(["Name"]);
-    const top = log.dwelling.indexOf(Math.max(...log.dwelling));
-    expect(log.dwelling[top]).toBeGreaterThan(0.9);
-    expect(log.dwelling.slice(0, top + 1)).toEqual([...log.dwelling.slice(0, top + 1)].sort((x, y) => x - y));
-    expect(log.dwelling[log.dwelling.length - 1]).toBe(0);
-  });
-
-  it("does not choose a stop the highlight is only passing", () => {
-    const { engine, log } = loggedEngine();
-    const a = on("Name");
-    // Each stop is lit for less than the hold.
-    runTrack(engine.feed, synth({ view }).show(fist(a)).hold(500).to(fist(steps(a, 0, 1.3)), 200).hold(500).to(fist(steps(a, 0, 2.6)), 200).hold(300).track());
-    expect(log.attach).toEqual(["Name", "Status", "Total"]);
-    expect(log.dwell).toEqual([]);
-  });
-
-  it("does not choose while speech is active", () => {
-    const { engine, log } = loggedEngine(page, () => true);
-    runTrack(engine.feed, synth({ view }).show(fist(on("Name"))).hold(HANDS.dwellMs + 1500).track());
+    runTrack(engine.feed, synth({ view }).show(fist(on("Name"))).hold(5000).track());
+    expect(log.attach).toEqual(["Name"]);
     expect(log.target).toEqual(["Name"]);
-    expect(log.dwell).toEqual([]);
+    expect(log.gesture).toEqual(["fist"]);
   });
 
   it("keeps the highlight for a moment when the fist opens, then lets go", () => {
-    const { engine, log } = loggedEngine(page, () => true);
+    const { engine, log } = loggedEngine();
     const at = on("Status");
     runTrack(engine.feed, synth({ view }).show(fist(at)).hold(700).to(open(at, "rest"), 150).hold(400).track());
     expect(log.target).toEqual(["Status"]);
@@ -171,7 +153,7 @@ describe("the highlight with the fake hand", () => {
   });
 
   it("hides the highlight and drops the target when the hand leaves", () => {
-    const { engine, log } = loggedEngine(page, () => true);
+    const { engine, log } = loggedEngine();
     runTrack(engine.feed, synth({ view }).show(fist(on("Status"))).hold(700).hide(800).track());
     expect(log.target).toEqual(["Status", null]);
     expect(log.gesture).toEqual(["fist", "none"]);
@@ -180,7 +162,7 @@ describe("the highlight with the fake hand", () => {
   });
 
   it("survives a dropout shorter than the 200 ms grace period", () => {
-    const { engine, log } = loggedEngine(page, () => true);
+    const { engine, log } = loggedEngine();
     const hand = fist(on("Status"));
     runTrack(engine.feed, synth({ view }).show(hand).hold(700).hide(130).show(hand).hold(500).track());
     expect(log.target).toEqual(["Status"]);
@@ -190,7 +172,7 @@ describe("the highlight with the fake hand", () => {
 
   it("goes to the nearest stop when the lit one leaves the page", () => {
     let shown = page;
-    const { engine, log } = loggedEngine(() => shown, () => true);
+    const { engine, log } = loggedEngine(() => shown);
     const hand = fist(on("Status"));
     runTrack(engine.feed, synth({ view }).show(hand).hold(500).track());
     shown = page.filter((t) => t.label !== "Status");

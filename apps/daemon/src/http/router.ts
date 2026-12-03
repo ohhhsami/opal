@@ -9,7 +9,7 @@ export class HttpError extends Error {
 
 export type Ctx = { req: IncomingMessage; res: ServerResponse; params: Record<string, string>; query: URLSearchParams; body: <T = Record<string, unknown>>() => Promise<T>; raw: () => Promise<Buffer> };
 type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
-type Route = { method: string; pattern: RegExp; keys: string[]; handler: Handler };
+type Route = { method: string; path: string; pattern: RegExp; keys: string[]; handler: Handler };
 
 const MAX_BODY = 32 * 1024 * 1024;
 
@@ -21,13 +21,18 @@ export class Router {
   on(method: string, path: string, handler: Handler): this {
     const keys: string[] = [];
     const pattern = new RegExp("^" + path.replace(/:([a-zA-Z]+)/g, (_, k) => { keys.push(k); return "([^/]+)"; }) + "$");
-    this.routes.push({ method, pattern, keys, handler });
+    this.routes.push({ method, path, pattern, keys, handler });
     return this;
   }
   get(path: string, h: Handler) { return this.on("GET", path, h); }
   post(path: string, h: Handler) { return this.on("POST", path, h); }
   put(path: string, h: Handler) { return this.on("PUT", path, h); }
   delete(path: string, h: Handler) { return this.on("DELETE", path, h); }
+
+  /** Every route, with the code that answers it: how Chief learns what each takes (`runs/app-tool.ts`). */
+  list(): { method: string; path: string; code: string }[] {
+    return this.routes.map((r) => ({ method: r.method, path: r.path, code: r.handler.toString() }));
+  }
 
   /** Returns false when no route matched, so the caller can serve static files. */
   async handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {

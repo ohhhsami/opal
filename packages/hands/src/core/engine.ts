@@ -1,14 +1,13 @@
 // The whole gesture pipeline as one pure machine: landmark frames in, events out.
 // No camera, no DOM. Time comes from the frames.
-import { DEFAULT_ASPECT, DEFAULT_PROFILE, HANDS, type HandsConstants } from "../constants.ts";
-import type { CameraProfile, Gesture, LandmarkFrame, Point, TargetRect, View } from "../types.ts";
-import { createDwell } from "./dwell.ts";
+import { DEFAULT_ASPECT, DEFAULT_POINT_HAND, DEFAULT_PROFILE, HANDS, type HandsConstants } from "../constants.ts";
+import type { CameraProfile, Gesture, Handedness, LandmarkFrame, Point, TargetRect, View } from "../types.ts";
 import { createFocus } from "./focus.ts";
-import { createZoom } from "./motion.ts";
+import { createPan, createZoom } from "./motion.ts";
 import { createPointerMapper, toView } from "./pointer.ts";
 import { palmCentre } from "./pose.ts";
 import { centreOf } from "./spatial.ts";
-import { createHandTracker, type TrackedHand } from "./tracker.ts";
+import { createHandTracker } from "./tracker.ts";
 
 export type EngineEvents<T extends TargetRect> = {
   /** Where the highlight is: the middle of the lit stop. With nothing to light, where the fist is. */
@@ -18,10 +17,11 @@ export type EngineEvents<T extends TargetRect> = {
   onTarget?: (t: T | null) => void;
   /** How far towards the next step the fist is, -1 to 1 on each axis. */
   onLean?: (x: number, y: number) => void;
-  /** How far a hold on the lit stop has got, 0 to 1. */
-  onDwelling?: (share: number) => void;
-  onDwell?: (t: T) => void;
   onGesture?: (g: Gesture) => void;
+  /** The dragging hand's fist closed. `t` is what was lit at that moment. */
+  onGrab?: (t: T | null) => void;
+  onPan?: (dx: number, dy: number) => void;
+  onRelease?: () => void;
   onZoom?: (factor: number, cx: number, cy: number) => void;
   /** A hand came into view, or left it for longer than the grace period. */
   onHand?: (present: boolean) => void;
@@ -32,9 +32,9 @@ export type EngineOptions<T extends TargetRect> = {
   view: () => View;
   /** The stops in viewport px. Only asked for while the highlight shows. */
   targets: (tMs: number) => readonly T[];
-  /** While true, dwell does not count: speech is the click. */
-  speechActive?: () => boolean;
   profile?: CameraProfile;
+  /** The hand whose fist moves the highlight. The other one's fist drags. */
+  pointHand?: Handedness;
   aspect?: number;
   constants?: HandsConstants;
 };
@@ -42,6 +42,7 @@ export type EngineOptions<T extends TargetRect> = {
 export type Engine = {
   feed(frame: LandmarkFrame): void;
   setProfile(p: CameraProfile): void;
+  setPointHand(hand: Handedness): void;
   setAspect(aspect: number): void;
 };
 
@@ -51,35 +52,32 @@ export function createEngine<T extends TargetRect>(o: EngineOptions<T>): Engine 
   const tracker = createHandTracker(c);
   const mapper = createPointerMapper(c);
   const focus = createFocus<T>(c);
-  const dwell = createDwell(c);
+  const pan = createPan(c);
   const zoom = createZoom(c);
 
   let profile = o.profile ?? DEFAULT_PROFILE;
+  let pointHand: Handedness = o.pointHand ?? DEFAULT_POINT_HAND;
   let aspect = o.aspect ?? DEFAULT_ASPECT;
-  let primaryId = -1;
   let gesture: Gesture = "none";
   let present = false;
   let afterZoom = false;
-  /** Where the driving fist is, in viewport px. */
+  let driving = false;
+  let grabbing = false;
+  /** When each hand's fist closed, by hand id. */
+  const closedAt = new Map<number, number>();
+  /** Where the pointing fist is, in viewport px. */
   let pos: Point | null = null;
-  let lastFistAt = -Infinity;
+  let lastActiveAt = -Infinity;
   let sent = { x: NaN, y: NaN, visible: false };
   let sentLean = { x: 0, y: 0 };
-  let sentShare = 0;
-
-  /** The hand that drives the highlight: sticky, else the one doing something. */
-  function choosePrimary(hands: TrackedHand[]): TrackedHand | null {
-    if (hands.length === 0) return null;
-    const active = hands.filter((h) => h.pose !== "none");
-    const prev = hands.find((h) => h.id === primaryId);
-    if (prev && (prev.pose !== "none" || active.length === 0)) return prev;
-    if (active.length === 0) return hands[0];
-    return active.find((h) => h.handedness === "Right") ?? active[0];
-  }
 
   return {
     setProfile(p) {
       profile = p;
+      mapper.reset();
+    },
+    setPointHand(hand) {
+      pointHand = hand;
       mapper.reset();
     },
     setAspect(a) {
@@ -89,8 +87,7 @@ export function createEngine<T extends TargetRect>(o: EngineOptions<T>): Engine 
       const t = frame.t;
       const view = o.view();
       const hands = tracker.update(frame, aspect, profile.swapHands);
-      const primary = choosePrimary(hands);
-      primaryId = primary ? primary.id : -1;
+      const place = (p: Point) => toView(p, view, profile.mirror, c.reachGain);
 
       if (present !== hands.length > 0) {
         present = hands.length > 0;
@@ -98,28 +95,40 @@ export function createEngine<T extends TargetRect>(o: EngineOptions<T>): Engine 
       }
 
       const fists = hands.filter((h) => h.pose === "fist");
-      // After a zoom, a fist that is still closed does not drive the highlight: both must open first.
-      if (fists.length === 2) afterZoom = true;
+      for (const id of [...closedAt.keys()]) if (!fists.some((h) => h.id === id)) closedAt.delete(id);
+      for (const h of fists) if (!closedAt.has(h.id)) closedAt.set(h.id, t);
+
+      // Two fists that closed together zoom. Closed apart, each hand does its own job.
+      const together = fists.length === 2 && Math.abs(closedAt.get(fists[0].id)! - closedAt.get(fists[1].id)!) <= c.zoomTogetherMs;
+      // After a zoom, a fist that is still closed does nothing: both must open first.
+      if (together) afterZoom = true;
       else if (fists.length === 0) afterZoom = false;
-      let next: Gesture = primary ? primary.pose : "none";
-      if (fists.length === 2) next = "two-fists";
-      else if (afterZoom) next = hands.some((h) => h.pose === "palm") ? "palm" : "none";
+
+      // One hand points, the other drags.
+      const pointer = hands.find((h) => h.handedness === pointHand) ?? null;
+      const dragger = hands.find((h) => h !== pointer && h.handedness !== pointHand) ?? null;
+      const free = !together && !afterZoom;
+      const nowGrabbing = free && dragger?.pose === "fist";
+      // While something is being dragged the highlight holds still, so what is carried stays lit.
+      const nowDriving = free && !nowGrabbing && pointer?.pose === "fist";
+
+      const next: Gesture = together ? "two-fists" : nowGrabbing ? "grab" : nowDriving ? "fist" : hands.some((h) => h.pose === "palm") ? "palm" : "none";
       if (next !== gesture) {
         gesture = next;
-        // A fist that closes again starts from where it is now, so the hand can be brought back between moves.
-        if (gesture === "fist") mapper.reset();
         ev.onGesture?.(gesture);
       }
 
-      // One closed fist drives. Its travel is read at the palm, which is steadier than a fingertip.
-      const driving = gesture === "fist" && primary !== null;
-      if (driving) {
-        if (primary.seen && primary.rawPose === "fist") pos = mapper.map(palmCentre(primary.landmarks), t, view, profile.mirror);
-        lastFistAt = t;
-      }
-      const visible = pos !== null && primary !== null && t - lastFistAt <= c.focusLingerMs;
+      // The pointing fist's travel is read at the palm, which is steadier than a fingertip.
+      if (nowDriving && pointer) {
+        // A fist that closes again starts from where it is now, so the hand can be brought back between moves.
+        if (!driving) mapper.reset();
+        if (pointer.seen && pointer.rawPose === "fist") pos = mapper.map(palmCentre(pointer.landmarks), t, view, profile.mirror);
+        lastActiveAt = t;
+      } else if (nowGrabbing && sent.visible) lastActiveAt = t;
+      driving = nowDriving;
+      const visible = pos !== null && hands.length > 0 && t - lastActiveAt <= c.focusLingerMs;
 
-      // The highlight: stepping, stability and dwell.
+      // The highlight: stepping and stability. The hand only points: nothing is pressed by it.
       const lit = focus.update(visible, driving ? pos : null, visible ? o.targets(t) : [], view, t);
       const at = lit.attached ? centreOf(lit.attached) : pos;
       if (at && (at.x !== sent.x || at.y !== sent.y || visible !== sent.visible)) {
@@ -132,19 +141,15 @@ export function createEngine<T extends TargetRect>(o: EngineOptions<T>): Engine 
         sentLean = lit.lean;
         ev.onLean?.(sentLean.x, sentLean.y);
       }
-      const resting = driving && !o.speechActive?.();
-      const chosen = pos !== null && dwell.update(lit.attached ? lit.attached.ref : null, pos, t, resting) && lit.attached !== null;
-      const share = pos === null ? 0 : dwell.share();
-      if (share !== sentShare) {
-        sentShare = share;
-        ev.onDwelling?.(share);
-      }
-      if (chosen && lit.attached) ev.onDwell?.(lit.attached);
 
-      // Two fists zoom.
-      const two = gesture === "two-fists";
-      const place = (p: Point) => toView(p, view, profile.mirror, c.reachGain);
-      const scaled = zoom.update(two ? place(palmCentre(fists[0].landmarks)) : null, two ? place(palmCentre(fists[1].landmarks)) : null);
+      // The dragging fist: what was lit when it closed is what it carries.
+      if (nowGrabbing && !grabbing) ev.onGrab?.(lit.attached);
+      const moved = pan.update(nowGrabbing && dragger ? place(palmCentre(dragger.landmarks)) : null);
+      if (moved) ev.onPan?.(moved.dx, moved.dy);
+      if (!nowGrabbing && grabbing) ev.onRelease?.();
+      grabbing = nowGrabbing;
+
+      const scaled = zoom.update(together ? place(palmCentre(fists[0].landmarks)) : null, together ? place(palmCentre(fists[1].landmarks)) : null);
       if (scaled) ev.onZoom?.(scaled.factor, scaled.cx, scaled.cy);
     },
   };

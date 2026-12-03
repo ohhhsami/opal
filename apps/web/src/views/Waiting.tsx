@@ -5,6 +5,7 @@ import { canAlways, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@
 import { CHANNEL_INFO } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
+import { Choices } from "../stage/Choices.tsx";
 import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
@@ -77,7 +78,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         </div>
       </> : <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.card.content.question}</span></div>
-        <div className="waiting-actions">{(w.card.content.options ?? []).map((o) => <button type="button" key={o} className="egg-button" onClick={() => answer(w.card.content.askId ?? "", o)}>{o}</button>)}</div>
+        <div className="waiting-actions"><Choices options={w.card.content.options ?? []} several={w.card.content.several} onAnswer={(picks) => answer(w.card.content.askId ?? "", picks)} /></div>
       </>}
       <PressNote p={k} />
     </div>

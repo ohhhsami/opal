@@ -1,12 +1,13 @@
 // The hand as a third source of the focus signal: a closed fist moves a highlight from one thing on screen to
-// the next, as a TV remote does. Off by default, and turned on from its own sheet, where you see what the
-// camera sees before anything follows your hand.
-import { CONTROL_SELECTOR, createCalibration, createHandsOverlay, type HandsHandle, handsDriverFromUrl, type HandTarget, type LandmarkFrame, startHands } from "@egg/hands";
-import { setFocus } from "./focus.ts";
+// the next, as a TV remote does. It only points: it presses nothing, and what is said does the rest. The other
+// hand's fist drags: the card that is lit, or the canvas. Off by default, and turned on from its own sheet, where
+// you see what the camera sees before anything follows your hand.
+import { createCalibration, createHandsOverlay, type Handedness, type HandsHandle, handsDriverFromUrl, type LandmarkFrame, type LandmarkTrack, startHands } from "@egg/hands";
+import { parseRef, setFocus } from "./focus.ts";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import { getState, go, setState, toast } from "./state.ts";
-import { zoomBy } from "./stage/canvas-store.ts";
-import { speechActive } from "./stage/voice.ts";
+import { canvas, hold, panBy, zoomBy } from "./stage/canvas-store.ts";
+import { beginMove, clearSelection, nudge, pick, settleSelection } from "./stage/selection.ts";
 
 let running: HandsHandle | null = null;
 let overlay: ReturnType<typeof createHandsOverlay> | null = null;
@@ -15,12 +16,17 @@ let video: HTMLVideoElement | null = null;
 const watchers = new Set<(frame: LandmarkFrame) => void>();
 const live = (patch: Partial<HandsLive>) => setState((s) => ({ handsLive: { ...s.handsLive, ...patch } }));
 
-/** Choosing what is lit: the control itself, or the one inside a field or a card. An input takes the keys. */
-function choose(t: HandTarget): void {
-  const el = t.element as HTMLElement;
-  const control = el.matches(CONTROL_SELECTOR) ? el : (el.querySelector<HTMLElement>(CONTROL_SELECTOR) ?? el);
-  control.focus?.({ preventScroll: true });
-  control.click();
+// Which hand points is the owner's choice, kept on this computer. The other hand drags.
+const POINT = "egg.hands.point";
+export function handsPointHand(): Handedness {
+  try { return localStorage.getItem(POINT) === "Left" ? "Left" : "Right"; } catch { return "Right"; }
+}
+/** The two hands change jobs. Returns the hand that points now. */
+export function swapHandJobs(): Handedness {
+  const hand: Handedness = handsPointHand() === "Right" ? "Left" : "Right";
+  try { localStorage.setItem(POINT, hand); } catch { /* It lasts for this session only. */ }
+  running?.setPointHand(hand);
+  return hand;
 }
 
 /** The one video the camera plays into. It stays in the page while hands are on, seen or not. */
@@ -61,16 +67,42 @@ export function startHandsNow(deviceId?: string): void {
   // The top bar keeps the hand lit, with a dot, while the camera is on.
   overlay = createHandsOverlay(document.body, { indicator: false });
   const o = overlay;
+  let at = { x: 0, y: 0, visible: false };
+  /** The card in the dragging hand. Null when it has the canvas, or the page. */
+  let carried: string | null = null;
+  const onCanvas = () => getState().nav.stage !== "closed";
   running = startHands({
     ...o.handlers,
     video: handsVideo(),
     deviceId,
     driver: handsDriverFromUrl(location.search),
-    speechActive,
+    // With `?hands=fake`, a track put here is replayed in place of the built-in tour.
+    fakeTrack: (globalThis as { __eggHandTrack?: LandmarkTrack }).__eggHandTrack,
+    pointHand: handsPointHand(),
+    onPointer: (p) => { at = p; o.handlers.onPointer?.(p); },
+    // The dragging fist takes the lit card, as a press on it would. With no card lit, it takes the canvas.
+    onGrab: (t) => {
+      o.handlers.onGrab?.();
+      if (!onCanvas()) return;
+      hold(true);
+      const id = t?.addressed && t.kind === "card" ? parseRef(t.ref).card : undefined;
+      carried = id && canvas().pos[id] ? id : null;
+      if (carried) { pick(carried, false); beginMove(); }
+    },
+    onPan: (dx, dy) => {
+      if (!onCanvas()) (at.visible ? document.elementFromPoint(at.x, at.y) : null)?.closest(".egg-view-body, .egg-reading")?.scrollBy(0, -dy);
+      else if (carried) nudge(dx, dy, canvas().zoom);
+      else panBy(dx, dy);
+      o.handlers.onPan?.();
+    },
+    // Let go: the card keeps its new place, as after a drag by mouse.
+    onRelease: () => {
+      o.handlers.onRelease?.();
+      if (carried) { settleSelection(); clearSelection(); carried = null; }
+      hold(false);
+    },
     // What is lit is pushed after 250 ms of stability. A plain button with no address says nothing to the voice.
     onTarget: (t) => { const heard = t?.addressed ? t : null; o.handlers.onTarget?.(heard); setFocus(heard ? { ref: heard.ref, kind: heard.kind, label: heard.label, source: "hand" } : null); },
-    // A hold chooses when no speech follows. Not while the camera is still being set up.
-    onDwell: (t) => { if (getState().nav.overlay !== "hands") choose(t); },
     onZoom: (factor, cx, cy) => { if (getState().nav.stage !== "closed") zoomBy(factor, cx, cy); },
     onGesture: (g) => live({ gesture: g }),
     onFrame: (frame) => {

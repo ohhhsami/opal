@@ -1,0 +1,11 @@
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.choices .egg-button { max-width: 100%; height: auto; min-height: 32px; padding-block: 6px; white-space: normal; text-align: left; }
+.choices .egg-button[aria-pressed="true"] { background: var(--egg-accent-soft); color: var(--egg-accent); }
+.choices-tick { display: inline-grid; place-items: center; width: 14px; height: 14px; flex: none; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor; opacity: 0.55; }
+.choices .egg-button[aria-pressed="true"] .choices-tick { opacity: 1; background: var(--egg-accent); color: var(--egg-on-accent); box-shadow: none; }
+.choices-own { display: inline-flex; align-items: center; gap: 4px; flex: 1 1 12ch; min-width: 12ch; min-height: 32px; padding: 0 2px 0 var(--egg-2); border-radius: var(--egg-radius-s); background: var(--egg-hover); }
+.choices-own .egg-input { flex: 1; min-width: 0; }
+.choices-own .egg-input:focus { background: transparent; box-shadow: none; }
+.choices-own:focus-within { box-shadow: 0 0 0 1.5px var(--egg-accent); background: var(--egg-surface); }
+.choices-own .egg-icon-button[data-tone="accent"]:not([disabled]) { color: var(--egg-accent); }
+.choices-own .egg-icon-button[disabled] { opacity: 0.35; cursor: default; }

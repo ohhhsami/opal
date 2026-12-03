@@ -5,6 +5,7 @@ import type { Card, CardItem } from "@egg/schema";
 import { type CSSProperties, type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
 import { getState, type PendingCard, setState, toast } from "../state.ts";
+import { Choices } from "./Choices.tsx";
 import { Editable, saveCard } from "./Editable.tsx";
 import { answer } from "./voice.ts";
 
@@ -92,7 +93,7 @@ function Body({ card }: { card: Card }) {
     case "choice": return (
       <div className="card-choice">
         <div className="card-question">{c.question}</div>
-        <div className="card-options">{(c.options ?? []).map((o) => <button type="button" key={o} className="egg-button" onClick={() => answer(c.askId ?? "", o)}>{o}</button>)}</div>
+        <div className="card-options"><Choices options={c.options ?? []} several={c.several} onAnswer={(picks) => answer(c.askId ?? "", picks)} /></div>
       </div>
     );
     case "diagram": return c.mermaid ? <Diagram source={c.mermaid} /> : null;

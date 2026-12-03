@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handsAssetUrls, HANDS_ASSET_BASE } from "../src/assets.ts";
 import { ADDRESS_SELECTOR, collectTargets, toHandTarget } from "../src/dom/targets.ts";
-import { synth, synthFist } from "../src/fake/synth.ts";
+import { synth, synthFist, synthGrab } from "../src/fake/synth.ts";
 import { handsDriverFromUrl } from "../src/flags.ts";
 import { startHands } from "../src/start.ts";
 import type { HandsStatus, HandTarget, TargetRect } from "../src/types.ts";
@@ -145,10 +145,8 @@ describe("startHands with the fake-hand driver", () => {
       status: [] as HandsStatus[],
       targets: [] as (HandTarget | null)[],
       attach: [] as (string | null)[],
-      dwell: [] as string[],
       gesture: [] as string[],
       lean: 0,
-      dwelling: 0,
       pointer: { x: 0, y: 0, visible: false },
       frames: 0,
     };
@@ -161,13 +159,9 @@ describe("startHands with the fake-hand driver", () => {
       onStatus: (s) => seen.status.push(s),
       onTarget: (t) => seen.targets.push(t),
       onAttach: (t) => seen.attach.push(t ? t.label : null),
-      onDwell: (t) => seen.dwell.push(t.label),
       onGesture: (g) => seen.gesture.push(g),
       onLean: () => {
         seen.lean++;
-      },
-      onDwelling: () => {
-        seen.dwelling++;
       },
       onPointer: (p) => {
         seen.pointer = p;
@@ -190,9 +184,7 @@ describe("startHands with the fake-hand driver", () => {
     expect(target.addressed).toBe(true);
     expect(target.element.getAttribute("data-egg-ref")).toBe(status.ref);
     expect(seen.attach).toEqual(["Name", "Status"]);
-    expect(seen.dwell).toEqual(["Status"]);
     expect(seen.lean).toBeGreaterThan(0);
-    expect(seen.dwelling).toBeGreaterThan(0);
     expect(seen.status).toEqual(["starting", "on"]);
     expect(seen.pointer).toEqual({ ...centre(status), visible: true });
     hands.stop();
@@ -222,6 +214,34 @@ describe("startHands with the fake-hand driver", () => {
     expect(seen.frames).toBe(frames);
     hands.stop();
     expect(seen.status.filter((s) => s === "off")).toHaveLength(1);
+  });
+
+  it("passes the dragging fist on: what it took, how far it went, and letting go", () => {
+    const took: (string | null)[] = [];
+    const moved = { x: 0, y: 0 };
+    let released = 0;
+    const start = (track: ReturnType<typeof synthGrab>) => startHands({
+      driver: "fake",
+      fakeTrack: track,
+      loop: false,
+      root: fakeRoot(page),
+      view: () => view,
+      onGrab: (t) => took.push(t ? t.label : null),
+      onPan: (dx, dy) => { moved.x += dx; moved.y += dy; },
+      onRelease: () => { released++; },
+    });
+    const whole = start(synthGrab({ view }, { x: 1200, y: 600 }, { x: 900, y: 480 }));
+    vi.advanceTimersByTime(5000);
+    whole.stop();
+    expect(took).toEqual([null]);
+    expect(moved.x).toBeCloseTo(-300, 0);
+    expect(moved.y).toBeCloseTo(-120, 0);
+    expect(released).toBe(1);
+    // Stopped mid-drag, it lets go.
+    const cut = start(synthGrab({ view }, { x: 1200, y: 600 }, { x: 900, y: 480 }));
+    vi.advanceTimersByTime(700);
+    cut.stop();
+    expect(released).toBe(2);
   });
 
   it("reports 'lost' when the hand leaves and 'on' when it returns", () => {
@@ -258,6 +278,6 @@ describe("startHands with the fake-hand driver", () => {
     });
     vi.advanceTimersByTime(20000);
     hands.stop();
-    expect([...gestures].sort()).toEqual(["fist", "none", "two-fists"]);
+    expect([...gestures].sort()).toEqual(["fist", "grab", "none", "palm", "two-fists"]);
   });
 });

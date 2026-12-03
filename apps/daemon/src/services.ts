@@ -17,6 +17,7 @@ import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
 import { Withdraw } from "./hatchlings/withdraw.ts";
 import { Heartbeat } from "./hatchlings/heartbeat.ts";
+import { Polish } from "./polish/polish.ts";
 import { BoardLines } from "./hatchlings/board-lines.ts";
 import { Nudges } from "./hatchlings/nudges.ts";
 import { Pins } from "./pins.ts";
@@ -30,7 +31,7 @@ import type { AgentDriver } from "./runs/driver.ts";
 import { FakeDriver } from "./runs/fake.ts";
 import { byWords, type Decision, whileBusy } from "./runs/busy.ts";
 import { readTurn } from "./runs/effort.ts";
-import { goalNote } from "./runs/goals.ts";
+import { goalInWords, goalNote } from "./runs/goals.ts";
 import { LookBack } from "./runs/look-back.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
@@ -81,6 +82,8 @@ export class Services {
   readonly heartbeat: Heartbeat;
   /** What the heartbeat raised, waiting for the owner. */
   readonly nudges: Nudges;
+  /** Every few hours, an unseen look at pictures of the pages that changed, and their layout made nicer. */
+  readonly polish: Polish;
   /** The whiteboard's lines, each a short sentence of its own. */
   readonly board: BoardLines;
   onDecision?: (p: Proposal, accepted: boolean, comment?: string) => void;
@@ -117,6 +120,7 @@ export class Services {
     this.withdraw = new Withdraw(this);
     this.heartbeat = new Heartbeat(this);
     this.nudges = new Nudges(this);
+    this.polish = new Polish(this);
     this.board = new BoardLines(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
@@ -185,6 +189,8 @@ export class Services {
    * `quiet` is for words already in the thread. Resolves once the words have reached their run.
    */
   async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false): Promise<void> {
+    // `/goal` typed, or a goal said in so many words, makes the turn a goal (plan/26-several-at-once.md).
+    if (!goal) ({ goal, text } = goalInWords(text));
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
     // The same words again a moment later are one turn heard twice, not a second request.
     if (!quiet && !attachments.length && this.stage.echo(text, talk)) return;

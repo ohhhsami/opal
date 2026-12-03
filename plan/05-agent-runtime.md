@@ -69,13 +69,14 @@ The server for ACP agents is built on `@modelcontextprotocol/sdk` 1.x, which sto
 | `egg.card` | Places a card on the stage canvas |
 | `egg.file` | Keeps a file the hatchling made, in any format, and previews it ([33-files.md](33-files.md)) |
 | `egg.render` | Turns an HTML file into a PDF, a picture or a video, frame by frame ([33-files.md](33-files.md)) |
-| `egg.ask_user` | Asks a question with options, as often as needed |
+| `egg.ask_user` | Asks a question with options, as often as needed, but only about what is personal to the owner. Below |
 | `egg.pin` | Pins a page to the top of the rail, or unpins one. Three between all hatchlings ([03-pages-and-views.md](03-pages-and-views.md)) |
 | `egg.bus` | Requests a new hatchling |
 | `egg.message` | Talks to other hatchlings and waits for their replies ([17-conversation.md](17-conversation.md)) |
 | `egg.other_work` | Reads the work in flight beside it, the work finished here, what is not done, and other conversations ([26-several-at-once.md](26-several-at-once.md)) |
 | `egg.alternatives` | Only on a goal: there is no way to reach it, so the ways that come closest go to the owner to pick ([26-several-at-once.md](26-several-at-once.md)) |
 | `egg.beside` | Hands one part of a turn that asks for several separate things to a run of its own, so the parts go on at once ([26-several-at-once.md](26-several-at-once.md)) |
+| `egg.app` | Chief only. Anything the owner can do in Egg, through the API the app's own buttons call (answering or clearing a waiting card, settings, threads, removing a hatchling). `look` lists the routes with the code that answers each, so what a route takes is read from the code. Reading works in any run; changing only in a turn the owner gave. Not the event stream or a voice session (the owner, 2026-12-03) |
 
 For Claude the tools are bound to their run in Egg's own process and appear as `mcp__egg__catalogue`, `mcp__egg__schema` and so on: tool names cannot contain a dot. The run and hatchling ids are held by the daemon, not passed by the model.
 
@@ -90,16 +91,22 @@ Normal definition changes are plain file edits in the worktree; normal data chan
 
 Deep thinking made replies slow: measured on 2026-11-30 in the egg in use, Codex on the owner's default spent 8 to 26 seconds thinking before each step and over two minutes before one card. So each chat turn is given an effort (`runs/effort.ts`), from one judge question that also says whether the turn is talk and so no request ([26-several-at-once.md](26-several-at-once.md)): low for talk, a quick answer, small talk, a question about what exists, a fact the hatchling asked for, or a small change to one thing. Anything else (building or redesigning, approving a plan to build, research, a plan, several steps) gets the most the agent offers: no cap (the owner, 2026-11-30). Set every turn, since Codex keeps a session's level. The judge weighs the turn while Egg routes it and prepares the working folder. When the agent is ready, Egg uses a decision already at least 0.6 sure. Otherwise fourteen words or fewer with no word of building are low and the rest are medium.
 
+## A run that fails
+
+The hatchling says why when the owner can act on it: the agent's usage limit reached (with when it resets), or the agent signed out. Anything else is "Something went wrong on my side." (`runs/failed.ts`).
+
 ## No caps on what an agent may do
 
 The owner removed every cap that made hatchlings less able, on 2026-11-30: a run beside is given the whole conversation, not the last few messages, and nothing it is told is cut short; every topic keeps its memory; runs beside have no count; a Claude run has no step limit; hatchlings may hand a conversation on as far as it needs; a rejected change is fixed until it passes (only the same errors four times running stop it); a hatchling asks and offers as often as it needs and keeps notes of any length; and **every hatchling may search and read the whole web** from this Mac, whatever its file's internet scope, which still decides what its cloud half reaches. Kept on purpose: a new module is planned and waits for the owner's yes before it is built.
+
+**Find out, ask only what is personal** (the owner, 2026-12-03). A hatchling looks up whatever can be found (prices, addresses, hours, schedules, how something works) in the egg, `other_work` and the web, fills the fields with it and cites where it came from. It never asks the owner to look something up or leaves a field for them to fill. `ask_user` is for what only the owner knows or decides: their own facts, taste and plans, a choice between real options, a yes to spend or remove. Unsure with nothing personal to ask, it takes the likeliest answer and says what it assumed. Chief puts outside facts in the build task instead of asking for them. Every brief says this (rule 9), and every brief working on this Mac lists WebSearch and WebFetch, whatever the file's internet scope.
 
 ## Local CLI access
 
 A worktree separates normal Egg changes. The owner chose to let local CLI tools run with the user's normal computer permissions.
 
 - Claude's Bash tool, ACP terminal commands and Codex's own shell can read and change files across the computer, use installed programs, access the network and run git. They are not OS-sandboxed.
-- Egg's structured file tools remain scoped to the worktree and go through the gate. Egg's data tools use the ops endpoint. Web tools keep the hatchling's declared internet scope.
+- Egg's structured file tools remain scoped to the worktree and go through the gate. Egg's data tools use the ops endpoint. Web tools on this Mac reach the whole web; the declared internet scope applies to the cloud half.
 - CLI commands can bypass the gate, direct data validation, automatic history and proposals. This is a deliberate tradeoff against E1 and E7, recorded on 2026-11-27. Prefer Egg's tools for changes that should be validated and shown in the mini window.
 
 ## Rules every building hatchling follows

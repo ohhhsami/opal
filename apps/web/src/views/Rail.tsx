@@ -40,11 +40,11 @@ function PublishedRail({ slim }: { slim: boolean }) {
   // Beside a thing that is open, and beside the world, the rail rests mid-height as icons.
   const visiting = usePublishing((s) => !!s.visit || s.place === "everyone");
   const row = (label: string, icon: string, current: boolean, act: () => void) => (
-    <button type="button" className="rail-item" aria-current={current ? "page" : undefined} data-tip={slim ? label : undefined} onClick={act}><Icon name={icon} size={16} /><span>{label}</span></button>
+    <button type="button" className="rail-item" aria-current={current ? "page" : undefined} onClick={act}><Icon name={icon} size={16} /><span>{label}</span></button>
   );
   const rail = useEnds();
   return (
-    <nav ref={rail} className="rail egg-surface" aria-label="Published" data-slim={slim || undefined} data-centre={visiting || undefined} data-tip-side="right">
+    <nav ref={rail} className="rail egg-surface" aria-label="Published" data-slim={slim || undefined} data-centre={visiting || undefined}>
       {row("Home", "home", false, () => { leave(); turn(false); })}
       <div className="rail-group">
         {row("Everyone", "globe", place === "everyone", () => { leave(); goTo("everyone"); })}
@@ -55,7 +55,7 @@ function PublishedRail({ slim }: { slim: boolean }) {
 }
 
 /** One pinned record: its title, under its collection's icon. It opens as its page, over wherever you are. Gone when the record is. */
-function PinnedRecord({ id, slim, current, children }: { id: string; slim: boolean; current: boolean; children: ReactNode }) {
+function PinnedRecord({ id, current, children }: { id: string; current: boolean; children: ReactNode }) {
   const rt = useEgg();
   const record = rt.useRecord(id);
   const collection = record && rt.definition.collections[record.collection];
@@ -63,7 +63,7 @@ function PinnedRecord({ id, slim, current, children }: { id: string; slim: boole
   const label = rt.labelOf(id);
   return (
     <div className="rail-row">
-      <button type="button" className="rail-item" aria-current={current ? "true" : undefined} data-tip={slim ? label : undefined} onClick={() => go({ record: id, overlay: null, stage: "closed" })}>
+      <button type="button" className="rail-item" aria-current={current ? "true" : undefined} onClick={() => go({ record: id, overlay: null, stage: "closed" })}>
         <Icon name={collection.icon ?? "file-text"} size={16} /><span>{label}</span>
       </button>
       {children}
@@ -106,7 +106,7 @@ function PagesRail({ slim }: { slim: boolean }) {
     const mine = pins.some((x) => x.page === p.id && x.by === "user");
     return (
       <div className="rail-row" key={p.id}>
-        <button type="button" className="rail-item" aria-current={here === p.id ? "page" : undefined} data-rail-page={p.id} data-tip={slim ? label : undefined} onClick={() => open(p.id)}>
+        <button type="button" className="rail-item" aria-current={here === p.id ? "page" : undefined} data-rail-page={p.id} onClick={() => open(p.id)}>
           <Icon name={lookOf(definition, p).icon} size={16} /><span>{label}</span>
         </button>
         <button type="button" className="rail-pin" aria-label={mine ? "Unpin" : "Pin"} aria-pressed={mine} onClick={() => setPin(p.id, !mine)}><Icon name="pin" size={14} filled={mine} /></button>
@@ -120,18 +120,18 @@ function PagesRail({ slim }: { slim: boolean }) {
 
   return (
     <nav ref={rail} className="rail egg-surface" aria-label="Pages" data-slim={slim || undefined} data-tip-side="right">
-      <button type="button" className="rail-item" aria-current={atHome ? "page" : undefined} data-tip={slim ? "Home" : undefined} onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="home" size={16} /><span>Home</span></button>
+      <button type="button" className="rail-item" aria-current={atHome ? "page" : undefined} onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="home" size={16} /><span>Home</span></button>
       {pins.length > 0 && (
         <div className="rail-pins">
           {pins.map((pin) => {
             const p = definition.pages[pin.page];
-            if (!p) return <PinnedRecord key={pin.page} id={pin.page} slim={slim} current={nav.record === pin.page}>{unpin(pin)}</PinnedRecord>;
+            if (!p) return <PinnedRecord key={pin.page} id={pin.page} current={nav.record === pin.page}>{unpin(pin)}</PinnedRecord>;
             if (p.kind === "record") return null;
-            // A pinned overview keeps its module in the label, including in the icon-only tooltip.
+            // A pinned overview keeps its module in the label.
             const label = (p.kind === "home" ? `${definition.egg.modules.find((m) => m.id === pageModule(definition, p))?.name ?? "Module"} overview` : undefined) ?? p.title;
             return (
               <div className="rail-row" key={p.id}>
-                <button type="button" className="rail-item" aria-current={here === p.id ? "true" : undefined} data-tip={slim ? label : undefined} onClick={() => open(p.id)}>
+                <button type="button" className="rail-item" aria-current={here === p.id ? "true" : undefined} onClick={() => open(p.id)}>
                   <Icon name={lookOf(definition, p).icon} size={16} /><span>{label}</span>
                 </button>
                 {unpin(pin)}

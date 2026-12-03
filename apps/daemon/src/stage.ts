@@ -178,10 +178,10 @@ export class Stage {
     return { thread, threads: this.threads(), bubbles: rows("bubble", 80), cards: rows("card", 60), ink: rows("ink", 1500), items: rows("item", 600) };
   }
 
-  /** One question with two to five options, as a choice card. Resolves with the chosen option. */
-  ask(question: string, options: string[], by?: string, timeoutMs = 15 * 60_000, run?: string): Promise<string> {
+  /** One question with two to five options, as a choice card. Resolves with the chosen options, or the owner's own words. */
+  ask(question: string, options: string[], by?: string, timeoutMs = 15 * 60_000, run?: string, several = false): Promise<string> {
     const askId = newId("card").replace("card_", "ask_");
-    const content: CardContent = { question, options, askId };
+    const content: CardContent = { question, options, askId, ...(several ? { several: true } : {}) };
     const card = this.card({ kind: "choice", content, by });
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.asks.delete(askId); this.removeCard(card.id); resolve(""); }, timeoutMs);
@@ -196,24 +196,26 @@ export class Stage {
   /**
    * An offer: a choice card that waits for nobody. Each option but the last carries the task it starts.
    * It outlives the run that made it, and a restart, until it is answered or the thread changes.
+   * `several`: more than one may be taken at once. Words the owner types instead become the task.
    */
-  offer(question: string, choices: { label: string; task: string }[], by: string): string {
+  offer(question: string, choices: { label: string; task: string }[], by: string, several = false): string {
     const askId = newId("card").replace("card_", "ask_");
-    const options = [...choices.map((c) => c.label), "Not now"];
-    const card = this.card({ kind: "choice", content: { question, options, askId }, by });
+    const options = [...choices.map((c) => c.label), NOT_NOW];
+    const card = this.card({ kind: "choice", content: { question, options, askId, ...(several && choices.length > 1 ? { several: true } : {}) }, by });
     this.egg.db.setMeta(`offer:${askId}`, JSON.stringify({ by, card: card.id, thread: this.thread, tasks: Object.fromEntries(choices.map((c) => [c.label, c.task])) }));
     return askId;
   }
 
-  private takeOffer(askId: string, option: string): boolean {
+  private takeOffer(askId: string, picks: string[]): boolean {
     const raw = this.egg.db.meta(`offer:${askId}`);
     if (!raw) return false;
     const o = JSON.parse(raw) as { by: string; card: string; tasks: Record<string, string> };
     this.egg.db.run("DELETE FROM meta WHERE key = ?", `offer:${askId}`);
     this.removeCard(o.card);
-    this.bubble("user", option);
-    const task = o.tasks[option];
-    if (task) this.onOffer(o.by, task);
+    this.bubble("user", picks.join(", "));
+    // Every option taken goes in one turn; words of the owner's own are a task as they are.
+    const tasks = picks.filter((p) => p !== NOT_NOW).map((p) => o.tasks[p] ?? p);
+    if (tasks.length) this.onOffer(o.by, tasks.join("\n\n"));
     return true;
   }
 
@@ -249,24 +251,28 @@ export class Stage {
     }
   }
 
-  answer(askId: string, option: string): boolean {
+  /** An answer to a choice card: one option, several, or the owner's own words among them. */
+  answer(askId: string, option: string | string[]): boolean {
+    const picks = [...new Set((Array.isArray(option) ? option : [option]).map((p) => String(p).trim()).filter(Boolean))];
+    if (!picks.length) return false;
     const waiting = this.asks.get(askId);
-    if (!waiting) return this.takeOffer(askId, option);
+    if (!waiting) return this.takeOffer(askId, picks);
     clearTimeout(waiting.timer);
     this.asks.delete(askId);
     this.removeCard(waiting.card);
-    this.bubble("user", option);
-    waiting.resolve(option);
+    const said = picks.join(", ");
+    this.bubble("user", said);
+    waiting.resolve(said);
     return true;
   }
 
   /** The question a run waits on, if any. */
-  askOf(run: string): { askId: string; question: string; options: string[] } | undefined {
+  askOf(run: string): { askId: string; question: string; options: string[]; several?: boolean } | undefined {
     const found = [...this.asks].find(([, w]) => w.run === run);
     if (!found) return undefined;
     const row = this.egg.db.get<{ json: string }>("SELECT json FROM stage WHERE id = ? AND kind = 'card'", found[1].card);
     const content = row ? (JSON.parse(row.json) as Card).content : undefined;
-    return content?.question ? { askId: found[0], question: content.question, options: content.options ?? [] } : undefined;
+    return content?.question ? { askId: found[0], question: content.question, options: content.options ?? [], ...(content.several ? { several: true } : {}) } : undefined;
   }
 
   /** Answers a run's open question with the user's own words, already shown in the thread. False if it has none. */
@@ -284,6 +290,8 @@ export class Stage {
   /** Abandons open questions: one run's when it ends or is stopped, or all of them when the thread changes. */
   dropAsks(run?: string): void { for (const [id, w] of this.asks) { if (run && w.run !== run) continue; clearTimeout(w.timer); this.removeCard(w.card); w.resolve(""); this.asks.delete(id); } }
 }
+
+const NOT_NOW = "Not now";
 
 export function signal(egg: Egg, kind: string, subject: string | null, detail: unknown): void {
   egg.db.run("INSERT INTO signals (at, kind, subject, json) VALUES (?, ?, ?, ?)", new Date().toISOString(), kind, subject, JSON.stringify(detail));

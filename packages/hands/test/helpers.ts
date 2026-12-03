@@ -32,27 +32,29 @@ export type Log = {
   attach: (string | null)[];
   target: (string | null)[];
   lean: Point[];
-  dwelling: number[];
-  dwell: string[];
   gesture: Gesture[];
+  /** What was lit each time the dragging fist closed. */
+  grab: (string | null)[];
+  pan: Point[];
+  release: number;
   zoom: { factor: number; cx: number; cy: number }[];
   hand: boolean[];
 };
 
-export function loggedEngine(targets: TargetRect[] | (() => TargetRect[]) = page, speechActive?: () => boolean): { engine: Engine; log: Log } {
-  const log: Log = { pointer: [], attach: [], target: [], lean: [], dwelling: [], dwell: [], gesture: [], zoom: [], hand: [] };
+export function loggedEngine(targets: TargetRect[] | (() => TargetRect[]) = page): { engine: Engine; log: Log } {
+  const log: Log = { pointer: [], attach: [], target: [], lean: [], gesture: [], grab: [], pan: [], release: 0, zoom: [], hand: [] };
   const engine = createEngine<TargetRect>({
     view: () => view,
     targets: typeof targets === "function" ? targets : () => targets,
-    speechActive,
     events: {
       onPointer: (p) => log.pointer.push({ ...p }),
       onAttach: (t) => log.attach.push(t ? t.label : null),
       onTarget: (t) => log.target.push(t ? t.label : null),
       onLean: (x, y) => log.lean.push({ x, y }),
-      onDwelling: (share) => log.dwelling.push(share),
-      onDwell: (t) => log.dwell.push(t.label),
       onGesture: (g) => log.gesture.push(g),
+      onGrab: (t) => log.grab.push(t ? t.label : null),
+      onPan: (dx, dy) => log.pan.push({ x: dx, y: dy }),
+      onRelease: () => { log.release++; },
       onZoom: (factor, cx, cy) => log.zoom.push({ factor, cx, cy }),
       onHand: (present) => log.hand.push(present),
     },
@@ -60,4 +62,5 @@ export function loggedEngine(targets: TargetRect[] | (() => TargetRect[]) = page
   return { engine, log };
 }
 
+export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export const product = (values: number[]) => values.reduce((a, b) => a * b, 1);

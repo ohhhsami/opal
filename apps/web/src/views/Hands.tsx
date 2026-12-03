@@ -1,15 +1,17 @@
 // Setting hands up: you see what the camera sees, with your hand drawn on it, before anything follows it.
 // The things a hand can say light up as you make them, so the sheet teaches by being tried.
 import { Icon } from "@egg/blocks";
-import type { Gesture, LandmarkFrame } from "@egg/hands";
+import type { Gesture, Handedness, LandmarkFrame } from "@egg/hands";
 import { useEffect, useRef, useState } from "react";
-import { calibrateHands, handsVideo, onHandsFrame, parkHandsVideo, skipHandsSetup, startHandsNow, stopHands } from "../hands.ts";
+import { calibrateHands, handsPointHand, handsVideo, onHandsFrame, parkHandsVideo, skipHandsSetup, startHandsNow, stopHands, swapHandJobs } from "../hands.ts";
 import { go, useStore } from "../state.ts";
 import { Sheet } from "./overlays.tsx";
 
-const MOVES: { gesture: Gesture; icon: string; label: string; does: string }[] = [
-  { gesture: "fist", icon: "grab", label: "Fist", does: "Move the highlight, hold still to choose" },
-  { gesture: "two-fists", icon: "zoom-in", label: "Two fists", does: "Zoom the canvas" },
+/** Each hand has a job. Which hand has which is the owner's to swap. */
+const moves = (points: Handedness): { gesture: Gesture; icon: string; label: string; does: string }[] => [
+  { gesture: "fist", icon: "pointer", label: `${points} fist`, does: "Move the highlight" },
+  { gesture: "grab", icon: "grab", label: `${points === "Right" ? "Left" : "Right"} fist`, does: "Drag the canvas or a card" },
+  { gesture: "two-fists", icon: "zoom-in", label: "Both fists", does: "Zoom the canvas" },
   { gesture: "palm", icon: "hand", label: "Open hand", does: "Let go" },
 ];
 const STEP = { "raise-right": ["1", "Raise your right hand"], "move-right": ["2", "Move it to your right"] } as const;
@@ -47,6 +49,7 @@ export function Hands() {
   const view = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [points, setPoints] = useState(handsPointHand);
   const seeing = live.status === "on" || live.status === "lost";
 
   // The camera's picture lives in this sheet while it is open, and goes back out of sight when it closes.
@@ -98,11 +101,12 @@ export function Hands() {
         </div>
 
         <div className="hands-moves">
-          {MOVES.map((m) => <div key={m.gesture} className="hands-move" data-on={(seeing && live.gesture === m.gesture) || undefined}><Icon name={m.icon} size={20} /><b>{m.label}</b><span>{m.does}</span></div>)}
+          {moves(points).map((m) => <div key={m.gesture} className="hands-move" data-on={(seeing && live.gesture === m.gesture) || undefined}><Icon name={m.icon} size={20} /><b>{m.label}</b><span>{m.does}</span></div>)}
         </div>
 
         <div className="hands-foot">
           {cameras.length > 1 && <select aria-label="Camera" value={cameras.find((c) => c.label === live.camera)?.deviceId ?? ""} onChange={(e) => startHandsNow(e.target.value)}>{cameras.map((c) => <option key={c.deviceId} value={c.deviceId}>{c.label || "Camera"}</option>)}</select>}
+          <button type="button" className="egg-button" onClick={() => setPoints(swapHandJobs())}><Icon name="arrow-up-down" size={14} />Swap hands</button>
           <span>
             {seeing && !step && <button type="button" className="egg-button" onClick={calibrateHands}>Set up again</button>}
             {on && <button type="button" className="egg-button" onClick={() => { stopHands(); go({ overlay: null }); }}>Turn off</button>}

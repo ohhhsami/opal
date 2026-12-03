@@ -1,6 +1,7 @@
 // A run: one hatchling doing one job. A hatchling has one run of its own, and may have others beside it
 // (plan/26-several-at-once.md). The daemon opens its worktree, drives the agent, reads its events,
 // takes the result through the gate, and sends errors back at most three times.
+import { failedLine } from "./failed.ts";
 import { formatErrors, tidyList } from "@egg/checker";
 import { type BubbleAttachment, type ChannelName, type Hatchling, onThisMac, type Run, type RunEvent, type RunStatus, type Op, type SpendKind, type WorkItem } from "@egg/schema";
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -35,6 +36,8 @@ export const MAX_BESIDE = Number.POSITIVE_INFINITY;
 export type StartInput = { hatchling: string; request: string; origin: "chat" | "bus" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
   /** The owner wrote through this chat channel, and the answer goes back through it. */
   channel?: ChannelName;
+  /** Chief builds this run itself, even when it only delegates: the unseen polish of a page's layout (plan/42-polish.md). */
+  builds?: boolean;
   /** Set on a run beside that does one part of a turn asking for several things: the whole turn it was split from. */
   part?: string;
   /** A piece of work done before, to pick up again in its own memory. `title` names new work beside. */
@@ -404,7 +407,7 @@ export class Runs {
       return finish("over-budget", "", false, "Daily run budget reached");
     }
     // Chief delegates: with delegateOnly it has no folder to build in. What it makes apart, it builds.
-    const delegates = h.kind === "first" && !!this.s.settings.delegateOnly && !input.make;
+    const delegates = h.kind === "first" && !!this.s.settings.delegateOnly && !input.make && !input.builds;
     const writes = allowedDirs(h).length > 0 && !delegates;
     let tree: string | null = null;
     let cwd = join(egg.dir, "runs", "scratch", a.slot);
@@ -418,7 +421,7 @@ export class Runs {
     if (kept) takeKept(egg, h.id, kept, run.id);
     this.setStatus(run.id, "running");
 
-    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, cwd, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make });
+    const tools = eggTools(this.s, { id: run.id, hatchling: h, tree, cwd, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds });
     const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken), delegates, !!input.make);
     // Every hatchling may search and read the whole web (the owner, 2026-11-30). Its file's internet scope still
     // decides what its cloud half may reach.
@@ -531,7 +534,7 @@ export class Runs {
         if (result.overBudget) { say("I ran out of budget and stopped."); return finish("over-budget", result.text, false, "Token budget reached"); }
         if (!result.ok) {
           signal(egg, "run-failed", h.id, { run: run.id, error: result.error });
-          say("Something went wrong on my side.");
+          say(failedLine(result.error));
           return finish("failed", "", false, result.error?.slice(0, 300));
         }
         if (!tree) break;
@@ -561,7 +564,7 @@ export class Runs {
       return outcome;
     } catch (e) {
       signal(egg, "run-failed", h.id, { run: run.id, error: (e as Error).message });
-      say("Something went wrong on my side.");
+      say(failedLine((e as Error).message));
       return finish("failed", "", false, (e as Error).message.slice(0, 300));
     } finally {
       stage.dropAsks(run.id);

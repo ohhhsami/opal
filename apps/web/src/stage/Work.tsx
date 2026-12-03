@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import { post } from "../api.ts";
 import { getState, setState, talkTo, useStore } from "../state.ts";
 import { Face } from "./Face.tsx";
+import { Choices } from "./Choices.tsx";
 import { useRunLog } from "./work.ts";
 import "./work.css";
 
@@ -92,27 +93,27 @@ export function WorkRow() {
   return (
     <div className="work-dock">
       <div className="work-row" role="list" aria-label="Work in flight" ref={row}>
-        {items.map((w) => {
+        {/* What waits on the owner, the amber chips, comes first, so it is never past the edge (the owner, 2026-12-03). */}
+        {[...items.map((w) => {
           const state = stateOf(w);
           // What it does now, in its own few words, or how it waits.
           const doing = w.ended ? null : w.status === "running" || w.status === "checking" ? w.line : STATE[w.status] ?? null;
-          return (
+          return { amber: state === "waiting", el: (
             <button key={w.run} type="button" role="listitem" className="work-chip" data-work={w.run} data-state={state} aria-pressed={watching === w.run} aria-label={`${w.title}: ${doing ?? "Working"}`} onClick={() => watch(watching === w.run ? null : w.run)}>
               {w.hatchling !== "h_first" && <Face id={w.hatchling} size={16} />}
               <Mark state={state} goal={w.goal} />
               <span className="work-title">{w.title}</span>
               {doing && <span className="work-doing">{doing}</span>}
             </button>
-          );
-        })}
-        {left.map((r) => (
+          ) };
+        }), ...left.map((r) => ({ amber: true, el: (
           <button key={r.id} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
             {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
             <Mark state="open" goal={r.goal} />
             <span className="work-title">{r.title}</span>
             <span className="work-doing">{r.note ?? "Not done"}</span>
           </button>
-        ))}
+        ) }))].sort((a, b) => Number(b.amber) - Number(a.amber)).map((c) => c.el)}
       </div>
     </div>
   );
@@ -205,7 +206,7 @@ function WorkPanel({ w }: { w: Item }) {
       {w.asking && !w.ended && (
         <div className="work-ask">
           <span className="work-ask-question">{w.asking.question}</span>
-          <span className="work-ask-options">{w.asking.options.map((o) => <button key={o} type="button" className="egg-button" onClick={() => void post("/api/answer", { askId: w.asking!.askId, option: o }).catch(() => undefined)}>{o}</button>)}</span>
+          <Choices options={w.asking.options} several={w.asking.several} onAnswer={(picks) => void post("/api/answer", { askId: w.asking!.askId, option: picks }).catch(() => undefined)} />
         </div>
       )}
     </section>

@@ -43,3 +43,20 @@ export function goalNote(tries: Try[]): string {
     "Only when several really different ways have failed and none can reach it, call alternatives with at least three ways that come closest, each one short line, then end with one short sentence. When the goal is reached, say so in one short sentence.",
   ].filter(Boolean).join("\n\n");
 }
+
+const SLASH = /^\s*\/goal\b[\s:,-]*/i;
+const SAYS_GOAL = [
+  /^\s*goal\s*[:,-]/i,
+  /\b(?:my|our|new) goal (?:is|here is)\b/i,
+  /\b(?:set|make|add|treat)(?: (?:this|that|it))?(?: as| into)? (?:a|my|the) goal\b/i,
+  /\b(?:keep (?:at it|trying|going|working(?: on it)?)|(?:don'?t|do not|never) (?:stop|give up)) until\b/i,
+];
+
+/**
+ * Whether a turn sets a goal by its words: `/goal` typed at its start, or said in so many words ("my goal is",
+ * "make it a goal", "keep at it until"). The slash is taken off; spoken words stay as they were said.
+ */
+export function goalInWords(text: string): { goal: boolean; text: string } {
+  if (SLASH.test(text)) return { goal: true, text: text.replace(SLASH, "") };
+  return { goal: SAYS_GOAL.some((r) => r.test(text)), text };
+}

@@ -12,8 +12,10 @@ export type HandsOverlay = {
   target(t: Named | null): void;
   /** The highlight leans the way the fist is going, so the next step is felt before it lands. */
   lean(x: number, y: number): void;
-  /** The highlight fills as a hold nears choosing. */
-  dwelling(share: number): void;
+  /** While something is dragged the highlight sticks to it, with no glide. */
+  grab(on: boolean): void;
+  /** Measures the lit stop again, once the page has drawn. For a stop the app has just moved. */
+  refresh(): void;
   camera(on: boolean): void;
   /** Spread into `startHands({ ...overlay.handlers })`. */
   handlers: {
@@ -21,7 +23,9 @@ export type HandsOverlay = {
     onAttach(t: Named | null): void;
     onTarget(t: Named | null): void;
     onLean(x: number, y: number): void;
-    onDwelling(share: number): void;
+    onGrab(): void;
+    onPan(): void;
+    onRelease(): void;
     onStatus(s: HandsStatus, detail?: string): void;
   };
   destroy(): void;
@@ -32,6 +36,7 @@ const INK = "var(--egg-ink, #16161a)";
 const SURFACE = "var(--egg-surface, #ffffff)";
 const tint = (share: number) => `color-mix(in srgb, ${ACCENT} ${share}%, transparent)`;
 const GLIDE = "160ms cubic-bezier(0.2, 0.8, 0.2, 1)";
+const GLIDES = `transform ${GLIDE},width ${GLIDE},height ${GLIDE},border-radius ${GLIDE}`;
 const PAD = 5;
 const LEAN_PX = 7;
 const CAMERA_ICON =
@@ -55,12 +60,11 @@ export function createHandsOverlay(parent: Element = document.body, { indicator 
   const ring = make(
     doc,
     layer,
-    `position:absolute;left:0;top:0;display:none;box-sizing:border-box;overflow:hidden;border:2.5px solid ${ACCENT};border-radius:12px;background:${tint(9)};` +
+    `position:absolute;left:0;top:0;display:none;box-sizing:border-box;border:2.5px solid ${ACCENT};border-radius:12px;background:${tint(9)};` +
       `box-shadow:0 0 0 4px ${tint(20)},0 14px 32px -12px ${tint(60)};` +
-      (still ? "" : `transition:transform ${GLIDE},width ${GLIDE},height ${GLIDE},border-radius ${GLIDE}`),
+      (still ? "" : `transition:${GLIDES}`),
   );
   ring.setAttribute("data-egg-hands-ring", "");
-  const fill = make(doc, ring, `position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:${tint(22)}`);
   const chip = make(
     doc,
     layer,
@@ -132,8 +136,14 @@ export function createHandsOverlay(parent: Element = document.body, { indicator 
       lean = still ? { x: 0, y: 0 } : { x, y };
       layout();
     },
-    dwelling(share) {
-      fill.style.transform = `scaleX(${share})`;
+    grab(on) {
+      if (!still) ring.style.transition = on ? "none" : GLIDES;
+      layout();
+    },
+    refresh() {
+      const win = doc.defaultView;
+      if (win?.requestAnimationFrame) win.requestAnimationFrame(layout);
+      else layout();
     },
     camera(on) {
       cam.style.display = on && indicator ? "flex" : "none";
@@ -143,7 +153,9 @@ export function createHandsOverlay(parent: Element = document.body, { indicator 
       onAttach: (t) => overlay.attach(t),
       onTarget: (t) => overlay.target(t),
       onLean: (x, y) => overlay.lean(x, y),
-      onDwelling: (share) => overlay.dwelling(share),
+      onGrab: () => overlay.grab(true),
+      onPan: () => overlay.refresh(),
+      onRelease: () => overlay.grab(false),
       onStatus(s, detail) {
         // The fake-hand driver uses no camera, so it shows no camera indicator.
         if (s === "starting") fake = detail === "fake";

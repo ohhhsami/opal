@@ -146,11 +146,13 @@ function Captions() {
   );
 }
 
+/** Typed at the start of the line, `/goal` makes the turn a goal. */
+const GOAL = /^\/goal\b\s*/i;
+
 function TalkLine() {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<BubbleAttachment[]>([]);
-  // The next turn is a goal: kept at, another way each try, until it is reached (plan/26-several-at-once.md).
-  const [goal, setGoal] = useState(false);
+  const [focused, setFocused] = useState(false);
   const v = useVoice();
   const canSpeak = useStore((s) => s.voice);
   const chat = useStore((s) => s.nav.chat);
@@ -176,15 +178,17 @@ function TalkLine() {
   const talk = useStore((s) => (s.nav.chat ? s.nav.talk : null));
   const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => nameOf(s.definition, m)).join(" · ") : ""; });
   const send = () => {
-    const words = text.trim();
+    let words = text.trim();
     if (!words && !attachments.length) return;
+    // `/goal` makes the turn a goal: kept at, another way each try, until it is reached (plan/26-several-at-once.md).
+    const goal = !talk && GOAL.test(words);
+    if (goal) { words = words.replace(GOAL, "").trim(); if (!words) return; }
     // What you say goes to the conversation: it swaps back in to show the reply.
     watch(null);
-    if (goal && !talk && words) {
+    if (goal) {
       ask(words, undefined, to ?? undefined, undefined, attachments.length ? attachments : undefined, true);
       setAttachments([]);
       setText("");
-      setGoal(false);
       return;
     }
     if (attachments.length) {
@@ -203,10 +207,14 @@ function TalkLine() {
   };
   // While the voice is on the line stays open to type into, and says whether it can hear you.
   const voiceOn = v.status !== "off";
+  // Talking, not typing: the line draws in to its status and the voice's buttons, and opens again when pressed.
+  const small = voiceOn && !chat && !focused && !text && !attachments.length;
+  const goal = !talk && GOAL.test(text);
   return (
     <>
     {chat && attachments.length > 0 && <div className="attachment-tray">{attachments.map((file) => <span className="attachment-chip" key={file.id}>{file.name}<button type="button" aria-label={`Remove ${file.name}`} onClick={() => setAttachments((all) => all.filter((f) => f.id !== file.id))}>×</button></span>)}</div>}
-    <div className="talk" data-voice={voiceOn || undefined} data-status={v.status} data-muted={v.muted || undefined} data-failed={failed ? "" : undefined}>
+    <div className="talk" data-voice={voiceOn || undefined} data-small={small || undefined} data-status={v.status} data-muted={v.muted || undefined} data-failed={failed ? "" : undefined} data-dot={(!chat && waiting > 0) || undefined}
+      onClick={(e) => { if (small && !(e.target as Element).closest("button")) line.current?.focus(); }}>
       <HatchlingSwitch />
       <input ref={files} type="file" multiple hidden onChange={async (e) => {
         const picked = [...(e.currentTarget.files ?? [])].slice(0, Math.max(0, 8 - attachments.length));
@@ -218,14 +226,15 @@ function TalkLine() {
         }
       }} />
       {!talk && <button type="button" className="egg-icon-button talk-attach" aria-label="Attach files or images" onClick={() => { go({ chat: true }); files.current?.click(); }}><Icon name="upload" size={16} /></button>}
-      {!talk && <button type="button" className="egg-icon-button talk-goal" aria-label="Goal: keep at it until done" data-tip="Goal" aria-pressed={goal} onClick={() => { setGoal(!goal); if (!chat) go({ chat: true }); line.current?.focus(); }}><Icon name="target" size={16} /></button>}
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={hint ?? (goal ? "Goal" : talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Chief"} />
+      {goal && <span className="talk-goal" aria-label="Goal" data-tip="Goal: kept at until it is reached"><Icon name="target" size={16} /></span>}
+      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { setFocused(true); if (!chat) go({ chat: true }); }} onBlur={() => setFocused(false)}
+        onKeyDown={(e) => { if (e.key === "Enter") send(); else if (e.key === "Tab" && !talk && text.length > 1 && "/goal ".startsWith(text.toLowerCase())) { e.preventDefault(); setText("/goal "); } }}
+        placeholder={hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Chief"} />
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button talk-mic" aria-label="Talk" data-mic data-tip={failed ? "Try again" : undefined} data-failed={failed ? "" : undefined} onClick={() => void startVoice()}><Icon name={failed ? "mic-off" : "mic"} size={16} /></button>
         : <><button type="button" className="egg-icon-button talk-live" data-mic aria-label={v.muted ? "Unmute" : "Mute"} aria-pressed={!v.muted} data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
             <button type="button" className="egg-icon-button" aria-label="End voice" onClick={endVoice}><Icon name="x" size={14} /></button></>)}
-      <button type="button" className="egg-icon-button talk-chat" aria-label="Conversation" aria-pressed={chat} data-dot={(!chat && waiting > 0) || undefined} onClick={() => go({ chat: !chat })}><Icon name="message-circle" size={16} filled={chat} /></button>
     </div>
     </>
   );

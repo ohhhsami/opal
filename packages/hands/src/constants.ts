@@ -36,9 +36,10 @@ export const HANDS = {
   /** What a px to the side costs against a px ahead, when choosing the next stop. */
   sideWeight: 3,
   stabilityMs: 250,
-  dwellMs: 900,
-  dwellRadiusPx: 32,
 
+  panMinPx: 1,
+  /** Two fists zoom only if they closed within this of each other. Further apart, each hand does its own job. */
+  zoomTogetherMs: 500,
   zoomMinGapPx: 24,
   zoomMinStep: 0.004,
 };
@@ -46,4 +47,6 @@ export const HANDS = {
 export type HandsConstants = typeof HANDS;
 
 export const DEFAULT_PROFILE = { mirror: true, swapHands: false };
+/** The hand whose fist moves the highlight. The other one's fist drags. */
+export const DEFAULT_POINT_HAND = "Right" as const;
 export const DEFAULT_ASPECT = HANDS.camera.width / HANDS.camera.height;

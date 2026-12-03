@@ -1,6 +1,26 @@
-// Two-fist zoom, as increments about a viewport point.
+// A fist's drag and two-fist zoom, as increments in viewport px.
 import { HANDS, type HandsConstants } from "../constants.ts";
 import type { Point } from "../types.ts";
+
+export type Pan = { update(p: Point | null): { dx: number; dy: number } | null };
+
+/** Feed the fist position while the fist is held, and null when it is not. */
+export function createPan(c: HandsConstants = HANDS): Pan {
+  let anchor: Point | null = null;
+  return {
+    update(p) {
+      if (!p || !anchor) {
+        anchor = p;
+        return null;
+      }
+      const dx = p.x - anchor.x;
+      const dy = p.y - anchor.y;
+      if (Math.hypot(dx, dy) < c.panMinPx) return null;
+      anchor = p;
+      return { dx, dy };
+    },
+  };
+}
 
 export type Zoom = { update(a: Point | null, b: Point | null): { factor: number; cx: number; cy: number } | null };
 

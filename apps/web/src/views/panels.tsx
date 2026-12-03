@@ -16,7 +16,7 @@ export function PagePanel({ page, live, full = false }: { page: Page; live: bool
         <button type="button" className="panel-icon" aria-label={look.module ? "Colour and icon" : "Icon"} disabled={!live} style={look.colour ? { color: look.colour } : undefined} onClick={() => go(look.module ? { overlay: "module", subject: look.module } : { overlay: "page", subject: page.id })}><Icon name={look.icon} size={30} /></button>
         <EditText className="panel-title" value={page.title} disabled={!live} onCommit={(title) => { if (title) void rt.edit([{ path: `pages/${page.id}.json`, content: serialise({ ...page, title }) }], `Rename ${page.title}`).catch((e: Error) => rt.toast(e.message)); }} />
         {subject && rt.growth[subject] && <Marker subject={subject} />}
-        {live && <span className="panel-head-end"><button type="button" className="egg-icon-button" aria-label={full ? "Exit full screen" : "Full screen"} data-keys="⌘⇧F" aria-pressed={full} onClick={() => setSizes({ page: !full })}><Icon name={full ? "full-screen-exit" : "full-screen"} size={15} /></button></span>}
+        {live && <span className="panel-head-end"><button type="button" className="egg-icon-button" aria-label={full ? "Exit full screen" : "Full screen"} data-keys="⌘⇧F" aria-pressed={full} onClick={() => setSizes({ page: !full })}><Icon name={full ? "full-screen-exit" : "full-screen"} size={15} /></button><button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="x" size={15} /></button></span>}
       </header>
       <div className="panel-body"><Surface page={page} components={page.components} data={page.data} address={`page:${page.id}`} editable={live} /></div>
     </div>

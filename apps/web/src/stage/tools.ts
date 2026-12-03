@@ -85,7 +85,7 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
     }
     case "fill_field": case "select_option": return fill(String(a.ref ?? getState().focus?.ref ?? ""), a.value);
     // Work goes to the hatchling the drawer names, or the one with the floor.
-    case "ask_thinker": return post("/api/thinker", { task: String(a.task), refs: a.refs ?? [], hatchling: typeof a.hatchling === "string" && a.hatchling ? a.hatchling : floor() ?? "h_first" });
+    case "ask_thinker": return post("/api/thinker", { task: String(a.task), refs: a.refs ?? [], hatchling: typeof a.hatchling === "string" && a.hatchling ? a.hatchling : floor() ?? "h_first", ...(a.goal === true ? { goal: true } : {}) });
     case "give_floor": {
       const d = getState().definition;
       const said = String(a.hatchling ?? "").trim().toLowerCase();
@@ -96,7 +96,7 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
     }
     case "promote_card": return post("/api/promote", { card: cardOf(a.id), target: a.target === "page" ? "new" : String(a.target ?? "home") });
     case "ask_user": {
-      const card: Card = { id: newId("card"), kind: "choice", content: { question: String(a.question), options: (a.options as string[]).slice(0, 5), askId: `local_${newId("card")}` } };
+      const card: Card = { id: newId("card"), kind: "choice", content: { question: String(a.question), options: (a.options as string[]).slice(0, 5), askId: `local_${newId("card")}`, ...(a.several === true ? { several: true } : {}) } };
       setState((s) => ({ cards: [...s.cards, card] }));
       return { asked: true };
     }

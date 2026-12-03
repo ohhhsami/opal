@@ -92,6 +92,8 @@ export const CardContent = z.strictObject({
   question: z.string().max(160).optional(),
   options: z.array(z.string().max(60)).min(2).max(5).optional(),
   askId: z.string().optional(),
+  /** choice: more than one option may be picked. A choice can always be answered in the owner's own words too. */
+  several: z.boolean().optional(),
   /** note: the colour of a note the owner put down, as a sticky note is coloured. */
   tint: z.enum(["blue", "red", "green", "amber", "violet"]).optional(),
   sources: z.array(z.string()).optional(),
@@ -240,7 +242,7 @@ export type OwnerRequest = { id: string; at: string; hatchling: string; title: s
 
 /** `asking` is the question it waits on, to answer where the work is watched. */
 /** `talk`: set for something being made apart (a make conversation), so whoever asked for it can follow it. */
-export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; talk?: string; asking?: { askId: string; question: string; options: string[] } };
+export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; talk?: string; asking?: { askId: string; question: string; options: string[]; several?: boolean } };
 
 /**
  * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.

@@ -61,7 +61,7 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 nav.rail > * { flex: none; }
 @property --rail-above { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --rail-below { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.rail { mask-image: linear-gradient(to bottom, transparent, #000 var(--rail-above), #000 calc(100% - var(--rail-below)), transparent); mask-clip: no-clip; transition: width 240ms var(--egg-ease), --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
+.rail { mask-image: linear-gradient(to bottom, transparent, #000 var(--rail-above), #000 calc(100% - var(--rail-below)), transparent); mask-clip: no-clip; transition: width 240ms var(--egg-ease), background 240ms, box-shadow 240ms, --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
 .rail[data-above] { --rail-above: 40px; }
 .rail[data-below] { --rail-below: 40px; }
 .rail-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 11px; font-size: 13.5px; color: var(--egg-ink-2); cursor: pointer; white-space: nowrap; overflow: hidden; transition: background 140ms, color 140ms; }
@@ -95,7 +95,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .rail-pin[aria-pressed="true"], .rail-pin[data-by="hatchling"] { color: var(--egg-accent); }
 .rail-pins { display: flex; flex-direction: column; gap: 2px; }
 .rail[data-slim] .rail-pin { display: none; }
-.rail[data-slim] .rail-row > .rail-item { padding-right: 0; }
+.rail[data-slim] .rail-row > .rail-item { padding-right: 11px; }
 .rail[data-slim] .rail-pins { padding-bottom: 6px; margin-bottom: 4px; box-shadow: inset 0 -1px 0 var(--egg-line); }
 /* Home: the room, and below it each module's tile. The scroll snaps to one or the other. Going down, the greeting
    rides up and away, the hatchlings' cursors fade and the room blurs past recognising; once the scroll rests on the
@@ -153,8 +153,12 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .focus-input { all: unset; box-sizing: border-box; flex: 1; min-width: 0; height: 28px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; color: var(--egg-ink); background: color-mix(in oklch, var(--egg-ink) 5%, transparent); }
 .focus-input::placeholder { color: var(--egg-ink-3); }
 .rail[data-slim] { width: 54px; }
-.rail[data-slim] .rail-item { justify-content: center; padding: 0; }
-.rail[data-slim] .rail-item > span:last-child, .rail[data-slim] .rail-name { display: none; }
+.rail[data-slim] .rail-item { padding: 0 11px; }
+.rail[data-slim] .rail-item > span:last-child { opacity: 0; transition: opacity 100ms; }
+.rail[data-slim] .rail-name { display: none; }
+/* Narrowed to icons, it opens over the page when rested on, names beside the icons. The page does not move. */
+.rail[data-slim]:is(:hover, :has(:focus-visible)) { width: 206px; background: color-mix(in oklch, var(--egg-surface) 92%, transparent); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 44px -20px var(--egg-shadow); transition: width 220ms var(--egg-ease) 80ms, background 220ms 80ms, box-shadow 220ms 80ms, --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
+.rail[data-slim]:is(:hover, :has(:focus-visible)) .rail-item > span:last-child { opacity: 1; transition: opacity 160ms 180ms; }
 .rail[data-slim] .rail-group { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--egg-line); }
 .chrome-end { margin-left: auto; display: inline-flex; gap: var(--egg-1); }
 /* What is not live waits behind the arrow, and slides out when the bar is rested on. */
@@ -167,6 +171,12 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 
 .talk { position: relative; display: flex; align-items: center; gap: var(--egg-3); width: 100%; height: 50px; padding: 0 var(--egg-3) 0 20px; border-radius: 25px; background: color-mix(in oklch, var(--egg-surface) 78%, transparent); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 44px -18px var(--egg-shadow); }
 .talk > svg { color: var(--egg-accent); }
+/* Talking, not typing: the line draws in to its status and the voice's buttons. Pressed, or typed into, it opens again. */
+.talk { align-self: center; interpolate-size: allow-keywords; transition: width 300ms var(--egg-ease), padding 300ms var(--egg-ease), gap 300ms var(--egg-ease); }
+.talk[data-small] { width: fit-content; gap: var(--egg-1); padding-left: 18px; cursor: pointer; }
+.talk[data-small] .talk-attach { display: none; }
+.talk[data-small] .egg-input { flex: none; width: auto; field-sizing: content; padding-right: var(--egg-2); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .talk { transition: none; } }
 .chrome-talk { isolation: isolate; }
 /* The hatchlings' cursors: above the room and its chrome, below anything that opens over them. */
 .wisps { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
@@ -201,9 +211,9 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .stage .canvas { margin: 6px 14px 14px; border-radius: 20px; }
 /* The foot of the window: the line you talk into, and above it what was just said or the whole thread. */
 .chrome-talk { flex-direction: column; align-items: stretch; gap: 10px; }
-.talk-chat { position: relative; }
-.talk-chat[aria-pressed="true"] { color: var(--egg-accent); background: var(--egg-accent-soft); }
 [data-dot]::after { content: ""; position: absolute; right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-surface); }
+/* Something waits in the conversation: a dot on the line, which opens it when pressed. */
+.talk[data-dot]::after { right: 6px; top: 6px; }
 .chrome-end .egg-icon-button { position: relative; }
 .captions { display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .captions:empty { display: none; }
@@ -255,8 +265,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .attachment-chip { overflow-wrap: anywhere; }
 .attachment-chip button { border: 0; padding: 0 2px; color: var(--egg-ink-3); background: none; cursor: pointer; font-size: 15px; }
 .talk-attach { flex: none; }
-.talk-goal { flex: none; }
-.talk-goal[aria-pressed="true"] { color: var(--egg-accent); background: var(--egg-accent-soft); }
+/* `/goal` typed at the start of the line: the target says the turn is a goal. */
+.talk-goal { flex: none; display: inline-grid; place-items: center; margin-right: calc(-1 * var(--egg-2)); color: var(--egg-accent); animation: bubble-in 160ms var(--egg-ease); }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(6px); } }
 
 .canvas { flex: 1; min-height: 120px; position: relative; overflow: hidden; touch-action: none; cursor: grab; background-image: radial-gradient(var(--egg-line-strong) 0.8px, transparent 0.8px); background-size: 24px 24px; }
@@ -423,3 +433,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* A site: a page that is one Embed, flat over the room between the rails, the top bar and the line you talk into. */
 .site { position: fixed; z-index: 10; top: 70px; bottom: 104px; left: var(--rail-space); right: var(--rail-space); border-radius: 24px; overflow: hidden; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 24px 60px -30px color-mix(in oklch, var(--egg-ink) 30%, transparent); }
 .site > .egg-block, .site > .egg-block > *, .site .egg-embed { height: 100% !important; border-radius: 0; }
+
+/* One page alone for a picture of it (Shot.tsx): the panel on the room's colour, with room round it for its shadow. */
+.egg-room.shot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--egg-room); }
+.shot-panel { flex: none; }

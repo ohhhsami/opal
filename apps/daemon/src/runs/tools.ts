@@ -28,15 +28,16 @@ import { callTool } from "../cloud/call-log.ts";
 import { messageTool } from "../cloud/people.ts";
 import { appsTool } from "../cloud/sources.ts";
 import { fileTools } from "./file-tools.ts";
+import { appTool } from "./app-tool.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
-export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean };
+export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
 
 /**
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
  * puts nothing on the owner's canvas. Its questions and choices are its words in its own conversation.
  */
-const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives"]);
+const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "routine", "asking", "pin", "alternatives", "app"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud hatchlings only) | {kind:"build"} | {kind:"app",app,event,settings?} (something happening in an app the user connected; cloud hatchlings only; names from the apps tool)`;
@@ -181,11 +182,11 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "ask_user", label: () => "asking you",
-      description: "Asks the user a question with short options and waits for the answer. The user may also answer in their own words. Ask whenever you need to know.",
-      shape: { question: z.string(), options: z.array(z.string().max(60)).min(2) },
+      description: "Asks the user a question with short options and waits for the answer. several: true when more than one option can apply, so the user may pick any number. The user may always type an answer of their own instead. Only for what the user alone knows or decides (their own facts, taste, plans, a choice, a yes to spend): anything that can be found, look up first in the egg, other_work and the web, and never ask the user to fill it in.",
+      shape: { question: z.string(), options: z.array(z.string().max(60)).min(2), several: z.boolean().optional() },
       handler: async (a) => {
         // The question is up before the run is said to wait, so whoever watches the work sees what it asks.
-        const asked = s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id);
+        const asked = s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id, a.several === true);
         s.runs.setStatus(run.id, "waiting");
         const answer = await asked;
         s.runs.setStatus(run.id, "running");
@@ -194,15 +195,16 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "offer", label: () => "offering more",
-      description: "Offers the user more than they asked for, without waiting: a choice card with the things you could do next, each with the task you would be given if they pick it, plus Not now. Picking one starts that work as a new turn.",
+      description: "Offers the user more than they asked for, without waiting: a choice card with the things you could do next, each with the task you would be given if they pick it, plus Not now. several: true when they could want more than one. Picking starts that work as a new turn; the user may also type a task of their own.",
       shape: {
         question: z.string().max(120),
-        choices: z.array(z.object({ label: z.string().max(40), task: z.string() })).min(1),
+        choices: z.array(z.object({ label: z.string().max(40), task: z.string() })).min(1).max(4),
+        several: z.boolean().optional(),
       },
       handler: async (a) => {
         const choices = (a.choices as { label: string; task: string }[]).map((c) => ({ label: stripEmoji(c.label).trim(), task: c.task.trim() })).filter((c) => c.label && c.task);
         if (!choices.length) return "Give each choice a label and a task.";
-        s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id);
+        s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id, a.several === true);
         return "Offer shown. Do not wait for it: finish your turn.";
       },
     },
@@ -231,7 +233,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         if (!to || to.kind === "first") return "No such helper. Call the bus for one, with the task.";
         const task = String(a.task).trim();
         void s.runs.start({ hatchling: to.id, request: task, origin: "chat", busy: "beside", from: run.id, here: true, title: typeof a.title === "string" ? stripEmoji(a.title).trim() || undefined : undefined,
-          extra: `${s.talks.name(h.id)} hands you this from the user's conversation. Do it fully, then say in a sentence or two what you did. Your words go to the user.` })
+          extra: `${s.talks.name(h.id)} hands you this from the user's conversation. Do it fully, then say in a sentence or two what you did. Find what you need yourself (the egg, the web); ask the user only what is personal to them. Your words go to the user.` })
           .catch((e: Error) => egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
         return `Handed to ${s.talks.name(to.id)}. It works on it now; do not do it yourself and do not wait.`;
       },
@@ -357,9 +359,11 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     ...(s.cloud.connected && s.phone.callPaired ? [callTool(s, h)] : []),
     // Apps whose events can start a routine (plan/41-app-events.md).
     ...(s.cloud.connected ? [appsTool(s)] : []),
+    // Chief may do anything the owner can in Egg, through the app's own API.
+    appTool(s, run),
   ];
   // Chief delegates: with delegateOnly it neither changes data nor runs work of its own beside.
-  const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make;
+  const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make && !run.builds;
   if (run.make) return tools.filter((t) => !NOT_WHEN_MAKING.has(t.name) && (t.name !== "computer" || (h.runs === "cloud+local" && s.cloud.connected)));
-  return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "bus" || t.name === "grow" || t.name === "merge" || t.name === "delegate" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));
+  return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "bus" || t.name === "grow" || t.name === "merge" || t.name === "delegate" || t.name === "app" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));
 }

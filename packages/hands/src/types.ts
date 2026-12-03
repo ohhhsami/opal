@@ -19,7 +19,8 @@ export type LandmarkFrame = { t: number; hands: HandObservation[] };
 export type LandmarkTrack = { aspect?: number; frames: LandmarkFrame[] };
 
 export type Pose = "point" | "fist" | "palm" | "none";
-export type Gesture = "point" | "fist" | "two-fists" | "palm" | "none";
+/** `fist`: the pointing hand's fist, moving the highlight. `grab`: the other hand's fist, dragging. */
+export type Gesture = "fist" | "grab" | "two-fists" | "palm" | "none";
 export type HandsStatus = "off" | "starting" | "on" | "lost" | "error";
 
 export type Point = { x: number; y: number };
@@ -50,12 +51,14 @@ export type HandsEvents = {
   onTarget?: (t: HandTarget | null) => void;
   /** How far towards the next step the fist is, -1 to 1 on each axis. */
   onLean?: (x: number, y: number) => void;
-  /** How far a hold on the lit stop has got, 0 to 1. */
-  onDwelling?: (share: number) => void;
-  /** About 600 ms of dwell on one stop. */
-  onDwell?: (t: HandTarget) => void;
   /** After the on / off hold timers. */
   onGesture?: (g: Gesture) => void;
+  /** The dragging hand's fist closed. `t` is what was lit at that moment: the thing to carry, if it can be. */
+  onGrab?: (t: HandTarget | null) => void;
+  /** While it stays closed: viewport px moved since the last call. */
+  onPan?: (dx: number, dy: number) => void;
+  /** It opened, or left. */
+  onRelease?: () => void;
   /** Two fists: incremental factor about a viewport point. Caller clamps 0.1..4. */
   onZoom?: (factor: number, cx: number, cy: number) => void;
   onStatus?: (s: HandsStatus, detail?: string) => void;

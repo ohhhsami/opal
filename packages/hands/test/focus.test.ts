@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { HANDS } from "../src/constants.ts";
-import { createDwell } from "../src/core/dwell.ts";
 import { createFocus, createStepper } from "../src/core/focus.ts";
 import type { Point, TargetRect } from "../src/types.ts";
 import { byLabel, centre, page, STEP, view } from "./helpers.ts";
@@ -174,51 +173,5 @@ describe("stability delay", () => {
     const gone = focus.update(false, null, [], view, 650);
     expect(gone.stableChanged).toBe(true);
     expect(gone.stable).toBeNull();
-  });
-});
-
-describe("dwell", () => {
-  const p = { x: 150, y: 120 };
-  const ms = HANDS.dwellMs;
-
-  it("fires once after the hold on one stop", () => {
-    const dwell = createDwell();
-    const fired: number[] = [];
-    for (let t = 0; t <= ms * 3; t += 20) if (dwell.update("a", p, t, true)) fired.push(t);
-    expect(fired).toEqual([ms]);
-  });
-
-  it("says how far the hold has got, and clears once it has fired", () => {
-    const dwell = createDwell();
-    dwell.update("a", p, 0, true);
-    dwell.update("a", p, ms / 2, true);
-    expect(dwell.share()).toBeCloseTo(0.5, 6);
-    dwell.update("a", p, ms, true);
-    expect(dwell.share()).toBe(0);
-    dwell.update("a", p, ms + 100, true);
-    expect(dwell.share()).toBe(0);
-  });
-
-  it("starts again on a new stop", () => {
-    const dwell = createDwell();
-    const fired: string[] = [];
-    for (let t = 0; t <= ms + 100; t += 20) if (dwell.update("a", p, t, true)) fired.push("a");
-    for (let t = ms + 120; t <= ms * 2 + 400; t += 20) if (dwell.update("b", p, t, true)) fired.push("b");
-    expect(fired).toEqual(["a", "b"]);
-  });
-
-  it("waits while the hand is still travelling", () => {
-    const dwell = createDwell();
-    let fired = false;
-    for (let t = 0; t <= 3000; t += 20) fired ||= dwell.update("card", { x: 100 + t, y: 120 }, t, true);
-    expect(fired).toBe(false);
-  });
-
-  it("does not count while speech is active or the fist is open", () => {
-    const dwell = createDwell();
-    let firedAt = -1;
-    for (let t = 0; t <= 4000 && firedAt < 0; t += 20) if (dwell.update("a", p, t, t >= 1000)) firedAt = t;
-    // Last blocked at 980 ms, so the hold ends that much later.
-    expect(firedAt).toBe(980 + ms);
   });
 });

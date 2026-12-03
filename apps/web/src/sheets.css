@@ -100,7 +100,7 @@ a.egg-button { text-decoration: none; flex: none; }
 .hands-step { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 8px 0 14px; border-radius: 16px; font-size: 14px; font-weight: 500; background: color-mix(in oklch, var(--egg-surface) 86%, transparent); backdrop-filter: blur(16px) saturate(1.4); }
 .hands-step i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal; font-size: 12px; font-weight: 600; color: var(--egg-on-accent); background: var(--egg-accent); }
 .hands-step span { flex: 1; }
-.hands-moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hands-moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .hands-move { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--egg-surface-2); color: var(--egg-ink-3); transition: background 200ms, color 200ms, box-shadow 200ms, transform 200ms var(--egg-ease); }
 .hands-move b { font-size: 13.5px; font-weight: 600; color: var(--egg-ink); }
 .hands-move span { font-size: 12px; }

@@ -140,6 +140,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <ClaudeToken saved={!!status.keys.claudeToken} onSave={(claudeToken, said) => send({ keys: { claudeToken } }, said)} />
         <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each hatchling's" }] as const} value={status.budget ? "on" : "off"} onPick={(v) => void send({ settings: { budget: v === "on" } }).catch(() => undefined)} /></Field>
         <Field label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={status.heartbeat === false ? "off" : "on"} onPick={(v) => void send({ settings: { heartbeat: v === "on" } }).catch(() => undefined)} /></Field>
+        <Field label="Polish"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "6 h" }] as const} value={status.polish === false ? "off" : "on"} onPick={(v) => void send({ settings: { polish: v === "on" } }).catch(() => undefined)} /></Field>
       </section>
 
       <section className="group">

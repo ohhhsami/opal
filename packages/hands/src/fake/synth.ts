@@ -127,6 +127,12 @@ export function synthFist(o: SynthOptions, from: Point, to: Point, ms = 600, res
     .track();
 }
 
+/** The other hand's fist closes at A, drags to B, then opens. Positions are the middle of the palm. */
+export function synthGrab(o: SynthOptions, from: Point, to: Point, ms = 600, side: Handedness = "Left"): LandmarkTrack {
+  const hand = (at: Point, pose: SynthPose): SynthHand[] => [{ at, pose, side, anchor: "palm" }];
+  return synth(o).show(hand(from, "fist")).hold(400).to(hand(to, "fist"), ms).hold(300).to(hand(to, "palm"), 150).hold(300).track();
+}
+
 /** Two fists, centred on a point, move from one gap to another. */
 export function synthTwoFists(o: SynthOptions, centre: Point, gapFrom: number, gapTo: number, ms = 600): LandmarkTrack {
   const pair = (gap: number): SynthHand[] => [
@@ -158,6 +164,7 @@ export function demoTrack(view: View): LandmarkTrack {
   return concatTracks([
     synthFist(o, p(0.25, 0.3), p(0.6, 0.3)),
     synthFist(o, p(0.5, 0.4), p(0.5, 0.75)),
+    synthGrab(o, p(0.4, 0.5), p(0.6, 0.4)),
     synthTwoFists(o, p(0.5, 0.5), view.width * 0.2, view.width * 0.4),
   ]);
 }

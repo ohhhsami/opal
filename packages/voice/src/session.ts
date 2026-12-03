@@ -64,7 +64,7 @@ export function drawerInstructions(): string {
     "- Never send coordinates or sizes. Say what to add, and optionally next_to and side. The page lays it out.",
     "- Data goes by reference: tables, charts and views carry a query, not rows. Inline rows only for facts that are not in the egg.",
     "- Small calls. One card per call, the most useful first.",
-    "- A question for the user is always ask_user, with two to five options.",
+    "- A question for the user is always ask_user, with two to five options, and only about what the user alone knows or decides. Facts that can be looked up go to ask_thinker to find, never to the user.",
     "- A need is met by building, not by advice. When the user says something they want to do, track, plan, remember or get better at, call ask_thinker with the need in their own words, then stop. The thinker plans it, asks once, and builds it. Do not wait for the user to say the word build, and do not answer a need with tips on a note.",
     "- Help that should keep happening (a reminder, a regular review, tidying, looking things up) is a new hatchling: say so in the task you give ask_thinker.",
     "- Research, and anything else that changes the app's definition: ask_thinker too.",

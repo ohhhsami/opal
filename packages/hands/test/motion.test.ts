@@ -1,8 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { createZoom } from "../src/core/motion.ts";
+import { createPan, createZoom } from "../src/core/motion.ts";
 import { runTrack } from "../src/fake/play.ts";
 import { synth, synthTwoFists } from "../src/fake/synth.ts";
 import { byLabel, centre as middle, loggedEngine, product, steps, view } from "./helpers.ts";
+
+describe("pan", () => {
+  it("reports moves since the last report, starting from where the fist closed", () => {
+    const pan = createPan();
+    expect(pan.update({ x: 100, y: 100 })).toBeNull();
+    expect(pan.update({ x: 110, y: 95 })).toEqual({ dx: 10, dy: -5 });
+    expect(pan.update({ x: 110.4, y: 95 })).toBeNull();
+    expect(pan.update({ x: 111.4, y: 95 })?.dx).toBeCloseTo(1.4, 6);
+  });
+
+  it("starts fresh after the fist opens", () => {
+    const pan = createPan();
+    pan.update({ x: 100, y: 100 });
+    pan.update(null);
+    expect(pan.update({ x: 500, y: 500 })).toBeNull();
+    expect(pan.update({ x: 520, y: 500 })).toEqual({ dx: 20, dy: 0 });
+  });
+});
 
 describe("zoom", () => {
   it("reports the change in gap as a factor about the midpoint", () => {

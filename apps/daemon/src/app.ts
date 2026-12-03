@@ -71,6 +71,7 @@ export class App {
       speaks: speaksOf(settings),
       budget: budgetOn(settings),
       heartbeat: settings.heartbeat !== false,
+      polish: settings.polish !== false,
     };
   }
 
