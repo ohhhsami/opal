@@ -3,7 +3,7 @@
 import { checkFiles, type CheckError } from "@egg/checker";
 import { type Hatchling, newId, type Proposal } from "@egg/schema";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Db } from "../data/db.ts";
 import type { Stream } from "../stream.ts";
 import { structureAsks, structureWaived } from "../hatchlings/approvals.ts";
@@ -73,7 +73,11 @@ export class Gate {
     }
     const tree = join(this.runsDir, "trees", slot);
     await this.git.exclusive(async () => {
-      if (!existsSync(join(tree, ".git"))) {
+      // A tree is only one while git knows it: after the egg's folder was moved or restored its pointer leads
+      // nowhere, and a lock left by a stopped agent would refuse every run after.
+      const whole = existsSync(join(tree, ".git")) && await this.git.raw(["rev-parse", "--is-inside-work-tree"], tree).then((out) => out.trim() === "true", () => false);
+      if (whole) await this.git.raw(["rev-parse", "--git-path", "index.lock"], tree).then((lock) => rmSync(resolve(tree, lock.trim()), { force: true }), () => undefined);
+      if (!whole) {
         rmSync(tree, { recursive: true, force: true });
         await this.git.raw(["worktree", "prune"]);
         await this.git.raw(["worktree", "add", "-q", "--detach", tree, "main"]);

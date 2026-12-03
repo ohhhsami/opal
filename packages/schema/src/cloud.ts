@@ -31,7 +31,11 @@ export const CLOUD_ROUTES = {
   keysPut: "PUT /keys",                 // body ModelKeys. The app sends what is in its settings. Null removes one.
   keysList: "GET /keys",                // -> { providers: string[], build: string | null }. Names only, from MODEL_CREDENTIALS; a key never comes back. `build` is which build the worker is.
   nudge: "GET /nudge",                  // WebSocket: a message whenever any inbox grows. Only a nudge.
-  channels: "GET /channels",            // -> { channels: ChannelState[] }
+  channels: "GET /channels",            // -> ChannelsState: every channel, and which is the main one
+  channelAsk: "POST /channels/ask",     // body ChannelAsk. Something Egg on the Mac asks the owner, sent to the main channel with numbered options. -> { sent }
+  channelAskDrop: "DELETE /channels/ask/:ask", // it was answered in Egg: its number means nothing now
+  channelAnswers: "POST /channels/answers", // -> { answers: ChannelAnswer[] }: what the owner answered in the chat, each given once
+  channelMain: "POST /channels/:channel/main", // the owner picks the main channel: where cards go. -> ChannelsState
   channelPut: "PUT /channels/:channel", // body ChannelPut. Checks what the owner typed with the platform and keeps it sealed. -> ChannelState
   channelPair: "POST /channels/:channel/pair", // -> ChannelState with a code, good for ten minutes
   channelDelete: "DELETE /channels/:channel",  // removes the webhook, the token and the paired chat
@@ -67,6 +71,7 @@ export type Nudge =
   | { type: "inbox"; hatchling: string; seq: number }
   | { type: "approval"; hatchling: string; id: string }
   | { type: "chat"; channel: ChannelName; id: string }
+  | { type: "answer" }
   | { type: "people" }
   | { type: "call" };
 
@@ -121,4 +126,4 @@ export type CloudRun = { id: string; status: "starting" | "running" | "finishing
 
 export type ActivityEntry = { seq: number; at: string; run: string | null; kind: "command" | "visit" | "file" | "model" | "approval" | "note" | "error"; text: string };
 export type LibraryFile = { key: string; name: string; size: number; at: string; mime?: string };
-export type Approval = { id: string; at: string; run: string; action: string; detail: string; expiresAt: string; status: "waiting" | "once" | "always" | "deny" | "expired" };
+export type Approval = { id: string; at: string; run: string; action: string; detail: string; expiresAt: string; status: "waiting" | "once" | "always" | "deny" | "expired"; remark?: string };

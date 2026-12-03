@@ -10,10 +10,18 @@ import type { Arm, Motion } from "./motion.ts";
  * What a body has to move with. `wings` is arms that are wings, held out and not swung. `fours` stands or runs
  * on its arms. `out` and `fore` are how far out to the side and how far forward its arms already point as they
  * are sculpted, from hanging straight down: a move says where a hand goes, so an arm already there has less far to turn.
+ * `legs` is how long its legs are and `drop` how far its trunk stands off the floor on them, for one written with
+ * legs long enough to matter: none for the rest, which sit as they always have.
  */
-export type Has = { arms: boolean; feet: boolean; wings: boolean; fours: boolean; sits: boolean; out: number; fore: number };
+export type Has = { arms: boolean; feet: boolean; wings: boolean; fours: boolean; sits: boolean; out: number; fore: number; legs: number; drop: number };
 
-export const hasOf = (gait: Gait, arms: boolean, feet: boolean, out = 0, fore = 0): Has => ({ arms, feet, wings: gait === "waddle", fours: gait === "trot" || gait === "amble", sits: gait === "trot", out, fore });
+export const hasOf = (gait: Gait, arms: boolean, feet: boolean, out = 0, fore = 0, legs = 0, drop = 0): Has => ({ arms, feet, wings: gait === "waddle", fours: gait === "trot" || gait === "amble", sits: gait === "trot", out, fore, legs, drop });
+
+/** How far down a trunk on legs comes to sit, and how far forward its feet go so the legs keep their length. */
+export function seat(has: Has): { down: number; fore: number } {
+  const down = Math.max(0.085, has.drop);
+  return { down, fore: Math.max(0.11, Math.sqrt(Math.max(0, has.legs ** 2 - Math.max(0, has.legs - down) ** 2))) };
+}
 /** How far an arm turns to point `to` from straight down, given where it points already. */
 const lift = (to: number, already: number): number => Math.max(0, to - already);
 
@@ -122,6 +130,11 @@ function dance(t: number, has: Has): Motion {
   else m.arms = [{ swing: 0.3 * Math.sin(b), out: high * up(0) - 0.25 * up(1) }, { swing: -0.3 * Math.sin(b), out: high * up(1) - 0.25 * up(0) }];
   m.feet = [{ fore: 0.03 * side, lift: Math.max(0, side) ** 2 * 0.05 }, { fore: -0.03 * side, lift: Math.max(0, -side) ** 2 * 0.05 }];
   m.glad = 0.5 + 0.5 * Math.sin(b / 8) > 0.3 ? 1 : 0;
+  if (!has.arms) {
+    // With no hands to put up, all of it rocks further and leaves the floor on the off beat.
+    m.roll = side * 0.3;
+    m.y = Math.max(0, -Math.sin(b)) * 0.11;
+  }
   return m;
 }
 
@@ -142,10 +155,12 @@ function sit(t: number, has: Has): Motion {
     m.feet = [{ fore: 0.07, lift: 0 }, { fore: 0.07, lift: 0 }];
     m.arms = both({ swing: -0.3, out: 0 });
   } else {
-    m.rise = has.feet ? -0.085 : 0;
+    // On long legs it comes all the way down, and they go straight out in front along the floor.
+    const { down, fore } = seat(has);
+    m.rise = has.feet ? -down : 0;
     m.stretch = has.feet ? -0.02 : -0.1;
     m.pitch = -0.14;
-    m.feet = [{ fore: 0.11, lift: 0.004 }, { fore: 0.11, lift: 0.004 }];
+    m.feet = [{ fore, lift: 0.004 }, { fore, lift: 0.004 }];
     m.arms = has.wings ? both({ swing: 0, out: 0.06 }) : both({ swing: 0.25, out: 0.22 });
   }
   return m;
@@ -172,7 +187,9 @@ export function askOf(move: CreatureMove, t: number, has: Has, reach: readonly [
     const words = Math.sin(u * 7.3) * 0.12 + Math.sin(u * 4.1) * 0.06;
     pose.say = Math.min(1, Math.abs(words) * 7) * (0.55 + 0.45 * Math.sin(u * 13));
     if (!has.arms) {
-      pose.roll = Math.sin(u * 2.1) * 0.09;
+      // With no hands to talk with, all of it tips this way and that on each word and comes up off the floor a little.
+      pose.roll = words * 1.2;
+      pose.y = Math.abs(words) * 0.3;
       pose.stretch = Math.abs(words) * 0.3;
     }
     if (has.fours && !has.sits) {
@@ -189,13 +206,15 @@ export function askOf(move: CreatureMove, t: number, has: Has, reach: readonly [
 /**
  * A pose in a creature's own manner: how far it leaves the floor, how much it rocks, how far its arms go, how
  * soft it is. `legs` is arms that are stood on, which keep their reach. A gesture keeps most of its shape
- * whatever the creature: a wave is still a wave.
+ * whatever the creature: a wave is still a wave. On one with no arms (`all`) the whole body is the gesture, so its
+ * rocking and its leaving the floor keep their shape as an arm would.
  */
-export function styled(m: Motion, tune: Tune, legs: boolean, gesture = false): Motion {
-  m.y *= tune.bounce;
+export function styled(m: Motion, tune: Tune, legs: boolean, gesture = false, all = false): Motion {
+  const kept = (own: number): number => (gesture && all ? Math.min(1.15, 0.65 + 0.35 * own) : own);
+  m.y *= kept(tune.bounce);
   m.stretch *= tune.squash;
-  m.roll *= tune.sway;
-  m.yaw *= tune.sway;
+  m.roll *= kept(tune.sway);
+  m.yaw *= kept(tune.sway);
   const reach = gesture ? Math.min(1.15, 0.65 + 0.35 * tune.swing) : tune.swing;
   if (!legs) m.arms.forEach((a) => {
     a.swing *= reach;

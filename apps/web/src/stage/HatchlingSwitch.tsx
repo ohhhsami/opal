@@ -1,6 +1,6 @@
-// The blob resting by the line is the hatchling you are talking to. Pressing it lists every hatchling, and
-// picking one opens its conversation. Each one's glyph opens how it has grown, and the last button its sheet. A hatchling that has something for
-// you while another has the floor waits as its own creature beside the blob (wisp/Wisps.tsx), and has a dot here.
+// The cursors resting by the line share one place (wisp/Wisps.tsx). Resting the pointer on it, or pressing it, lists
+// every hatchling, and picking one opens its conversation. Each one's glyph opens how it has grown, and the last
+// button its sheet. A hatchling that has something for you while another has the floor has a dot here.
 import { Icon, StageGlyph } from "@egg/blocks";
 import { useRef, useState } from "react";
 import { go, talkTo, useStore } from "../state.ts";
@@ -23,7 +23,7 @@ export function HatchlingSwitch() {
   const details = (id: string) => { pop.current?.hidePopover(); go({ overlay: "hatchling", subject: id }); };
   return (
     <>
-      <button type="button" className="blob-switch" popoverTarget="hatchling-switch" aria-expanded={open} aria-label="Hatchlings" data-tip={hatchlingName(definition, now ?? "h_first")} />
+      <button type="button" className="blob-switch" popoverTarget="hatchling-switch" popoverTargetAction="show" {...{ interestfor: "hatchling-switch" }} aria-expanded={open} aria-label="Hatchlings" data-tip="" />
       <div ref={pop} id="hatchling-switch" popover="auto" className="switch-pop" onToggle={(e) => setOpen((e as unknown as ToggleEvent).newState === "open")}>
         {open && all.map((h) => (
           <div key={h.id} className="switch-row" aria-current={h.id === now || undefined} data-busy={BUSY.includes(running[h.id] ?? "") || undefined} data-raised={!!raised[h.id] || undefined}>

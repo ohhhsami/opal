@@ -305,7 +305,7 @@ export class AcpDriver implements AgentDriver {
         terminals.set(id, terminal);
         const shownCommand = [params.command, ...(params.args ?? [])].join(" ").slice(0, 120);
         emit({ type: "tool_use", id, name: "execute", input: { command: params.command, args: params.args ?? [] }, label: `running ${shownCommand}` });
-        void terminal.done.then((status) => emit({ type: "tool_result", id, ok: status.exitCode === 0 }));
+        void terminal.done.then((status) => emit({ type: "tool_result", id, ok: status.exitCode === 0 })).catch(() => undefined);
         return { terminalId: id };
       },
       [methods.client.terminal.output]: ({ params }) => {

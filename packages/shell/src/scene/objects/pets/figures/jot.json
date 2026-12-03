@@ -1,0 +1,90 @@
+{
+  "v": 1,
+  "id": "jot",
+  "name": "Jot",
+  "body": [
+    {
+      "name": "belly",
+      "kind": "ball",
+      "at": [0, 0.29, 0],
+      "r": [0.3, 0.29, 0.26],
+      "colour": "#FFD84D"
+    }
+  ],
+  "eyes": {
+    "x": 0.1,
+    "y": 0.34,
+    "r": 0.032
+  },
+  "mouth": {
+    "y": 0.22
+  },
+  "move": {
+    "gait": "hop",
+    "bounce": 1.3,
+    "swing": 1.5,
+    "speed": 1.1
+  },
+  "trail": {
+    "shape": "dash",
+    "way": "scatter",
+    "size": 0.8,
+    "rate": 1,
+    "life": 1,
+    "colours": ["#3D6BFF", "#FF3DA5", "#14B8B0"]
+  },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "armR",
+        "shape": "scribble",
+        "scribble": "sticks",
+        "facing": "front",
+        "line": false,
+        "pos": [0.4, 0.5, 0],
+        "size": [0.18, 0.5],
+        "turn": -38,
+        "thick": 0.02,
+        "color": "#3D6BFF",
+        "pens": ["#3D6BFF", "#FF3DA5", "#14B8B0"],
+        "laps": 5,
+        "bold": 1,
+        "wild": 0.55,
+        "seed": 1
+      },
+      {
+        "at": "armL",
+        "shape": "scribble",
+        "scribble": "sticks",
+        "facing": "front",
+        "line": false,
+        "pos": [-0.4, 0.5, 0],
+        "size": [0.18, 0.5],
+        "turn": 38,
+        "thick": 0.02,
+        "color": "#3D6BFF",
+        "pens": ["#FF3DA5", "#14B8B0", "#3D6BFF"],
+        "laps": 5,
+        "bold": 1,
+        "wild": 0.55,
+        "seed": 2
+      },
+      {
+        "at": "body",
+        "shape": "scribble",
+        "scribble": "sticks",
+        "facing": "viewer",
+        "line": false,
+        "pos": [0, 0.7, 0],
+        "size": [0.3, 0.3],
+        "color": "#3D6BFF",
+        "pens": ["#14B8B0", "#3D6BFF", "#FF3DA5", "#8A5CFF"],
+        "laps": 7,
+        "bold": 1,
+        "wild": 0.9,
+        "seed": 3
+      }
+    ]
+  }
+}

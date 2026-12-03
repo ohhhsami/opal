@@ -1,13 +1,17 @@
 import type { CreatureAnchor, CreatureMove, CreatureRef } from "@egg/schema/creature";
 import type { Group, Object3D } from "three/webgpu";
 import { Vector3 } from "three/webgpu";
+import { LOOK_DEFAULTS } from "@egg/schema";
+import type { CreatureLook } from "@egg/schema";
+import type { Look } from "../looks/look.ts";
 import { wornBy } from "../looks/worn.ts";
 import type { Materials } from "../materials.ts";
+import { actsOf } from "./act.ts";
 import { PLAIN } from "./form.ts";
 import { hindLeg } from "./legs.ts";
 import { chat, CYCLE, desk, fidget, mix, pad, phone, rest, stride } from "./motion.ts";
 import type { Motion } from "./motion.ts";
-import { askOf, hasOf, MOVE_SECONDS, styled } from "./moves.ts";
+import { askOf, hasOf, MOVE_SECONDS, seat, styled } from "./moves.ts";
 import type { Asked } from "./moves.ts";
 import { resolveCreature, sculptCreature } from "./packs.ts";
 import { buildRig, HIP } from "./rig.ts";
@@ -49,8 +53,20 @@ export function makePet(species: CreatureRef, i: number, mats: Materials, phase 
   // Felt, unless its own document asks to be drawn another way.
   const look = wornBy(found.doc);
   const says = found.doc?.look;
-  const pet = animate(buildRig(sculptCreature(found, i), i, look && says ? look.materials(mats, says) : mats), phase);
+  return alive(buildRig(sculptCreature(found, i), i, look && says ? look.materials(mats, says) : mats), phase, look, says, !!found.doc);
+}
+
+/**
+ * A built body brought to life and dressed in its look. One `written` as a document may be drawn, and may have no
+ * mouth: what it does is said to its drawn parts as well (`act.ts`).
+ */
+export function alive(rig: Rig, phase: number | undefined, look: Look | null | undefined, says: CreatureLook | undefined, written: boolean): Creature {
+  const pet = animate(rig, phase);
   if (look && says) look.dress({ group: pet.group, anchors: pet.anchors }, says);
+  if (written) {
+    rig.drawn = !!look && !!says?.bare;
+    rig.acts = actsOf(rig.group, rig.trunk, rig.h, rig.made.form.mouth === undefined ? ((look && says?.line.color) || LOOK_DEFAULTS.ink) : null);
+  }
   return pet;
 }
 
@@ -70,7 +86,11 @@ export function animate(rig: Rig, phase = 0): Creature {
   const along = [form.arms.tip[0] - form.arms.pivot[0], form.arms.tip[1] - form.arms.pivot[1], form.arms.tip[2] - form.arms.pivot[2]] as const;
   const restOut = Math.max(0, Math.atan2(along[0], -along[1]));
   const restSwing = Math.max(0, Math.atan2(along[2], Math.hypot(along[0], along[1])));
-  const has = hasOf(gait, !!made.arm, !!made.foot, restOut, restSwing);
+  // One written with legs under it: how long they are, and how far its trunk has to come down to be on the floor.
+  if (own && made.foot && !made.body.boundingBox) made.body.computeBoundingBox();
+  const drop = own && made.foot ? Math.max(0, made.body.boundingBox!.min.y - 0.02) : 0;
+  const has = hasOf(gait, !!made.arm, !!made.foot, restOut, restSwing, own && made.foot ? form.feet.pivot[1] : 0, drop);
+  const sitting = seat(has);
   const hand = new Vector3();
   let happy = 0;
   let landed = flies ? 0 : 1;
@@ -186,12 +206,18 @@ export function animate(rig: Rig, phase = 0): Creature {
       m.feet.forEach((f) => (f.fore -= 0.12 * sleep));
     }
 
+    // One on long legs sits down to sleep, as it sits.
+    if (drop > 0.12 && !has.fours && sleep > 0.001) {
+      m.rise -= sitting.down * sleep;
+      m.feet.forEach((f) => (f.fore += sitting.fore * sleep));
+    }
+
     // A move asked for by name goes over all that: the whole body, or only its arms and its face. It comes in
     // from whatever pose it found and goes out the same way, so one move can follow another at any moment.
     if (!mood.still && (from || asked?.pose)) {
       let to = m;
       if (asked?.pose) {
-        const pose = styled(asked.pose, tune, has.fours, true);
+        const pose = styled(asked.pose, tune, has.fours, true, !has.arms);
         to = asked.whole ? pose : { ...m, arms: pose.arms, glad: pose.glad, say: pose.say, nod: m.nod + pose.nod, roll: m.roll + pose.roll, yaw: m.yaw + pose.yaw };
       }
       fade = Math.min(1, fade + dt / BLEND);
@@ -208,7 +234,9 @@ export function animate(rig: Rig, phase = 0): Creature {
     // Asleep it breathes slow and deep, sunk into itself. A hard thing hardly breathes at all.
     const soft = own ? 0.3 + 0.7 * Math.min(1, tune.squash) : 1;
     const breath = mood.still ? 0 : Math.sin(t * (2.3 - 1.3 * sleep)) * (1 + 1.6 * sleep) * soft;
-    const stretch = (1 + breath * 0.02 + m.stretch + (bounce - 0.5) * 0.05 * (mood.busy ? 1 : 0)) * (1 - 0.2 * sleep * soft);
+    // A drawn figure has no legs to fold: sat down it is shorter and wider, and asleep it lies on its side (`act.ts`).
+    const squat = rig.drawn ? 0.3 * sat * awake : 0;
+    const stretch = (1 + breath * 0.02 + m.stretch + (bounce - 0.5) * 0.05 * (mood.busy ? 1 : 0)) * (1 - 0.2 * sleep * soft) * (1 - squat);
     const wide = (2 - stretch) ** 0.5;
     body.scale.set(h * wide, h * stretch, h * wide);
     // Head tilting from side to side, a wiggle when you point at it, a lean into a run, a slump in sleep.
@@ -263,6 +291,9 @@ export function animate(rig: Rig, phase = 0): Creature {
     const looking = mood.still || work > 0.5 ? 0 : Math.sin(t * 0.55) > 0.82 ? 1 : Math.sin(t * 0.55 + 2.4) > 0.82 ? -1 : 0;
     glance += (looking * awake - glance) * ease * 0.6;
     face.set(open, happy, glance, m.say * awake);
+    // Its drawn parts hear what it is doing: lain down, turned on the spot, off the floor, down to rest, speaking.
+    const said = m.say * awake;
+    rig.acts?.set(rig.drawn ? smooth(Math.min(1, sleep)) : 0, m.yaw + m.spin, mood.still ? 0 : Math.min(1, sleep + 0.5 * sat * awake), mood.still ? 0 : Math.max(0, m.y * 2 + Math.max(0, m.stretch) * 2 + said * 0.22) * awake, said);
 
     if (tail && form.tail) {
       const quick = 1 + happy * 0.8;

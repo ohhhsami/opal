@@ -133,7 +133,7 @@ describe("a hatchling asking to message someone", () => {
     const card = w.said(7)[0]!;
     expect(card.text).toBe("Pip to Ana, on Telegram:\nThe meeting moved to 3.");
     const id = asked.ok ? asked.id : "";
-    expect(card.reply_markup.inline_keyboard.flat().map((b: { text: string; callback_data: string }) => [b.text, b.callback_data])).toEqual([["Send", `ms|${id}|s`], ["Always", `ms|${id}|a`], ["Deny", `ms|${id}|d`]]);
+    expect(card.reply_markup.inline_keyboard.flat().map((b: { text: string; callback_data: string }) => [b.text, b.callback_data])).toEqual([["1 Send", `ms|${id}|s`], ["2 Always", `ms|${id}|a`], ["3 Deny", `ms|${id}|d`]]);
     expect((await w.people.state()).waiting.map((m) => m.id)).toEqual([id]);
     expect(w.nudges).toContainEqual({ type: "people" });
 
@@ -210,13 +210,13 @@ describe("a channel with no buttons", () => {
   it("asks the owner for 1, 2 or 3, and a bare number answers", async () => {
     const w = await world();
     await withAna(w);
-    // The owner last wrote from SMS, so the card goes there.
+    // The owner makes SMS the main channel, so the card goes there.
     await w.phone.connect("sms", { sid: "AC1", token: "t", number: "+15550000000" }, "https://egg.example.workers.dev");
     await w.phone.event("sms", { kind: "text", id: "s1", chat: "+15559999999", text: w.phone.pair("sms")!.code! });
-    await w.phone.event("sms", { kind: "text", id: "s2", chat: "+15559999999", text: "hello" });
+    expect(w.phone.setMain("sms")).toBe(true);
     w.texts.length = 0;
     const asked = await w.people.ask({ hatchling: "h_first", to: "Ana", text: "Running late" });
-    expect(w.texts.map((t) => t.text)).toEqual(["A hatchling to Ana, on Telegram:\nRunning late\nReply 1 to send, 2 for always, 3 to deny."]);
+    expect(w.texts.map((t) => t.text)).toEqual(["A hatchling to Ana, on Telegram:\nRunning late\n1 Send\n2 Always\n3 Deny"]);
     await w.phone.event("sms", { kind: "text", id: "s3", chat: "+15559999999", text: "1" });
     expect(w.said(8).map((m) => m.text)).toEqual(["Theo's assistant here.\n\nRunning late"]);
     expect(w.texts.at(-1)?.text).toBe("Sent to Ana.");

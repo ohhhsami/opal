@@ -1,0 +1,130 @@
+{
+  "v": 1,
+  "id": "grump",
+  "name": "Grump",
+  "body": [
+    {
+      "name": "coat",
+      "kind": "cone",
+      "a": [0, 0.07, 0],
+      "b": [0, 0.36, 0],
+      "ra": 0.14,
+      "rb": 0.09,
+      "round": 0.04,
+      "colour": "#FF4F3A"
+    }
+  ],
+  "head": {
+    "pivot": [0, 0.35, 0],
+    "parts": [
+      {
+        "name": "face",
+        "kind": "ball",
+        "at": [0, 0.48, 0],
+        "r": [0.17, 0.15, 0.15],
+        "colour": "#FFD84D"
+      }
+    ]
+  },
+  "eyes": {
+    "x": 0.065,
+    "y": 0.47,
+    "r": 0.022
+  },
+  "arms": {
+    "pivot": [0.1, 0.31, 0],
+    "tip": [0.2, 0.17, 0.03],
+    "parts": [
+      {
+        "kind": "limb",
+        "a": [0.1, 0.31, 0],
+        "b": [0.19, 0.2, 0.03],
+        "ra": 0.045,
+        "rb": 0.04,
+        "colour": "#FF4F3A"
+      },
+      {
+        "name": "hand",
+        "kind": "ball",
+        "at": [0.2, 0.17, 0.03],
+        "r": 0.045,
+        "colour": "#FFD84D",
+        "melt": 0.01
+      }
+    ]
+  },
+  "feet": {
+    "pivot": [0.06, 0.12, 0],
+    "tip": [0.06, 0.03, 0.06],
+    "parts": [
+      {
+        "kind": "limb",
+        "a": [0.06, 0.12, 0],
+        "b": [0.06, 0.06, 0],
+        "ra": 0.05,
+        "rb": 0.05,
+        "colour": "#2A1B3D"
+      },
+      {
+        "name": "shoe",
+        "kind": "ball",
+        "at": [0.06, 0.04, 0.03],
+        "r": [0.065, 0.045, 0.095],
+        "colour": "#2A1B3D",
+        "melt": 0.01
+      }
+    ]
+  },
+  "move": {
+    "gait": "stride",
+    "bounce": 0.6,
+    "swing": 0.5,
+    "speed": 0.8,
+    "lean": 0.12
+  },
+  "trail": {
+    "shape": "drop",
+    "way": "fall",
+    "size": 0.7,
+    "rate": 0.7,
+    "life": 1.2,
+    "colours": ["#2A1B3D", "#8A5CFF"]
+  },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "head",
+        "shape": "arc",
+        "pos": [0, 0.405, 0.145],
+        "size": [0.09, 0.05],
+        "turn": 180,
+        "hole": 0.6,
+        "sweep": 150,
+        "facing": "front",
+        "color": "#2A1B3D",
+        "line": false,
+        "thick": 0.008
+      },
+      {
+        "at": "body",
+        "shape": "scribble",
+        "scribble": "ball",
+        "facing": "viewer",
+        "line": false,
+        "pos": [0, 0.92, 0],
+        "size": [0.6, 0.4],
+        "color": "#2A1B3D",
+        "pens": ["#2A1B3D", "#8A5CFF", "#2A1B3D", "#3D6BFF"],
+        "laps": 11,
+        "bold": 0.9,
+        "wild": 0.9,
+        "seed": 71,
+        "boil": 4,
+        "fps": 8,
+        "sway": [0.03, 0.015, 0],
+        "rate": 0.35
+      }
+    ]
+  }
+}

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { get } from "./api.ts";
+import { get, post } from "./api.ts";
 import { EggProvider } from "./runtime.tsx";
 import { useStore } from "./state.ts";
 import { connect } from "./sync.ts";
 import { Main } from "./views/Main.tsx";
 import { Setup } from "./views/Setup.tsx";
 
-export type Status = { egg: string | null; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; heartbeat?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean };
+export type Status = { egg: string | null; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; heartbeat?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean };
 
 function useDark(mode: "light" | "dark" | "auto"): boolean {
   const [system, setSystem] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
@@ -25,7 +25,8 @@ export function App() {
   const ready = useStore((s) => s.ready);
   const theme = useStore((s) => s.definition.egg.theme);
   const dark = useDark(theme.mode);
-  const load = () => get<Status>("/api/status").then((s) => { setDown(false); setStatus(s); if (s.egg) void connect(); }).catch(() => setDown(true));
+  // An egg that cannot be loaded yet is asked for again, like a daemon that is not there yet: never a blank page for good.
+  const load = () => get<Status>("/api/status").then(async (s) => { if (s.egg) await connect(); setDown(false); setStatus(s); }).catch(() => setDown(true));
   useEffect(() => { void load(); }, []);
   // A staging copy says so in its tab, and nowhere else.
   useEffect(() => { document.title = status?.staging ? "Egg · staging" : "Egg"; }, [status?.staging]);
@@ -39,7 +40,9 @@ export function App() {
   }, [dark, theme]);
   if (down) return <div className="app-blank"><span className="app-blank-dot" /></div>;
   if (!status) return <div className="app-blank" />;
-  if (!status.egg) return <Setup status={status} onDone={(s) => { setStatus(s); void connect(); }} />;
+  // An egg that is there and cannot be opened is said, with a way to ask again: never the first-launch setup over it.
+  if (status.trouble) return <div className="app-blank"><div className="app-trouble"><span>{status.trouble}</span><button type="button" className="chip" onClick={() => void post<Status>("/api/wake").then(async (s) => { if (s.egg) await connect(); setStatus(s); }).catch(() => setDown(true))}>Try again</button></div></div>;
+  if (!status.egg) return <Setup status={status} onDone={(s) => { setStatus(s); void connect().catch(() => setDown(true)); }} />;
   if (!ready) return <div className="app-blank" />;
   return <EggProvider dark={dark}><Main status={status} dark={dark} onStatus={setStatus} /></EggProvider>;
 }

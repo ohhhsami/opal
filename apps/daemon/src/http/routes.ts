@@ -1,7 +1,7 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
 import { Card, type BubbleAttachment, type EggRecord, fieldOf, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { App } from "../app.ts";
 import { loadKeys, saveKeys, saveSettings, speaksOf } from "../config.ts";
@@ -29,6 +29,7 @@ import { Greeting } from "../hatchlings/greeting.ts";
 import type { Services } from "../services.ts";
 import { answerCloud, answerRoutes } from "./answers.ts";
 import { HttpError, type Router } from "./router.ts";
+import { sendFile } from "./send.ts";
 import { publishRoutes } from "../publish/routes.ts";
 import { worldRoutes } from "../world/routes.ts";
 import { creatureRoutes } from "../creatures/routes.ts";
@@ -79,7 +80,10 @@ export function routes(r: Router, app: App): void {
 
   r.get("/api/events", (c) => {
     const e = egg();
-    const since = Number(c.query.get("since") ?? c.req.headers["last-event-id"] ?? e.stream.head);
+    // A stream the browser opens again by itself says the last event it saw: it goes on from there, not from
+    // where the page first began, which would show everything since a second time.
+    const seen = [c.req.headers["last-event-id"], c.query.get("since")].map(Number).filter((n) => Number.isFinite(n) && n >= 0);
+    const since = seen.length ? Math.max(...seen) : e.stream.head;
     c.res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive", "x-accel-buffering": "no" });
     // A first line at once, so the page knows the stream is open before anything happens.
     c.res.write(": open\n\n");
@@ -307,11 +311,11 @@ export function routes(r: Router, app: App): void {
       const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
       if (start >= size || start > end) { c.res.writeHead(416, { "content-range": `bytes */${size}` }); c.res.end(); return; }
       c.res.writeHead(206, { ...head, "content-length": end - start + 1, "content-range": `bytes ${start}-${end}/${size}` });
-      createReadStream(path, { start, end }).pipe(c.res);
+      sendFile(path, c.res, { start, end });
       return;
     }
     c.res.writeHead(200, { ...head, "content-length": size });
-    createReadStream(path).pipe(c.res);
+    sendFile(path, c.res);
   });
 
   // What the voice on this computer runs on: fetched from outside once, kept in Egg's folder, served from there.
@@ -333,7 +337,7 @@ export function routes(r: Router, app: App): void {
       return;
     }
     c.res.writeHead(200, { "content-type": type, "content-length": statSync(path).size, "cache-control": "no-cache", "x-content-type-options": "nosniff" });
-    createReadStream(path).pipe(c.res);
+    sendFile(path, c.res);
   });
 
   // The cloud halves, reached only through the daemon so the token stays here.

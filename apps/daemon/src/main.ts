@@ -1,15 +1,17 @@
 // The daemon: owns the egg, runs hatchlings, serves the app. It listens on this machine only.
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
-import { createServer } from "node:http";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITES_HOST } from "@egg/schema";
 import { App } from "./app.ts";
-import { attachScreenProxy } from "./cloud/screen-proxy.ts";
-import { attachTokenTerminal } from "./cloud/token-terminal.ts";
-import { EGGS_HOME, IN_USE, PORT } from "./config.ts";
+import { attachScreenProxy, SCREEN_PATH } from "./cloud/screen-proxy.ts";
+import { attachTokenTerminal, TERMINAL_PATH } from "./cloud/token-terminal.ts";
+import { CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
+import { sendFile } from "./http/send.ts";
+import { keepRunning } from "./keep-running.ts";
 import { offerLibraries } from "./make/libraries.ts";
 import { onRelease } from "./release-watch.ts";
 
@@ -25,12 +27,14 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   // Every agent the daemon starts can make documents, sheets, slides, PDFs and video with what Egg brings.
   offerLibraries();
   const app = options.app ?? new App();
-  await app.boot();
+  let awake = false;
   const router = new Router();
   routes(router, app);
   // A page left open across a release asks this when it reconnects, and loads itself again if the build is new.
   router.get("/api/build", async () => ({ build: webBuild() }));
-  const server = createServer(async (req, res) => {
+  // The owner asks again after putting right whatever kept the egg from opening.
+  router.post("/api/wake", async () => { if (!app.services) await app.wake(); return app.status(); });
+  const serve = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     // Only this machine may talk to the daemon, and only as itself: a web page elsewhere cannot reach in.
     const host = (req.headers.host ?? "").split(":")[0];
     // Websites a hatchling made are served from their own origin on this machine: there, only their files.
@@ -41,6 +45,8 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
       const origin = req.headers.origin;
       if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { res.writeHead(403).end(); return; }
     }
+    // Listening comes before the egg is open: until it is, the page is told to ask again in a moment.
+    if (!awake && req.url?.startsWith("/api/")) { res.writeHead(503, { "content-type": "application/json", "retry-after": "1" }).end('{"error":"Starting"}'); return; }
     if (await router.handle(req, res)) return;
     if (req.method !== "GET" || req.url?.startsWith("/api/")) { res.writeHead(404, { "content-type": "application/json" }).end('{"error":"Not found"}'); return; }
     const path = normalize(decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
@@ -48,23 +54,50 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
     if (!file) { res.writeHead(404).end("Build the app first: pnpm build"); return; }
     // The page itself is always asked for again; its scripts are named by their content and never change.
     res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": extname(file) === ".html" ? "no-cache" : "public, max-age=31536000, immutable" });
-    createReadStream(file).pipe(res);
+    sendFile(file, res);
+  };
+  // Whatever one request trips over ends that request. Nothing asked of the daemon can stop it.
+  const server = createServer((req, res) => void serve(req, res).catch(() => {
+    if (!res.headersSent) res.writeHead(400, { "content-type": "application/json" });
+    res.end('{"error":"Bad request"}');
+  }));
+  // A connection being made into a socket has no listener for errors of its own: one that is reset must not be
+  // the daemon's end. One for an address nobody serves is closed, not left open.
+  server.on("upgrade", (req, socket) => {
+    socket.on("error", () => undefined);
+    let path = "";
+    try { path = new URL(req.url ?? "/", "http://x").pathname; } catch { /* nobody's */ }
+    if (![SCREEN_PATH, TERMINAL_PATH].some((p) => p.test(path))) socket.destroy();
   });
   const closeScreens = attachScreenProxy(server, app);
   const closeTokenTerminal = attachTokenTerminal(server);
   const port = options.port ?? PORT;
-  await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
+  await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); }); });
+  server.on("error", (e) => console.error("Egg: the server reported", e));
+  // The port is this daemon's before it touches the egg: a second copy started by mistake stops at the line
+  // above, and never tidies up, commits in or marks as interrupted the work of the one already running.
+  await app.wake();
+  awake = true;
   return { app, port, close: async () => { closeScreens(); closeTokenTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { app, port, close } = await startDaemon();
+  keepRunning(join(CONFIG_DIR, "trouble.log"));
+  const { app, port, close } = await startDaemon().catch((e: NodeJS.ErrnoException) => {
+    console.error(e.code === "EADDRINUSE" ? `Egg is already running on http://127.0.0.1:${PORT}.` : `Egg could not start: ${e.stack ?? e.message}`);
+    process.exit(1);
+  });
   console.log(`Egg ${IN_USE ? "in use" : "staging"} on http://127.0.0.1:${port} · eggs in ${EGGS_HOME}`);
   // A release changed the code this daemon runs on: become the new daemon, in the same terminal. The page reloads itself.
   const BUSY = ["queued", "running", "checking"];
   onRelease(join(WEB, "..", "..", "..", "release.json"), () => !app.services?.runs.running().some((r) => BUSY.includes(r.status)), () => {
     console.log("A release arrived. Starting again on it.");
-    void Promise.race([close(), new Promise((r) => setTimeout(r, 5000))]).finally(() => process.execve?.(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], process.env));
+    void Promise.race([close(), new Promise((r) => setTimeout(r, 5000))]).finally(() => {
+      // Becoming the new daemon either happens or ends this one, which says so: never a daemon left up that serves nothing.
+      try { process.execve?.(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], process.env); } catch (e) { console.error("Egg could not start again on the release", e); }
+      console.error("Start Egg again to run the release.");
+      process.exit(1);
+    });
   });
   const quit = () => process.exit(0);
   process.on("SIGINT", quit);

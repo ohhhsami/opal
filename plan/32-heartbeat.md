@@ -1,6 +1,6 @@
 # 32 Heartbeat
 
-What this file is: the glance over the whole egg every 15 minutes, and the nudges it leaves on home. Serves E7, E9, E16. The owner asked for it on 2026-11-30.
+What this file is: the glance over the whole egg every 15 minutes, and the nudges it leaves among what waits for the owner. Serves E7, E9, E16. The owner asked for it on 2026-11-30.
 
 ## The beat
 
@@ -30,8 +30,10 @@ A nudge is one thing worth the owner's attention. A beat raises at most 3.
 | Hatchlings | The ones it concerns, by id. The first acts when it is taken. An unknown id is left out; with none left, Chief |
 | Button | 1 to 3 words. The task behind it is the hatchling's and is not shown |
 
-- Home shows them as small cards under the greeting's line of time, date and weather, side by side, at most 3. Each card is three rows and no more: the kind's icon and the title, the detail, then the hatchlings' names (which open the first one's conversation), a put-away button and the button that takes it. Each row is one line, cut short when long. Resting the pointer on a card, reaching it with the keyboard or tapping its words opens it to every word; it grows down over the room and the other cards stay as they are.
-- They are not in the toasts or the bell, and not in Mission Control: home is where they are read.
+- They show with everything else that waits for a yes or no: a toast that stays, on the right under the top bar, wherever the owner is, and in the bell ([17-conversation.md](17-conversation.md)). The owner asked for this on 2026-12-03: the cards they had under the greeting were in the way.
+- The toast carries the hatchlings' names (which open the first one's conversation), the title, the detail, Not now, and the button that takes it. They come last in the list, after approvals, messages, proposals and choices.
+- Not now puts it away for good. The cross puts the toast away and leaves it in the bell.
+- Home's count of what waits to be approved includes them. They are not in Mission Control.
 - Taking one starts its task with Chief: a run here, or its cloud half for a hatchling with a computer. The others are named in the task.
 - An untouched nudge goes after a day. Nothing raised in the last day is raised again, whatever became of it.
 - Stored in the egg's `nudges` table. `GET /api/nudges`, `POST /api/nudges/:id` with `take`. The stream sends the whole open list as `nudges`.

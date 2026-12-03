@@ -46,11 +46,23 @@ Rules:
 - Several changes applied in one pull give one message, not one each.
 - A proposal marked `ask` is still decided by the local half's risk rules. A chat reply cannot lower a risk.
 
+## The main channel
+
+One paired chat is the main channel. Cards go there, whichever channel the owner last wrote from.
+
+- The first chat paired is the main one. The owner picks another in Settings, Chat, on the row "Main channel".
+- A phone call is never the main channel: it is rung, not written to.
+- When the main channel is removed, the next paired chat is.
+- A reply to a message goes back on the channel the message came from.
+
 ## Approvals and questions in the chat
 
-- An approval card raised by a cloud run is also sent to the chat, with buttons: once, always, deny. The answer goes to the same store the app writes to.
-- A mail and a text have no buttons. There the card ends "Reply 1 for once, 2 for always, 3 to deny", and a bare 1, 2 or 3 is the answer.
-- Replies and cards go to the channel the owner last wrote from.
+- Three things go to the main channel as a card: an approval a cloud run raises, a message to someone that waits for a yes ([30-reaching-others.md](30-reaching-others.md)), and a change held for a yes on the Mac while Egg runs.
+- Every option has a number. Where the platform has buttons the number is on the button: "1 Once", "2 Always", "3 Deny". Where it has none the options are lines under the card.
+- The owner presses the button, or types the number, on any platform. What follows the number is a remark: "2, but keep the old label".
+- The remark goes with the answer. A cloud run reads it before it goes on. A change on the Mac gets it as the owner's comment. For a message to someone, which is sent as written or not at all, it reaches the hatchling as the owner's next words.
+- A number answers the newest card still waiting, then the one before. A card a day old is forgotten. "20 minutes" and "2pm" are messages, not answers.
+- The answer goes to the same store the app writes to. A card answered in Egg stops taking a number.
 - A question is asked in plain words in the reply. The owner's answer is the next message.
 - Signing in, passkeys and CAPTCHAs are not done from the chat. The message says to open the hatchling's screen.
 
@@ -137,12 +149,17 @@ Every adapter has one shape (`apps/cloud/src/channels/adapter.ts`), so a later c
 - A message waits up to 5 seconds for the local half. The Hub's alarm hands it to the cloud half after that. One side gets it, never both.
 - Daemon: `apps/daemon/src/cloud/phone.ts` keeps the nudge socket open while Egg runs, and takes any channel. An inbox nudge is pulled at once, for every cloud half. Opening the socket pulls everything: that is the wake.
 - Chief's cloud half is the same hatchling file with `runs: "cloud+local"`, the internet, and read and write limited to the ticked collections. The local file is unchanged.
-- Settings, Connected, Chat: a chip for each channel, its form, the code and link, the collections it may see, Remove.
+- Settings, Connected, Chat: a chip for each channel, its form, the code and link, the main channel, the collections it may see, Remove.
+- The main channel is one value in the Hub (`main`), set by `channelMain`. With none picked, or the picked one gone, it is the first paired chat.
+- A card is `channels/cards.ts`: its numbers, and reading a typed number and its remark. The cards waiting on a channel are a short list on its row, the newest last.
+- A change held on the Mac: `apps/daemon/src/cloud/chat-asks.ts` sends it with `channelAsk` and takes it back with `channelAskDrop` when it is answered in Egg. The answer waits in the Hub (`chat_answers`), a nudge says it is there, and `channelAnswers` gives it once. One that cannot go in is said back in the chat.
+- A remark on a cloud approval is kept on the card. `egg-approve` prints it under its answer, so the machine's files changed and every machine builds itself again once.
 - A chat run may send up to four lines before its reply, with `$EGG_API/say`. Nothing was added to the machine's image, so no machine rebuilds.
 - Replies are plain text, sent whole. Streaming a reply as it is written is not built.
 - Messages that wait while a run is in flight are answered on the channel written from last.
 
 Proven:
+- By tests, 2026-12-03: the main channel (first paired, picked, removed), numbered cards, a typed number with a remark on a platform with buttons, two cards waiting, a card a day old, and what the Mac asks and takes back (`apps/cloud/test/channels.test.ts`, `apps/daemon/test/chat-asks.test.ts`).
 - By tests: for every channel, the signature or token check, what a message and a pressed button look like, pairing, the reply call, and approvals by button or by number (`apps/cloud/test/channel-adapters.test.ts`). Twilio's signing matches the worked example on Twilio's own page. For Telegram also local or cloud by the 5 second rule, the waiting line, the message after an acknowledgement and the queue (`channels.test.ts`, `chat.test.ts`). The daemon's take, reply and several channels (`apps/daemon/test/phone.test.ts`).
 - In the app in the Browser pane, against a stand-in cloud running the worker's real channel code: the seven chips, each form, a refused token, connecting Slack, the code and link, light and dark.
 - The worker bundles with the mail binding (`wrangler deploy --dry-run`).
@@ -153,3 +170,4 @@ Not proven:
 - A mail in or out: Email Routing and Email Sending on the owner's domain are not set up.
 - Teams with a bot registered in the Developer Portal alone: one report says its replies are refused. An Azure Bot registration is the documented path.
 - A real cloud run answering a message, and the wake message after it.
+- A cloud run reading a remark: `egg-approve` in a real machine has not printed one.

@@ -1,6 +1,5 @@
 // Above the room at home: one line from Chief, about the owner's day as it knows it (how the morning's
-// workout went, the trip tomorrow), over a quiet line of time, date, weather and what waits, and under it the
-// heartbeat's nudges (plan/32-heartbeat.md). Nothing else (E16).
+// workout went, the trip tomorrow), over a quiet line of time, date, weather and what waits. Nothing else (E16).
 // Until the hatchling's line is ready, a plain hello by name holds its place. It rides up with the room when the
 // scroll goes down to the tiles.
 import { Icon } from "@egg/blocks";
@@ -9,7 +8,6 @@ import { get } from "../api.ts";
 import { setState, useStore } from "../state.ts";
 import { clock, degrees, useFormats } from "../formats.ts";
 import { useWeather } from "../weather.ts";
-import { NudgeCards } from "./NudgeCards.tsx";
 import "./greeting.css";
 
 /** How long the hatchling's line is asked for again while home stays open. The daemon keeps it between. */
@@ -75,7 +73,7 @@ export function Greeting() {
   const weather = useWeather();
   const formats = useFormats();
   const line = useHatchlingLine(weather ? `${weather.label}, ${degrees(weather.temp, formats.degrees)}` : null);
-  const toApprove = useStore((s) => s.proposals.filter((p) => p.status === "waiting").length + Object.values(s.approvals).flat().filter((a) => a.status === "waiting" && Date.parse(a.expiresAt) > Date.now()).length);
+  const toApprove = useStore((s) => s.proposals.filter((p) => p.status === "waiting").length + Object.values(s.approvals).flat().filter((a) => a.status === "waiting" && Date.parse(a.expiresAt) > Date.now()).length + s.nudges.length);
   const time = clock(now, formats.clock);
   const date = now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
   const hello = `${partOfDay(now.getHours())}${name ? `, ${name}` : ""}`;
@@ -88,7 +86,6 @@ export function Greeting() {
         {weather && <span className="greeting-sky" data-tip={weather.label} aria-label={weather.label}><Icon name={weather.icon} size={15} /><span>{degrees(weather.temp, formats.degrees)}</span></span>}
         {toApprove > 0 && <button type="button" className="greeting-wait" onClick={() => setState({ bell: true })}>{toApprove} to approve</button>}
       </p>
-      <NudgeCards />
     </header>
   );
 }

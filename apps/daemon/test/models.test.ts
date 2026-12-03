@@ -148,3 +148,14 @@ describe("models kept by Egg", () => {
     expect(rangeOf("bytes=1000-", 1000)).toBe(false);
   });
 });
+
+describe("a model that cannot be kept", () => {
+  it("is a file that failed, told to whoever asked, when its folder cannot be made", async () => {
+    // A file stands where the folder should be.
+    const dir = folder();
+    const { writeFileSync } = await import("node:fs");
+    writeFileSync(join(dir, "huggingface.co"), "");
+    const store = new ModelStore(dir, outside().fetcher, now);
+    expect(await store.open("huggingface.co", FILE)).toEqual({ kind: "none", status: 502 });
+  });
+});

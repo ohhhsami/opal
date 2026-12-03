@@ -18,20 +18,20 @@ export type WispProps = {
   seed?: number;
   /** The creature it is at rest. Without one it rests as a loose pool. */
   pet?: WispPet | null;
-  /** Whose it is, named when rested on. */
-  name?: string;
-  /** Pressing it while it rests. Without one, presses go through it. */
-  onPress?: () => void;
+  /** How large it is at rest, of its full size: it shares its resting place with others (cluster.ts). At work it is whole. */
+  small?: number;
+  /** It is seen only where it works: at rest it is not drawn. */
+  atWorkOnly?: boolean;
   /** It has something for you and waits to be turned to. */
   calling?: boolean;
 };
 
-export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null, name, onPress, calling = false }: WispProps) {
+export function Wisp({ shape, goal, home, small = 1, colours, dark, seed = 1, pet = null, calling = false, atWorkOnly = false }: WispProps) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   // The loop reads the newest props without restarting, so a change of shape pours instead of popping.
-  const live = useRef({ shape, goal, home, pet });
-  live.current = { shape, goal, home, pet };
+  const live = useRef({ shape, goal, home, pet, small });
+  live.current = { shape, goal, home, pet, small };
   const look = useRef({ colours, dark });
   look.current = { colours, dark };
   const painter = useRef<ReturnType<typeof createPainter>>(null);
@@ -59,12 +59,13 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null, n
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
     let last = performance.now();
+    let size = live.current.small, sized = "";
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const dt = (now - last) / 1000;
       last = now;
       if (document.hidden) return;
-      const { shape: name, goal: g, home: h, pet: creature } = live.current;
+      const { shape: name, goal: g, home: h, pet: creature, small: little } = live.current;
       const place = g();
       host.dataset.pointing = place && name !== "rest" ? "true" : "false";
       host.dataset.inMini = place?.dot ? "true" : "false";
@@ -73,6 +74,10 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null, n
       const c = centre(sim);
       const left = Math.round(c.x - SIZE / 2), top = Math.round(c.y - SIZE / 2);
       host.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      // Small where it rests with others, whole where it works.
+      size += ((place ? 1 : little) - size) * (still ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 8));
+      const k = size.toFixed(3);
+      if (k !== sized) { sized = k; el.style.transform = `scale(${k})`; host.style.setProperty("--wisp-k", k); }
       for (let i = 0; i < BALLS; i++) {
         balls[i * 3] = (sim.x[i]! - left) * px;
         balls[i * 3 + 1] = (sim.y[i]! - top) * px;
@@ -87,8 +92,7 @@ export function Wisp({ shape, goal, home, colours, dark, seed = 1, pet = null, n
     return () => { cancelAnimationFrame(frame); el.removeEventListener("webglcontextlost", lost); paint.dispose(); painter.current = null; };
   }, [seed]);
 
-  return <div ref={root} className="wisp-root">
-    {onPress && <button type="button" className="wisp-hit" tabIndex={-1} aria-label={name ? `Turn to ${name}` : undefined} data-tip={name} onClick={onPress} />}
+  return <div ref={root} className="wisp-root" data-at-work-only={atWorkOnly || undefined}>
     <canvas ref={canvas} className="wisp" aria-hidden style={{ width: SIZE, height: SIZE }} />
     {calling && <span className="wisp-call" aria-hidden />}
     <svg className="wisp-pointer" aria-hidden viewBox="0 0 18 22">

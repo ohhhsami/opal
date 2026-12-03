@@ -1,0 +1,87 @@
+{
+  "v": 1,
+  "id": "scuff",
+  "name": "Scuff",
+  "body": [
+    {
+      "name": "hips",
+      "kind": "box",
+      "at": [0, 0.47, 0],
+      "half": [0.13, 0.05, 0.09],
+      "round": 0.04,
+      "colour": "#2A1B3D"
+    }
+  ],
+  "feet": {
+    "pivot": [0.08, 0.44, 0],
+    "tip": [0.08, 0.03, 0.06],
+    "parts": [
+      {
+        "kind": "limb",
+        "a": [0.08, 0.44, 0],
+        "b": [0.08, 0.06, 0],
+        "ra": 0.035,
+        "rb": 0.035,
+        "colour": "#2A1B3D"
+      },
+      {
+        "name": "shoe",
+        "kind": "ball",
+        "at": [0.08, 0.04, 0.03],
+        "r": [0.07, 0.045, 0.1],
+        "colour": "#FF4F3A",
+        "melt": 0.01
+      }
+    ]
+  },
+  "move": {
+    "gait": "waddle",
+    "bounce": 0.9,
+    "sway": 1.4,
+    "speed": 0.9
+  },
+  "trail": {
+    "shape": "dash",
+    "way": "tumble",
+    "size": 1,
+    "rate": 0.9,
+    "life": 1.1,
+    "colours": ["#8A5CFF", "#FF3DA5", "#2A1B3D"]
+  },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "scribble",
+        "scribble": "hatch",
+        "facing": "upright",
+        "line": false,
+        "pos": [0, 0.86, 0],
+        "size": [0.74, 0.7],
+        "color": "#8A5CFF",
+        "pens": ["#8A5CFF", "#2A1B3D", "#FF3DA5", "#8A5CFF", "#3D6BFF"],
+        "laps": 15,
+        "bold": 1.6,
+        "wild": 0.75,
+        "seed": 31,
+        "boil": 3,
+        "fps": 6,
+        "marks": [
+          {
+            "shape": "disc",
+            "pos": [0, 0.06],
+            "size": [0.24, 0.24],
+            "color": "#FFFFFF"
+          },
+          {
+            "shape": "disc",
+            "pos": [0.02, 0.04],
+            "size": [0.1, 0.1],
+            "color": "#2A1B3D"
+          }
+        ]
+      }
+    ]
+  }
+}

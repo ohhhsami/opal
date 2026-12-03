@@ -1,11 +1,25 @@
 ---
 name: design-a-website
-description: How to make a website, landing page, custom visual, game or tool the owner asked for, at the level of a top design studio. Use whenever the work is not one of Egg's own block pages.
+description: How to make a website, landing page, form, shared board or game that people other than the owner will visit or act on, at the level of a top design studio, with what changes on it kept in Egg. Not for something the owner alone uses: that is an Egg page of blocks.
 ---
 
 # Design a website
 
 A website is not an Egg page. None of the page rules apply: no row budget, no word limits, no block catalogue, no size limit. It may scroll, animate, load anything from the web and run any code. Spend what it takes.
+
+## Is it a website
+
+Only when people other than the owner will visit it or act on it: a public site, a landing page, a booking or sign-up form, a board or a game shared with others. What the owner alone looks at or works in (a tracker, a dashboard, a plan, a report, a tool for themselves) is an Egg page of blocks, whatever word they used. Stop here and build that instead.
+
+## What changes lives in Egg
+
+A website is not edited by hand after you leave. Before writing HTML, list what will change on it and keep it in Egg:
+
+- **The key things.** Prices, opening hours, dates, what is on offer, a contact, a switch that shows or hides a part. Each is records in a collection (one small settings collection is fine), named in the page's `data`, drawn by the site from `window.egg`. Never typed into the HTML.
+- **Not all of it.** Copy that stays put (the headline, the story, the layout) stays in the HTML.
+- **Unless the content is what changes.** A menu, a class schedule, listings, a portfolio, posts: then the content is the records, and the site is the frame that draws them.
+- **The Egg page beside it.** In the site's module, a page of blocks with a CollectionView and a QuickAdd for each collection the site reads, where the owner changes them. The checker rejects a website page that reads a collection no Egg page shows.
+- Fill the collections with real records, and check that changing one changes the site.
 
 ## Where it lives
 

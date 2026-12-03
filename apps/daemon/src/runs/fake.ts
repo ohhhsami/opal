@@ -15,9 +15,13 @@ export class FakeDriver implements AgentDriver {
   constructor(steps: FakeStep[] = []) { this.steps = [...steps]; }
 
   script(...steps: FakeStep[]): void { this.steps.push(...steps); }
+  /** What it answers the growth review's look with (growth/look.ts), and what each look asked. Nothing scripted, it says nothing and costs nothing: a look never takes a step meant for a run. */
+  ideas: string[] = [];
+  looks: string[] = [];
   async available() { return { ok: true, detail: "scripted" }; }
 
   async drive(o: DriveOptions): Promise<DriveResult> {
+    if (o.run === "growth") { this.looks.push(o.prompt); const text = this.ideas.shift(); return { ok: !!text, text: text ?? "", tokens: 0, session: null }; }
     this.prompts.push(o.prompt);
     const step = this.steps.shift() ?? { say: "Nothing to do." };
     for (const [path, content] of Object.entries(step.files ?? {})) {

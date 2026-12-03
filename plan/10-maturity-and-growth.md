@@ -8,9 +8,9 @@ The first build of anything in Egg is thin on purpose. The user may have explain
 
 ## What gets a marker
 
-Every module and every hatchling. A marker is small: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
+Every module and every hatchling, Chief too. The egg itself is a subject only while it holds a collection or a page outside every module: an egg with nothing built is not reviewed. A marker is small: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
 
-A module's marker sits by its title on its open page. A hatchling's sits under its job in the window that opens when it is pressed in the room, as its glyph and stage name, and on its row in the list the blob by the line opens. **Growth** in the rail, under Home, and Growth in search open the egg's own view when it has one, else Chief's; the rail item wears that stage's glyph, with the dot when any subject has something new. The view opens on a row of every reviewed subject (the egg, its modules, then the hatchlings), each with its glyph, to move between them.
+**Growth has no place of its own** (the owner, 2026-12-03). There is no Growth entry in the rail or in search and no list of subjects. A hatchling's growth is in the window that opens when it is pressed: its glyph and stage name sit under its job, and the **Growth** tab of that window shows where it stands and what it could do next, with the count of ideas waiting on the tab. Its glyph on its row in the list the blob by the line opens leads to the same tab. A module's marker sits by its title on its open page and opens that module's growth.
 
 **The glyph is an orb growing**, not an egg or a bird: a small orb, then a big one, then two orbiting each other, then a big orb with smaller ones round it, then a network of orbs. Line drawn in one colour, small orbs filled so they read at 16px. Drawn in `packages/blocks/src/core/stage-glyph.tsx`.
 
@@ -44,10 +44,32 @@ A dedicated hatchling does the review. It runs locally, after each build and on 
 
 It works in two steps to keep cost low:
 
-1. **Checklist.** A typed-judgment model answers a fixed list of questions per subject from a small summary of the signals. Seven dimensions, each scored 0 to 1: purpose fit, data completeness, views, ease of input, automation, freshness, reliability.
-2. **Paths.** Only if the checklist answers changed since the last review does a large model write or revise the growth paths.
+1. **Checklist.** Counted in code from the signals, with a typed-judgment model refining purpose fit for a built module. Seven dimensions, each scored 0 to 1: purpose fit, data completeness, views, ease of input, automation, freshness, reliability.
+2. **Ideas.** Rules in code read ideas from the evidence at every review: they cost nothing. Then one look by the agent's model, over every subject at once, writes one or two ideas that fit what each subject is for. A subject is in the look once it has done something, when its checklist changed or it has no written idea waiting, and there is no look at all while the notes it would read are unchanged. Written ideas are kept until the next look replaces them.
 
 The stage is computed from the scores by fixed thresholds in code. The same scores always give the same stage, and the detail view can show why.
+
+### A hatchling on the same seven
+
+A hatchling is scored on the same seven dimensions, shown under names that fit one:
+
+| Dimension | Shown as | Read from |
+|---|---|---|
+| Purpose fit | Finishes | The share of its ended runs that finished, counted in full only after six finished runs. A run stopped or still going is not counted |
+| Data completeness | Used | The share of its proposals the owner accepted |
+| Views | Reach | Whether it reads anything, and whether it has a computer of its own or the internet |
+| Ease of input | Taught | Notes kept for it, and a routine that says what to do |
+| Automation | On its own | A routine with a time or a trigger. For Chief, also the helpers that run on their own |
+| Freshness | Fresh | When it last ran or spoke |
+| Reliability | Reliable | The share of its ended runs that did not fail |
+
+Talking counts as doing something: Chief mostly talks.
+
+### Always a way to grow
+
+A hatchling short of Network always has at least one idea open (the owner, 2026-12-03: a stage with nothing to do next is useless). The rules give one for each thing that holds it back: a first task, a run seen to the end, what makes it fail, proposals the owner declines, what it left for later, a schedule, notes on how the owner likes it done; for Chief a first build and a first helper. When none applies, it is offered its job again, or for Chief a look over the app for gaps.
+
+What a helper logs as left for later is its own idea, shown with the helper and not with a module.
 
 ## Growth record
 
@@ -61,7 +83,9 @@ The stage is computed from the scores by fixed thresholds in code. The same scor
     id, title, why, unlocks,
     estTokens,
     needs: ["user-input" | "new-hatchling" | "cloud" | "new-block"],
-    status: "suggested" | "approved" | "declined" | "built"
+    status: "suggested" | "approved" | "declined" | "built",
+    task,                        // what is asked of whoever does it
+    by: "chief" | "self"         // Chief builds it, or the hatchling does it itself
   }],
   reviewedAt, basedOn
 }
@@ -71,19 +95,20 @@ Every `missing` item must cite evidence from the signals. No evidence, no item.
 
 ## The detail view
 
-Clicking a marker opens the growth view for that subject. It keeps two things apart, because they are not the same thing:
+A hatchling's Growth tab and a module's growth sheet show the same three parts, in this order. They keep where it stands and what to do next apart, because they are not the same thing:
 
 - **Now.** The five stages, with the one reached.
-- **What the next stage takes.** One bar per dimension and one for the overall level. The bars that fall short of the next stage are marked, with a line at the level needed. This is read from the same thresholds that compute the stage, so it is always true.
-- **Ideas.** What the reviewer suggests building: what it is, why, what it needs, and the estimated cost. Two actions: **Build** approves it as a task for Chief, **Not this** declines it.
+- **Ideas**, headed by the stage they lead towards. What it is, why, what it needs, and the estimated cost. Two actions. **Build** approves it as a task for Chief; when the hatchling can do it itself the button reads **Do it** and the hatchling runs it, on its own computer if it has one. **Not this** declines it.
+- **What the next stage takes.** One bar per dimension and one for the overall level. The bars that fall short of the next stage are marked, with a line at the level needed. This is read from the same thresholds that compute the stage, so it is always true. A subject with nothing built says so, never "Fully grown".
 
 An idea is not a step to a stage. Building one changes the evidence, the review runs again, and the stage follows from the new scores. The view must never draw ideas as steps along the stage path.
 
-There is no comment box. To change direction, the user talks to the hatchling: **Talk** on the view, or on an idea, opens the conversation with the subject already named on the line. What the user says there reaches the next build directly.
+There is no comment box. To change direction, the user talks to the hatchling: **Talk** under its window, or on an idea, opens the conversation with the subject already named on the line. What the user says there reaches the next build directly.
 
 ## Rules
 
 - The reviewer suggests. It never builds. Growth costs tokens, and the user sees the estimate before approving.
 - What the user says about a subject outranks every other signal in the next review and in the next build.
 - A declined path is not suggested again unless the evidence changes.
+- An idea a hatchling did itself is done when its run finishes. A run that stopped or failed puts the idea back.
 - Approvals and declines are stored with the growth record, and what was said is in the conversation, so the reasoning behind the egg's shape is never lost.

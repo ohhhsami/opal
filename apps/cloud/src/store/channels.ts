@@ -13,11 +13,16 @@ const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export type ChannelRow = {
   channel: ChannelName; bot: string; secret: string; iv: string; ct: string;
   chat: string | null; code: string | null; code_expires: string | null;
-  /** JSON. `shown` is what a link to the bot needs. `chat_ref` is how to reach the paired chat. `asked` is the approval waiting for 1, 2 or 3. */
+  /** JSON. `shown` is what a link to the bot needs. `chat_ref` is how to reach the paired chat. `asked` is the cards waiting for a number, the newest last. */
   shown: string | null; chat_ref: string | null; asked: string | null;
 };
-/** An approval card, or a message to someone, waiting for 1, 2 or 3 on a channel with no buttons. */
-export type Asked = { hatchling: string; approval: string } | { message: string };
+/** A card waiting for its number: a cloud run's approval, a message to someone, or something Egg on the Mac asks. */
+export type Asked = ({ hatchling: string; approval: string } | { message: string } | { local: string; title: string; options: string[] }) & { at?: string };
+/** A number typed a day after its card is only a message. */
+export const ASKED_MS = 24 * 3600_000;
+const ASKED_KEPT = 10;
+/** What the owner answered to something Egg on the Mac asked, until the Mac takes it. `option` counts from 0. */
+export type Answer = { id: string; option: number; remark: string };
 export type Pending = { id: string; channel: ChannelName; text: string; at: string; due: number; state: "waiting" | "local" | "cloud" };
 
 export function migrateChannels(sql: Sql): void {
@@ -31,6 +36,7 @@ export function migrateChannels(sql: Sql): void {
   }
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_seen (channel TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (channel, id))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_pending (id TEXT PRIMARY KEY, channel TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, due INTEGER NOT NULL, state TEXT NOT NULL)`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS chat_answers (id TEXT PRIMARY KEY, option INTEGER NOT NULL, remark TEXT NOT NULL, at TEXT NOT NULL)`);
   migrateContacts(sql);
   migrateCalls(sql);
 }
@@ -66,9 +72,35 @@ export function setRef(sql: Sql, channel: ChannelName, ref: Record<string, strin
   sql.exec(`UPDATE channels SET chat_ref = ? WHERE channel = ?`, JSON.stringify(ref), channel);
 }
 
-export function setAsked(sql: Sql, channel: ChannelName, asked: Asked | null): void {
-  sql.exec(`UPDATE channels SET asked = ? WHERE channel = ?`, asked ? JSON.stringify(asked) : null, channel);
+const sameCard = (a: Asked, b: Asked): boolean =>
+  "approval" in a ? "approval" in b && a.approval === b.approval : "message" in a ? "message" in b && a.message === b.message : "local" in b && a.local === b.local;
+
+/** The cards still waiting for a number on this channel, the newest last. A row from before there could be several holds one. */
+export function askedOf(row: ChannelRow | null, now: Date): Asked[] {
+  const held = jsonOf<Asked | Asked[]>(row?.asked ?? null);
+  const list = Array.isArray(held) ? held : held ? [held] : [];
+  return list.filter((a) => !a.at || Date.parse(a.at) > now.getTime() - ASKED_MS);
 }
+
+export function addAsked(sql: Sql, channel: ChannelName, asked: Asked, now: Date): void {
+  const list = [...askedOf(getChannel(sql, channel), now).filter((a) => !sameCard(a, asked)), { ...asked, at: now.toISOString() }].slice(-ASKED_KEPT);
+  sql.exec(`UPDATE channels SET asked = ? WHERE channel = ?`, JSON.stringify(list), channel);
+}
+
+/** A card answered, here or in Egg: its number means nothing now. */
+export function dropAsked(sql: Sql, channel: ChannelName, asked: Asked, now: Date): void {
+  const row = getChannel(sql, channel);
+  if (!row?.asked) return;
+  const list = askedOf(row, now).filter((a) => !sameCard(a, asked));
+  sql.exec(`UPDATE channels SET asked = ? WHERE channel = ?`, list.length ? JSON.stringify(list) : null, channel);
+}
+
+export function addAnswer(sql: Sql, answer: Answer, now: Date): void {
+  sql.exec(`INSERT INTO chat_answers (id, option, remark, at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, answer.id, answer.option, answer.remark, now.toISOString());
+}
+
+/** The answers the Mac has not had yet. Each is given once. */
+export const takeAnswers = (sql: Sql): Answer[] => sql.exec<Answer>(`DELETE FROM chat_answers RETURNING id, option, remark`);
 
 export function jsonOf<T>(text: string | null): T | null {
   try { return text ? (JSON.parse(text) as T) : null; } catch { return null; }

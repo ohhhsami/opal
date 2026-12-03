@@ -1,0 +1,193 @@
+{
+  "v": 1,
+  "id": "ravel",
+  "name": "Ravel",
+  "body": [
+    {
+      "kind": "limb",
+      "a": [0, 0.03, 0],
+      "b": [0, 0.97, 0],
+      "ra": 0.03,
+      "rb": 0.03,
+      "colour": "#FF3DA5"
+    }
+  ],
+  "eyes": {
+    "x": 0.06,
+    "y": 0.81,
+    "r": 0.02
+  },
+  "arms": {
+    "pivot": [0.12, 0.56, 0],
+    "tip": [0.3, 0.34, 0.03],
+    "parts": [
+      {
+        "kind": "limb",
+        "a": [0.12, 0.56, 0],
+        "b": [0.29, 0.37, 0.03],
+        "ra": 0.045,
+        "rb": 0.04,
+        "colour": "#FF3DA5"
+      },
+      {
+        "name": "hand",
+        "kind": "ball",
+        "at": [0.3, 0.34, 0.03],
+        "r": 0.045,
+        "colour": "#FF3DA5",
+        "melt": 0.01
+      }
+    ]
+  },
+  "feet": {
+    "pivot": [0.08, 0.12, 0],
+    "tip": [0.08, 0.03, 0.06],
+    "parts": [
+      {
+        "kind": "limb",
+        "a": [0.08, 0.12, 0],
+        "b": [0.08, 0.06, 0],
+        "ra": 0.05,
+        "rb": 0.05,
+        "colour": "#FF3DA5"
+      },
+      {
+        "name": "shoe",
+        "kind": "ball",
+        "at": [0.08, 0.04, 0.03],
+        "r": [0.065, 0.045, 0.095],
+        "colour": "#FF3DA5",
+        "melt": 0.01
+      }
+    ]
+  },
+  "move": {
+    "gait": "stride",
+    "bounce": 1,
+    "swing": 1.5,
+    "squash": 0
+  },
+  "trail": {
+    "shape": "zigzag",
+    "way": "weave",
+    "size": 0.9,
+    "life": 1.2,
+    "colours": ["#FF3DA5", "#3DDB7A", "#3D6BFF"]
+  },
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "footR",
+        "shape": "scribble",
+        "scribble": "sticks",
+        "facing": "viewer",
+        "line": false,
+        "pos": [0.09, 0.17, 0],
+        "size": [0.11, 0.34],
+        "color": "#3D6BFF",
+        "pens": ["#3D6BFF", "#8A5CFF"],
+        "laps": 3,
+        "bold": 1,
+        "wild": 0.4,
+        "seed": 21
+      },
+      {
+        "at": "footL",
+        "shape": "scribble",
+        "scribble": "sticks",
+        "facing": "viewer",
+        "line": false,
+        "pos": [-0.09, 0.17, 0],
+        "size": [0.11, 0.34],
+        "color": "#3D6BFF",
+        "pens": ["#8A5CFF", "#3D6BFF"],
+        "laps": 3,
+        "bold": 1,
+        "wild": 0.4,
+        "seed": 22
+      },
+      {
+        "at": "body",
+        "shape": "scribble",
+        "scribble": "hatch",
+        "facing": "viewer",
+        "line": false,
+        "pos": [0, 0.47, 0],
+        "size": [0.3, 0.34],
+        "color": "#3DDB7A",
+        "pens": ["#3DDB7A", "#14B8B0", "#FFD84D"],
+        "laps": 12,
+        "bold": 1,
+        "wild": 0.6,
+        "seed": 23,
+        "boil": 3,
+        "fps": 5
+      },
+      {
+        "at": "armR",
+        "shape": "scribble",
+        "scribble": "sticks",
+        "facing": "viewer",
+        "line": false,
+        "pos": [0.24, 0.45, 0],
+        "size": [0.14, 0.3],
+        "turn": -32,
+        "color": "#FF8A1F",
+        "pens": ["#FF8A1F", "#FF4F3A"],
+        "laps": 3,
+        "bold": 1,
+        "wild": 0.4,
+        "seed": 24
+      },
+      {
+        "at": "armL",
+        "shape": "scribble",
+        "scribble": "sticks",
+        "facing": "viewer",
+        "line": false,
+        "pos": [-0.24, 0.45, 0],
+        "size": [0.14, 0.3],
+        "turn": 32,
+        "color": "#FF8A1F",
+        "pens": ["#FF4F3A", "#FF8A1F"],
+        "laps": 3,
+        "bold": 1,
+        "wild": 0.4,
+        "seed": 25
+      },
+      {
+        "at": "head",
+        "shape": "scribble",
+        "scribble": "ball",
+        "facing": "viewer",
+        "line": false,
+        "pos": [0, 0.81, 0],
+        "size": [0.4, 0.38],
+        "color": "#FF3DA5",
+        "pens": ["#FF3DA5", "#FF8A1F", "#8A5CFF"],
+        "laps": 9,
+        "bold": 1,
+        "wild": 0.6,
+        "seed": 26,
+        "boil": 3,
+        "fps": 5,
+        "marks": [
+          {
+            "shape": "disc",
+            "pos": [-0.06, 0.0],
+            "size": [0.04, 0.055],
+            "color": "#2A1B3D"
+          },
+          {
+            "shape": "disc",
+            "pos": [0.06, 0.0],
+            "size": [0.04, 0.055],
+            "color": "#2A1B3D"
+          }
+        ]
+      }
+    ]
+  }
+}

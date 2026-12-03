@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findEyes } from "../src/wisp/eyes.ts";
 import { colours, depth, fit, type Picture } from "../src/wisp/fit.ts";
+import { holes, stout } from "../src/wisp/grid.ts";
 import { fittedPet } from "../src/wisp/pets.ts";
 import { BALLS } from "../src/wisp/shapes.ts";
 
@@ -144,7 +145,87 @@ describe("a cursor fitted from a picture", () => {
   });
 });
 
+describe("a cursor fitted from strokes and motes", () => {
+  const LINE: Rgb = [255, 79, 58];
+  /** A straight stroke two pixels wide with the figure's line down each side of it. */
+  const stroke = (d: ReturnType<typeof drawing>, x: number, y0: number, y1: number, c: Rgb): void => { d.box(x - 2, y0, x + 1, y1, LINE); d.box(x - 1, y0, x, y1, c); };
+
+  it("fits a figure of thin strokes as rows of balls along them, in the colour of each stroke's middle", () => {
+    const d = drawing();
+    d.ring(48, 18, 8, 2.4, HAT);
+    stroke(d, 48, 28, 60, BODY);
+    stroke(d, 36, 60, 88, BODY);
+    stroke(d, 60, 60, 88, BODY);
+    const f = fit(d.picture())!;
+    expect(f.balls.length).toBeGreaterThan(12);
+    // Both legs are there, down to the floor, and so is the head.
+    for (const side of [-1, 1]) expect(f.balls.filter((b) => Math.sign(b.x) === side && b.y > 0.3).length, `leg ${side}`).toBeGreaterThan(2);
+    expect(Math.max(...f.balls.map((b) => b.y + b.r))).toBeGreaterThan(0.8);
+    expect(f.balls.some((b) => b.y < -0.5 && near(b.c, HAT, 60))).toBe(true);
+    expect(f.balls.filter((b) => near(b.c, BODY, 60)).length).toBeGreaterThan(f.balls.filter((b) => near(b.c, LINE, 60)).length);
+  });
+
+  it("fits loose motes as a ball each, and sets them apart as beads when there are more than it has balls", () => {
+    const few = drawing();
+    const ring = (d: ReturnType<typeof drawing>, count: number): void => { for (let i = 0; i < count; i++) d.disc(48 + 34 * Math.cos((i * Math.PI * 2) / count), 48 + 34 * Math.sin((i * Math.PI * 2) / count), 1.5, BODY); };
+    ring(few, 12);
+    few.disc(48, 48, 7, BELLY);
+    const f = fit(few.picture())!;
+    // The middle and each mote round it: nothing fills the ring they stand in.
+    expect(f.balls.filter((b) => Math.hypot(b.x, b.y + 0.03) > 0.5).length).toBe(12);
+    expect(f.balls.some((b) => near(b.c, BELLY) && b.r > 0.1)).toBe(true);
+    // Sixty motes in five rows, twice what it has balls: every row is there, each as beads with gaps between.
+    const many = drawing();
+    const rows = [20, 34, 48, 62, 76];
+    for (const y of rows) for (let i = 0; i < 12; i++) many.disc(10 + 7 * i, y, 1.5, BODY);
+    const g = fit(many.picture())!;
+    expect(g.balls.length).toBeLessThanOrEqual(BALLS);
+    const heights = [...new Set(g.balls.map((b) => Math.round(b.y * 20)))];
+    expect(heights.length).toBe(rows.length);
+    for (const y of heights) expect(g.balls.filter((b) => Math.round(b.y * 20) === y).length).toBeGreaterThan(3);
+  });
+
+  it("fills the gaps of a scribbled head, so eyes drawn in one are found", () => {
+    const d = drawing();
+    d.disc(48, 36, 30, HAT);
+    d.disc(48, 80, 10, BELLY);
+    // Each eye in a gap of its own, with nothing round it, too wide to be closed as a break in a line is.
+    for (const x of [37, 59]) {
+      for (let v = 0; v < N; v++) for (let u = 0; u < N; u++) if (Math.hypot(u - x, v - 36) <= 7) d.rgba[(v * N + u) * 4 + 3] = 0;
+      d.disc(x, 36, 2.4, DARK);
+    }
+    expect(findEyes(d.rgba, mask(d.rgba), colours(d.rgba, mask(d.rgba), N).of, colours(d.rgba, mask(d.rgba), N).list, N)).toBeNull();
+    expect(fit(d.picture())!.eye).not.toBeNull();
+  });
+});
+
 describe("the parts of the fit", () => {
+  it("fills a small hole and leaves a large one", () => {
+    const d = drawing();
+    d.disc(30, 48, 12, BODY);
+    d.disc(70, 48, 22, BODY);
+    const on = mask(d.rgba);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.hypot(x - 30, y - 48) <= 3 || Math.hypot(x - 70, y - 48) <= 12) on[y * N + x] = 0;
+    const out = holes(on, d.rgba, N, 40);
+    expect(out[48 * N + 30]).toBe(1);
+    expect(out[48 * N + 70]).toBe(0);
+  });
+
+  it("makes a thin stroke stout enough to hold a ball, and leaves what already is", () => {
+    const d = drawing();
+    d.box(20, 47, 60, 48, BODY);
+    d.disc(78, 48, 10, HAT);
+    const on = mask(d.rgba);
+    const out = stout(on, d.rgba, N, 2.5);
+    const deep = depth(out, N);
+    expect(deep[48 * N + 40]! - 0.5).toBeGreaterThanOrEqual(2.5);
+    // In the stroke's own colour.
+    expect([...d.rgba.slice((44 * N + 40) * 4, (44 * N + 40) * 4 + 3)]).toEqual([...BODY]);
+    // The disc is as it was.
+    expect(out[35 * N + 78]).toBe(0);
+    expect(out[38 * N + 78]).toBe(1);
+  });
+
   it("measures how deep inside a shape each pixel is", () => {
     const d = drawing();
     d.box(20, 20, 59, 59, BODY);

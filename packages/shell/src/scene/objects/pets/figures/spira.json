@@ -1,0 +1,77 @@
+{
+  "v": 1,
+  "id": "spira",
+  "name": "Spira",
+  "body": [
+    {
+      "name": "foot",
+      "kind": "limb",
+      "a": [0, 0.07, -0.3],
+      "b": [0, 0.08, 0.18],
+      "ra": 0.05,
+      "rb": 0.075,
+      "colour": "#3DDB7A"
+    },
+    {
+      "name": "neck",
+      "kind": "limb",
+      "a": [0, 0.08, 0.18],
+      "b": [0, 0.38, 0.26],
+      "ra": 0.07,
+      "rb": 0.07,
+      "colour": "#3DDB7A"
+    }
+  ],
+  "eyes": {
+    "x": 0.05,
+    "y": 0.47,
+    "r": 0.024
+  },
+  "move": {
+    "gait": "glide",
+    "speed": 0.5,
+    "bounce": 0.4,
+    "sway": 0.6,
+    "squash": 1.3
+  },
+  "trail": {
+    "shape": "streak",
+    "way": "stay",
+    "floor": true,
+    "size": 0.9,
+    "life": 2,
+    "colours": ["#3DDB7A", "#14B8B0"]
+  },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "body",
+        "shape": "scribble",
+        "scribble": "spiral",
+        "facing": "upright",
+        "pos": [0, 0.43, -0.12],
+        "size": [0.6, 0.6],
+        "color": "#14B8B0",
+        "thick": 0.06,
+        "pens": ["#14B8B0", "#FFD84D", "#FF3DA5", "#3D6BFF"],
+        "laps": 4,
+        "bold": 1.5,
+        "wild": 0.4,
+        "seed": 51
+      }
+    ]
+  },
+  "head": {
+    "pivot": [0, 0.36, 0.25],
+    "parts": [
+      {
+        "name": "face",
+        "kind": "ball",
+        "at": [0, 0.45, 0.28],
+        "r": [0.1, 0.09, 0.1],
+        "colour": "#3DDB7A"
+      }
+    ]
+  }
+}

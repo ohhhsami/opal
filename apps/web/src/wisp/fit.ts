@@ -4,7 +4,10 @@
 // where it says where they are, and otherwise looked for in the picture (eyes.ts). Nothing here knows what the
 // creature is made of, so one made tomorrow is fitted the same way. No DOM: tested.
 import { findEyes, type Eyes } from "./eyes.ts";
+import { closed, depth, holes, joined, stout } from "./grid.ts";
 import { BALLS } from "./shapes.ts";
+
+export { depth } from "./grid.ts";
 
 /** How sharply a fitted creature's colours meet, as the cursor's shader draws them (gl.ts). */
 export const CRISP = 2.5;
@@ -26,22 +29,6 @@ const EYE = 0.062, BIG = 0.09;
 const NONE = 255, SPARED = 254;
 
 const hex = (c: readonly number[]): string => `#${c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
-
-/** How far each pixel of `on` is from the nearest pixel that is not, in pixels. */
-export function depth(on: Uint8Array, n: number): Float32Array {
-  const d = new Float32Array(n * n);
-  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= n || y >= n ? 0 : d[y * n + x]!);
-  for (let i = 0; i < n * n; i++) d[i] = on[i] ? 1e6 : 0;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const i = y * n + x;
-    if (d[i]) d[i] = Math.min(d[i]!, at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.414, at(x + 1, y - 1) + 1.414);
-  }
-  for (let y = n - 1; y >= 0; y--) for (let x = n - 1; x >= 0; x--) {
-    const i = y * n + x;
-    if (d[i]) d[i] = Math.min(d[i]!, at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.414, at(x - 1, y + 1) + 1.414);
-  }
-  return d;
-}
 
 /** The few colours a picture is made of, and which of them each pixel is. */
 export function colours(rgba: ArrayLike<number>, on: Uint8Array, n: number): { list: number[][]; of: Uint8Array } {
@@ -111,45 +98,6 @@ function shown(discs: Disc[], n: number): Uint8Array {
   return out;
 }
 
-/**
- * `on` with every gap narrower than about twice `by` filled in, each filled pixel taking the colour of the nearest
- * one that was there (written into `rgba`).
- */
-function joined(on: Uint8Array, rgba: Uint8ClampedArray, n: number, by: number): Uint8Array {
-  const off = new Uint8Array(n * n);
-  for (let i = 0; i < n * n; i++) off[i] = on[i] ? 0 : 1;
-  const far = depth(off, n);
-  const grown = new Uint8Array(n * n);
-  for (let i = 0; i < n * n; i++) grown[i] = on[i] || far[i]! <= by ? 1 : 0;
-  const back = depth(grown, n);
-  const out = new Uint8Array(n * n);
-  const reach = Math.ceil(by) + 1;
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const i = y * n + x;
-    if (on[i]) { out[i] = 1; continue; }
-    if (!grown[i] || back[i]! <= by) continue;
-    let least = Infinity, from = -1;
-    for (let v = Math.max(0, y - reach); v <= Math.min(n - 1, y + reach); v++) for (let u = Math.max(0, x - reach); u <= Math.min(n - 1, x + reach); u++) {
-      const d = (u - x) ** 2 + (v - y) ** 2;
-      if (on[v * n + u] && d < least) { least = d; from = v * n + u; }
-    }
-    if (from < 0) continue;
-    out[i] = 1;
-    rgba.set([rgba[from * 4]!, rgba[from * 4 + 1]!, rgba[from * 4 + 2]!, 255], i * 4);
-  }
-  return out;
-}
-
-/** What an outline encloses, added to it: a figure that is only a drawn line is fitted as what the line goes round. */
-function closed(on: Uint8Array, n: number): Uint8Array {
-  const out = new Uint8Array(n * n).fill(1);
-  const todo: number[] = [];
-  const reach = (x: number, y: number): void => { const i = y * n + x; if (x >= 0 && y >= 0 && x < n && y < n && out[i] && !on[i]) { out[i] = 0; todo.push(i); } };
-  for (let k = 0; k < n; k++) { reach(k, 0); reach(k, n - 1); reach(0, k); reach(n - 1, k); }
-  while (todo.length) { const i = todo.pop()!, x = i % n, y = (i - x) / n; reach(x - 1, y); reach(x + 1, y); reach(x, y - 1); reach(x, y + 1); }
-  return out;
-}
-
 /** White on a white page is nothing: a colour that pale takes a little of the creature's strongest colour, or of a soft violet. */
 function seen(c: readonly number[], list: readonly number[][]): number[] {
   if (Math.min(...c) < 236) return [...c];
@@ -168,8 +116,15 @@ export function fit(p: Picture, most = BALLS): Fit | null {
   if (count < 40) return null;
   // Gaps a cursor is too small to show are closed: a head made of motes is a head, and a line with a break in it still goes round.
   const rgba = Uint8ClampedArray.from(p.rgba);
+  const sum = (of: Uint8Array): number => of.reduce((a, v) => a + v, 0);
+  // What its line goes round, with only the breaks a pen leaves closed: motes set in a ring go round nothing.
+  const tight = joined(on, Uint8ClampedArray.from(rgba), n, 1.6);
+  const round = sum(closed(tight, n)) - sum(tight);
+  const outlined = round > sum(tight) * 0.6;
   on = joined(on, rgba, n, Math.max(1.6, (n / p.span) * 0.03));
-  count = on.reduce((a, v) => a + v, 0);
+  // And holes too small for a cursor to show are filled: a scribbled head is a head.
+  on = holes(on, rgba, n, Math.max(12, count * 0.06));
+  count = sum(on);
   let top = n, foot = -1;
   for (let i = 0; i < n * n; i++) if (on[i]) { top = Math.min(top, Math.floor(i / n)); foot = Math.max(foot, Math.floor(i / n)); }
   const tall = foot - top + 1;
@@ -190,6 +145,8 @@ export function fit(p: Picture, most = BALLS): Fit | null {
   let deep = depth(on, n);
   let left = Uint8Array.from(on);
 
+  /** How far past its own edge a ball counts as covering, in its radii: more, and the balls are beads with gaps between. */
+  let gap = 1.1;
   /** Fills the outline: the largest disc inside it that covers the most not yet covered, in the colour most of it is. */
   const fill = (upTo: number, least: number, fresh = 0): void => {
     while (discs.length < upTo) {
@@ -197,10 +154,10 @@ export function fit(p: Picture, most = BALLS): Fit | null {
       if (!d) return;
       const tally = new Float32Array(list.length);
       // Balls run together where they meet, so a little past its edge counts as covered too.
-      const reach = Math.ceil(d.r * 1.1);
+      const reach = Math.ceil(d.r * gap);
       for (let v = Math.max(0, d.y - reach); v <= Math.min(n - 1, d.y + reach); v++) for (let u = Math.max(0, d.x - reach); u <= Math.min(n - 1, d.x + reach); u++) {
         const far = (u - d.x) ** 2 + (v - d.y) ** 2;
-        if (far > d.r * d.r * 1.21) continue;
+        if (far > d.r * d.r * gap * gap) continue;
         left[v * n + u] = 0;
         if (far <= d.r * d.r + 0.5 && of[v * n + u]! < list.length) tally[of[v * n + u]!]!++;
       }
@@ -248,7 +205,7 @@ export function fit(p: Picture, most = BALLS): Fit | null {
 
   fill(most - PATCHES, Math.max(4, count * 0.004), 0.5);
   // Little of it filled: it is drawn in line, and is fitted as what its line goes round, in a pale of its own colour.
-  if (left.reduce((a, v) => a + v, 0) > count * 0.5) {
+  if (sum(left) > count * 0.5 && outlined) {
     const whole = closed(on, n);
     const paper = list[0]!.map((v) => v * 0.2 + 255 * 0.8);
     list = [...list, paper];
@@ -262,6 +219,22 @@ export function fit(p: Picture, most = BALLS): Fit | null {
     left = Uint8Array.from(on);
     discs = [];
     fill(most - PATCHES, Math.max(4, count * 0.004), 0.5);
+  } else if (sum(left) > count * 0.18) {
+    // Much of it is strokes of a pen or loose motes, too thin to hold a ball: each is made stout enough to hold
+    // one, so a line is a row of balls and a mote is a ball. With more of it than there are balls, they are set
+    // further apart, as beads: all of it is there, and none of it is left out for the rest.
+    on = stout(on, rgba, n, small * 1.15);
+    ({ list, of } = colours(rgba, on, n));
+    if (!eye) eye = findEyes(rgba, on, of, list, n);
+    spare();
+    count = sum(on);
+    deep = depth(on, n);
+    for (gap of [1.1, 1.7, 2.4]) {
+      left = Uint8Array.from(on);
+      discs = [];
+      fill(most - (eye ? 1 : 0), Math.max(4, count * 0.004), 0.5);
+      if (sum(left) <= count * 0.2) break;
+    }
   }
   if (!discs.length) return null;
   lay(Math.min(most - (eye ? 1 : 0), discs.length + PATCHES), Math.max(8, count * 0.012));

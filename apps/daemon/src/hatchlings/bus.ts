@@ -58,7 +58,7 @@ export class Bus {
     if (h.runs === "cloud+local") await this.s.cloud.provision(h).catch((e: Error) => egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` }));
     this.s.scheduler.register(h);
     egg.stream.emit({ type: "arrival", hatchling: h.id });
-    if (h.runs === "local" && !busy) void this.s.runs.start({ hatchling: h.id, request: "Introduce yourself: take a first look at what you are responsible for and report what you found in one sentence.", origin: "bus" });
+    if (h.runs === "local" && !busy) void this.s.runs.start({ hatchling: h.id, request: "Introduce yourself: take a first look at what you are responsible for and report what you found in one sentence.", origin: "bus" }).catch(() => undefined);
     return h;
   }
 }

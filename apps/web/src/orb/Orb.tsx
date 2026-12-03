@@ -134,7 +134,7 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
       const clear = Math.min(space.bottom - 150, document.querySelector(".greeting")?.getBoundingClientRect().bottom ?? 0);
       const top = space.top + Math.max(0, clear + 6 - space.top) * (1 - veiled);
       const size = orbSize(space.bottom - top);
-      const home = homeOf(0);
+      const home = homeOf();
       const cy = top + (space.bottom - top) * 0.47;
       // It rises along a soft curve, growing as it comes, and is whole a little before it arrives.
       const e = k * k * (3 - 2 * k);

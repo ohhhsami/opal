@@ -187,8 +187,8 @@ export class HatchlingAgent extends Agent<Env> {
     if ("id" in card && card.status === "waiting") {
       const hub = this.env.HUB.getByName("egg");
       this.ctx.waitUntil(hub.nudge({ type: "approval", hatchling: this.name, id: card.id }));
-      // The owner may be away from the Mac: the card also goes to their chat, with its answers as buttons.
-      this.ctx.waitUntil(hub.channelApproval(chatChannel(this.#sql), this.name, this.#identity()?.hatchling.name ?? "Your hatchling", card));
+      // The owner may be away from the Mac: the card also goes to their main channel, with its answers numbered.
+      this.ctx.waitUntil(hub.channelApproval(this.name, this.#identity()?.hatchling.name ?? "Your hatchling", card));
     }
     return card;
   }
@@ -200,11 +200,11 @@ export class HatchlingAgent extends Agent<Env> {
     return this.#identity() ? beginChat(this.#core, this.#loop, channel, [text]) : { ok: false, reason: "not-provisioned" };
   }
 
-  /** An approval answered with a button in the chat. The same store the app writes to. */
-  decideApproval(id: string, decision: Decision): Decided {
-    const result = decide(this.#sql, id, decision, new Date());
+  /** An approval answered in the chat, by its button or its number. The same store the app writes to. */
+  decideApproval(id: string, decision: Decision, remark = ""): Decided {
+    const result = decide(this.#sql, id, decision, new Date(), remark);
     if (!result.ok) return { ok: false, reason: result.reason };
-    this.#log("approval", `${decision} (from the chat): ${result.approval.action}`, result.approval.run);
+    this.#log("approval", `${decision} (from the chat): ${result.approval.action}${result.approval.remark ? `. The owner added: ${result.approval.remark}` : ""}`, result.approval.run);
     return { ok: true, action: result.approval.action };
   }
 

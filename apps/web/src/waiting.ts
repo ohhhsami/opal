@@ -1,9 +1,9 @@
 // What is waiting for the owner's yes or no, and which of it still needs a toast.
-import type { Approval, Card, OutMessage, Proposal } from "@egg/schema";
+import type { Approval, Card, OutMessage, Proposal, Suggestion } from "@egg/schema";
 import { ApiError, post } from "./api.ts";
 import { getState, type Nav, setState, toast } from "./state.ts";
 
-export type Waiting = { key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage };
+export type Waiting = { key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage } | { key: string; kind: "nudge"; nudge: Suggestion };
 
 /** How many proposals the open thread lists itself. */
 export const THREAD_SHOWS = 3;
@@ -12,10 +12,11 @@ const KEY = "egg.waiting.dismissed";
 /**
  * A toast is for what cannot be seen where the owner is. A proposal the open thread already lists needs none, nor
  * does a choice card while the canvas is open. What a cloud computer asks is only in its hatchling's sheet, so it
- * always gets one, first, until it is answered or runs out of time. One put away stays away.
+ * always gets one, first, until it is answered or runs out of time. What the heartbeat raised comes last: it is
+ * the least pressing, and is nowhere else. One put away stays away.
  * `all` is what the bell collects: everything that waits, put away or not, seen elsewhere or not.
  */
-export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?: Record<string, Approval[]>; messages?: OutMessage[]; dismissed: string[]; nav: Pick<Nav, "chat" | "talk" | "to" | "stage"> }, now = Date.now(), all = false): Waiting[] {
+export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?: Record<string, Approval[]>; messages?: OutMessage[]; nudges?: Suggestion[]; dismissed: string[]; nav: Pick<Nav, "chat" | "talk" | "to" | "stage"> }, now = Date.now(), all = false): Waiting[] {
   const gone = new Set(all ? [] : s.dismissed);
   const thread = !all && s.nav.chat && !s.nav.talk && !s.nav.to;
   const proposals = s.proposals.filter((p) => p.status === "waiting");
@@ -26,6 +27,7 @@ export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?
   for (const m of s.messages ?? []) if (m.status === "waiting" && Date.parse(m.expiresAt) > now) out.push({ key: m.id, kind: "message", message: m });
   for (const p of proposals) if (!listed.has(p.id)) out.push({ key: p.id, kind: "proposal", proposal: p });
   if (all || s.nav.stage !== "open") for (const c of s.cards) if (c.kind === "choice" && c.content.question) out.push({ key: c.id, kind: "choice", card: c });
+  for (const n of s.nudges ?? []) out.push({ key: n.id, kind: "nudge", nudge: n });
   return out.filter((w) => !gone.has(w.key));
 }
 
@@ -34,7 +36,7 @@ export function loadDismissed(): void {
   try {
     const kept = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? "[]") as string[];
     const s = getState();
-    const still = new Set([...s.proposals.map((p) => p.id), ...s.cards.map((c) => c.id), ...Object.values(s.approvals).flat().map((a) => a.id), ...s.messages.map((m) => m.id)]);
+    const still = new Set([...s.proposals.map((p) => p.id), ...s.cards.map((c) => c.id), ...Object.values(s.approvals).flat().map((a) => a.id), ...s.messages.map((m) => m.id), ...s.nudges.map((n) => n.id)]);
     setState({ dismissed: kept.filter((k) => still.has(k)) });
   } catch { /* nothing kept */ }
 }
@@ -54,6 +56,19 @@ export async function allowCloud(hatchling: string, approval: string, decision: 
   catch (e) {
     if (!(e instanceof ApiError) || ![404, 409].includes(e.status)) throw e;
     gone();
+    toast(e.message);
+  }
+}
+
+/**
+ * The owner takes what the heartbeat raised, or says not now. The daemon's answer is the list that stays. One that
+ * is already gone (taken elsewhere, or past its day) goes with a word why.
+ */
+export async function decideNudge(id: string, take: boolean): Promise<void> {
+  try { setState({ nudges: (await post<{ nudges: Suggestion[] }>(`/api/nudges/${id}`, { take })).nudges }); }
+  catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 404) throw e;
+    setState((s) => ({ nudges: s.nudges.filter((n) => n.id !== id) }));
     toast(e.message);
   }
 }

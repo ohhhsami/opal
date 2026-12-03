@@ -1,7 +1,7 @@
-// The way around, beside the page: home first, then growth, then what is pinned, then each module with its pages. Home is the
-// room. Growth opens how the whole egg is growing, and from there each module and hatchling. A module opens on its overview. Hatchlings are not here: they are switched from the blob by the line you
+// The way around, beside the page: home first, then what is pinned, then each module with its pages. Home is the
+// room. A module opens on its overview. Hatchlings are not here: they are switched from the blob by the line you
 // talk into. Any page, and any one record, can be pinned to the top, by the owner or, for a few, by a hatchling.
-import { Icon, StageGlyph, useEgg } from "@egg/blocks";
+import { Icon, useEgg } from "@egg/blocks";
 import { moduleHome, type Page, pageModule, type Pin } from "@egg/schema";
 import { type ReactNode, useEffect, useRef } from "react";
 import { post } from "../api.ts";
@@ -82,9 +82,6 @@ function PagesRail({ slim }: { slim: boolean }) {
   const definition = useStore((s) => s.definition);
   const nav = useStore((s) => s.nav);
   const pins = useStore((s) => s.pins);
-  const growth = useStore((s) => s.growth);
-  const grown = growth.egg ? "egg" : "h_first";
-  const fresh = Object.values(growth).some((g) => g.fresh);
   const pages = Object.values(definition.pages).filter((p) => p.kind !== "record").sort(byOrder);
   const canvas = nav.stage === "open";
   const here = nav.room || canvas ? null : nav.page;
@@ -124,7 +121,6 @@ function PagesRail({ slim }: { slim: boolean }) {
   return (
     <nav ref={rail} className="rail egg-surface" aria-label="Pages" data-slim={slim || undefined} data-tip-side="right">
       <button type="button" className="rail-item" aria-current={atHome ? "page" : undefined} data-tip={slim ? "Home" : undefined} onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="home" size={16} /><span>Home</span></button>
-      <button type="button" className="rail-item" aria-current={nav.overlay === "growth" ? "page" : undefined} data-tip={slim ? "Growth" : undefined} onClick={() => go({ overlay: "growth", subject: grown })}><StageGlyph stage={growth[grown]?.stage ?? "egg"} size={16} dot={fresh} /><span>Growth</span></button>
       {pins.length > 0 && (
         <div className="rail-pins">
           {pins.map((pin) => {

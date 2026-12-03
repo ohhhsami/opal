@@ -1,4 +1,4 @@
-// How a creature is drawn (plan/37-creatures.md, plan/38-figure-look.md). No imports but its clamps, its hair and its blobs.
+// How a creature is drawn (plan/37-creatures.md, plan/38-figure-look.md). No imports but its clamps, its hair, its blobs, its text and its scribbles.
 // A look is data a hatchling writes: a style, a line, a fill, and flat parts: shapes cut from card that hang from
 // the creature, swarms of small ones that move by themselves, hair, and blobs. `clampLook` brings anything into a look that can
 // be drawn and never refuses.
@@ -9,16 +9,18 @@ import type { Hair } from "./creature-look-hair.ts";
 import { BLOB_KINDS, BLOB_LIMITS, blob } from "./creature-look-blob.ts";
 import type { Blob, BlobKind } from "./creature-look-blob.ts";
 import { TEXT_LIMITS, textSays } from "./creature-look-text.ts";
+import { SCRIBBLE_KINDS, SCRIBBLE_LIMITS, scribbleSays } from "./creature-look-scribble.ts";
+import type { ScribbleKind } from "./creature-look-scribble.ts";
 
-export { BLOB_KINDS, BLOB_LIMITS, HAIR_LIMITS, TEXT_LIMITS };
-export type { Blob, BlobKind, Hair };
+export { BLOB_KINDS, BLOB_LIMITS, HAIR_LIMITS, SCRIBBLE_KINDS, SCRIBBLE_LIMITS, TEXT_LIMITS };
+export type { Blob, BlobKind, Hair, ScribbleKind };
 
 /** Felt is the room's own material. Outline is flat colour with a coloured line round the figure. */
 export const CREATURE_LOOKS = ["felt", "outline"] as const;
 export type CreatureLookName = (typeof CREATURE_LOOKS)[number];
 
 /** What a flat part, or a mark drawn on one, is cut as. */
-export const FLAT_SHAPES = ["disc", "box", "ring", "arc", "star", "heart", "drop", "moon", "poly", "pixels", "voxels", "text"] as const;
+export const FLAT_SHAPES = ["disc", "box", "ring", "arc", "star", "heart", "drop", "moon", "poly", "pixels", "voxels", "text", "scribble"] as const;
 export type FlatShape = (typeof FLAT_SHAPES)[number];
 
 /**
@@ -62,8 +64,18 @@ export type ShapeSays = {
   layers?: string[][];
   /** Text: colour by place, rows as `rows` are, each character naming an ink. */
   tints?: string[];
-  /** Text: how heavy the pen is, 1 being usual. */
+  /** Text and scribbles: how heavy the pen is, 1 being usual. */
   bold?: number;
+  /** A scribble: what the pen does, how many ovals or strokes, and the colours it takes in turn along the line. */
+  scribble?: ScribbleKind;
+  laps?: number;
+  pens?: string[];
+  /** A scribble: 0 drawn with care to 1 with none; which of the many it is; how many times it is drawn, shown in turn. */
+  wild?: number;
+  seed?: number;
+  boil?: number;
+  /** A scribble: each picture is the line a step further round. */
+  roll?: boolean;
 };
 
 /** Something drawn on the face of a flat part: an eye, a mouth, a symbol. Its place is on the part, from its middle. */
@@ -185,6 +197,7 @@ function shapeSays(c: Clamper, r: Raw, shape: FlatShape, where: string): ShapeSa
     says.inks = inks;
   }
   if (shape === "text") Object.assign(says, textSays(c, r, where, LOOK_DEFAULTS.ink));
+  if (shape === "scribble") Object.assign(says, scribbleSays(c, r, where, LOOK_DEFAULTS.ink));
   return says;
 }
 

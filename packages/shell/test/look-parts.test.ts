@@ -9,6 +9,8 @@ import { ballsAt } from "../src/scene/objects/looks/blobs.ts";
 import { melt } from "../src/scene/objects/looks/melt.ts";
 import { ADVANCE, CELL, NIB, PITCH, glyph, hasGlyph } from "../src/scene/objects/looks/font.ts";
 import { layout } from "../src/scene/objects/looks/text.ts";
+import { PEN, REACH, fitted, penOf, runsOf } from "../src/scene/objects/looks/scribble.ts";
+import { SCRIBBLE_KINDS } from "@egg/schema/creature-look";
 
 const one = (flat: object) => clampLook({ style: "outline", flats: [flat] }).flats[0]!;
 
@@ -161,5 +163,81 @@ describe("letters, as meshes", () => {
     const seen = new Set<string>();
     for (let i = 0; i < position.count; i++) seen.add(`${position.getX(i) < 0 ? "a" : "b"}${position.getY(i) > 0 ? 0 : 1}:${colour.getX(i)}${colour.getY(i)}${colour.getZ(i)}`);
     expect([...seen].sort()).toEqual(["a0:100", "a1:010", "b0:001", "b1:001"]);
+  });
+});
+
+describe("scribbles, as meshes", () => {
+  const said = (flat: object) => one({ shape: "scribble", ...flat });
+
+  it("draws every kind as one unbroken line, and sticks as a stroke each", () => {
+    for (const scribble of SCRIBBLE_KINDS) {
+      const strokes = penOf({ scribble, laps: 6, wild: 0.7, seed: 4, boil: 1, roll: false }, 0);
+      expect(strokes.length, scribble).toBe(scribble === "sticks" ? 6 : 1);
+      for (const [x, y] of strokes.flat()) expect(Number.isFinite(x) && Number.isFinite(y), scribble).toBe(true);
+      // The same document is the same scribble, and another seed is another.
+      expect(penOf({ scribble, laps: 6, wild: 0.7, seed: 4, boil: 1, roll: false }, 0)).toEqual(strokes);
+      expect(penOf({ scribble, laps: 6, wild: 0.7, seed: 5, boil: 1, roll: false }, 0)).not.toEqual(strokes);
+    }
+  });
+
+  it("fits every picture into the part's size with room for the pen, each drawn a little differently", () => {
+    for (const scribble of SCRIBBLE_KINDS) {
+      const part = said({ scribble, size: [0.5, 0.3], laps: 6, bold: 2, boil: 4, roll: true });
+      const { pen, pictures } = fitted(part.size, part);
+      expect(pen).toBeCloseTo(PEN * 2, 9);
+      expect(pictures).toHaveLength(4);
+      const all = pictures.flat(2);
+      expect(Math.max(...all.map((p) => Math.abs(p[0]))) + pen * REACH, scribble).toBeCloseTo(0.25, 6);
+      expect(Math.max(...all.map((p) => Math.abs(p[1]))) + pen * REACH, scribble).toBeCloseTo(0.15, 6);
+      expect(pictures[1]).not.toEqual(pictures[0]);
+    }
+    const g = cardOf(said({ scribble: "ball", size: [0.5, 0.3], boil: 3, thick: 0.04 }), new Vector3());
+    const position = g.getAttribute("position");
+    for (let i = 0; i < position.count; i++) {
+      expect(Math.abs(position.getX(i))).toBeLessThanOrEqual(0.25 + 1e-6);
+      expect(Math.abs(position.getY(i))).toBeLessThanOrEqual(0.15 + 1e-6);
+    }
+    expect([...new Set(Array.from(g.getAttribute("frame").array as Float32Array))].sort()).toEqual([0, 1, 2]);
+    // Drawn once, it is shown in every picture.
+    expect([...new Set(Array.from(cardOf(said({}), new Vector3()).getAttribute("frame").array as Float32Array))]).toEqual([-1]);
+  });
+
+  it("changes pen along the line in runs of different lengths, every pen used, later runs over earlier ones", () => {
+    const starts = runsOf(241, 3, 10, 2);
+    expect(starts[0]).toBe(0);
+    expect(starts.length).toBeGreaterThanOrEqual(3);
+    const lengths = starts.map((from, i) => (starts[i + 1] ?? 240) - from);
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(1);
+    expect(new Set(lengths).size).toBeGreaterThan(1);
+    // One pen is one run, and a line too short for its pens still gives each run a piece.
+    expect(runsOf(241, 1, 10, 2)).toEqual([0]);
+    expect(runsOf(4, 6, 10, 2)).toEqual([0, 1, 2]);
+
+    const g = cardOf(said({ scribble: "loops", laps: 8, pens: ["#ff0000", "#00ff00", "#0000ff"], line: false, facing: "viewer" }), new Vector3());
+    const [position, colour] = [g.getAttribute("position"), g.getAttribute("color")];
+    const heights = new Map<string, Set<number>>();
+    for (let i = 0; i < position.count; i++) {
+      const key = `${colour.getX(i)}${colour.getY(i)}${colour.getZ(i)}`;
+      heights.set(key, (heights.get(key) ?? new Set()).add(Math.round(position.getZ(i) * 1e5)));
+    }
+    expect([...heights.keys()].sort()).toEqual(["001", "010", "100"]);
+    // No two runs share a depth, so where colours cross neither flickers through the other.
+    const levels = [...heights.values()].flatMap((h) => [...h]);
+    expect(new Set(levels).size).toBe(levels.length);
+    expect(levels.length).toBeGreaterThan(3);
+  });
+
+  it("builds only the face of a scribble with no line that always faces whoever looks, and marks go over its last run", () => {
+    const thin = cardOf(said({ line: false, facing: "viewer", thick: 0.05 }), new Vector3());
+    const thick = cardOf(said({ line: false, facing: "front", thick: 0.05 }), new Vector3());
+    expect(thin.getIndex()!.count).toBeLessThan(thick.getIndex()!.count / 2);
+    const marked = cardOf(said({ line: false, facing: "viewer", pens: ["#ff0000", "#00ff00"], marks: [{ shape: "disc", color: "#0000ff" }] }), new Vector3());
+    const [position, colour] = [marked.getAttribute("position"), marked.getAttribute("color")];
+    let [top, mark] = [0, Infinity];
+    for (let i = 0; i < position.count; i++) {
+      if (colour.getZ(i) === 1) mark = Math.min(mark, position.getZ(i));
+      else top = Math.max(top, position.getZ(i));
+    }
+    expect(mark).toBeGreaterThan(top);
   });
 });

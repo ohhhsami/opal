@@ -146,7 +146,14 @@ export class Requests {
    * owner drops it, so a restart (a release, say) does not leave it waiting: each is tried again.
    */
   cutOff(thread = this.s.stage.thread): string[] {
-    return this.db.all<{ id: string }>("SELECT id FROM requests WHERE goal = 1 AND status = 'open' AND note = ? AND (thread = ? OR thread LIKE 'w.%') ORDER BY at", NOTE.stopped, thread).map((r) => r.id);
+    const cut = this.db.all<{ id: string }>("SELECT id FROM requests WHERE goal = 1 AND status = 'open' AND note = ? AND (thread = ? OR thread LIKE 'w.%') ORDER BY at", NOTE.stopped, thread).map((r) => r.id);
+    // Being cut off is a try too. A goal cut off three times running waits for the owner: one whose work stops
+    // the daemon must not start again with it for ever.
+    return cut.filter((id) => {
+      if (!stuck(this.tried(id, { end: "cut off by a restart", said: "" }))) return true;
+      this.set(id, "open", GOAL_NOTE.stuck);
+      return false;
+    });
   }
 
   /** The owner drops a request, or stops its work. */
@@ -186,7 +193,7 @@ export class Requests {
       if (!r.goal || status !== "open" || end.status === "over-budget" || end.status === "stopped") continue;
       const all = this.tried(r.id, { end: end.status === "failed" ? "failed" : (note ?? "not done").toLowerCase(), said: end.said });
       if (stuck(all)) { this.set(r.id, "open", GOAL_NOTE.stuck); continue; }
-      setTimeout(() => { if (this.get(r.id)?.status === "open") this.s.carryOn(r.id); }, this.paceGoal(all)).unref();
+      setTimeout(() => { try { if (this.get(r.id)?.status === "open") this.s.carryOn(r.id); } catch { /* it stays open, for the owner to keep at */ } }, this.paceGoal(all)).unref();
     }
   }
 

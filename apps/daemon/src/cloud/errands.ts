@@ -39,7 +39,7 @@ export class Errands {
   /** Looks every few seconds while something is waiting. Called at start too, for errands from before a restart. */
   watch(): void {
     if (this.timer || !this.list().length) return;
-    this.timer = setInterval(() => void this.check(), EVERY_MS);
+    this.timer = setInterval(() => void this.check().catch(() => undefined), EVERY_MS);
     this.timer.unref?.();
   }
 

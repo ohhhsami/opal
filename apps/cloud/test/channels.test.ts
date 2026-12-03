@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CHANNEL_TAKE_MS, type Nudge } from "@egg/schema";
 import { Phone, type ChatBegun, type Decided } from "../src/channels/phone.ts";
 import { splitText } from "../src/channels/adapter.ts";
+import { readReply } from "../src/channels/cards.ts";
 import { MAX_TEXT, parseUpdate, telegram } from "../src/channels/telegram.ts";
 import { CODE_MS, migrateChannels } from "../src/store/channels.ts";
 import { memoryDb } from "./db.ts";
@@ -34,7 +35,7 @@ function world(options: { listeners?: number; chat?: ChatBegun; decided?: Decide
     nudge: (n) => void nudges.push(n),
     wakeAt: async (ms) => void alarms.push(ms),
     chat: async (hatchling, channel, words) => { chats.push(`${hatchling}/${channel}: ${words}`); return options.chat ?? { ok: true }; },
-    decide: async (hatchling, approval, decision) => { decisions.push(`${hatchling}/${approval}/${decision}`); return options.decided ?? { ok: true, action: "sign in to example.com" }; },
+    decide: async (hatchling, approval, decision, remark) => { decisions.push(`${hatchling}/${approval}/${decision}${remark ? `/${remark}` : ""}`); return options.decided ?? { ok: true, action: "sign in to example.com" }; },
     now: () => state.now,
   });
   /** A call to the channel's address, as Telegram makes it. False when the worker would answer 404. */
@@ -213,7 +214,7 @@ describe("approvals in the chat", () => {
     await w.phone.approval("telegram", "h_prices", "Pip", card);
     const message = w.sent[0]!.body;
     expect(message.text).toBe("Pip asks: sign in to example.com\nto read prices");
-    expect(message.reply_markup.inline_keyboard[0].map((b: any) => [b.text, b.callback_data])).toEqual([["Once", "ap|h_prices|ap_abc12345|o"], ["Always", "ap|h_prices|ap_abc12345|a"], ["Deny", "ap|h_prices|ap_abc12345|d"]]);
+    expect(message.reply_markup.inline_keyboard[0].map((b: any) => [b.text, b.callback_data])).toEqual([["1 Once", "ap|h_prices|ap_abc12345|o"], ["2 Always", "ap|h_prices|ap_abc12345|a"], ["3 Deny", "ap|h_prices|ap_abc12345|d"]]);
     await w.hook(secret, { update_id: 20, callback_query: { id: "q1", data: "ap|h_prices|ap_abc12345|a", message: { message_id: 55, chat: { id: 7, type: "private" } } } });
     expect(w.decisions).toEqual(["h_prices/ap_abc12345/always"]);
     expect(w.sent.slice(1).map((s) => [s.method, s.body.text])).toEqual([["answerCallbackQuery", undefined], ["editMessageText", "sign in to example.com: always allowed"]]);
@@ -234,5 +235,147 @@ describe("approvals in the chat", () => {
     w.sent.length = 0;
     await w.phone.approval("telegram", "h_prices", "Pip", card);
     expect(w.sent).toEqual([]);
+  });
+});
+
+describe("the main channel", () => {
+  /** A second channel, paired with chat 9. This world answers every channel with the same stand-in platform. */
+  const second = async (w: ReturnType<typeof world>) => {
+    await w.phone.connect("slack", { token: TOKEN }, "https://egg.example.workers.dev");
+    await w.phone.event("slack", { kind: "text", id: "s1", chat: "9", text: w.phone.pair("slack")!.code! });
+    w.sent.length = 0;
+  };
+
+  it("is the first chat paired, until the owner picks another", async () => {
+    const w = world();
+    expect(w.phone.states().main).toBeNull();
+    await w.paired();
+    expect(w.phone.main()).toBe("telegram");
+    await second(w);
+    expect(w.phone.main()).toBe("telegram");
+    expect(w.phone.setMain("slack")).toBe(true);
+    expect(w.phone.states().main).toBe("slack");
+    // Not a paired chat, and a phone call is never written to.
+    expect(w.phone.setMain("line")).toBe(false);
+    expect(w.phone.setMain("call")).toBe(false);
+    expect(w.phone.main()).toBe("slack");
+  });
+
+  it("falls to another paired chat when the main one is removed", async () => {
+    const w = world();
+    await w.paired();
+    await second(w);
+    w.phone.setMain("slack");
+    await w.phone.remove("slack");
+    expect(w.phone.main()).toBe("telegram");
+    await w.phone.remove("telegram");
+    expect(w.phone.main()).toBeNull();
+  });
+
+  it("gets the cards, wherever the owner last wrote from", async () => {
+    const w = world({ listeners: 1 });
+    const secret = await w.paired();
+    await second(w);
+    w.phone.setMain("slack");
+    await w.hook(secret, text(30, 7, "hello from telegram"));
+    w.sent.length = 0;
+    expect(w.phone.ownerChannel()).toBe("slack");
+    expect(await w.phone.ask({ id: "pr_1", title: "Remove 3 records", text: "Pip asks: Remove 3 records", options: ["Accept", "Decline"] })).toBe(true);
+    expect(w.sent.at(-1)!.body.chat_id).toBe("9");
+  });
+});
+
+describe("a number, and a remark after it", () => {
+  const card = { id: "ap_abc12345", at: "", run: "run_1", action: "sign in to example.com", detail: "", expiresAt: "", status: "waiting" as const };
+
+  it("reads the number and what follows, and leaves ordinary words alone", () => {
+    expect(readReply("2", 3)).toEqual({ option: 1, remark: "" });
+    expect(readReply(" 2, but keep the old label ", 3)).toEqual({ option: 1, remark: "but keep the old label" });
+    expect(readReply("1 only this week", 3)).toEqual({ option: 0, remark: "only this week" });
+    expect(readReply("3. not now", 3)).toEqual({ option: 2, remark: "not now" });
+    for (const words of ["20 minutes", "2pm works", "2.5 hours", "2, 3 or 4 of them", "4", "0", "yes"]) expect(readReply(words, 3)).toBeNull();
+  });
+
+  it("answers a card by its typed number where there are buttons too, and passes the remark on", async () => {
+    const w = world();
+    const secret = await w.paired();
+    await w.phone.approval("telegram", "h_prices", "Pip", card);
+    await w.hook(secret, text(40, 7, "2, but only for this site"));
+    expect(w.decisions).toEqual(["h_prices/ap_abc12345/always/but only for this site"]);
+    expect(w.says().at(-1)).toBe("sign in to example.com: always allowed");
+    // Answered: the next number is only a message.
+    await w.hook(secret, text(41, 7, "2"));
+    expect(w.chats).toEqual(["h_first/telegram: 2"]);
+  });
+
+  it("leaves a message that only starts with a digit to the hatchling", async () => {
+    const w = world();
+    const secret = await w.paired();
+    await w.phone.approval("telegram", "h_prices", "Pip", card);
+    await w.hook(secret, text(40, 7, "20 minutes ago I asked you something"));
+    expect(w.decisions).toEqual([]);
+    expect(w.chats).toHaveLength(1);
+  });
+
+  it("answers the newest card first, then the one before it", async () => {
+    const w = world();
+    const secret = await w.paired();
+    await w.phone.approval("telegram", "h_prices", "Pip", card);
+    await w.phone.approval("telegram", "h_mail", "Mo", { ...card, id: "ap_second00", action: "send the report" });
+    await w.hook(secret, text(40, 7, "1"));
+    await w.hook(secret, text(41, 7, "3"));
+    expect(w.decisions).toEqual(["h_mail/ap_second00/once", "h_prices/ap_abc12345/deny"]);
+  });
+
+  it("forgets a card a day old", async () => {
+    const w = world();
+    const secret = await w.paired();
+    await w.phone.approval("telegram", "h_prices", "Pip", card);
+    w.state.now = new Date(w.state.now.getTime() + 25 * 3600_000);
+    await w.hook(secret, text(40, 7, "1"));
+    expect(w.decisions).toEqual([]);
+    expect(w.chats).toEqual(["h_first/telegram: 1"]);
+  });
+});
+
+describe("what the Mac asks in the chat", () => {
+  const ask = { id: "pr_1", title: "Remove 3 records", text: "Pip asks: Remove 3 records\nThey are duplicates", options: ["Accept", "Always", "Decline"] };
+
+  it("sends numbered options, keeps the answer for the Mac once, and nudges it", async () => {
+    const w = world({ listeners: 1 });
+    const secret = await w.paired();
+    expect(await w.phone.ask(ask)).toBe(true);
+    const message = w.sent[0]!.body;
+    expect(message.text).toBe("Pip asks: Remove 3 records\nThey are duplicates");
+    expect(message.reply_markup.inline_keyboard[0].map((b: any) => [b.text, b.callback_data])).toEqual([["1 Accept", "lo|pr_1|0"], ["2 Always", "lo|pr_1|1"], ["3 Decline", "lo|pr_1|2"]]);
+    await w.hook(secret, text(50, 7, "3, keep the one from March"));
+    expect(w.says().at(-1)).toBe("Remove 3 records: Decline");
+    expect(w.nudges).toContainEqual({ type: "answer" });
+    expect(w.phone.answers()).toEqual([{ id: "pr_1", option: 2, remark: "keep the one from March" }]);
+    expect(w.phone.answers()).toEqual([]);
+    expect(w.chats).toEqual([]);
+  });
+
+  it("takes a pressed button, and says so when it was answered already", async () => {
+    const w = world({ listeners: 1 });
+    const secret = await w.paired();
+    await w.phone.ask(ask);
+    const press = (update_id: number) => ({ update_id, callback_query: { id: `q${update_id}`, data: "lo|pr_1|0", message: { message_id: 55, chat: { id: 7, type: "private" } } } });
+    await w.hook(secret, press(60));
+    expect(w.phone.answers()).toEqual([{ id: "pr_1", option: 0, remark: "" }]);
+    await w.hook(secret, press(61));
+    expect(w.sent.at(-1)!.body.text).toBe("Already answered.");
+    expect(w.phone.answers()).toEqual([]);
+  });
+
+  it("drops the card when it was answered in Egg, and sends nothing with no chat paired", async () => {
+    const w = world();
+    expect(await w.phone.ask(ask)).toBe(false);
+    const secret = await w.paired();
+    await w.phone.ask(ask);
+    w.phone.unask("pr_1");
+    await w.hook(secret, text(70, 7, "1"));
+    expect(w.phone.answers()).toEqual([]);
+    expect(w.chats).toEqual(["h_first/telegram: 1"]);
   });
 });

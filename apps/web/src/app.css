@@ -4,7 +4,8 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 ::selection { background: var(--egg-accent-soft); }
 .app { position: fixed; inset: 0; }
 .app-blank { position: fixed; inset: 0; display: grid; place-items: center; background: var(--egg-room); }
-.app-blank-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--egg-line-strong); animation: egg-pulse 1.4s var(--egg-ease) infinite; }
+.app-trouble { display: grid; gap: 12px; justify-items: center; max-width: 420px; padding: 24px; text-align: center; font-size: 13px; color: var(--egg-ink-2); }
+.app-blank-dot {width: 8px; height: 8px; border-radius: 50%; background: var(--egg-line-strong); animation: egg-pulse 1.4s var(--egg-ease) infinite; }
 
 /* The light field behind the room, and the room itself made clear so the light shows through. */
 .backdrop { position: fixed; inset: 0; z-index: 0; background: var(--egg-room); }
@@ -176,11 +177,11 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .wisp-pointer { display: none; position: absolute; left: 94px; top: 90px; width: 20px; height: 24px; overflow: visible; color: var(--egg-accent); filter: drop-shadow(0 1px 2px color-mix(in oklab, var(--egg-ink) 38%, transparent)); }
 .wisp-root[data-pointing="true"]:not([data-in-mini="true"]) .wisp-pointer { display: block; }
 .wisp-pointer path { fill: var(--egg-surface); stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-/* A hatchling beside the one by the line is pressed to turn to it, and named when rested on. Only while it rests. */
-.wisp-hit { all: unset; position: absolute; left: 108px; top: 108px; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; pointer-events: auto; }
-.wisp-root[data-pointing="true"] .wisp-hit { pointer-events: none; }
-/* A hatchling without the floor that has something for you: its own creature waits by the line with a dot. */
-.wisp-call { position: absolute; left: 144px; top: 106px; width: 9px; height: 9px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-surface); pointer-events: none; animation: wisp-call 1.8s ease-in-out infinite; }
+/* At home a helper is in the room: its cursor shows only where it works, as the dot on the mini window. */
+.wisp-root[data-at-work-only] { transition: opacity 160ms var(--egg-ease); }
+.wisp-root[data-at-work-only]:not([data-pointing="true"]) { opacity: 0; }
+/* A hatchling without the floor that has something for you: its own creature waits by the line with a dot. `--wisp-k` is how small it is drawn there. */
+.wisp-call { position: absolute; left: calc(130px + 18.5px * var(--wisp-k, 1)); top: calc(130px - 19.5px * var(--wisp-k, 1)); translate: -50% -50%; width: calc(4px + 5px * var(--wisp-k, 1)); height: calc(4px + 5px * var(--wisp-k, 1)); border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-surface); pointer-events: none; animation: wisp-call 1.8s ease-in-out infinite; }
 @keyframes wisp-call { 0%, 100% { box-shadow: 0 0 0 2px var(--egg-surface), 0 0 0 2px color-mix(in oklch, var(--egg-accent) 45%, transparent); } 50% { box-shadow: 0 0 0 2px var(--egg-surface), 0 0 0 8px transparent; } }
 .wisp-root[data-pointing="true"] .wisp-call { display: none; }
 @media (prefers-reduced-motion: reduce) { .wisp-call { animation: none; } }
@@ -325,12 +326,6 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .growth, .hatchling { display: flex; flex-direction: column; gap: var(--egg-4); min-height: 0; overflow-y: auto; }
 .growth-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--egg-4); }
 .growth-head-end { display: inline-flex; align-items: center; gap: var(--egg-2); }
-.growth-subjects { display: flex; flex-wrap: wrap; gap: 4px; margin: calc(-1 * var(--egg-1)) 0 0; }
-.growth-subject { all: unset; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; border-radius: 99px; font-size: var(--egg-text-s); color: var(--egg-ink-2); cursor: pointer; }
-.growth-subject:hover { background: var(--egg-hover); color: var(--egg-ink); }
-.growth-subject[aria-selected="true"] { background: var(--egg-accent-soft); color: var(--egg-ink); font-weight: 550; }
-.growth-subject[aria-selected="true"] .egg-stage { color: var(--egg-accent); }
-.growth-subject:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .growth-name { font-family: var(--egg-font-display); font-size: 34px; font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
 .hatchling-head { display: flex; align-items: center; gap: var(--egg-4); }
 .hatchling-title { flex: 1; min-width: 0; }
@@ -378,8 +373,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; }
 @media (prefers-reduced-motion: reduce) { .caption, .thread, .setup-egg-body, .setup-egg-pool, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }
 
-/* The blob by the line is a button: it lists the hatchlings to talk to. It sits over the blob's resting place. */
-.blob-switch { all: unset; position: absolute; left: -62px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; cursor: pointer; }
+/* The place the cursors rest by the line is a button: resting on it or pressing it lists the hatchlings to talk to. */
+.blob-switch { all: unset; interest-delay: 120ms 320ms; position: absolute; left: -62px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; cursor: pointer; }
 .blob-switch:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .switch-pop { inset: auto; margin: 0 0 10px; position-area: top span-right; position-try-fallbacks: flip-block; min-width: 220px; padding: 6px; border: 0; border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 28px 64px -20px var(--egg-shadow); }
 .switch-pop:popover-open { display: flex; flex-direction: column; gap: 2px; animation: bubble-in 160ms var(--egg-ease); }

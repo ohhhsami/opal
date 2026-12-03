@@ -6,17 +6,23 @@ import { abs, attribute, cameraProjectionMatrix, cos, cross, float, floor, max, 
 import { Color, Vector3 } from "three/webgpu";
 import type { Node } from "three/webgpu";
 
+const NONE = new Vector3();
+
 /** Something a part says about itself in its `userData`, read as that part is drawn. One material serves every part. */
 export const said = {
   number: (name: string): Node<"float"> => uniform(0).onObjectUpdate(({ object }) => (object?.userData[name] as number | undefined) ?? 0),
-  vector: (name: string): Node<"vec3"> => uniform(new Vector3()).onObjectUpdate(({ object }, self) => (object?.userData[name] as Vector3 | undefined) ?? self.value),
+  // One that does not say is all noughts, and never what the part drawn before it said.
+  vector: (name: string): Node<"vec3"> => uniform(new Vector3()).onObjectUpdate(({ object }) => (object?.userData[name] as Vector3 | undefined) ?? NONE),
   colour: (name: string): Node<"color"> => uniform(new Color()).onObjectUpdate(({ object }, self) => (object?.userData[name] as Color | undefined) ?? self.value),
 };
 
 /**
  * What a flat part says about its own motion. Every flat mesh carries all of these. `flatTumble` is in turns a
  * second about its own width, height and depth; `flatUpright` 1 stands it up facing the viewer; `flatFrames` is
- * how many pictures it shows in turn, `flatFps` times a second.
+ * how many pictures it shows in turn, `flatFps` times a second. `flatAct` is what its creature is doing, said by
+ * the rig as it moves (`pets/act.ts`): how far it has lain down, 0 to 1; how far it has turned about its own height,
+ * in radians; and how far lying lifts it, so it rests on the floor. `flatFoot` is where the creature stands, in
+ * the part's own frame.
  */
 export type FlatMotion = {
   flatSpin: number;
@@ -29,6 +35,8 @@ export type FlatMotion = {
   flatTumble: Vector3;
   flatFrames: number;
   flatFps: number;
+  flatAct: Vector3;
+  flatFoot: Vector3;
 };
 
 export const still = { flatUpright: 0, flatTumble: new Vector3(), flatFrames: 1, flatFps: 0 };
@@ -77,7 +85,27 @@ function standing(): { centre: Node<"vec4">; right: Node<"vec3">; up: Node<"vec3
   return { centre, right, up, front: cross(right, up) };
 }
 
-const along = (s: ReturnType<typeof standing>, v: Node<"vec3">): Node<"vec3"> => s.right.mul(v.x).add(s.up.mul(v.y)).add(s.front.mul(v.z)).mul(modelScale.x);
+// Its creature's own height and width are the part's too: one that sinks down to sit is shorter, standing upright or not.
+const along = (s: ReturnType<typeof standing>, v: Node<"vec3">): Node<"vec3"> => s.right.mul(v.x.mul(modelScale.x)).add(s.up.mul(v.y.mul(modelScale.y))).add(s.front.mul(v.z.mul(modelScale.z)));
+
+const act = said.vector("flatAct");
+const over = act.x.mul(-Math.PI / 2);
+const tipped = (v: Node<"vec3">): Node<"vec3"> => vec3(v.x.mul(cos(over)).sub(v.y.mul(sin(over))), v.x.mul(sin(over)).add(v.y.mul(cos(over))), v.z);
+
+/**
+ * A point as the view has it, once its creature has lain down: turned over in the picture about the creature's
+ * foot, onto its side, and lifted to rest on the floor. A drawn figure lies down as a drawing does, whoever looks.
+ */
+function lain(view: Node<"vec4">): Node<"vec4"> {
+  const foot = times(modelViewMatrix, vec4(said.vector("flatFoot"), 1));
+  return vec4(foot.xyz.add(tipped(view.xyz.sub(foot.xyz))).add(vec3(0, act.z.mul(modelScale.y), 0)), 1);
+}
+
+/**
+ * A part that faces whoever looks cannot turn away from them, so its creature turning on the spot shows as the
+ * card turning edge on and back: never its back, which has nothing on it.
+ */
+const edged = (v: Node<"vec3">): Node<"vec3"> => vec3(v.x.mul(max(abs(cos(act.y)), float(0.06))), v.y, v.z);
 
 /**
  * Where a point lands in the picture: as the part lies; facing the viewer, laid out square to the view about the
@@ -85,14 +113,14 @@ const along = (s: ReturnType<typeof standing>, v: Node<"vec3">): Node<"vec3"> =>
  */
 export function inPicture(position: Node<"vec3">): Node<"vec4"> {
   const lying = times(modelViewMatrix, vec4(position, 1));
-  const facing = times(modelViewMatrix, vec4(0, 0, 0, 1)).add(vec4(position.mul(modelScale), 0));
+  const facing = times(modelViewMatrix, vec4(0, 0, 0, 1)).add(vec4(edged(position).mul(modelScale), 0));
   const s = standing();
-  const stood = s.centre.add(vec4(along(s, position), 0));
-  return times(cameraProjectionMatrix, mix(mix(lying, facing, viewer), stood, upright));
+  const stood = s.centre.add(vec4(along(s, edged(position)), 0));
+  return times(cameraProjectionMatrix, lain(mix(mix(lying, facing, viewer), stood, upright)));
 }
 
 /** A direction as the view sees it, by the same rule. */
 export function inView(direction: Node<"vec3">): Node<"vec3"> {
   const s = standing();
-  return mix(mix(times(modelViewMatrix, vec4(direction, 0)).xyz, direction.mul(modelScale), viewer), along(s, direction), upright);
+  return tipped(mix(mix(times(modelViewMatrix, vec4(direction, 0)).xyz, direction.mul(modelScale), viewer), along(s, direction), upright));
 }

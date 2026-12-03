@@ -54,6 +54,13 @@ export const CHANNEL_INFO: Record<ChannelName, ChannelInfo> = {
 
 export const ChannelPut = z.strictObject({ fields: z.record(z.string().max(20), z.string().max(8000)) });
 export const ChannelSay = z.strictObject({ text: z.string().min(1).max(12_000) });
+/** Something Egg on the Mac asks the owner in their chat. `title` names it again when it is answered. A reply is an option's number. */
+export const ChannelAsk = z.strictObject({ id: z.string().min(1).max(80).regex(/^[\w.:-]+$/), title: z.string().min(1).max(120), text: z.string().min(1).max(1200), options: z.array(z.string().min(1).max(24)).min(1).max(9) });
+export type ChannelAsk = z.infer<typeof ChannelAsk>;
+/** The owner's answer: which option, counted from 0, and what they added after the number. */
+export type ChannelAnswer = { id: string; option: number; remark: string };
+/** A phone call is rung, not written to, so it is never the main channel. */
+export const canBeMain = (channel: ChannelName): boolean => channel !== "call";
 
 /** What is wrong with what the owner typed, in a few words, or null. Fields the channel does not have are dropped. */
 export function channelFieldsError(channel: ChannelName, fields: Record<string, string>): string | null {
@@ -71,4 +78,6 @@ export function channelFieldsError(channel: ChannelName, fields: Record<string, 
 
 /** `link` opens the chat on the platform while a code is live, when the platform has such a link. */
 export type ChannelState = { channel: ChannelName; bot: string | null; paired: boolean; code: string | null; codeExpiresAt: string | null; link: string | null };
+/** `main` is where approval cards go: the one the owner picked, else the first they paired. null with none paired. */
+export type ChannelsState = { channels: ChannelState[]; main: ChannelName | null };
 export type ChannelTaken = { ok: true; text: string } | { ok: false };

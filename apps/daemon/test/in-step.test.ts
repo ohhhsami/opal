@@ -18,12 +18,15 @@ const keeper = {
 };
 const clients = { ...orders, id: "c_clients", name: "Clients", module: "sales" };
 const tick = () => new Promise((r) => setTimeout(r, 30));
+/** While on, the cloud cannot be reached. */
+const offline = { on: false };
 
 async function world() {
   const egg = await newEgg();
   const calls: { method: string; path: string; body: any }[] = [];
   const fetcher = (async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname;
+    if (offline.on) throw new Error("offline");
     calls.push({ method: init.method ?? "GET", path, body: init.body ? JSON.parse(String(init.body)) : null });
     const body = path.endsWith("/run") ? { run: "run_c1" } : path.endsWith("/inbox") ? { items: [], cursor: 0 } : { ok: true };
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
@@ -119,6 +122,22 @@ describe("5. a hatchling can be let go, and an undo brings it back", () => {
     expect(egg.definition.hatchlings.h_sales).toBeDefined();
     const back = calls.find((c) => c.path === "/h/h_sales/provision")!.body.hatchling as Hatchling;
     expect(back.routines!.some((r) => r.paused)).toBe(false);
+  });
+});
+
+describe("5b. a hatchling let go while the cloud cannot be reached", () => {
+  it("has its clock paused there the next time the cloud can be reached, not never", async () => {
+    const { egg, s, calls } = await world();
+    offline.on = true;
+    try { await letGo(s, egg.definition.hatchlings.h_sales!); await tick(); } finally { offline.on = false; }
+    expect(calls).toEqual([]);
+    await s.inStep.reconcile();
+    const sent = calls.find((c) => c.path === "/h/h_sales/provision")!.body.hatchling as Hatchling;
+    expect(sent.routines!.every((r) => r.paused)).toBe(true);
+    // Told once: it is not told again each time.
+    calls.length = 0;
+    await s.inStep.reconcile();
+    expect(calls.filter((c) => c.path === "/h/h_sales/provision")).toEqual([]);
   });
 });
 

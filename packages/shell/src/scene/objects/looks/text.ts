@@ -36,7 +36,7 @@ function dot(b: Build, at: P2, toward: number, r: number, sides: number, thick: 
 }
 
 /** One stroke, `r` each side of its points. */
-function stroke(b: Build, points: P2[], r: number, sides: number, thick: number, place: Place, colour: Colour): void {
+export function stroke(b: Build, points: P2[], r: number, sides: number, thick: number, place: Place, colour: Colour): void {
   // A dot alone is drawn a little larger than the pen, as a full stop is.
   if (points.length === 1) return dot(b, points[0]!, 0, r * 1.35, sides, thick, place, colour);
   const closed = points.length > 2 && Math.hypot(points[0]![0] - points[points.length - 1]![0], points[0]![1] - points[points.length - 1]![1]) < 1e-6;

@@ -83,7 +83,9 @@ export class ModelStore {
     if (!c) {
       c = new Coming();
       this.coming.set(rel, c);
-      void this.bring(c, file, `https://${host}/${path}`).finally(() => this.coming.delete(rel));
+      // Whatever stops it (a folder that cannot be made, a full disk) is a failed file, told to whoever waits.
+      const coming = c;
+      void this.bring(c, file, `https://${host}/${path}`).catch((e: Error) => { coming.failed = e; coming.change(true); }).finally(() => this.coming.delete(rel));
     }
     await c.known;
     if (c.refused !== null) return { kind: "none", status: c.refused };
@@ -106,7 +108,7 @@ export class ModelStore {
         return;
       } catch (e) {
         if (e instanceof Refused) {
-          if (e.status === 404) writeFileSync(file + MISSING, "");
+          if (e.status === 404) { try { writeFileSync(file + MISSING, ""); } catch { /* asked for again next time */ } }
           c.refused = e.status;
           c.change(true);
           return;
@@ -209,6 +211,7 @@ async function* follow(c: Coming, file: string, start: number, end: number): Asy
         yield buffer.subarray(0, bytesRead);
       } else if (c.done) return;
       else if (c.failed) throw c.failed;
+      else if (c.refused !== null) throw new Error(`refused (${c.refused})`);
       else await c.next();
     }
   } finally { await from.close(); }

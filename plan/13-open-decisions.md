@@ -17,6 +17,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | 3D path | HTML-in-Canvas is the primary path. It was proven in Chrome 158 on 2026-11-24. CSS 3D, then flat, are the fallbacks | [15-spatial-shell.md](15-spatial-shell.md) |
 | Where a hatchling is taught | Only on its own computer in the cloud. Not in a browser on this Mac | [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) |
 | UI format | A2UI 1.0 with Egg's catalogue, rendered by Egg's own renderer | [03-pages-and-views.md](03-pages-and-views.md) |
+| When to make HTML | Only for what people other than the owner visit or act on. What changes on a website is Egg records with an Egg page to change them: the key things, or the content itself when that keeps changing. The owner asked on 2026-12-03 | [04-ui-library.md](04-ui-library.md) |
 | Publishing | Websites and documents go online on an Egg account, public or private, some used together. The owner asked on 2026-11-30, and for sign-in to be secure | [34-publishing.md](34-publishing.md) |
 | Events in apps as triggers | Composio as the first source, behind Egg's own small contract so another can be added. Chosen over Nango and Pipedream Connect as the least to build, and free at this scale. The owner decided on 2026-12-03 | [41-app-events.md](41-app-events.md) |
 | Hatchling CLI | Available with the local user's normal computer permissions, through Claude Bash or the ACP terminal | [05-agent-runtime.md](05-agent-runtime.md), owner decided 2026-11-27 |

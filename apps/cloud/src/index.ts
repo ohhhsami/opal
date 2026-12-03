@@ -10,7 +10,7 @@ import { sourceAsked, sourceOpen } from "./sources/router.ts";
 import { figures } from "./figures/router.ts";
 import { world } from "./world/router.ts";
 import { matchRoute } from "./routes.ts";
-import { CallRing, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
+import { CallRing, ChannelAsk, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
@@ -68,7 +68,21 @@ export default {
         return json({ providers: await hub.putModelKeys(body.data.keys) });
       }
       case "channels":
-        return json({ channels: await Promise.all(CHANNELS.map((c) => hub.channel(c))) });
+        return json(await hub.channels());
+      case "channelMain": {
+        const state = await hub.channelMain(channel!);
+        return state ? json(state) : fail(409, "Pair it first");
+      }
+      case "channelAsk": {
+        const body = ChannelAsk.safeParse(await readJson(request, 16 * 1024));
+        if (!body.success) return fail(400, "invalid body");
+        return json({ sent: await hub.channelAsk(body.data) });
+      }
+      case "channelAskDrop":
+        await hub.channelAskDrop(route.params.ask ?? "");
+        return json({ ok: true });
+      case "channelAnswers":
+        return json({ answers: await hub.channelAnswers() });
       case "channelPut": {
         const body = ChannelPut.safeParse(await readJson(request, 32 * 1024));
         const wrong = body.success ? channelFieldsError(channel!, body.data.fields) : "Fill it in";

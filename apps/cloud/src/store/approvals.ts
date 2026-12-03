@@ -7,9 +7,9 @@ export const SCHEDULED_WAIT_MS = 15 * 60_000;
 export const MANUAL_WAIT_MS = 60 * 60_000;
 
 export type Decision = "once" | "always" | "deny";
-type ApprovalRow = { id: string; at: string; run: string; action: string; detail: string; expires_at: string; status: Approval["status"] };
+type ApprovalRow = { id: string; at: string; run: string; action: string; detail: string; expires_at: string; status: Approval["status"]; remark?: string | null };
 
-const toApproval = (r: ApprovalRow): Approval => ({ id: r.id, at: r.at, run: r.run, action: r.action, detail: r.detail, expiresAt: r.expires_at, status: r.status });
+const toApproval = (r: ApprovalRow): Approval => ({ id: r.id, at: r.at, run: r.run, action: r.action, detail: r.detail, expiresAt: r.expires_at, status: r.status, ...(r.remark ? { remark: r.remark } : {}) });
 
 export function hasRule(sql: Sql, action: string): boolean {
   return sql.exec(`SELECT 1 FROM rules WHERE action = ?`, action).length > 0;
@@ -49,15 +49,17 @@ export function expireForRun(sql: Sql, run: string): void {
 
 export type Decided = { ok: true; approval: Approval } | { ok: false; reason: "unknown" | "expired" | "answered" };
 
-export function decide(sql: Sql, id: string, decision: Decision, now: Date): Decided {
+/** `remark` is what the owner added after the number in a chat. The run reads it with the answer. */
+export function decide(sql: Sql, id: string, decision: Decision, now: Date, remark = ""): Decided {
   expireApprovals(sql, now);
   const current = getApproval(sql, id);
   if (!current) return { ok: false, reason: "unknown" };
   if (current.status === "expired") return { ok: false, reason: "expired" };
   if (current.status !== "waiting") return { ok: false, reason: "answered" };
-  sql.exec(`UPDATE approvals SET status = ? WHERE id = ?`, decision, id);
+  const added = remark.trim().slice(0, 400);
+  sql.exec(`UPDATE approvals SET status = ?, remark = ? WHERE id = ?`, decision, added || null, id);
   if (decision === "always") sql.exec(`INSERT OR IGNORE INTO rules (action, at) VALUES (?, ?)`, current.action, now.toISOString());
-  return { ok: true, approval: { ...current, status: decision } };
+  return { ok: true, approval: { ...current, status: decision, ...(added ? { remark: added } : {}) } };
 }
 
 export const waitingFor = (sql: Sql, run: string): number =>

@@ -22,7 +22,7 @@
  ],
  "move": {
   "gait": "glide",
-  "hover": 0.35,
+  "hover": 0.08,
   "squash": 0,
   "sway": 0.4,
   "bounce": 0.3
@@ -34,7 +34,7 @@
   "swarms": [
    {
     "kind": "flock",
-    "at": "root",
+    "at": "body",
     "pos": [
      0,
      0.5,
@@ -104,7 +104,7 @@
    },
    {
     "kind": "flock",
-    "at": "root",
+    "at": "body",
     "pos": [
      0,
      0.5,
@@ -172,7 +172,7 @@
    },
    {
     "kind": "rise",
-    "at": "root",
+    "at": "body",
     "pos": [
      0,
      0.3,

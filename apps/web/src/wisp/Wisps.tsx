@@ -1,14 +1,15 @@
 // Every hatchling's cursor, over the whole window. Chief's is always there, resting by the line you talk into:
-// its orb, small (orb/Cursor.tsx). A helper's is its creature in liquid (Wisp.tsx), and appears while it runs. Each one finds the thing it is working on and moves to it. At home the one
-// by the line rises to the front while you talk with it (orb/Front.tsx), and is not here meanwhile.
+// its orb, small (orb/Cursor.tsx). A helper's is its creature in liquid (Wisp.tsx), and appears while it runs. Each one finds the thing it is working on and moves to it. At rest they
+// share the one place by the line, smaller the more there are, turning about each other (cluster.ts). At home the helpers are in the room, so only whoever has the floor is by the line:
+// it rises to the front while you talk with it (orb/Front.tsx), and is not here meanwhile.
 import type { Definition } from "@egg/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { drawnAs } from "../species.ts";
-import { getState, setState, talkTo, useStore } from "../state.ts";
+import { getState, setState, useStore } from "../state.ts";
 import { Cursor } from "../orb/Cursor.tsx";
-import { hatchlingName } from "../stage/Face.tsx";
 import { glowPalette } from "../views/Backdrop.tsx";
 import { type Act, isOver, LINGER_MS, type Target } from "./act.ts";
+import { clusterPlace, clusterSize } from "./cluster.ts";
 import { useWispPet } from "./fitted.ts";
 import type { ShapeName } from "./shapes.ts";
 import type { Rect } from "./sim.ts";
@@ -69,16 +70,11 @@ function inMini(target: Target | null): Rect | null {
   return r && { ...r, dot: true };
 }
 
-/**
- * Just left of the line you talk into, one place further out for each extra hatchling. Where the window has no room
- * further out, the extras stand one above another instead, so none is pushed off the edge onto another.
- */
-export function homeOf(index: number): { x: number; y: number } {
+/** The one place every cursor rests: just left of the line you talk into. */
+export function homeOf(): { x: number; y: number } {
   const talk = document.querySelector(".talk")?.getBoundingClientRect();
-  if (!talk || !talk.width) return { x: innerWidth / 2 - 300 - index * 46, y: innerHeight - 51 };
-  const x = talk.left - 40, y = talk.top + talk.height / 2;
-  if (x - index * 48 >= 30) return { x: x - index * 48, y };
-  return { x: Math.max(26, x), y: y - index * 54 };
+  if (!talk || !talk.width) return { x: innerWidth / 2 - 300, y: innerHeight - 51 };
+  return { x: Math.max(26, talk.left - 40), y: talk.top + talk.height / 2 };
 }
 
 /** Acts can come faster than the eye: each one is held long enough to be seen, and the rest wait their turn. */
@@ -108,7 +104,7 @@ export function useDwell(latest: Timed | undefined): Timed | undefined {
   return showing;
 }
 
-function One({ id, index, hue, act: latest, accent, dark, pressable, calling }: { id: string; index: number; hue: number; act: Timed | undefined; accent: string; dark: boolean; pressable: boolean; calling: boolean }) {
+function One({ id, index, count, seed, hue, act: latest, accent, dark, calling, atWorkOnly }: { id: string; index: number; count: number; seed: number; hue: number; act: Timed | undefined; accent: string; dark: boolean; calling: boolean; atWorkOnly: boolean }) {
   const definition = useStore((s) => s.definition);
   const act = useDwell(latest);
   // A helper rests as the creature it is in the room. Chief has no body: its cursor is its orb.
@@ -134,7 +130,12 @@ function One({ id, index, hue, act: latest, accent, dark, pressable, calling }: 
     const every = target?.card ? 0 : 180;
     return () => { const now = performance.now(); if (now - at >= every) { at = now; rect = away && !resting ? locate(target, definition, true) ?? inMini(target) : locate(target, definition); } return rect; };
   }, [target, definition, away, resting]);
-  const all = { shape, goal: where, home: () => homeOf(index), colours, dark, seed: index + 1, name: hatchlingName(definition, id), onPress: pressable ? () => talkTo(id) : undefined, calling };
+  // Its share of the place by the line: the middle when it is alone there, else its turn of the ring.
+  const home = useMemo(() => {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return () => { const at = homeOf(), off = clusterPlace(count, index, still ? 0 : performance.now() / 1000); return { x: at.x + off.x, y: at.y + off.y }; };
+  }, [index, count]);
+  const all = { shape, goal: where, home, small: clusterSize(count), colours, dark, seed, calling, atWorkOnly };
   return chief ? <Cursor key={id} {...all} /> : <Wisp key={id} {...all} pet={pet} />;
 }
 
@@ -149,9 +150,15 @@ export function Wisps({ accent, dark }: { accent: string; dark: boolean }) {
   const order = ["h_first", ...Object.keys(hatchlings).filter((id) => id !== "h_first")];
   const calls = (id: string) => id !== to && !!raised[id];
   const others = order.filter((id) => id !== to && (calls(id) || BUSY.includes(running[id] ?? "") || (acts[id] && Date.now() - acts[id]!.at < 4000)));
-  const ids = [to, ...others.filter(calls), ...others.filter((id) => !calls(id))].slice(0, 4);
-  // Each keeps its own hue wherever it stands. Pressing one beside turns to it; the one by the line lists them all.
-  return <div className="wisps">{ids.map((id, i) => <One key={id} id={id} index={i} hue={Math.min(order.indexOf(id), 3)} act={acts[id]} accent={accent} dark={dark} pressable={i > 0} calling={calls(id)} />)}</div>;
+  const shown = [to, ...others.filter(calls), ...others.filter((id) => !calls(id))].slice(0, 4);
+  // At home a helper is in the room, not by the line. Its cursor is still the dot on the mini window of its work.
+  const atHome = useStore((s) => !(!s.nav.room && s.nav.page && s.definition.pages[s.nav.page]) && s.nav.stage !== "open" && !s.nav.record);
+  const mini = useStore((s) => s.mini?.hatchling);
+  const inRoom = (id: string) => atHome && id !== to && id !== "h_first";
+  const resting = shown.filter((id) => !inRoom(id));
+  const ids = shown.filter((id) => !inRoom(id) || id === mini);
+  // Each keeps its own hue and its own way of moving wherever it stands. The place by the line lists them all (stage/HatchlingSwitch.tsx).
+  return <div className="wisps">{ids.map((id) => <One key={id} id={id} index={Math.max(0, resting.indexOf(id))} count={resting.length} seed={order.indexOf(id) + 1} hue={Math.min(order.indexOf(id), 3)} act={acts[id]} accent={accent} dark={dark} calling={calls(id)} atWorkOnly={inRoom(id)} />)}</div>;
 }
 
 // For looking at a shape by hand: __eggWisp("bash"), __eggWisp("data", { collection: "c_projects" }, "h_tidy").

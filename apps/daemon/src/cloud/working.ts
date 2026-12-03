@@ -9,12 +9,16 @@ import type { Services } from "../services.ts";
 export type Working = { hatchling: string; text: string; task: string; since: string };
 
 const EVERY_MS = 15_000;
+/** How many looks in a row may go unanswered before a computer is no longer shown at work: two minutes. */
+const MISSES = 8;
 const BUSY: CloudState["status"][] = ["waking", "running", "waiting-approval"];
 
 export class WorkingComputers {
   private s: Services;
   private now = new Map<string, Working>();
   private timer: ReturnType<typeof setInterval> | null = null;
+  private missed = new Map<string, number>();
+  private checking = false;
   constructor(services: Services) { this.s = services; }
 
   list(): Working[] {
@@ -45,17 +49,26 @@ export class WorkingComputers {
 
   private watch(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.check(), EVERY_MS);
+    this.timer = setInterval(() => void this.check().catch(() => undefined), EVERY_MS);
     this.timer.unref?.();
   }
 
   /** One look at each computer thought to be at work. Public for tests. */
   async check(): Promise<void> {
-    for (const id of [...this.now.keys()]) {
-      if (!this.s.egg.definition.hatchlings[id]) { this.now.delete(id); this.changed(); continue; }
-      const state = await this.s.cloud.state(id).catch(() => null);
-      if (state) this.saw(id, state.status);
-    }
+    // One look at a time: a slow cloud does not pile them up.
+    if (this.checking) return;
+    this.checking = true;
+    try {
+      for (const id of [...this.now.keys()]) {
+        if (!this.s.egg.definition.hatchlings[id]) { this.now.delete(id); this.missed.delete(id); this.changed(); continue; }
+        const state = await this.s.cloud.state(id).catch(() => null);
+        if (state) { this.missed.delete(id); this.saw(id, state.status); continue; }
+        // A computer that cannot be read any more (the cloud gone, its key changed) is not at work for ever.
+        const misses = (this.missed.get(id) ?? 0) + 1;
+        if (misses < MISSES) this.missed.set(id, misses);
+        else { this.missed.delete(id); if (this.now.delete(id)) this.changed(); }
+      }
+    } finally { this.checking = false; }
     if (!this.now.size) this.stop();
   }
 

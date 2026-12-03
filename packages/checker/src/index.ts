@@ -8,6 +8,7 @@ import { checkMapped } from "./map.ts";
 import { checkMultiplicity } from "./multiplicity.ts";
 import { checkNames } from "./names.ts";
 import { checkPage } from "./pages.ts";
+import { checkSites } from "./sites.ts";
 import type { CheckError, CheckOptions, Report } from "./types.ts";
 
 export type { CheckError, CheckOptions } from "./types.ts";
@@ -15,13 +16,14 @@ export { pageRows } from "./pages.ts";
 export { itemOf, type ItemTitles, tidyList } from "./items.ts";
 export { fillerIn, outsideVocabulary, words } from "./slop.ts";
 export { checkComposition } from "./composed.ts";
+export { siteGaps } from "./sites.ts";
 
 export function checkDefinition(definition: Definition, opts: CheckOptions = { author: "hatchling" }): CheckError[] {
   const errors: CheckError[] = [];
   const report: Report = (file, path, rule, message, code = "VALIDATION_FAILED") => { errors.push({ code, file, path, rule, message }); };
   try {
     checkCollections(definition, report);
-    if (opts.author === "hatchling") { checkNames(definition, opts.base, report); checkMapped(definition, opts.base, report); checkMultiplicity(definition, opts.base, report); checkItemPages(definition, opts.base, opts.items, report); }
+    if (opts.author === "hatchling") { checkNames(definition, opts.base, report); checkMapped(definition, opts.base, report); checkMultiplicity(definition, opts.base, report); checkItemPages(definition, opts.base, opts.items, report); checkSites(definition, opts.base, report); }
     checkViews(definition, report);
     checkHatchlings(definition, report);
     checkFocus(definition, report);

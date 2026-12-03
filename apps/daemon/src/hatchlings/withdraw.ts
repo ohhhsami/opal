@@ -86,7 +86,7 @@ export class Withdraw {
     const cwd = join(egg.dir, "runs", "scratch", "reader");
     mkdirSync(cwd, { recursive: true });
     const model = settings.models.reader ?? (driver.name === "claude" ? "haiku" : null);
-    const result = await driver.drive({ run: "reader", cwd, brief: BRIEF, prompt: state(items, said), tools: [], model, effort: "low", resume: null, signal: new AbortController().signal, writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+    const result = await driver.drive({ run: "reader", cwd, brief: BRIEF, prompt: state(items, said), tools: [], model, effort: "low", resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
     for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
     if (!result.ok) return [];
     try {

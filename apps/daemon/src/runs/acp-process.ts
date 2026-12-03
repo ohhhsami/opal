@@ -21,8 +21,9 @@ export class AcpProcess {
   constructor(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, writes: boolean, who: string) {
     const child = this.child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: true });
     let stderr = "";
-    child.stderr.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-600); });
-    child.stdin.on("error", () => {});
+    // A process that could not be started at all has no pipes: it is told of below, as one that could not start.
+    child.stderr?.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-600); });
+    child.stdin?.on("error", () => {});
     this.gone = new Promise((_, reject) => {
       const fail = (why: string) => reject(new Error(`${who} ${why}${stderr.trim() ? `: ${stderr.trim()}` : ""}`));
       child.once("error", (e) => fail(`could not start (${e.message})`));
@@ -82,13 +83,13 @@ export class IdleAdapter {
     clearTimeout(idle.timer);
     this.idle = undefined;
     if (idle.adapter.alive) return idle.adapter;
-    void idle.adapter.close(false);
+    void idle.adapter.close(false).catch(() => undefined);
   }
 
   put(key: string, adapter: AcpProcess): boolean {
     if (this.closed || !adapter.alive) return false;
-    void this.clear();
-    const timer = setTimeout(() => void this.clear(), CHAT_IDLE_MS).unref();
+    void this.clear().catch(() => undefined);
+    const timer = setTimeout(() => void this.clear().catch(() => undefined), CHAT_IDLE_MS).unref();
     this.idle = { key, adapter, timer };
     return true;
   }

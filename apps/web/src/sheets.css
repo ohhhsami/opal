@@ -100,7 +100,7 @@ a.egg-button { text-decoration: none; flex: none; }
 .hands-step { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 8px 0 14px; border-radius: 16px; font-size: 14px; font-weight: 500; background: color-mix(in oklch, var(--egg-surface) 86%, transparent); backdrop-filter: blur(16px) saturate(1.4); }
 .hands-step i { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-style: normal; font-size: 12px; font-weight: 600; color: var(--egg-on-accent); background: var(--egg-accent); }
 .hands-step span { flex: 1; }
-.hands-moves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.hands-moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .hands-move { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; background: var(--egg-surface-2); color: var(--egg-ink-3); transition: background 200ms, color 200ms, box-shadow 200ms, transform 200ms var(--egg-ease); }
 .hands-move b { font-size: 13.5px; font-weight: 600; color: var(--egg-ink); }
 .hands-move span { font-size: 12px; }
@@ -132,6 +132,9 @@ a.egg-button { text-decoration: none; flex: none; }
 .growth-bar > span { width: 100%; min-height: 12px; border-radius: 99px; background: color-mix(in oklch, var(--egg-accent) 38%, var(--egg-surface)); transition: height 500ms var(--egg-ease); }
 .growth-score[data-short] .growth-bar > span { background: var(--egg-accent); }
 .growth-bar > i { position: absolute; left: -6px; right: -6px; height: 2px; border-radius: 2px; background: var(--egg-ink); }
+.hatchling-grows { flex: none; overflow: visible; padding: var(--egg-2) 0 var(--egg-4); }
+.growth-none { display: flex; justify-content: center; padding: var(--egg-5) 0; }
+.growth-label .egg-icon-button { width: 22px; height: 22px; }
 .growth-missing { display: flex; flex-direction: column; gap: 2px; font-size: var(--egg-text-s); }
 .ideas { display: flex; flex-direction: column; }
 .idea { display: flex; align-items: center; gap: var(--egg-4); padding: var(--egg-3) 0; box-shadow: inset 0 -1px 0 var(--egg-line); }

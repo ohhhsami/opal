@@ -4,6 +4,7 @@ import { BALLS, sample, SHAPES } from "../src/wisp/shapes.ts";
 import { SPECIES } from "@egg/shell";
 import { wispPet } from "../src/wisp/pets.ts";
 import { centre, createSim, step } from "../src/wisp/sim.ts";
+import { clusterPlace, clusterSize } from "../src/wisp/cluster.ts";
 
 describe("cursor shapes", () => {
   it("every shape places every ball inside its square, at any moment", () => {
@@ -113,5 +114,31 @@ describe("the cursor as a creature", () => {
     expect(sim.r[0]).toBeGreaterThan(sim.r[2]!);
     for (let i = 0; i < 60; i++) step(sim, 1 / 60, SHAPES.bash, null, home);
     expect(sim.pet).toBeLessThan(0.05);
+  });
+});
+
+describe("resting together by the line", () => {
+  it("is whole alone, half the size as two, and smaller with each one more", () => {
+    expect(clusterSize(1)).toBe(1);
+    expect(clusterSize(2)).toBeCloseTo(0.5);
+    for (let n = 2; n < 6; n++) expect(clusterSize(n + 1)).toBeLessThan(clusterSize(n));
+  });
+  it("is in the middle alone", () => {
+    expect(clusterPlace(1, 0, 3.3)).toEqual({ x: 0, y: 0 });
+  });
+  it("keeps them all in the one place, apart from each other, at any moment", () => {
+    for (let n = 2; n <= 6; n++) for (const t of [0, 0.9, 4.2, 77]) {
+      const half = 20 * clusterSize(n);
+      const at = Array.from({ length: n }, (_, i) => clusterPlace(n, i, t));
+      for (const p of at) expect(Math.hypot(p.x, p.y) + half).toBeLessThanOrEqual(22.001);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) expect(Math.hypot(at[i]!.x - at[j]!.x, at[i]!.y - at[j]!.y)).toBeGreaterThanOrEqual(half * 2 - 0.001);
+    }
+  });
+  it("turns about the middle", () => {
+    const a = clusterPlace(2, 0, 0), b = clusterPlace(2, 0, 1);
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1);
+    const other = clusterPlace(2, 1, 1);
+    expect(other.x).toBeCloseTo(-b.x);
+    expect(other.y).toBeCloseTo(-b.y);
   });
 });

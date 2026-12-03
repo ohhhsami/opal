@@ -1,7 +1,7 @@
 // Git is automatic and invisible. One daemon owns every git operation for an egg and runs them through one queue.
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 export class GitError extends Error {
   stderr: string;
@@ -18,7 +18,10 @@ export class Git {
   /** Raw call, not queued. Use `run` unless already inside `exclusive`. */
   raw(args: string[], cwd = this.dir): Promise<string> {
     return new Promise((resolve, reject) => {
-      execFile("git", [...IDENTITY, ...args], { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true" } },
+      // Git looks no higher than the egg for a repository: one that is missing or broken here is an error, never
+      // a reason to commit to, or reset, whatever repository the egg's folder happens to sit inside.
+      const ceiling = [dirname(this.dir), dirname(cwd)].join(":");
+      execFile("git", [...IDENTITY, ...args], { cwd, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true", GIT_CEILING_DIRECTORIES: ceiling } },
         (err, stdout, stderr) => (err ? reject(new GitError(args, stderr || String(err))) : resolve(stdout)));
     });
   }

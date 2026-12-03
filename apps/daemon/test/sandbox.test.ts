@@ -35,3 +35,18 @@ describe.runIf(process.platform === "darwin")("the sandbox around a run", () => 
     expect(existsSync(join(a, "three.json"))).toBe(false);
   });
 });
+
+describe("an agent process that ends before its input is written", () => {
+  it("does not take the daemon down with a broken pipe", async () => {
+    const spawner = await prepareSpawner(root, [], false, () => undefined);
+    const child = spawner.spawn({ command: "/bin/sh", args: ["-c", "sleep 0.1; exit 1"], env: process.env, signal: new AbortController().signal });
+    child.stdout.resume();
+    // More than the pipe holds, so some is still to be written when the process ends. An unhandled "error" on
+    // the pipe would fail this test as an uncaught exception.
+    child.stdin.write(Buffer.alloc(1 << 20));
+    expect(await new Promise<number | null>((r) => child.on("exit", (c: number | null) => r(c)))).toBe(1);
+    child.stdin.write("more\n");
+    await new Promise((r) => setTimeout(r, 200));
+    spawner.release();
+  });
+});

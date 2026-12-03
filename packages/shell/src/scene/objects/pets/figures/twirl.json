@@ -1,0 +1,94 @@
+{
+  "v": 1,
+  "id": "twirl",
+  "name": "Twirl",
+  "body": [
+    {
+      "kind": "limb",
+      "a": [0, 0.03, 0],
+      "b": [0, 0.97, 0],
+      "ra": 0.03,
+      "rb": 0.03,
+      "colour": "#3D6BFF"
+    }
+  ],
+  "eyes": {
+    "x": 0.1,
+    "y": 0.77,
+    "r": 0.03
+  },
+  "move": {
+    "gait": "glide",
+    "hover": 0.06,
+    "squash": 0,
+    "sway": 1.6,
+    "speed": 1.3
+  },
+  "trail": {
+    "shape": "arc",
+    "way": "orbit",
+    "size": 0.9,
+    "rate": 1.2,
+    "life": 1,
+    "colours": ["#3D6BFF", "#14B8B0", "#8A5CFF"]
+  },
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "scribble",
+        "scribble": "twister",
+        "facing": "upright",
+        "line": false,
+        "pos": [0, 0.5, 0],
+        "size": [0.78, 1],
+        "color": "#3D6BFF",
+        "pens": ["#3D6BFF", "#14B8B0", "#8A5CFF", "#FF3DA5", "#3D6BFF", "#FFD84D"],
+        "laps": 11,
+        "bold": 1.2,
+        "wild": 0.55,
+        "seed": 7,
+        "boil": 8,
+        "fps": 12,
+        "roll": true,
+        "marks": [
+          {
+            "shape": "disc",
+            "pos": [-0.1, 0.27],
+            "size": [0.06, 0.09],
+            "color": "#2A1B3D"
+          },
+          {
+            "shape": "disc",
+            "pos": [0.1, 0.27],
+            "size": [0.06, 0.09],
+            "color": "#2A1B3D"
+          }
+        ]
+      }
+    ],
+    "swarms": [
+      {
+        "kind": "orbit",
+        "at": "body",
+        "pos": [0, 0.3, 0],
+        "count": 7,
+        "shape": "scribble",
+        "scribble": "hatch",
+        "laps": 3,
+        "bold": 0.5,
+        "wild": 0.8,
+        "size": [0.08, 0.07],
+        "colours": ["#FF3DA5", "#FFD84D", "#8A5CFF"],
+        "reach": [0.42, 0.2, 0.42],
+        "speed": 2.2,
+        "rings": 2,
+        "tilt": 12,
+        "spin": 0.6,
+        "line": false
+      }
+    ]
+  }
+}

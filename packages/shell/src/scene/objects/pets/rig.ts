@@ -1,5 +1,6 @@
 // A creature's body, built from its sculpture: the pieces that move, the things it holds, and the places
 // something can hang from. `pet.ts` brings it to life.
+import type { Acts } from "./act.ts";
 import type { CreatureAnchor } from "@egg/schema/creature";
 import { CapsuleGeometry, Group, Mesh, Object3D, Vector3 } from "three/webgpu";
 import { GEO } from "../geometry.ts";
@@ -58,6 +59,10 @@ export type Rig = {
    * facing +z. So a part is placed by where it is on the creature, and the anchor only says what it moves with.
    */
   anchors: Record<CreatureAnchor, Object3D>;
+  /** Set once it is dressed, for one written as a document: how to tell its drawn parts what it is doing (`act.ts`). */
+  acts?: Acts;
+  /** It is drawn and has no body to see: it lies down and sits as a drawing does. */
+  drawn?: boolean;
 };
 
 /** `i` is its stage, 1 (newly hatched) to 4 (soaring). */

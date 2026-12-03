@@ -25,10 +25,10 @@ export type StartHandsOptions = HandsEvents & {
   assetBase?: string;
   driver?: HandsDriver;
   fakeTrack?: LandmarkTrack;
-  /** Where to look for `data-egg-ref` targets. Defaults to the document. */
+  /** Where to look for stops. Defaults to the document. */
   root?: ParentNode;
 
-  /** The target attached right now, before the 250 ms stability delay. For the ring. */
+  /** The stop lit right now, before the 250 ms stability delay. For the highlight. */
   onAttach?: (t: HandTarget | null) => void;
   /** Raw frames, before any smoothing. For calibration and for recording tracks. */
   onFrame?: (frame: LandmarkFrame) => void;
@@ -77,8 +77,9 @@ export function startHands(opts: StartHandsOptions): HandsHandle {
       return cached;
     },
     events: {
-      onPan: opts.onPan,
       onZoom: opts.onZoom,
+      onLean: opts.onLean,
+      onDwelling: opts.onDwelling,
       onPointer(p) {
         shown.pointer = p;
         opts.onPointer?.(p);

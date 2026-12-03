@@ -290,6 +290,42 @@
         "export EGG_AGENT=fake EGG_PORT=4568 EGG_HOME=$PWD/.staging/orb/eggs EGG_CONFIG_DIR=$PWD/.staging/orb/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5176 --strictPort"
       ],
       "port": 5176
+    },
+    {
+      "name": "main-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4588 EGG_HOME=$PWD/.staging/main/eggs EGG_CONFIG_DIR=$PWD/.staging/main/config; (cd apps/cloud && node .staging/main-cloud.ts) & node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5160 --strictPort"
+      ],
+      "port": 5160
+    },
+    {
+      "name": "growth-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4578 EGG_HOME=$PWD/.staging/growth/eggs EGG_CONFIG_DIR=$PWD/.staging/growth/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5160 --strictPort"
+      ],
+      "port": 5175
+    },
+    {
+      "name": "down-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4598 EGG_HOME=$PWD/.staging/down/eggs EGG_CONFIG_DIR=$PWD/.staging/down/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5169 --strictPort"
+      ],
+      "port": 5169
+    },
+    {
+      "name": "hands-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4608 EGG_HOME=$PWD/.staging/hands/eggs EGG_CONFIG_DIR=$PWD/.staging/hands/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5168 --strictPort"
+      ],
+      "port": 5168
     }
   ]
 }

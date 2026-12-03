@@ -57,7 +57,8 @@ export async function startToolServer(tools: EggTool[]): Promise<ToolServer> {
   const http = createServer((req, res) => {
     handle(req, res).catch(() => { if (res.headersSent) res.end(); else refuse(res, 500, "Internal error"); });
   });
-  await new Promise<void>((resolve, reject) => { http.once("error", reject); http.listen(0, "127.0.0.1", resolve); });
+  await new Promise<void>((resolve, reject) => { http.once("error", reject); http.listen(0, "127.0.0.1", () => { http.off("error", reject); resolve(); }); });
+  http.on("error", () => undefined);
   const { port } = http.address() as AddressInfo;
   hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
 

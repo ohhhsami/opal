@@ -43,7 +43,7 @@ Some platforms do not let a bot write to someone first. There the person joins b
 
 1. A hatchling asks: the Egg tool `message_person` on the Mac (`message` is for other hatchlings), or `$EGG_API/message` on a cloud computer. With no arguments the tool lists who it can reach.
 2. Unless that contact has Always, it raises a card: who asks, the name, the channel, the full text. Send, Always, Deny. The owner can change the words on the card first. The hatchling hears waiting at once and does not wait.
-3. The card shows in the app with the other waiting cards, and in the owner's chat on the channel they last wrote from. Where there are no buttons it ends "Reply 1 to send, 2 for always, 3 to deny".
+3. The card shows in the app with the other waiting cards, and in the owner's main channel ([23-channels.md](23-channels.md)). Its options are numbered: 1 Send, 2 Always, 3 Deny.
 4. On yes the worker sends it through the channel's adapter. Sent or failed, in the platform's words, is in the toast and on the chat card.
 
 Rules:

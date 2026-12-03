@@ -3,12 +3,19 @@
 // decide. Plain numbers, so a hatchling's tool can run it without a page.
 import { shapeBox } from "@egg/schema/creature";
 import type { CreatureDoc, CreatureSolid } from "@egg/schema/creature";
+import { makeMaterials } from "../materials.ts";
+import type { Materials } from "../materials.ts";
 import { compileCreature, shapeOf } from "./compile.ts";
+import { makeCreature } from "./creature.ts";
 import { meet, outward } from "./mesher.ts";
 import { field } from "./sdf.ts";
 import type { Part, Shape } from "./sdf.ts";
+import { unshown } from "./shows.ts";
 
 export { describeCreature } from "./measure.ts";
+
+/** One set of materials for every creature looked at: none of them is ever drawn. */
+let mats: Materials | null = null;
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const label = (at: string, s: CreatureSolid): string => (s.name ? `${at} "${s.name}"` : at);
@@ -87,5 +94,11 @@ export function inspectCreature(doc: CreatureDoc): string[] {
   }
   if (doc.mouth && !meet(whole, [0, doc.mouth.y, 1.2], [0, 0, -1])) notes.push(`mouth: there is no body in the middle at y ${doc.mouth.y}`);
   if (doc.collar !== undefined && !meet(whole, [1, doc.collar, -0.02], [-1, 0, 0])) notes.push(`collar: there is no body at y ${doc.collar} to put it round`);
+  // Every move has to show on it (plan/37-creatures.md, Moves): it is built and put through each, with no GPU.
+  try {
+    notes.push(...unshown(() => makeCreature(doc, 2, (mats ??= makeMaterials()))).map((n) => `moves: ${n}. Hang what it is drawn with from "body" or a limb, not "root"`));
+  } catch {
+    // What could not be built is said by the clamp and the notes above.
+  }
   return notes;
 }

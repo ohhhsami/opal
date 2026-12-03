@@ -7,6 +7,7 @@ import { type WebSocket as PageSocket, WebSocketServer } from "ws";
 import type { App } from "../app.ts";
 
 const PATH = /^\/api\/cloud\/([\w-]+)\/(screen|shell)\/?$/;
+export const SCREEN_PATH = PATH;
 /** What a terminal may ask for. The command itself is never the page's to choose. */
 const SHELL_QUERY = ["cols", "rows", "do", "agent"];
 /** Waking a sleeping machine and starting its desktop can take a while. */
@@ -122,7 +123,9 @@ export function attachScreenProxy(server: Server, app: Pick<App, "services">): (
   const chosen = new WeakMap<IncomingMessage, string>();
   const pages = new WebSocketServer({ noServer: true, handleProtocols: (_offered, req) => chosen.get(req) || false });
   server.on("upgrade", (req, socket, head) => {
-    const url = new URL(req.url ?? "/", "http://x");
+    // An address that cannot be read is nobody's: it is dropped here, not thrown where nothing would catch it.
+    let url: URL;
+    try { url = new URL(req.url ?? "/", "http://x"); } catch { socket.destroy(); return; }
     const [, id, what] = PATH.exec(url.pathname) ?? [];
     // Another listener may own other paths. With none, nobody else will answer.
     if (!id) { if (server.listenerCount("upgrade") === 1) refuse(socket, 404); return; }
@@ -141,7 +144,9 @@ export function attachScreenProxy(server: Server, app: Pick<App, "services">): (
     const protocols = (req.headers["sec-websocket-protocol"] ?? "").split(",").map((p) => p.trim()).filter(Boolean);
 
     // The page is accepted only once the cloud side is open, so nothing has to be held back for it.
-    const upstream = new Upstream(target.href, { headers: { authorization: `Bearer ${keys.cloudToken}` }, protocols });
+    // An address or key the socket will not take (a mistyped scheme, a stray character) is a refusal, not a throw.
+    let upstream: InstanceType<typeof Upstream>;
+    try { upstream = new Upstream(target.href, { headers: { authorization: `Bearer ${keys.cloudToken}` }, protocols }); } catch { return refuse(socket, 502); }
     upstream.binaryType = "arraybuffer";
     let bridged = false;
     const timer = setTimeout(() => upstream.close(), CONNECT_MS);

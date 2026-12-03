@@ -278,9 +278,21 @@ export async function connect(): Promise<void> {
   void get<{ calls: ChannelCall[] }>("/api/calls").then((r) => setState({ calls: r.calls })).catch(() => undefined);
   void get<{ drafts: CreatureDraft[] }>("/api/creatures/drafts").then((r) => setState({ creatureDrafts: r.drafts })).catch(() => undefined);
   source?.close();
-  source = new EventSource(`/api/events?since=${snap.seq}`);
+  const mine = source = new EventSource(`/api/events?since=${snap.seq}`);
+  let opened = false;
   // The stream opening a second time, on this connection or a new one, means the daemon went away and came
-  // back, as it does after a release.
-  source.onopen = () => { if (opens++) void freshen(); };
-  source.onmessage = (m) => { try { onEvent(JSON.parse(m.data)); } catch { /* one bad event never stops the stream */ } };
+  // back, as it does after a release. What it knows now may not be what this page last saw (a run it cut off,
+  // a hatchling gone), so the page takes everything again and does not replay what it already showed.
+  mine.onopen = () => { if (opens++) void freshen(); if (opened) again(); opened = true; };
+  mine.onmessage = (m) => { try { onEvent(JSON.parse(m.data)); } catch { /* one bad event never stops the stream */ } };
+  // A stream the browser gave up on (the daemon answered with something else) is opened again, not left dead.
+  mine.onerror = () => { if (mine.readyState === EventSource.CLOSED && source === mine) again(); };
+}
+
+let retry: ReturnType<typeof setTimeout> | null = null;
+/** Loads everything again, and keeps trying until the daemon answers. */
+function again(): void {
+  if (retry) return;
+  const go = () => { retry = null; connect().catch(() => { retry ??= setTimeout(go, 1500); }); };
+  retry = setTimeout(go, 0);
 }

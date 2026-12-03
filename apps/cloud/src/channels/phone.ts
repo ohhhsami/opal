@@ -1,13 +1,14 @@
 // The owner talking to a hatchling from a chat app. This is everything the Hub does for a channel: connect a bot,
 // pair one chat, and pass each message to the local half if it takes it in time, else to the cloud half.
 // A channel adds no way to change the egg. Design: plan/23-channels.md.
-import { CHANNEL_TAKE_MS, CHANNELS, PHONE_HATCHLING, shortId, type Approval, type ChannelName, type ChannelState, type ChannelTaken, type Nudge } from "@egg/schema";
-import { addPending, claim, dropChannel, firstSight, getChannel, jsonOf, newCode, nextDue, overdue, pairChat, putChannel, setAsked, setRef, stateOf, type Asked, type ChannelRow, type Pending } from "../store/channels.ts";
+import { canBeMain, CHANNEL_TAKE_MS, CHANNELS, PHONE_HATCHLING, shortId, type Approval, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Nudge } from "@egg/schema";
+import { addAnswer, addAsked, addPending, askedOf, claim, dropAsked, dropChannel, firstSight, getChannel, jsonOf, newCode, nextDue, overdue, pairChat, putChannel, setRef, stateOf, takeAnswers, type Asked, type ChannelRow, type Pending } from "../store/channels.ts";
 import { getMeta as peopleMeta, setMeta as setPeopleMeta } from "../store/contacts.ts";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
 import { People } from "./people.ts";
 import { OK, type Adapter, type Answer, type Button, type Creds, type Hooked, type Incoming, type Ref, type To } from "./adapter.ts";
+import { cardFor, readReply, type Option } from "./cards.ts";
 
 export type Decision = "once" | "always" | "deny";
 /** What a hatchling's object answers when handed a message. */
@@ -27,7 +28,8 @@ export type PhoneDeps = {
   /** Calls `due` again at this time. */
   wakeAt(ms: number): Promise<void>;
   chat(hatchling: string, channel: ChannelName, text: string): Promise<ChatBegun>;
-  decide(hatchling: string, approval: string, decision: Decision): Promise<Decided>;
+  /** `remark` is what the owner added after the number. */
+  decide(hatchling: string, approval: string, decision: Decision, remark: string): Promise<Decided>;
   /** A phone call is ringing, already known to be from the platform: plan/40-calls.md. */
   ring?(call: { session: string; chat: string | null }): Promise<void>;
   now(): Date;
@@ -40,10 +42,11 @@ const SAID = {
   "over-budget": "Today's budget is spent. Back tomorrow.",
   failed: "That did not reach me. Try again.",
 } as const;
-const DECISIONS: Record<string, Decision> = { o: "once", a: "always", d: "deny", "1": "once", "2": "always", "3": "deny" };
-/** For a platform with no buttons. */
-const NUMBERED = "Reply 1 for once, 2 for always, 3 to deny.";
-const NUMBERED_SEND = "Reply 1 to send, 2 for always, 3 to deny.";
+const DECISIONS: Record<string, Decision> = { o: "once", a: "always", d: "deny" };
+/** The letters a card's options carry, in the order of their numbers. */
+const APPROVAL_LETTERS = ["o", "a", "d"];
+const MESSAGE_LETTERS = ["s", "a", "d"];
+const MAIN = "main";
 /** For a phone call, where the answer is said. */
 const SPOKEN = "Say once, always or deny.";
 const SPOKEN_SEND = "Say send, always or deny.";
@@ -74,6 +77,25 @@ export class Phone {
     const row = getChannel(this.#d.sql, channel);
     const link = row?.code ? (this.#d.adapter(channel).link?.(row.bot, shownOf(row), row.code) ?? null) : null;
     return stateOf(row, channel, this.#d.now(), link);
+  }
+
+  /** Every channel, and which is the main one. */
+  states(): ChannelsState {
+    return { channels: CHANNELS.map((c) => this.state(c)), main: this.main() };
+  }
+
+  /** Where cards go: the paired chat the owner picked, else the first paired one a card can be written to. */
+  main(): ChannelName | null {
+    const paired = CHANNELS.filter((c) => canBeMain(c) && !!getChannel(this.#d.sql, c)?.chat);
+    const picked = peopleMeta(this.#d.sql, MAIN) as ChannelName | null;
+    return picked && paired.includes(picked) ? picked : (paired[0] ?? null);
+  }
+
+  /** The owner picks the main channel. False when it is not a paired chat. */
+  setMain(channel: ChannelName): boolean {
+    if (!canBeMain(channel) || !getChannel(this.#d.sql, channel)?.chat) return false;
+    setPeopleMeta(this.#d.sql, MAIN, channel);
+    return true;
   }
 
   /** Checks what the owner typed with the platform, keeps it sealed, and points the platform at this worker where it can. */
@@ -124,21 +146,22 @@ export class Phone {
       if (await this.people.heard(channel, e, (e.kind !== "other" && e.ref) || {})) return;
       // Any other chat gets an answer to one thing only: the code on the owner's screen.
       if (e.kind === "text" && this.#isCode(row, e.text)) {
+        // The first chat paired is the main one, and stays so until the owner picks another.
+        const first = this.main() === null;
         pairChat(this.#d.sql, channel, e.chat, ref);
+        if (first) this.setMain(channel);
         await adapter.send(creds, to, SAID.paired);
       }
       return;
     }
     if (JSON.stringify(ref) !== row.chat_ref) setRef(this.#d.sql, channel, ref);
-    setPeopleMeta(this.#d.sql, "last", channel);
-    if (e.kind === "button") return this.#decided(channel, adapter, creds, to, e.data, e.press ?? null);
+    if (e.kind === "button") return this.#decided(channel, adapter, creds, to, e.data, e.press ?? null, "");
     if (e.kind === "other") return adapter.send(creds, to, SAID.textOnly);
     if (/^\/start\b/.test(e.text)) return;
-    const asked = jsonOf<Asked>(row.asked);
-    if (asked && /^[123]$/.test(e.text.trim())) {
-      const data = "message" in asked ? `ms|${asked.message}|${e.text.trim()}` : `ap|${asked.hatchling}|${asked.approval}|${e.text.trim()}`;
-      return this.#decided(channel, adapter, creds, to, data, null);
-    }
+    // A number answers the newest card still waiting here. What follows the number is the owner's remark.
+    const asked = askedOf(row, this.#d.now()).at(-1);
+    const reply = asked ? readReply(e.text, optionsOf(asked).length) : null;
+    if (asked && reply) return this.#decided(channel, adapter, creds, to, optionsOf(asked)[reply.option]!.data, null, reply.remark);
     await this.#heard(channel, adapter, creds, to, e.text);
   }
 
@@ -163,15 +186,35 @@ export class Phone {
     return true;
   }
 
-  /** An approval card. Its three answers are buttons where the platform has them and they fit, else numbers. */
+  /** An approval card from a cloud run. Its three answers are numbered: buttons where the platform has them, lines where it has none. */
   async approval(channel: ChannelName, hatchling: string, name: string, card: Approval): Promise<void> {
-    const adapter = this.#d.adapter(channel);
-    const data = (letter: string): string => `ap|${hatchling}|${card.id}|${letter}`;
-    const fits = adapter.buttons && new TextEncoder().encode(data("o")).length <= adapter.buttonBytes;
-    const buttons = fits ? [{ text: "Once", data: data("o") }, { text: "Always", data: data("a") }, { text: "Deny", data: data("d") }] : [];
-    const how = fits ? "" : adapter.buttons ? "\nAnswer in Egg." : `\n${adapter.spoken ? SPOKEN : NUMBERED}`;
-    const sent = await this.say(channel, `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}${how}`, buttons).catch(() => false);
-    if (sent && !adapter.buttons) setAsked(this.#d.sql, channel, { hatchling, approval: card.id });
+    const asked: Asked = { hatchling, approval: card.id };
+    await this.#card(channel, `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}`, asked, SPOKEN).catch(() => false);
+  }
+
+  /** Something Egg on the Mac asks: a change it holds for a yes. It goes to the main channel. False when there is none. */
+  async ask(input: ChannelAsk): Promise<boolean> {
+    const channel = this.main();
+    if (!channel) return false;
+    return this.#card(channel, input.text, { local: input.id, title: input.title, options: input.options }, `Say ${input.options.join(", ")}.`).catch(() => false);
+  }
+
+  /** It was answered in Egg. */
+  unask(id: string): void {
+    for (const channel of CHANNELS) dropAsked(this.#d.sql, channel, { local: id, title: "", options: [] }, this.#d.now());
+  }
+
+  /** What the owner answered in the chat to what the Mac asked. Each is given once. */
+  answers(): ChannelAnswer[] {
+    return takeAnswers(this.#d.sql);
+  }
+
+  /** Sends a card and keeps it as waiting, so a typed number answers it on any platform. */
+  async #card(channel: ChannelName, text: string, asked: Asked, spoken: string): Promise<boolean> {
+    const card = cardFor(this.#d.adapter(channel), text, optionsOf(asked), spoken);
+    const sent = await this.say(channel, card.text, card.buttons);
+    if (sent) addAsked(this.#d.sql, channel, asked, this.#d.now());
+    return sent;
   }
 
   #isCode(row: ChannelRow, text: string): boolean {
@@ -202,46 +245,53 @@ export class Phone {
     return (await this.#held(channel))?.creds ?? null;
   }
 
-  /** A line to the owner on the channel they last used. False when no chat is paired. */
+  /** A line to the owner on their main channel. False when no chat is paired. */
   tell(text: string): Promise<boolean> { return this.#tellOwner(text); }
 
-  /** The owner's own chat: the channel they last wrote from, else any paired one. */
+  /** Where a card or an unasked line goes: the main channel. With only a phone call paired, that. */
   ownerChannel(): ChannelName | null {
-    const paired = CHANNELS.filter((c) => !!getChannel(this.#d.sql, c)?.chat);
-    const last = peopleMeta(this.#d.sql, "last") as ChannelName | null;
-    return last && paired.includes(last) ? last : (paired[0] ?? null);
+    return this.main() ?? CHANNELS.find((c) => !!getChannel(this.#d.sql, c)?.chat) ?? null;
   }
 
   async #tellOwner(text: string, card?: string): Promise<boolean> {
     const channel = this.ownerChannel();
     if (!channel) return false;
-    if (!card) return this.say(channel, text);
-    const adapter = this.#d.adapter(channel);
-    const data = (letter: string): string => `ms|${card}|${letter}`;
-    const fits = adapter.buttons && new TextEncoder().encode(data("s")).length <= adapter.buttonBytes;
-    const buttons = fits ? [{ text: "Send", data: data("s") }, { text: "Always", data: data("a") }, { text: "Deny", data: data("d") }] : [];
-    const how = fits ? "" : adapter.buttons ? "\nAnswer in Egg." : `\n${adapter.spoken ? SPOKEN_SEND : NUMBERED_SEND}`;
-    const sent = await this.say(channel, `${text}${how}`, buttons);
-    if (sent && !adapter.buttons) setAsked(this.#d.sql, channel, { message: card });
-    return sent;
+    return card ? this.#card(channel, text, { message: card }, SPOKEN_SEND) : this.say(channel, text);
   }
 
-  async #decided(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, data: string, press: Ref | null): Promise<void> {
-    if (data.startsWith("ms|")) {
+  /** A card answered, by its button or its number. `data` names the card and the option. */
+  async #decided(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, data: string, press: Ref | null, remark: string): Promise<void> {
+    const [kind, ...rest] = data.split("|");
+    const now = this.#d.now();
+    const settle = async (text: string): Promise<void> => {
+      if (press && adapter.settle) await adapter.settle(creds, to, press, text);
+      else await adapter.send(creds, to, text);
+    };
+    if (kind === "ms") {
       const said = await this.people.decideFromChat(data).catch(() => "That did not work. Answer in Egg.");
-      setAsked(this.#d.sql, channel, null);
-      if (press && adapter.settle) await adapter.settle(creds, to, press, said);
-      else await adapter.send(creds, to, said);
+      dropAsked(this.#d.sql, channel, { message: rest[0] ?? "" }, now);
+      await settle(said);
+      // A message is sent as written or not at all. What the owner added goes to the hatchling as their next words.
+      if (remark) await this.#heard(channel, adapter, creds, to, `About that message (${said}) ${remark}`);
       return;
     }
-    const [kind, hatchling, approval, letter] = data.split("|");
+    if (kind === "lo") {
+      const [id, n] = rest;
+      const asked = askedOf(getChannel(this.#d.sql, channel), now).find((a) => "local" in a && a.local === id);
+      const label = asked && "local" in asked ? asked.options[Number(n)] : undefined;
+      if (!asked || !("local" in asked) || !label) return settle("Already answered.");
+      addAnswer(this.#d.sql, { id: asked.local, option: Number(n), remark }, now);
+      dropAsked(this.#d.sql, channel, asked, now);
+      this.#d.nudge({ type: "answer" });
+      return settle(`${asked.title}: ${label}`);
+    }
+    const [hatchling, approval, letter] = rest;
     const decision = DECISIONS[letter ?? ""];
     if (kind !== "ap" || !hatchling || !approval || !decision) return;
-    const result = await this.#d.decide(hatchling, approval, decision).catch((): Decided => ({ ok: false, reason: "failed" }));
+    const result = await this.#d.decide(hatchling, approval, decision, remark).catch((): Decided => ({ ok: false, reason: "failed" }));
     const text = result.ok ? `${result.action}: ${DECIDED[decision]}` : result.reason === "expired" ? "This one has expired." : result.reason === "answered" ? "Already answered." : "That did not work. Answer in Egg.";
-    setAsked(this.#d.sql, channel, null);
-    if (press && adapter.settle) await adapter.settle(creds, to, press, text);
-    else await adapter.send(creds, to, text);
+    dropAsked(this.#d.sql, channel, { hatchling, approval }, now);
+    await settle(text);
   }
 
   /** The row and what was sealed with it. A row from before there were several channels holds the bare token. */
@@ -251,6 +301,13 @@ export class Phone {
     if (!row || !opened) return null;
     return { row, creds: jsonOf<Creds>(opened.startsWith("{") ? opened : null) ?? { token: opened, secret: row.secret } };
   }
+}
+
+/** A card's answers, in the order of their numbers. */
+function optionsOf(asked: Asked): Option[] {
+  if ("approval" in asked) return ["Once", "Always", "Deny"].map((text, i) => ({ text, data: `ap|${asked.hatchling}|${asked.approval}|${APPROVAL_LETTERS[i]}` }));
+  if ("message" in asked) return ["Send", "Always", "Deny"].map((text, i) => ({ text, data: `ms|${asked.message}|${MESSAGE_LETTERS[i]}` }));
+  return asked.options.map((text, i) => ({ text, data: `lo|${asked.local}|${i}` }));
 }
 
 const shownOf = (row: ChannelRow): Ref => jsonOf<Ref>(row.shown) ?? (row.channel === "telegram" ? { username: row.bot.replace(/^@/, "") } : {});

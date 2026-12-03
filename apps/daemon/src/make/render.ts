@@ -65,13 +65,16 @@ export async function renderHtml(htmlPath: string, o: RenderOptions): Promise<vo
     let err = "";
     enc.stderr.on("data", (d: Buffer) => { err = (err + d.toString()).slice(-2000); });
     const done = new Promise<void>((resolve, reject) => { enc.on("error", reject); enc.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg: ${err.trim() || code}`)))); });
+    // An encoder that dies mid-video is told of by `done`, once: not by a broken pipe, nor before it is awaited.
+    done.catch(() => undefined);
+    enc.stdin.on("error", () => undefined);
     try {
       for (let i = 0; i < frames; i++) {
         if (o.signal?.aborted) throw new Error("Stopped");
         if (i > 0) await page.clock.runFor(step);
         await page.evaluate(`(${SET_ANIMATIONS})(${i * step})`);
         const png = await page.screenshot({ type: "png", animations: "allow", caret: "hide" });
-        if (!enc.stdin.write(png)) await new Promise((r) => enc.stdin.once("drain", r));
+        if (!enc.stdin.write(png)) await Promise.race([new Promise((r) => enc.stdin.once("drain", r)), done]);
       }
     } finally { enc.stdin.end(); }
     await done;

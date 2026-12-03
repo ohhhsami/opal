@@ -8,6 +8,7 @@ import { building, geometryOf, point, rgb } from "./build.ts";
 import type { Build, Place } from "./build.ts";
 import { cutOf, gridOf, waysOut } from "./shapes.ts";
 import type { P2 } from "./shapes.ts";
+import { pictures, rise, scribbled } from "./scribble.ts";
 import { letters } from "./text.ts";
 import { cubes } from "./voxels.ts";
 
@@ -20,6 +21,11 @@ export function slab(b: Build, shape: FlatShape, size: readonly [number, number]
   if (shape === "text") {
     const pictures = [says.rows ?? ["?"], ...(says.frames ?? [])];
     pictures.forEach((lines, frame) => letters(b, size, says, lines, thick, colour, pictures.length > 1 ? { ...place, frame } : place));
+    return;
+  }
+  if (shape === "scribble") {
+    const n = pictures(says);
+    for (let frame = 0; frame < n; frame++) scribbled(b, size, says, frame, thick, colour, n > 1 ? { ...place, frame } : place);
     return;
   }
   if (shape === "pixels") {
@@ -101,7 +107,7 @@ function squares(b: Build, size: readonly [number, number], says: ShapeSays, thi
   }
 }
 
-export const said = (m: ShapeSays): ShapeSays => ({ round: m.round, hole: m.hole, sweep: m.sweep, points: m.points, path: m.path, rows: m.rows, inks: m.inks, frames: m.frames, layers: m.layers, tints: m.tints, bold: m.bold });
+export const said = (m: ShapeSays): ShapeSays => ({ round: m.round, hole: m.hole, sweep: m.sweep, points: m.points, path: m.path, rows: m.rows, inks: m.inks, frames: m.frames, layers: m.layers, tints: m.tints, bold: m.bold, scribble: m.scribble, laps: m.laps, pens: m.pens, wild: m.wild, seed: m.seed, boil: m.boil, roll: m.roll });
 
 /**
  * The whole of one flat part. `step` is where each copy of a trail goes, in the part's own plane. The middle of
@@ -110,14 +116,15 @@ export const said = (m: ShapeSays): ShapeSays => ({ round: m.round, hole: m.hole
 export function cardOf(part: FlatPart, step: Vector3): BufferGeometry {
   const b = building();
   const copies = part.trail?.count ?? 0;
-  // Text with no line that always faces whoever looks is seen from the front alone: its face is all that is built.
-  const thick = part.shape === "text" && !part.line && (part.facing === "viewer" || part.facing === "upright") ? 0 : part.thick;
+  // Text or a scribble with no line that always faces whoever looks is seen from the front alone: its face is all that is built.
+  const thick = (part.shape === "text" || part.shape === "scribble") && !part.line && (part.facing === "viewer" || part.facing === "upright") ? 0 : part.thick;
   for (let k = copies; k >= 0; k--) {
     const scale = (part.trail?.shrink ?? 1) ** k;
     slab(b, part.shape, part.size, said(part), thick, part.color, { x: step.x * k, y: step.y * k, z: step.z * k, turn: 0, scale, copy: k });
   }
   part.marks.forEach((m: FlatMark, i) => {
-    slab(b, m.shape, m.size, said(m), 0, m.color, { x: m.pos[0], y: m.pos[1], z: part.thick / 2 + LIFT * (i + 1), turn: (m.turn * Math.PI) / 180, scale: 1, copy: 0 });
+    // A mark is one picture, whatever it is: only the part itself shows several in turn.
+    slab(b, m.shape, m.size, { ...said(m), boil: 1 }, 0, m.color, { x: m.pos[0], y: m.pos[1], z: part.thick / 2 + rise(part) + LIFT * (i + 1), turn: (m.turn * Math.PI) / 180, scale: 1, copy: 0 });
   });
   const g = geometryOf(b);
   // It may drift, and its copies with it: what must be in view for it to be drawn is that much wider.

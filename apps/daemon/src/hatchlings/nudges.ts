@@ -1,5 +1,5 @@
-// Nudges: what the heartbeat raised (plan/32-heartbeat.md). Each waits on home until the owner takes it, puts it
-// away, or a day passes. Taking one starts its task with the first hatchling it names, here or on its own computer.
+// Nudges: what the heartbeat raised (plan/32-heartbeat.md). Each waits among the toasts that stay until the owner
+// takes it, says not now, or a day passes. Taking one starts its task with the first hatchling it names, here or on its own computer.
 import { MAX_NUDGES, type Suggestion as Nudge, shortId } from "@egg/schema";
 import type { Services } from "../services.ts";
 

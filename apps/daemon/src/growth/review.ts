@@ -1,23 +1,28 @@
 // The growth review: a checklist scored from evidence, a stage computed from the scores by fixed thresholds,
 // and growth paths the user steers. The reviewer suggests. It never builds.
-import { DIMENSIONS, type GrowthPath, GrowthRecord, type Scores, slug, STAGE_NAMES, stageFor } from "@egg/schema";
+import { DIMENSIONS, type GrowthPath, GrowthRecord, type Scores, STAGE_NAMES, stageFor } from "@egg/schema";
 import { SCORE_LEVELS } from "../judges/index.ts";
 import type { Services } from "../services.ts";
+import { pathsFrom } from "./ideas.ts";
+import { look, type Reviewed, withWritten } from "./look.ts";
 import { type Evidence, hatchlingEvidence, moduleEvidence, subjectsOf } from "./signals.ts";
 
 const clamp = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
-const COST = { small: 20_000, medium: 60_000, large: 150_000 } as const;
 
 /** The checklist in code. Counting, arithmetic and dates are never left to a judge. */
 export function scoreFrom(e: Evidence): Scores {
   const n = e.numbers;
   const fresh = n.days! <= 7 ? 1 : n.days! <= 30 ? 0.6 : Number.isFinite(n.days!) ? 0.3 : 0.2;
   if (e.kind === "hatchling") {
-    const total = Math.max(1, n.runs!);
+    // Only runs that ended count: one stopped by a restart or still going says nothing about the hatchling.
+    const ended = n.done! + n.failed!;
     const used = n.accepted! + n.declined! ? n.accepted! / (n.accepted! + n.declined!) : n.done! ? 0.6 : 0.3;
+    // Chief works on its own through the helpers it brought in.
+    const own = Math.max(n.scheduled ? 0.85 : 0.3, e.first ? (n.helpersOnTheirOwn! >= 2 ? 0.9 : n.helpersOnTheirOwn! === 1 ? 0.6 : 0) : 0);
     return {
-      purposeFit: clamp(n.runs! ? n.done! / total : 0.3), dataCompleteness: clamp(used), views: 0.5, inputEase: 0.5,
-      automation: n.scheduled ? 0.85 : 0.3, freshness: n.runs! ? fresh : 0.2, reliability: clamp(n.runs! ? 1 - n.failed! / total : 0.5),
+      // One finished run proves little: the share that finished counts in full only after six of them.
+      purposeFit: clamp(ended ? (n.done! / ended) * (0.4 + 0.6 * Math.min(1, n.done! / 6)) : 0.3), dataCompleteness: clamp(used), views: clamp(n.reach ?? 0.5), inputEase: clamp(n.taught ?? 0.5),
+      automation: own, freshness: n.runs! || n.talks ? fresh : 0.2, reliability: clamp(ended ? 1 - n.failed! / ended : 0.5),
     };
   }
   const gaps = e.deferred.length + e.missingBlocks.length;
@@ -30,20 +35,6 @@ export function scoreFrom(e: Evidence): Scores {
     freshness: n.records! ? fresh : 0.2,
     reliability: clamp(1 - 0.25 * n.fallbacks!),
   };
-}
-
-function pathsFrom(e: Evidence, previous: GrowthPath[]): GrowthPath[] {
-  const drafts: GrowthPath[] = [];
-  for (const d of e.deferred) drafts.push({ id: `gp_${slug(d.what)}`, title: d.what.slice(0, 60), why: d.why.slice(0, 240), unlocks: d.what.slice(0, 160), estTokens: COST[d.cost as keyof typeof COST] ?? COST.medium, needs: [], status: "suggested" });
-  for (const b of e.missingBlocks) drafts.push({ id: `gp_block_${slug(b.wanted)}`, title: b.wanted.slice(0, 60), why: `Shown with ${b.used} for now`, unlocks: b.wanted.slice(0, 160), estTokens: 0, needs: ["new-block"], status: "suggested" });
-  if (e.kind === "module" && e.numbers.helpers === 0 && e.numbers.records! >= 5) drafts.push({ id: "gp_tidier", title: "A hatchling that keeps this tidy", why: "No hatchling looks after this module", unlocks: "Duplicates and loose values get cleaned up", estTokens: 30_000, needs: ["new-hatchling"], status: "suggested" });
-  if (e.kind === "module" && e.numbers.inputCover! < 1 && e.built) drafts.push({ id: "gp_input", title: "A quicker way to add", why: e.facts.find((f) => f.includes("no way to add")) ?? "Some collections have no input", unlocks: "One line adds a record", estTokens: 15_000, needs: [], status: "suggested" });
-  if (e.kind === "hatchling" && e.numbers.scheduled === 0 && e.subject !== "h_first") drafts.push({ id: "gp_schedule", title: "Run on a schedule", why: "It only runs when asked", unlocks: "Works without being asked", estTokens: 0, needs: ["user-input"], status: "suggested" });
-  // A declined path is not suggested again; an approved or built one keeps its status.
-  const seen = new Map(previous.map((p) => [p.id, p]));
-  const out = drafts.filter((d, i) => drafts.findIndex((x) => x.id === d.id) === i).map((d) => (seen.has(d.id) ? { ...d, status: seen.get(d.id)!.status } : d));
-  for (const p of previous) if (!out.some((d) => d.id === p.id) && p.status !== "suggested") out.push(p);
-  return out.filter((p) => p.status !== "declined" || previous.some((x) => x.id === p.id)).slice(0, 8);
 }
 
 export class Growth {
@@ -73,13 +64,17 @@ export class Growth {
   }
 
   async review(subject: { id: string; name: string; kind: "module" | "hatchling" }, basedOn: string): Promise<GrowthRecord> {
+    return (await this.reviewOne(subject, basedOn)).record;
+  }
+
+  private async reviewOne(subject: { id: string; name: string; kind: "module" | "hatchling" }, basedOn: string): Promise<Reviewed> {
     const previous = this.get(subject.id);
     const comments = (previous?.comments ?? []).map((c) => c.text);
     const e = subject.kind === "module" ? moduleEvidence(this.s.egg, subject.id, comments) : hatchlingEvidence(this.s.egg, subject.id, comments);
     const scores = await this.checklist(e, subject.name);
     const changed = !previous || DIMENSIONS.some((d) => Math.abs(previous.scores[d] - scores[d]) > 0.05) || previous.missing.length !== e.facts.length;
-    // Step two only if the checklist answers changed since the last review.
-    const paths = changed ? pathsFrom(e, previous?.paths ?? []) : previous!.paths;
+    // The rules cost nothing, so they are read every time. Only the model's look waits for a change (look.ts).
+    const paths = pathsFrom(e, previous?.paths ?? [], scores);
     const fresh = paths.some((p) => p.status === "suggested" && !previous?.paths.some((x) => x.id === p.id));
     const record = GrowthRecord.parse({
       subject: subject.id, subjectKind: subject.kind, stage: stageFor(scores, e.built), scores,
@@ -90,16 +85,23 @@ export class Growth {
     const stageChanged = previous && previous.stage !== record.stage;
     this.save(record);
     if (stageChanged) this.s.egg.stream.emit({ type: "notice", text: `${subject.name} is now ${STAGE_NAMES[record.stage]}` });
-    return record;
+    return { record, evidence: e, name: subject.name, changed };
   }
 
   async reviewAll(basedOn: string): Promise<GrowthRecord[]> {
     this.s.egg.db.setMeta("growth:reviewed", String(Date.now()));
-    const out: GrowthRecord[] = [];
-    for (const subject of subjectsOf(this.s.egg.definition)) out.push(await this.review(subject, basedOn));
-    const known = new Set(out.map((r) => r.subject));
-    for (const r of this.all()) if (!known.has(r.subject)) this.s.egg.db.run("DELETE FROM growth WHERE subject = ?", r.subject);
-    return out;
+    const out: Reviewed[] = [];
+    for (const subject of subjectsOf(this.s.egg.definition)) out.push(await this.reviewOne(subject, basedOn));
+    const known = new Set(out.map((r) => r.record.subject));
+    for (const r of this.all()) if (!known.has(r.subject)) { this.s.egg.db.run("DELETE FROM growth WHERE subject = ?", r.subject); this.s.egg.stream.emit({ type: "growth", subject: r.subject }); }
+    // Step two: ideas that fit each job, written in one look.
+    const written = await look(this.s, out);
+    return out.map(({ record }) => {
+      const now = this.get(record.subject) ?? record;
+      const next = written.has(record.subject) ? withWritten(now, written.get(record.subject)!) : now;
+      if (next !== now) this.save(next);
+      return next;
+    });
   }
 
   seen(subject: string): void { const r = this.get(subject); if (r?.fresh) this.save({ ...r, fresh: false }); }
@@ -127,16 +129,29 @@ export class Growth {
     if (comment) this.comment(subject, comment, path);
   }
 
-  /** "Grow this" approves the path. It becomes a build task for Chief. */
+  /** Build approves the idea. Chief builds it, or the hatchling it is about does it as a task of its own. */
   grow(subject: string, path: string): void {
     const set = this.setPath(subject, path, "approved");
     if (!set) return;
+    const p = set.path;
+    const h = this.s.egg.definition.hatchlings[subject];
     const comments = set.record.comments.map((c) => c.text).join(" / ");
+    const said = comments ? `\nThe user's comments on this part of the egg, which outrank everything else: ${comments}` : "";
+    if (p.by === "self" && h) {
+      const task = p.task ?? p.title;
+      const extra = `The owner asked for this from your growth view. Why: ${p.why}${said}`;
+      const run = h.runs === "cloud+local" && h.kind !== "first"
+        ? this.s.cloud.runNow(h, `${task}\n${extra}`).then(() => true)
+        : this.s.runs.start({ hatchling: h.id, origin: "growth", growthPath: path, request: task, extra, busy: "beside" }).then((o) => !!o && (o.merged || o.run.status === "done"));
+      // Done, it is built. Stopped or failed, it is offered again.
+      void run.catch(() => false).then((ok) => { this.setPath(subject, path, ok ? "built" : "suggested"); return this.review({ id: h.id, name: h.name ?? (h.kind === "first" ? "Chief" : "Hatchling"), kind: "hatchling" }, "after-build"); }).catch(() => undefined);
+      return;
+    }
     void this.s.runs.start({
       hatchling: "h_first", origin: "growth", growthPath: path,
-      request: `Grow ${subject}: ${set.path.title}`,
-      extra: `Why: ${set.path.why}\nIt should unlock: ${set.path.unlocks}${comments ? `\nThe user's comments on this part of the egg, which outrank everything else: ${comments}` : ""}`,
-    }).then((o) => { if (o?.merged) this.setPath(subject, path, "built"); });
+      request: `Grow ${subject}: ${p.title}`,
+      extra: `${p.task ? `What to do: ${p.task}\n` : ""}Why: ${p.why}\nIt should unlock: ${p.unlocks}${said}`,
+    }).then((o) => { if (o?.merged) this.setPath(subject, path, "built"); }).catch(() => undefined);
   }
 
   /** What the analyst is told about how the app is used. */

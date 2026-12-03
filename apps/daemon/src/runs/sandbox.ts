@@ -24,10 +24,16 @@ class Pending extends EventEmitter {
 
   attach(child: ChildProcess): void {
     this.child = child;
+    child.on("error", (e) => this.emit("error", e));
+    // A process that could not be started at all has no pipes: its error, just above, says so.
+    if (!child.stdin || !child.stdout) return;
     this.stdin.pipe(child.stdin!);
     child.stdout!.pipe(this.stdout);
+    // A child that ends with input still to come (a session it cannot resume) breaks the pipe. "exit" tells of
+    // that; the broken pipe must not take the daemon down. What is written after it goes nowhere.
+    child.stdin!.on("error", () => { this.stdin.unpipe(child.stdin!); this.stdin.resume(); });
+    child.stdout!.on("error", () => undefined);
     child.on("exit", (code, signal) => { this.exitCode = code; this.signalCode = signal; this.emit("exit", code, signal); });
-    child.on("error", (e) => this.emit("error", e));
     if (this.killed) this.kill("SIGTERM");
   }
 

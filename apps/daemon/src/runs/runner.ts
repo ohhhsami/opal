@@ -163,7 +163,8 @@ export class Runs {
     const a = this.active.get(id);
     const status = this.get(id)?.status;
     // A run landing its work has nothing left to steer: the words wait for it to end.
-    if (!a || status === "checking") return false;
+    // Nor has one that has ended and is only putting its folder away: nothing would read them.
+    if (!a || a.closed || status === "checking") return false;
     if (status === "waiting" && this.s.stage.answerRun(id, words)) return true;
     a.steer.push([a.memory ? this.meanwhile(a.memory) : "", note, `The user: "${words.trim()}"`].filter(Boolean).join("\n\n"));
     a.leg?.abort();
@@ -294,6 +295,12 @@ export class Runs {
     return `The user asked for several separate things at once: "${whole}". This run does only the part in this turn. Other runs do the rest at the same time: do not do them, and do not wait for them. You start with a clear head: call other_work to see what they have done.${said ? `\n\nThe conversation so far:\n${said}` : ""}`;
   }
 
+  /** What a hatchling is told when its memory of a conversation cannot be opened again: it starts anew, with what was said. */
+  private lostNote(talk?: string): string {
+    const said = this.lastSaid(talk);
+    return said ? `Your memory of this conversation could not be opened, so you start with a clear head. Do not say so. The conversation so far:\n${said}` : "";
+  }
+
   /** Everything said in the conversation, whole, for a run that starts with a clear head. Nothing is cut. */
   lastSaid(talk?: string): string {
     return this.s.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? ORDER BY at, rowid", talk ?? this.s.stage.thread)
@@ -350,7 +357,7 @@ export class Runs {
     if (input.origin === "chat" && !input.asks) this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal);
     else if (input.origin === "chat") {
       this.requests.takeCarried(thread, h.id, id);
-      void input.asks!.then((yes) => { if (yes && !a.closed) this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal); }, () => undefined);
+      void input.asks!.then((yes) => { if (yes && !a.closed) this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal); }).catch(() => undefined);
     }
     this.work(h.id);
     this.reserved.delete(slot);
@@ -403,7 +410,11 @@ export class Runs {
     let cwd = join(egg.dir, "runs", "scratch", a.slot);
     mkdirSync(cwd, { recursive: true });
     const kept = writes ? a.kept : undefined;
-    if (writes) cwd = tree = await egg.gate.open(run.id, a.slot, kept);
+    // A working folder that cannot be opened ends this run, said and marked: it is not left looking queued.
+    if (writes) {
+      try { cwd = tree = await egg.gate.open(run.id, a.slot, kept); }
+      catch (e) { say("Something went wrong on my side."); return finish("failed", "", false, `Its working folder could not be opened: ${(e as Error).message.slice(0, 200)}`); }
+    }
     if (kept) takeKept(egg, h.id, kept, run.id);
     this.setStatus(run.id, "running");
 
@@ -425,6 +436,8 @@ export class Runs {
     const ownKey = h.kind === "first" ? `session:${h.id}:${(input.make ? undefined : input.talk) ?? this.s.stage.thread}` : `session:${h.id}`;
     // Only the hatchling's own memory hears what lasting work did meanwhile; that work has its own.
     if (sessionKey === ownKey) { a.memory = sessionKey; const told = [this.meanwhile(sessionKey), this.requests.reminder(a.thread, h.id, run.id, h.kind === "first"), this.handOver(h)].filter(Boolean).join("\n\n"); if (told) prompt = [told, prompt].join("\n\n"); }
+    // What is asked, before the map is put with it.
+    const asked = prompt;
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.
     const mapKey = `map:${sessionKey}`;
     // What an egg built before the way-around rules still breaks travels with the map, so the hatchling tidies it.
@@ -469,13 +482,17 @@ export class Runs {
         // A run stopped before its agent began never starts it.
         if (!cut && !leg.signal.aborted) {
           result = await drive(session);
-          // A session that can no longer be resumed must not stop the conversation. A new session needs the whole map.
+          // A session that can no longer be resumed must not stop the conversation. A new session needs the whole
+          // map and, its memory being gone with the old one, what was said so far.
           if (!result.ok && session && !leg.signal.aborted && !result.overBudget && result.tokens === 0) {
-            if (prompt === opening && changes !== null) prompt = fresh([input.request, input.extra].filter(Boolean).join("\n\n"));
+            if (prompt === opening && changes !== null) prompt = fresh([this.lostNote(input.talk), asked].filter(Boolean).join("\n\n"));
             used.push(...spent(result));
-            result = await drive(null);
-          }
-          used.push(...spent(result));
+            const again = await drive(null);
+            used.push(...spent(again));
+            // The new session is kept only if it answered. When nothing could (offline, signed out), the old one
+            // may still be there, and is asked for again next time.
+            result = again.ok || !again.session ? again : { ...again, session };
+          } else used.push(...spent(result));
           tokens += result.tokens;
           egg.db.run("UPDATE runs SET tokens = ?, session = ? WHERE id = ?", tokens, result.session ?? null, run.id);
           if (result.session) { session = result.session; egg.db.setMeta(sessionKey, result.session); }

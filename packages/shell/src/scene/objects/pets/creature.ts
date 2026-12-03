@@ -8,7 +8,7 @@ import type { Look } from "../looks/look.ts";
 import { wornBy } from "../looks/worn.ts";
 import type { Materials } from "../materials.ts";
 import { resolveCreature, sculptCreature } from "./packs.ts";
-import { animate } from "./pet.ts";
+import { alive } from "./pet.ts";
 import type { Creature } from "./pet.ts";
 import { buildRig } from "./rig.ts";
 
@@ -26,7 +26,6 @@ export function makeCreature(what: CreatureRef | CreatureDoc, stage: number, mat
   const lookDoc = opts.lookDoc ?? found.doc?.look ?? clampLook(undefined);
   const look = opts.look ?? wornBy(found.doc);
   const made = sculptCreature(found, stage);
-  const creature = animate(buildRig(made, stage, look ? look.materials(mats, lookDoc) : mats), opts.phase);
-  look?.dress({ group: creature.group, anchors: creature.anchors }, lookDoc);
+  const creature = alive(buildRig(made, stage, look ? look.materials(mats, lookDoc) : mats), opts.phase, look, lookDoc, !!found.doc);
   return { ...creature, ref: found.ref, known: found.known };
 }

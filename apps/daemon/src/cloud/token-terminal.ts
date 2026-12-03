@@ -11,6 +11,7 @@ import type { IPty } from "node-pty";
 import { WebSocketServer } from "ws";
 
 const PATH = /^\/api\/claude-token\/terminal\/?$/;
+export const TERMINAL_PATH = PATH;
 const LIMIT_MS = 15 * 60_000;
 const require = createRequire(import.meta.url);
 const size = (value: unknown, low: number, high: number, otherwise: number): number => {
@@ -65,10 +66,12 @@ export function attachTokenTerminal(server: Server, command: () => string[] | nu
   let running: IPty | null = null;
   const stop = (): void => { try { running?.kill("SIGHUP"); } catch { /* already gone */ } running = null; };
   server.on("upgrade", (req, socket, head) => {
-    const url = new URL(req.url ?? "/", "http://x");
+    let url: URL;
+    try { url = new URL(req.url ?? "/", "http://x"); } catch { socket.destroy(); return; }
     if (!PATH.test(url.pathname)) return;
     if (!fromHere(req)) return refuse(socket, 403);
     pages.handleUpgrade(req, socket, head, (page) => {
+      page.on("error", () => undefined);
       const say = (frame: object): void => { if (page.readyState === page.OPEN) page.send(JSON.stringify(frame), { binary: false }); };
       // A key or token already in the environment would only make the program warn. It makes a new token either way.
       const env: NodeJS.ProcessEnv = { ...process.env };

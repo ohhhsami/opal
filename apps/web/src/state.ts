@@ -43,7 +43,7 @@ export type State = {
   proposals: Proposal[];
   /** Pages kept at the top of the rail, the owner's first. */
   pins: Pin[];
-  /** What the heartbeat raised and still waits on home. */
+  /** What the heartbeat raised and still waits, among the toasts that stay. */
   nudges: Suggestion[];
   /** What each hatchling's cloud computer is waiting on the owner for. */
   approvals: Record<string, Approval[]>;

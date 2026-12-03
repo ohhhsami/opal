@@ -1,10 +1,11 @@
-// The hand as a third source of the focus signal, and as the camera of the canvas. Off by default, and turned
-// on from its own sheet, where you see what the camera sees before anything follows your hand.
-import { createCalibration, createHandsOverlay, type HandsHandle, handsDriverFromUrl, type LandmarkFrame, startHands } from "@egg/hands";
+// The hand as a third source of the focus signal: a closed fist moves a highlight from one thing on screen to
+// the next, as a TV remote does. Off by default, and turned on from its own sheet, where you see what the
+// camera sees before anything follows your hand.
+import { CONTROL_SELECTOR, createCalibration, createHandsOverlay, type HandsHandle, handsDriverFromUrl, type HandTarget, type LandmarkFrame, startHands } from "@egg/hands";
 import { setFocus } from "./focus.ts";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import { getState, go, setState, toast } from "./state.ts";
-import { panBy, zoomBy } from "./stage/canvas-store.ts";
+import { zoomBy } from "./stage/canvas-store.ts";
 import { speechActive } from "./stage/voice.ts";
 
 let running: HandsHandle | null = null;
@@ -13,6 +14,14 @@ let calibration: ReturnType<typeof createCalibration> | null = null;
 let video: HTMLVideoElement | null = null;
 const watchers = new Set<(frame: LandmarkFrame) => void>();
 const live = (patch: Partial<HandsLive>) => setState((s) => ({ handsLive: { ...s.handsLive, ...patch } }));
+
+/** Choosing what is lit: the control itself, or the one inside a field or a card. An input takes the keys. */
+function choose(t: HandTarget): void {
+  const el = t.element as HTMLElement;
+  const control = el.matches(CONTROL_SELECTOR) ? el : (el.querySelector<HTMLElement>(CONTROL_SELECTOR) ?? el);
+  control.focus?.({ preventScroll: true });
+  control.click();
+}
 
 /** The one video the camera plays into. It stays in the page while hands are on, seen or not. */
 export function handsVideo(): HTMLVideoElement {
@@ -52,19 +61,16 @@ export function startHandsNow(deviceId?: string): void {
   // The top bar keeps the hand lit, with a dot, while the camera is on.
   overlay = createHandsOverlay(document.body, { indicator: false });
   const o = overlay;
-  let last = { x: 0, y: 0 };
   running = startHands({
     ...o.handlers,
     video: handsVideo(),
     deviceId,
     driver: handsDriverFromUrl(location.search),
     speechActive,
-    onPointer: (p) => { last = p; o.handlers.onPointer?.(p); },
-    // Target changes are pushed after 250 ms of stability. Speech is the click.
-    onTarget: (t) => { o.handlers.onTarget?.(t); setFocus(t ? { ref: t.ref, kind: t.kind, label: t.label, source: "hand" } : null); },
-    // A dwell selects when no speech follows. Not while the camera is still being set up.
-    onDwell: (t) => { if (getState().nav.overlay === "hands") return; const el = t.element as HTMLElement; (el.querySelector<HTMLElement>("button, input, [contenteditable]") ?? el).click(); },
-    onPan: (dx, dy) => { if (getState().nav.stage !== "closed") panBy(dx, dy); else document.elementFromPoint(last.x, last.y)?.closest(".egg-view-body, .egg-reading")?.scrollBy(0, -dy); },
+    // What is lit is pushed after 250 ms of stability. A plain button with no address says nothing to the voice.
+    onTarget: (t) => { const heard = t?.addressed ? t : null; o.handlers.onTarget?.(heard); setFocus(heard ? { ref: heard.ref, kind: heard.kind, label: heard.label, source: "hand" } : null); },
+    // A hold chooses when no speech follows. Not while the camera is still being set up.
+    onDwell: (t) => { if (getState().nav.overlay !== "hands") choose(t); },
     onZoom: (factor, cx, cy) => { if (getState().nav.stage !== "closed") zoomBy(factor, cx, cy); },
     onGesture: (g) => live({ gesture: g }),
     onFrame: (frame) => {

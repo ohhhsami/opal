@@ -37,19 +37,25 @@ export type TargetRect = {
   height: number;
 };
 
-export type HandTarget = { ref: string; kind: string; label: string; element: Element };
+/**
+ * What the highlight is on. `addressed` is false for a plain control with no address of its own or
+ * around it: `ref` is then only a key, and there is nothing for the voice to hear.
+ */
+export type HandTarget = { ref: string; kind: string; label: string; element: Element; addressed: boolean };
 
 export type HandsEvents = {
-  /** Viewport px, smoothed, mirrored. */
+  /** Viewport px: the middle of the lit stop. With nothing to light, where the fist is. */
   onPointer?: (p: { x: number; y: number; visible: boolean }) => void;
-  /** Snapped target, after 250 ms of stability. */
+  /** The lit stop, after 250 ms of stability. */
   onTarget?: (t: HandTarget | null) => void;
-  /** About 600 ms of dwell on one target. */
+  /** How far towards the next step the fist is, -1 to 1 on each axis. */
+  onLean?: (x: number, y: number) => void;
+  /** How far a hold on the lit stop has got, 0 to 1. */
+  onDwelling?: (share: number) => void;
+  /** About 600 ms of dwell on one stop. */
   onDwell?: (t: HandTarget) => void;
   /** After the on / off hold timers. */
   onGesture?: (g: Gesture) => void;
-  /** Fist held: viewport px moved since the last call. */
-  onPan?: (dx: number, dy: number) => void;
   /** Two fists: incremental factor about a viewport point. Caller clamps 0.1..4. */
   onZoom?: (factor: number, cx: number, cy: number) => void;
   onStatus?: (s: HandsStatus, detail?: string) => void;

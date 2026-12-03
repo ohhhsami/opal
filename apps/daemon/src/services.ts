@@ -79,7 +79,7 @@ export class Services {
   readonly withdraw: Withdraw;
   /** Every 15 minutes, a cheap glance over the whole egg that says nothing or raises one offer. */
   readonly heartbeat: Heartbeat;
-  /** What the heartbeat raised, waiting on home. */
+  /** What the heartbeat raised, waiting for the owner. */
   readonly nudges: Nudges;
   /** The whiteboard's lines, each a short sentence of its own. */
   readonly board: BoardLines;
@@ -123,7 +123,7 @@ export class Services {
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
       if (id) this.hatch(id);
       // A module that gets its first collection gets a keeper.
-      if (ev.type === "definition") queueMicrotask(() => { this.keepers.ensure(); ensureMerges(this); this.inStep.changed("all"); void this.inStep.reconcile().catch(() => undefined); });
+      if (ev.type === "definition") queueMicrotask(() => { for (const step of [() => this.keepers.ensure(), () => ensureMerges(this), () => this.inStep.changed("all")]) { try { step(); } catch { /* one that fails does not stop the others, or the daemon */ } } void this.inStep.reconcile().catch(() => undefined); });
       if (ev.type === "data") { this.scheduler.noteData(ev.actor, ev.upserts); this.inStep.changed(ev.removed.length ? "all" : [...new Set(ev.upserts.map((r) => r.collection))]); }
     });
     this.cloud = new LocalHalf(this, options.fetcher);
@@ -164,7 +164,7 @@ export class Services {
   reconfigure(): void {
     this.settings = loadSettings();
     this.keys = loadKeys();
-    if (!this.driverProvided) { void this.driver.close?.(); this.driver = Services.driverFor(this.settings); }
+    if (!this.driverProvided) { void this.driver.close?.()?.catch(() => undefined); this.driver = Services.driverFor(this.settings); }
     this.judge = this.makeJudge();
     // Keys and the choice of agent live in the app. Whenever they change, the cloud is told.
     void this.cloud.sync().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: `Cloud: ${e.message.slice(0, 120)}` }));
@@ -294,6 +294,11 @@ export class Services {
   /** Goals a restart cut off are kept at again: in the conversation open now, and in each helper's own. */
   resumeGoals(thread = this.stage.thread): void { for (const id of this.runs.requests.cutOff(thread)) this.carryOn(id); }
 
-  start(): void { this.resumeGoals(); this.scheduler.start(); this.keepers.ensure(); ensureMerges(this); void this.cloud.sync().catch(() => undefined); if (this.live) this.phone.listen(); this.withdraw.listen(); }
+  start(): void {
+    // Each on its own: one that trips over something left behind does not keep the egg from opening.
+    for (const step of [() => this.resumeGoals(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) this.phone.listen(); }, () => this.withdraw.listen()]) {
+      try { step(); } catch (e) { console.error("Egg: a step of opening the egg failed", e); }
+    }
+  }
   async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); await this.driver.close?.(); }
 }

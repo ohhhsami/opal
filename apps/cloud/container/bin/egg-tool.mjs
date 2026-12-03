@@ -2,7 +2,7 @@
 // One tool under four names. These are a run's only ways to reach outside its machine, and none changes the egg.
 //   egg-propose <kind> '<payload json>' --why "..." [--source URL]... [--ask] [--key KEY]
 //   egg-propose file <path under /workspace/library> --why "..."
-//   egg-approve "<action>" "<what and why>"      prints approved | denied | expired
+//   egg-approve "<action>" "<what and why>"      prints approved | denied | expired, then what the owner added, if anything
 //   egg-remember "<fact>"
 //   egg-supervise add <name> "<command>" | rm <name> | list
 import { readFileSync } from "node:fs";
@@ -63,8 +63,9 @@ if (name === "egg-propose") {
     await new Promise((resolve) => setTimeout(resolve, 3000));
     ({ data } = await call("GET", `/approval/${data.id}`));
   }
-  if (data.status === "once" || data.status === "always") console.log("approved");
-  else fail(data.status === "deny" ? "denied" : "expired", data.status === "deny" ? 1 : 2);
+  const added = data.remark ? `\nThe owner added: ${data.remark}` : "";
+  if (data.status === "once" || data.status === "always") console.log(`approved${added}`);
+  else fail(data.status === "deny" ? `denied${added}` : "expired", data.status === "deny" ? 1 : 2);
 } else if (name === "egg-remember") {
   const { data } = await call("POST", "/memory", { text: words.join(" ") });
   console.log(data.ok ? "remembered" : "nothing to remember");

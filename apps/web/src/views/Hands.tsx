@@ -1,5 +1,5 @@
 // Setting hands up: you see what the camera sees, with your hand drawn on it, before anything follows it.
-// The four things a hand can say light up as you make them, so the sheet teaches by being tried.
+// The things a hand can say light up as you make them, so the sheet teaches by being tried.
 import { Icon } from "@egg/blocks";
 import type { Gesture, LandmarkFrame } from "@egg/hands";
 import { useEffect, useRef, useState } from "react";
@@ -8,10 +8,9 @@ import { go, useStore } from "../state.ts";
 import { Sheet } from "./overlays.tsx";
 
 const MOVES: { gesture: Gesture; icon: string; label: string; does: string }[] = [
-  { gesture: "point", icon: "pointer", label: "Point", does: "Aim, hold to choose" },
-  { gesture: "fist", icon: "grab", label: "Fist", does: "Drag" },
-  { gesture: "two-fists", icon: "zoom-in", label: "Two fists", does: "Zoom" },
-  { gesture: "palm", icon: "hand", label: "Open palm", does: "Let go" },
+  { gesture: "fist", icon: "grab", label: "Fist", does: "Move the highlight, hold still to choose" },
+  { gesture: "two-fists", icon: "zoom-in", label: "Two fists", does: "Zoom the canvas" },
+  { gesture: "palm", icon: "hand", label: "Open hand", does: "Let go" },
 ];
 const STEP = { "raise-right": ["1", "Raise your right hand"], "move-right": ["2", "Move it to your right"] } as const;
 // Which of the 21 points of a hand are joined: the palm, then each finger.
@@ -82,7 +81,7 @@ export function Hands() {
           {live.status === "off" && (
             <div className="hands-empty">
               <span><Icon name="camera" size={26} /></span>
-              <b>Point at things, and talk</b>
+              <b>Move a highlight with your fist, and talk</b>
               <small>The picture stays on this computer</small>
               <button type="button" className="egg-button" data-tone="accent" onClick={() => startHandsNow()}>Turn on camera</button>
             </div>

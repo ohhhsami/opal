@@ -58,4 +58,14 @@ describe("approvals", () => {
     expect(listApprovals(sql).map((a) => [a.run, a.status]).sort()).toEqual([["run_a", "expired"], ["run_b", "waiting"]]);
     expect(getApproval(sql, other.id)?.status).toBe("waiting");
   });
+
+  it("keeps what the owner added after the number, for the run to read with the answer", () => {
+    const sql = memoryDb();
+    const card = ask(sql);
+    expect(decide(sql, card.id, "once", t0, "  only the first three  ")).toMatchObject({ ok: true, approval: { status: "once", remark: "only the first three" } });
+    expect(getApproval(sql, card.id)).toMatchObject({ status: "once", remark: "only the first three" });
+    const plain = ask(sql, "send the report");
+    decide(sql, plain.id, "deny", t0);
+    expect(getApproval(sql, plain.id)).not.toHaveProperty("remark");
+  });
 });

@@ -51,7 +51,7 @@ export class Db {
     const Ctor = (sqlite as unknown as { Database?: typeof sqlite.DatabaseSync }).Database ?? sqlite.DatabaseSync;
     this.path = path;
     this.db = new Ctor(path);
-    this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;");
+    this.db.exec("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;");
     this.db.exec(SCHEMA);
     // Added after the first eggs were made: the commit that undid a change, so the change can be redone.
     if (!this.all<{ name: string }>("PRAGMA table_info(timeline)").some((c) => c.name === "undo_commit")) this.db.exec("ALTER TABLE timeline ADD COLUMN undo_commit TEXT");

@@ -1,0 +1,107 @@
+{
+  "v": 1,
+  "id": "scrawl",
+  "name": "Scrawl",
+  "body": [
+    {
+      "name": "jumper",
+      "kind": "ball",
+      "at": [0, 0.37, 0],
+      "r": [0.16, 0.19, 0.13],
+      "colour": "#3D6BFF"
+    }
+  ],
+  "arms": {
+    "pivot": [0.14, 0.45, 0],
+    "tip": [0.27, 0.26, 0.03],
+    "parts": [
+      {
+        "kind": "limb",
+        "a": [0.14, 0.45, 0],
+        "b": [0.26, 0.29, 0.03],
+        "ra": 0.045,
+        "rb": 0.04,
+        "colour": "#3D6BFF"
+      },
+      {
+        "name": "hand",
+        "kind": "ball",
+        "at": [0.27, 0.26, 0.03],
+        "r": 0.045,
+        "colour": "#FFD84D",
+        "melt": 0.01
+      }
+    ]
+  },
+  "feet": {
+    "pivot": [0.08, 0.2, 0],
+    "tip": [0.08, 0.03, 0.06],
+    "parts": [
+      {
+        "kind": "limb",
+        "a": [0.08, 0.2, 0],
+        "b": [0.08, 0.06, 0],
+        "ra": 0.05,
+        "rb": 0.05,
+        "colour": "#2A1B3D"
+      },
+      {
+        "name": "shoe",
+        "kind": "ball",
+        "at": [0.08, 0.04, 0.03],
+        "r": [0.065, 0.045, 0.095],
+        "colour": "#FF3DA5",
+        "melt": 0.01
+      }
+    ]
+  },
+  "move": {
+    "gait": "stride",
+    "bounce": 1.1,
+    "swing": 1.2
+  },
+  "trail": {
+    "shape": "zigzag",
+    "way": "tumble",
+    "size": 0.9,
+    "rate": 0.8,
+    "life": 1.1,
+    "colours": ["#FF3DA5", "#FFD84D", "#3D6BFF"]
+  },
+  "look": {
+    "style": "outline",
+    "flats": [
+      {
+        "at": "head",
+        "shape": "scribble",
+        "scribble": "ball",
+        "facing": "viewer",
+        "line": false,
+        "pos": [0, 0.86, 0],
+        "size": [0.64, 0.6],
+        "color": "#FF3DA5",
+        "pens": ["#FF3DA5", "#FFD84D", "#3D6BFF", "#14B8B0", "#FF8A1F"],
+        "laps": 12,
+        "bold": 1.3,
+        "wild": 0.6,
+        "seed": 3,
+        "boil": 3,
+        "fps": 5,
+        "marks": [
+          {
+            "shape": "disc",
+            "pos": [-0.09, 0.01],
+            "size": [0.05, 0.07],
+            "color": "#2A1B3D"
+          },
+          {
+            "shape": "disc",
+            "pos": [0.09, 0.01],
+            "size": [0.05, 0.07],
+            "color": "#2A1B3D"
+          }
+        ]
+      }
+    ]
+  }
+}

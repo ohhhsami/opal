@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { toggleHands } from "../hands.ts";
-import { getState, go, talkTo, toast, useStore } from "../state.ts";
+import { go, talkTo, toast, useStore } from "../state.ts";
 import { CanvasPanel, TalkDock } from "../stage/Stage.tsx";
 import { screenChanged } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
@@ -158,7 +158,6 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       if (id === "action:timeline") go({ overlay: "timeline" });
       if (id === "action:settings") go({ overlay: "settings" });
       if (id === "action:usage") go({ overlay: "usage" });
-      if (id === "action:growth") go({ overlay: "growth", subject: getState().growth.egg ? "egg" : "h_first" });
       if (id === "action:home" || id === "action:sitemap") go({ room: true, record: null, overlay: null, stage: "closed" });
       if (id === "action:hands") toggleHands();
     };
@@ -175,7 +174,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const calls = useStore((s) => s.calls);
   const call = (id: string): RoomCall | undefined => {
     const c = calls.filter((x) => x.hatchling === id).at(-1);
-    return c ? { icon: CHANNEL_INFO[c.channel].icon, tint: CHANNEL_INFO[c.channel].tint, name: c.name, picture: c.picture, dir: c.dir, text: c.text, at: c.at } : undefined;
+    return c ? { icon: CHANNEL_INFO[c.channel]?.icon ?? "message-circle", tint: CHANNEL_INFO[c.channel]?.tint, name: c.name, picture: c.picture, dir: c.dir, text: c.text, at: c.at } : undefined;
   };
   const hatched = firstStage !== "egg";
   // A helper that has come to the front to talk to you is not on the floor meanwhile.
@@ -277,8 +276,9 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {nav.overlay === "settings" && <Settings status={status} onStatus={onStatus} />}
       {nav.overlay === "hands" && <Hands />}
       {nav.overlay === "usage" && <Usage />}
-      {nav.overlay === "growth" && nav.subject && <Growth subject={nav.subject} />}
-      {nav.overlay === "hatchling" && nav.subject && <Hatchling id={nav.subject} />}
+      {/* A hatchling's growth is a tab of its own window, never a place apart. */}
+      {nav.overlay === "growth" && nav.subject && (definition.hatchlings[nav.subject] ? <Hatchling key={nav.subject} id={nav.subject} open="growth" /> : <Growth subject={nav.subject} />)}
+      {nav.overlay === "hatchling" && nav.subject && <Hatchling key={nav.subject} id={nav.subject} />}
       {nav.overlay === "module" && nav.subject && <ModuleLook id={nav.subject} />}
       {nav.overlay === "page" && nav.subject && <PageLook id={nav.subject} />}
       <Mini dark={dark} />

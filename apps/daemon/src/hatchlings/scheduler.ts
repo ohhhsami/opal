@@ -84,7 +84,9 @@ export class Scheduler {
 
   async tick(now = new Date()): Promise<string[]> {
     const started: string[] = [];
-    for (const h of Object.values(this.s.egg.definition.hatchlings)) {
+    // One hatchling whose routines cannot be read, or one step that fails, does not stop the rest of the tick.
+    const each = (step: () => void) => { try { step(); } catch { /* the next tick tries again */ } };
+    for (const h of Object.values(this.s.egg.definition.hatchlings)) each(() => {
       this.register(h);
       for (const r of routinesOf(h)) {
         const due = this.next(h, r);
@@ -99,22 +101,25 @@ export class Scheduler {
         if (this.s.runs.running(h.id).length) continue;
         this.s.egg.db.setMeta(lastKey(h.id, r.id), now.toISOString());
         started.push(`${h.id}/${r.id}`);
-        void this.fire(h, r, "schedule");
+        void this.fire(h, r, "schedule").catch(() => undefined);
       }
-    }
-    for (const { h, r, collections } of this.watchDue(now.getTime())) {
+    });
+    let watched: ReturnType<Scheduler["watchDue"]> = [];
+    each(() => { watched = this.watchDue(now.getTime()); });
+    for (const { h, r, collections } of watched) {
       started.push(`${h.id}/${r.id}`);
       const names = collections.map((c) => this.s.egg.definition.collections[c]?.name ?? c).join(", ");
-      void this.fire(h, r, "schedule", `${names} changed. Look at what is new first. Nothing to do: say so in one sentence.`);
+      // A computer in the cloud that cannot be reached now is no reason to stop: the routine has its next time.
+      void this.fire(h, r, "schedule", `${names} changed. Look at what is new first. Nothing to do: say so in one sentence.`).catch(() => undefined);
     }
     if (now.getTime() - Number(this.s.egg.db.meta("cloud:pulled") ?? 0) > 60_000) {
       this.s.egg.db.setMeta("cloud:pulled", String(now.getTime()));
       void this.s.cloud.pullAll().catch(() => undefined);
     }
     // Once a day Chief looks at whether a page has earned a pin on the rail.
-    if (this.s.pins.due(now)) { started.push("h_first/pins"); void this.s.pins.look(now).catch(() => undefined); }
+    each(() => { if (this.s.pins.due(now)) { started.push("h_first/pins"); void this.s.pins.look(now).catch(() => undefined); } });
     // Every 15 minutes Chief glances over everything, and raises one thing or nothing.
-    if (this.s.heartbeat.due(now)) { started.push("h_first/heartbeat"); void this.s.heartbeat.beat(now).catch(() => undefined); }
+    each(() => { if (this.s.heartbeat.due(now)) { started.push("h_first/heartbeat"); void this.s.heartbeat.beat(now).catch(() => undefined); } });
     if (now.getTime() - Number(this.s.egg.db.meta("growth:reviewed") ?? 0) > 24 * 3600_000) void this.s.growth.reviewAll("daily").catch(() => undefined);
     return started;
   }
@@ -142,7 +147,7 @@ export class Scheduler {
   afterBuild(): void {
     for (const h of Object.values(this.s.egg.definition.hatchlings)) {
       if (h.kind === "reviewer") continue;
-      for (const r of routinesOf(h)) if (!r.paused && r.when.some((t) => t.kind === "build")) void this.fire(h, r, "schedule");
+      for (const r of routinesOf(h)) if (!r.paused && r.when.some((t) => t.kind === "build")) void this.fire(h, r, "schedule").catch(() => undefined);
     }
     void this.s.growth.reviewAll("after-build").catch(() => undefined);
   }

@@ -25,7 +25,7 @@ const TABLES = [
 ];
 
 /** Columns added after a table was first made. Adding one that is there already fails, which is fine. */
-const COLUMNS = [`ALTER TABLE runs ADD COLUMN answer TEXT`];
+const COLUMNS = [`ALTER TABLE runs ADD COLUMN answer TEXT`, `ALTER TABLE approvals ADD COLUMN remark TEXT`];
 
 export function migrate(sql: Sql): void {
   for (const ddl of TABLES) sql.exec(ddl);

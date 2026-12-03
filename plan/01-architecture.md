@@ -26,11 +26,12 @@ These hold everywhere. A design that breaks one is wrong.
 
 1. **The supported data path is the daemon's ops endpoint.** App pages, embeds and hatchling tools use it. An owner-authorized CLI can access the computer directly and bypass this path. See [02-data-model.md](02-data-model.md).
 2. **Normal definition changes go through the gate.** An owner-authorized CLI can access files and git directly, bypassing validation and Egg's timeline. See [11-git-and-history.md](11-git-and-history.md).
-3. **Hatchlings build pages from blocks.** A website or other artifact is free: real files in `sites/<page id>/`, any size, the open web, shown on a page by a sandboxed `Embed` that sees only the page's named query results and a scoped data-ops bridge. See [04-ui-library.md](04-ui-library.md).
+3. **Hatchlings build pages from blocks.** HTML is only for what people other than the owner visit or act on, and what changes on it is Egg records with an Egg page to change them. Such a website or other artifact is free: real files in `sites/<page id>/`, any size, the open web, shown on a page by a sandboxed `Embed` that sees only the page's named query results and a scoped data-ops bridge. See [04-ui-library.md](04-ui-library.md).
 4. **The owner-authorized CLI runs with the local user's permissions.** The cloud half still proposes to the egg; local CLI work can directly change any resource the owner can reach. See [05-agent-runtime.md](05-agent-runtime.md) and [09-cloud-halves.md](09-cloud-halves.md).
 5. **Structured app pages never hold provider keys.** The owner-authorized CLI runs as the owner and may read any local credentials the owner can read.
 6. **Egg records actor and reason for changes made through Egg's tools.** Direct CLI changes may have no Egg history entry.
 7. **Egg's code and the user's eggs live in separate folders.**
+8. **Nothing one request, hatchling or missing thing does stops the daemon.** A session that cannot be resumed, a file that is gone, a process that ends early, an address that cannot be read: each ends that one piece of work, which says so. The daemon listens before it opens the egg, so a second copy started by mistake stops there and touches nothing; an egg that cannot be opened is said in the page, with a way to try again. What nothing caught is written to `trouble.log` beside the keys and the daemon goes on (`keep-running.ts`); past 30 of them in ten seconds it stops.
 
 ## Stack
 

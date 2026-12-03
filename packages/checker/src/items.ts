@@ -3,6 +3,7 @@
 // more "<something> trip" beside another. New pages are rejected. Old ones are listed for the hatchling to tidy.
 import type { Definition, Page } from "@egg/schema";
 import { pageModule } from "@egg/schema";
+import { siteFix, siteGaps } from "./sites.ts";
 import type { Report } from "./types.ts";
 
 /** Record titles by collection id, read by the daemon. The checker itself has no data. */
@@ -71,5 +72,6 @@ export function tidyList(def: Definition, items: ItemTitles = {}): { module?: st
     const item = mine.map((p) => [p, itemOf(def, p, items)] as const).filter(([, why]) => why);
     if (item.length) out.push({ module: m.id, line: `${item.map(([p]) => `${p.id} "${p.title}"`).join(", ")} ${item.length > 1 ? "are items" : "is an item"}, not pages. Make each a record of its collection (move what the page holds into it), make sure the collection has a page of kind record, link nothing to the old pages, then remove them` });
   }
+  for (const g of siteGaps(def)) out.push({ module: pageModule(def, g.page), line: `${g.page.id} ${siteFix(def, g.page, g.collections)}` });
   return out;
 }

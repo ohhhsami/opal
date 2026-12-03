@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import { makeMaterials } from "../src/scene/objects/materials.ts";
 import { FIGURES } from "../src/scene/objects/pets/figures/index.ts";
 import { MONSTERS } from "../src/scene/objects/pets/monsters/index.ts";
+import { makeCreature } from "../src/scene/objects/pets/creature.ts";
 import { makePet } from "../src/scene/objects/pets/pet.ts";
+import { unshown } from "../src/scene/objects/pets/shows.ts";
 import { SPECIES } from "../src/types.ts";
 
 const dir = join(import.meta.dirname, "../src/scene/objects/pets/figures");
@@ -64,7 +66,7 @@ describe("the figures", () => {
     // Sculpting every figure takes a few seconds, more as the list grows.
   }, 30_000);
 
-  it("are many, and of every kind: billboards, sprites, swarms, voxels, tumbling parts, hair, blobs and letters among them", () => {
+  it("are many, and of every kind: billboards, sprites, swarms, voxels, tumbling parts, hair, blobs, letters and scribbles among them", () => {
     const docs = Object.values(FIGURES);
     expect(docs.length).toBeGreaterThanOrEqual(99);
     const has = (test: (d: (typeof docs)[number]) => boolean) => docs.filter(test).length;
@@ -84,5 +86,22 @@ describe("the figures", () => {
     expect(has((d) => lettered(d) && !d.look.bare)).toBeGreaterThanOrEqual(3);
     expect(has((d) => d.look.flats.some((f) => f.shape === "text" && !!f.frames))).toBeGreaterThanOrEqual(5);
     expect(has((d) => (d.look.swarms ?? []).some((s) => s.shape === "text"))).toBeGreaterThanOrEqual(2);
+    // Scribbles: as a head, as hair on a solid head, as a twister that turns, as limbs of straight strokes, as a swarm.
+    const scribbled = (d: (typeof docs)[number]) => d.look.flats.some((f) => f.shape === "scribble") || (d.look.swarms ?? []).some((s) => s.shape === "scribble");
+    expect(has(scribbled)).toBeGreaterThanOrEqual(10);
+    expect(has((d) => scribbled(d) && !d.look.bare)).toBeGreaterThanOrEqual(5);
+    expect(has((d) => d.look.flats.some((f) => f.scribble === "ball" && f.at === "head"))).toBeGreaterThanOrEqual(3);
+    expect(has((d) => d.look.flats.some((f) => f.scribble === "twister" && f.roll === true))).toBeGreaterThanOrEqual(1);
+    expect(has((d) => d.look.flats.some((f) => f.scribble === "sticks" && /^(arm|foot)/.test(f.at)))).toBeGreaterThanOrEqual(2);
+    expect(has((d) => (d.look.swarms ?? []).some((s) => s.shape === "scribble"))).toBeGreaterThanOrEqual(2);
+    for (const kind of ["loops", "ball", "twister", "spiral", "hatch", "wave", "sticks"]) expect(has((d) => [...d.look.flats, ...(d.look.swarms ?? [])].some((f) => f.scribble === kind)), kind).toBeGreaterThanOrEqual(1);
   });
+
+  // The rule for every creature there is or will be (plan/37-creatures.md, Moves): a new one that fails this is not finished.
+  it("show every move, each unlike standing and unlike the others, the ten and the Monsters with them", () => {
+    const mats = makeMaterials();
+    for (const name of [...SPECIES, ...Object.keys(MONSTERS), ...Object.keys(FIGURES)]) {
+      expect(unshown(() => makeCreature(name, 2, mats)), name).toEqual([]);
+    }
+  }, 120000);
 });

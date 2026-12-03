@@ -1,13 +1,14 @@
 // Talking to Chief from a chat app. There are several: one row holds them all, and a chip picks one.
 // What the owner types goes once to their own cloud, which keeps it. Pairing is a code sent from the phone.
-import { CHANNEL_INFO, CHANNELS, type ChannelName, type ChannelState } from "@egg/schema";
+// One paired chat is the main channel: approval cards go there. The owner picks it in the row under the chips.
+import { canBeMain, CHANNEL_INFO, CHANNELS, type ChannelName, type ChannelState } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { del, get, post } from "../api.ts";
 import { toast } from "../state.ts";
 import { Link } from "./Settings.tsx";
 
 type Channel = ChannelState & { hook: string };
-type Phone = { cloud: boolean; channels: Channel[]; reads: string[]; collections: { id: string; name: string }[] };
+type Phone = { cloud: boolean; channels: Channel[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
 
 /** The one line a form cannot say for itself. */
 const NOTE: Partial<Record<ChannelName, string>> = {
@@ -57,11 +58,19 @@ export function Channels() {
     setPhone({ ...phone, reads });
     void post<Phone>("/api/channels/reads", { collections: reads }).then(setPhone).catch((e: Error) => { toast(e.message); load(); });
   };
+  const setMain = (name: ChannelName) => {
+    if (!phone || phone.main === name) return;
+    setPhone({ ...phone, main: name });
+    void post<Phone>(`/api/channels/${name}/main`).then(setPhone).catch((e: Error) => { toast(e.message); load(); });
+  };
   const pick = (name: ChannelName) => { setPicked(picked === name ? null : name); setFields({}); };
   const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast("Copied"), () => toast("Could not copy"));
 
   const paired = phone?.channels.filter((c) => c.paired) ?? [];
-  const state = !phone ? "" : !phone.cloud ? "Set up the cloud first" : paired.length ? paired.map((c) => CHANNEL_INFO[c.channel].name).join(", ") : "Not connected";
+  // A phone call is rung, not written to, so it is never the main channel.
+  const mains = paired.filter((c) => canBeMain(c.channel));
+  const named = (c: Channel) => `${CHANNEL_INFO[c.channel].name}${mains.length > 1 && phone?.main === c.channel ? " (main)" : ""}`;
+  const state = !phone ? "" : !phone.cloud ? "Set up the cloud first" : paired.length ? paired.map(named).join(", ") : "Not connected";
   const filled = !!info && info.fields.every((f) => (fields[f.key] ?? "").trim());
 
   return (
@@ -96,6 +105,12 @@ export function Channels() {
           <span>{channel.paired ? channel.bot : channel.code ? picked === "call" ? `Call ${channel.bot} and key the code` : `Send the code to ${channel.bot}` : "Code ran out"}</span>
           {waiting && !channel.code && <button type="button" className="egg-button" disabled={busy} onClick={() => ask(post<Phone>(`/api/channels/${picked}/pair`))}>New code</button>}
           <button type="button" className="egg-button" disabled={busy} onClick={() => ask(del<Phone>(`/api/channels/${picked}`), "Removed")}>Remove</button>
+        </div>
+      )}
+      {mains.length > 0 && phone && (
+        <div className="link-pick" data-wrap>
+          <span>Main channel</span>
+          <span className="link-chips" role="group" aria-label="Main channel">{mains.map((c) => <button type="button" key={c.channel} className="chip" aria-pressed={phone.main === c.channel} onClick={() => setMain(c.channel)}>{CHANNEL_INFO[c.channel].name}</button>)}</span>
         </div>
       )}
       {paired.length > 0 && phone && phone.collections.length > 0 && (

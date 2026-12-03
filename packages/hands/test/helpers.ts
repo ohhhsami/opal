@@ -1,55 +1,58 @@
-// Shared test fixtures: a small page of targets as plain data, and an event log.
+// Shared test fixtures: a small page of stops as plain data, and an event log.
+import { HANDS } from "../src/constants.ts";
 import { createEngine, type Engine } from "../src/core/engine.ts";
 import type { Gesture, Point, TargetRect, View } from "../src/types.ts";
 
 export const view: View = { width: 1600, height: 900 };
+/** The fist travel that makes one step. */
+export const STEP = HANDS.stepFraction * view.width;
 
-const field = (ref: string, label: string, left: number, top: number): TargetRect => ({
-  ref,
-  kind: "field",
-  label,
-  left,
-  top,
-  width: 220,
-  height: 40,
-});
+const stop = (ref: string, kind: string, label: string, left: number, top: number, width: number, height: number): TargetRect => ({ ref, kind, label, left, top, width, height });
+const field = (name: string, label: string, top: number) => stop(`page:orders/view:main/record:r_1/field:${name}`, "field", label, 400, top, 220, 40);
 
-/** A card with a column of fields 8 px apart, and one more card far away. */
+/** A bar of three buttons, a column of fields 8 px apart with a wide one beside it, and a card far away. */
 export const page: TargetRect[] = [
-  { ref: "page:orders/view:main/record:r_1", kind: "card", label: "Order 1", left: 360, top: 160, width: 300, height: 260 },
-  field("page:orders/view:main/record:r_1/field:name", "Name", 400, 200),
-  field("page:orders/view:main/record:r_1/field:status", "Status", 400, 248),
-  field("page:orders/view:main/record:r_1/field:total", "Total", 400, 296),
-  { ref: "page:orders/view:main/record:r_2", kind: "card", label: "Order 2", left: 1000, top: 500, width: 300, height: 200 },
+  stop("ui:back", "button", "Back", 100, 40, 120, 40),
+  stop("ui:search", "input", "Search", 700, 40, 200, 40),
+  stop("ui:settings", "button", "Settings", 1380, 40, 120, 40),
+  field("name", "Name", 200),
+  field("status", "Status", 248),
+  field("total", "Total", 296),
+  stop("page:orders/view:main/record:r_1/field:notes", "field", "Notes", 700, 200, 300, 136),
+  stop("page:orders/view:main/record:r_2", "card", "Order 2", 1000, 500, 300, 200),
 ];
 
 export const centre = (t: TargetRect): Point => ({ x: t.left + t.width / 2, y: t.top + t.height / 2 });
 export const byLabel = (label: string): TargetRect => page.find((t) => t.label === label)!;
+/** A point `right` and `down` steps of travel away. */
+export const steps = (from: Point, right: number, down = 0): Point => ({ x: from.x + right * STEP, y: from.y + down * STEP });
 
 export type Log = {
   pointer: { x: number; y: number; visible: boolean }[];
   attach: (string | null)[];
   target: (string | null)[];
+  lean: Point[];
+  dwelling: number[];
   dwell: string[];
   gesture: Gesture[];
-  pan: Point[];
   zoom: { factor: number; cx: number; cy: number }[];
   hand: boolean[];
 };
 
-export function loggedEngine(targets: TargetRect[] = page, speechActive?: () => boolean): { engine: Engine; log: Log } {
-  const log: Log = { pointer: [], attach: [], target: [], dwell: [], gesture: [], pan: [], zoom: [], hand: [] };
+export function loggedEngine(targets: TargetRect[] | (() => TargetRect[]) = page, speechActive?: () => boolean): { engine: Engine; log: Log } {
+  const log: Log = { pointer: [], attach: [], target: [], lean: [], dwelling: [], dwell: [], gesture: [], zoom: [], hand: [] };
   const engine = createEngine<TargetRect>({
     view: () => view,
-    targets: () => targets,
+    targets: typeof targets === "function" ? targets : () => targets,
     speechActive,
     events: {
       onPointer: (p) => log.pointer.push({ ...p }),
       onAttach: (t) => log.attach.push(t ? t.label : null),
       onTarget: (t) => log.target.push(t ? t.label : null),
+      onLean: (x, y) => log.lean.push({ x, y }),
+      onDwelling: (share) => log.dwelling.push(share),
       onDwell: (t) => log.dwell.push(t.label),
       onGesture: (g) => log.gesture.push(g),
-      onPan: (dx, dy) => log.pan.push({ x: dx, y: dy }),
       onZoom: (factor, cx, cy) => log.zoom.push({ factor, cx, cy }),
       onHand: (present) => log.hand.push(present),
     },
@@ -57,5 +60,4 @@ export function loggedEngine(targets: TargetRect[] = page, speechActive?: () => 
   return { engine, log };
 }
 
-export const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export const product = (values: number[]) => values.reduce((a, b) => a * b, 1);

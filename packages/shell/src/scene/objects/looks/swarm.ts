@@ -79,8 +79,21 @@ function shaped(v: V): V {
 
 const times = (matrix: Node<"mat4">, v: Node<"vec4">): Node<"vec4"> => matrix.mul(v) as unknown as Node<"vec4">;
 
+/**
+ * Where a mote is once its creature has had its say (`pets/act.ts`): the whole swarm thrown wider as the creature
+ * leaves the floor or speaks, and come down to settle on the floor, spread a little, as it sits or sleeps.
+ */
+function acted(at: V): V {
+  const act = said.vector("swarmAct");
+  const out = at.mul(act.y.add(1));
+  const low = said.number("swarmFloor").add(abs(out.y).mul(0.12)).add(0.02);
+  const spread = act.x.mul(0.25).add(1);
+  return vec3(out.x.mul(spread), mix(out.y, low, act.x), out.z.mul(spread));
+}
+
 function clipOf(kind: SwarmKind): { clip: Node<"vec4">; scale: F } {
-  const { at, scale } = where(kind);
+  const { at: about, scale } = where(kind);
+  const at = acted(about);
   const middle = times(modelViewMatrix, vec4(at, 1));
   const view = middle.add(vec4(shaped(positionLocal).mul(modelScale.x).mul(scale), 0));
   return { clip: times(cameraProjectionMatrix, view), scale };
@@ -127,7 +140,8 @@ function motesOf(s: Swarm): BufferGeometry {
   for (let i = 0; i < s.count; i++) {
     const before = b.position.length / 3;
     // A swarm of text is one character a mote, each the next of what is written.
-    const says = s.shape === "text" ? { ...shapeSaid(s), rows: [written[i % written.length]!], frames: undefined } : shapeSaid(s);
+    // A swarm of scribbles is a different one a mote, each drawn once.
+    const says = s.shape === "text" ? { ...shapeSaid(s), rows: [written[i % written.length]!], frames: undefined } : s.shape === "scribble" ? { ...shapeSaid(s), seed: (s.seed ?? 0) + i, boil: 1 } : shapeSaid(s);
     slab(b, s.shape, s.size, says, s.thick, s.colours[i % s.colours.length]!, { x: 0, y: 0, z: 0, turn: 0, scale: 1, copy: 0 });
     // Out of step, but spread evenly along a flock and up a column of sparks.
     const a = s.kind === "orbit" ? rand(i, 1) : (i + rand(i, 1) * 0.8) / s.count;
@@ -162,6 +176,8 @@ export function swarmOn(creature: Dressed, look: CreatureLook, line: Color): voi
       swarmTilt: (s.tilt * Math.PI) / 180,
       swarmFlap: s.flap,
       swarmSpin: s.spin,
+      swarmAct: new Vector3(),
+      swarmFloor: 0,
     });
     if (s.line) lineRound(mesh, creature.group, line, look.line.weight, undefined, material(s.kind, true));
     holder.add(mesh);

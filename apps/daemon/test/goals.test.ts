@@ -114,6 +114,21 @@ describe("a goal, kept at until it is reached", () => {
     expect(all()).toMatchObject([{ text: "Connect my bank.", status: "working" }, { text: "Please put my reading notes into one tidy list by author.", status: "open" }]);
   });
 
+  it("cut off three times running, it waits for the owner and is not started again by itself", async () => {
+    const { driver, s } = await open();
+    s.chat("Connect my bank.", "h_first", undefined, undefined, [], true);
+    for (let n = 1; n <= 3; n++) {
+      await until(() => driver.drives.length === n);
+      await s.runs.stop("h_first");
+      await until(() => s.runs.running().length === 0);
+      s.resumeGoals();
+    }
+    // Twice it was taken up again. The third time it is left for the owner.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(driver.drives).toHaveLength(3);
+    expect(s.egg.db.get<{ status: string; note: string }>("SELECT status, note FROM requests")).toMatchObject({ status: "open", note: "Same result three times" });
+  });
+
   it("asked something, it waits with its question, and the answer is kept for every try after", async () => {
     const { driver, s } = await open();
     s.judge = (async (_state: unknown, qs: { name?: string }[]) => (qs[0]?.name === "left" ? [{ type: "choice", name: "left", choice: "you", confidence: 0.9 }] : null)) as never;

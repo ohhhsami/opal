@@ -27,6 +27,18 @@ export class App {
     if (name) await this.open(await Egg.open(eggDir(name)));
   }
 
+  /** Why the egg could not be opened, when it could not. The page says it; the daemon is up either way. */
+  trouble: string | null = null;
+
+  /** Opens the egg, and if that fails keeps why. Nothing an egg's folder holds keeps the daemon from starting. */
+  async wake(): Promise<void> {
+    try { await this.boot(); this.trouble = null; }
+    catch (e) {
+      this.trouble = ((e as Error).message ?? String(e)).split("\n")[0]!.slice(0, 240);
+      console.error("Egg could not open the egg", e);
+    }
+  }
+
   private async open(egg: Egg): Promise<void> {
     await this.services?.stop();
     this.services = new Services(egg, { driver: this.driver });
@@ -42,6 +54,7 @@ export class App {
     const driver = this.services?.driver ?? this.driver ?? Services.driverFor(settings);
     return {
       egg: this.services?.egg.name ?? null,
+      ...(this.trouble && !this.services ? { trouble: this.trouble } : {}),
       staging: !IN_USE,
       agent: { name: driver.name, ...(await driver.available()) },
       keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken },

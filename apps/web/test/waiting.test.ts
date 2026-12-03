@@ -1,4 +1,4 @@
-import type { Approval, Card, Proposal } from "@egg/schema";
+import type { Approval, Card, Proposal, Suggestion } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import { waitingFor } from "../src/waiting.ts";
 
@@ -30,6 +30,13 @@ describe("what gets a toast that stays", () => {
     const approvals = { h_coach: [ask("ap_1", "2026-11-25T10:15:00Z"), ask("ap_2", "2026-11-25T10:01:00Z"), ask("ap_3", "2026-11-25T10:15:00Z", "once")] };
     expect(waitingFor({ proposals: [proposal("pr_1")], cards: [], approvals, dismissed: [], nav: { ...away, chat: true, stage: "open" } }, now).map((w) => w.key)).toEqual(["ap_1"]);
     expect(waitingFor({ proposals: [proposal("pr_1")], cards: [], approvals, dismissed: [], nav: away }, now).map((w) => w.key)).toEqual(["ap_1", "pr_1"]);
+  });
+  it("shows what the heartbeat raised last, wherever the owner is, until it is put away", () => {
+    const nudge = (id: string): Suggestion => ({ id, at: "2026-11-25T10:00:00Z", kind: "do", title: id, detail: "", hatchlings: ["h_first"], label: "Do it" });
+    const s = { proposals: [proposal("pr_1")], cards: [choice], nudges: [nudge("nd_1"), nudge("nd_2")], dismissed: ["nd_2"], nav: away };
+    expect(keys(s)).toEqual(["pr_1", "card_1", "nd_1"]);
+    expect(keys({ ...s, nav: { ...away, chat: true, stage: "open" } })).toEqual(["nd_1"]);
+    expect(waitingFor(s, Date.now(), true).map((w) => w.key)).toEqual(["pr_1", "card_1", "nd_1", "nd_2"]);
   });
   it("is all collected by the bell, put away or seen elsewhere or not", () => {
     const s = { proposals: [proposal("pr_1"), proposal("pr_2", "declined")], cards: [choice, note], dismissed: ["pr_1", "card_1"], nav: { ...away, chat: true, stage: "open" as const } };

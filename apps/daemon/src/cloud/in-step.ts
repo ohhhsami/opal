@@ -34,7 +34,7 @@ export class InStep {
       if (collections === "all" || h.kind === "first" || collections.some((c) => scopeAllows(h.scope.read, c))) this.dirty.add(h.id);
     }
     if (!this.dirty.size || this.timer) return;
-    this.timer = setTimeout(() => { this.timer = null; void this.flush(); }, SETTLE_MS);
+    this.timer = setTimeout(() => { this.timer = null; void this.flush().catch(() => undefined); }, SETTLE_MS);
     this.timer.unref?.();
   }
 
@@ -44,7 +44,8 @@ export class InStep {
     this.dirty.clear();
     for (const id of ids) {
       const h = this.s.cloud.halves().find((x) => x.id === id);
-      if (h) await this.s.cloud.call("PUT", `/h/${id}/digest`, this.s.cloud.digest(h)).catch(() => undefined);
+      // One half whose digest cannot be made or sent does not keep the others from theirs.
+      try { if (h) await this.s.cloud.call("PUT", `/h/${id}/digest`, this.s.cloud.digest(h)); } catch { /* it gets the next one */ }
     }
   }
 
@@ -59,8 +60,10 @@ export class InStep {
     for (const [id, last] of Object.entries(known)) {
       if (now[id] || last.gone) continue;
       await this.s.cloud.call("POST", `/h/${id}/stop`).catch(() => undefined);
-      await this.s.cloud.call("POST", `/h/${id}/provision`, { hatchling: paused(last.h), egg: this.s.egg.name }).catch(() => undefined);
-      known[id] = { h: last.h, gone: true };
+      // Gone only once the cloud has been told: one that could not be reached is told the next time, or it
+      // would go on running its routines there with nobody here to hear them.
+      const told = await this.s.cloud.call("POST", `/h/${id}/provision`, { hatchling: paused(last.h), egg: this.s.egg.name }).then(() => true, () => false);
+      if (told) known[id] = { h: last.h, gone: true };
     }
     for (const h of Object.values(now)) {
       if (known[h.id]?.gone) await this.s.cloud.provision(h).catch(() => undefined);

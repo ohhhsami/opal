@@ -72,9 +72,12 @@ function migrationOps(egg: Egg, migration: Migration): Op[] {
 /** Applies the data side of a migration once, after a snapshot of the database file. */
 export async function runMigration(egg: Egg, id: string, migration: Migration, actor: string, summary: string): Promise<number | null> {
   if (egg.db.get("SELECT 1 FROM migrations_applied WHERE id = ?", id)) return null;
-  mkdirSync(join(egg.dir, "data", "snapshots"), { recursive: true });
-  await egg.db.snapshot(join(egg.dir, "data", "snapshots", `${Date.now()}-${id}.sqlite`));
   const ops = migrationOps(egg, migration);
+  // A copy of the database only when something is about to change in it.
+  if (ops.length) {
+    mkdirSync(join(egg.dir, "data", "snapshots"), { recursive: true });
+    await egg.db.snapshot(join(egg.dir, "data", "snapshots", `${Date.now()}-${id}.sqlite`));
+  }
   const batch = ops.length ? applyOps(egg.data, { actor, reason: summary, ops }, { timeline: false, summary }).batch : null;
   egg.db.run("INSERT INTO migrations_applied (id, at, batch) VALUES (?, ?, ?)", id, new Date().toISOString(), batch);
   return batch;
@@ -84,7 +87,10 @@ export async function runMigration(egg: Egg, id: string, migration: Migration, a
 export async function applyPendingMigrations(egg: Egg): Promise<void> {
   for (const [id, raw] of Object.entries(egg.definition.migrations).sort()) {
     const file = MigrationFile.safeParse(raw);
-    if (file.success) await runMigration(egg, id, file.data.migration, "egg", file.data.why ?? "Migration");
+    if (!file.success) continue;
+    // One that cannot be applied is said, and does not keep the others, or what was just built, from landing.
+    try { await runMigration(egg, id, file.data.migration, "egg", file.data.why ?? "Migration"); }
+    catch (e) { egg.stream.emit({ type: "notice", text: `A data change could not be applied: ${(e as Error).message.slice(0, 120)}` }); }
   }
 }
 
@@ -121,11 +127,12 @@ export async function undoEntry(egg: Egg, id: string): Promise<void> {
   const row = egg.db.get<TimelineRow>("SELECT * FROM timeline WHERE id = ?", id);
   if (!row) throw new Error("No such change");
   if (row.undone) throw new Error("Already undone");
+  // The definition first, as redo does: if it refuses (later changes build on it, its commit is gone) the data
+  // has not moved, and the change is not left half undone with no way on or back.
+  if (row.commit_id) await egg.gate.revert(row.commit_id);
   if (row.batch !== null) undoBatch(egg.data, row.batch);
-  if (row.commit_id) {
-    await egg.gate.revert(row.commit_id);
-    if (row.kind === "structure") egg.db.run("DELETE FROM migrations_applied WHERE batch IS ?", row.batch);
-  }
+  // Only this change's own migration: one that touched no rows has no batch, and neither do many others.
+  if (row.commit_id && row.kind === "structure" && row.batch !== null) egg.db.run("DELETE FROM migrations_applied WHERE batch = ?", row.batch);
   egg.db.run("UPDATE timeline SET undone = 1 WHERE id = ?", id);
   egg.stream.emit({ type: "notice", text: "Undone" });
 }

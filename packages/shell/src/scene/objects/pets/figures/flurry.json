@@ -1,0 +1,71 @@
+{
+  "v": 1,
+  "id": "flurry",
+  "name": "Flurry",
+  "body": [
+    {
+      "kind": "limb",
+      "a": [0, 0.03, 0],
+      "b": [0, 0.97, 0],
+      "ra": 0.03,
+      "rb": 0.03,
+      "colour": "#FF3DA5"
+    }
+  ],
+  "move": {
+    "gait": "glide",
+    "hover": 0.2,
+    "squash": 0,
+    "sway": 1.2
+  },
+  "trail": {
+    "shape": "zigzag",
+    "way": "scatter",
+    "size": 0.7,
+    "rate": 1.3,
+    "life": 1,
+    "colours": ["#FF3DA5", "#FFD84D", "#14B8B0"]
+  },
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [],
+    "swarms": [
+      {
+        "kind": "flock",
+        "at": "body",
+        "pos": [0, 0.55, 0],
+        "count": 22,
+        "shape": "scribble",
+        "scribble": "ball",
+        "laps": 3,
+        "bold": 0.3,
+        "wild": 0.7,
+        "seed": 60,
+        "size": [0.16, 0.15],
+        "colours": ["#FF3DA5", "#FFD84D", "#14B8B0", "#3D6BFF", "#FF8A1F", "#8A5CFF"],
+        "reach": [0.5, 0.36, 0.45],
+        "speed": 1.1,
+        "spin": 0.15,
+        "line": false
+      },
+      {
+        "kind": "drift",
+        "at": "body",
+        "pos": [0, 0.55, 0],
+        "count": 12,
+        "shape": "scribble",
+        "scribble": "wave",
+        "laps": 2,
+        "bold": 0.4,
+        "wild": 0.6,
+        "seed": 90,
+        "size": [0.14, 0.05],
+        "colours": ["#3D6BFF", "#FF3DA5", "#3DDB7A"],
+        "reach": [0.4, 0.38, 0.35],
+        "speed": 0.8,
+        "line": false
+      }
+    ]
+  }
+}

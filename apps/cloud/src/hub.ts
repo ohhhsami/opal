@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelName, type ChannelState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type SourceApp, type SourceAppDetail, type SourceName, type SourceState, type SourceWant } from "@egg/schema";
+import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type SourceApp, type SourceAppDetail, type SourceName, type SourceState, type SourceWant } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
@@ -57,7 +57,7 @@ export class Hub extends DurableObject<Env> {
       nudge: (message) => this.nudge(message),
       wakeAt: (ms) => this.#wake(ms),
       chat: (hatchling, channel, text) => env.HATCHLING.getByName(hatchling).chat(channel, text),
-      decide: (hatchling, approval, decision) => env.HATCHLING.getByName(hatchling).decideApproval(approval, decision),
+      decide: (hatchling, approval, decision, remark) => env.HATCHLING.getByName(hatchling).decideApproval(approval, decision, remark),
       ring: (call) => this.#calls.incoming(call),
       now: () => new Date(),
     });
@@ -110,7 +110,18 @@ export class Hub extends DurableObject<Env> {
   channelEvent(channel: ChannelName, event: Incoming): Promise<void> { return this.#phone.event(channel, event); }
   channelTake(id: string): ChannelTaken { return this.#phone.take(id); }
   channelSay(channel: ChannelName, text: string): Promise<boolean> { return this.#phone.say(channel, text); }
-  channelApproval(channel: ChannelName, hatchling: string, name: string, card: Approval): Promise<void> { return this.#phone.approval(channel, hatchling, name, card); }
+  channels(): ChannelsState { return this.#phone.states(); }
+  /** The owner picks where cards go. null when it is not a paired chat. */
+  channelMain(channel: ChannelName): ChannelsState | null { return this.#phone.setMain(channel) ? this.#phone.states() : null; }
+  /** A cloud run's approval card goes to the main channel, wherever the owner last wrote from. */
+  async channelApproval(hatchling: string, name: string, card: Approval): Promise<void> {
+    const channel = this.#phone.ownerChannel();
+    if (channel) await this.#phone.approval(channel, hatchling, name, card);
+  }
+  /** What Egg on the Mac asks, and what the owner answered to it in the chat. */
+  channelAsk(ask: ChannelAsk): Promise<boolean> { return this.#phone.ask(ask); }
+  channelAskDrop(id: string): void { this.#phone.unask(id); }
+  channelAnswers(): ChannelAnswer[] { return this.#phone.answers(); }
   // People a hatchling may message besides the owner: plan/30-reaching-others.md.
 
   people(): Promise<People> { return this.#phone.people.state(); }

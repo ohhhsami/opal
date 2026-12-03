@@ -1,0 +1,74 @@
+{
+  "v": 1,
+  "id": "boing",
+  "name": "Boing",
+  "body": [
+    {
+      "kind": "limb",
+      "a": [0, 0.03, 0],
+      "b": [0, 0.97, 0],
+      "ra": 0.03,
+      "rb": 0.03,
+      "colour": "#FF3DA5"
+    }
+  ],
+  "eyes": {
+    "x": 0.07,
+    "y": 0.8,
+    "r": 0.025
+  },
+  "move": {
+    "gait": "hop",
+    "bounce": 1.8,
+    "squash": 0,
+    "sway": 0.6,
+    "speed": 1.2
+  },
+  "trail": {
+    "shape": "arc",
+    "way": "swell",
+    "size": 1,
+    "rate": 0.8,
+    "life": 0.9,
+    "floor": true,
+    "colours": ["#FF3DA5", "#FFD84D"]
+  },
+  "look": {
+    "style": "outline",
+    "bare": true,
+    "flats": [
+      {
+        "at": "body",
+        "shape": "scribble",
+        "scribble": "loops",
+        "facing": "upright",
+        "pos": [0, 0.47, 0],
+        "size": [0.94, 0.5],
+        "turn": 90,
+        "color": "#FF3DA5",
+        "thick": 0.05,
+        "pens": ["#FF3DA5", "#FFD84D", "#FF3DA5", "#FF8A1F"],
+        "laps": 6,
+        "bold": 1.7,
+        "wild": 0.2,
+        "seed": 41,
+        "sway": [0, 0.03, 0],
+        "rate": 1.2,
+        "marks": [
+          {
+            "shape": "disc",
+            "pos": [0.33, 0.07],
+            "size": [0.07, 0.05],
+            "color": "#2A1B3D"
+          },
+          {
+            "shape": "disc",
+            "pos": [0.33, -0.07],
+            "size": [0.07, 0.05],
+            "color": "#2A1B3D"
+          }
+        ]
+      }
+    ]
+  }
+}

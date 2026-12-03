@@ -106,7 +106,7 @@ describe("slack", () => {
     await w.hook(await signed(dm("Ev1", code)), dm("Ev1", code));
     await w.phone.approval("slack", "h_prices", "Pip", card);
     const values = w.sent.at(-1)!.json.blocks[1].elements.map((e: any) => [e.text.text, e.value]);
-    expect(values).toEqual([["Once", "ap|h_prices|ap_abc12345|o"], ["Always", "ap|h_prices|ap_abc12345|a"], ["Deny", "ap|h_prices|ap_abc12345|d"]]);
+    expect(values).toEqual([["1 Once", "ap|h_prices|ap_abc12345|o"], ["2 Always", "ap|h_prices|ap_abc12345|a"], ["3 Deny", "ap|h_prices|ap_abc12345|d"]]);
     const press = `payload=${encodeURIComponent(JSON.stringify({ type: "block_actions", user: { id: "U7" }, response_url: "https://hooks.slack.com/actions/T1/1/x", actions: [{ action_ts: "1.2", value: "ap|h_prices|ap_abc12345|d" }] }))}`;
     await w.hook(await signed(press, "application/x-www-form-urlencoded"), press);
     expect(w.decisions).toEqual(["h_prices/ap_abc12345/deny"]);
@@ -212,7 +212,7 @@ describe("teams", () => {
     const code = w.phone.pair("teams")!.code!;
     await w.hook(await w.bearer(), activity("1", { text: code }));
     await w.phone.approval("teams", "h_prices", "Pip", card);
-    expect(w.sent.at(-1)!.json.attachments[0].content.actions.map((a: any) => [a.type, a.title, a.data.d])).toEqual([["Action.Execute", "Once", "ap|h_prices|ap_abc12345|o"], ["Action.Execute", "Always", "ap|h_prices|ap_abc12345|a"], ["Action.Execute", "Deny", "ap|h_prices|ap_abc12345|d"]]);
+    expect(w.sent.at(-1)!.json.attachments[0].content.actions.map((a: any) => [a.type, a.title, a.data.d])).toEqual([["Action.Execute", "1 Once", "ap|h_prices|ap_abc12345|o"], ["Action.Execute", "2 Always", "ap|h_prices|ap_abc12345|a"], ["Action.Execute", "3 Deny", "ap|h_prices|ap_abc12345|d"]]);
     const press = activity("3", { type: "invoke", name: "adaptiveCard/action", replyToId: "card-1", value: { action: { verb: "egg", data: { d: "ap|h_prices|ap_abc12345|a" } } } });
     const answer = await w.hook(await w.bearer(), press);
     expect(JSON.parse(answer!.body)).toMatchObject({ statusCode: 200, type: "application/vnd.microsoft.activity.message" });
@@ -266,7 +266,7 @@ describe("google chat", () => {
     await w.hook(await addonBearer(), addon("m1", w.phone.pair("google-chat")!.code!));
     await w.phone.approval("google-chat", "h_prices", "Pip", card);
     const button = w.sent.at(-1)!.json.cardsV2[0].card.sections[0].widgets[1].buttonList.buttons[2];
-    expect(button).toEqual({ text: "Deny", onClick: { action: { function: w.hookUrl, parameters: [{ key: "d", value: "ap|h_prices|ap_abc12345|d" }] } } });
+    expect(button).toEqual({ text: "3 Deny", onClick: { action: { function: w.hookUrl, parameters: [{ key: "d", value: "ap|h_prices|ap_abc12345|d" }] } } });
     const press = JSON.stringify({ commonEventObject: { parameters: { d: "ap|h_prices|ap_abc12345|d" } }, chat: { user, eventTime: "t2", buttonClickedPayload: { space, message: { name: "spaces/AAA/messages/card1" } } } });
     await w.hook(await addonBearer(), press);
     expect(w.decisions).toEqual(["h_prices/ap_abc12345/deny"]);
@@ -309,7 +309,7 @@ describe("sms", () => {
     await w.phone.connect("sms", creds, ORIGIN);
     await w.send(text("SM1", w.phone.pair("sms")!.code!));
     await w.phone.approval("sms", "h_prices", "Pip", card);
-    expect(new URLSearchParams(w.sent.at(-1)!.body).get("Body")).toBe("Pip asks: sign in to example.com\nto read prices\nReply 1 for once, 2 for always, 3 to deny.");
+    expect(new URLSearchParams(w.sent.at(-1)!.body).get("Body")).toBe("Pip asks: sign in to example.com\nto read prices\n1 Once\n2 Always\n3 Deny");
     await w.send(text("SM2", "2"));
     expect(w.decisions).toEqual(["h_prices/ap_abc12345/always"]);
     expect(new URLSearchParams(w.sent.at(-1)!.body).get("Body")).toBe("sign in to example.com: always allowed");

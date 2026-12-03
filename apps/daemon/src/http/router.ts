@@ -13,6 +13,8 @@ type Route = { method: string; pattern: RegExp; keys: string[]; handler: Handler
 
 const MAX_BODY = 32 * 1024 * 1024;
 
+const bad = (res: ServerResponse): true => { res.writeHead(400, { "content-type": "application/json" }).end('{"error":"Bad address"}'); return true; };
+
 export class Router {
   private routes: Route[] = [];
 
@@ -29,7 +31,9 @@ export class Router {
 
   /** Returns false when no route matched, so the caller can serve static files. */
   async handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    const url = new URL(req.url ?? "/", "http://localhost");
+    // An address that cannot be read is the asker's mistake, and an answer: never an exception nobody catches.
+    let url: URL;
+    try { url = new URL(req.url ?? "/", "http://localhost"); } catch { return bad(res); }
     for (const route of this.routes) {
       if (route.method !== req.method) continue;
       const m = route.pattern.exec(url.pathname);
@@ -41,9 +45,10 @@ export class Router {
         req.on("end", () => resolve(Buffer.concat(chunks)));
         req.on("error", reject);
       });
+      let params: Record<string, string>;
+      try { params = Object.fromEntries(route.keys.map((k, i) => [k, decodeURIComponent(m[i + 1]!)])); } catch { return bad(res); }
       const ctx: Ctx = {
-        req, res, query: url.searchParams, raw,
-        params: Object.fromEntries(route.keys.map((k, i) => [k, decodeURIComponent(m[i + 1]!)])),
+        req, res, query: url.searchParams, raw, params,
         body: async <T>() => { const text = (await raw()).toString("utf8"); try { return (text ? JSON.parse(text) : {}) as T; } catch { throw new HttpError(400, "Body is not JSON"); } },
       };
       try {

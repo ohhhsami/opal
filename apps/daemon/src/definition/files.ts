@@ -12,8 +12,11 @@ export function readTree(dir: string): Record<string, string> {
       if (at === dir && name === "sites") continue;
       // Where a file is made: scripts, drafts and test frames, never part of the egg (plan/33-files.md).
       if (at === dir && name === ".make") continue;
-      if (statSync(full).isDirectory()) walk(full);
-      else if (/\.(json|md)$/.test(name)) out[relative(dir, full).split(sep).join("/")] = readFileSync(full, "utf8");
+      // A link that leads nowhere, or a file that cannot be read, is left out: it must not end every reload.
+      try {
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.(json|md)$/.test(name)) out[relative(dir, full).split(sep).join("/")] = readFileSync(full, "utf8");
+      } catch { /* not there to read */ }
     }
   };
   if (existsSync(dir)) walk(dir);

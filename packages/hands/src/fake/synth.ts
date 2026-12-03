@@ -117,27 +117,13 @@ export function synth(o: SynthOptions): Synth {
   return self;
 }
 
-/** A pointing hand moves its index tip from A to B, then rests there. */
-export function synthPoint(o: SynthOptions, from: Point, to: Point, ms = 600, restMs = 1200): LandmarkTrack {
+/** A fist closes at A, travels to B, then rests there. Positions are the middle of the palm. */
+export function synthFist(o: SynthOptions, from: Point, to: Point, ms = 600, restMs = 1200): LandmarkTrack {
   return synth(o)
-    .show([{ at: from, pose: "point" }])
+    .show([{ at: from, pose: "fist", anchor: "palm" }])
     .hold(400)
-    .to([{ at: to, pose: "point" }], ms)
+    .to([{ at: to, pose: "fist", anchor: "palm" }], ms)
     .hold(restMs)
-    .track();
-}
-
-/** Point at A, close into a fist, drag by (B - A), open the palm. */
-export function synthFistDrag(o: SynthOptions, from: Point, to: Point, ms = 600): LandmarkTrack {
-  return synth(o)
-    .show([{ at: from, pose: "point" }])
-    .hold(400)
-    .to([{ at: from, pose: "fist" }], 150)
-    .hold(400)
-    .to([{ at: to, pose: "fist" }], ms)
-    .hold(300)
-    .to([{ at: to, pose: "palm" }], 150)
-    .hold(400)
     .track();
 }
 
@@ -170,8 +156,8 @@ export function demoTrack(view: View): LandmarkTrack {
   const p = (x: number, y: number): Point => ({ x: view.width * x, y: view.height * y });
   const o = { view, jitter: 0.001 };
   return concatTracks([
-    synthPoint(o, p(0.25, 0.3), p(0.6, 0.5)),
-    synthFistDrag(o, p(0.5, 0.5), p(0.7, 0.4)),
+    synthFist(o, p(0.25, 0.3), p(0.6, 0.3)),
+    synthFist(o, p(0.5, 0.4), p(0.5, 0.75)),
     synthTwoFists(o, p(0.5, 0.5), view.width * 0.2, view.width * 0.4),
   ]);
 }

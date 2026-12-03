@@ -16,7 +16,7 @@ export type Making = (typeof MAKES)[number];
 export const makes = (tool: Tool): tool is Making => (MAKES as readonly string[]).includes(tool);
 
 const KEPT = "egg.board.style";
-const kept = (): Partial<Pick<Board, "colour" | "style">> => { try { return JSON.parse(localStorage.getItem(KEPT) ?? "{}"); } catch { return {}; } };
+const kept = (): Partial<Pick<Board, "colour" | "style">> => { try { return JSON.parse(localStorage.getItem(KEPT) ?? "{}") ?? {}; } catch { return {}; } };
 const STYLE: Style = { size: "m", shape: "rect", fill: "tint", stroke: "solid", width: 3, dash: "solid", heads: "end", icon: "star" };
 let board: Board = { tool: "move", colour: kept().colour ?? "ink", style: { ...STYLE, ...kept().style } };
 const listeners = new Set<() => void>();

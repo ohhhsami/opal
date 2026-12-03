@@ -8,6 +8,11 @@ export const STAGE_NAMES: Record<Stage, string> = { egg: "Spark", hatched: "Orb"
 
 export const DIMENSIONS = ["purposeFit", "dataCompleteness", "views", "inputEase", "automation", "freshness", "reliability"] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
+/** What each bar is called. A hatchling is read on the same seven, under names that fit one. */
+export const PART_NAMES: Record<"module" | "hatchling", Record<Dimension | "overall", string>> = {
+  module: { overall: "Overall", purposeFit: "Fit", dataCompleteness: "Data", views: "Views", inputEase: "Input", automation: "Automation", freshness: "Fresh", reliability: "Reliable" },
+  hatchling: { overall: "Overall", purposeFit: "Finishes", dataCompleteness: "Used", views: "Reach", inputEase: "Taught", automation: "On its own", freshness: "Fresh", reliability: "Reliable" },
+};
 export const Scores = z.strictObject(Object.fromEntries(DIMENSIONS.map((d) => [d, z.number().min(0).max(1)])) as Record<Dimension, z.ZodNumber>);
 export type Scores = z.infer<typeof Scores>;
 
@@ -19,6 +24,10 @@ export const GrowthPath = z.strictObject({
   estTokens: z.number().int().nonnegative(),
   needs: z.array(z.enum(["user-input", "new-hatchling", "cloud", "new-block"])).default([]),
   status: z.enum(["suggested", "approved", "declined", "built"]).default("suggested"),
+  /** What is asked of whoever does it when the owner presses Build. Left out, the title. */
+  task: z.string().max(600).optional(),
+  /** Who does it: Chief builds it, or the hatchling it is about does it as part of its job. */
+  by: z.enum(["chief", "self"]).default("chief"),
 });
 export type GrowthPath = z.infer<typeof GrowthPath>;
 

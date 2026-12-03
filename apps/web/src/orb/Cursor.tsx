@@ -15,11 +15,11 @@ const BALL = BOX * 0.56;
 /** How fast it must travel, in px a second, for what is inside to trail all the way behind. */
 const TRAIL = 900;
 
-export function Cursor({ shape, goal, home, colours, dark, seed = 1, name, onPress, calling = false }: Omit<WispProps, "pet">) {
+export function Cursor({ shape, goal, home, small = 1, colours, dark, seed = 1, calling = false, atWorkOnly = false }: Omit<WispProps, "pet">) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ shape, goal, home, colours, dark });
-  live.current = { shape, goal, home, colours, dark };
+  const live = useRef({ shape, goal, home, colours, dark, small });
+  live.current = { shape, goal, home, colours, dark, small };
 
   useEffect(() => {
     const el = canvas.current;
@@ -38,13 +38,13 @@ export function Cursor({ shape, goal, home, colours, dark, seed = 1, name, onPre
     const look: OrbLook = { listen: 0, talk: 0, work: 0, level: 0, form: 0, nod: 0, squeeze: 0, lean: [0, 0] };
     const pts = new Float32Array(BALLS * 3);
     const to = new Float32Array(BALLS * 2);
-    let frame = 0, last = performance.now(), t = seed * 10, spin = seed * 3, size = REST, painted = "";
+    let frame = 0, last = performance.now(), t = seed * 10, spin = seed * 3, size = REST, share = live.current.small, sized = "", painted = "";
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (document.hidden) return;
-      const { shape: doing, goal: g, home: h, colours: hex, dark: night } = live.current;
+      const { shape: doing, goal: g, home: h, colours: hex, dark: night, small: little } = live.current;
       if (painted !== hex.join() + night) { painted = hex.join() + night; paint.setColours(hex, night); }
       const place = g();
       host.dataset.pointing = place && doing !== "rest" ? "true" : "false";
@@ -73,18 +73,21 @@ export function Cursor({ shape, goal, home, colours, dark, seed = 1, name, onPre
       look.lean[0] += (Math.max(-1, Math.min(1, -sim.cvx / TRAIL)) - look.lean[0]) * follow;
       look.lean[1] += (Math.max(-1, Math.min(1, sim.cvy / TRAIL)) - look.lean[1]) * follow;
       size = ease(hold.size, size, 8);
+      // Small where it rests with others, whole where it works.
+      share = ease(place ? 1 : little, share, 8);
+      const k = share.toFixed(3);
+      if (k !== sized) { sized = k; host.style.setProperty("--wisp-k", k); }
       t += dt;
       spin += dt * (0.55 + 3.4 * look.work * (1 - 0.6 * look.form) + 0.9 * look.talk * look.level);
       host.style.transform = `translate3d(${(sim.cx - 130).toFixed(1)}px, ${(sim.cy - 130).toFixed(1)}px, 0)`;
-      el.style.transform = `scale(${(size / BALL).toFixed(4)})`;
+      el.style.transform = `scale(${((size / BALL) * share).toFixed(4)})`;
       paint.draw(still ? 0 : t, still ? 0.6 : spin, look, pts);
     };
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); el.removeEventListener("webglcontextlost", lost); paint.dispose(); };
   }, [seed]);
 
-  return <div ref={root} className="wisp-root">
-    {onPress && <button type="button" className="wisp-hit" tabIndex={-1} aria-label={name ? `Turn to ${name}` : undefined} data-tip={name} onClick={onPress} />}
+  return <div ref={root} className="wisp-root" data-at-work-only={atWorkOnly || undefined}>
     <canvas ref={canvas} className="wisp-orb" aria-hidden style={{ width: BOX, height: BOX }} />
     {calling && <span className="wisp-call" aria-hidden />}
     <svg className="wisp-pointer" aria-hidden viewBox="0 0 18 22">

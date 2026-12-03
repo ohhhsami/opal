@@ -15,8 +15,8 @@ export const HANDS = {
   holdOnMs: 140,
   holdOffMs: 120,
   lostGraceMs: 200,
-  /** The pointer stays put this long after the index relaxes, so speech can follow. */
-  pointerLingerMs: 800,
+  /** The highlight stays this long after the fist opens, so speech can follow. */
+  focusLingerMs: 800,
 
   straightOn: 0.9,
   straightOff: 0.82,
@@ -31,13 +31,14 @@ export const HANDS = {
   /** Largest wrist move, in image widths, that still counts as the same hand. */
   matchDistance: 0.3,
 
-  snapRadiusPx: 56,
-  snapHysteresisPx: 24,
+  /** How far the fist travels for one step of the highlight, as a share of the view width. */
+  stepFraction: 0.06,
+  /** What a px to the side costs against a px ahead, when choosing the next stop. */
+  sideWeight: 3,
   stabilityMs: 250,
-  dwellMs: 600,
+  dwellMs: 900,
   dwellRadiusPx: 32,
 
-  panMinPx: 1,
   zoomMinGapPx: 24,
   zoomMinStep: 0.004,
 };

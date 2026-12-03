@@ -3,7 +3,7 @@ import { createCalibration, type CalibrationStep } from "../src/calibration.ts";
 import { DEFAULT_ASPECT } from "../src/constants.ts";
 import { handLandmarks, POSE_CURLS } from "../src/fake/hand-shape.ts";
 import { createRecorder, runTrack } from "../src/fake/play.ts";
-import { synthPoint } from "../src/fake/synth.ts";
+import { synthFist } from "../src/fake/synth.ts";
 import { defaultProfile, loadProfile, saveProfile } from "../src/profile.ts";
 import type { CameraProfile, Handedness, LandmarkFrame } from "../src/types.ts";
 import { loggedEngine, view } from "./helpers.ts";
@@ -96,7 +96,7 @@ describe("calibration", () => {
 
 describe("recorder", () => {
   it("records frames into a track that replays to the same result", () => {
-    const original = synthPoint({ view }, { x: 1100, y: 760 }, { x: 510, y: 268 });
+    const original = synthFist({ view }, { x: 510, y: 220 }, { x: 510, y: 220 + 1.5 * 0.06 * view.width });
     const recorder = createRecorder(original.aspect);
     runTrack(recorder.onFrame, original, 5000);
     const copy = recorder.track();

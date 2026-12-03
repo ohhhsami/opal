@@ -1,13 +1,13 @@
 // Toasts that stay. Anything waiting for the owner's yes or no shows here, wherever they are, until it is answered
-// or put away: a proposal, a choice, or what a hatchling's cloud computer asks to do. Putting one away leaves it
-// waiting where it was raised.
+// or put away: a proposal, a choice, what a hatchling's cloud computer asks to do, a message to someone, or what
+// the heartbeat raised (plan/32-heartbeat.md). Putting one away leaves it waiting where it was raised.
 import { canAlways, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@egg/blocks";
 import { CHANNEL_INFO } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
-import { allowCloud, dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
+import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
 import "./waiting.css";
 import { nameOf } from "../stage/floor.ts";
 
@@ -17,9 +17,10 @@ const LISTED = 5;
 
 function One({ w, listed }: { w: Item; listed?: boolean }) {
   const rt = useEgg();
-  const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.card.by;
+  const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.kind === "nudge" ? w.nudge.hatchlings[0] : w.card.by;
   const [words, setWords] = useState(w.kind === "message" ? w.message.text : "");
-  const name = nameOf(rt.definition, by ?? "h_first");
+  // What the heartbeat raised may concern several: all are named, and the first is the one that acts.
+  const name = w.kind === "nudge" ? w.nudge.hatchlings.map((h) => nameOf(rt.definition, h)).join(", ") : nameOf(rt.definition, by ?? "h_first");
   const k = usePressing();
   const decide = (key: string, accept: boolean, always = false) => { if (w.kind === "proposal") k.press(key, () => rt.decide(w.proposal.id, accept, undefined, always)); };
   // What a cloud computer asks is answered there. It stays, turning, until the cloud took the answer.
@@ -33,9 +34,10 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       toast(!r.ok ? r.error ?? "Not sent" : r.status === "sent" ? `Sent to ${w.message.name}` : r.status === "failed" ? `Not sent: ${r.note ?? ""}` : "Not sent");
     }));
   };
+  const take = (yes: boolean) => { if (w.kind === "nudge") k.press(yes ? "take" : "later", () => decideNudge(w.nudge.id, yes)); };
   // Its name opens the place it was raised: the conversation for a proposal, the canvas for a choice, the hatchling's sheet for its computer.
   const open = () => (w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
-  const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? w.approval.action : w.kind === "message" ? `To ${w.message.name}` : w.card.content.question;
+  const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? w.approval.action : w.kind === "message" ? `To ${w.message.name}` : w.kind === "nudge" ? w.nudge.title : w.card.content.question;
   return (
     <div className="waiting-toast egg-surface" role="alertdialog" aria-label={label}>
       <header className="waiting-head">
@@ -52,7 +54,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         </div>
       </> : w.kind === "message" ? <>
         <div className="egg-proposal-main">
-          <span className="waiting-question">To {w.message.name}<span className="egg-ink-3"> · {CHANNEL_INFO[w.message.channel].name}</span></span>
+          <span className="waiting-question">To {w.message.name}<span className="egg-ink-3"> · {CHANNEL_INFO[w.message.channel]?.name ?? w.message.channel}</span></span>
           <textarea className="waiting-words" aria-label="Message" rows={Math.min(5, Math.max(2, Math.ceil(words.length / 42)))} value={words} onChange={(e) => setWords(e.target.value)} />
         </div>
         <div className="waiting-actions">
@@ -66,6 +68,12 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
           <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>
           <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
+        </div>
+      </> : w.kind === "nudge" ? <>
+        <div className="egg-proposal-main"><span className="waiting-question">{w.nudge.title}</span>{w.nudge.detail && <span className="egg-ink-2">{w.nudge.detail}</span>}</div>
+        <div className="waiting-actions">
+          <button type="button" className="egg-button" {...k.button("later")} onClick={() => take(false)}>Not now</button>
+          <button type="button" className="egg-button" data-tone="accent" {...k.button("take")} onClick={() => take(true)}>{w.nudge.label}</button>
         </div>
       </> : <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.card.content.question}</span></div>
@@ -81,9 +89,10 @@ function useWaiting(all: boolean): Item[] {
   const cards = useStore((s) => s.cards);
   const approvals = useStore((s) => s.approvals);
   const messages = useStore((s) => s.messages);
+  const nudges = useStore((s) => s.nudges);
   const dismissed = useStore((s) => s.dismissed);
   const nav = useStore((s) => s.nav);
-  return waitingFor({ proposals, cards, approvals, messages, dismissed, nav }, Date.now(), all);
+  return waitingFor({ proposals, cards, approvals, messages, nudges, dismissed, nav }, Date.now(), all);
 }
 
 /** The bell in the top bar collects everything that waits, including what was put away. It is there only while something does. */
@@ -111,9 +120,13 @@ export function Waiting() {
   if (!all.length) return null;
   const shown = bell ? LISTED : SHOWN;
   return (
-    <div className="waiting" data-list={bell || undefined}>
-      {all.slice(0, shown).map((w) => <One key={w.key} w={w} listed={bell} />)}
-      {all.length > shown && <span className="waiting-more egg-num">+{all.length - shown}</span>}
-    </div>
+    <>
+      <div className="waiting" data-list={bell || undefined}>
+        {all.slice(0, shown).map((w) => <One key={w.key} w={w} listed={bell} />)}
+        {all.length > shown && <span className="waiting-more egg-num">+{all.length - shown}</span>}
+      </div>
+      {/* The room blurred round them, at home. After the column, which it is anchored to. */}
+      <div className="waiting-halo" aria-hidden><i /><i /><i /><i /></div>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkLook, clampLook, CREATURE_LOOKS, FLAT_SHAPES, BLOB_LIMITS, HAIR_LIMITS, LOOK_DEFAULTS, LOOK_LIMITS, TEXT_LIMITS } from "../src/creature-look.ts";
+import { checkLook, clampLook, CREATURE_LOOKS, FLAT_SHAPES, BLOB_LIMITS, HAIR_LIMITS, LOOK_DEFAULTS, LOOK_LIMITS, SCRIBBLE_KINDS, SCRIBBLE_LIMITS, TEXT_LIMITS } from "../src/creature-look.ts";
 
 describe("clampLook", () => {
   it("makes a whole look out of nothing, and never refuses", () => {
@@ -74,7 +74,8 @@ describe("clampLook", () => {
       expect(flat.points !== undefined).toBe(shape === "star");
       expect(flat.path !== undefined).toBe(shape === "poly");
       expect(flat.rows !== undefined).toBe(shape === "pixels" || shape === "text");
-      expect(flat.bold !== undefined).toBe(shape === "text");
+      expect(flat.bold !== undefined).toBe(shape === "text" || shape === "scribble");
+      for (const key of ["scribble", "laps", "pens", "wild", "seed", "boil"] as const) expect(flat[key] !== undefined, key).toBe(shape === "scribble");
     }
     expect(clampLook({ flats: [{ shape: "blob" }] }).flats[0]!.shape).toBe("disc");
   });
@@ -221,5 +222,38 @@ describe("text", () => {
     expect(c!.rows).toEqual(["?"]);
     expect(c!.bold).toBe(1);
     for (const what of ["flats[0].rows", "flats[0].bold", "flats[0].frames", "flats[0].fps", "flats[1].rows"]) expect(fixed.some((f) => f.startsWith(`look.${what}`)), what).toBe(true);
+  });
+});
+
+describe("scribbles", () => {
+  it("keeps a scribble as written: what the pen does, its colours in turn, its pictures", () => {
+    const written = clampLook({
+      style: "outline",
+      flats: [
+        { shape: "scribble", scribble: "twister", laps: 11, pens: ["#3d6bff", "#ff3da5"], bold: 1.2, wild: 0.55, seed: 7, boil: 8, fps: 12, roll: true, line: false, facing: "upright", marks: [{ shape: "scribble", scribble: "wave" }] },
+        { shape: "scribble" },
+      ],
+      swarms: [{ kind: "flock", shape: "scribble", scribble: "ball", laps: 3, bold: 0.3 }],
+    });
+    expect(clampLook(written)).toEqual(written);
+    expect(checkLook(written).fixed).toEqual([]);
+    const [a, b] = written.flats;
+    expect([a!.scribble, a!.laps, a!.pens, a!.bold, a!.wild, a!.seed, a!.boil, a!.fps, a!.roll]).toEqual(["twister", 11, ["#3d6bff", "#ff3da5"], 1.2, 0.55, 7, 8, 12, true]);
+    expect(a!.marks[0]!.scribble).toBe("wave");
+    // Said as little as can be, it is ovals in the part's own colour, drawn once.
+    expect([b!.scribble, b!.laps, b!.pens, b!.bold, b!.wild, b!.seed, b!.boil, b!.roll]).toEqual(["loops", 7, [], 1, 0.5, 0, 1, undefined]);
+    expect(written.swarms![0]!.scribble).toBe("ball");
+    for (const kind of SCRIBBLE_KINDS) expect(clampLook({ flats: [{ shape: "scribble", scribble: kind }] }).flats[0]!.scribble).toBe(kind);
+  });
+
+  it("brings a scribble into range and says so", () => {
+    const { look, fixed } = checkLook({ flats: [{ shape: "scribble", scribble: "knot", laps: 400, pens: ["#f00", "red", ...Array(9).fill("#00f")], bold: 40, wild: -3, seed: 1e9, boil: 60, fps: 0, roll: "yes" }] });
+    const flat = look.flats[0]!;
+    expect(flat.scribble).toBe("loops");
+    expect(flat.laps).toBe(SCRIBBLE_LIMITS.laps);
+    expect(flat.pens).toHaveLength(SCRIBBLE_LIMITS.pens);
+    expect(flat.pens!.slice(0, 2)).toEqual(["#ff0000", LOOK_DEFAULTS.ink]);
+    expect([flat.bold, flat.wild, flat.seed, flat.boil, flat.fps, flat.roll]).toEqual([4, 0, SCRIBBLE_LIMITS.seed, SCRIBBLE_LIMITS.boil, 0.25, undefined]);
+    expect(fixed.length).toBeGreaterThanOrEqual(8);
   });
 });
