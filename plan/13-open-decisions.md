@@ -29,7 +29,7 @@ What this file is: decisions the owner has not made. Each has a default. A build
 | 2 | GPT-Live delegation mode | Responses delegation, with Egg's page tools as the drawer's function tools | Least to build. Client delegation gives more control and lets the drawer run on any provider. The engine in `packages/voice` handles both. The voice spike measures both against the latency targets in file 07 | Phase 0 spike |
 | 4 | Where eggs live | `~/Eggs/<name>/` | Separate from Egg's own code | Phase 1 |
 | 5 | One egg or several | The folder layout allows several. The interface shows one | E2 describes a single egg. Nothing in the design prevents more | Phase 1 |
-| 7 | Growth stage names | Egg, Hatched, Fledgling, Flying, Soaring | Fits the vocabulary. Easy to rename | Phase 3 |
+| 7 | Growth stage names | Spark, Orb, Pair, Orbit, Network. The owner chose orbs on 2026-12-03. The stored ids stay `egg`, `hatched`, `fledgling`, `flying`, `soaring` | They match the glyph, an orb growing. Names live in `STAGE_NAMES` only | Phase 3 |
 | 8 | Hatchling names | Chief is unnamed until the user names it. Others get a short generated name | Naming is a small moment of ownership | Phase 3 |
 | 9 | One computer per hatchling, or one shared | One each | Isolation, and sleeping machines cost nothing. | Phase 4 |
 | 10 | Sign-in for others | Not needed while the owner is the only user | Using a personal Claude subscription inside a distributed product needs Anthropic's approval, or each user's own API key. **Ask the owner before distributing Egg** | Before distribution |

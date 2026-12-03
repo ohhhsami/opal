@@ -33,6 +33,24 @@ function Idea({ subject, name, path }: { subject: string; name: string; path: Gr
   );
 }
 
+/** Every subject that has been reviewed, the egg and its modules first, then the hatchlings: one row to move between them. */
+function Subjects({ subject }: { subject: string }) {
+  const rt = useEgg();
+  const d = rt.definition;
+  const name = (id: string) => (d.hatchlings[id] ? d.hatchlings[id].name ?? (d.hatchlings[id].kind === "first" ? "Chief" : "Hatchling") : id === "egg" ? d.egg.name : d.egg.modules.find((m) => m.id === id)?.name ?? id);
+  const order = ["egg", ...d.egg.modules.map((m) => m.id), ...Object.keys(d.hatchlings).sort((a) => (a === "h_first" ? -1 : 0))];
+  const all = order.filter((id) => rt.growth[id]);
+  if (all.length < 2) return null;
+  return (
+    <div className="growth-subjects" role="tablist">
+      {all.map((id) => {
+        const g = rt.growth[id]!;
+        return <button key={id} type="button" role="tab" className="growth-subject" aria-selected={id === subject} onClick={() => go({ overlay: "growth", subject: id })}><StageGlyph stage={g.stage} size={15} dot={g.fresh || g.paths.some((p) => p.status === "suggested")} /><span>{name(id)}</span></button>;
+      })}
+    </div>
+  );
+}
+
 export function Growth({ subject }: { subject: string }) {
   const rt = useEgg();
   const g = rt.growth[subject];
@@ -40,6 +58,8 @@ export function Growth({ subject }: { subject: string }) {
   const h = rt.definition.hatchlings[subject];
   const name = h ? h.name ?? (h.kind === "first" ? "Chief" : "Hatchling") : rt.definition.egg.modules.find((m) => m.id === subject)?.name ?? rt.definition.egg.name;
   const head = (
+    <>
+    <Subjects subject={subject} />
     <header className="growth-head">
       <div><div className="growth-name">{name}</div>{h && <div className="egg-ink-2">{h.job}</div>}</div>
       <span className="growth-head-end">
@@ -49,6 +69,7 @@ export function Growth({ subject }: { subject: string }) {
         <button type="button" className="egg-icon-button" aria-label="Review again" onClick={() => void post("/api/growth/review").catch((e: Error) => toast(e.message))}><Icon name="refresh-cw" size={14} /></button>
       </span>
     </header>
+    </>
   );
   if (!g) return <Sheet><div className="growth">{head}</div></Sheet>;
   const reached = STAGES.indexOf(g.stage);

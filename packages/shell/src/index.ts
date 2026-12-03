@@ -2,6 +2,7 @@ export type { BoardRow, RoomCall, RoomMeeting, Level, Moment, RoomObject, ShellP
 export { SPECIES, speciesFor } from "./types.ts";
 export { detectPath, prefersReducedMotion, supportsHtmlInCanvas } from "./detect.ts";
 export { Room } from "./Room.tsx";
+export { setRoomBlur } from "./engine/blur.ts";
 export type { RoomProps } from "./Room.tsx";
 export { Panel } from "./Panel.tsx";
 export type { PanelProps } from "./Panel.tsx";

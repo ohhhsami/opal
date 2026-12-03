@@ -13,6 +13,8 @@ export const IN_USE = existsSync(join(ROOT, ".egg-in-use"));
 const STAGING_DIR = join(ROOT, ".staging");
 export const EGGS_HOME = process.env.EGG_HOME ?? (IN_USE ? join(homedir(), "Eggs") : join(STAGING_DIR, "eggs"));
 export const CONFIG_DIR = process.env.EGG_CONFIG_DIR ?? (IN_USE ? join(homedir(), ".egg") : join(STAGING_DIR, "config"));
+/** The voice models Egg fetched for this computer (models/store.ts). Staging keeps one set for every egg it tries. */
+export const MODELS_DIR = process.env.EGG_MODELS_DIR ?? (IN_USE ? join(CONFIG_DIR, "models") : join(STAGING_DIR, "models"));
 export const PORT = Number(process.env.EGG_PORT ?? (IN_USE ? 4317 : 4318));
 
 /** `claudeToken` is the owner's Claude subscription, as the one-year token `claude setup-token` prints. Cloud hatchlings use it. */

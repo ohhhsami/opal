@@ -3,7 +3,7 @@
 // on home: something the owner needs to do, or something a hatchling could improve, each naming the hatchlings it
 // concerns. A beat with nothing
 // changed since the last costs nothing: there is no look.
-import { type Collection, doneMark, type EggRecord, MAX_NUDGES, routinesOf, stripEmoji, titleOf } from "@egg/schema";
+import { type Collection, doneMark, type EggRecord, MAX_NUDGES, routinesOf, STAGE_NAMES, stripEmoji, titleOf } from "@egg/schema";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -112,7 +112,7 @@ export class Heartbeat {
     const grown = growth.all().map((g) => {
       const name = moduleName(d.egg.modules.some((m) => m.id === g.subject) ? g.subject : undefined) ?? d.hatchlings[g.subject]?.name ?? g.subject;
       const paths = g.paths.filter((p) => p.status === "suggested").map((p) => p.title);
-      return `- ${g.subject} ${name}: ${g.stage}${g.missing.length ? `. Missing: ${g.missing.slice(0, 2).map((m) => m.what).join("; ")}` : ""}${paths.length ? `. Could grow: ${paths.slice(0, 2).join("; ")}` : ""}`;
+      return `- ${g.subject} ${name}: ${STAGE_NAMES[g.stage]}${g.missing.length ? `. Missing: ${g.missing.slice(0, 2).map((m) => m.what).join("; ")}` : ""}${paths.length ? `. Could grow: ${paths.slice(0, 2).join("; ")}` : ""}`;
     });
     const approvals = Object.values(cloud.approvals).reduce((n, a) => n + a.filter((x) => x.status === "waiting").length, 0);
     const raised = nudges.recent(now).map((x) => `- ${x.title} (${x.status === "open" ? "still open" : x.status})`);

@@ -6,7 +6,13 @@
 // `talk` pushes it out and lets the surface give with the voice, `work` sets it spinning, and `level` is how loud.
 // What it is doing is shown inside it: the same balls the cursor pours into the icon of an act (wisp/shapes.ts)
 // are given here as points, and lit as sheets of light at different depths in the glass. `form` is how far.
+// Struck, it bounces (`hop`) and throws off a few drops of itself, which fall and are gone (`splash`).
+// With each word it speaks a wave of light leaves its edge, its colours split as through a lens (`waves`).
 import { BALLS } from "../wisp/shapes.ts";
+
+/** How many words' waves can be out at once, and how long one runs in seconds. */
+export const WAVES = 6;
+export const WAVE_S = 1.2;
 
 const VERT = `#version 300 es
 in vec2 p;
@@ -25,6 +31,9 @@ uniform float uWork;
 uniform float uSpin;
 uniform vec2 uNod;
 uniform vec2 uLean;
+uniform float uHop;
+uniform vec3 uSplash;
+uniform vec2 uWave[${WAVES}];
 uniform vec3 uPts[${BALLS}];
 uniform float uForm;
 out vec4 o;
@@ -46,9 +55,13 @@ void main() {
   // A nod: it dips, and being liquid it gives as it does, a little flatter and wider, most at its foot. On the
   // way down and back it is drawn out the other way.
   float nod = uNod.x, squeeze = uNod.y;
-  p.y += 0.075 * nod;
+  vec2 p0 = p;
+  p.y += 0.075 * nod + uHop;
+  vec2 pc = p;
   p.y /= 1.0 - squeeze;
   p.x /= 1.0 + squeeze * (0.6 - 0.7 * p.y);
+  // Past its halo, its waves and its drops nothing is drawn: those corners of the canvas cost nothing.
+  if (min(length(p), length(p0)) > 1.0) { o = vec4(0.0); return; }
   float ang = atan(p.y, p.x);
   // It is a drop, never a drawn circle: its outline drifts in and out a little all the way round, slowly.
   float drop = (noise(vec3(cos(ang) * 1.3, sin(ang) * 1.3, t * 0.32)) - 0.5) * 0.034 + (noise(vec3(cos(ang) * 2.6 + 7.0, sin(ang) * 2.6, t * 0.5)) - 0.5) * 0.008;
@@ -60,6 +73,11 @@ void main() {
   float aa = 2.0 / (R * 0.5 * uRes.y);
   float ball = smoothstep(1.0 + aa, 1.0 - aa, r);
   float z = sqrt(max(0.0, 1.0 - r * r));
+  vec2 L = normalize(vec2(-0.55, 0.83));
+  float since = uSplash.x;
+  vec3 col = vec3(0.0);
+  // What is inside the glass is worked out only where the glass is: three quarters of the canvas is outside it.
+  if (ball > 0.0) {
 
   // Seen through glass the middle is magnified, and a slow flow pulls the colour about.
   // A nod tips it toward you: what is inside rides down with it.
@@ -94,7 +112,7 @@ void main() {
   float filled = 1.0 - exp(-near * 1.9);
   // Between the lobes the glass holds a pale wash of the nearest colour, never grey and never empty.
   vec3 wash = mix(vec3(1.0), lobes, mix(0.5, 0.65, uDark));
-  vec3 col = mix(wash, lobes, filled);
+  col = mix(wash, lobes, filled);
   // Full colour, never milky.
   col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.3);
   // Silk: fine bright threads running with the flow.
@@ -105,6 +123,9 @@ void main() {
   // They ride the flow, so they are ripples in the liquid and not drawn circles.
   float ring = 0.5 + 0.5 * sin(length(q + flow * 0.5) * 11.0 + t * 5.0);
   col = mix(col, vec3(1.0), uListen * (0.16 + 0.6 * loud) * ring * ring * smoothstep(1.0, 0.3, r));
+
+  // Struck: one ring of light runs out through it from the middle.
+  if (since >= 0.0 && since < 0.7) { float ripple = length(q + flow * 0.45) - since * 2.1; col = mix(col, vec3(1.0), 0.26 * uSplash.z * exp(-ripple * ripple / 0.02) * (1.0 - since / 0.7)); }
 
   // The core: white light at the heart of it, brighter and wider with its own voice. It gives way to an icon.
   float core = exp(-dot(w, w) / (0.045 + 0.09 * uTalk * loud + 0.02 * uListen));
@@ -155,7 +176,6 @@ void main() {
 
   // Glass. Colour deepens where the ball turns away; the rim catches light from above and to the left; a soft
   // highlight sits on it; and the light that went in gathers again low on the far side.
-  vec2 L = normalize(vec2(-0.55, 0.83));
   col = mix(col, col * col, smoothstep(0.5, 1.0, r) * 0.42);
   float facing = 0.5 + 0.5 * dot(q / max(r, 1e-3), L);
   float rim = smoothstep(0.8, 0.985, r);
@@ -170,6 +190,7 @@ void main() {
   // Work: one arc of light runs round the rim.
   float arc = pow(0.5 + 0.5 * cos(ang - uSpin * 1.6), 6.0);
   col = mix(col, vec3(1.0), uWork * arc * smoothstep(0.72, 0.97, r) * 0.7);
+  } // inside the glass
 
   // Outside it: a halo of its own colours, by day a wash and at night light.
   float out1 = max(r - 1.0, 0.0);
@@ -180,15 +201,73 @@ void main() {
 
   float alpha = ball + (1.0 - ball) * halo;
   vec3 rgb = col * ball + mix(around, vec3(1.0), 0.18) * (1.0 - ball) * halo;
+
+  // Each word: a thin wave of light leaves its edge and runs out, slowing, and is gone. A slow flow bends its line,
+  // and its colours come apart as through a lens: cool inside, its own colour, warm outside.
+  float pr = length(pc), pa = atan(pc.y, pc.x);
+  for (int i = 0; i < ${WAVES}; i++) {
+    float age = uWave[i].x;
+    if (age < 0.0) continue;
+    float life = age / ${WAVE_S.toFixed(2)};
+    float k = uWave[i].y * pow(1.0 - life, 1.5) * smoothstep(0.0, 0.08, age);
+    float at = 0.56 * mix(0.97, 1.6, 1.0 - pow(1.0 - life, 2.6));
+    // Its line bends at most 0.05 and its colours reach 0.13 past it: further off, this wave adds nothing here.
+    if (abs(pr - at) > 0.2 || ball > 0.999) continue;
+    float bend = (noise(vec3(cos(pa) * 1.8, sin(pa) * 1.8, t * 0.7 + float(i) * 3.1)) - 0.5) * (0.025 + 0.06 * life)
+               + 0.006 * sin(pa * 7.0 + t * 2.0 + float(i));
+    float d = pr - at - bend;
+    float width = 0.009 + 0.024 * life, split = 0.007 + 0.02 * life;
+    vec3 band = vec3(exp(-pow((d - split) / width, 2.0)), exp(-pow(d / width, 2.0)), exp(-pow((d + split) / width, 2.0)));
+    vec3 warm = mix(vec3(1.0, 0.3, 0.48), uCol[0], 0.25), cool = mix(vec3(0.28, 0.5, 1.0), uCol[2], 0.25);
+    vec3 tint = (warm * band.x + mix(around, vec3(1.0), 0.35) * band.y + cool * band.z) / max(band.x + band.y + band.z, 1e-4);
+    tint = mix(tint, sqrt(tint), 0.45 * uDark);
+    float a = min(1.0, max(band.x, max(band.y, band.z)) * k * mix(0.42, 0.6, uDark)) * (1.0 - ball) * smoothstep(0.99, 0.84, length(p0));
+    rgb = mix(rgb, tint, a);
+    alpha = mix(alpha, 1.0, a);
+  }
+
+  // A splash: a few drops of it leave the top and sides, drawn out as they go, fall a little, and are gone. Each
+  // is a bead of glass in one of its colours. They come from behind the ball's edge, so they are part of it at first.
+  if (since >= 0.0 && since < 1.0) {
+    float gone = 1.0 - exp(-5.0 * since);
+    float wet = 0.0;
+    vec3 beads = vec3(0.0);
+    for (int i = 0; i < 9; i++) {
+      float f = float(i);
+      float n = fract(sin((f + uSplash.y) * 12.9898) * 43758.5453), m = fract(n * 57.31 + 0.37);
+      float a = (f + 0.8 * n) / 9.0 * 3.9 - 0.38;
+      vec2 dir = vec2(cos(a), sin(a));
+      vec2 c = dir * (0.46 + (0.15 + 0.2 * m) * gone * uSplash.z) - vec2(0.0, 0.85 * since * since);
+      float size = (0.016 + 0.024 * n) * smoothstep(0.0, 0.06, since) * (1.0 - smoothstep(0.25 + 0.3 * m, 0.5 + 0.35 * m, since));
+      if (size < 0.001) continue;
+      vec2 d = p0 - c;
+      float along = dot(d, dir);
+      d = (d - dir * along * (1.0 - 1.0 / (1.0 + 1.6 * exp(-7.0 * since)))) / size;
+      float rd = length(d);
+      float cover = smoothstep(1.0 + 1.5 / (size * 0.5 * uRes.y), 1.0 - 1.5 / (size * 0.5 * uRes.y), rd);
+      vec3 bead = mix(uCol[i - (i / 4) * 4], vec3(1.0), 0.16);
+      bead = mix(bead, bead * bead, smoothstep(0.45, 1.0, rd) * 0.4);
+      vec2 hd = d - L * 0.42;
+      bead = mix(bead, vec3(1.0), exp(-dot(hd, hd) / 0.1) * 0.75);
+      beads += bead * cover;
+      wet += cover;
+    }
+    float drops = min(wet, 1.0) * (1.0 - ball) * smoothstep(0.99, 0.9, length(p0));
+    rgb = mix(rgb, beads / max(wet, 1e-4), drops);
+    alpha = mix(alpha, 1.0, drops);
+  }
   float grain = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   o = vec4(clamp(rgb, 0.0, 1.0) + grain, clamp(alpha + grain, 0.0, 1.0));
 }`;
 
 /**
  * `form` is how far the figure of what it is doing has formed, 0 to 1. `nod` is how far it has dipped (1 is a full
- * nod, under 0 is the lift after one) and `squeeze` how much flatter than round it is (under 0: drawn out taller).
+ * nod, under 0 is the lift after one) and `squeeze` how much flatter than round it is (under 0: drawn out taller). `hop` is how far a bounce has it down, in
+ * the canvas's measure (1 is half its side). `splash` is how long ago it was struck in seconds (under 0: never),
+ * a number that tells one splash from the next, and how hard.
+ * `waves` is, for each of the last WAVES words, how long ago it began in seconds (under 0: none) and how hard, in turn.
  */
-export type OrbLook = { listen: number; talk: number; work: number; level: number; form: number; nod: number; squeeze: number; /** Which way it leans toward the pointer, x right and y up, each -1 to 1. */ lean: [number, number] };
+export type OrbLook = { listen: number; talk: number; work: number; level: number; form: number; nod: number; squeeze: number; /** Which way it leans toward the pointer, x right and y up, each -1 to 1. */ lean: [number, number]; hop?: number; splash?: [number, number, number]; waves?: Float32Array };
 /** `pts` is x, y, radius for each ball of the icon, in the ball's own measure: 1 is its edge, y up. */
 export type OrbPainter = { draw(time: number, spin: number, look: OrbLook, pts: Float32Array): void; setColours(hex: readonly string[], dark: boolean): void; dispose(): void };
 
@@ -223,7 +302,8 @@ export function createOrbPainter(canvas: HTMLCanvasElement): OrbPainter | null {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(program, name);
-  const uRes = u("uRes"), uTime = u("uTime"), uCol = u("uCol"), uDark = u("uDark"), uLevel = u("uLevel"), uListen = u("uListen"), uTalk = u("uTalk"), uWork = u("uWork"), uSpin = u("uSpin"), uPts = u("uPts"), uForm = u("uForm"), uNod = u("uNod"), uLean = u("uLean");
+  const uRes = u("uRes"), uTime = u("uTime"), uCol = u("uCol"), uDark = u("uDark"), uLevel = u("uLevel"), uListen = u("uListen"), uTalk = u("uTalk"), uWork = u("uWork"), uSpin = u("uSpin"), uPts = u("uPts"), uForm = u("uForm"), uNod = u("uNod"), uLean = u("uLean"), uHop = u("uHop"), uSplash = u("uSplash"), uWave = u("uWave");
+  const none = new Float32Array(WAVES * 2).fill(-1);
   gl.clearColor(0, 0, 0, 0);
   return {
     draw(time, spin, look, pts) {
@@ -231,6 +311,9 @@ export function createOrbPainter(canvas: HTMLCanvasElement): OrbPainter | null {
       gl.uniform1f(uForm, look.form);
       gl.uniform2f(uNod, look.nod, look.squeeze);
       gl.uniform2f(uLean, look.lean[0], look.lean[1]);
+      gl.uniform1f(uHop, look.hop ?? 0);
+      gl.uniform2fv(uWave, look.waves ?? none);
+      gl.uniform3f(uSplash, look.splash?.[0] ?? -1, look.splash?.[1] ?? 0, look.splash?.[2] ?? 1);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, time);

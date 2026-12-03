@@ -220,8 +220,8 @@ function TalkLine() {
       <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { if (!chat) go({ chat: true }); }} onKeyDown={(e) => { if (e.key === "Enter") send(); }} placeholder={hint ?? (goal ? "Goal" : talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Chief"} />
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
-        ? <button type="button" className="egg-icon-button" aria-label="Talk" onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>
-        : <><button type="button" className="egg-icon-button talk-live" aria-label={v.muted ? "Unmute" : "Mute"} aria-pressed={!v.muted} data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
+        ? <button type="button" className="egg-icon-button" aria-label="Talk" data-mic onClick={() => void startVoice()}><Icon name="mic" size={16} /></button>
+        : <><button type="button" className="egg-icon-button talk-live" data-mic aria-label={v.muted ? "Unmute" : "Mute"} aria-pressed={!v.muted} data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
             <button type="button" className="egg-icon-button" aria-label="End voice" onClick={endVoice}><Icon name="x" size={14} /></button></>)}
       <button type="button" className="egg-icon-button talk-chat" aria-label="Conversation" aria-pressed={chat} data-dot={(!chat && waiting > 0) || undefined} onClick={() => go({ chat: !chat })}><Icon name="message-circle" size={16} filled={chat} /></button>
     </div>

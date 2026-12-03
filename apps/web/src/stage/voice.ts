@@ -13,9 +13,10 @@ import { type Mouth, openMouth } from "./mouth.ts";
 import { runTool } from "./tools.ts";
 
 /** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held.
- *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one. */
-type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number };
-let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0 };
+ *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one.
+ *  `fetched` is how much of what hears is here while it starts, 0 to 1. Null when that is not known. */
+type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null };
+let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0, fetched: null };
 let session: VoiceSession | null = null;
 /** The ears on this computer, when they are what hears the user. They speak nothing: turns go to the thinker. */
 let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number } | null = null;
@@ -230,9 +231,9 @@ async function startEars(mine: number): Promise<void> {
           const until = Date.now() + 8000;
           const t = setInterval(() => { if (!getState().live[to] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
         }
-        else if (e.type === "error") toast(e.message);
+        else if (e.type === "error") { toast(e.message); if (e.fatal) stopVoice(); }
       },
-    }, getState().hear, () => mouth?.recent() ?? "");
+    }, getState().hear, () => mouth?.recent() ?? "", (share) => { if (mine === gen && voice.status === "connecting") set({ fetched: share }); });
     if (mine !== gen) return void opened.close().catch(() => undefined);
     ears = opened;
     taken();
@@ -253,7 +254,7 @@ export async function startVoice(): Promise<void> {
   localStorage.removeItem(OFF);
   yielded = false;
   const mine = ++gen;
-  set({ status: "connecting" });
+  set({ status: "connecting", fetched: null });
   if (getState().ears === "local") return startEars(mine);
   const grouper = bubbler();
   const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };
@@ -309,7 +310,7 @@ export function stopVoice(gently = false): void {
   if (ticker) clearInterval(ticker);
   const e = ears;
   ears = null;
-  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false });
+  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, fetched: null });
   if (s) void (gently ? sayOut(s) : s.close()).catch(() => undefined);
   void e?.close().catch(() => undefined);
   voiceOf?.stop(); voiceOf = null;

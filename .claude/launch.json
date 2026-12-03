@@ -281,6 +281,15 @@
         "export EGG_AGENT=fake EGG_PORT=4558 EGG_HOME=.staging/update/eggs EGG_CONFIG_DIR=.staging/update/config; node .staging/update/worker.mjs & node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5177 --strictPort"
       ],
       "port": 5177
+    },
+    {
+      "name": "orb-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4568 EGG_HOME=$PWD/.staging/orb/eggs EGG_CONFIG_DIR=$PWD/.staging/orb/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5176 --strictPort"
+      ],
+      "port": 5176
     }
   ]
 }

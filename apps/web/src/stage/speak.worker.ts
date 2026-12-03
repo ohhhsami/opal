@@ -1,5 +1,10 @@
-// Turns words into speech, off the main thread. The model is fetched once and kept by the browser.
-import { KokoroTTS } from "kokoro-js";
+// Turns words into speech, off the main thread. The model is fetched once and kept by Egg (kept.ts).
+import { kept } from "./kept.ts";
+import { env, KokoroTTS } from "kokoro-js";
+
+// The runtime's files come through Egg, as the model and the voices do.
+const paths = (env as { wasmPaths?: unknown }).wasmPaths;
+if (typeof paths === "string") (env as { wasmPaths: string }).wasmPaths = kept(paths);
 
 type Ask = { id: number; type: "load"; model: string } | { id: number; type: "say"; text: string; voice: string };
 

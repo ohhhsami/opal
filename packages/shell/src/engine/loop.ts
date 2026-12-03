@@ -1,3 +1,4 @@
+import { roomBlur } from "./blur.ts";
 import type { Engine } from "./engine.ts";
 
 export type Loop = { kick(): void; stop(): void };
@@ -12,10 +13,19 @@ type Options = {
 };
 
 const REST_MS = 1000 / 30;
+/** Blurred past VEIL_ON CSS px the room is veiled, and stays so until the blur is back under VEIL_OFF. */
+const VEIL_ON = 16;
+const VEIL_OFF = 8;
+/** Veiled: half a device pixel per CSS px, 30 frames a second while anything moves and 20 at rest. */
+const VEILED_RATIO = 0.5;
+const VEILED_MS = 1000 / 30;
+const VEILED_REST_MS = 1000 / 20;
 
 /**
  * The frame budget: every display frame while anything moves, 30 a second at rest, nothing while
  * the window is hidden. The pixel ratio is capped at 2 and drops to 1.5 for travel on a slow GPU.
+ * Under a heavy blur (blur.ts) the room is drawn at a quarter of the pixels or fewer, and less often:
+ * the blur hides the detail, and the GPU is left to whoever stands in front of it.
  */
 export function startLoop(engine: Engine, opts: Options): Loop {
   let raf = 0;
@@ -29,13 +39,21 @@ export function startLoop(engine: Engine, opts: Options): Loop {
   let wasTravelling = false;
   let low = false;
   let failures = 0;
+  let veiled = false;
 
-  const ratio = () => Math.min(engine.view.dpr, low ? 1.5 : 2);
+  const ratio = () => Math.min(engine.view.dpr, veiled ? VEILED_RATIO : low ? 1.5 : 2);
 
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
+    const blur = roomBlur();
+    if (veiled ? blur < VEIL_OFF : blur >= VEIL_ON) {
+      veiled = !veiled;
+      opts.setRatio(ratio());
+      kicked = true;
+    }
     const active = engine.isActive(now);
-    if (!active && !kicked && now - last < REST_MS - 1.5) return;
+    const gap = veiled ? (active ? VEILED_MS : VEILED_REST_MS) : active ? 0 : REST_MS;
+    if (!kicked && now - last < gap - 1.5) return;
     const dt = now - last;
     last = now;
     kicked = false;

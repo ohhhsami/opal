@@ -3,18 +3,34 @@ import { connectEars, type EarsDeps, type EarsOptions, type EarsSession, isEcho 
 
 declare const __EARS_BASE__: string;
 
-type Reply = { id: number; ok?: boolean; error?: string; text?: string };
+type Reply = { id: number; ok?: boolean; error?: string; text?: string } | { type: "progress"; share: number };
 
 /** Sounds a transcriber writes for silence or noise, which nobody said. */
 const NOISE = /^\W*(thank you|thanks for watching|you|uh|um|hmm|\(.*\)|\[.*\])?\W*$/i;
 
-/** `spoken` is what the voice is saying right now, if it speaks: hearing that back is not the user. */
-export async function openEars(options: EarsOptions, model: string, spoken: () => string = () => ""): Promise<EarsSession> {
+/** Said when the worker that transcribes did not start, or stopped. */
+const STOPPED = "The voice model stopped";
+
+/** `spoken` is what the voice is saying right now, if it speaks: hearing that back is not the user.
+ *  `fetched` is told how much of the words model is here, 0 to 1, while it is fetched. */
+export async function openEars(options: EarsOptions, model: string, spoken: () => string = () => "", fetched: (share: number) => void = () => undefined): Promise<EarsSession> {
   const worker = new Worker(new URL("./hear.worker.ts", import.meta.url), { type: "module" });
-  const waiting = new Map<number, (r: Reply) => void>();
+  type Answer = Extract<Reply, { id: number }>;
+  const waiting = new Map<number, (r: Answer) => void>();
   let seq = 0;
-  worker.onmessage = (e: MessageEvent<Reply>) => { waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); };
-  const call = (body: Record<string, unknown>, move: Transferable[] = []) => new Promise<Reply>((resolve) => { const id = ++seq; waiting.set(id, resolve); worker.postMessage({ id, ...body }, move); });
+  let broken = false;
+  let hearing = false;
+  worker.onmessage = (e: MessageEvent<Reply>) => { if ("type" in e.data) return fetched(e.data.share); waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); };
+  // A worker that does not start, or stops, answers nothing more. What waits on it ends here, not never:
+  // a start fails with its message, and ears that were hearing say so and close.
+  worker.onerror = worker.onmessageerror = () => {
+    if (broken) return;
+    broken = true;
+    for (const [id, done] of waiting) done({ id, error: STOPPED });
+    waiting.clear();
+    if (hearing) options.onEvent({ type: "error", message: STOPPED, fatal: true });
+  };
+  const call = (body: Record<string, unknown>, move: Transferable[] = []) => new Promise<Answer>((resolve) => { const id = ++seq; if (broken) return resolve({ id, error: STOPPED }); waiting.set(id, resolve); worker.postMessage({ id, ...body }, move); });
 
   const deps: EarsDeps = {
     async detector(h) {
@@ -39,6 +55,7 @@ export async function openEars(options: EarsOptions, model: string, spoken: () =
     // The words model first, so nothing said is lost while it loads. The first time, it is fetched.
     if ((await call({ type: "load", model })).error) throw new Error("The voice model did not load");
     const session = await connectEars(options, deps);
+    hearing = true;
     return { ...session, close: async () => { await session.close(); worker.terminate(); } };
   } catch (e) {
     worker.terminate();

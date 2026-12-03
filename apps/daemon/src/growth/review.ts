@@ -1,6 +1,6 @@
 // The growth review: a checklist scored from evidence, a stage computed from the scores by fixed thresholds,
 // and growth paths the user steers. The reviewer suggests. It never builds.
-import { DIMENSIONS, type GrowthPath, GrowthRecord, type Scores, slug, stageFor } from "@egg/schema";
+import { DIMENSIONS, type GrowthPath, GrowthRecord, type Scores, slug, STAGE_NAMES, stageFor } from "@egg/schema";
 import { SCORE_LEVELS } from "../judges/index.ts";
 import type { Services } from "../services.ts";
 import { type Evidence, hatchlingEvidence, moduleEvidence, subjectsOf } from "./signals.ts";
@@ -89,7 +89,7 @@ export class Growth {
     });
     const stageChanged = previous && previous.stage !== record.stage;
     this.save(record);
-    if (stageChanged) this.s.egg.stream.emit({ type: "notice", text: `${subject.name} is now ${record.stage}` });
+    if (stageChanged) this.s.egg.stream.emit({ type: "notice", text: `${subject.name} is now ${STAGE_NAMES[record.stage]}` });
     return record;
   }
 

@@ -35,6 +35,7 @@ import { Usage } from "./Usage.tsx";
 import { Waiting, WaitingBell } from "./Waiting.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { Front, useFrontHelper } from "../orb/Front.tsx";
+import { Loading } from "../orb/Loading.tsx";
 import { hatchlingName } from "../stage/Face.tsx";
 import { CreatureDrafts } from "../stage/CreatureDraft.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
@@ -284,6 +285,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       <CreatureDrafts />
       <Wisps accent={accent} dark={dark} />
       <Front accent={accent} dark={dark} />
+      <Loading accent={accent} dark={dark} />
       {rail && <Rail slim={slim} />}
       {room && !canvas && !nav.record && <Greeting />}
       {rail && room && !canvas && !nav.record && <HomeOverview />}

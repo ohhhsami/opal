@@ -27,7 +27,7 @@ pnpm cloud:deploy      # the cloud half, to the owner's Cloudflare account. No D
 
 Staging is a git repository and the folder in use is a clone of it. Commit work in progress on a branch if you like; a release commits whatever is uncommitted and tags it `release-<date>-<time>`.
 
-Open it in Chrome 157 or later. `pnpm dev` runs the daemon and Vite together on port 5173. `pnpm test` runs the tests; the cloud worker's are in `apps/cloud` (`pnpm --filter @egg/cloud test`). A folder is the one in use when it holds the file `.egg-in-use`, which the release writes. `EGG_HOME`, `EGG_CONFIG_DIR` and `EGG_PORT` override where eggs, keys and the port are. What is built and what is verified: the last section of `plan/12-build-phases.md`.
+Open it in Chrome 157 or later. `pnpm dev` runs the daemon and Vite together on port 5173. `pnpm test` runs the tests; the cloud worker's are in `apps/cloud` (`pnpm --filter @egg/cloud test`). A folder is the one in use when it holds the file `.egg-in-use`, which the release writes. `EGG_HOME`, `EGG_CONFIG_DIR`, `EGG_MODELS_DIR` and `EGG_PORT` override where eggs, keys, the voice models and the port are. What is built and what is verified: the last section of `plan/12-build-phases.md`.
 
 ## Hard rules
 

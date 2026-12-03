@@ -179,7 +179,7 @@ Three things the run in Chrome 158 found, all fixed in `packages/shell`:
 - Before the canvas buffer has its size, the browser reports element sizes in a stretched grid. A panel's texture is capped at its own device pixels.
 - A panel whose content does not change after it is placed is not listed in the paint event. Every panel still waiting for a draw is drawn on the next paint.
 
-- Frame budget: 30 a second at rest, every frame in travel, none while hidden. One travel frame cost about 2 ms on an Apple GPU at 2048 by 1536. The test pane throttled its own frames, so 60 on screen was not observed directly.
+- Frame budget: 30 a second at rest, every frame in travel, none while hidden. Blurred 16 px or more behind something in front (the orb, the tiles, the published side), the room draws at a pixel ratio of 0.5, 30 a second while it moves and 20 at rest: the blur hides the detail and the GPU goes to what is in front (`engine/blur.ts`). One travel frame cost about 2 ms on an Apple GPU at 2048 by 1536. The test pane throttled its own frames, so 60 on screen was not observed directly.
 - Not run on any path: text input with an input method, and a measured 60 frames a second on a real display.
 - To finish the spike: open the demo in Chrome 157 or later with `?shell=canvas`, travel into a module, type in the panel, and run `eggSpike()` in the console. If it fails, the room steps down to CSS 3D and nothing else changes.
 

@@ -315,9 +315,19 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .growth, .hatchling { display: flex; flex-direction: column; gap: var(--egg-4); min-height: 0; overflow-y: auto; }
 .growth-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--egg-4); }
 .growth-head-end { display: inline-flex; align-items: center; gap: var(--egg-2); }
+.growth-subjects { display: flex; flex-wrap: wrap; gap: 4px; margin: calc(-1 * var(--egg-1)) 0 0; }
+.growth-subject { all: unset; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; border-radius: 99px; font-size: var(--egg-text-s); color: var(--egg-ink-2); cursor: pointer; }
+.growth-subject:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.growth-subject[aria-selected="true"] { background: var(--egg-accent-soft); color: var(--egg-ink); font-weight: 550; }
+.growth-subject[aria-selected="true"] .egg-stage { color: var(--egg-accent); }
+.growth-subject:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .growth-name { font-family: var(--egg-font-display); font-size: 34px; font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
 .hatchling-head { display: flex; align-items: center; gap: var(--egg-4); }
 .hatchling-title { flex: 1; min-width: 0; }
+.hatchling-growth { all: unset; display: inline-flex; align-items: center; gap: 6px; height: 26px; margin: 6px 6px 0 -8px; padding: 0 10px 0 8px; border-radius: 99px; font-size: var(--egg-text-s); color: var(--egg-ink-2); cursor: pointer; }
+.hatchling-growth:hover { background: var(--egg-accent-soft); color: var(--egg-ink); }
+.hatchling-growth:hover .egg-stage { color: var(--egg-accent); }
+.hatchling-growth:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .hatchling-about { display: flex; flex-direction: column; gap: var(--egg-4); align-items: flex-start; }
 .hatchling-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--egg-2) var(--egg-4); margin: 0; }
 .hatchling-facts dt { color: var(--egg-ink-3); }

@@ -4,6 +4,7 @@
 // meanwhile. Only at home, with the room in view (plan/22-room-life.md, In front of you).
 // With no helper the room is bare and Chief's orb is always in it: nothing blurs then until it listens or speaks.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { setRoomBlur } from "@egg/shell";
 import { getState, setState, useStore } from "../state.ts";
 import { floorOf } from "../stage/floor.ts";
 import { useVoice, voiceNow } from "../stage/voice.ts";
@@ -27,10 +28,16 @@ const setHelperUp = (id: string | null) => { if (id !== helperUp) { helperUp = i
 export const useFrontHelper = (): string | null => useSyncExternalStore((l) => { watchers.add(l); return () => watchers.delete(l); }, () => helperUp);
 
 /** How far up whoever is in front is, 0 to 1 (its cursor fades by it), and how far the room is veiled behind it. */
+// Called every frame it moves: what was last written is kept, so a value that has not changed is not written again.
+let wrote = "";
 function setAmount(k: number, veil = k): void {
   const app = document.querySelector<HTMLElement>(".app");
   if (!app) return;
-  if (k < 0.002) { app.removeAttribute("data-front"); for (const v of ["--front-k", "--front-veil", "--front-blur"]) app.style.removeProperty(v); return; }
+  const now = k < 0.002 ? "" : `${k.toFixed(3)} ${veil.toFixed(3)}`;
+  if (now === wrote && (now === "") !== app.hasAttribute("data-front")) return;
+  wrote = now;
+  setRoomBlur("front", now ? veil * FRONT_BLUR_PX : 0);
+  if (!now) { app.removeAttribute("data-front"); for (const v of ["--front-k", "--front-veil", "--front-blur"]) app.style.removeProperty(v); return; }
   app.setAttribute("data-front", "");
   app.style.setProperty("--front-k", k.toFixed(3));
   app.style.setProperty("--front-veil", veil.toFixed(3));

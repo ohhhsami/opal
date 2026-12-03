@@ -3,7 +3,8 @@ import { z } from "zod";
 
 export const STAGES = ["egg", "hatched", "fledgling", "flying", "soaring"] as const;
 export type Stage = (typeof STAGES)[number];
-export const STAGE_NAMES: Record<Stage, string> = { egg: "Egg", hatched: "Hatched", fledgling: "Fledgling", flying: "Flying", soaring: "Soaring" };
+/** What each stage is called wherever it is shown or told to an agent: an orb growing. The ids stay as stored. */
+export const STAGE_NAMES: Record<Stage, string> = { egg: "Spark", hatched: "Orb", fledgling: "Pair", flying: "Orbit", soaring: "Network" };
 
 export const DIMENSIONS = ["purposeFit", "dataCompleteness", "views", "inputEase", "automation", "freshness", "reliability"] as const;
 export type Dimension = (typeof DIMENSIONS)[number];

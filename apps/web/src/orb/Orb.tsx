@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { levels } from "../stage/voice.ts";
 import { glowPalette } from "../views/Backdrop.tsx";
 import { homeOf } from "../wisp/Wisps.tsx";
+import { createBounce } from "./bounce.ts";
 import { forcedLevel, frontSpace } from "./Front.tsx";
-import { createOrbPainter, type OrbLook } from "./gl.ts";
+import { createOrbPainter, type OrbLook, WAVE_S, WAVES } from "./gl.ts";
 import { createNod } from "./nod.ts";
 import type { Mode } from "./presence.ts";
 import { REST as SMALL } from "./small.ts";
@@ -48,7 +49,12 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0, last = 0, t = 0, spin = 0, k = 0, vel = 0, veiled = 0;
     let painted = "";
-    const look: OrbLook = { listen: 0, talk: 0, work: 0, level: 0, form: 0, nod: 0, squeeze: 0, lean: [0, 0] };
+    const splash: [number, number, number] = [-1, 0, 1];
+    // The last few words' waves, as gl.ts takes them: how long ago each left and how hard, in turn.
+    const waves = new Float32Array(WAVES * 2).fill(-1);
+    const born = new Float32Array(WAVES).fill(-9);
+    let nextWave = 0;
+    const look: OrbLook = { listen: 0, talk: 0, work: 0, level: 0, form: 0, nod: 0, squeeze: 0, lean: [0, 0], hop: 0, splash, waves };
     // Where the pointer is, or null once it has left the window. The orb leans toward it, more the nearer it is.
     let mouse: { x: number; y: number } | null = null;
     const moved = (e: PointerEvent) => { mouse = { x: e.clientX, y: e.clientY }; };
@@ -56,6 +62,24 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
     addEventListener("pointermove", moved, { passive: true });
     document.documentElement.addEventListener("pointerleave", left);
     const nod = createNod();
+    // Clicked, it bounces and throws off a few drops. Its canvas takes no clicks, so the pointer is tried against
+    // where it was last drawn. A control over it keeps its click; the room behind it does not get this one.
+    const bounce = createBounce();
+    const drawn = { x: 0, y: 0, r: 0 };
+    let struckAt = -1, swallow = 0;
+    const struck = (e: PointerEvent) => {
+      if (still || e.button !== 0 || k < 0.9 || Math.hypot(e.clientX - drawn.x, e.clientY - drawn.y) > drawn.r) return;
+      const on = e.target instanceof Element ? e.target : null;
+      if (on?.closest("button, a, input, textarea, select, label, [role='button'], [contenteditable], [data-talk]")) return;
+      bounce.hit();
+      struckAt = t;
+      splash[1] = Math.random() * 97;
+      if (on?.closest(".egg-room")) { e.stopPropagation(); swallow = performance.now(); }
+    };
+    const after = (e: Event) => { if (performance.now() - swallow < 700) { e.stopPropagation(); if (e.type === "click") swallow = 0; } };
+    addEventListener("pointerdown", struck, true);
+    addEventListener("pointerup", after, true);
+    addEventListener("click", after, true);
     const pts = new Float32Array(BALLS * 3);
     const to = new Float32Array(BALLS * 2);
     const tick = (now: number) => {
@@ -92,10 +116,17 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
       const heard = levels();
       const level = forcedLevel() ?? (m === "talking" ? spoken(t) : m === "listening" ? Math.max(heard.mic, 0.12) : 0);
       look.level = ease(Math.min(1, level * 1.6), look.level, level > look.level ? 22 : 9);
-      // It nods with its words (nod.ts). Flatter the further down it is; drawn out while it moves fast.
+      // It bounces with its words, on the spring a figure nods on (nod.ts): up a little, drawn out taller while it
+      // moves fast, a little flatter as it comes down past level. Each word sends a wave of light out from its edge.
       const n = still ? nod.rest() : nod.step(dt, t, m === "talking", level);
-      look.nod = n.at;
-      look.squeeze = 0.05 * n.at - 0.022 * n.speed;
+      look.nod = 0;
+      look.squeeze = 0.1 * Math.max(0, -n.at) - 0.025 * n.speed;
+      if (n.word > 0) { born[nextWave] = t; waves[nextWave * 2 + 1] = n.word; nextWave = (nextWave + 1) % WAVES; }
+      for (let i = 0; i < WAVES; i++) waves[i * 2] = still || t - born[i]! > WAVE_S ? -1 : t - born[i]!;
+      const b = still ? bounce.rest() : bounce.step(dt);
+      look.hop = 0.1 * b.at - 0.04 * n.at;
+      look.squeeze += 0.115 * b.at - 0.03 * b.speed;
+      splash[0] = struckAt < 0 || t - struckAt > 1 ? -1 : t - struckAt;
       t += dt;
       spin += dt * (0.55 + 3.4 * look.work * (1 - 0.6 * look.form) + 0.9 * look.talk * look.level - 0.25 * look.listen);
       const space = frontSpace();
@@ -122,6 +153,7 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
       look.lean[1] += (-ly - look.lean[1]) * follow;
       x += look.lean[0] * size * LEAN * e; y -= look.lean[1] * size * LEAN * e;
       const scale = (SMALL + (size - SMALL) * e) / BALL;
+      drawn.x = x; drawn.y = y; drawn.r = (SMALL + (size - SMALL) * e) / 2;
       el.style.display = "";
       el.style.opacity = String(Math.min(1, k * 7));
       el.style.transform = `translate3d(${(x - BOX / 2).toFixed(1)}px, ${(y - BOX / 2).toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
@@ -133,7 +165,7 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
     wake.current();
     const lost = () => { el.style.display = "none"; };
     el.addEventListener("webglcontextlost", lost);
-    return () => { cancelAnimationFrame(frame); wake.current = () => undefined; el.removeEventListener("webglcontextlost", lost); removeEventListener("pointermove", moved); document.documentElement.removeEventListener("pointerleave", left); paint.dispose(); live.current.onAmount(0, 0); };
+    return () => { cancelAnimationFrame(frame); wake.current = () => undefined; el.removeEventListener("webglcontextlost", lost); removeEventListener("pointermove", moved); removeEventListener("pointerdown", struck, true); removeEventListener("pointerup", after, true); removeEventListener("click", after, true); document.documentElement.removeEventListener("pointerleave", left); paint.dispose(); live.current.onAmount(0, 0); };
   }, []);
 
   return <canvas ref={canvas} className="front-orb" aria-hidden style={{ width: BOX, height: BOX, display: "none" }} />;

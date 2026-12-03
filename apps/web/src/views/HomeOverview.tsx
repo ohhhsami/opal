@@ -5,7 +5,7 @@
 // pointer, so a scroll over it is passed on here.
 import { Icon } from "@egg/blocks";
 import { type EggRecord, moduleHome, modulesOf } from "@egg/schema";
-import { tileColour } from "@egg/shell";
+import { setRoomBlur, tileColour } from "@egg/shell";
 import { useLiveQuery } from "@tanstack/react-db";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { talkTo, useStore } from "../state.ts";
@@ -76,6 +76,7 @@ function useBelowTheRoom(on: boolean) {
       const progress = Math.max(0, Math.min(1, el.scrollTop / Math.max(1, el.clientHeight)));
       el.toggleAttribute("data-away", progress > 0.5);
       app?.style.setProperty("--home-blur", `${progress * 80}px`);
+      setRoomBlur("home", progress * 80);
       app?.style.setProperty("--home-progress", `${progress}`);
       if (el.scrollTop < el.clientHeight * 0.9) setBelow(false);
     };
@@ -90,6 +91,7 @@ function useBelowTheRoom(on: boolean) {
       el.removeEventListener("scrollend", settle);
       el.removeEventListener("scroll", leave);
       app?.style.removeProperty("--home-blur");
+      setRoomBlur("home", 0);
       app?.style.removeProperty("--home-progress");
     };
   }, [on]);

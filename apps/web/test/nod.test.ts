@@ -26,6 +26,16 @@ describe("nodding with the words", () => {
     expect(Math.max(...run(words, 3, false).map(Math.abs))).toBeLessThan(0.01);
   });
 
+  it("marks the step each word begins on, for the orb's waves, and only that step", () => {
+    const nod = createNod();
+    const marks: number[] = [];
+    for (let i = 0; i < 240; i++) { const w = nod.step(1 / 60, i / 60, true, words(i / 60)).word; if (w > 0) marks.push(w); }
+    expect(marks.length).toBeGreaterThanOrEqual(10);
+    expect(marks.length).toBeLessThanOrEqual(13);
+    expect(Math.max(...marks)).toBeLessThanOrEqual(1);
+    expect(nod.step(1 / 60, 5, false, 0.6).word).toBe(0);
+  });
+
   it("settles level once the words stop", () => {
     const nod = createNod();
     for (let i = 0; i < 120; i++) nod.step(1 / 60, i / 60, true, words(i / 60));

@@ -1,7 +1,8 @@
 // A hatchling up close. On top: its creature (which opens the floating choice of creature), its name and job, and its
 // computer, which opens its screen full window. Talk below the sheet. In tabs: its routines, work in progress, runs,
 // activity, library, approvals, a terminal and its reach. With no computer yet, a tab gives it one.
-import { Icon, PressNote, useEgg, usePressing } from "@egg/blocks";
+import { Icon, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
+import { STAGE_NAMES } from "@egg/schema";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile, Run } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { del, get } from "../api.ts";
@@ -71,7 +72,7 @@ export function Hatchling({ id }: { id: string }) {
       <div className="hatchling">
         <header className="hatchling-head">
           {h.kind === "first" ? <Face id={id} size={76} /> : <PetChooser id={id} />}
-          <div className="hatchling-title"><div className="growth-name">{nameOf(rt.definition, id)}</div><div className="egg-ink-2">{h.job}</div>{h.kind !== "first" && <div className="hatchling-voice"><VoiceChooser id={id} /></div>}</div>
+          <div className="hatchling-title"><div className="growth-name">{nameOf(rt.definition, id)}</div><div className="egg-ink-2">{h.job}</div><GrowthChip id={id} />{h.kind !== "first" && <div className="hatchling-voice"><VoiceChooser id={id} /></div>}</div>
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}</button>)}</div>}
@@ -116,5 +117,16 @@ function CloudAsk({ hatchling, a, done }: { hatchling: string; a: Approval; done
       <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
       <PressNote p={k} />
     </div>
+  );
+}
+
+/** Where this hatchling stands, under its job: pressing it opens its growth view. */
+function GrowthChip({ id }: { id: string }) {
+  const g = useStore((s) => s.growth[id]);
+  const stage = g?.stage ?? "egg";
+  return (
+    <button type="button" className="hatchling-growth" aria-label="Growth" onClick={() => go({ overlay: "growth", subject: id })}>
+      <StageGlyph stage={stage} size={15} dot={g ? g.fresh || g.paths.some((p) => p.status === "suggested") : false} /><span>{STAGE_NAMES[stage]}</span>
+    </button>
   );
 }

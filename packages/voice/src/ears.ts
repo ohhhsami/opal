@@ -26,7 +26,7 @@ export type EarsEvent =
   | { type: "status"; status: VoiceStatus }
   | { type: "listening"; on: boolean }
   | TurnOut
-  | { type: "error"; message: string };
+  | { type: "error"; message: string; fatal?: boolean };
 
 export type EarsOptions = {
   replying: () => boolean;

@@ -1,0 +1,15 @@
+/* The veil while the voice gets ready (orb/Loading.tsx). `--load-k` is how far up it is, 0 to 1. It blurs what is
+   behind it as far as Chief's orb blurs the room, with the same frost. Sheets and toasts stay in front of it. */
+.voice-loading { position: fixed; inset: 0; z-index: 35; backdrop-filter: blur(calc(var(--load-k, 0) * 40px)) saturate(calc(1 + var(--load-k, 0) * 0.25)); background: color-mix(in oklch, var(--egg-room) calc(var(--load-k, 0) * 24%), transparent); }
+/* The line is in front of it: it says "Connecting", and you can type, mute or end the voice. */
+.app[data-loading] > .chrome-talk { z-index: 36; }
+.voice-loading-body { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; pointer-events: none; will-change: transform, opacity; }
+.voice-loading-body > canvas, .voice-loading-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* How much of what hears has been fetched. Only while a fetch is under way. */
+.voice-loading-ring { rotate: -90deg; opacity: 0; transition: opacity 320ms var(--egg-ease); }
+.voice-loading-ring[data-known] { opacity: 1; }
+.voice-loading-ring circle { fill: none; stroke-width: 3; stroke-linecap: round; }
+.voice-loading-track { stroke: color-mix(in oklch, var(--egg-accent) 16%, transparent); }
+.voice-loading-fill { stroke: var(--egg-accent); transition: stroke-dashoffset 260ms linear; }
+.voice-loading-label { position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font-size: 13px; font-weight: 550; letter-spacing: 0.01em; color: var(--egg-ink-2); will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) { .voice-loading-ring, .voice-loading-fill { transition: none; } }

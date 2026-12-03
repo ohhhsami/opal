@@ -16,6 +16,7 @@ import { promoteCard } from "../definition/promote.ts";
 import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from "../definition/structure.ts";
 import { countUse, signal } from "../stage.ts";
 import { voicePrice } from "../spend/prices.ts";
+import { serveKept } from "../models/serve.ts";
 import { createVoiceSession } from "../voice/session.ts";
 import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { roomNow } from "../hatchlings/room.ts";
@@ -312,6 +313,9 @@ export function routes(r: Router, app: App): void {
     c.res.writeHead(200, { ...head, "content-length": size });
     createReadStream(path).pipe(c.res);
   });
+
+  // What the voice on this computer runs on: fetched from outside once, kept in Egg's folder, served from there.
+  r.get("/api/models/:host/.+", (c) => serveKept(c.params.host!, new URL(c.req.url ?? "/", "http://x").pathname.split("/").slice(4).map(decodeURIComponent).join("/"), c.req, c.res));
 
   // A website's own files, from sites/<page id>/ in the definition, on its own origin (sites.localhost). Its pages get the bridge.
   r.get("/api/site/:site/.+", (c) => {

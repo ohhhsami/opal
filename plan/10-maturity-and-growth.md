@@ -10,21 +10,23 @@ The first build of anything in Egg is thin on purpose. The user may have explain
 
 Every module and every hatchling. A marker is small: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
 
-A module's marker sits by its name on its home tile and on its open page. A hatchling's sits on its row in the list the blob by the line opens. Growth in search opens the egg's own view when it has one, else Chief's.
+A module's marker sits by its title on its open page. A hatchling's sits under its job in the window that opens when it is pressed in the room, as its glyph and stage name, and on its row in the list the blob by the line opens. **Growth** in the rail, under Home, and Growth in search open the egg's own view when it has one, else Chief's; the rail item wears that stage's glyph, with the dot when any subject has something new. The view opens on a row of every reviewed subject (the egg, its modules, then the hatchlings), each with its glyph, to move between them.
+
+**The glyph is an orb growing**, not an egg or a bird: a small orb, then a big one, then two orbiting each other, then a big orb with smaller ones round it, then a network of orbs. Line drawn in one colour, small orbs filled so they read at 16px. Drawn in `packages/blocks/src/core/stage-glyph.tsx`.
 
 ## Stages
 
-Five stages. Names are a proposal, see [13-open-decisions.md](13-open-decisions.md).
+Five stages, named as the glyph grows, see [13-open-decisions.md](13-open-decisions.md). The id in brackets is what is stored and what code uses; the name is what the owner and every agent read.
 
 | Stage | Meaning for a module | Meaning for a hatchling |
 |---|---|---|
-| Egg | Planned, not built | Requested, has not done anything yet |
-| Hatched | Exists, minimal | Runs, with a narrow job |
-| Fledgling | Useful, with known gaps | Reliable, results get used |
-| Flying | Covers what was asked | Works without supervision |
-| Soaring | Maintains and improves itself | Improves other parts of the egg |
+| Spark (`egg`) | Planned, not built | Requested, has not done anything yet |
+| Orb (`hatched`) | Exists, minimal | Runs, with a narrow job |
+| Pair (`fledgling`) | Useful, with known gaps | Reliable, results get used |
+| Orbit (`flying`) | Covers what was asked | Works without supervision |
+| Network (`soaring`) | Maintains and improves itself | Improves other parts of the egg |
 
-A hatchling hatches the first time it does anything: says something, draws a card or starts a run. That first act triggers its first review, so the egg in the room cracks open the moment Chief answers, not when an app exists.
+A hatchling becomes an Orb the first time it does anything: says something, draws a card or starts a run. That first act triggers its first review, so the egg in the room cracks open the moment Chief answers, not when an app exists.
 
 ## Signals
 

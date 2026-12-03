@@ -54,6 +54,8 @@ There is no client token. The API key stays in the daemon.
 
 Until `session.started`, the mic button is grey and pulses and the line reads "Connecting". On `session.started` a short rising tone plays, the button turns accent and the line reads "Listening" (E16: a label, no prose). The same after a reconnect.
 
+**The loading veil** (owner, 2026-12-03). While a voice starts, GPT-Live or the ears on this computer, everything blurs behind an orb of Chief's glass, as far as the room blurs behind Chief (40 px, the same frost), and comes back sharp once it can hear. The orb comes out of the microphone on the line and goes back into it, turning as Chief's does at work, over one label: "Loading voice". While what hears on this computer is still being fetched, a ring round it fills. The line stays in front: you can type, mute or end the voice. A start quicker than 0.3 s shows nothing, a veil that came up stays 0.7 s at least, and a press or Escape puts it away while the loading carries on. Not on a reconnect. Sheets and toasts stay in front of it. `apps/web/src/orb/`: `veil.ts` decides (no DOM, tested), `Loading.tsx` draws; `window.__eggLoading(true, 0.4)` holds it by hand.
+
 To end: send `session.close`, wait for `session.closed`, then close the connection and the microphone.
 
 When OpenAI refuses a session, the daemon turns its answer into one plain sentence and the page shows that: no credits left, a key it does not accept, a rate limit, or the first sentence of anything else. Never a status number or a block of JSON.

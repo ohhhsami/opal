@@ -99,7 +99,7 @@ One entity per file. Navigation is derived from the pages, so no single file is 
 Egg's code lives in two folders, so a change is tried before it reaches real data.
 
 - **Staging** is where the code changes. It keeps its own eggs and keys in `.staging/` inside the folder and listens on port 4318.
-- **In use** is a second folder beside it, named after the first with ` IN USE` added. It works on the real eggs in `~/Eggs` with the keys in `~/.egg`, on port 4317. Nobody edits it.
+- **In use** is a second folder beside it, named after the first with ` IN USE` added. It works on the real eggs in `~/Eggs` with the keys and the voice models in `~/.egg`, on port 4317. Nobody edits it.
 - **A release** is the only way the folder in use changes. Staging is a git repository and the folder in use is a clone of it. `pnpm release` runs the tests, builds, commits whatever is uncommitted, tags the commit `release-<date>-<time>`, then moves the folder in use to that tag, installs and builds there. It refuses a target that is not empty and not already a folder in use.
 - **Going back** is the same move to an older tag: `pnpm release --back` for one release, `pnpm release --to <tag>` for any. It changes code only. Eggs keep their own history ([11-git-and-history.md](11-git-and-history.md)).
 - A folder knows which it is by one file, `.egg-in-use`, which the release writes. Without it, a copy is staging. So a fresh checkout can never touch real eggs by accident, and both can run at once.

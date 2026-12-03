@@ -1,6 +1,7 @@
 // Left of the room: what the owner has put online. Up from there: what everyone has.
 // Home turns to it sideways the way it goes down to Mission Control. It is a place to look, not a thing to do:
 // publishing is asked for from the thing itself, and nothing here offers it.
+import { setRoomBlur } from "@egg/shell";
 import { Icon } from "@egg/blocks";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { go } from "../../state.ts";
@@ -124,7 +125,9 @@ export function PublishedLayer() {
     const app = document.querySelector<HTMLElement>(".app");
     app?.toggleAttribute("data-side", side);
     if (side) void refresh();
-    return () => { app?.removeAttribute("data-side"); };
+    // The room blurs to 80 px as it turns aside (published.css). Once the blur hides it, it is drawn cheaply.
+    const blurred = side ? setTimeout(() => setRoomBlur("side", 80), 250) : undefined;
+    return () => { clearTimeout(blurred); setRoomBlur("side", 0); app?.removeAttribute("data-side"); };
   }, [side]);
   useEffect(() => () => turn(false), []);
   // In Everyone the window is the whole place: the app marks it, so the rail goes to icons and the line the owner

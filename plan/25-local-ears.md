@@ -15,6 +15,8 @@ Settings has one switch, Voice: GPT-Live or This Mac. This Mac needs no key and 
 
 Everything else is the same: the pill at the foot of the window, mute, end, the chime when it starts to listen, your words shown as you say them, typing with "/".
 
+Until it can hear, the loading veil is up ([07-stage-voice-canvas.md](07-stage-voice-canvas.md), Connecting). Its ring shows how much of the small words model has been fetched, the first time. The large model and the voice load behind it and are not waited for.
+
 ## A turn
 
 1. The detector hears speech start and end. A stretch ends after 0.6 s of quiet.
@@ -58,15 +60,28 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 | Part | Where | What |
 |---|---|---|
 | Detector | The page, an audio worklet | Silero VAD v6 through `@ricky0123/vad-web`. Its worklet, model and wasm ship with the app under `/ears/<version>/`, never from a CDN |
-| Transcriber | A web worker | `onnx-community/cohere-transcribe-03-2026-ONNX` (Apache 2.0, 2B parameters, 14 languages) through Transformers.js on WebGPU at four bits. About 2.1 GB, fetched from Hugging Face the first time and kept by the browser. It takes about 100 s to start every time, so `onnx-community/moonshine-base-ONNX` (60 MB, English) hears from the first seconds and the large model takes over when it is warm. With no graphics card, or if the large model fails, Moonshine goes on hearing, on wasm |
-| Voice | A web worker, and Web Audio in the page | `onnx-community/Kokoro-82M-v1.0-ONNX` through `kokoro-js`, voice `af_heart`, 24 kHz. On WebGPU at full precision (326 MB, fetched once), else wasm at 8 bits (92 MB) |
+| Transcriber | A web worker | `onnx-community/cohere-transcribe-03-2026-ONNX` (Apache 2.0, 2B parameters, 14 languages) through Transformers.js on WebGPU at four bits. About 2.1 GB, fetched from Hugging Face the first time and kept by Egg (Kept models, below). It takes about 100 s to start every time, so `onnx-community/moonshine-base-ONNX` (English; 154 MB fetched on WebGPU, 123 MB on wasm, measured 2026-12-03) hears from the first seconds and the large model takes over when it is warm. With no graphics card, or if the large model fails, Moonshine goes on hearing, on wasm. A worker that does not start, or stops, ends the voice with a toast: nothing waits on it |
+| Voice | A web worker, and Web Audio in the page | `onnx-community/Kokoro-82M-v1.0-ONNX` through `kokoro-js`, voice `af_heart`, 24 kHz. On WebGPU at full precision (326 MB, fetched once), else wasm at 8 bits (92 MB). Its voices are files beside the model |
 | What is said | `packages/voice/src/speaking.ts` | Pure: the reply so far in, finished sentences out, and the echo check |
 | Turn-taking | `packages/voice/src/turn-taking.ts` | Pure: time and transcripts in, draft, hold, release and turn out |
 | Engine | `packages/voice/src/ears.ts` | Joins detector, transcriber and turn-taking. Both models are passed in, so it runs in a test |
 | Page | `apps/web/src/stage/ears.ts`, `hear.worker.ts`, `mouth.ts`, `speak.worker.ts`, `voice.ts` | Loads the models, shows the draft and the hold, plays the voice, sends the turn |
 | Daemon | `Services.chat(text, hatchling, context, heard)` | `heard` is the mark |
+| Kept models | `apps/daemon/src/models/store.ts`, `serve.ts`, and `apps/web/src/stage/kept.ts` | Fetches each file once into Egg's folder and serves it to the page |
 
 The setting is `ears` in `settings.json`: `live` (the default) or `local`. `speaks` is on by default, with `models.speak` and `speakVoice`. The words model is `models.hear`. Any Transformers.js speech model id works there, such as `onnx-community/whisper-large-v3-turbo`; only Cohere Transcribe loads behind Moonshine. A settings file that still names Moonshine, the first default, is read as the default.
+
+## Kept models
+
+The models are not in Egg's code. The first start of the voice on this computer fetches them, and no start after it fetches anything (owner, 2026-12-03).
+
+- The daemon fetches each file once into its own folder: `~/.egg/models` in use, `.staging/models` in staging (one set for every staging egg), or `EGG_MODELS_DIR`. The page asks the daemon, at `/api/models/<host>/<path>`, and never outside: `kept.ts` turns the libraries' addresses before they load.
+- Two hosts only: `huggingface.co` for models and voices, `cdn.jsdelivr.net` for the runtime's wasm. A path is letters, digits and `@._+-` between slashes. Only Egg's own page may ask: an ask a browser marks as coming from another site is refused.
+- Every browser and every address get the same copy. The hearing library keeps none of its own in the browser.
+- A fetch belongs to the daemon, so closing or reloading the page does not stop it. A fetch that was cut, or a daemon that stopped, goes on from the last byte kept. The page reads a file while it comes in, so the ring follows the fetch.
+- A file a model does not have is remembered as missing. A later start asks outside for nothing.
+- A file that changed outside while a part of it was kept is let go and fetched whole on the next start.
+- The first start fetches 154 MB before it hears (WebGPU), then 2.1 GB and 326 MB behind it.
 
 ## Numbers
 
