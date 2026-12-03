@@ -92,6 +92,9 @@ export class Requests {
     return this.db.get<{ id: string }>("SELECT id FROM requests WHERE thread = ? AND topic = ? ORDER BY at DESC LIMIT 1", thread, topic)?.id;
   }
 
+  /** What a run was working on, newest: where an answer to its question goes once the run itself is gone. */
+  ofRun(run: string): string | undefined { return this.db.get<{ id: string }>("SELECT id FROM requests WHERE run = ? ORDER BY at DESC LIMIT 1", run)?.id; }
+
   /** Whether a run carries anything the owner asked. */
   carries(run: string): boolean { return !!this.db.get("SELECT 1 AS x FROM requests WHERE run = ?", run); }
 

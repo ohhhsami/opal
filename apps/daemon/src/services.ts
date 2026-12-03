@@ -108,6 +108,21 @@ export class Services {
       if (front) await this.runs.ended(front.id);
       await this.runs.start({ hatchling, request: task, origin: "chat", busy: "beside", extra: took });
     })().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    // A question answered after a restart: nobody waits on it, so its hatchling gets the answer as a turn.
+    this.stage.onLate = ({ by, question, answer, run }) => void (async () => {
+      const h = this.egg.definition.hatchlings[by];
+      if (!h) return;
+      // What it was doing when it asked is picked up again, with the answer.
+      const asked = run ? this.runs.requests.ofRun(run) : undefined;
+      if (asked && this.runs.requests.answered(asked, answer) && this.carryOn(asked, answer, question)) return;
+      this.stage.bubble("user", answer);
+      const told = `The user answered "${question}" with: ${answer}`;
+      if (h.runs === "cloud+local") { await this.cloud.runNow(h, told); return; }
+      const front = this.runs.front(by);
+      // Work of its own that waits on another question is not answered with this one.
+      if (front && front.status !== "waiting" && this.runs.steer(front.id, told)) return;
+      await this.runs.start({ hatchling: by, request: answer, origin: "chat", busy: "beside", extra: `You asked the user: "${question}". This is their answer, given after you had stopped waiting for it. Go on from there.` });
+    })().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     this.proposals = new Proposals(this);
     this.bus = new Bus(this);
     this.keepers = new Keepers(this);
@@ -266,9 +281,10 @@ export class Services {
 
   /**
    * The owner asks for a request that is not done to be picked up again, beside whatever else is going on. `answer`:
-   * their answer to what its hatchling last asked, said in the conversation and given to the run.
+   * their answer to what its hatchling last asked (`asked`, when that was a question card), said in the conversation
+   * and given to the run.
    */
-  carryOn(id: string, answer?: string): boolean {
+  carryOn(id: string, answer?: string, asked?: string): boolean {
     const r = this.runs.requests.get(id);
     if (!r || r.status === "working" || r.status === "done" || r.status === "dropped") return false;
     if (!this.egg.definition.hatchlings[r.hatchling]) return false;
@@ -280,7 +296,7 @@ export class Services {
     if (answer) this.stage.bubble("user", answer, { talk });
     // A goal is told every try before this one, the owner's answers among them, so it finds another way.
     const extra = r.goal ? goalNote(this.runs.requests.triesOf(r.id))
-      : answer ? `You last said: "${r.said ?? ""}". The user answers: "${answer}". Go on with this from there, finish it, and say when it is done.`
+      : answer ? `You last said: "${asked ?? r.said ?? ""}". The user answers: "${answer}". Go on with this from there, finish it, and say when it is done.`
       : `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.`;
     void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "medium", extra })
       .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));

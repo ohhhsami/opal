@@ -184,10 +184,32 @@ export class Stage {
     const content: CardContent = { question, options, askId, ...(several ? { several: true } : {}) };
     const card = this.card({ kind: "choice", content, by });
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { this.asks.delete(askId); this.removeCard(card.id); resolve(""); }, timeoutMs);
+      const timer = setTimeout(() => { this.asks.delete(askId); this.closed(askId); this.removeCard(card.id); resolve(""); }, timeoutMs);
       timer.unref();
       this.asks.set(askId, { resolve, timer, card: card.id, run });
+      // The run that asks is kept with the question: after a restart nothing else says what it was for.
+      if (run) this.egg.db.setMeta(`ask:${askId}`, run);
     });
+  }
+
+  private closed(askId: string): void { this.egg.db.run("DELETE FROM meta WHERE key = ?", `ask:${askId}`); }
+
+  /** What happens to an answer that comes after whoever asked stopped waiting: set by the services, which hand it on. */
+  onLate: (late: { by: string; question: string; answer: string; run?: string }) => void = () => undefined;
+
+  /**
+   * A question is kept across a restart, and whoever waited on it is not. Its answer is handed to its hatchling
+   * all the same: a card that can be pressed is never one that does nothing.
+   */
+  private late(askId: string, answer: string): boolean {
+    const row = this.egg.db.get<{ id: string; json: string }>("SELECT id, json FROM stage WHERE kind = 'card' AND json_extract(json, '$.content.askId') = ?", askId);
+    if (!row) return false;
+    const card = JSON.parse(row.json) as Card;
+    const run = this.egg.db.meta(`ask:${askId}`);
+    this.closed(askId);
+    this.removeCard(row.id);
+    this.onLate({ by: card.by ?? "h_first", question: card.content.question ?? "", answer, ...(run ? { run } : {}) });
+    return true;
   }
 
   /** What happens when an offer is taken: set by the services, which start the work. */
@@ -256,9 +278,10 @@ export class Stage {
     const picks = [...new Set((Array.isArray(option) ? option : [option]).map((p) => String(p).trim()).filter(Boolean))];
     if (!picks.length) return false;
     const waiting = this.asks.get(askId);
-    if (!waiting) return this.takeOffer(askId, picks);
+    if (!waiting) return this.takeOffer(askId, picks) || this.late(askId, picks.join(", "));
     clearTimeout(waiting.timer);
     this.asks.delete(askId);
+    this.closed(askId);
     this.removeCard(waiting.card);
     const said = picks.join(", ");
     this.bubble("user", said);
@@ -282,13 +305,14 @@ export class Stage {
     const [id, w] = found;
     clearTimeout(w.timer);
     this.asks.delete(id);
+    this.closed(id);
     this.removeCard(w.card);
     w.resolve(words.trim());
     return true;
   }
 
   /** Abandons open questions: one run's when it ends or is stopped, or all of them when the thread changes. */
-  dropAsks(run?: string): void { for (const [id, w] of this.asks) { if (run && w.run !== run) continue; clearTimeout(w.timer); this.removeCard(w.card); w.resolve(""); this.asks.delete(id); } }
+  dropAsks(run?: string): void { for (const [id, w] of this.asks) { if (run && w.run !== run) continue; clearTimeout(w.timer); this.closed(id); this.removeCard(w.card); w.resolve(""); this.asks.delete(id); } }
 }
 
 const NOT_NOW = "Not now";

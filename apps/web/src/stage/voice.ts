@@ -373,5 +373,10 @@ export function answer(askId: string, option: string | string[]): void {
   if (askId.startsWith("local_")) {
     setState((s) => ({ cards: s.cards.filter((c) => c.content.askId !== askId) }));
     sendTurn(Array.isArray(option) ? option.join(", ") : option);
-  } else void post("/api/answer", { askId, option });
+  } else void post<{ ok: boolean }>("/api/answer", { askId, option }).then((r) => {
+    // Nobody asks it any more: it goes, rather than stay as a card that takes no answer.
+    if (r.ok) return;
+    setState((s) => ({ cards: s.cards.filter((c) => c.content.askId !== askId) }));
+    toast("No longer asked");
+  }).catch(() => toast("Not sent"));
 }
