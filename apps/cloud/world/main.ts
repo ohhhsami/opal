@@ -27,6 +27,10 @@ import { init as ownPlay } from "./own/play.ts";
 import { init as ownScene } from "./own/scene.ts";
 import { init as worlds } from "./own/worlds.ts";
 
+import { watchAppearance } from "./appearance.ts";
+
+watchAppearance((dark) => { document.documentElement.dataset.eggMode = dark ? "dark" : "light"; });
+
 const META_MS = 10_000;
 
 async function start(): Promise<void> {

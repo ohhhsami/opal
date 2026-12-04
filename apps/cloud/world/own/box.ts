@@ -3,6 +3,7 @@
 // shares; day, sunset and night are soft bands of colour on the inside of a large ball, and tint the studio's light.
 import * as THREE from "three";
 import { BLOCK, type OwnScene, type OwnWorld } from "@egg/schema/own-world";
+import { appearance } from "../appearance.ts";
 import { WORLD } from "@egg/schema/world";
 import type { Ctx } from "../ctx.ts";
 import { canvasOf, textureOf } from "../draw.ts";
@@ -49,18 +50,19 @@ export function createBox(ctx: Ctx) {
 
   return {
     draw(world: OwnWorld, settings: OwnScene["settings"], build: boolean): void {
-      const key = `${world.width}:${world.length}:${world.height}:${world.kind}:${settings.sky}:${settings.light}:${build}`;
+      const nightField = settings.sky === "blank" && appearance.matches;
+      const key = `${world.width}:${world.length}:${world.height}:${world.kind}:${settings.sky}:${settings.light}:${build}:${nightField}`;
       if (key === drawn) return;
       drawn = key;
       for (const child of [...group.children]) discard(child);
-      const sky = SKIES[settings.sky] ?? SKIES.blank, light = LIGHT[settings.light] ?? LIGHT.even;
+      const sky = nightField ? { ...SKIES.night, bands: [] } : SKIES[settings.sky] ?? SKIES.blank, light = LIGHT[settings.light] ?? LIGHT.even;
       const box = boxOf(world);
       const w = box.maxX - box.minX, l = box.maxZ - box.minZ, h = box.maxY;
 
       // The studio is the shared world's. A sky of its own hides the light field and tints the light; blank leaves both.
       const own = sky.bands.length > 0;
       ctx.tint(own
-        ? { field: false, fog: sky.fog, fogNear: sky.fogNear, fogFar: sky.fogFar, key: sky.sun, keyPower: sky.sunPower * light.sun, fill: sky.above, fillBelow: sky.below, fillPower: light.above }
+        ? { field: false, creatureNight: settings.sky === "night", fog: sky.fog, fogNear: sky.fogNear, fogFar: sky.fogFar, key: sky.sun, keyPower: sky.sunPower * light.sun, fill: sky.above, fillBelow: sky.below, fillPower: light.above }
         : { keyPower: light.sun, fillPower: light.above });
       if (own) group.add(skyBall(sky));
 

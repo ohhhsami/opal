@@ -11,7 +11,7 @@ export const LIGHT = "#8a7dff";
 
 const made = makeMaterials();
 made.setAccent(LIGHT);
-made.setDark(false);
+const night = uniform(0);
 
 /** Marks a material or a shape as everyone's: `ctx.drop` leaves it alone. */
 export const shared = <T extends Material | BufferGeometry>(it: T): T => {
@@ -40,7 +40,7 @@ function pearl(colour: string, own = false): MeshPhysicalNodeMaterial {
   m.iridescenceThicknessMaximum = 520;
   const tint = uniform(new Color(colour));
   const film = cos(vec3(0, 2.1, 4.2).add(fresnel.mul(5.2)).add(time.mul(0.3))).mul(0.5).add(0.5);
-  m.colorNode = mix(vec3(0.985, 0.975, 1), mix(tint, film, 0.45), fresnel.pow(2.2).mul(0.6));
+  m.colorNode = mix(mix(vec3(0.985, 0.975, 1), vec3(0.085, 0.11, 0.20), night), mix(tint, film, 0.45), fresnel.pow(2.2).mul(0.6));
   m.emissiveNode = mix(tint, film, 0.4).mul(fresnel.pow(2).mul(0.1));
   if (!own) pearls.set(colour, shared(m));
   return m;
@@ -63,8 +63,8 @@ let cloudOf: MeshStandardNodeMaterial | null = null;
 function cloud(): MeshStandardNodeMaterial {
   if (cloudOf) return cloudOf;
   const m = new MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
-  m.color.set("#ffffff");
-  m.emissive.set("#fff0f8");
+  m.colorNode = mix(vec3(1), vec3(0.10, 0.13, 0.26), night);
+  m.emissiveNode = mix(vec3(...new Color("#fff0f8").toArray()), vec3(0.009, 0.012, 0.028), night);
   m.emissiveIntensity = 0.46;
   return (cloudOf = shared(m));
 }
@@ -84,13 +84,14 @@ function shade(): ShadowNodeMaterial {
   const drift = positionWorld.x.mul(0.026).add(positionWorld.z.mul(0.016));
   const a = smoothstep(-1, 1, sin(drift));
   const b = smoothstep(-1, 1, sin(drift.mul(0.61).add(2.1)));
-  m.colorNode = mix(mix(mid, warm, a.mul(0.75)), cool, b.mul(0.6));
+  m.colorNode = mix(mix(mid, warm, a.mul(0.75)), cool, b.mul(0.6)).mul(mix(1, 0.003, night));
   return (shadeOf = shared(m));
 }
 
 /** The world's materials. `tile` is lacquer, `felt` is felt and `sack` is a bean bag's cloth, each in any colour, one material a colour. */
 export const mats = {
   ...made,
+  setDark(dark: boolean) { made.setDark(dark); night.value = dark ? 1 : 0; },
   tile: (colour: string) => shared(made.tile(colour)),
   felt: (colour: string) => shared(made.felt(colour)),
   sack: (colour: string) => shared(made.sack(colour)),

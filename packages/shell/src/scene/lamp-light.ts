@@ -11,6 +11,7 @@ const active = uniform(0).onRenderUpdate(({ scene }) => lightsOf(scene)?.length 
 const origin = new Vector3();
 const lamps = LAMP_COLOURS.map((hex, i) => ({
   colour: vec3(...new Color(hex).toArray()),
+  range: uniform(LAMP_RANGE).onRenderUpdate(({ scene }) => lightsOf(scene)?.[i]?.distance || LAMP_RANGE),
   position: uniform(new Vector3()).onRenderUpdate(({ scene }) => lightsOf(scene)?.[i]?.position ?? origin),
 }));
 
@@ -25,7 +26,7 @@ export function roomPaint(colour: Node<"vec3">, at: Node<"vec3"> = positionWorld
     const light = vec3(0).toVar();
     If(active.greaterThan(0), () => {
       for (const lamp of lamps) {
-        const near = smoothstep(0.12, LAMP_RANGE, at.distance(lamp.position)).oneMinus();
+        const near = smoothstep(0.12, lamp.range, at.distance(lamp.position)).oneMinus();
         light.addAssign(lamp.colour.mul(near.pow(2)));
       }
     });

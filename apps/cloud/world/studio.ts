@@ -2,14 +2,17 @@
 // pastel light all round, one soft key light, reflections from a soft room, and a floor that shows only shadows,
 // in colour. Nothing here is grey: far things go to white, and a shadow runs from a warm hue to a cool one.
 import * as THREE from "three";
-import { Fn, cameraPosition, dot, exp, float, int, interleavedGradientNoise, mix, normalize, positionWorld, reference, screenCoordinate, sin, smoothstep, texture, time, vec2, vec3, vogelDiskSample } from "three/tsl";
+import { Fn, cameraPosition, dot, exp, float, int, interleavedGradientNoise, mix, normalize, positionWorld, reference, screenCoordinate, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vogelDiskSample } from "three/tsl";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { MeshBasicNodeMaterial, PMREMGenerator } from "three/webgpu";
 import type { Node } from "three/webgpu";
 import { WORLD } from "@egg/schema/world";
 import { STYLE } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
-import { shadowColour } from "./egg.ts";
+import { ROOM_COLORS, shadowColour } from "./egg.ts";
+import { watchAppearance } from "./appearance.ts";
+import { galaxyMap } from "./galaxy.ts";
+import { worldLamps } from "./night-lamps.ts";
 import { LIGHT, mats } from "./stuff.ts";
 
 /** Where the key light stands from what it lights: above and in front, a little to the left. The room's own. */
@@ -52,7 +55,8 @@ const softEdge = Fn(({ depthTexture, shadowCoord, shadow }: { depthTexture: THRE
 });
 
 /** The light field: sky above, floor below, drawn on one great ball round the view. Both go to white at the horizon. */
-function backdrop(): THREE.Mesh {
+function backdrop() {
+  const night = uniform(0);
   const ray = normalize(positionWorld.sub(cameraPosition));
   const white = vec3(...new THREE.Color(STYLE.fog).toArray());
   // The air: each pool is a soft patch of pastel that wanders slowly round the sky.
@@ -64,7 +68,9 @@ function backdrop(): THREE.Mesh {
     const near = smoothstep(float(1 - pool.wide), float(1), dot(ray, to));
     air = mix(air, vec3(...new THREE.Color(pool.colour).toArray()), near.mul(near).mul(0.82));
   }
-  const sky = mix(white, air, smoothstep(float(0.02), float(0.5), ray.y));
+  const horizon = mix(white, vec3(...new THREE.Color("#202139").toArray()), night);
+  const airColour = mix(air, texture(galaxyMap(), uv()).rgb, night);
+  const sky = mix(horizon, airColour, smoothstep(float(0.005), float(0.27), ray.y));
   // The floor: where the ray meets the ground, large pools of the same pastels lie still, so flying over them is felt.
   const down = ray.y.negate().max(0.0001);
   const reach = cameraPosition.y.max(1).div(down);
@@ -75,14 +81,15 @@ function backdrop(): THREE.Mesh {
   let floor: Node<"vec3"> = mix(vec3(1, 1, 1), vec3(...new THREE.Color("#ffe3f0").toArray()), p.mul(p).mul(0.55));
   floor = mix(floor, vec3(...new THREE.Color("#e0e6ff").toArray()), q.mul(q).mul(0.55));
   floor = mix(floor, vec3(...new THREE.Color("#fff4d6").toArray()), r.pow(3).mul(0.5));
-  const ground = mix(floor, white, exp(reach.mul(-1 / 900)).oneMinus());
+  const nightFloor = mix(vec3(...new THREE.Color("#101222").toArray()), vec3(...new THREE.Color("#292440").toArray()), q.mul(p));
+  const ground = mix(mix(floor, nightFloor, night), horizon, exp(reach.mul(-1 / 900)).oneMinus());
   const material = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false });
   material.colorNode = mix(ground, sky, smoothstep(float(-0.004), float(0.004), ray.y));
   const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), material);
   ball.scale.setScalar(1800);
   ball.frustumCulled = false;
   ball.renderOrder = -100;
-  return ball;
+  return { ball, night };
 }
 
 /**
@@ -90,7 +97,7 @@ function backdrop(): THREE.Mesh {
  * (a place with a sky of its own hides it), and how strong and what colour the key light and the fill are.
  * Anything left out is the world's own.
  */
-export type StudioLook = { fog?: string; fogNear?: number; fogFar?: number; field?: boolean; key?: string; keyPower?: number; fill?: string; fillBelow?: string; fillPower?: number };
+export type StudioLook = { fog?: string; fogNear?: number; fogFar?: number; field?: boolean; creatureNight?: boolean; key?: string; keyPower?: number; fill?: string; fillBelow?: string; fillPower?: number };
 export type Studio = { frame(dt: number, t: number): void; tint(look: StudioLook): void };
 
 export function createStudio(ctx: Ctx): Studio {
@@ -121,7 +128,8 @@ export function createStudio(ctx: Ctx): Studio {
   floor.receiveShadow = true;
   floor.renderOrder = -10;
 
-  const sky = backdrop();
+  const { ball: sky, night } = backdrop();
+  const lamps = worldLamps(ctx);
   scene.add(key, key.target, fill, back, floor, sky);
 
   // Studio reflections, so pearl and lacquer have something real to show.
@@ -134,22 +142,36 @@ export function createStudio(ctx: Ctx): Studio {
 
   const focus = new THREE.Vector3();
   let reach = 0;
+  let look: StudioLook = {};
+  let darkMode = false;
+  function tint(next: StudioLook) {
+    look = next;
+    const field = look.field ?? true;
+    const dark = field && darkMode;
+    const fog = scene.fog as THREE.Fog;
+    fog.color.set(look.fog ?? (dark ? "#202139" : STYLE.fog));
+    fog.near = look.fogNear ?? WORLD.fogNear;
+    fog.far = look.fogFar ?? WORLD.fogFar;
+    renderer.setClearColor(fog.color, 1);
+    sky.visible = field;
+    night.value = dark ? 1 : 0;
+    scene.userData.creatureNight = dark || look.creatureNight === true;
+    scene.environmentIntensity = dark ? ROOM_COLORS.dark.environment : LIGHTS.room;
+    mats.setDark(dark);
+    lamps.show(dark);
+    key.color.set(look.key ?? (dark ? "#cbdbff" : "#ffffff"));
+    key.intensity = (dark ? ROOM_COLORS.dark.key : LIGHTS.key) * Math.PI * (look.keyPower ?? 1);
+    if (look.fill || dark) fill.color.set(look.fill ?? "#b8cfff"); else fill.color.copy(fillOwn);
+    fill.groundColor.set(look.fillBelow ?? (dark ? "#655588" : BELOW));
+    fill.intensity = (dark ? ROOM_COLORS.dark.fill : LIGHTS.fill) * Math.PI * (look.fillPower ?? 1);
+    back.color.set(dark ? "#a69dfc" : "#fff0f8");
+    back.intensity = (dark ? 0.14 : LIGHTS.back) * Math.PI * (look.fillPower ?? 1);
+  }
+  watchAppearance((dark) => { darkMode = dark; tint(look); });
   return {
-    tint(look) {
-      const fog = scene.fog as THREE.Fog;
-      fog.color.set(look.fog ?? STYLE.fog);
-      fog.near = look.fogNear ?? WORLD.fogNear;
-      fog.far = look.fogFar ?? WORLD.fogFar;
-      renderer.setClearColor(fog.color, 1);
-      sky.visible = look.field ?? true;
-      key.color.set(look.key ?? "#ffffff");
-      key.intensity = LIGHTS.key * Math.PI * (look.keyPower ?? 1);
-      if (look.fill) fill.color.set(look.fill); else fill.color.copy(fillOwn);
-      fill.groundColor.set(look.fillBelow ?? BELOW);
-      fill.intensity = LIGHTS.fill * Math.PI * (look.fillPower ?? 1);
-      back.intensity = LIGHTS.back * Math.PI * (look.fillPower ?? 1);
-    },
+    tint,
     frame() {
+      lamps.frame();
       // The shadows follow the person, in whole steps so they do not shimmer, and spread as the person climbs.
       const me = ctx.me.pos;
       const want = Math.min(REACH.most, REACH.least + Math.max(0, me.y - 40) * REACH.perHeight);
