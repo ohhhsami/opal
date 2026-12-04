@@ -129,7 +129,7 @@ These are the drawer's function tools.
 |---|---|
 | Canvas | `add_card(kind, content, next_to?, side?)`, `picture(find | make, style, title, caption, topic)`, `update_card(id, content)`, `connect(from, to, label?)`, `move_card(id, next_to, side)`, `remove_card(id)`, `arrange(template)`, `undo()` |
 | App | `open(target)`, `find(text)`, `read(query)`, `fill_field(ref, value)`, `select_option(ref, value)` |
-| Hand-off | `ask_thinker(task, refs?, hatchling?)`, `give_floor(hatchling)`, `promote_card(id, target)`, `ask_user(question, options, several?)` |
+| Hand-off | `ask_thinker(task, refs?, hatchling?)`, `give_floor(hatchling)`, `offer_handoff(target, request, refs?, goal?)`, `answer_handoff()`, `promote_card(id, target)`, `ask_user(question, options, several?)` |
 
 Card kinds are a small fixed set: `note`, `table`, `chart`, `diagram`, `image`, `view`, `embed`.
 - `view` is a live view spec, the same format the app uses ([03-pages-and-views.md](03-pages-and-views.md)).

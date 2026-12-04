@@ -53,7 +53,7 @@ export function named(text: string, definition: Definition): { hatchling: string
   const after = said.slice(lead.length);
   let best: { hatchling: string; rest: string; score: number } | null = null;
   for (const h of Object.values(definition.hatchlings)) {
-    const name = nameOf(definition, h.id).trim();
+    const name = h.kind === "first" && /^opal\b/i.test(after) ? "Opal" : nameOf(definition, h.id).trim();
     if (name.length < 2) continue;
     const words = name.split(/\s+/).length;
     const m = new RegExp(`^((?:\\S+\\s+){${words - 1}}[^\\s,.:;!?]+)([,.:;!?]*)\\s*([\\s\\S]*)$`).exec(after);

@@ -22,6 +22,7 @@ import { countUse, signal } from "../stage.ts";
 import { voicePrice } from "../spend/prices.ts";
 import { serveKept } from "../models/serve.ts";
 import { heardLine, spokenTurn } from "../voice/turn.ts";
+import { voiceTopic } from "../voice/topic.ts";
 import { createVoiceSession } from "../voice/session.ts";
 import { isTier } from "../runs/models.ts";
 import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
@@ -292,6 +293,10 @@ export function routes(r: Router, app: App): void {
     if (!(VOICE_TONES as readonly string[]).includes(tone)) throw new HttpError(400, "No such voice");
     const { tone: _was, ...rest } = h;
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone: tone as VoiceTone }) }], `Give ${h.name ?? "the hatchling"} a ${tone} voice`);
+  });
+  r.post("/api/voice/topic", async c => {
+    const { from, text, previous } = await c.body<{ from: string; text: string; previous?: string }>();
+    return { target: await voiceTopic(egg().definition, s().judge, from, text, previous) };
   });
   r.post("/api/voice/heard/:id", c => heardLine(s(), c.params.id!));
   r.post("/api/voice/session", async (c) => { const b = await c.body<{ sdp: string; resume?: { role: "user" | "assistant"; text: string }[]; delegation?: "responses" | "client" }>(); return createVoiceSession(s(), b.sdp, b.resume, b.delegation); });

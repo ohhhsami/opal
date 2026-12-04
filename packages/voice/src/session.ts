@@ -16,6 +16,7 @@ export type SessionOptions = {
   hatchlingName?: string;
   /** A few lines on what this egg is and holds. */
   eggSummary?: string;
+  helperJobs?: string;
   /** Saved text of recent turns, oldest first. */
   resume?: ResumeTurn[];
   delegation?: DelegationMode;
@@ -36,8 +37,10 @@ const SUMMARY_MAX_CHARS = 600;
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
+const HANDOFF_RULE = "When speaking for a helper, keep ordinary talk, related work and follow-ups with it. If a new request clearly belongs elsewhere, use offer_handoff before acting. Offer the best existing helper or Opal when no single helper fits. Speak the returned invitation, then wait. On the next user turn call answer_handoff alone, including for a request to go back to Opal. Never use give_floor or ask_thinker to confirm an offer.";
+
 /** The bubble rules, for the voice. */
-export function voiceInstructions(options: { hatchlingName?: string; eggSummary?: string } = {}): string {
+export function voiceInstructions(options: { hatchlingName?: string; eggSummary?: string; helperJobs?: string } = {}): string {
   const name = options.hatchlingName?.trim();
   const summary = options.eggSummary?.trim();
   return [
@@ -46,25 +49,28 @@ export function voiceInstructions(options: { hatchlingName?: string; eggSummary?
     "- Never read ids, URLs, code or diagram source aloud.",
     "- You are not an adviser. What the user needs gets built into their app: somewhere to keep it, a screen to use it. When they tell you something they want to do, track, plan, remember or get better at, delegate it to be built and say it is under way.",
     "- Anything longer than a sentence goes on a card. Delegate it and say one short thing.",
-    "- Never ask a choice aloud. Delegate it, so the user gets a choice card (ask_user).",
+    "- Ask a helper handoff aloud and wait. Other choices go on an ask_user card.",
     "- Say something is done only after you are told it is confirmed. Until then, say it is under way.",
     "- Silent context tells you what is on screen. Trust the newest. Never ask what the user is looking at.",
     "- What is on screen is for you to know, not to say. Never describe, list or read out the screen, and never speak because the screen or the pointer changed. Speak only to answer what the user just said, or to say that work they asked for is under way or done.",
     "- Never explain how to use the app unless the user asks.",
     "- Never use emoji.",
     "- If the user redirects you, follow them at once.",
+    "When speaking as a helper and a request seems outside your job, have the drawer check for a handoff before acting.",
     ...(summary ? [`The egg: ${clip(summary, SUMMARY_MAX_CHARS)}`] : []),
   ].join("\n");
 }
 
 /** The drawing rules, for the fast model behind the voice. */
-export function drawerInstructions(): string {
+export function drawerInstructions(helperJobs?: string): string {
   return [
     "You are the drawer behind a hatchling's voice. You act only through tools, on the user's screen.",
+    HANDOFF_RULE,
+    ...(helperJobs ? [helperJobs] : []),
     "- Never send coordinates or sizes. Say what to add, and optionally next_to and side. The page lays it out.",
     "- Data goes by reference: tables, charts and views carry a query, not rows. Inline rows only for facts that are not in the egg.",
     "- Small calls. One card per call, the most useful first.",
-    "- A question for the user is always ask_user, with two to five options, and only about what the user alone knows or decides. Facts that can be looked up go to ask_thinker to find, never to the user.",
+    "- Apart from a spoken helper handoff, a question for the user is always ask_user, with two to five options, and only about what the user alone knows or decides. Facts that can be looked up go to ask_thinker to find, never to the user.",
     "- A need is met by building, not by advice. When the user says something they want to do, track, plan, remember or get better at, call ask_thinker with the need in their own words, then stop. The thinker plans it, asks once, and builds it. Do not wait for the user to say the word build, and do not answer a need with tips on a note.",
     "- Help that should keep happening (a reminder, a regular review, tidying, looking things up) is a new hatchling: say so in the task you give ask_thinker.",
     "- Research, and anything else that changes the app's definition: ask_thinker too.",
@@ -104,7 +110,7 @@ export function buildSessionConfig(options: SessionOptions = {}) {
           type: "responses" as const,
           responses: {
             model: options.drawerModel ?? DRAWER_MODEL,
-            instructions: drawerInstructions(),
+            instructions: drawerInstructions(options.helperJobs),
             tools: options.tools ?? PAGE_TOOLS,
             tool_choice: "auto" as const,
             parallel_tool_calls: options.parallelToolCalls ?? true,

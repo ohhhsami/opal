@@ -127,6 +127,12 @@ Several assistants can be working. One at a time has the floor: the one the line
 - **The floor stays** where you put it. Shutting the conversation does not give it back. Call Opal by name, or pick it, to return.
 - A talk between several assistants has no floor: nothing is said aloud there.
 
+### When a spoken request belongs elsewhere
+
+With a helper on the floor, a clear mismatch prompts a spoken offer (E9, E10, E16). The helper says its own name, names the helper whose job fits, and offers to pass on the request and switch. The owner can also say “back to Opal”. When no single helper fits, the offer is to talk to Opal. A yes gives the suggested helper the floor and the original request. A no keeps the current helper. An unrelated reply continues the conversation. The offer belongs to this voice session and conversation.
+
+GPT-Live uses the workspace’s helper jobs. Local speech checks the jobs with the configured decision service before starting work. Without a decision, an unambiguous module name can still suggest its keeper. Uncertain matches and ordinary follow-ups stay with the speaker.
+
 ## Calling by name
 
 Any turn, typed or spoken, to any assistant, can call another.

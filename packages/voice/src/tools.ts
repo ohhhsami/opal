@@ -60,6 +60,13 @@ export const HANDOFF_TOOLS: FunctionTool[] = [
     hatchling: optStr("The id of the hatchling to hand it to, when the user is talking with another one. Null for the one they are talking with now."),
     goal: { type: ["boolean", "null"], description: "True when the user sets it as a goal: something to keep at, another way each try, until it is reached (\"my goal is\", \"keep at it until\", \"don't stop until\")." },
   }),
+  tool("offer_handoff", "When the current helper hears a request clearly meant for a different job, offer a spoken switch. Use this tool alone before starting any work.", {
+    target: str("Existing best-fit helper id, or h_first for Opal when there is no clear specialist."),
+    request: str("The owner’s complete request in their own words, with details needed to carry it out."),
+    refs: optList({ type: "string" }, "Relevant page, record or card ids."),
+    goal: { type: ["boolean", "null"], description: "True for an explicit ongoing goal." },
+  }),
+  tool("answer_handoff", "After a spoken handoff offer call this alone on the next user turn. The page checks what the owner actually said and passes the saved request on acceptance.", {}),
   tool("give_floor", "Turn to another hatchling when the user calls it by name or asks to talk to it. It then says what it was waiting to say and shows what it wanted to show, and the user's next turns go to it.", { hatchling: str("The hatchling's id, or its name.") }),
   tool("promote_card", "Turn a card into part of the app.", { id: cardId, target: str("\"page\" for a new page, or a dashboard page id to add it there.") }),
   tool("ask_user", "Ask the user a question as a choice card.", {

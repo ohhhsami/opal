@@ -6,12 +6,13 @@ import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
 import { ask } from "../runtime.tsx";
 import { getState, setState, toast, watchState } from "../state.ts";
+import { voiceHandoff } from "./voice-handoff.ts";
 import { chime } from "./chime.ts";
 import { currentLocalReply, endLocalReply, startLocalReply } from "./local-reply.ts";
 import { openEars } from "./ears.ts";
 import { floor, named, nameOf } from "./floor.ts";
 import { type Mouth, openMouth } from "./mouth.ts";
-import { runTool } from "./tools.ts";
+import { hostedHandoff } from "./hosted-handoff.ts";
 
 /** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held.
  *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one.
@@ -112,7 +113,7 @@ function turnStarts(): void { pusher?.update(snapshot()); pusher?.flush(); }
 // in the new thread once it has loaded, with that thread's last bubbles. What the old one is saying is not
 // cut: it stops hearing, finishes the words it is on, and fades.
 let reopen = false;
-addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(true); } else if (ears) { endLocalReply(); voiceOf?.cut(); set({ held: null, draft: { user: "", hatchling: "" } }); } });
+addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(true); } else if (ears) { scopeVersion++; handoff.clear(); endLocalReply(); voiceOf?.cut(); set({ held: null, draft: { user: "", hatchling: "" } }); } });
 
 /** How long a session let go of may go on saying what it was saying, the silence that means it is done, and its fade. */
 const SAY_OUT_MS = 10_000, QUIET_MS = 600, FADE_MS = 800;
@@ -158,6 +159,29 @@ export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); 
 const speaker = (): string => floor() ?? "h_first";
 // The voice wears the tone of the hatchling that has the floor, whichever voice speaks.
 watchState(() => setVoiceTone(toneOf(getState().definition?.hatchlings?.[speaker()])));
+const handoff = voiceHandoff();
+const conversation = () => JSON.stringify([getState().thread, getState().nav.talk, floor()]);
+let handoffScope = conversation();
+let scopeVersion = 0;
+const hosted = hostedHandoff(handoff, giveFloor);
+watchState(() => {
+  const scope = conversation();
+  if (scope === handoffScope) return;
+  handoffScope = scope;
+  scopeVersion++;
+  handoff.clear();
+  if (session) describeSpeaker();
+});
+
+function describeSpeaker(): void {
+  const d = getState().definition, who = floor();
+  if (!who || who === "h_first") {
+    session?.instruct("The owner is talking with Opal. Take their turns yourself.");
+    return;
+  }
+  session?.instruct(`You are speaking as ${nameOf(d, who)} (${who}), whose job is ${d.hatchlings[who]?.job}. For a clear topic mismatch, use offer_handoff before acting. Read its invitation aloud and wait. Send the owner's next words to answer_handoff. Otherwise use this helper for ask_thinker.`);
+}
+
 const NOTHING: Bubble[] = [];
 /** What the speaker has said to the owner: the thread for Opal, its own conversation for a helper. */
 const saidBy = (who: string): Bubble[] => (who === "h_first" ? getState().bubbles : getState().talkBubbles[`w.${who}`] ?? NOTHING);
@@ -237,6 +261,44 @@ function submitLocal(text: string, who: string, heard?: string): void {
   });
 }
 
+/** A spoken offer is owned by this conversation and is consumed before a named call or ordinary turn. */
+async function localTurn(text: string, heard: string | undefined, valid: () => boolean): Promise<void> {
+  const s = getState(), from = speaker();
+  const answer = handoff.answer(text, s.definition);
+  if (answer) {
+    endLocalReply(); voiceOf?.cut(); set({ held: null });
+    if (answer.to && answer.request) {
+      giveFloor(answer.to);
+      submitLocal(answer.request.text, answer.to);
+      mouth?.say(`It’s ${nameOf(s.definition, answer.to)}.`);
+    } else mouth?.say(`You’re still with ${nameOf(s.definition, from)}.`);
+    return;
+  }
+  const call = named(text, s.definition);
+  if (call) {
+    endLocalReply(); giveFloor(call.hatchling); voiceOf?.cut(); set({ held: null });
+    if (call.rest) submitLocal(call.rest, call.hatchling);
+    return;
+  }
+  if (floor() && from !== "h_first" && s.running[from] !== "waiting") {
+    const previous = saidBy(from).slice(-2).map(b => b.text).join("\n");
+    const { target } = await post<{ target: string | null }>("/api/voice/topic", { from, text, previous }).catch(() => ({ target: null }));
+    if (!valid()) return;
+    if (target) {
+      const line = handoff.offer(getState().definition, from, target, { text });
+      if (line) {
+        endLocalReply(); voiceOf?.cut(); set({ held: null });
+        toast(line); mouth?.say(line);
+        return;
+      }
+    }
+  }
+  submitLocal(text, from, heard);
+  if (heard === undefined) return set({ held: null });
+  const until = Date.now() + 8000;
+  const t = setInterval(() => { if (!getState().live[from] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
+}
+
 /** A refused microphone in Egg's words. Anything else as it was said. */
 const micOr = (e: Error): string => (e.name === "NotAllowedError" ? "Allow the microphone to talk" : e.message);
 
@@ -244,10 +306,11 @@ const micOr = (e: Error): string => (e.name === "NotAllowedError" ? "Allow the m
 async function startEars(mine: number): Promise<void> {
   const controller = new AbortController();
   localController = controller;
+  let turns = Promise.resolve();
   try {
     const opened = await openEars({
       // With a voice, the mark is what has been said. Without one, what has been written.
-      replying, shown: () => (mouth ? mouth.said() : getState().live[speaker()] ?? ""),
+      replying: () => !handoff.pending() && replying(), shown: () => (mouth ? mouth.said() : getState().live[speaker()] ?? ""),
       onEvent: (e) => {
         if (mine !== gen) return;
         if (e.type === "status") { if (e.status === "live") chime(); if (e.status !== "closed") set({ status: e.status }); }
@@ -256,15 +319,14 @@ async function startEars(mine: number): Promise<void> {
         else if (e.type === "hold") { mouth?.pause(); set({ held: mouth ? getState().live[speaker()] ?? "" : e.mark }); }
         else if (e.type === "release") { mouth?.resume(); set({ held: null }); }
         else if (e.type === "turn") {
-          // A hatchling called by name is given the floor, and hears what was said after its name.
-          const call = named(e.text, getState().definition);
-          if (call) { endLocalReply(); giveFloor(call.hatchling); voiceOf?.cut(); set({ held: null }); if (call.rest) submitLocal(call.rest, call.hatchling); return; }
-          const to = speaker();
-          submitLocal(e.text, to, e.heard);
-          // A reply that was spoken over stays held until it has really stopped, so none of it shows again.
-          if (e.heard === undefined) return set({ held: null });
-          const until = Date.now() + 8000;
-          const t = setInterval(() => { if (!getState().live[to] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
+          const scope = scopeVersion;
+          const invited = handoff.pending();
+          const valid = () => mine === gen && scope === scopeVersion;
+          turns = turns.then(() => {
+            if (!valid()) return;
+            if (!invited) handoff.clear();
+            return localTurn(e.text, e.heard, valid);
+          }).catch((err: Error) => toast(err.message));
         }
         else if (e.type === "warning") set({ warning: e.message });
         else if (e.type === "error") { if (e.fatal) { fail(e.message); stopVoice(); } else toast(e.message); }
@@ -285,6 +347,8 @@ async function startEars(mine: number): Promise<void> {
       if (ears !== opened) return m.close();
       mouth = m;
       voiceOf = saying(m);
+      const invitation = handoff.invitation();
+      if (invitation) m.say(invitation);
     }, (e: Error) => audioWarning(e.message));
   } catch (e) {
     if (mine !== gen) return;
@@ -308,14 +372,14 @@ export async function startVoice(): Promise<void> {
   const recent = getState().bubbles.slice(-12).map((b) => ({ role: b.who === "user" ? ("user" as const) : ("assistant" as const), text: b.text }));
   try {
     const opened = await connectGptLive({
-      sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: runTool, resume: recent,
+      sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: (name, args) => mine === gen ? hosted.tool(name, args) : Promise.reject(new Error("Voice session ended")), resume: recent,
       onUsage: (u) => meter(u.seconds),
       onBackendUsage: (u) => void post("/api/spend", { kind: "canvas", ...u, page: onPage() }).catch(() => undefined),
       onEvent: (e: VoiceEvent) => {
         if (mine !== gen) return;
         // A start that fails closes too, with no session yet. That one is left to the catch below, which says why.
-        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); pusher?.reset(); screenChanged(); } if (e.status === "closed" && session) stopVoice(); }
-        else if (e.type === "user") { done(grouper.push("user", e.delta, Date.now())); drafts(); }
+        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); describeSpeaker(); pusher?.reset(); screenChanged(); } if (e.status === "closed" && session) stopVoice(); }
+        else if (e.type === "user") { hosted.heard(e.delta); done(grouper.push("user", e.delta, Date.now())); drafts(); }
         else if (e.type === "assistant") { done(grouper.push("hatchling", e.delta, Date.now())); drafts(); }
         else if (e.type === "listening") { if (e.on) turnStarts(); set({ listening: e.on }); }
         else if (e.type === "speaking") set({ speaking: e.on });
@@ -324,6 +388,7 @@ export async function startVoice(): Promise<void> {
     });
     if (mine !== gen) return void opened.close().catch(() => undefined);
     session = opened;
+    describeSpeaker();
     opened.setMuted(voice.muted);
     taken();
     let whyTold: string | null = null;
@@ -349,6 +414,7 @@ export async function startVoice(): Promise<void> {
 /** `gently` lets the hosted voice finish what it is saying instead of cutting it. */
 export function stopVoice(gently = false): void {
   gen++;
+  handoff.clear();
   localController?.abort();
   localController = null;
   endLocalReply();
@@ -380,7 +446,7 @@ export function setMuted(muted: boolean): void { session?.setMuted(muted); ears?
 
 /** You can always type instead of speaking. Typed and spoken turns behave the same. */
 export function sendTurn(text: string): void {
-  if (session && voiceLive()) { void post("/api/bubbles", { who: "user", text }).catch(() => undefined); turnStarts(); session.sendText(text); }
+  if (session && voiceLive()) { void post("/api/bubbles", { who: "user", text }).catch(() => undefined); turnStarts(); hosted.heard(text); session.sendText(text); }
   else void ask(text);
 }
 
@@ -403,7 +469,6 @@ export function giveFloor(hatchling: string): void {
   const to = hatchling === "h_first" ? null : hatchling;
   if (to) setState((s) => (s.talkBubbles[`w.${to}`] ? {} : { talkBubbles: { ...s.talkBubbles, [`w.${to}`]: [] } }));
   setState((s) => ({ nav: { ...s.nav, to, talk: null } }));
-  if (session && voiceLive()) session.instruct(to ? `The user is now talking with ${nameOf(d, to)} (${to}). Until they address Opal or another helper, hand every turn to this helper: ask_thinker with the hatchling field set to "${to}". Say only what it reports.` : "The user is talking with you again. Take their turns yourself.");
 }
 
 /** An answer to a choice card: to the daemon if a run asked, else to the voice as the user's turn. */
