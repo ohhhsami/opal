@@ -43,7 +43,7 @@ import { hatchlingName } from "../stage/Face.tsx";
 import { CreatureDrafts } from "../stage/CreatureDraft.tsx";
 import { PagePanel, RecordPanel } from "./panels.tsx";
 import { treeOrder, usePageRow } from "./page-row.ts";
-import { Site, siteEmbed } from "./Site.tsx";
+import { siteEmbed } from "./Site.tsx";
 import { getSizes, setSizes, useSizes } from "../sizes.ts";
 
 /** The egg's one accent colour, resolved to a form the 3D scene can read. It appears on objects, never on the room. */
@@ -95,6 +95,10 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
 
   // Home is the room. A page is somewhere you go from it, and going up from a page ends there.
   const page = (!nav.room && nav.page && definition.pages[nav.page]) || null;
+  const canvas = nav.stage === "open";
+  const standalone = page && siteEmbed(page);
+  const canDock = !!page && !canvas && !standalone;
+  const recordSize = nav.record ? (sizes.record === "side" && !canDock ? "centre" : sizes.record) : null;
   const up = () => go(page?.parent && definition.pages[page.parent] ? { page: page.parent, record: null } : { room: true, record: null });
   const tree = pageTree(definition);
   // A record page is how one record looks, not somewhere to go: it never sits beside a page.
@@ -110,14 +114,14 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   // A record opened over its page closes when you click anywhere that is not the record, or a part of it drawn
   // above the app (a deck being presented). At the side, the page beside it is live, so a click there is for the page.
   useEffect(() => {
-    if (!nav.record || sizes.record === "side") return;
+    if (!recordSize || recordSize === "side") return;
     const down = (e: PointerEvent) => {
       if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], [data-egg-above], .chrome, .sheet-back, .toasts, .side-column')) return;
       go({ record: null });
     };
     addEventListener("pointerdown", down, true);
     return () => removeEventListener("pointerdown", down, true);
-  }, [nav.record, sizes.record]);
+  }, [recordSize]);
   // A click on the page beside this one goes to it. Side panels take no clicks themselves, so that the edge of
   // the page in front is never theirs: the click arrives at the room, and is matched by where it landed.
   useEffect(() => {
@@ -215,9 +219,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const turned = usePublishing((s) => s.side);
   const inWorld = usePublishing((s) => s.side && s.place === "everyone");
   // A panel made full takes the screen inside the rail and the top bar.
-  const recordSize = nav.record ? sizes.record : null;
   // A page that is one Embed is a site: drawn flat over the room, outside the scene, filling the space.
-  const site = !!page && !nav.record && nav.stage !== "open" && !!siteEmbed(page);
+  const site = !!standalone && !nav.record && !canvas;
   const shareOf = site && page ? shareSource(page) : null;
   const canShare = useCanShare(shareOf);
   const full = recordSize === "full" || (!!page && sizes.page && !nav.record) || site;
@@ -240,7 +243,6 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const offsetY = -14;
   const room = !page;
   // The canvas takes the place of the page: it is a main surface, not something beside one.
-  const canvas = nav.stage === "open";
   const home = room && !canvas && !nav.record;
   const homeScroll = useBelowTheRoom(home);
   const showHome = (down: boolean) => {
@@ -253,7 +255,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     void openWeb();
   };
   const level = nav.record && recordSize !== "side" ? "record" : canvas ? "page" : room ? "room" : "page";
-  const recordPanel = recordSize === "side" ? { slot: "beside" as const, width: sideWidth, height: page ? height : Math.max(420, view.h - 132) }
+  const recordPanel = recordSize === "side" ? { slot: "beside" as const, width: sideWidth, height }
     : recordSize === "full" ? { slot: "peek" as const, width: fullWidth, height: fullHeight }
     : { slot: "peek" as const, width: Math.min(680, width - 40), height: Math.min(720, height - 20) };
 
@@ -271,7 +273,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
           const front = s.slot === "focus";
           return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
         })}
-        {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={sizes.record} /></Panel>}
+        {nav.record && recordSize && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={recordSize} canDock={canDock} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - side * 2))} height={height}><CanvasPanel /></Panel>}
       </Room>
       {site && <SiteOrLive page={page!} />}

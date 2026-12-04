@@ -155,8 +155,17 @@ export function openTalk(id: string): void {
   go({ chat: true, overlay: null, to: null, talk: id });
 }
 
+/** Bringing the canvas forward dismisses the record that belonged to the previous surface. */
+export function openCanvas(nav: Nav): Nav {
+  return nav.stage === "open" ? nav : { ...nav, stage: "open", record: null };
+}
+
 /** Navigation is movement: the shell reads these and travels. */
 export function go(patch: Partial<Nav>): void {
   // Shutting the conversation leaves a talk between several. A helper keeps the floor until another is given it.
-  setState((s) => ({ nav: { ...s.nav, ...patch, ...(patch.chat === false ? { talk: null } : {}) } }));
+  setState((s) => {
+    const nav = patch.stage === "open" ? openCanvas(s.nav) : s.nav;
+    const movingPage = patch.page !== undefined && patch.page !== nav.page;
+    return { nav: { ...nav, ...(movingPage ? { record: null } : {}), ...patch, ...(patch.chat === false ? { talk: null } : {}) } };
+  });
 }

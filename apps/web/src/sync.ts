@@ -4,7 +4,7 @@ import { type Approval, type ChannelCall, type OutMessage, type EggRecord, type 
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
-import { getState, go, type PendingCard, setState, toast } from "./state.ts";
+import { getState, go, openCanvas, type PendingCard, setState, toast } from "./state.ts";
 import { mentioned } from "@egg/voice";
 import { drafted } from "./mini/drafts.ts";
 import { roomId } from "./views/room.ts";
@@ -163,7 +163,7 @@ function onEvent(ev: StreamEvent): void {
         // A changed card keeps its place in order; a new one goes last.
         cards: s.cards.some((c) => c.id === ev.card.id) ? s.cards.map((c) => (c.id === ev.card.id ? ev.card : c)) : [...s.cards, ev.card], arrangement: ev.arrangement ?? s.arrangement,
         pending: held ? s.pending.filter((p) => p.id !== held.id) : s.pending, adopted: held ? { ...s.adopted, [ev.card.id]: held.id } : s.adopted,
-        nav: mine && s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav,
+        nav: mine ? openCanvas(s.nav) : s.nav,
       }));
       break;
     }
@@ -235,7 +235,7 @@ function drawing(hatchling: string, event: RunEvent): void {
     setState((s) => {
       const before = s.pending.find((p) => p.id === id);
       const next: PendingCard = { ...(before ?? { id, hatchling, at: Date.now() }), ...hint };
-      return { pending: [...s.pending.filter((p) => p.id !== id && Date.now() - p.at < 90_000), next], nav: hasFloor(hatchling) && s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav };
+      return { pending: [...s.pending.filter((p) => p.id !== id && Date.now() - p.at < 90_000), next], nav: hasFloor(hatchling) ? openCanvas(s.nav) : s.nav };
     });
   }
   // The call is over. If no card came of it, the placeholder goes.

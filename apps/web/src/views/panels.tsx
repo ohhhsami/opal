@@ -39,7 +39,7 @@ function SideEdge() {
 }
 
 /** A record opened as a page: the collection's own record page if a hatchling built one, else its fields, body and linked tables. */
-export function RecordPanel({ id, size = "centre" }: { id: string; size?: RecordSize }) {
+export function RecordPanel({ id, size, canDock }: { id: string; size: RecordSize; canDock: boolean }) {
   const rt = useEgg();
   const record = rt.useRecord(id);
   const definition = useStore((s) => s.definition);
@@ -53,7 +53,7 @@ export function RecordPanel({ id, size = "centre" }: { id: string; size?: Record
       <header className="panel-head">
         <span className="egg-ink-3 panel-kind">{collection.name}</span>
         <span className="panel-head-end">
-          <button type="button" className="egg-icon-button" aria-label={size === "side" ? "Centre" : "Side"} aria-pressed={size === "side"} onClick={() => setSizes({ record: size === "side" ? "centre" : "side" })}><Icon name={size === "side" ? "panel-centre" : "panel-right"} size={15} /></button>
+          {canDock && <button type="button" className="egg-icon-button" aria-label={size === "side" ? "Centre" : "Side"} aria-pressed={size === "side"} onClick={() => setSizes({ record: size === "side" ? "centre" : "side" })}><Icon name={size === "side" ? "panel-centre" : "panel-right"} size={15} /></button>}
           <button type="button" className="egg-icon-button" aria-label={size === "full" ? "Exit full screen" : "Full screen"} data-keys="⌘⇧F" aria-pressed={size === "full"} onClick={() => setSizes({ record: size === "full" ? "centre" : "full" })}><Icon name={size === "full" ? "full-screen-exit" : "full-screen"} size={15} /></button>
           <span className="panel-head-gap" />
           <button type="button" className="egg-icon-button" aria-label={pinned ? "Unpin" : "Pin"} aria-pressed={pinned} onClick={() => setPin(id, !pinned)}><Icon name="pin" size={14} filled={pinned} /></button>

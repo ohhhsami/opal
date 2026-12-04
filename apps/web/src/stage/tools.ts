@@ -5,7 +5,7 @@ import { type Arrangement, type Card, cardProblem, newId } from "@egg/schema";
 import { toCard, toContent, toQuery } from "@egg/voice";
 import { del, get, post } from "../api.ts";
 import { parseRef } from "../focus.ts";
-import { getState, go, setState, toast } from "../state.ts";
+import { getState, go, openCanvas, setState, toast } from "../state.ts";
 import { applyArrangement, link, moveCard, undoCanvas } from "./canvas-store.ts";
 import { floor, nameOf } from "./floor.ts";
 import { giveFloor } from "./voice.ts";
@@ -40,7 +40,7 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
       // A diagram is parsed before it is placed. A syntax error goes back for one silent retry.
       if (draft.kind === "diagram" && draft.content.mermaid) { const error = await parseMermaid(draft.content.mermaid); if (error) throw new Error(`Mermaid syntax error: ${error}`); }
       const card: Card = { ...draft, id: newId("card") };
-      setState((s) => ({ cards: [...s.cards, card], nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav }));
+      setState((s) => ({ cards: [...s.cards, card], nav: openCanvas(s.nav) }));
       void post("/api/cards", { card }).catch(() => undefined);
       return { id: card.id };
     }
@@ -115,7 +115,7 @@ function picture(a: Args): unknown {
   if (!find && !make) throw new Error("Give find or make");
   const title = str(a.title)?.slice(0, 60), topic = str(a.topic)?.slice(0, 40), caption = str(a.caption)?.slice(0, 110);
   const holder = newId("card");
-  setState((s) => ({ pending: [...s.pending, { id: holder, hatchling: "picture", kind: "image", ...(title ? { title } : {}), ...(topic ? { topic } : {}), at: Date.now() }], nav: s.nav.stage === "closed" ? { ...s.nav, stage: "open" } : s.nav }));
+  setState((s) => ({ pending: [...s.pending, { id: holder, hatchling: "picture", kind: "image", ...(title ? { title } : {}), ...(topic ? { topic } : {}), at: Date.now() }], nav: openCanvas(s.nav) }));
   const ask = make ? { prompt: make, style: a.style ?? "illustration" } : { search: find, want: a.style === "logo" ? "logo" : "any" };
   void post<{ id: string; source: string }>("/api/picture", ask).then((kept) => {
     const source = kept.source.split(" ")[0]!;

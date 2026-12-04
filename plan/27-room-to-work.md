@@ -12,7 +12,8 @@ A panel is never stuck at one size.
 | Side | A record docked at the right, full height. Its left edge drags from 380 to 760 | The page beside it, moved over, still usable |
 | Full | Any panel, page or record, fills the screen inside the rail and the top bar | That panel |
 
-- A record's head carries Side and Full beside pin, bin and close. A page's head carries Full and Close; Close goes Home (owner, 2026-12-03).
+- Only a structured Opal page offers Side. Entering the canvas drops the previous page’s record. Opening a record from the canvas, Home, a standalone website or a file preview uses Centre when Side is remembered (E3, E11).
+- A record's head carries Full and, on a structured page, Side beside pin, bin and close. A page's head carries Full and Close; Close goes Home (owner, 2026-12-03).
 - Escape leaves Full first, then closes the record.
 - The size chosen for records is remembered on this computer, and so is the side width. Neither is in the definition: it is how the owner works, not what the app is.
 - Each record opens as an editable page (E5) with the title, then its short fields as one list of name and value, then each long text field as a section of its own, the full width, then the notes. A text field is long when set to long, or when its value passes 80 characters or a line. In a wide panel the record keeps a 760 measure, centred. Fields never sit in side-by-side columns. A record an assistant delivered shows its design instead of its long text ([29-delivered-records.md](29-delivered-records.md)).
