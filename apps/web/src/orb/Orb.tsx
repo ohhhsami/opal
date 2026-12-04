@@ -120,7 +120,8 @@ export function Orb({ mode, act, accent, dark, onAmount, openChat }: { mode: Mod
       }
       if (k < 0.002 && !up) { el.style.display = "none"; last = 0; veiled = 0; tell(0, 0); return; }
       const ease = (to: number, from: number, rate: number) => from + (to - from) * (still ? 1 : 1 - Math.exp(-dt * rate));
-      veiled = still ? 1 : 1 - (1 - veiled) * Math.exp(-5 * elapsed);
+      const veil = m === "idle" ? 0 : 1;
+      veiled = still ? veil : veil + (veiled - veil) * Math.exp(-5 * elapsed);
       look.listen = ease(m === "listening" ? 1 : 0, look.listen, 7);
       look.talk = ease(m === "talking" ? 1 : 0, look.talk, 7);
       look.work = ease(m === "working" ? 0.75 : m === "thinking" ? 0.4 : 0, look.work, 6);

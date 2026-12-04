@@ -24,9 +24,9 @@ describe("who is in front of the room at home", () => {
     expect(p.step(at(30, { home: false, talking: true })).mode).toBe("away");
   });
 
-  it.each([true, false])("keeps idle Opal by the line, even with chat open (alone: %s)", (alone) => {
+  it("keeps idle Opal by the line with helpers, even with chat open", () => {
     const p = createPresence();
-    const opal = { opal: true, alone, chat: true };
+    const opal = { opal: true, alone: false, chat: true };
     expect(p.step(at(0, opal))).toEqual({ mode: "away", again: Infinity });
     expect(p.step(at(10, { ...opal, talking: true })).mode).toBe("talking");
     expect(p.step(at(20, opal)).mode).toBe("away");
@@ -46,7 +46,7 @@ describe("who is in front of the room at home", () => {
 
   it("dismisses current work until fresh speech, a written reply or new work", () => {
     const p = createPresence();
-    const work = { opal: true, alone: true, busy: true, doing: 1 };
+    const work = { opal: true, busy: true, doing: 1 };
     p.step(at(10, work));
     p.dismiss(20);
     expect(p.step(at(6000, work)).mode).toBe("away");
@@ -98,15 +98,15 @@ describe("who is in front of the room at home", () => {
     expect(p.step(at(5000, { busy: true, doing: 4000, chat: true })).mode).toBe("away");
   });
 
-  it("keeps showing Opal's work while there is no helper", () => {
+  it("keeps Opal in front between turns and throughout its work while there is no helper", () => {
     const p = createPresence(1000);
-    expect(p.step(at(0, { opal: true, alone: true })).mode).toBe("away");
+    expect(p.step(at(0, { opal: true, alone: true })).mode).toBe("idle");
     expect(p.step(at(10, { opal: true, alone: true, busy: true })).mode).toBe("thinking");
     expect(p.step(at(20, { opal: true, alone: true, busy: true, doing: 20 })).mode).toBe("working");
     expect(p.step(at(60_000, { opal: true, alone: true, busy: true, doing: 59_000 })).mode).toBe("working");
     expect(p.step(at(60_100, { opal: true, alone: true, listening: true })).mode).toBe("listening");
-    expect(p.step(at(60_200, { opal: true, alone: true })).mode).toBe("away");
-    expect(p.step(at(999_999, { opal: true, alone: true })).mode).toBe("away");
+    expect(p.step(at(60_200, { opal: true, alone: true })).mode).toBe("idle");
+    expect(p.step(at(999_999, { opal: true, alone: true })).mode).toBe("idle");
     // Away from home it is gone like anyone.
     expect(p.step(at(1_000_000, { opal: true, alone: true, home: false })).mode).toBe("away");
   });

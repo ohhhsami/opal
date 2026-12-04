@@ -348,7 +348,7 @@ export function stopVoice(gently = false): void {
 
 /** The setting changed: what hears the user is swapped, if anything was listening. */
 export function voiceChanged(): void {
-  const on = !!session || !!ears;
+  const on = !!session || !!ears || voice.status === "connecting" || !!voice.failed;
   stopVoice();
   set({ failed: null });
   if (on && getState().voice) void startVoice();

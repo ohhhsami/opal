@@ -70,6 +70,8 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
   const heard = new Float32Array(BANDS);
   let muted = false;
   let closed = false;
+  let generation = 0;
+  let micChange = Promise.resolve();
 
   emit({ type: "status", status: "connecting" });
 
@@ -100,7 +102,12 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       emit({ type: "listening", on: false });
       out(taker.speechEnd(deps.now()));
       const clip = audio.length > MAX_SAMPLES ? audio.subarray(audio.length - MAX_SAMPLES) : audio;
-      void deps.transcribe(clip).then((text) => text, () => "").then((text) => { if (!closed) out(taker.segment(text, deps.now())); });
+      const of = generation;
+      void deps.transcribe(clip).then(text => {
+        if (!closed && of === generation) out(taker.segment(text, deps.now()));
+      }, () => {
+        if (!closed && of === generation) emit({ type: "error", message: "The voice model could not transcribe speech", fatal: true });
+      });
     },
     onMisfire() {
       if (!speaking) return;
@@ -124,7 +131,10 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       }
     },
   });
-  await detector.start();
+  try { await detector.start(); } catch (err) {
+    await detector.destroy().catch(() => undefined);
+    throw err;
+  }
   const stop = deps.every(150, () => out(taker.tick(deps.now())));
   emit({ type: "status", status: "live" });
 
@@ -133,17 +143,24 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       if (next === muted || closed) return;
       muted = next;
       if (next) {
-        speaking = false; frames = []; lead = []; stretch++;
+        generation++; speaking = false; frames = []; lead = []; stretch++;
         emit({ type: "listening", on: false });
         out(taker.reset());
-        void detector.pause();
-      } else void detector.start();
+      }
+      micChange = micChange.then(async () => {
+        if (closed || next !== muted) return;
+        if (next) await detector.pause();
+        else await detector.start();
+      }).catch(() => {
+        if (!closed && next === muted) emit({ type: "error", message: "Could not change the microphone. Try again.", fatal: true });
+      });
     },
     async close() {
       if (closed) return;
       closed = true;
       stop();
       out(taker.reset());
+      await micChange;
       await detector.destroy().catch(() => undefined);
       emit({ type: "status", status: "closed" });
     },

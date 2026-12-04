@@ -1,7 +1,7 @@
 // Whether the hatchling you talk to is in front of you at home, and how it holds itself there. Opal comes up as
 // an orb and a helper as its own body: while you talk to it, while it listens, while it speaks. Once it starts on
 // something it shows that for a moment and goes back down to the line, where its cursor does the work.
-// An idle Opal rests by the line. A click outside puts it back by the line for the current activity.
+// Alone at home, Opal stays in front between turns. A click outside puts it back by the line for the current activity.
 // No DOM in here: the same inputs always give the same answer, so it is tested as it runs.
 
 /** `away` is down by the line. Every other mode is in front of the room. */
@@ -75,7 +75,8 @@ export function createPresence(workMs = 1000): Presence {
       if (i.opal) {
         const reply = i.replyAt ?? -Infinity;
         if (reply > dismissedAt && i.now < reply + LINGER_MS) return set("talking", reply + LINGER_MS - i.now);
-        if (!i.busy || hideWork) return set("away");
+        if (!i.busy) return set(i.alone ? "idle" : "away");
+        if (hideWork) return set("away");
         if (!working) return set("thinking");
         if (i.alone) return set("working");
       }

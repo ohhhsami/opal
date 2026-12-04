@@ -2,7 +2,7 @@
 // does for Mission Control. Opal has no body, so it is an orb (Orb.tsx). A helper is its own body, as in the room
 // (Helper.tsx). Each rises from where its cursor rests by the line and goes back there, and its cursor is away
 // meanwhile. Only at home, with the room in view (plan/22-room-life.md, In front of you).
-// Opal rests by the line between turns and work.
+// Opal stays in front at home until its first helper arrives.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { setRoomBlur } from "@egg/shell";
 import { getState, go, setState, useStore } from "../state.ts";
@@ -108,7 +108,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (!atHome || floor !== "h_first") return;
+    if (!atHome || alone || floor !== "h_first") return;
     const click = (e: MouseEvent) => {
       if (e.button !== 0 || !roomInView() || !(e.target instanceof Element) || !e.target.closest(".app")) return;
       if (!e.target.closest(".chrome-talk")) {
@@ -121,7 +121,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
     return () => {
       document.removeEventListener("click", click, true);
     };
-  }, [atHome, floor]);
+  }, [atHome, alone, floor]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;

@@ -24,6 +24,8 @@ Until it can hear, the loading veil is up ([07-stage-voice-canvas.md](07-stage-v
 3. When 0.7 s more passes with no new speech and every transcript is in, the stretches are joined and sent as one turn to the thinker. That is about 1.3 s after you stop. Speaking again inside that time carries the turn on.
 4. The page submits the transcript once through `POST /api/chat` with the thread, the assistant and the screen context. The thinker starts work with a reminder that names can be misheard. With the local voice ready, a fast answer can start alongside it. An answer that only needs the current page name or focused label can come directly from the snapshot.
 
+If the local transcriber loses its graphics device, Opal retries the same speech with a fallback. If transcription or reopening the microphone fails, the mic shows the failure and offers a retry (E10).
+
 Sounds are not turns. A transcript that is only a bracketed sound, a filler, or the phrases a transcriber writes for silence is dropped.
 
 ## Talking over a reply
