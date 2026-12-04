@@ -58,7 +58,8 @@ export async function openEars(options: EarsOptions, model: string, spoken: () =
       const result = await call({ type: "hear", audio: copy }, [copy.buffer]);
       if (result.error) throw new Error(result.error);
       const text = (result.text ?? "").trim();
-      return NOISE.test(text) || isEcho(text, spoken()) ? "" : text;
+      if (!text) return "";
+      return NOISE.test(text) || isEcho(text, spoken()) ? null : text;
     },
     now: () => performance.now(),
     every: (ms, fn) => { const t = setInterval(fn, ms); return () => clearInterval(t); },

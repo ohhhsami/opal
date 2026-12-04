@@ -4,7 +4,7 @@ import { connectEars, type EarsEvent, type EarsHandlers } from "../src/ears.ts";
 const frame = (n = 512, v = 0.1) => new Float32Array(n).fill(v);
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-async function setup(heard: (string | Error | Promise<string>)[], world = { replying: false, shown: "" }, start = async () => {}) {
+async function setup(heard: (string | null | Error | Promise<string>)[], world = { replying: false, shown: "" }, start = async () => {}) {
   const events: EarsEvent[] = [];
   let h!: EarsHandlers;
   let now = 0;
@@ -14,7 +14,7 @@ async function setup(heard: (string | Error | Promise<string>)[], world = { repl
     { replying: () => world.replying, shown: () => world.shown, onEvent: (e) => events.push(e) },
     {
       detector: async (handlers) => { h = handlers; return { start: async () => { calls.start++; await start(); }, pause: async () => { calls.pause++; }, destroy: async () => { calls.destroy++; } }; },
-      transcribe: async () => { const next = heard.shift(); if (next instanceof Error) throw next; return next ?? ""; },
+      transcribe: async () => { const next = heard.shift(); if (next instanceof Error) throw next; return next === undefined ? "" : next; },
       now: () => now,
       every: (_ms, fn) => { tick = fn; return () => { tick = () => {}; }; },
     },
@@ -52,7 +52,19 @@ describe("local ears", () => {
     expect(e.events).toContainEqual({ type: "turn", text: "No, not like that. Weekly.", heard: "I will add a daily" });
   });
 
-  it("reports a failed final transcription and leaves genuine silence alone", async () => {
+  it("reports when detected speech produces no words, and stays quiet for filtered echo", async () => {
+    const e = await setup([null, ""]);
+    for (const expected of [0, 1]) {
+      e.h().onSpeechStart();
+      e.h().onSpeechEnd(frame(16000));
+      await settle();
+      expect(e.events.filter(x => x.type === "error")).toHaveLength(expected);
+    }
+    expect(e.events.at(-1)).toMatchObject({ type: "error", message: expect.stringContaining("couldn’t make out") });
+    await e.session.close();
+  });
+
+  it("reports a failed final transcription", async () => {
     const e = await setup(["", new Error("inference failed")]);
     for (const failed of [false, true]) {
       e.h().onSpeechStart();

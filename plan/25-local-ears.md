@@ -26,7 +26,7 @@ Until it can hear, the loading veil is up ([07-stage-voice-canvas.md](07-stage-v
 
 If the local transcriber loses its graphics device, Opal retries the same speech with a fallback. After five seconds without microphone frames, the line shows “No audio from the microphone”. Six seconds waiting for a finished stretch’s words shows “Still transcribing…”. Both offer Retry and clear when the signal or words return. Quiet frames count as a working microphone. Muting clears the warning (E10, E16). If transcription or reopening the microphone fails, the mic shows the failure and offers a retry (E10).
 
-Sounds are not turns. A transcript that is only a bracketed sound, a filler, or the phrases a transcriber writes for silence is dropped.
+If the detector heard speech and the final transcript is blank, Opal says it couldn’t make out the words and keeps listening. Filtered echo and noise stay quiet. Sounds are not turns. A transcript that is only a bracketed sound, a filler, or the phrases a transcriber writes for silence is dropped.
 
 ## Talking over a reply
 

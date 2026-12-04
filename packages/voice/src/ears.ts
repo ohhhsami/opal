@@ -17,8 +17,8 @@ export type EarsHandlers = {
 
 export type EarsDeps = {
   detector(handlers: EarsHandlers): Promise<EarsDetector>;
-  /** 16 kHz mono in, words out. */
-  transcribe(audio: Float32Array): Promise<string>;
+  /** A blank transcript had no recognizable words. Null is filtered noise or playback echo. */
+  transcribe(audio: Float32Array): Promise<string | null>;
   now(): number;
   every(ms: number, fn: () => void): () => void;
 };
@@ -94,7 +94,7 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
     busy = true;
     const of = stretch;
     lastInterim = deps.now();
-    void deps.transcribe(join(frames)).then((text) => { if (of === stretch && speaking && !closed) out(taker.interim(text, deps.now())); }, () => undefined).finally(() => { busy = false; });
+    void deps.transcribe(join(frames)).then((text) => { if (of === stretch && speaking && !closed) out(taker.interim(text ?? "", deps.now())); }, () => undefined).finally(() => { busy = false; });
   }
 
   const detector = await deps.detector({
@@ -119,7 +119,9 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       const request = Symbol();
       pending.set(request, deps.now());
       void deps.transcribe(clip).then(text => {
-        if (!closed && of === generation) out(taker.segment(text, deps.now()));
+        if (closed || of !== generation) return;
+        out(taker.segment(text ?? "", deps.now()));
+        if (text === "") emit({ type: "error", message: "Heard sound, but couldn’t make out the words" });
       }, () => {
         if (!closed && of === generation) emit({ type: "error", message: "The voice model could not transcribe speech", fatal: true });
       }).finally(() => pending.delete(request));
