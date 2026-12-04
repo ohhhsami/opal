@@ -32,6 +32,12 @@ export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<
         <section className="home-stop home-overview" data-in={below || undefined} inert={!below} aria-labelledby="home-title">
           <h2 className="home-title" id="home-title">Mission Control</h2>
           <div className="home-layout" data-helpers={helpers.length > 0 || undefined}>
+            {tiles === 0 && helpers.length > 0 && (
+              <div className="home-tiles-empty egg-surface">
+                <Icon name="layout-dashboard" size={22} />
+                <span>No cards yet</span>
+              </div>
+            )}
             {tiles > 0 && <div className="home-tiles" style={{ "--n": tiles } as CSSProperties}>
               {modules.map((m, i) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} style={order(i)} />)}
               {loose.length > 0 && (
