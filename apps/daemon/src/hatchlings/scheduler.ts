@@ -116,9 +116,9 @@ export class Scheduler {
       this.s.egg.db.setMeta("cloud:pulled", String(now.getTime()));
       void this.s.cloud.pullAll().catch(() => undefined);
     }
-    // Once a day Chief looks at whether a page has earned a pin on the rail.
+    // Once a day Opal looks at whether a page has earned a pin on the rail.
     each(() => { if (this.s.pins.due(now)) { started.push("h_first/pins"); void this.s.pins.look(now).catch(() => undefined); } });
-    // Every 15 minutes Chief glances over everything, and raises one thing or nothing.
+    // Every 15 minutes Opal glances over everything, and raises one thing or nothing.
     each(() => { if (this.s.heartbeat.due(now)) { started.push("h_first/heartbeat"); void this.s.heartbeat.beat(now).catch(() => undefined); } });
     // Every few hours, unseen, the pages that changed are pictured and looked at; what the look found is worked a page at a time.
     each(() => { if (this.s.polish.due(now)) { started.push("h_first/polish"); void this.s.polish.pass(now).catch(() => undefined); } });

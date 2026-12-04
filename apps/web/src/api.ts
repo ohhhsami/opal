@@ -8,9 +8,9 @@ export class ApiError extends Error {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   // The daemon not there at all is said as such, not as the browser's "Failed to fetch".
   const res = await fetch(path, { method, headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) })
-    .catch(() => { throw new ApiError(0, "Egg is not answering. Is it still running?"); });
+    .catch(() => { throw new ApiError(0, "Opal is not answering. Is it still running?"); });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, json.errors?.[0]?.message ?? json.error ?? (res.status >= 500 ? "Egg hit a problem. Try again" : "That did not work"), json.errors);
+  if (!res.ok) throw new ApiError(res.status, json.errors?.[0]?.message ?? json.error ?? (res.status >= 500 ? "Opal hit a problem. Try again" : "That did not work"), json.errors);
   return json as T;
 }
 

@@ -10,7 +10,7 @@ const start = async (driver: FakeDriver, seed = false, fetcher?: typeof fetch, k
 
 const tidier = { id: "h_tidy", name: null, job: "Keep orders tidy", kind: "tidier", runs: "local", schedule: "manual", scope: { read: ["c_orders"], write: ["c_orders"], definition: false, internet: false }, approval: { auto: ["record.update"], ask: ["record.delete"] }, budget: { tokensPerRun: 30000, runsPerDay: 2 }, createdBy: "h_first", why: "Duplicates creep in" };
 
-describe("Chief", () => {
+describe("Opal", () => {
   it("builds from an empty egg, is sent back by the gate, fixes its work and speaks in bubbles", async () => {
     const driver = new FakeDriver([
       { files: { "collections/c_orders.json": orders, "views/v_orders_main.json": view, "pages/p_home.json": { ...page, components: [...page.components.slice(0, 1), { id: "stats", component: "StatRow", children: ["s_open"] }, { id: "s_open", component: "Stat", label: "This page shows all of your open orders", value: { "@path": "/data/open" } }, ...page.components.slice(3)] } },
@@ -53,7 +53,7 @@ describe("Chief", () => {
 
 describe("the bus and proposals", () => {
   it("brings a tidier only after approval, and holds its deletes as a preview", async () => {
-    const driver = new FakeDriver([{ calls: [{ tool: "bus", args: { hatchling: tidier } }], say: "A tidier could help." }]);
+    const driver = new FakeDriver([{ calls: [{ tool: "bus", args: { hatchling: tidier, topics: ["Sales Log", "Purchase Log", "Fulfilment"] } }], say: "A tidier could help." }]);
     const { egg, s } = await start(driver, true);
     applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", collection: "c_orders", id: "r_a", data: { f_name: "Chairs" } }, { op: "record.create", collection: "c_orders", id: "r_b", data: { f_name: "chairs" } }] });
     await s.runs.start({ hatchling: "h_first", request: "keep it tidy", origin: "chat" });
@@ -65,7 +65,7 @@ describe("the bus and proposals", () => {
     await s.proposals.decide(arrival!.id, true);
     // The bus named it: a made name, the one its card showed.
     const name = egg.definition.hatchlings.h_tidy?.name;
-    expect(name).toMatch(/^[A-Z][a-z]{2,5}$/);
+    expect(name).toMatch(/^(Salo|Pulo|Ful)[a-z]+$/);
     expect(arrival!.title).toBe(`${name} would like to join`);
     // Its introduction run goes first, and closes its own working folder: every hatchling here may edit.
     for (let i = 0; i < 100 && !(await s.runs.start({ hatchling: "h_tidy", request: "Tidy now.", origin: "action" })); i++) await new Promise((r) => setTimeout(r, 100));
@@ -84,11 +84,14 @@ describe("the bus and proposals", () => {
     const drive = driver.drive.bind(driver);
     driver.drive = async (o) => { const r = await drive(o); await held; return r; };
     const { egg, s } = await start(driver);
+    s.bus.rng = () => 0;
     const run = s.runs.start({ hatchling: "h_first", request: "track my orders", origin: "chat" });
     let arrival;
     while (!(arrival = s.proposals.list("waiting").find((p) => p.kind === "bus"))) await new Promise((r) => setTimeout(r, 10));
     expect(egg.definition.collections.c_orders).toBeUndefined();
     expect((await s.proposals.decide(arrival.id, true)).status).toBe("accepted");
+    const other = s.bus.request({ ...tidier, id: "h_look", kind: "analyst" }, egg.definition.hatchlings.h_first!);
+    expect(other.title).not.toBe(arrival.title);
     release();
     expect((await run)?.merged).toBe(true);
     await new Promise((r) => setTimeout(r, 50));
@@ -115,8 +118,8 @@ describe("the bus and proposals", () => {
     s.bus.rng = () => 0.42;
     const a = named(tidier);
     const b = named({ ...analyst, name: "Pip" }, "someone to study my orders");
-    expect(a).toMatch(/^[A-Z][a-z]{2,5}$/);
-    expect(b).toMatch(/^[A-Z][a-z]{2,5}$/);
+    expect(a).toMatch(/^Ord[a-z]+$/);
+    expect(b).toMatch(/^Ord[a-z]+$/);
     expect(b).not.toBe("Pip");
     expect(b.toLowerCase()).not.toBe(a.toLowerCase());
     expect(named({ ...researcher, name: "Biscuit" }, "Bring a researcher and call it Biscuit")).toBe("Biscuit");

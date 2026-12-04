@@ -1,4 +1,4 @@
-// Above the room at home: one line from Chief, about the owner's day as it knows it (how the morning's
+// Above the room at home: one line from Opal, about the owner's day as it knows it (how the morning's
 // workout went, the trip tomorrow), over a quiet line of time, date and weather. Nothing else (E16).
 // Until the hatchling's line is ready, a plain hello by name holds its place. It rides up with the room when the
 // scroll goes down to the tiles.
@@ -41,7 +41,7 @@ function useOwnerName(): string | null {
   return name;
 }
 
-/** Chief's line, once it has one. Asked when the weather is known, or after a short wait without it. */
+/** Opal's line, once it has one. Asked when the weather is known, or after a short wait without it. */
 function useHatchlingLine(sky: string | null): string | null {
   const [line, setLine] = useState<string | null>(null);
   const [waited, setWaited] = useState(false);

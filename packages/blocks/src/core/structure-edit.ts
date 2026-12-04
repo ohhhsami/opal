@@ -70,9 +70,9 @@ export function insertables(collections: Collection[], views: View[]): Insertabl
     { id: "divider", label: "Divider", family: "Text", make: one("Divider") },
     { id: "sheet", label: "Sheet", family: "Sheet", make: one("Sheet", { columns: 4, rows: 6, cells: {}, size: "small" }) },
     { id: "diagram", label: "Diagram", family: "Media", make: one("Diagram", { mermaid: "graph TD\n  A --> B", size: "small" }) },
-    { id: "ask", label: "Ask the hatchling", family: "Hatchling", make: one("Ask") },
-    { id: "proposals", label: "Proposals", family: "Hatchling", make: one("ProposalCard") },
-    { id: "activity", label: "Activity", family: "Hatchling", make: one("ActivityLine") },
+    { id: "ask", label: "Ask Opal", family: "Opal", make: one("Ask") },
+    { id: "proposals", label: "Proposals", family: "Opal", make: one("ProposalCard") },
+    { id: "activity", label: "Activity", family: "Opal", make: one("ActivityLine") },
     { id: "columns", label: "Columns", family: "Layout", make: () => { const a = `text_${shortId(4)}`, b = `text_${shortId(4)}`; return { components: [{ id: `columns_${shortId(4)}`, component: "Columns", children: [a, b] }, { id: a, component: "Text", text: "" }, { id: b, component: "Text", text: "" }] as Component[] }; } },
   ];
   const data: Insertable[] = collections.flatMap((c): Insertable[] => {

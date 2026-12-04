@@ -1,12 +1,13 @@
 // Which creature a hatchling is. The owner can choose it, and it is kept in the hatchling's file. Left unchosen,
 // it is the figure the egg's name and the hatchling's id give, so the room and the cursor always agree. Creatures made
 // in this egg are handed to the shell as they arrive, so `own:<id>` draws the same everywhere (plan/37-creatures.md).
+import { activeCreatureRef } from "@egg/schema/creature";
 import type { CreatureDoc, CreatureRef, Definition } from "@egg/schema";
 import { figureFor, forgetCreature, forgetPortrait, registerCreature, resolveCreature } from "@egg/shell";
 import { getState, watchState } from "./state.ts";
 
 export const seedOf = (definition: Definition, id: string): string => `${definition.egg.name}:${id}`;
-export const speciesOf = (definition: Definition, id: string): CreatureRef => definition.hatchlings[id]?.species ?? figureFor(seedOf(definition, id));
+export const speciesOf = (definition: Definition, id: string): CreatureRef => activeCreatureRef(definition.hatchlings[id]?.species ?? figureFor(seedOf(definition, id)));
 /** What a reference draws as now: a made one the page does not hold yet is its stand-in. */
 export const drawnAs = (definition: Definition, id: string): CreatureRef => resolveCreature(speciesOf(definition, id), seedOf(definition, id)).ref;
 

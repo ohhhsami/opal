@@ -23,7 +23,7 @@ export function HatchlingSwitch() {
   const details = (id: string) => { pop.current?.hidePopover(); go({ overlay: "hatchling", subject: id }); };
   return (
     <>
-      <button type="button" className="blob-switch" popoverTarget="hatchling-switch" popoverTargetAction="show" {...{ interestfor: "hatchling-switch" }} aria-expanded={open} aria-label="Hatchlings" data-tip="" />
+      <button type="button" className="blob-switch" popoverTarget="hatchling-switch" popoverTargetAction="show" {...{ interestfor: "hatchling-switch" }} aria-expanded={open} aria-label="Opal & helpers" data-tip="" />
       <div ref={pop} id="hatchling-switch" popover="auto" className="switch-pop" onToggle={(e) => setOpen((e as unknown as ToggleEvent).newState === "open")}>
         {open && all.map((h) => (
           <div key={h.id} className="switch-row" aria-current={h.id === now || undefined} data-busy={BUSY.includes(running[h.id] ?? "") || undefined} data-raised={!!raised[h.id] || undefined}>

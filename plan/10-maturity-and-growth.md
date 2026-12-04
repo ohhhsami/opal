@@ -4,35 +4,35 @@ What this file decides: the maturity indicator, who sets it, and how the user st
 
 ## Why it exists
 
-The first build of anything in Egg is thin on purpose. The user may have explained poorly, and building in phases saves tokens. Growth is how the egg tells you, honestly, what each part is missing and what it could become, and how you tell it whether that is the right direction.
+The first build of anything in Opal is thin on purpose. The user may have explained poorly, and building in phases saves tokens. Growth is how the workspace tells you, honestly, what each part is missing and what it could become, and how you tell it whether that is the right direction.
 
 ## What gets a marker
 
-Every module and every hatchling, Chief too. The egg itself is a subject only while it holds a collection or a page outside every module: an egg with nothing built is not reviewed. A marker is small: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
+Every module and every assistant, Opal too. The workspace itself is a subject only while it holds a collection or a page outside every module: a workspace with nothing built is not reviewed. A marker is small: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
 
-**Growth has no place of its own** (the owner, 2026-12-03). There is no Growth entry in the rail or in search and no list of subjects. A hatchling's growth is in the window that opens when it is pressed: its glyph and stage name sit under its job, and the **Growth** tab of that window shows where it stands and what it could do next, with the count of ideas waiting on the tab. Its glyph on its row in the list the blob by the line opens leads to the same tab. A module's marker sits by its title on its open page and opens that module's growth.
+**Growth opens from its subject.** There is no Growth entry in the rail or in search. An assistant's growth is in the window that opens when it is pressed: its glyph and stage name sit under its job, and the **Growth** tab of that window shows where it stands and what it could do next, with the count of ideas waiting on the tab. Its glyph on its row in the list the blob by the line opens leads to the same tab. A module's marker sits by its title on its open page and opens that module's growth.
 
-**The glyph is an orb growing**, not an egg or a bird: a small orb, then a big one, then two orbiting each other, then a big orb with smaller ones round it, then a network of orbs. Line drawn in one colour, small orbs filled so they read at 16px. Drawn in `packages/blocks/src/core/stage-glyph.tsx`.
+**The glyph is an orb growing**, not a workspace or a bird: a small orb, then a big one, then two orbiting each other, then a big orb with smaller ones round it, then a network of orbs. Line drawn in one colour, small orbs filled so they read at 16px. Drawn in `packages/blocks/src/core/stage-glyph.tsx`.
 
 ## Stages
 
 Five stages, named as the glyph grows, see [13-open-decisions.md](13-open-decisions.md). The id in brackets is what is stored and what code uses; the name is what the owner and every agent read.
 
-| Stage | Meaning for a module | Meaning for a hatchling |
+| Stage | Meaning for a module | Meaning for an assistant |
 |---|---|---|
 | Spark (`egg`) | Planned, not built | Requested, has not done anything yet |
 | Orb (`hatched`) | Exists, minimal | Runs, with a narrow job |
 | Pair (`fledgling`) | Useful, with known gaps | Reliable, results get used |
 | Orbit (`flying`) | Covers what was asked | Works without supervision |
-| Network (`soaring`) | Maintains and improves itself | Improves other parts of the egg |
+| Network (`soaring`) | Maintains and improves itself | Improves other parts of the workspace |
 
-A hatchling becomes an Orb the first time it does anything: says something, draws a card or starts a run. That first act triggers its first review, so the egg in the room cracks open the moment Chief answers, not when an app exists.
+An assistant becomes an Orb the first time it does anything: says something, draws a card or starts a run. That first act triggers its first review, so the workspace in the room cracks open the moment Opal answers, not when an app exists.
 
 ## Signals
 
-The review uses evidence the egg already collects. Nothing here needs extra instrumentation by a hatchling beyond the first item.
+The review uses evidence the workspace already collects. Nothing here needs extra instrumentation by an assistant beyond the first item.
 
-1. **Deferred work.** When a hatchling builds less than it could, it must log each thing it left out: what, why, and a rough cost. This is a rule in [05-agent-runtime.md](05-agent-runtime.md).
+1. **Deferred work.** When an assistant builds less than it could, it must log each thing it left out: what, why, and a rough cost. This is a rule in [05-agent-runtime.md](05-agent-runtime.md).
 2. **Missing blocks.** The "no block fits" log from [04-ui-library.md](04-ui-library.md).
 3. **Use.** Views opened and never opened. Fields that are always empty. The same manual edit repeated. Searches with no result. Spoken questions the data could not answer.
 4. **Health.** Checker fallbacks, failed runs, proposals the user rejected, data not refreshed for a long time.
@@ -40,7 +40,7 @@ The review uses evidence the egg already collects. Nothing here needs extra inst
 
 ## The review
 
-A dedicated hatchling does the review. It runs locally, after each build and on a daily schedule, and on demand.
+A dedicated assistant does the review. It runs locally, after each build and on a daily schedule, and on demand.
 
 It works in two steps to keep cost low:
 
@@ -49,9 +49,9 @@ It works in two steps to keep cost low:
 
 The stage is computed from the scores by fixed thresholds in code. The same scores always give the same stage, and the detail view can show why.
 
-### A hatchling on the same seven
+### An assistant on the same seven
 
-A hatchling is scored on the same seven dimensions, shown under names that fit one:
+An assistant is scored on the same seven dimensions, shown under names that fit one:
 
 | Dimension | Shown as | Read from |
 |---|---|---|
@@ -59,15 +59,15 @@ A hatchling is scored on the same seven dimensions, shown under names that fit o
 | Data completeness | Used | The share of its proposals the owner accepted |
 | Views | Reach | Whether it reads anything, and whether it has a computer of its own or the internet |
 | Ease of input | Taught | Notes kept for it, and a routine that says what to do |
-| Automation | On its own | A routine with a time or a trigger. For Chief, also the helpers that run on their own |
+| Automation | On its own | A routine with a time or a trigger. For Opal, also the helpers that run on their own |
 | Freshness | Fresh | When it last ran or spoke |
 | Reliability | Reliable | The share of its ended runs that did not fail |
 
-Talking counts as doing something: Chief mostly talks.
+Talking counts as doing something: Opal mostly talks.
 
 ### Always a way to grow
 
-A hatchling short of Network always has at least one idea open (the owner, 2026-12-03: a stage with nothing to do next is useless). The rules give one for each thing that holds it back: a first task, a run seen to the end, what makes it fail, proposals the owner declines, what it left for later, a schedule, notes on how the owner likes it done; for Chief a first build and a first helper. When none applies, it is offered its job again, or for Chief a look over the app for gaps.
+An assistant short of Network always has at least one idea open (the owner, 2026-12-03: a stage with nothing to do next is useless). The rules give one for each thing that holds it back: a first task, a run seen to the end, what makes it fail, proposals the owner declines, what it left for later, a schedule, notes on how the owner likes it done; for Opal a first build and a first helper. When none applies, it is offered its job again, or for Opal a look over the app for gaps.
 
 What a helper logs as left for later is its own idea, shown with the helper and not with a module.
 
@@ -93,22 +93,26 @@ What a helper logs as left for later is its own idea, shown with the helper and 
 
 Every `missing` item must cite evidence from the signals. No evidence, no item.
 
+## Helper tasks in Mission Control
+
+The right-hand panel groups open suggestions and approved growth tasks under collapsible helper names. One helper opens at a time. The bar shows completed tasks out of the helper's current growth tasks, with declined ideas left out. A link opens that helper's Growth tab (E13, E16, E18).
+
 ## The detail view
 
-A hatchling's Growth tab and a module's growth sheet show the same three parts, in this order. They keep where it stands and what to do next apart, because they are not the same thing:
+An assistant's Growth tab and a module's growth sheet show the same three parts, in this order. They keep where it stands and what to do next apart, because they are not the same thing:
 
 - **Now.** The five stages, with the one reached.
-- **Ideas**, headed by the stage they lead towards. What it is, why, what it needs, and the estimated cost. Two actions. **Build** approves it as a task for Chief; when the hatchling can do it itself the button reads **Do it** and the hatchling runs it, on its own computer if it has one. **Not this** declines it.
+- **Ideas**, headed by the stage they lead towards. What it is, why, what it needs, and the estimated cost. Two actions. **Build** approves it as a task for Opal; when the assistant can do it itself the button reads **Do it** and the assistant runs it, on its own computer if it has one. **Not this** declines it.
 - **What the next stage takes.** One bar per dimension and one for the overall level. The bars that fall short of the next stage are marked, with a line at the level needed. This is read from the same thresholds that compute the stage, so it is always true. A subject with nothing built says so, never "Fully grown".
 
 An idea is not a step to a stage. Building one changes the evidence, the review runs again, and the stage follows from the new scores. The view must never draw ideas as steps along the stage path.
 
-There is no comment box. To change direction, the user talks to the hatchling: **Talk** under its window, or on an idea, opens the conversation with the subject already named on the line. What the user says there reaches the next build directly.
+There is no comment box. To change direction, the user talks to the assistant: **Talk** under its window, or on an idea, opens the conversation with the subject already named on the line. What the user says there reaches the next build directly.
 
 ## Rules
 
 - The reviewer suggests. It never builds. Growth costs tokens, and the user sees the estimate before approving.
 - What the user says about a subject outranks every other signal in the next review and in the next build.
 - A declined path is not suggested again unless the evidence changes.
-- An idea a hatchling did itself is done when its run finishes. A run that stopped or failed puts the idea back.
-- Approvals and declines are stored with the growth record, and what was said is in the conversation, so the reasoning behind the egg's shape is never lost.
+- An idea an assistant did itself is done when its run finishes. A run that stopped or failed puts the idea back.
+- Approvals and declines are stored with the growth record, and what was said is in the conversation, so the reasoning behind the workspace's shape is never lost.

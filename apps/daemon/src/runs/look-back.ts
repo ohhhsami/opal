@@ -8,7 +8,7 @@ export const LOOK_AFTER_MS = 60_000;
 export const LOOK_REQUEST = "Look back";
 const NOTHING = "Nothing missed.";
 
-/** Who looks back, at which conversation. A thread with Chief is its to look at, whoever did the work. */
+/** Who looks back, at which conversation. A thread with Opal is its to look at, whoever did the work. */
 export type Spot = { hatchling: string; talk?: string; thread: string };
 
 /** Whether a look's last words say it found nothing. */
@@ -66,7 +66,7 @@ export class LookBack {
     const last = this.lastWords(thread);
     if (!last || last <= (s.egg.db.meta(key) ?? "")) return;
     s.egg.db.setMeta(key, last);
-    const going = s.runs.start({ hatchling, request: LOOK_REQUEST, origin: "review", talk, silent: true, effort: "medium", extra: lookNote(s.runs.lastSaid(talk)) });
+    const going = s.runs.start({ hatchling, request: LOOK_REQUEST, origin: "review", talk, silent: true, effort: "high", extra: lookNote(s.runs.lastSaid(talk)) });
     // The run is in flight as soon as it starts: nothing else is in flight here to wait for.
     const run = s.runs.running(hatchling).find((r) => r.request === LOOK_REQUEST);
     if (run) this.looks.add(run.id);

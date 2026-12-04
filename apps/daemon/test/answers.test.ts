@@ -28,6 +28,17 @@ describe("answering what waits", () => {
     await expect(answerProposal(s, "pr_nope", true)).rejects.toMatchObject({ status: 404 });
   });
 
+  it("what the owner wrote with an answer reaches the hatchling; a plain answer starts nothing", async () => {
+    const { s, p } = await withQuestion();
+    const started: { hatchling: string; request: string; extra?: string }[] = [];
+    s.runs.start = (async (i: { hatchling: string; request: string; extra?: string }) => { started.push(i); return null; }) as never;
+    await answerProposal(s, p.id, false, "  Yes to the first point, not the second  ");
+    expect(started).toEqual([expect.objectContaining({ hatchling: "h_first", request: "Yes to the first point, not the second", extra: expect.stringContaining("did not take \"Go on?\"") })]);
+    const q = s.proposals.create({ hatchling: "h_first", kind: "question", title: "Again?", why: "Again?", payload: {} });
+    await answerProposal(s, q.id, true);
+    expect(started).toHaveLength(1);
+  });
+
   it("the cloud's refusals are said in the owner's words", () => {
     expect(cloudSaid(new Error('Cloud 409: {"error":"expired"}'))).toMatchObject({ status: 409, message: "It ran out of time" });
     expect(cloudSaid(new Error('Cloud 409: {"error":"answered"}'))).toMatchObject({ status: 409, message: "Already answered" });

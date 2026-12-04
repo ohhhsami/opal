@@ -1,0 +1,43 @@
+/* The body picker in Egg and in the world. Only the grid scrolls through the packs. */
+.creature-picker {
+  position: fixed; inset: 0; width: min(760px, calc(100% - 32px)); max-height: min(740px, calc(100dvh - 32px));
+  margin: auto; padding: clamp(12px, 3vw, 24px); border: 0; border-radius: 26px; overflow: hidden;
+  color: var(--egg-ink); background: var(--egg-surface); font: 14px/1.4 var(--egg-font);
+  box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 36px 96px -28px var(--egg-shadow);
+}
+.creature-picker:modal { display: flex; flex-direction: column; gap: 16px; }
+.creature-picker::backdrop { background: color-mix(in oklch, var(--egg-ink) 14%, transparent); backdrop-filter: blur(8px); }
+.creature-picker-head, .creature-picker-tools { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; }
+.creature-picker-head h2 { margin: 0; font: 400 34px/1 var(--egg-font-display); }
+.creature-picker-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+.creature-picker-find { width: min(42%, 230px); min-width: 0; }
+.creature-picker-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); align-content: start;
+  flex: 0 1 auto; gap: 6px; min-height: 0; max-height: min(60dvh, 530px); overflow-y: auto;
+  overscroll-behavior: contain; padding: 3px; scrollbar-gutter: stable;
+}
+.creature-picker-choice {
+  all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: 4px; min-width: 0;
+  border-radius: 16px; padding: 5px 5px 8px; cursor: pointer; text-align: center; color: var(--egg-ink-2);
+  font: 500 12px/1.25 var(--egg-font);
+}
+.creature-picker-choice:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.creature-picker-choice:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: -2px; }
+.creature-picker-choice[aria-pressed="true"] { background: var(--egg-hover); box-shadow: inset 0 0 0 1.5px var(--egg-accent); color: var(--egg-ink); }
+.creature-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.creature-picker-empty { grid-column: 1 / -1; margin: 0; padding: 18px 4px; color: var(--egg-ink-3); }
+.creature-picker-preview { display: grid; place-items: center; width: min(100%, 86px); aspect-ratio: 1; border-radius: 13px; background: var(--egg-surface-2); }
+.creature-picker-preview img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.creature-picker-preview[data-portrait-state="pending"][data-portrait-visible] {
+  background: linear-gradient(105deg, var(--egg-surface-2) 30%, color-mix(in oklch, var(--egg-accent) 15%, var(--egg-surface)) 50%, var(--egg-surface-2) 70%) 100% 0 / 250% 100%;
+  animation: creature-picker-shimmer 1.35s linear infinite;
+}
+.creature-picker-preview[data-portrait-state="failed"]::before { content: "–"; color: var(--egg-ink-3); }
+@keyframes creature-picker-shimmer { to { background-position: 0 0; } }
+@media (max-width: 540px) {
+  .creature-picker { width: calc(100% - 20px); max-height: calc(100dvh - 20px); }
+  .creature-picker-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .creature-picker-preview[data-portrait-state="pending"][data-portrait-visible] { animation: none; }
+}

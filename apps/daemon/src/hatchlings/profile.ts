@@ -1,7 +1,7 @@
 // What the owner sees of a hatchling up close: its routines (what each does, what starts it, when it next runs),
 // the work it has in progress, and whether it has a computer of its own. Also the edits the owner makes there.
 import { randomBytes } from "node:crypto";
-import { type Hatchling, hookSig, LESSON_MAX, LessonStep, type Proposal, Routine, routinesOf, type Run, serialise, type SourceTriggerState, type Trigger, triggerText, type TriggerSettings, withRoutines } from "@egg/schema";
+import { familyOf, type Hatchling, hookSig, isTier, type Tier, LESSON_MAX, LessonStep, type Proposal, Routine, routinesOf, type Run, serialise, type SourceTriggerState, type Trigger, triggerText, type TriggerSettings, withRoutines } from "@egg/schema";
 import type { AppTriggerInput } from "../cloud/sources.ts";
 import type { Services } from "../services.ts";
 
@@ -9,6 +9,7 @@ import type { Services } from "../services.ts";
 export type TriggerView = { id: string; kind: Trigger["kind"]; text: string; url: string | null; every?: string; app?: { source: string; app: string; event: string; name: string; settings: TriggerSettings }; state?: SourceTriggerState };
 export type RoutineView = { id: string; name: string; do: string; steps: string[]; dos: string[]; donts: string[]; lesson: LessonStep[] | null; paused: boolean; when: TriggerView[]; next: string | null; last: string | null };
 export type Profile = {
+  thinks: { family: "claude" | "openai" | null; own: Tier | null };
   routines: RoutineView[];
   work: { running: Run | null; waiting: Proposal[]; deferred: { what: string; why: string }[] };
   computer: "yes" | "possible" | "no-cloud";
@@ -41,6 +42,8 @@ export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
     routines,
     work: { running: s.runs.running(h.id).find((r) => ["queued", "running", "checking", "waiting"].includes(r.status)) ?? null, waiting: s.proposals.list("waiting").filter((p) => p.hatchling === h.id), deferred: h.kind === "keeper" ? deferred : [] },
     computer: h.runs === "cloud+local" ? "yes" : s.cloud.connected ? "possible" : "no-cloud",
+    // Which ladder its model is on, and its own tier when it has one: unset follows the work (or Opal's setting).
+    thinks: { family: familyOf(s.driver.name), own: isTier(h.model) ? h.model : null },
   };
 }
 
@@ -129,7 +132,7 @@ export async function removeRoutine(s: Services, h: Hatchling, id: string, autho
 /** The owner gives a hatchling its own computer in the cloud: it then also browses and researches there. */
 export async function giveComputer(s: Services, h: Hatchling): Promise<Hatchling> {
   if (!s.cloud.connected) throw new Error("No cloud is connected");
-  if (h.kind === "first") throw new Error("Chief works on this computer");
+  if (h.kind === "first") throw new Error("Opal works on this computer");
   return save(s, { ...h, runs: "cloud+local", scope: { ...h.scope, internet: h.scope.internet === false ? true : h.scope.internet } }, `${h.name ?? h.id} gets a computer`);
 }
 
@@ -138,7 +141,7 @@ export async function giveComputer(s: Services, h: Hatchling): Promise<Hatchling
  * Its runs here stop; its computer in the cloud is stopped and its clock paused (cloud/in-step.ts), and kept.
  */
 export async function letGo(s: Services, h: Hatchling): Promise<void> {
-  if (h.kind === "first") throw new Error("Chief stays");
+  if (h.kind === "first") throw new Error("Opal stays");
   await s.runs.stop(h.id);
   await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: null }], `Let ${h.name ?? "a hatchling"} go`);
   await s.egg.store.flush();

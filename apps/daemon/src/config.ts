@@ -40,20 +40,23 @@ export type Settings = {
   speakVoice: string;
   /** `hear` is the model that turns speech into words for the local ears. */
   /** `reader` is the small model that reads the talk for what it has left behind. Unset means the agent's own small one. */
+  /** `thinker` is Opal's model and `helper` every other hatchling's: a tier (low, medium, high, max) or a model id. Unset, Opal is on high (Opus) and a helper follows the work (runs/models.ts). */
   models: { voice: string; drawer: string; thinker: string | null; helper: string | null; reader?: string | null; judge: string; hear: string; speak: string };
   sandbox: boolean;
+  /** A model at its limit may hand the work to another vendor's brain (runs/model-pick.ts). On unless turned off. */
+  otherBrain?: boolean;
   /** Hatchlings' budgets apply only when the owner turns this on. Off by default: nothing is stopped for cost. */
   budget?: boolean;
   /**
-   * Chief only delegates (the owner, 2026-11-30): it talks, plans and hands work to helpers, with no
+   * Opal only delegates (the owner, 2026-11-30): it talks, plans and hands work to helpers, with no
    * tools to build, change data or split work into runs of its own. On in the app; tests that leave it out let it build.
    */
   delegateOnly?: boolean;
-  /** The heartbeat: every 15 minutes Chief glances over the egg on its small model. On unless turned off. */
+  /** The heartbeat: every 15 minutes Opal glances over the egg on its small model. On unless turned off. */
   heartbeat?: boolean;
   /** The polish pass: every few hours, pictures of changed pages are looked at and their layout made nicer, unseen. On unless turned off. */
   polish?: boolean;
-  /** Talking to Chief from a chat app. `on` once a bot is connected; `reads` are the collections its cloud half may see. */
+  /** Talking to Opal from a chat app. `on` once a bot is connected; `reads` are the collections its cloud half may see. */
   phone?: { on: boolean; reads: string[] };
 };
 

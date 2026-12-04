@@ -22,7 +22,8 @@ import { cloudState } from "./state.ts";
 const RunBody = z.strictObject({ task: z.string().max(12_000).optional() });
 const TeachBody = z.strictObject({ op: z.enum(["start", "stop"]) });
 const TerminalBody = z.strictObject({ command: z.string().min(1).max(20_000) });
-const ApproveBody = z.strictObject({ decision: z.enum(["once", "always", "deny"]) });
+/** `remark`: what the owner wrote with their answer, as in a chat. The run reads it with the answer. */
+const ApproveBody = z.strictObject({ decision: z.enum(["once", "always", "deny"]), remark: z.string().max(2000).optional() });
 
 export type Hooks = {
   loop: RunLoop;
@@ -106,9 +107,9 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
     case "approve": {
       const body = ApproveBody.safeParse(await readJson(request));
       if (!body.success) return bad(body.error);
-      const result = decide(sql, route.params.approval ?? "", body.data.decision, new Date());
+      const result = decide(sql, route.params.approval ?? "", body.data.decision, new Date(), body.data.remark);
       if (!result.ok) return fail(result.reason === "unknown" ? 404 : 409, result.reason);
-      core.log("approval", `${body.data.decision}: ${result.approval.action}`, result.approval.run);
+      core.log("approval", `${body.data.decision}: ${result.approval.action}${result.approval.remark ? `. The owner added: ${result.approval.remark}` : ""}`, result.approval.run);
       return json({ approval: result.approval });
     }
     case "terminal": {

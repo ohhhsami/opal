@@ -54,7 +54,7 @@ describe("who is in front of the room at home", () => {
     expect(p.step(at(5000, { busy: true, doing: 4000, chat: true })).mode).toBe("away");
   });
 
-  it("never goes down while there is no helper: Chief is all there is in the bare room", () => {
+  it("never goes down while there is no helper: Opal is all there is in the bare room", () => {
     const p = createPresence(1000);
     expect(p.step(at(0, { alone: true })).mode).toBe("idle");
     expect(p.step(at(10, { alone: true, busy: true })).mode).toBe("thinking");

@@ -1,4 +1,4 @@
-// Chief can do anything the owner can in Egg, through the app's own API (plan/05-agent-runtime.md).
+// Opal can do anything the owner can in Egg, through the app's own API (plan/05-agent-runtime.md).
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
@@ -22,7 +22,7 @@ async function daemon() {
 }
 
 describe("the app tool", () => {
-  it("shows Chief what each route takes, and answers a waiting card in the owner's turn", async () => {
+  it("shows Opal what each route takes, and answers a waiting card in the owner's turn", async () => {
     const { s, d, tool } = await daemon();
     try {
       const app = tool("chat")!;
@@ -46,7 +46,7 @@ describe("the app tool", () => {
   });
 });
 
-describe("Chief in the owner's apps", () => {
+describe("Opal in the owner's apps", () => {
   it("hands app work to a helper by default, and can do it itself when delegating is off", async () => {
     const { s, d, tool } = await daemon();
     try {
@@ -62,7 +62,8 @@ describe("Chief in the owner's apps", () => {
 
 describe("a failed run", () => {
   it("says when the agent's limit is reached, and until when", () => {
-    expect(failedLine("Claude Code returned an error result: You've hit your Fable limit · resets Dec 6 at 4am (Asia/Singapore). Switch to another model")).toBe("My agent's usage limit is reached until Dec 6 at 4am. Switch the agent or model in Settings.");
+    expect(failedLine("Claude Code returned an error result: You've hit your Fable limit · resets Dec 6 at 4am (Asia/Singapore). Switch to another model")).toBe("My agent's usage limit is reached until Dec 6 at 4am. Switch the model in Settings.");
+    expect(failedLine("You've hit your Fable limit · resets 5pm.", "claude-fable-5-2")).toBe("Fable 5.2's usage limit is reached until 5pm. Switch the model in Settings.");
     expect(failedLine("boom")).toBe("Something went wrong on my side.");
   });
 });

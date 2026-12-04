@@ -100,7 +100,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* Home: the room, and below it each module's tile. The scroll snaps to one or the other. Going down, the greeting
    rides up and away, the hatchlings' cursors fade and the room blurs past recognising; once the scroll rests on the
    tiles, they float in one by one over it. */
-.app:has(> .home-scroll) { timeline-scope: --home; }
+.app:has(> .home-scroll) { timeline-scope: --home; --home-gap: 22px; --home-side: calc(var(--rail-space) + 24px); }
 .home-scroll { position: fixed; inset: 0; z-index: 19; overflow-y: auto; overscroll-behavior: none; scroll-snap-type: y mandatory; scroll-timeline: --home y; scrollbar-width: none; pointer-events: none; }
 .home-stop { min-height: 100%; scroll-snap-align: start; }
 .home-scroll[data-away] { pointer-events: auto; }
@@ -110,12 +110,17 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .app:has(> .home-scroll) .wisps { animation: home-gone linear both; animation-timeline: --home; animation-range: 0 40vh; }
 @keyframes home-gone { to { opacity: 0; } }
 @keyframes home-lift { to { translate: 0 -100vh; } }
-/* The tiles stand in columns: never fewer than two, and another for every 360px the window has to spare. With
-   fewer tiles than columns the spare room goes to both sides, so a tile is never wider than 560px for want of
-   neighbours. `--n` is how many tiles there are. They take the whole width: what waits on the right floats over them. */
-.home-overview { --gap: 22px; --side: calc(var(--rail-space) + 24px); --spare: max(0px, (100% - 2 * var(--side) - var(--n, 2) * 560px - (var(--n, 2) - 1) * var(--gap)) / 2);
-  pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 32px; padding: 96px calc(var(--side) + var(--spare)) 132px; }
-.home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min((100% - var(--gap)) / 2, 360px), 1fr)); gap: var(--gap); }
+/* The tiles grow to 560px each. Helper growth takes the right fifth of the available width. */
+.home-overview { pointer-events: auto; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 32px; padding: 96px var(--home-side) 132px; }
+.home-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--home-gap); }
+.home-layout[data-helpers] { grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); }
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min((100% - var(--home-gap)) / 2, 360px), 1fr)); gap: var(--home-gap); width: min(100%, calc(var(--n) * 560px + (var(--n) - 1) * var(--home-gap))); justify-self: center; }
+@media (max-width: 880px) { .home-layout[data-helpers] { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  .home-overview { padding-inline-end: 16px; }
+  .home-tiles { grid-template-columns: minmax(0, 1fr); }
+  .home-tiles > .home-tile { min-width: 0; }
+}
 .home-title { margin: 0; text-align: center; font-family: var(--egg-font-display); font-size: clamp(30px, 3.3vw, 44px); font-weight: 400; line-height: 1.05; letter-spacing: -0.015em; color: var(--egg-ink); opacity: 0; translate: 0 14px; filter: blur(8px); transition: opacity 200ms var(--egg-ease), translate 200ms var(--egg-ease), filter 200ms var(--egg-ease); }
 .home-overview[data-in] > .home-title { opacity: 1; translate: 0 0; filter: none; transition-duration: 640ms, 820ms, 560ms; transition-delay: 60ms; }
 .home-tiles > .home-tile { opacity: 0; translate: 0 28px; scale: 0.97; filter: blur(8px); transition: opacity 200ms var(--egg-ease), translate 200ms var(--egg-ease), scale 200ms var(--egg-ease), filter 200ms var(--egg-ease), transform 180ms var(--egg-ease), box-shadow 180ms, background 180ms; }
@@ -331,6 +336,10 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .growth-name { font-family: var(--egg-font-display); font-size: 34px; font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
 .hatchling-head { display: flex; align-items: center; gap: var(--egg-4); }
 .hatchling-title { flex: 1; min-width: 0; }
+.hatchling-name { display: flex; align-items: center; gap: 4px; margin: 0; }
+.hatchling-name input { min-width: 0; width: 12ch; max-width: 100%; height: 1.2em; font: inherit; letter-spacing: inherit; }
+.hatchling-name > span { overflow-wrap: anywhere; }
+.hatchling-name .egg-icon-button { flex: none; }
 .hatchling-growth { all: unset; display: inline-flex; align-items: center; gap: 6px; height: 26px; margin: 6px 6px 0 -8px; padding: 0 10px 0 8px; border-radius: 99px; font-size: var(--egg-text-s); color: var(--egg-ink-2); cursor: pointer; }
 .hatchling-growth:hover { background: var(--egg-accent-soft); color: var(--egg-ink); }
 .hatchling-growth:hover .egg-stage { color: var(--egg-accent); }
@@ -357,9 +366,9 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 
 .setup { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--egg-5); }
 .setup > :not(.backdrop) { position: relative; z-index: 1; }
-.setup-egg { width: 168px; overflow: visible; }
-.setup-egg-body { filter: drop-shadow(0 22px 26px var(--egg-shadow)); animation: setup-float 5s ease-in-out infinite; transform-origin: 50% 100%; }
-.setup-egg-pool { animation: setup-pool 5s ease-in-out infinite; transform-origin: 50% 93%; }
+.setup-orb { width: 168px; overflow: visible; }
+.setup-orb-body { filter: drop-shadow(0 22px 26px var(--egg-shadow)); animation: setup-float 5s ease-in-out infinite; transform-origin: 50% 100%; }
+.setup-orb-pool { animation: setup-pool 5s ease-in-out infinite; transform-origin: 50% 93%; }
 @keyframes setup-float { 50% { transform: translateY(-7px) rotate(1.2deg); } }
 @keyframes setup-pool { 50% { transform: scale(0.9); opacity: 0.75; } }
 .setup-steps { display: flex; gap: 6px; }
@@ -373,7 +382,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .setup-row { display: flex; gap: var(--egg-2); }
 
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; }
-@media (prefers-reduced-motion: reduce) { .caption, .thread, .setup-egg-body, .setup-egg-pool, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .caption, .thread, .setup-orb-body, .setup-orb-pool, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }
 
 /* The place the cursors rest by the line is a button: resting on it or pressing it lists the hatchlings to talk to. */
 .blob-switch { all: unset; interest-delay: 120ms 320ms; position: absolute; left: -62px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; cursor: pointer; }

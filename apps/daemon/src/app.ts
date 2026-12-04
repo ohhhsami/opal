@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings, speaksOf, budgetOn } from "./config.ts";
 import { Egg } from "./egg.ts";
 import { codexSignIn } from "./runs/codex-sign-in.ts";
+import { chiefModel } from "./runs/models.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { Services } from "./services.ts";
 import { setReplyParser } from "./speak.ts";
@@ -36,7 +37,7 @@ export class App {
     try { await this.boot(); this.trouble = null; }
     catch (e) {
       this.trouble = ((e as Error).message ?? String(e)).split("\n")[0]!.slice(0, 240);
-      console.error("Egg could not open the egg", e);
+      console.error("Opal could not open the workspace", e);
     }
   }
 
@@ -66,13 +67,16 @@ export class App {
       // True once the worker has said it is another build than the one this copy carries.
       cloudUpdate: this.cloudBuild.update === true,
       models: settings.models,
-      // What the hatchlings think with: the setting, else what the agent itself chose last time.
-      thinker: settings.models.thinker ?? this.services?.spend.thinker() ?? null,
+      // What Opal thinks with: the setting, else Opus (or Sol); with another agent, what it chose last time.
+      thinker: chiefModel(driver.name, null, settings.models.thinker) ?? this.services?.spend.thinker() ?? null,
       ears: settings.ears ?? "live",
       speaks: speaksOf(settings),
       budget: budgetOn(settings),
       heartbeat: settings.heartbeat !== false,
       polish: settings.polish !== false,
+      // Model limits that hold now, and whether one may send work to another vendor's brain.
+      limits: this.services?.limits.list() ?? [],
+      otherBrain: settings.otherBrain !== false,
     };
   }
 

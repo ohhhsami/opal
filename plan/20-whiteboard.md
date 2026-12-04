@@ -42,7 +42,7 @@ Words on a solid colour are white on a deep one and dark on a light one such as 
 
 ## Colour, never grey
 
-- Black is for words and lines only. Every fill, frame, header, disc and shadow is made from a colour: the chosen tone, or the egg's accent when black is chosen. Mixing black into a fill makes grey, which Egg never shows.
+- Black is for words and lines only. Every fill, frame, header, disc and shadow is made from a colour: the chosen tone, or the workspace's accent when black is chosen. Mixing black into a fill makes grey, which Opal never shows.
 - With black chosen, each new section takes the next tone in turn, so neighbouring sections never look alike.
 - Fills are lit, not flat: a shape's wash brightens toward its top left, a badge and a sticker are lit discs, and each casts a glow of its own colour.
 

@@ -28,6 +28,7 @@ export * from "./partial-json.ts";
 export * from "./focus.ts";
 export * from "./focus-metrics.ts";
 export * from "./spend.ts";
+export * from "./model-tiers.ts";
 export * from "./pins.ts";
 export * from "./suggestions.ts";
 export * from "./embed-bridge.ts";

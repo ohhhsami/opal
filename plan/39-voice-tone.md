@@ -1,22 +1,22 @@
 # Voice tone
 
-How a hatchling's voice sounds. Serves E7, E10, E14, E15, E16.
+How an assistant's voice sounds. Serves E7, E10, E14, E15, E16.
 
 ## What it is
 
 - A pass over whichever voice speaks: GPT-Live ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)) or Kokoro on this computer ([25-local-ears.md](25-local-ears.md)). It sits between the voice and the speakers, in the page, so it works with no network.
-- **Chief speaks plainly** (owner, 2026-12-03): the voice as it comes, no tone, and none can be set for it (`toneOf`).
+- **Opal speaks plainly** (owner, 2026-12-03): the voice as it comes, no tone, and none can be set for it (`toneOf`).
 - **Helpers are cute by default.** Each sounds cute until the owner says otherwise. Nothing asks.
-- **Asked only for a different body.** When a hatchling makes a creature that is not one of Egg's own ([37-creatures.md](37-creatures.md), Making one), it asks what it should sound like, with the picker below.
-- Kept in the hatchling's file as `tone`. Left out, cute.
-- The voice wears the tone of the hatchling that has the floor ([26-several-at-once.md](26-several-at-once.md)). One voice, many hatchlings: a helper given the floor sounds like itself.
+- **Asked only for a different body.** When an assistant makes a creature that is not one of Opal's own ([37-creatures.md](37-creatures.md), Making one), it asks what it should sound like, with the picker below.
+- Kept in the assistant's file as `tone`. Left out, cute.
+- The voice wears the tone of the assistant that has the floor ([26-several-at-once.md](26-several-at-once.md)). One voice, many assistants: a helper given the floor sounds like itself.
 
 ## The picker
 
-- The voice's name, which opens a panel floating over the page. It shows in two places: on a helper's sheet, under its name, and on the turntable while a helper's body is being made. A hatchling's sheet opens from Details on its row in the list the blob by the line opens, and from Details on its growth. A hatchling sets the one the owner picked when making a creature with `creature` voice.
+- The voice's name, which opens a panel floating over the page. It shows in two places: on a helper's sheet, under its name, and on the turntable while a helper's body is being made. An assistant's sheet opens from Details on its row in the list the blob by the line opens, and from Details on its growth. An assistant sets the one the owner picked when making a creature with `creature` voice.
 - Cute voices on the first line, the others on the second. Pressing one picks it and says "Hi! I'm so happy to see you." in it.
 - Under them, the lines to hear it say: three greetings and one whole sentence. Pressing a line says it in the voice picked.
-- The lines are said once by Kokoro with Egg's own voice and kept as small sound files (`apps/web/src/stage/voice-samples/`, about 360 KB), so every tone is heard at once, offline, with either engine. `node apps/web/scripts/voice-samples.ts` says them again after the lines change.
+- The lines are said once by Kokoro with Opal's own voice and kept as small sound files (`apps/web/src/stage/voice-samples/`, about 360 KB), so every tone is heard at once, offline, with either engine. `node apps/web/scripts/voice-samples.ts` says them again after the lines change.
 - `VoicePicker` stands alone, for the making of a creature.
 
 ## How it sounds
@@ -24,7 +24,7 @@ How a hatchling's voice sounds. Serves E7, E10, E14, E15, E16.
 | Tone | Made of |
 |---|---|
 | Cute | Pitch up four semitones, a little brighter |
-| Chirpy | Pitch up six semitones, a lilt (the pitch rising and falling a third of a semitone, about five times a second), brighter |
+| Bright | Pitch up six semitones, a lilt (the pitch rising and falling a third of a semitone, about five times a second), brighter |
 | Soft | Pitch up two and a half semitones, warmer, the top rounded off |
 | Tiny | Pitch up eight semitones, no low end |
 | Plain | No pass |
@@ -46,6 +46,6 @@ Every tone is levelled near plain and ends in a limiter, so none clips.
 
 ## Not yet
 
-- A phone call ([40-calls.md](40-calls.md)). The pass runs in the page and a call's sound never passes through Egg, so on a call a hatchling has GPT-Live's own voice.
+- A phone call ([40-calls.md](40-calls.md)). The pass runs in the page and a call's sound never passes through Opal, so on a call an assistant has GPT-Live's own voice.
 - Echo cancellation with GPT-Live through Web Audio rather than an element: not yet heard through a real loudspeaker and microphone. Cute being the default makes this the usual path.
 - Formant-keeping pitch (a squeaky voice that is still the same throat). Not needed for creatures.

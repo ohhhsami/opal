@@ -37,8 +37,9 @@ export function keepFigure(sql: Sql, account: string, id: string, raw: unknown, 
   }
   const { doc, fixed } = clampCreature(raw);
   doc.id = id;
+  const { thumbnail: _thumbnail, ...body } = doc;
+  if (new TextEncoder().encode(JSON.stringify(body)).length > CREATURE_LIMITS.bytes) return { ok: false, status: 413, error: "That figure is too large" };
   const text = JSON.stringify(doc);
-  if (new TextEncoder().encode(text).length > CREATURE_LIMITS.bytes) return { ok: false, status: 413, error: "That figure is too large" };
   sql.exec("INSERT INTO figures (id, account, doc, updated) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET doc = excluded.doc, updated = excluded.updated", id, account, text, now.toISOString());
   return { ok: true, doc, fixed };
 }

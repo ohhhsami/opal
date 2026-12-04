@@ -28,7 +28,7 @@ export function makeMaterials() {
   shell.colorNode = mix(vec3(0.985, 0.975, 1), mix(accent, film, 0.5), fresnel.pow(2.2).mul(0.55));
   shell.emissiveNode = mix(accent, film, 0.4).mul(lift.add(fresnel.pow(2).mul(0.12)));
 
-  // Chief at a table: a small orb of light. Glass over a slow run of colour round the accent, lit from inside.
+  // Opal at a table: a small orb of light. Glass over a slow run of colour round the accent, lit from inside.
   const orb = new MeshPhysicalNodeMaterial({ roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 });
   const run = cos(vec3(0, 2.1, 4.2).add(normalView.y.mul(2.6)).add(normalView.x.mul(1.8)).add(time.mul(0.9))).mul(0.5).add(0.5);
   orb.colorNode = mix(mix(accent, run, 0.55), vec3(1, 1, 1), fresnel.pow(2.4).mul(0.65));

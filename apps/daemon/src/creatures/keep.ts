@@ -1,7 +1,7 @@
 // Creatures made in this egg (plan/37-creatures.md). A hatchling writes one; it waits on the turntable as a draft
 // until the owner keeps it. A hatchling's body is kept in the definition as creatures/<id>.json, through the gate;
 // the owner's own figure is kept on the network, where the world draws it. Until Keep nothing is anyone's.
-import { clampCreature, CREATURE_ID, CREATURE_LIMITS, type CreatureDoc, type CreatureDraft, type Hatchling, newCreatureId, serialise } from "@egg/schema";
+import { clampCreature, CREATURE_ID, CREATURE_LIMITS, type CreatureDoc, type CreatureDraft, creatureThumbnailOf, type Hatchling, newCreatureId, serialise } from "@egg/schema";
 import { describeCreature, inspectCreature } from "@egg/shell/creature-check";
 import type { Services } from "../services.ts";
 
@@ -20,6 +20,7 @@ export class Creatures {
   /** Clamps, looks, and puts it on the turntable. Writing the same draft again replaces it in front of the owner. */
   write(raw: unknown, whose: { for: "hatchling" | "me"; hatchling?: string; draft?: string; keepId?: string }): Written {
     const { doc, fixed } = clampCreature(raw);
+    delete doc.thumbnail; // Each revision gets its own portrait when kept.
     const seen = safe(() => inspectCreature(doc));
     const id = whose.draft && this.drafts.has(whose.draft) ? whose.draft : newCreatureId();
     // Changing a kept one keeps its id, so Keep writes over it.
@@ -44,10 +45,13 @@ export class Creatures {
   }
 
   /** Keeps a draft: a hatchling's body in the egg, the owner's figure on the network. Returns the reference. */
-  async keep(id: string): Promise<string> {
+  async keep(id: string, preview: { thumbnail?: unknown; at?: string } = {}): Promise<string> {
     const draft = this.drafts.get(id);
     if (!draft) throw new Error("It is no longer on the turntable");
-    const ref = draft.for === "me" ? await this.wear(draft.doc) : await this.give(draft.doc, draft.hatchling);
+    if (preview.at && draft.at !== preview.at) throw new Error("The body changed. Keep it again.");
+    const thumbnail = creatureThumbnailOf(preview.thumbnail);
+    const doc = thumbnail ? { ...draft.doc, thumbnail } : draft.doc;
+    const ref = draft.for === "me" ? await this.wear(doc) : await this.give(doc, draft.hatchling);
     this.drop(id);
     return ref;
   }
@@ -57,8 +61,10 @@ export class Creatures {
     const kept = this.egg.definition.creatures;
     const id = doc.id && CREATURE_ID.test(doc.id) ? doc.id : newCreatureId();
     if (!kept[id] && Object.keys(kept).length >= CREATURE_LIMITS.owned) throw new Error(`Up to ${CREATURE_LIMITS.owned} creatures. Remove one first`);
-    const text = serialise({ ...clampCreature(doc).doc, id });
-    if (text.length > CREATURE_LIMITS.bytes) throw new Error("Too large to keep");
+    const { thumbnail, ...body } = clampCreature(doc).doc;
+    const document = { ...body, id };
+    if (serialise(document).length > CREATURE_LIMITS.bytes) throw new Error("Too large to keep");
+    const text = serialise(thumbnail ? { ...document, thumbnail } : document);
     const h: Hatchling | undefined = hatchlingId ? this.egg.definition.hatchlings[hatchlingId] : undefined;
     const ref = `own:${id}`;
     const changes = [{ path: `creatures/${id}.json`, content: text }];

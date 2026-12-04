@@ -1,5 +1,6 @@
 // Claude, driven through the Claude Agent SDK: the same Claude Code the user has, with a permission callback
 // for every tool use, Egg's tools defined in this process, sessions with resume, and a given working folder.
+import { type Limit, limitOf, limitOfEvent } from "./limits.ts";
 import { createSdkMcpServer, query, tool, type CanUseTool, type Options } from "@anthropic-ai/claude-agent-sdk";
 import type { RunEvent, SpendBilling } from "@egg/schema";
 import { basename, resolve, sep } from "node:path";
@@ -100,6 +101,7 @@ export class ClaudeDriver implements AgentDriver {
     // What each model used, as the agent totals it at the end. Until then, and for a run cut short, the count is
     // kept from each reply: one figure per message, since a message arrives once per block with the same usage.
     let billed: SpendBilling = "plan";
+    let limit: Limit | null = null;
     let totals: DriveUsage[] | null = null;
     const replies = new Map<string, DriveUsage>();
     const writing = new Map<number, { id: string; name: string; json: string; sent: string; at: number }>();
@@ -107,6 +109,8 @@ export class ClaudeDriver implements AgentDriver {
       for await (const m of query({ prompt: o.prompt, options })) {
         if (m.type === "system" && m.subtype === "init") { session = m.session_id; billed = !m.apiKeySource || m.apiKeySource === "none" || m.apiKeySource === "oauth" ? "plan" : "key"; }
         else if (m.type === "system" && m.subtype === "compact_boundary") emit({ type: "compacted" });
+        // Claude says when a window of the plan is used up, before the error that follows it.
+        else if (m.type === "rate_limit_event") limit = limitOfEvent(m.rate_limit_info) ?? limit;
         else if (m.type === "stream_event") {
           const ev = m.event as { type: string; index?: number; delta?: { type: string; text?: string; thinking?: string; partial_json?: string }; content_block?: { type: string; id?: string; name?: string } };
           // A tool call is announced as soon as the agent starts writing it, and again as a card's first facts appear.
@@ -152,7 +156,8 @@ export class ClaudeDriver implements AgentDriver {
           }
         } else if (m.type === "result") {
           session = m.session_id;
-          if (m.subtype === "success") text = m.result.trim() ? m.result : said;
+          if (m.subtype === "success" && (m as { is_error?: boolean }).is_error) error = m.result;
+          else if (m.subtype === "success") text = m.result.trim() ? m.result : said;
           else error = m.errors?.join("; ") || m.subtype;
           emit({ type: "usage", tokens, costUsd: m.total_cost_usd });
           // A running total for the session: a resumed one starts from what its earlier turns used.
@@ -164,6 +169,7 @@ export class ClaudeDriver implements AgentDriver {
     } finally {
       spawner.release();
     }
-    return { ok: !error && !overBudget && !o.signal.aborted, text, tokens, session, error, overBudget, usage: totals?.length ? totals : [...replies.values()].map((u) => ({ ...u, billed })), sessionTotals: !!totals?.length };
+    if (error) limit = limitOf(error, o.model) ?? limit;
+    return { ok: !error && !overBudget && !o.signal.aborted, text, tokens, session, error, overBudget, ...(error && limit ? { limit } : {}), usage: totals?.length ? totals : [...replies.values()].map((u) => ({ ...u, billed })), sessionTotals: !!totals?.length };
   }
 }

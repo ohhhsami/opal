@@ -28,7 +28,7 @@ async function setup() {
     return Response.json({ ok: true });
   }) as typeof fetch;
   const s = new Services(egg, { driver: new FakeDriver(), settings: settings as never, keys: { cloudUrl: "https://net.test", cloudToken: "t", networkToken: "tok", networkAccount: { id: "a_ada", name: "ada" } } as never, fetcher });
-  // Chief has no body: a creature is made for a helper.
+  // Opal has no body: a creature is made for a helper.
   await egg.store.userEdit([{ path: "hatchlings/h_tidy.json", content: serialise(tidier) }], "A helper");
   const h = egg.definition.hatchlings.h_tidy!;
   const tool = eggTools(s, { id: "run_1", hatchling: h, tree: null, cwd: mkdtempSync(join(tmpdir(), "egg-creature-")) }).find((t) => t.name === "creature")!;
@@ -68,11 +68,11 @@ describe("making a creature", () => {
     expect(egg.definition.hatchlings[h.id]?.species).toBeUndefined();
   });
 
-  it("refuses a body or a voice for Chief, which has neither", async () => {
+  it("refuses a body or a voice for Opal, which has neither", async () => {
     const { egg, s, tool } = await setup();
-    expect(await tool.handler({ action: "write", hatchling: "h_first", document: BODY })).toMatch(/^Not done\. Chief has no body/);
+    expect(await tool.handler({ action: "write", hatchling: "h_first", document: BODY })).toMatch(/^Not done\. Opal has no body/);
     expect(s.creatures.pending()).toHaveLength(0);
-    expect(await tool.handler({ action: "voice", hatchling: "h_first", tone: "robot" })).toMatch(/^Not done\. Chief speaks plainly/);
+    expect(await tool.handler({ action: "voice", hatchling: "h_first", tone: "robot" })).toMatch(/^Not done\. Opal speaks plainly/);
     expect(egg.definition.hatchlings.h_first?.tone).toBeUndefined();
   });
 

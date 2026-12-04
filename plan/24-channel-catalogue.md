@@ -1,6 +1,6 @@
 # 24 Channel catalogue
 
-What this file is: the chat channels considered for Opal, how each connects, and whether each fits Egg. The design is in [23-channels.md](23-channels.md). Researched on 2026-11-26. Sources are in [14-research-notes.md](14-research-notes.md).
+What this file is: the chat channels considered for Opal, how each connects, and whether each fits Opal. The design is in [23-channels.md](23-channels.md). Researched on 2026-11-26. Sources are in [14-research-notes.md](14-research-notes.md).
 
 ## The test
 
@@ -10,7 +10,7 @@ A channel fits when its messages arrive at the worker as a webhook from an offic
 |---|---|
 | A | Official webhook. Works with the Mac asleep and no machine awake |
 | B | Needs a connection held open. Possible from a Durable Object, not proven |
-| C | Needs a device, a phone number bridge or a process that never stops. Not for Egg |
+| C | Needs a device, a phone number bridge or a process that never stops. Not for Opal |
 
 "Checked" is yes when the connection method was read in a source on that date. Otherwise it is general knowledge: check before building.
 
@@ -53,7 +53,7 @@ A channel fits when its messages arrive at the worker as a webhook from an offic
 |---|---|---|---|---|
 | Phone call | No | A Telnyx number, SIP into OpenAI GPT-Live. OpenAI's webhook rings the worker. A socket is held from the `Hub` only while a call lasts | Yes, 2026-12-03 | Built, not run. Fit A to ring, fit B for the length of a call. The owner asked for it: [40-calls.md](40-calls.md) |
 
-## Fit C: not for Egg
+## Fit C: not for Opal
 
 | Channel | Why not |
 |---|---|

@@ -127,7 +127,7 @@ describe("connecting Composio", () => {
     await w.connect();
     const back = `${ORIGIN}/source/composio/back/gmail/abc`;
     expect(await w.apps.link("composio", "gmail", back)).toBe("https://connect.composio.dev/link/ln_1");
-    expect(w.made("POST", /^\/auth_configs$/)[0]!.body).toEqual({ toolkit: { slug: "gmail" }, auth_config: { type: "use_composio_managed_auth", name: "Egg" } });
+    expect(w.made("POST", /^\/auth_configs$/)[0]!.body).toEqual({ toolkit: { slug: "gmail" }, auth_config: { type: "use_composio_managed_auth", name: "Opal" } });
     expect(w.made("POST", /link$/)[0]!.body).toEqual({ auth_config_id: "ac_1", user_id: w.user, callback_url: back });
     await w.apps.link("composio", "gmail", back);
     expect(w.made("POST", /^\/auth_configs$/)).toHaveLength(1);

@@ -14,7 +14,7 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 - One card let go of inside a section goes into it: back into its own, or into another, taking that topic. A whole section or several cards moved over another stay where they are put.
 - The cards left behind close up, but never under anything placed: a section that would land on a placed frame moves down past it.
 - A press is a drag only once the hand has moved a few pixels, so a click on a card, or into its words, never moves or places it.
-- A hatchling's card the owner moved has a button that sends it back to its section.
+- An assistant's card the owner moved has a button that sends it back to its section.
 - Changing a card keeps its place in order; only a new card goes last.
 - Topics come before templates: an arrangement from [07](07-stage-voice-canvas.md) lays the canvas out only when no card on it has a topic.
 - This replaces placing a new card at the pointer. `next_to` now means "same section", and `move_card` still puts one card beside another.
@@ -28,7 +28,7 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 
 ## The view follows the work
 
-- The view is brought to a card when it is **drawn** (from its placeholder on) and when it is **talked about**: the last card whose title, or whose section's topic, is named in what a hatchling is saying. So the model is told to name a card by its title when it speaks about it. Names shorter than five letters (four for a topic) do not count: a word like "Plan" turns up in talk about anything.
+- The view is brought to a card when it is **drawn** (from its placeholder on) and when it is **talked about**: the last card whose title, or whose section's topic, is named in what an assistant is saying. So the model is told to name a card by its title when it speaks about it. Names shorter than five letters (four for a topic) do not count: a word like "Plan" turns up in talk about anything.
 - How it frames: the whole canvas while that stays readable; else the card's section; else the card. A move made for the owner glides; the owner's own pan and zoom are instant.
 - The card is **lit** for about two seconds, so the eye finds it even when the view did not need to move.
 - The owner's hand comes first. While the pointer is down on the canvas, and for 2.5 seconds after a pan, zoom or drag, the view is left alone; the card is still lit. Once the owner has set a zoom, following keeps it and only pans.
@@ -36,7 +36,7 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 
 ## The cursor on the canvas
 
-- A hatchling's cursor goes to the **card's own place** from the moment the card is begun, not to the canvas as a whole, and stays with it when the card arrives.
+- An assistant's cursor goes to the **card's own place** from the moment the card is begun, not to the canvas as a whole, and stays with it when the card arrives.
 - It looks that card up every frame, so when the owner moves the canvas the cursor moves with it.
 - A card that has been moved out of sight is pointed at from the nearest edge of the canvas. The cursor never wanders over the rest of the app looking for it.
 
@@ -50,6 +50,6 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 ## As built
 
 - Layout and the matcher are pure functions in `packages/voice/src/sections.ts`. The canvas state is `apps/web/src/stage/canvas-store.ts`. The owner's tools are `apps/web/src/stage/whiteboard.ts` and `Toolbar.tsx`; lines are `ink` rows in the stage table, beside the cards. The half-written input is read in `apps/daemon/src/runs/tool-hint.ts`. The small map is `Minimap.tsx`, its arithmetic `minimap.ts`.
-- Verified on 2026-11-25 in Chrome 158 with real runs of Chief: a placeholder within about four seconds of asking, its title filling in a second later; four cards in two sections; the cursor on each placeholder in turn; the card named in the closing sentence lit; the cursor staying with a card through two drags of the canvas and waiting at the edge when it was dragged out of sight; framing clear of the captions.
+- Verified on 2026-11-25 in Chrome 158 with real runs of Opal: a placeholder within about four seconds of asking, its title filling in a second later; four cards in two sections; the cursor on each placeholder in turn; the card named in the closing sentence lit; the cursor staying with a card through two drags of the canvas and waiting at the edge when it was dragged out of sight; framing clear of the captions.
 - The small map, the list and the pinch were verified on 2026-11-25 in the preview (Chrome 156, the css3d path) with three sections: a choice from the list framed its section, a drag on the map carried the view, and a pinch sent as wheel events zoomed. Not verified: a real trackpad pinch on drawn panels in Chrome 157; the map in dark mode.
 - Not verified: dark mode by eye; many sections at once; a canvas with dragged cards and new arrivals together; the voice drawer's cards, which have no placeholder.

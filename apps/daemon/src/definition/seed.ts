@@ -1,9 +1,9 @@
-// What a new egg starts with: one egg, one hatchling, and the base house rules.
+// What a new egg starts with: one workspace, one hatchling, and the base house rules.
 import { EGG_CATALOG_ID, FIRST_HATCHLING, serialise } from "@egg/schema";
 
 export const BASE_RULES = `# House rules
 
-Every hatchling reads these at the start of every run.
+Opal and helpers read these at the start of every run.
 
 ## Base
 

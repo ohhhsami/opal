@@ -38,7 +38,7 @@ export class Accounts extends DurableObject<Env> {
     if (accountByName(this.#sql, name)) return no("That name is taken");
     const id = `a_${randomId(12)}`;
     const options = await generateRegistrationOptions({
-      rpName: "Egg", rpID: new URL(origin).hostname, userName: name, userID: new TextEncoder().encode(id) as Uint8Array<ArrayBuffer>, attestationType: "none",
+      rpName: "Opal", rpID: new URL(origin).hostname, userName: name, userID: new TextEncoder().encode(id) as Uint8Array<ArrayBuffer>, attestationType: "none",
       authenticatorSelection: { residentKey: "required", userVerification: "required" },
     });
     keepChallenge(this.#sql, options.challenge, { name, account: id }, new Date());

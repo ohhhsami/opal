@@ -1,6 +1,6 @@
 # 16 Technology choices
 
-What this file decides: which technology Egg uses for each job, at which version, and how settled each one is. Serves E15 in [00-brief.md](00-brief.md): the newest good option, not an older default.
+What this file decides: which technology Opal uses for each job, at which version, and how settled each one is. Serves E15 in [00-brief.md](00-brief.md): the newest good option, not an older default.
 
 Every row was checked against live sources on 2026-11-24. The research was done by web search and was not independently verified. **Before building on a row, re-check its source.** Things in this area change monthly.
 
@@ -17,13 +17,13 @@ Status words:
 | Hearing speech start and stop, locally | Silero VAD v6 through `@ricky0123/vad-web` 0.0.31, on `onnxruntime-web` 1.31.1 | Stable | Silero v5, in the same package. TEN VAD is newer but its licence has a non-compete clause |
 | Speech to words, locally | Cohere Transcribe 03-2026 (`onnx-community/cohere-transcribe-03-2026-ONNX`, Apache 2.0, 14 languages) through Transformers.js 4.3.2 on WebGPU at four bits. Moonshine base (`onnx-community/moonshine-base-ONNX`, MIT, English) hears while it starts | New, released March 2026 | Moonshine base alone, which is also what runs without WebGPU. Parakeet TDT v3 and Moonshine v2 have no Transformers.js build yet: revisit when they do |
 | Words to speech, locally | Kokoro 82M v1.0 (`onnx-community/Kokoro-82M-v1.0-ONNX`, Apache 2.0) through `kokoro-js` 1.2.1, which brings its own Transformers.js 3 | Stable. The package is from May 2025 and is still the maintained browser build | Kyutai Pocket TTS, faster to first sound, once it has an official browser build |
-| Voice tone | Web Audio and one AudioWorklet of Egg's own (delay-line pitch, bit and rate reduction, ring, glitches), no library ([39-voice-tone.md](39-voice-tone.md)) | Stable. Built into Chrome | SoundTouchJS's AudioWorklet for pitch, if a tone needs formants kept |
+| Voice tone | Web Audio and one AudioWorklet of Opal's own (delay-line pitch, bit and rate reduction, ring, glitches), no library ([39-voice-tone.md](39-voice-tone.md)) | Stable. Built into Chrome | SoundTouchJS's AudioWorklet for pitch, if a tone needs formants kept |
 | Phone calls | A Telnyx number and SIP trunk (API v2), straight into GPT-Live's SIP endpoint, `gpt-live-1`, helper `gpt-6-luna` ([40-calls.md](40-calls.md)). Checked 2026-12-03 | New. Not run | Telnyx Media Streaming relayed by the worker to a GPT-Live session. Not built |
 | Voice notes in a chat | Workers AI through the worker's `AI` binding: `@cf/openai/whisper-large-v3-turbo` hears (any language), `@cf/deepgram/aura-2-en` and `aura-2-es` speak, as MP3 ([23-channels.md](23-channels.md)). Checked 2026-12-04 | New. Not run | OpenAI `gpt-transcribe` to hear, with the key in Settings. OpenAI's speech endpoint is not a fallback: every model on it shuts down on 2027-01-06. A voice for more languages when Workers AI has one: `melotts` was retired on 2026-11-20 |
 | Drawer (fast tool calls behind the voice) | `gpt-6-luna` through GPT-Live's Responses delegation | Stable | `gpt-6.1-terra` if luna is not capable enough. Measure in the spike |
-| Thinker (the hatchling's agent) | Claude, at the newest model the user's Claude Code offers. `claude-fable-5-2` is the most capable today, `claude-opus-5-5` the default | Stable | Any agent reachable over ACP |
+| Thinker (the assistant's agent) | Claude. Opal on `claude-opus-5-5`; helpers by the work on `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, and `claude-fable-5-2` when the owner says yes. Codex: `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra` ([05-agent-runtime.md](05-agent-runtime.md)) | Stable | Any agent reachable over ACP |
 | Judges | OpenAI Decisions API (`POST /v1/decisions`). Yes or no, choice and score answers with probabilities, about $0.10 per million input tokens | Stable | The owner's other judge providers. A local classifier for offline use |
-| Cloud hatchling models | Chosen per hatchling. Called through the cloud worker | Stable | |
+| Cloud assistant models | Chosen per assistant. Called through the cloud worker | Stable | |
 
 ## Agents
 
@@ -34,7 +34,7 @@ Status words:
 | Codex CLI adapter | [`@agentclientprotocol/codex-acp`](https://www.npmjs.com/package/@agentclientprotocol/codex-acp) 2.12.1, a dependency of the daemon started by its own Node, so a turn does not wait on `npx`; it includes Codex CLI 0.172.0 and uses the owner's Codex sign-in, which that same Codex makes from Settings (`codex login`, file 28) | Stable, fast-moving; checked 2026-11-30 | Set `CODEX_PATH` when the owner wants a different Codex binary |
 | Tools offered to agents | Model Context Protocol, 2026-07-28 revision. In-process for Claude through the SDK. For ACP agents a loopback HTTP server on `@modelcontextprotocol/sdk` 1.32.2, which negotiates 2025-11-25 | New | |
 | Long tool operations | MCP Tasks extension | New | Plain polling tools |
-| A cloud hatchling's browser tools | Playwright MCP 0.0.86, attached to the machine's Chromium over CDP | Stable, fast-moving | |
+| A cloud assistant's browser tools | Playwright MCP 0.0.86, attached to the machine's Chromium over CDP | Stable, fast-moving | |
 | Recording and playing back a taught routine | Playwright 1.65.1 (`playwright-core`, no browser download), attached the same way. Checked on npm on 2026-11-25 | Stable | The agent does every step with the browser tools |
 | Standing instructions | Agent Skills (a folder with `SKILL.md`, loaded when relevant) | Stable | The run brief |
 | Isolating a local run | Anthropic's sandbox-runtime around every agent process: file writes limited to the worktree, network limited to an allow list | Preview | The gate still rejects stray changes. A virtual machine per run is a later, stronger tier |
@@ -43,30 +43,30 @@ Things to know:
 - ACP version 2 is in preview and changes the protocol. Build against version 1 and watch.
 - `@modelcontextprotocol/sdk` 1.x is the maintenance line and will not get the 2026-07-28 revision. That revision is in the v2 packages, `@modelcontextprotocol/server` and `@modelcontextprotocol/client` (2.4.0 on 2026-11-24). Move the tool server to them.
 - The sandbox does not cover ACP agents yet.
-- Codex's local ACP connection is selectable in Settings. It runs in the adapter's full-access mode, with the owner's CLI permissions, as file 05 says. A real signed-in run passed on 2026-11-30: an Egg tool, a page written with `apply_patch` and shown as a draft, and a shell command that reached the web.
+- Codex's local ACP connection is selectable in Settings. It runs in the adapter's full-access mode, with the owner's CLI permissions, as file 05 says. A real signed-in run passed on 2026-11-30: an Opal tool, a page written with `apply_patch` and shown as a draft, and a shell command that reached the web.
 - Google is replacing Gemini CLI with a newer CLI for consumer accounts. Check which one supports ACP before adding it.
 
 ## Generated interface
 
 | Job | Choice | Status | Fallback |
 |---|---|---|---|
-| Format for agent-declared UI | A2UI 1.0 (Google, Apache 2.0) with Egg's own closed catalogue. Egg renders it itself: `@a2ui/react` 0.16 is built on zod 3 and Egg's catalogue is zod 4. `@a2ui/web_core` loads Egg's generated catalogue and validates a page in the tests | New, released 11 Nov 2026 | Egg's own JSON block tree, as originally drafted |
+| Format for agent-declared UI | A2UI 1.0 (Google, Apache 2.0) with Opal's own closed catalogue. Opal renders it itself: `@a2ui/react` 0.16 is built on zod 3 and Opal's catalogue is zod 4. `@a2ui/web_core` loads Opal's generated catalogue and validates a page in the tests | New, released 11 Nov 2026 | Opal's own JSON block tree, as originally drafted |
 | Schemas and validation | zod 4. It exports JSON Schema natively, which structured model output needs | Stable | |
 | Rich text inside a block | Tiptap 3 core (MIT) | Stable | |
 | Tables and grids | TanStack Table 9 with TanStack Virtual | New | |
 | Board drag and drop | dnd-kit's new React package | Preview | The browser's native drag and drop |
 | Calendar | FullCalendar 7, standard edition (MIT) | New | |
-| Timeline | Built in Egg on TanStack Virtual. No good free library was found | | |
-| Charts | Recharts 3, coloured from Egg's tokens | Stable | TanStack Charts |
+| Timeline | Built in Opal on TanStack Virtual. No good free library was found | | |
+| Charts | Recharts 3, coloured from Opal's tokens | Stable | TanStack Charts |
 | Diagrams | Mermaid 12, with layout and look pinned | New | |
-| Formulas | Egg's own small expression evaluator | | |
+| Formulas | Opal's own small expression evaluator | | |
 | Making files | `docx` 9.16.2, `exceljs` 4.4.0, SheetJS `xlsx` 0.20.3 (from cdn.sheetjs.com: the npm copy stopped at 0.18.5), `pptxgenjs` 4.0.1, `pdfkit` 0.21.0, on the agents' `NODE_PATH`. Checked on npm on 2026-11-30 | Stable | Python libraries when the computer has them |
 | HTML to PDF, picture and video | Chrome through `playwright-core` 1.65.1 with `page.clock`, encoded by ffmpeg (the computer's, else `ffmpeg-static` 5.3.0) | Stable | Chromium from Playwright when Chrome is missing |
 | Previewing files | `pdfjs-dist` 6.5.438, `docx-preview` 0.4.1, SheetJS 0.20.3, `@aiden0z/pptx-renderer` 1.4.0 (Apache-2.0, checked against PowerPoint output; `pptx-preview` dropped pptxgenjs chart slides), `@lottiefiles/dotlottie-web` 0.83.2. Checked 2026-11-30. The daemon uses the same `pdfjs-dist` (its legacy build, which runs in Node) and SheetJS to read the text of kept files for search; Word and slides are unzipped and read as XML with no library | New | Download |
 
 Licence notes that shaped these choices:
-- BlockNote's column layout and exporters, schedule-x's drag and drop, and FullCalendar's timeline are paid or copyleft. Egg's layout blocks are its own, so it needs only a text editor inside a block.
-- HyperFormula is GPL only. Egg does not use it.
+- BlockNote's column layout and exporters, schedule-x's drag and drop, and FullCalendar's timeline are paid or copyleft. Opal's layout blocks are its own, so it needs only a text editor inside a block.
+- HyperFormula is GPL only. Opal does not use it.
 - Mermaid 12 bundles a layout engine under EPL or GPL. Check this before distributing a desktop build.
 
 ## Spatial shell and hands
@@ -79,13 +79,13 @@ Licence notes that shaped these choices:
 | Scene in React | React Three Fiber 9. Move to 10, which is built for WebGPU, when it leaves alpha | Stable | |
 | Shadows, glass, particles | three.js's own TSL techniques: contact shadows, soft shadow maps, backdrop blur, compute particles | Preview | Instanced particles on WebGL2 |
 | Light field and glows | Paper Shaders (`@paper-design/shaders-react` 0.0.82, Apache-2.0): mesh gradient behind the room, and the visuals of a Slide's art ([29-delivered-records.md](29-delivered-records.md)) | Pre-1.0, pin the version | A CSS gradient |
-| Pictures a hatchling makes | OpenAI Image API, `POST /v1/images/generations`, and `/v1/images/edits` with `images: [{image_url: data URL}]` (up to 16) to follow earlier pictures; `gpt-image-2.6-flare` then `gpt-image-2.5-flare`; WebP for photos, illustrations and scenes, `output_format: "svg"` for vector and logo, falling back to PNG with `background: "transparent"` since SVG needs project access; `complexity: "medium"`. `gpt-image-1` was shut down on 2026-10-23. Checked 2026-11-30 | New | A picture found in a library, or a visual and an icon |
-| Pictures a hatchling finds | Wikimedia Commons API (`generator=search` in the File namespace, `prop=imageinfo`, `iiurlwidth=1600`, with a `User-Agent`) and Openverse (`GET https://api.openverse.org/v1/images/?q=`, anonymous). No key for either. Both checked live on 2026-11-30 | New | A page's own share picture or logo, by its address |
-| Hatchling cursor | Egg's own WebGL2 fragment shader (metaballs) on a small canvas over the window, so it works on all three shell paths. No library | Stable | No cursor: the activity line still says what is happening |
+| Pictures an assistant makes | OpenAI Image API, `POST /v1/images/generations`, and `/v1/images/edits` with `images: [{image_url: data URL}]` (up to 16) to follow earlier pictures; `gpt-image-2.6-flare` then `gpt-image-2.5-flare`; WebP for photos, illustrations and scenes, `output_format: "svg"` for vector and logo, falling back to PNG with `background: "transparent"` since SVG needs project access; `complexity: "medium"`. `gpt-image-1` was shut down on 2026-10-23. Checked 2026-11-30 | New | A picture found in a library, or a visual and an icon |
+| Pictures an assistant finds | Wikimedia Commons API (`generator=search` in the File namespace, `prop=imageinfo`, `iiurlwidth=1600`, with a `User-Agent`) and Openverse (`GET https://api.openverse.org/v1/images/?q=`, anonymous). No key for either. Both checked live on 2026-11-30 | New | A page's own share picture or logo, by its address |
+| Assistant cursor | Opal's own WebGL2 fragment shader (metaballs) on a small canvas over the window, so it works on all three shell paths. No library | Stable | No cursor: the activity line still says what is happening |
 | Typefaces | Geist and Geist Mono (variable), Instrument Serif, bundled through Fontsource, no network fetch | Stable | System fonts |
 | Transitions inside a panel | View Transitions through React 19.3 | Stable | |
 | Main 3D icons | Prepared 3D files, starting from a public-domain set | Stable | |
-| Icons | Fluent UI System Icons (`@fluentui/svg-icons` 1.1.347, MIT, checked on 2026-11-24). Path data for Egg's fixed list of names is copied into the source at build time, regular and filled, on the 20 px grid. In the room the filled form is extruded at runtime. Egg's own egg mark is the one drawing not from the set: Fluent has only a fried egg | Stable | |
+| Icons | Fluent UI System Icons (`@fluentui/svg-icons` 1.1.347, MIT, checked on 2026-11-24). Path data for Opal's fixed list of names is copied into the source at build time, regular and filled, on the 20 px grid. In the room the filled form is extruded at runtime. Opal's own workspace mark is the one drawing not from the set: Fluent has only a fried workspace | Stable | |
 | Weather in the greeting | Open-Meteo forecast API, `current=temperature_2m,weather_code,wind_speed_10m,is_day` (free, no key, open to the browser; checked on 2026-11-27). The place comes from the browser's location, rounded to two decimals before it is sent, and the reading is kept for twenty minutes, in Celsius; Fahrenheit is converted on the page | Stable | Without a place, the greeting shows no weather |
 | Hand tracking | MediaPipe Tasks Vision 1.2 | Stable | |
 
@@ -105,21 +105,21 @@ Not adopted, and why:
 | Live data in the app | TanStack DB 1.0 over the daemon's event stream: live queries with optimistic updates | Preview (release candidate) | Re-query on each event |
 | App framework | React 19.3 with the React Compiler | Stable | |
 | Build tool | Vite 8 | Stable | |
-| Desktop wrapper | Electron, at a release carrying Chromium 157 or later | Stable | A browser on localhost, which is how Egg starts: the default one if Chrome-based, else Chrome. Below Chromium 157 the room falls back to CSS 3D or flat |
+| Desktop wrapper | Electron, at a release carrying Chromium 157 or later | Stable | A browser on localhost, which is how Opal starts: the default one if Chrome-based, else Chrome. Below Chromium 157 the room falls back to CSS 3D or flat |
 | Version control | The git command line with worktrees | Stable | |
 | Cloud | Cloudflare Workers, Durable Objects, Agents SDK 0.34, Containers on the Durable Object scheduling policy, started from Cloudflare's managed image `cloudflare/debian-trixie` so no Docker is needed. No Sandbox SDK. In the machine: Claude Code 2.1.331 for Anthropic keys and OpenAI's Codex CLI 0.172.0 (`codex exec --json`) for OpenAI keys, both checked on 2026-11-24. The owner's terminal in the app is xterm.js 6.0.0 with its fit and web-links add-ons, over the Container API's own pseudo-terminal. On the owner's own computer, the token terminal in Settings uses node-pty 1.1.0 (checked 2026-11-25): the system's `script` cannot be fed keys from a program on macOS. See file 09 | Stable, except that scheduling policy and snapshots, which are beta | Workspace backup to R2 and reinstalling on wake |
-| Chat channels | Each by its official webhook, through Egg's own adapter: plain HTTPS calls and the runtime's own crypto, no SDK. Telegram Bot API 10.5. Slack Events API over HTTP. Microsoft's bot connector protocol (the Bot Framework SDK is archived; the protocol is still documented). Google Chat app with an HTTP endpoint and a service account. LINE Messaging API. Twilio for SMS. Email by Cloudflare Email Service: the worker's `email` handler in, the `send_email` binding out, `postal-mime` 4.2.1 to read a mail. All checked 2026-11-26. Design in [23-channels.md](23-channels.md) | Built 2026-11-26. None run against its platform yet. Cloudflare Email Sending is in beta | The Agents SDK's own Telegram channel, once it is no longer experimental. Chat SDK, if its adapters come to take a token at run time |
-| Events in apps | Composio, as a source of triggers only: its REST API 3.1 over plain HTTPS (`backend.composio.dev/api/v3.1`, header `x-api-key`) and the runtime's own crypto for its delivery signatures, through Egg's own source contract. No SDK. The owner's key is typed in Settings and sealed in the Hub. Checked 2026-12-03 against its docs and its OpenAPI file. Design in [41-app-events.md](41-app-events.md) | Built 2026-12-03. Not run against Composio yet. Its API moves monthly: `/api/v3` is frozen, 3.1 is current | Nango or Pipedream Connect behind the same contract. A webhook trigger wired by hand |
+| Chat channels | Each by its official webhook, through Opal's own adapter: plain HTTPS calls and the runtime's own crypto, no SDK. Telegram Bot API 10.5. Slack Events API over HTTP. Microsoft's bot connector protocol (the Bot Framework SDK is archived; the protocol is still documented). Google Chat app with an HTTP endpoint and a service account. LINE Messaging API. Twilio for SMS. Email by Cloudflare Email Service: the worker's `email` handler in, the `send_email` binding out, `postal-mime` 4.2.1 to read a mail. All checked 2026-11-26. Design in [23-channels.md](23-channels.md) | Built 2026-11-26. None run against its platform yet. Cloudflare Email Sending is in beta | The Agents SDK's own Telegram channel, once it is no longer experimental. Chat SDK, if its adapters come to take a token at run time |
+| Events in apps | Composio, as a source of triggers only: its REST API 3.1 over plain HTTPS (`backend.composio.dev/api/v3.1`, header `x-api-key`) and the runtime's own crypto for its delivery signatures, through Opal's own source contract. No SDK. The owner's key is typed in Settings and sealed in the Hub. Checked 2026-12-03 against its docs and its OpenAPI file. Design in [41-app-events.md](41-app-events.md) | Built 2026-12-03. Not run against Composio yet. Its API moves monthly: `/api/v3` is frozen, 3.1 is current | Nango or Pipedream Connect behind the same contract. A webhook trigger wired by hand |
 | Accounts | Passkeys (WebAuthn, discoverable, user verification required) through `@simplewebauthn/server` 14.1.0 in the worker and `@simplewebauthn/browser` 14.0.0 on the page. Proven on workerd on 2026-11-30. See [34-publishing.md](34-publishing.md) | Stable | A code by mail, once the owner's domain sends mail |
-| Being in a thing together | Yjs 13.6.33 with `y-protocols` 1.0.7 awareness, relayed and kept by a Durable Object on hibernating WebSockets (Egg's own small relay: `y-partyserver` 2.2.0 holds the document in memory, which a hibernating object would reload on every message). The shared document is Tiptap 3.35 with its collaboration and caret extensions. Checked on npm on 2026-11-30 | Stable | |
+| Being in a thing together | Yjs 13.6.33 with `y-protocols` 1.0.7 awareness, relayed and kept by a Durable Object on hibernating WebSockets (Opal's own small relay: `y-partyserver` 2.2.0 holds the document in memory, which a hibernating object would reload on every message). The shared document is Tiptap 3.35 with its collaboration and caret extensions. Checked on npm on 2026-11-30 | Stable | |
 | The public list | SQLite FTS5 in Durable Objects, 16 shards merged by bm25. D1 (10 GB a database, read replicas) is the next step up; Cloudflare AI Search and Vectorize add meaning search later. Limits read on 2026-11-30 | Stable | |
 | The world ([35-world.md](35-world.md)) | three.js 0.187.0's `WebGPURenderer` held to its WebGL 2 backend (the owner asked for WebGL), node materials in TSL, the room's creatures and materials from `packages/shell`; Geist from Fontsource as one file; presence, talk and shares in one Durable Object on hibernating WebSockets; sound and picture between people by WebRTC with `stun.cloudflare.com:3478`, the object only passing introductions | Stable | Cloudflare Realtime (an SFU) when a share must reach more than 20, or people behind strict networks need a relay |
 | The network's browser scripts | Bundled by esbuild 0.28.2 from `apps/cloud/frame` into Workers static assets, by wrangler's build command | Stable | |
-| The code for a published address | [`qr`](https://www.npmjs.com/package/qr) 0.7.2 (Paul Miller, no dependencies, about 5 KB) for the modules only; Egg draws them itself as SVG. Its reader, `qr/decode.js`, is used in the tests. Checked on npm on 2026-12-03 | Stable | `lean-qr` 2.7.4 |
+| The code for a published address | [`qr`](https://www.npmjs.com/package/qr) 0.7.2 (Paul Miller, no dependencies, about 5 KB) for the modules only; Opal draws them itself as SVG. Its reader, `qr/decode.js`, is used in the tests. Checked on npm on 2026-12-03 | Stable | `lean-qr` 2.7.4 |
 
 Not adopted, and why:
-- The Agents SDK's experimental Telegram channel and Chat SDK: both want the bot's token fixed when the worker starts and bring a chat-agent message model. Egg's token is typed in Settings and sealed in the Hub, and its hatchling object drives a machine.
-- Composio's SDK (`@composio/core`): the eight calls Egg makes are plain HTTPS, and the SDK wants its key when the worker starts, where Egg's is typed in Settings and sealed in the Hub.
+- The Agents SDK's experimental Telegram channel and Chat SDK: both want the bot's token fixed when the worker starts and bring a chat-agent message model. Opal's token is typed in Settings and sealed in the Hub, and its assistant object drives a machine.
+- Composio's SDK (`@composio/core`): the eight calls Opal makes are plain HTTPS, and the SDK wants its key when the worker starts, where Opal's is typed in Settings and sealed in the Hub.
 - An unofficial WhatsApp client (Baileys): against WhatsApp's terms, the number can be banned, and it needs a socket held open.
 - Bun as the daemon runtime: its engine was rewritten three months ago and its process handling does not yet fully match Node's.
 - Tauri and other system-webview wrappers: HTML-in-Canvas exists only in Chromium, and WebGPU, camera and microphone are not reliably available in the macOS system webview.
@@ -128,7 +128,7 @@ Not adopted, and why:
 
 ## Sign-in for the thinker
 
-Running Claude on the owner's own subscription login works through the Agent SDK. Anthropic's terms do not allow a third-party product to offer that login to its users without approval. For the owner's own use this is fine. Before Egg is distributed to others, it needs either Anthropic's approval or a path where each user supplies an API key.
+Running Claude on the owner's own subscription login works through the Agent SDK. Anthropic's terms do not allow a third-party product to offer that login to its users without approval. For the owner's own use this is fine. Before Opal is distributed to others, it needs either Anthropic's approval or a path where each user supplies an API key.
 
 ## Sources
 

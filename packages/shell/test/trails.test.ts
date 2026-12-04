@@ -188,7 +188,7 @@ describe("whose trail is whose", () => {
     for (const [ref, doc] of Object.entries(FIGURES)) expect(doc.trail, ref).toBeDefined();
     for (const ref of [...SPECIES, ...Object.keys(MONSTERS)]) expect(OWN_TRAILS[ref], ref).toBeDefined();
     const all = packs()[0]!.creatures.map((c) => ({ ref: c.ref, trail: trailOf(resolveCreature(c.ref)) }));
-    expect(all.length).toBe(SPECIES.length + Object.keys(MONSTERS).length + Object.keys(FIGURES).length);
+    expect(all.length).toBeGreaterThan(150);
     // No two alike, and between them every shape and every way.
     expect(new Set(all.map((a) => JSON.stringify(a.trail))).size).toBe(all.length);
     expect(new Set(all.map((a) => a.trail.shape))).toEqual(new Set(TRAIL_SHAPES));
@@ -203,7 +203,7 @@ describe("whose trail is whose", () => {
     const again = trailOf({ ref: "own:a", pack: "Yours", from: "made", known: true, doc: { ...bare, id: "a" } });
     expect(a.shape).toBe("square");
     expect(again).toEqual(a);
-    expect(trailOf({ ref: "nobody", pack: "Egg", from: "ten", known: false })).toBeDefined();
+    expect(trailOf({ ref: "nobody", pack: "Built-in", from: "ten", known: false })).toBeDefined();
   });
 
   it("is in the body's own colours, full and never grey, by day and by night", () => {

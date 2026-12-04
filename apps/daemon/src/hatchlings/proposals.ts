@@ -76,6 +76,21 @@ export class Proposals {
     return this.settle(p, "stale");
   }
 
+  /**
+   * What the owner wrote with their answer reaches the hatchling as their next words, so a card with several points
+   * can be answered point by point: "yes to the first, not the second". On this Mac it is a turn beside; a cloud
+   * half runs with it now.
+   */
+  private replied(p: Proposal, accepted: boolean, comment?: string): void {
+    const words = comment?.trim().slice(0, 2000);
+    const h = words ? this.s.egg.definition.hatchlings[p.hatchling] : undefined;
+    if (!words || !h) return;
+    const said = accepted ? `The owner accepted "${p.title}" and wrote: ${words}` : `The owner did not take "${p.title}" as it was, and wrote: ${words}`;
+    const fail = (e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) });
+    if (h.runs === "cloud+local") void this.s.cloud.runNow(h, said).catch(fail);
+    else void this.s.runs.start({ hatchling: h.id, request: words, origin: "chat", busy: "beside", title: p.title, extra: `${said}\nDo what they wrote, point by point. ${accepted ? "What was accepted is in already." : "Nothing of it went in."}` }).catch(fail);
+  }
+
   /** Answers being carried out. A second press while one is joins it, so nothing is done twice. */
   private inFlight = new Map<string, Promise<Decided>>();
   deciding(id: string): boolean { return this.inFlight.has(id); }
@@ -103,16 +118,17 @@ export class Proposals {
       if (p.kind === "definition" || p.kind === "conflict") await egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);
       this.s.onDecision?.(p, false, comment);
       void this.s.inStep.decided(p, false, comment).catch(() => undefined);
-      // A newcomer declined: the job it was asked in for is Chief's to find another way for.
+      // A newcomer declined: the job it was asked in for is Opal's to find another way for.
       const asked = (p.payload as { request?: string | null }).request;
       if (p.kind === "bus" && asked) this.s.runs.requests.reopen(asked, "You declined the helper");
+      this.replied(p, false, comment);
       return this.settle(p, "declined");
     }
     try {
       switch (p.kind) {
         case "definition":
         case "conflict": {
-          if (!hatchling) throw new Error("Its hatchling is gone");
+          if (!hatchling) throw new Error("Its assistant is gone");
           // A change held from a run on this Mac had the reach of one; one from a cloud half keeps its file's.
           const cloud = String((p.payload as { run?: string }).run ?? "").startsWith("run_cloud_");
           const result = await egg.gate.acceptHeld(p, cloud ? hatchling : onThisMac(hatchling));
@@ -134,7 +150,7 @@ export class Proposals {
           const file = (p.payload as { hatchling: unknown }).hatchling;
           // A card raised mid-build may name collections the build has not landed yet: it arrives once it has.
           if (p.run && this.s.runs.inFlight(p.run)) {
-            void this.s.runs.ended(p.run).then(async () => { await this.s.bus.arrive(file, !!(p.payload as { task?: string }).task); this.firstJob(p, file); }).catch((e: Error) => {
+            void this.s.bus.arrive(file, !!(p.payload as { task?: string }).task, this.s.runs.ended(p.run)).then(() => this.firstJob(p, file)).catch((e: Error) => {
               egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) });
               this.settle(p, "stale");
             });
@@ -145,11 +161,11 @@ export class Proposals {
           break;
         }
         case "scope":
-          if (!hatchling) throw new Error("Its hatchling is gone");
+          if (!hatchling) throw new Error("Its assistant is gone");
           await widenScope(this.s, hatchling, (p.payload as { collections: string[] }).collections);
           break;
         case "grow":
-          if (!hatchling) throw new Error("Its hatchling is gone");
+          if (!hatchling) throw new Error("Its assistant is gone");
           await applyGrow(this.s, hatchling, p.payload as Growth);
           break;
         case "merge": {
@@ -166,6 +182,7 @@ export class Proposals {
     if (always && hatchling && asksOf(p).length) await setAsking(this.s, hatchling.id, asksOf(p), false, "user");
     this.s.onDecision?.(p, true, comment);
     void this.s.inStep.decided(p, true, comment).catch(() => undefined);
+    this.replied(p, true, comment);
     return this.settle(p, "accepted");
   }
 }

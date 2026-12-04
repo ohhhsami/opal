@@ -18,10 +18,10 @@ export type SpendBilling = "plan" | "key";
  */
 export type SpendSum = { tokens: number; cached: number; seconds: number; paid: number; plan: number; unpriced: number };
 
-/** One row of a breakdown. `id` is null for what belongs to none: use outside any module. */
+/** One row of a breakdown. `id` is null when the entry has no value for that split. */
 export type SpendRow = SpendSum & { id: string | null };
 
-export const SPEND_SPLITS = ["hatchlings", "modules", "kinds"] as const;
+export const SPEND_SPLITS = ["hatchlings", "modules", "kinds", "models"] as const;
 export type SpendSplit = (typeof SPEND_SPLITS)[number];
 
 export type SpendReport = {
@@ -29,12 +29,13 @@ export type SpendReport = {
   total: SpendSum;
   /**
    * In order, oldest first: the hours of today, or the days of the week or month. `at` is when the bucket starts.
-   * `parts` is the same bucket taken apart each of the three ways, so a bar can show what it is made of.
+   * `parts` holds each breakdown of the bucket, so a bar can show what it is made of.
    */
   buckets: (SpendSum & { at: string; parts: Record<SpendSplit, SpendRow[]> })[];
   hatchlings: SpendRow[];
   modules: SpendRow[];
   kinds: (SpendSum & { id: SpendKind })[];
+  models: SpendRow[];
 };
 
 export const emptySum = (): SpendSum => ({ tokens: 0, cached: 0, seconds: 0, paid: 0, plan: 0, unpriced: 0 });

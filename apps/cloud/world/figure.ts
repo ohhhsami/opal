@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { FAR, clamp, ease, hash, normalizeAngle, turnTo } from "./config.ts";
 import type { Billboard, Ctx, Figure } from "./ctx.ts";
 import { dotTexture } from "./draw.ts";
-import { brought, isMade, isSpecies, refFor, speciesFor as standInFor, unchosen } from "./creatures.ts";
+import { brought, isMade, isSpecies, refFor, speciesFor as standInFor } from "./creatures.ts";
 import { OUTLINE, makeCreature, onCreatures, resolveCreature, sculpt, type Made, type Species } from "./egg.ts";
 import { figureDoc, want } from "./figures.ts";
 import { mats } from "./stuff.ts";
@@ -55,7 +55,7 @@ function body(ref: string, standIn: string, stage: number, phase: number): Made 
 
 export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Placed {
   // `look` is a reference already chosen by the caller; left out, the figure the seed gives.
-  const ref = opts.look && refFor(opts.look, "") === opts.look ? opts.look : unchosen(seed);
+  const ref = refFor(opts.look, seed);
   const standIn = standInFor(opts.standIn ?? seed);
   const scale = opts.scale ?? 14;
   const phase = (hash(seed) % 628) / 100;

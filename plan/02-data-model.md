@@ -1,6 +1,6 @@
 # 02 Data model
 
-What this file decides: how an egg stores a data structure that keeps changing. Serves E4 and E5 in [00-brief.md](00-brief.md). How the definition is versioned is in [11-git-and-history.md](11-git-and-history.md).
+What this file decides: how a workspace stores a data structure that keeps changing. Serves E4 and E5 in [00-brief.md](00-brief.md). How the definition is versioned is in [11-git-and-history.md](11-git-and-history.md).
 
 ## The idea
 
@@ -50,8 +50,8 @@ Changing the structure means editing the definition. The stored records are not 
 | `usage` | Light counters for the growth review |
 | `pins`, `visits` | What is pinned to the rail and by whom, and how often each page is opened per day ([03-pages-and-views.md](03-pages-and-views.md)) |
 | `growth` | Growth records and user feedback |
-| `proposals` | Changes waiting for approval, from local or cloud hatchlings |
-| `runs` | Hatchling runs: status, times, resulting commit |
+| `proposals` | Changes waiting for approval, from local or cloud assistants |
+| `runs` | Assistant runs: status, times, resulting commit |
 
 Rules:
 - Deleting is soft. `deleted_at` is set and the record can be restored.
@@ -60,7 +60,7 @@ Rules:
 
 ## Ops: the one way to change data
 
-All data changes go through one daemon endpoint as a batch of ops. The app, hatchlings and the cloud inbox use the same one.
+All data changes go through one daemon endpoint as a batch of ops. The app, assistants and the cloud inbox use the same one.
 
 ```ts
 POST /ops
@@ -77,15 +77,15 @@ POST /ops
 - A batch is atomic. It all applies or none of it does.
 - Each op is validated against the definition: the collection exists, the field exists, the value fits the type.
 - Each batch is written to the journal with before and after values. Undo reverses a batch.
-- A hatchling's batch is limited to the collections and fields in its scope ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)).
+- An assistant's batch is limited to the collections and fields in its scope ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)).
 
 ### Records for a collection still being built
 
-A run that builds a new collection and is told something to keep in it ("I was born in York") cannot write it yet: the collection is not in the egg until the run's change lands. The ops are checked against the definition in the run's folder and kept (`landdata:<run>` in meta). They go in the moment the change lands, before the run's reply is shown, or when the owner accepts it later if it was held or clashed. One that then fails is said, never dropped. On 2026-11-30 everything a user said about themselves to two builds was lost before this.
+A run that builds a new collection and is told something to keep in it ("I was born in York") cannot write it yet: the collection is not in the workspace until the run's change lands. The ops are checked against the definition in the run's folder and kept (`landdata:<run>` in meta). They go in the moment the change lands, before the run's reply is shown, or when the owner accepts it later if it was held or clashed. One that then fails is said, never dropped. On 2026-11-30 everything a user said about themselves to two builds was lost before this.
 
 ## Queries
 
-Views and hatchlings read through a query spec. The daemon compiles it to SQL. Nobody outside the daemon writes SQL.
+Views and assistants read through a query spec. The daemon compiles it to SQL. Nobody outside the daemon writes SQL.
 
 ```json
 { "collection": "c_orders",
@@ -119,7 +119,7 @@ The first four need no migration. The rest are migration files in the definition
 
 ## Search
 
-One search covers pages, records, websites, files, hatchlings and actions. It powers the search palette in [03-pages-and-views.md](03-pages-and-views.md) and the page tool `find`.
+One search covers pages, records, websites, files, assistants and actions. It powers the search palette in [03-pages-and-views.md](03-pages-and-views.md) and the page tool `find`.
 
 **It reads inside everything, by structure** (the owner, 2026-12-04). Nothing is crawled and no model reads anything: each thing is indexed as it is written, from its own shape, so the index is exact, free and never behind. One row is one place a hit can open.
 
@@ -135,7 +135,7 @@ One search covers pages, records, websites, files, hatchlings and actions. It po
 - Each row keeps where it is (`home`, `place`) and the way to it (`crumb`: Guide › Training › Warm-up). A hit opens the page, record or website at that place ([03-pages-and-views.md](03-pages-and-views.md)).
 - A file is opened where it is shown: a File block on a page, else a record that holds it, else by itself.
 - At most two places of one thing are listed, so a long page or file never fills the results.
-- The index is rebuilt from what it indexes. When its shape changes (`INDEX_VERSION`), each egg rebuilds once on opening.
+- The index is rebuilt from what it indexes. When its shape changes (`INDEX_VERSION`), each workspace rebuilds once on opening.
 
 It is hybrid:
 - **Keyword.** SQLite's full-text index. From the start of a word first, then letters anywhere in one.
@@ -144,8 +144,8 @@ It is hybrid:
 
 Keyword search works alone if the embedding model is not installed.
 
-**Looking deeper** (the owner, 2026-12-04). When the words find nothing, or not the thing, the palette offers one more step, asked for by hand. A small model (the reader, [05-agent-runtime.md](05-agent-runtime.md)) is given what was typed and a numbered list of every place in the egg, names and ways only, no body text, at most 700 lines. It answers with numbers from that list and up to six other words to look for, so it can only point at places that exist. Egg lists the places picked, then what those words find by keyword.
-- It is nobody: not Chief, not a helper. No run, no conversation, no memory, no tools. Its cost is in the ledger as a check ([21-usage.md](21-usage.md)).
+**Looking deeper** (the owner, 2026-12-04). When the words find nothing, or not the thing, the palette offers one more step, asked for by hand. A small model (the reader, [05-agent-runtime.md](05-agent-runtime.md)) is given what was typed and a numbered list of every place in the workspace, names and ways only, no body text, at most 700 lines. It answers with numbers from that list and up to six other words to look for, so it can only point at places that exist. Opal lists the places picked, then what those words find by keyword.
+- It is nobody: not Opal, not a helper. No run, no conversation, no memory, no tools. Its cost is in the ledger as a check ([21-usage.md](21-usage.md)).
 - It never runs unasked, and the index itself stays without a model. No agent, a failure or an answer that cannot be read: nothing more is listed.
 
 Code: `apps/daemon/src/data/search*.ts` (`search-ask.ts` looks deeper), `read-rendered.ts`; `packages/blocks/src/defs/places.ts`; `packages/schema/src/search.ts`.

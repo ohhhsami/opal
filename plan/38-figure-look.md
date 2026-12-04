@@ -21,7 +21,7 @@ Each person chooses a distinct silhouette. Some figures are animals, some are ob
 
 ## Kinds of body
 
-What a hatchling designs from. One kind, one idea, then the rest follows.
+What an assistant designs from. One kind, one idea, then the rest follows.
 
 | Kind | Made of | In the demo |
 |---|---|---|
@@ -84,7 +84,7 @@ Owner asked on 2026-12-02 for three times as many figures and for odder ways of 
 Owner asked on 2026-12-03 for figures after ASCII art: a 3D body with a face typed `^-^`, a person's silhouette made of text, and other ways of it (`packages/schema/src/creature-look-text.ts`).
 
 - **Text is a shape** (`shape: "text"`), so it is a flat part, a mark on a card, or the motes of a swarm. `rows` are the lines as typed: the characters on a keyboard, a space empty, up to 24 by 24.
-- **One typeface, Egg's own** (`looks/font.ts`): each character a few strokes of one round pen, written as numbers, no font file. Every cell is alike, six wide by ten tall, so typed art lines up: `|` nearly meets the one under it, `_` runs into the next.
+- **One typeface, Opal's own** (`looks/font.ts`): each character a few strokes of one round pen, written as numbers, no font file. Every cell is alike, six wide by ten tall, so typed art lines up: `|` nearly meets the one under it, `_` runs into the next.
 - **Cut from card** (`looks/text.ts`): strokes have thickness, take the line, face the viewer, stand upright, trail and tumble as any part does. Few large characters take the line; many small ones are written `line: false`.
 - **Colour**: `inks` by character, `tints` by place (rows as `rows`, each character naming an ink), else the part's own. `bold` is the pen, 0.5 to 2.
 - **Pictures in turn**: `frames` and `fps`, as a sprite has: a blink, a walk, a cursor, a ring turning over. Every picture is laid on the same cells.
@@ -131,13 +131,13 @@ Owner asked on 2026-12-02 for metaballs, a swarm that melts, as a cloud or as wa
 - **Motion.** Turning, drifting and facing the viewer are worked out where the part is drawn, from the clock (`looks/motion.ts`). A look has no tick, and a creature moves exactly as it would in felt.
 - One line material and one card material serve every figure; each part says its own colour and pen as it is drawn.
 
-## How it sits in Egg
+## How it sits in Opal
 
-- **The line means a person.** Egg's own creatures are felt: soft, lit, with wet eyes and no line. A figure is drawn. Seen together, which is which needs no label (E16).
+- **The line means a person.** Opal's own creatures are felt: soft, lit, with wet eyes and no line. A figure is drawn. Seen together, which is which needs no label (E16).
 - **Figures are most of who is about in the world** ([35-world.md](35-world.md)): five in six of those on the wing, two in three in the yards, and anyone who has chosen nobody. The ten and the Monsters are there for whoever picks one.
 - **It is the same body.** Sculpted the same way, with the same eyes, mouth, moves and stages as a felt creature. Any creature can wear either look, the ten included; only what it is made of and one pass differ.
 - **It stands in the world's light.** Its one tone falls on the side away from the world's key light and is lilac, the colour of the world's own shadows on white. On a floor it throws the same coloured shadow a felt creature does.
-- **Egg's white, not the film's.** White with the world's pools of pastel, no rings, and nothing grey: the line is a colour, the tone is a colour, the shadow is a colour.
+- **Studio palette.** Use white, pastel pools of light and coloured lines, tones and shadows.
 - [35-world.md](35-world.md) says the world has no outlines. That is the world's own things. Bodies are the one exception, and it is on purpose: every creature in the world has the line, whichever list it is from (owner, 2026-12-03).
 
 ## As built
@@ -146,7 +146,7 @@ Built and looked at on 2026-12-01, in headless Chrome on this Mac.
 
 - **Schema**: `packages/schema/src/creature-look.ts`: `CreatureLook` (style, line, fill, flats), `checkLook` (clamps and says what it changed), `clampLook`. `packages/schema/test/creature-look.test.ts`, 11 tests.
 - **Look**: `packages/shell/src/scene/objects/looks/`: `outline.ts` (`OUTLINE`), `fill.ts`, `sharp.ts`, `line.ts`, `card.ts`, `build.ts`, `shapes.ts`, `voxels.ts`, `text.ts`, `font.ts`, `scribble.ts`, `flats.ts`, `swarm.ts`, `hair.ts`, `blobs.ts`, `melt.ts`, `motion.ts`. `look.ts` has `FELT`, unchanged.
-- **The figures**: 147 creature documents (33 on 2026-12-01, ten after ASCII art and ten in scribble on 2026-12-03, 68 more on 2026-12-02: 20 sprites, cut-outs and drawn heads, 20 swarms and tumbling parts, 20 voxels and odd solids, and the eight that proved each kind; then ten heads on small walking bodies, each head swarms or carrying one: gnats, a globe of light, an android, a cube of lights, a heavy many-eyed head, wandering eyes, bubbles, a goldfish, a whale's fountain, water; then ten mini people, one feature each too large, half of them with hair; then six blobs: two clouds, a sloshing pool, a fountain, a drop, a cloud of hair) in `packages/shell/src/scene/objects/pets/figures/`, in Egg's one list beside the ten and the Monsters (`packs.ts`), and the world's population (`world/creatures.ts`: `castOf`, `unchosen`). `packages/shell/test/figures.test.ts`: every one clamps unchanged and is drawn with its line and flat parts wherever a body is made by name.
+- **The figures**: 147 creature documents (33 on 2026-12-01, ten after ASCII art and ten in scribble on 2026-12-03, 68 more on 2026-12-02: 20 sprites, cut-outs and drawn heads, 20 swarms and tumbling parts, 20 voxels and odd solids, and the eight that proved each kind; then ten heads on small walking bodies, each head swarms or carrying one: gnats, a globe of light, an android, a cube of lights, a heavy many-eyed head, wandering eyes, bubbles, a goldfish, a whale's fountain, water; then ten mini people, one feature each too large, half of them with hair; then six blobs: two clouds, a sloshing pool, a fountain, a drop, a cloud of hair) in `packages/shell/src/scene/objects/pets/figures/`, in Opal's one list beside the ten and the Monsters (`packs.ts`), and the world's population (`world/creatures.ts`: `castOf`, `unchosen`). `packages/shell/test/figures.test.ts`: every one clamps unchanged and is drawn with its line and flat parts wherever a body is made by name.
 - **Demo**: `packages/shell/demo/looks.html`. The ten in the look and the figures as a crowd. `?show=ten`, `crowd` or `hundred`; `?sheet` stands the crowd in rows; `?look=felt` and `?look=fill` for comparing.
 - **Cost**, measured here with the frame cap off, 1920 by 1080, everyone moving: a hundred figures in the look draw at 75 to 87 pictures a second (10.8 ms of the processor a picture); the same hundred in felt at 66 to 84; with the flat fill and no line at 88 to 106, so the line is about 2.3 ms a hundred figures. At twice the pixels each way, 65. Two hundred, 46. The cost is draw calls, one more for each lined part, not pixels.
 - **Detail limits.** Folds and wrinkles use paint or marks. A mark sits on a flat card and cannot wrap around a curved surface.
@@ -158,4 +158,4 @@ Built and looked at on 2026-12-01, in headless Chrome on this Mac.
 - **Moves and cursors**, 2026-12-03: nothing is written for a figure; its moves are the rig's and its cursor is fitted from its front picture. A first measure over all 177 creatures found 30 figures with moves that did not show (one card or one swarm only shifted; no mouth, so talk was a shift) and ten cursors that did not read. Fixed in the rig and the fit, not figure by figure ([37-creatures.md](37-creatures.md), Moves; [17-conversation.md](17-conversation.md), the cursor), so one made tomorrow has them too. `murmur`, `ogle` and `pilchard` hung their swarms from `root`, which stays on the floor: they hang from `body` now. A bare figure whose face is marks on a card says where its eyes are (`eyes`), so its cursor has them. `figures.test.ts` holds every figure, Monster and one of the ten to every move. Looked at in headless Chrome as move sheets (a typed figure, a figure of sticks, a twister with a swarm, a flock, a robot on long legs) and every cursor beside its picture (`demo/wisps.html`).
 - **A new figure is finished when** (owner, 2026-12-03): the clamp changes nothing (`check-figures.ts`), every move shows on it (`figures.test.ts`), and its cursor reads as it (`demo/wisps.html?only=<name>`). What it is drawn with hangs from `body` or a limb, never `root`.
 - **Left for later**: small paints laid on another paint can come out in a blend of the two (under about r 0.03), a fault of the hard paint (`sharp.ts`) older than these figures. A bare figure saved as a model is its hidden solids only. Upright parts off the middle each turn about their own middle, so two of them can cross from the side.
-- **Not built here**: a figure in the world, and making one inside Egg ([37-creatures.md](37-creatures.md), the last two threads).
+- **Not built here**: a figure in the world, and making one inside Opal ([37-creatures.md](37-creatures.md), the last two threads).

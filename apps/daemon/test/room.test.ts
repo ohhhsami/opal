@@ -51,7 +51,7 @@ describe("what the room shows", () => {
     expect(roomNow(s).now).toEqual([]);
   });
 
-  it("leaves Chief off the board: it has no body in the room, so its work is not listed there", async () => {
+  it("leaves Opal off the board: it has no body in the room, so its work is not listed there", async () => {
     const { s, driver } = await withKeeper();
     driver.script({ say: "On it." });
     const started = s.runs.start({ hatchling: "h_first", request: "Plan my week", origin: "chat" });

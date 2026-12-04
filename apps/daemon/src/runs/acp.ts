@@ -1,6 +1,7 @@
 // Every agent that is not Claude, driven through the Agent Client Protocol, version 1: Egg starts the agent's
 // own command, speaks ACP over its stdio, hands it the Egg tool server, answers its permission requests and
 // file requests by Egg's rules, and turns its updates into Egg's one event vocabulary.
+import { limitOf } from "./limits.ts";
 import {
   methods, PROTOCOL_VERSION, RequestError,
   type McpServer, type NewSessionRequest, type RequestPermissionRequest, type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type ToolCallUpdate, type ToolKind,
@@ -370,7 +371,7 @@ export class AcpDriver implements AgentDriver {
 
     try {
       const hello = await ask(adapter.hello);
-      if (hello.protocolVersion !== PROTOCOL_VERSION) throw new Error(`${who} speaks ACP version ${hello.protocolVersion}. Egg speaks version ${PROTOCOL_VERSION}.`);
+      if (hello.protocolVersion !== PROTOCOL_VERSION) throw new Error(`${who} speaks ACP version ${hello.protocolVersion}. Opal speaks version ${PROTOCOL_VERSION}.`);
       const can = hello.agentCapabilities ?? {};
       canPark = !!(reuse && can.sessionCapabilities?.close && (can.sessionCapabilities.resume || can.loadSession));
       // Every agent takes a tool server it starts itself. Only some take one that is already running.
@@ -411,8 +412,12 @@ export class AcpDriver implements AgentDriver {
       const id = session!;
       cancel = () => { void agent.notify(methods.agent.session.cancel, { sessionId: id }).catch(() => {}); };
 
-      const model = o.model ? offered.find((c) => c.category === "model" && c.type === "select" && c.options.some((x) => "value" in x && x.value === o.model)) : undefined;
-      if (model) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: model.id, value: o.model! })).catch((e) => { if (!adapter.alive || stop.signal.aborted) throw e; });
+      // The model asked for, or else the newest the agent offers of its family (luna, terra, sol, astra), as Codex may name it otherwise.
+      const models = offered.find((c) => c.category === "model" && c.type === "select");
+      const values = models?.type === "select" ? models.options.flatMap((x) => ("value" in x ? [String(x.value)] : [])) : [];
+      const family = o.model ? /(luna|terra|sol|astra)/.exec(o.model)?.[1] : undefined;
+      const value = !o.model ? undefined : values.includes(o.model) ? o.model : family ? values.filter((v) => new RegExp(`\\b${family}\\b`).test(v)).sort().at(-1) : undefined;
+      if (models && value) await ask(agent.request(methods.agent.session.setConfigOption, { sessionId: id, configId: models.id, value })).catch((e) => { if (!adapter.alive || stop.signal.aborted) throw e; });
 
       // A quick job asks for the least thinking the agent offers; a build for a middle amount, never the owner's highest.
       const thought = o.effort ? offered.find((c) => c.category === "thought_level" && c.type === "select") : undefined;
@@ -460,6 +465,8 @@ export class AcpDriver implements AgentDriver {
     const usage = used
       ? [{ model: ranOn, ...used, usd: null, billed: "plan" as const }]
       : [{ model: ranOn, input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, usd: costUsd ?? null, billed: "plan" as const }];
-    return { ok: !error && !overBudget && !o.signal.aborted, text: current.trim() ? current : earlier, tokens, session, error, overBudget, usage };
+    // A limit is known from the agent's words: Codex says its usage limit is reached, and when to try again.
+    const limit = error ? limitOf(error, ranOn ?? o.model ?? (this.name === "codex" ? "gpt" : null)) : null;
+    return { ok: !error && !overBudget && !o.signal.aborted, text: current.trim() ? current : earlier, tokens, session, error, overBudget, usage, ...(limit ? { limit } : {}) };
   }
 }

@@ -68,7 +68,7 @@ export class Sources {
     return (await this.call<{ actions?: SourceAction[] }>("GET", `/actions?app=${encodeURIComponent(app)}&q=${encodeURIComponent(query.slice(0, 120))}`)).actions ?? [];
   }
 
-  /** Does one as the owner's account. Whether Chief may is decided before this: its app tool. */
+  /** Does one as the owner's account. Whether Opal may is decided before this: its app tool. */
   run(action: string, args: Record<string, unknown>): Promise<SourceRan> {
     return this.call<SourceRan>("POST", `/actions/${encodeURIComponent(action)}`, { args });
   }
@@ -154,7 +154,7 @@ export function sourceRoutes(r: Router, services: () => Services): void {
   r.post("/api/sources/:source", async (c) => { const { fields } = await c.body<{ fields?: unknown }>(); return call(sources().connect(source(c.params.source), trimmed(fields))); });
   r.delete("/api/sources/:source", (c) => call(sources().remove(source(c.params.source))));
   r.get("/api/sources/:source/apps", (c) => call(sources().apps(source(c.params.source), c.query.get("q") ?? "", c.query.get("all") === "1").then((apps) => ({ apps }))));
-  // Acting in an app the owner signed in to. Chief reaches these through its app tool; with delegateOnly it hands the work to a helper instead.
+  // Acting in an app the owner signed in to. Opal reaches these through its app tool; with delegateOnly it hands the work to a helper instead.
   r.get("/api/apps/actions", (c) => call(sources().actions(app(c.query.get("app") ?? ""), c.query.get("q") ?? "").then((actions) => ({ actions }))));
   r.post("/api/apps/run", async (c) => {
     const b = await c.body<{ action?: unknown; args?: unknown }>();

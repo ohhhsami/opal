@@ -1,6 +1,6 @@
 // When the words typed find nothing, the owner can have search look deeper: a small model reads the list of every
 // place in the egg and says where what they mean most likely is, and which other words to look for. It is nobody:
-// not Chief, not a helper. No conversation, no run, no memory, no tools; it reads the index and answers once
+// not Opal, not a helper. No conversation, no run, no memory, no tools; it reads the index and answers once
 // (plan/02-data-model.md). The model only points at places that exist: its answer is numbers from the list.
 import type { Definition, SearchHit } from "@egg/schema";
 import { mkdirSync } from "node:fs";

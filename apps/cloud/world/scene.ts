@@ -5,7 +5,8 @@ import { PCFShadowMap, WebGPURenderer } from "three/webgpu";
 import { WORLD } from "@egg/schema/world";
 import { CAMERA, VIEW, clamp } from "./config.ts";
 import type { Billboard, Ctx, Events, Pickable, Services } from "./ctx.ts";
-import { SPECIES, sculpt } from "./egg.ts";
+import { BUILT_IN_ANIMALS } from "@egg/schema/creature";
+import { sculpt } from "./egg.ts";
 import { createStudio } from "./studio.ts";
 import { shared } from "./stuff.ts";
 
@@ -89,7 +90,7 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
   ctx.tint = studio.tint;
   // The ten creatures are sculpted before anything is shown, one at a time with a breath between, so the first of a
   // kind to appear never stalls a frame. Their shapes are everyone's.
-  for (const species of SPECIES) {
+  for (const species of BUILT_IN_ANIMALS) {
     const made = sculpt(species);
     for (const shape of [made.body, made.head, made.tail, made.arm, made.foot]) if (shape) shared(shape);
     await new Promise((done) => setTimeout(done, 0));

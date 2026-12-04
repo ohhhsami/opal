@@ -34,7 +34,7 @@ describe("who is reviewed", () => {
 });
 
 describe("every hatchling has a way to grow", () => {
-  it("Chief that has only talked is not said to have done nothing, and is offered a first build", async () => {
+  it("Opal that has only talked is not said to have done nothing, and is offered a first build", async () => {
     const { s } = await start(undefined, false);
     s.stage.bubble("hatchling", "Hello.", { hatchling: "h_first" });
     const [chief] = await s.growth.reviewAll("test");

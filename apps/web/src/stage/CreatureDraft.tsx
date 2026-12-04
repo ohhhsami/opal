@@ -3,7 +3,7 @@
 // is anyone's. Asking for a change in the thread makes it again here. A hatchling's body shows its voice too.
 import { Icon } from "@egg/blocks";
 import { CREATURE_MOVES, type CreatureDraft as Draft, type CreatureMove } from "@egg/schema";
-import { type CreatureStage, FELT, mountCreatureStage, OUTLINE, prefersReducedMotion } from "@egg/shell";
+import { type CreatureStage, drawCreatureThumbnail, FELT, mountCreatureStage, OUTLINE, prefersReducedMotion } from "@egg/shell";
 import { useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
 import "../creatures.css";
@@ -36,7 +36,11 @@ function Turntable({ draft }: { draft: Draft }) {
   const play = (m: CreatureMove) => { const next = m === move ? null : m; setMove(next); stage.current?.play(next); };
   const keep = async () => {
     setBusy(true);
-    try { await post(`/api/creatures/drafts/${draft.id}/keep`); toast("Kept"); } catch (e) { toast((e as Error).message); setBusy(false); }
+    try {
+      const thumbnail = await drawCreatureThumbnail(draft.doc, draft.for === "me" ? OUTLINE : undefined).catch(() => undefined);
+      await post(`/api/creatures/drafts/${draft.id}/keep`, { thumbnail, at: draft.at });
+      toast("Kept");
+    } catch (e) { toast((e as Error).message); setBusy(false); }
   };
   const whose = draft.for === "me" ? "You" : draft.hatchling ? nameOf(definition, draft.hatchling) : "";
   return (

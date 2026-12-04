@@ -5,6 +5,7 @@ import { type GrowthPath, type GrowthRecord, nextStage, PART_NAMES, slug, STAGE_
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { chiefModel } from "../runs/models.ts";
 import type { Services } from "../services.ts";
 import { COST, WRITTEN } from "./ideas.ts";
 import type { Evidence } from "./signals.ts";
@@ -16,10 +17,10 @@ const MAX_TOKENS = 40_000;
 const PER_SUBJECT = 2;
 const NEEDS = ["user-input", "new-hatchling", "cloud", "new-block"] as const;
 
-export const BRIEF = `You review how the parts of a user's personal app could grow. The parts are its hatchlings (Chief, who talks with the user and builds the app, and helpers that each do one job) and its modules. Each part is at a stage. The notes say what the next stage takes and what is known about the part.
+export const BRIEF = `You review how the parts of a user's personal app could grow. The parts are its hatchlings (Opal, who talks with the user and builds the app, and helpers that each do one job) and its modules. Each part is at a stage. The notes say what the next stage takes and what is known about the part.
 For each part listed, write one or two ideas: a concrete next thing that would make it better at its own job, or widen that job in a way the user would want. Rest every idea on the notes: the job, what it has done, what falls short. An idea names what this part would actually do. Nothing generic, nothing that fits any helper.
 Never repeat an idea listed as already there, and never bring back a declined one.
-"by" says who does it when the user presses Build. "self": the hatchling does it within its job as it is, as a task it runs now. "chief": its job, routines or reach, or the app's pages and data, have to change. For a module, always "chief".
+"by" says who does it when the user presses Build. "self": the helper does it within its job as it is, as a task it runs now. "chief": its job, routines or reach, or the app's pages and data, have to change. For a module, always "chief".
 "needs" lists any of: "user-input" (the user must answer something first), "new-hatchling", "cloud" (a computer of its own), "new-block". Often none.
 Answer with one JSON object and nothing else:
 {"ideas": [{"subject": "<the part's id>", "title": "<at most 6 words>", "why": "<at most 12 words: what in the notes it rests on>", "task": "<what is done on Build, written to the one who does it, one or two sentences>", "by": "self" | "chief", "cost": "small" | "medium" | "large", "needs": []}]}
@@ -67,7 +68,7 @@ function note(s: Services, r: Reviewed): string {
   const d = s.egg.definition;
   const holds = h ? [] : Object.values(d.collections).filter((c) => (g.subject === "egg" ? !c.module : c.module === g.subject)).map((c) => c.name);
   return [
-    `- ${g.subject} ${r.name} (${h ? (h.kind === "first" ? "Chief" : "helper") : "module"}), at ${STAGE_NAMES[g.stage]}${next ? `. ${STAGE_NAMES[next.stage]} takes more: ${next.gaps.map((x) => parts[x.part]).join(", ") || "of the same"}` : ""}`,
+    `- ${g.subject} ${r.name} (${h ? (h.kind === "first" ? "Opal" : "helper") : "module"}), at ${STAGE_NAMES[g.stage]}${next ? `. ${STAGE_NAMES[next.stage]} takes more: ${next.gaps.map((x) => parts[x.part]).join(", ") || "of the same"}` : ""}`,
     h ? `  Job: ${h.job}` : holds.length ? `  Holds: ${holds.slice(0, 8).join(", ")}` : "",
     e.facts.length ? `  Known: ${e.facts.slice(0, 5).join(". ")}` : "",
     runs.length ? `  Last runs: ${runs.map((x) => `${x.request.replace(/\s+/g, " ").slice(0, 70)} (${x.status})`).join("; ")}` : "",
@@ -93,7 +94,7 @@ export async function look(s: Services, reviewed: Reviewed[]): Promise<Map<strin
   const cwd = join(s.egg.dir, "runs", "scratch", "growth");
   mkdirSync(cwd, { recursive: true });
   try {
-    const result = await s.driver.drive({ run: "growth", cwd, brief: BRIEF, prompt: `Write ideas for:\n${notes}`, tools: [], model: s.settings.models.thinker ?? null, effort: "low", resume: null, signal: AbortSignal.timeout(120_000), writes: false, network: [], sandbox: s.settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+    const result = await s.driver.drive({ run: "growth", cwd, brief: BRIEF, prompt: `Write ideas for:\n${notes}`, tools: [], model: chiefModel(s.driver.name, null, s.settings.models.thinker), effort: "low", resume: null, signal: AbortSignal.timeout(120_000), writes: false, network: [], sandbox: s.settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
     for (const u of result.usage ?? []) s.spend.add({ kind: "check", ...u });
     if (!result.ok) return new Map();
     const ids = (kind: string) => new Set(todo.filter((r) => r.record.subjectKind === kind).map((r) => r.record.subject));

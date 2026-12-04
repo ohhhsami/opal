@@ -60,8 +60,8 @@ export const CLOUD_ROUTES = {
   sourceApp: "GET /sources/:source/apps/:app", // -> SourceAppDetail: its events, and whether the owner signed in to it
   sourceLink: "POST /sources/:source/apps/:app/link", // -> { url }: the app's sign-in, for the owner's browser
   sourceSignedIn: "GET /sources/:source/signed-in", // -> { apps: SourceApp[] }: the apps the owner signed in to, for actions: plan/43-app-actions.md
-  actionsFind: "GET /actions?app=&q=",  // -> { actions: SourceAction[] }: what can be done in an app the owner signed in to, for Chief on the Mac
-  actionRun: "POST /actions/:action",   // body { args }. Does it as the owner's account. -> SourceRan. The Mac decides whether Chief may: plan/43-app-actions.md
+  actionsFind: "GET /actions?app=&q=",  // -> { actions: SourceAction[] }: what can be done in an app the owner signed in to, for Opal on the Mac
+  actionRun: "POST /actions/:action",   // body { args }. Does it as the owner's account. -> SourceRan. The Mac decides whether Opal may: plan/43-app-actions.md
   wallet: "GET /wallet",                // -> WalletState: plan/44-wallet.md
   walletPut: "POST /wallet",            // body WalletPut. Seals one more card, with its note and limits. -> WalletState
   walletEdit: "PUT /wallet/:card",      // body WalletEdit: a card's note and limits. -> WalletState
@@ -70,7 +70,7 @@ export const CLOUD_ROUTES = {
   sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
 } as const;
 
-/** Who answers on a channel: Chief. Its cloud half answers when the local half does not take the message. */
+/** Who answers on a channel: Opal. Its cloud half answers when the local half does not take the message. */
 export const PHONE_HATCHLING = "h_first";
 /** How long the local half has to take a message before the cloud half answers it. */
 export const CHANNEL_TAKE_MS = 5000;

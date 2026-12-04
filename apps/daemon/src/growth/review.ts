@@ -17,7 +17,7 @@ export function scoreFrom(e: Evidence): Scores {
     // Only runs that ended count: one stopped by a restart or still going says nothing about the hatchling.
     const ended = n.done! + n.failed!;
     const used = n.accepted! + n.declined! ? n.accepted! / (n.accepted! + n.declined!) : n.done! ? 0.6 : 0.3;
-    // Chief works on its own through the helpers it brought in.
+    // Opal works on its own through the helpers it brought in.
     const own = Math.max(n.scheduled ? 0.85 : 0.3, e.first ? (n.helpersOnTheirOwn! >= 2 ? 0.9 : n.helpersOnTheirOwn! === 1 ? 0.6 : 0) : 0);
     return {
       // One finished run proves little: the share that finished counts in full only after six of them.
@@ -129,14 +129,14 @@ export class Growth {
     if (comment) this.comment(subject, comment, path);
   }
 
-  /** Build approves the idea. Chief builds it, or the hatchling it is about does it as a task of its own. */
+  /** Build approves the idea. Opal builds it, or the hatchling it is about does it as a task of its own. */
   grow(subject: string, path: string): void {
     const set = this.setPath(subject, path, "approved");
     if (!set) return;
     const p = set.path;
     const h = this.s.egg.definition.hatchlings[subject];
     const comments = set.record.comments.map((c) => c.text).join(" / ");
-    const said = comments ? `\nThe user's comments on this part of the egg, which outrank everything else: ${comments}` : "";
+    const said = comments ? `\nThe user's comments on this part of the workspace, which outrank everything else: ${comments}` : "";
     if (p.by === "self" && h) {
       const task = p.task ?? p.title;
       const extra = `The owner asked for this from your growth view. Why: ${p.why}${said}`;
@@ -144,7 +144,7 @@ export class Growth {
         ? this.s.cloud.runNow(h, `${task}\n${extra}`).then(() => true)
         : this.s.runs.start({ hatchling: h.id, origin: "growth", growthPath: path, request: task, extra, busy: "beside" }).then((o) => !!o && (o.merged || o.run.status === "done"));
       // Done, it is built. Stopped or failed, it is offered again.
-      void run.catch(() => false).then((ok) => { this.setPath(subject, path, ok ? "built" : "suggested"); return this.review({ id: h.id, name: h.name ?? (h.kind === "first" ? "Chief" : "Hatchling"), kind: "hatchling" }, "after-build"); }).catch(() => undefined);
+      void run.catch(() => false).then((ok) => { this.setPath(subject, path, ok ? "built" : "suggested"); return this.review({ id: h.id, name: h.name ?? (h.kind === "first" ? "Opal" : "Helper"), kind: "hatchling" }, "after-build"); }).catch(() => undefined);
       return;
     }
     void this.s.runs.start({
@@ -161,7 +161,7 @@ export class Growth {
     return `Usage so far:\n${rows.map((r) => `${r.key} opened ${r.count} times`).join("\n") || "none recorded"}\nNever opened: ${never.join(", ") || "none"}`;
   }
 
-  /** Comments Chief should hear with its next build. */
+  /** Comments Opal should hear with its next build. */
   commentsFor(): string {
     const lines = this.all().flatMap((r) => r.comments.slice(-3).map((c) => `${r.subject}: ${c.text}`));
     return lines.length ? `The user's growth comments, which outrank other signals:\n${lines.join("\n")}` : "";

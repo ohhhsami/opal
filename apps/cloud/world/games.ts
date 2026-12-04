@@ -1,10 +1,10 @@
 // The game library (plan/35-world.md): a sheet with the person's own games, each with its picture, title, what it
-// is about and Share. Inside Egg it is also where a new one is made, as a conversation with Chief
+// is about and Share. Inside Egg it is also where a new one is made, as a conversation with Opal
 // (game-thread.ts). On the web it says where games are made, and offers only what works there. Opened from the
 // panel's foot and from the Share tab's Game mode.
 import type { Ctx } from "./ctx.ts";
 import { all, chosen, choose, onShelf, readShelf, shareGame, sharing } from "./game-shelf.ts";
-import { createThread, eggMark } from "./game-thread.ts";
+import { createThread, opalMark } from "./game-thread.ts";
 import type { Game } from "./games-data.ts";
 import { picture } from "./inspector.ts";
 import { el, icon, iconButton } from "./parts.ts";
@@ -59,7 +59,7 @@ export function init(ctx: Ctx): void {
   /** Three cards fanned out, the top one a game: what stands where there is nothing yet. */
   const art = (): HTMLElement => el("div", "games-art", { "aria-hidden": "true" }, el("span", "games-art-card"), el("span", "games-art-card"), el("span", "games-art-card", {}, icon("game", 30)));
   /** Where games are made, for whoever is not there: one line with Egg's mark. */
-  const where = (): HTMLElement => el("p", "games-where", {}, eggMark(), "Made in Egg");
+  const where = (): HTMLElement => el("p", "games-where", {}, opalMark(), "Made in Opal");
 
   function tile(game: Game): HTMLElement {
     const live = sharing(game.id);

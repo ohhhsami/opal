@@ -140,7 +140,7 @@ describe("the daily look at the pins", () => {
     expect(await s.scheduler.tick(new Date(next.getTime() + DAY + 60_000))).not.toContain("h_first/pins");
   });
 
-  it("Chief looks without a word, with what is pinned and what is opened", async () => {
+  it("Opal looks without a word, with what is pinned and what is opened", async () => {
     const { s, driver, egg, settle } = await setup();
     const now = new Date(2026, 10, 25, 9);
     for (let i = 0; i < 5; i++) s.pins.visit("p_stock", now);

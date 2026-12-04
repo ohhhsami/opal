@@ -37,7 +37,7 @@ export async function endLesson(s: Services, h: Hatchling): Promise<{ steps: Les
 export function teachRoutes(r: Router, services: () => Services): void {
   const find = (id: string): Hatchling => {
     const h = services().egg.definition.hatchlings[id];
-    if (!h) throw new HttpError(404, "No such hatchling");
+    if (!h) throw new HttpError(404, "No such assistant");
     return h;
   };
   r.post("/api/hatchlings/:id/routines/:routine/teach", (c) => startLesson(services(), find(c.params.id!), c.params.routine!));

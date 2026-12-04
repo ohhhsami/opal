@@ -90,7 +90,7 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
       const d = getState().definition;
       const said = String(a.hatchling ?? "").trim().toLowerCase();
       const id = d.hatchlings[String(a.hatchling)] ? String(a.hatchling) : Object.keys(d.hatchlings).find((h) => nameOf(d, h).toLowerCase() === said);
-      if (!id) throw new Error(`No hatchling called "${String(a.hatchling)}". Hatchlings: ${Object.keys(d.hatchlings).map((h) => `${nameOf(d, h)} (${h})`).join(", ")}`);
+      if (!id) throw new Error(`No assistant called "${String(a.hatchling)}". Opal and helpers: ${Object.keys(d.hatchlings).map((h) => `${nameOf(d, h)} (${h})`).join(", ")}`);
       giveFloor(id);
       return { floor: id, name: nameOf(d, id) };
     }

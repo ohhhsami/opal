@@ -1,5 +1,5 @@
 // A hatchling's face: the picture of its creature, small. Used wherever a hatchling has to be told apart at a glance.
-// Chief has no body: its face is its orb, small.
+// Opal has no body: its face is its orb, small.
 import type { Definition } from "@egg/schema";
 import { creaturePortrait, creaturesVersion, onCreatures } from "@egg/shell";
 import { useEffect, useState, useSyncExternalStore } from "react";

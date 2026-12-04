@@ -45,3 +45,10 @@
 .waiting-words { all: unset; box-sizing: border-box; display: block; width: 100%; margin-top: 4px; padding: 6px 8px; border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.4; color: var(--egg-ink-2); white-space: pre-wrap; overflow: auto; resize: none; transition: background 140ms, box-shadow 140ms; }
 .waiting-words:hover { background: var(--egg-surface-2, color-mix(in oklch, var(--egg-ink) 4%, transparent)); }
 .waiting-words:focus { color: var(--egg-ink); background: var(--egg-surface); box-shadow: inset 0 0 0 1px var(--egg-line-strong); }
+/* Open, a card that takes a reply has a box for one: for a card whose points do not fit one button. */
+.waiting-reply { display: flex; align-items: flex-end; gap: 4px; padding: 2px 2px 2px var(--egg-2); border-radius: var(--egg-radius-s); background: var(--egg-hover); cursor: text; }
+.waiting-reply:focus-within { box-shadow: 0 0 0 1.5px var(--egg-accent); background: var(--egg-surface); }
+.waiting-reply .egg-input { flex: 1; min-width: 0; min-height: 28px; padding-block: 5px; resize: none; font: inherit; font-size: 13px; line-height: 1.4; background: transparent; box-shadow: none; }
+.waiting-reply .egg-icon-button { width: 28px; height: 28px; flex: none; }
+.waiting-reply .egg-icon-button:not([disabled]) { color: var(--egg-accent); }
+.waiting-reply .egg-icon-button[disabled] { opacity: 0.35; cursor: default; }

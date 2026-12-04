@@ -29,7 +29,7 @@ export class Router {
   put(path: string, h: Handler) { return this.on("PUT", path, h); }
   delete(path: string, h: Handler) { return this.on("DELETE", path, h); }
 
-  /** Every route, with the code that answers it: how Chief learns what each takes (`runs/app-tool.ts`). */
+  /** Every route, with the code that answers it: how Opal learns what each takes (`runs/app-tool.ts`). */
   list(): { method: string; path: string; code: string }[] {
     return this.routes.map((r) => ({ method: r.method, path: r.path, code: r.handler.toString() }));
   }

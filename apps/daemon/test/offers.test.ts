@@ -67,7 +67,7 @@ describe("offers", () => {
     expect(s.stage.answer("ask_none", [" "])).toBe(false);
   });
 
-  it("Chief is told to look first and to offer what it would otherwise only note", async () => {
+  it("Opal is told to look first and to offer what it would otherwise only note", async () => {
     const { egg } = await setup();
     const brief = buildBrief(first(egg), egg.definition, "");
     expect(brief).toContain("### Look first");

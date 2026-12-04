@@ -1,7 +1,7 @@
 // Growth. Two separate things, kept apart on purpose: where the subject stands, which the review works out from
 // evidence, and ideas for what to do next. An idea is not a step to a stage: doing one changes the evidence, and the
 // next review decides the stage again. A hatchling's growth is a tab of its own window (Hatchling.tsx); a module's
-// opens from the marker by its title. There is no other way in.
+// opens from the marker by its title. Mission Control links to each helper's growth tab.
 import { Icon, StageGlyph, useEgg } from "@egg/blocks";
 import { DIMENSIONS, type GrowthPath, nextStage, PART_NAMES, STAGE_NAMES, STAGES } from "@egg/schema";
 import { useEffect } from "react";

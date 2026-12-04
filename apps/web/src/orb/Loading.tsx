@@ -1,5 +1,5 @@
-// While the voice gets ready to hear you, everything blurs behind an orb of Chief's glass, and comes back sharp once
-// it can. The orb comes out of the microphone on the line and goes back into it. It turns as Chief's does at work,
+// While the voice gets ready to hear you, everything blurs behind an orb of Opal's glass, and comes back sharp once
+// it can. The orb comes out of the microphone on the line and goes back into it. It turns as Opal's does at work,
 // and while what hears is still being fetched a ring round it fills. The line stays in front: you can type, mute or
 // end the voice. A press or Escape puts the veil away and the loading carries on, as the line still says
 // (plan/07-stage-voice-canvas.md, Connecting). When it is up is veil.ts.
@@ -20,7 +20,7 @@ const MIC = 18;
 /** The ring's radius, in ball radii. */
 const RING = 1.32;
 
-/** How big the ball is for the space it has. Smaller than Chief's: it is not someone to talk to. */
+/** How big the ball is for the space it has. Smaller than Opal's: it is not someone to talk to. */
 export const loadingSize = (space: number): number => Math.max(84, Math.min(150, space * 0.3));
 
 // For looking at it by hand: __eggLoading(true), __eggLoading(true, 0.4) with the ring, __eggLoading(null) to let go.
@@ -91,7 +91,7 @@ export function Loading({ accent, dark }: { accent: string; dark: boolean }) {
       last = now;
       const { shown: on, colours: hex, dark: night } = live.current;
       const to = on ? 1 : 0;
-      // The same spring as Chief's orb: quick to rise, a little quicker to go.
+      // The same spring as Opal's orb: quick to rise, a little quicker to go.
       if (still) { k = to; vel = 0; }
       else { const w = to ? 9.5 : 12; vel += (w * w * (to - k) - 2 * w * vel) * dt; k = Math.max(0, Math.min(1, k + vel * dt)); }
       if (k < 0.002 && !to) { el.style.display = "none"; app()?.removeAttribute("data-loading"); last = 0; return; }

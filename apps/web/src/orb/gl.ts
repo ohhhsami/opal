@@ -1,4 +1,4 @@
-// Draws Chief's orb: a ball of glass with slow lobes of colour turning inside it round a white core. One fragment
+// Draws Opal's orb: a ball of glass with slow lobes of colour turning inside it round a white core. One fragment
 // shader. The lobes are points on tilted orbits inside the ball, each a soft pool of its own colour, run together
 // and pulled about by a slow flow so their edges are liquid. The glass is drawn over them: a rim that catches the
 // light, a highlight, and the light gathering again on the far side.

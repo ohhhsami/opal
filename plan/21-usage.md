@@ -1,14 +1,14 @@
 # 21 Usage
 
-What this file decides: how Egg keeps count of the tokens and voice time it uses, what they cost, and how the owner sees it. Serves E1, E16, E18.
+What this file decides: how Opal keeps count of the tokens and voice time it uses, what they cost, and how the owner sees it. Serves E1, E16, E18.
 
 ## The ledger
 
-One table in the egg's database, `spend`. Every use of a model writes a row: when, what it went on, which hatchling, which module, the run, the model, the tokens (input, output, cache read, cache write), seconds for the voice, the cost in US dollars, and who pays.
+One table in the workspace's database, `spend`. Every use of a model writes a row: when, what it went on, which assistant, which module, the run, the model, the tokens (input, output, cache read, cache write), seconds for the voice, the cost in US dollars, and who pays.
 
 | Who writes | When | What it is counted as |
 |---|---|---|
-| A run | When it ends, however it ends | `build` if its change merged, `think` if it changed nothing (an answer, or cards on the canvas), `routine` when a schedule or the owner's "run now" started it, `review` for growth reviews and a new hatchling's first look |
+| A run | When it ends, however it ends | `build` if its change merged, `think` if it changed nothing (an answer, or cards on the canvas), `routine` when a schedule or the owner's "run now" started it, `review` for growth reviews and a new assistant's first look |
 | The voice | From the page, about every 15 seconds of use and when it stops | `voice`, in seconds |
 | The drawer | From the page, once per response of the model behind the voice | `canvas` |
 | A phone call | From the daemon, when the call has ended: it reads the worker's count of the call's seconds and its helper's tokens. One row each per call, written again and never twice ([40-calls.md](40-calls.md)) | `voice` |
@@ -21,7 +21,7 @@ The voice and its drawer run in the page, so the page reports them to `POST /api
 
 Each row is `plan` or `key`.
 
-- `plan`: a subscription covered it. Nothing is charged per token, so the cost is what the API would have asked at list price. Claude signed in through the CLI is `plan`. So is an ACP agent, whose account Egg cannot see, and a cloud half on the subscription token or on a sign-in made on its machine.
+- `plan`: a subscription covered it. Nothing is charged per token, so the cost is what the API would have asked at list price. Claude signed in through the CLI is `plan`. So is an ACP agent, whose account Opal cannot see, and a cloud half on the subscription token or on a sign-in made on its machine.
 - `key`: an API key was charged. The voice, the drawer and the judge always are. Claude is, when the agent reports an API key as its source.
 
 The two are never added together without saying so: the sheet shows "Paid" and "Plan, at API rates" as separate figures beside the total.
@@ -40,7 +40,7 @@ Not priced today: a cloud half, which keeps one count of tokens with no model an
 
 Tokens shown are new work: input, output and cache writes. Cache reads are re-sent context: shown apart, as cached, and kept in the cost.
 
-Claude reports a session's usage as a running total, and a resumed session carries on from the total its earlier turns saved. The runner keeps the last total seen for each session (`spent:<session>` in `meta`) and writes only what the turn added (`apps/daemon/src/spend/session.ts`). Rows written before 2026-11-26 counted earlier turns again; each egg corrects them once when it opens (`spend/correct.ts`).
+Claude reports a session's usage as a running total, and a resumed session carries on from the total its earlier turns saved. The runner keeps the last total seen for each session (`spent:<session>` in `meta`) and writes only what the turn added (`apps/daemon/src/spend/session.ts`). Rows written before 2026-11-26 counted earlier turns again; each workspace corrects them once when it opens (`spend/correct.ts`).
 
 ## Which module
 
@@ -56,10 +56,10 @@ Opened from the top bar, behind its arrow, and from Usage in search. `GET /api/s
 One chart, not two.
 
 - A choice of Day, Week or Month. Day is today by the hour. Week and Month are the last 7 and 30 days, a bar each, in the owner's own time.
-- A choice of Hatchlings, Modules or Activity. It changes what the colours of the bars stand for.
+- A choice of Assistants, Modules, Activity or Models. It changes what the colours of the bars stand for.
 - One figure, then Paid, Plan at API rates, tokens, cached and voice time.
-- Each bar is made of colours, one per hatchling, module or activity. A colour means the same thing in every bar: the most costly over the whole period takes the accent and sits at the bottom, the next four take a tone each, and the rest share one tint as "More".
-- Resting on a bar shows what each colour is, what it used and what it cost, for that day or hour. There is no legend and no list (E16, E18).
+- Each bar is made of colours for the selected breakdown. A colour means the same thing in every bar: the most costly over the whole period takes the accent and sits at the bottom, the next four take a tone each, and the rest share one tint.
+- Resting on a bar shows what each colour is, what it used and what it cost, for that day or hour. The shared tint shows as "More" in Assistants, Modules and Activity. Models shows each recorded model ID, with Paid, Plan and unpriced usage on each row. Rows with no recorded model show as "Unknown model". A small mark shows use with no cost on the chart (E1). There is no legend and no list (E16, E18).
 
 Labels and numbers only (E16).
 

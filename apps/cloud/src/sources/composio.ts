@@ -89,7 +89,7 @@ export function composio(fetcher: typeof fetch = fetch): Source {
   const authConfig = async (key: string, app: string): Promise<string> => {
     const have = items(await api(key, "GET", `/auth_configs${q({ toolkit_slug: app, is_composio_managed: true, limit: 20 })}`))
       .find((c) => c.status !== "DISABLED" && asText(asRecord(c.toolkit)?.slug)?.toLowerCase() === app.toLowerCase());
-    const id = asText(have?.id) ?? asText(asRecord((await api(key, "POST", "/auth_configs", { toolkit: { slug: app }, auth_config: { type: "use_composio_managed_auth", name: "Egg" } })).auth_config)?.id);
+    const id = asText(have?.id) ?? asText(asRecord((await api(key, "POST", "/auth_configs", { toolkit: { slug: app }, auth_config: { type: "use_composio_managed_auth", name: "Opal" } })).auth_config)?.id);
     if (!id) throw new SourceError("Composio: this app cannot be signed in to here");
     return id;
   };

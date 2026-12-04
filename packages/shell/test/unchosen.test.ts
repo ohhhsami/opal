@@ -1,10 +1,10 @@
 // The body of a hatchling that never chose one (plan/37-creatures.md): a figure, by its seed, and it stays put.
 import { describe, expect, it } from "vitest";
 import { FIGURES } from "../src/scene/objects/pets/figures/index.ts";
-import { figureFor, resolveCreature } from "../src/scene/objects/pets/packs.ts";
+import { figureFor, packs, resolveCreature } from "../src/scene/objects/pets/packs.ts";
 import { SPECIES } from "../src/types.ts";
 
-const refs = Object.keys(FIGURES);
+const refs = packs()[0]!.creatures.filter((entry) => entry.from === "figure").map((entry) => entry.ref);
 const seeds = Array.from({ length: 10000 }, (_, i) => `Egg ${i % 1000}:h_${i < 1000 ? "first" : `helper_${i}`}`);
 
 describe("a hatchling that never chose a body", () => {
@@ -14,9 +14,9 @@ describe("a hatchling that never chose a body", () => {
       expect(refs).toContain(ref);
       expect(SPECIES as readonly string[]).not.toContain(ref);
       expect(figureFor(seed)).toBe(ref);
-      expect(resolveCreature(undefined, seed)).toEqual({ ref, pack: "Egg", from: "figure", known: false, doc: FIGURES[ref] });
+      expect(resolveCreature(undefined, seed)).toEqual({ ref, pack: "Built-in", from: "figure", known: false, doc: FIGURES[ref] });
       // Asked for by that name it is the same body, chosen.
-      expect(resolveCreature(ref, seed)).toEqual({ ref, pack: "Egg", from: "figure", known: true, doc: FIGURES[ref] });
+      expect(resolveCreature(ref, seed)).toEqual({ ref, pack: "Built-in", from: "figure", known: true, doc: FIGURES[ref] });
     }
     expect(figureFor("My egg:h_first")).toBe(figureFor("My egg:h_first"));
     expect(figureFor("")).toBe(figureFor(""));

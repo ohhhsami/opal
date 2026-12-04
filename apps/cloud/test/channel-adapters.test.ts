@@ -348,7 +348,7 @@ describe("email", () => {
     const state = w.phone.pair("email")!;
     expect(state).toMatchObject({ bot: "egg@example.com", link: `mailto:egg@example.com?subject=${state.code}` });
     await w.phone.event("email", (await readMail(mail([PASS, ...base, `Subject: ${state.code}`], "Sent from my phone")))!);
-    expect(out).toEqual([{ to: "owner@example.org", from: { email: "egg@example.com", name: "Egg" }, subject: `Re: ${state.code}`, text: "Paired. Say anything.", headers: { "In-Reply-To": "<m1@example.org>", References: "<m1@example.org>" } }]);
+    expect(out).toEqual([{ to: "owner@example.org", from: { email: "egg@example.com", name: "Opal" }, subject: `Re: ${state.code}`, text: "Paired. Say anything.", headers: { "In-Reply-To": "<m1@example.org>", References: "<m1@example.org>" } }]);
     await w.phone.event("email", (await readMail(mail([PASS, "From: someone@else.org", "Message-ID: <m2@else.org>", "Subject: hello"], "hi")))!);
     expect(w.chats).toEqual([]);
     // Mail never comes to the channel's address.

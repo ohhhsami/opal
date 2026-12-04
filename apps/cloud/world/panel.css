@@ -1,4 +1,4 @@
-/* The panel at the top left, the choice of creature, the inspector of the thing being read, and a thing opened in
+/* The panel at the top left, the inspector of the thing being read, and a thing opened in
    the world's own window. Surfaces, buttons, fields and rows are the page's own (world.css). */
 .panel { position: absolute; top: var(--edge); left: var(--edge); width: min(336px, calc(100vw - 2 * var(--edge))); max-height: calc(100dvh - 2 * var(--edge)); display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow: hidden; transition: opacity 260ms ease, translate 260ms var(--egg-ease); }
 body[data-loading] #ui > :is(.panel, .inspector, .own-belt, .own-inspector) { opacity: 0; pointer-events: none; }
@@ -26,20 +26,8 @@ body[data-loading] #ui > .panel { translate: -14px 0; }
 .panel-worlds > .icon:first-child { color: var(--egg-accent); }
 .panel-worlds > .icon:last-child { rotate: 180deg; color: var(--egg-ink-3); }
 
-/* ---- The choice of creature: a pack a tab (more in creature.css) ---- */
-.picker { position: fixed; z-index: 30; left: var(--x, 16px); top: var(--y, 72px); width: 340px; padding: 10px; border-radius: 22px; background: color-mix(in oklch, var(--egg-surface) 95%, transparent); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 28px 64px -20px var(--egg-shadow); animation: rise-in 160ms var(--egg-ease); }
-.picker-name { margin-bottom: 8px; }
-.picker-name .field { height: 40px; border-radius: 20px; padding: 0 16px; }
 /* A guest's head holds their name and Sign in beside the place's: the name gives way first. */
 .panel-head:has(> .btn-primary:not([hidden])) .me { max-width: 132px; }
-.picker-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-.picker-one { all: unset; box-sizing: border-box; display: grid; justify-items: center; gap: 5px; padding: 8px 0 7px; border-radius: 16px; cursor: pointer; color: var(--egg-ink-2); font-size: 11.5px; transition: background 120ms, scale 160ms var(--egg-ease); }
-.picker-one .face { width: 46px; height: 46px; }
-.picker-one:hover { background: var(--egg-hover); color: var(--egg-ink); }
-.picker-one:hover .face { scale: 1.08; }
-.picker-one .face { transition: scale 160ms var(--egg-ease); }
-.picker-one:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
-.picker-one[aria-pressed="true"] { color: var(--egg-ink); font-weight: 550; background: var(--egg-surface); box-shadow: inset 0 0 0 1.5px var(--egg-accent); }
 
 /* ---- Search results ---- */
 .result { align-items: start; gap: 11px; padding: 7px 8px; }
@@ -87,8 +75,6 @@ body[data-loading] #ui > .panel { translate: -14px 0; }
   .panel[data-folded] > .panel-view, .panel[data-folded] > .panel-foot, .panel[data-folded] .own-playing > .panel-view { display: none; }
   .panel[data-folded] .panel-tabs .seg-one[aria-selected="true"] { background: transparent; color: var(--egg-ink-2); font-weight: 500; box-shadow: none; }
   .panel-list { max-height: 40dvh; }
-  .picker { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 16px 12px calc(14px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; animation-name: sheet-up; }
-  .picker-one .face { width: 52px; height: 52px; }
   .inspector { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 58dvh; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: start; gap: 10px 12px; }
   @starting-style { .inspector { translate: 0 16px; } }
   .inspector-media .picture { border-radius: 12px; }
@@ -100,8 +86,8 @@ body[data-loading] #ui > .panel { translate: -14px 0; }
   .thing-window { inset: 28px 0 0; border-radius: 26px 26px 0 0; animation-name: sheet-up; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .panel, .inspector, .me, .picker-one, .picker-one .face { transition-duration: 0.01ms; }
-  .thing-backdrop, .thing-window, .picker { animation: none; }
+  .panel, .inspector, .me { transition-duration: 0.01ms; }
+  .thing-backdrop, .thing-window { animation: none; }
 }
 
 /* ---- A guest's name, asked once on arrival (guest.ts) ---- */

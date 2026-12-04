@@ -50,9 +50,9 @@ export function dismiss(key: string): void {
  * The owner's answer to what a cloud computer asks. It stays in view until the cloud says it took it; one that ran
  * out of time or was answered elsewhere goes with a word why. Any other failure leaves it there, to try again.
  */
-export async function allowCloud(hatchling: string, approval: string, decision: "once" | "always" | "deny"): Promise<void> {
+export async function allowCloud(hatchling: string, approval: string, decision: "once" | "always" | "deny", remark = ""): Promise<void> {
   const gone = () => setState((s) => ({ approvals: { ...s.approvals, [hatchling]: (s.approvals[hatchling] ?? []).filter((a) => a.id !== approval) } }));
-  try { await post(`/api/cloud/${hatchling}/approve`, { approval, decision }); gone(); }
+  try { await post(`/api/cloud/${hatchling}/approve`, { approval, decision, ...(remark.trim() ? { remark: remark.trim() } : {}) }); gone(); }
   catch (e) {
     if (!(e instanceof ApiError) || ![404, 409].includes(e.status)) throw e;
     gone();
@@ -64,8 +64,8 @@ export async function allowCloud(hatchling: string, approval: string, decision: 
  * The owner takes what the heartbeat raised, or says not now. The daemon's answer is the list that stays. One that
  * is already gone (taken elsewhere, or past its day) goes with a word why.
  */
-export async function decideNudge(id: string, take: boolean): Promise<void> {
-  try { setState({ nudges: (await post<{ nudges: Suggestion[] }>(`/api/nudges/${id}`, { take })).nudges }); }
+export async function decideNudge(id: string, take: boolean, words = ""): Promise<void> {
+  try { setState({ nudges: (await post<{ nudges: Suggestion[] }>(`/api/nudges/${id}`, { take, ...(words.trim() ? { words: words.trim() } : {}) })).nudges }); }
   catch (e) {
     if (!(e instanceof ApiError) || e.status !== 404) throw e;
     setState((s) => ({ nudges: s.nudges.filter((n) => n.id !== id) }));

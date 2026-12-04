@@ -42,7 +42,7 @@ export type CallsDeps = {
   socket(url: string, headers: Record<string, string>): Promise<SocketLike>;
   /** The voice's model: one setting. */
   model(): string;
-  /** Chief's name. */
+  /** Opal's name. */
   hatchling(): Promise<string>;
   /** What the owner typed for the channel, opened. */
   creds(): Promise<Creds | null>;
@@ -369,7 +369,7 @@ export class Calls {
   }
 
   #owner(): string { return peopleMeta(this.#d.sql, "owner") ?? ""; }
-  #name(): Promise<string> { return this.#d.hatchling().then((n) => n || "Chief", () => "Chief"); }
+  #name(): Promise<string> { return this.#d.hatchling().then((n) => n || "Opal", () => "Opal"); }
   #track(work: Promise<unknown>): void {
     const quiet = work.then(() => undefined, () => undefined);
     this.#d.background?.(quiet);

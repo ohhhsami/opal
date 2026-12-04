@@ -189,7 +189,7 @@ describe("who answers a message", () => {
   it("says why when the cloud half cannot answer", async () => {
     const none = world({ chat: { ok: false, reason: "not-provisioned" } });
     await none.hook(await none.paired(), text(10, 7, "hello"));
-    expect(none.says()).toEqual(["I am not set up in the cloud yet. Open Egg on your Mac once."]);
+    expect(none.says()).toEqual(["I am not set up in the cloud yet. Open Opal on your Mac once."]);
     const spent = world({ chat: { ok: false, reason: "over-budget" } });
     await spent.hook(await spent.paired(), text(10, 7, "hello"));
     expect(spent.says()).toEqual(["Today's budget is spent. Back tomorrow."]);

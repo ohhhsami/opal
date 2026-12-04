@@ -1,10 +1,10 @@
 # 40 Calls
 
-What this file decides: how the owner talks to a hatchling in a real phone call, how a hatchling rings the owner or a contact, and what keeps that safe. Serves E8, E10 and E16 in [00-brief.md](00-brief.md). It builds on [23-channels.md](23-channels.md) and [30-reaching-others.md](30-reaching-others.md): a call is one more channel, named `call`. The owner decided on 2026-12-03: Telnyx for the number, direct SIP to GPT-Live, a Singapore number. Outside facts and sources are in [14-research-notes.md](14-research-notes.md), "Calls". What is proven and what is not: the last section.
+What this file decides: how the owner talks to an assistant in a real phone call, how an assistant rings the owner or a contact, and what keeps that safe. Serves E8, E10 and E16 in [00-brief.md](00-brief.md). It builds on [23-channels.md](23-channels.md) and [30-reaching-others.md](30-reaching-others.md): a call is one more channel, named `call`. The owner decided on 2026-12-03: Telnyx for the number, direct SIP to GPT-Live, a Singapore number. Outside facts and sources are in [14-research-notes.md](14-research-notes.md), "Calls". What is proven and what is not: the last section.
 
 ## The commitment
 
-The owner rings a number and talks to Chief, whether the Mac is awake or not. A hatchling can ring the owner, and can ring a contact with one message the owner has seen. No audio passes through Egg.
+The owner rings a number and talks to Opal, whether the Mac is awake or not. An assistant can ring the owner, and can ring a contact with one message the owner has seen. No audio passes through Opal.
 
 ## The path
 
@@ -16,7 +16,7 @@ The owner rings a number and talks to Chief, whether the Mac is awake or not. A 
 | The worker to the call | A sideband WebSocket to the session, held by the `Hub` for as long as the call lasts. Events and tools only, no audio |
 | OpenAI to Telnyx, for a call out | `POST /v1/live/sessions` with a SIP transport: Telnyx's proxy, and the digest credentials of a credential connection the worker made |
 
-The voice is GPT-Live itself, speaking as Chief. It does no work. What the owner asks goes to the hatchling exactly as a chat message does.
+The voice is GPT-Live itself, speaking as Opal. It does no work. What the owner asks goes to the assistant exactly as a chat message does.
 
 ## Who is let in
 
@@ -28,24 +28,24 @@ The voice is GPT-Live itself, speaking as Chief. It does no work. What the owner
 
 ## What a call can do
 
-The same as a chat, and no more. A call adds no way to change the egg.
+The same as a chat, and no more. A call adds no way to change the workspace.
 
 | On the call | Becomes |
 |---|---|
 | The owner asks for something | The helper model behind the voice calls `ask` with the request in the owner's words. It is a message from the paired chat: the local half takes it within 5 seconds, else the cloud half answers ([23-channels.md](23-channels.md), "Who answers") |
-| The hatchling's reply | Spoken, in the voice's own words (`session.commentary.append`). The voice says it is on it while the reply is on its way |
+| The assistant's reply | Spoken, in the voice's own words (`session.commentary.append`). The voice says it is on it while the reply is on its way |
 | An approval card, or a message waiting to go to a contact | Read out, ending "Say once, always or deny". The helper calls `decide` with the answer, which goes to the same store the app writes to |
 | The owner says goodbye | The helper calls `hang_up` |
 
-- The helper has only those three tools. It knows nothing about the egg, and is told to answer nothing about it from itself.
+- The helper has only those three tools. It knows nothing about the workspace, and is told to answer nothing about it from itself.
 - Something for the owner that arrives when no call is live is kept, five lines at most for a day, and said first on the next call. It never makes the phone ring.
-- Signing in, passkeys and CAPTCHAs are not done on a call. The voice says to open the hatchling's screen.
+- Signing in, passkeys and CAPTCHAs are not done on a call. The voice says to open the assistant's screen.
 
 ## Calls out
 
 | Call | Who asks | Rule |
 |---|---|---|
-| To the owner | A hatchling: the tool `call_owner` on the Mac, `$EGG_API/call` on a cloud computer | One line to say when the owner picks up, then it is an ordinary call. Three a day across all hatchlings. It rings 40 seconds, then stops |
+| To the owner | An assistant: the tool `call_owner` on the Mac, `$EGG_API/call` on a cloud computer | One line to say when the owner picks up, then it is an ordinary call. Three a day across all assistants. It rings 40 seconds, then stops |
 | To a contact | `message_person`, to a contact whose channel is Phone call | Every rule of [30-reaching-others.md](30-reaching-others.md): the card first, the exact words, the introduction once, Always per contact, the day's cap. The voice says the message, listens, says it will pass the answer on, and ends. Two minutes at most |
 
 - What the contact says is written down and goes to the owner as one line, as data. The voice on that call has no tools and knows nothing but the message.
@@ -61,7 +61,7 @@ The same as a chat, and no more. A call adds no way to change the egg.
 | A call to a contact | 2 minutes |
 | Calls at once | 1 |
 | Calls in a day, in and out | 40 |
-| Hatchlings ringing the owner | 3 a day |
+| Assistants ringing the owner | 3 a day |
 
 ## Setting it up
 
@@ -70,7 +70,7 @@ Settings, Chat, Phone call. The owner types four things; the worker does the res
 | The owner types | From |
 |---|---|
 | OpenAI project ID | OpenAI, Settings, Project, General |
-| OpenAI webhook secret | OpenAI, Webhooks: a webhook to the address Egg shows (Copy address), for `live.transport.incoming` |
+| OpenAI webhook secret | OpenAI, Webhooks: a webhook to the address Opal shows (Copy address), for `live.transport.incoming` |
 | Telnyx API key | Telnyx, API keys |
 | Telnyx number | A number bought in Telnyx |
 
@@ -83,19 +83,19 @@ Settings, Chat, Phone call. The owner types four things; the worker does the res
 
 - The model is one setting: `EGG_CALL_MODEL` on the worker, default `gpt-live-1`, the one Telnyx's guide uses. `gpt-live-1.1`, which the page uses ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)), is not confirmed over SIP.
 - The helper is `gpt-6-luna` under Responses delegation, as in the page. Its tool calls reach the worker on the sideband and are run by the same loop the page uses (`drawerRunner` in `packages/voice`).
-- **Fallback, not built**: if direct SIP into OpenAI fails for Telnyx numbers (one report says it has), Telnyx Media Streaming sends the call's audio to the worker over a WebSocket, and the worker relays it to a GPT-Live session. Audio then passes through Egg and the worker is billed for the whole call. Only the leg to OpenAI changes: pairing, tools, limits and the ledger stay.
+- **Fallback, not built**: if direct SIP into OpenAI fails for Telnyx numbers (one report says it has), Telnyx Media Streaming sends the call's audio to the worker over a WebSocket, and the worker relays it to a GPT-Live session. Audio then passes through Opal and the worker is billed for the whole call. Only the leg to OpenAI changes: pairing, tools, limits and the ledger stay.
 - OpenAI has no SIP endpoint in Asia (global, `sip-eu`, `sip-in`). A call from Singapore crosses to the nearest. The delay is not measured.
 
 ## Usage and the room
 
-- Voice time on a call is in the ledger as `voice`, at the same price as the page's voice, paid by the OpenAI key ([21-usage.md](21-usage.md)). The worker keeps each call's seconds and the helper's tokens; the daemon reads them when a call ends and when Egg opens, one row per call.
+- Voice time on a call is in the ledger as `voice`, at the same price as the page's voice, paid by the OpenAI key ([21-usage.md](21-usage.md)). The worker keeps each call's seconds and the helper's tokens; the daemon reads them when a call ends and when Opal opens, one row per call.
 - Telnyx's own charges are on the owner's Telnyx account and are not in the ledger.
-- In the room the hatchling stands in a phone booth for as long as the call lasts, the phone icon on the sign and who is at the other end ([22-room-life.md](22-room-life.md), "Phone booth").
-- The voice tone pass of [39-voice-tone.md](39-voice-tone.md) runs in the page, so it cannot apply: on a call the hatchling has GPT-Live's own voice.
+- In the room the assistant stands in a phone booth for as long as the call lasts, the phone icon on the sign and who is at the other end ([22-room-life.md](22-room-life.md), "Phone booth").
+- The voice tone pass of [39-voice-tone.md](39-voice-tone.md) runs in the page, so it cannot apply: on a call the assistant has GPT-Live's own voice.
 
 ## Privacy
 
-- A call is heard by the phone network, Telnyx and OpenAI. Nothing is recorded by Egg. The owner's words that reach the hatchling are kept as any chat turn is.
+- A call is heard by the phone network, Telnyx and OpenAI. Nothing is recorded by Opal. The owner's words that reach the assistant are kept as any chat turn is.
 - What a contact says on a call is kept as one line beside the contact, as a written reply is.
 
 ## As built
@@ -110,7 +110,7 @@ Settings, Chat, Phone call. The owner types four things; the worker does the res
 - App: the Phone call chip in Settings, Chat is drawn from `CHANNEL_INFO` like the rest, with Copy address and Copy SIP address.
 
 Proven:
-- By tests (`apps/cloud/test/calls.test.ts`, `call-setup.test.ts`): the webhook's signature, an old timestamp and a duplicate; the caller's number from the SIP headers; an unknown caller rejected; pairing by keyed and by spoken digits, and three wrong tries; accept with the session Egg wants; busy; the tool loop for `ask`, `decide` and `hang_up` against a fake socket; a reply spoken; a line kept while away and said on the next call; the call out to the owner and its daily cap; a call to a contact with the card's words and the reply as data; the limits; what Telnyx is asked to make. The daemon's ledger rows and booth (`apps/daemon/test/call-log.test.ts`).
+- By tests (`apps/cloud/test/calls.test.ts`, `call-setup.test.ts`): the webhook's signature, an old timestamp and a duplicate; the caller's number from the SIP headers; an unknown caller rejected; pairing by keyed and by spoken digits, and three wrong tries; accept with the session Opal wants; busy; the tool loop for `ask`, `decide` and `hang_up` against a fake socket; a reply spoken; a line kept while away and said on the next call; the call out to the owner and its daily cap; a call to a contact with the card's words and the reply as data; the limits; what Telnyx is asked to make. The daemon's ledger rows and booth (`apps/daemon/test/call-log.test.ts`).
 - In the app in the Browser pane, 2026-12-03, against a stand-in cloud running the worker's real `Phone` and call adapter over a made-up Telnyx: the Phone call chip, the four fields, Copy address and Copy SIP address, Connect, the six-digit code with Call and the number, light and dark.
 
 Not proven:

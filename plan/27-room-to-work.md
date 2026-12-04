@@ -15,7 +15,7 @@ A panel is never stuck at one size.
 - A record's head carries Side and Full beside pin, bin and close. A page's head carries Full and Close; Close goes Home (owner, 2026-12-03).
 - Escape leaves Full first, then closes the record.
 - The size chosen for records is remembered on this computer, and so is the side width. Neither is in the definition: it is how the owner works, not what the app is.
-- Each record opens as an editable page (E5) with the title, then its short fields as one list of name and value, then each long text field as a section of its own, the full width, then the notes. A text field is long when set to long, or when its value passes 80 characters or a line. In a wide panel the record keeps a 760 measure, centred. Fields never sit in side-by-side columns. A record a hatchling delivered shows its design instead of its long text ([29-delivered-records.md](29-delivered-records.md)).
+- Each record opens as an editable page (E5) with the title, then its short fields as one list of name and value, then each long text field as a section of its own, the full width, then the notes. A text field is long when set to long, or when its value passes 80 characters or a line. In a wide panel the record keeps a 760 measure, centred. Fields never sit in side-by-side columns. A record an assistant delivered shows its design instead of its long text ([29-delivered-records.md](29-delivered-records.md)).
 
 ## Nesting
 
@@ -23,7 +23,7 @@ Content sits inside content as deep as the data goes. What a page cannot hold at
 
 - **Linked records are tables.** Under a record, every collection linked to it, either way, is a tab: records that point at it, and records its own relation fields point to. Each tab is a small table with the title and up to four fields, edited in place, with a line that adds one already linked. Open a row and it is a record of its own, with its own tables.
 - **A row opens in place.** In a table whose collection has links, the first cell of a row has a chevron. It unfolds the row's linked records as a table under it, the same tabs, without leaving the page. One row open at a time.
-- **`LinkedTable`** places one of those tables on a record page a hatchling builds: the collection and the relation field that joins them, and the fields to show.
+- **`LinkedTable`** places one of those tables on a record page an assistant builds: the collection and the relation field that joins them, and the fields to show.
 - **Any big block goes full.** A view, chart, sheet, diagram, embed or long read has Full screen on hover: a view in its bar, any other block in the gutter beside it, never over its content ([04](04-ui-library.md)). It fills the screen with a small header and an exit control, like the virtual computer view. Escape comes back. Embed uses the browser Fullscreen API so its content gets the full viewport.
 - Layout blocks nest: tabs inside a drawer, a split inside a tab, a table inside an accordion. The checker counts a page's rows; what sits in a drawer, dialog or popover is counted against that overlay, not the page.
 
@@ -48,7 +48,7 @@ They render inside the panel, never in a separate layer, so they move with it in
 
 ## One field, several ways in
 
-A field's type says what it holds. Its `input` says how it is entered, from a fixed list. Unset, Egg picks.
+A field's type says what it holds. Its `input` says how it is entered, from a fixed list. Unset, Opal picks.
 
 | Type | `input` | At rest | Picked by itself when |
 |---|---|---|---|

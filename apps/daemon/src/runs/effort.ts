@@ -1,11 +1,13 @@
-// What a turn is, and how hard a hatchling thinks about it (plan/05-agent-runtime.md, plan/26-several-at-once.md).
+// What a turn is, and how hard an assistant thinks about it (plan/05-agent-runtime.md, plan/26-several-at-once.md).
 // Talk (small talk, thanks, a question it answers) is not work: it is no request, and gets the least thinking the agent
-// offers, as does a small change. A build or research ("medium" here) gets the agent's full thinking, with no cap.
+// offers, as does a clear instruction. Some thinking is medium, real thinking (a build, research, a plan) high, and a
+// whole complex application or website max. The tier also picks a helper's model (runs/models.ts).
 // One judge question decides both, in parallel with where the words go; without it, or when it is unsure or slow,
 // the words do (the owner, 2026-11-30: small talk was taken as a task, and answered as slowly as one).
 import type { Judge } from "../judges/index.ts";
+import type { Tier } from "./models.ts";
 
-export type Effort = "low" | "medium";
+export type Effort = Tier;
 
 const SURE = 0.6;
 /** How long whether the turn is work waits for the judge. The run starts meanwhile; only its request waits. */
@@ -21,7 +23,32 @@ const QUICK_WORDS = 14;
 const count = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 export function effortByWords(text: string): Effort {
-  return count(text) <= QUICK_WORDS && !BUILD.test(text) ? "low" : "medium";
+  return BUILD.test(text) ? "high" : count(text) <= QUICK_WORDS ? "low" : "medium";
+}
+
+const CHOICES = [
+  { value: "talk", description: "Talk: small talk, a greeting, thanks, how they or the assistant are, an opinion, a feeling, a joke, or a question it answers from what it knows or sees. Nothing is to be made, changed or found." },
+  { value: "clear", description: "A clear instruction that needs no thinking: one change to one thing, an answer to what the assistant asked, a yes to something small, or one thing to look up." },
+  { value: "some", description: "Some thinking: a few changes, a small page or view, a short comparison, or a question that needs a little looking into." },
+  { value: "think", description: "Real thinking: building or redesigning pages, collections or modules (approving a plan the assistant offered to build counts), research, a plan, or several steps." },
+  { value: "complex", description: "A whole complex application, website or game built from scratch, with many parts." },
+] as const;
+const TIER: Record<string, Effort> = { talk: "low", clear: "low", some: "medium", think: "high", complex: "max" };
+
+/** One judge question: what the turn is. Null when the judge is off, failed or unsure. */
+async function judged(judge: Judge, text: string, said: string): Promise<{ tier: Effort; asks: boolean } | null> {
+  const answers = await judge(`${said ? `The assistant last said:\n${said}\n\n` : ""}The user now says:\n${text}`, [{
+    type: "choice", name: "turn", instructions: "What is this turn, and how much thinking does the assistant need for it?", choices: [...CHOICES],
+  }]).catch(() => null);
+  const a = answers?.find((x) => x.type === "choice" && x.name === "turn");
+  if (a?.type !== "choice" || a.confidence < SURE || !(a.choice in TIER)) return null;
+  return { tier: TIER[a.choice]!, asks: a.choice !== "talk" };
+}
+
+/** How much thinking work handed to an assistant needs: the judge when it answers in time and is sure, else the words. */
+export async function tierOfWork(judge: Judge, text: string): Promise<Effort> {
+  const read = await Promise.race([judged(judge, text, ""), new Promise<null>((r) => setTimeout(() => r(null), ASKS_MS).unref())]);
+  return read?.tier ?? effortByWords(text);
 }
 
 /** Whether the words alone ask for work: anything but plain small talk. A question stays a request, closed by its answer. */
@@ -36,19 +63,7 @@ export type TurnRead = { effort: () => Effort; asks: Promise<boolean> };
 export function readTurn(judge: Judge, text: string, said = ""): TurnRead {
   let effort = effortByWords(text);
   const words = asksByWords(text);
-  const judged = judge(`${said ? `The hatchling last said:\n${said}\n\n` : ""}The user now says:\n${text}`, [{
-    type: "choice", name: "turn", instructions: "What is this turn, and how much thinking does the hatchling need for it?",
-    choices: [
-      { value: "talk", description: "Talk: small talk, a greeting, thanks, how they or the hatchling are, an opinion, a feeling, a joke, or a question it answers from what it knows or sees. Nothing is to be made, changed or found." },
-      { value: "quick", description: "A small piece of work: one change to one thing, an answer to what the hatchling asked, a yes to something small, or one thing to look up." },
-      { value: "build", description: "Work: building or redesigning pages, collections or modules (approving a plan the hatchling offered to build counts), research, a plan, or several steps." },
-    ],
-  }]).then((answers) => {
-    const a = answers?.find((x) => x.type === "choice" && x.name === "turn");
-    if (a?.type !== "choice" || a.confidence < SURE || !["talk", "quick", "build"].includes(a.choice)) return null;
-    effort = a.choice === "build" ? "medium" : "low";
-    return a.choice !== "talk";
-  }).catch(() => null);
-  const asks = Promise.race([judged, new Promise<null>((r) => setTimeout(() => r(null), ASKS_MS).unref())]).then((yes) => yes ?? words);
+  const read = judged(judge, text, said).then((r) => { if (r) effort = r.tier; return r ? r.asks : null; });
+  const asks = Promise.race([read, new Promise<null>((r) => setTimeout(() => r(null), ASKS_MS).unref())]).then((yes) => yes ?? words);
   return { effort: () => effort, asks };
 }

@@ -1,7 +1,7 @@
 // A hatchling's routines and its work in progress. Each routine is one job: what it does, what starts it, when it
 // next runs; any of them runs now on a press. Also what it has waiting for the owner. Labels and data only (E16).
 import { Icon, ProposalRow } from "@egg/blocks";
-import type { LessonStep, Proposal, Run, SourceTriggerState } from "@egg/schema";
+import type { LessonStep, Proposal, Run, SourceTriggerState, Tier } from "@egg/schema";
 import { useState } from "react";
 import { post } from "../api.ts";
 import { go, toast } from "../state.ts";
@@ -14,6 +14,7 @@ import "./routines.css";
 export type TriggerView = { id: string; kind: "time" | "records" | "webhook" | "build" | "app"; text: string; url: string | null; every?: string; app?: { source: string; app: string; event: string; name: string; settings: Record<string, string | number | boolean> }; state?: SourceTriggerState };
 export type RoutineView = { id: string; name: string; do: string; steps: string[]; dos: string[]; donts: string[]; lesson: LessonStep[] | null; paused: boolean; when: TriggerView[]; next: string | null; last: string | null };
 export type Profile = {
+  thinks?: { family: "claude" | "openai" | null; own: Tier | null };
   routines: RoutineView[];
   work: { running: Run | null; waiting: Proposal[]; deferred: { what: string; why: string }[] };
   computer: "yes" | "possible" | "no-cloud";
@@ -25,7 +26,7 @@ const when = (at: string) => new Date(at).toLocaleString(undefined, { weekday: "
 /** How many taught steps a card shows before it only counts the rest. */
 const SHOWN = 5;
 
-/** `teach`: this hatchling can be taught, or has no computer yet (then Teach leads to giving it one), or never (Chief). */
+/** `teach`: this hatchling can be taught, or has no computer yet (then Teach leads to giving it one), or never (Opal). */
 export function Routines({ id, name, p, cloud, teach, needComputer, running, changed }: { id: string; name: string; p: Profile; cloud: boolean; teach: "yes" | "computer" | "no"; needComputer: () => void; running: string | null; changed: () => void }) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [teaching, setTeaching] = useState<RoutineView | null>(null);

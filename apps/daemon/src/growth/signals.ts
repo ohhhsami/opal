@@ -14,7 +14,7 @@ export type Evidence = {
   missingBlocks: { wanted: string; used: string }[];
   comments: string[];
   numbers: Record<string, number>;
-  /** A hatchling's own: what it is called, what it is for and whether it is Chief. */
+  /** A hatchling's own: what it is called, what it is for and whether it is Opal. */
   name?: string; job?: string; first?: boolean;
 };
 
@@ -28,7 +28,7 @@ export function subjectsOf(def: Definition): { id: string; name: string; kind: "
   const modules = modulesOf(def).map((m) => ({ id: m.id, name: m.name, kind: "module" as const }));
   const loose = Object.values(def.collections).some((c) => !c.module) || Object.values(def.pages).some((p) => !p.module);
   const all = loose ? [...modules, { id: "egg", name: def.egg.name, kind: "module" as const }] : modules;
-  return [...all, ...Object.values(def.hatchlings).map((h) => ({ id: h.id, name: h.name ?? (h.kind === "first" ? "Chief" : "Hatchling"), kind: "hatchling" as const }))];
+  return [...all, ...Object.values(def.hatchlings).map((h) => ({ id: h.id, name: h.name ?? (h.kind === "first" ? "Opal" : "Helper"), kind: "hatchling" as const }))];
 }
 
 type Deferred = { what: string; why: string; cost: string; hatchling?: string };
@@ -89,7 +89,7 @@ export function hatchlingEvidence(egg: Egg, id: string, comments: string[]): Evi
   const runs = egg.db.all<{ status: string; started_at: string }>("SELECT status, started_at FROM runs WHERE hatchling = ? ORDER BY started_at DESC LIMIT 40", id);
   const done = runs.filter((r) => r.status === "done").length;
   const failed = runs.filter((r) => r.status === "failed" || r.status === "over-budget").length;
-  // Talking is doing something too: Chief mostly talks, and a helper can answer before it ever runs.
+  // Talking is doing something too: Opal mostly talks, and a helper can answer before it ever runs.
   const said = egg.db.get<{ n: number; at: string | null }>("SELECT COUNT(*) AS n, MAX(at) AS at FROM stage WHERE kind = 'bubble' AND json_extract(json, '$.who') = 'hatchling' AND json_extract(json, '$.mark') IS NULL AND COALESCE(json_extract(json, '$.hatchling'), 'h_first') = ?", id) ?? { n: 0, at: null };
   // Its work put to the owner. A card about who is in the egg (an arrival, more reach, two becoming one) is not its work.
   const proposals = egg.db.all<{ status: string }>("SELECT status FROM proposals WHERE json_extract(json, '$.hatchling') = ? AND json_extract(json, '$.kind') IN ('data-ops', 'definition', 'structure')", id);
@@ -110,7 +110,7 @@ export function hatchlingEvidence(egg: Egg, id: string, comments: string[]): Evi
   const deferred = first ? [] : egg.db.all<{ json: string }>("SELECT json FROM signals WHERE kind = 'deferred' AND json_extract(json, '$.hatchling') = ? ORDER BY id DESC LIMIT 20", id).map((r) => JSON.parse(r.json) as Deferred);
   return {
     subject: id, kind: "hatchling", built: true, facts, deferred, missingBlocks: [], comments,
-    name: h.name ?? (first ? "Chief" : "Hatchling"), job: h.job, first,
+    name: h.name ?? (first ? "Opal" : "Helper"), job: h.job, first,
     numbers: {
       runs: runs.length, done, failed, accepted, declined, talks: said.n, days, wide: h.scope.definition ? 1 : 0,
       scheduled: routines.filter((r) => !r.paused && r.when.length > 0).length,

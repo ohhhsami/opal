@@ -13,7 +13,7 @@ export const STICKERS = [
   "star", "heart", "check", "x", "check-circle", "triangle-alert", "flag", "pin", "lightbulb", "sparkles", "rocket", "trophy",
   "target", "bell", "lock", "key", "shield", "eye-off", "bookmark", "tag", "clock", "calendar", "user", "users",
   "message-circle", "mail", "phone", "gift", "wallet", "book", "globe", "map-pin", "camera", "music", "coffee", "hammer",
-  "sun", "moon", "cloud", "leaf", "sprout", "paw-print", "bird", "egg",
+  "sun", "moon", "cloud", "leaf", "sprout", "paw-print", "bot", "sparkles",
 ] as const;
 
 const name = (s: string) => s[0]!.toUpperCase() + s.slice(1);

@@ -63,6 +63,31 @@ describe("the ledger", () => {
     expect(spend.report("month", noon).total.tokens).toBe(5000);
   });
 
+  it("breaks mixed model usage down by period and bucket without losing billing or unknown models", async () => {
+    const spend = new Spend((await newEgg(false)).db);
+    const claude = "claude-opus-5-5";
+    const gpt = "gpt-6-luna";
+    spend.add({ kind: "build", billed: "plan", model: claude, input: 1e6, cacheRead: 600, usd: 4, at: at(1) });
+    spend.add({ kind: "think", billed: "key", model: claude, output: 100, usd: 0.5, at: at(0) });
+    spend.add({ kind: "think", billed: "plan", model: gpt, input: 2e6, at: at(0) });
+    spend.add({ kind: "cloud", billed: "plan", input: 5000, at: at(2) });
+
+    const week = spend.report("week", noon);
+    expect(week.models).toMatchObject([
+      { id: claude, tokens: 1000100, cached: 600, plan: 4, paid: 0.5 },
+      { id: gpt, tokens: 2e6, plan: 0.2, paid: 0 },
+      { id: null, tokens: 5000, unpriced: 5000, plan: 0, paid: 0 },
+    ]);
+    expect(week.buckets[6]!.parts.models).toMatchObject([{ id: claude, paid: 0.5, plan: 0 }, { id: gpt, paid: 0, plan: 0.2 }]);
+    expect(week.buckets[5]!.parts.models).toMatchObject([{ id: claude, plan: 4 }]);
+    expect(week.buckets[4]!.parts.models).toEqual([week.models[2]]);
+    expect(week.buckets[3]!.parts.models).toEqual([]);
+    const day = spend.report("day", noon);
+    expect(day.models).toEqual(week.buckets[6]!.parts.models);
+    expect(day.buckets[9]!.parts.models).toEqual(day.models);
+    expect(spend.report("month", noon).models).toEqual(week.models);
+  });
+
   it("writes a keyed row again instead of adding to it, and shares a use between modules", async () => {
     const spend = new Spend((await newEgg(false)).db);
     spend.add({ key: "cloud:h_scout:d", kind: "cloud", billed: "plan", input: 100, usd: null, at: at(0) });

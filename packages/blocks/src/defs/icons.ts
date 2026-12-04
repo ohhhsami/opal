@@ -7,6 +7,6 @@ export const ICONS = [
   "rocket", "lightbulb", "search", "globe", "map-pin", "plane", "car", "truck", "shopping-cart", "store", "utensils",
   "coffee", "dumbbell", "activity", "pill", "leaf", "sun", "moon", "cloud", "camera", "image", "music", "film",
   "gamepad", "code", "terminal", "database", "server", "mail", "phone", "message-circle", "bell", "settings", "wrench",
-  "hammer", "key", "lock", "shield", "graduation-cap", "school", "baby", "paw-print", "gift", "sparkles", "egg", "bird",
+  "hammer", "key", "lock", "shield", "graduation-cap", "school", "baby", "paw-print", "gift", "sparkles", "bot", "egg", "bird",
 ] as const;
 export type IconName = (typeof ICONS)[number];

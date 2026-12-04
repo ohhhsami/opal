@@ -1,13 +1,13 @@
 # 32 Heartbeat
 
-What this file is: the glance over the whole egg every 15 minutes, and the nudges it leaves among what waits for the owner. Serves E7, E9, E16. The owner asked for it on 2026-11-30.
+What this file is: the glance over the whole workspace every 15 minutes, and the nudges it leaves among what waits for the owner. Serves E7, E9, E16. The owner asked for it on 2026-11-30.
 
 ## The beat
 
 - Every 15 minutes while the app is open, the scheduler asks for a beat (`apps/daemon/src/hatchlings/heartbeat.ts`).
-- One short turn of the agent the hatchlings think with, on its small model (`models.reader`, else Haiku with Claude), at low effort, with no tools, no memory and nothing written. It is billed as a check in the usage ledger ([21-usage.md](21-usage.md)).
-- It looks for every hatchling at once, not one turn per hatchling: the notes name each hatchling with its job, module, routines and whether it has a cloud computer.
-- What it reads, all from the egg with no tokens spent: records dated near now, records overdue and not done (14 days back), what waits for a yes or no, open offers, cloud approvals, runs that failed today and still stand (one is left out once a later run of the same hatchling worked: the limit lifted, the sign-in came back), problems in the definition, empty collections, the growth review, pages never opened, and what it raised in the last day.
+- One short turn of the agent the assistants think with, on its small model (`models.reader`, else Haiku with Claude), at low effort, with no tools, no memory and nothing written. It is billed as a check in the usage ledger ([21-usage.md](21-usage.md)).
+- It looks for every assistant at once, not one turn per assistant: the notes name each assistant with its job, module, routines and whether it has a cloud computer.
+- What it reads, all from the workspace with no tokens spent: records dated near now, records overdue and not done (14 days back), what waits for a yes or no, open offers, cloud approvals, runs that failed today and still stand (one is left out once a later run of the same assistant worked: the limit lifted, the sign-in came back), problems in the definition, empty collections, the growth review, pages never opened, and what it raised in the last day.
 - Most beats find nothing. Then nothing shows.
 
 ## When there is no beat
@@ -24,19 +24,20 @@ A nudge is one thing worth the owner's attention. A beat raises at most 3.
 
 | Part | Rule |
 |---|---|
-| Kind | `do`: something the owner needs to do soon. `improve`: something a hatchling could make better |
+| Kind | `do`: something the owner needs to do soon. `improve`: something an assistant could make better |
 | Title | At most 6 words |
 | Detail | At most 8 words: what it rests on, with names, dates or numbers |
-| Hatchlings | The ones it concerns, by id. The first acts when it is taken. An unknown id is left out; with none left, Chief |
-| Button | 1 to 3 words. The task behind it is the hatchling's and is not shown |
-| Runs | The failed runs it rests on, by id, if any. Not shown. One that reads as a failure and names none is tied to the standing failures of its hatchlings |
+| Assistants | The ones it concerns, by id. The first acts when it is taken. An unknown id is left out; with none left, Opal |
+| Button | 1 to 3 words. The task behind it is the assistant's and is not shown |
+| Runs | The failed runs it rests on, by id, if any. Not shown. One that reads as a failure and names none is tied to the standing failures of its assistants |
 
 - They show with everything else that waits for a yes or no: a toast that stays, on the right under the top bar, wherever the owner is, and in the bell ([17-conversation.md](17-conversation.md)). The owner asked for this on 2026-12-03: the cards they had under the greeting were in the way.
-- The toast carries the hatchlings' names (which open the first one's conversation), the title, the detail, Not now, and the button that takes it. They come last in the list, after approvals, messages, proposals and choices.
+- The toast carries the assistants' names (which open the first one's conversation), the title, the detail, Not now, and the button that takes it. They come last in the list, after approvals, messages, proposals and choices.
+- Opened, it has a reply box. Taken with words, they go to the assistant at the end of its task.
 - Not now puts it away for good. The cross puts the toast away and leaves it in the bell.
 - They are not in Mission Control.
-- Taking one starts its task with Chief: a run here, or its cloud half for a hatchling with a computer. The others are named in the task.
+- Taking one starts its task with Opal: a run here, or its cloud half for an assistant with a computer. The others are named in the task.
 - An untouched nudge goes after a day. Nothing raised in the last day is raised again, whatever became of it, nor a failure already raised under other words.
 - One about failed runs goes by itself once none of them stands. The owner asked for this on 2026-12-04: a card kept saying a usage limit that had lifted a minute after.
-- A hatchling sees the open nudges that name it (Chief: all) with its `nudges` tool and puts one away when it is done or no longer true.
-- Stored in the egg's `nudges` table. `GET /api/nudges`, `POST /api/nudges/:id` with `take`. The stream sends the whole open list as `nudges`.
+- An assistant sees the open nudges that name it (Opal: all) with its `nudges` tool and puts one away when it is done or no longer true.
+- Stored in the workspace's `nudges` table. `GET /api/nudges`, `POST /api/nudges/:id` with `take`. The stream sends the whole open list as `nudges`.

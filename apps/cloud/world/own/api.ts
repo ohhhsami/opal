@@ -51,7 +51,7 @@ function throughEgg<T>(method: Method, path: string, body?: unknown): Promise<T>
   listen();
   const n = (calls += 1);
   return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => { waiting.delete(n); reject(new OwnError("Egg did not answer", 0)); }, TIMEOUT_MS);
+    const timer = window.setTimeout(() => { waiting.delete(n); reject(new OwnError("Opal did not answer", 0)); }, TIMEOUT_MS);
     waiting.set(n, { resolve: resolve as (body: unknown) => void, reject, timer });
     parent.postMessage({ type: "egg:call", n, method, path, body }, "*");
   });

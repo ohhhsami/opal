@@ -189,7 +189,10 @@ export function buildRig(made: Sculpt, i: number, mats: Materials): Rig {
   skull.add(receiver);
 
   const wings: Group[] = [];
-  const span = form.wing.none ? 0 : WINGSPAN[i]! * (form.wing.size ?? 1);
+  // Only a creature that includes wings in its own design gets them.
+  const span = !form.wing.none && (form.wing.color || form.wing.tip || form.wing.size !== undefined)
+    ? WINGSPAN[i]! * (form.wing.size ?? 1)
+    : 0;
   if (span > 0) {
     const own = form.wing.color;
     const geometry = wing(own, form.wing.tip);

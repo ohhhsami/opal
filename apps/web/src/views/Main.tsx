@@ -83,7 +83,6 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const running = useStore((s) => s.running);
   const moment = useStore((s) => s.moment);
   const arrivals = useStore((s) => s.arrivals);
-  const proposals = useStore((s) => s.proposals.length);
   const toasts = useStore((s) => s.toasts);
   const hands = useStore((s) => s.hands);
   const camera = useStore((s) => s.hands || ["starting", "on", "lost"].includes(s.handsLive.status));
@@ -179,31 +178,27 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   // The hatchlings' day, for the room: the whiteboard's lines, who is at a table talking, who sleeps.
   const life = useRoom(!page && nav.stage !== "open");
   const busy = (id: string) => ["running", "checking", "waiting"].includes(running[id] ?? "");
-  const firstStage = (growth.h_first ?? growth.egg)?.stage ?? "egg";
   // Writing through a chat channel, or being written to: a phone booth, its sign and its latest line.
   const calls = useStore((s) => s.calls);
   const call = (id: string): RoomCall | undefined => {
     const c = calls.filter((x) => x.hatchling === id).at(-1);
     return c ? { icon: CHANNEL_INFO[c.channel]?.icon ?? "message-circle", tint: CHANNEL_INFO[c.channel]?.tint, name: c.name, picture: c.picture, dir: c.dir, text: c.text, at: c.at } : undefined;
   };
-  const hatched = firstStage !== "egg";
   // A helper that has come to the front to talk to you is not on the floor meanwhile.
   const front = useFrontHelper();
-  // Chief has no body. It is the orb you talk to (orb/Front.tsx) and the cursor by the line; in the room it is
+  // Opal has no body. It is the orb you talk to (orb/Front.tsx) and the cursor by the line; in the room it is
   // only an orb over its place at a table, while it talks with helpers, or in a booth while it answers the phone.
   const chiefCall = call("h_first");
   const chiefIn = Object.values(definition.hatchlings).some((h) => h.kind !== "first") && (!!chiefCall || life.meetings.some((m) => m.who.includes("egg")));
   const objects: RoomObject[] = [
-    // The egg is only the beginning: once Chief has done anything it is gone.
-    ...(!hatched ? [{ id: "egg", kind: "egg", label: definition.egg.name, stage: "egg", busy: busy("h_first"), dot: proposals > 0 } satisfies RoomObject]
-      : chiefIn ? [{ id: "egg", kind: "hatchling", orb: true, label: hatchlingName(definition, "h_first"), stage: "hatched", call: chiefCall } satisfies RoomObject] : []),
+    ...(chiefIn ? [{ id: "egg", kind: "hatchling", orb: true, label: hatchlingName(definition, "h_first"), stage: "hatched", call: chiefCall } satisfies RoomObject] : []),
     // Modules are not in the room: the rail is the way to them. The room is where the helpers live.
     ...Object.values(definition.hatchlings).filter((h) => h.kind !== "first").map((h): RoomObject => ({ id: `hatchling:${h.id}`, kind: "hatchling", seed: seedOf(definition, h.id), species: speciesOf(definition, h.id), label: h.name ?? "", stage: growth[h.id]?.stage, busy: busy(h.id), resting: life.resting.has(h.id), computer: life.computers.has(h.id), call: call(h.id), dot: growth[h.id]?.fresh, front: front === h.id })),
   ];
   // A TV pressed opens that computer full window.
   const [screenOf, setScreenOf] = useState<string | null>(null);
   const pick = (id: string) => {
-    // Picking the egg, or Chief's orb at a table, talks to Chief. Picking a helper opens it: its routine, its work, its computer.
+    // Picking Opal's orb at a table talks to Opal. Picking a helper opens it: its routine, its work, its computer.
     if (id === "egg") return talkTo("h_first");
     if (id.startsWith("hatchling:")) go({ overlay: "hatchling", subject: id.slice(10) });
   };
@@ -211,6 +206,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   // The way around sits beside the page once there is anything to go to: icons, with the names when rested on.
   const turned = usePublishing((s) => s.side);
   const rail = Object.keys(definition.pages).length > 0 || turned;
+  const missionControl = rail || Object.values(definition.hatchlings).some((h) => h.kind !== "first");
   // A panel made full takes the screen inside the rail and the top bar.
   const recordSize = nav.record ? sizes.record : null;
   // A page that is one Embed is a site: drawn flat over the room, outside the scene, filling the space.
@@ -251,7 +247,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   return (
     <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment ?? (Object.keys(definition.pages).length ? null : { kind: "first-launch", object: "egg", key: "first" })}>
+      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
         {row.map((s) => {
           const front = s.slot === "focus";
           return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
@@ -260,7 +256,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
       </Room>
       {site && <SiteOrLive page={page!} />}
-      {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={definition.hatchlings[screenOf]!.name ?? "Hatchling"} close={() => setScreenOf(null)} />}
+      {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={hatchlingName(definition, screenOf)} close={() => setScreenOf(null)} />}
 
       <div className="chrome chrome-top egg-surface">
         {canvas && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button><span className="chrome-name">{definition.egg.name}</span></>}
@@ -303,7 +299,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       <Loading accent={accent} dark={dark} />
       {rail && <Rail />}
       {room && !canvas && !nav.record && <Greeting />}
-      {rail && room && !canvas && !nav.record && <HomeOverview />}
+      {missionControl && room && !canvas && !nav.record && <HomeOverview />}
       {rail && room && !canvas && !nav.record && <PublishedLayer />}
       <Visit />
       <ShareSheet />

@@ -45,7 +45,7 @@ const SAID = {
   textOrVoice: "Text and voice notes only.",
   tooLong: "Too long. Keep it under five minutes.",
   notHeard: "I could not hear that. Type it.",
-  "not-provisioned": "I am not set up in the cloud yet. Open Egg on your Mac once.",
+  "not-provisioned": "I am not set up in the cloud yet. Open Opal on your Mac once.",
   "over-budget": "Today's budget is spent. Back tomorrow.",
   failed: "That did not reach me. Try again.",
 } as const;
@@ -321,7 +321,7 @@ export class Phone {
       else await adapter.send(creds, to, text);
     };
     if (kind === "ms") {
-      const said = await this.people.decideFromChat(data).catch(() => "That did not work. Answer in Egg.");
+      const said = await this.people.decideFromChat(data).catch(() => "That did not work. Answer in Opal.");
       dropAsked(this.#d.sql, channel, { message: rest[0] ?? "" }, now);
       await settle(said);
       // A message is sent as written or not at all. What the owner added goes to the hatchling as their next words.
@@ -342,7 +342,7 @@ export class Phone {
     const decision = DECISIONS[letter ?? ""];
     if (kind !== "ap" || !hatchling || !approval || !decision) return;
     const result = await this.#d.decide(hatchling, approval, decision, remark).catch((): Decided => ({ ok: false, reason: "failed" }));
-    const text = result.ok ? `${result.action}: ${DECIDED[decision]}` : result.reason === "expired" ? "This one has expired." : result.reason === "answered" ? "Already answered." : "That did not work. Answer in Egg.";
+    const text = result.ok ? `${result.action}: ${DECIDED[decision]}` : result.reason === "expired" ? "This one has expired." : result.reason === "answered" ? "Already answered." : "That did not work. Answer in Opal.";
     dropAsked(this.#d.sql, channel, { hatchling, approval }, now);
     await settle(text);
   }

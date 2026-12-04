@@ -1,4 +1,4 @@
-// Whoever is in front keeps time with its words: a figure nods (Helper.tsx), Chief's orb bounces (Orb.tsx). A word starts where the voice rises over how loud it has lately been:
+// Whoever is in front keeps time with its words: a figure nods (Helper.tsx), Opal's orb bounces (Orb.tsx). A word starts where the voice rises over how loud it has lately been:
 // that kicks a spring down, harder the louder the word, and it comes back a little past level. Between words it
 // rides the voice. No DOM in here: the same voice always gives the same nod, so it is tested as it runs.
 
@@ -8,7 +8,7 @@ const KICK = 13;
 
 /**
  * `at` is how far it has dipped (1 is a full nod, under 0 the lift after one). `speed` is how fast it moves, 0 to 1.
- * `word` is how hard a word began on this step, 0 to 1, and 0 on every other step: Chief's orb sends a wave on it.
+ * `word` is how hard a word began on this step, 0 to 1, and 0 on every other step: Opal's orb sends a wave on it.
  */
 export type Nod = { at: number; speed: number; word: number };
 

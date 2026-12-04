@@ -2,7 +2,7 @@
 // and retype the whole egg; hatchlings cannot.
 import { AccountRow } from "./published/Account.tsx";
 import { Icon, useEgg } from "@egg/blocks";
-import { serialise } from "@egg/schema";
+import { familyOf, isTier, serialise, TIER_NAMES, TIERS, VENDORS } from "@egg/schema";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
@@ -22,6 +22,9 @@ const ACCENTS = ["blue", "violet", "green", "amber", "red", "ink"] as const;
 const name = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** A model id as a person says it: claude-opus-5-5 is Opus 5.5. Anything else stays as it is. */
 export const modelName = (id: string) => { const m = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id); return m ? `${name(m[1]!)} ${m[2]}.${m[3]}` : id; };
+
+/** When a limit lifts: the time today, else the day and time. */
+const until = (iso: string) => { const d = new Date(iso); const today = d.toDateString() === new Date().toDateString(); return d.toLocaleString(undefined, today ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" }); };
 
 /** One choice out of a few, each with its own small picture. */
 export function Seg<T extends string>({ options, value, onPick }: { options: readonly { id: T; label: string; icon?: string }[]; value: T; onPick: (v: T) => void }) {
@@ -99,6 +102,9 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   }, [setup.status]);
   const cloud = status.keys.cloud;
   // With a cloud connected, the same deploy runs again as an update: the address and the token stay.
+  // Opal's model and the helpers': a tier, kept when the brain changes. Helpers by the work move with each task (E18).
+  const family = familyOf(status.agent.name);
+  const pickModel = (m: { thinker?: string | null; helper?: string | null }) => void send({ settings: { models: { ...status.models, ...m } } }).catch(() => undefined);
   const connect = () => void post<Status>(cloud ? "/api/cloud/update" : "/api/cloud/setup").then(onStatus).catch((e: Error) => toast(e.message));
   // Whether the worker is the build this copy carries is asked when Settings opens, and after a deploy ends.
   useEffect(() => {
@@ -108,7 +114,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     if (agent === "claude" && !status.keys.anthropic && !status.keys.claudeToken) return toast("Add a Claude subscription token or an Anthropic key first");
     // OpenAI with no key is the ChatGPT subscription, which is signed in on each machine: its row opens to show where.
     const bySignIn = agent === "codex" && !status.keys.openai;
-    void send({ settings: { cloudAgent: agent } }, bySignIn ? "Sign each hatchling in to ChatGPT" : "Saved").then(() => { if (bySignIn) setChatgpt(true); }).catch(() => undefined);
+    void send({ settings: { cloudAgent: agent } }, bySignIn ? "Sign each helper in to ChatGPT" : "Saved").then(() => { if (bySignIn) setChatgpt(true); }).catch(() => undefined);
   };
   // What hears you: the hosted voice, which also speaks, or ears on this computer, which only listen.
   const hears = (ears: "live" | "local") => void send({ settings: { ears } }).then((st) => { setState({ ears, voice: ears === "local" || !!status.keys.openai, speaks: st.speaks ?? null }); voiceChanged(); }).catch(() => undefined);
@@ -143,7 +149,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         {keyRow("anthropic", "Anthropic")}
         <ClaudeToken saved={!!status.keys.claudeToken} onSave={(claudeToken, said) => send({ keys: { claudeToken } }, said)} />
         <ChatgptRow mac={!!status.keys.chatgpt} open={chatgpt} onOpen={setChatgpt} onStatus={onStatus} />
-        <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each hatchling's" }] as const} value={status.budget ? "on" : "off"} onPick={(v) => void send({ settings: { budget: v === "on" } }).catch(() => undefined)} /></Field>
+        <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each helper's" }] as const} value={status.budget ? "on" : "off"} onPick={(v) => void send({ settings: { budget: v === "on" } }).catch(() => undefined)} /></Field>
         <Field label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={status.heartbeat === false ? "off" : "on"} onPick={(v) => void send({ settings: { heartbeat: v === "on" } }).catch(() => undefined)} /></Field>
         <Field label="Polish"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "6 h" }] as const} value={status.polish === false ? "off" : "on"} onPick={(v) => void send({ settings: { polish: v === "on" } }).catch(() => undefined)} /></Field>
       </section>
@@ -152,7 +158,11 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <h3 className="group-name">Connected</h3>
         <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={status.ears ?? "live"} onPick={hears} /></Field>
         {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={status.speaks ? "on" : "off"} onPick={(v) => talks(v === "on")} /></Field>}
-        <Field label="Hatchling brain"><Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }] as const} value={status.agent.name === "codex" ? "codex" : "claude"} onPick={(agent) => void send({ settings: { agent } }, "Saved").catch(() => undefined)} /></Field>
+        <Field label="Coding agent"><Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }] as const} value={status.agent.name === "codex" ? "codex" : "claude"} onPick={(agent) => void send({ settings: { agent } }, "Saved").catch(() => undefined)} /></Field>
+        {family && <Field label="Opal"><Seg options={TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))} value={isTier(status.models.thinker) ? status.models.thinker : "high"} onPick={(thinker) => pickModel({ thinker })} /></Field>}
+        {family && <Field label="Helpers"><Seg options={[{ id: "auto" as const, label: "By the work" }, ...TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))]} value={isTier(status.models.helper) ? status.models.helper : "auto"} onPick={(helper) => pickModel({ helper: helper === "auto" ? null : helper })} /></Field>}
+        {family && <Field label="On a limit"><Seg options={[{ id: "same", label: "Same brain" }, { id: "any", label: "Any brain" }] as const} value={status.otherBrain === false ? "same" : "any"} onPick={(v) => void send({ settings: { otherBrain: v === "any" } }).catch(() => undefined)} /></Field>}
+        {!!status.limits?.length && <Field label="Limited"><span className="egg-ink-2">{status.limits.map((l) => `${VENDORS.find((v) => v.family === l.scope)?.name ?? name(l.scope)} until ${until(l.until)}`).join(", ")}</span></Field>}
         <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? (status.keys.chatgpt ? "ChatGPT subscription" : "Uses this Mac's sign-in") : status.thinker ? modelName(status.thinker) : "Ready") : status.agent.detail || "Not found"} ok={status.agent.ok} />
         <AccountRow />
         <Link icon="cloud" label="Cloud"
@@ -162,7 +172,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
           {setup.status === "running" && <div className="link-busy"><span className="egg-pulse" /><span>{setup.detail || "A Cloudflare sign-in may open in your browser"}</span></div>}
           {cloud && (
             <div className="link-pick">
-              <span>Hatchlings there think with</span>
+              <span>Cloud helpers use</span>
               <Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "OpenAI" }] as const} value={(status.cloudAgent ?? "claude") as "claude" | "codex"} onPick={thinks} />
             </div>
           )}

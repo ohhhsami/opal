@@ -18,7 +18,7 @@ export function lookOf(definition: Definition, page: Page): { icon: string; modu
 function Icons({ value, swatch, pick }: { value: string; swatch?: string; pick: (icon: string) => void }) {
   return (
     <div className="look-icons" role="group" aria-label="Icon" style={swatch ? ({ "--swatch": swatch } as CSSProperties) : undefined}>
-      {ICONS.map((n) => (
+      {ICONS.filter((n) => n !== "egg" && n !== "bird").map((n) => (
         <button type="button" key={n} className="look-icon" aria-label={n} title={n} aria-pressed={value === n} onClick={() => pick(n)}><Icon name={n} size={22} filled={value === n} /></button>
       ))}
     </div>

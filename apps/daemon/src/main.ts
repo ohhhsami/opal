@@ -92,18 +92,18 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   keepRunning(join(CONFIG_DIR, "trouble.log"));
   const { app, port, close } = await startDaemon().catch((e: NodeJS.ErrnoException) => {
-    console.error(e.code === "EADDRINUSE" ? `Egg is already running on http://127.0.0.1:${PORT}.` : `Egg could not start: ${e.stack ?? e.message}`);
+    console.error(e.code === "EADDRINUSE" ? `Opal is already running on http://127.0.0.1:${PORT}.` : `Opal could not start: ${e.stack ?? e.message}`);
     process.exit(1);
   });
-  console.log(`Egg ${IN_USE ? "in use" : "staging"} on http://127.0.0.1:${port} · eggs in ${EGGS_HOME}`);
+  console.log(`Opal ${IN_USE ? "in use" : "staging"} on http://127.0.0.1:${port} · workspaces in ${EGGS_HOME}`);
   // A release changed the code this daemon runs on: become the new daemon, in the same terminal. The page reloads itself.
   const BUSY = ["queued", "running", "checking"];
   onRelease(join(WEB, "..", "..", "..", "release.json"), () => !app.services?.runs.running().some((r) => BUSY.includes(r.status)), () => {
     console.log("A release arrived. Starting again on it.");
     void Promise.race([close(), new Promise((r) => setTimeout(r, 5000))]).finally(() => {
       // Becoming the new daemon either happens or ends this one, which says so: never a daemon left up that serves nothing.
-      try { process.execve?.(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], process.env); } catch (e) { console.error("Egg could not start again on the release", e); }
-      console.error("Start Egg again to run the release.");
+      try { process.execve?.(process.execPath, [process.execPath, ...process.execArgv, ...process.argv.slice(1)], process.env); } catch (e) { console.error("Opal could not start again on the release", e); }
+      console.error("Start Opal again to run the release.");
       process.exit(1);
     });
   });

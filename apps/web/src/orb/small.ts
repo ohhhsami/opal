@@ -1,4 +1,4 @@
-// How Chief's cursor holds itself for each thing it does. It is the orb, small (Cursor.tsx). No DOM in here: tested.
+// How Opal's cursor holds itself for each thing it does. It is the orb, small (Cursor.tsx). No DOM in here: tested.
 import { SHAPES, type Shape, type ShapeName } from "../wisp/shapes.ts";
 
 /** The ball's width in px: at rest by the line, at work on something, and as a dot on the mini window. */

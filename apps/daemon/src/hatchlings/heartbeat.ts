@@ -1,4 +1,4 @@
-// The heartbeat (plan/32-heartbeat.md): every 15 minutes while the app is open, the egg is glanced over on the
+// The heartbeat (plan/32-heartbeat.md): every 15 minutes while the app is open, the workspace is glanced over on the
 // agents' small model, with no tools, for every hatchling at once. It says nothing, or raises up to three nudges
 // on home: something the owner needs to do, or something a hatchling could improve, each naming the hatchlings it
 // concerns. A beat with nothing
@@ -20,12 +20,12 @@ const MAX_TOKENS = 30_000;
 const LAST = "heartbeat:last";
 const KEY = "heartbeat:key";
 
-export const BRIEF = `You glance over the user's personal app every 15 minutes for all of its hatchlings, the helpers that each look after part of it. Most glances find nothing worth the user's attention: that is the right answer.
+export const BRIEF = `You glance over the user's personal app every 15 minutes for Opal and the helpers that each look after part of the workspace. Most glances find nothing worth the user's attention: that is the right answer.
 Raise something only when it is clearly worth interrupting for, either:
 - do: something the user needs to do soon. Overdue, due today, a change or question waiting for them, a run that failed.
 - improve: a clear improvement a hatchling could make. A gap the growth review found, a page never opened, data that looks wrong or missing.
 Raise at most ${MAX_NUDGES}, the most useful first. Never raise what is listed as already raised. Never invent anything the notes do not say. Never nag about something minor.
-For each, name the hatchlings it concerns by id, the one that should act first. Pick the hatchling whose job or module it is; Chief for anything else.
+For each, name the assistants it concerns by id, the one that should act first. Pick the helper whose job or module it is; Opal for anything else.
 Answer with one JSON object and nothing else.
 Nothing worth raising: {"nudges": []}
 Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<at most 8 words: what it rests on, with the names, dates or numbers>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>", "runs": ["<id of each failed run it rests on, if any>"]}]}
@@ -90,7 +90,7 @@ export class Heartbeat {
 
   private get db() { return this.s.egg.db; }
 
-  /** Whether a beat is due: on, its time come, Chief there, the owner not mid-talk, and room for another nudge. */
+  /** Whether a beat is due: on, its time come, Opal there, the owner not mid-talk, and room for another nudge. */
   due(now = new Date()): boolean {
     if (this.s.settings.heartbeat === false || this.busy || !this.s.egg.definition.hatchlings.h_first) return false;
     const last = Number(this.db.meta(LAST) ?? 0);
@@ -111,7 +111,7 @@ export class Heartbeat {
     const moduleName = (id?: string) => (id ? d.egg.modules.find((m) => m.id === id)?.name ?? id : null);
     const hatchlings = Object.values(d.hatchlings).map((h) => {
       const routines = routinesOf(h).filter((r) => !r.paused).map((r) => r.name ?? r.id);
-      return `- ${h.id} ${h.name ?? (h.id === "h_first" ? "Chief" : h.kind)}: ${h.job.slice(0, 120)}${h.module ? `. Module: ${moduleName(h.module)}` : ""}${routines.length ? `. Routines: ${routines.join(", ")}` : ""}${h.runs === "cloud+local" ? ". Has a cloud computer" : ""}`;
+      return `- ${h.id} ${h.name ?? (h.id === "h_first" ? "Opal" : h.kind)}: ${h.job.slice(0, 120)}${h.module ? `. Module: ${moduleName(h.module)}` : ""}${routines.length ? `. Routines: ${routines.join(", ")}` : ""}${h.runs === "cloud+local" ? ". Has a cloud computer" : ""}`;
     });
     const overdue = records.flatMap((r) => {
       const c = d.collections[r.collection];

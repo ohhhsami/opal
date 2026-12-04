@@ -26,7 +26,7 @@ export const GrowthPath = z.strictObject({
   status: z.enum(["suggested", "approved", "declined", "built"]).default("suggested"),
   /** What is asked of whoever does it when the owner presses Build. Left out, the title. */
   task: z.string().max(600).optional(),
-  /** Who does it: Chief builds it, or the hatchling it is about does it as part of its job. */
+  /** Who does it: Opal builds it, or the hatchling it is about does it as part of its job. */
   by: z.enum(["chief", "self"]).default("chief"),
 });
 export type GrowthPath = z.infer<typeof GrowthPath>;

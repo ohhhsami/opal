@@ -10,7 +10,7 @@ import { playSample, stopSample } from "../stage/voice-samples/play.ts";
 import { toast } from "../state.ts";
 
 const OTHER = VOICE_TONES.filter((t) => !(CUTE_TONES as readonly string[]).includes(t));
-const label = (t: string) => t[0]!.toUpperCase() + t.slice(1);
+const label = (t: VoiceTone) => t === "chirpy" ? "Bright" : t[0]!.toUpperCase() + t.slice(1);
 
 export function VoicePicker({ value, pick }: { value: VoiceTone; pick: (tone: VoiceTone) => void }) {
   const [saying, setSaying] = useState<VoiceSampleId | null>(null);

@@ -1,20 +1,20 @@
 // Making a figure, as a conversation (plan/37-creatures.md, Making one). The person says what it should be; the page
-// hands it to Egg, which asks Chief and says back how it goes and what the hatchling says: its three
+// hands it to Egg, which asks Opal and says back how it goes and what the hatchling says: its three
 // ideas first. The person picks one, or says more, in the same thread. What the hatchling writes stands on Egg's
 // turntable; once the person keeps it there, it is found here and worn. No model is called from here.
 import type { FiguresMine } from "@egg/schema/world";
 import { onEgg, tellEgg } from "./api.ts";
 import { loadMine } from "./figures.ts";
-import { eggMark } from "./game-thread.ts";
+import { opalMark } from "./game-thread.ts";
 import { heard, newThread, saidHere, type Thread } from "./games-data.ts";
 import { el, iconButton } from "./parts.ts";
 
-/** What Chief is told, besides what the person typed. The skill says the rest. */
+/** What Opal is told, besides what the person typed. The skill says the rest. */
 export const FIGURE_BRIEF = [
   "This was asked from the creature picker in the world (Everyone). The owner wants a figure of their own to wear there.",
   "Load the make-a-creature skill and follow its steps with the owner. Ideas first: three, each one short line, as your reply, and write nothing until the owner has picked one.",
   "Then write it with the creature tool, for: me, in the outline look. It stands on the owner's turntable, and the owner presses Keep, which keeps it on the network and wears it.",
-  "The skill has everything you need: do not read Egg's own plan or code.",
+  "The skill has everything you need: do not read Opal's own plan or code.",
 ].join(" ");
 export const FIGURE_FOLLOW = "This continues the figure being made from the creature picker in the world. If the owner picked an idea, write it with the creature tool (for: me, the outline look). If they asked for a change, write the whole document again with the same draft.";
 
@@ -51,7 +51,7 @@ export function createFigureMake(opts: { toast(text: string): void; kept(got: Fi
   function draw(): void {
     lines.replaceChildren(...thread.lines.map((line) => {
       const words = el("p", "games-words", {}, line.text);
-      return el("div", "games-line", { "data-who": line.who }, ...(line.who === "hatchling" ? [eggMark(), words] : [words]));
+      return el("div", "games-line", { "data-who": line.who }, ...(line.who === "hatchling" ? [opalMark(), words] : [words]));
     }));
     lines.hidden = thread.lines.length === 0;
     lines.scrollTop = lines.scrollHeight;

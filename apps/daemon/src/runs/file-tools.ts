@@ -1,5 +1,5 @@
 // Files a hatchling makes: any format it can write (a document, a sheet, slides, a PDF, a picture, a motion graphic),
-// kept in the egg and shown on the canvas as a preview of what it is. `render` turns an HTML file into a PDF, a
+// kept in the workspace and shown on the canvas as a preview of what it is. `render` turns an HTML file into a PDF, a
 // picture or a video with Chrome, so anything the web can draw or animate can become a file.
 import { RENDER_FORMATS, stripEmoji, type RenderFormat } from "@egg/schema";
 import { mkdtempSync } from "node:fs";
@@ -36,7 +36,7 @@ export function fileTools(s: Services, run: RunContext, cwd: string): EggTool[] 
   return [
     {
       name: "file", label: () => "handing over a file",
-      description: "Keeps a file you made in the egg. Egg previews it live wherever it is placed: PDF, Word, Excel, CSV, PowerPoint, pictures, GIF, SVG, video, audio, Lottie, HTML, Markdown, text and code; any other format is kept for download. Its lasting home is a page: a File block with a size beside other blocks, or a page whose only block is the File, which shows it full size like a website. show (default true) also puts it on the canvas as a card while you talk; show:false when it goes straight onto a page. Make files in .make/ in your working folder: git and the check never see it. path: the file there, elsewhere in your working folder, or in the temporary folder. name: what the owner sees, with its extension. Load the make-a-file skill for how to make each format.",
+      description: "Keeps a file you made in the egg. Opal previews it live wherever it is placed: PDF, Word, Excel, CSV, PowerPoint, pictures, GIF, SVG, video, audio, Lottie, HTML, Markdown, text and code; any other format is kept for download. Its lasting home is a page: a File block with a size beside other blocks, or a page whose only block is the File, which shows it full size like a website. show (default true) also puts it on the canvas as a card while you talk; show:false when it goes straight onto a page. Make files in .make/ in your working folder: git and the check never see it. path: the file there, elsewhere in your working folder, or in the temporary folder. name: what the owner sees, with its extension. Load the make-a-file skill for how to make each format.",
       shape: { path: z.string().max(1000), name: z.string().max(200).optional(), ...showShape },
       handler: async (a) => {
         const path = madePath(String(a.path), cwd);

@@ -1,10 +1,10 @@
 # 23 Channels
 
-What this file decides: how the owner talks to a hatchling from a phone, through a chat app they already have, and what happens when the Mac is asleep. Serves E8 and E16 in [00-brief.md](00-brief.md). It builds on the cloud halves and the inbox in [09-cloud-halves.md](09-cloud-halves.md). Outside facts and sources are in [14-research-notes.md](14-research-notes.md). Seven channels are built: Telegram, email, Slack, Microsoft Teams, Google Chat, LINE and SMS. Telegram and LINE also take and send voice notes. What is proven and what is not: the last section.
+What this file decides: how the owner talks to an assistant from a phone, through a chat app they already have, and what happens when the Mac is asleep. Serves E8 and E16 in [00-brief.md](00-brief.md). It builds on the cloud halves and the inbox in [09-cloud-halves.md](09-cloud-halves.md). Outside facts and sources are in [14-research-notes.md](14-research-notes.md). Seven channels are built: Telegram, email, Slack, Microsoft Teams, Google Chat, LINE and SMS. Telegram and LINE also take and send voice notes. What is proven and what is not: the last section.
 
 ## The commitment
 
-The owner messages a hatchling in a chat app and gets an answer, whether the Mac is awake or not. With the Mac asleep, the hatchling does what it can on its virtual computer and says plainly that the change reaches the egg when the Mac wakes. When it has, it says so.
+The owner messages an assistant in a chat app and gets an answer, whether the Mac is awake or not. With the Mac asleep, the assistant does what it can on its virtual computer and says plainly that the change reaches the workspace when the Mac wakes. When it has, it says so.
 
 ## Where the channel lives
 
@@ -12,29 +12,29 @@ In the cloud worker, never on the Mac. A channel is a webhook into the worker, s
 
 | Part | Where | Job |
 |---|---|---|
-| Channel adapter | The worker | Checks the platform's signature, turns a platform message into Egg's own shape, and sends replies back |
-| Pairing and chat state | `Hub` | The paired chat, the pairing code, which hatchling a chat is talking to, messages already seen |
+| Channel adapter | The worker | Checks the platform's signature, turns a platform message into Opal's own shape, and sends replies back |
+| Pairing and chat state | `Hub` | The paired chat, the pairing code, which assistant a chat is talking to, messages already seen |
 | The answer | The local half when the Mac is awake, the cloud half when it is not | See "Who answers" |
 
-A channel adds no way to change the egg. Everything still goes through the inbox and the local half, so the Mac stays the one place the egg changes.
+A channel adds no way to change the workspace. Everything still goes through the inbox and the local half, so the Mac stays the one place the workspace changes.
 
 ## Who answers
 
-The owner talks to Chief, as in the room. Talking to another hatchling from the chat is not built.
+The owner talks to Opal, as in the room. Talking to another assistant from the chat is not built.
 
 | Mac | Who answers | What it can do |
 |---|---|---|
-| Awake, Egg running | Chief itself, on the Mac. The worker passes the message down the nudge socket and relays the reply | Everything, at once |
-| Asleep or Egg closed | Chief's cloud half | Answer from the last digest, research, browse, draft, and propose into the inbox |
+| Awake, Opal running | Opal itself, on the Mac. The worker passes the message down the nudge socket and relays the reply | Everything, at once |
+| Asleep or Opal closed | Opal's cloud half | Answer from the last digest, research, browse, draft, and propose into the inbox |
 
 - The worker treats the Mac as awake only while a nudge socket is open and the daemon takes the message within 5 seconds. Otherwise the cloud half answers.
-- Chief has no cloud half today ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). Pairing a channel provisions one. It is a cloud half like any other: it only proposes.
+- Opal has no cloud half today ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). Pairing a channel provisions one. It is a cloud half like any other: it only proposes.
 - Its digest is the definition, its notes, and the collections the owner allows on the pairing card. See [13-open-decisions.md](13-open-decisions.md).
 
 ## When the Mac is asleep
 
 1. The message arrives. It becomes a run on the cloud half's machine, which wakes for it. A message that arrives during a run waits and is answered next.
-2. It works, and writes what would change the egg as proposals in its inbox.
+2. It works, and writes what would change the workspace as proposals in its inbox.
 3. The run's last words are the reply. The worker adds one line when a change is waiting for the Mac, and how many.
 4. The Mac wakes. The local half pulls, applies or holds, and acknowledges.
 5. On the acknowledgement the worker sends one message to the chat: applied, held for a choice, or returned as stale.
@@ -42,7 +42,7 @@ The owner talks to Chief, as in the room. Talking to another hatchling from the 
 Rules:
 
 - An answer from the digest carries the time of that digest when it is more than an hour old.
-- The hatchling never says a change is in the egg before the acknowledgement.
+- The assistant never says a change is in the workspace before the acknowledgement.
 - Several changes applied in one pull give one message, not one each.
 - A proposal marked `ask` is still decided by the local half's risk rules. A chat reply cannot lower a risk.
 
@@ -57,34 +57,34 @@ One paired chat is the main channel. Cards go there, whichever channel the owner
 
 ## Approvals and questions in the chat
 
-- Three things go to the main channel as a card: an approval a cloud run raises, a message to someone that waits for a yes ([30-reaching-others.md](30-reaching-others.md)), and a change held for a yes on the Mac while Egg runs.
+- Three things go to the main channel as a card: an approval a cloud run raises, a message to someone that waits for a yes ([30-reaching-others.md](30-reaching-others.md)), and a change held for a yes on the Mac while Opal runs.
 - Every option has a number. Where the platform has buttons the number is on the button: "1 Once", "2 Always", "3 Deny". Where it has none the options are lines under the card.
 - The owner presses the button, or types the number, on any platform. What follows the number is a remark: "2, but keep the old label".
-- The remark goes with the answer. A cloud run reads it before it goes on. A change on the Mac gets it as the owner's comment. For a message to someone, which is sent as written or not at all, it reaches the hatchling as the owner's next words.
+- The remark goes with the answer. A cloud run reads it before it goes on. A change on the Mac gets it as the owner's comment, which reaches its assistant as their next words (the same as a reply typed in Opal, [17-conversation.md](17-conversation.md)). For a message to someone, which is sent as written or not at all, it reaches the assistant as the owner's next words.
 - A number answers the newest card still waiting, then the one before. A card a day old is forgotten. "20 minutes" and "2pm" are messages, not answers.
-- The answer goes to the same store the app writes to. A card answered in Egg stops taking a number.
+- The answer goes to the same store the app writes to. A card answered in Opal stops taking a number.
 - A question is asked in plain words in the reply. The owner's answer is the next message.
-- Signing in, passkeys and CAPTCHAs are not done from the chat. The message says to open the hatchling's screen.
+- Signing in, passkeys and CAPTCHAs are not done from the chat. The message says to open the assistant's screen.
 
 ## Pairing
 
 No command line (the rule in [09-cloud-halves.md](09-cloud-halves.md)). The same three steps on every channel.
 
 1. Settings, Chat, then the channel. The owner types what that platform gives them. The worker checks it with the platform and seals it in the vault. Where the platform lets it, the worker points the platform at itself. Where it does not, Settings gives the address to copy.
-2. Egg shows a six-character code, good for 10 minutes.
-3. The owner opens the link Egg shows, or sends the code. That chat is paired.
+2. Opal shows a six-character code, good for 10 minutes.
+3. The owner opens the link Opal shows, or sends the code. That chat is paired.
 
 - One paired chat per channel. Private chats only: no groups.
 - Every message from any other chat is dropped, with no reply.
 - Messaging other people, and the invites that let them write back, are in [30-reaching-others.md](30-reaching-others.md). A person added there is not an owner's chat: they can write back, never instruct.
 - Removing a channel in Settings forgets what was typed, and removes the webhook where the worker set it.
-- Chief keeps its cloud half for as long as any channel is connected.
+- Opal keeps its cloud half for as long as any channel is connected.
 
 | Channel | The owner types | Who sets the address | The link |
 |---|---|---|---|
 | Telegram | Bot token, from BotFather | The worker | Opens the bot with the code |
-| Email | The hatchling's address, on a domain of theirs on Cloudflare | The owner routes the address to the worker `egg-cloud` | A new mail with the code as subject |
-| Slack | Bot token and signing secret | Egg's link makes the Slack app with the address in it | Opens the app's messages |
+| Email | The assistant's address, on a domain of theirs on Cloudflare | The owner routes the address to the worker `egg-cloud` | A new mail with the code as subject |
+| Slack | Bot token and signing secret | Opal's link makes the Slack app with the address in it | Opens the app's messages |
 | Teams | App ID, tenant ID, client secret | The owner pastes it as the bot's endpoint | Opens the chat with the code typed |
 | Google Chat | A service account's key file | The owner pastes it as the app's HTTP endpoint, audience "HTTP endpoint URL" | None: find the app by name |
 | LINE | Channel ID and channel secret | The worker | Adds the account as a friend |
@@ -121,7 +121,7 @@ Every adapter has one shape (`apps/cloud/src/channels/adapter.ts`), so a later c
 ## Writing in a chat
 
 - Short, as in bubbles ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)). No emoji.
-- A page or a card is not redrawn in the chat. The hatchling sends the few values asked for, or a file from the Library.
+- A page or a card is not redrawn in the chat. The assistant sends the few values asked for, or a file from the Library.
 - Long work sends one message when it starts and one when it ends. Progress is in the app.
 - On the Mac the exchange is in the thread as bubbles, each marked with the channel it came in or went out by (`Bubble.channel`). Links in any bubble open.
 
@@ -136,44 +136,44 @@ The owner sends a voice note or types, as they like. The reply comes back the wa
 | The others | Not built: Slack's clips need file scopes, and Teams, Google Chat, SMS and mail have no voice notes | |
 
 - Heard and said in the worker, by Workers AI on the owner's own Cloudflare account. No key and nothing to set up ([16-technology-choices.md](16-technology-choices.md)).
-- What was heard is the message, for whichever side answers. The hatchling is told it was heard, and that its answer is read aloud.
+- What was heard is the message, for whichever side answers. The assistant is told it was heard, and that its answer is read aloud.
 - Said only when it is a reply to a voice note, up to 900 characters, in English or Spanish. Longer, in another language, or when sending fails: the words.
-- Cards, lines a hatchling sends unasked, and the line after an acknowledgement are always words.
+- Cards, lines an assistant sends unasked, and the line after an acknowledgement are always words.
 - A voice note of up to 5 minutes and 8 MB. Past that, or with nothing made out, one line says so.
 - A number said aloud answers a card only when it is heard as a digit. Buttons and typing are the sure way.
-- The voice is not the hatchling's own from the room, and has none of its tone ([39-voice-tone.md](39-voice-tone.md)): that pass runs in the page.
+- The voice is not the assistant's own from the room, and has none of its tone ([39-voice-tone.md](39-voice-tone.md)): that pass runs in the page.
 - A person who is not the owner is still text only ([30-reaching-others.md](30-reaching-others.md)).
 
 ## Privacy and cost
 
-- No channel here is end-to-end encrypted to Egg. Messages pass through the platform's servers.
-- A chat turn is a run: its tokens count against the hatchling's budget ([21-usage.md](21-usage.md)).
-- A voice note's sound goes to Workers AI, and the reply's words to Deepgram's model there. Cloudflare bills them to the owner's account: about $0.0005 a minute heard and $0.03 a thousand characters said. They are not in Egg's ledger.
+- No channel here is end-to-end encrypted to Opal. Messages pass through the platform's servers.
+- A chat turn is a run: its tokens count against the assistant's budget ([21-usage.md](21-usage.md)).
+- A voice note's sound goes to Workers AI, and the reply's words to Deepgram's model there. Cloudflare bills them to the owner's account: about $0.0005 a minute heard and $0.03 a thousand characters said. They are not in Opal's ledger.
 - Every turn the cloud half answers starts its machine. Answering a plain question with no machine would need a model key: the Claude subscription token is for Claude Code alone ([28-cloud-sign-in.md](28-cloud-sign-in.md)). Not built.
 
 ## Limits
 
-- With the Mac asleep nothing in the egg changes, by design.
-- The cloud half sees only its digest, which is as old as the last time Egg was open.
+- With the Mac asleep nothing in the workspace changes, by design.
+- The cloud half sees only its digest, which is as old as the last time Opal was open.
 - Sites that block cloud addresses still need the Mac ([09-cloud-halves.md](09-cloud-halves.md)).
 
 ## As built
 
 2026-11-26. The contract is the `channel*` routes in `packages/schema/src/cloud.ts` and the fields in `channels.ts` beside it.
 
-- Worker: `apps/cloud/src/channels/`. `adapter.ts` is the shape. One file per platform, each Egg's own code over plain HTTPS calls: no SDK. `phone.ts` is pairing, who answers and approvals, shared by all and held by `Hub`. `sign.ts` is the keyed hashes and signed tokens platforms use. `run/chat.ts` is the cloud half's turn.
+- Worker: `apps/cloud/src/channels/`. `adapter.ts` is the shape. One file per platform, each Opal's own code over plain HTTPS calls: no SDK. `phone.ts` is pairing, who answers and approvals, shared by all and held by `Hub`. `sign.ts` is the keyed hashes and signed tokens platforms use. `run/chat.ts` is the cloud half's turn.
 - How each call is known to be the platform's: Telegram sends back a secret header. Slack and LINE sign the body with the app's secret. Twilio signs the address and the fields. Teams and Google send a token signed with keys they publish, for this app or this address. Anything else gets a 404.
-- Slack checks the address before Egg has the signing secret. That one call is answered unsigned: the answer is the caller's own word back.
+- Slack checks the address before Opal has the signing secret. That one call is answered unsigned: the answer is the caller's own word back.
 - A mail does not come to the channel's address. It reaches the worker's `email` handler, and the reply leaves by the `EMAIL` binding in `wrangler.jsonc`, in the same thread. The parser is `postal-mime`.
 - What the owner typed is sealed with the vault key as one value, like a model key. A row made when Telegram was the only channel still opens.
 - A call already seen is dropped: `chat_seen` in the Hub, kept a day.
 - A message waits up to 5 seconds for the local half. The Hub's alarm hands it to the cloud half after that. One side gets it, never both.
-- Daemon: `apps/daemon/src/cloud/phone.ts` keeps the nudge socket open while Egg runs, and takes any channel. An inbox nudge is pulled at once, for every cloud half. Opening the socket pulls everything: that is the wake.
-- Chief's cloud half is the same hatchling file with `runs: "cloud+local"`, the internet, and read and write limited to the ticked collections. The local file is unchanged.
+- Daemon: `apps/daemon/src/cloud/phone.ts` keeps the nudge socket open while Opal runs, and takes any channel. An inbox nudge is pulled at once, for every cloud half. Opening the socket pulls everything: that is the wake.
+- Opal's cloud half is the same assistant file with `runs: "cloud+local"`, the internet, and read and write limited to the ticked collections. The local file is unchanged.
 - Settings, Connected, Chat: a chip for each channel, its form, the code and link, the main channel, the collections it may see, Remove.
 - The main channel is one value in the Hub (`main`), set by `channelMain`. With none picked, or the picked one gone, it is the first paired chat.
 - A card is `channels/cards.ts`: its numbers, and reading a typed number and its remark. The cards waiting on a channel are a short list on its row, the newest last.
-- A change held on the Mac: `apps/daemon/src/cloud/chat-asks.ts` sends it with `channelAsk` and takes it back with `channelAskDrop` when it is answered in Egg. The answer waits in the Hub (`chat_answers`), a nudge says it is there, and `channelAnswers` gives it once. One that cannot go in is said back in the chat.
+- A change held on the Mac: `apps/daemon/src/cloud/chat-asks.ts` sends it with `channelAsk` and takes it back with `channelAskDrop` when it is answered in Opal. The answer waits in the Hub (`chat_answers`), a nudge says it is there, and `channelAnswers` gives it once. One that cannot go in is said back in the chat.
 - A remark on a cloud approval is kept on the card. `egg-approve` prints it under its answer, so the machine's files changed and every machine builds itself again once.
 - A chat run may send up to four lines before its reply, with `$EGG_API/say`. Nothing was added to the machine's image, so no machine rebuilds.
 - Replies are plain text, sent whole. Streaming a reply as it is written is not built.

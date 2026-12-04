@@ -13,7 +13,7 @@ A file is free like a website: no page rules, no word limits. Make it as good as
 
 Previewed inside Egg: PDF, docx, xlsx, xls, ods, csv, tsv, pptx, png, jpg, gif, webp, avif, svg, mp4, webm, mov, mp3, wav, m4a, ogg, flac, Lottie (.lottie, or .json with lottie in its name), html, md, txt, json, yaml, xml, ics, vcf, code. Anything else is kept and offered for download.
 
-## Libraries Egg brings
+## Libraries Opal brings
 
 Already installed, nothing to add. A `.cjs` script finds them with a plain `require`; in an `.mjs` script use `const require = (await import("node:module")).createRequire(process.env.EGG_LIBRARIES)`. Run it with `node make.cjs`. ffmpeg is on the path. Check each library's current docs online before relying on its API.
 
@@ -42,7 +42,7 @@ Write one HTML page that plays by itself from load, sized to the frame (1920x108
 - For sound, render the video, then add the audio track with ffmpeg in your own shell and hand the result over with `file`.
 - Look at a frame before handing it over: `render` with `to:png, keep:false` writes it to `.make/` without keeping it in the egg (pause the animation at the moment that matters with a `?t=` your page reads), or extract frames from a test video with ffmpeg and read them.
 
-A live, clickable animated presentation inside Egg is a website instead (design-a-website skill). Make a video when the owner wants a file to keep, send or post.
+A live, clickable animated presentation inside Opal is a website instead (design-a-website skill). Make a video when the owner wants a file to keep, send or post.
 
 ## The bar
 

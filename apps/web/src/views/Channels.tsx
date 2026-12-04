@@ -1,4 +1,4 @@
-// Talking to Chief from a chat app. There are several: one row holds them all, and a chip picks one.
+// Talking to Opal from a chat app. There are several: one row holds them all, and a chip picks one.
 // What the owner types goes once to their own cloud, which keeps it. Pairing is a code sent from the phone.
 // One paired chat is the main channel: approval cards go there. The owner picks it in the row under the chips.
 import { canBeMain, CHANNEL_INFO, CHANNELS, type ChannelName, type ChannelState } from "@egg/schema";
@@ -24,8 +24,8 @@ const sipAddress = (project: string): string => `sip:${project.trim()}@sip.api.o
 
 /** Slack makes the whole app from this: the scopes, the events and where to send them. */
 const slackApp = (hook: string): string => `https://api.slack.com/apps?new_app=1&manifest_json=${encodeURIComponent(JSON.stringify({
-  display_information: { name: "Egg" },
-  features: { bot_user: { display_name: "Egg", always_online: true }, app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false } },
+  display_information: { name: "Opal" },
+  features: { bot_user: { display_name: "Opal", always_online: true }, app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false } },
   oauth_config: { scopes: { bot: ["chat:write", "im:history", "users:read"] } },
   settings: { event_subscriptions: { request_url: hook, bot_events: ["message.im"] }, interactivity: { is_enabled: true, request_url: hook }, socket_mode_enabled: false, token_rotation_enabled: false, org_deploy_enabled: false },
 }))}`;

@@ -8,7 +8,7 @@ description: How to find and fix untidy data in an egg — duplicates, inconsist
 Read with `query` (limit 500 per collection). Look for:
 
 - **Duplicates.** Records whose title matches after lowercasing and trimming, or whose email or phone matches. Propose keeping the fuller record: update it with any values only the other has, then delete the other. Put both in one `ops` batch so the user accepts or declines the pair together.
-- **Same thing, written differently.** "NYC" and "New York" in a text field. If a field has fewer than about twelve distinct values that repeat, it should be options: say so on a card and leave the change to the user or Chief.
+- **Same thing, written differently.** "NYC" and "New York" in a text field. If a field has fewer than about twelve distinct values that repeat, it should be options: say so on a card and leave the change to the user or Opal.
 - **Always empty.** A field empty in every record. Report it. Do not remove it.
 - **Unused options.** Report them.
 

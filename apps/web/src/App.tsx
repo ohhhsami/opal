@@ -7,7 +7,7 @@ import { connect } from "./sync.ts";
 import { Main } from "./views/Main.tsx";
 import { Setup } from "./views/Setup.tsx";
 
-export type Status = { egg: string | null; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean; chatgpt?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; heartbeat?: boolean; polish?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean };
+export type Status = { egg: string | null; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean; chatgpt?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; limits?: { scope: string; until: string }[]; otherBrain?: boolean; heartbeat?: boolean; polish?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean };
 
 function useDark(mode: "light" | "dark" | "auto"): boolean {
   const [system, setSystem] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
@@ -30,7 +30,7 @@ export function App() {
   const load = () => get<Status>("/api/status").then(async (s) => { if (s.egg) await connect(); setDown(false); setStatus(s); }).catch(() => setDown(true));
   useEffect(() => { void load(); }, []);
   // A staging copy says so in its tab, and nowhere else.
-  useEffect(() => { document.title = status?.staging ? "Egg · staging" : "Egg"; }, [status?.staging]);
+  useEffect(() => { document.title = status?.staging ? "Opal · staging" : "Opal"; }, [status?.staging]);
   useEffect(() => { if (!down) return; const t = setInterval(() => void load(), 1500); return () => clearInterval(t); }, [down]);
   useEffect(() => {
     const root = document.documentElement;

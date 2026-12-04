@@ -1,36 +1,36 @@
 ---
 name: design-a-website
-description: How to make a website, landing page, form, shared board or game that people other than the owner will visit or act on, at the level of a top design studio, with what changes on it kept in Egg. Not for something the owner alone uses: that is an Egg page of blocks.
+description: How to make a website, landing page, form, shared board or game that people other than the owner will visit or act on, at the level of a top design studio, with what changes on it kept in Egg. Not for something the owner alone uses: that is an Opal page of blocks.
 ---
 
 # Design a website
 
-A website is not an Egg page. None of the page rules apply: no row budget, no word limits, no block catalogue, no size limit. It may scroll, animate, load anything from the web and run any code. Spend what it takes.
+A website is not an Opal page. None of the page rules apply: no row budget, no word limits, no block catalogue, no size limit. It may scroll, animate, load anything from the web and run any code. Spend what it takes.
 
 ## Is it a website
 
-Only when people other than the owner will visit it or act on it: a public site, a landing page, a booking or sign-up form, a board or a game shared with others. What the owner alone looks at or works in (a tracker, a dashboard, a plan, a report, a tool for themselves) is an Egg page of blocks, whatever word they used. Stop here and build that instead.
+Only when people other than the owner will visit it or act on it: a public site, a landing page, a booking or sign-up form, a board or a game shared with others. What the owner alone looks at or works in (a tracker, a dashboard, a plan, a report, a tool for themselves) is an Opal page of blocks, whatever word they used. Stop here and build that instead.
 
-## What changes lives in Egg
+## What changes lives in Opal
 
 A website is not edited by hand after you leave. Before writing HTML, list what will change on it and keep it in Egg:
 
 - **The key things.** Prices, opening hours, dates, what is on offer, a contact, a switch that shows or hides a part. Each is records in a collection (one small settings collection is fine), named in the page's `data`, drawn by the site from `window.egg`. Never typed into the HTML.
 - **Not all of it.** Copy that stays put (the headline, the story, the layout) stays in the HTML.
 - **Unless the content is what changes.** A menu, a class schedule, listings, a portfolio, posts: then the content is the records, and the site is the frame that draws them.
-- **The Egg page beside it.** In the site's module, a page of blocks with a CollectionView and a QuickAdd for each collection the site reads, where the owner changes them. The checker rejects a website page that reads a collection no Egg page shows.
+- **The Opal page beside it.** In the site's module, a page of blocks with a CollectionView and a QuickAdd for each collection the site reads, where the owner changes them. The checker rejects a website page that reads a collection no Opal page shows.
 - Fill the collections with real records, and check that changing one changes the site.
 
 ## Where it lives
 
 - Files in `sites/<page id>/`: `index.html`, then whatever it needs (`style.css`, `app.js`, `assets/…`). Relative paths work.
 - A page `pages/<page id>.json` with one block shows it: `{"id":"root","component":"Page","children":["site"]}` and `{"id":"site","component":"Embed","site":"<page id>"}`. Give the page a title, icon, module and why like any page.
-- Egg data: name queries in the page's `data`. The site reads them with `window.egg.onData(data => render(data.<name>))`, which calls back now and on every change, or `await window.egg.ready`. A result is `{kind: "rows", rows: [{id, collection, data}]}`; render an empty state until rows arrive. It writes with `await window.egg.ops([...])` (`record.create`, `record.update`, `record.delete`, `link.set`) on collections the page queries and records in its results. That is the only way to Egg data; the rest of the web is open.
+- Opal data: name queries in the page's `data`. The site reads them with `window.egg.onData(data => render(data.<name>))`, which calls back now and on every change, or `await window.egg.ready`. A result is `{kind: "rows", rows: [{id, collection, data}]}`; render an empty state until rows arrive. It writes with `await window.egg.ops([...])` (`record.create`, `record.update`, `record.delete`, `link.set`) on collections the page queries and records in its results. That is the only way to Opal data; the rest of the web is open.
 - You have the CLI: install packages, run a build (Vite, Tailwind, anything), write the built files into the site folder. Open the page in a browser and look at it before you finish.
 
 ## Going online
 
-A site can be published at an address (the `publish` tool, only when the owner asks). The same files run there, with the same `window.egg`. A site has one address: publish it from its page, never from an HTML file copy of it, and never to preview or test (preview it inside Egg). Publishing again updates the same address. Decide these when you build it, in `sites/<page id>/egg.site.json`:
+A site can be published at an address (the `publish` tool, only when the owner asks). The same files run there, with the same `window.egg`. A site has one address: publish it from its page, never from an HTML file copy of it, and never to preview or test (preview it inside Opal). Publishing again updates the same address. Decide these when you build it, in `sites/<page id>/egg.site.json`:
 
 ```json
 { "title": "Team board", "about": "One line for the public list", "kind": "site", "together": true, "login": "none", "topics": ["planning", "teams"] }
@@ -52,7 +52,7 @@ A site can be published at an address (the `publish` tool, only when the owner a
 - `kind: "document"` for writing people read or write together: put the text as HTML in `sites/<page id>/document.html` inside one `<article>`. With `together: true` it becomes a shared editor with a caret per person.
 - Online, `egg.data` is the page's query results as they were when published, and `egg.ops` is refused. Publishing again refreshes them.
 - A site never keeps anything in cookies or `localStorage` online: it runs with no address of its own. Use `egg.room.state` and `egg.mine`.
-- Inside Egg the same site runs alone: `egg.room.state` is its own, `egg.user()` is null. Build it so that works.
+- Inside Opal the same site runs alone: `egg.room.state` is its own, `egg.user()` is null. Build it so that works.
 
 ## The bar
 

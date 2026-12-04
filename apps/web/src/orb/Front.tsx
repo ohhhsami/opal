@@ -1,11 +1,11 @@
 // Whoever you talk to comes to the front at home, over the room, and the room blurs behind it: half as far as it
-// does for Mission Control. Chief has no body, so it is an orb (Orb.tsx). A helper is its own body, as in the room
+// does for Mission Control. Opal has no body, so it is an orb (Orb.tsx). A helper is its own body, as in the room
 // (Helper.tsx). Each rises from where its cursor rests by the line and goes back there, and its cursor is away
 // meanwhile. Only at home, with the room in view (plan/22-room-life.md, In front of you).
-// With no helper the room is bare and Chief's orb is always in it: nothing blurs then until it listens or speaks.
+// With no helper the room is bare and Opal's orb is always in it: nothing blurs then until it listens or speaks.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { setRoomBlur } from "@egg/shell";
-import { getState, setState, useStore } from "../state.ts";
+import { getState, setState, talkTo, useStore } from "../state.ts";
 import { floorOf } from "../stage/floor.ts";
 import { useVoice, voiceNow } from "../stage/voice.ts";
 import { isOver, LINGER_MS } from "../wisp/act.ts";
@@ -44,7 +44,7 @@ function setAmount(k: number, veil = k): void {
   app.style.setProperty("--front-blur", `${(veil * FRONT_BLUR_PX).toFixed(1)}px`);
 }
 
-/** What Chief is doing, as its cursor would show it: held long enough to be seen, and gone once a finished mark has lingered. */
+/** What Opal is doing, as its cursor would show it: held long enough to be seen, and gone once a finished mark has lingered. */
 function useAct(): ShapeName | null {
   const act = useDwell(useStore((s) => s.acts.h_first));
   const [, wake] = useState(0);
@@ -78,7 +78,6 @@ export const forcedLevel = (): number | undefined => forced?.level;
 export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   const nav = useStore((s) => s.nav);
   const definition = useStore((s) => s.definition);
-  const hatched = useStore((s) => ((s.growth.h_first ?? s.growth.egg)?.stage ?? "egg") !== "egg");
   const turned = usePublishing((s) => s.side || !!s.visit);
   const voice = useVoice();
   const floor = floorOf(nav, definition);
@@ -86,7 +85,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   const doing = useStore((s) => (floor ? s.doing[floor] ?? 0 : 0));
   const live = useStore((s) => (floor ? !!s.live[floor] : false));
   const act = useAct();
-  // No helper yet: the room is bare and Chief is all there is in it.
+  // No helper yet: the room is bare and Opal is all there is in it.
   const alone = useStore((s) => !Object.values(s.definition.hatchlings).some((h) => h.kind !== "first"));
   const [, again] = useState(0);
   useEffect(() => { const on = () => again((n) => n + 1); forcedWatch.add(on); return () => { forcedWatch.delete(on); }; }, []);
@@ -117,7 +116,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
       const mine = who !== null && who === floor;
       const chief = who === "h_first";
       // Scrolled down to the tiles, the room is gone and so is whoever stood in front of it.
-      const home = atHome && mine && (!chief || hatched) && !document.hidden && !document.querySelector(".home-scroll[data-away]");
+      const home = atHome && mine && !document.hidden && !document.querySelector(".home-scroll[data-away]");
       const typing = now - typed.current < 900;
       const step = forced && mine && atHome ? { mode: forced.mode, again: Infinity } : presence.current.step({
         home, alone: alone && chief, chat: s.nav.chat, now,
@@ -133,7 +132,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
     };
     look();
     return () => { if (timer) clearTimeout(timer); };
-  }, [who, floor, atHome, hatched, nav.chat, voice.listening, voice.speaking, voice.saying, voice.draft.hatchling, running, doing, live, alone]);
+  }, [who, floor, atHome, nav.chat, voice.listening, voice.speaking, voice.saying, voice.draft.hatchling, running, doing, live, alone]);
 
   const amount = (k: number, veil = k) => { down.current = k < 0.02; setAmount(k, veil); if (who && who !== "h_first") setHelperUp(k > 0.02 ? who : null); };
   useEffect(() => () => { setAmount(0); setHelperUp(null); }, []);
@@ -142,7 +141,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   return (
     <>
       <div className="front-frost" aria-hidden />
-      {who === "h_first" ? <Orb mode={mode} act={act} veil={!alone || mode === "listening" || mode === "talking"} accent={accent} dark={dark} onAmount={amount} /> : <Helper key={who} id={who} mode={mode} accent={accent} onAmount={amount} />}
+      {who === "h_first" ? <Orb mode={mode} act={act} veil={!alone || mode === "listening" || mode === "talking"} accent={accent} dark={dark} onAmount={amount} openChat={alone && !nav.chat ? () => talkTo("h_first") : undefined} /> : <Helper key={who} id={who} mode={mode} accent={accent} onAmount={amount} />}
     </>
   );
 }

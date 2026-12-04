@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DOT, held, REST, WORK } from "../src/orb/small.ts";
 import { SHAPES, type ShapeName } from "../src/wisp/shapes.ts";
 
-describe("Chief's cursor, its orb small", () => {
+describe("Opal's cursor, its orb small", () => {
   it("rests small by the line with nothing lit inside it", () => {
     expect(held("rest")).toEqual({ size: REST, figure: null, talk: false, work: 0 });
     // Resting is resting, on the small picture of another screen too.

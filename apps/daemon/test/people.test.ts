@@ -65,7 +65,7 @@ describe("the people a hatchling may message", () => {
 
 describe("who is in a phone booth", () => {
   const calls = (w: Awaited<ReturnType<typeof world>>) => w.events.filter((e) => e.type === "calls").at(-1);
-  it("a hatchling while its message waits, with the person's face and the words, and Chief when she writes back", async () => {
+  it("a hatchling while its message waits, with the person's face and the words, and Opal when she writes back", async () => {
     const w = await world();
     // A message written now, so it is inside the booth's five minutes.
     const now = new Date().toISOString();
@@ -76,14 +76,14 @@ describe("who is in a phone booth", () => {
     w.people.waiting = [];
     await w.s.phone.nudged({ type: "people" });
     expect(calls(w)).toMatchObject({ calls: [] });
-    // She writes: Chief takes it, listening.
+    // She writes: Opal takes it, listening.
     w.people.contacts = [{ ...ana, last: { at: new Date().toISOString(), dir: "in", text: "Fine" } }];
     await w.s.phone.nudged({ type: "people" });
     expect(calls(w)).toMatchObject({ calls: [{ hatchling: "h_first", name: "Ana", dir: "in", text: "Fine" }] });
     w.s.phone.calls.close();
   });
 
-  it("Chief while the owner writes from their phone, then while it answers", async () => {
+  it("Opal while the owner writes from their phone, then while it answers", async () => {
     const w = await world();
     await w.s.phone.people.state();
     w.s.phone.calls.ownerLine("telegram", "in", "what is open?");

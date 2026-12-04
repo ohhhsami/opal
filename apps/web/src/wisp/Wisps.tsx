@@ -1,4 +1,4 @@
-// Every hatchling's cursor, over the whole window. Chief's is always there, resting by the line you talk into:
+// Every hatchling's cursor, over the whole window. Opal's is always there, resting by the line you talk into:
 // its orb, small (orb/Cursor.tsx). A helper's is its creature in liquid (Wisp.tsx), and appears while it runs. Each one finds the thing it is working on and moves to it. At rest they
 // share the one place by the line, smaller the more there are, turning about each other (cluster.ts). At home the helpers are in the room, so only whoever has the floor is by the line:
 // it rises to the front while you talk with it (orb/Front.tsx), and is not here meanwhile.
@@ -107,7 +107,7 @@ export function useDwell(latest: Timed | undefined): Timed | undefined {
 function One({ id, index, count, seed, hue, act: latest, accent, dark, calling, atWorkOnly }: { id: string; index: number; count: number; seed: number; hue: number; act: Timed | undefined; accent: string; dark: boolean; calling: boolean; atWorkOnly: boolean }) {
   const definition = useStore((s) => s.definition);
   const act = useDwell(latest);
-  // A helper rests as the creature it is in the room. Chief has no body: its cursor is its orb.
+  // A helper rests as the creature it is in the room. Opal has no body: its cursor is its orb.
   const chief = id === "h_first";
   const pet = useWispPet(chief ? null : drawnAs(definition, id));
   // A finished mark fades back to rest on its own.

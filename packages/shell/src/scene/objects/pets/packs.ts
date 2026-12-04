@@ -1,7 +1,7 @@
 // Which creatures there are (plan/37-creatures.md): Egg's one list (the ten of the room, the Monsters and the
 // figures together) and those the page has been given as documents. A reference names one anywhere a creature is
 // chosen; this turns it into a sculpture.
-import { OWN_CREATURE, ownCreatureId } from "@egg/schema/creature";
+import { activeCreatureRef, BUILT_IN_ANIMALS, OWN_CREATURE, ownCreatureId } from "@egg/schema/creature";
 import type { CreatureDoc, CreatureRef } from "@egg/schema/creature";
 import { SPECIES, speciesFor } from "../../../types.ts";
 import type { Species } from "../../../types.ts";
@@ -13,7 +13,7 @@ import { dropSculpt, sculpt, sculptForm } from "./sculpt.ts";
 import type { Sculpt } from "./sculpt.ts";
 
 /** The lists a picker has: everything Egg brings, as one, and what was made for this owner. */
-export type PackName = "Egg" | "Yours";
+export type PackName = "Built-in" | "Yours";
 /** Where a creature comes from, which is how it is sculpted: one of the ten, a Monster, a figure, or one that was made. */
 export type Origin = "ten" | "monster" | "figure" | "made";
 /** One creature as a picker shows it. `element` is a Monster's; `colour` is what it is from too far off to draw. */
@@ -28,15 +28,15 @@ export const creaturesVersion = (): number => version;
 const isSpecies = (ref: string): ref is Species => (SPECIES as readonly string[]).includes(ref);
 
 const BROUGHT: PackEntry[] = [
-  ...SPECIES.map((s): PackEntry => ({ ref: s, name: s[0]!.toUpperCase() + s.slice(1), from: "ten" })),
-  ...Object.entries(MONSTERS).map(([ref, m]): PackEntry => ({ ref, name: m.info.name, from: "monster", element: m.info.element, colour: m.info.colour })),
-  ...Object.values(FIGURES).map((d): PackEntry => ({ ref: d.id, name: d.name || d.id, from: "figure", colour: d.body[0]?.colour })),
+  ...BUILT_IN_ANIMALS.map((s): PackEntry => ({ ref: s, name: s[0]!.toUpperCase() + s.slice(1), from: "ten" })),
+  ...Object.entries(MONSTERS).filter(([ref]) => activeCreatureRef(ref) === ref).map(([ref, m]): PackEntry => ({ ref, name: m.info.name, from: "monster", element: m.info.element, colour: m.info.colour })),
+  ...Object.values(FIGURES).filter((d) => activeCreatureRef(d.id) === d.id).map((d): PackEntry => ({ ref: d.id, name: d.name || d.id, from: "figure", colour: d.body[0]?.colour })),
 ];
 
 /** Both lists, in the order their tabs go. Egg is everything it brings: the ten, the Monsters, the figures. Yours holds what the page has been given. */
 export function packs(): Pack[] {
   return [
-    { name: "Egg", creatures: BROUGHT },
+    { name: "Built-in", creatures: BROUGHT },
     { name: "Yours", creatures: [...owned.values()].map((d) => ({ ref: OWN_CREATURE + d.id, name: d.name || d.id, from: "made" as const })) },
   ];
 }
@@ -75,7 +75,7 @@ export function onCreatures(fn: () => void): () => void {
   return () => void watching.delete(fn);
 }
 
-const FIGURE_REFS = Object.keys(FIGURES);
+const FIGURE_REFS = Object.keys(FIGURES).filter((ref) => activeCreatureRef(ref) === ref);
 const unchosen = new Map<string, CreatureRef>();
 /** A number from text, well stirred, so texts that differ by a letter land far apart. */
 function stirred(text: string): number {
@@ -114,15 +114,16 @@ export type Resolved = { ref: CreatureRef; pack: PackName; from: Origin; known: 
 
 export function resolveCreature(ref: CreatureRef | null | undefined, seed?: string): Resolved {
   if (ref) {
-    if (isSpecies(ref)) return { ref, pack: "Egg", from: "ten", known: true };
-    if (Object.hasOwn(MONSTERS, ref)) return { ref, pack: "Egg", from: "monster", known: true };
-    if (Object.hasOwn(FIGURES, ref)) return { ref, pack: "Egg", from: "figure", known: true, doc: FIGURES[ref]! };
+    ref = activeCreatureRef(ref);
+    if (isSpecies(ref)) return { ref, pack: "Built-in", from: "ten", known: true };
+    if (Object.hasOwn(MONSTERS, ref)) return { ref, pack: "Built-in", from: "monster", known: true };
+    if (Object.hasOwn(FIGURES, ref)) return { ref, pack: "Built-in", from: "figure", known: true, doc: FIGURES[ref]! };
     const doc = ownedCreature(ref);
     if (doc) return { ref, pack: "Yours", from: "made", known: true, doc };
   }
   const stand = figureFor(seed ?? ref ?? "");
   const doc = FIGURES[stand];
-  return doc ? { ref: stand, pack: "Egg", from: "figure", known: false, doc } : { ref: stand, pack: "Egg", from: "ten", known: false };
+  return doc ? { ref: stand, pack: "Built-in", from: "figure", known: false, doc } : { ref: stand, pack: "Built-in", from: "ten", known: false };
 }
 
 const forms = new Map<string, Form>();

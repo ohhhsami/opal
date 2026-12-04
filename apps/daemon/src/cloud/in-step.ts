@@ -23,7 +23,7 @@ export class InStep {
     const seq = inboxSeqOf(p);
     if (seq === null) return;
     const cursor = Number(this.s.egg.db.meta(`inbox:${h.id}`) ?? 0);
-    const note = accepted ? "Accepted by the owner" : `Declined by the owner${comment?.trim() ? `: ${comment.trim()}` : ""}`;
+    const note = `${accepted ? "Accepted" : "Declined"} by the owner${comment?.trim() ? `: ${comment.trim()}` : ""}`;
     await this.s.cloud.call("POST", `/h/${h.id}/ack`, { cursor, results: [{ seq, outcome: accepted ? "applied" : "rejected", note: note.slice(0, 300) }] });
   }
 

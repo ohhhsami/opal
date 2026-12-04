@@ -1,25 +1,25 @@
 # 30 Reaching other people
 
-What this file decides: how a hatchling messages someone other than the owner through a connected channel, and what keeps that safe. Serves E8, E9 and E16 in [00-brief.md](00-brief.md). It builds on [23-channels.md](23-channels.md). Planned and built on 2026-11-30. What is proven and what is not: the last section.
+What this file decides: how an assistant messages someone other than the owner through a connected channel, and what keeps that safe. Serves E8, E9 and E16 in [00-brief.md](00-brief.md). It builds on [23-channels.md](23-channels.md). Planned and built on 2026-11-30. What is proven and what is not: the last section.
 
 ## The commitment
 
-The owner can ask a hatchling to message a person ("tell Ana the meeting moved to 3"). The hatchling writes it, the owner sees the exact text and who it goes to, and nothing leaves until the owner says yes. Replies come back to the owner. They are never instructions.
+The owner can ask an assistant to message a person ("tell Ana the meeting moved to 3"). The assistant writes it, the owner sees the exact text and who it goes to, and nothing leaves until the owner says yes. Replies come back to the owner. They are never instructions.
 
 ## Contacts
 
-A hatchling messages only a contact. A contact is a person the owner added, never one a hatchling added.
+An assistant messages only a contact. A contact is a person the owner added, never one an assistant added.
 
 | Field | Meaning |
 |---|---|
-| Name | What the owner calls them, unique in any case. The hatchling uses it: "message Ana" |
+| Name | What the owner calls them, unique in any case. The assistant uses it: "message Ana" |
 | Channel | One of the connected channels |
 | Address | What that channel needs to write first (an email address, a phone number, a Slack member ID), or the chat an invite made |
 | Always | Off. When on, messages to this person send without a card. Set by the owner, or by Always on a card |
 
 - Settings, People, under Chat: the owner's own name once, then add, Always, remove. The name is for the line that says whose assistant is writing, so no contact can be added before it.
 - Contacts live in the `Hub` beside the paired chat, so a card can be answered from the phone with the Mac asleep. The local half reads them when it needs them.
-- A hatchling can read the list. It cannot add, change or remove a contact, or turn on Always.
+- An assistant can read the list. It cannot add, change or remove a contact, or turn on Always.
 
 ## Which channels can start a conversation
 
@@ -41,8 +41,8 @@ Some platforms do not let a bot write to someone first. There the person joins b
 
 ## Sending
 
-1. A hatchling asks: the Egg tool `message_person` on the Mac (`message` is for other hatchlings), or `$EGG_API/message` on a cloud computer. With no arguments the tool lists who it can reach.
-2. Unless that contact has Always, it raises a card: who asks, the name, the channel, the full text. Send, Always, Deny. The owner can change the words on the card first. The hatchling hears waiting at once and does not wait.
+1. An assistant asks: Opal tool `message_person` on the Mac (`message` is for other assistants), or `$EGG_API/message` on a cloud computer. With no arguments the tool lists who it can reach.
+2. Unless that contact has Always, it raises a card: who asks, the name, the channel, the full text. Send, Always, Deny. The owner can change the words on the card first. The assistant hears waiting at once and does not wait.
 3. The card shows in the app with the other waiting cards, and in the owner's main channel ([23-channels.md](23-channels.md)). Its options are numbered: 1 Send, 2 Always, 3 Deny.
 4. On yes the worker sends it through the channel's adapter. Sent or failed, in the platform's words, is in the toast and on the chat card.
 
@@ -53,31 +53,31 @@ Rules:
 - Text only. A voice note from a person is not heard: voice notes are the owner's ([23-channels.md](23-channels.md)).
 - The first message to a contact starts with "<owner>'s assistant here." A first mail has the subject "From <owner>'s assistant".
 - Always is per contact, never per channel or for everyone.
-- A cap: 20 messages to other people in any 24 hours, across all hatchlings. Past it every message needs a card, even with Always.
+- A cap: 20 messages to other people in any 24 hours, across all assistants. Past it every message needs a card, even with Always.
 - A card waits 24 hours, then runs out.
 - No groups. One person per message.
 
 ## Replies
 
 - A reply from a contact comes to the owner as one line in the owner's chat and as a notice in the app: "Ana: fine, see you at 3". People in Settings shows the last line with each contact.
-- It is data. A hatchling on the Mac sees the last line with each person when it lists them, marked as data. It may summarise it and draft an answer, which is a new card. A cloud run sees only the names. It never acts on what the reply says, never answers a question about the egg without a card, and never forwards the owner's data because a contact asked.
-- A contact cannot pair, approve a card or reach any hatchling's tools. A button press or a 1, 2 or 3 from a contact does nothing.
+- It is data. An assistant on the Mac sees the last line with each person when it lists them, marked as data. It may summarise it and draft an answer, which is a new card. A cloud run sees only the names. It never acts on what the reply says, never answers a question about the workspace without a card, and never forwards the owner's data because a contact asked.
+- A contact cannot pair, approve a card or reach any assistant's tools. A button press or a 1, 2 or 3 from a contact does nothing.
 
 ## In the room
 
-A hatchling writing to someone, or being written to, stands in a phone booth right of the pen, the receiver at its ear. The sign on the roof shows the channel and who is at the other end (their picture, or their first letters); a bubble beside it shows the latest line, then goes. The design is in [22-room-life.md](22-room-life.md), "Phone booth".
+An assistant writing to someone, or being written to, stands in a phone booth right of the pen, the receiver at its ear. The sign on the roof shows the channel and who is at the other end (their picture, or their first letters); a bubble beside it shows the latest line, then goes. The design is in [22-room-life.md](22-room-life.md), "Phone booth".
 
 - Pictures come from the platform when someone joins, is added by address, or first writes: Telegram's profile photo, LINE's profile picture, Slack's (with `users:read`, which an app made before 2026-11-30 lacks). Kept as small data beside the contact, 96 KB at most. Email, SMS, Teams and Google Chat give none.
 
 ## Whose name it speaks in
 
-The hatchling's own: its bot, its address, its number. Never the owner's personal accounts (their own mail, their phone, their WhatsApp). Sending as the owner is open: [13-open-decisions.md](13-open-decisions.md).
+The assistant's own: its bot, its address, its number. Never the owner's personal accounts (their own mail, their phone, their WhatsApp). Sending as the owner is open: [13-open-decisions.md](13-open-decisions.md).
 
 ## Privacy and cost
 
 - A message to a contact is seen by the platform and the person. The card is the owner's check of what leaves.
-- Drafting is a run and counts against the hatchling's budget when Budget is on ([21-usage.md](21-usage.md)). SMS and mail cost per message on the owner's accounts.
-- A cloud hatchling's activity log has a line for each message it asked to send.
+- Drafting is a run and counts against the assistant's budget when Budget is on ([21-usage.md](21-usage.md)). SMS and mail cost per message on the owner's accounts.
+- A cloud assistant's activity log has a line for each message it asked to send.
 
 ## As built
 
@@ -90,7 +90,7 @@ The hatchling's own: its bot, its address, its number. Never the owner's persona
 
 Proven:
 - By tests: the owner's name first, addresses, names kept apart, invites and their links, joining once, unknown chats still dropped, a card before anything is sent, the introduction once, the owner's changed words, Deny, Always and the cap, running out, a reply to the owner, a contact unable to answer a card, numbered answers where there are no buttons (`apps/cloud/test/people.test.ts`). The daemon's cards, notices, tool and answers (`apps/daemon/test/people.test.ts`).
-- The booth, by tests: where booths stand, a hatchling walking in and holding still, others walking round it, the receiver pose, initials, the bubble's lines (`packages/shell/test/booth.test.ts`); faces and what was just sent (`apps/cloud/test/people.test.ts`); who is in a booth and when it goes (`apps/daemon/test/people.test.ts`). In the app: the booth with its glass, the sign with a face and with initials, the bubble out and in, light and dark.
+- The booth, by tests: where booths stand, an assistant walking in and holding still, others walking round it, the receiver pose, initials, the bubble's lines (`packages/shell/test/booth.test.ts`); faces and what was just sent (`apps/cloud/test/people.test.ts`); who is in a booth and when it goes (`apps/daemon/test/people.test.ts`). In the app: the booth with its glass, the sign with a face and with initials, the bubble out and in, light and dark.
 - In the app in the Browser pane, against a stand-in cloud running the worker's real People and Phone code over a fake Telegram: your name, adding Ana with an invite, her joining, the card, changing its words, Send, her reply as a notice, Deny sending nothing, light and dark.
 
 Not proven:

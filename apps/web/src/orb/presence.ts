@@ -1,7 +1,7 @@
-// Whether the hatchling you talk to is in front of you at home, and how it holds itself there. Chief comes up as
+// Whether the hatchling you talk to is in front of you at home, and how it holds itself there. Opal comes up as
 // an orb and a helper as its own body: while you talk to it, while it listens, while it speaks. Once it starts on
 // something it shows that for a moment and goes back down to the line, where its cursor does the work.
-// While the egg has no helper the room is bare and Chief is all there is in it: then its orb never goes down.
+// While the egg has no helper the room is bare and Opal is all there is in it: then its orb never goes down.
 // No DOM in here: the same inputs always give the same answer, so it is tested as it runs.
 
 /** `away` is down by the line. Every other mode is in front of the room. */
@@ -10,7 +10,7 @@ export type Mode = "away" | "idle" | "listening" | "thinking" | "talking" | "wor
 export type Inputs = {
   /** Home is in view, the room clear in it: no page, canvas, record or sheet, and not scrolled down to the tiles. */
   home: boolean;
-  /** There is no helper yet: the room is bare, and Chief stays in it whatever it is doing. */
+  /** There is no helper yet: the room is bare, and Opal stays in it whatever it is doing. */
   alone?: boolean;
   /** The conversation is open. */
   chat: boolean;

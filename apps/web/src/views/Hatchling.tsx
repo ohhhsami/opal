@@ -3,10 +3,10 @@
 // its growth (where it stands and what it could do next), activity, library, approvals, a terminal and its reach.
 // With no computer yet, a tab gives it one.
 import { Icon, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
-import { STAGE_NAMES, takesOver } from "@egg/schema";
+import { STAGE_NAMES, takesOver, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile, Run } from "@egg/schema";
-import { useEffect, useState } from "react";
-import { del, get } from "../api.ts";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { del, get, post } from "../api.ts";
 import { go, setState as setAppState, talkTo, toast, useStore } from "../state.ts";
 import { ComputerTile, ComputerWindow } from "./Computer.tsx";
 import { GrowthBody } from "./Growth.tsx";
@@ -14,6 +14,7 @@ import { PetChooser } from "./PetPicker.tsx";
 import { VoiceChooser } from "./VoicePicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
 import { Sheet } from "./overlays.tsx";
+import { Seg } from "./Settings.tsx";
 import { TakeOver } from "./TakeOver.tsx";
 import { Terminal } from "./Terminal.tsx";
 import { allowCloud } from "../waiting.ts";
@@ -66,6 +67,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   }, [authPrompt]);
   if (!h) return null;
   const think = cloud ? state?.machine.thinksWith : undefined;
+  const name = nameOf(rt.definition, id);
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const working = (profile?.work.waiting.length ?? 0) + (profile?.work.running ? 1 : 0);
   const tabs: Tab[] = cloud ? ["routines", "work", "runs", "growth", "activity", "library", "approvals", "terminal", "about"] : h.kind === "first" ? ["routines", "work", "runs", "growth", "about"] : ["routines", "work", "runs", "growth", "computer", "about"];
@@ -76,7 +78,10 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
       <div className="hatchling">
         <header className="hatchling-head">
           {h.kind === "first" ? <Face id={id} size={76} /> : <PetChooser id={id} />}
-          <div className="hatchling-title"><div className="growth-name">{nameOf(rt.definition, id)}</div><div className="egg-ink-2">{h.job}</div><GrowthChip id={id} open={() => setTab("growth")} />{h.kind !== "first" && <div className="hatchling-voice"><VoiceChooser id={id} /></div>}</div>
+          <div className="hatchling-title">
+            {h.kind === "first" ? <div className="growth-name">{name}</div> : <HelperName id={id} name={name} />}
+            <div className="egg-ink-2">{h.job}</div><GrowthChip id={id} open={() => setTab("growth")} />{h.kind !== "first" && <div className="hatchling-voice"><VoiceChooser id={id} /></div>}
+          </div>
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}{t === "growth" && ideas > 0 && <span className="egg-num routine-count">{ideas}</span>}</button>)}</div>}
@@ -95,6 +100,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
                 <dt>Reads</dt><dd>{names(h.scope.read)}</dd>
                 <dt>Changes</dt><dd>{names(h.scope.write)}</dd>
                 <dt>Why</dt><dd>{h.why}</dd>
+                {profile?.thinks?.family && <><dt>Model</dt><dd><ModelPick id={id} first={h.kind === "first"} family={profile.thinks.family} own={profile.thinks.own} changed={changed} /></dd></>}
                 {think && <><dt>Thinks with</dt><dd><span data-tone={think.by === "nothing" ? "red" : undefined} className={think.by === "nothing" ? "egg-chip" : undefined}>{think.by === "nothing" ? "Nothing yet" : THINKER[think.agent][think.by]}</span></dd></>}
               </dl>
               {h.kind !== "first" && (parting
@@ -108,6 +114,47 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
       {screen && <ComputerWindow hatchling={id} name={nameOf(rt.definition, id)} close={() => setScreen(false)} />}
     </Sheet>
   );
+}
+
+function HelperName({ id, name }: { id: string; name: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const edit = useRef<HTMLButtonElement>(null);
+  const close = () => { setDraft(null); requestAnimationFrame(() => edit.current?.focus()); };
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const next = draft?.trim();
+    if (!next || saving) return;
+    if (next === name) { close(); return; }
+    setSaving(true);
+    try {
+      await post(`/api/hatchlings/${id}/name`, { name: next });
+      close();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (draft === null) return (
+    <div className="hatchling-name growth-name">
+      <span>{name}</span>
+      <button ref={edit} type="button" className="egg-icon-button" aria-label="Edit helper name" onClick={() => setDraft(name)}><Icon name="pen" size={15} /></button>
+    </div>
+  );
+  return (
+    <form className="hatchling-name growth-name" onSubmit={save} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); if (!saving) close(); } }}>
+      <input className="egg-input" aria-label="Helper name" maxLength={24} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus onFocus={(e) => e.currentTarget.select()} readOnly={saving} />
+      <button type="submit" className="egg-icon-button" aria-label="Save helper name" disabled={saving || !draft.trim()}><Icon name="check" size={16} /></button>
+      <button type="button" className="egg-icon-button" aria-label="Cancel rename" disabled={saving} onClick={close}><Icon name="x" size={14} /></button>
+    </form>
+  );
+}
+
+/** Its own model. Unset follows the work (a helper) or Settings (Opal). Changed while it works, the work moves there now. */
+function ModelPick({ id, first, family, own, changed }: { id: string; first: boolean; family: "claude" | "openai"; own: Tier | null; changed: () => void }) {
+  const pick = (model: Tier | "auto") => void post(`/api/hatchlings/${id}/model`, { model }).then(changed).catch((e: Error) => toast(e.message));
+  return <Seg options={[{ id: "auto" as const, label: first ? "Settings" : "By the work" }, ...TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))]} value={own ?? "auto"} onPick={pick} />;
 }
 
 /** What its cloud computer asks. The pressed answer turns until the cloud took it, and a refusal says why. */

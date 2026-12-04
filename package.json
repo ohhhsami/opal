@@ -17,7 +17,8 @@
     "cloud:deploy": "bash apps/cloud/deploy.sh",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
-    "catalogue": "node packages/blocks/scripts/build-catalogue.ts"
+    "catalogue": "node packages/blocks/scripts/build-catalogue.ts",
+    "creature:thumbnails": "node packages/shell/scripts/creature-thumbnails.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

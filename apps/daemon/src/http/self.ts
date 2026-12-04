@@ -1,5 +1,5 @@
 // Egg's own API, as seen from inside the daemon: the routes and where they answer. Set once the server listens,
-// so Chief can call whatever the owner's buttons call (`runs/app-tool.ts`).
+// so Opal can call whatever the owner's buttons call (`runs/app-tool.ts`).
 import type { Router } from "./router.ts";
 
 export type OwnApi = { router: Router; base: string };

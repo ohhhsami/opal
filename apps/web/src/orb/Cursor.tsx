@@ -1,6 +1,6 @@
-// Chief's cursor: its orb, small. It rests by the line, goes to what Chief works on and shows the act inside it as
+// Opal's cursor: its orb, small. It rests by the line, goes to what Opal works on and shows the act inside it as
 // light, the way the orb in front does (Orb.tsx): one thing at two sizes. A helper's cursor is its creature in
-// liquid (wisp/Wisp.tsx). Chief has no body, so this is all there is of it. It moves as every cursor does (wisp/sim.ts).
+// liquid (wisp/Wisp.tsx). Opal has no body, so this is all there is of it. It moves as every cursor does (wisp/sim.ts).
 import { useEffect, useRef } from "react";
 import { BALLS, sample, SHAPES } from "../wisp/shapes.ts";
 import { createSim, step } from "../wisp/sim.ts";

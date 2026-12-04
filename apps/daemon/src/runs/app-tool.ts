@@ -1,4 +1,4 @@
-// Chief can do anything the owner can do in Egg: this tool calls the same API the app's own buttons call
+// Opal can do anything the owner can do in Egg: this tool calls the same API the app's own buttons call
 // (the owner, 2026-12-03). `look` lists the routes with the code that answers each, so what a route takes is
 // always read from the code itself and never drifts from a list kept by hand.
 import { z } from "zod";
@@ -9,9 +9,9 @@ import type { RunContext } from "./tools.ts";
 
 /** Routes a tool call cannot use: a stream that never ends, a paid voice session, the daemon's own waking. */
 const NOT_FOR_TOOLS = [/^\/api\/events$/, /^\/api\/voice\/session$/, /^\/api\/wake$/, /^\/api\/build$/];
-/** With delegateOnly, Chief hands data work over: these change data directly. */
+/** With delegateOnly, Opal hands data work over: these change data directly. */
 const DATA = [/^\/api\/ops$/, /^\/api\/quickadd$/, /^\/api\/fill$/];
-/** With delegateOnly, Chief hands work in the owner's apps over too: plan/43-app-actions.md. */
+/** With delegateOnly, Opal hands work in the owner's apps over too: plan/43-app-actions.md. */
 const APPS = /^\/api\/apps\/run$/;
 const MAX_ANSWER = 24_000;
 const MAX_CODE = 1_500;
@@ -42,7 +42,7 @@ export function appTool(s: Services, run: RunContext): EggTool {
     },
     handler: async (a) => {
       const api = ownApi();
-      if (!api) return "Egg's API is not reachable from here.";
+      if (!api) return "Opal's API is not reachable from here.";
       if (typeof a.look === "string") return lookUp(a.look);
       const method = String(a.method ?? "GET");
       const path = String(a.path ?? "");

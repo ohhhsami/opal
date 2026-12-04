@@ -1,10 +1,8 @@
-// Which creature a hatchling is. Its picture opens a panel floating over the page (nothing below moves): the packs
-// as tabs (Egg, which is the ten, the Monsters and the figures in one list, and Yours), a dense grid of the creatures' own pictures, one click to pick. Resting on one
-// shows it large in the hatchling's picture. Yours also makes a new one, or takes one from a file. Under the grid,
-// the creature picked can be saved, and a made one opened to others or removed (plan/37-creatures.md).
+// Which creature a hatchling is. Its portrait opens the body picker. Yours can also make or import a creature.
+// Under the grid, the chosen creature can be saved, and a made one opened to others or removed (plan/37-creatures.md).
 import { Icon, useEgg } from "@egg/blocks";
-import { CREATURE_FILE, type CreatureRef } from "@egg/schema";
-import { creatureGlb, creaturePortrait, creatureText, creaturesVersion, fileName, onCreatures, type PackName, packs, resolveCreature, saveFile } from "@egg/shell";
+import { clampCreature, CREATURE_FILE, type CreatureRef } from "@egg/schema";
+import { creatureGlb, creatureText, creaturesVersion, eggCreatureThumbnail, fileName, onCreatures, ownedCreature, type PackName, packs, resolveCreature, saveFile, watchPickerPortraits, withCreatureThumbnail } from "@egg/shell";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { del, post } from "../api.ts";
 import { drawnAs, seedOf, speciesOf } from "../species.ts";
@@ -14,34 +12,37 @@ import { nameOf as hatchlingName } from "../stage/floor.ts";
 import { CreatureMake } from "./CreatureMake.tsx";
 
 const FILTER_FROM = 24;
-const TABS: PackName[] = ["Egg", "Yours"];
+const TABS: PackName[] = ["Built-in", "Yours"];
 
-/** A creature's picture, once drawn. */
-function usePortrait(ref: CreatureRef): string | undefined {
-  const made = useSyncExternalStore(onCreatures, creaturesVersion);
-  const [pic, setPic] = useState<{ ref: CreatureRef; url: string }>();
-  useEffect(() => { let live = true; void creaturePortrait(ref).then((url) => live && setPic({ ref, url })).catch(() => undefined); return () => { live = false; }; }, [ref, made]);
-  return pic?.ref === ref ? pic.url : undefined;
-}
+const thumbnail = (ref: CreatureRef) => ownedCreature(ref)?.thumbnail ?? eggCreatureThumbnail(ref, "/creature-thumbnails");
 
-/** The hatchling's picture, and the floating choice of creature it opens. */
+/** The hatchling's portrait opens a modal over its window. */
 export function PetChooser({ id, size = "large" }: { id: string; size?: "large" | "small" }) {
   const rt = useEgg();
-  const pop = useId().replace(/:/g, "");
-  const panel = useRef<HTMLDivElement>(null);
+  const title = useId();
+  const panel = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [peek, setPeek] = useState<CreatureRef | null>(null);
-  const shown = peek ?? drawnAs(rt.definition, id);
-  const pic = usePortrait(shown);
+  useSyncExternalStore(onCreatures, creaturesVersion);
+  const shown = drawnAs(rt.definition, id);
+  const pic = thumbnail(shown);
   const name = nameOf(shown);
+  const show = () => { panel.current?.showModal(); setOpen(true); };
+  const close = () => panel.current?.close();
   return (
     <>
-      <button type="button" className="pet-face" data-size={size} popoverTarget={pop} aria-expanded={open} aria-label={`Creature: ${name}`} title="Change creature">
+      <button type="button" className="pet-face" data-size={size} onClick={show} aria-haspopup="dialog" aria-expanded={open} aria-label={`Creature: ${name}`} title="Change creature">
         {pic && <img src={pic} alt="" />}
       </button>
-      <div ref={panel} id={pop} popover="auto" className="pet-pop" onToggle={(e) => { const o = (e as unknown as ToggleEvent).newState === "open"; setOpen(o); if (!o) setPeek(null); }}>
-        {open && <PetPicker id={id} peek={setPeek} picked={() => panel.current?.hidePopover()} />}
-      </div>
+      <dialog ref={panel} className="creature-picker egg-surface" closedby="any" aria-labelledby={title} onClose={() => setOpen(false)} onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); close(); }
+      }}>
+        <header className="creature-picker-head">
+          <h2 id={title}>Choose a body</h2>
+          <button type="button" className="egg-icon-button" onClick={close} aria-label="Close"><Icon name="x" size={18} /></button>
+        </header>
+        {open && <PetPicker id={id} picked={close} />}
+      </dialog>
     </>
   );
 }
@@ -51,56 +52,61 @@ function nameOf(ref: CreatureRef): string {
   return ref[0]!.toUpperCase() + ref.slice(1);
 }
 
-function Choice({ cref: r, name, now, pick, peek }: { cref: CreatureRef; name: string; now: boolean; pick: (r: CreatureRef) => void; peek?: (r: CreatureRef | null) => void }) {
-  const pic = usePortrait(r);
-  return (
-    <button type="button" className="pet-choice" aria-pressed={now} title={name} aria-label={name} onClick={() => pick(r)}
-      onPointerEnter={() => peek?.(r)} onPointerLeave={() => peek?.(null)} onFocus={() => peek?.(r)} onBlur={() => peek?.(null)}>
-      {pic && <img src={pic} alt="" />}
-    </button>
-  );
-}
-
-export function PetPicker({ id, picked, peek }: { id: string; picked?: () => void; peek?: (r: CreatureRef | null) => void }) {
+function PetPicker({ id, picked }: { id: string; picked: () => void }) {
   const rt = useEgg();
-  useSyncExternalStore(onCreatures, creaturesVersion);
+  const made = useSyncExternalStore(onCreatures, creaturesVersion);
   const now = speciesOf(rt.definition, id);
   const [tab, setTab] = useState<PackName>(() => resolveCreature(now, seedOf(rt.definition, id)).pack);
   const [making, setMaking] = useState(false);
   const [find, setFind] = useState("");
   const file = useRef<HTMLInputElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const all = packs().find((p) => p.name === tab)?.creatures ?? [];
-  const shown = find ? all.filter((c) => c.name.toLowerCase().includes(find.trim().toLowerCase())) : all;
+  const query = find.trim().toLowerCase();
+  const shown = query ? all.filter((c) => c.name.toLowerCase().includes(query)) : all;
+  const revision = tab === "Yours" ? made : null;
+  useEffect(() => {
+    if (grid.current) return watchPickerPortraits(grid.current, thumbnail);
+  }, [tab, query, revision, making]);
+  const filter = (value: string) => {
+    if (grid.current) grid.current.scrollTop = 0;
+    setFind(value);
+  };
   const pick = (species: CreatureRef) => {
     if (species !== now) void post(`/api/hatchlings/${id}/species`, { species }).catch((e: Error) => toast(e.message));
-    peek?.(null);
-    picked?.();
+    picked();
   };
   const fromFile = async (f: File) => {
     try {
-      const doc = JSON.parse(await f.text()) as unknown;
+      const doc = await withCreatureThumbnail(clampCreature(JSON.parse(await f.text())).doc);
       await post("/api/creatures", { doc, hatchling: id });
-      picked?.();
+      picked();
     } catch (e) { toast((e as Error).message || "Not a creature file"); }
   };
-  if (making) return <CreatureMake whose={{ id, name: hatchlingName(rt.definition, id) }} now={now} done={() => { setMaking(false); picked?.(); }} back={() => setMaking(false)} />;
+  if (making) return <div className="creature-picker-body"><CreatureMake whose={{ id, name: hatchlingName(rt.definition, id) }} now={now} done={picked} back={() => setMaking(false)} /></div>;
   return (
-    <div className="pet-picker">
-      <div className="pet-head">
+    <div className="creature-picker-body">
+      <div className="creature-picker-tools">
         <span className="seg" role="group" aria-label="Pack">
           {TABS.map((t) => <button type="button" key={t} aria-pressed={t === tab} onClick={() => { setTab(t); setFind(""); }}>{t}</button>)}
         </span>
-        {all.length > FILTER_FROM && <input className="well pet-find" placeholder="Find" value={find} onChange={(e) => setFind(e.target.value)} />}
+        {all.length > FILTER_FROM && <input className="well creature-picker-find" type="search" aria-label="Find a creature" placeholder="Find" value={find} onChange={(e) => filter(e.target.value)} />}
       </div>
-      <div className="pet-grid" role="group" aria-label={tab}>
+      <div className="creature-picker-grid" key={tab} ref={grid} role="group" aria-label={tab}>
         {tab === "Yours" && (
           <>
-            <button type="button" className="pet-choice pet-add" title="Make" aria-label="Make" onClick={() => setMaking(true)}><Icon name="sparkles" size={20} /></button>
-            <button type="button" className="pet-choice pet-add" title="From file" aria-label="From file" onClick={() => file.current?.click()}><Icon name="upload" size={20} /></button>
+            <button type="button" className="creature-picker-choice pet-add" onClick={() => setMaking(true)}><span className="creature-picker-preview"><Icon name="sparkles" size={22} /></span>Make</button>
+            <button type="button" className="creature-picker-choice pet-add" onClick={() => file.current?.click()}><span className="creature-picker-preview"><Icon name="upload" size={22} /></span>From file</button>
             <input ref={file} type="file" hidden accept={`${CREATURE_FILE.ext},.json`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void fromFile(f); }} />
           </>
         )}
-        {shown.map((c) => <Choice key={c.ref} cref={c.ref} name={c.name} now={c.ref === now} pick={pick} peek={peek} />)}
+        {shown.map((c) => (
+          <button type="button" key={tab === "Yours" ? `${c.ref}/${made}` : c.ref} className="creature-picker-choice" aria-pressed={c.ref === now} title={c.name} onClick={() => pick(c.ref)}>
+            <span className="creature-picker-preview" data-portrait={c.ref} data-portrait-state="pending" aria-hidden="true" />
+            <span className="creature-picker-name">{c.name}</span>
+          </button>
+        ))}
+        {query && !shown.length && <p className="creature-picker-empty">No matching creatures</p>}
       </div>
       <Picked refNow={now} />
     </div>

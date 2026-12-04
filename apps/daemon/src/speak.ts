@@ -25,7 +25,7 @@ function fallback(text: string): Part[] {
 }
 
 /** `topic` names the piece of work beside the hatchling's own that the words come from. */
-/** `here`: a helper doing work Chief handed it speaks in the owner's conversation, not its own. */
+/** `here`: a helper doing work Opal handed it speaks in the owner's conversation, not its own. */
 /** `channel`: the words also go out through that chat channel. */
 export function speak(stage: Stage, text: string, hatchling: string, run?: string, talk?: string, topic?: string, here = false, channel?: ChannelName): void {
   let parts: Part[];

@@ -41,8 +41,9 @@ export function answerRoutes(r: Router, s: () => Services): void {
 }
 
 /** What a cloud computer asks, answered. The list is looked at again whatever came of it, so the page catches up. */
-export async function answerCloud(s: Services, hatchling: string, approval: unknown, decision: unknown): Promise<unknown> {
-  try { return await s.cloud.call("POST", `/h/${hatchling}/approvals/${String(approval)}`, { decision }); }
+export async function answerCloud(s: Services, hatchling: string, approval: unknown, decision: unknown, remark?: unknown): Promise<unknown> {
+  const added = typeof remark === "string" && remark.trim() ? { remark: remark.trim().slice(0, 2000) } : {};
+  try { return await s.cloud.call("POST", `/h/${hatchling}/approvals/${String(approval)}`, { decision, ...added }); }
   catch (e) { throw cloudSaid(e as Error); }
   finally { await s.cloud.seeApprovals(hatchling).catch(() => undefined); }
 }

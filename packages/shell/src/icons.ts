@@ -18,4 +18,4 @@ export function loadIcon(name: string): Promise<IconArt | null> {
 /** The icon as SVG text. `attrs` is added to the root, for a size or a colour. */
 export const iconSvg = ({ grid, paths }: IconArt, attrs = ""): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${grid} ${grid}" ${attrs}>${paths}</svg>`;
 
-export const iconFor = (o: RoomObject): string => o.icon ?? (o.kind === "egg" ? "egg" : o.kind === "hatchling" ? "bird" : "box");
+export const iconFor = (o: RoomObject): string => o.icon ?? (o.kind === "egg" ? "egg" : o.kind === "hatchling" ? "bot" : "box");

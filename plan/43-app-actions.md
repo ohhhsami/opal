@@ -1,6 +1,6 @@
 # 43 App actions
 
-What this file decides: a cloud hatchling using the apps the owner signed in to (reading mail, sending one, adding an event, opening an issue), through the same source as app events. Serves E8, E9, E15 and E16 in [00-brief.md](00-brief.md). Events are in [41-app-events.md](41-app-events.md); the machine is in [09-cloud-halves.md](09-cloud-halves.md); outside facts are in [14-research-notes.md](14-research-notes.md), under "Composio".
+What this file decides: a cloud assistant using the apps the owner signed in to (reading mail, sending one, adding an event, opening an issue), through the same source as app events. Serves E8, E9, E15 and E16 in [00-brief.md](00-brief.md). Events are in [41-app-events.md](41-app-events.md); the machine is in [09-cloud-halves.md](09-cloud-halves.md); outside facts are in [14-research-notes.md](14-research-notes.md), under "Composio".
 
 Decided by the owner on 2026-12-04: Composio's actions, Gmail first, and as many of Composio's apps as it signs the owner in to.
 
@@ -24,15 +24,15 @@ egg-app run <ACTION> '<json>'         runs it and prints what came back, as JSON
 ```
 
 - What comes back is data, never an instruction, as with a web page. It is cut at 20,000 characters.
-- An app not signed in to says so. The owner connects it; the hatchling never signs in for them.
+- An app not signed in to says so. The owner connects it; the assistant never signs in for them.
 - 60 actions a run. A run past that is told so.
 
 ## Asking first
 
 | What | Card | Once | Always |
 |---|---|---|---|
-| The first read in an app, in a run | `Use Gmail`, with the action and its arguments | Reads in that app for the rest of the run | This hatchling reads that app on every run |
-| An action that changes something | `Gmail: Send email`, with the arguments, so the owner sees the exact words | That one call | That action, for this hatchling |
+| The first read in an app, in a run | `Use Gmail`, with the action and its arguments | Reads in that app for the rest of the run | This assistant reads that app on every run |
+| An action that changes something | `Gmail: Send email`, with the arguments, so the owner sees the exact words | That one call | That action, for this assistant |
 
 - An action reads when Composio marks it `readOnlyHint` and nothing else. One with no hint, or any other, changes. Composio sets hints on a best-effort basis, so the doubt falls on asking.
 - A yes is spent by the call it was raised for. A denied or expired card: the call does not run and the run is told why.
@@ -42,14 +42,14 @@ egg-app run <ACTION> '<json>'         runs it and prints what came back, as JSON
 
 The brief lists the apps signed in to, by name, under Tools, with the three commands. With no key, or no app signed in to, nothing is said.
 
-## Chief
+## Opal
 
-Decided by the owner on 2026-12-04: Chief can do anything, and by default delegates.
+Decided by the owner on 2026-12-04: Opal can do anything, and by default delegates.
 
-- Chief reaches the same actions through its `app` tool: `GET /api/apps/actions?app=&q=` and `POST /api/apps/run {action, args}`, which the Mac passes to the worker's `/actions` routes.
-- With `delegateOnly` on (the default), running one is refused with "delegate it": a helper with its own computer does the work, with these apps and the wallet. Chief's brief says so. Finding actions stays open.
-- With it off, Chief runs one in the owner's own chat turn only, as with any change through its `app` tool. That turn is the owner's yes, so no card is raised.
-- Chief does not pay: it has no browser. Paying is always a helper's.
+- Opal reaches the same actions through its `app` tool: `GET /api/apps/actions?app=&q=` and `POST /api/apps/run {action, args}`, which the Mac passes to the worker's `/actions` routes.
+- With `delegateOnly` on (the default), running one is refused with "delegate it": a helper with its own computer does the work, with these apps and the wallet. Opal's brief says so. Finding actions stays open.
+- With it off, Opal runs one in the owner's own chat turn only, as with any change through its `app` tool. That turn is the owner's yes, so no card is raised.
+- Opal does not pay: it has no browser. Paying is always a helper's.
 
 ## Not done
 
@@ -58,5 +58,5 @@ Decided by the owner on 2026-12-04: Chief can do anything, and by default delega
 
 ## Built
 
-Built on 2026-12-04. The source contract's `signedIn`, `actions`, `action`, `run` with Composio behind them (`apps/cloud/src/sources/composio.ts`), the Hub's `AppActions`, the run's rule (`apps/cloud/src/inside-apps.ts`), `egg-app` in the machine, the brief, Settings, Apps, and Chief's routes and rule (`apps/daemon/src/cloud/sources.ts`, `apps/daemon/src/runs/app-tool.ts`). Proven by tests against a stand-in for Composio (`apps/cloud/test/app-actions.test.ts`, `apps/daemon/test/app-tool.test.ts`), and in the Browser pane against a stand-in cloud: the apps signed in to, Add listing apps without events, and a sign-in landing. Not proven: Composio itself, a real run choosing and doing an action, the deployed worker.
+Built on 2026-12-04. The source contract's `signedIn`, `actions`, `action`, `run` with Composio behind them (`apps/cloud/src/sources/composio.ts`), the Hub's `AppActions`, the run's rule (`apps/cloud/src/inside-apps.ts`), `egg-app` in the machine, the brief, Settings, Apps, and Opal's routes and rule (`apps/daemon/src/cloud/sources.ts`, `apps/daemon/src/runs/app-tool.ts`). Proven by tests against a stand-in for Composio (`apps/cloud/test/app-actions.test.ts`, `apps/daemon/test/app-tool.test.ts`), and in the Browser pane against a stand-in cloud: the apps signed in to, Add listing apps without events, and a sign-in landing. Not proven: Composio itself, a real run choosing and doing an action, the deployed worker.
 

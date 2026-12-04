@@ -125,7 +125,7 @@ export class People {
   async decideFromChat(data: string): Promise<string> {
     const [, id, letter] = data.split("|");
     const decision = LETTER[letter ?? ""];
-    if (!id || !decision) return "That did not work. Answer in Egg.";
+    if (!id || !decision) return "That did not work. Answer in Opal.";
     const out = getOut(this.#d.sql, id);
     const name = out ? getContact(this.#d.sql, out.contact)?.name ?? "them" : "them";
     const r = await this.decide(id, decision);

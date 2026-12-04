@@ -62,15 +62,15 @@ export function telnyx(fetcher: typeof fetch = fetch, random: (n: number) => Uin
       try {
         // Calls out reach the number's own country only, a few dollars a day at most, two at once.
         m.profile = await made(key, "/outbound_voice_profiles", {
-          name: "Egg calls", traffic_type: "conversational", service_plan: "global", concurrent_call_limit: 2,
+          name: "Opal calls", traffic_type: "conversational", service_plan: "global", concurrent_call_limit: 2,
           ...(country ? { whitelisted_destinations: [country] } : {}), daily_spend_limit: SPEND_A_DAY, daily_spend_limit_enabled: true,
         });
-        m.fqdn = await made(key, "/fqdn_connections", { connection_name: "Egg to GPT-Live", transport_protocol: "TLS", encrypted_media: "SRTP", inbound: { ani_number_format: "+E.164", codecs: ["OPUS", "G711U", "G711A"] } });
+        m.fqdn = await made(key, "/fqdn_connections", { connection_name: "Opal to GPT-Live", transport_protocol: "TLS", encrypted_media: "SRTP", inbound: { ani_number_format: "+E.164", codecs: ["OPUS", "G711U", "G711A"] } });
         await api(key, "POST", "/fqdns", { connection_id: m.fqdn, fqdn: OPENAI_SIP.host, port: OPENAI_SIP.port, dns_record_type: "a" });
         // The name starts with letters: Telnyx wants one among its first five characters.
         m.user = `egg${pick(LETTERS, 3, random)}${pick(ALNUM, 10, random)}`;
         m.pass = pick(ALNUM, 32, random);
-        m.cred = await made(key, "/credential_connections", { connection_name: "Egg from GPT-Live", user_name: m.user, password: m.pass, encrypted_media: "SRTP", outbound: { outbound_voice_profile_id: m.profile } });
+        m.cred = await made(key, "/credential_connections", { connection_name: "Opal from GPT-Live", user_name: m.user, password: m.pass, encrypted_media: "SRTP", outbound: { outbound_voice_profile_id: m.profile } });
         await api(key, "PATCH", `/phone_numbers/${encodeURIComponent(pn)}`, { connection_id: m.fqdn });
         m.pn = pn;
         await api(key, "PATCH", `/phone_numbers/${encodeURIComponent(pn)}/voice`, { translated_number: project });

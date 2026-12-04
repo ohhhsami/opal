@@ -99,6 +99,6 @@ export class Withdraw {
 function state(items: Item[], said: Bubble[]): string {
   const clip = (t: string) => (t.length > CLIP ? `${t.slice(0, CLIP)}…` : t);
   const waiting = items.map((i) => `- id ${i.key}, raised ${i.at}: ${i.title}${i.detail ? ` (${clip(i.detail)})` : ""}`);
-  const lines = said.slice(-LAST).map((b) => `[${b.at}] ${b.who === "user" ? "User" : "Hatchling"}: ${clip(b.text)}`);
+  const lines = said.slice(-LAST).map((b) => `[${b.at}] ${b.who === "user" ? "User" : "Helper"}: ${clip(b.text)}`);
   return ["Waiting:", ...waiting, "", "Said since:", ...lines].join("\n");
 }

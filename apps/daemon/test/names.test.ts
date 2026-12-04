@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askedName, everyName, newName, sayable } from "../src/hatchlings/names.ts";
+import { askedName, everyName, newName, sayable, topicNames } from "../src/hatchlings/names.ts";
 
 /** The same numbers every time, from a seed. */
 function seeded(seed: number): () => number {
@@ -48,6 +48,24 @@ describe("a newcomer's name", () => {
     for (const w of ["Finn", "Miko", "Tavi", "Dax", "Orlo", "Brinn"]) expect(sayable(w)).toBe(true);
     const all = new Set(everyName().map((n) => n.toLowerCase()));
     for (const w of ["hello", "taken", "given", "sex", "fix", "into", "undo", "open"]) expect(all.has(w)).toBe(false);
+  });
+
+  it("compares names across three labels for one topic", () => {
+    const candidates = topicNames(["Finance", "Money", "Budget"], [], () => 0);
+    expect(candidates).toEqual(expect.arrayContaining(["Finello", "Monello", "Budello"]));
+    expect(candidates).toHaveLength(3);
+    expect(topicNames(["Finance"], [], () => 0.98)).toContain("Finneas");
+    expect(topicNames(["Meal Plan"], [], () => 0.3)).toContain("Meplioso");
+    expect(topicNames(["Strength Training", "Fitness", "Exercise"], [], () => 0)[0]).toBe("Fitello");
+  });
+
+  it("rerolls endings on the same stem for names already taken or close to them", () => {
+    const names = topicNames(["Finance"], ["FÍN-ELLO", "Finera", "Fniio"], () => 0);
+    expect(names).toHaveLength(3);
+    expect(names.every((name) => name.startsWith("Fin"))).toBe(true);
+    expect(names).not.toContain("Finello");
+    expect(names).not.toContain("Finara");
+    expect(names).not.toContain("Finio");
   });
 
   it("keeps a name only when the owner's own words asked for it", () => {

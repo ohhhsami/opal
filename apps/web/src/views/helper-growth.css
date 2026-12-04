@@ -1,0 +1,68 @@
+.helper-growth {
+  grid-column: 2;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 20px;
+  background: color-mix(in oklch, var(--egg-surface) 70%, transparent);
+  box-shadow: 0 0 0 0.5px var(--egg-line), 0 14px 32px -20px var(--egg-shadow);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 240ms var(--egg-ease);
+}
+.home-overview[data-in] .helper-growth { visibility: visible; opacity: 1; }
+.helper-growth h3 { margin: 0 0 6px; padding: 2px 4px; font-size: 13.5px; font-weight: 600; }
+.helper-growth-group + .helper-growth-group { border-top: 1px solid var(--egg-line); }
+.helper-growth-group summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  list-style: none;
+  padding: 8px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.helper-growth-group summary::-webkit-details-marker { display: none; }
+.helper-growth-group summary:hover { background: var(--egg-hover); }
+.helper-growth-name { overflow-wrap: anywhere; font-weight: 600; }
+.helper-growth-chevron { color: var(--egg-ink-3); }
+.helper-growth-group[open] .helper-growth-chevron { rotate: 180deg; }
+.helper-growth-count {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.helper-growth-count progress {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--egg-line-strong);
+  accent-color: var(--egg-accent);
+}
+.helper-growth-count progress::-webkit-progress-bar { background: var(--egg-line-strong); }
+.helper-growth-count progress::-webkit-progress-value { background: var(--egg-accent); border-radius: 4px; }
+.helper-growth-body { display: grid; gap: 8px; padding: 0 4px 10px 12px; font-size: var(--egg-text-s); }
+.helper-growth-body ul { display: grid; gap: 5px; margin: 0; padding-inline-start: 14px; overflow-wrap: anywhere; }
+.helper-growth-body li::marker { color: var(--egg-ink-3); }
+.helper-growth-body small { display: block; }
+.helper-growth-open { justify-self: start; display: inline-flex; align-items: center; gap: 4px; color: var(--egg-accent); cursor: pointer; }
+.helper-growth-open:hover { text-decoration: underline; }
+/* Leave the helper controls clear of the passive waiting and work overlays. */
+@media (width > 880px) {
+  .home-overview[data-in] .home-title { anchor-name: --mission-control-title; }
+  .app:has(> .home-scroll[data-away] .helper-growth) > .side-column:not(:has(.waiting[data-list])) {
+    position-anchor: --mission-control-title;
+    top: max(66px, calc(anchor(bottom, 52px) + 14px));
+    right: calc(var(--home-side) + var(--home-gap) + (100% - 2 * var(--home-side) - var(--home-gap)) / 5);
+  }
+}
+@media (max-width: 880px) {
+  .helper-growth { grid-column: 1; }
+  .app:has(> .home-scroll[data-away] .helper-growth) .waiting:not([data-list]) { display: none; }
+}

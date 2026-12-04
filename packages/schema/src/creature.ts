@@ -34,6 +34,23 @@ export const CREATURE_LIMITS = { bytes: 64 * 1024, owned: 50, name: 48, body: 24
 /** A pack creature by its name, or a made one as `own:<id>`. */
 export type CreatureRef = string;
 export const OWN_CREATURE = "own:";
+export const BUILT_IN_ANIMALS = ["puppy", "kitten", "bunny", "fox", "hamster"] as const;
+
+/** Older workspaces and accounts can still carry these references. */
+const RETIRED_CREATURES: Readonly<Record<string, CreatureRef>> = {
+  chick: "hamster",
+  duckling: "bunny",
+  penguin: "kitten",
+  owl: "fox",
+  bluebird: "puppy",
+  yolky: "pebbo",
+  peeps: "blub",
+  embry: "rimo",
+};
+
+export function activeCreatureRef(ref: CreatureRef): CreatureRef {
+  return Object.hasOwn(RETIRED_CREATURES, ref) ? RETIRED_CREATURES[ref]! : ref;
+}
 export const ownCreatureId = (ref: CreatureRef): string | null => (ref.startsWith(OWN_CREATURE) ? ref.slice(OWN_CREATURE.length) : null);
 /** A made creature's id: 16 of a-z and 2-7, the same in an egg and on the network, so `own:<id>` means one thing everywhere. */
 export const CREATURE_ID = /^[a-z2-7]{16}$/;
@@ -64,6 +81,8 @@ export type CreatureDoc = {
   v: 1;
   id: string;
   name: string;
+  /** The small PNG kept with the creature for the body picker. */
+  thumbnail?: string;
   /** Its owner lets anyone who meets it take a copy. Closed when not said. */
   open: boolean;
   /** What it was made after, when it began as a copy of another's or from a model: a credit, kept through changes. */
@@ -95,6 +114,21 @@ export type CreatureDoc = {
 /** A creature as a file: its document, as text. */
 export const CREATURE_FILE = { ext: ".creature.json", type: "application/json" } as const;
 
+/** A thumbnail is stored as an inline PNG on a custom creature and as a file for Egg's own. */
+export const CREATURE_THUMBNAIL_SIZE = 128;
+const PNG_URL = "data:image/png;base64,";
+const THUMBNAIL_LIMIT = 48 * 1024;
+
+export function creatureThumbnailOf(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > THUMBNAIL_LIMIT || !value.startsWith(PNG_URL)) return;
+  const data = value.slice(PNG_URL.length);
+  if (data.length < 32 || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return;
+  const head = atob(data.slice(0, 32));
+  if (head.length < 24 || !head.startsWith("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR")) return;
+  const size = new DataView(Uint8Array.from(head, (ch) => ch.charCodeAt(0)).buffer);
+  if (size.getUint32(16) === CREATURE_THUMBNAIL_SIZE && size.getUint32(20) === CREATURE_THUMBNAIL_SIZE) return value;
+}
+
 /**
  * A copy of someone's creature for a new owner: it has no id until it is kept, it is closed until its new owner
  * opens it, and it says what it was made after. `by` is whose it was.
@@ -108,7 +142,7 @@ export function copyCreature(doc: CreatureDoc, by?: string): CreatureDoc {
 export const CREATURE_SIZES: CreatureDoc["sizes"] = [0.52, 0.68, 0.74, 0.8];
 export const CREATURE_TUNE: CreatureTune = { gait: "hop", speed: 1, bounce: 1, sway: 1, swing: 1, squash: 1, lean: 0, hover: 0 };
 
-const KNOWN = ["v", "id", "name", "open", "after", "look", "body", "head", "paints", "eyes", "mouth", "arms", "feet", "tail", "wings", "collar", "move", "trail", "sizes"];
+const KNOWN = ["v", "id", "name", "thumbnail", "open", "after", "look", "body", "head", "paints", "eyes", "mouth", "arms", "feet", "tail", "wings", "collar", "move", "trail", "sizes"];
 const COAT = "#FFC94D";
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): Raw | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : null);
@@ -402,6 +436,9 @@ export function clampCreature(raw: unknown): { doc: CreatureDoc; fixed: string[]
     doc.look = checkLook({ ...doc.look, flats: [] }, CREATURE_ANCHORS).look;
     say(`it was over ${CREATURE_LIMITS.bytes / 1024} KB: its flat parts were left out`);
   }
+  const thumbnail = creatureThumbnailOf(r.thumbnail);
+  if (thumbnail) doc.thumbnail = thumbnail;
+  else if (r.thumbnail !== undefined) say("thumbnail: expected a small 128 × 128 PNG");
   if (fixed.length > 60) fixed.splice(60, fixed.length - 60, `and ${fixed.length - 60} more`);
   return { doc, fixed };
 }

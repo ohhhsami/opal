@@ -1,10 +1,10 @@
 # 29 Delivered records
 
-What this file decides: how something a hatchling brings back (a reading, research, a brief, a plan) is shown. It is designed with Egg's blocks in a format chosen for it, never left as a wall of text in a field. Serves E3, E5, E11, E16 and E18 in [00-brief.md](00-brief.md). The blocks are in [04-ui-library.md](04-ui-library.md); the inbox is in [09-cloud-halves.md](09-cloud-halves.md).
+What this file decides: how something an assistant brings back (a reading, research, a brief, a plan) is shown. It is designed with Opal's blocks in a format chosen for it, never left as a wall of text in a field. Serves E3, E5, E11, E16 and E18 in [00-brief.md](00-brief.md). The blocks are in [04-ui-library.md](04-ui-library.md); the inbox is in [09-cloud-halves.md](09-cloud-halves.md).
 
 ## The format is chosen when the collection is made
 
-A collection whose records a hatchling delivers carries `present`, the format each of its records is designed in. The hatchling that makes the collection chooses it from what the owner does with a record:
+A collection whose records an assistant delivers carries `present`, the format each of its records is designed in. The assistant that makes the collection chooses it from what the owner does with a record:
 
 | `present` | Use when | How it shows |
 |---|---|---|
@@ -43,7 +43,7 @@ A record's `body` is either the owner's notes (text) or a design:
   "notes": "" }
 ```
 
-- It is A2UI from Egg's catalogue, the same as a page, and may bind `/record/<field>`. The owner's notes sit beside it in `notes`.
+- It is A2UI from Opal's catalogue, the same as a page, and may bind `/record/<field>`. The owner's notes sit beside it in `notes`.
 - The record's own fields keep the short values (a date, a kind, a score). The long source text stays in its field as data; once a design exists the record shows the design in its place.
 - A presentation is a Page holding one Deck of Slides, at most four blocks per Slide. A document is a Page of Sections. An action is a Page that fits.
 - The owner edits a design in place, like any page. Edits save into the record's body.
@@ -54,14 +54,14 @@ A presentation is never grey text on white. Every Slide has:
 
 - **A tone** (green, amber, red, blue, violet): a soft wash of its colour behind the page, its title and points in that colour. A Slide that names none takes the next in turn, so no two pages in a row look alike.
 - **Art** beside the words (above them when the panel is narrow): either a living visual or a picture.
-  - A **visual** is a shader from a fixed set, in the Slide's tone, moving slowly: `mesh`, `grain`, `orbit`, `metaballs`, `warp`, `swirl`, `smoke`, `rays`, `cells`, `neuro`, `waves`, or `none`. They are Paper Shaders components ([16-technology-choices.md](16-technology-choices.md)); a hatchling names one and never writes a shader. Only the visuals on or beside the screen hold a WebGL context, and each starts mid-flow so it never arrives blank.
+  - A **visual** is a shader from a fixed set, in the Slide's tone, moving slowly: `mesh`, `grain`, `orbit`, `metaballs`, `warp`, `swirl`, `smoke`, `rays`, `cells`, `neuro`, `waves`, or `none`. They are Paper Shaders components ([16-technology-choices.md](16-technology-choices.md)); an assistant names one and never writes a shader. Only the visuals on or beside the screen hold a WebGL context, and each starts mid-flow so it never arrives blank.
   - An **icon** from the set floats over the visual in glass and names the page's idea.
   - An **image** replaces the visual where a picture helps: a place, a thing, the sky that day, a logo, a scene of a story.
 - **Motion**: pages snap one per flick; the words rise and unblur in turn as a page arrives, the art scales in, the icon drifts. Reduced motion turns all of it off.
 
 The cover uses the same art: a mesh in the first tone, with the collection's icon.
 
-**Pictures.** The `picture` tool finds or makes a picture, keeps it in the egg's files and returns its id for a Slide's `image` or an `Image` block, so a design never reaches out to another site when shown. How it searches, takes a page's picture or logo, and makes one: [31-pictures.md](31-pictures.md).
+**Pictures.** The `picture` tool finds or makes a picture, keeps it in the workspace's files and returns its id for a Slide's `image` or an `Image` block, so a design never reaches out to another site when shown. How it searches, takes a page's picture or logo, and makes one: [31-pictures.md](31-pictures.md).
 
 ## Blocks for delivered content
 
@@ -77,8 +77,8 @@ With them: `Callout` for the one thing to act on, `Todo` for steps, `Chart` or a
 
 ## Who designs it
 
-- **A local hatchling** writing a delivered record puts the design in `body` in the same ops batch. The ops tool runs the checker on every design (blocks, props, word budgets, filler) and rejects a record of a `present` collection that arrives as a wall of text (over 220 characters in one value) with no design, with the instructions to make one.
-- **The cloud half** only brings the content back. When the local half applies a `data-ops` item from the inbox, each record it creates or changes in a `present` collection that has no design yet gets one short, silent turn of the local hatchling: it reads the record and writes the design with `record.update` setting only `body`. The turn waits up to ten minutes for the hatchling to be free; until then the record shows as plain text.
+- **A local assistant** writing a delivered record puts the design in `body` in the same ops batch. The ops tool runs the checker on every design (blocks, props, word budgets, filler) and rejects a record of a `present` collection that arrives as a wall of text (over 220 characters in one value) with no design, with the instructions to make one.
+- **The cloud half** only brings the content back. When the local half applies a `data-ops` item from the inbox, each record it creates or changes in a `present` collection that has no design yet gets one short, silent turn of the local assistant: it reads the record and writes the design with `record.update` setting only `body`. The turn waits up to ten minutes for the assistant to be free; until then the record shows as plain text.
 - Designing is choosing the best way to present the content, or the action it asks for: every finding stands on its own, every fact of the source is kept, filler is dropped.
 - **Links are a choice, not the content.** Inspect a source when the task and access allow. Use a bare link when the user only needs to open or save the destination; a title and link alone are right for an explicit bookmark request. When the user would benefit from understanding, comparing or acting on it here, present the useful substance as a preview and keep the URL as its source. Otherwise, do not reduce a delivered record to a title and link. If the source cannot be opened, say so; do not invent a preview.
 - **Stay one useful step ahead.** Anticipate the next context or action the user is likely to need and include it when the source supports it. Choose a format that makes the information clear and engaging; use visuals and pictures when they add meaning, not as decoration. Do not add speculative recommendations or filler. Serves E1, E11 and E16.

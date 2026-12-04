@@ -50,7 +50,7 @@ export function openHit(rt: ReturnType<typeof useEgg>, hit: SearchHit, q = ""): 
   else window.dispatchEvent(new CustomEvent("egg:action", { detail: hit.ref }));
 }
 
-const HIT_ICON: Record<string, string> = { page: "file-text", record: "circle-dot", hatchling: "bird", action: "corner-down-left", collection: "database", place: "hash", file: "file" };
+const HIT_ICON: Record<string, string> = { page: "file-text", record: "circle-dot", hatchling: "bot", action: "corner-down-left", collection: "database", place: "hash", file: "file" };
 const iconOf = (h: SearchHit) => (h.kind === "place" && h.at?.file ? "globe" : HIT_ICON[h.kind]);
 
 /** How far a deeper look has got for what is typed: asked for, or back with what it suggests. */
@@ -120,7 +120,7 @@ function HatchlingChip({ c }: BlockProps<{ hatchling: string }>) {
   const h = rt.definition.hatchlings[c.hatchling];
   if (!h) return null;
   const line = rt.activity[h.id];
-  return <span className="egg-hatchling-chip"><Icon name="bird" size={15} /><button type="button" className="egg-bare" onClick={() => rt.open({ talk: h.id })}>{h.name ?? (h.kind === "first" ? "Chief" : "Hatchling")}</button>{line && <span className="egg-ink-3 egg-activity">{line}</span>}<Marker subject={h.id} /></span>;
+  return <span className="egg-hatchling-chip"><Icon name="bot" size={15} /><button type="button" className="egg-bare" onClick={() => rt.open({ talk: h.id })}>{h.name ?? (h.kind === "first" ? "Opal" : "Helper")}</button>{line && <span className="egg-ink-3 egg-activity">{line}</span>}<Marker subject={h.id} /></span>;
 }
 
 /** One quiet line that updates in place, not a stream of bubbles. */
@@ -128,7 +128,7 @@ function ActivityLine({ c }: BlockProps<{ hatchling?: string }>) {
   const rt = useEgg();
   const [id, line] = c.hatchling ? [c.hatchling, rt.activity[c.hatchling]] : Object.entries(rt.activity).find(([, l]) => l) ?? [null, null];
   if (!line || !id) return <div className="egg-activity-line" />;
-  return <div className="egg-activity-line"><span className="egg-pulse" /><span className="egg-ink-2">{rt.definition.hatchlings[id]?.name ?? (id === "h_first" ? "Chief" : "Hatchling")}</span><span className="egg-ink-3">{line}</span></div>;
+  return <div className="egg-activity-line"><span className="egg-pulse" /><span className="egg-ink-2">{rt.definition.hatchlings[id]?.name ?? (id === "h_first" ? "Opal" : "Helper")}</span><span className="egg-ink-3">{line}</span></div>;
 }
 
 type Arrival = { name: string; job: string; reads: string[]; changes: string[]; dataLeaves: string[] | null; tokensPerDay?: number; routines?: string[] };

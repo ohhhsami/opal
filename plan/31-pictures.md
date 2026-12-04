@@ -1,6 +1,6 @@
 # 31 Pictures
 
-What this file decides: when a hatchling shows a picture instead of words and icons, how it finds a real one or makes a new one, and where pictures appear. Serves E11, E14, E16.
+What this file decides: when an assistant shows a picture instead of words and icons, how it finds a real one or makes a new one, and where pictures appear. Serves E11, E14, E16.
 
 ## When
 
@@ -10,11 +10,11 @@ Icons, colour and a few words carry most meaning (E16). A picture is for what th
 - a **character** or a **scene of a story**, told in order;
 - a **real thing**: a place, a dish, a product, an artwork, a person's work.
 
-The rule is in every hatchling's brief (rule 12a) and in the drawer's instructions. A picture is shown, never described.
+The rule is in every assistant's brief (rule 12a) and in the drawer's instructions. A picture is shown, never described.
 
 ## Find or make
 
-One tool, `picture`, for hatchlings, and one for the drawer. A real thing is found; what does not exist yet is made.
+One tool, `picture`, for assistants, and one for the drawer. A real thing is found; what does not exist yet is made.
 
 | Ask | What happens |
 |---|---|
@@ -26,13 +26,13 @@ Styles: `photo`, `illustration`, `vector`, `logo`, `identity` (a sheet with the 
 
 A `logo` or `vector` is asked for as SVG. When the key's project cannot have SVG, the same model draws a PNG with a clear ground. SVG is shown only as an image, so it runs nothing.
 
-With no key, making says so; the hatchling searches instead, or uses a visual and an icon.
+With no key, making says so; the assistant searches instead, or uses a visual and an icon.
 
-## Kept in the egg
+## Kept in the workspace
 
-Every picture is saved in the egg's files and named by its id, so a card or a page never reaches another site when shown. The file's source is kept: the library page and credit for a found one, the address for a taken one, the model and prompt for a made one. A found picture's page goes under the card's sources.
+Every picture is saved in the workspace's files and named by its id, so a card or a page never reaches another site when shown. The file's source is kept: the library page and credit for a found one, the address for a taken one, the model and prompt for a made one. A found picture's page goes under the card's sources.
 
-Every hatchling may find and make pictures, whatever its internet scope: the libraries and the image model are fixed services reached by the daemon, and only the words of the ask leave this computer. Never this computer or its network, https only, at most 8 MB, picture types only.
+Every assistant may find and make pictures, whatever its internet scope: the libraries and the image model are fixed services reached by the daemon, and only the words of the ask leave this computer. Never this computer or its network, https only, at most 8 MB, picture types only.
 
 ## Where pictures appear
 
@@ -44,5 +44,5 @@ Every hatchling may find and make pictures, whatever its internet scope: the lib
 
 - `apps/daemon/src/data/picture-search.ts`: the two libraries, a page's own picture or logo.
 - `apps/daemon/src/data/pictures.ts`: keeping a picture from the web, making one, references.
-- `apps/daemon/src/data/picture-ask.ts`: the one ask both tools share, and the answer as a hatchling reads it.
+- `apps/daemon/src/data/picture-ask.ts`: the one ask both tools share, and the answer as an assistant reads it.
 - The drawer's tool is in `packages/voice/src/tools.ts`; its page side in `apps/web/src/stage/tools.ts`. Cards draw in `apps/web/src/stage/CardView.tsx`.

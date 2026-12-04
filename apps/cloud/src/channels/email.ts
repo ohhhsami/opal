@@ -56,9 +56,9 @@ export function email(mailer: Mailer | undefined): Adapter {
     async send(creds, to, text) {
       if (!mailer) throw new ChannelError("Email: the worker has no mail binding");
       // An answer in a thread says so. A first message, to someone the owner added, keeps its own subject.
-      const subject = !to.ref.subject ? "Egg" : !to.ref.id || /^re\s*:/i.test(to.ref.subject) ? to.ref.subject : `Re: ${to.ref.subject}`;
+      const subject = !to.ref.subject ? "Opal" : !to.ref.id || /^re\s*:/i.test(to.ref.subject) ? to.ref.subject : `Re: ${to.ref.subject}`;
       await mailer.send({
-        to: to.chat, from: { email: creds.address ?? "", name: "Egg" }, subject, text,
+        to: to.chat, from: { email: creds.address ?? "", name: "Opal" }, subject, text,
         ...(to.ref.id ? { headers: { "In-Reply-To": to.ref.id, References: to.ref.refs ?? to.ref.id } } : {}),
       });
     },

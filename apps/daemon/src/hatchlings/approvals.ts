@@ -49,7 +49,7 @@ export const asksOf = (p: Proposal): Waivable[] =>
 /** The owner said not to ask this hatchling about these again, or to ask again. */
 export async function setAsking(s: Services, id: string, about: Waivable[], ask: boolean, author?: string): Promise<Hatchling> {
   const h = s.egg.definition.hatchlings[id];
-  if (!h) throw new Error(`No hatchling ${id}`);
+  if (!h) throw new Error(`No assistant ${id}`);
   const auto = ask ? h.approval.auto.filter((k) => !about.includes(k as Waivable)) : [...new Set([...h.approval.auto, ...about])];
   const asked = ask ? [...new Set([...h.approval.ask, ...about])] : h.approval.ask.filter((k) => !about.includes(k as Waivable));
   const words = about.map((k) => (k === "record.delete" ? "removing records" : k)).join(", ");

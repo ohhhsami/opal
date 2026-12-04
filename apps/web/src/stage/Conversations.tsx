@@ -1,4 +1,4 @@
-// Every conversation, in three tabs. You: yours with Chief (the threads), with each helper, and about
+// Every conversation, in three tabs. You: yours with Opal (the threads), with each helper, and about
 // each thing made apart (a game, a world, a figure, a body), by its name.
 // Hatchlings: two hatchlings talking on their own. Groups: several hatchlings, with you or without.
 // A row shows whose it is by face. Picking a face above the tabs keeps only the conversations that hatchling is in.
@@ -55,14 +55,14 @@ export function Conversations({ onDone }: { onDone: () => void }) {
   return (
     <div className="convos">
       {all.length > 1 && (
-        <div className="convo-only" role="group" aria-label="Hatchling">
+        <div className="convo-only" role="group" aria-label="Opal & helpers">
           {all.map((id) => <button key={id} type="button" className="convo-face" aria-pressed={only === id} aria-label={hatchlingName(definition, id)} data-tip={hatchlingName(definition, id)} onClick={() => setOnly(only === id ? null : id)}><Face id={id} size={26} /></button>)}
         </div>
       )}
       <div className="convo-tabs" role="tablist">
         {(["you", "hatchlings", "groups"] as const).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setMaking(null); }}>
-            {t === "you" ? "You" : t === "hatchlings" ? "Hatchlings" : "Groups"}{shown(t).length > 0 && <small>{shown(t).length}</small>}
+            {t === "you" ? "You" : t === "hatchlings" ? "Opal & helpers" : "Groups"}{shown(t).length > 0 && <small>{shown(t).length}</small>}
           </button>
         ))}
         {tab === "groups" && all.length > 1 && <button type="button" className="egg-icon-button" aria-label="New group" aria-pressed={!!making} onClick={() => setMaking(making ? null : [])}><Icon name="plus" size={15} /></button>}

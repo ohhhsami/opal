@@ -5,8 +5,8 @@ What this file decides: the block vocabulary all generated UI is made from, how 
 ## Three properties
 
 1. **Quiet.** Content looks like content. Controls appear when you reach for them.
-2. **Wide.** 87 blocks as built, so a hatchling can always name the right thing and never has to improvise.
-3. **Governed.** A hatchling can only place blocks and fill typed props. It never writes CSS, classes, colours, HTML or JavaScript. A checker rejects anything else in the same turn.
+2. **Wide.** 87 blocks as built, so an assistant can always name the right thing and never has to improvise.
+3. **Governed.** An assistant can only place blocks and fill typed props. It never writes CSS, classes, colours, HTML or JavaScript. A checker rejects anything else in the same turn.
 
 Wide and quiet work together: the breadth is what makes governing possible, and the quiet rendering is what keeps a wide vocabulary from looking busy.
 
@@ -26,26 +26,26 @@ Wide and quiet work together: the breadth is what makes governing possible, and 
 
 The app asks for as little as it can.
 
-- **Ask only what cannot be worked out.** A form shows the fields that need a human. Everything with a default, or that a hatchling can derive, is filled in and tucked behind "more".
-- **One line is enough.** Quick-add takes a single line, typed or spoken, and the hatchling sorts it into fields: "lunch with Dana Friday, 40 dollars" becomes a name, a date and an amount. When the collection has an image field, the bar also takes a picture (picked, pasted or dropped), shows it as a thumbnail and saves it with the line.
+- **Ask only what cannot be worked out.** A form shows the fields that need a human. Everything with a default, or that an assistant can derive, is filled in and tucked behind "more".
+- **One line is enough.** Quick-add takes a single line, typed or spoken, and the assistant sorts it into fields: "lunch with Dana Friday, 40 dollars" becomes a name, a date and an amount. When the collection has an image field, the bar also takes a picture (picked, pasted or dropped), shows it as a thumbnail and saves it with the line.
 - **Pick, do not type.** Options, dates, people and relations are chosen, never typed out.
 - **Take anything.** Pasting or dropping text, a file or a link onto a collection creates records from it.
-- **Never ask twice.** A value the egg already holds is reused.
+- **Never ask twice.** A value the workspace already holds is reused.
 - **A form step shows at most five fields.** More than that becomes steps. The checker enforces it.
 
 ## Point and ask, in place of explaining (E16)
 
 The interface does not explain itself. There is no helper text, no intro text and no tooltip prose.
 
-No emoji, anywhere, ever. Meaning is shown with an icon from the set and with colour. The checker refuses emoji in any name a hatchling gives (a module, collection, field, option, view, page or hatchling), the data tool refuses it in what a hatchling writes, the card tools refuse it on cards, and it is stripped from what a hatchling says. What the user types is theirs.
+No emoji, anywhere, ever. Meaning is shown with an icon from the set and with colour. The checker refuses emoji in any name an assistant gives (a module, collection, field, option, view, page or assistant), the data tool refuses it in what an assistant writes, the card tools refuse it on cards, and it is stripped from what an assistant says. What the user types is theirs.
 
-Nothing a hatchling shows is a wall of text. A card is read at a glance: a title, at most one or two short sentences, then points. A point is a label of a few words with an icon and a tone that say what it means before it is read: green good or done, amber needs attention, red a problem, blue information, violet an idea. A note over 220 characters or three lines is sent back by the card tools to be broken into points, or into a table, chart or view. Every select option a hatchling makes gets a colour, and every page and module an icon.
+Nothing an assistant shows is a wall of text. A card is read at a glance: a title, at most one or two short sentences, then points. A point is a label of a few words with an icon and a tone that say what it means before it is read: green good or done, amber needs attention, red a problem, blue information, violet an idea. A note over 220 characters or three lines is sent back by the card tools to be broken into points, or into a table, chart or view. Every select option an assistant makes gets a colour, and every page and module an icon.
 
 An icon with no words still has a name. Rest the pointer on it, or reach it with the keyboard, and its name appears beside it with its shortcut: one or two words, never a sentence. One layer does this for every button, reading the button's own label, so no icon ships without one (`apps/web/src/views/Tips.tsx`).
 
-When something is unclear, the user points at it (mouse, keyboard focus or hand) and asks. The hatchling answers in one spoken bubble: what it is, where its data comes from, why it is there.
+When something is unclear, the user points at it (mouse, keyboard focus or hand) and asks. The assistant answers in one spoken bubble: what it is, where its data comes from, why it is there.
 
-To make that answer good, a hatchling records a one-line reason for each block and field it creates. The reason is stored as metadata on the component. It is never drawn on screen.
+To make that answer good, an assistant records a one-line reason for each block and field it creates. The reason is stored as metadata on the component. It is never drawn on screen.
 
 ## No scrolling (E18)
 
@@ -57,7 +57,7 @@ A page is a panel in the room, not an endless document. It fits its panel.
 - A record with many fields groups them into tabs.
 - Secondary content opens over the page instead of lengthening it: a drawer, a dialog, a popover, a fold. Panel sizes, nesting and those blocks are in [27-room-to-work.md](27-room-to-work.md).
 - At runtime the renderer measures real height. On a small window a view first gives up height, down to five rows, and scrolls inside itself. If the panel would still overflow, its lower sections fold into tabs automatically, marked by dots. A wheel or trackpad swipe over a folded page turns one fold, as on a deck; something inside that still scrolls that way takes the wheel first. Nothing is ever cut off with no way to reach it.
-- The one exception is content that is genuinely a long read: an article, a report, a long note, a document a hatchling brought back. That may scroll, inside a reading block made for it. A delivered record designed as a document is one too ([29-delivered-records.md](29-delivered-records.md)). A deck moves page by page, snapping, and each page fits. Nothing else scrolls. A page is never allowed to scroll just because a hatchling put too much on it.
+- The one exception is content that is genuinely a long read: an article, a report, a long note, a document an assistant brought back. That may scroll, inside a reading block made for it. A delivered record designed as a document is one too ([29-delivered-records.md](29-delivered-records.md)). A deck moves page by page, snapping, and each page fits. Nothing else scrolls. A page is never allowed to scroll just because an assistant put too much on it.
 - What scrolls takes the wheel from anywhere over its panel, its head and margins included, unless something under the pointer still scrolls that way. A deck turns only by its own wheel (`packages/shell/src/panelWheel.ts`).
 
 ## Vocabulary
@@ -77,16 +77,16 @@ Families and their blocks. Names are final enough to build against; props are de
 | Sheet | sheet (a grid with formulas) |
 | Presentation | deck, slide (with a tone, a visual or a picture, and an icon), speaker-notes |
 | Media | image, file (with a size, a live preview of the file; alone on a page, the whole page: [33-files.md](33-files.md)), bookmark, diagram, embed, reading (the one block that may scroll) |
-| Hatchling | hatchling-chip, activity-line, proposal-card, growth-marker, ask |
+| Assistant | assistant-chip, activity-line, proposal-card, growth-marker, ask |
 | Feedback | empty-state, toast, confirm |
 
 ## Block definition
 
 The library is an A2UI catalogue ([03-pages-and-views.md](03-pages-and-views.md)). Each block is one catalogue component, named in PascalCase: `stat-row` in the table above is the component `StatRow`.
 
-A block is two things in Egg's code: a React component that renders it, and a zod schema that describes it. The schema is the single source. From it the build generates:
-- the A2UI catalogue file (JSON Schema), with Egg's catalogue id
-- the short catalogue a hatchling reads
+A block is two things in Opal's code: a React component that renders it, and a zod schema that describes it. The schema is the single source. From it the build generates:
+- the A2UI catalogue file (JSON Schema), with Opal's catalogue id
+- the short catalogue an assistant reads
 - the checker's rules
 
 ```ts
@@ -111,12 +111,12 @@ Rules for every schema:
 - Every visual choice is a fixed list of options. There is no free-form style property.
 - Every text property has a word budget.
 - Data arrives by binding to a path, never inlined.
-- Behaviour is a function from the catalogue (open, create a record, set a field, run a hatchling), never code.
+- Behaviour is a function from the catalogue (open, create a record, set a field, run an assistant), never code.
 - `allowedParents` says where a block may sit. A2UI enforces it.
 - `editable` lists the properties a user can change in place.
 - Unknown properties are errors.
 
-The catalogue the hatchling reads is one line per block: signature, one-liner, use when, not for. It must stay under about 8k tokens. Item shapes for list properties are included, because a shape the hatchling cannot see is a shape it will guess.
+The catalogue the assistant reads is one line per block: signature, one-liner, use when, not for. It must stay under about 8k tokens. Item shapes for list properties are included, because a shape the assistant cannot see is a shape it will guess.
 
 ## Anti-slop rules
 
@@ -124,25 +124,25 @@ These are checked deterministically and they block. They exist because generated
 
 1. **Word budgets.** Label 3 words, heading 6, button 2, empty state 8, callout 20. Each block's schema sets its own.
 2. **No helper text.** Field blocks have no description, hint or subtitle prop. A field has one label. A placeholder may not repeat the label.
-3. **No explaining.** A page built by a hatchling carries labels and data only: no introduction, no instructions, no description of what the page does. Text blocks are for the user's own writing.
+3. **No explaining.** A page built by an assistant carries labels and data only: no introduction, no instructions, no description of what the page does. Text blocks are for the user's own writing.
 4. **No repeats.** The same field or aggregate may not appear twice in one view.
 5. **Summary budget.** At most one stat-row per page, at most four stats in it.
 6. **No filler phrases.** A banned list is matched: "Welcome to", "Here you can", "Easily manage", "Get started by", "This page shows", and similar.
 7. **Nothing outside the vocabulary.** No raw HTML, CSS, class names, colours or emoji in any prop. The only free-form surface is the `embed` block, and inside it none of these rules apply.
 8. **Fits the panel.** The page's row budget is not exceeded, and no form step has more than five fields.
-9. **Items are records, not pages.** A new page is an item made into a page, and is rejected with the instruction to make records, when: it has the same blocks as another page of its module (four or more blocks, 80 percent the same, counting which collection a list shows); or its title names a record of its module's collections ("Australia trip" beside the record "Sydney, Australia"; the daemon passes up to 300 record titles per collection); or its title is the collection's item noun plus a name, beside another page built the same way ("Rome trip" beside "Lisbon trip"). A module whose pages change keeps one overview. Pages that were already there are not judged: they go to the hatchling as "to tidy" lines with the map ([05](05-agent-runtime.md)), and it fixes them, a card first, when the user's ask touches that module.
-10. **A website's data has an Egg page.** A page that is a website (one Embed with a `site`) and reads a collection is rejected (`site-data-page`) unless a page of blocks shows that collection, by a view of it or a block that names it. Removing that page is rejected too. What was already so in an older egg is on the hatchling's tidy list instead.
+9. **Items are records, not pages.** A new page is an item made into a page, and is rejected with the instruction to make records, when: it has the same blocks as another page of its module (four or more blocks, 80 percent the same, counting which collection a list shows); or its title names a record of its module's collections ("Australia trip" beside the record "Sydney, Australia"; the daemon passes up to 300 record titles per collection); or its title is the collection's item noun plus a name, beside another page built the same way ("Rome trip" beside "Lisbon trip"). A module whose pages change keeps one overview. Pages that were already there are not judged: they go to the assistant as "to tidy" lines with the map ([05](05-agent-runtime.md)), and it fixes them, a card first, when the user's ask touches that module.
+10. **A website's data has an Opal page.** A page that is a website (one Embed with a `site`) and reads a collection is rejected (`site-data-page`) unless a page of blocks shows that collection, by a view of it or a block that names it. Removing that page is rejected too. What was already so in an older workspace is on the assistant's tidy list instead.
 
-The hatchling designs before it selects blocks. It first sketches a small ASCII wireframe for the page, including the rail destinations when planning a module, and checks that the most important summary and action are visible without opening a tab. Then it maps the sketch to the catalogue. This is not a new fixed template: choose the visual form from the user's task and data. A table is one option among table, list, board, calendar, timeline, cards, gallery, chart and composed blocks. Use a real checkbox or a clearly tappable done control for binary tasks; do not make completion depend on opening a record or changing an inconspicuous status field. Keep distinct features as named pages in the rail; tabs are for related alternatives or compact parallel slices.
+The assistant designs before it selects blocks. It first sketches a small ASCII wireframe for the page, including the rail destinations when planning a module, and checks that the most important summary and action are visible without opening a tab. Then it maps the sketch to the catalogue. This is not a new fixed template: choose the visual form from the user's task and data. A table is one option among table, list, board, calendar, timeline, cards, gallery, chart and composed blocks. Use a real checkbox or a clearly tappable done control for binary tasks; do not make completion depend on opening a record or changing an inconspicuous status field. Keep distinct features as named pages in the rail; tabs are for related alternatives or compact parallel slices.
 
 One flag-only check on top: a small typed-judgment model answers "does this text explain the interface, or name the thing?" for each text prop. A flag is shown in the growth review. It never blocks. See [05-agent-runtime.md](05-agent-runtime.md).
 
 ## The checker loop
 
-1. A hatchling proposes a page or view spec.
-2. The checker validates in two passes. First against the A2UI catalogue: components, properties, options, allowed parents, required fields. Then Egg's own rules: every binding and query resolves against the data definition, and the anti-slop rules hold.
-3. Errors go back to the hatchling in the same turn, with the exact path and rule. At most three retries.
-4. If it still fails, Egg renders a safe default view of the collection (a table) and logs the failure.
+1. An assistant proposes a page or view spec.
+2. The checker validates in two passes. First against the A2UI catalogue: components, properties, options, allowed parents, required fields. Then Opal's own rules: every binding and query resolves against the data definition, and the anti-slop rules hold.
+3. Errors go back to the assistant in the same turn, with the exact path and rule. At most three retries.
+4. If it still fails, Opal renders a safe default view of the collection (a table) and logs the failure.
 
 The checker must fail closed. If it crashes, the spec is rejected.
 
@@ -150,23 +150,23 @@ The checker must fail closed. If it crashes, the spec is rejected.
 
 - One token file: colour roles, type scale, space scale, radius. Block styles read tokens only. A build check rejects colour literals in block styles.
 - Type: Geist for the interface and figures, Instrument Serif for titles, Geist Mono for code. Titles are large and serif, labels are small and quiet, and a figure is the biggest thing in its block.
-- Sheets (settings, hands, timeline) are built from the same few parts: a serif title with a close button, named groups, a segmented control for one choice out of a few, a typeface chosen by looking at it, and a row for each thing Egg is connected to, with its state and the one thing you can do about it. A form opens in place, only when asked for.
+- Sheets (settings, hands, timeline) are built from the same few parts: a serif title with a close button, named groups, a segmented control for one choice out of a few, a typeface chosen by looking at it, and a row for each thing Opal is connected to, with its state and the one thing you can do about it. A form opens in place, only when asked for.
 - A chip that can be pressed fills with the accent when it is on. No control is grey, and none is outlined in ink.
-- An answer never looks frozen (owner, 2026-11-30). Accept, Decline, Always, Once, Deny and Send on anything waiting: the pressed button turns while Egg carries it out and the others wait; after 6 seconds a line says "Still working"; a refusal says why in a few words where it was pressed ("Already accepted", "It ran out of time", "Egg is not answering. Is it still running?"). One that is gone or was answered elsewhere leaves with a toast saying so. A second press while one is carried out joins it, so nothing is done twice (`usePressing` in blocks, `http/answers.ts` in the daemon).
+- An answer never looks frozen (owner, 2026-11-30). Accept, Decline, Always, Once, Deny and Send on anything waiting: the pressed button turns while Opal carries it out and the others wait; after 6 seconds a line says "Still working"; a refusal says why in a few words where it was pressed ("Already accepted", "It ran out of time", "Opal is not answering. Is it still running?"). One that is gone or was answered elsewhere leaves with a toast saying so. A second press while one is carried out joins it, so nothing is done twice (`usePressing` in blocks, `http/answers.ts` in the daemon).
 - Shape: soft cards with no outlines, a segmented switcher for the few layouts a view offers, round bars filled with a gradient of the accent. A page with a view fills its panel, also when the view sits in Tabs, a Stack or a Section.
-- A theme only remaps tokens. The user can recolour and retype the whole egg from settings. Hatchlings cannot.
+- A theme only remaps tokens. The user can recolour and retype the whole workspace from settings. Assistants cannot.
 - Light and dark from the start.
 
 ## When no block fits
 
-A hatchling that cannot express something logs a "no block fits" entry: what it wanted, why, and what it used instead. The log feeds two things: the growth review in [10-maturity-and-growth.md](10-maturity-and-growth.md), and the backlog of blocks to add to Egg itself.
+An assistant that cannot express something logs a "no block fits" entry: what it wanted, why, and what it used instead. The log feeds two things: the growth review in [10-maturity-and-growth.md](10-maturity-and-growth.md), and the backlog of blocks to add to Opal itself.
 
-New blocks are added by changing Egg's code. Hatchlings do not generate blocks at runtime. They may save a recipe: a named composition of existing blocks with bindings left open.
+New blocks are added by changing Opal's code. Assistants do not generate blocks at runtime. They may save a recipe: a named composition of existing blocks with bindings left open.
 
 ## The embed block
 
-**HTML is for other people** (owner, 2026-12-03). A hatchling makes a website or an HTML page only for something people other than the owner will visit or act on: a public site, a landing page, a booking or sign-up form, a board or a game shared with others. What the owner alone looks at or works in (a tracker, a dashboard, a plan, a report, a tool) is an Egg page of blocks, whatever word they used for it. A visual no block can draw is one small inline embed on that page, after a "no block fits" entry.
+**HTML is for other people** (owner, 2026-12-03). An assistant makes a website or an HTML page only for something people other than the owner will visit or act on: a public site, a landing page, a booking or sign-up form, a board or a game shared with others. What the owner alone looks at or works in (a tracker, a dashboard, a plan, a report, a tool) is an Opal page of blocks, whatever word they used for it. A visual no block can draw is one small inline embed on that page, after a "no block fits" entry.
 
-**What changes on a website lives in Egg** (owner, 2026-12-03). The key things the owner will want to change without a hatchling (prices, hours, dates, what is on offer, a switch that shows or hides a part) are records in a collection, drawn by the site from `window.egg`, never typed into its HTML. Beside the site, in its module, is the Egg page where the owner changes them: a CollectionView with a QuickAdd per collection. Key things only: copy that stays put stays in the HTML. When the content itself keeps changing (a menu, a schedule, listings, posts), the content is the records and the site is the frame that draws them. Check 10 above holds the Egg page in place. Online, a site shows those records as they were when last published ([34-publishing.md](34-publishing.md)).
+**What changes on a website lives in Opal** (owner, 2026-12-03). The key things the owner will want to change without an assistant (prices, hours, dates, what is on offer, a switch that shows or hides a part) are records in a collection, drawn by the site from `window.egg`, never typed into its HTML. Beside the site, in its module, is Opal page where the owner changes them: a CollectionView with a QuickAdd per collection. Key things only: copy that stays put stays in the HTML. When the content itself keeps changing (a menu, a schedule, listings, posts), the content is the records and the site is the frame that draws them. Check 10 above holds Opal page in place. Online, a site shows those records as they were when last published ([34-publishing.md](34-publishing.md)).
 
-Egg's strict format (the catalogue, row budgets, word limits, no scrolling) is for Egg's own pages only, so they are easy to generate and consistent. Anything else a hatchling makes, a website, a game or a visual no block can draw, is free (owner, 2026-11-30): no size limit, any HTML, CSS and JavaScript, any library, font, image or call on the web, scrolling and motion. `embed` is how such a thing sits on an Egg page. A website is real files in `sites/<page id>/` (index.html and its own assets, never checked as definition) shown by `{"component":"Embed","site":"<page id>"}`. The daemon serves those files from their own origin on this machine, `http://sites.localhost:<port>/api/site/<page id>/`, and puts the bridge first in each HTML page; that host serves nothing else, and the daemon refuses API calls from it. A browser will not let a frame with no origin load files from this machine, which is why a website gets an origin of its own. A small visual can be inline `html` of any length: it renders in a sandboxed iframe with no origin and receives the tokens as CSS variables. Both have a Full screen control. On a page, the iframe receives only that page's named query results as `window.egg.data` (inline: already filled when its script first runs; a website: through `window.egg.onData` and `window.egg.ready`, as soon as it loads); the current record, when there is one, is `window.egg.data.currentRecord`. `window.egg.ops([...])` can create records in collections named by those queries and update, delete or link only records currently in those results. The bridge checks each operation and writes through the daemon's ops endpoint; the daemon refuses every other call from the frame, so Egg data reaches it only through the bridge. The web is open to it, so what the page's queries show can leave the machine through it. A page whose only block is one embed is a site: it fills the space between the rails with no title, sits flat over the room rather than in the 3D scene (HTML-in-Canvas does not paint a sandboxed frame), and scrolls inside itself like a website. Inside Egg only, the bridge also serves search ([02-data-model.md](02-data-model.md)): it tells the app what is written on the page once it has loaded and when that changes (six times at most), shows and marks words a hit asked for, and passes ⌘K and ⌘J on. A published site gets none of that. The hatchling designs it with the `design-a-website` skill. Every embed is counted in the growth review. A page made mostly of embeds is a sign the vocabulary is missing something unless the owner asked for a website or custom experience.
+Opal's strict format (the catalogue, row budgets, word limits, no scrolling) is for Opal's own pages only, so they are easy to generate and consistent. Anything else an assistant makes, a website, a game or a visual no block can draw, is free (owner, 2026-11-30): no size limit, any HTML, CSS and JavaScript, any library, font, image or call on the web, scrolling and motion. `embed` is how such a thing sits on an Opal page. A website is real files in `sites/<page id>/` (index.html and its own assets, never checked as definition) shown by `{"component":"Embed","site":"<page id>"}`. The daemon serves those files from their own origin on this machine, `http://sites.localhost:<port>/api/site/<page id>/`, and puts the bridge first in each HTML page; that host serves nothing else, and the daemon refuses API calls from it. A browser will not let a frame with no origin load files from this machine, which is why a website gets an origin of its own. A small visual can be inline `html` of any length: it renders in a sandboxed iframe with no origin and receives the tokens as CSS variables. Both have a Full screen control. On a page, the iframe receives only that page's named query results as `window.egg.data` (inline: already filled when its script first runs; a website: through `window.egg.onData` and `window.egg.ready`, as soon as it loads); the current record, when there is one, is `window.egg.data.currentRecord`. `window.egg.ops([...])` can create records in collections named by those queries and update, delete or link only records currently in those results. The bridge checks each operation and writes through the daemon's ops endpoint; the daemon refuses every other call from the frame, so Opal data reaches it only through the bridge. The web is open to it, so what the page's queries show can leave the machine through it. A page whose only block is one embed is a site: it fills the space between the rails with no title, sits flat over the room rather than in the 3D scene (HTML-in-Canvas does not paint a sandboxed frame), and scrolls inside itself like a website. Inside Opal only, the bridge also serves search ([02-data-model.md](02-data-model.md)): it tells the app what is written on the page once it has loaded and when that changes (six times at most), shows and marks words a hit asked for, and passes ⌘K and ⌘J on. A published site gets none of that. The assistant designs it with the `design-a-website` skill. Every embed is counted in the growth review. A page made mostly of embeds is a sign the vocabulary is missing something unless the owner asked for a website or custom experience.

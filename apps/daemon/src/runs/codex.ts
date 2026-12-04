@@ -51,7 +51,7 @@ function skillLines(dir: string): string[] {
 /** Added to the brief: the brief is written in Claude's tool names. */
 export function codexNotes(o: Pick<DriveOptions, "web" | "skills" | "tools"> & Partial<Pick<DriveOptions, "writes">>): string {
   const lines: string[] = [];
-  if (o.tools.length) lines.push("Egg's tools are the tools of the egg MCP server.");
+  if (o.tools.length) lines.push("Opal's tools are available on the egg MCP server.");
   if (o.writes) lines.push("Write and change files with apply_patch, never the shell: the user watches what apply_patch writes.");
   if (o.web === true) lines.push("WebSearch means your web search tool. WebFetch means reading the page with curl in the shell.");
   else if (Array.isArray(o.web) && o.web.length) lines.push(`WebFetch means reading the page with curl in the shell, only from ${o.web.join(", ")}.`);

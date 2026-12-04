@@ -79,7 +79,8 @@ export const PICKABLE: Record<string, string> = {
   hammer: "wrench_screwdriver",
   school: "backpack",
   baby: "teddy",
-  egg: "food_egg",
+  bot: "bot",
+  egg: "sparkle",
   bird: "bot",
 };
 
@@ -148,7 +149,6 @@ export const INTERFACE: Record<string, string> = {
   "camera-off": "camera_off",
   pointer: "hand_point",
   "zoom-in": "zoom_in",
-  bot: "bot",
   "rows-3": "layout_row_three",
   "rows-4": "layout_row_four",
   "triangle-alert": "warning",

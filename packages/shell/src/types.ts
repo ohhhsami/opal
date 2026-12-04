@@ -1,4 +1,4 @@
-import type { CreatureRef } from "@egg/schema/creature";
+import { BUILT_IN_ANIMALS, type CreatureRef } from "@egg/schema/creature";
 
 export type ShellPath = "canvas" | "css3d" | "flat";
 
@@ -14,7 +14,7 @@ export type Species = (typeof SPECIES)[number];
 export function speciesFor(seed: string): Species {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  return SPECIES[(h >>> 0) % SPECIES.length]!;
+  return BUILT_IN_ANIMALS[(h >>> 0) % BUILT_IN_ANIMALS.length]!;
 }
 
 export type RoomObject = {
@@ -42,7 +42,7 @@ export type RoomObject = {
   /** It is writing to someone through a chat channel, or being written to: it stands in a phone booth. */
   call?: RoomCall;
   /**
-   * Chief. It has no body: it is in the room only while it talks with helpers, and then as a small orb of light
+   * Opal. It has no body: it is in the room only while it talks with helpers, and then as a small orb of light
    * over its place at their table.
    */
   orb?: boolean;

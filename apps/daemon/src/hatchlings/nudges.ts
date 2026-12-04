@@ -69,7 +69,7 @@ export class Nudges {
     return gone;
   }
 
-  /** Raises new nudges, up to the open limit. Hatchlings that are not in the egg are left out; with none left, Chief takes it. */
+  /** Raises new nudges, up to the open limit. Hatchlings that are not in the egg are left out; with none left, Opal takes it. */
   raise(drafts: NudgeDraft[], now = new Date()): Nudge[] {
     const known = this.s.egg.definition.hatchlings;
     const room = MAX_NUDGES - this.list(now).length;
@@ -88,7 +88,7 @@ export class Nudges {
     return out;
   }
 
-  /** The open nudges a hatchling may put away: those that name it. Chief's are all of them. */
+  /** The open nudges a hatchling may put away: those that name it. Opal's are all of them. */
   of(hatchling: string): Nudge[] {
     return this.list().filter((n) => hatchling === "h_first" || n.hatchlings.includes(hatchling));
   }
@@ -101,8 +101,8 @@ export class Nudges {
     return true;
   }
 
-  /** The owner takes a nudge or puts it away. Taken, its first hatchling starts on it. */
-  decide(id: string, take: boolean): boolean {
+  /** The owner takes a nudge or puts it away. Taken, its first hatchling starts on it, with what the owner wrote. */
+  decide(id: string, take: boolean, words?: string): boolean {
     const n = this.rows("open").find((x) => x.id === id);
     if (!n) return false;
     this.db.run("UPDATE nudges SET status = ? WHERE id = ?", take ? "taken" : "dismissed", id);
@@ -110,10 +110,11 @@ export class Nudges {
     const h = take ? this.s.egg.definition.hatchlings[n.hatchlings[0]!] : undefined;
     if (!h) return true;
     const others = n.hatchlings.slice(1).map((x) => this.s.egg.definition.hatchlings[x]?.name ?? x);
-    const task = `${n.task}${others.length ? `\nIt concerns ${others.join(", ")} too.` : ""}`;
+    const wrote = words?.trim().slice(0, 2000);
+    const task = `${n.task}${others.length ? `\nIt concerns ${others.join(", ")} too.` : ""}${wrote ? `\nThe owner wrote with it: ${wrote}` : ""}`;
     const fail = (e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) });
     if (h.runs === "cloud+local") void this.s.cloud.runNow(h, task).catch(fail);
-    else void this.s.runs.start({ hatchling: h.id, request: task, origin: "chat", busy: "beside", title: n.title, extra: "The user took your heartbeat nudge with one click: do it now, no plan card and no further question unless it changes or removes existing data." }).catch(fail);
+    else void this.s.runs.start({ hatchling: h.id, request: task, origin: "chat", busy: "beside", title: n.title, extra: `The user took your heartbeat nudge${wrote ? " and wrote how" : " with one click"}: do it now${wrote ? ", as they wrote" : ""}, no plan card and no further question unless it changes or removes existing data.` }).catch(fail);
     return true;
   }
 }

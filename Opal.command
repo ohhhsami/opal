@@ -1,5 +1,5 @@
 #!/bin/zsh -l
-# Starts Egg from this folder and opens it in the default browser if Chrome-based, else Chrome. Double-click it in Finder.
+# Starts Opal from this folder and opens it in the default browser if Chrome-based, else Chrome. Double-click it in Finder.
 cd "$(dirname "$0")"
 command -v pnpm >/dev/null || source ~/.zshrc 2>/dev/null
 if [ -f .egg-in-use ]; then PORT=4317; else PORT=4318; fi

@@ -27,7 +27,7 @@ export function taskLabel(request: string): string {
 }
 
 export function roomNow(s: Services, at = new Date()): RoomNow {
-  // Chief has no body in the room: its work is not on the board and it has no TV. It still sits at a table.
+  // Opal has no body in the room: its work is not on the board and it has no TV. It still sits at a table.
   const everyone = Object.values(s.egg.definition.hatchlings);
   const hatchlings = everyone.filter((h) => h.kind !== "first");
   const here = new Set(hatchlings.map((h) => h.id));

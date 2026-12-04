@@ -89,7 +89,7 @@ describe("the polish pass", () => {
     expect(shots).toEqual([["p_home"], ["p_home"]]);
   });
 
-  it("works a page's tasks as one quiet run of Chief that builds, and marks them done", async () => {
+  it("works a page's tasks as one quiet run of Opal that builds, and marks them done", async () => {
     const { polish, started } = await setup();
     await polish.pass(new Date());
     expect(polish.workDue()).toBe(true);
@@ -102,7 +102,7 @@ describe("the polish pass", () => {
     expect(polish.workDue()).toBe(false);
   });
 
-  it("tries a failed page once more, then gives it up; a busy Chief only delays it", async () => {
+  it("tries a failed page once more, then gives it up; a busy Opal only delays it", async () => {
     const { polish, answer } = await setup();
     await polish.pass(new Date());
     answer(() => null);
@@ -121,7 +121,7 @@ describe("the polish pass", () => {
     expect(polish.due(later(t, PASS_MS + 1000))).toBe(false);
   });
 
-  it("lets Chief build in a polish run even when it only delegates", async () => {
+  it("lets Opal build in a polish run even when it only delegates", async () => {
     const { s, egg } = await setup();
     const names = (builds: boolean) => eggTools(s, { id: "run_x", hatchling: first(egg), tree: null, origin: "schedule", builds }).map((t) => t.name);
     expect(names(false)).not.toContain("ops");

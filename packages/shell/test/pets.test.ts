@@ -47,7 +47,7 @@ describe("species", () => {
 
   it("a hatchling is always the same creature, and eggs differ", () => {
     expect(speciesFor("e_1:h_first")).toBe(speciesFor("e_1:h_first"));
-    expect(new Set(Array.from({ length: 60 }, (_, i) => speciesFor(`e_${i}:h_first`))).size).toBeGreaterThan(6);
+    expect(new Set(Array.from({ length: 60 }, (_, i) => speciesFor(`e_${i}:h_first`))).size).toBe(5);
   });
 });
 

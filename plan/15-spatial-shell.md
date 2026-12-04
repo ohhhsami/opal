@@ -13,7 +13,7 @@ What this file decides: the room the whole app lives in, and how it moves. Serve
 
 ## How real UI lives inside the 3D scene
 
-Egg's content is editable text, fields and tables (E5). It must stay real DOM, for text selection, input methods and accessibility. It must also be a true object in the room, with real shadows and depth.
+Opal's content is editable text, fields and tables (E5). It must stay real DOM, for text selection, input methods and accessibility. It must also be a true object in the room, with real shadows and depth.
 
 **Primary path: HTML-in-Canvas.** Chrome made this stable in version 157 (October 2026). A live DOM element is drawn into a texture on a 3D surface and stays real DOM: selection, copy and paste, the accessibility tree, find-in-page and autofill all keep working.
 
@@ -41,7 +41,7 @@ Depth follows the navigation tree in [03-pages-and-views.md](03-pages-and-views.
 
 | Level | What you see |
 |---|---|
-| Room | Home. The hatchlings at home, in their pen, on their bean bags and at their board ([22-room-life.md](22-room-life.md)), and a small tile per module with what wants the user now and its quick actions ([03-pages-and-views.md](03-pages-and-views.md)). No module stands in the room: the rail is the way to them |
+| Room | Home. The assistants at home, in their pen, on their bean bags and at their board ([22-room-life.md](22-room-life.md)), and a small tile per module with what wants the user now and its quick actions ([03-pages-and-views.md](03-pages-and-views.md)). No module stands in the room: the rail is the way to them |
 | Module | Its pages as panels arranged around you |
 | Page | One panel in focus, siblings dimmed at the sides |
 | Record | A panel that lifts out in front of its page |
@@ -60,7 +60,7 @@ Each level is a place the camera rests. A module's place is at its object on the
 | `stage` | Behind the focus plane, wide, 1:1 |
 | `hidden` | Folded into the object it came from |
 
-The egg stands front and centre at first launch. Once it hatches the room is bare, with Chief as an orb in front of it, until a helper comes: then it holds the helpers and what they live among ([22-room-life.md](22-room-life.md)), at room level only. It all folds away when you travel into something.
+Opal’s orb is in front from first launch. The studio is bare until a helper joins, then it holds the helpers and their furniture ([22-room-life.md](22-room-life.md)).
 
 ## Motion grammar
 
@@ -85,7 +85,7 @@ The egg stands front and centre at first launch. Once it hatches the room is bar
 
 The owner's direction, 2026-11-24: no grey, and no cheap effects. Vibrant, white, with real design shaders. Every screen is looked at in a browser before it is called done.
 
-- **The room is light, not a box.** Behind everything is a slow field of light drawn by a shader (`apps/web/src/views/Backdrop.tsx`, Paper Shaders' mesh gradient): white by day, with pastel colour pooling where the light falls off, and a fine paper grain over it. Its colours come from the egg's accent. Reduced motion holds it still.
+- **The room is light, not a box.** Behind everything is a slow field of light drawn by a shader (`apps/web/src/views/Backdrop.tsx`, Paper Shaders' mesh gradient): white by day, with pastel colour pooling where the light falls off, and a fine paper grain over it. Its colours come from the workspace's accent. Reduced motion holds it still.
 - **The 3D canvas is clear.** The scene has no background and no floor of its own, so the light field is the room. One soft key light from above and in front, plus a fill that carries a little of the accent. A narrow field of view (about 35 degrees) gives the calm of a product shot.
 - **Shadows are colour, never grey.** The floor is a shadow catcher: it draws only where a shadow falls. A shadow runs from a warm hue to a cool one around the accent, like light through glass, and it is wide and soft. Contact shadows are the same colour. A colourless accent gives colourless shadows.
 - **Height is read from the shadow.** Higher means further offset. The focused panel floats highest.
@@ -98,9 +98,9 @@ Panels are shader-driven surfaces (`packages/shell/src/scene/slabMaterial.ts`), 
 - **Not rigid.** While a panel travels it bows away from its motion, its edges trail and a ripple runs through it. The amount follows its speed.
 - **Flat at rest.** Motion energy returns to exactly zero, so the sheet is exactly flat, the content is 1:1 with the screen, and clicks land where they should. Reduced motion turns the flex off.
 
-Objects are physical materials lit by a soft studio environment, so gloss has something real to reflect. The egg's shell is pearl: a clear coat over a thin film, white where the light lands, colour in the reflection that moves as you move. A module's tile is lacquer over its own colour: a squircle (a superellipse outline, its rim a second superellipse swept round it), one smooth surface with no flat bevel. What the hatchlings live among is plain and matte, a studio's things and not a nursery's: carpet tiles flush with the floor in tints of the accent, bean bags of brushed cloth, a square pad and box steps of felt, one colour each ([22-room-life.md](22-room-life.md)). Modules take eight vibrant colours in turn (blue, orange, green, pink, violet, amber, teal, red) unless `color` is set in `egg.json`. The module's icon on its card is a small squircle in the same colour; tapping it opens its look: colour and icon, set by hand. No right click.
+Objects are physical materials lit by a soft studio environment, so gloss has something real to reflect. The workspace's shell is pearl: a clear coat over a thin film, white where the light lands, colour in the reflection that moves as you move. A module's tile is lacquer over its own colour: a squircle (a superellipse outline, its rim a second superellipse swept round it), one smooth surface with no flat bevel. What the assistants live among is plain and matte, a studio's things and not a nursery's: carpet tiles flush with the floor in tints of the accent, bean bags of brushed cloth, a square pad and box steps of felt, one colour each ([22-room-life.md](22-room-life.md)). Modules take eight vibrant colours in turn (blue, orange, green, pink, violet, amber, teal, red) unless `color` is set in `egg.json`. The module's icon on its card is a small squircle in the same colour; tapping it opens its look: colour and icon, set by hand. No right click.
 
-The line you talk into is glass. The hatchling's cursor rests beside it ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)).
+The line you talk into is glass. The assistant's cursor rests beside it ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)).
 
 On the CSS 3D and flat paths there is no panel shader. The light field is the same, and CSS does the nearest thing for a panel: a soft coloured shadow and a pool of light under the pointer.
 
@@ -114,36 +114,36 @@ A pinch never zooms the browser page. On the canvas it zooms the canvas; anywher
 
 ## Particles
 
-- Tiny motes in the egg's accent colour, spread through the depth of the room, simulated on the GPU with compute shaders. A simple instanced version, placed in the vertex shader, covers the renderer's WebGL2 fallback.
+- Tiny motes in the workspace's accent colour, spread through the depth of the room, simulated on the GPU with compute shaders. A simple instanced version, placed in the vertex shader, covers the renderer's WebGL2 fallback.
 - Nearly still at rest, with a slow drift.
 - They respond to camera velocity. During travel their parallax is what tells you that you moved.
 - Density drops in front of the focused panel. They never sit over content you are reading.
-- Work bits: what comes off a hatchling's pen at the board and its console and pad at its TV (`plan/22-room-life.md`). One object for the whole room, 256 bits at most, shared out when several work at once. Unlit, in the hatchling's own colour, the accent and the accent's opposite, at full colour: deep enough for the white room, lighter at night, never grey. Nobody at work: nothing drawn and no frames asked for. Room level only, folded away on travel. Reduced motion: none.
-- Traces: what a hatchling leaves behind it on its way to its board, a table, its TV or a booth (`plan/22-room-life.md`, Traces). Small and gone in about a second. One instanced sprite for the bits, 1024 at most, and one mesh for the ribbons, 30 strips at most. Unlit, in the creature's own colours at full colour, as work bits are. Nobody on their way and nothing left to fade: nothing drawn and no frames asked for. Room level only, folded away on travel. Reduced motion: none.
+- Work bits: what comes off an assistant's pen at the board and its console and pad at its TV (`plan/22-room-life.md`). One object for the whole room, 256 bits at most, shared out when several work at once. Unlit, in the assistant's own colour, the accent and the accent's opposite, at full colour: deep enough for the white room, lighter at night, never grey. Nobody at work: nothing drawn and no frames asked for. Room level only, folded away on travel. Reduced motion: none.
+- Traces: what an assistant leaves behind it on its way to its board, a table, its TV or a booth (`plan/22-room-life.md`, Traces). Small and gone in about a second. One instanced sprite for the bits, 1024 at most, and one mesh for the ribbons, 30 strips at most. Unlit, in the creature's own colours at full colour, as work bits are. Nobody on their way and nothing left to fade: nothing drawn and no frames asked for. Room level only, folded away on travel. Reduced motion: none.
 
 ## 3D icons
 
-- Governed like everything else. A hatchling picks an icon by name from a fixed set. It never generates one.
-- The egg and the common module objects are modelled 3D files prepared ahead of time. A free, public-domain 3D icon set is the starting point.
+- Governed like everything else. An assistant picks an icon by name from a fixed set. It never generates one.
+- The workspace and the common module objects are modelled 3D files prepared ahead of time. A free, public-domain 3D icon set is the starting point.
 - Everything else comes from one standard icon set, Fluent UI System Icons, turned into soft solids at runtime, so the long tail stays consistent. As built, the filled form of the icon is extruded with a rounded edge and raised on the module's squircle tile. The same set, in its regular form, draws every 2D icon in the interface, with the filled form for a state that is on.
-- Icon names are Egg's own and are stored in eggs, so they do not change when the drawings do. Where the set has no drawing for a name, the name takes the nearest in meaning: it has no egg, bird, hammer, school, baby or closed hand.
-- Until the modelled files exist, the egg is built from three.js geometry: it gains a band per stage and lifts off the floor.
+- Icon names are Opal's own and are stored in workspaces, so they do not change when the drawings do. Where the set has no drawing for a name, the name takes the nearest in meaning: it has no workspace, bird, hammer, school, baby or closed hand.
+- Until the modelled files exist, the workspace is built from three.js geometry: it gains a band per stage and lifts off the floor.
 - Icons are not generated by AI on demand. It costs too much per icon and the results do not match each other.
-- The form of the egg and the hatchlings changes with their growth stage ([10-maturity-and-growth.md](10-maturity-and-growth.md)).
+- The form of the workspace and the assistants changes with their growth stage ([10-maturity-and-growth.md](10-maturity-and-growth.md)).
 
-## Hatchlings
+## Assistants
 
-- A hatchling is a small cartoon creature of one of ten species: chick, duckling, penguin, owl, bluebird, puppy, kitten, bunny, hamster, fox. More are added by writing one more form.
-- The owner chooses its species in a panel that floats over the page, so nothing below moves, holding a dense grid of small pictures of the creatures themselves, all in view, one click to pick, the one rested on shown large; past two dozen species a Find field filters it; each picture is drawn from the same forms as the room the first time it is shown (`creaturePortrait`): for any helper, by its picture at the top of its own sheet. Chief has no body to choose: its picture everywhere is a small orb. The choice is kept in the hatchling's file (`species`). Until one is chosen it is a figure ([37-creatures.md](37-creatures.md), Packs): the one the egg's name and the hatchling's id give, so it is always the same creature and eggs differ.
+- An assistant is a small cartoon creature of one of ten species: chick, duckling, penguin, owl, bluebird, puppy, kitten, bunny, hamster, fox. More are added by writing one more form.
+- The owner chooses its species in a panel that floats over the page, so nothing below moves, holding a dense grid of small pictures of the creatures themselves, all in view, one click to pick, the one rested on shown large; past two dozen species a Find field filters it; each picture is drawn from the same forms as the room the first time it is shown (`creaturePortrait`): for any helper, by its picture at the top of its own sheet. Opal has no body to choose: its picture everywhere is a small orb. The choice is kept in the assistant's file (`species`). Until one is chosen it is a figure ([37-creatures.md](37-creatures.md), Packs): the one the workspace's name and the assistant's id give, so it is always the same creature and workspaces differ.
 - Each species is sculpted in code, not assembled from balls: soft solids melted into one surface, colour painted on, meshed once and shared (`packages/shell/src/scene/objects/pets`). Joins are kept tight so small parts read as forms, not bumps. The body is matte felt with a sheen in its own colour, no clear coat, so it never reads as plastic. Wet glossy eyes.
-- Stages: an egg, then small and standing on its own, then grown, then flying, then soaring on wide wings. No shell is left on a hatched one. Birds fly on their own wings, the others on pearl ones. Pets wear a collar in the egg's accent.
+- Helpers stand, walk and hover as they grow. Older stage IDs still drive the same movement timing (E14).
 - It is alive: it breathes, blinks, glances about, tilts its head, fidgets and wags, walks on its own legs in its own gait ([22-room-life.md](22-room-life.md)), and sinks into itself asleep with its eyes shut. Pointed at, its eyes close into a smile and its mouth opens. Reduced motion holds it still.
 - Every species at every stage: `pnpm --filter @egg/shell demo`, then `/pets.html`.
 
 ## Moments
 
-- **First launch.** An empty white studio with one egg on the floor (E2).
-- **Bus arrival.** A new hatchling arrives in the room ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). A bus drives in from the left along the very back of the room, far behind the back row, and stops with its nose just left of where the first board is seen: no board ever hides it, and it shows over the bean bags and the TVs. It is a plain city shuttle in the room's materials: boxy with soft corners, a white body, large windows, one band in the egg's accent above them where it shows over whatever stands in front, a roof that holds the sky's blue, tyres in deep ink that turn with the floor covered, and one small settle as it brakes. No face, no bounce, nothing grey. It stands outside the room's haze, so it stays clear that far back. At its windows sit five figures from Egg's list ([37-creatures.md](37-creatures.md)), different ones each visit, following from the visit's key; they stay aboard. The newcomer is one of the riders, seen through the glass in its own body. The door slides open, it steps down at full size and walks straight to what it has to do ([22-room-life.md](22-room-life.md)); the door shuts and the bus drives off to the right. No egg, no hatching, no burst of light. About six seconds for one: 2.2 in, 0.4 for the door, 0.7 for the step, a short hold, 0.4 to shut, 2 away. **However many come together, it is one bus.** They wait in its aisle and step off one after another, 0.8 seconds apart, each walking off as soon as it is down, and the bus leaves when the last is out. One sent for while the bus is still there gets off it too; only once it is pulling away does a later one mean another visit, after the first has gone. A click elsewhere does not skip it. Travelling into something folds the bus away with the room. It plays only for one looking at home as it happens (no page, canvas, record or sheet open, the window showing); anywhere else, and with reduced motion, the newcomer is just there. Built in `engine/arrival.ts` (the timeline, plain numbers), `engine/arrivals.ts` (who is on which visit), `engine/back-row.ts` (where it stops, and the way in round the furniture), `scene/objects/bus.ts` (the bus) and `scene/objects/Arrival.tsx` (the bus and its riders in the scene).
+- **First launch.** An empty white studio with Opal’s orb in front (E2).
+- **Bus arrival.** A new assistant arrives in the room ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). A bus drives in from the left along the very back of the room, far behind the back row, and stops with its nose just left of where the first board is seen: no board ever hides it, and it shows over the bean bags and the TVs. It is a plain city shuttle in the room's materials: boxy with soft corners, a white body, large windows, one band in the workspace's accent above them where it shows over whatever stands in front, a roof that holds the sky's blue, tyres in deep ink that turn with the floor covered, and one small settle as it brakes. No face, no bounce, nothing grey. It stands outside the room's haze, so it stays clear that far back. At its windows sit five figures from Opal's list ([37-creatures.md](37-creatures.md)), different ones each visit, following from the visit's key; they stay aboard. The newcomer is one of the riders, seen through the glass in its own body. The door slides open, it steps down at full size and walks straight to what it has to do ([22-room-life.md](22-room-life.md)); the door shuts and the bus drives off to the right. No workspace, no hatching, no burst of light. About six seconds for one: 2.2 in, 0.4 for the door, 0.7 for the step, a short hold, 0.4 to shut, 2 away. **However many come together, it is one bus.** They wait in its aisle and step off one after another, 0.8 seconds apart, each walking off as soon as it is down, and the bus leaves when the last is out. One sent for while the bus is still there gets off it too; only once it is pulling away does a later one mean another visit, after the first has gone. A click elsewhere does not skip it. Travelling into something folds the bus away with the room. It plays only for one looking at home as it happens (no page, canvas, record or sheet open, the window showing); anywhere else, and with reduced motion, the newcomer is just there. Built in `engine/arrival.ts` (the timeline, plain numbers), `engine/arrivals.ts` (who is on which visit), `engine/back-row.ts` (where it stops, and the way in round the furniture), `scene/objects/bus.ts` (the bus) and `scene/objects/Arrival.tsx` (the bus and its riders in the scene).
 - **Growth.** An object changes form when its stage changes.
 
 Each never blocks work. All but the arrival can be skipped with a click or a key and are under two seconds.

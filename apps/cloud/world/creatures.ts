@@ -2,7 +2,7 @@
 // Monster, or a figure someone made (`own:<id>`). A picture for each: Egg's own sculpted portrait (packages/shell,
 // drawn once on a small canvas of its own and kept), over a small flat face that shows until the portrait is drawn,
 // or for good where it cannot be. A made figure's picture is in the outline look, as it is drawn in the world.
-import type { CreatureDoc } from "@egg/schema/creature";
+import { activeCreatureRef, BUILT_IN_ANIMALS, type CreatureDoc } from "@egg/schema/creature";
 import { creatureOf } from "@egg/schema/world";
 import { OUTLINE, creaturePortrait, packs } from "./egg.ts";
 import { figureDoc, want } from "./figures.ts";
@@ -34,7 +34,7 @@ export const speciesName = (species: string): string => species.charAt(0).toUppe
 export function speciesFor(seed: string): Species {
   let h = 0;
   for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return SPECIES[h % SPECIES.length]!;
+  return BUILT_IN_ANIMALS[h % BUILT_IN_ANIMALS.length]!;
 }
 
 const mirrored = (d: (side: 1 | -1) => string): string => d(1) + d(-1);
@@ -54,7 +54,7 @@ function ears(look: Look): string {
 
 /** A species' face as markup. The page's own drawing, by name: nothing anyone typed goes in. */
 export function faceSvg(species: string): string {
-  const look = LOOKS[isSpecies(species) ? species : "chick"];
+  const look = LOOKS[isSpecies(species) ? species : "hamster"];
   const patch = !look.patch ? "" : species === "bluebird" ? `<path fill="${look.patch}" d="M12 36a15.5 15.5 0 0 0 24 0q-12-8-24 0z"/>` : `<ellipse fill="${look.patch}" cx="24" cy="${species === "penguin" || species === "owl" ? 30 : 33.5}" rx="${species === "penguin" || species === "owl" ? 11.5 : 9.5}" ry="${species === "penguin" || species === "owl" ? 10.5 : 7.5}"/>`;
   const whites = look.eyes ? `<circle fill="${look.eyes}" cx="18" cy="27" r="5"/><circle fill="${look.eyes}" cx="30" cy="27" r="5"/>` : "";
   const eyes = `<circle fill="${INK}" cx="18" cy="27" r="2.2"/><circle fill="${INK}" cx="30" cy="27" r="2.2"/><circle fill="#fff" cx="18.8" cy="26.2" r=".75"/><circle fill="#fff" cx="30.8" cy="26.2" r=".75"/>`;
@@ -68,7 +68,7 @@ export function faceSvg(species: string): string {
 export const isMade = (ref: string): boolean => ref.startsWith("own:");
 /** The creature a person is: the reference they wear when it names one there is, else the figure their name gives them. */
 export function refFor(look: unknown, seed: string): string {
-  const ref = creatureOf(look);
+  const ref = activeCreatureRef(creatureOf(look));
   return ref && (isSpecies(ref) || isMade(ref) || brought(ref)) ? ref : unchosen(seed);
 }
 /**
@@ -101,7 +101,7 @@ export function castOf(n: number, i: number, share = 5, of = 6): string {
   return from[(n + i * 7) % from.length]!;
 }
 /** Which list a reference is from, as the picker's tabs name them. */
-export const packOf = (ref: string): "Egg" | "Yours" => (isMade(ref) ? "Yours" : "Egg");
+export const packOf = (ref: string): "Built-in" | "Yours" => (isMade(ref) ? "Yours" : "Built-in");
 /** What a creature is called. A made one the page does not hold yet is "Figure". */
 export function creatureName(ref: string): string {
   if (isSpecies(ref)) return speciesName(ref);

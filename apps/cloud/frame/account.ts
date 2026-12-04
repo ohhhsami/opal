@@ -49,17 +49,17 @@ function draw(note = "", linked = false): void {
       await arrived();
     }, true);
     name.onkeydown = (e) => { if (e.key === "Enter") create.click(); };
-    root.replaceChildren(mark, el("h1", {}, "Egg"), name, create, signIn, says);
+    root.replaceChildren(mark, el("h1", {}, "Opal"), name, create, signIn, says);
     return;
   }
 
   const who = el("h1", {}, account.name);
-  if (linked) return void root.replaceChildren(mark, who, el("p", { class: "note" }, "Linked. Back to Egg."));
+  if (linked) return void root.replaceChildren(mark, who, el("p", { class: "note" }, "Linked. Back to Opal."));
   const out = act("Sign out", async () => { await call("/account/sign-out"); account = null; draw(); }, true);
   const outAll = act("Sign out everywhere", async () => { await call("/account/sign-out", { everywhere: true }); account = null; draw(); }, true);
   if (code) {
     // Saying yes sends the browser back to Egg on this computer, carrying what only Egg can use.
-    const link = act("Link Egg on this computer", async () => { location.href = (await call<{ back: string }>("/account/link/approve", { code })).back; });
+    const link = act("Link Opal on this computer", async () => { location.href = (await call<{ back: string }>("/account/link/approve", { code })).back; });
     return void root.replaceChildren(mark, who, link, out, says);
   }
   root.replaceChildren(mark, who, out, outAll, says);

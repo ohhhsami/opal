@@ -1,5 +1,5 @@
 // Making a game, as a conversation (plan/35-world.md). The person says what they want; the page hands it to Egg,
-// which asks Chief and says back how it is going and what the hatchling says. The person may answer in
+// which asks Opal and says back how it is going and what the hatchling says. The person may answer in
 // the same thread. When the game is online it shows here, chosen and ready to share. No model is called from here:
 // outside Egg there is no thread at all.
 import { onEgg, tellEgg } from "./api.ts";
@@ -14,11 +14,11 @@ const KEY = "egg-world-game-thread";
 const LOOK_MS = 4000;
 /** Its picture is taken after it is published: looked for again this long after the hatchling is done. */
 const AFTER_MS = [1500, 6000, 15_000];
-/** The Egg mark. The page's own drawing. */
-export const EGG_MARK = '<svg viewBox="0 0 20 20" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M10 1.8c3.2 0 6.2 4.9 6.2 9.3a6.2 6.2 0 0 1-12.4 0c0-4.4 3-9.3 6.2-9.3Z"/></svg>';
-export function eggMark(): HTMLSpanElement {
+/** The Opal mark. The page's own drawing. */
+export const OPAL_MARK = '<svg viewBox="0 0 20 20" width="1em" height="1em" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 8a4.5 4.5 0 0 1 3-2.3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.2"/></svg>';
+export function opalMark(): HTMLSpanElement {
   const mark = el("span", "egg-mark");
-  mark.innerHTML = EGG_MARK;
+  mark.innerHTML = OPAL_MARK;
   return mark;
 }
 
@@ -51,7 +51,7 @@ export function createThread(ctx: Ctx, share: (game: Game) => void): { root: HTM
   function draw(): void {
     lines.replaceChildren(...thread.lines.map((line) => {
       const words = el("p", "games-words", {}, line.text);
-      return el("div", "games-line", { "data-who": line.who }, ...(line.who === "hatchling" ? [eggMark(), words] : [words]));
+      return el("div", "games-line", { "data-who": line.who }, ...(line.who === "hatchling" ? [opalMark(), words] : [words]));
     }));
     lines.hidden = thread.lines.length === 0;
     lines.scrollTop = lines.scrollHeight;

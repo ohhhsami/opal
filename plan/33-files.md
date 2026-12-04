@@ -1,22 +1,22 @@
 # 33 Files
 
-What this file decides: how a hatchling makes a file in any common format, and how Egg shows it. Serves E1, E11, E16, E18.
+What this file decides: how an assistant makes a file in any common format, and how Opal shows it. Serves E1, E11, E16, E18.
 
 ## Free, like a website
 
-A file is not an Egg page: no row budget, no word limits (owner, 2026-11-30). A hatchling makes Word, Excel, CSV, PowerPoint, PDF, pictures, SVG, GIF, video, motion graphics, animated presentations, Lottie, Markdown, HTML, calendar, contact and code files. The same holds on Claude and on Codex.
+A file is not an Opal page: no row budget, no word limits (owner, 2026-11-30). An assistant makes Word, Excel, CSV, PowerPoint, PDF, pictures, SVG, GIF, video, motion graphics, animated presentations, Lottie, Markdown, HTML, calendar, contact and code files. The same holds on Claude and on Codex.
 
 ## Making one
 
-- **Its own tools.** The hatchling writes the file, and every script, draft and test frame for it, in `.make/` in its run folder. Git never sees that folder (it is in the repository's exclude list) and the check skips it, so making a file never trips the gate.
-- **Libraries Egg brings.** `docx`, `exceljs`, `xlsx` (SheetJS), `pptxgenjs` and `pdfkit` are daemon dependencies. At start the daemon puts its `node_modules` on `NODE_PATH` and in `EGG_LIBRARIES`, and ffmpeg on `PATH`, for every agent process it starts. A `.cjs` script finds them with a plain `require`. Nothing is installed per run.
-- **`render`.** An HTML file the hatchling wrote becomes `pdf`, `png`, `mp4`, `webm` or `gif`, through Chrome on this computer (`playwright-core`, channel chrome) and ffmpeg (the computer's, else `ffmpeg-static`). Video is recorded frame by frame on a stopped clock: `page.clock` holds timers, `requestAnimationFrame`, `Date` and `performance.now` at load and moves them one frame at a time, and every CSS and Web Animation is set to that frame. So any web technique animates exactly, however slowly a frame draws. Default 1920 by 1080, 30 frames a second, 5 seconds; up to 120 seconds and 60 frames. `keep: false` writes a test frame to `.make/` without keeping it.
-- **`file`.** Keeps a made file in the egg's `files` (source `hatchling:<id>`). Only from the run folder or the temporary folder, after resolving links; up to 1 GB.
+- **Its own tools.** The assistant writes the file, and every script, draft and test frame for it, in `.make/` in its run folder. Git never sees that folder (it is in the repository's exclude list) and the check skips it, so making a file never trips the gate.
+- **Libraries Opal brings.** `docx`, `exceljs`, `xlsx` (SheetJS), `pptxgenjs` and `pdfkit` are daemon dependencies. At start the daemon puts its `node_modules` on `NODE_PATH` and in `EGG_LIBRARIES`, and ffmpeg on `PATH`, for every agent process it starts. A `.cjs` script finds them with a plain `require`. Nothing is installed per run.
+- **`render`.** An HTML file the assistant wrote becomes `pdf`, `png`, `mp4`, `webm` or `gif`, through Chrome on this computer (`playwright-core`, channel chrome) and ffmpeg (the computer's, else `ffmpeg-static`). Video is recorded frame by frame on a stopped clock: `page.clock` holds timers, `requestAnimationFrame`, `Date` and `performance.now` at load and moves them one frame at a time, and every CSS and Web Animation is set to that frame. So any web technique animates exactly, however slowly a frame draws. Default 1920 by 1080, 30 frames a second, 5 seconds; up to 120 seconds and 60 frames. `keep: false` writes a test frame to `.make/` without keeping it.
+- **`file`.** Keeps a made file in the workspace's `files` (source `hatchling:<id>`). Only from the run folder or the temporary folder, after resolving links; up to 1 GB.
 - The `make-a-file` skill says which library makes which format, the bar for each, and how to plan a motion graphic.
 
 ## Showing one
 
-Egg previews a file inside its own interface, in the page, never by sending it to another app:
+Opal previews a file inside its own interface, in the page, never by sending it to another app:
 
 | Look | Formats | How |
 |---|---|---|

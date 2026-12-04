@@ -10,7 +10,7 @@ The app keeps one focus signal: what the user is indicating right now.
 { ref, kind, label, source: "mouse" | "keyboard" | "hand", at }
 ```
 
-- Every rendered block and field carries a stable address, for example `page:orders/view:main/record:r_123/field:status`. Egg renders all UI from specs, so every element has one for free.
+- Every rendered block and field carries a stable address, for example `page:orders/view:main/record:r_123/field:status`. Opal renders all UI from specs, so every element has one for free.
 - Mouse hover, keyboard focus and the hand's highlight all set the same signal.
 - The voice model receives the signal as silent context when the user takes a turn, never when the pointer moves ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)). "This", "that" and "here" resolve to it.
 
@@ -23,7 +23,7 @@ With a target focused, the user speaks and the drawer behind the voice calls a p
 - "Set it to shipped" calls `select_option(ref, "shipped")`.
 - "Put forty two here" calls `fill_field(ref, 42)`.
 - "Summarise this" or "open that" work on any target.
-- "What is this?" gets a one-sentence spoken answer. This replaces all helper text in the interface (E16). The answer draws on the reason the hatchling recorded for that block or field ([04-ui-library.md](04-ui-library.md)).
+- "What is this?" gets a one-sentence spoken answer. This replaces all helper text in the interface (E16). The answer draws on the reason the assistant recorded for that block or field ([04-ui-library.md](04-ui-library.md)).
 - "Split this into first and last name" changes the field itself ([03-pages-and-views.md](03-pages-and-views.md)).
 
 Speech is the click. A hand that points presses nothing and opens nothing, however long it rests (owner, 2026-12-03). There is no pinch-to-click. The one press by hand is the acting hand's fist: closed on what is lit and held still for about 700 ms, it presses it (owner, 2026-12-04). The highlight fills while the hold runs, so the press is seen coming.
@@ -95,7 +95,7 @@ Field-level precision from a laptop camera is the hard part. The answer is to st
 - **The next stop.** One straight ahead always wins, however far, so a row stays a row and a column a column. With none straight ahead, the nearest off to the side, if it is more ahead than aside. At the edge the highlight stays.
 - **Bringing the hand back.** A hand that stops pointing (the fist opens, the open hand drops or relaxes) keeps the highlight for the linger. Pointing again within it carries on from the lit stop, wherever the hand now is.
 - **When the lit stop goes away** (a page changes, a sheet opens), the stop nearest to where it was is lit. If for a moment there is no stop at all, the place is kept until there is one.
-- **What shows.** The lit stop gets a ring in the accent colour with a soft tint and glow, taking the stop's own corners. It glides from stop to stop, leans a few px the way the fist is going so the next step is felt before it lands, and fills from the left while a hold runs. A small chip names what the hatchling will hear. A dot shows where the fist is only when there is nothing on screen to light.
+- **What shows.** The lit stop gets a ring in the accent colour with a soft tint and glow, taking the stop's own corners. It glides from stop to stop, leans a few px the way the fist is going so the next step is felt before it lands, and fills from the left while a hold runs. A small chip names what the assistant will hear. A dot shows where the fist is only when there is nothing on screen to light.
 - **What the voice hears.** The lit stop's address. A plain button inside a card speaks for the card. A plain button with no address around it says nothing to the voice, and shows no chip.
 - Changes are pushed to the voice model after 250 ms of stability. The ring moves at once. The chip waits for the 250 ms.
 

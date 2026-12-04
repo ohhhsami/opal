@@ -12,7 +12,7 @@ type RoomNow = {
   computers?: { hatchling: string; since: string }[];
 };
 
-/** The room object a hatchling is. Chief's is `egg`: the egg at first launch, then an orb at a table while it talks with helpers. */
+/** The room object a hatchling is. Opal's is `egg`: the egg at first launch, then an orb at a table while it talks with helpers. */
 export const roomId = (hatchling: string): string => (hatchling === "h_first" ? "egg" : `hatchling:${hatchling}`);
 export const hatchlingOf = (object: string): string => (object === "egg" ? "h_first" : object.replace(/^hatchling:/, ""));
 
@@ -49,7 +49,7 @@ export function useRoom(on: boolean): { board: BoardRow[]; meetings: RoomMeeting
   return useMemo(() => {
     if (!room) return { board: [], meetings: [], resting: new Set<string>(), computers: new Set<string>() };
     const busy = new Set(room.now.map((n) => n.hatchling));
-    // Chief has no body in the room, so nothing of its work is on the board. It still sits at a table, as an orb.
+    // Opal has no body in the room, so nothing of its work is on the board. It still sits at a table, as an orb.
     const helper = (id: string) => getState().definition.hatchlings[id]?.kind !== "first";
     const board: BoardRow[] = [
       ...room.now.filter((n) => helper(n.hatchling)).map((n): BoardRow => ({ id: `now:${n.hatchling}`, who: roomId(n.hatchling), text: n.text, now: true })),

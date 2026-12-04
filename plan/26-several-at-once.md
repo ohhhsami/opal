@@ -1,42 +1,42 @@
 # 26 Several at once: a turn while it works, several things in one turn, the floor, calling by name
 
-What this file decides: what happens when you ask for something while a hatchling is working, or ask for several things in one turn, how several hatchlings share your attention, and how you turn from one to another. Serves E9, E10, E11 and E16 in [00-brief.md](00-brief.md). Runs are in [05-agent-runtime.md](05-agent-runtime.md), conversations in [17-conversation.md](17-conversation.md).
+What this file decides: what happens when you ask for something while an assistant is working, or ask for several things in one turn, how several assistants share your attention, and how you turn from one to another. Serves E9, E10, E11 and E16 in [00-brief.md](00-brief.md). Runs are in [05-agent-runtime.md](05-agent-runtime.md), conversations in [17-conversation.md](17-conversation.md).
 
-## A turn while the hatchling works
+## A turn while the assistant works
 
-You never have to wait for a hatchling to finish before saying the next thing, and nothing you say is lost. A turn that arrives while its hatchling is working is one of four things. Any turn, busy or not, can also go back to a topic finished earlier.
+You never have to wait for an assistant to finish before saying the next thing, and nothing you say is lost. A turn that arrives while its assistant is working is one of four things. Any turn, busy or not, can also go back to a topic finished earlier.
 
 | Outcome | When | What happens |
 |---|---|---|
 | Back | The words are about a topic finished earlier in this conversation: they answer it, approve it, change it or ask for more | It is picked up again in its own memory, beside whatever is going on (see Runs beside) |
 | Steer | The words are more for one piece of work in flight: they add to it, correct it, change it, answer its question, or carry on the thought that asked for it | That work takes them in and goes on: same run, same folder, same memory. Its present stretch ends and the next begins with the words |
 | Beside | The words ask for something new, separate from all the work in flight | It starts at once, beside the rest |
-| Pause | Something new that has to come first: quick, urgent, or the work depends on it | The hatchling's own work is put down where it is. The new turn runs. When it ends, the work is picked up again, told what happened meanwhile |
-| Stop | The user cancels the hatchling's own work, or plainly wants something else in its place | The work ends. The new turn takes its place, in the same memory, told the work was not finished. Unless the words cancel it, it is still to do, together with the new words |
+| Pause | Something new that has to come first: quick, urgent, or the work depends on it | The assistant's own work is put down where it is. The new turn runs. When it ends, the work is picked up again, told what happened meanwhile |
+| Stop | The user cancels the assistant's own work, or plainly wants something else in its place | The work ends. The new turn takes its place, in the same memory, told the work was not finished. Unless the words cancel it, it is still to do, together with the new words |
 
-- **The hatchling decides, not you** (E16). Nothing is asked. A judge reads every piece of work in flight, what the hatchling last said, and the new words, and picks one, naming which work to steer ([05-agent-runtime.md](05-agent-runtime.md)). It has two seconds and must be at least 0.55 sure. Spoken words arrive in pieces: a piece that carries on a thought steers the work it carries on.
-- **Without a judge, the words decide.** One that cancels ("stop", "cancel", "never mind", "forget it") stops. One that asks to go first ("first", "hold on", "quickly", "before you go on") pauses. A correction ("no", "wait", "actually", "instead"), words spoken over a reply, and four words or fewer steer the hatchling's own work. Anything else runs beside.
+- **The assistant decides, not you** (E16). Nothing is asked. A judge reads every piece of work in flight, what the assistant last said, and the new words, and picks one, naming which work to steer ([05-agent-runtime.md](05-agent-runtime.md)). It has two seconds and must be at least 0.55 sure. Spoken words arrive in pieces: a piece that carries on a thought steers the work it carries on.
+- **Without a judge, the words decide.** One that cancels ("stop", "cancel", "never mind", "forget it") stops. One that asks to go first ("first", "hold on", "quickly", "before you go on") pauses. A correction ("no", "wait", "actually", "instead"), words spoken over a reply, and four words or fewer steer the assistant's own work. Anything else runs beside.
 - **Talking over a reply steers.** The reply is cut where it was heard, and the work goes on with the words, told how far the reply got.
 - **A run waiting on a question** takes the new words as its answer, in its own words.
 - A run landing its work cannot be steered: the words wait for it to end, then are weighed again.
 - A turn with files never steers: files reach a run only when it starts.
 - The same rule holds for typed turns, spoken turns, and work the voice's drawer hands over with `ask_thinker`.
-- **The stop button** ends everything that hatchling has in flight.
+- **The stop button** ends everything that assistant has in flight.
 
-## Runs beside the hatchling's own
+## Runs beside the assistant's own
 
-- A hatchling has one run of its own, and any number beside it, each in a folder of its own. No cap (the owner, 2026-11-30).
+- An assistant has one run of its own, and any number beside it, each in a folder of its own. No cap (the owner, 2026-11-30).
 - Work beside that the owner asked for is a **topic**: a piece of work with a short name and **a memory of its own that lasts**. Its run has its own folder. It starts with a clear head, so it is given the work in flight and the last eight things said.
-- **A topic is named** by the hatchling when it splits a turn, else by the first section it puts a card in, else by the first few words that asked for it.
-- **A topic can be come back to.** When it ends, its memory is kept with the conversation, with what it was asked and what it last said. Later words about it ("build it", "make it three days") are sent back to it by the decision above, and it is picked up again in its own memory, beside whatever else is going on. A conversation keeps its last twelve topics per hatchling.
-- **What it did comes home.** When it ends, what it was asked and what it said are also given to the hatchling's own memory, at its next stretch of work: the next turn, or the next steer.
+- **A topic is named** by the assistant when it splits a turn, else by the first section it puts a card in, else by the first few words that asked for it.
+- **A topic can be come back to.** When it ends, its memory is kept with the conversation, with what it was asked and what it last said. Later words about it ("build it", "make it three days") are sent back to it by the decision above, and it is picked up again in its own memory, beside whatever else is going on. A conversation keeps its last twelve topics per assistant.
+- **What it did comes home.** When it ends, what it was asked and what it said are also given to the assistant's own memory, at its next stretch of work: the next turn, or the next steer.
 - Its words are not shown as they are written, so two replies never mix. They land in the conversation when it ends, and are said then, with the topic's name above them.
 - A run put down keeps its folder untouched. The turn that interrupted it runs beside, so nothing of the first is lost.
-- **A run stopped keeps what it wrote.** Stopped by words that do not cancel it, a hatchling's own run commits its folder to its branch (`runs/kept.ts`). The next run the owner asks of that hatchling, or Carry on for that request, begins from that branch with the data it was waiting to land, and is told to build on it, not start again. Only words that cancel, the stop button, or a chip's stop throw it away. On 2026-11-30 a near-finished Recipe book was lost when a follow-up stopped it.
-- **Taking an offer is more for the work that made it.** When its hatchling still has work in flight, the offer steers that work. Otherwise, and for a taken heartbeat nudge, it runs beside: a click never stops work.
+- **A run stopped keeps what it wrote.** Stopped by words that do not cancel it, an assistant's own run commits its folder to its branch (`runs/kept.ts`). The next run the owner asks of that assistant, or Carry on for that request, begins from that branch with the data it was waiting to land, and is told to build on it, not start again. Only words that cancel, the stop button, or a chip's stop throw it away. On 2026-11-30 a near-finished Recipe book was lost when a follow-up stopped it.
+- **Taking an offer is more for the work that made it.** When its assistant still has work in flight, the offer steers that work. Otherwise, and for a taken heartbeat nudge, it runs beside: a click never stops work.
 - While work is put down, any further turn runs beside: there is nothing in flight to end.
-- Work that nobody asked for in words (routines, reviews, messages between hatchlings) still waits until the hatchling has nothing in flight.
-- Each run lands through the gate by itself. Two that each add a module both land: egg.json is merged by what it holds. Two that changed the same thing meet as a conflict, which the gate holds for the owner ([11-git-and-history.md](11-git-and-history.md)); the run then says its work waits for the owner's choice, never that it is built.
+- Work that nobody asked for in words (routines, reviews, messages between assistants) still waits until the assistant has nothing in flight.
+- Each run lands through the gate by itself. Two that each add a module both land: workspace.json is merged by what it holds. Two that changed the same thing meet as a conflict, which the gate holds for the owner ([11-git-and-history.md](11-git-and-history.md)); the run then says its work waits for the owner's choice, never that it is built.
 - **Work can look at other work.** A run beside has only its own memory, so every run has `other_work` (`runs/elsewhere.ts`, read only): with no arguments, the work in flight beside it with its current step and its words so far, the work finished in this conversation and how it ended, what is not done yet, and the owner's other conversations; with `run`, one piece of work in full; with `thread`, one conversation's last messages. Its notes and the brief tell it to look before it answers about, builds on, or asks again for anything other work did or another conversation said.
 - A run told something separate while it works never drops its own work for it: it hands the new thing to the beside tool, or does it after. Spoken over a reply, only twelve words or fewer steer without a judge; a longer turn is a thought of its own.
 - A question belongs to the run that asked it. Another run ending does not take it away.
@@ -59,34 +59,34 @@ Every turn the owner gives that starts work is a **request**, kept until it is r
 
 - Only the owner drops one. Nothing closes a request because the talk moved on.
 - **It stays in view.** Each request not done and not being worked on is a chip in the column, a hollow amber ring with its name and why it is not done; waiting for the owner, amber. Pressing it shows what was asked and two ways on: Carry on, which starts it again beside whatever else is going on (in its topic's memory, when it had one), and Drop.
-- **The hatchling is reminded.** Each turn of its own memory begins with what is still not done in that conversation, so it finishes one when the owner's words are about it.
+- **The assistant is reminded.** Each turn of its own memory begins with what is still not done in that conversation, so it finishes one when the owner's words are about it.
 - **A reply that says it could not** ("I couldn't find…", or something else done in its place) leaves the request open, "Could not find a way", when the judge is sure.
 
 ## A goal: keep at it
 
-The owner asked on 2026-11-30 not to have to keep telling a hatchling to find a way. A request can be a **goal**: it is tried again and again, each time another way, until it is reached or the owner drops it (`runs/goals.ts`, columns `goal`, `tries`, `options` on `requests`).
+The owner asked on 2026-11-30 not to have to keep telling an assistant to find a way. A request can be a **goal**: it is tried again and again, each time another way, until it is reached or the owner drops it (`runs/goals.ts`, columns `goal`, `tries`, `options` on `requests`).
 
 - **Setting one.** There is no button (the owner, 2026-12-03). `/goal` at the start of the line makes the turn a goal, a target showing beside it as it is typed (Tab completes it). Said aloud, a goal in so many words is one too: "my goal is", "make it a goal", "keep at it until", "don't stop until" (`goalInWords` in `runs/goals.ts`), and the voice's `ask_thinker` carries `goal` when it hears one. Any request not done can become one: its panel shows the words, which the owner may rewrite (the goal revised), and Keep at it.
 - **Each try is told** it is a goal, which try it is, and how every earlier try ended and what it said, so it never repeats a way that failed: another tool, another source, another approach, or build what is missing.
 - **When a try ends not done** (failed, part left, could not, data not saved), the next starts by itself, beside whatever else is going on, in the same memory. A try that fails before doing anything waits longer each time, up to a minute. The same ending three tries running is no progress: it stops, "Same result three times", and Keep at it starts again.
-- **When there is no way**, after several different ways, the hatchling calls `alternatives` with at least three that come closest. The request waits, "Pick another way", and its panel shows them. Picking one makes it the goal; the try after is told the goal it replaces.
+- **When there is no way**, after several different ways, the assistant calls `alternatives` with at least three that come closest. The request waits, "Pick another way", and its panel shows them. Picking one makes it the goal; the try after is told the goal it replaces.
 - It waits, never retries, while held for the owner, waiting on an answer, or out of budget. Stopped by the owner, it is dropped.
 - **The goal is the owner's yes.** A try does not stop to ask for a go-ahead or a choice it can make itself. It asks only for what only the owner can give: money, a sign-in or key, sending to another person, deleting their data.
-- **When it does ask, its panel is for the answer** (the owner, 2026-11-30: it kept calling with only Keep at it, which tried again without answering). Every request keeps what its hatchling last said (column `said`), shown in its panel. Waiting for you, the panel shows the question and takes the answer, which goes into the conversation and starts the next try; a goal tells every try after it what the owner answered (`POST /api/requests/:id/answer`).
+- **When it does ask, its panel is for the answer** (the owner, 2026-11-30: it kept calling with only Keep at it, which tried again without answering). Every request keeps what its assistant last said (column `said`), shown in its panel. Waiting for you, the panel shows the question and takes the answer, which goes into the conversation and starts the next try; a goal tells every try after it what the owner answered (`POST /api/requests/:id/answer`).
 - **A restart does not end it** (the owner, 2026-11-30: a release left a goal as "Stopped before it was done"). When the daemon starts, and when a thread is opened, each goal a restart cut off there or in a helper's own conversation is tried again. A plain request cut off stays a chip.
 - **Handed to a helper, it stays where it was asked.** Its chip takes the name of the handed work, and each try is the helper's, its words in the owner's conversation as the first were.
 - A goal's chip and work carry a target mark in place of the dot or ring, coloured as that would be.
 
 ## Looking back
 
-The owner asked on 2026-11-30 that a hatchling check its own work after it ends, so it knows when it really missed something (`runs/look-back.ts`).
+The owner asked on 2026-11-30 that an assistant check its own work after it ends, so it knows when it really missed something (`runs/look-back.ts`).
 
-- **A minute after the last of what the owner asked in a conversation has ended**, with nothing else in flight there, the hatchling looks back: one run in its own memory of that conversation, origin `review`, told the whole conversation and what is still not done.
-- It checks the egg itself (the map, pages, records, `other_work`), not earlier replies, for every request, detail and promise, and finishes what was missed the way it was asked. It redoes, improves and adds nothing.
+- **A minute after the last of what the owner asked in a conversation has ended**, with nothing else in flight there, the assistant looks back: one run in its own memory of that conversation, origin `review`, told the whole conversation and what is still not done.
+- It checks the workspace itself (the map, pages, records, `other_work`), not earlier replies, for every request, detail and promise, and finishes what was missed the way it was asked. It redoes, improves and adds nothing.
 - **Nothing missed, nothing said** (E16): it ends with "Nothing missed." and that is not shown. Otherwise its one sentence on what it finished is said. Its chip in the column is "Look back" (E11).
 - Once for each time the owner spoke. A look, and what it hands out, never sets off another.
-- The owner speaking to that hatchling puts it off, and stops a look in flight; it comes again a minute after that work ends. Work the owner stopped is not looked back at.
-- A thread with Chief is its to look at, whoever did the work; a helper's own talk is the helper's. Only the conversation in front is looked at.
+- The owner speaking to that assistant puts it off, and stops a look in flight; it comes again a minute after that work ends. Work the owner stopped is not looked back at.
+- A thread with Opal is its to look at, whoever did the work; a helper's own talk is the helper's. Only the conversation in front is looked at.
 
 ## Seeing the work
 
@@ -96,49 +96,49 @@ Work beside is never invisible (E11). Once more than one thing is going on, a co
 - Waiting for you: an amber ring that calls. Put down: a hollow ring. Waiting for a place: a hollow accent ring.
 - The amber chips, waiting for you or asked and not done, lead the column, so none is past the edge (the owner, 2026-12-03).
 - Done: a green tick, for a moment, then it goes. Stopped or failed: a grey cross, the same.
-- Over a website or a file that fills the screen, what was just said fades out; the column stays, as what waits for the owner does. News (something said, a piece of work starting, changing state or ending, something asked, a hatchling starting or stopping) brings them back for a few seconds; resting on the line brings them back while it is rested on. What a busy chip is doing now is not news (the owner, 2026-12-04). As built: `apps/web/src/stage/quiet.ts`.
+- Over a website or a file that fills the screen, what was just said fades out; the column stays, as what waits for the owner does. News (something said, a piece of work starting, changing state or ending, something asked, an assistant starting or stopping) brings them back for a few seconds; resting on the line brings them back while it is rested on. What a busy chip is doing now is not news (the owner, 2026-12-04). As built: `apps/web/src/stage/quiet.ts`.
 - **It can be put away** (the owner, 2026-12-04: the chips covered what was under them). While there is any work to show, an icon for it sits in the top bar, before the bell. Pressing it hides the column, and again brings it back. Put away, the icon carries a dot: accent while something works, amber when something waits on the owner. The choice is kept on the computer. Opening a piece of work brings the column back. `WorkToggle` in `stage/Work.tsx`, `hideWork` in `state.ts`.
-- Another hatchling's work carries its face; in the open panel, pressing the face opens that hatchling's conversation. The column holds what is not done in the open thread and in every helper's own conversation. Every chip is in it, one under another, and it scrolls when there is more than fits. This trades against E18, no scrolling; the owner asked for it on 2026-11-30.
+- Another assistant's work carries its face; in the open panel, pressing the face opens that assistant's conversation. The column holds what is not done in the open thread and in every helper's own conversation. Every chip is in it, one under another, and it scrolls when there is more than fits. This trades against E18, no scrolling; the owner asked for it on 2026-11-30.
 - **Pressing a chip opens that work to watch** in a card just above it, in the column (the owner, 2026-12-04; it used to take the conversation's place). The chip stays where it was pressed: what is above slides up by the card's height and what slides past the top of the column hides; when there is not that much above, the chip and what is under it move down by the rest. As built: `apps/web/src/stage/work-room.ts`. Saying something on the line closes it. The panel shows its last steps, the one it is on now (or Thinking), its words as they are written, even beside, and a stop for that work alone. When it waits on a question, the question and its answers are there to press. Escape, the cross or a press elsewhere closes it; it goes with its work.
 
-In the daemon a `work` event gives the page every piece of work a hatchling has in flight, whole each time, with the question it waits on, and the snapshot carries it. `GET /api/runs/:id/log` gives a run's steps and words so far, for a page opened after it began; `POST /api/runs/:id/stop` stops one run. In the page, `stage/work.ts` keeps the work and each run's steps and words from the run events, and `stage/Work.tsx` draws the column and the panel.
+In the daemon a `work` event gives the page every piece of work an assistant has in flight, whole each time, with the question it waits on, and the snapshot carries it. `GET /api/runs/:id/log` gives a run's steps and words so far, for a page opened after it began; `POST /api/runs/:id/stop` stops one run. In the page, `stage/work.ts` keeps the work and each run's steps and words from the run events, and `stage/Work.tsx` draws the column and the panel.
 
-In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>` or `<hatchling>.b1`, `.b2`), and `runs/busy.ts` decides. `Runs.steer` gives a run more words; `meanwhile:<session>` in meta holds what runs beside did until their hatchling's own memory hears it. `runs/topics.ts` keeps each conversation's topics in meta (`topics:<thread>`), each with its memory `topic:<run id>`. Status `paused` is a run put down. A `run` event from a run beside carries `beside: true`.
+In the daemon: `runs/runner.ts` keeps runs by id, each with a slot (`<hatchling>` or `<hatchling>.b1`, `.b2`), and `runs/busy.ts` decides. `Runs.steer` gives a run more words; `meanwhile:<session>` in meta holds what runs beside did until their assistant's own memory hears it. `runs/topics.ts` keeps each conversation's topics in meta (`topics:<thread>`), each with its memory `topic:<run id>`. Status `paused` is a run put down. A `run` event from a run beside carries `beside: true`.
 
 ## One turn asking for several things
 
 - A turn that asks for several separate things, none needing another, runs them at the same time. "A sleep tracker, a reading list and a page for my plants" is three runs.
-- **The hatchling decides, not you** (E16). It reads the turn, hands each part but one to the `beside` tool, then does the one left itself. Steps of one job, parts that build on each other, and parts that change the same page stay with it.
+- **The assistant decides, not you** (E16). It reads the turn, hands each part but one to the `beside` tool, then does the one left itself. Steps of one job, parts that build on each other, and parts that change the same page stay with it.
 - Each part is a run beside: its own folder and memory, its reply said when it ends, landing through the gate by itself. It is told the whole turn and that the other parts are done elsewhere.
 - There is always a place beside: every part runs at once.
-- A part does not split again; a turn sent beside may. Only turns the owner asked in words split: not routines, reviews or messages between hatchlings.
+- A part does not split again; a turn sent beside may. Only turns the owner asked in words split: not routines, reviews or messages between assistants.
 
 In the daemon: the `beside` tool in `runs/tools.ts`, and `part` on a run's start in `runs/runner.ts`.
 
 ## The floor
 
-Several hatchlings can be working. One at a time has the floor: the one the line talks to.
+Several assistants can be working. One at a time has the floor: the one the line talks to.
 
 - **Only the one with the floor talks to you and moves your screen.** Its reply is said aloud and shown above the line. Its cards open the canvas and the view follows them.
-- **Another that has something for you waits.** When a hatchling without the floor says something to you, asks a question or places a card, its own creature comes to wait in the place by the line, small, turning about the one with the floor ([17-conversation.md](17-conversation.md), the cursor), with a pulsing accent dot. Not at home: there it is in the room. It is the same creature that works on screen, never a second picture of it in a circle (the owner, 2026-11-30). No text (E16). Up to three wait there (E18). Its row in the list of hatchlings has a dot.
+- **Another that has something for you waits.** When an assistant without the floor says something to you, asks a question or places a card, its own creature comes to wait in the place by the line, small, turning about the one with the floor ([17-conversation.md](17-conversation.md), the cursor), with a pulsing accent dot. Not at home: there it is in the room. It is the same creature that works on screen, never a second picture of it in a circle (the owner, 2026-11-30). No text (E16). Up to three wait there (E18). Its row in the list of assistants has a dot.
 - What it placed is on the canvas already. The canvas is not opened and the view is not moved.
 - **Turning to it** gives it the floor: press its creature, pick it from the blob, or call it by name. It then says the last things it held, up to three, and shows the card it placed. The dot goes.
-- **The floor stays** where you put it. Shutting the conversation does not give it back. Call Chief by name, or pick it, to return.
-- A talk between several hatchlings has no floor: nothing is said aloud there.
+- **The floor stays** where you put it. Shutting the conversation does not give it back. Call Opal by name, or pick it, to return.
+- A talk between several assistants has no floor: nothing is said aloud there.
 
 ## Calling by name
 
-Any turn, typed or spoken, to any hatchling, can call another.
+Any turn, typed or spoken, to any assistant, can call another.
 
 - "Pip", "Hey Pip, go ahead", "switch to Pip", "back to Momo": the floor moves. Nothing is sent.
 - "Pip, what did you find?", "Ask Pip where the report is": the floor moves and the rest is its turn.
 - A name the owner gave is enough at the start of a turn. Heard one letter off, it still counts when the call is plain: the name alone, a comma after it, or "switch to".
-- A hatchling with no given name is called by its kind ("Tidier, ..."), and only with a plain call, since that is an ordinary word.
+- An assistant with no given name is called by its kind ("Tidier, ..."), and only with a plain call, since that is an ordinary word.
 - A name in the middle of a sentence ("what did Pip find?") calls nobody.
 
 With the ears on this computer the page reads the name from the turn (`stage/floor.ts`) and the voice says whoever has the floor. With GPT-Live the drawer calls `give_floor(hatchling)`, and passes `hatchling` to `ask_thinker` from then on. GPT-Live is one voice: it is told whose words it now carries.
 
 ## Not built
 
-- Hands raised are kept in the page. A reload forgets them; what was said is still in that hatchling's conversation.
-- A hatchling's cloud half that is waiting on you shows as an approval ([09-cloud-halves.md](09-cloud-halves.md)), not as a face.
+- Hands raised are kept in the page. A reload forgets them; what was said is still in that assistant's conversation.
+- An assistant's cloud half that is waiting on you shows as an approval ([09-cloud-halves.md](09-cloud-halves.md)), not as a face.

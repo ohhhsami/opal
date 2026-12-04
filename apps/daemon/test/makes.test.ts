@@ -23,7 +23,7 @@ class Watching extends FakeDriver {
 const until = async (ok: () => boolean) => { for (let i = 0; i < 60 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
 
 describe("something made apart", () => {
-  it("has a conversation of its own and is built by Chief itself, with nothing to hand over", async () => {
+  it("has a conversation of its own and is built by Opal itself, with nothing to hand over", async () => {
     const driver = new Watching([{ say: "Three ideas: Pip, Moss, Burr." }]);
     const s = new Services(await newEgg(), { driver, settings, keys: {} });
     const talk = s.makes.ask({ job: "g123abc", text: "A memory game with fruit", context: "Two or more people in a browser." });

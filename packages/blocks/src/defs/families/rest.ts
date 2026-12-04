@@ -46,11 +46,11 @@ defineBlock({ name: "Reading", family: "media", oneLine: "A long read that may s
   props: { text: text({ role: "body", maxWords: 20000, rich: true }), size: oneOf(["medium", "large", "fill"]).optional() }, editable: ["text"], tags: ["user-text", "long-read"], rows: (p) => VIEW_ROWS[(p.size as "medium") ?? "large"] });
 
 // Hatchling
-defineBlock({ name: "HatchlingChip", family: "hatchling", oneLine: "A hatchling's presence: its name, state and growth marker", useWhen: "Showing who looks after this part of the egg", props: { hatchling: hatchlingRef() }, editable: [], rows: 1 });
-defineBlock({ name: "ActivityLine", family: "hatchling", oneLine: "One quiet line of what a hatchling is doing now", useWhen: "A home page, so running work is visible", props: { hatchling: hatchlingRef().optional() }, editable: [], rows: 1 });
+defineBlock({ name: "HatchlingChip", family: "hatchling", oneLine: "An assistant's presence: its name, state and growth marker", useWhen: "Showing who looks after this part of the workspace", props: { hatchling: hatchlingRef() }, editable: [], rows: 1 });
+defineBlock({ name: "ActivityLine", family: "hatchling", oneLine: "One quiet line of what Opal or a helper is doing now", useWhen: "A home page, so running work is visible", props: { hatchling: hatchlingRef().optional() }, editable: [], rows: 1 });
 defineBlock({ name: "ProposalCard", family: "hatchling", oneLine: "Changes waiting for the user's approval", useWhen: "A home page, so proposals are not missed", props: { limit: number({ min: 1, max: 5 }).optional() }, editable: [], rows: (p) => 1 + ((p.limit as number) ?? 2) * 2 });
-defineBlock({ name: "GrowthMarker", family: "hatchling", oneLine: "The small maturity marker of a module or hatchling", useWhen: "Beside the thing it describes", props: { subject: raw(z.string().regex(/^[a-z][a-z0-9_]*$/), "a module id or hatchling id") }, editable: [], rows: 1 });
-defineBlock({ name: "Ask", family: "hatchling", oneLine: "A line for asking the hatchling something", useWhen: "A home page where talking to the hatchling is common", props: { placeholder: text({ role: "placeholder" }).optional() }, editable: ["placeholder"], rows: 1 });
+defineBlock({ name: "GrowthMarker", family: "hatchling", oneLine: "The small maturity marker of a module or assistant", useWhen: "Beside the thing it describes", props: { subject: raw(z.string().regex(/^[a-z][a-z0-9_]*$/), "a module or assistant id") }, editable: [], rows: 1 });
+defineBlock({ name: "Ask", family: "hatchling", oneLine: "A line for asking Opal something", useWhen: "A home page where talking to Opal is common", props: { placeholder: text({ role: "placeholder" }).optional() }, editable: ["placeholder"], rows: 1 });
 
 // Feedback
 defineBlock({ name: "EmptyState", family: "feedback", oneLine: "What shows when there is nothing yet, with one action", useWhen: "A section that starts empty", props: { text: text({ role: "empty" }), label: text({ role: "button" }).optional(), action: action().optional() }, editable: ["text", "label"], rows: 3 });

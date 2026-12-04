@@ -15,7 +15,7 @@ export class Boundary extends Component<{ children: ReactNode }, { failed: boole
   override state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   override componentDidCatch(error: unknown) {
-    console.error("Egg could not draw this", error);
+    console.error("Opal could not draw this", error);
     let last: string | null = null;
     try { last = sessionStorage.getItem(KEY); } catch { /* storage is off: the button is there */ }
     if (!mayReload(Date.now(), last)) return;

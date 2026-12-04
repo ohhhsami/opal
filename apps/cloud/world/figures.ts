@@ -4,7 +4,7 @@
 import { clampCreature, ownCreatureId, type CreatureDoc } from "@egg/schema/creature";
 import { creatureOf, isFigureId, type FigureKept, type FiguresMine } from "@egg/schema/world";
 import { inEgg, token } from "./api.ts";
-import { forgetPortrait, registerCreature } from "./egg.ts";
+import { forgetPortrait, OUTLINE, registerCreature, withCreatureThumbnail } from "./egg.ts";
 import { ownApi } from "./own/api.ts";
 
 const TIMEOUT_MS = 15_000;
@@ -79,7 +79,8 @@ export function want(ref: string): Promise<CreatureDoc | null> {
 
 /** Keeps a new figure for the account (a copy taken, or one from a file). It has no id until the network gives it one. */
 export async function addFigure(doc: CreatureDoc): Promise<CreatureDoc> {
-  const kept = await ownApi<FigureKept>("POST", "/figures", { doc: { ...doc, id: "" } });
+  const pictured = await withCreatureThumbnail(doc, OUTLINE);
+  const kept = await ownApi<FigureKept>("POST", "/figures", { doc: { ...pictured, id: "" } });
   hold(kept.doc, true);
   told();
   return kept.doc;

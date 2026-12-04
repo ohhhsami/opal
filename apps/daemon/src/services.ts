@@ -35,6 +35,7 @@ import { goalInWords, goalNote } from "./runs/goals.ts";
 import { LookBack } from "./runs/look-back.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
+import { Limits } from "./runs/limits.ts";
 import { Spend } from "./spend/ledger.ts";
 import { Stage } from "./stage.ts";
 import { Talks } from "./talks.ts";
@@ -48,6 +49,8 @@ export class Services {
   driver: AgentDriver;
   private readonly driverProvided: boolean;
   judge: Judge;
+  /** Model limits met, kept until they reset (runs/limits.ts). */
+  limits: Limits;
   readonly stage: Stage;
   readonly proposals: Proposals;
   readonly bus: Bus;
@@ -96,6 +99,7 @@ export class Services {
     this.driverProvided = !!options.driver;
     this.driver = options.driver ?? Services.driverFor(this.settings);
     this.judge = this.makeJudge();
+    this.limits = new Limits(this.egg.db);
     this.spend = new Spend(egg.db);
     this.stage = new Stage(egg);
     // A taken offer is a turn the user gave with one click: the hatchling that offered does the work.
@@ -165,6 +169,16 @@ export class Services {
     return key ? openaiJudge(key, this.settings.models.judge, (u) => this.spend.add({ kind: "check", billed: "key", ...u })) : noJudge;
   }
 
+  /** Brains beside the one in Settings, made when a limit first sends work to them. */
+  private brains = new Map<string, AgentDriver>();
+  /** The brain for an agent: the one in Settings, or another vendor's (runs/model-pick.ts). */
+  brain(agent: string): AgentDriver {
+    if (agent === this.driver.name) return this.driver;
+    let d = this.brains.get(agent);
+    if (!d) { d = Services.driverFor({ ...this.settings, agent: agent as Settings["agent"] }); this.brains.set(agent, d); }
+    return d;
+  }
+
   static driverFor(settings: Settings): AgentDriver {
     if (settings.agent === "codex") return codexDriver(settings.acpCommand);
     if (settings.agent === "acp") return new AcpDriver(settings.acpCommand);
@@ -177,13 +191,15 @@ export class Services {
     const h = this.egg.definition.hatchlings[id];
     if (!h || this.hatching.has(id) || this.growth.get(id)) return;
     this.hatching.add(id);
-    void this.growth.review({ id, name: h.name ?? (h.kind === "first" ? "Chief" : "Hatchling"), kind: "hatchling" }, "first activity").catch(() => undefined).finally(() => this.hatching.delete(id));
+    void this.growth.review({ id, name: h.name ?? (h.kind === "first" ? "Opal" : "Helper"), kind: "hatchling" }, "first activity").catch(() => undefined).finally(() => this.hatching.delete(id));
   }
 
   reconfigure(): void {
     this.settings = loadSettings();
     this.keys = loadKeys();
     if (!this.driverProvided) { void this.driver.close?.()?.catch(() => undefined); this.driver = Services.driverFor(this.settings); }
+    for (const d of this.brains.values()) void d.close?.()?.catch(() => undefined);
+    this.brains.clear();
     this.judge = this.makeJudge();
     // Keys and the choice of agent live in the app. Whenever they change, the cloud is told.
     void this.cloud.sync().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: `Cloud: ${e.message.slice(0, 120)}` }));
@@ -251,7 +267,7 @@ export class Services {
       if (front && read) say();
       // More for earlier work goes on with what that work was asked, not a request of its own.
       const again = this.runs.requests.ofTopic(talk ?? this.stage.thread, d.topic);
-      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, again, attachments, effort: goal ? "medium" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, again, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
       return;
     }
     const how = d.how;
@@ -270,7 +286,7 @@ export class Services {
     if (ends && !cancels) this.runs.requests.carry(front.id);
     if (ends) await this.runs.stop(hatchling, "front", cancels);
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
-    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "medium" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   /** The last thing a hatchling said in this conversation: what new words may answer. */
@@ -298,7 +314,7 @@ export class Services {
     const extra = r.goal ? goalNote(this.runs.requests.triesOf(r.id))
       : answer ? `You last said: "${asked ?? r.said ?? ""}". The user answers: "${answer}". Go on with this from there, finish it, and say when it is done.`
       : `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.`;
-    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "medium", extra })
+    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "high", extra })
       .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     return true;
   }
@@ -322,5 +338,5 @@ export class Services {
       try { step(); } catch (e) { console.error("Egg: a step of opening the egg failed", e); }
     }
   }
-  async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); await this.driver.close?.(); }
+  async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

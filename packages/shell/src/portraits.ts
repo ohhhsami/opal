@@ -1,7 +1,7 @@
 // A picture of a creature, made from the same sculpted forms as the room, so choosing one shows what you get.
 // One small offscreen renderer draws each creature the first time it is asked for, one at a time, and keeps the
 // image URL. Nothing is drawn for creatures nobody looks at, so the number of them does not matter.
-import type { CreatureDoc, CreatureRef } from "@egg/schema/creature";
+import { CREATURE_THUMBNAIL_SIZE, type CreatureDoc, type CreatureRef } from "@egg/schema/creature";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { AmbientLight, DirectionalLight, OrthographicCamera, PerspectiveCamera, PMREMGenerator, Scene, WebGPURenderer } from "three/webgpu";
 import type { Object3D } from "three/webgpu";
@@ -41,18 +41,36 @@ async function open(): Promise<Studio> {
   return { canvas, renderer, scene, camera, mats: makeMaterials(), key, fill };
 }
 
-async function draw(what: CreatureRef | CreatureDoc, look?: Look): Promise<string> {
+async function draw(what: CreatureRef | CreatureDoc, look?: Look, size = SIZE): Promise<string> {
   const st = await (studio ??= open().catch((e) => { studio = null; throw e; }));
   const pet = makeCreature(what, 2, st.mats, { look });
   pet.group.rotation.y = -0.35;
   pet.tick(0, { busy: false, hover: true, still: true });
   st.scene.add(pet.group);
-  await st.renderer.compileAsync(st.scene, st.camera);
-  st.renderer.render(st.scene, st.camera);
-  // Read back in the same task as the draw, before the canvas is presented and cleared.
-  const url = st.canvas.toDataURL("image/png");
-  st.scene.remove(pet.group);
-  return url;
+  if (size !== SIZE) st.renderer.setSize(size, size, false);
+  try {
+    await st.renderer.compileAsync(st.scene, st.camera);
+    st.renderer.render(st.scene, st.camera);
+    // Read back in the same task as the draw, before the canvas is presented and cleared.
+    return st.canvas.toDataURL("image/png");
+  } finally {
+    st.scene.remove(pet.group);
+    if (size !== SIZE) st.renderer.setSize(SIZE, SIZE, false);
+  }
+}
+
+/** Draw once when keeping a custom creature or baking the built-in files. Never called by a picker tile. */
+export function drawCreatureThumbnail(what: CreatureRef | CreatureDoc, look?: Look): Promise<string> {
+  const p = queue.then(() => draw(what, look, CREATURE_THUMBNAIL_SIZE));
+  queue = p.catch(() => undefined);
+  return p;
+}
+
+/** Attach a PNG when importing or copying a body whose file does not carry one already. */
+export async function withCreatureThumbnail(doc: CreatureDoc, look?: Look): Promise<CreatureDoc> {
+  if (doc.thumbnail) return doc;
+  const thumbnail = await drawCreatureThumbnail(doc, look).catch(() => undefined);
+  return thumbnail ? { ...doc, thumbnail } : doc;
 }
 
 /**

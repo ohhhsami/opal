@@ -29,25 +29,13 @@ function art(fluent: string): Art | null {
   return null;
 }
 
-/**
- * Egg's own mark. The set has no egg, only a fried one, and an egg is the one shape this product is named for.
- * Drawn on the same 20 grid, with the same one-unit line, so it sits with the rest.
- */
-const OWN: Record<string, Art> = {
-  egg: {
-    grid: 20,
-    regular: '<path fill-rule="evenodd" clip-rule="evenodd" d="M10 2c3.3 0 6 4.7 6 9a6 6 0 0 1-12 0c0-4.3 2.7-9 6-9Zm0 1C7.5 3 5 7.2 5 11a5 5 0 0 0 10 0c0-3.8-2.5-8-5-8Z"/>',
-    filled: '<path d="M10 2c3.3 0 6 4.7 6 9a6 6 0 0 1-12 0c0-4.3 2.7-9 6-9Z"/>',
-  },
-};
-
-const names: Record<string, string> = { ...PICKABLE, ...INTERFACE, ...Object.fromEntries(Object.keys(OWN).map((n) => [n, `own_${n}`])) };
+const names: Record<string, string> = { ...PICKABLE, ...INTERFACE };
 const problems: string[] = [];
 for (const name of ICONS) if (!PICKABLE[name]) problems.push(`${name}: no Fluent icon chosen`);
 for (const name of Object.keys(PICKABLE)) if (!(ICONS as readonly string[]).includes(name)) problems.push(`${name}: not in ICONS`);
 for (const name of Object.keys(INTERFACE)) if (PICKABLE[name]) problems.push(`${name}: listed twice`);
 
-const drawn: Record<string, Art> = Object.fromEntries(Object.entries(OWN).map(([n, a]) => [`own_${n}`, a]));
+const drawn: Record<string, Art> = {};
 for (const [name, fluent] of Object.entries(names)) {
   if (drawn[fluent]) continue;
   const found = art(fluent);

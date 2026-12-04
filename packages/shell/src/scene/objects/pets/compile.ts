@@ -59,7 +59,7 @@ export function compileCreature(doc: CreatureDoc): Form {
     feet,
     paints: doc.paints.map(laid),
     eyes: doc.eyes ?? { x: 0.14, y: top * 0.68, r: 0.045, none: true },
-    wing: doc.wings ? { at: doc.wings.at, color: doc.wings.colour, tip: doc.wings.tip, size: doc.wings.size } : { at: [side * 0.8, top * 0.5, -0.1], none: true },
+    wing: doc.wings ? { at: doc.wings.at, color: doc.wings.colour, tip: doc.wings.tip, size: doc.wings.size ?? 1 } : { at: [side * 0.8, top * 0.5, -0.1], none: true },
     top,
     tune: { speed: doc.move.speed, bounce: doc.move.bounce, sway: doc.move.sway, swing: doc.move.swing, squash: doc.move.squash, lean: doc.move.lean, hover: doc.move.hover },
     sizes: doc.sizes,

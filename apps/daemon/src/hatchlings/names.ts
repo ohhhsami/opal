@@ -1,5 +1,4 @@
-// A newcomer's name (plan/06-hatchlings-and-bus.md, The bus): put together from sounds, new each time, by the
-// daemon. No model is asked and no list is read out: both hand the same few names to every egg.
+// The bus builds a name from the helper's topic (plan/06-hatchlings-and-bus.md).
 
 /** A number from 0 up to 1, as `Math.random` gives. A test passes its own so a name can be told in advance. */
 export type Rng = () => number;
@@ -41,6 +40,8 @@ const WORDS = new Set(`
 
 const pick = <T>(list: readonly T[], rng: Rng): T => list[Math.min(list.length - 1, Math.floor(rng() * list.length))]!;
 const cap = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
+const fold = (s: string): string => s.normalize("NFKD").toLowerCase().replace(/\p{M}+/gu, "");
+const nameKey = (s: string): string => fold(s).replace(/[^\p{L}\p{N}]/gu, "");
 
 /** Whether these sounds go together: one knot of consonants a name, and no sound said twice running. */
 function fits(start: string, mid: string, tail: string): boolean {
@@ -62,22 +63,24 @@ function compose(rng: Rng): string {
 
 /** Whether a word may be a name at all: three to six letters, sayable, and neither rough nor ordinary. */
 export function sayable(word: string): boolean {
+  return word.length <= 6 && cleanName(word);
+}
+
+function cleanName(word: string): boolean {
   const w = word.toLowerCase();
-  if (w.length < 3 || w.length > 6 || !/^[a-z]+$/.test(w) || /qu[ou]/.test(w)) return false;
+  if (w.length < 3 || !/^[a-z]+$/.test(w) || /qu[ou]/.test(w)) return false;
   return !WORDS.has(w) && !ROUGH.some((r) => w.includes(r));
 }
 
-/** One letter apart, or the same: two such names are one name when said aloud. */
+/** The same, one letter apart, or two adjacent letters swapped. */
 function alike(a: string, b: string): boolean {
   if (a === b) return true;
   if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0, j = 0, edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { i++; j++; continue; }
-    if (++edits > 1) return false;
-    if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; }
-  }
-  return edits + (a.length - i) + (b.length - j) <= 1;
+  let i = 0;
+  while (i < Math.min(a.length, b.length) && a[i] === b[i]) i++;
+  if (a.length > b.length) return a.slice(i + 1) === b.slice(i);
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 
 /** Every name there could be, in a fixed order. */
@@ -94,13 +97,53 @@ export function everyName(): string[] {
  * them while it can, so two hatchlings are never called nearly the same.
  */
 export function newName(taken: Iterable<string | null | undefined> = [], rng: Rng = Math.random): string {
-  const have = [...taken].flatMap((n) => (n ? [n.trim().toLowerCase()] : []));
+  const have = [...taken].map((n) => nameKey(n ?? "")).filter(Boolean);
   for (let i = 0; i < 120; i++) {
     const name = compose(rng);
-    if (sayable(name) && !have.some((n) => (i < 90 ? alike(n, name) : n === name))) return cap(name);
+    if (sayable(name) && !have.some((n) => alike(n, name))) return cap(name);
   }
   // Chance kept landing on what is taken: the first that is free, in order.
-  return everyName().find((name) => !have.includes(name.toLowerCase())) ?? `H${have.length}`;
+  const free = everyName().find((name) => !have.some((n) => alike(n, name.toLowerCase())));
+  if (!free) throw new Error("No distinct helper name found");
+  return free;
+}
+
+const VOWEL_ENDINGS = ["ello", "ara", "io", "una", "ira", "ino", "ora", "ioso", "avi", "elle", "ima", "ian", "ias", "ito", "umi", "eno", "alis", "uri", "ani", "ulia", "iko", "ola", "era", "orae", "neas"];
+const CONSONANT_ENDINGS = ["lo", "rio", "lina", "ni", "ra", "mina", "vo", "lia", "ro", "sio", "nello", "lumi", "mo", "ri", "na", "via", "taro", "leo", "mi", "lani", "sono", "rino", "ne", "zo", "bella"];
+
+function topicStems(topic: string): string[] {
+  const [first, second] = (fold(topic).match(/\p{L}+/gu) ?? []).filter((word) => /^[a-z]+$/.test(word));
+  if (!first) return [];
+  const stem = second ? first.slice(0, 2) + second.slice(0, 2) : first.slice(0, 3);
+  return [...new Set([stem, first.slice(0, 3), first.slice(0, 2)])].filter((part) => part.length >= 2);
+}
+
+/** Up to three distinct candidates, best first. Topic labels are supplied in order of familiarity. */
+export function topicNames(topics: readonly string[], taken: Iterable<string | null | undefined>, rng: Rng): string[] {
+  const stems = topics.map(topicStems).filter((options) => options.length);
+  const have = [...taken].map((n) => nameKey(n ?? "")).filter(Boolean);
+  const candidates: { name: string; score: number }[] = [];
+  const roots = [...new Set(stems.map(([first]) => first!))];
+  const options = [...roots, ...roots, ...roots, ...new Set(stems.flat())];
+
+  for (const stem of options) {
+    if (candidates.length === 3) break;
+    const endings = /[aeiou]$/.test(stem) ? CONSONANT_ENDINGS : VOWEL_ENDINGS;
+    const start = Math.floor(rng() * endings.length);
+    for (let i = 0; i < endings.length; i++) {
+      const name = stem + endings[(start + i) % endings.length]!;
+      if (!cleanName(name) || have.some((n) => alike(n, name))) continue;
+      // Prefer familiar labels and readable sounds. Penalize longer names and uncommon consonant clusters.
+      const sounds = name.replace(/(.)\1/g, "$1").replace(/ch|sh|ph|th/g, "c");
+      const cluster = Math.max(0, ...Array.from(sounds.matchAll(/[^aeiouy]+/g), (m) => m[0].length));
+      const topic = stems.findIndex((parts) => parts.includes(stem));
+      const score = 12 - 2 * topic + (stems[topic]?.[0] === stem ? 2 : 0) - name.length - 3 * Math.max(0, cluster - 2);
+      candidates.push({ name: cap(name), score });
+      have.push(name);
+      break;
+    }
+  }
+  return candidates.sort((a, b) => b.score - a.score).map(({ name }) => name);
 }
 
 /**

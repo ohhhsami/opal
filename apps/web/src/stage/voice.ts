@@ -150,7 +150,7 @@ const speaker = (): string => floor() ?? "h_first";
 // The voice wears the tone of the hatchling that has the floor, whichever voice speaks.
 watchState(() => setVoiceTone(toneOf(getState().definition?.hatchlings?.[speaker()])));
 const NOTHING: Bubble[] = [];
-/** What the speaker has said to the owner: the thread for Chief, its own conversation for a helper. */
+/** What the speaker has said to the owner: the thread for Opal, its own conversation for a helper. */
 const saidBy = (who: string): Bubble[] => (who === "h_first" ? getState().bubbles : getState().talkBubbles[`w.${who}`] ?? NOTHING);
 
 /** A reply is in flight while the speaker's run is writing, or while it is still being said. A run waiting on a question is not one. */
@@ -209,7 +209,7 @@ channel?.addEventListener("message", (e) => {
 addEventListener("focus", () => { if (yielded && !localStorage.getItem(OFF)) void startVoice(); });
 
 /** Goes to the thinker with every spoken turn: the words came from a transcriber, which gets names and terms wrong. */
-const MISHEARD = "This turn was spoken, and transcribed on this computer. The transcriber mishears names, rare words and technical terms. Read it for what was most likely said: match names against the egg's data and this thread before taking a strange word as given. Ask only when a wrong guess would change something that matters.";
+const MISHEARD = "This turn was spoken, and transcribed on this computer. The transcriber mishears names, rare words and technical terms. Read it for what was most likely said: match names against the workspace data and this thread before taking a strange word as given. Ask only when a wrong guess would change something that matters.";
 /** With Speaks on, the owner hears what was understood, so a mishearing shows before the work. */
 const RESTATE = " Your reply is said aloud. Begin it with one short, simple sentence that says what you understood they want, such as \"You want me to build it.\" One clause only: no \"and\", no comma. Skip it when the turn is only a greeting, thanks, or a yes or no to your question.";
 const heardNote = () => (getState().speaks ? MISHEARD + RESTATE : MISHEARD);
@@ -365,7 +365,7 @@ export function giveFloor(hatchling: string): void {
   const to = hatchling === "h_first" ? null : hatchling;
   if (to) setState((s) => (s.talkBubbles[`w.${to}`] ? {} : { talkBubbles: { ...s.talkBubbles, [`w.${to}`]: [] } }));
   setState((s) => ({ nav: { ...s.nav, to, talk: null } }));
-  if (session && voiceLive()) session.instruct(to ? `The user is now talking with ${nameOf(d, to)} (${to}). Until they name another hatchling, hand every turn to it: ask_thinker with hatchling "${to}". Say only what it reports.` : "The user is talking with you again. Take their turns yourself.");
+  if (session && voiceLive()) session.instruct(to ? `The user is now talking with ${nameOf(d, to)} (${to}). Until they address Opal or another helper, hand every turn to this helper: ask_thinker with the hatchling field set to "${to}". Say only what it reports.` : "The user is talking with you again. Take their turns yourself.");
 }
 
 /** An answer to a choice card: to the daemon if a run asked, else to the voice as the user's turn. */

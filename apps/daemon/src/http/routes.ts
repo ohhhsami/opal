@@ -21,6 +21,7 @@ import { countUse, signal } from "../stage.ts";
 import { voicePrice } from "../spend/prices.ts";
 import { serveKept } from "../models/serve.ts";
 import { createVoiceSession } from "../voice/session.ts";
+import { isTier } from "../runs/models.ts";
 import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
@@ -45,7 +46,7 @@ export function routes(r: Router, app: App): void {
 
   r.get("/api/status", async () => app.status());
   r.get("/api/you", async () => ({ name: await ownerName() }));
-  // Chief's one line at home. `sky` is the weather in a word or two, when the page knows it.
+  // Opal's one line at home. `sky` is the weather in a word or two, when the page knows it.
   const greetings = new WeakMap<Services, Greeting>();
   r.get("/api/greeting", async (c) => {
     const sv = s();
@@ -75,7 +76,7 @@ export function routes(r: Router, app: App): void {
     signIns: async () => {
       const cloud = app.services?.cloud;
       if (!cloud?.connected) return [];
-      // Chief's half for the phone has no terminal to sign in from, so only hatchlings made with a cloud half are listed.
+      // Opal's half for the phone has no terminal to sign in from, so only hatchlings made with a cloud half are listed.
       return Promise.all(cloud.halves().filter((h) => egg().definition.hatchlings[h.id]?.runs === "cloud+local").map(async (h) => ({ id: h.id, name: h.name ?? h.id, signedIn: (await cloud.state(h.id).catch(() => null))?.machine?.signedIn ?? [] })));
     },
   });
@@ -141,7 +142,7 @@ export function routes(r: Router, app: App): void {
   r.get("/api/pins", () => ({ pins: s().pins.list() }));
   // What the heartbeat raised. Taken, its first hatchling starts on it; otherwise it is put away.
   r.get("/api/nudges", () => ({ nudges: s().nudges.list() }));
-  r.post("/api/nudges/:id", async (c) => { const b = await c.body<{ take?: boolean }>(); if (!s().nudges.decide(c.params.id!, !!b.take)) throw new HttpError(404, "No such nudge"); return { nudges: s().nudges.list() }; });
+  r.post("/api/nudges/:id", async (c) => { const b = await c.body<{ take?: boolean; words?: string }>(); if (!s().nudges.decide(c.params.id!, !!b.take, typeof b.words === "string" ? b.words : undefined)) throw new HttpError(404, "No such nudge"); return { nudges: s().nudges.list() }; });
   r.post("/api/pins", async (c) => { const b = await c.body<{ page?: string; on?: boolean }>(); try { return { pins: s().pins.set(String(b.page ?? ""), !!b.on) }; } catch (e) { throw new HttpError(404, (e as Error).message); } });
 
   // Definition
@@ -223,7 +224,7 @@ export function routes(r: Router, app: App): void {
   r.post("/api/talks", async (c) => {
     const b = await c.body<{ members?: string[] }>();
     const members = (b.members ?? []).filter((id) => egg().definition.hatchlings[id]);
-    if (members.length < 2) throw new HttpError(400, "Pick at least two hatchlings");
+    if (members.length < 2) throw new HttpError(400, "Pick at least two participants");
     return { id: s().talks.between(members, true) };
   });
   r.get("/api/talks/:id", (c) => { const t = s().talks.get(c.params.id!); if (!t) throw new HttpError(404, "There is no such conversation"); return { talk: t, bubbles: s().talks.bubbles(t.id) }; });
@@ -237,7 +238,7 @@ export function routes(r: Router, app: App): void {
   // One piece of work as the owner watches it: its steps and its words so far. And stopping it alone.
   r.get("/api/runs/:id/log", (c) => s().runs.log(c.params.id!));
   r.post("/api/runs/:id/stop", async (c) => ({ stopped: await s().runs.stopRun(c.params.id!) }));
-  const hatchling = (id: string) => { const h = egg().definition.hatchlings[id]; if (!h) throw new HttpError(404, "No such hatchling"); return h; };
+  const hatchling = (id: string) => { const h = egg().definition.hatchlings[id]; if (!h) throw new HttpError(404, "No such assistant"); return h; };
   const owner = <T,>(work: Promise<T>) => work.catch((e: Error) => { throw e instanceof HttpError ? e : new HttpError(400, e.message); });
   // Runs one routine now, or the first one. The run itself goes on after the answer.
   r.post("/api/hatchlings/:id/run", async (c) => { const b = await c.body<{ routine?: string }>().catch(() => ({} as { routine?: string })); const h = hatchling(c.params.id!); const r = b.routine; if (r && !routinesOf(h).some((x) => x.id === r)) throw new HttpError(404, "No such routine"); void s().scheduler.run(h, "action", r).catch((e: Error) => egg().stream.emit({ type: "notice", text: e.message.slice(0, 120) })); return { ok: true }; });
@@ -255,10 +256,19 @@ export function routes(r: Router, app: App): void {
   r.delete("/api/hatchlings/:id", (c) => owner(letGo(s(), hatchling(c.params.id!))));
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
-    const h = egg().definition.hatchlings[c.params.id!];
-    if (!h) throw new HttpError(404, "No such hatchling");
-    const name = String((await c.body()).name ?? "").trim().slice(0, 24);
-    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise({ ...h, name: name || null }) }], `Name ${name}`);
+    const name = String((await c.body()).name ?? "").trim().slice(0, 24) || null;
+    const h = hatchling(c.params.id!);
+    if (name === h.name) return;
+    await owner(egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise({ ...h, name }) }], name ? `Name ${name}` : `Clear ${h.name}'s name`));
+  });
+  // A hatchling's own model: a tier, or "auto" to follow the work (or Opal's setting). Its work in flight moves there now.
+  r.post("/api/hatchlings/:id/model", async (c) => {
+    const h = hatchling(c.params.id!);
+    const model = String((await c.body()).model ?? "auto");
+    if (model !== "auto" && !isTier(model)) throw new HttpError(400, "No such model");
+    const { model: _was, ...rest } = h;
+    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(model === "auto" ? rest : { ...rest, model }) }], `${s().talks.name(h.id)} thinks with ${model === "auto" ? "the work's model" : model}`);
+    s().runs.retarget(h.id);
   });
   r.post("/api/hatchlings/:id/tone", async (c) => {
     const h = hatchling(c.params.id!);
@@ -378,7 +388,7 @@ export function routes(r: Router, app: App): void {
     const { hatchling, what } = c.params as { hatchling: string; what: string };
     const b = await c.body<Record<string, unknown>>();
     if (what === "pull") { const h = s().cloud.halves().find((x) => x.id === hatchling); return { results: h ? await s().cloud.pull(h) : [] }; }
-    if (what === "approve") return answerCloud(s(), hatchling, b.approval, b.decision);
+    if (what === "approve") return answerCloud(s(), hatchling, b.approval, b.decision, b.remark);
     if (["run", "stop", "reset", "terminal"].includes(what)) return s().cloud.call("POST", `/h/${hatchling}/${what}`, b);
     throw new HttpError(404, "Unknown");
   });

@@ -33,7 +33,7 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
   const made = useSyncExternalStore(onCreatures, creaturesVersion);
   // With nothing chosen, or a body the page does not hold yet, it is the figure its seed gives, as everywhere it is drawn.
   const species = resolveCreature(object.species, seed).ref;
-  // Chief has no body: at a table or in a phone booth it is an orb, and anywhere else it is not in the room.
+  // Opal has no body: at a table or in a phone booth it is an orb, and anywhere else it is not in the room.
   const orb = !!object.orb;
   const pet = useMemo(() => (orb || stage === 0 ? null : makePet(species, stage, mats, phase)), [orb, species, stage, mats, phase, made]);
 

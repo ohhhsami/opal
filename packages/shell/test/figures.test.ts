@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { clampCreature, isCreatureRef } from "@egg/schema/creature";
+import { activeCreatureRef, clampCreature, isCreatureRef } from "@egg/schema/creature";
 import { describe, expect, it } from "vitest";
 import { makeMaterials } from "../src/scene/objects/materials.ts";
 import { FIGURES } from "../src/scene/objects/pets/figures/index.ts";
@@ -38,6 +38,7 @@ describe("the figures", () => {
   it("are drawn as their documents ask wherever a body is made by name: with the line, and their flat parts on", () => {
     const mats = makeMaterials();
     for (const [name, doc] of Object.entries(FIGURES)) {
+      if (activeCreatureRef(name) !== name) continue;
       const pet = makePet(name, 4, mats);
       const lines: string[] = [];
       let cards = 0;

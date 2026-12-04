@@ -157,9 +157,9 @@ function TalkLine() {
   const canSpeak = useStore((s) => s.voice);
   const chat = useStore((s) => s.nav.chat);
   const waiting = useStore((s) => s.proposals.length);
-  // The line talks to Chief unless a helper was picked. Its own conversation is open until shut.
+  // The line talks to Opal unless a helper was picked. Its own conversation is open until shut.
   const to = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
-  const toName = useStore((s) => (to ? s.definition.hatchlings[to]?.name ?? "Hatchling" : ""));
+  const toName = useStore((s) => (to ? s.definition.hatchlings[to]?.name ?? "Helper" : ""));
   const who = to ?? "h_first";
   const running = useStore((s) => s.running[who]);
   const busy = running === "running" || running === "checking" || running === "waiting";
@@ -229,7 +229,7 @@ function TalkLine() {
       {goal && <span className="talk-goal" aria-label="Goal" data-tip="Goal: kept at until it is reached"><Icon name="target" size={16} /></span>}
       <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { setFocused(true); if (!chat) go({ chat: true }); }} onBlur={() => setFocused(false)}
         onKeyDown={(e) => { if (e.key === "Enter") send(); else if (e.key === "Tab" && !talk && text.length > 1 && "/goal ".startsWith(text.toLowerCase())) { e.preventDefault(); setText("/goal "); } }}
-        placeholder={hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Chief"} />
+        placeholder={hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Opal"} />
       {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button talk-mic" aria-label="Talk" data-mic data-tip={failed ? "Try again" : undefined} data-failed={failed ? "" : undefined} onClick={() => void startVoice()}><Icon name={failed ? "mic-off" : "mic"} size={16} /></button>

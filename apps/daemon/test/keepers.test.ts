@@ -32,6 +32,8 @@ describe("keepers", () => {
     for (const p of cards) await s.proposals.decide(p.id, true);
     const keepers = Object.values(egg.definition.hatchlings).filter((h) => h.kind === "keeper");
     expect(keepers.map((h) => [h.module, h.scope.read]).sort()).toEqual([["health", ["c_weigh"]], ["travel", ["c_trips"]]]);
+    expect(keepers.find((h) => h.module === "health")?.name).toMatch(/^(Hea|Wel)[a-z]+$/);
+    expect(keepers.find((h) => h.module === "travel")?.name).toMatch(/^(Tra|Tri|Jou)[a-z]+$/);
     expect(new Set(keepers.map((h) => h.name)).size).toBe(2);
     expect(s.keepers.ensure()).toEqual([]);
   });

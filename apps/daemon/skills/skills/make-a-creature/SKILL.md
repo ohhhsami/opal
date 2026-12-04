@@ -1,19 +1,19 @@
 ---
 name: make-a-creature
-description: How to make a creature with the creature tool - a body for a hatchling, or the owner's own figure in the world. The document format, the two looks, what makes a figure read at a glance, and the steps with the owner. Use whenever the owner asks for a creature, a body, an avatar, a figure, a character or a mascot, or to change one.
+description: How to make a creature with the creature tool - a body for a helper, or the owner's own figure in the world. The document format, the two looks, what makes a figure read at a glance, and the steps with the owner. Use whenever the owner asks for a creature, a body, an avatar, a figure, a character or a mascot, or to change one.
 ---
 
 # Make a creature
 
-A creature is one JSON document. Egg sculpts it on the page: no model file, no picture. You write the document with the `creature` tool; the owner sees it on a turntable, presses its moves, and keeps it. You never keep it.
+A creature is one JSON document. Opal sculpts it on the page: no model file, no picture. You write the document with the `creature` tool; the owner sees it on a turntable, presses its moves, and keeps it. You never keep it.
 
 ## With the owner
 
 1. **Ideas first.** Answer with three ideas, one short line each: a name, three words, its colours, its shape. They are your reply: end your turn with them, and the owner picks in their next words. Nothing is written until one is picked. If they say more, give three again.
-2. **Write it.** `creature` write with the whole document and `for`: `hatchling` (a hatchling's body: yours unless they named another, then its id) or `me` (the owner's own figure in the world).
+2. **Write it.** `creature` write with the whole document and `for`: `helper` (a helper's body: yours unless they named another, then its id) or `me` (the owner's own figure in the world).
 3. **Read what comes back.** It says what the clamp changed and what looking at it found (a solid that touches nothing, eyes with no body behind them). Fix and write again with the same `draft`. One or two rounds.
 4. **Change.** When the owner asks for a change, write the whole document again with the same `draft`. It changes in front of them.
-5. **Its voice.** For a hatchling's body that is not one of Egg's own, ask what it should sound like, with three or four of the tones as your reply (cute, chirpy, soft, tiny, plain, goblin, orc, robot, pixel, glitch), the cute ones first. Set the one picked with `creature` voice {tone, hatchling}. The owner can hear each under the hatchling's Voice.
+5. **Its voice.** For a helper's body that is not one of Opal's own, ask what it should sound like, with three or four of the tones as your reply (cute, bright (`chirpy` in the tool), soft, tiny, plain, goblin, orc, robot, pixel, glitch), the cute ones first. Set the one picked with `creature` voice {tone, helper}. The owner can hear each under the hatchling's Voice.
 6. Say one short line and stop. The owner presses Keep.
 
 If the owner gave something to go by (a creature, or a 3D file), its notes are in the request: its colours by share, how wide it is at each height, and sometimes a rough document. Go by it; do not copy a character that exists.
@@ -31,7 +31,7 @@ One unit tall, standing on y = 0. +z is its front, +x its right. A pair (arms, f
 - `tail`: `{ pivot, speed, swing, parts, paints }`. `wings`: `{ at, size, colour?, tip? }`.
 - `move`: `gait` (trot, amble, stride, waddle, scurry, hop, glide) and `speed`, `bounce`, `sway`, `swing`, `squash` (1 is usual), `lean`, `hover`. A thing is stiff (low squash), a blob is soft.
 - `trail`: what it leaves behind it as it walks to its work, small and soon gone, so give it one that is its own. `shape`: bits (`dot`, `square`, `triangle`, `diamond`, `plus`, `dash`, `chevron`, `arc`, `zigzag`, `drop`, `petal`) or a ribbon (`flag`, `streak`, `track`). `fill`: `solid`, `line`, `soft`. `way`, for bits: `stay`, `rise`, `fall`, `scatter`, `orbit`, `step`, `swell`, `tumble`, `flicker`, `weave`. `floor: true` lays it on the floor (prints, ripples). `size`, `rate`, `life`, `spread` (1 is usual). `colours`: up to three, else its body's. A pixel thing leaves squares that `step`, a wet one drops, a caped one a `flag`.
-- `look`: `{ "style": "felt" }` (Egg's own soft lit material, for a hatchling) or `{ "style": "outline", "flats": [...] }` (flat colour, a vermilion line round it, flat card parts beside solid ones: a person's figure).
+- `look`: `{ "style": "felt" }` (Opal's own soft lit material, for a helper) or `{ "style": "outline", "flats": [...] }` (flat colour, a vermilion line round it, flat card parts beside solid ones: a person's figure).
 - `open`: whether others in the world may take a copy. Leave it out: the owner decides.
 
 Flat parts (outline only, up to 12): `{ at, shape, pos, size, facing, color, ... }`. Shapes: disc, box, ring, arc, star, heart, drop, moon, poly (`path`), pixels (`rows`, `inks`), voxels (`layers`, `inks`), text (`rows`, `inks`), scribble (`scribble`, `laps`, `pens`). `facing`: front, side, up, viewer, upright. `marks` draws eyes or a symbol on a card. `trail`, `spin`, `sway`, `rate` make it move by itself.
@@ -41,7 +41,7 @@ Odder bodies (outline only). Any of these may be the whole figure:
 - **A sprite**: pixels with `frames` (more pictures, each a list of rows) shown in turn `fps` times a second: a walk, a blink, a flicker. Up to 8 pictures of 16 by 16.
 - **A billboard**: `facing: "viewer"` always faces whoever looks; `"upright"` stands and turns round its own height, as a cut-out on a stand. A drawn head (`at: "head"`) on a solid body is a 2D head on a 3D body.
 - **Voxels**: `shape: "voxels"`, `layers` slices from front to back, each a list of rows, one character a cube. Up to 16 slices.
-- **Letters**: `shape: "text"`, `rows` the lines as typed (keyboard characters only, a space is empty, up to 24 by 24), drawn in Egg's own even-width typeface, so ASCII art lines up. `bold` 0.5 to 2. `inks` colours a character (`{"o": "#ff3da5"}`); `tints` colours by place (rows like `rows`, each character naming an ink). `frames` and `fps` as a sprite: a blink, a walk, a cursor. A face written `^-^` on a solid head (`line: false`, just in front of a flat-fronted head); a person, a ghost or a stick figure of a few lines as the whole figure (`bare`, `facing: "upright"`); one line turned on its side (`turn: -90`). Few large characters take the line and `thick` well; many small ones want `line: false`. A swarm of `shape: "text"` is one character a mote, each the next of `rows`; `speed` under 0 makes `rise` fall, as rain.
+- **Letters**: `shape: "text"`, `rows` the lines as typed (keyboard characters only, a space is empty, up to 24 by 24), drawn in Opal's own even-width typeface, so ASCII art lines up. `bold` 0.5 to 2. `inks` colours a character (`{"o": "#ff3da5"}`); `tints` colours by place (rows like `rows`, each character naming an ink). `frames` and `fps` as a sprite: a blink, a walk, a cursor. A face written `^-^` on a solid head (`line: false`, just in front of a flat-fronted head); a person, a ghost or a stick figure of a few lines as the whole figure (`bare`, `facing: "upright"`); one line turned on its side (`turn: -90`). Few large characters take the line and `thick` well; many small ones want `line: false`. A swarm of `shape: "text"` is one character a mote, each the next of `rows`; `speed` under 0 makes `rise` fall, as rain.
 - **A scribble**: `shape: "scribble"`, one line of a pen that never lifts, as a child draws. `scribble` is what the pen does: `loops` (oval after oval), `ball` (ovals about one middle: a head, hair, a cloud), `twister` (ovals from a point to wide: a tornado), `spiral`, `hatch` (back and forth, as colouring in: a body), `wave`, `sticks` (straight strokes, each by itself: a limb, a tuft). `laps` how many ovals or strokes (1 to 24). `pens` up to 6 colours the line takes in turn, each for a different length. `bold` 0.2 to 4 is the crayon, the same width on every part at the same `bold`. `wild` 0 neat to 1 careless. `seed` picks another scribble of the same kind. `boil` 2 to 8 with `fps` draws it again each picture so the line is alive; `roll: true` turns a twister. Mostly `line: false`, `facing: "viewer"` or `"upright"`. A head: `ball` at `head` with two ink discs as `marks`. Limbs: `sticks` at `armR`, `armL`, `footR`, `footL`. A fat pen (`bold` 1.5 up) with `thick` takes the line: a spring, a shell. A swarm of `shape: "scribble"` is a different scribble a mote: keep `bold` near 0.3.
 - **Tumble**: `tumble: [x, y, z]` turns a part over and over about its own axes, in turns a second: rings round a ball wheel like a gyroscope.
 - **Limits the clamp keeps**: no solid radius or paint half-size under 0.014; `stride` and `scurry` need `feet`, or it hops. A solid hidden inside a thin card can show its line through it: keep the card thicker than the solid, or make the figure bare.
@@ -61,12 +61,12 @@ Odder bodies (outline only). Any of these may be the whole figure:
 ## What makes it read
 
 - **One idea.** A silhouette first: one thing that sticks out (ears, a spout, a flame, a hat) and no second.
-- **Few colours, bright.** Two to four, plus white. No grey: Egg has none.
+- **Few colours, bright.** Two to four, plus white. No grey: Opal has none.
 - **A friendly face.** Ink eyes low and wide apart. A thing needs only a small face.
 - **One part that moves by itself**, at most.
 - It need not be an animal: a kettle, a cloud, a card with a face, a head and floating hands.
 
-## Felt, for a hatchling
+## Felt, for a helper
 
 ```json
 {

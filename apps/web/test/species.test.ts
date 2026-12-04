@@ -9,7 +9,7 @@ import { BALLS } from "../src/wisp/shapes.ts";
 const egg = (name: string, hatchlings: Record<string, { species?: string }>): Definition => ({ egg: { name }, hatchlings, creatures: {} }) as unknown as Definition;
 
 describe("the creature a hatchling is", () => {
-  it("is a figure when nothing was chosen, for Chief and for helpers, the same every time", () => {
+  it("is a figure when nothing was chosen, for Opal and for helpers, the same every time", () => {
     const d = egg("Bakery", { h_first: {}, h_prices: {}, h_fox: { species: "fox" } });
     const figures = packs()[0]!.creatures.filter((c) => c.from === "figure").map((c) => c.ref);
     for (const id of ["h_first", "h_prices"]) {
@@ -19,7 +19,7 @@ describe("the creature a hatchling is", () => {
       expect(ref).toBe(figureFor(seedOf(d, id)));
       // The rail's face, the cursor and the picker's current choice are that same figure, and the room is handed it.
       expect(drawnAs(d, id)).toBe(ref);
-      expect(resolveCreature(ref, seedOf(d, id))).toMatchObject({ pack: "Egg", from: "figure", known: true });
+      expect(resolveCreature(ref, seedOf(d, id))).toMatchObject({ pack: "Built-in", from: "figure", known: true });
       expect(speciesOf(egg("Bakery", { [id]: {} }), id)).toBe(ref);
       expect(wispPet(ref).look.paint.length).toBe(BALLS * 4);
     }

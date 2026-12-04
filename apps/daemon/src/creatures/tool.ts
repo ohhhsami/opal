@@ -16,7 +16,7 @@ const LABELS: Record<Action, string> = { list: "looking at creatures", read: "lo
 export const CREATURE_TOOL_SAYS = `Makes creatures: a body for a hatchling, or the owner's own figure in the world. Only when the owner asked. Load the make-a-creature skill first: it has the document format and the two looks. action: list (the creatures kept in this egg, and drafts on the turntable). read {id}: a kept one or a draft, as JSON. write {document | file, for: hatchling|me, hatchling?, draft?, id?}: puts it on the owner's turntable as a draft and says what the clamp changed and what looking at it found; fix and write again with the same draft to replace it. for hatchling: whose body (its id; yours when left out). for me: the owner's figure in the world. id: a kept creature you are changing. The owner presses Keep: you never keep it. voice {tone, hatchling?}: the voice the owner picked for a hatchling (${VOICE_TONES.join(", ")}); yours when no hatchling is named. remove {id}: only when the owner asked. Moves every creature has: ${CREATURE_MOVES.join(", ")}.`;
 
 const said = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-const pretty = (doc: CreatureDoc): string => JSON.stringify(doc, null, 1);
+const pretty = ({ thumbnail: _thumbnail, ...doc }: CreatureDoc): string => JSON.stringify(doc, null, 1);
 
 export function creatureTool(s: Services, run: RunContext): EggTool {
   const acts: Record<Action, (a: Record<string, unknown>) => Promise<string>> = {
@@ -40,8 +40,8 @@ export function creatureTool(s: Services, run: RunContext): EggTool {
       if (!doc || typeof doc !== "object" || Array.isArray(doc)) return "Not done. Give the whole document, or the file it is in.";
       const whose = a.for === "me" ? "me" : "hatchling";
       const hatchling = whose === "hatchling" ? said(a.hatchling) || run.hatchling.id : undefined;
-      if (hatchling && !s.egg.definition.hatchlings[hatchling]) return `Not done. No hatchling ${hatchling}.`;
-      if (hatchling && s.egg.definition.hatchlings[hatchling]!.kind === "first") return "Not done. Chief has no body. Give `hatchling` the helper it is for, or `for: \"me\"` for the owner.";
+      if (hatchling && !s.egg.definition.hatchlings[hatchling]) return `Not done. No assistant ${hatchling}.`;
+      if (hatchling && s.egg.definition.hatchlings[hatchling]!.kind === "first") return "Not done. Opal has no body. Give `hatchling` the helper it is for, or `for: \"me\"` for the owner.";
       const keepId = said(a.id);
       if (keepId && !s.egg.definition.creatures[keepId] && whose === "hatchling") return "Not done. No kept creature with that id.";
       return s.creatures.write(doc, { for: whose, hatchling, draft: said(a.draft) || undefined, keepId: keepId || undefined }).text;
@@ -51,7 +51,7 @@ export function creatureTool(s: Services, run: RunContext): EggTool {
       if (!(VOICE_TONES as readonly string[]).includes(tone)) return `Not done. tone is one of ${VOICE_TONES.join(", ")}.`;
       const h = s.egg.definition.hatchlings[said(a.hatchling) || run.hatchling.id];
       if (!h) return "Not done. No such hatchling.";
-      if (h.kind === "first") return "Not done. Chief speaks plainly and has no voice to choose. Give `hatchling` the helper it is for.";
+      if (h.kind === "first") return "Not done. Opal speaks plainly and has no voice to choose. Give `hatchling` the helper it is for.";
       const { tone: _was, ...rest } = h;
       await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone }) }], `Give ${h.name ?? "the hatchling"} a ${tone} voice`);
       return `${h.name ?? h.id} now sounds ${tone}.`;

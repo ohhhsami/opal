@@ -1,4 +1,4 @@
-// Chief in front of you: an orb of glass and colour over the blurred room. It rises out of the place its cursor
+// Opal in front of you: an orb of glass and colour over the blurred room. It rises out of the place its cursor
 // rests, by the line, and goes back into it. Its cursor is the same orb, small (Cursor.tsx): one thing at two sizes.
 import { useEffect, useMemo, useRef } from "react";
 import { BANDS } from "@egg/voice";
@@ -34,14 +34,14 @@ const BALL = BOX * 0.56;
 export const orbSize = (space: number): number => Math.max(110, Math.min(280, space * 0.5));
 
 /**
- * `act` is what Chief is doing, as its cursor would show it (wisp/shapes.ts), or null at rest. `veil` is whether
+ * `act` is what Opal is doing, as its cursor would show it (wisp/shapes.ts), or null at rest. `veil` is whether
  * the room blurs behind it: not while it simply waits in a bare room.
  */
-export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; act: ShapeName | null; veil: boolean; accent: string; dark: boolean; onAmount: (k: number, veil: number) => void }) {
+export function Orb({ mode, act, veil, accent, dark, onAmount, openChat }: { mode: Mode; act: ShapeName | null; veil: boolean; accent: string; dark: boolean; onAmount: (k: number, veil: number) => void; openChat?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const colours = useMemo(() => glowPalette(accent, 0), [accent]);
-  const live = useRef({ mode, act, veil, onAmount, colours, dark });
-  live.current = { mode, act, veil, onAmount, colours, dark };
+  const live = useRef({ mode, act, veil, onAmount, colours, dark, openChat });
+  live.current = { mode, act, veil, onAmount, colours, dark, openChat };
   const wake = useRef<() => void>(() => undefined);
   useEffect(() => { wake.current(); }, [mode, act, veil, colours, dark]);
 
@@ -76,15 +76,26 @@ export function Orb({ mode, act, veil, accent, dark, onAmount }: { mode: Mode; a
     const drawn = { x: 0, y: 0, r: 0 };
     let struckAt = -1, swallow = 0;
     const struck = (e: PointerEvent) => {
-      if (still || e.button !== 0 || k < 0.9 || Math.hypot(e.clientX - drawn.x, e.clientY - drawn.y) > drawn.r) return;
+      if ((still && !live.current.openChat) || e.button !== 0 || k < 0.9 || Math.hypot(e.clientX - drawn.x, e.clientY - drawn.y) > drawn.r) return;
       const on = e.target instanceof Element ? e.target : null;
       if (on?.closest("button, a, input, textarea, select, label, [role='button'], [contenteditable], [data-talk]")) return;
-      bounce.hit();
-      struckAt = t;
-      splash[1] = Math.random() * 97;
-      if (on?.closest(".egg-room")) { e.stopPropagation(); swallow = performance.now(); }
+      if (!still) {
+        bounce.hit();
+        struckAt = t;
+        splash[1] = Math.random() * 97;
+      }
+      if (live.current.openChat || on?.closest(".egg-room")) {
+        e.stopPropagation();
+        swallow = performance.now();
+      }
     };
-    const after = (e: Event) => { if (performance.now() - swallow < 700) { e.stopPropagation(); if (e.type === "click") swallow = 0; } };
+    const after = (e: MouseEvent) => {
+      if (!swallow || performance.now() - swallow >= 700) return;
+      e.stopPropagation();
+      if (e.type !== "click") return;
+      swallow = 0;
+      if (Math.hypot(e.clientX - drawn.x, e.clientY - drawn.y) <= drawn.r) live.current.openChat?.();
+    };
     addEventListener("pointerdown", struck, true);
     addEventListener("pointerup", after, true);
     addEventListener("click", after, true);

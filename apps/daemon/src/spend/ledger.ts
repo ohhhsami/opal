@@ -20,7 +20,7 @@ export type SpendEntry = Partial<Tokens> & {
   at?: Date;
 };
 
-type Row = { at: string; kind: SpendKind; hatchling: string | null; module: string | null; billed: SpendBilling; input: number; output: number; cache_read: number; cache_write: number; seconds: number; usd: number | null };
+type Row = { at: string; kind: SpendKind; hatchling: string | null; module: string | null; model: string | null; billed: SpendBilling; input: number; output: number; cache_read: number; cache_write: number; seconds: number; usd: number | null };
 
 const DAY = 86_400_000;
 const whole = (n: unknown) => Math.max(0, Math.round(Number(n) || 0));
@@ -79,10 +79,10 @@ export class Spend {
 
   report(period: SpendPeriod, now = new Date()): SpendReport {
     const { starts, step } = span(period, now);
-    const rows = this.db.all<Row>("SELECT at, kind, hatchling, module, billed, input, output, cache_read, cache_write, seconds, usd FROM spend WHERE at >= ? ORDER BY at", starts[0]!.toISOString());
+    const rows = this.db.all<Row>("SELECT at, kind, hatchling, module, model, billed, input, output, cache_read, cache_write, seconds, usd FROM spend WHERE at >= ? ORDER BY at", starts[0]!.toISOString());
     const total = emptySum();
     type Maps = Record<SpendSplit, Map<string | null, SpendSum>>;
-    const maps = (): Maps => ({ hatchlings: new Map(), modules: new Map(), kinds: new Map() });
+    const maps = (): Maps => ({ hatchlings: new Map(), modules: new Map(), kinds: new Map(), models: new Map() });
     const buckets = starts.map((s) => ({ at: s.toISOString(), ...emptySum(), by: maps() }));
     const by = maps();
     const into = (map: Map<string | null, SpendSum>, id: string | null, r: Row) => { const sum = map.get(id) ?? emptySum(); map.set(id, sum); add(sum, r); };
@@ -93,10 +93,15 @@ export class Spend {
       if (at > now || !buckets[i]) continue;
       add(total, r);
       add(buckets[i], r);
-      for (const m of [by, buckets[i].by]) { into(m.hatchlings, r.hatchling, r); into(m.modules, r.module, r); into(m.kinds, r.kind, r); }
+      for (const m of [by, buckets[i].by]) {
+        into(m.hatchlings, r.hatchling, r);
+        into(m.modules, r.module, r);
+        into(m.kinds, r.kind, r);
+        into(m.models, r.model || null, r);
+      }
     }
     const list = (map: Map<string | null, SpendSum>) => most([...map].map(([id, sum]) => ({ id, ...sum })));
-    const parted = buckets.map(({ by: b, ...sum }) => ({ ...sum, parts: { hatchlings: list(b.hatchlings), modules: list(b.modules), kinds: list(b.kinds) } }));
-    return { period, total, buckets: parted, hatchlings: list(by.hatchlings), modules: list(by.modules), kinds: list(by.kinds) as SpendReport["kinds"] };
+    const parted = buckets.map(({ by: b, ...sum }) => ({ ...sum, parts: { hatchlings: list(b.hatchlings), modules: list(b.modules), kinds: list(b.kinds), models: list(b.models) } }));
+    return { period, total, buckets: parted, hatchlings: list(by.hatchlings), modules: list(by.modules), kinds: list(by.kinds) as SpendReport["kinds"], models: list(by.models) };
   }
 }

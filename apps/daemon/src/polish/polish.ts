@@ -1,11 +1,12 @@
 // The polish pass (plan/42-polish.md): a hidden look, every few hours, at pictures of the pages that changed, which
-// writes tasks to make their layout nicer, then works them one page at a time as quiet runs of Chief. Nothing of it
+// writes tasks to make their layout nicer, then works them one page at a time as quiet runs of Opal. Nothing of it
 // is shown: what it changed is in the egg's history like any other change, and can be undone there. The owner asked
 // for it on 2026-12-03.
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { PORT } from "../config.ts";
+import { chiefModel } from "../runs/models.ts";
 import type { Services } from "../services.ts";
 import { type Draft, judged, LOOK_BRIEF, pageNote, readTasks, taskId } from "./look.ts";
 import { shoot, type Shooter } from "./shoot.ts";
@@ -51,7 +52,7 @@ export class Polish {
       t.id, t.page, t.at, t.status, JSON.stringify(t));
   }
 
-  /** The owner is talking: Chief is with them, and nothing hidden starts. */
+  /** The owner is talking: Opal is with them, and nothing hidden starts. */
   private talking(now: Date): boolean {
     const spoke = this.db.get<{ at: string | null }>("SELECT MAX(at) AS at FROM stage WHERE kind = 'bubble' AND json LIKE '%\"who\":\"user\"%'")?.at;
     return !!spoke && now.getTime() - new Date(spoke).getTime() < TALKING_MS;
@@ -59,7 +60,7 @@ export class Polish {
 
   private chiefFree(now: Date): boolean { return !this.s.runs.running("h_first").length && !this.talking(now); }
 
-  /** A look is due: on, its time come, nothing from the last look still to do, and Chief free. The first time only starts the clock. */
+  /** A look is due: on, its time come, nothing from the last look still to do, and Opal free. The first time only starts the clock. */
   due(now = new Date()): boolean {
     if (!this.on || this.looking) return false;
     const last = Number(this.db.meta(LAST) ?? 0);
@@ -68,7 +69,7 @@ export class Polish {
     return !this.list("open").length && !this.list("working").length && this.chiefFree(now);
   }
 
-  /** Tasks wait and Chief is free to work one page of them. */
+  /** Tasks wait and Opal is free to work one page of them. */
   workDue(now = new Date()): boolean {
     return this.on && !this.working && !this.looking && this.list("open").length > 0 && this.chiefFree(now);
   }
@@ -140,13 +141,13 @@ export class Polish {
   private async look(cwd: string, notes: string[], pages: Set<string>): Promise<Draft[] | null> {
     const { driver, settings, spend } = this.s;
     try {
-      const result = await driver.drive({ run: "polish", cwd, brief: LOOK_BRIEF, prompt: `Look at these pages:\n${notes.join("\n")}`, tools: [], model: settings.models.thinker ?? null, effort: "medium", resume: null, signal: AbortSignal.timeout(240_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+      const result = await driver.drive({ run: "polish", cwd, brief: LOOK_BRIEF, prompt: `Look at these pages:\n${notes.join("\n")}`, tools: [], model: chiefModel(driver.name, null, settings.models.thinker), effort: "medium", resume: null, signal: AbortSignal.timeout(240_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
       for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
       return result.ok ? readTasks(result.text, pages) : null;
     } catch { return null; }
   }
 
-  /** Works the open tasks of one page, the oldest first, as one quiet run of Chief that may build. */
+  /** Works the open tasks of one page, the oldest first, as one quiet run of Opal that may build. */
   async work(): Promise<PolishTask[]> {
     if (this.working) return [];
     this.working = true;
@@ -167,7 +168,7 @@ export class Polish {
       const status: PolishStatus = !out ? "open" : out.merged ? "done" : out.run.status === "done" ? "dropped" : "failed";
       const ended = tasks.map((t): PolishTask => {
         const tries = t.tries + (status === "failed" ? 1 : 0);
-        // A failure is tried again once; a run that never started waits for Chief to be free.
+        // A failure is tried again once; a run that never started waits for Opal to be free.
         return { ...t, at, tries, run: out?.run.id ?? t.run, status: status === "failed" && tries < TRIES ? "open" : status };
       });
       for (const t of ended) this.save(t);
@@ -176,7 +177,7 @@ export class Polish {
   }
 }
 
-/** What Chief is asked to do for one page. It says nothing to the owner and asks nothing of them. */
+/** What Opal is asked to do for one page. It says nothing to the owner and asks nothing of them. */
 export function request(title: string, id: string, tasks: Pick<PolishTask, "title" | "task">[]): string {
   return [
     `Polish, unseen by the user: make the layout of the page "${title}" (${id}) nicer. A look at a picture of it found:`,

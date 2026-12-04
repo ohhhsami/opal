@@ -74,7 +74,7 @@ describe("the heartbeat", () => {
     const open = s.nudges.list();
     expect(open).toHaveLength(2);
     expect(open[0]).toMatchObject({ kind: "do", title: "Chairs order is overdue", detail: "Due 2 days ago, still open", hatchlings: ["h_tidy", "h_first"], label: "Close it" });
-    // A hatchling the egg does not have is left out; with none left, Chief takes it.
+    // A hatchling the egg does not have is left out; with none left, Opal takes it.
     expect(open[1]).toMatchObject({ kind: "improve", title: "Orders page never opened", hatchlings: ["h_first"] });
     // The task is the hatchling's, not shown.
     expect(open[0]).not.toHaveProperty("task");
@@ -97,6 +97,17 @@ describe("the heartbeat", () => {
     expect(started).toHaveLength(1);
     expect(s.nudges.list()).toEqual([]);
     expect(s.nudges.decide(a!.id, true)).toBe(false);
+  });
+
+  it("a nudge taken with the owner's words carries them to the hatchling", async () => {
+    const { s } = await setup(() => TWO);
+    const started: { request: string; extra?: string }[] = [];
+    s.runs.start = (async (i: { request: string; extra?: string }) => { started.push(i); return undefined; }) as never;
+    await s.heartbeat.beat(new Date());
+    const [a] = s.nudges.list();
+    expect(s.nudges.decide(a!.id, true, "  only the chairs, not the desks ")).toBe(true);
+    expect(started[0]!.request).toContain("The owner wrote with it: only the chairs, not the desks");
+    expect(started[0]!.extra).toContain("as they wrote");
   });
 
   it("is quiet while the owner is talking, while three wait, and when turned off", async () => {
@@ -166,7 +177,7 @@ describe("the heartbeat", () => {
       expect(readBeat(RERUN(["run_a", "not-a-run"]))[0]!.runs).toEqual(["run_a"]);
     });
 
-    it("lets a hatchling put away a nudge that names it, and Chief any", async () => {
+    it("lets a hatchling put away a nudge that names it, and Opal any", async () => {
       const { s } = await setup(() => NONE);
       const [mine, chiefs] = s.nudges.raise([
         { kind: "do", title: "Tidy orders", detail: "", hatchlings: ["h_tidy"], label: "Do it", task: "x" },

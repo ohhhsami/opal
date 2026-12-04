@@ -19,8 +19,11 @@ const LISTED = 5;
 /** What a card cuts to keep its size: two lines of each, and one line of each fact. */
 const CUT = ".egg-proposal-title, .waiting-question, .egg-proposal-main > .egg-ink-2, .egg-proposal-main > .egg-ink-3, .egg-proposal-facts, .egg-proposal-facts > span";
 
-/** A card keeps its size. When that cuts something, a chevron in its head, or a press on the words, shows all of it. */
-function useWhole() {
+/**
+ * A card keeps its size. When that cuts something, a chevron in its head, or a press on the words, shows all of it.
+ * `always`: a card that takes a reply opens even when nothing is cut, since open it has the reply box.
+ */
+function useWhole(always = false) {
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
@@ -33,7 +36,7 @@ function useWhole() {
     seen.observe(el);
     return () => seen.disconnect();
   });
-  const can = cut || open;
+  const can = cut || open || always;
   // A press on the words, unless it was a drag to select them.
   const press = (e: Press) => { if (can && (e.target as Element).closest?.(CUT) && getSelection()?.isCollapsed !== false) setOpen(!open); };
   return { box, open, can, press, toggle: () => setOpen(!open) };
@@ -46,12 +49,17 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   // What the heartbeat raised may concern several: all are named, and the first is the one that acts.
   const name = w.kind === "nudge" ? w.nudge.hatchlings.map((h) => nameOf(rt.definition, h)).join(", ") : nameOf(rt.definition, by ?? "h_first");
   const k = usePressing();
-  const whole = useWhole();
-  const decide = (key: string, accept: boolean, always = false) => { if (w.kind === "proposal") k.press(key, () => rt.decide(w.proposal.id, accept, undefined, always)); };
+  // A card with several points may not fit one button. Open, it has a box: what is written there goes with the
+  // button pressed, or on its own as the reply (plan/23-channels.md, the same as a remark after a number).
+  const replies = w.kind === "proposal" || w.kind === "nudge" || (w.kind === "approval" && !takesOver(w.approval));
+  const [reply, setReply] = useState("");
+  const whole = useWhole(replies);
+  const said = whole.open ? reply.trim() : "";
+  const decide = (key: string, accept: boolean, always = false) => { if (w.kind === "proposal") k.press(key, () => rt.decide(w.proposal.id, accept, said || undefined, always)); };
   // What a cloud computer asks is answered there. It stays, turning, until the cloud took the answer.
-  const allow = (decision: "once" | "always" | "deny") => { if (w.kind === "approval") k.press(decision, () => allowCloud(w.hatchling, w.approval.id, decision)); };
+  const allow = (decision: "once" | "always" | "deny") => { if (w.kind === "approval") k.press(decision, () => allowCloud(w.hatchling, w.approval.id, decision, said)); };
   // A message to someone. The owner may change its words first; what is in the box is what goes.
-  const send = (decision: "send" | "always" | "deny") => {
+  const deliver = (decision: "send" | "always" | "deny") => {
     if (w.kind !== "message") return;
     const changed = words.trim() && words.trim() !== w.message.text ? { text: words.trim() } : {};
     k.press(decision, () => post<{ ok: boolean; status?: string; note?: string; error?: string }>(`/api/messages/${w.message.id}`, { decision, ...changed }).then((r) => {
@@ -59,7 +67,14 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       toast(!r.ok ? r.error ?? "Not sent" : r.status === "sent" ? `Sent to ${w.message.name}` : r.status === "failed" ? `Not sent: ${r.note ?? ""}` : "Not sent");
     }));
   };
-  const take = (yes: boolean) => { if (w.kind === "nudge") k.press(yes ? "take" : "later", () => decideNudge(w.nudge.id, yes)); };
+  const take = (yes: boolean) => { if (w.kind === "nudge") k.press(yes ? "take" : "later", () => decideNudge(w.nudge.id, yes, yes ? said : "")); };
+  // The words alone: nothing goes in as it was, and the hatchling does what they say. A task is taken with them.
+  const send = () => { if (!said || k.busy) return; if (w.kind === "proposal") decide("reply", false); else if (w.kind === "approval") allow("deny"); else take(true); };
+  const replyBox = replies && whole.open ? <span className="waiting-reply" onClick={(e) => e.stopPropagation()}>
+    <textarea className="egg-input" aria-label="Reply" placeholder="Reply" rows={Math.min(5, Math.max(1, reply.split("\n").length, Math.ceil(reply.length / 34)))} value={reply} onChange={(e) => setReply(e.target.value)}
+      onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+    <button type="button" className="egg-icon-button" data-tone="accent" aria-label="Send reply" {...k.button("reply")} disabled={!said || !!k.busy} onClick={send}><Icon name="corner-down-left" size={13} /></button>
+      </span> : null;
   // Its name opens the place it was raised: the conversation for a proposal, the canvas for a choice, the hatchling's sheet for its computer.
   const open = () => (w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
   const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? w.approval.action : w.kind === "message" ? `To ${w.message.name}` : w.kind === "nudge" ? w.nudge.title : w.card.content.question;
@@ -73,6 +88,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       </header>
       {w.kind === "proposal" ? <>
         <ProposalMain p={w.proposal} />
+        {replyBox}
         <div className="waiting-actions">
           <button type="button" className="egg-button" {...k.button("no")} onClick={() => decide("no", false)}>Decline</button>
           {canAlways(w.proposal) && <button type="button" className="egg-button" {...k.button("always")} onClick={() => decide("always", true, true)}>Always</button>}
@@ -84,12 +100,13 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           <textarea className="waiting-words" aria-label="Message" rows={Math.min(5, Math.max(2, Math.ceil(words.length / 42)))} value={words} onChange={(e) => setWords(e.target.value)} />
         </div>
         <div className="waiting-actions">
-          <button type="button" className="egg-button" {...k.button("deny")} onClick={() => send("deny")}>Deny</button>
-          <button type="button" className="egg-button" {...k.button("always")} onClick={() => send("always")}>Always</button>
-          <button type="button" className="egg-button" data-tone="accent" {...k.button("send")} disabled={!words.trim() || !!k.busy} onClick={() => send("send")}>Send</button>
+          <button type="button" className="egg-button" {...k.button("deny")} onClick={() => deliver("deny")}>Deny</button>
+          <button type="button" className="egg-button" {...k.button("always")} onClick={() => deliver("always")}>Always</button>
+          <button type="button" className="egg-button" data-tone="accent" {...k.button("send")} disabled={!words.trim() || !!k.busy} onClick={() => deliver("send")}>Send</button>
         </div>
       </> : w.kind === "approval" ? <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.approval.action}</span>{w.approval.detail && <span className="egg-ink-2">{w.approval.detail}</span>}</div>
+        {replyBox}
         <div className="waiting-actions">
           {takesOver(w.approval) ? <TakeOver hatchling={w.hatchling} name={name} k={k} answer={allow} /> : <>
             <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
@@ -99,6 +116,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         </div>
       </> : w.kind === "nudge" ? <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.nudge.title}</span>{w.nudge.detail && <span className="egg-ink-2">{w.nudge.detail}</span>}</div>
+        {replyBox}
         <div className="waiting-actions">
           <button type="button" className="egg-button" {...k.button("later")} onClick={() => take(false)}>Not now</button>
           <button type="button" className="egg-button" data-tone="accent" {...k.button("take")} onClick={() => take(true)}>{w.nudge.label}</button>

@@ -210,7 +210,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "nudges", label: (a) => (a.put_away ? "putting a card away" : "looking at the heartbeat's cards"),
-      description: `The heartbeat's cards waiting for the user that name you${h.kind === "first" ? " (as Chief: all of them)" : ""}. Pass put_away with a card's id to take it back when it is done, settled or no longer true; never one that still needs the user.`,
+      description: `The heartbeat's cards waiting for the user that name you${h.kind === "first" ? " (as Opal: all of them)" : ""}. Pass put_away with a card's id to take it back when it is done, settled or no longer true; never one that still needs the user.`,
       shape: { put_away: z.string().optional() },
       handler: async (a) => {
         if (a.put_away) return s.nudges.putAway(String(a.put_away), h.id) ? "Put away." : "No such card waiting that names you.";
@@ -220,11 +220,11 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "bus", label: () => "calling the bus",
-      description: "Asks the user to let a new helper join. Pass a whole hatchling file: {id:\"h_…\", name:null (Egg names it; a name only when the user asked for that very name), job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:\"r_…\", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. A hatchling may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the user's request goes with it. The user approves every arrival.",
-      shape: { hatchling: z.record(z.string(), z.unknown()), task: z.string().optional(), title: z.string().max(28).optional() },
+      description: `Asks the user to let a new helper join. Pass a whole helper file: {id:"h_…", name:null (Opal names it; a name only when the user asked for that very name), job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:"r_…", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. Give topics: three short labels for the same subject the work serves, using synonyms or alternate wording. Put the clearest and most familiar first (Finance, Money, Budget; or Meal Plan, Food Plan, Menu). Egg makes and compares names from these labels. A hatchling may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the user's request goes with it. The user approves every arrival.`,
+      shape: { hatchling: z.record(z.string(), z.unknown()), topics: z.array(z.string().trim().min(1).max(60)).length(3).optional(), task: z.string().optional(), title: z.string().max(28).optional() },
       handler: async (a) => {
         // The owner's own words go with it: a name in the file counts only when they asked for it.
-        const p = s.bus.request(a.hatchling, h, run.id, s.runs.get(run.id)?.request);
+        const p = s.bus.request(a.hatchling, h, run.id, s.runs.get(run.id)?.request, Array.isArray(a.topics) ? a.topics : undefined);
         const task = typeof a.task === "string" ? a.task.trim() : "";
         if (!task) return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`;
         // The request this run carries waits on the owner's yes, then goes to the newcomer with its first job.
@@ -250,11 +250,11 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "grow", label: () => "growing a hatchling",
-      description: "Grows a hatchling that is already here instead of bringing a new one: a new job wording, and more it may read, change or fetch. {hatchling:\"h_…\", job?, read?:[\"c_…\"], write?:[\"c_…\"], internet?, why}. Only additions. A new job wording alone is saved at once; more reach raises a card the user decides. For a new regular job, add a routine to it with routine.",
+      description: "Updates a helper that is already here instead of bringing a new one: a new job wording, and more it may read, change or fetch. {hatchling:\"h_…\", job?, read?:[\"c_…\"], write?:[\"c_…\"], internet?, why}. Only additions. A new job wording alone is saved at once; more reach raises a card the user decides. For a new regular job, add a routine to it with routine.",
       shape: { hatchling: z.string(), job: z.string().max(120).optional(), read: z.array(z.string()).max(20).optional(), write: z.array(z.string()).max(20).optional(), internet: z.union([z.boolean(), z.array(z.string()).max(20)]).optional(), why: z.string().max(200) },
       handler: async (a) => {
         const target = egg.definition.hatchlings[String(a.hatchling)];
-        if (!target) return "No such hatchling.";
+        if (!target) return "No such assistant.";
         try {
           const out = await grow(s, h, target, { job: a.job as string | undefined, read: a.read as string[] | undefined, write: a.write as string[] | undefined, internet: a.internet as boolean | string[] | undefined }, String(a.why), run.id);
           return "kind" in out && out.kind === "grow" ? `Card raised (${out.id}). The user decides. Do not wait for it.` : "Saved.";
@@ -263,19 +263,19 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "merge", label: () => "merging two hatchlings",
-      description: "Two hatchlings that do much the same job become one: \"into\" stays and takes over the routines, reach and notes of \"from\", which leaves. {into:\"h_…\", from:\"h_…\", job: what the one that stays does now, why}. Raises a card the user decides.",
+      description: "Two helpers that do much the same job become one: \"into\" stays and takes over the routines, reach and notes of \"from\", which leaves. {into:\"h_…\", from:\"h_…\", job: what the one that stays does now, why}. Raises a card the user decides.",
       shape: { into: z.string(), from: z.string(), job: z.string().max(120), why: z.string().max(200) },
       handler: async (a) => {
         const into = egg.definition.hatchlings[String(a.into)], from = egg.definition.hatchlings[String(a.from)];
-        if (!into || !from || into.id === from.id) return "Name two hatchlings that are here.";
-        if (into.kind === "first" || from.kind === "first") return "Chief is never merged.";
+        if (!into || !from || into.id === from.id) return "Name two helpers that are here.";
+        if (into.kind === "first" || from.kind === "first") return "Opal is never merged.";
         try { const p = mergeCard(s, into, from, String(a.job), String(a.why), run.id); return `Card raised (${p.id}). The user decides. Do not wait for it.`; }
         catch (e) { return `Not merged: ${(e as Error).message}`; }
       },
     },
     {
       name: "routine", label: (a) => (a.remove ? "removing a routine" : "setting up a routine"),
-      description: `Adds, changes or removes one routine: a job a hatchling does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, on a webhook, or when something happens in an app (new mail, a calendar event, a new issue: look the app and event up with apps first). Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another hatchling's routine; without it, your own." : "Only your own routines."} Each routine shows in the hatchling's Routines tab.`,
+      description: `Adds, changes or removes one routine: a job a helper does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, on a webhook, or when something happens in an app (new mail, a calendar event, a new issue: look the app and event up with apps first). Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another hatchling's routine; without it, your own." : "Only your own routines."} Each routine shows in the hatchling's Routines tab.`,
       shape: {
         hatchling: z.string().optional(), id: z.string().optional(), remove: z.boolean().optional(),
         name: z.string().max(40).optional(), do: z.string().max(1000).optional(), steps: z.array(z.string().max(80)).max(8).optional(),
@@ -284,7 +284,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       },
       handler: async (a) => {
         const target = h.kind === "first" && a.hatchling ? egg.definition.hatchlings[String(a.hatchling)] : egg.definition.hatchlings[h.id];
-        if (!target) return "No such hatchling.";
+        if (!target) return "No such assistant.";
         try {
           if (a.remove) { await removeRoutine(s, target, String(a.id ?? ""), h.id); return "Removed."; }
           const saved = await saveRoutine(s, target, { id: a.id as string | undefined, name: String(a.name ?? ""), do: String(a.do ?? ""), steps: a.steps as string[] | undefined, dos: a.dos as string[] | undefined, donts: a.donts as string[] | undefined, when: (a.when ?? []) as RoutineInput["when"], paused: a.paused as boolean | undefined }, h.id);
@@ -343,7 +343,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "message", label: (a) => `talking to ${(a.to as string[] | undefined)?.map((id) => s.talks.name(id)).join(", ") || "the others"}`,
-      description: `Talks to other hatchlings and waits for their replies. Pass to: their ids (one for a conversation between you two, several for a group), or talk: a conversation you are already in. Use it to ask another hatchling for something in its job, or to tell it what you changed in its area. One short message. The hatchlings: ${Object.values(egg.definition.hatchlings).filter((x) => x.id !== h.id).map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}: ${x.job.slice(0, 80)})`).join("; ") || "none yet"}.`,
+      description: `Talks to Opal or other helpers and waits for their replies. Pass to: their ids (one for a conversation between you two, several for a group), or talk: a conversation you are already in. Use it to ask another hatchling for something in its job, or to tell it what you changed in its area. One short message. The hatchlings: ${Object.values(egg.definition.hatchlings).filter((x) => x.id !== h.id).map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}: ${x.job.slice(0, 80)})`).join("; ") || "none yet"}.`,
       shape: { to: z.array(z.string()).max(5).optional(), talk: z.string().optional(), text: z.string().min(1).max(1200) },
       handler: async (a) => s.talks.send(h.id, { to: a.to as string[] | undefined, talk: (a.talk as string | undefined) ?? undefined, text: stripEmoji(String(a.text)).trim() }, run.chain ?? { depth: 0, waiting: [] }),
     },
@@ -369,10 +369,10 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     ...(s.cloud.connected && s.phone.callPaired ? [callTool(s, h)] : []),
     // Apps whose events can start a routine (plan/41-app-events.md).
     ...(s.cloud.connected ? [appsTool(s)] : []),
-    // Chief may do anything the owner can in Egg, through the app's own API.
+    // Opal may do anything the owner can in Egg, through the app's own API.
     appTool(s, run),
   ];
-  // Chief delegates: with delegateOnly it neither changes data nor runs work of its own beside.
+  // Opal delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make && !run.builds;
   if (run.make) return tools.filter((t) => !NOT_WHEN_MAKING.has(t.name) && (t.name !== "computer" || (h.runs === "cloud+local" && s.cloud.connected)));
   return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "bus" || t.name === "grow" || t.name === "merge" || t.name === "delegate" || t.name === "app" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));

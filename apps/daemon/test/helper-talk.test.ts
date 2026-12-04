@@ -44,9 +44,9 @@ describe("hatchlings talking to each other", () => {
     expect(pair).toMatchObject({ id: "p.h_first.h_tidy", kind: "pair", user: false });
     const said = s.talks.bubbles(pair!.id).map((b) => [b.hatchling, b.text]);
     expect(said).toEqual([["h_first", "Any duplicates?"], ["h_tidy", "Which ones?"], ["h_tidy", "Two merged."]]);
-    // Chief was not started again while it waited: one prompt each.
+    // Opal was not started again while it waited: one prompt each.
     expect(driver.prompts).toHaveLength(2);
-    // The thread got only what Chief said to the user.
+    // The thread got only what Opal said to the user.
     expect(s.stage.snapshot().bubbles.map((b) => b.text)).toEqual(["Pip is on it."]);
   });
 
