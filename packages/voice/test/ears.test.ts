@@ -4,7 +4,7 @@ import { connectEars, type EarsEvent, type EarsHandlers } from "../src/ears.ts";
 const frame = (n = 512, v = 0.1) => new Float32Array(n).fill(v);
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-async function setup(heard: (string | Error)[], world = { replying: false, shown: "" }, start = async () => {}) {
+async function setup(heard: (string | Error | Promise<string>)[], world = { replying: false, shown: "" }, start = async () => {}) {
   const events: EarsEvent[] = [];
   let h!: EarsHandlers;
   let now = 0;
@@ -60,6 +60,50 @@ describe("local ears", () => {
       await settle();
       expect(e.events.some(x => x.type === "error" && x.fatal)).toBe(failed);
     }
+    await e.session.close();
+  });
+
+  it("warns once when frames stop, clears on quiet frames and respects mute and wake", async () => {
+    const e = await setup([]);
+    const advance = (t: number, audio = false) => {
+      e.at(t);
+      if (audio) e.h().onFrame(frame(512, 0));
+      e.tick();
+    };
+    advance(4500);
+    advance(5000);
+    advance(5200);
+    expect(e.events.filter(x => x.type === "warning")).toEqual([{ type: "warning", message: "No audio from the microphone" }]);
+    advance(5400, true);
+    expect(e.events.at(-1)).toEqual({ type: "warning", message: null });
+    advance(9000, true);
+    advance(13000, true);
+    advance(30000); // The tab itself was suspended.
+    e.session.setMuted(true);
+    advance(34000);
+    advance(36500);
+    e.session.setMuted(false);
+    advance(39500, true);
+    expect(e.events.filter(x => x.type === "warning")).toHaveLength(2);
+    await e.session.close();
+  });
+
+  it("keeps delayed speech and removes its warning when the transcript arrives", async () => {
+    const words = Promise.withResolvers<string>();
+    const e = await setup([words.promise]);
+    e.h().onSpeechStart();
+    e.h().onSpeechEnd(frame(16000));
+    for (const t of [3000, 6200]) {
+      e.at(t);
+      e.h().onFrame(frame(512, 0));
+      e.tick();
+    }
+    expect(e.events.at(-1)).toEqual({ type: "warning", message: "Still transcribing…" });
+    words.resolve("Show the calendar");
+    await settle();
+    e.tick();
+    expect(e.events).toContainEqual({ type: "warning", message: null });
+    expect(e.events.at(-1)).toEqual({ type: "turn", text: "Show the calendar" });
     await e.session.close();
   });
 

@@ -26,6 +26,7 @@ export type EarsDeps = {
 export type EarsEvent =
   | { type: "status"; status: VoiceStatus }
   | { type: "listening"; on: boolean }
+  | { type: "warning"; message: string | null }
   | TurnOut
   | { type: "error"; message: string; fatal?: boolean };
 
@@ -39,6 +40,9 @@ export type EarsOptions = {
 
 /** `bands` fills BANDS numbers (bands.ts): how loud the microphone is at each pitch. */
 export type EarsSession = { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number; bands(into: Float32Array): void };
+
+const INPUT_STALL_MS = 5000;
+const TRANSCRIPT_DELAY_MS = 6000;
 
 const RATE = 16_000;
 /** How often the stretch being spoken is transcribed so far. */
@@ -71,6 +75,15 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
   let muted = false;
   let closed = false;
   let generation = 0;
+  let lastFrame = deps.now();
+  let lastTick = lastFrame;
+  let warning: string | null = null;
+  const pending = new Map<symbol, number>();
+  function warn(message: string | null) {
+    if (warning === message) return;
+    warning = message;
+    emit({ type: "warning", message });
+  }
   let micChange = Promise.resolve();
 
   emit({ type: "status", status: "connecting" });
@@ -103,11 +116,13 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       out(taker.speechEnd(deps.now()));
       const clip = audio.length > MAX_SAMPLES ? audio.subarray(audio.length - MAX_SAMPLES) : audio;
       const of = generation;
+      const request = Symbol();
+      pending.set(request, deps.now());
       void deps.transcribe(clip).then(text => {
         if (!closed && of === generation) out(taker.segment(text, deps.now()));
       }, () => {
         if (!closed && of === generation) emit({ type: "error", message: "The voice model could not transcribe speech", fatal: true });
-      });
+      }).finally(() => pending.delete(request));
     },
     onMisfire() {
       if (!speaking) return;
@@ -117,6 +132,7 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       out(taker.misfire(deps.now()));
     },
     onFrame(frame) {
+      lastFrame = deps.now();
       let sum = 0;
       for (const s of frame) sum += s * s;
       level = muted ? 0 : Math.min(1, Math.sqrt(sum / frame.length) * 4);
@@ -135,13 +151,29 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
     await detector.destroy().catch(() => undefined);
     throw err;
   }
-  const stop = deps.every(150, () => out(taker.tick(deps.now())));
+  lastTick = lastFrame = deps.now();
+  const stop = deps.every(150, () => {
+    const now = deps.now();
+    // Give capture time to resume when the whole tab or computer wakes up.
+    if (now - lastTick >= INPUT_STALL_MS) lastFrame = now;
+    lastTick = now;
+    if (!muted) {
+      const oldest = pending.values().next().value;
+      if (now - lastFrame >= INPUT_STALL_MS) warn("No audio from the microphone");
+      else if (oldest !== undefined && now - oldest >= TRANSCRIPT_DELAY_MS) warn("Still transcribing…");
+      else warn(null);
+    }
+    out(taker.tick(now));
+  });
   emit({ type: "status", status: "live" });
 
   return {
     setMuted(next) {
       if (next === muted || closed) return;
       muted = next;
+      lastFrame = deps.now();
+      pending.clear();
+      warn(null);
       if (next) {
         generation++; speaking = false; frames = []; lead = []; stretch++;
         emit({ type: "listening", on: false });

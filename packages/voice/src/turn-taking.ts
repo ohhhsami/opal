@@ -102,9 +102,12 @@ export function turnTaker(options: {
     tick(now) {
       if (!idle() || quietSince === null || now - quietSince < pause) return [];
       const text = parts.join(" ");
-      // A word or two over a reply is a noise or an aside, not a turn: the reply goes on.
-      if (!text || (mark === null && options.replying() && count(text) < clear)) return parts.length || mark !== null ? clearAll() : ((quietSince = null), []);
-      const heard = mark;
+      if (!text) {
+        quietSince = null;
+        return mark === null ? [] : clearAll();
+      }
+      // The threshold governs holding an unfinished reply. A final “wait” is a turn in its own right.
+      const heard = mark ?? (options.replying() ? options.shown() : null);
       parts = []; partial = ""; mark = null; quietSince = null;
       return [{ type: "draft", text: "" }, { type: "turn", text, ...(heard !== null ? { heard } : {}) }];
     },

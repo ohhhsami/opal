@@ -34,12 +34,23 @@ export async function openEars(options: EarsOptions, model: string, spoken: () =
 
   const deps: EarsDeps = {
     async detector(h) {
-      const { MicVAD } = await import("@ricky0123/vad-web");
+      const { MicVAD, getDefaultRealTimeVADOptions } = await import("@ricky0123/vad-web");
+      const defaults = getDefaultRealTimeVADOptions("v6");
+      let track: MediaStreamTrack | undefined;
+      const openMic = async () => {
+        const stream = await defaults.getStream();
+        track = stream.getAudioTracks()[0];
+        return stream;
+      };
       return MicVAD.new({
+        getStream: openMic, resumeStream: openMic,
         model: "v6", baseAssetPath: __EARS_BASE__, onnxWASMBasePath: __EARS_BASE__, startOnLoad: false,
         // A stretch ends after a short quiet. The turn waits a little longer than that (turn-taking.ts).
         positiveSpeechThreshold: 0.5, negativeSpeechThreshold: 0.35, redemptionMs: 600, minSpeechMs: 250, preSpeechPadMs: 400,
-        onSpeechStart: h.onSpeechStart, onSpeechEnd: h.onSpeechEnd, onVADMisfire: h.onMisfire, onFrameProcessed: (_p, frame) => h.onFrame(frame),
+        onSpeechStart: h.onSpeechStart, onSpeechEnd: h.onSpeechEnd, onVADMisfire: h.onMisfire, onFrameProcessed: (_p, frame) => {
+          // A disconnected device can still feed the detector synthetic silence.
+          if (track?.readyState === "live" && !track.muted) h.onFrame(frame);
+        },
       });
     },
     async transcribe(audio) {

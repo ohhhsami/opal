@@ -201,6 +201,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .talk-live[data-status="connecting"], .talk-live[data-status="reconnecting"] { color: var(--egg-ink-3); animation: egg-pulse 1.2s var(--egg-ease) infinite; }
 /* The voice went off by itself: the line says why and the microphone is marked, until it is pressed again. */
 .talk[data-failed] .egg-input::placeholder { font-weight: 500; color: var(--egg-tone-red); }
+.talk-warning { align-self: center; display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 14px; border-radius: 18px; background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line-strong); font-size: 13px; }
+.talk-warning button { padding: 5px 8px; color: var(--egg-accent); }
 .talk-mic[data-failed] { color: var(--egg-tone-red); }
 
 .stage .canvas { margin: 6px 14px 14px; border-radius: 20px; }

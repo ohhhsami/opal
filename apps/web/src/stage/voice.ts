@@ -17,8 +17,8 @@ import { runTool } from "./tools.ts";
  *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one.
  *  `fetched` is how much of what hears is here while it starts, 0 to 1. Null when that is not known.
  *  `failed` is why the voice went off by itself, until it is started again or ended by hand. Null when it did not. */
-type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null; failed: string | null };
-let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0, fetched: null, failed: null };
+type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null; failed: string | null; warning: string | null };
+let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0, fetched: null, failed: null, warning: null };
 /** The voice went off by itself: the reason is said once, and stays on the line until the next start. */
 const fail = (why: string) => { const said = why.charAt(0).toUpperCase() + why.slice(1); set({ failed: said }); toast(said); };
 let session: VoiceSession | null = null;
@@ -263,6 +263,7 @@ async function startEars(mine: number): Promise<void> {
           const until = Date.now() + 8000;
           const t = setInterval(() => { if (!getState().live[to] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
         }
+        else if (e.type === "warning") set({ warning: e.message });
         else if (e.type === "error") { if (e.fatal) { fail(e.message); stopVoice(); } else toast(e.message); }
       },
     }, getState().hear, () => mouth?.recent() ?? "", (share) => { if (mine === gen && voice.status === "connecting") set({ fetched: share }); });
@@ -346,7 +347,7 @@ export function stopVoice(gently = false): void {
   if (ticker) clearInterval(ticker);
   const e = ears;
   ears = null;
-  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, fetched: null });
+  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, fetched: null, warning: null });
   if (s) void (gently ? sayOut(s) : s.close()).catch(() => undefined);
   void e?.close().catch(() => undefined);
   voiceOf?.stop(); voiceOf = null;

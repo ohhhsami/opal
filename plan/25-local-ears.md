@@ -24,7 +24,7 @@ Until it can hear, the loading veil is up ([07-stage-voice-canvas.md](07-stage-v
 3. When 0.7 s more passes with no new speech and every transcript is in, the stretches are joined and sent as one turn to the thinker. That is about 1.3 s after you stop. Speaking again inside that time carries the turn on.
 4. The page submits the transcript once through `POST /api/chat` with the thread, the assistant and the screen context. The thinker starts work with a reminder that names can be misheard. With the local voice ready, a fast answer can start alongside it. An answer that only needs the current page name or focused label can come directly from the snapshot.
 
-If the local transcriber loses its graphics device, Opal retries the same speech with a fallback. If transcription or reopening the microphone fails, the mic shows the failure and offers a retry (E10).
+If the local transcriber loses its graphics device, Opal retries the same speech with a fallback. After five seconds without microphone frames, the line shows “No audio from the microphone”. Six seconds waiting for a finished stretch’s words shows “Still transcribing…”. Both offer Retry and clear when the signal or words return. Quiet frames count as a working microphone. Muting clears the warning (E10, E16). If transcription or reopening the microphone fails, the mic shows the failure and offers a retry (E10).
 
 Sounds are not turns. A transcript that is only a bracketed sound, a filler, or the phrases a transcriber writes for silence is dropped.
 
@@ -34,13 +34,13 @@ A reply is in flight while the run of the assistant with the floor is running or
 
 1. You start to speak while a reply is being written. Nothing changes yet.
 2. Once three different words are heard, the reply is **held**: what is shown of it stops where it was and dims, and the voice stops mid-word. The run goes on writing underneath.
-3. If it was a noise or a word or two, the hold lets go: the reply shows again, caught up, and the voice carries on from where it stopped.
+3. If the final transcript contains only noise, the hold lets go: the reply shows again, caught up, and the voice carries on from where it stopped.
 4. When you finish, your words are sent with the **mark**: the reply as far as it had been said when the hold began, up to and with the piece being spoken. With Speaks off, as far as it had been written.
 5. The daemon stops the run in flight, keeps the reply up to the mark in the thread ending in "…", adds your words, and starts a new turn in the same session. That turn is told how far the reply had got and to go on from what you said.
 
 Step 5 is the turn that steers. Words that are plainly something else, or that ask to go first, leave the run alone or put it down instead ([26-several-at-once.md](26-several-at-once.md)). The assistant heard and said is the one with the floor, and a turn that calls another by name gives it the floor.
 
-Fewer than three words over a reply never interrupt it. To stop a reply with one word, use the stop button.
+One or two clear words, including “wait” or “stop”, go to the assistant after the normal pause even while it works. They carry the mark from that moment. The three-word threshold applies only to holding the reply before you finish (E9, E10).
 
 If the reply ends while you are still speaking, your words are an ordinary turn that still carries the mark.
 

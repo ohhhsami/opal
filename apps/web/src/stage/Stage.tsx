@@ -18,7 +18,7 @@ import { BubbleContent } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named, nameOf } from "./floor.ts";
 import "./floor-watch.ts";
-import { autoVoice, endVoice, giveFloor, levels, sendTurn, setMuted, startVoice, thinkerSaid, useVoice } from "./voice.ts";
+import { autoVoice, endVoice, giveFloor, levels, sendTurn, setMuted, startVoice, stopVoice, thinkerSaid, useVoice } from "./voice.ts";
 
 /** How long something just said stays above the line while the thread is shut. It fades over the last part. */
 const CAPTION_MS = 5000;
@@ -213,6 +213,10 @@ function TalkLine() {
   const goal = !talk && GOAL.test(text);
   return (
     <>
+    {v.warning && <div className="talk-warning">
+      <span role="status">{v.warning}</span>
+      <button type="button" className="egg-bare" onClick={() => { stopVoice(); void startVoice(); }}>Retry</button>
+    </div>}
     {chat && attachments.length > 0 && <div className="attachment-tray">{attachments.map((file) => <span className="attachment-chip" key={file.id}>{file.name}<button type="button" aria-label={`Remove ${file.name}`} onClick={() => setAttachments((all) => all.filter((f) => f.id !== file.id))}>×</button></span>)}</div>}
     <div className="talk" data-voice={voiceOn || undefined} data-small={small || undefined} data-status={v.status} data-muted={v.muted || undefined} data-failed={failed ? "" : undefined} data-dot={(!chat && waiting > 0) || undefined}
       onClick={(e) => { if (small && !(e.target as Element).closest("button")) line.current?.focus(); }}>
