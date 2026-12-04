@@ -175,7 +175,7 @@ function TalkLine() {
   // When the voice is on, the line says whether it can hear you yet.
   // When it went off by itself, the line says why in its first few words, until the next start.
   const failed = v.status === "off" ? v.failed : null;
-  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" && v.muted ? "Muted" : failed ? failed.split(". ")[0]!.replace(/\.$/, "") : undefined;
+  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" && v.muted ? "Muted" : v.listening ? "Hearing you" : failed ? failed.split(". ")[0]!.replace(/\.$/, "") : undefined;
   const talk = useStore((s) => (s.nav.chat ? s.nav.talk : null));
   const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => nameOf(s.definition, m)).join(" · ") : ""; });
   const send = () => {

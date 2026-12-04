@@ -52,6 +52,12 @@ describe("what is said aloud", () => {
     expect(plain("---")).toBe("");
   });
 
+  it("keeps a full question and a correction that reuse the words of a spoken reply", () => {
+    expect(isEcho("Which page am I on?", "I am working on the open page and checking which records need review.")).toBe(false);
+    expect(isEcho("Move the review to Monday.", "I will move the review to Friday.")).toBe(false);
+    expect(isEcho("move the review to Friday", "I will move the review to Friday.")).toBe(true);
+  });
+
   it("tells its own voice coming back from the user", () => {
     const said = "Bookkeeping began long before writing, when people used clay tokens.";
     expect(isEcho("bookkeeping began long before writing", said)).toBe(true);

@@ -60,7 +60,7 @@ describe("turn-taking", () => {
     expect(t.segment("Stop doing that please.", 800)).toContainEqual({ type: "hold", mark: "Half a reply" });
   });
 
-  it.each(["Stop.", "Hold on.", "Yes."])("takes a finished interruption %s while busy and filters noise", (words) => {
+  it("lets a reply go on over a noise or a word", () => {
     const { t } = setup(true, "A reply");
     t.speechStart(0);
     t.speechEnd(400);
@@ -68,10 +68,10 @@ describe("turn-taking", () => {
     expect(t.tick(2000)).toEqual([]);
     t.speechStart(3000);
     t.speechEnd(3400);
-    t.segment(words, 3500);
+    t.segment("Okay.", 3500);
     const out = t.tick(4300);
-    expect(turn(out)).toEqual({ type: "turn", text: words, heard: "A reply" });
-    expect(t.tick(4500)).toEqual([]);
+    expect(turn(out)).toBeUndefined();
+    expect(out).toEqual([{ type: "draft", text: "" }]);
   });
 
   it("does not hold for one word heard several times", () => {

@@ -87,6 +87,11 @@ export const sameWords = (a: string, b: string) => wordsOf(b).join(" ").includes
 export function isEcho(heard: string, said: string): boolean {
   const h = wordsOf(heard);
   if (!h.length || !said) return false;
-  const s = new Set(wordsOf(said));
-  return h.filter((w) => s.has(w)).length / h.length >= 0.7;
+  // An echo repeats a phrase in order. A question or correction can reuse nearly every word.
+  const s = wordsOf(said);
+  const matches = (a: string, b: string) => a === b || (a.length >= 3 && b.length >= 3 && (a + "s" === b || b + "s" === a));
+  for (let i = 0; i <= s.length - h.length; i++) {
+    if (h.every((word, j) => matches(word, s[i + j]!))) return true;
+  }
+  return false;
 }
