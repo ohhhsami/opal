@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPresence, HOME_RETURN_MS, LINGER_MS, type Inputs } from "../src/orb/presence.ts";
+import { createPresence, LINGER_MS, type Inputs } from "../src/orb/presence.ts";
 
 const base: Inputs = { home: true, chat: false, listening: false, talking: false, busy: false, doing: 0, now: 0 };
 const at = (now: number, more: Partial<Inputs> = {}): Inputs => ({ ...base, now, ...more });
@@ -24,24 +24,48 @@ describe("who is in front of the room at home", () => {
     expect(p.step(at(30, { home: false, talking: true })).mode).toBe("away");
   });
 
-  it("brings Opal forward by default and waits five seconds after the most recent outside click", () => {
+  it.each([true, false])("keeps idle Opal by the line, even with chat open (alone: %s)", (alone) => {
     const p = createPresence();
-    expect(p.step(at(0, { opal: true })).mode).toBe("idle");
-    const dismissed = { opal: true, dismissedUntil: 100 + HOME_RETURN_MS };
-    expect(p.step(at(100, dismissed))).toEqual({ mode: "away", again: 5000 });
-    const clickedAgain = { ...dismissed, dismissedUntil: 3100 + HOME_RETURN_MS };
-    expect(p.step(at(3100, clickedAgain))).toEqual({ mode: "away", again: 5000 });
-    expect(p.step(at(8099, clickedAgain))).toEqual({ mode: "away", again: 1 });
-    expect(p.step(at(8100, clickedAgain)).mode).toBe("idle");
+    const opal = { opal: true, alone, chat: true };
+    expect(p.step(at(0, opal))).toEqual({ mode: "away", again: Infinity });
+    expect(p.step(at(10, { ...opal, talking: true })).mode).toBe("talking");
+    expect(p.step(at(20, opal)).mode).toBe("away");
+    expect(p.step(at(60000, opal)).mode).toBe("away");
   });
 
-  it("keeps a dismissed Opal down even in a conversation and only returns on home", () => {
+  it("shows Opal's own work once, and leaves it by the line when the work ends", () => {
     const p = createPresence();
-    const dismissed = { opal: true, alone: true, chat: true, dismissedUntil: HOME_RETURN_MS };
-    expect(p.step(at(100, { ...dismissed, listening: true })).mode).toBe("away");
-    expect(p.step(at(200, { ...dismissed, talking: true })).mode).toBe("away");
-    expect(p.step(at(HOME_RETURN_MS, { ...dismissed, home: false })).mode).toBe("away");
-    expect(p.step(at(HOME_RETURN_MS + 1, dismissed)).mode).toBe("idle");
+    const opal = { opal: true, busy: true };
+    expect(p.step(at(0, opal)).mode).toBe("thinking");
+    expect(p.step(at(20, { ...opal, doing: 10 })).mode).toBe("working");
+    expect(p.step(at(1020, { ...opal, doing: 1000 })).mode).toBe("away");
+    expect(p.step(at(6000, { ...opal, doing: 5000 })).mode).toBe("away");
+    expect(p.step(at(6010, { opal: true })).mode).toBe("away");
+    expect(p.step(at(6020, { ...opal, doing: 6020 })).mode).toBe("working");
+  });
+
+  it("dismisses current work until fresh speech, a written reply or new work", () => {
+    const p = createPresence();
+    const work = { opal: true, alone: true, busy: true, doing: 1 };
+    p.step(at(10, work));
+    p.dismiss(20);
+    expect(p.step(at(6000, work)).mode).toBe("away");
+    expect(p.step(at(6010, { ...work, talking: true })).mode).toBe("talking");
+    p.dismiss(6020);
+    expect(p.step(at(6030, { ...work, talking: true })).mode).toBe("away");
+    expect(p.step(at(6040, { ...work, replyAt: 6040 })).mode).toBe("talking");
+    p.dismiss(6050);
+    expect(p.step(at(6060, { ...work, replyAt: 6040 })).mode).toBe("away");
+    expect(p.step(at(6070, { opal: true })).mode).toBe("away");
+    expect(p.step(at(6080, work)).mode).toBe("working");
+  });
+
+  it("shows a recent written reply briefly, only at home", () => {
+    const p = createPresence();
+    const reply = { opal: true, replyAt: 100 };
+    expect(p.step(at(100, { ...reply, home: false })).mode).toBe("away");
+    expect(p.step(at(200, reply)).mode).toBe("talking");
+    expect(p.step(at(100 + LINGER_MS, reply)).mode).toBe("away");
   });
 
   it("thinks where it is: up if you were talking to it, down if it began on its own", () => {
@@ -76,14 +100,14 @@ describe("who is in front of the room at home", () => {
 
   it("keeps showing Opal's work while there is no helper", () => {
     const p = createPresence(1000);
-    expect(p.step(at(0, { alone: true })).mode).toBe("idle");
-    expect(p.step(at(10, { alone: true, busy: true })).mode).toBe("thinking");
-    expect(p.step(at(20, { alone: true, busy: true, doing: 20 })).mode).toBe("working");
-    expect(p.step(at(60_000, { alone: true, busy: true, doing: 59_000 })).mode).toBe("working");
-    expect(p.step(at(60_100, { alone: true, listening: true })).mode).toBe("listening");
-    expect(p.step(at(60_200, { alone: true })).mode).toBe("idle");
-    expect(p.step(at(999_999, { alone: true })).mode).toBe("idle");
+    expect(p.step(at(0, { opal: true, alone: true })).mode).toBe("away");
+    expect(p.step(at(10, { opal: true, alone: true, busy: true })).mode).toBe("thinking");
+    expect(p.step(at(20, { opal: true, alone: true, busy: true, doing: 20 })).mode).toBe("working");
+    expect(p.step(at(60_000, { opal: true, alone: true, busy: true, doing: 59_000 })).mode).toBe("working");
+    expect(p.step(at(60_100, { opal: true, alone: true, listening: true })).mode).toBe("listening");
+    expect(p.step(at(60_200, { opal: true, alone: true })).mode).toBe("away");
+    expect(p.step(at(999_999, { opal: true, alone: true })).mode).toBe("away");
     // Away from home it is gone like anyone.
-    expect(p.step(at(1_000_000, { alone: true, home: false })).mode).toBe("away");
+    expect(p.step(at(1_000_000, { opal: true, alone: true, home: false })).mode).toBe("away");
   });
 });

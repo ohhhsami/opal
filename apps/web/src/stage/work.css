@@ -61,9 +61,12 @@
 .work-who:hover { box-shadow: 0 0 0 2px color-mix(in oklch, var(--egg-accent) 35%, transparent); }
 .work-who:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* What its hatchling last said about it: the question it waits on, or why it stopped. */
-.work-said { max-height: 7.2em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; font: 400 13px/1.45 var(--egg-font, inherit); color: var(--egg-ink); }
+.work-request { overflow-y: auto; }
+.work-request-heading { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.work-request-heading > span { flex: 0 1 auto; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.work-said { flex: none; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/1.45 var(--egg-font, inherit); color: var(--egg-ink); }
 .work-goal-text::placeholder { color: var(--egg-ink-3); }
-.work-goal-text { all: unset; box-sizing: border-box; width: 100%; field-sizing: content; min-height: 1.45em; cursor: text; }
+.work-goal-text { all: unset; box-sizing: border-box; width: 100%; field-sizing: content; min-height: 1lh; max-height: 220px; overflow-y: auto; cursor: text; }
 .work-goal-text:focus-visible { border-top-color: var(--egg-accent); }
 /* Long suggestions scroll together, keeping the owner's own reply in reach. */
 .work-panel:has(.choices) { overflow-y: auto; }

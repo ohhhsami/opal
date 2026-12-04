@@ -15,6 +15,11 @@
     status: "waiting", note: "Pick another way", goal: true,
     said: "The Ingredients table is ready.", text: "Polish the Ingredients page. ".repeat(15),
     options: ["Save column widths", "Filter by branch", "Search ingredients"].map(s => s + " in the existing Ingredients table.")
+  }, {
+    id: "meal-overview", hatchling: "h_first", title: "Meal overview polish",
+    status: "open", note: "Part of the request is still open",
+    said: "I placed Add meal and Ingredients side by side beneath the weekly calendar. ".repeat(8),
+    text: "Keep meal titles readable within each day. ".repeat(16), options: []
   }] });
   createRoot(document.querySelector("#work")).render(createElement(WorkRow));
 </script>

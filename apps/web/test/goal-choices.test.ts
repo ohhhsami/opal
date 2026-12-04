@@ -43,6 +43,17 @@ it("accepts a typed alternative from a waiting goal, even with a long goal in a 
     await suggestion.click();
     await other.waitFor({ state: "hidden" });
     expect(submitted).toEqual([words, words, suggestedWords]);
+
+    await tab.getByRole("listitem", { name: /Meal overview polish/ }).click();
+    const panel = tab.getByRole("region", { name: "Meal overview polish" });
+    for (const selector of [".work-panel-state", ".work-said"]) {
+      const fits = await panel.locator(selector).evaluate(el =>
+        el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1);
+      expect(fits, selector).toBe(true);
+    }
+    const retry = panel.getByRole("button", { name: "Retry automatically" });
+    await retry.scrollIntoViewIfNeeded();
+    await retry.click({ trial: true });
   } finally {
     await browser.close();
     await server.close();

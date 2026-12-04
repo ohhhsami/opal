@@ -2,7 +2,7 @@
 // does for Mission Control. Opal has no body, so it is an orb (Orb.tsx). A helper is its own body, as in the room
 // (Helper.tsx). Each rises from where its cursor rests by the line and goes back there, and its cursor is away
 // meanwhile. Only at home, with the room in view (plan/22-room-life.md, In front of you).
-// Opal waits at the front by default and steps back when the owner clicks elsewhere at home.
+// Opal rests by the line between turns and work.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { setRoomBlur } from "@egg/shell";
 import { getState, go, setState, useStore } from "../state.ts";
@@ -14,7 +14,7 @@ import { useDwell } from "../wisp/Wisps.tsx";
 import { usePublishing } from "../views/published/store.ts";
 import { Helper } from "./Helper.tsx";
 import { Orb } from "./Orb.tsx";
-import { createPresence, HOME_RETURN_MS, type Mode } from "./presence.ts";
+import { createPresence, type Mode } from "./presence.ts";
 import "./front.css";
 
 /** The room blurs to 80 px for Mission Control. In front of it, someone talking to you blurs it half as far. */
@@ -84,6 +84,8 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   const floor = floorOf(nav, definition);
   const running = useStore((s) => (floor ? s.running[floor] : undefined));
   const doing = useStore((s) => (floor ? s.doing[floor] ?? 0 : 0));
+  const latest = useStore((s) => s.bubbles.at(-1));
+  const replyAt = latest?.who === "hatchling" && (latest.hatchling ?? "h_first") === "h_first" && !latest.mark && latest.text.trim() ? Date.parse(latest.at) : undefined;
   const act = useAct();
   // No helper yet: the room is bare and Opal is all there is in it.
   const alone = useStore((s) => !Object.values(s.definition.hatchlings).some((h) => h.kind !== "first"));
@@ -95,7 +97,6 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   // Whoever is shown stays until it has gone back down, and only then does the next come up.
   const [who, setWho] = useState<string | null>(floor);
   const [mode, setMode] = useState<Mode>("away");
-  const [dismissedUntil, setDismissedUntil] = useState(0);
   const presence = useRef(createPresence());
   const typed = useRef(0);
   const down = useRef(true);
@@ -110,17 +111,15 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
     if (!atHome || floor !== "h_first") return;
     const click = (e: MouseEvent) => {
       if (e.button !== 0 || !roomInView() || !(e.target instanceof Element) || !e.target.closest(".app")) return;
-      setDismissedUntil(e.target.closest(".chrome-talk") ? 0 : Date.now() + HOME_RETURN_MS);
-    };
-    const focus = (e: FocusEvent) => {
-      if (e.target instanceof Element && e.target.matches("[data-talk]")) setDismissedUntil(0);
+      if (!e.target.closest(".chrome-talk")) {
+        presence.current.dismiss(Date.now());
+        setMode("away");
+      }
     };
     // Listen after the orb's window capture so a click on its glass belongs to the orb.
     document.addEventListener("click", click, true);
-    document.addEventListener("focusin", focus);
     return () => {
       document.removeEventListener("click", click, true);
-      document.removeEventListener("focusin", focus);
     };
   }, [atHome, floor]);
 
@@ -137,12 +136,11 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
       // Scrolled down to the tiles, the room is gone and so is whoever stood in front of it.
       const home = atHome && mine && roomInView();
       const typing = now - typed.current < 900;
-      const until = chief ? dismissedUntil : 0;
-      const step = forced && home && now >= until ? { mode: forced.mode, again: Infinity } : presence.current.step({
-        home, opal: chief, alone: alone && chief, dismissedUntil: until, chat: s.nav.chat, now,
-        listening: v.listening || typing,
+      const step = forced && home ? { mode: forced.mode, again: Infinity } : presence.current.step({
+        home, opal: chief, alone: alone && chief, replyAt, chat: s.nav.chat, now,
+        listening: (v.listening && !v.muted) || typing,
         talking: v.speaking,
-        busy: BUSY.includes(running ?? ""), doing,
+        busy: BUSY.includes(running ?? "") && !(chief && running === "queued"), doing,
       });
       setMode(step.mode);
       // The floor went to another: this one goes down first, then the other is shown.
@@ -152,7 +150,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
     };
     look();
     return () => { if (timer) clearTimeout(timer); };
-  }, [who, floor, atHome, nav.chat, voice.listening, voice.speaking, running, doing, alone, dismissedUntil]);
+  }, [who, floor, atHome, nav.chat, voice.listening, voice.speaking, voice.muted, running, doing, alone, replyAt]);
 
   const amount = (k: number, veil = k) => { down.current = k < 0.02; setAmount(k, veil); if (who && who !== "h_first") setHelperUp(k > 0.02 ? who : null); };
   useEffect(() => () => { setAmount(0); setHelperUp(null); }, []);

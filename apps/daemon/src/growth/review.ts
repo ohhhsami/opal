@@ -158,9 +158,10 @@ export class Growth {
 
   /** What the analyst is told about how the app is used. */
   usageNotes(): string {
-    const rows = this.s.egg.db.all<{ key: string; count: number }>("SELECT key, count FROM usage ORDER BY count DESC LIMIT 30");
-    const never = Object.keys(this.s.egg.definition.views).filter((v) => !rows.some((r) => r.key === `view:${v}`));
-    return `Usage so far:\n${rows.map((r) => `${r.key} opened ${r.count} times`).join("\n") || "none recorded"}\nNever opened: ${never.join(", ") || "none"}`;
+    const rows = this.s.egg.db.all<{ key: string; count: number }>("SELECT key, count FROM usage WHERE count > 0 ORDER BY count DESC, key");
+    const opened = new Set(rows.map((r) => r.key));
+    const never = Object.keys(this.s.egg.definition.views).filter((v) => !opened.has(`view:${v}`));
+    return `Usage so far:\n${rows.slice(0, 30).map((r) => `${r.key} opened ${r.count} times`).join("\n") || "none recorded"}\nNever opened: ${never.join(", ") || "none"}`;
   }
 
   /** Comments Opal should hear with its next build. */

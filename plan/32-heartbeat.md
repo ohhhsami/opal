@@ -26,7 +26,7 @@ A nudge is one thing worth the owner's attention. A beat raises at most 3.
 |---|---|
 | Kind | `do`: something the owner needs to do soon. `improve`: something an assistant could make better |
 | Title | At most 6 words |
-| Detail | At most 8 words: what it rests on, with names, dates or numbers |
+| Detail | One complete sentence of up to 20 words. Give the most relevant fact and say what happened (E16) |
 | Assistants | The ones it concerns, by id. The first acts when it is taken. An unknown id is left out; with none left, Opal |
 | Button | 1 to 3 words. The task behind it is the assistant's and is not shown |
 | Runs | The failed runs it rests on, by id, if any. Not shown. One that reads as a failure and names none is tied to the standing failures of its assistants |

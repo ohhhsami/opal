@@ -142,12 +142,14 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
   let retryLabel = "Retry automatically";
   if (r.goal) retryLabel = text.trim() === r.text.trim() ? "Resume automatic retries" : "Update goal and retry";
   return (
-    <section className="work-panel" aria-label={r.title} data-state={r.status === "waiting" ? "waiting" : "open"}>
+    <section className="work-panel work-request" aria-label={r.title} data-state={r.status === "waiting" ? "waiting" : "open"}>
       <header className="work-panel-head">
         <Who id={r.hatchling} />
         <Mark state="open" goal={r.goal} />
-        <span className="work-panel-title">{r.title}</span>
-        <span className="work-panel-state">{r.note ?? "Not done"}</span>
+        <div className="work-request-heading">
+          <span className="work-panel-title">{r.title}</span>
+          <span className="work-panel-state">{r.note ?? "Not done"}</span>
+        </div>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>
       {r.said && <div className="work-said">{r.said}</div>}

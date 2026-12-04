@@ -55,6 +55,20 @@ describe("the heartbeat", () => {
     expect(s.spend.report("day").total.tokens).toBe(30);
   });
 
+  it("keeps a complete explanation of the recorded opens", () => {
+    const detail = "You opened the weekly plan 9 times and have yet to open the shopping checklist.";
+    const text = JSON.stringify({ nudges: [{ title: "Link the checklist", detail, task: "Add the link." }] });
+    expect(readBeat(text)[0]?.detail).toBe(detail);
+  });
+
+  it("counts a view as opened even when it falls outside the 30 most used items", async () => {
+    const { s } = await setup(() => NONE);
+    expect(s.growth.usageNotes()).toContain("Never opened: v_orders_main");
+    for (let i = 0; i < 30; i++) s.egg.db.run("INSERT INTO usage (key, count) VALUES (?, 2)", `page:p_${i}`);
+    s.egg.db.run("INSERT INTO usage (key, count) VALUES ('view:v_orders_main', 1)");
+    expect(s.growth.usageNotes()).toContain("Never opened: none");
+  });
+
   it("costs nothing when nothing changed since the last look", async () => {
     const { s, driver } = await setup(() => NONE);
     const t = new Date();

@@ -26,9 +26,10 @@ Raise something only when it is clearly worth interrupting for, either:
 - improve: a clear improvement a hatchling could make. A gap the growth review found, a page never opened, data that looks wrong or missing.
 Raise at most ${MAX_NUDGES}, the most useful first. Never raise what is listed as already raised. Never invent anything the notes do not say. Never nag about something minor.
 For each, name the assistants it concerns by id, the one that should act first. Pick the helper whose job or module it is; Opal for anything else.
+Write the detail as one short, complete sentence about the most relevant fact in the notes. Say what happened. For a view with zero recorded opens, say that nobody has opened it yet. If a comparison gets cramped, leave out the less relevant count.
 Answer with one JSON object and nothing else.
 Nothing worth raising: {"nudges": []}
-Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<at most 8 words: what it rests on, with the names, dates or numbers>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>", "runs": ["<id of each failed run it rests on, if any>"]}]}
+Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<one complete sentence, up to 20 words>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>", "runs": ["<id of each failed run it rests on, if any>"]}]}
 No emoji, no quotation marks inside the strings, no exclamation marks.`;
 
 /** The date a record is about, for overdue things: its first dated field. */
@@ -45,7 +46,7 @@ function dueOf(r: EggRecord, c: Collection): string | null {
 const plain = (x: unknown, words: number, chars: number): string | null => {
   if (typeof x !== "string") return null;
   const t = stripEmoji(x).replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
-  return t && t.split(" ").length <= words ? t.slice(0, chars) : null;
+  return t && t.length <= chars && t.split(" ").length <= words ? t : null;
 };
 
 /** Reads the model's answer. Anything unreadable, long or without a task is left out. */
@@ -59,7 +60,7 @@ export function readBeat(text: string): NudgeDraft[] {
       const who = Array.isArray(n.who) ? n.who.filter((x): x is string => typeof x === "string").slice(0, 4) : [];
       if (!title || !task) return [];
       const runs = Array.isArray(n.runs) ? n.runs.filter((x): x is string => typeof x === "string" && x.startsWith("run_")).slice(0, 8) : [];
-      return [{ kind: n.kind === "do" ? "do" as const : "improve" as const, title, detail: plain(n.detail, 12, 90) ?? "", hatchlings: who.length ? who : ["h_first"], label: plain(n.label, 4, 24) ?? "Do it", task, ...(runs.length ? { runs } : {}) }];
+      return [{ kind: n.kind === "do" ? "do" as const : "improve" as const, title, detail: plain(n.detail, 20, 200) ?? "", hatchlings: who.length ? who : ["h_first"], label: plain(n.label, 4, 24) ?? "Do it", task, ...(runs.length ? { runs } : {}) }];
     });
   } catch { return []; }
 }
