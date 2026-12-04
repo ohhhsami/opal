@@ -23,6 +23,7 @@ import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
 import { readTree } from "../definition/files.ts";
 import type { EggTool } from "./driver.ts";
+import { resultTools } from "./tool-results.ts";
 import { elsewhereTool } from "./elsewhere.ts";
 import { callTool } from "../cloud/call-log.ts";
 import { messageTool } from "../cloud/people.ts";
@@ -31,7 +32,7 @@ import { fileTools } from "./file-tools.ts";
 import { appTool } from "./app-tool.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
-export type RunContext = { id: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
+export type RunContext = { id: string; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
 
 /**
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
@@ -49,7 +50,9 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   const h = run.hatchling;
   const name = (id: unknown) => egg.definition.collections[String(id)]?.name.toLowerCase() ?? "data";
 
+  const results = resultTools(egg.dir, JSON.stringify([h.id, run.memory ?? run.id, h.scope.read]));
   const tools: EggTool[] = [
+    results.reader,
     {
       name: "catalogue", readOnly: true, label: () => "choosing blocks",
       description: "The block catalogue: one line per block with its signature. Pass a family to get only that part.",
@@ -74,7 +77,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         return `# collections\n${collections || "(none)"}\n\n# views\n${views || "(none)"}\n\n# pages\n${pages || "(none)"}`;
       },
     },
-    {
+    results.page({
       name: "query", readOnly: true, label: (a) => `reading your ${name((a.spec as { collection?: string })?.collection)}`,
       description: 'Reads data with a query spec, e.g. {"collection":"c_orders","filter":{"all":[{"field":"f_status","is":"o_open"}]},"sort":[{"field":"f_due","dir":"asc"}],"limit":50}. Add "aggregate":{"fn":"count"} (and "group") for a number or groups.',
       shape: { spec: QuerySpec },
@@ -84,7 +87,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         if (result.kind !== "rows") return JSON.stringify(result);
         return JSON.stringify(readable(result.rows, egg.definition.collections[spec.collection]!, labeller(egg.db, egg.definition), h.scope));
       },
-    },
+    }),
     {
       name: "picture", label: (a) => (a.prompt ? "making a picture" : "finding a picture"),
       description: 'Shows what words, icons and colour cannot: a logo, a visual identity, a character, a scene of a story, a place, a thing, a person\'s work. Keeps the picture in the egg and returns its id, for an image card\'s "url" or "frames", an Image block\'s "src" or a Slide\'s "image". A real thing is searched: {"search":"words","want"?:"logo"} lists matches from open libraries (add "keep":true to keep the best at once); {"url":"https://…"} keeps a picture, or the picture a page offers for itself, or its logo with "want":"logo". What does not exist yet is made with the owner\'s image model: {"prompt":"subject, mood, setting","style":"photo"|"illustration"|"vector"|"logo"|"identity"|"story","shape"?:"wide"|"square"|"tall","like"?:[ids of earlier pictures to keep characters or a mark the same]}. Quote a name to set it in a logo or identity; no other text. Put a found picture\'s page under sources.',
@@ -354,7 +357,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       handler: async (a) => (s.runs.requests.alternatives(run.id, (a.options as string[]).map((o) => stripEmoji(o).trim()).filter(Boolean))
         ? "Kept for the user to pick. End now with one short sentence." : "This work has no goal: answer the user instead."),
     },
-    elsewhereTool(s, run),
+    results.page(elsewhereTool(s, run), true),
     // Putting a website or a document online, on the owner's account (plan/34-publishing.md).
     ...(s.network.url ? [publishTool(s, run)] : []),
     // Worlds of the owner's own, built scene by scene (plan/36-own-worlds.md).

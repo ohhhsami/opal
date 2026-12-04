@@ -315,6 +315,12 @@ export class Stage {
     return true;
   }
 
+  /** Leave the card and its run on disk so the owner can answer after a shutdown. */
+  suspendAsks(): void {
+    for (const w of this.asks.values()) { clearTimeout(w.timer); w.resolve(""); }
+    this.asks.clear();
+  }
+
   /** Abandons open questions: one run's when it ends or is stopped, or all of them when the thread changes. */
   dropAsks(run?: string): void { for (const [id, w] of this.asks) { if (run && w.run !== run) continue; clearTimeout(w.timer); this.closed(id); this.removeCard(w.card); w.resolve(""); this.asks.delete(id); } }
 }

@@ -1,0 +1,224 @@
+// Live runs, their history, and the controls shared by the stage and the runner.
+import type { Hatchling, Op, Run, RunDetails, RunEvent, RunStatus, WorkItem } from "@egg/schema";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { applyOps, OpsError } from "../data/ops.ts";
+import type { Services } from "../services.ts";
+import type { Outcome } from "./runner.ts";
+import { readRunDetails } from "./run-details.ts";
+import { type RunLog, runLog } from "./run-log.ts";
+import { Requests } from "./requests.ts";
+import { Topics } from "./topics.ts";
+import { interruptOldRuns, INTERRUPTED } from "./recovery.ts";
+
+/** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
+export type Active = { voiceTurn?: string; conversational?: boolean; run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
+
+export class RunRegistry {
+  protected active = new Map<string, Active>();
+  readonly topics: Topics;
+  readonly requests: Requests;
+  protected closing = false;
+  protected s: Services;
+  constructor(services: Services) {
+    this.s = services;
+    this.topics = new Topics(services.egg);
+    this.requests = new Requests(services);
+    services.egg.db.transaction(() => {
+      this.requests.restoreOpenings(this.topics);
+      interruptOldRuns(services.egg.db);
+    });
+  }
+
+  get(id: string): Run | undefined {
+    const r = this.s.egg.db.get<Record<string, string | number | null>>("SELECT * FROM runs WHERE id = ?", id);
+    return r && { id: String(r.id), hatchling: String(r.hatchling), request: String(r.request), status: r.status as RunStatus, startedAt: String(r.started_at), endedAt: r.ended_at as string | null, commit: r.commit_id as string | null, tokens: Number(r.tokens), note: r.note as string | null, session: r.session as string | null };
+  }
+
+  list(limit = 50, hatchling?: string): Run[] {
+    const db = this.s.egg.db;
+    const rows = hatchling === undefined
+      ? db.all<{ id: string }>("SELECT id FROM runs ORDER BY started_at DESC, rowid DESC LIMIT ?", limit)
+      : db.all<{ id: string }>("SELECT id FROM runs WHERE hatchling = ? ORDER BY started_at DESC, rowid DESC LIMIT ?", hatchling, limit);
+    return rows.map((r) => this.get(r.id)!);
+  }
+
+  details(id: string): RunDetails | undefined {
+    const run = this.get(id);
+    return run && readRunDetails(this.s.egg.db, run);
+  }
+
+  /** Resolves once a run in flight has ended, its build landed or not. At once for a run already over. */
+  async ended(id: string): Promise<void> { await this.active.get(id)?.done.catch(() => undefined); }
+  inFlight(id: string): boolean { return this.active.has(id); }
+  /** Whether any run in flight belongs to a conversation, whichever hatchling has it. */
+  busyIn(thread: string): boolean { return [...this.active.values()].some((a) => a.thread === thread); }
+  /** The run in flight in a conversation, whichever hatchling has it. */
+  runIn(thread: string): string | undefined { return [...this.active.values()].find((a) => a.thread === thread)?.run; }
+  /** Whether a run in flight makes something apart (`makes.ts`): no new turn of the hatchling's is weighed against it. */
+  isMake(id: string): boolean { return !!this.active.get(id)?.make; }
+
+  protected of(hatchling: string): Active[] { return [...this.active.values()].filter((a) => a.hatchling === hatchling); }
+  /** Every run in flight, a hatchling's own before the ones beside it. */
+  running(hatchling?: string): Run[] {
+    return [...this.active.values()].filter((a) => !hatchling || a.hatchling === hatchling).sort((a, b) => Number(a.slot !== a.hatchling) - Number(b.slot !== b.hatchling)).map((a) => this.get(a.run)!).filter(Boolean);
+  }
+  /** A hatchling's own run: the one a new turn is weighed against. */
+  front(hatchling: string): Run | undefined { const a = this.of(hatchling).find((x) => x.slot === hatchling); return a && this.get(a.run); }
+  /** True while a hatchling's own run is put down for a newer turn. */
+  putDown(hatchling: string): boolean { return this.of(hatchling).some((a) => a.slot === hatchling && !!a.hold); }
+
+  setStatus(id: string, status: RunStatus, note?: string): void {
+    const run = this.get(id);
+    if (!run) return;
+    const ended = ["done", "failed", "stopped", "over-budget"].includes(status) ? new Date().toISOString() : null;
+    // A run that has ended stays ended: a question it asked can resolve after it, even while the run is closing.
+    if (!ended && (!this.active.has(id) || run.endedAt)) return;
+    const nextNote = status === "stopped" && this.closing && !this.active.get(id)?.cancelled ? INTERRUPTED : note ?? (ended ? null : run.note ?? null);
+    this.s.egg.db.run("UPDATE runs SET status = ?, note = ?, ended_at = COALESCE(?, ended_at) WHERE id = ?", status, nextNote, ended, id);
+    this.event(run, { type: "status", status, note: nextNote ?? undefined });
+  }
+
+  private seq = new Map<string, number>();
+  /** The talk each run in flight belongs to, so a summary mark lands in it. */
+  protected talkOf = new Map<string, string>();
+  protected event(run: Run, event: RunEvent): void {
+    const n = (this.seq.get(run.id) ?? 0) + 1;
+    this.seq.set(run.id, n);
+    const file = join(this.s.egg.dir, "runs", run.id, "events.jsonl");
+    try { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ seq: n, at: new Date().toISOString(), ...event }) + "\n"); } catch { /* the log is best effort */ }
+    const a = this.active.get(run.id);
+    this.s.egg.stream.emit({ type: "run", run: run.id, hatchling: run.hatchling, event, ...(a?.voiceTurn ? { voiceTurn: a.voiceTurn, conversational: a.conversational === true } : {}), ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
+    if (event.type === "tool_use") this.s.egg.stream.emit({ type: "activity", run: run.id, hatchling: run.hatchling, line: event.label });
+    if (a && (event.type === "status" || (event.type === "tool_use" && event.label !== a.line))) { if (event.type === "tool_use") a.line = event.label; this.work(run.hatchling); }
+    if (event.type === "compacted") this.s.stage.compacted(run.hatchling, this.talkOf.get(run.id));
+  }
+
+  async shutdown(): Promise<void> {
+    this.closing = true;
+    this.s.stage.suspendAsks();
+    await Promise.all([...new Set(this.running().map((r) => r.hatchling))].map((h) => this.stop(h)));
+  }
+
+  private abort(a: Active, cancel: boolean): void {
+    if (cancel) {
+      a.cancelled = true;
+      this.requests.forgetOpening(a.run);
+      this.s.egg.db.run("UPDATE requests SET status = 'dropped', note = NULL, updated = ? WHERE run = ? AND status = 'working'", new Date().toISOString(), a.run);
+      this.requests.tell(a.thread);
+    }
+    a.abort.abort();
+    this.s.stage.dropAsks(a.run);
+  }
+
+  /**
+   * Stops a hatchling's runs, or only its own one, and resolves once they have really stopped. `cancel`: the owner
+   * stopped it, so what it was asked is dropped. Otherwise (a restart, a merge of hatchlings) it stays to do.
+   */
+  async stop(hatchling: string, which: "all" | "front" | "own" = "all", cancel = false): Promise<boolean> {
+    // "own": everything but what it makes apart (makes.ts), which the owner stops on its own.
+    const list = this.of(hatchling).filter((a) => which === "all" || (which === "own" ? !a.make : a.slot === hatchling));
+    if (!list.length) return false;
+    for (const a of list) this.abort(a, cancel);
+    await Promise.all(list.map((a) => a.done.catch(() => undefined)));
+    return true;
+  }
+
+  /**
+   * More words for a run in flight, from the user, without ending it. A run waiting on a question takes them as its
+   * answer. Otherwise its present stretch ends and the agent goes on in the same memory and folder with them.
+   * False when the run is gone or is landing its work.
+   */
+  steer(id: string, words: string, note = "", voiceTurn?: string): boolean {
+    const a = this.active.get(id);
+    const status = this.get(id)?.status;
+    // A run landing its work has nothing left to steer: the words wait for it to end.
+    // Nor has one that has ended and is only putting its folder away: nothing would read them.
+    if (!a || a.closed || status === "checking") return false;
+    if (voiceTurn || a.voiceTurn) {
+      a.voiceTurn = voiceTurn;
+      a.conversational = false;
+      this.s.egg.db.setMeta(`voice:run:${id}`, voiceTurn ?? "");
+    }
+    // A correction or answer is part of the assignment if this stretch is interrupted later.
+    this.s.egg.db.run(`UPDATE runs SET restart_context = json_set(restart_context, '$.extra',
+      COALESCE(json_extract(restart_context, '$.extra'), '') || ?) WHERE id = ? AND restart_context IS NOT NULL`,
+      `\nThe user added: ${words.trim()}`, id);
+    if (status === "waiting" && this.s.stage.answerRun(id, words)) return true;
+    a.steer.push([a.memory ? this.meanwhile(a.memory) : "", note, `The user: "${words.trim()}"`].filter(Boolean).join("\n\n"));
+    a.leg?.abort();
+    return true;
+  }
+
+  /** The owner changed a hatchling's model: its work in flight moves there at once, and goes on. */
+  retarget(hatchling: string): void {
+    for (const a of this.of(hatchling)) { if (a.closed || a.make) continue; a.retarget = true; a.leg?.abort(); }
+  }
+
+  /** Every piece of work a hatchling has in flight, told to the page whole: its own first. */
+  protected work(hatchling: string): void { this.s.egg.stream.emit({ type: "work", hatchling, work: this.workOf(hatchling) }); }
+  private workOf(hatchling: string): WorkItem[] {
+    const list = this.of(hatchling).sort((x, y) => Number(x.slot !== hatchling) - Number(y.slot !== hatchling));
+    return list.map((a) => {
+      const status = this.get(a.run)?.status ?? "queued";
+      const asking = status === "waiting" ? this.s.stage.askOf(a.run) : undefined;
+      return { run: a.run, title: a.title, status, line: a.line, beside: a.slot !== hatchling || !!a.topic, ...(a.make ? { talk: a.thread } : {}), ...(this.requests.goalOf(a.run) ? { goal: true } : {}), ...(asking ? { asking } : {}) };
+    });
+  }
+  /** What every hatchling has in flight now, for a page that has just opened. */
+  workNow(): Record<string, WorkItem[]> { return Object.fromEntries([...new Set([...this.active.values()].map((a) => a.hatchling))].map((h) => [h, this.workOf(h)])); }
+
+  /** The lasting work a hatchling has in flight now. */
+  busyTopics(hatchling: string): Set<string> { return new Set(this.of(hatchling).flatMap((a) => (a.topic ? [a.topic] : []))); }
+
+  /** A run's work is named by the first section it puts a card in, once. */
+  named(id: string, title: string): void {
+    const a = this.active.get(id);
+    const t = title.trim().slice(0, 28);
+    if (!a || a.named || !t) return;
+    a.title = t;
+    a.named = true;
+    if (a.topic) this.topics.update(a.thread, a.topic, { title: t, named: true });
+    this.work(a.hatchling);
+  }
+
+  /** What runs beside a memory's own did since it last heard, taken once. Its runs beside keep no memory, so this is how it knows. */
+  protected meanwhile(key: string): string {
+    const raw = this.s.egg.db.meta(`meanwhile:${key}`);
+    if (!raw) return "";
+    this.s.egg.db.run("DELETE FROM meta WHERE key = ?", `meanwhile:${key}`);
+    const done = JSON.parse(raw) as { title?: string; request: string; said: string; status: string }[];
+    return `Meanwhile, runs beside you did this for the user. Each keeps its own memory and can be picked up again. It is yours to remember:\n${done.map((d) => `- ${d.title ? `${d.title}. ` : ""}Asked: "${d.request}". ${d.status === "done" ? "Ended" : `Ended ${d.status}`}${d.said ? `, saying: "${d.said}"` : ""}.`).join("\n")}`;
+  }
+
+  /**
+   * Data a run wrote for collections it is still building waits in meta (`landdata:<run>`) until its change is in:
+   * when the run lands it, or when the owner accepts it later, held or clashed. Nothing the user said is dropped.
+   */
+  afterLanding(id: string, batch: { reason: string; ops: Op[] }): void {
+    const key = `landdata:${id}`;
+    this.s.egg.db.setMeta(key, JSON.stringify([...(JSON.parse(this.s.egg.db.meta(key) ?? "[]") as unknown[]), batch]));
+  }
+  /** Applies what waited for a run's change, now that it is in. What fails is said, never dropped silently. */
+  landData(id: string, h: Hatchling, say: (t: string) => void = (t) => this.s.egg.stream.emit({ type: "notice", text: t })): void {
+    const key = `landdata:${id}`;
+    const batches = JSON.parse(this.s.egg.db.meta(key) ?? "[]") as { reason: string; ops: Op[] }[];
+    this.s.egg.db.run("DELETE FROM meta WHERE key = ?", key);
+    for (const b of batches) {
+      try { applyOps(this.s.egg.data, { actor: h.id, run: id, reason: b.reason, ops: b.ops }, { scope: h.scope }); }
+      catch (e) { say(`I could not save ${b.reason.toLowerCase().replace(/[.]$/, "")}: ${e instanceof OpsError ? e.errors[0]?.message ?? "invalid" : (e as Error).message}`.slice(0, 200)); }
+    }
+  }
+
+  /** Stops one run, whatever else its hatchling has in flight. Resolves once it has really stopped. */
+  async stopRun(id: string): Promise<boolean> {
+    const a = this.active.get(id);
+    if (!a) return false;
+    this.abort(a, true);
+    await a.done.catch(() => undefined);
+    return true;
+  }
+
+  /** What a run has done so far, from its own log: the steps it took and the words it wrote, the last of each. */
+  log(id: string): RunLog { return runLog(join(this.s.egg.dir, "runs", id, "events.jsonl")); }
+}

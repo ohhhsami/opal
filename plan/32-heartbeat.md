@@ -4,6 +4,7 @@ What this file is: the glance over the whole workspace every 15 minutes, and the
 
 ## The beat
 
+- The scheduler also checks for interrupted requests on startup and every 30 seconds. This reads the workspace database and works even with heartbeat nudges off ([26-several-at-once.md](26-several-at-once.md), E9).
 - Every 15 minutes while the app is open, the scheduler asks for a beat (`apps/daemon/src/hatchlings/heartbeat.ts`).
 - One short turn of the agent the assistants think with, on its small model (`models.reader`, else Haiku with Claude), at low effort, with no tools, no memory and nothing written. It is billed as a check in the usage ledger ([21-usage.md](21-usage.md)).
 - It looks for every assistant at once, not one turn per assistant: the notes name each assistant with its job, module, routines and whether it has a cloud computer.

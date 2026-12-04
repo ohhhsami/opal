@@ -86,6 +86,7 @@ export class Scheduler {
     const started: string[] = [];
     // One hatchling whose routines cannot be read, or one step that fails, does not stop the rest of the tick.
     const each = (step: () => void) => { try { step(); } catch { /* the next tick tries again */ } };
+    each(() => this.s.resumeInterrupted());
     for (const h of Object.values(this.s.egg.definition.hatchlings)) each(() => {
       this.register(h);
       for (const r of routinesOf(h)) {

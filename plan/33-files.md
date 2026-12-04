@@ -29,7 +29,7 @@ Opal previews a file inside its own interface, in the page, never by sending it 
 | HTML | html | A sandboxed Embed frame |
 | Text | md (rendered), txt, json, yaml, xml, ics, vcf, code | Read-only |
 
-Anything else is kept and offered for download. Each library loads only when a file of its kind is first shown. Download and full screen sit in the corner.
+Anything else is kept and offered for download. Each library loads only when a file of its kind is first shown. Download and full screen sit in the corner. Full screen moves the live preview out of the drawn room panel and returns it to its card on exit (E11, E18).
 
 Where a file is shown:
 - **A page.** A page whose only block is `File` is the file, full size between the rails, like a website. Beside other blocks, `File` with a `size` previews it at that height; without a size it is a one-line link.

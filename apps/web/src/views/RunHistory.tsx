@@ -28,7 +28,7 @@ export function RunHistory({ hatchling }: { hatchling: string }) {
 }
 
 function RunSummary({ run, note }: { run: Run; note?: string | null }) {
-  const status = run.status === "over-budget" ? "Over budget" : run.status[0]!.toUpperCase() + run.status.slice(1);
+  const status = run.status === "stopped" && run.note === "Continued after a restart" ? "Continued" : run.status === "over-budget" ? "Over budget" : run.status[0]!.toUpperCase() + run.status.slice(1);
   return <>
     <time className="egg-ink-3 timeline-when" dateTime={run.startedAt}>{started.format(new Date(run.startedAt))}</time>
     <span className="timeline-what"><span>{run.request}</span>{note && <span className="egg-ink-3">{note}</span>}</span>

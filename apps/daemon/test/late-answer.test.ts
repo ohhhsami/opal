@@ -56,11 +56,12 @@ describe("a question answered after a restart", () => {
     void before.stage.ask("Delete the routine?", ["I will delete it", "Leave it"], "h_first", undefined, run);
     const askId = (choice(before.stage)!.content as { askId: string }).askId;
 
-    // A run is named by the second it began in: a real restart is never within the same one.
-    await new Promise((r) => setTimeout(r, 1100));
+    await before.stop();
     const driver = new SlowDriver();
     const s = new Services(egg, { driver, settings, keys: {} } as never);
-    expect(s.runs.requests.get(id)).toMatchObject({ status: "open", note: "Stopped before it was done" });
+    expect(s.runs.requests.get(id)).toMatchObject({ status: "waiting", note: "Waiting for you" });
+    s.resumeInterrupted();
+    expect(s.runs.running()).toHaveLength(0);
     expect(s.stage.answer(askId, "Leave it")).toBe(true);
     await until(() => driver.prompts.length === 1);
     expect(driver.prompts[0]).toContain("Delete the routine?");

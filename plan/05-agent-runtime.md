@@ -38,7 +38,7 @@ Each event gets a sequence number, is appended to the run's log file, and is pub
 ## What a run is given
 
 - **A working folder.** Its own worktree of the definition repo ([11-git-and-history.md](11-git-and-history.md)).
-- **A short brief.** Under about 4k tokens: who it is, its job, the house rules, how to use Opal tools. The brief does not change during a session. Extra instructions for one turn travel with that turn's message.
+- **A short brief.** The target is under about 4k tokens for identity, job, house rules and Opal tool instructions. Opal receives the definition format examples when building. In delegate-only mode it gets the planning and handoff instructions. Staging measurements are in [45-agent-context.md](45-agent-context.md). Extra instructions for one turn travel with that turn's message.
 - **Skills.** Longer how-to knowledge (how to design a dashboard, how to plan a module, how to write a migration) is packaged as Agent Skills: folders the agent loads only when the task calls for them. This is an open format the major agents support.
 - **The map.** The first turn of a session starts with the workspace map; later turns carry only the lines that changed, or nothing.
 - **The Opal tools.** Everything else is fetched on demand through them.
@@ -62,6 +62,7 @@ The server for ACP agents is built on `@modelcontextprotocol/sdk` 1.x, which sto
 | `egg.catalogue` | Returns the block catalogue, or one family of it |
 | `egg.schema` | Zooms into the map: full fields, option ids, views and page outlines for a module or ids |
 | `egg.query` | Reads data with a query spec |
+| `egg.read_result` | Reads a large query or conversation lookup by handle, page or literal match. The complete snapshot is available on request ([45-agent-context.md](45-agent-context.md)) |
 | `egg.ops` | Changes data, within the assistant's scope |
 | `egg.check` | Validates the worktree now and returns precise errors |
 | `egg.defer` | Records something deliberately left out: what, why, rough cost |

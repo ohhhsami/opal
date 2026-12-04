@@ -38,7 +38,7 @@ export function Canvas() {
   const space = useRef(false);
   useEffect(() => {
     const hasControl = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable], button, a[href], [role=button]");
-    const down = (e: KeyboardEvent) => { if (e.code === "Space" && !e.defaultPrevented && !hasControl(e.target)) { e.preventDefault(); space.current = true; ref.current?.setAttribute("data-panning", ""); } };
+    const down = (e: KeyboardEvent) => { if (e.code === "Space" && !document.fullscreenElement && !e.defaultPrevented && !hasControl(e.target)) { e.preventDefault(); space.current = true; ref.current?.setAttribute("data-panning", ""); } };
     const up = (e: KeyboardEvent) => { if (e.code === "Space") { space.current = false; ref.current?.removeAttribute("data-panning"); } };
     addEventListener("keydown", down);
     addEventListener("keyup", up);
@@ -71,6 +71,7 @@ export function Canvas() {
     // Listened for on the window, and matched by position: inside a drawn panel the wheel does not always
     // arrive at this element, and a pinch that is not stopped here zooms the whole browser page instead.
     const wheel = (e: WheelEvent) => {
+      if (document.fullscreenElement) return;
       const r = el.getBoundingClientRect();
       const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       if (!inside || (e.target as Element | null)?.closest?.(".chrome, .sheet-back")) return;
@@ -125,6 +126,7 @@ export function Canvas() {
         drag.current = { ...d, x: e.clientX, y: e.clientY, moved: true };
       }}
       onPointerDown={(e) => {
+        if (document.fullscreenElement) return;
         const t = e.target as HTMLElement;
         const head = t.closest("[data-drag]");
         // Working inside a card counts as your hand on the canvas: the view is not moved out from under you.

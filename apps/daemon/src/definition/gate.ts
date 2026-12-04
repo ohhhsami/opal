@@ -11,6 +11,7 @@ import { destructiveReasons, outsideScope } from "./classify.ts";
 import { readTree } from "./files.ts";
 import { itemTitles } from "./items.ts";
 import { commitMessage, type Git, type Trailers } from "./git.ts";
+import { saveInterruptedTree } from "./interrupted-tree.ts";
 import { mergeEgg } from "./merge-egg.ts";
 import type { DefinitionStore } from "./store.ts";
 
@@ -82,6 +83,7 @@ export class Gate {
         await this.git.raw(["worktree", "prune"]);
         await this.git.raw(["worktree", "add", "-q", "--detach", tree, "main"]);
       }
+      if (whole) await saveInterruptedTree(this.git, tree, (await this.git.raw(["rev-parse", "--abbrev-ref", "HEAD"], tree)).trim());
       await this.git.raw(["reset", "-q", "--hard"], tree);
       await this.git.raw(["clean", "-fdq"], tree);
       await this.git.raw(["checkout", "-q", "-B", this.branch(runId), base], tree);

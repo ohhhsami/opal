@@ -49,7 +49,7 @@ export function Toolbar() {
   const ink = useStore((s) => s.ink);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (typing(e.target)) return;
+      if (document.fullscreenElement || typing(e.target)) return;
       const mod = e.metaKey || e.ctrlKey, some = selection().ids.length > 0, k = e.key.toLowerCase();
       const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
       if (mod && k === "a" && !e.shiftKey) { stop(); setBoard({ tool: "move" }); const s = getState(); select([...s.cards.filter((c) => c.kind !== "choice").map((c) => c.id), ...s.ink.map((x) => x.id), ...s.items.map((i) => i.id)]); return; }

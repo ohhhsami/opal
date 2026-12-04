@@ -22,7 +22,7 @@ export function keptFor(egg: Egg, hatchling: string): string | undefined {
 
 /** A new run takes the kept work up: the data it was waiting to land moves with it. */
 export function takeKept(egg: Egg, hatchling: string, from: string, run: string): void {
-  egg.db.run("DELETE FROM meta WHERE key = ?", key(hatchling));
+  egg.db.run("DELETE FROM meta WHERE key = ? AND value = ?", key(hatchling), from);
   const waiting = egg.db.meta(`landdata:${from}`);
   if (!waiting) return;
   const mine = JSON.parse(egg.db.meta(`landdata:${run}`) ?? "[]") as unknown[];

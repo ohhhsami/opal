@@ -1,6 +1,6 @@
 /* A file shown as what it is. Pages float on the surface with the room's coloured shadow; nothing grey. */
 .egg-preview { position: relative; overflow: hidden; border-radius: var(--egg-radius-s); background: var(--egg-surface); }
-.egg-preview > :first-child { width: 100%; height: 100%; }
+.egg-preview-body, .egg-preview-body > :first-child { width: 100%; height: 100%; }
 .egg-preview-tools { position: absolute; z-index: 3; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity var(--egg-fast) var(--egg-ease); }
 .egg-preview-tools .egg-icon-button { background: color-mix(in oklab, var(--egg-surface) 86%, transparent); backdrop-filter: blur(8px); }
 .egg-preview:hover .egg-preview-tools, .egg-preview:focus-within .egg-preview-tools, .egg-preview[data-look="other"] .egg-preview-tools { opacity: 1; }

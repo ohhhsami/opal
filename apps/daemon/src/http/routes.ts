@@ -239,7 +239,7 @@ export function routes(r: Router, app: App): void {
   r.post("/api/talks/:id/say", async (c) => { const b = await c.body<{ text: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().talks.say(c.params.id!, b.text.trim()); });
   r.delete("/api/talks/:id", (c) => { s().talks.remove(c.params.id!); return { talks: s().talks.list() }; });
   r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
-  r.post("/api/threads/:id/open", (c) => { const threads = s().stage.openThread(c.params.id!); s().resumeGoals(); return { threads }; });
+  r.post("/api/threads/:id/open", (c) => { const threads = s().stage.openThread(c.params.id!); s().resumeInterrupted(); return { threads }; });
   r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));
   r.post("/api/promote", async (c) => { const b = await c.body<{ card: unknown; target?: string }>(); return promoteCard(egg(), Card.parse(b.card), b.target ?? "home"); });
   r.get("/api/runs", (c) => {

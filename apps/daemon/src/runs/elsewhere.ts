@@ -17,7 +17,7 @@ export function elsewhereTool(s: Services, run: { id: string; talk?: string }): 
 
   return {
     name: "other_work", readOnly: true, label: () => "looking at other work",
-    description: "Read what other work and other conversations hold. Your memory has only your own work: use this before you answer about, build on, or ask the user again for anything another run did or another conversation said. No arguments: the work in flight beside you, the work finished here, what is not done yet, and the other conversations. run: one piece of work in full, its steps and its words. thread: one conversation, whole.",
+    description: "Look here before answering about work or conversations outside your memory. No arguments lists active, finished and pending work and other threads. Pass run for its steps and words, or thread for its conversation.",
     shape: { run: z.string().optional(), thread: z.string().optional() },
     handler: async (a) => {
       if (typeof a.run === "string" && a.run) {

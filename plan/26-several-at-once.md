@@ -37,7 +37,7 @@ You never have to wait for an assistant to finish before saying the next thing, 
 - While work is put down, any further turn runs beside: there is nothing in flight to end.
 - Work that nobody asked for in words (routines, reviews, messages between assistants) still waits until the assistant has nothing in flight.
 - Each run lands through the gate by itself. Two that each add a module both land: workspace.json is merged by what it holds. Two that changed the same thing meet as a conflict, which the gate holds for the owner ([11-git-and-history.md](11-git-and-history.md)); the run then says its work waits for the owner's choice, never that it is built.
-- **Work can look at other work.** A run beside has only its own memory, so every run has `other_work` (`runs/elsewhere.ts`, read only): with no arguments, the work in flight beside it with its current step and its words so far, the work finished in this conversation and how it ended, what is not done yet, and the owner's other conversations; with `run`, one piece of work in full; with `thread`, one conversation's last messages. Its notes and the brief tell it to look before it answers about, builds on, or asks again for anything other work did or another conversation said.
+- **Work can look at other work.** A run beside has only its own memory, so every run has `other_work` (`runs/elsewhere.ts`, read only): with no arguments, the work in flight beside it with its current step and its words so far, the work finished in this conversation and how it ended, what is not done yet, and the owner's other conversations; with `run`, one piece of work in full; with `thread`, one conversation's messages. Large reads preview the start or the first literal `find` match. The assistant can page, search or read the whole snapshot with `read_result` ([45-agent-context.md](45-agent-context.md)). Its notes and the brief tell it to look before it answers about, builds on, or asks again for anything other work did or another conversation said.
 - A run told something separate while it works never drops its own work for it: it hands the new thing to the beside tool, or does it after. Spoken over a reply, only twelve words or fewer steer without a judge; a longer turn is a thought of its own.
 - A question belongs to the run that asked it. Another run ending does not take it away.
 
@@ -53,10 +53,12 @@ Every turn the owner gives that starts work is a **request**, kept until it is r
 | Its work landed, or its answer came back | Done. With a judge sure the reply waits for the owner ("shall I build it?"), it waits; sure that part is left, it stays open |
 | Its change is held, or clashed | Waits for the owner's choice |
 | Records it kept could not go in | Open |
-| Failed, ran out of budget, or cut off by a restart | Open |
+| Failed or ran out of budget | Open |
+| Cut off by a restart | Continues automatically when its helper is free |
 | Stopped by new words that do not cancel it | Carried: it rides with the run those words start, and is done when that is |
 | Stopped by the owner (the stop button, a chip's stop, "cancel", "never mind") | Dropped |
 
+- **A restart picks up unfinished requests** (E9, E16). When the workspace opens, its scheduler ticks, or a thread opens, Opal checks the open thread and the helpers’ conversations for work a restart interrupted. The same helper continues its assignment with its topic, surviving draft and last confirmed save. Requests carried together stay together. Runs shows the old attempt as Continued when the new one starts. An unanswered question or approval still waits for the owner. After three consecutive interruptions the request waits for a manual retry.
 - Only the owner drops one. Nothing closes a request because the talk moved on.
 - **It stays in view.** Each request not done and not being worked on is a chip in the column, a hollow amber ring with its name and why it is not done; waiting for the owner, amber. For a plain request, Retry once starts one more attempt in its topic’s memory when it had one. Retry automatically makes it a goal. Drop dismisses it (E16).
 - **The assistant is reminded.** Each turn of its own memory begins with what is still not done in that conversation, so it finishes one when the owner's words are about it.
@@ -73,7 +75,6 @@ The owner asked on 2026-11-30 not to have to keep telling an assistant to find a
 - It waits, never retries, while held for the owner, waiting on an answer, or out of budget. Stopped by the owner, it is dropped.
 - **The goal is the owner's yes.** A try does not stop to ask for a go-ahead or a choice it can make itself. It asks only for what only the owner can give: money, a sign-in or key, sending to another person, deleting their data.
 - **When it does ask, its panel is for the answer** (the owner, 2026-11-30: it kept calling with only Keep at it, which tried again without answering). Every request keeps what its assistant last said (column `said`), shown in full with the request status. Long content scrolls within the panel (E18). Waiting for you, the panel shows the question and takes the answer, which goes into the conversation and starts the next try; a goal tells every try after it what the owner answered (`POST /api/requests/:id/answer`).
-- **A restart does not end it** (the owner, 2026-11-30: a release left a goal as "Stopped before it was done"). When the daemon starts, and when a thread is opened, each goal a restart cut off there or in a helper's own conversation is tried again. A plain request cut off stays a chip.
 - **Handed to a helper, it stays where it was asked.** Its chip takes the name of the handed work, and each try is the helper's, its words in the owner's conversation as the first were.
 - A goal's chip and work carry a target mark in place of the dot or ring, coloured as that would be.
 

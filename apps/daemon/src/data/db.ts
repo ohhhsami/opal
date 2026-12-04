@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS pins (page TEXT PRIMARY KEY, by TEXT NOT NULL, why TE
 CREATE TABLE IF NOT EXISTS visits (page TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (page, day));
 CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, at TEXT NOT NULL, thread TEXT NOT NULL, hatchling TEXT NOT NULL, text TEXT NOT NULL,
   run TEXT, topic TEXT, status TEXT NOT NULL, note TEXT, updated TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS requests_run ON requests(run);
 CREATE INDEX IF NOT EXISTS requests_thread ON requests(thread, status);
 `;
 
@@ -61,6 +62,9 @@ export class Db {
     if (!this.all<{ name: string }>("PRAGMA table_info(timeline)").some((c) => c.name === "undo_commit")) this.db.exec("ALTER TABLE timeline ADD COLUMN undo_commit TEXT");
     // Added later: what started a run, so the daily run count leaves out what the owner asked for.
     if (!this.all<{ name: string }>("PRAGMA table_info(runs)").some((c) => c.name === "origin")) this.db.exec("ALTER TABLE runs ADD COLUMN origin TEXT");
+    const runColumns = new Set(this.all<{ name: string }>("PRAGMA table_info(runs)").map((c) => c.name));
+    if (!runColumns.has("resumed_from")) this.db.exec("ALTER TABLE runs ADD COLUMN resumed_from TEXT");
+    if (!runColumns.has("restart_context")) this.db.exec("ALTER TABLE runs ADD COLUMN restart_context TEXT");
     // A request can be a goal: kept at until it is reached (plan/26-several-at-once.md).
     const asked = new Set(this.all<{ name: string }>("PRAGMA table_info(requests)").map((c) => c.name));
     if (!asked.has("goal")) this.db.exec("ALTER TABLE requests ADD COLUMN goal INTEGER NOT NULL DEFAULT 0");

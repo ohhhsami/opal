@@ -16,6 +16,7 @@ import { ensureMerges } from "./hatchlings/grow.ts";
 import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
 import { Withdraw } from "./hatchlings/withdraw.ts";
+import { resumeInterrupted } from "./runs/recovery.ts";
 import { Heartbeat } from "./hatchlings/heartbeat.ts";
 import { Polish } from "./polish/polish.ts";
 import { BoardLines } from "./hatchlings/board-lines.ts";
@@ -333,14 +334,13 @@ export class Services {
     void this.turn(text, hatchling, context, heard, false, attachments, goal).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
-  /** Goals a restart cut off are kept at again: in the conversation open now, and in each helper's own. */
-  resumeGoals(thread = this.stage.thread): void { for (const id of this.runs.requests.cutOff(thread)) this.carryOn(id); }
+  resumeInterrupted(): void { resumeInterrupted(this); }
 
   start(): void {
     // Each on its own: one that trips over something left behind does not keep the egg from opening.
-    for (const step of [() => this.resumeGoals(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) this.phone.listen(); }, () => this.withdraw.listen()]) {
+    for (const step of [() => this.resumeInterrupted(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) this.phone.listen(); }, () => this.withdraw.listen()]) {
       try { step(); } catch (e) { console.error("Egg: a step of opening the egg failed", e); }
     }
   }
-  async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); for (const h of new Set(this.runs.running().map((r) => r.hatchling))) await this.runs.stop(h); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
+  async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

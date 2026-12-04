@@ -4,8 +4,10 @@
 import { newId, type OwnerRequest, type RequestStatus } from "@egg/schema";
 import type { Judge } from "../judges/index.ts";
 import type { Services } from "../services.ts";
+import { asksByWords } from "./effort.ts";
+import type { StartInput } from "./runner.ts";
 import { GOAL_NOTE, stuck, type Try, waitBefore } from "./goals.ts";
-import { shortTitle } from "./topics.ts";
+import { shortTitle, type Topics } from "./topics.ts";
 
 /** How a run ended, for the requests it carried. */
 export type RunEnd = { status: string; merged: boolean; held: boolean; said: string; cancelled: boolean };
@@ -64,6 +66,26 @@ export class Requests {
     this.tell(this.threadOf(id));
   }
 
+  /** A crash can precede the turn classifier. Keep enough to finish opening the request in that case. */
+  rememberOpening(run: string, thread: string, { asks, goal, from, again, topic }: StartInput): void {
+    this.db.setMeta(`opening:${run}`, JSON.stringify({ thread, classify: !!asks, goal, from, again, topic }));
+  }
+
+  forgetOpening(run: string): void { this.db.run("DELETE FROM meta WHERE key = ?", `opening:${run}`); }
+
+  restoreOpenings(topics: Topics): void {
+    const rows = this.db.all<{ id: string; value: string; hatchling: string; request: string; status: string; note: string | null }>(
+      "SELECT r.id, m.value, r.hatchling, r.request, r.status, r.note FROM meta m JOIN runs r ON m.key = 'opening:' || r.id WHERE m.key LIKE 'opening:%'");
+    for (const row of rows) this.db.transaction(() => {
+      this.forgetOpening(row.id);
+      if (["done", "failed", "over-budget"].includes(row.status) || (row.status === "stopped" && row.note !== "Interrupted by a restart")) return;
+      const o = JSON.parse(row.value) as Pick<StartInput, "from" | "goal" | "again" | "topic"> & { thread: string; classify: boolean };
+      if (o.classify && !asksByWords(row.request)) return;
+      const topic = o.topic ?? topics.get(o.thread, row.id)?.id;
+      this.opened(o.thread, row.hatchling, row.request, row.id, topic, o.again, o.from, o.goal);
+    });
+  }
+
   /**
    * A run begins for something the owner asked. Work a stopped run left for it (`carried`) comes with it, so nothing
    * the owner asked is dropped because they spoke again. A run that picks up a request names it in `again`.
@@ -72,6 +94,7 @@ export class Requests {
     const now = new Date().toISOString();
     // Work handed to a helper takes the request with it: it is done when the helper's work is.
     // It takes the name of the work it became, so its chip and the helper's work are called the same.
+    this.forgetOpening(run);
     const handed = from ? Number(this.db.run("UPDATE requests SET run = ?, hatchling = ?, topic = COALESCE(?, topic), updated = ? WHERE run = ? AND status = 'working'", run, hatchling, topic ?? null, now, from).changes ?? 0) : 0;
     if (again && this.get(again)) { this.db.run("UPDATE requests SET hatchling = ?, topic = COALESCE(?, topic) WHERE id = ?", hatchling, topic ?? null, again); this.set(again, "working", null, run); }
     else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?)", newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0);
@@ -143,21 +166,6 @@ export class Requests {
 
   /** The run is about to be stopped for new words that do not cancel it: what it carried goes to the next run. */
   carry(run: string): void { this.db.run("UPDATE requests SET status = 'open', note = 'carried', updated = ? WHERE run = ? AND status = 'working'", new Date().toISOString(), run); }
-
-  /**
-   * Goals a restart cut off in this conversation, or in a helper's own. A goal is kept at until it is reached or the
-   * owner drops it, so a restart (a release, say) does not leave it waiting: each is tried again.
-   */
-  cutOff(thread = this.s.stage.thread): string[] {
-    const cut = this.db.all<{ id: string }>("SELECT id FROM requests WHERE goal = 1 AND status = 'open' AND note = ? AND (thread = ? OR thread LIKE 'w.%') ORDER BY at", NOTE.stopped, thread).map((r) => r.id);
-    // Being cut off is a try too. A goal cut off three times running waits for the owner: one whose work stops
-    // the daemon must not start again with it for ever.
-    return cut.filter((id) => {
-      if (!stuck(this.tried(id, { end: "cut off by a restart", said: "" }))) return true;
-      this.set(id, "open", GOAL_NOTE.stuck);
-      return false;
-    });
-  }
 
   /** The owner drops a request, or stops its work. */
   drop(id: string): boolean {

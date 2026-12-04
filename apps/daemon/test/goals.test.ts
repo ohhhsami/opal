@@ -98,36 +98,44 @@ describe("a goal, kept at until it is reached", () => {
     expect(s.runs.requests.drop(first(s).id)).toBe(true);
   });
 
-  it("is kept at again after a restart cut it off, where a plain request waits as a chip", async () => {
+  it("resumes both goals and ordinary work after shutdown", async () => {
     const { driver, s } = await open();
     s.chat("Connect my bank.", "h_first", undefined, undefined, [], true);
     await until(() => driver.drives.length === 1);
     s.chat("Please put my reading notes into one tidy list by author.");
     await until(() => driver.drives.length === 2);
     // A restart stops everything without the owner asking.
-    await s.runs.stop("h_first");
-    await until(() => s.runs.running().length === 0);
-    const all = () => s.egg.db.all<{ text: string; status: string; note: string | null }>("SELECT text, status, note FROM requests ORDER BY at, rowid");
-    expect(all().map((r) => r.note)).toEqual(["Stopped before it was done", "Stopped before it was done"]);
-    s.resumeGoals();
+    await s.stop();
+    const next = new Services(s.egg, { driver, settings, keys: {} });
+    next.resumeInterrupted();
+    next.resumeInterrupted();
     await until(() => driver.drives.length === 3);
     expect(driver.drives[2]!.prompt).toContain("This is a goal the user set");
-    expect(all()).toMatchObject([{ text: "Connect my bank.", status: "working" }, { text: "Please put my reading notes into one tidy list by author.", status: "open" }]);
+    driver.drives[2]!.finish("Done.");
+    await until(() => next.runs.running().length === 0);
+    next.egg.db.setMeta("growth:reviewed", String(Date.now()));
+    await next.scheduler.tick();
+    await until(() => driver.drives.length === 4);
+    expect(driver.drives[3]!.prompt).toContain("Please put my reading notes into one tidy list by author.");
+    driver.drives[3]!.finish("Done.");
+    await until(() => next.runs.running().length === 0);
+    expect(next.egg.db.all("SELECT status, goal FROM requests ORDER BY at, rowid")).toEqual([{ status: "done", goal: 1 }, { status: "done", goal: 0 }]);
   });
 
-  it("cut off three times running, it waits for the owner and is not started again by itself", async () => {
-    const { driver, s } = await open();
+  it("waits for the owner after three actual interruptions", async () => {
+    const opened = await open();
+    let s = opened.s;
+    const driver = opened.driver;
     s.chat("Connect my bank.", "h_first", undefined, undefined, [], true);
     for (let n = 1; n <= 3; n++) {
       await until(() => driver.drives.length === n);
-      await s.runs.stop("h_first");
-      await until(() => s.runs.running().length === 0);
-      s.resumeGoals();
+      await s.stop();
+      s = new Services(s.egg, { driver, settings, keys: {} });
+      s.resumeInterrupted();
+      s.resumeInterrupted();
     }
-    // Twice it was taken up again. The third time it is left for the owner.
-    await new Promise((r) => setTimeout(r, 100));
     expect(driver.drives).toHaveLength(3);
-    expect(s.egg.db.get<{ status: string; note: string }>("SELECT status, note FROM requests")).toMatchObject({ status: "open", note: "Same result three times" });
+    expect(first(s)).toMatchObject({ status: "open", note: "Same result three times" });
   });
 
   it("asked something, it waits with its question, and the answer is kept for every try after", async () => {

@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fullscreen preview fixture</title>
+<canvas id="room" content="drawable" width="900" height="600">
+  <div drawable class="egg-surface" style="width: 480px" id="card"></div>
+</canvas>
+<script type="module">
+  import { createElement as h } from "react";
+  import { createRoot } from "react-dom/client";
+  import { RuntimeProvider } from "../../../../packages/blocks/src/core/runtime.ts";
+  import { FilePreview } from "../../../../packages/blocks/src/render/preview/FilePreview.tsx";
+  import { EmbedFrame } from "../../../../packages/blocks/src/render/media.tsx";
+  import "@egg/blocks/styles.css";
+
+  const room = document.querySelector("#room");
+  const card = document.querySelector("#card");
+  const context = room.getContext("2d");
+  room.onpaint = () => context.drawElementImage(card, 0, 0);
+  const html = '<body style="background:rgb(81, 42, 129)"><input aria-label="Note"></body>';
+  const preview = location.search === "?embed" ? h(EmbedFrame, { html, rows: 8 }) : h(FilePreview, { file: "sample", rows: 8 });
+  createRoot(card).render(h(RuntimeProvider, { value: { fileUrl: () => "/sample", toast: console.warn } }, preview));
+</script>

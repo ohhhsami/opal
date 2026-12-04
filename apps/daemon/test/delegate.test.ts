@@ -30,6 +30,7 @@ describe("Opal hands the work to helpers", () => {
     s.chat("Find me coffee roasters.");
     await until(() => driver.drives.length === 1);
     expect(driver.drives[0]!.brief).toContain("Your goal: delegate");
+    expect(driver.drives[0]!.brief).not.toContain("## The definition (your working folder)");
     expect(tool(driver.drives[0]!, "delegate")).toBeTruthy();
     expect(driver.drives[0]!.tools.some((t) => t.name === "ops" || t.name === "beside")).toBe(false);
     expect(driver.drives[0]!.brief).toContain("You do not change the app or its data yourself");
@@ -46,6 +47,7 @@ describe("Opal hands the work to helpers", () => {
     driver.drives[0]!.finish("Wren is finding roasters.");
     await until(() => s.runs.running("h_first").length === 0);
     // The request went with the work: not done because Opal's turn ended.
+    expect(driver.drives[1]!.brief).toContain("## The definition (your working folder)");
     expect(asked(s)).toEqual([{ hatchling: "h_research", status: "working", note: null }]);
     driver.drives[1]!.finish("Roaster A, Roaster B and Roaster C.");
     await until(() => asked(s)[0]!.status === "done");

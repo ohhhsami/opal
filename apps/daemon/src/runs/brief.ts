@@ -134,7 +134,7 @@ export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud =
   return [
     `You are ${h.kind === "first" ? (h.name && h.name !== "Opal" ? `${h.name} (Opal)` : "Opal") : h.name ?? "a helper"} in the workspace "${def.egg.name}". A workspace is one person's app that grows itself. Your job: ${h.job}.`,
     `## Your reach\n\n${scope} The daemon enforces this.${concern}${approvals}`,
-    dirs.length ? FORMATS : "",
+    dirs.length && !delegates ? FORMATS : "",
     RULES,
     "In anything you say or show the owner, call the app and its main assistant Opal, and use helper or each helper’s name for the other assistants. Call an individual app a workspace.",
     making ? MAKING : KINDS[h.kind] ?? "",

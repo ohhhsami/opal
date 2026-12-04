@@ -6,6 +6,7 @@ import { embedBridge, type SeenPage, SITES_HOST } from "@egg/schema";
 import type { BlockProps } from "../core/registry.ts";
 import { useRevealed } from "../core/reveal.ts";
 import { useEgg, useSurface, type EggRecord, type Op } from "../core/runtime.ts";
+import { usePreviewFullscreen } from "./preview/fullscreen.ts";
 import { FilePreview } from "./preview/FilePreview.tsx";
 
 const isWeb = (url: string) => /^https?:\/\//i.test(url);
@@ -128,11 +129,10 @@ const SITE_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups a
 /** HTML in a frame with scripts and the network, at a fixed height in rows: inline with no origin, or a website at `src`. */
 export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections = [], recordIds = [], onOps, mini = false, scroll = false, src, onSeen, find }: { html: string; rows: number; title?: string; data?: Record<string, unknown>; collections?: string[]; recordIds?: string[]; onOps?: (ops: Op[]) => Promise<void>; mini?: boolean; scroll?: boolean; src?: string; /** What the page says is written on it, each time that changes. */ onSeen?: (said: SeenPage) => void; /** Words to bring into view and mark, asked `n` times. */ find?: { texts: string[]; n: number } }) {
   const rt = useEgg();
-  const box = useRef<HTMLDivElement>(null);
+  const { box, full, toggle, contents } = usePreviewFullscreen("egg-embed", () => rt.toast("Full screen unavailable"));
   const frame = useRef<HTMLIFrameElement>(null);
   const frameReady = useRef(false);
   const [tokens, setTokens] = useState<string | null>(null);
-  const [full, setFull] = useState(false);
   const latest = useRef(data);
   latest.current = data;
   const seen = useRef(onSeen);
@@ -154,11 +154,6 @@ export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections
     watch.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["data-egg-mode", "data-egg-accent", "data-egg-type", "data-egg-density"] });
     return () => { live = false; watch.disconnect(); };
   }, [rt.dark]);
-  useEffect(() => {
-    const changed = () => setFull(document.fullscreenElement === box.current);
-    document.addEventListener("fullscreenchange", changed);
-    return () => document.removeEventListener("fullscreenchange", changed);
-  }, []);
   useEffect(() => {
     const send = (type: string, payload: Record<string, unknown> = {}) => frame.current?.contentWindow?.postMessage({ type, ...payload }, "*");
     const receive = (event: MessageEvent) => {
@@ -192,18 +187,14 @@ export function EmbedFrame({ html, rows, title = "Embed", data = {}, collections
     return () => window.removeEventListener("message", receive);
   }, [data, collections, recordIds, onOps]);
   useEffect(() => { if (frameReady.current) frame.current?.contentWindow?.postMessage({ type: "egg:data", data }, "*"); }, [data]);
-  const toggle = async () => {
-    const el = box.current;
-    if (!el) return;
-    if (document.fullscreenElement === el) { await document.exitFullscreen(); return; }
-    try { await el.requestFullscreen(); } catch { rt.toast("Full screen unavailable"); }
-  };
   return (
     <div ref={box} className="egg-embed" style={rowsHigh(rows)} data-full={full || undefined}>
-      {!mini && <button type="button" className="egg-icon-button egg-embed-full" aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen" : "Full screen"} onClick={() => void toggle()}><Icon name={full ? "full-screen-exit" : "full-screen"} size={15} /></button>}
-      {full && <div className="egg-embed-head"><span>{title}</span><button type="button" className="egg-icon-button" aria-label="Exit full screen" onClick={() => void toggle()}><Icon name="x" size={15} /></button></div>}
-      {src && <iframe ref={frame} title={title} sandbox={SITE_SANDBOX} allow="fullscreen; clipboard-write" referrerPolicy="no-referrer" src={src} />}
-      {!src && doc !== null && <iframe ref={frame} title={title} sandbox="allow-scripts" allow="fullscreen" referrerPolicy="no-referrer" srcDoc={doc} />}
+      {contents(<>
+        {!mini && <button type="button" className="egg-icon-button egg-embed-full" aria-label={full ? "Exit full screen" : "Full screen"} title={full ? "Exit full screen" : "Full screen"} onClick={() => void toggle()}><Icon name={full ? "full-screen-exit" : "full-screen"} size={15} /></button>}
+        {full && <div className="egg-embed-head"><span>{title}</span><button type="button" className="egg-icon-button" aria-label="Exit full screen" onClick={() => void toggle()}><Icon name="x" size={15} /></button></div>}
+        {src && <iframe ref={frame} title={title} sandbox={SITE_SANDBOX} allow="fullscreen; clipboard-write" referrerPolicy="no-referrer" src={src} />}
+        {!src && doc !== null && <iframe ref={frame} title={title} sandbox="allow-scripts" allow="fullscreen" referrerPolicy="no-referrer" srcDoc={doc} />}
+      </>)}
     </div>
   );
 }
