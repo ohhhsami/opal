@@ -17,7 +17,7 @@ up.onmessage = (message: JSONRPCMessage) => {
   if (typeof result?.protocolVersion === "string") up.setProtocolVersion(result.protocolVersion);
   void down.send(message);
 };
-up.onerror = (e) => { process.stderr.write(`egg tools: ${e.message}\n`); };
+up.onerror = (e) => { process.stderr.write(`Opal tools: ${e.message}\n`); };
 
 down.onmessage = (message: JSONRPCMessage) => {
   up.send(message).catch((e: Error) => {

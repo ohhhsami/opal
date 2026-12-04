@@ -1,7 +1,7 @@
 // What the owner sees of a hatchling up close: its routines (what each does, what starts it, when it next runs),
 // the work it has in progress, and whether it has a computer of its own. Also the edits the owner makes there.
 import { randomBytes } from "node:crypto";
-import { familyOf, type Hatchling, hookSig, isTier, type Tier, LESSON_MAX, LessonStep, type Proposal, Routine, routinesOf, type Run, serialise, type SourceTriggerState, type Trigger, triggerText, type TriggerSettings, withRoutines } from "@egg/schema";
+import { assistantName, familyOf, type Hatchling, hookSig, isTier, type Tier, LESSON_MAX, LessonStep, type Proposal, Routine, routinesOf, type Run, serialise, type SourceTriggerState, type Trigger, triggerText, type TriggerSettings, withRoutines } from "@egg/schema";
 import type { AppTriggerInput } from "../cloud/sources.ts";
 import type { Services } from "../services.ts";
 
@@ -119,21 +119,21 @@ export async function saveRoutine(s: Services, h: Hatchling, input: RoutineInput
   }
   const routine = shapeRoutine(h, input, before);
   const next = before ? routines.map((r) => (r.id === before.id ? routine : r)) : [...routines, routine];
-  return save(s, withRoutines(h, next), `${h.name ?? h.id}: ${before ? "changes" : "adds"} the routine ${routine.name}`, author);
+  return save(s, withRoutines(h, next), `${assistantName(h)}: ${before ? "changes" : "adds"} the routine ${routine.name}`, author);
 }
 
 export async function removeRoutine(s: Services, h: Hatchling, id: string, author?: string): Promise<Hatchling> {
   const routines = routinesOf(h);
   const gone = routines.find((r) => r.id === id);
   if (!gone) throw new Error("No such routine");
-  return save(s, withRoutines(h, routines.filter((r) => r.id !== id)), `${h.name ?? h.id}: removes the routine ${gone.name}`, author);
+  return save(s, withRoutines(h, routines.filter((r) => r.id !== id)), `${assistantName(h)}: removes the routine ${gone.name}`, author);
 }
 
 /** The owner gives a hatchling its own computer in the cloud: it then also browses and researches there. */
 export async function giveComputer(s: Services, h: Hatchling): Promise<Hatchling> {
   if (!s.cloud.connected) throw new Error("No cloud is connected");
   if (h.kind === "first") throw new Error("Opal works on this computer");
-  return save(s, { ...h, runs: "cloud+local", scope: { ...h.scope, internet: h.scope.internet === false ? true : h.scope.internet } }, `${h.name ?? h.id} gets a computer`);
+  return save(s, { ...h, runs: "cloud+local", scope: { ...h.scope, internet: h.scope.internet === false ? true : h.scope.internet } }, `${assistantName(h)} gets a computer`);
 }
 
 /**
@@ -143,6 +143,6 @@ export async function giveComputer(s: Services, h: Hatchling): Promise<Hatchling
 export async function letGo(s: Services, h: Hatchling): Promise<void> {
   if (h.kind === "first") throw new Error("Opal stays");
   await s.runs.stop(h.id);
-  await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: null }], `Let ${h.name ?? "a hatchling"} go`);
+  await s.egg.store.userEdit([{ path: `hatchlings/${h.id}.json`, content: null }], `Let ${h.name ?? "a helper"} go`);
   await s.egg.store.flush();
 }

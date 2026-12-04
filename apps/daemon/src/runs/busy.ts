@@ -52,19 +52,19 @@ export async function whileBusy(judge: Judge, work: Run[], text: string, spokenO
   const listed = work.map((r, i) => `${i + 1}. ${flat(r.request, 400)}${r.status === "waiting" ? " (waiting for the user's answer)" : r.status === "paused" ? " (put down for now)" : ""}`).join("\n");
   const before = past.map((p, i) => `${String.fromCharCode(65 + i)}. ${p.title}: asked "${flat(p.request, 300)}"${p.said ? `, ended saying "${flat(p.said, 300)}"` : ""}`).join("\n");
   const state = [
-    front ? `The hatchling is in the middle of this work:\n${listed}` : "The hatchling has nothing in flight.",
+    front ? `The helper is in the middle of this work:\n${listed}` : "The helper has nothing in flight.",
     before ? `Work it finished earlier in this conversation, each with its own memory:\n${before}` : "",
     said ? `It last said to the user:\n${said}` : "",
     `The user now says:\n${text}`,
   ].filter(Boolean).join("\n\n");
   const asked = judge(state, [{
-    type: "choice", name: "busy", instructions: "What are the user's new words? Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on. Words about a different subject are new, even when spoken over the hatchling or right after it: a coffee shop and a gym routine are two pieces of work.",
+    type: "choice", name: "busy", instructions: "What are the user's new words? Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on. Words about a different subject are new, even when spoken over the helper or right after it: a coffee shop and a gym routine are two pieces of work.",
     choices: [
       ...work.map((r, i) => ({ value: `steer_${i + 1}`, description: `More for work ${i + 1}: they add to it, correct it, change it, answer its question, or carry on the thought that asked for it. It takes them in and goes on.` })),
       ...past.map((p, i) => ({ value: `back_${String.fromCharCode(97 + i)}`, description: `About earlier work ${String.fromCharCode(65 + i)} (${p.title}): they answer it, approve it, change it or ask for more of it. It is picked up again in its own memory.` })),
       front
         ? { value: "beside", description: "Something new, separate from all the work above. It starts now, at the same time." }
-        : { value: "new", description: "Anything else: something new, or talk with the hatchling itself." },
+        : { value: "new", description: "Anything else: something new, or talk with the helper itself." },
       ...(front ? [
         { value: "pause", description: "Something new that has to come first: urgent or quick, or work 1 depends on it. Work 1 waits until it is done." },
         { value: "stop", description: "The user cancels work 1, or plainly asks for something else instead of it. Words that add to the same wish, or arrive in the middle of a thought, are not this. It ends and the new words take its place." },

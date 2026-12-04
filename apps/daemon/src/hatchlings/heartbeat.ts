@@ -23,13 +23,13 @@ const KEY = "heartbeat:key";
 export const BRIEF = `You glance over the user's personal app every 15 minutes for Opal and the helpers that each look after part of the workspace. Most glances find nothing worth the user's attention: that is the right answer.
 Raise something only when it is clearly worth interrupting for, either:
 - do: something the user needs to do soon. Overdue, due today, a change or question waiting for them, a run that failed.
-- improve: a clear improvement a hatchling could make. A gap the growth review found, a page never opened, data that looks wrong or missing.
+- improve: a clear improvement a helper could make. A gap the growth review found, a page never opened, data that looks wrong or missing.
 Raise at most ${MAX_NUDGES}, the most useful first. Never raise what is listed as already raised. Never invent anything the notes do not say. Never nag about something minor.
 For each, name the assistants it concerns by id, the one that should act first. Pick the helper whose job or module it is; Opal for anything else.
 Write the detail as one short, complete sentence about the most relevant fact in the notes. Say what happened. For a view with zero recorded opens, say that nobody has opened it yet. If a comparison gets cramped, leave out the less relevant count.
 Answer with one JSON object and nothing else.
 Nothing worth raising: {"nudges": []}
-Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<one complete sentence, up to 20 words>", "who": ["<hatchling id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>", "runs": ["<id of each failed run it rests on, if any>"]}]}
+Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<one complete sentence, up to 20 words>", "who": ["<helper id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>", "runs": ["<id of each failed run it rests on, if any>"]}]}
 No emoji, no quotation marks inside the strings, no exclamation marks.`;
 
 /** The date a record is about, for overdue things: its first dated field. */
@@ -136,7 +136,7 @@ export class Heartbeat {
     const raised = nudges.recent(now).map((x) => `- ${x.title} (${x.status === "open" ? "still open" : x.status})`);
     return [
       ...greetingNotes(d, records, now, null, null).filter((l) => !l.startsWith("Their name")),
-      `Hatchlings:\n${hatchlings.join("\n")}`,
+      `Helpers:\n${hatchlings.join("\n")}`,
       overdue.length ? `Overdue and not done:\n${overdue.slice(0, 8).join("\n")}` : "Nothing overdue.",
       waiting.length ? `Waiting for the user's yes or no: ${waiting.slice(0, 5).map((p) => `${p.title} (from ${p.hatchling})`).join("; ")}` : "",
       offers.length ? `Offers on the canvas: ${offers.map((o) => o.question).join("; ")}` : "",

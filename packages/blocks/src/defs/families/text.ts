@@ -7,7 +7,7 @@ const words = (s: unknown) => (typeof s === "string" ? s.trim().split(/\s+/).fil
 defineBlock({ name: "Heading", family: "text", oneLine: "A short title inside a page", useWhen: "Naming a group of blocks", notFor: "Explaining what the page does",
   props: { text: text({ role: "heading" }), level: oneOf(["1", "2", "3"]).optional() }, editable: ["text"], rows: (p) => (p.level === "1" ? 2 : 1) });
 
-defineBlock({ name: "Text", family: "text", oneLine: "A paragraph of the user's own writing", useWhen: "The user writes notes here. Place it empty", notFor: "Introductions, instructions or descriptions written by a hatchling",
+defineBlock({ name: "Text", family: "text", oneLine: "A paragraph of the user's own writing", useWhen: "The user writes notes here. Place it empty", notFor: "Introductions, instructions or descriptions written by a helper",
   props: { text: text({ role: "body", maxWords: 600, rich: true }) }, editable: ["text"], tags: ["user-text"], rows: (p) => Math.max(1, Math.ceil(words(p.text) / 14)) });
 
 defineBlock({ name: "BulletList", family: "text", oneLine: "A bulleted or numbered list the user writes", useWhen: "The user keeps a short list by hand", notFor: "Records (use a collection view)",

@@ -1,7 +1,7 @@
 // What a hatchling on this Mac asks before doing (decided by the owner on 2026-11-30). Adding and changing records
 // asks nobody. Removing a record, touching a money field, and a change that removes or retypes structure ask,
 // until the owner says not to ask about that again: by "Always" on a card, or in their own words.
-import type { ApprovalKind, Definition, Hatchling, Op, Proposal } from "@egg/schema";
+import { assistantName, type ApprovalKind, type Definition, type Hatchling, type Op, type Proposal } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { save } from "./profile.ts";
 
@@ -53,5 +53,5 @@ export async function setAsking(s: Services, id: string, about: Waivable[], ask:
   const auto = ask ? h.approval.auto.filter((k) => !about.includes(k as Waivable)) : [...new Set([...h.approval.auto, ...about])];
   const asked = ask ? [...new Set([...h.approval.ask, ...about])] : h.approval.ask.filter((k) => !about.includes(k as Waivable));
   const words = about.map((k) => (k === "record.delete" ? "removing records" : k)).join(", ");
-  return save(s, { ...h, approval: { auto, ask: asked } }, `${h.name ?? h.id} ${ask ? "asks again about" : "no longer asks about"} ${words}`, author);
+  return save(s, { ...h, approval: { auto, ask: asked } }, `${assistantName(h)} ${ask ? "asks again about" : "no longer asks about"} ${words}`, author);
 }

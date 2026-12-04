@@ -1,17 +1,17 @@
 ---
 name: make-a-file
-description: How to make a file in any common format (Word, Excel, CSV, PowerPoint, PDF, pictures, SVG, GIF, video, motion graphics, animated presentations, Lottie, Markdown, HTML, code, calendar, contacts) and hand it to the owner with a live preview inside Egg. Use whenever the owner asks for a file, a download, an export, a deck, a document to send, or anything that moves.
+description: How to make a file in any common format (Word, Excel, CSV, PowerPoint, PDF, pictures, SVG, GIF, video, motion graphics, animated presentations, Lottie, Markdown, HTML, code, calendar, contacts) and hand it to the owner with a live preview inside Opal. Use whenever the owner asks for a file, a download, an export, a deck, a document to send, or anything that moves.
 ---
 
 # Make a file
 
 A file is free like a website: no page rules, no word limits. Make it as good as a top studio would. Write it, and every script, draft and test frame for it, in `.make/` in your working folder: git and the check never see that folder, so nothing needs moving or cleaning. Then hand it over:
 
-- `file {path, name?, title?, topic?}` keeps it in the egg. `render {path: an .html file, to: pdf|png|mp4|webm|gif, ...}` turns a web page into that format and keeps it in one step. Both return the file id.
+- `file {path, name?, title?, topic?}` keeps it in the workspace. `render {path: an .html file, to: pdf|png|mp4|webm|gif, ...}` turns a web page into that format and keeps it in one step. Both return the file id.
 - Its home is a page, previewed live like a website: a page whose only block is `{"component":"File","file":"<id>"}` is the file, full size (a deck to step through, a document to read, a video to play). Beside other blocks: `{"component":"File","file":"<id>","size":"small|medium|large"}`. Without a size it is a one-line link.
 - While talking, both also put a card on the canvas that previews it. `show:false` when it goes straight onto a page.
 
-Previewed inside Egg: PDF, docx, xlsx, xls, ods, csv, tsv, pptx, png, jpg, gif, webp, avif, svg, mp4, webm, mov, mp3, wav, m4a, ogg, flac, Lottie (.lottie, or .json with lottie in its name), html, md, txt, json, yaml, xml, ics, vcf, code. Anything else is kept and offered for download.
+Previewed inside Opal: PDF, docx, xlsx, xls, ods, csv, tsv, pptx, png, jpg, gif, webp, avif, svg, mp4, webm, mov, mp3, wav, m4a, ogg, flac, Lottie (.lottie, or .json with lottie in its name), html, md, txt, json, yaml, xml, ics, vcf, code. Anything else is kept and offered for download.
 
 ## Libraries Opal brings
 
@@ -40,7 +40,7 @@ Write one HTML page that plays by itself from load, sized to the frame (1920x108
 - Real type from Google Fonts, a committed palette, real content. White and luminous unless the owner wants another look. No emoji.
 - A GIF is for something short and small (under 10 seconds). Use mp4 otherwise.
 - For sound, render the video, then add the audio track with ffmpeg in your own shell and hand the result over with `file`.
-- Look at a frame before handing it over: `render` with `to:png, keep:false` writes it to `.make/` without keeping it in the egg (pause the animation at the moment that matters with a `?t=` your page reads), or extract frames from a test video with ffmpeg and read them.
+- Look at a frame before handing it over: `render` with `to:png, keep:false` writes it to `.make/` without keeping it in the workspace (pause the animation at the moment that matters with a `?t=` your page reads), or extract frames from a test video with ffmpeg and read them.
 
 A live, clickable animated presentation inside Opal is a website instead (design-a-website skill). Make a video when the owner wants a file to keep, send or post.
 

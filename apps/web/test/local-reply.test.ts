@@ -16,7 +16,7 @@ function setup() {
   const question = () => reply.event({ type: "voice.question", question: "Which review?", turn: "mine", seq: ++seq, at: "" });
   return { reply, answer, delta, play, played, question, ack };
 }
-const interim = { kind: "interim", text: "Let me check Friday’s review." } as const;
+const interim = { kind: "interim", text: "Friday’s review was booked for three." } as const;
 afterEach(() => { vi.useRealTimers(); });
 it("a final answer replaces an interim buffer before playback, including replayed bubbles", () => {
   const s = setup();
@@ -72,4 +72,14 @@ it("keeps draft claims about a change quiet until the daemon confirms the result
   s.answer("That change could not be saved.", "mine");
   s.play();
   expect(s.played).toEqual(["That change could not be saved."]);
+});
+
+it("speaks a newly verified correction even after a complete conversational answer", () => {
+  const s = setup();
+  s.reply.offer({ kind: "answer", text: "We agreed on Monday." });
+  s.play();
+  s.reply.event({ type: "run", voiceTurn: "mine", run: "r", hatchling: "h_first", event: { type: "tool_result", id: "lookup", ok: true }, seq: 1, at: "" });
+  s.answer("The saved booking is Tuesday.");
+  s.play();
+  expect(s.played).toEqual(["We agreed on Monday.", "The saved booking is Tuesday."]);
 });

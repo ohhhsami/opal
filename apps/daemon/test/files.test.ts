@@ -65,6 +65,23 @@ describe("handing a file over", () => {
     expect(card?.topic).toBe("Trip");
   });
 
+  it("returns a delegated file to the thread that asked, even after a thread switch", async () => {
+    const { egg, s, cwd } = await world();
+    const thread = s.stage.thread;
+    const hatchling = { ...Object.values(egg.definition.hatchlings)[0]!, id: "h_reader" };
+    const file = eggTools(s, { id: "run_reader", hatchling, tree: null, cwd, here: true, thread }).find((tool) => tool.name === "file")!;
+    writeFileSync(join(cwd, "Reading.md"), "# Reading");
+    await file.handler({ path: "Reading.md" });
+    expect(egg.stream.since(0)).toContainEqual(expect.objectContaining({ type: "card", deliveryThread: thread }));
+    s.stage.newThread();
+    const head = egg.stream.head;
+    await file.handler({ path: "Reading.md", title: "Second reading" });
+    expect(egg.stream.since(head).some((event) => event.type === "card")).toBe(false);
+    expect(s.stage.snapshot().cards).toHaveLength(0);
+    s.stage.openThread(thread);
+    expect(s.stage.snapshot().cards.map((card) => card.content.title)).toEqual(["Reading", "Second reading"]);
+  });
+
   it("keeps it without a card when asked", async () => {
     const { s, cwd, tool } = await world();
     writeFileSync(join(cwd, "a.txt"), "hi");

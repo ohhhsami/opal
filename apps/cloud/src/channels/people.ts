@@ -101,7 +101,7 @@ export class People {
       return this.#send(out, c, out.text);
     }
     const capped = c.always ? `\n${MESSAGES_PER_DAY} sent today: this one asks.` : "";
-    await this.#d.tellOwner(`${a.by ?? "A hatchling"} to ${c.name}, on ${CHANNEL_INFO[c.channel].name}:\n${out.text}${capped}`, out.id).catch(() => false);
+    await this.#d.tellOwner(`${a.by ?? "A helper"} to ${c.name}, on ${CHANNEL_INFO[c.channel].name}:\n${out.text}${capped}`, out.id).catch(() => false);
     this.#d.changed();
     return { ok: true, id: out.id, status: "waiting", note: `Waiting for the owner. It goes to ${c.name} when they say yes.` };
   }

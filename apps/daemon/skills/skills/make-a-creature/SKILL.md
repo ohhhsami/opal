@@ -13,7 +13,7 @@ A creature is one JSON document. Opal sculpts it on the page: no model file, no 
 2. **Write it.** `creature` write with the whole document and `for`: `helper` (a helper's body: yours unless they named another, then its id) or `me` (the owner's own figure in the world).
 3. **Read what comes back.** It says what the clamp changed and what looking at it found (a solid that touches nothing, eyes with no body behind them). Fix and write again with the same `draft`. One or two rounds.
 4. **Change.** When the owner asks for a change, write the whole document again with the same `draft`. It changes in front of them.
-5. **Its voice.** For a helper's body that is not one of Opal's own, ask what it should sound like, with three or four of the tones as your reply (cute, bright (`chirpy` in the tool), soft, tiny, plain, goblin, orc, robot, pixel, glitch), the cute ones first. Set the one picked with `creature` voice {tone, helper}. The owner can hear each under the hatchling's Voice.
+5. **Its voice.** For a helper's body that is not one of Opal's own, ask what it should sound like, with three or four of the tones as your reply (cute, bright (`chirpy` in the tool), soft, tiny, plain, goblin, orc, robot, pixel, glitch), the cute ones first. Set the one picked with `creature` voice {tone, hatchling}. The owner can hear each under the helper's Voice.
 6. Say one short line and stop. The owner presses Keep.
 
 If the owner gave something to go by (a creature, or a 3D file), its notes are in the request: its colours by share, how wide it is at each height, and sometimes a rough document. Go by it; do not copy a character that exists.

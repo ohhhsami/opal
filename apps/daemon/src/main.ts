@@ -78,7 +78,7 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   const closeChatgptTerminal = attachChatgptTerminal(server);
   const port = options.port ?? PORT;
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); }); });
-  server.on("error", (e) => console.error("Egg: the server reported", e));
+  server.on("error", (e) => console.error("Opal: the server reported", e));
   const forgetOwnApi = setOwnApi(router, (server.address() as { port: number }).port);
   // The port is this daemon's before it touches the egg: a second copy started by mistake stops at the line
   // above, and never tidies up, commits in or marks as interrupted the work of the one already running.

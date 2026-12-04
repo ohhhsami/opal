@@ -46,18 +46,18 @@ export const CANVAS_TOOLS: FunctionTool[] = [
 ];
 
 export const APP_TOOLS: FunctionTool[] = [
-  tool("open", "Open a page, view or record in the app.", { target: str("A page, view or record id, or its name.") }),
-  tool("find", "Find things on screen or in the egg by text. Returns refs.", { text: str("What to look for.") }),
-  tool("read", "Read records from the egg.", { query: QUERY }),
+  tool("open", "Show an existing canvas card, page, view or record. When the owner asks where a canvas delivery is, open its card.", { target: str("A canvas card id or exact title, or a page, view or record id or name.") }),
+  tool("find", "Find things on screen or in the workspace by text. Returns refs.", { text: str("What to look for.") }),
+  tool("read", "Read records from the workspace.", { query: QUERY }),
   tool("fill_field", "Set one field's value.", { ref, value: { type: ["string", "number", "boolean", "null"], description: "The new value. Null clears it." } }),
   tool("select_option", "Choose an option in a select field.", { ref, value: str("The option's name or id.") }),
 ];
 
 export const HANDOFF_TOOLS: FunctionTool[] = [
-  tool("ask_thinker", "Hand the thinker anything the user needs built or changed: a way to track, plan or remember something, a new part of the app, a new hatchling for help that repeats, research. It plans, asks the user once, and builds. Returns an operation id at once.", {
+  tool("ask_thinker", "Hand the thinker anything the user needs built or changed: a way to track, plan or remember something, a new part of the app, a new helper for help that repeats, research. It plans, asks the user once, and builds. Returns an operation id at once.", {
     task: str("The need, in the user's own words, in one or two sentences."),
     refs: optList({ type: "string" }, "Ids of the cards, pages or records it concerns."),
-    hatchling: optStr("The id of the hatchling to hand it to, when the user is talking with another one. Null for the one they are talking with now."),
+    hatchling: optStr("The id of the helper to hand it to, when the user is talking with another one. Null for the one they are talking with now."),
     goal: { type: ["boolean", "null"], description: "True when the user sets it as a goal: something to keep at, another way each try, until it is reached (\"my goal is\", \"keep at it until\", \"don't stop until\")." },
   }),
   tool("offer_handoff", "When the current helper hears a request clearly meant for a different job, offer a spoken switch. Use this tool alone before starting any work.", {
@@ -67,7 +67,7 @@ export const HANDOFF_TOOLS: FunctionTool[] = [
     goal: { type: ["boolean", "null"], description: "True for an explicit ongoing goal." },
   }),
   tool("answer_handoff", "After a spoken handoff offer call this alone on the next user turn. The page checks what the owner actually said and passes the saved request on acceptance.", {}),
-  tool("give_floor", "Turn to another hatchling when the user calls it by name or asks to talk to it. It then says what it was waiting to say and shows what it wanted to show, and the user's next turns go to it.", { hatchling: str("The hatchling's id, or its name.") }),
+  tool("give_floor", "Turn to another helper when the user calls it by name or asks to talk to it. It then says what it was waiting to say and shows what it wanted to show, and the user's next turns go to it.", { hatchling: str("The helper's id, or its name.") }),
   tool("promote_card", "Turn a card into part of the app.", { id: cardId, target: str("\"page\" for a new page, or a dashboard page id to add it there.") }),
   tool("ask_user", "Ask the user a question as a choice card.", {
     question: str("One short question."),

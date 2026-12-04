@@ -47,7 +47,7 @@ export class AcpProcess {
     this.connection = app.connect(ndJsonStream(Writable.toWeb(child.stdin) as WritableStream<Uint8Array>, Readable.toWeb(child.stdout) as unknown as ReadableStream<Uint8Array>));
     this.hello = this.connection.agent.request(methods.agent.initialize, {
       protocolVersion: PROTOCOL_VERSION, clientCapabilities: { fs: { readTextFile: true, writeTextFile: writes }, terminal: true },
-      clientInfo: { name: "egg", title: "Egg", version: "0.1.0" },
+      clientInfo: { name: "egg", title: "Opal", version: "0.1.0" },
     });
   }
 

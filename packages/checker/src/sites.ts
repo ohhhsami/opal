@@ -24,7 +24,7 @@ export function siteGaps(def: Definition): { page: Page; collections: string[] }
 
 export const siteFix = (def: Definition, page: Page, collections: string[]) => {
   const names = collections.map((id) => def.collections[id]!.name).join(", ");
-  return `${page.title} is a website that reads ${names}, and no Egg page shows ${collections.length > 1 ? "them" : "it"}. Add a page of blocks in its module with a CollectionView and a QuickAdd for ${collections.length > 1 ? "each" : "it"}, so the owner changes what the site shows without touching its HTML`;
+  return `${page.title} is a website that reads ${names}, and no Opal page shows ${collections.length > 1 ? "them" : "it"}. Add a page of blocks in its module with a CollectionView and a QuickAdd for ${collections.length > 1 ? "each" : "it"}, so the owner changes what the site shows without touching its HTML`;
 };
 
 /** A website page that is new or changed, or whose data lost its Egg page in this change, is rejected. What was already so is on the tidy list. */

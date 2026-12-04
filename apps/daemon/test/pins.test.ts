@@ -155,7 +155,7 @@ describe("the daily look at the pins", () => {
     expect(prompt).toContain('- p_money "Money" by the user');
     expect(prompt).toContain('- p_stock "Stock" 5 times');
     expect(prompt).not.toMatch(/p_due "Due" \d+ times/);
-    expect(prompt).toContain("Hatchlings hold 0 of 3 pins.");
+    expect(prompt).toContain("Helpers hold 0 of 3 pins.");
     expect(shown(s, now)).toEqual([["p_money", "user"], ["p_stock", "h_first"]]);
     // It is no part of the conversation: nothing is said, and the thread's memory is left alone.
     expect(s.stage.snapshot().bubbles).toEqual([]);

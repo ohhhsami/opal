@@ -121,6 +121,12 @@ describe("library and supervisor", () => {
 });
 
 describe("OpenAI's agent output", () => {
+  it("keeps a final message read on the tick before turn completion", () => {
+    const message = parseStream(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "Both readings" } }), "codex");
+    expect(message.result).toBeNull();
+    expect(parseStream('{"type":"turn.completed"}', "codex", message.entries[0]!.text).result).toEqual({ ok: true, text: "Both readings" });
+  });
+
   it("becomes the same activity and result as any other agent's", async () => {
     const { parseStream } = await import("../src/run/stream-json.ts");
     const text = [

@@ -29,6 +29,7 @@ What this file is: how cards are grouped on the canvas, what is shown while a ca
 ## The view follows the work
 
 - The view is brought to a card when it is **drawn** (from its placeholder on) and when it is **talked about**: the last card whose title, or whose section's topic, is named in what an assistant is saying. So the model is told to name a card by its title when it speaks about it. Names shorter than five letters (four for a topic) do not count: a word like "Plan" turns up in talk about anything.
+- When the assistant with the floor names a saved card by title in its reply, the canvas opens and frames that card, including a card delivered by another helper. On the canvas a topic also guides the view. The voice can open a card by id or title (E11, E16).
 - How it frames: the whole canvas while that stays readable; else the card's section; else the card. A move made for the owner glides; the owner's own pan and zoom are instant.
 - The card is **lit** for about two seconds, so the eye finds it even when the view did not need to move.
 - The owner's hand comes first. While the pointer is down on the canvas, and for 2.5 seconds after a pan, zoom or drag, the view is left alone; the card is still lit. Once the owner has set a zoom, following keeps it and only pans.

@@ -22,10 +22,10 @@ export class Bus {
   request(file: unknown, requester: Hatchling, run?: string, said?: string, topics: readonly string[] = []): Proposal {
     const def = this.s.egg.definition;
     const parsed = Hatchling.safeParse(file);
-    if (!parsed.success) throw new Error(`Not a valid hatchling file: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+    if (!parsed.success) throw new Error(`Not a valid helper file: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
     const h = parsed.data;
     if (def.hatchlings[h.id]) throw new Error(`${h.id} already exists`);
-    if (h.kind === "first") throw new Error("An egg has one Opal");
+    if (h.kind === "first") throw new Error("A workspace has one Opal");
     if (!scopeWithin(h.scope, requester.scope) || h.scope.definition === true) throw new Error("Its scope is wider than yours. Narrow it");
     // One hatchling per job: one of each kind in each place, and none beside a module's keeper in its module.
     // A need an existing one could meet grows that one (grow, merge, a routine) instead.

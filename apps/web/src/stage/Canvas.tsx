@@ -5,9 +5,9 @@
 import type { Arrangement } from "@egg/schema";
 import { resolveTopics } from "@egg/voice";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useStore } from "../state.ts";
+import { go, useStore } from "../state.ts";
 import { Minimap } from "./Minimap.tsx";
-import { applyArrangement, describe, dropCard, forget, hold, measured, panBy, setInkBox, settle, setView, toCanvas, useCanvas, zoomBy } from "./canvas-store.ts";
+import { applyArrangement, describe, dropCard, follow, forget, hold, measured, panBy, setInkBox, settle, setView, toCanvas, useCanvas, zoomBy } from "./canvas-store.ts";
 import { CardView, PendingCardView } from "./CardView.tsx";
 import { INK_VAR } from "./ink-colours.ts";
 import { SelectionBar } from "./SelectionBar.tsx";
@@ -25,6 +25,7 @@ export function Canvas() {
   const cards = useStore((s) => s.cards);
   const pending = useStore((s) => s.pending);
   const adopted = useStore((s) => s.adopted);
+  const target = useStore((s) => s.nav.canvasTarget);
   const arrangement = useStore((s) => s.arrangement);
   const ink = useStore((s) => s.ink);
   const things = useStore((s) => s.items);
@@ -102,7 +103,19 @@ export function Canvas() {
   // Cards that were already there when the stage opened are framed once, so none starts out of sight.
   // A canvas that opened empty has nothing to frame: what arrives later is followed as it comes, and never against your own hand.
   const framed = useRef(cards.length === 0);
-  useEffect(() => { if (allMeasured && !arrangement && !framed.current) { framed.current = true; requestAnimationFrame(settle); } }, [allMeasured, arrangement]);
+  useEffect(() => {
+    if (!allMeasured) return;
+    if (target && !cards.some((card) => card.id === target)) {
+      go({ canvasTarget: undefined });
+    } else if (target && c.pos[target]) {
+      framed.current = true;
+      follow(target);
+      go({ canvasTarget: undefined });
+    } else if (!target && !arrangement && !framed.current) {
+      framed.current = true;
+      requestAnimationFrame(settle);
+    }
+  }, [allMeasured, arrangement, target, cards, c.pos]);
 
   return (
     <div className="canvas" ref={ref} data-tool={board.tool}

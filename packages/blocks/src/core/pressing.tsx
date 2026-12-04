@@ -30,7 +30,7 @@ export function usePressing(): Pressing {
     setBusy(key); setSlow(false); setError(null);
     const slowTimer = setTimeout(() => live.current && setSlow(true), SLOW_MS);
     let giveUp: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_, no) => { giveUp = setTimeout(() => no(new Error("Egg did not answer. It may still finish")), GIVE_UP_MS); });
+    const late = new Promise<never>((_, no) => { giveUp = setTimeout(() => no(new Error("Opal did not answer. It may still finish")), GIVE_UP_MS); });
     void Promise.race([work(), late])
       .catch((e: Error) => { if (live.current) setError(e.message || "That did not work"); })
       .finally(() => { clearTimeout(slowTimer); clearTimeout(giveUp); if (live.current) { setBusy(null); setSlow(false); } });

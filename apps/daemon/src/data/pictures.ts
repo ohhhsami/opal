@@ -48,7 +48,7 @@ function webAddress(url: string, web: boolean | string[] | undefined): URL {
   let u: URL;
   try { u = new URL(url); } catch { throw new Error("Not an address"); }
   if (u.protocol !== "https:" || privateHost(u.hostname)) throw new Error("Only https pictures from the web");
-  if (!hostAllowed(web, url)) throw new Error(`${u.hostname} is outside this hatchling's internet scope`);
+  if (!hostAllowed(web, url)) throw new Error(`${u.hostname} is outside this helper's internet scope`);
   return u;
 }
 

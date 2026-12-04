@@ -47,7 +47,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 ## Speaking
 
 - A slow speaking model shows “Still preparing reply audio…” after six seconds waiting for sound. A failed model or suspended playback shows the reason on the line with Retry. The microphone keeps listening and the written reply stays in the thread (E10, E16).
-- One turn has one playback queue. An early line names something specific the user asked about. The thinker can supply the actual answer first.
+- One turn has one playback queue. The fast model can answer from the recent conversation. The thinker can supply the actual answer first.
 - The reply is said as it is written, a sentence at a time. A sentence of more than about 20 words is said in pieces, split at a comma where there is one, so the first sound comes soon and a hold lands close to where you came in.
 - A last sentence is said once nothing more has been written for 0.7 s, so "Building it now." is not kept back while a tool runs.
 - Only words are said: nothing inside `<canvas>`, no code, tables, links' addresses or marks.
@@ -60,7 +60,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 
 ## Faster spoken replies (E10, E16)
 
-The Mac transcribes once. The page gives the turn an ID before submission. The daemon claims it once in SQLite and starts the thinker. A separate, tool-free request can return one spoken line. Only the thinker decides and performs actions. When an OpenAI API key is available, the fast request uses the configured drawer model at low effort. Otherwise a Claude workspace can use its signed-in agent on Haiku at low effort. The request gets the transcript and the current page, record and focus labels. A missing provider, timeout or unusable answer leaves the turn with the thinker. Exact page and pointing questions can use the captured label without a model request.
+The Mac transcribes once. The page gives the turn an ID before submission. The daemon claims it once in SQLite and starts the thinker. A separate, tool-free request can return one spoken line. Only the thinker decides and performs actions. The fast model is Luna with an OpenAI key, or Haiku through the signed-in Claude agent, at low effort. It receives the latest twelve saved bubbles in this thread or helper talk, including quick replies that played, the words being interrupted, the screen labels and the new transcript. Long bubbles keep their beginning and end. The thinker also gets the recent fast replies the user heard. The model writes its own spoken words, including for screen questions. It answers a follow-up directly when it has the details. For work that needs tools, it can share a useful detail it already knows or leave the reply to the thinker. A missing provider, timeout or unusable reply also leaves the turn with the thinker.
 
 The browser picks one line for Kokoro. When playback starts, the chat shows the exact quick reply in an assistant bubble immediately after the user’s transcript. The line stays in that conversation when reopened (E10). An interim line can be followed by a question, a confirmed result or a failure. Local echo detection and the interruption mark include the words that actually played. A streamed conversational answer can begin at a phrase boundary. Work that needs a decision waits for the thinker's result.
 
@@ -78,7 +78,7 @@ The warm target is a median of **3 seconds or less** from transcript ready to fi
 - In the built app in Chrome, a recorded microphone asked “Which page am I on?” Moonshine transcribed it. Kokoro started playing “The studio” **0.56 s after the final transcript**. The scripted thinker returned later and produced no second spoken answer.
 - Ten warm page and focus requests through the daemon and the built Kokoro worker reached Web Audio playback in **0.37 s median, 0.45 s at the 95th percentile**. These were short answers resolved from the screen on this Mac. The clock ends at audio playback start in Chrome.
 - With recorded speech asking to move a review, the built app played one interim line and one result using scripted model replies and real local STT and TTS. Tests also exercise the thinker winning first, a late synthesized line, duplicate submissions and events, interruption, provider failure and a clarification.
-- A matched before-and-after comparison with a live decision model is outstanding. The isolated staging profile had no Claude login or OpenAI API key. The timings above establish the screen-answer path; hosted model latency is additional on model-generated turns.
+- A matched before-and-after comparison with a live decision model is outstanding. The isolated staging profile had no Claude login or OpenAI API key. Those timings measured the former screen-label shortcut. Playback latency for the conversation-aware model is unmeasured.
 
 ## Where it runs
 

@@ -19,7 +19,7 @@ export function keepRunning(file: string, o: { proc?: Proc; limit?: number; with
   const recent: number[] = [];
   const note = (what: string, e: unknown) => {
     const text = e instanceof Error ? e.stack ?? e.message : String(e);
-    say(`Egg kept running past this (${what}): ${text.split("\n")[0]}`);
+    say(`Opal kept running past this (${what}): ${text.split("\n")[0]}`);
     try {
       mkdirSync(dirname(file), { recursive: true });
       let size = 0;
@@ -30,7 +30,7 @@ export function keepRunning(file: string, o: { proc?: Proc; limit?: number; with
     const now = Date.now();
     recent.push(now);
     while (recent.length && now - recent[0]! > within) recent.shift();
-    if (recent.length > limit) { say("Egg is failing over and over, and stops."); (o.giveUp ?? (() => process.exit(1)))(); }
+    if (recent.length > limit) { say("Opal is failing over and over, and stops."); (o.giveUp ?? (() => process.exit(1)))(); }
   };
   proc.on("uncaughtException", (e) => note("an error nothing caught", e));
   proc.on("unhandledRejection", (e) => note("a promise nothing waited for", e));

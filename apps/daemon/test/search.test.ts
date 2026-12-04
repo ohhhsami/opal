@@ -31,6 +31,13 @@ const file = (path: string, v: unknown) => ({ path, content: serialise(v) });
 const titles = (egg: Egg, q: string) => search(egg.db, q, 20, egg.definition).map((h) => h.title);
 
 describe("search reads inside what it finds", () => {
+  it("names Opal in its search action and in the workspace index", async () => {
+    const egg = await newEgg(false);
+    try {
+      expect(search(egg.db, "")).toContainEqual({ ref: "action:stage", kind: "action", title: "Talk to Opal" });
+      expect(search(egg.db, "Opal")).toContainEqual(expect.objectContaining({ ref: "h_first", title: "Opal" }));
+    } finally { await egg.close(); }
+  });
   it("finds a tab, a section and a line of a page, and says where each is", async () => {
     const egg = await newEgg();
     await egg.store.userEdit([file("pages/p_guide.json", guide)], "Guide");

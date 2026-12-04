@@ -173,7 +173,7 @@ describe("a hatchling asking to message someone", () => {
     w.sent.length = 0;
     const over = await w.people.ask({ hatchling: "h_first", to: "Ana", text: "too many" });
     expect(over).toMatchObject({ ok: true, status: "waiting" });
-    expect(w.said(7)[0]!.text).toBe(`A hatchling to Ana, on Telegram:\ntoo many\n${MESSAGES_PER_DAY} sent today: this one asks.`);
+    expect(w.said(7)[0]!.text).toBe(`A helper to Ana, on Telegram:\ntoo many\n${MESSAGES_PER_DAY} sent today: this one asks.`);
     // A day later the cap is clear again.
     w.state.now = new Date("2026-12-01T10:30:00Z");
     expect(await w.people.ask({ hatchling: "h_first", to: "Ana", text: "next day" })).toMatchObject({ ok: true, status: "sent" });
@@ -216,7 +216,7 @@ describe("a channel with no buttons", () => {
     expect(w.phone.setMain("sms")).toBe(true);
     w.texts.length = 0;
     const asked = await w.people.ask({ hatchling: "h_first", to: "Ana", text: "Running late" });
-    expect(w.texts.map((t) => t.text)).toEqual(["A hatchling to Ana, on Telegram:\nRunning late\n1 Send\n2 Always\n3 Deny"]);
+    expect(w.texts.map((t) => t.text)).toEqual(["A helper to Ana, on Telegram:\nRunning late\n1 Send\n2 Always\n3 Deny"]);
     await w.phone.event("sms", { kind: "text", id: "s3", chat: "+15559999999", text: "1" });
     expect(w.said(8).map((m) => m.text)).toEqual(["Theo's assistant here.\n\nRunning late"]);
     expect(w.texts.at(-1)?.text).toBe("Sent to Ana.");

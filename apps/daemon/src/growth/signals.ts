@@ -61,7 +61,7 @@ export function moduleEvidence(egg: Egg, moduleId: string, comments: string[]): 
   if (views.length && unopened.length === views.length && records > 0) facts.push("No view of this module has been opened");
   const layouts = views.reduce((n, v) => n + 1 + Object.keys(v.layouts).length, 0);
   const helpers = Object.values(def.hatchlings).filter((h) => h.kind !== "first" && (h.module === moduleId || h.scope.read.some((r) => collections.some((c) => r === c.id || r.startsWith(`${c.id}.`)))));
-  if (!helpers.length && records >= 5) facts.push("No hatchling looks after this module");
+  if (!helpers.length && records >= 5) facts.push("No helper looks after this module");
   // What a helper left for later is its own to grow by: it shows with the helper, not here.
   const deferred = signals<Deferred>(egg, "deferred", moduleId === "egg" ? null : moduleId).filter((d) => !helperOf(def, d.hatchling));
   const missingBlocks = signals<{ wanted: string; used: string }>(egg, "no-block-fits", moduleId === "egg" ? null : moduleId);

@@ -2,12 +2,11 @@
 // a wider reach is a card for the owner, a new job wording is saved at once. Two hatchlings that do the same job,
 // in the same place, merge into one: the one that stays takes over the other's routines, reach and notes.
 import { randomBytes } from "node:crypto";
-import { type Definition, Hatchling, type Proposal, type Routine, routinesOf, type Scope, scopeWithin, serialise, withRoutines } from "@egg/schema";
+import { assistantName, type Definition, Hatchling, type Proposal, type Routine, routinesOf, type Scope, scopeWithin, serialise, withRoutines } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { save } from "./profile.ts";
 
 const union = <T>(a: T[], b: T[]): T[] => [...new Set([...a, ...b])];
-const nameOf = (h: Hatchling) => h.name ?? h.id;
 /** What leaves this Mac, as an arrival card says it: what it reads, from a computer in the cloud; or only its web reads. */
 const leaves = (h: Hatchling) => (h.runs === "cloud+local" ? h.scope.read : h.scope.internet !== false ? [] : null);
 
@@ -48,7 +47,7 @@ function widened(h: Hatchling, g: Growth): Hatchling {
 function keepsToModule(def: Definition, h: Hatchling): void {
   if (h.kind !== "keeper") return;
   const outside = union(h.scope.read, h.scope.write).map((r) => r.split(".")[0]!).filter((c) => c === "*" || def.collections[c]?.module !== h.module);
-  if (outside.length) throw new Error(`${nameOf(h)} looks after one module and never reaches another`);
+  if (outside.length) throw new Error(`${assistantName(h)} looks after one module and never reaches another`);
 }
 
 /**
@@ -61,12 +60,12 @@ export async function grow(s: Services, requester: Hatchling, target: Hatchling,
   if (!scopeWithin(next.scope, requester.scope)) throw new Error("That reach is wider than yours. Narrow it");
   keepsToModule(s.egg.definition, next);
   const wider = JSON.stringify(next.scope) !== JSON.stringify(target.scope);
-  if (!wider) return next.job === target.job ? target : save(s, next, `${nameOf(target)} now: ${next.job}`, requester.id);
+  if (!wider) return next.job === target.job ? target : save(s, next, `${assistantName(target)} now: ${next.job}`, requester.id);
   const reach = (list: string[], before: string[]) => list.filter((r) => !before.includes(r));
   return s.proposals.create({
-    hatchling: target.id, run, kind: "grow", title: `${nameOf(target)} does more`.slice(0, 80), why: why.slice(0, 200) || next.job,
+    hatchling: target.id, run, kind: "grow", title: `${assistantName(target)} does more`.slice(0, 80), why: why.slice(0, 200) || next.job,
     payload: g,
-    preview: { name: nameOf(target), job: next.job, reads: reach(next.scope.read, target.scope.read), changes: reach(next.scope.write, target.scope.write), dataLeaves: JSON.stringify(next.scope.internet) !== JSON.stringify(target.scope.internet) ? leaves(next) : null },
+    preview: { name: assistantName(target), job: next.job, reads: reach(next.scope.read, target.scope.read), changes: reach(next.scope.write, target.scope.write), dataLeaves: JSON.stringify(next.scope.internet) !== JSON.stringify(target.scope.internet) ? leaves(next) : null },
   });
 }
 
@@ -74,7 +73,7 @@ export async function grow(s: Services, requester: Hatchling, target: Hatchling,
 export async function applyGrow(s: Services, target: Hatchling, g: Growth): Promise<Hatchling> {
   const next = Hatchling.parse(widened(target, g));
   keepsToModule(s.egg.definition, next);
-  return save(s, next, `${nameOf(target)} does more: ${next.job}`);
+  return save(s, next, `${assistantName(target)} does more: ${next.job}`);
 }
 
 /** One hatchling made of two. The one that stays keeps its name, creature, place and history. */
@@ -85,7 +84,7 @@ export function merged(def: Definition, into: Hatchling, from: Hatchling, job?: 
   const theirs: Routine[] = routinesOf(from).map((r) => ({
     ...r,
     id: ids.has(r.id) ? `r_${randomBytes(5).toString("hex")}` : r.id,
-    name: names.has(r.name) ? `${r.name} · ${nameOf(from)}`.slice(0, 40) : r.name,
+    name: names.has(r.name) ? `${r.name} · ${assistantName(from)}`.slice(0, 40) : r.name,
   }));
   const internet = into.scope.internet === true || from.scope.internet === true ? true
     : union(Array.isArray(into.scope.internet) ? into.scope.internet : [], Array.isArray(from.scope.internet) ? from.scope.internet : []);
@@ -120,10 +119,10 @@ function stays(s: Services, a: Hatchling, b: Hatchling): [Hatchling, Hatchling] 
 export function mergeCard(s: Services, into: Hatchling, from: Hatchling, job: string | undefined, why: string, run?: string): Proposal {
   const next = merged(s.egg.definition, into, from, job);
   return s.proposals.create({
-    hatchling: into.id, run, kind: "merge", title: `${nameOf(into)} takes over ${nameOf(from)}'s work`.slice(0, 80), why: why.slice(0, 200) || from.job,
+    hatchling: into.id, run, kind: "merge", title: `${assistantName(into)} takes over ${assistantName(from)}'s work`.slice(0, 80), why: why.slice(0, 200) || from.job,
     payload: { into: into.id, from: from.id, job: next.job },
     preview: {
-      name: nameOf(into), job: next.job, routines: routinesOf(next).map((r) => r.name),
+      name: assistantName(into), job: next.job, routines: routinesOf(next).map((r) => r.name),
       reads: next.scope.read.filter((r) => !into.scope.read.includes(r)), changes: next.scope.write.filter((r) => !into.scope.write.includes(r)),
       dataLeaves: leaves(next),
     },
@@ -136,14 +135,14 @@ export async function applyMerge(s: Services, intoId: string, fromId: string, jo
   const into = def.hatchlings[intoId], from = def.hatchlings[fromId];
   if (!into || !from) throw new Error("One of them has already left");
   const next = merged(def, into, from, job);
-  const notes = [def.notes[into.id]?.trim(), def.notes[from.id]?.trim() && `From ${nameOf(from)}:\n${def.notes[from.id]!.trim()}`].filter(Boolean).join("\n\n");
+  const notes = [def.notes[into.id]?.trim(), def.notes[from.id]?.trim() && `From ${assistantName(from)}:\n${def.notes[from.id]!.trim()}`].filter(Boolean).join("\n\n");
   await s.runs.stop(from.id);
   await s.egg.store.userEdit([
     { path: `hatchlings/${into.id}.json`, content: serialise(next) },
     { path: `hatchlings/${into.id}.notes.md`, content: notes ? `${notes}\n` : "" },
     { path: `hatchlings/${from.id}.json`, content: null },
     { path: `hatchlings/${from.id}.notes.md`, content: null },
-  ], `${nameOf(into)} takes over ${nameOf(from)}'s work`);
+  ], `${assistantName(into)} takes over ${assistantName(from)}'s work`);
   await s.egg.store.flush();
   s.scheduler.register(next);
   if (next.runs === "cloud+local") await s.cloud.provision(next).catch((e: Error) => s.egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` }));
@@ -166,7 +165,7 @@ export function ensureMerges(s: Services): Proposal[] {
       if (gone.has(a.id) || gone.has(b.id) || !twins(def, a, b) || asked.has([a.id, b.id].sort().join(" "))) continue;
       const [into, from] = stays(s, a, b);
       const job = into.kind === "keeper" ? into.job : `${into.job}, and ${from.job.charAt(0).toLowerCase()}${from.job.slice(1)}`.length <= 120 ? `${into.job}, and ${from.job.charAt(0).toLowerCase()}${from.job.slice(1)}` : into.job;
-      try { raised.push(mergeCard(s, into, from, job, `${nameOf(from)}: ${from.job}`)); gone.add(from.id); }
+      try { raised.push(mergeCard(s, into, from, job, `${assistantName(from)}: ${from.job}`)); gone.add(from.id); }
       catch { /* They cannot be one (a keeper's module, too many routines): both stay. */ }
     }
   }

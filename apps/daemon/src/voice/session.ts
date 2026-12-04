@@ -23,7 +23,7 @@ export async function createVoiceSession(s: Services, sdp: string, resume: Turn[
   const { buildSessionConfig } = (await import("@egg/voice/node")) as { buildSessionConfig: Builder };
   const def = s.egg.definition;
   const first = def.hatchlings.h_first;
-  const eggSummary = `Egg "${def.egg.name}". Collections: ${Object.values(def.collections).map((c) => `${c.name} (${c.id})`).join(", ") || "none yet"}. Pages: ${Object.values(def.pages).map((p) => `${p.title} (${p.id})`).join(", ") || "none yet"}. Hatchlings: ${Object.values(def.hatchlings).map((h) => `${s.talks.name(h.id)} (${h.id})`).join(", ")}.`;
+  const eggSummary = `Workspace "${def.egg.name}". Collections: ${Object.values(def.collections).map((c) => `${c.name} (${c.id})`).join(", ") || "none yet"}. Pages: ${Object.values(def.pages).map((p) => `${p.title} (${p.id})`).join(", ") || "none yet"}. Opal and helpers: ${Object.values(def.hatchlings).map((h) => `${s.talks.name(h.id)} (${h.id})`).join(", ")}.`;
   const helperJobs = "Helper jobs: " + Object.values(def.hatchlings).map(h => `${s.talks.name(h.id)} (${h.id}): ${h.job}`).join("\n");
   const session = buildSessionConfig({ model: s.settings.models.voice, drawerModel: s.settings.models.drawer, hatchlingName: first?.name ?? undefined, eggSummary, helperJobs, resume, delegation });
   const res = await fetch("https://api.openai.com/v1/live/sessions", {

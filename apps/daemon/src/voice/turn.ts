@@ -11,10 +11,19 @@ export async function spokenTurn(s: Services, turn: LocalVoiceTurn, text: string
   const db = s.egg.db;
   const key = `voice:turn:${turn.id}`;
   // Claim synchronously, before either request yields. A replay cannot create another run.
-  if (db.meta(key) || s.stage.echo(text, who === "h_first" ? undefined : s.talks.helper(who))) return { line: null };
+  const talk = who === "h_first" ? undefined : s.talks.helper(who);
+  if (db.meta(key) || s.stage.echo(text, talk)) return { line: null };
   db.setMeta(key, "submitted");
-  void s.turn(text, who, context, heard, false, [], false, turn.id).catch(() => s.egg.stream.emit({ type: "notice", text: "Could not start the reply" }));
-  const line = s.settings.ears === "local" && speaksOf(s.settings) ? await quickVoice(s, text, turn) : null;
+  // Capture the conversation before the thinker adds the current transcript. Neither model waits for the other.
+  const speaking = s.settings.ears === "local" && speaksOf(s.settings);
+  const recent = speaking ? s.talks.bubbles(talk ?? turn.thread, 12) : [];
+  const fast = speaking ? quickVoice(s, text, turn, who, recent, heard).catch(() => null) : null;
+  // The thinker's own session contains its replies. The fast voice can have said something else.
+  const played = recent.filter(b => b.spokenReply).map(b => ({ user: b.text.slice(0, 400), reply: b.spokenReply!.text }));
+  const previous = played.length ? "Earlier fast replies the user heard in this conversation: " + JSON.stringify(played) : "";
+  const thinkerContext = [context, previous].filter(Boolean).join("\n\n") || undefined;
+  void s.turn(text, who, thinkerContext, heard, false, [], false, turn.id).catch(() => s.egg.stream.emit({ type: "notice", text: "Could not start the reply" }));
+  const line = await fast;
   if (line) db.setMeta(key, JSON.stringify(line));
   return { line };
 }

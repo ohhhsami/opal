@@ -49,7 +49,7 @@ describe("proposals", () => {
 
   it("stops early on what the scope plainly forbids", async () => {
     const patch = { kind: "definition-patch", payload: { summary: "Add a field", files: [{ path: "collections/c_suppliers.json", content: "{}" }] }, why: "Needed for prices" };
-    expect(await check(patch)).toEqual({ ok: false, errors: ["kind: this hatchling may not change the definition"] });
+    expect(await check(patch)).toEqual({ ok: false, errors: ["kind: this helper may not change the definition"] });
     expect(await check(patch, { ...pip, scope: { ...pip.scope, definition: ["collections"] } })).toMatchObject({ ok: true, item: { risk: "ask" } });
     const create = { ...update, payload: { ops: [{ op: "record.create", collection: "c_payroll", data: {} }] } };
     expect(await check(create)).toEqual({ ok: false, errors: ["payload: c_payroll is outside the write scope"] });

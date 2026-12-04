@@ -20,6 +20,7 @@ export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHea
   let authoritative = false;
   let lastSeq = -1;
   let deferredAnswer = "";
+  let hasOutcome = false;
   const marks = new Set<string>();
   let lull: ReturnType<typeof setTimeout> | undefined;
   const bubbles = new Set<string>();
@@ -60,11 +61,13 @@ export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHea
         questions.add(ev.question);
         say([ev.question]);
       }
+      if (ev.type === "run" && ev.voiceTurn === id && ev.event.type === "tool_result") hasOutcome = true;
       if (ev.type === "run" && ev.voiceTurn === id && ev.event.type === "status") {
         const status = ev.event.status;
         if (status === "done" || status === "failed" || status === "over-budget") mark("completion");
-        if ((status === "failed" || status === "over-budget") && deferredAnswer) {
-          say([deferredAnswer]); deferredAnswer = "";
+        if (status === "failed" || status === "over-budget") {
+          hasOutcome = true;
+          if (deferredAnswer) { say([deferredAnswer]); deferredAnswer = ""; }
         }
       }
       if (ev.type === "run" && ev.voiceTurn === id && ev.event.type === "text_delta") {
@@ -81,8 +84,8 @@ export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHea
       clearTimeout(lull);
       const result = ev.bubble.text.trim();
       if (!result || questions.has(result)) return;
-      // A grounded one-field answer is complete. The thinker can explicitly correct it or report failure.
-      if (heard?.kind === "answer" && !/^(actually\b|correction\b|i was wrong\b)/i.test(result)) {
+      // A complete spoken answer needs no second reading. A tool result, correction or failure can add new information.
+      if (heard?.kind === "answer" && !hasOutcome && !/^(actually\b|correction\b|i was wrong\b)/i.test(result)) {
         deferredAnswer = result;
         return;
       }
@@ -90,8 +93,8 @@ export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHea
       const lines = final.push(result + "\n");
       say(lines.filter(line => {
         if (sameWords(line, feed.given()) || questions.has(line)) return false;
-        if (heard?.kind !== "interim") return true;
-        return !sameWords(line, heard.text) && !isPreamble(line);
+        if (heard && sameWords(line, heard.text)) return false;
+        return heard?.kind !== "interim" || !isPreamble(line);
       }));
     },
     stop() { live = false; clearTimeout(lull); mouth.stop(); },

@@ -14,7 +14,7 @@ const VISIT_DAYS = 14;
 const LOOKED = "pins:looked";
 
 export const PIN_LOOK = `Routine "Pins": look at what is pinned to the rail, and change it only if something has earned it.
-Pin a page, or one record the user keeps coming back to, with the pin tool when something on it is due or happening in the next few days (check with query; give "until"), or when the user opens it far more often than the rest. Unpin a hatchling's pin that no longer earns its place. The user's own pins are never yours to touch.
+Pin a page, or one record the user keeps coming back to, with the pin tool when something on it is due or happening in the next few days (check with query; give "until"), or when the user opens it far more often than the rest. Unpin a helper's pin that no longer earns its place. The user's own pins are never yours to touch.
 Most days nothing changes: then do nothing. Change nothing else, place no card, ask nothing, offer nothing. Finish with one short sentence.`;
 
 export class Pins {
@@ -84,13 +84,13 @@ export class Pins {
     if (a.until !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(a.until) || a.until < today)) return `"until" is a day from today on, as YYYY-MM-DD. Today is ${today}.`;
     const held = this.list(now).filter((p) => p.by !== "user" && p.page !== page.id);
     if (held.length >= MAX_HATCHLING_PINS) {
-      return `Not pinned: hatchlings hold ${MAX_HATCHLING_PINS} pins at most, and all are taken: ${held.map((p) => `${p.page}${p.why ? ` (${p.why})` : ""}`).join(", ")}. Unpin one that matters less first, or leave things as they are.`;
+      return `Not pinned: helpers hold ${MAX_HATCHLING_PINS} pins at most, and all are taken: ${held.map((p) => `${p.page}${p.why ? ` (${p.why})` : ""}`).join(", ")}. Unpin one that matters less first, or leave things as they are.`;
     }
     const why = stripEmoji(a.why ?? "").trim().slice(0, 60) || null;
     this.db.run("INSERT INTO pins (page, by, why, until, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(page) DO UPDATE SET by = excluded.by, why = excluded.why, until = excluded.until, at = excluded.at, off = 0",
       page.id, h.id, why, a.until ?? null, now.toISOString());
     this.changed();
-    return `Pinned. Hatchlings now hold ${held.length + 1} of ${MAX_HATCHLING_PINS}.`;
+    return `Pinned. Helpers now hold ${held.length + 1} of ${MAX_HATCHLING_PINS}.`;
   }
 
   /** The owner opened a page or a record. */
@@ -114,7 +114,7 @@ export class Pins {
     return [
       `Today is ${iso(now)}, a ${now.toLocaleDateString("en-GB", { weekday: "long" })}.`,
       `Pinned now:\n${pins.map((p) => `- ${title(p.page)} by ${p.by === "user" ? "the user" : p.by}${p.until ? ` until ${p.until}` : ""}${p.why ? ` · ${p.why}` : ""}`).join("\n") || "- nothing"}`,
-      `Hatchlings hold ${pins.filter((p) => p.by !== "user").length} of ${MAX_HATCHLING_PINS} pins.`,
+      `Helpers hold ${pins.filter((p) => p.by !== "user").length} of ${MAX_HATCHLING_PINS} pins.`,
       `Opened in the last ${VISIT_DAYS} days:\n${visits.map((v) => `- ${title(v.page)} ${v.count} times`).join("\n") || "- nothing recorded"}`,
       off.length ? `The user took these pins off, so leave them unpinned: ${off.map((r) => r.page).join(", ")}` : "",
     ].filter(Boolean).join("\n");

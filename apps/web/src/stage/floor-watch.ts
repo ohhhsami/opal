@@ -2,7 +2,6 @@
 import type { Bubble } from "@egg/schema";
 import { get } from "../api.ts";
 import { getState, go, setState, watchState } from "../state.ts";
-import { follow } from "./canvas-store.ts";
 import { floor } from "./floor.ts";
 import { sayHeld } from "./voice.ts";
 
@@ -26,6 +25,6 @@ watchState(() => {
   // After everything else has seen the floor move: the voice lets go of the one before, then says this.
   queueMicrotask(() => {
     sayHeld(held.said);
-    if (held.card && getState().cards.some((c) => c.id === held.card)) { go({ stage: "open" }); follow(held.card); }
+    if (held.card && floor() === now && getState().cards.some((c) => c.id === held.card)) go({ stage: "open", canvasTarget: held.card });
   });
 });

@@ -166,7 +166,7 @@ export async function readModel(data: ArrayBuffer, name: string): Promise<Object
       if ((read.parser.json.extensionsUsed as string[] | undefined)?.includes("VRM")) read.scene.rotation.y = Math.PI;
       return read.scene;
     } catch (e) {
-      throw new Error(/draco/i.test(String(e)) ? "This file is packed with Draco, which Egg does not unpack. Save it again without, and it will read." : `This file could not be read as glTF${kind === ".gltf" ? " (a .gltf with files beside it has to be one .glb)" : ""}.`);
+      throw new Error(/draco/i.test(String(e)) ? "This file is packed with Draco, which Opal does not unpack. Save it again without, and it will read." : `This file could not be read as glTF${kind === ".gltf" ? " (a .gltf with files beside it has to be one .glb)" : ""}.`);
     }
   }
   if (kind === ".obj") return new (await import("three/examples/jsm/loaders/OBJLoader.js")).OBJLoader().parse(text());
@@ -178,7 +178,7 @@ export async function readModel(data: ArrayBuffer, name: string): Promise<Object
     if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
     return new Mesh(geometry, new MeshStandardMaterial({ color: new Color(geometry.getAttribute("color") ? "#ffffff" : "#ffc94d"), vertexColors: !!geometry.getAttribute("color"), roughness: 0.8 }));
   }
-  throw new Error(`Egg reads ${REFERENCE_FILES.join(", ")}. This is ${kind || "none of them"}.`);
+  throw new Error(`Opal reads ${REFERENCE_FILES.join(", ")}. This is ${kind || "none of them"}.`);
 }
 
 /**

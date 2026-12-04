@@ -1,7 +1,7 @@
 // A change that waits for the owner's yes on this Mac is also asked in their main channel, with numbered options.
 // The number they send back decides it here, and what they add after the number goes with it as their comment.
 // The card is sent by the worker, which holds the channels. Design: plan/23-channels.md.
-import type { ChannelAnswer, ChannelAsk, Proposal } from "@egg/schema";
+import { assistantName, type ChannelAnswer, type ChannelAsk, type Proposal } from "@egg/schema";
 import { answerProposal } from "../http/answers.ts";
 import type { Services } from "../services.ts";
 
@@ -31,7 +31,7 @@ export class ChatAsks {
     if (p.status === "waiting") {
       if (!this.on || this.sent.has(p.id)) return;
       this.sent.add(p.id);
-      const by = this.s.egg.definition.hatchlings[p.hatchling]?.name ?? "Your hatchling";
+      const by = assistantName(this.s.egg.definition.hatchlings[p.hatchling]);
       const { sent } = await this.s.cloud.call<{ sent: boolean }>("POST", "/channels/ask", askFor(p, by));
       if (!sent) this.sent.delete(p.id);
     } else if (this.sent.delete(p.id)) {

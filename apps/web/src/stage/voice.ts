@@ -255,7 +255,7 @@ function submitLocal(text: string, who: string, heard?: string): void {
   }
   const turn = { id: crypto.randomUUID(), thread: s.thread, page: s.nav.room ? "@room" : s.nav.page ?? "", focus: s.focus?.label ?? "", record: s.nav.record ?? "" };
   const reply = startLocalReply(turn.id, mouth, () => { void post("/api/voice/heard/" + turn.id).catch(() => undefined); });
-  const note = MISHEARD + " Answer directly. A separate voice may already have named the task. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
+  const note = MISHEARD + " Answer directly. The fast voice may already have answered from the recent conversation. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
   void ask(text, note, who, heard, undefined, undefined, turn).then(r => {
     if (currentLocalReply() === turn.id && speaker() === who && getState().thread === turn.thread) reply.offer(r?.line ?? null);
   });

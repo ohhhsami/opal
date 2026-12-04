@@ -77,7 +77,7 @@ export class Pictures {
     const had = this.shrunk.get(id);
     if (had && had.length <= room) return had;
     const mime = this.egg.db.get<{ mime: string }>("SELECT mime FROM files WHERE id = ?", id)?.mime;
-    if (!mime) throw new Error("is not a picture in the egg: use the id the picture tool returned");
+    if (!mime) throw new Error("is not a picture in the workspace: use the id the picture tool returned");
     if (!mime.startsWith("image/")) throw new Error("is not a picture");
     const bytes = readFileSync(join(this.egg.dir, "files", id));
     let out = AS_IT_IS.test(mime) && bytes.length * 1.34 + 40 <= room ? uri(mime, bytes) : null;

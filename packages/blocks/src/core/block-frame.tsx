@@ -1,6 +1,6 @@
 // The frame around every block on an editable surface: its address, and the controls that appear when you
-// reach for them. Insert, move, duplicate, delete, or ask a hatchling. Each is a patch to the component list.
-import { type Component, whyOf } from "@egg/schema";
+// reach for them. Insert, move, duplicate, delete, or ask a helper. Each is a patch to the component list.
+import { assistantName, type Component, whyOf } from "@egg/schema";
 import { type ReactNode, useRef, useState } from "react";
 import { ExpandContext, OWN_BAR } from "./expand.ts";
 import { Layer } from "./layer.tsx";
@@ -57,25 +57,28 @@ export function BlockFrame({ c, children: inner }: { c: Component; children: Rea
   const s = useSurface();
   const [inserting, setInserting] = useState(false);
   const addr = `${s.address}/block:${c.id}`;
+  const isAssistant = c.component === "HatchlingChip";
+  const kind = isAssistant ? "Assistant" : c.component;
+  const label = isAssistant ? assistantName(rt.definition.hatchlings[String(c.hatchling)]) : labelOf(c);
   const list = () => [...s.components.values()];
   const inList = !!parentOf(list(), c.id);
   const children = <Expandable c={c}>{inner}</Expandable>;
-  if (!s.editable || !inList) return <Addr addr={addr} kind={c.component} label={labelOf(c)} why={whyOf(c)} className="egg-block" style={{ viewTransitionName: `b-${c.id}` }}>{children}</Addr>;
+  if (!s.editable || !inList) return <Addr addr={addr} kind={kind} label={label} why={whyOf(c)} className="egg-block" style={{ viewTransitionName: `b-${c.id}` }}>{children}</Addr>;
   const act = (id: string) => {
     if (id === "up") s.restructure(move(list(), c.id, -1), "Move a block");
     if (id === "down") s.restructure(move(list(), c.id, 1), "Move a block");
     if (id === "copy") s.restructure(duplicate(list(), c.id), "Duplicate a block");
     if (id === "delete") s.restructure(remove(list(), c.id), "Delete a block");
-    if (id === "ask") rt.ask(`About the ${c.component} "${labelOf(c)}" on this page: `, `The user is pointing at ${addr}.`);
+    if (id === "ask") rt.ask(isAssistant ? `About ${label} on this page: ` : `About the ${kind} "${label}" on this page: `, `The user is pointing at ${addr}.`);
     if (id === "insert") setInserting(true);
     if (id === "widths" && row) s.patch(row.id, { ratio: row.ratio === "fit" ? "equal" : "fit" }, "Change a row's widths");
   };
   const across = runsAcross(list(), c.id);
   const row = columnsOf(list(), c.id);
   return (
-    <Addr addr={addr} kind={c.component} label={labelOf(c)} why={whyOf(c)} className="egg-block egg-block-edit">
+    <Addr addr={addr} kind={kind} label={label} why={whyOf(c)} className="egg-block egg-block-edit">
       <div className="egg-block-handle" draggable onDragStart={(e) => { e.stopPropagation(); startDrag(e, c.id); }}>
-        <Popover onClose={() => setInserting(false)} trigger={(open) => <button type="button" className="egg-icon-button" aria-label={c.component} onClick={open}><Icon name="grip-vertical" size={14} /></button>}>
+        <Popover onClose={() => setInserting(false)} trigger={(open) => <button type="button" className="egg-icon-button" aria-label={isAssistant ? label : kind} onClick={open}><Icon name="grip-vertical" size={14} /></button>}>
           {(close) => inserting ? <InsertMenu afterId={c.id} close={close} /> : (
             <Menu onPick={(id) => { act(id); if (id !== "insert") close(); }} items={[
               { id: "insert", label: "Insert below", icon: <Icon name="plus" size={14} /> },

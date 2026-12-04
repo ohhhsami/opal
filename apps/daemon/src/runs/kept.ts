@@ -32,5 +32,5 @@ export function takeKept(egg: Egg, hatchling: string, from: string, run: string)
 
 /** What the run that takes kept work up is told. */
 export function keptNote(request: string): string {
-  return `Your working folder holds what your earlier work on "${request.replace(/\s+/g, " ").slice(0, 300)}" wrote before new words stopped it. It is not in the egg yet. Build on it: do not start again, and finish it with what is asked now.`;
+  return `Your working folder holds what your earlier work on "${request.replace(/\s+/g, " ").slice(0, 300)}" wrote before new words stopped it. It is not in the workspace yet. Build on it: do not start again, and finish it with what is asked now.`;
 }

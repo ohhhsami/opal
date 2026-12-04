@@ -1,6 +1,6 @@
 // One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget (when on), approvals and machine.
 // It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
-import { appTriggerOf, appTriggersOf, Provision, routinesOf, routineTask, wantOf, type ActivityEntry, type Approval, type CallRung, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
+import { assistantName, appTriggerOf, appTriggersOf, Provision, routinesOf, routineTask, wantOf, type ActivityEntry, type Approval, type CallRung, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
 import { Agent } from "agents";
 import { handle, stateOf, type Hooks } from "./api.ts";
 import type { ChatBegun, Decided, Decision } from "./channels/phone.ts";
@@ -125,8 +125,8 @@ export class HatchlingAgent extends Agent<Env> {
     const agent = body.data.agent ?? null;
     // Each provider has its own model names. With none given, Claude uses the worker's default and the others their own.
     const chosen = model ?? hatchling.model ?? (agent === "codex" ? "" : this.env.EGG_MODEL);
-    if (hatchling.id !== this.name) return fail(400, "the hatchling id does not match the path");
-    if (hatchling.runs !== "cloud+local") return fail(400, "this hatchling has no cloud half");
+    if (hatchling.id !== this.name) return fail(400, "the helper id does not match the path");
+    if (hatchling.runs !== "cloud+local") return fail(400, "this helper has no cloud half");
     const first = this.#identity() === null;
     const tz = validZone(request.headers.get("x-egg-timezone") ?? this.#identity()?.tz);
     setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent, budget: body.data.budget === true } satisfies Identity);
@@ -190,7 +190,7 @@ export class HatchlingAgent extends Agent<Env> {
       const hub = this.env.HUB.getByName("egg");
       this.ctx.waitUntil(hub.nudge({ type: "approval", hatchling: this.name, id: card.id }));
       // The owner may be away from the Mac: the card also goes to their main channel, with its answers numbered.
-      this.ctx.waitUntil(hub.channelApproval(this.name, this.#identity()?.hatchling.name ?? "Your hatchling", card));
+      this.ctx.waitUntil(hub.channelApproval(this.name, assistantName(this.#identity()?.hatchling), card));
     }
     return card;
   }

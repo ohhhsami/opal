@@ -2,7 +2,7 @@
 // a page with every tab, section, slide and line on it, a website with every page of it. Nothing is crawled and no
 // model reads anything: each indexer reads the structure of what it indexes (plan/02-data-model.md).
 import { placesOf } from "@egg/blocks/defs";
-import { type Collection, type Component, compositionOf, type Definition, display, type EggRecord, type HitPlace, htmlText, notesOf, valueOf, visibleFields } from "@egg/schema";
+import { assistantName, type Collection, type Component, compositionOf, type Definition, display, type EggRecord, type HitPlace, htmlText, notesOf, valueOf, visibleFields } from "@egg/schema";
 import type { Db } from "./db.ts";
 import { allRecords } from "./records.ts";
 import { indexFilesSoon } from "./search-files.ts";
@@ -68,7 +68,7 @@ export function indexDefinition(db: Db, def: Definition, dir?: string): void {
       }
     }
     for (const c of Object.values(def.collections)) put(db, { ref: c.id, kind: "collection", collection: c.id, title: c.name, text: c.fields.map((f) => f.name).join(" "), home: c.id, src: "def" });
-    for (const h of Object.values(def.hatchlings)) put(db, { ref: h.id, kind: "hatchling", title: h.name ?? h.kind, text: h.job, home: h.id, src: "def" });
+    for (const h of Object.values(def.hatchlings)) put(db, { ref: h.id, kind: "hatchling", title: assistantName(h), text: h.job, home: h.id, src: "def" });
     if (dir) indexSites(db, dir, sites);
   });
 }

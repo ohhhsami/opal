@@ -35,7 +35,7 @@ const KINDS: { dir: string; schema: z.ZodType; key: "collections" | "views" | "p
 
 export const filePathOf = (kind: "collections" | "views" | "pages" | "hatchlings" | "recipes", id: string) => `${kind}/${id}.json`;
 
-export function emptyDefinition(name = "Egg"): Definition {
+export function emptyDefinition(name = "Opal"): Definition {
   return {
     egg: EggFile.parse({ name, format: 1 }),
     rules: "", collections: {}, views: {}, pages: {}, hatchlings: {}, recipes: {}, notes: {}, migrations: {}, deferred: {}, creatures: {},

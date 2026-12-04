@@ -2,7 +2,7 @@
 // on their own, a group of hatchlings with or without the user, or the user and one hatchling about one thing being
 // made apart (makes.ts). A hatchling keeps its own memory across them; the
 // talk carries what was said, and each turn in it is given the last of that.
-import { type Bubble, newId, type TalkInfo } from "@egg/schema";
+import { assistantName, type Bubble, newId, type TalkInfo } from "@egg/schema";
 import type { Services } from "./services.ts";
 
 type Row = { id: string; kind: TalkInfo["kind"]; members: string; user: number; created_at: string };
@@ -11,8 +11,6 @@ type Row = { id: string; kind: TalkInfo["kind"]; members: string; user: number; 
 /** How many hand-ons a conversation between hatchlings has come through. No longer a limit (the owner, 2026-11-30). */
 /** How long a message waits for a busy hatchling, then for its reply. */
 const WAIT_MS = 5 * 60_000;
-
-const KIND: Record<string, string> = { first: "Opal", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
 
 /** Who sent a message, and who is waiting on whom, so a hatchling is never asked by one it is waiting on. */
 export type Chain = { depth: number; waiting: string[] };
@@ -25,7 +23,7 @@ export class Talks {
   }
 
   private get db() { return this.s.egg.db; }
-  name(id: string): string { const h = this.s.egg.definition.hatchlings[id]; return h ? h.name ?? KIND[h.kind] ?? "Helper" : id; }
+  name(id: string): string { const h = this.s.egg.definition.hatchlings[id]; return h ? assistantName(h) : id; }
 
   private info(r: Row): TalkInfo {
     const n = this.db.get<{ last: string | null; count: number }>("SELECT MAX(at) AS last, COUNT(*) AS count FROM stage WHERE thread = ? AND kind = 'bubble'", r.id);
@@ -107,7 +105,7 @@ export class Talks {
     if (message.talk && (!t || !t.members.includes(from))) return "You are not in that conversation.";
     if (!t) {
       const to = (message.to ?? []).filter((id) => id !== from && hatchlings[id]);
-      if (!to.length) return `Name who to talk to: ${Object.keys(hatchlings).filter((id) => id !== from).join(", ") || "there are no other hatchlings"}.`;
+      if (!to.length) return `Name who to talk to: ${Object.keys(hatchlings).filter((id) => id !== from).join(", ") || "there are no other helpers"}.`;
       t = this.get(this.between([from, ...to], false))!;
     }
     this.s.stage.bubble("hatchling", message.text, { hatchling: from, talk: t.id });

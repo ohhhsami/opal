@@ -147,7 +147,7 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       core.log("note", "Machine reset to the base image. The workspace returns on the next wake.");
       return json({ ok: true });
     case "remove":
-      await hooks.loop.stop("the hatchling was removed");
+      await hooks.loop.stop("the helper was removed");
       await machine.remove();
       await hooks.destroyLater();
       return json({ ok: true });

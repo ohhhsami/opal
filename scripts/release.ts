@@ -25,7 +25,7 @@ if (existsSync(join(ROOT, MARK))) stop("this folder is the copy in use. Release 
 if (!existsSync(join(ROOT, ".git"))) stop("the staging folder is not a git repository.");
 if (target === ROOT || target.startsWith(ROOT + "/")) stop("the copy in use cannot be inside the staging folder.");
 // A release replaces the target's code, so the target must be new, empty, or already a copy in use.
-if (existsSync(target) && readdirSync(target).length > 0 && !existsSync(join(target, MARK))) stop(`${target} exists and is not a copy of Egg in use.`);
+if (existsSync(target) && readdirSync(target).length > 0 && !existsSync(join(target, MARK))) stop(`${target} exists and is not a copy of Opal in use.`);
 
 const releases = () => read("git", ["tag", "--list", "release-*", "--sort=-creatordate"]).split("\n").filter(Boolean);
 const current = (): string | null => { try { return (JSON.parse(readFileSync(join(target, "release.json"), "utf8")) as { tag?: string }).tag ?? null; } catch { return null; } };
@@ -38,12 +38,12 @@ function apply(tag: string, tested: boolean): void {
   run("git", ["fetch", "-q", "--tags", "--force", "origin"], target);
   // The copy in use is never edited, so there is nothing of its own to keep: it becomes exactly the release.
   run("git", ["reset", "-q", "--hard", tag], target);
-  writeFileSync(join(target, MARK), "This folder is the copy of Egg in use. It works on the real eggs. It changes only by `pnpm release` from the staging folder.\n");
+  writeFileSync(join(target, MARK), "This folder is the copy of Opal in use. It works on the real workspaces. It changes only by `pnpm release` from the staging folder.\n");
   run("pnpm", ["install", "--frozen-lockfile"], target);
   run("pnpm", ["build"], target);
   writeFileSync(join(target, "release.json"), JSON.stringify({ tag, commit: read("git", ["rev-parse", "--short", tag]), at: new Date().toISOString(), from: ROOT, tested }, null, 2) + "\n");
   console.log(`\nThe copy in use is now ${tag}: ${target}`);
-  console.log("If Egg is running there, it starts itself again on this release once no hatchling is working.");
+  console.log("If Opal is running there, it starts itself again on this release once no helper is working.");
 }
 
 if (flag("--list")) {

@@ -76,7 +76,7 @@ export function colour(v: unknown, fallback: string, at: string, say: Say): stri
   if (hi - lo < 22 && hi > 52 && hi < 232) {
     // Violet at the same lightness: red and green drawn down a little, blue lifted.
     const tinted = `#${[r * 0.9, g * 0.88, Math.min(255, b * 1.12 + 14)].map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-    say(`${at}: ${hex} is grey, which Egg does not use, so it became ${tinted}`);
+    say(`${at}: ${hex} is grey, which Opal does not use, so it became ${tinted}`);
     return tinted;
   }
   return hex;

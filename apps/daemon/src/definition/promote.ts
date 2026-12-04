@@ -15,7 +15,7 @@ function build(egg: Egg, card: Card): Built {
       let viewId = typeof c.view === "string" ? c.view : undefined;
       if (!viewId) {
         const spec: View | undefined = typeof c.view === "object" ? c.view : c.query ? { id: "", collection: c.query.collection, layout: "table", fields: c.fields ?? [], filter: c.query.filter ?? null, sort: c.query.sort, layouts: {} } : undefined;
-        if (!spec) throw new Error("This card has no data in the egg to keep");
+        if (!spec) throw new Error("This card has no data in the workspace to keep");
         const col = egg.definition.collections[spec.collection];
         if (!col) throw new Error("Its collection is gone");
         viewId = `v_${slug(title)}_${shortId(4)}`;
@@ -25,7 +25,7 @@ function build(egg: Egg, card: Card): Built {
       return { components: [{ id, component: "CollectionView", view: viewId, size: "medium" }], data: {}, files, title };
     }
     case "chart": {
-      if (!c.query?.aggregate || !c.query.group) throw new Error("This chart has no data in the egg to keep");
+      if (!c.query?.aggregate || !c.query.group) throw new Error("This chart has no data in the workspace to keep");
       const name = `q${shortId(5)}`;
       return { components: [{ id, component: "Chart", data: { "@path": `/data/${name}` }, kind: c.chart ?? "bar", ...(c.title ? { label: c.title.split(/\s+/).slice(0, 3).join(" ") } : {}) }], data: { [name]: c.query }, files, title };
     }

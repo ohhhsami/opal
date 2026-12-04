@@ -33,15 +33,15 @@ export function chatTask(sql: Sql, channel: ChannelName, texts: string[], now: D
   const digest = digestInfo(sql);
   const earlier = getMeta<Turn[]>(sql, LOG) ?? [];
   return [
-    `The owner is messaging you from their phone, through ${channel}. Egg on their Mac did not answer, so the Mac is asleep or Egg is closed, and you are answering from your cloud computer.`,
+    `The owner is messaging you from their phone, through ${channel}. Opal on their Mac did not answer, so the Mac is asleep or Opal is closed, and you are answering from your cloud computer.`,
     `How to answer
 - Short plain sentences, as in a chat. No emoji, no markdown, no tables. Your final answer is sent to them as the message, so it holds only what they should read.
-- ${digest ? `You know the egg as it was when the digest was sent: ${digest.sentAt}. It is now ${now.toISOString()}. If you answer from it and it is more than an hour old, say when it is from.` : "No digest has arrived, so you know nothing about their records. Say so if they ask about them."}
-- You cannot change the egg from here. Propose with egg-propose, and say the change waits for their Mac. Never say a change is done.
+- ${digest ? `You know the workspace as it was when the digest was sent: ${digest.sentAt}. It is now ${now.toISOString()}. If you answer from it and it is more than an hour old, say when it is from.` : "No digest has arrived, so you know nothing about their records. Say so if they ask about them."}
+- You cannot change the workspace from here. Propose with egg-propose, and say the change waits for their Mac. Never say a change is done.
 ${spoken ? "- They sent a voice note. What follows is what was heard, so a name may be misspelt. Your answer is read aloud to them: a few sentences, nothing that only reads well.\n" : ""}- To ask them something, ask it in your answer. Their reply comes as the next message.
 - Work that takes more than a minute: tell them you have started, once, with
   curl -s "$EGG_API/say" -H 'content-type: application/json' -d '{"text":"..."}'
-- Signing in, a passkey or a CAPTCHA cannot be done from the chat. Say that it needs the hatchling's screen in Egg.`,
+- Signing in, a passkey or a CAPTCHA cannot be done from the chat. Say that it needs the helper's screen in Opal.`,
     earlier.length ? `Earlier in this chat\n${earlier.map((t) => `${t.who === "owner" ? "Owner" : "You"}: ${t.text}`).join("\n")}` : "",
     `${texts.length > 1 ? "New messages" : "New message"} from the owner\n${texts.join("\n")}`,
   ].filter(Boolean).join("\n\n");
@@ -111,8 +111,8 @@ export function ackSummary(sql: Sql, results: InboxAck["results"]): string | nul
     if (mine) count[r.outcome === "applied" ? "applied" : r.outcome === "held" ? "held" : "refused"]++;
   }
   const lines = [
-    count.applied ? `In your egg now: ${count.applied}.` : "",
-    count.held ? `Waiting for your choice in Egg: ${count.held}.` : "",
+    count.applied ? `In your workspace now: ${count.applied}.` : "",
+    count.held ? `Waiting for your choice in Opal: ${count.held}.` : "",
     count.refused ? `Did not fit: ${count.refused}.` : "",
   ].filter(Boolean);
   return lines.length ? lines.join(" ") : null;

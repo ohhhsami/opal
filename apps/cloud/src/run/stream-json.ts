@@ -15,8 +15,8 @@ export function wholeLines(bytes: Uint8Array): { text: string; used: number } {
   return { text: new TextDecoder().decode(bytes.subarray(0, used)), used };
 }
 
-export function parseStream(text: string, agent: "claude" | "codex" = "claude"): Parsed {
-  if (agent === "codex") return parseCodex(text);
+export function parseStream(text: string, agent: "claude" | "codex" = "claude", previousMessage = ""): Parsed {
+  if (agent === "codex") return parseCodex(text, previousMessage);
   const entries: Seen[] = [];
   let result: Result | null = null;
   for (const raw of text.split("\n")) {
@@ -59,10 +59,10 @@ type CodexLine = { type?: string; item?: CodexItem; message?: string; error?: { 
  * OpenAI's agent: `codex exec --json`. A command is logged when it starts and everything else when it is done.
  * The last thing it said is the result, and the turn ending says whether it worked.
  */
-export function parseCodex(text: string): Parsed {
+export function parseCodex(text: string, previousMessage: string): Parsed {
   const entries: Seen[] = [];
   let result: Result | null = null;
-  let said = "";
+  let said = previousMessage;
   for (const raw of text.split("\n")) {
     if (!raw.trim()) continue;
     let line: CodexLine;

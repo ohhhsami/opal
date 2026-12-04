@@ -39,7 +39,7 @@ export function Setup({ status, onDone }: { status: Status; onDone: (s: Status) 
       <div className="setup-steps">{[0, 1, 2].map((i) => <span key={i} data-on={i <= step || undefined} />)}</div>
       {step === 0 && (
         <div className="setup-step">
-          <div className="setup-line"><Icon name={status.agent.ok ? "check" : "x"} size={16} /><span>{status.agent.name[0]!.toUpperCase() + status.agent.name.slice(1)}</span><span className="egg-ink-3">{status.agent.ok ? "Connected" : "Not found"}</span></div>
+          <div className="setup-line"><Icon name={status.agent.ok ? "check" : "x"} size={16} /><span>{status.agent.name[0]!.toUpperCase() + status.agent.name.slice(1)}</span><span className="egg-ink-3">{status.agent.ok ? "Detected" : "Not found"}</span></div>
           <button type="button" className="egg-button" data-tone="accent" onClick={() => setStep(1)}>Next</button>
         </div>
       )}

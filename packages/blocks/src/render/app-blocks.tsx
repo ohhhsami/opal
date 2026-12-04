@@ -1,5 +1,5 @@
 // Navigation, hatchling and feedback blocks.
-import { breadcrumbs, pageTree, type Proposal, STAGE_NAMES, type TreeNode } from "@egg/schema";
+import { assistantName, breadcrumbs, pageTree, type Proposal, STAGE_NAMES, type TreeNode } from "@egg/schema";
 import { useRef, useState } from "react";
 import { runAction } from "../core/actions.ts";
 import { EditText } from "../core/edit-text.tsx";
@@ -120,7 +120,7 @@ function HatchlingChip({ c }: BlockProps<{ hatchling: string }>) {
   const h = rt.definition.hatchlings[c.hatchling];
   if (!h) return null;
   const line = rt.activity[h.id];
-  return <span className="egg-hatchling-chip"><Icon name="bot" size={15} /><button type="button" className="egg-bare" onClick={() => rt.open({ talk: h.id })}>{h.name ?? (h.kind === "first" ? "Opal" : "Helper")}</button>{line && <span className="egg-ink-3 egg-activity">{line}</span>}<Marker subject={h.id} /></span>;
+  return <span className="egg-hatchling-chip"><Icon name="bot" size={15} /><button type="button" className="egg-bare" onClick={() => rt.open({ talk: h.id })}>{assistantName(h)}</button>{line && <span className="egg-ink-3 egg-activity">{line}</span>}<Marker subject={h.id} /></span>;
 }
 
 /** One quiet line that updates in place, not a stream of bubbles. */
@@ -128,7 +128,7 @@ function ActivityLine({ c }: BlockProps<{ hatchling?: string }>) {
   const rt = useEgg();
   const [id, line] = c.hatchling ? [c.hatchling, rt.activity[c.hatchling]] : Object.entries(rt.activity).find(([, l]) => l) ?? [null, null];
   if (!line || !id) return <div className="egg-activity-line" />;
-  return <div className="egg-activity-line"><span className="egg-pulse" /><span className="egg-ink-2">{rt.definition.hatchlings[id]?.name ?? (id === "h_first" ? "Opal" : "Helper")}</span><span className="egg-ink-3">{line}</span></div>;
+  return <div className="egg-activity-line"><span className="egg-pulse" /><span className="egg-ink-2">{assistantName(rt.definition.hatchlings[id])}</span><span className="egg-ink-3">{line}</span></div>;
 }
 
 type Arrival = { name: string; job: string; reads: string[]; changes: string[]; dataLeaves: string[] | null; tokensPerDay?: number; routines?: string[] };

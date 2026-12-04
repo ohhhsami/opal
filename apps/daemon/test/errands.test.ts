@@ -1,4 +1,6 @@
 // The local half handing its cloud half a task in the middle of a conversation, and the answer coming back.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { buildBrief } from "../src/runs/brief.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
@@ -65,25 +67,74 @@ describe("the local half gives its cloud half work", () => {
     await done.s.errands.send(pip, "Find the flour price", "talk_pip");
     await done.s.errands.check();
     expect(done.calls.some((c) => c.path === "/h/h_prices/inbox")).toBe(true);
-    expect(turn).toHaveBeenCalledWith(expect.objectContaining({ hatchling: "h_prices", origin: "computer", talk: "talk_pip", request: expect.stringContaining("Flour is 1.20 a kilo") }), expect.any(Number));
+    expect(turn).not.toHaveBeenCalled();
+    expect(done.s.talks.bubbles("talk_pip").map((b) => b.text)).toEqual(["Flour is 1.20 a kilo (example.com)."]);
     expect(await done.s.errands.send(pip, "Next", "talk_pip")).toMatch(/^Started/);
     done.s.errands.stop();
   });
 
+  it("attaches the full answer once to the original thread after a switch and a failed delivery", async () => {
+    const answer = "Day one\n" + "A detailed reading. ".repeat(500) + "\nDay two";
+    const { s, egg } = await world({ status: "done", outcome: "done", answer });
+    egg.definition.hatchlings.h_prices = { ...egg.definition.hatchlings.h_prices!, name: null };
+    const thread = s.stage.thread;
+    s.stage.bubble("user", "Read both days");
+    await s.errands.send(pip, "Read both days", undefined, thread);
+    s.errands.stop();
+    s.stage.newThread();
+    const write = vi.spyOn(s.stage, "bubble").mockImplementationOnce(() => { throw new Error("write failed"); });
+    await expect(s.errands.check()).rejects.toThrow("write failed");
+    write.mockRestore();
+    expect(egg.db.all("SELECT id FROM files")).toHaveLength(0);
+
+    await s.errands.check();
+    await s.errands.check();
+    expect(s.stage.snapshot().bubbles).toHaveLength(0);
+    const replies = s.talks.bubbles(thread).filter((b) => b.who === "hatchling");
+    expect(replies).toHaveLength(1);
+    const file = replies[0]!.attachments![0]!;
+    expect(file.name).toBe("Researcher — reply.txt");
+    expect(readFileSync(join(egg.dir, "files", file.id), "utf8")).toBe(answer);
+    expect(s.talks.bubbles("w.h_prices")[0]?.attachments).toEqual([file]);
+    expect(egg.db.all("SELECT id FROM files")).toHaveLength(1);
+  });
+
+  it("delivers a delegated computer tool reply in the thread where the helper started", async () => {
+    const { s } = await world({ status: "done", outcome: "done", answer: "Both days are here." });
+    const thread = s.stage.thread;
+    s.stage.bubble("user", "Read both days");
+    s.stage.newThread();
+    const tool = eggTools(s, { id: "run_1", hatchling: pip, tree: null, here: true, thread }).find((t) => t.name === "computer")!;
+    await tool.handler({ task: "Read both days" });
+    await s.errands.check();
+    expect(s.stage.snapshot().bubbles).toHaveLength(0);
+    expect(s.talks.bubbles(thread).at(-1)?.text).toBe("Both days are here.");
+  });
+
+  it("keeps an overdue errand through failed polls, then delivers the answer once", async () => {
+    const { egg, s } = await world({ status: "done", outcome: "done", answer: "Both days are here." });
+    egg.db.setMeta("cloud:errands", JSON.stringify([{ hatchling: "h_prices", run: "run_c1", task: "Both days", talk: "talk_pip", at: "2020-01-01" }]));
+    const offline = vi.spyOn(s.cloud, "call").mockRejectedValue(new Error("offline"));
+    await s.errands.check();
+    await s.errands.check();
+    offline.mockRestore();
+    await s.errands.check();
+    expect(s.talks.bubbles("talk_pip").map((b) => b.text)).toEqual(["I’m still waiting for my computer’s answer.", "Both days are here."]);
+    expect(egg.db.meta("cloud:errands")).toBe("[]");
+  });
+
   it("says why when the computer does not finish", async () => {
     const { s } = await world({ status: "done", outcome: "failed: the agent exited with code 1" });
-    const turn = vi.spyOn(s.runs, "startWhenFree").mockResolvedValue(null);
     await s.errands.send(pip, "Find the flour price");
     await s.errands.check();
-    expect(turn.mock.calls[0]![0].request).toContain("It did not finish: failed");
+    expect(s.stage.snapshot().bubbles.at(-1)?.text).toContain("failed: the agent exited");
   });
 
   it("reads the answer from the state on a worker deployed before runs could be read", async () => {
     const { s } = await world({ status: "done", outcome: "done: Flour is 1.20 a kilo." }, true, true);
-    const turn = vi.spyOn(s.runs, "startWhenFree").mockResolvedValue(null);
     await s.errands.send(pip, "Find the flour price");
     await s.errands.check();
-    expect(turn.mock.calls[0]![0].request).toContain("Flour is 1.20 a kilo.");
+    expect(s.stage.snapshot().bubbles.at(-1)?.text).toContain("Flour is 1.20 a kilo.");
   });
 });
 

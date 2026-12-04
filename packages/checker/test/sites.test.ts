@@ -41,6 +41,6 @@ describe("a website's data has an Egg page", () => {
   it("does not block an old egg for it, and lists it to tidy", () => {
     expect(rules([overview, site()], [overview, site()])).toEqual([]);
     const def = checkFiles(files([overview, site()]), { author: "user" }).definition;
-    expect(tidyList(def).map((t) => t.line).join("\n")).toContain("Studio site is a website that reads Classes, and no Egg page shows it");
+    expect(tidyList(def).map((t) => t.line).join("\n")).toContain("Studio site is a website that reads Classes, and no Opal page shows it");
   });
 });

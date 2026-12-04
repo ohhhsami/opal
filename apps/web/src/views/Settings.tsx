@@ -65,7 +65,7 @@ function ClaudeToken({ saved, onSave }: { saved: boolean; onSave: (token: string
   useEffect(() => { if (open) well.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [open, shown]);
   const keep = (value: string, said: string) => void onSave(value, said).then(shut, () => undefined);
   return (
-    <Link icon="sparkles" label="Claude subscription" state={saved ? "Every cloud hatchling uses it" : "One token for every cloud hatchling"} ok={saved ? true : null} action={open ? undefined : saved ? "Replace" : "Get token"} onAction={() => { setAttempt((n) => n + 1); setOpen(true); }}>
+    <Link icon="sparkles" label="Claude subscription" state={saved ? "Token saved" : "No token saved"} ok={saved ? true : null} action={open ? undefined : saved ? "Replace" : "Get token"} onAction={() => { setAttempt((n) => n + 1); setOpen(true); }}>
       {open && (
         <div className="link-term" ref={well}>
           <TerminalView url="/api/claude-token/terminal" session={`token:${attempt}`} small onScreen={(lines) => setShown(tokenIn(lines))} />
@@ -162,7 +162,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
       </section>
 
       <section className="group">
-        <h3 className="group-name">Connected</h3>
+        <h3 className="group-name">Connections</h3>
         <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={status.ears ?? "live"} onPick={hears} /></Field>
         {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={status.speaks ? "on" : "off"} onPick={(v) => talks(v === "on")} /></Field>}
         <Field label="Coding agent"><Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }] as const} value={status.agent.name === "codex" ? "codex" : "claude"} onPick={(agent) => void send({ settings: { agent } }, "Saved").catch(() => undefined)} /></Field>
@@ -170,10 +170,10 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         {family && <Field label="Helpers"><Seg options={[{ id: "auto" as const, label: "By the work" }, ...TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))]} value={isTier(status.models.helper) ? status.models.helper : "auto"} onPick={(helper) => pickModel({ helper: helper === "auto" ? null : helper })} /></Field>}
         {family && <Field label="On a limit"><Seg options={[{ id: "same", label: "Same brain" }, { id: "any", label: "Any brain" }] as const} value={status.otherBrain === false ? "same" : "any"} onPick={(v) => void send({ settings: { otherBrain: v === "any" } }).catch(() => undefined)} /></Field>}
         {!!status.limits?.length && <Field label="Limited"><span className="egg-ink-2">{status.limits.map((l) => `${VENDORS.find((v) => v.family === l.scope)?.name ?? name(l.scope)} until ${until(l.until)}`).join(", ")}</span></Field>}
-        <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? (status.keys.chatgpt ? "ChatGPT subscription" : "Uses this Mac's sign-in") : status.thinker ? modelName(status.thinker) : "Ready") : status.agent.detail || "Not found"} ok={status.agent.ok} />
+        <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? (status.keys.chatgpt ? "ChatGPT subscription" : "Detected") : status.thinker ? modelName(status.thinker) : "Detected") : status.agent.detail || "Not found"} ok={status.agent.ok} />
         <AccountRow />
         <Link icon="cloud" label="Cloud"
-          state={setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : cloud ? "Connected" : "Not set up"}
+          state={setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : cloud ? "Configured" : "Not set up"}
           ok={setup.status === "failed" ? false : cloud ? true : null}
           action={setup.status === "running" ? undefined : setup.status === "failed" ? "Try again" : !cloud ? "Set up" : status.cloudUpdate ? "Update" : undefined} onAction={connect}>
           {setup.status === "running" && <div className="link-busy"><span className="egg-pulse" /><span>{setup.detail || "A Cloudflare sign-in may open in your browser"}</span></div>}

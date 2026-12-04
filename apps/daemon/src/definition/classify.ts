@@ -43,11 +43,11 @@ export function destructiveReasons(base: Definition, next: Definition, changed: 
   for (const p of changed) {
     if (p === "RULES.md") reasons.push("Edits the house rules");
     if (p.startsWith("migrations/")) reasons.push("Rewrites stored values");
-    if (p.startsWith("hatchlings/") && p.endsWith(".json")) reasons.push(base.hatchlings[p.slice(11, -5)] ? "Changes a hatchling" : "Adds a hatchling");
+    if (p.startsWith("hatchlings/") && p.endsWith(".json")) reasons.push(base.hatchlings[p.slice(11, -5)] ? "Changes a helper" : "Adds a helper");
   }
   if (changed.includes("egg.json")) {
     const strip = (d: Definition) => JSON.stringify({ ...d.egg, modules: [] });
-    if (strip(base) !== strip(next)) reasons.push("Changes the egg's settings");
+    if (strip(base) !== strip(next)) reasons.push("Changes the workspace's settings");
     if (base.egg.modules.some((m) => !next.egg.modules.some((x) => x.id === m.id))) reasons.push("Removes a module");
   }
   return [...new Set(reasons)];

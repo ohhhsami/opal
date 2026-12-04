@@ -1,6 +1,6 @@
 ---
 name: tidy-data
-description: How to find and fix untidy data in an egg — duplicates, inconsistent values, empty fields, unused options. Use when asked to clean up, tidy or deduplicate.
+description: How to find and fix untidy data in a workspace — duplicates, inconsistent values, empty fields, unused options. Use when asked to clean up, tidy or deduplicate.
 ---
 
 # Tidy data

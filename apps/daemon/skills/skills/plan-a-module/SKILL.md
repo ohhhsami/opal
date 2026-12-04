@@ -1,6 +1,6 @@
 ---
 name: plan-a-module
-description: How to turn a user's ask into a module of an egg — its collections, pages and first build. Use when the user asks for something new to track, manage or organise.
+description: How to turn a user's ask into a module of a workspace — its collections, pages and first build. Use when the user asks for something new to track, manage or organise.
 ---
 
 # Plan a module

@@ -73,7 +73,7 @@ export class Network {
   async finishLink(code: string, grant: string): Promise<Account> {
     const pending = this.pending;
     this.pending = null;
-    if (!pending || pending.code !== code || Date.now() - pending.at > 10 * 60 * 1000) throw new NetworkError(410, "That link ran out. Start again in Egg");
+    if (!pending || pending.code !== code || Date.now() - pending.at > 10 * 60 * 1000) throw new NetworkError(410, "That link ran out. Start again in Opal");
     const session = await this.call<{ token: string; account: Account }>("POST", "/account/link/take", { code, secret: pending.secret, grant }, false);
     saveKeys({ networkToken: session.token, networkAccount: session.account });
     this.s.keys = { ...this.s.keys, networkToken: session.token, networkAccount: session.account };

@@ -71,7 +71,7 @@ function sig(p: Prop): string {
     case "collection": return "collection id";
     case "view": return "view id";
     case "page": return "page id";
-    case "hatchling": return "hatchling id";
+    case "hatchling": return "helper id";
     case "icon": return "icon name";
     case "field": return m.many ? "[field id]" : "field id";
     case "children": return "[child id]";

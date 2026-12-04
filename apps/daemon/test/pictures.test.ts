@@ -45,7 +45,7 @@ describe("pictures for a design", () => {
     const asked: string[] = [];
     const web = (async (url: string, init?: RequestInit) => {
       asked.push(url);
-      expect(new Headers(init?.headers).get("user-agent")).toMatch(/^Egg\//);
+      expect(new Headers(init?.headers).get("user-agent")).toMatch(/^Opal\//);
       if (url.includes("wikimedia")) return Response.json({ query: { pages: [
         { title: "File:Kyoto temple.jpg", index: 1, imageinfo: [{ url: "https://upload.wikimedia.org/a.jpg", thumburl: "https://upload.wikimedia.org/thumb/a.jpg", mime: "image/jpeg", width: 4000, height: 3000, descriptionurl: "https://commons.wikimedia.org/wiki/File:a.jpg", extmetadata: { Artist: { value: "<a>Ana</a>" }, LicenseShortName: { value: "CC BY-SA 4.0" } } }] },
         { title: "File:Tiny.png", index: 2, imageinfo: [{ url: "https://upload.wikimedia.org/t.png", mime: "image/png", width: 40, height: 40, descriptionurl: "https://commons.wikimedia.org/wiki/File:t.png" }] },

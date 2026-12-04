@@ -63,7 +63,7 @@ function checkProp(c: Component, key: string, prop: Prop, value: unknown, block:
     case "collection": if (!def.collections[value as string]) report(file, at, "ref-resolves", `No collection ${value}`, "INTEGRITY_ERROR"); return;
     case "view": if (!def.views[value as string]) report(file, at, "ref-resolves", `No view ${value}. Create views/${value}.json`, "INTEGRITY_ERROR"); return;
     case "page": if (!def.pages[value as string]) report(file, at, "ref-resolves", `No page ${value}`, "INTEGRITY_ERROR"); return;
-    case "hatchling": if (!def.hatchlings[value as string] && value !== "h_first") report(file, at, "ref-resolves", `No hatchling ${value}`, "INTEGRITY_ERROR"); return;
+    case "hatchling": if (!def.hatchlings[value as string] && value !== "h_first") report(file, at, "ref-resolves", `No helper ${value}`, "INTEGRITY_ERROR"); return;
     case "field": {
       // The relation that joins a LinkedTable to its record may sit on either collection.
       if (block.name === "LinkedTable" && key === "field") return checkJoin(c, value as string, ctx, at);
@@ -157,7 +157,7 @@ export function checkPage(page: Page, def: Definition, report: Report, opts: Che
     const c = raw as Component;
     const at = `/components/${i}`;
     const block = blockOf(c.component);
-    if (!block) return report(file, `${at}/component`, "known-component", `"${c.component}" is not in Egg's catalogue. Call the catalogue tool, or record no_block_fits and use the nearest block`);
+    if (!block) return report(file, `${at}/component`, "known-component", `"${c.component}" is not in Opal's catalogue. Call the catalogue tool, or record no_block_fits and use the nearest block`);
     const parsed = block.schema.safeParse(c);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {

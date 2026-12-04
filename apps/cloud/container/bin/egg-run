@@ -1,7 +1,7 @@
 #!/bin/bash
 # egg-run <run id> <model> <open|listed|offline> [claude|codex] [key|token|sign-in]
 #   open: browser and web search.  listed: browser, allowed hosts only.  offline: no browser, no web tools.
-#   key: the worker adds a model key from Egg's settings.  token: the worker adds the owner's Claude subscription
+#   key: the worker adds a model key from Opal's settings.  token: the worker adds the owner's Claude subscription
 #   token, the one that serves every hatchling.  sign-in: the agent uses the sign-in the owner made in this machine.
 # Starts the agent for one run in its own process group and returns at once.
 # The worker reads stream.jsonl as it grows and sees the run end when "exit" appears.
@@ -29,11 +29,11 @@ if [ "$agent" = codex ]; then
     [ "$3" = open ] && echo 'web_search = "live"' || echo 'web_search = "disabled"'
     echo '[model_providers.egg]'
     if [ "$pays" = sign-in ]; then
-      echo 'name = "ChatGPT through Egg"'
+      echo 'name = "ChatGPT through Opal"'
       echo "base_url = \"$EGG_API/model/chatgpt\""
       echo 'requires_openai_auth = true'
     else
-      echo 'name = "OpenAI through Egg"'
+      echo 'name = "OpenAI through Opal"'
       echo "base_url = \"$OPENAI_BASE_URL\""
       echo 'env_key = "CODEX_API_KEY"'
     fi

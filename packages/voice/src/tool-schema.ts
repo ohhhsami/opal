@@ -46,7 +46,7 @@ export const QUERY = obj(
     search: optStr("Free text to match."),
     limit: { type: ["integer", "null"], description: "Most rows to return." },
   },
-  "What to read from the egg. The page fetches the rows.",
+  "What to read from the workspace. The page fetches the rows.",
 );
 
 /** Card content, flattened. Set what the kind needs and leave the rest null. */
@@ -65,7 +65,7 @@ export const CONTENT = obj(
     ),
     query: opt(QUERY),
     fields: optList({ type: "string" }, "table and view: field ids to show."),
-    columns: optList({ type: "string" }, "table and chart: column names, only for facts that are not in the egg. At most 8."),
+    columns: optList({ type: "string" }, "table and chart: column names, only for facts that are not in the workspace. At most 8."),
     rows: optList({ type: "array", items: { type: ["string", "number", "null"] } }, "Rows for those columns. At most 40."),
     chart: optPick(["bar", "line", "pie"], "chart: the chart type."),
     mermaid: optStr("diagram: Mermaid source."),

@@ -39,7 +39,7 @@ it("docks records only on structured pages and closes the old record when the ca
     });
     const routes: Record<string, unknown> = {
       "/api/status": { egg: "Dock test", agent: { ok: true }, keys: {}, models: {} },
-      "/api/snapshot": { definition, records: [record], pins: [{ page: record.id, by: "user" }], seq: 0, stage: { cards: [], bubbles: [], threads: [] }, proposals: [], growth: [], running: [] },
+      "/api/snapshot": { definition, records: [record], pins: [{ page: record.id, by: "user" }], seq: 0, stage: { thread: "t_current", cards: [], bubbles: [], threads: [] }, proposals: [], growth: [], running: [] },
       "/api/room": { now: [], next: [], talks: [] }, "/api/creatures/drafts": { drafts: [] }, "/api/calls": { calls: [] },
       "/api/files/file_reading/about": { name: "reading.pdf", mime: "application/pdf", size: 346 },
       "/api/published": { mine: [], candidates: [], account: null },
@@ -73,6 +73,31 @@ it("docks records only on structured pages and closes the old record when the ca
       if (surface === "canvas") await tab.locator('[data-panel="stage"]').waitFor();
       if (surface.startsWith("p_")) await tab.locator(".site").waitFor();
     }
+    // The owner is reading a different PDF when a background helper delivers the requested file.
+    await rail.getByRole("button", { name: "p_pdf" }).click();
+    const emit = (event: unknown) => tab.evaluate((data) => {
+      window.dispatchEvent(new MessageEvent("fixture-event", { data: JSON.stringify(data) }));
+    }, event);
+    const title = "Your December 5 and 6 readings";
+    await emit({ type: "card", card: { id: "card_dates", by: "h_reader", kind: "file", at: { x: 4000, y: 3000 }, content: { title, file: "file_reading" } } });
+    await emit({ type: "card", card: { id: "card_other", by: "h_reader", kind: "note", at: { x: 100, y: 100 }, content: { title: "Another delivery" } } });
+    await tab.locator(".site canvas.egg-preview-page").waitFor();
+    expect(await tab.locator('[data-panel="stage"]').count()).toBe(0);
+    await emit({ type: "bubble", bubble: { id: "b_where", who: "hatchling", hatchling: "h_first", text: `Both dates are in ${title}, under separate headings.`, at: new Date().toISOString() } });
+    const canvas = tab.locator(".canvas");
+    const delivery = canvas.locator('[data-card="card_dates"][data-spot]');
+    await delivery.waitFor();
+    await canvas.getByRole("img", { name: "Map", exact: true }).waitFor();
+    await expect.poll(() => delivery.evaluate((el) => {
+      const card = el.getBoundingClientRect(), view = el.closest(".canvas")!.getBoundingClientRect();
+      return card.left >= view.left && card.left < view.right && card.top >= view.top && card.top < view.bottom;
+    })).toBe(true);
+    expect(await tab.locator(".site").count()).toBe(0);
+
+    await rail.getByRole("button", { name: "p_pdf" }).click();
+    await emit({ type: "card", deliveryThread: "t_current", card: { id: "card_requested", by: "h_reader", kind: "file", content: { title: "Requested reading", file: "file_reading" } } });
+    await canvas.locator('[data-card="card_requested"][data-spot]').waitFor();
+    await canvas.getByRole("img", { name: "Map", exact: true }).waitFor();
     await rail.getByRole("button", { name: "p_workouts" }).click();
     await pinned.click();
     await docked.getByRole("button", { name: "Centre", exact: true }).waitFor();

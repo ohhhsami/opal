@@ -1,16 +1,14 @@
 // The floor: one hatchling at a time talks to you and moves what is on your screen. It is the one the line talks
 // to. Any other that has something for you waits with its face by the line until you turn to it, by pressing the
 // face or saying its name (plan/26-several-at-once.md).
-import type { Definition } from "@egg/schema";
+import { assistantName, type Definition } from "@egg/schema";
 import { getState, type Nav, setState } from "../state.ts";
 
 /** What a hatchling without the floor is holding for you: the last things it said, and what it wanted to show. */
 export type Raised = { at: number; said: string[]; card?: string };
 
-const KIND: Record<string, string> = { first: "Opal", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst", reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher" };
-
 /** What a hatchling is called: the name the owner gave it, or its kind. */
-export const nameOf = (definition: Definition, id: string): string => { const h = definition.hatchlings[id]; return h ? h.name ?? KIND[h.kind] ?? "Helper" : "Helper"; };
+export const nameOf = (definition: Definition, id: string): string => assistantName(definition.hatchlings[id]);
 
 /** Who has the floor. Nobody in particular while a talk between several is open. */
 export const floorOf = (nav: Pick<Nav, "to" | "talk">, definition: Definition): string | null => (nav.talk ? null : nav.to && definition.hatchlings[nav.to] ? nav.to : "h_first");

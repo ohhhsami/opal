@@ -123,6 +123,15 @@ export const Hatchling = z.strictObject({
 });
 export type Hatchling = z.infer<typeof Hatchling>;
 
+const ROLE_NAMES: Record<HatchlingKind, string> = {
+  first: "Opal", keeper: "Keeper", tidier: "Tidier", analyst: "Analyst",
+  reviewer: "Reviewer", grounder: "Grounder", researcher: "Researcher",
+};
+
+export function assistantName(h: Pick<Hatchling, "name" | "kind"> | undefined): string {
+  return h ? h.name ?? ROLE_NAMES[h.kind] : "Helper";
+}
+
 export const FIRST_HATCHLING: Hatchling = {
   id: "h_first",
   name: null,

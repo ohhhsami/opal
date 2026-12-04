@@ -5,7 +5,7 @@ export type Found = { url: string; title: string; page: string; credit: string; 
 export type Want = "any" | "logo";
 
 /** Wikimedia asks every client to name itself. A generic name: nothing about the owner leaves this computer. */
-export const USER_AGENT = "Egg/0.1 (personal app)";
+export const USER_AGENT = "Opal/0.1 (personal app)";
 const TIMEOUT = 15_000;
 
 const plain = (s: unknown): string => String(s ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();

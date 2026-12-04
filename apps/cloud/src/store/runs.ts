@@ -70,7 +70,7 @@ export function setRun(sql: Sql, id: string, set: Partial<Pick<Run, "status" | "
 }
 
 export function setAnswer(sql: Sql, id: string, text: string): void {
-  sql.exec(`UPDATE runs SET answer = ? WHERE id = ?`, text.slice(0, 8000), id);
+  sql.exec(`UPDATE runs SET answer = ? WHERE id = ?`, text, id);
 }
 
 /** The work is over; saving the machine is not. The outcome is kept so a restarted object can finish the job. */

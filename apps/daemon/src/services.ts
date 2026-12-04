@@ -211,7 +211,7 @@ export class Services {
   }
 
   /** Bubbles for the short part, cards for the rest. */
-  speak(text: string, hatchling: string, run?: string, talk?: string, topic?: string, here?: boolean, channel?: ChannelName): void { speak(this.stage, text, hatchling, run, talk, topic, here, channel); }
+  speak(text: string, hatchling: string, run?: string, talk?: string, topic?: string, here?: boolean, channel?: ChannelName, thread?: string): void { speak(this.stage, text, hatchling, run, talk, topic, here, channel, thread); }
 
   afterBuild(h: Hatchling, _run: string, _input: StartInput): void {
     if (h.kind === "first" || h.kind === "analyst") this.scheduler.afterBuild();
@@ -339,7 +339,7 @@ export class Services {
   start(): void {
     // Each on its own: one that trips over something left behind does not keep the egg from opening.
     for (const step of [() => this.resumeInterrupted(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) this.phone.listen(); }, () => this.withdraw.listen()]) {
-      try { step(); } catch (e) { console.error("Egg: a step of opening the egg failed", e); }
+      try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }
   async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }

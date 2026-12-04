@@ -127,7 +127,7 @@ export class Machine {
         origin = "image+backup";
       }
       await this.run(["mkdir", "-p", LIBRARY, EGG_DIR]);
-      if (state.baseImage) this.#note("note", "Rebuilt from the plain image and the workspace backup. Tools the hatchling installed itself need reinstalling.");
+      if (state.baseImage) this.#note("note", "Rebuilt from the plain image and the workspace backup. Tools the helper installed itself need reinstalling.");
       await this.#finish(image, false);
     }
     this.#save({ origin });

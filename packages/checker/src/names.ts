@@ -25,5 +25,5 @@ export function checkNames(def: Definition, base: Definition | undefined, report
   }
   for (const v of Object.values(def.views)) if (bad(v.name, base?.views[v.id]?.name)) report(`views/${v.id}.json`, "/name", RULE, say("a view's name"));
   for (const p of Object.values(def.pages)) if (bad(p.title, base?.pages[p.id]?.title)) report(`pages/${p.id}.json`, "/title", RULE, say("a page's title"));
-  for (const h of Object.values(def.hatchlings)) if (bad(h.name, base?.hatchlings[h.id]?.name)) report(`hatchlings/${h.id}.json`, "/name", RULE, say("a hatchling's name"));
+  for (const h of Object.values(def.hatchlings)) if (bad(h.name, base?.hatchlings[h.id]?.name)) report(`hatchlings/${h.id}.json`, "/name", RULE, say("a helper's name"));
 }

@@ -10,7 +10,7 @@ export type Embedder = { dims: number; embed(texts: string[]): Promise<Float32Ar
 
 const ACTIONS: SearchHit[] = [
   { ref: "action:home", kind: "action", title: "Home" },
-  { ref: "action:stage", kind: "action", title: "Talk to the hatchling" },
+  { ref: "action:stage", kind: "action", title: "Talk to Opal" },
   { ref: "action:timeline", kind: "action", title: "Timeline" },
   { ref: "action:settings", kind: "action", title: "Settings" },
   { ref: "action:usage", kind: "action", title: "Usage" },

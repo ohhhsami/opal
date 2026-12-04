@@ -147,7 +147,7 @@ describe("references and packs", () => {
       expect(resolveCreature(name)).toEqual({ ref, pack: "Built-in", from: "figure", known: true, doc: FIGURES[ref] });
     }
     const builtin = packs()[0]!.creatures.map(({ ref }) => ref);
-    for (const [old, replacement] of [["chick", "hamster"], ["yolky", "pebbo"], ["peeps", "blub"]] as const) {
+    for (const [old, replacement] of [["chick", "hamster"], ["duckling", "bunny"], ["penguin", "kitten"], ["owl", "fox"], ["bluebird", "puppy"], ["yolky", "pebbo"], ["peeps", "blub"], ["embry", "rimo"]] as const) {
       expect(builtin).not.toContain(old);
       expect(builtin).toContain(replacement);
       expect(resolveCreature(old)).toEqual(resolveCreature(replacement));

@@ -96,9 +96,9 @@ export class Stage {
       .map((r) => JSON.parse(r.json) as Bubble).find((b) => b.who === "user" && sameTurn(b.text, text));
   }
 
-  bubble(who: Bubble["who"], text: string, given: { voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
+  bubble(who: Bubble["who"], text: string, given: { thread?: string; voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
     // `here`: a helper's words about work handed to it stay in the owner's conversation.
-    const { here, ...extra } = given;
+    const { here, thread, ...extra } = given;
     const again = who === "user" && !extra.mark && !extra.attachments?.length && !extra.channel ? this.echo(text, extra.talk) : undefined;
     if (again) return again;
     // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
@@ -107,8 +107,8 @@ export class Stage {
     const voiceTurn = extra.voiceTurn ?? (extra.run && this.egg.db.meta(`voice:run:${extra.run}`));
     const spoken = who === "user" && voiceTurn && this.egg.db.meta(`voice:heard:${voiceTurn}`);
     const bubble: Bubble = { ...(spoken ? { spokenReply: JSON.parse(spoken) } : {}), ...(voiceTurn ? { voiceTurn } : {}), id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
-    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), talk ?? this.thread);
-    this.egg.stream.emit({ type: "bubble", bubble });
+    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), talk ?? thread ?? this.thread);
+    if (talk || !thread || thread === this.thread) this.egg.stream.emit({ type: "bubble", bubble });
     // A helper's words about work handed to it are in its own conversation too, under the work's name, so that
     // conversation holds everything it did and turning to the helper opens what it said (plan/17-conversation.md).
     if (here && !talk && who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first") {
@@ -124,11 +124,11 @@ export class Stage {
   compacted(hatchling: string, talk?: string): Bubble { return this.bubble("hatchling", "", { hatchling, talk, mark: "compacted" }); }
 
   /** Puts a card on the canvas, or changes one. A changed card keeps its place in order: it is not new. */
-  card(input: unknown, arrangement?: Arrangement): Card {
+  card(input: unknown, arrangement?: Arrangement, deliveryThread?: string): Card {
     const raw = input as Partial<Card>;
     const card = Card.parse({ ...raw, id: raw.id ?? newId("card") });
-    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'card', ?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json", card.id, new Date().toISOString(), JSON.stringify(card), this.thread);
-    this.egg.stream.emit({ type: "card", card, arrangement });
+    this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'card', ?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json", card.id, new Date().toISOString(), JSON.stringify(card), deliveryThread ?? this.thread);
+    if (!deliveryThread || deliveryThread === this.thread) this.egg.stream.emit({ type: "card", card, arrangement, deliveryThread });
     return card;
   }
 

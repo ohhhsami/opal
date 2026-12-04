@@ -32,7 +32,7 @@ export function checkDefinition(definition: Definition, opts: CheckOptions = { a
     const homes = new Map<string, string>();
     for (const p of Object.values(definition.pages).filter((x) => x.kind === "home").sort((a, b) => (a.id < b.id ? -1 : 1))) {
       const first = homes.get(p.module ?? "");
-      if (first) report(`pages/${p.id}.json`, "/kind", "one-home", p.module ? `A module has one overview, and ${first} is already it` : `An egg has one home page, and ${first} is already it`);
+      if (first) report(`pages/${p.id}.json`, "/kind", "one-home", p.module ? `A module has one overview, and ${first} is already it` : `A workspace has one home page, and ${first} is already it`);
       else homes.set(p.module ?? "", p.id);
     }
   } catch (e) {

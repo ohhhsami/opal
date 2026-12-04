@@ -44,7 +44,7 @@ import { creatureRoutes } from "../creatures/routes.ts";
 import { askPicture, type PictureAsk } from "../data/picture-ask.ts";
 
 export function routes(r: Router, app: App): void {
-  const s = () => { if (!app.services) throw new HttpError(409, "No egg is open yet"); return app.services; };
+  const s = () => { if (!app.services) throw new HttpError(409, "No workspace is open yet"); return app.services; };
   const egg = () => s().egg;
 
   r.get("/api/status", async () => app.status());
@@ -292,7 +292,7 @@ export function routes(r: Router, app: App): void {
     const tone = String((await c.body()).tone ?? DEFAULT_TONE);
     if (!(VOICE_TONES as readonly string[]).includes(tone)) throw new HttpError(400, "No such voice");
     const { tone: _was, ...rest } = h;
-    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone: tone as VoiceTone }) }], `Give ${h.name ?? "the hatchling"} a ${tone} voice`);
+    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone: tone as VoiceTone }) }], `Give ${h.name ?? "the helper"} a ${tone} voice`);
   });
   r.post("/api/voice/topic", async c => {
     const { from, text, previous } = await c.body<{ from: string; text: string; previous?: string }>();

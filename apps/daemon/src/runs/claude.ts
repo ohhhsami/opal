@@ -59,7 +59,7 @@ export class ClaudeDriver implements AgentDriver {
       if (name === "WebSearch" && maySearch(o.web)) return { behavior: "allow", updatedInput: input };
       if (name === "WebFetch" && hostAllowed(o.web, input.url)) return { behavior: "allow", updatedInput: input };
       if (name === "WebFetch" || name === "WebSearch") return { behavior: "deny", message: mayFetch(o.web) ? `Only these hosts: ${(o.web as string[]).join(", ")}.` : "You have no internet scope." };
-      return { behavior: "deny", message: WRITE_TOOLS.includes(name) ? "You may only write definition files inside your working folder." : `${name} is not available. Use the Egg tools and file edits.` };
+      return { behavior: "deny", message: WRITE_TOOLS.includes(name) ? "You may only write definition files inside your working folder." : `${name} is not available. Use the Opal tools and file edits.` };
     };
     return this.attempt(o, server, eggTools, canUseTool, false, abort);
   }

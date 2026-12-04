@@ -8,7 +8,7 @@ export class GitError extends Error {
   constructor(args: string[], stderr: string) { super(`git ${args[0]} failed: ${stderr.trim().split("\n").slice(-3).join(" ")}`); this.stderr = stderr; }
 }
 
-const IDENTITY = ["-c", "user.name=Egg", "-c", "user.email=egg@localhost", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false"];
+const IDENTITY = ["-c", "user.name=Opal", "-c", "user.email=egg@localhost", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "advice.detachedHead=false"];
 
 export class Git {
   private queue: Promise<unknown> = Promise.resolve();

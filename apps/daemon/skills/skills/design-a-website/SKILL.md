@@ -1,6 +1,6 @@
 ---
 name: design-a-website
-description: How to make a website, landing page, form, shared board or game that people other than the owner will visit or act on, at the level of a top design studio, with what changes on it kept in Egg. Not for something the owner alone uses: that is an Opal page of blocks.
+description: How to make a website, landing page, form, shared board or game that people other than the owner will visit or act on, at the level of a top design studio, with what changes on it kept in Opal. Not for something the owner alone uses: that is an Opal page of blocks.
 ---
 
 # Design a website
@@ -13,7 +13,7 @@ Only when people other than the owner will visit it or act on it: a public site,
 
 ## What changes lives in Opal
 
-A website is not edited by hand after you leave. Before writing HTML, list what will change on it and keep it in Egg:
+A website is not edited by hand after you leave. Before writing HTML, list what will change on it and keep it in Opal:
 
 - **The key things.** Prices, opening hours, dates, what is on offer, a contact, a switch that shows or hides a part. Each is records in a collection (one small settings collection is fine), named in the page's `data`, drawn by the site from `window.egg`. Never typed into the HTML.
 - **Not all of it.** Copy that stays put (the headline, the story, the layout) stays in the HTML.

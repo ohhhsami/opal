@@ -15,7 +15,7 @@ const variants = bodies.flatMap(({ ref, from }) => {
   return from === "figure" ? [light, { ref, dark: true, path: join(output, "dark", ref + ".png") }] : [light];
 });
 const args = process.argv.slice(2);
-for (const ref of args) if (ref !== "--all" && !available.includes(ref)) throw new Error(`No Egg creature named ${ref}`);
+for (const ref of args) if (ref !== "--all" && !available.includes(ref)) throw new Error(`No Opal creature named ${ref}`);
 const jobs = variants.filter(({ ref, path }) => args.length ? args.includes("--all") || args.includes(ref) : !existsSync(path));
 if (jobs.length) {
   mkdirSync(join(output, "dark"), { recursive: true });
@@ -41,7 +41,7 @@ if (jobs.length) {
   } finally {
     await server.close();
   }
-} else console.log("Every Egg creature has a thumbnail");
+} else console.log("Every Opal creature has a thumbnail");
 
 // URLs get new versions when a portrait changes so a previously cached image is replaced.
 for (const dark of [false, true]) {

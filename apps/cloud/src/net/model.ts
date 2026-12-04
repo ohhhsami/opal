@@ -11,7 +11,7 @@ export const STAND_IN = "kept-in-the-worker";
 
 /** Shaped like the provider's own error, so the agent CLI reports it instead of retrying. */
 const refuse = (text: string): Response =>
-  Response.json({ type: "error", error: { type: "invalid_request_error", message: `Egg: ${text}` } }, { status: 400 });
+  Response.json({ type: "error", error: { type: "invalid_request_error", message: `Opal: ${text}` } }, { status: 400 });
 
 /** Where each provider is, how its key is sent, and which call is the one that spends tokens. */
 type Upstream = { base: (env: Env) => string; auth?: (headers: Headers, key: string) => void; counted: RegExp };
@@ -61,12 +61,12 @@ export async function modelProxy(request: Request, path: string, search: string,
   if (!signIn && provider === "anthropic" && holdsStandInToken(request.headers)) {
     // Claude Code was started with the stand-in for the owner's subscription token. The real one is kept here.
     token = await env.HUB.getByName("egg").modelKey(CLAUDE_TOKEN);
-    if (!token) return refuse("no Claude subscription token is in Egg's settings");
+    if (!token) return refuse("no Claude subscription token is in Opal's settings");
   } else if (!signIn) {
     if (!upstreamOf.auth) return refuse("this machine is not signed in to ChatGPT. Sign in from its terminal");
     // The key the app sent. An Anthropic key set on the worker itself still works, for older setups.
     key = (await env.HUB.getByName("egg").modelKey(provider)) ?? (provider === "anthropic" ? (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY || null : null);
-    if (!key || key === "not-set-yet") return refuse(`no ${provider} key has been sent from Egg's settings, and this machine is not signed in`);
+    if (!key || key === "not-set-yet") return refuse(`no ${provider} key has been sent from Opal's settings, and this machine is not signed in`);
   }
   const counted = request.method === "POST" && upstreamOf.counted.test(path);
   if (counted) {

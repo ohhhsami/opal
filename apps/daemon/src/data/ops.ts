@@ -18,7 +18,7 @@ function normalise(data: Record<string, unknown>, collection: Collection, index:
   for (const [key, value] of Object.entries(data)) {
     const field = fieldOf(collection, key);
     if (!field) { errors.push({ index, code: "unknown_field", message: `${key} is not a field of ${collection.name} (${collection.id}). Fields: ${collection.fields.map((f) => f.id).join(", ")}` }); continue; }
-    if (scope && !scopeAllows(scope.write, collection.id, field.id)) { errors.push({ index, code: "out_of_scope", message: `Writing ${collection.id}.${field.id} is outside this hatchling's scope` }); continue; }
+    if (scope && !scopeAllows(scope.write, collection.id, field.id)) { errors.push({ index, code: "out_of_scope", message: `Writing ${collection.id}.${field.id} is outside this helper's scope` }); continue; }
     if (field.type === "formula") { errors.push({ index, code: "bad_value", message: `${field.name} is computed and cannot be set` }); continue; }
     if (value === null || value === undefined || value === "") { out[key] = null; continue; }
     const c = coerce(value, field);
@@ -78,7 +78,7 @@ export function applyOps(ctx: DataCtx, input: unknown, options: ApplyOptions = {
     if (op.op === "record.create") {
       const collection = def.collections[op.collection];
       if (!collection) return fail("unknown_collection", `No collection ${op.collection}`);
-      if (options.scope && !scopeAllows(options.scope.write, collection.id) && !Object.keys(op.data).every((f) => scopeAllows(options.scope!.write, collection.id, f))) return fail("out_of_scope", `Creating in ${collection.id} is outside this hatchling's scope`);
+      if (options.scope && !scopeAllows(options.scope.write, collection.id) && !Object.keys(op.data).every((f) => scopeAllows(options.scope!.write, collection.id, f))) return fail("out_of_scope", `Creating in ${collection.id} is outside this helper's scope`);
       const id = op.id ?? newId("r");
       if (load(id)) return fail("invalid", `A record ${id} already exists`);
       const after: EggRecord = { id, collection: collection.id, data: normalise(op.data, collection, index, errors, options.scope), body: op.body, createdAt: now, updatedAt: now, createdBy: batch.actor, deletedAt: null };
@@ -90,7 +90,7 @@ export function applyOps(ctx: DataCtx, input: unknown, options: ApplyOptions = {
     if (!before) return fail("unknown_record", `No record ${id}`);
     const collection = def.collections[before.collection];
     if (!collection) return fail("unknown_collection", `The collection of ${id} no longer exists`);
-    if (options.scope && (op.op === "record.delete" || op.op === "record.restore") && !scopeAllows(options.scope.write, collection.id)) return fail("out_of_scope", `Removing from ${collection.id} is outside this hatchling's scope`);
+    if (options.scope && (op.op === "record.delete" || op.op === "record.restore") && !scopeAllows(options.scope.write, collection.id)) return fail("out_of_scope", `Removing from ${collection.id} is outside this helper's scope`);
     let after: EggRecord;
     switch (op.op) {
       case "record.update": after = { ...before, data: { ...before.data, ...normalise(op.set, collection, index, errors, options.scope) }, body: op.body === undefined ? before.body : op.body, updatedAt: now }; break;

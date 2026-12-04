@@ -43,7 +43,26 @@ async function start(): Promise<void> {
   const faces = el("div", { class: "faces" });
   const share = el("button", { class: "icon", "aria-label": "Copy the address", title: "Copy the address" });
   share.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18"><path fill="currentColor" d="M8 6a1 1 0 0 1 0 2H7a2 2 0 1 0 0 4h1a1 1 0 1 1 0 2H7a4 4 0 0 1 0-8h1Zm5 0a4 4 0 0 1 0 8h-1a1 1 0 1 1 0-2h1a2 2 0 1 0 0-4h-1a1 1 0 1 1 0-2h1Zm-6 3h6a1 1 0 1 1 0 2H7a1 1 0 1 1 0-2Z"/></svg>';
-  share.onclick = () => { void navigator.clipboard?.writeText(location.origin + location.pathname + (table ? `#room=${table}` : "")); share.dataset.done = ""; setTimeout(() => delete share.dataset.done, 1200); };
+  const address = location.origin + location.pathname + (table ? `#room=${table}` : "");
+  const manual = el("input", { readonly: "", "aria-label": "Address to copy", value: address });
+  let feedback: ReturnType<typeof setTimeout>;
+  share.onclick = async () => {
+    clearTimeout(feedback);
+    delete share.dataset.done;
+    share.disabled = true;
+    try {
+      await navigator.clipboard.writeText(address);
+      manual.remove();
+      share.dataset.done = "";
+      feedback = setTimeout(() => delete share.dataset.done, 1200);
+    } catch {
+      bar.prepend(manual);
+      manual.select();
+      manual.focus();
+    } finally {
+      share.disabled = false;
+    }
+  };
   bar.append(faces);
   // Someone who may edit once signed in is shown the way in. Nobody else is asked.
   if (!me && site.together && (site.edit === "people" || site.edit === "signed-in")) {

@@ -24,7 +24,7 @@ export function fileTools(s: Services, run: RunContext, cwd: string): EggTool[] 
     if (a.show === false) return said;
     const topic = typeof a.topic === "string" && a.topic.trim() ? stripEmoji(a.topic).trim() : undefined;
     const title = stripEmoji(String(a.title ?? kept.name.replace(/\.[^.]+$/, ""))).slice(0, 60);
-    const card = s.stage.card({ kind: "file", content: { title, file: kept.id }, ...(topic ? { topic } : {}), by: h.id });
+    const card = s.stage.card({ kind: "file", content: { title, file: kept.id }, ...(topic ? { topic } : {}), by: h.id }, undefined, run.here && !run.talk ? run.thread : undefined);
     if (topic) s.runs.named(run.id, topic);
     return `${said} Shown as card ${card.id}.`;
   };
@@ -36,7 +36,7 @@ export function fileTools(s: Services, run: RunContext, cwd: string): EggTool[] 
   return [
     {
       name: "file", label: () => "handing over a file",
-      description: "Keeps a file you made in the egg. Opal previews it live wherever it is placed: PDF, Word, Excel, CSV, PowerPoint, pictures, GIF, SVG, video, audio, Lottie, HTML, Markdown, text and code; any other format is kept for download. Its lasting home is a page: a File block with a size beside other blocks, or a page whose only block is the File, which shows it full size like a website. show (default true) also puts it on the canvas as a card while you talk; show:false when it goes straight onto a page. Make files in .make/ in your working folder: git and the check never see it. path: the file there, elsewhere in your working folder, or in the temporary folder. name: what the owner sees, with its extension. Load the make-a-file skill for how to make each format.",
+      description: "Keeps a file you made in the workspace. Opal previews it live wherever it is placed: PDF, Word, Excel, CSV, PowerPoint, pictures, GIF, SVG, video, audio, Lottie, HTML, Markdown, text and code; any other format is kept for download. Its lasting home is a page: a File block with a size beside other blocks, or a page whose only block is the File, which shows it full size like a website. show (default true) also puts it on the canvas as a card while you talk; show:false when it goes straight onto a page. Make files in .make/ in your working folder: git and the check never see it. path: the file there, elsewhere in your working folder, or in the temporary folder. name: what the owner sees, with its extension. Load the make-a-file skill for how to make each format.",
       shape: { path: z.string().max(1000), name: z.string().max(200).optional(), ...showShape },
       handler: async (a) => {
         const path = madePath(String(a.path), cwd);
@@ -59,7 +59,7 @@ export function fileTools(s: Services, run: RunContext, cwd: string): EggTool[] 
         const out = join(a.keep === false ? scratch : mkdtempSync(join(tmpdir(), "egg-render-")), name.replace(/[/\\]/g, "-"));
         try {
           await renderHtml(path, { to, out, width: a.width as number | undefined, height: a.height as number | undefined, seconds: a.seconds as number | undefined, fps: a.fps as number | undefined, fullPage: a.fullPage as boolean | undefined });
-          if (a.keep === false) return `Rendered to ${out}. Look at it; it is not kept in the egg.`;
+          if (a.keep === false) return `Rendered to ${out}. Look at it; it is not kept in the workspace.`;
           return shown(keepFile(s.egg, out, `hatchling:${h.id}`, name), a);
         } catch (e) { return `Not rendered. ${(e as Error).message.slice(0, 400)}`; }
       },

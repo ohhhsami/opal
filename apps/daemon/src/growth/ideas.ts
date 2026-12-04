@@ -18,7 +18,7 @@ function moduleIdeas(e: Evidence): GrowthPath[] {
   const out: GrowthPath[] = [];
   for (const d of e.deferred) out.push(idea({ id: `gp_${slug(d.what)}`, title: d.what.slice(0, 60), why: d.why.slice(0, 240), unlocks: d.what.slice(0, 160), estTokens: COST[d.cost as keyof typeof COST] ?? COST.medium }));
   for (const b of e.missingBlocks) out.push(idea({ id: `gp_block_${slug(b.wanted)}`, title: b.wanted.slice(0, 60), why: `Shown with ${b.used} for now`, unlocks: b.wanted.slice(0, 160), estTokens: 0, needs: ["new-block"] }));
-  if (e.numbers.helpers === 0 && e.numbers.records! >= 5) out.push(idea({ id: "gp_tidier", title: "A hatchling that keeps this tidy", why: "No hatchling looks after this module", unlocks: "Duplicates and loose values get cleaned up", estTokens: 30_000, needs: ["new-hatchling"] }));
+  if (e.numbers.helpers === 0 && e.numbers.records! >= 5) out.push(idea({ id: "gp_tidier", title: "A helper that keeps this tidy", why: "No helper looks after this module", unlocks: "Duplicates and loose values get cleaned up", estTokens: 30_000, needs: ["new-hatchling"] }));
   if (e.numbers.collections! > 0 && e.numbers.inputCover! < 1) out.push(idea({ id: "gp_input", title: "A quicker way to add", why: e.facts.find((f) => f.includes("no way to add")) ?? "Some collections have no input", unlocks: "One line adds a record", estTokens: 15_000 }));
   return out;
 }
@@ -46,7 +46,7 @@ function hatchlingIdeas(e: Evidence): GrowthPath[] {
 function fallback(e: Evidence): GrowthPath {
   const why = `The recent run history shows ${e.numbers.done} finished and ${e.numbers.failed} failed.`;
   return e.first
-    ? idea({ id: "gp_look_over", title: "Look over the app for gaps", why, unlocks: "The most useful gap closed", estTokens: COST.medium, by: "self", task: "Look over the whole egg: what is built, what is used and what is left for later. Pick the one improvement that helps the owner most and build it." })
+    ? idea({ id: "gp_look_over", title: "Look over the app for gaps", why, unlocks: "The most useful gap closed", estTokens: COST.medium, by: "self", task: "Look over the whole workspace: what is built, what is used and what is left for later. Pick the one improvement that helps the owner most and build it." })
     : idea({ id: "gp_run_now", title: "Run its job now", why, unlocks: "Another result to judge it by", estTokens: e.numbers.budget ?? COST.small, by: "self", task: `Do your job now: ${e.job}` });
 }
 

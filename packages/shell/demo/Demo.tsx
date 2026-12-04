@@ -100,7 +100,7 @@ export function Demo() {
     // by side), `?ten` the ten sculpted creatures in turn.
     species: q.has("ten") ? SPECIES[(i + 2) % SPECIES.length] : (q.get("bodies")?.split(",")[i] ?? q.get("body") ?? undefined),
     seed: `${q.get("egg") ?? "Demo"}:${i === 0 ? "h_first" : `h_${i}`}`,
-    label: NAMES[i] ?? `Hatchling ${i + 1}`,
+    label: NAMES[i] ?? `Helper ${i + 1}`,
     stage: STAGES[i === 0 ? stage : i >= first ? 1 : 1 + (i % 4)],
     busy: i === working || (i > tvs && i <= tvs + workers) || (i >= first && arrive === "work"),
     computer: (i > 0 && i <= tvs) || (i >= first && arrive === "tv"),

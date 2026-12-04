@@ -17,7 +17,7 @@ const MAX_TOKENS = 40_000;
 const PER_SUBJECT = 2;
 const NEEDS = ["user-input", "new-hatchling", "cloud", "new-block"] as const;
 
-export const BRIEF = `You review how the parts of a user's personal app could grow. The parts are its hatchlings (Opal, who talks with the user and builds the app, and helpers that each do one job) and its modules. Each part is at a stage. The notes say what the next stage takes and what is known about the part.
+export const BRIEF = `You review how the parts of a user's personal app could grow. The parts are Opal, the helpers that each do one job, and the workspace’s modules. Each part is at a stage. The notes say what the next stage takes and what is known about the part.
 For each part listed, write one or two ideas: a concrete next thing that would make it better at its own job, or widen that job in a way the user would want. Rest every idea on the notes: the job, what it has done, what falls short. An idea names what this part would actually do. Nothing generic, nothing that fits any helper.
 Never repeat an idea listed as already there, and never bring back a declined one.
 "by" says who does it when the user presses Build. "self": the helper does it within its job as it is, as a task it runs now. "chief": its job, routines or reach, or the app's pages and data, have to change. For a module, always "chief".

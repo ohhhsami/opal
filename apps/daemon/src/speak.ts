@@ -27,15 +27,15 @@ function fallback(text: string): Part[] {
 /** `topic` names the piece of work beside the hatchling's own that the words come from. */
 /** `here`: a helper doing work Opal handed it speaks in the owner's conversation, not its own. */
 /** `channel`: the words also go out through that chat channel. */
-export function speak(stage: Stage, text: string, hatchling: string, run?: string, talk?: string, topic?: string, here = false, channel?: ChannelName): void {
+export function speak(stage: Stage, text: string, hatchling: string, run?: string, talk?: string, topic?: string, here = false, channel?: ChannelName, thread?: string): void {
   let parts: Part[];
   try { parts = (parser ?? fallback)(text); } catch { parts = fallback(text); }
   // Words in a talk, or from a helper, stay in that conversation rather than on the thread's canvas.
   const apart = !!talk || (hatchling !== "h_first" && !here);
   for (const part of parts) {
-    if (part.kind === "bubble") stage.bubble("hatchling", part.text, { hatchling, run, talk, topic, here, channel });
-    else if (apart && part.card.kind === "note" && typeof part.card.content.text === "string") stage.bubble("hatchling", part.card.content.text, { hatchling, run, talk, topic, here, channel });
+    if (part.kind === "bubble") stage.bubble("hatchling", part.text, { hatchling, run, talk, topic, here, channel, thread });
+    else if (apart && part.card.kind === "note" && typeof part.card.content.text === "string") stage.bubble("hatchling", part.card.content.text, { hatchling, run, talk, topic, here, channel, thread });
     // Something made apart (`makes.ts`, talks `m.…`) puts nothing on the owner's canvas.
-    else if (!talk?.startsWith("m.")) { try { stage.card({ ...part.card, by: hatchling }); } catch { /* a malformed card is dropped, never shown raw */ } }
+    else if (!talk?.startsWith("m.")) { try { stage.card({ ...part.card, by: hatchling }, undefined, here && !talk ? thread : undefined); } catch { /* a malformed card is dropped, never shown raw */ } }
   }
 }

@@ -38,7 +38,7 @@ async function account(name: string) {
   const back = new URL(approved.json.back ?? "http://x/");
   check(`${name}: saying yes goes back to this computer only`, back.hostname === "127.0.0.1" && back.port === "4318", approved.json);
   const taken = await call("POST", "/account/link/take", { code: link.json.code, secret, grant: back.searchParams.get("grant") });
-  check(`${name}: Egg is linked`, taken.status === 200 && typeof taken.json.token === "string", taken.json);
+  check(`${name}: Opal is linked`, taken.status === 200 && typeof taken.json.token === "string", taken.json);
   check(`${name}: a link is used once`, (await call("POST", "/account/link/take", { code: link.json.code, secret, grant: back.searchParams.get("grant") })).status === 410);
   return { name, key, cookie, id: made.json.account.id as string, token: taken.json.token as string, bearer: { authorization: `Bearer ${taken.json.token}` } };
 }

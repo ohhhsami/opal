@@ -246,7 +246,7 @@ export class Runs extends RunRegistry {
     const side = a.slot !== h.id;
     // What the run last said: it is also what it answers, so one that asked it (a hatchling, a phone) hears the same.
     let spoken = "";
-    const say = (text: string) => { if (!text.trim()) return; spoken = text.trim(); if (!input.silent) this.s.speak(text, h.id, run.id, input.talk, a.topic ? a.title : undefined, input.here, input.channel); };
+    const say = (text: string) => { if (!text.trim()) return; spoken = text.trim(); if (!input.silent) this.s.speak(text, h.id, run.id, input.talk, a.topic ? a.title : undefined, input.here, input.channel, a.thread); };
     const finish = (status: RunStatus, text: string, merged = false, note?: string): Outcome => {
       this.setStatus(run.id, status, note);
       egg.stream.emit({ type: "activity", run: run.id, hatchling: h.id, line: null });
@@ -291,7 +291,7 @@ export class Runs extends RunRegistry {
     // Opal's memory goes with the conversation: a new thread or talk starts with a clear head.
     // Every other hatchling keeps one memory, whichever conversation it is in.
     const sessionKey = input.memory ? `session:${h.id}:${input.memory}` : h.kind === "first" ? `session:${h.id}:${a.thread}` : `session:${h.id}`;
-    const tools = eggTools(this.s, { id: run.id, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds });
+    const tools = eggTools(this.s, { id: run.id, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds });
     const brief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken), delegates, !!input.make);
     // Every hatchling may search and read the whole web (the owner, 2026-11-30). Its file's internet scope still
     // decides what its cloud half may reach.

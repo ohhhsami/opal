@@ -8,9 +8,9 @@ import { VIEW_ROWS } from "./collection.ts";
 const icon = () => oneOf(ICONS as unknown as [string, ...string[]]).optional();
 
 // Navigation
-defineBlock({ name: "SidebarTree", family: "navigation", oneLine: "The tree of pages", useWhen: "A page that is a map of part of the egg", props: { root: pageRef().optional() }, editable: [], rows: 8 });
+defineBlock({ name: "SidebarTree", family: "navigation", oneLine: "The tree of pages", useWhen: "A page that is a map of part of the workspace", props: { root: pageRef().optional() }, editable: [], rows: 8 });
 defineBlock({ name: "Breadcrumbs", family: "navigation", oneLine: "The true path to the current page", useWhen: "Rarely: the shell already shows it", props: {}, editable: [], rows: 1 });
-defineBlock({ name: "SearchPalette", family: "navigation", oneLine: "A search box over pages, records, hatchlings and actions", useWhen: "A home page where search is the main way in", props: { placeholder: text({ role: "placeholder" }).optional() }, editable: ["placeholder"], rows: 1 });
+defineBlock({ name: "SearchPalette", family: "navigation", oneLine: "A search box over pages, records, helpers and actions", useWhen: "A home page where search is the main way in", props: { placeholder: text({ role: "placeholder" }).optional() }, editable: ["placeholder"], rows: 1 });
 defineBlock({ name: "FolderView", family: "navigation", oneLine: "A file browser of folders inside folders holding references to pages, views, records and files",
   useWhen: "The root of a page of kind folder. The user arranges it freely. An item with in sits inside the folder item whose ref that is; a folder item's ref is its own id such as d_trips",
   props: { items: items({ kind: oneOf(["folder", "page", "view", "record", "file"]), ref: raw(z.string().max(80), "the id of the thing, or for a folder its own id d_<slug>"), label: text({ maxWords: 4 }).optional(), in: raw(z.string().max(80), "the ref of the folder it sits in. Left out: the top").optional() }, { min: 0, max: 300 }), look: oneOf(["list", "grid"]).optional() }, editable: ["items", "look"], rows: 10 });

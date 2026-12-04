@@ -1,7 +1,7 @@
 // Every module has a keeper: a hatchling of its own that tidies it, studies how it is used, researches when it
 // has a cloud half, and offers something better. Egg sends the bus for one when a module first has a collection.
 // The user still approves the arrival; a declined keeper is not asked for again.
-import { DEFAULT_TASK, type Hatchling, modulesOf, type Proposal, routinesOf, scopeAllows, stepsOf, withRoutines } from "@egg/schema";
+import { assistantName, DEFAULT_TASK, type Hatchling, modulesOf, type Proposal, routinesOf, scopeAllows, stepsOf, withRoutines } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { save } from "./profile.ts";
 
@@ -73,5 +73,5 @@ export async function widenScope(s: Services, h: Hatchling, collections: string[
   const add = (list: string[]) => [...list, ...collections.filter((c) => !list.includes(c))];
   const routines = routinesOf(h).map((r) => ({ ...r, when: r.when.map((t) => (t.kind === "records" && t.collections?.length ? { ...t, collections: add(t.collections) } : t)) }));
   const next = withRoutines({ ...h, scope: { ...h.scope, read: add(h.scope.read), write: add(h.scope.write) } }, routines);
-  return save(s, next, `${h.name ?? h.id} looks after more of its module`);
+  return save(s, next, `${assistantName(h)} looks after more of its module`);
 }

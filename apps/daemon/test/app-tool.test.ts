@@ -1,4 +1,4 @@
-// Opal can do anything the owner can in Egg, through the app's own API (plan/05-agent-runtime.md).
+// Opal can do anything the owner can in Opal, through the app's own API (plan/05-agent-runtime.md).
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
@@ -26,6 +26,8 @@ describe("the app tool", () => {
     const { s, d, tool } = await daemon();
     try {
       const app = tool("chat")!;
+      expect(app.label({ look: "" })).toBe("looking at Opal");
+      expect(app.label({ method: "GET", path: "/api/proposals" })).toBe("using Opal");
       expect(await app.handler({ look: "proposals" })).toContain("POST /api/proposals/:id");
       const p = s.proposals.create({ hatchling: "h_first", kind: "question", title: "Go on?", why: "Go on?", payload: {} });
       expect(await app.handler({ method: "POST", path: `/api/proposals/${p.id}`, body: { accept: false } })).toMatch(/^200/);

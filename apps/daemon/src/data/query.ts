@@ -51,7 +51,7 @@ export function query(db: Db, def: Definition, input: unknown, scope?: Scope): Q
   const spec = parsed.data;
   const collection = def.collections[spec.collection];
   if (!collection) throw new QueryError(`No collection ${spec.collection}. Collections: ${Object.keys(def.collections).join(", ") || "none yet"}`);
-  if (scope && !scopeAllows(scope.read, collection.id) && !collection.fields.some((f) => scopeAllows(scope.read, collection.id, f.id))) throw new QueryError(`Reading ${collection.id} is outside this hatchling's scope`);
+  if (scope && !scopeAllows(scope.read, collection.id) && !collection.fields.some((f) => scopeAllows(scope.read, collection.id, f.id))) throw new QueryError(`Reading ${collection.id} is outside this helper's scope`);
   const narrowed = compileFilter(spec.filter, collection);
   const rows = recordsOf(db, collection.id, narrowed ? `AND ${narrowed.where}` : "", narrowed?.params);
   return runQuery(spec, rows, { collection, labelOf: labeller(db, def) });

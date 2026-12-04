@@ -143,7 +143,7 @@ describe("the world tool", () => {
     const wrote = await tool.handler({ action: "write", world: ID, document: { screens: [{ id: "wall", html: '<img src="picture:file_cat"><img src="picture:file_none">' }] } });
     const html = (sent.at(-1)!.body!.scene as { screens: { html: string }[] }).screens[0]!.html;
     expect(html).toContain(`<img src="data:image/png;base64,${PNG.toString("base64")}">`);
-    expect(wrote).toContain("- screens[0].html: picture:file_none is not a picture in the egg");
+    expect(wrote).toContain("- screens[0].html: picture:file_none is not a picture in the workspace");
     expect(existsSync(join(cwd, ".make", "worlds", `${ID}.main.json`))).toBe(true);
     const read = await tool.handler({ action: "read", world: ID });
     expect(read).not.toContain("base64");

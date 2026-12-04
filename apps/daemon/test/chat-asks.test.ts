@@ -37,7 +37,7 @@ describe("what waits here, asked in the chat", () => {
     const p = w.ask();
     await settled();
     expect(w.chat()).toEqual(["POST /channels/ask"]);
-    expect(w.calls[0]!.body).toMatchObject({ id: p.id, title: "Go on?", options: ["Accept", "Decline"] });
+    expect(w.calls[0]!.body).toMatchObject({ id: p.id, title: "Go on?", text: expect.stringMatching(/^Opal asks:/), options: ["Accept", "Decline"] });
     await w.s.proposals.decide(p.id, true);
     await settled();
     expect(w.chat()).toEqual(["POST /channels/ask", `DELETE /channels/ask/${p.id}`]);

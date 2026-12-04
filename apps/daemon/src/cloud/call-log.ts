@@ -46,7 +46,7 @@ export class CallLog {
 export function callTool(s: Services, h: Hatchling): EggTool {
   return {
     name: "call_owner", label: () => "ringing your phone",
-    description: "Ring the owner's phone and say one line when they pick up. Only when the owner asked to be called, or something cannot wait: a call interrupts them. At most three a day across all hatchlings. After the line it is an ordinary call with Opal. You get ringing or why not; do not wait for it.",
+    description: "Ring the owner's phone and say one line when they pick up. Only when the owner asked to be called, or something cannot wait: a call interrupts them. At most three a day across all helpers. After the line it is an ordinary call with Opal. You get ringing or why not; do not wait for it.",
     shape: { text: z.string().min(1).max(600) },
     handler: async (a) => {
       if (typeof a.text !== "string" || !a.text.trim()) return "text: say what to tell them when they pick up.";

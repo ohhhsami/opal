@@ -160,7 +160,7 @@ function TalkLine() {
   const waiting = useStore((s) => s.proposals.length);
   // The line talks to Opal unless a helper was picked. Its own conversation is open until shut.
   const to = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
-  const toName = useStore((s) => (to ? s.definition.hatchlings[to]?.name ?? "Helper" : ""));
+  const toName = useStore((s) => (to ? nameOf(s.definition, to) : ""));
   const who = to ?? "h_first";
   const running = useStore((s) => s.running[who]);
   const busy = running === "running" || running === "checking" || running === "waiting";

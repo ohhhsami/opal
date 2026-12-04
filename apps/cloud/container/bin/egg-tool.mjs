@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
 const api = process.env.EGG_API;
-if (!api) fail("EGG_API is not set. This tool only works inside a hatchling's machine.");
+if (!api) fail("EGG_API is not set. This tool only works inside a helper's machine.");
 
 const [name, args] = [basename(process.argv[1]), process.argv.slice(2)];
 const flags = { source: [] };

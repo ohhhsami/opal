@@ -17,5 +17,5 @@ defineBlock({ name: "FilterBar", family: "input", oneLine: "A search box and one
 
 defineBlock({ name: "BulkEdit", family: "input", oneLine: "Set one field on every record a view shows", useWhen: "The user regularly changes many records at once", props: { view: viewRef(), field: fieldRef() }, editable: [], rows: 1 });
 
-defineBlock({ name: "Button", family: "input", oneLine: "A button that runs one function from the catalogue", useWhen: "An action the user takes on purpose: open a page, create a record, run a hatchling", notFor: "Navigation between pages (use LinkCard)",
+defineBlock({ name: "Button", family: "input", oneLine: "A button that runs one function from the catalogue", useWhen: "An action the user takes on purpose: open a page, create a record, run a helper", notFor: "Navigation between pages (use LinkCard)",
   props: { label: text({ role: "button" }), action: action(), tone: oneOf(["plain", "accent"]).optional() }, editable: ["label"], rows: 1 });

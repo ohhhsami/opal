@@ -41,7 +41,7 @@ export function stepsOf(h: Pick<Hatchling, "kind" | "runs">): string[] {
     case "keeper": return ["Tidy duplicates and stray values", "Study how the module is used", ...(cloud ? ["Research outside facts and ideas"] : []), "Offer one thing that would be better"];
     case "tidier": return ["Find duplicates and stray values", "Fix small ones", "Propose merges and removals"];
     case "analyst": return ["Study the data and its use", "Propose one better page"];
-    case "reviewer": return ["Score each module and hatchling", "Suggest growth paths"];
+    case "reviewer": return ["Score each module and helper", "Suggest growth paths"];
     case "researcher": return ["Research its topic", "Bring findings with sources"];
     case "grounder": return ["Check facts against sources", "Propose corrections"];
     default: return ["Talk with you", "Plan and build the app"];

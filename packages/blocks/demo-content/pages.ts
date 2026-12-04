@@ -46,7 +46,7 @@ export const PAGES: Record<string, Page> = {
     { id: "mark", component: "Bookmark", url: "https://www.example.com/tiles/white", title: "White tiles" },
     { id: "mark2", component: "Bookmark", url: "https://example.org/a" },
     { id: "d1", component: "Diagram", size: "small", mermaid: "flowchart LR\n  A[Measure] --> B{Fits?}\n  B -- yes --> C[Order]\n  B -- no --> D[Redraw]\n  D --> A" },
-    { id: "d2", component: "Diagram", size: "small", mermaid: "sequenceDiagram\n  Owner->>Hatchling: Add a budget\n  Hatchling-->>Owner: Done" },
+    { id: "d2", component: "Diagram", size: "small", mermaid: "sequenceDiagram\n  Owner->>Helper: Add a budget\n  Helper-->>Owner: Done" },
     { id: "d3", component: "Diagram", size: "small", mermaid: "flowchart LR\n  A[broken --> " },
     { id: "embed", component: "Embed", size: "small", html: "<div id=\"box\" style=\"display:grid;place-items:center;height:100%;border-radius:var(--egg-radius);background:var(--egg-accent-soft);color:var(--egg-accent);font-weight:600\">static</div><script>var out=[];try{out.push('parent:'+typeof parent.document)}catch(e){out.push('parent:blocked')}try{localStorage.x=1;out.push('storage:open')}catch(e){out.push('storage:blocked')}fetch('https://example.com/').then(function(){out.push('net:open')},function(){out.push('net:blocked')}).then(function(){document.getElementById('box').textContent=out.join(' ')})</script>" },
   ]),

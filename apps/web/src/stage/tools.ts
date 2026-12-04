@@ -61,14 +61,17 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
     case "arrange": setState({ arrangement: String(a.template) }); applyArrangement(a.template as Arrangement); return { ok: true };
     case "undo": return { undone: undoCanvas() };
     case "open": {
-      const target = String(a.target ?? "");
+      const target = String(a.target ?? "").trim();
+      const card = getState().cards.find((c) => c.id === target || `card:${c.id}` === target)
+        ?? getState().cards.find((c) => c.content.title?.toLowerCase() === target.toLowerCase());
+      if (card) { go({ stage: "open", canvasTarget: card.id }); return { opened: card.id }; }
       const def = getState().definition;
-      if (def.pages[target]) { go({ room: false, page: target, record: null }); return { opened: target }; }
+      if (def.pages[target]) { go({ room: false, page: target, record: null, stage: "closed", overlay: null }); return { opened: target }; }
       if (target.startsWith("r_")) { go({ record: target }); return { opened: target }; }
       const { hits } = await get<{ hits: Hit[] }>(`/api/search?q=${encodeURIComponent(target)}`);
       const hit = hits.find((h) => h.kind === "page") ?? hits.find((h) => h.kind === "record");
       if (!hit) throw new Error(`Nothing called "${target}"`);
-      go(hit.kind === "page" ? { room: false, page: hit.ref, record: null } : { record: hit.ref });
+      go(hit.kind === "page" ? { room: false, page: hit.ref, record: null, stage: "closed", overlay: null } : { record: hit.ref });
       return { opened: hit.ref, title: hit.title };
     }
     case "find": {

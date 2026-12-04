@@ -40,8 +40,8 @@ export class Egg {
     await egg.git.init();
     writeFiles(egg.store.dir, Object.entries(seedFiles(name)).map(([path, content]) => ({ path, content })));
     writeFileSync(join(dir, ".gitignore"), "*\n"); // data, attachments, run logs and worktrees are never tracked
-    await egg.git.commitAll(commitMessage("Create the egg", { Actor: "egg" }));
-    await egg.store.reload("Create the egg", false);
+    await egg.git.commitAll(commitMessage("Create the workspace", { Actor: "egg" }));
+    await egg.store.reload("Create the workspace", false);
     ensureIndex(egg.db, egg.store.current, egg.dir);
     return egg;
   }

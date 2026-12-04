@@ -24,16 +24,16 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
     if (direct) return modelProxy(request, direct, url.search, agent, this.env);
 
     const internet = await this.#scope(id, agent);
-    if (internet === null) return new Response("Egg: this machine has no hatchling", { status: 403 });
+    if (internet === null) return new Response("Opal: this machine has no helper", { status: 403 });
     if (!mayReach(url.hostname, internet, [...parseHosts(this.env.EGG_BASE_HOSTS), ...SIGN_IN_HOSTS]).allow) {
       this.ctx.waitUntil(agent.seen("error", `Blocked: ${url.hostname} is not on the allow list`));
-      return new Response(`Egg: ${url.hostname} is not on this hatchling's allow list`, { status: 403 });
+      return new Response(`Opal: ${url.hostname} is not on this helper's allow list`, { status: 403 });
     }
     let headers = request.headers;
     const names = vaultNamesIn(request.headers);
     if (names.length) {
       const swapped = injectVault(request.headers, url.hostname, await this.env.HUB.getByName("egg").secretsFor(url.hostname, names));
-      if (swapped.refused.length) return new Response(`Egg: vault ${swapped.refused.join(", ")} is not bound to ${url.hostname}`, { status: 403 });
+      if (swapped.refused.length) return new Response(`Opal: vault ${swapped.refused.join(", ")} is not bound to ${url.hostname}`, { status: 403 });
       headers = swapped.headers;
       this.ctx.waitUntil(agent.seen("visit", `Used vault ${swapped.used.join(", ")} at ${url.hostname}`));
     } else if (isPageVisit(request)) {

@@ -212,7 +212,7 @@ export class Requests {
   private async left(judge: Judge, asked: string, said: string): Promise<"done" | "you" | "part" | "none"> {
     if (!said.trim()) return "done";
     const answers = await Promise.race([
-      judge(`The user asked:\n${asked}\n\nThe hatchling's last reply:\n${said}`, [{
+      judge(`The user asked:\n${asked}\n\nThe helper's last reply:\n${said}`, [{
         type: "choice", name: "left", instructions: "After this reply, is what the user asked for done?",
         choices: [
           { value: "done", description: "Done, or fully answered." },

@@ -134,7 +134,7 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       const grant = randomId(32);
       const port = await accounts.linkApprove(code, mine.account.id, await sha256(grant));
       // The grant goes back to Egg on this computer and nowhere else.
-      return port ? json({ back: `http://127.0.0.1:${port}/api/account/linked?code=${code}&grant=${grant}` }) : fail(410, "That link ran out. Start again in Egg");
+      return port ? json({ back: `http://127.0.0.1:${port}/api/account/linked?code=${code}&grant=${grant}` }) : fail(410, "That link ran out. Start again in Opal");
     }
     case "linkTake": {
       const b = await body();

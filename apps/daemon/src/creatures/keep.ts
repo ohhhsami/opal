@@ -69,7 +69,7 @@ export class Creatures {
     const ref = `own:${id}`;
     const changes = [{ path: `creatures/${id}.json`, content: text }];
     if (h) changes.push({ path: `hatchlings/${h.id}.json`, content: serialise({ ...h, species: ref }) });
-    await this.egg.store.userEdit(changes, h ? `Give ${h.name ?? "the hatchling"} a body of its own` : `Keep ${doc.name || "a creature"}`);
+    await this.egg.store.userEdit(changes, h ? `Give ${h.name ?? "the helper"} a body of its own` : `Keep ${doc.name || "a creature"}`);
     return ref;
   }
 

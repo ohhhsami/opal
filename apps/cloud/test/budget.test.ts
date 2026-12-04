@@ -120,10 +120,11 @@ describe("a run's last words", () => {
     const sql = memoryDb();
     migrate(sql);
     begin(sql, "run_a");
-    setAnswer(sql, "run_a", "Two prices found.");
+    const answer = "Daily reading. ".repeat(800) + "End of day two.";
+    setAnswer(sql, "run_a", answer);
     endRun(sql, "run_a", morning);
     begin(sql, "run_b");
-    expect(getRun(sql, "run_a")).toMatchObject({ status: "done", answer: "Two prices found." });
+    expect(getRun(sql, "run_a")).toMatchObject({ status: "done", answer });
     expect(getRun(sql, "run_b")!.answer).toBeNull();
   });
 });

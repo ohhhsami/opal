@@ -10,7 +10,7 @@ import { talkTo, toast } from "../state.ts";
 import { GrowthExplanation } from "./GrowthExplanation.tsx";
 import { Sheet } from "./overlays.tsx";
 
-const NEEDS: Record<string, string> = { "user-input": "Your input", "new-hatchling": "A hatchling", cloud: "Cloud", "new-block": "A new block" };
+const NEEDS: Record<string, string> = { "user-input": "Your input", "new-hatchling": "A helper", cloud: "Cloud", "new-block": "A new block" };
 const STATUS: Record<string, string> = { approved: "Building", built: "Built", declined: "Declined" };
 const review = () => void post("/api/growth/review").catch((e: Error) => toast(e.message));
 

@@ -105,7 +105,7 @@ describe("clampCreature", () => {
     sculpts(doc);
     const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(doc.body[0]!.colour.slice(i, i + 2), 16));
     expect(b! - Math.max(r!, g!)).toBeGreaterThan(22);
-    expect(fixed.join(" ")).toMatch(/#808080 is grey, which Egg does not use/);
+    expect(fixed.join(" ")).toMatch(/#808080 is grey, which Opal does not use/);
     expect(fixed.join(" ")).toMatch(/colour "teal-ish" is not #RRGGBB/);
     expect(doc.body[2]!.colour).toBe("#FFFFFF");
     expect(doc.body[3]!.colour).toBe("#3D6BFF");

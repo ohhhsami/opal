@@ -269,7 +269,7 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "voice.heard"; bubble: string; talk?: string; line: import("./local-voice.ts").VoiceLine }
   | { type: "voice.question"; turn: string; question: string }
   | { type: "bubble"; bubble: Bubble }
-  | { type: "card"; card: Card; arrangement?: Arrangement }
+  | { type: "card"; card: Card; arrangement?: Arrangement; deliveryThread?: string }
   | { type: "card.remove"; id: string }
   | { type: "ink"; stroke: InkStroke }
   | { type: "ink.remove"; ids: string[] }

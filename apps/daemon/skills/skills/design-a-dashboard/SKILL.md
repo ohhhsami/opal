@@ -1,6 +1,6 @@
 ---
 name: design-a-dashboard
-description: How to lay out a home page or dashboard in an egg so it fits its panel and shows what matters. Use when building or improving a home page, command centre or summary page.
+description: How to lay out a home page or dashboard in a workspace so it fits its panel and shows what matters. Use when building or improving a home page, command centre or summary page.
 ---
 
 # Design a dashboard

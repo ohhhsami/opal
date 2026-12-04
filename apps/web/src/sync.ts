@@ -155,15 +155,16 @@ function onEvent(ev: StreamEvent): void {
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
       const held = ev.card.by && !getState().cards.some((c) => c.id === ev.card.id) ? getState().pending.find((p) => p.hatchling === ev.card.by) : undefined;
       if (held) adopt(held.id, ev.card.id);
-      // Only the hatchling with the floor brings the canvas forward. Another's card is there, and it waits to show it.
+      // A helper can also hand back a card on Opal’s behalf in the conversation that requested it.
       const fresh = !getState().cards.some((c) => c.id === ev.card.id);
-      const mine = !ev.card.by || hasFloor(ev.card.by);
+      const handedBack = !!ev.deliveryThread && ev.deliveryThread === getState().thread && hasFloor("h_first");
+      const mine = handedBack || !ev.card.by || hasFloor(ev.card.by);
       if (fresh && !mine) raise(ev.card.by!, { card: ev.card.id });
       setState((s) => ({
         // A changed card keeps its place in order; a new one goes last.
         cards: s.cards.some((c) => c.id === ev.card.id) ? s.cards.map((c) => (c.id === ev.card.id ? ev.card : c)) : [...s.cards, ev.card], arrangement: ev.arrangement ?? s.arrangement,
         pending: held ? s.pending.filter((p) => p.id !== held.id) : s.pending, adopted: held ? { ...s.adopted, [ev.card.id]: held.id } : s.adopted,
-        nav: mine ? openCanvas(s.nav) : s.nav,
+        nav: mine ? openCanvas(s.nav, fresh ? ev.card.id : undefined) : s.nav,
       }));
       break;
     }
@@ -249,10 +250,14 @@ function said(hatchling: string, text: string, whole = false): void {
   // Speech arrives a few letters at a time. It is looked at again once a few more words are in.
   if (!whole && text.length >= before.length && text.length - before.length < 14) return;
   const cards = getState().cards;
-  const topics = Object.fromEntries(cards.map((c) => [c.id, c.topic]));
-  const id = mentioned(text.slice(-260), cards.map((c) => ({ id: c.id, title: c.content.title, topic: topics[c.id] })));
+  const nav = getState().nav;
+  const visible = nav.stage === "open" && !nav.record && !nav.overlay;
+  // Off canvas, wait for a finished reply naming an actual card. A passing topic is too broad to navigate on.
+  if (!visible && !whole) return;
+  const id = mentioned(whole ? text : text.slice(-260), cards.map((c) => ({ id: c.id, title: c.content.title, topic: visible ? c.topic : undefined })));
   heard[hatchling] = { length: whole ? 0 : text.length, card: whole ? null : id ?? before.card };
-  if (id && id !== before.card) follow(id);
+  if (id && !visible) go({ stage: "open", canvasTarget: id });
+  else if (id && id !== before.card) follow(id);
 }
 
 type StageNow = { thread: string; threads: ThreadInfo[]; talks?: TalkInfo[]; bubbles: Bubble[]; cards: Card[]; ink?: InkStroke[]; items?: BoardItem[] };

@@ -14,7 +14,7 @@ export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "h
 /** A card that is still being written: its tool call's id, who is writing it, and what is known of it so far. */
 export type PendingCard = { id: string; hatchling: string; kind?: string; title?: string; topic?: string; at: number };
 /** `to` is the hatchling the line talks to, when it is not the first one. */
-export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
+export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; canvasTarget?: string; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
 
 export type State = {
   ready: boolean;
@@ -156,7 +156,8 @@ export function openTalk(id: string): void {
 }
 
 /** Bringing the canvas forward dismisses the record that belonged to the previous surface. */
-export function openCanvas(nav: Nav): Nav {
+export function openCanvas(nav: Nav, target?: string): Nav {
+  if (target) return { ...nav, stage: "open", canvasTarget: target, record: null, overlay: null };
   return nav.stage === "open" ? nav : { ...nav, stage: "open", record: null };
 }
 
@@ -164,8 +165,8 @@ export function openCanvas(nav: Nav): Nav {
 export function go(patch: Partial<Nav>): void {
   // Shutting the conversation leaves a talk between several. A helper keeps the floor until another is given it.
   setState((s) => {
-    const nav = patch.stage === "open" ? openCanvas(s.nav) : s.nav;
+    const nav = patch.stage === "open" ? openCanvas(s.nav, patch.canvasTarget) : s.nav;
     const movingPage = patch.page !== undefined && patch.page !== nav.page;
-    return { nav: { ...nav, ...(movingPage ? { record: null } : {}), ...patch, ...(patch.chat === false ? { talk: null } : {}) } };
+    return { nav: { ...nav, ...(movingPage ? { record: null } : {}), ...patch, ...(patch.stage === "closed" ? { canvasTarget: undefined } : {}), ...(patch.chat === false ? { talk: null } : {}) } };
   });
 }

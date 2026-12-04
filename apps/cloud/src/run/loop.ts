@@ -206,7 +206,13 @@ export class RunLoop {
     // A single line longer than one read is skipped rather than waited for forever.
     const used = lines.used || (bytes.length >= READ_BYTES ? bytes.length : 0);
     if (!used) return null;
-    const parsed = parseStream(lines.text, getMeta<CloudAgent>(sql, "run.agent") ?? this.#core.identity().agent ?? "claude");
+    const agent = getMeta<CloudAgent>(sql, "run.agent") ?? this.#core.identity().agent ?? "claude";
+    const parsed = parseStream(lines.text, agent, run.answer ?? "");
+    // Codex can emit its final message one tick before the turn-completed event.
+    if (agent === "codex" && !parsed.result) {
+      const last = parsed.entries.findLast((entry) => entry.kind === "note");
+      if (last) setAnswer(sql, run.id, last.text);
+    }
     for (const entry of parsed.entries) this.#core.log(entry.kind, entry.text, run.id);
     setRun(sql, run.id, { log_offset: run.log_offset + used });
     if (parsed.result) { setMeta(sql, "run.result", { ...parsed.result, run: run.id }); setAnswer(sql, run.id, parsed.result.text); }

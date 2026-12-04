@@ -140,7 +140,7 @@ describe("when the Mac wakes and reports", () => {
     const c = w.propose("run_1", "data-ops", "k_change_c");
     const f = w.propose("run_1", "finding", "k_finding_f");
     expect(ackSummary(w.sql, [{ seq: a, outcome: "applied" }, { seq: b, outcome: "held" }, { seq: c, outcome: "stale" }, { seq: f, outcome: "applied" }]))
-      .toBe("In your egg now: 1. Waiting for your choice in Egg: 1. Did not fit: 1.");
+      .toBe("In your workspace now: 1. Waiting for your choice in Opal: 1. Did not fit: 1.");
     expect(ackSummary(w.sql, [{ seq: a, outcome: "applied", note: "Already applied" }])).toBeNull();
   });
 

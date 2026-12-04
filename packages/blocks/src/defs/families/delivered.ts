@@ -16,6 +16,6 @@ defineBlock({ name: "Points", family: "text", oneLine: "Findings or suggestions,
   props: { items: items({ label: text({ role: "body", maxWords: 8 }), icon: icon(), tone: tone(), text: text({ role: "body", maxWords: 24 }).optional() }, { min: 1, max: 8 }), look: oneOf(["list", "grid"]).optional() },
   editable: ["items"], rows: (p) => Math.max(2, Math.ceil(count(p, "items") * (p.look === "grid" ? 1 : 1.6))) });
 
-defineBlock({ name: "Facts", family: "text", oneLine: "A few named values, set large: a sign, a score, a date, a place", useWhen: "The key figures or names of something delivered, before its points", notFor: "Figures from the egg's own data (use Stat)",
+defineBlock({ name: "Facts", family: "text", oneLine: "A few named values, set large: a sign, a score, a date, a place", useWhen: "The key figures or names of something delivered, before its points", notFor: "Figures from the workspace's own data (use Stat)",
   props: { items: items({ label: text({ maxWords: 3 }), value: text({ role: "body", maxWords: 6 }), tone: tone() }, { min: 1, max: 6 }) },
   editable: ["items"], rows: (p) => 2 * Math.ceil(count(p, "items") / 3) });

@@ -43,7 +43,7 @@ export async function checkProposal(input: unknown, hatchling: Hatchling, run: {
     errors.push("sources: a finding needs at least one source URL");
   }
   if (p.kind === "definition-patch" && (hatchling.scope.definition === false || (Array.isArray(hatchling.scope.definition) && hatchling.scope.definition.length === 0))) {
-    errors.push("kind: this hatchling may not change the definition");
+    errors.push("kind: this helper may not change the definition");
   }
   if (p.kind === "data-ops") {
     for (const op of (inner.data as z.infer<typeof DataOpsPayload>).ops) {
