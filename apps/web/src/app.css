@@ -381,7 +381,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* The place the cursors rest by the line is a button: resting on it or pressing it lists the hatchlings to talk to. */
 .blob-switch { all: unset; interest-delay: 120ms 320ms; position: absolute; left: -62px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; cursor: pointer; }
 .blob-switch:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
-.switch-pop { inset: auto; margin: 0 0 10px; position-area: top span-right; position-try-fallbacks: flip-block; min-width: 220px; padding: 6px; border: 0; border-radius: var(--egg-radius); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 28px 64px -20px var(--egg-shadow); }
+.switch-pop { inset: auto; margin: 0 0 10px; position-area: top span-right; position-try-fallbacks: flip-block; min-width: 220px; padding: 6px; border: 0; border-radius: var(--egg-radius); color: var(--egg-ink); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 28px 64px -20px var(--egg-shadow); }
 .switch-pop:popover-open { display: flex; flex-direction: column; gap: 2px; animation: bubble-in 160ms var(--egg-ease); }
 .switch-row { display: flex; align-items: center; gap: 4px; border-radius: 12px; }
 .switch-row[aria-current] { background: var(--egg-accent-soft); }

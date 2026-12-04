@@ -131,6 +131,7 @@ export class Growth {
 
   /** Build approves the idea. Opal builds it, or the hatchling it is about does it as a task of its own. */
   grow(subject: string, path: string): void {
+    if (!this.get(subject)?.paths.some((p) => p.id === path && p.status === "suggested")) return;
     const set = this.setPath(subject, path, "approved");
     if (!set) return;
     const p = set.path;

@@ -71,9 +71,9 @@ export function Everyone({ active }: { active: boolean }) {
   // Arriving puts the keys in the world: flying is how this place is used.
   useEffect(() => { if (active && url) frame.current?.focus({ preventScroll: true }); }, [active, url]);
   return (
-    <section className="pub-stop pub-everyone" data-in={active || undefined} aria-label="Everyone">
+    <section className="pub-stop pub-everyone" data-in={active || undefined} data-tucked={tuck.tucked || undefined} aria-label="Everyone">
       {tuck.tucked && <div className="pub-edge" aria-hidden onPointerEnter={tuck.show} />}
-      <div className="pub-world egg-surface" ref={tuck.world}>
+      <div className="pub-world egg-surface" ref={tuck.surface}>
         {url && network && <iframe ref={frame} key={url} src={url} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
         {network === null && <button type="button" className="egg-button pub-world-setup" inert={!active} onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>}
       </div>

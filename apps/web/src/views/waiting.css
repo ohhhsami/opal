@@ -22,8 +22,11 @@
    edge and nothing just fades. It is a layer of its own, anchored to the column: over the room, a page or a
    website, under the greeting, the rail and the top bar, which stay sharp, and outside the toasts, whose own blur
    would be all a layer inside them could see. */
-.waiting { anchor-name: --waiting; }
-.waiting-halo { position: fixed; z-index: 17; pointer-events: none; position-anchor: --waiting; inset: calc(anchor(top) - 310px) calc(anchor(right) - 310px) calc(anchor(bottom) - 310px) calc(anchor(left) - 310px); }
+.side-column { anchor-name: --card-column; }
+.side-column > :last-child { anchor-name: --last-cards; }
+.side-column:empty + .waiting-halo { display: none; }
+.waiting-halo { position: fixed; z-index: 17; pointer-events: none; position-anchor: --card-column; inset: calc(anchor(top) - 310px) calc(anchor(right) - 310px) calc(anchor(--last-cards bottom) - 310px) calc(anchor(left) - 310px); }
+.home-scroll[data-away] ~ .waiting-halo { z-index: 19; }
 .waiting-halo > i { position: absolute; inset: 0; backdrop-filter: blur(var(--blur)); animation: halo-in 420ms var(--egg-ease) backwards;
   --a: var(--from); --b: calc(var(--from) + var(--over) * 0.25); --c: calc(var(--from) + var(--over) * 0.5); --d: calc(var(--from) + var(--over) * 0.75); --e: calc(var(--from) + var(--over));
   --fade: transparent var(--a), rgb(0 0 0 / 0.16) var(--b), rgb(0 0 0 / 0.5) var(--c), rgb(0 0 0 / 0.84) var(--d), #000 var(--e), #000 calc(100% - var(--e)), rgb(0 0 0 / 0.84) calc(100% - var(--d)), rgb(0 0 0 / 0.5) calc(100% - var(--c)), rgb(0 0 0 / 0.16) calc(100% - var(--b)), transparent calc(100% - var(--a));

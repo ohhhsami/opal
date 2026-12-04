@@ -34,7 +34,7 @@ import { ComputerWindow } from "./Computer.tsx";
 import { tvScreens } from "./tv-screens.ts";
 import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
-import { Waiting, WaitingBell, WaitingHalo } from "./Waiting.tsx";
+import { Waiting, WaitingBell } from "./Waiting.tsx";
 import { WorkRow, WorkToggle } from "../stage/Work.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { Front, useFrontHelper } from "../orb/Front.tsx";
@@ -219,6 +219,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const row = usePageRow(page, sides ? prev : undefined, sides ? next : undefined, treeOrder(tree));
   // A published thing opened inside Egg takes the width too.
   const visiting = usePublishing((s) => !!s.visit);
+  const edgeControls = inWorld || visiting;
   const news = useNews();
   const side = 104;
   const fullWidth = Math.max(560, view.w - side * 2);
@@ -255,7 +256,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
-    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-world-chrome={(inWorld && !visiting) || undefined}>
+    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined}>
       <Backdrop accent={accent} dark={dark} />
       <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
         {row.map((s) => {
@@ -268,7 +269,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       {site && <SiteOrLive page={page!} />}
       {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={hatchlingName(definition, screenOf)} close={() => setScreenOf(null)} />}
 
-      {inWorld && !visiting && <div className="world-top-edge" aria-hidden />}
+      {edgeControls && <div className="pub-top-edge" aria-hidden />}
       <header className="chrome chrome-top egg-surface">
         <OpalBrand accent={accent} />
         {canvas && <button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button>}
@@ -318,7 +319,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       <Tips />
       {/* What waits for the owner, then the work in flight, in one column at the top right. */}
       <div className="side-column"><Waiting /><WorkRow /></div>
-      <WaitingHalo />
+      <div className="waiting-halo" aria-hidden><i /><i /><i /><i /></div>
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
     </div>
   );

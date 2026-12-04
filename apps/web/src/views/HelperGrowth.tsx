@@ -1,7 +1,10 @@
 import { Icon } from "@egg/blocks";
+import type { GrowthPath } from "@egg/schema";
+import { useId, useRef, useState } from "react";
+import { post } from "../api.ts";
 import { Face } from "../stage/Face.tsx";
 import { nameOf } from "../stage/floor.ts";
-import { go, useStore } from "../state.ts";
+import { toast, useStore } from "../state.ts";
 import "./helper-growth.css";
 
 export function HelperGrowth({ helpers }: { helpers: string[] }) {
@@ -33,15 +36,44 @@ function HelperTasks({ id, first }: { id: string; first: boolean }) {
       </summary>
       <div className="helper-growth-body">
         {tasks.length > 0 ? (
-          <ul>{tasks.map((task) => <li key={task.id}>
-            <span>{task.title}</span>
-            {task.status === "approved" && <small className="egg-ink-3">Approved</small>}
-          </li>)}</ul>
+          <ul>{tasks.map((task) => <GrowthTask key={task.id} helper={id} name={name} task={task} />)}</ul>
         ) : <span className="egg-ink-3">No open suggestions</span>}
-        <button type="button" className="egg-bare helper-growth-open" aria-label={`${name}'s growth details`} onClick={() => go({ overlay: "growth", subject: id })}>
-          Growth details <Icon name="arrow-up-right" size={12} />
-        </button>
       </div>
     </details>
+  );
+}
+
+function GrowthTask({ helper, name, task }: { helper: string; name: string; task: GrowthPath }) {
+  const tip = useRef<HTMLDivElement>(null);
+  const tipId = useId();
+  const [sending, setSending] = useState(false);
+  const working = sending || task.status === "approved";
+  const run = async () => {
+    if (working) return;
+    setSending(true);
+    try {
+      await post(`/api/growth/${helper}/grow`, { path: task.id });
+    } catch (error) {
+      toast((error as Error).message);
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <li className="helper-task" onPointerEnter={(e) => { if (e.pointerType !== "touch") tip.current?.showPopover({ source: e.currentTarget }); }}
+      onPointerLeave={(e) => { if (!e.currentTarget.matches(":has(:focus-visible)")) tip.current?.hidePopover(); }}
+      onFocus={(e) => { if (e.target.matches(":focus-visible")) tip.current?.showPopover({ source: e.currentTarget }); }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) tip.current?.hidePopover(); }}>
+      <button type="button" className="helper-task-title" popoverTarget={tipId} popoverTargetAction="show" aria-describedby={tipId}>
+        {task.title}<small>{task.estTokens ? `≈ ${task.estTokens.toLocaleString()} tokens` : "Free"}</small>
+      </button>
+      <button type="button" className="egg-button helper-task-run" disabled={working} aria-label={`Run ${task.title}`} data-tip=""
+        aria-describedby={tipId} onClick={() => void run()}>{working ? "Working" : "Run"}</button>
+      <div id={tipId} ref={tip} className="helper-task-tip" popover="hint" role="tooltip">
+        <strong>{task.by === "self" ? name : "Opal"}</strong>
+        <span>{task.why}</span>
+        {task.unlocks && task.unlocks !== task.why && <span className="egg-ink-2">{task.unlocks}</span>}
+      </div>
+    </li>
   );
 }

@@ -1,6 +1,7 @@
 /* Two marks in the icon rail. Hovering or focusing the switch opens its labels. */
 .rail-switch {
   position: relative;
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-self: start;
@@ -35,11 +36,14 @@
 .rail-switch > button[aria-pressed="true"] { color: var(--egg-ink); }
 .rail-switch > button[aria-pressed="true"]::before { background: var(--egg-ink-3); }
 .rail-switch > button > span { opacity: 0; }
-.rail-switch:is(:hover, :focus-within) { width: 100%; background: var(--egg-hover); }
-.rail-switch:is(:hover, :focus-within) > button::before { opacity: 0; }
-.rail-switch:is(:hover, :focus-within) > button > span { opacity: 1; transition: opacity 160ms 140ms; }
-.rail-switch:is(:hover, :focus-within) > button[aria-pressed="true"] { background: var(--egg-surface); }
+.rail-switch:is(:hover, :has(:focus-visible)) { width: 100%; background: var(--egg-hover); }
+/* Keep the strokes until both words fit, including while the rail is moving. */
+@container (min-width: 88px) {
+  .rail-switch > button::before { opacity: 0; }
+  .rail-switch > button > span { opacity: 1; transition: opacity 160ms; }
+  .rail-switch > button[aria-pressed="true"] { background: var(--egg-surface); }
+}
 .rail-switch > button:focus-visible { box-shadow: inset 0 0 0 2px var(--egg-accent); }
 @media (prefers-reduced-motion: reduce) {
-  .rail-switch, .rail-switch > button::before, .rail-switch:is(:hover, :focus-within) > button > span { transition: none; }
+  .rail-switch, .rail-switch > button::before, .rail-switch > button > span { transition: none; }
 }

@@ -116,7 +116,7 @@ function Who({ id }: { id: string }) {
 }
 
 /**
- * Something asked that is not done: what it was, why it is not done, and the ways on. Keep at it makes it a goal,
+ * Something asked that is not done: what it was, why it is not done, and the ways on. Automatic retries make it a goal,
  * tried another way each time until it is reached; its words can be rewritten first, or one of the ways that come
  * closest picked as the new goal (plan/26-several-at-once.md).
  */
@@ -128,6 +128,8 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
   const keep = (goal: string) => { watch(null); void post(`/api/requests/${r.id}/goal`, { text: goal }).catch(() => undefined); };
   const answer = (words: string) => { watch(null); void post(`/api/requests/${r.id}/answer`, { text: words }).catch(() => undefined); };
   const send = asks ? answer : keep;
+  let retryLabel = "Retry automatically";
+  if (r.goal) retryLabel = text.trim() === r.text.trim() ? "Resume automatic retries" : "Update goal and retry";
   return (
     <section className="work-panel" aria-label={r.title} data-state={r.status === "waiting" ? "waiting" : "open"}>
       <header className="work-panel-head">
@@ -143,8 +145,8 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
       <div className="work-ask-options">
         {asks
           ? <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => answer(text)}><Icon name="corner-down-left" size={13} />Answer</button>
-          : <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => keep(text)}><Icon name="target" size={13} />Keep at it</button>}
-        {!asks && !r.goal && text === r.text && <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Carry on</button>}
+          : <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => keep(text)}><Icon name="target" size={13} />{retryLabel}</button>}
+        {!asks && !r.goal && text === r.text && <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Retry once</button>}
         <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/drop`).catch(() => undefined); }}>Drop</button>
       </div>
     </section>

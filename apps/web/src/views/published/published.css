@@ -87,23 +87,27 @@
 .pub-search[data-busy] svg { animation: pub-busy 900ms ease-in-out infinite alternate; }
 @keyframes pub-busy { to { opacity: 0.25; scale: 0.86; } }
 
-/* Everyone uses the top gutter while Opal's header is tucked away. */
+/* The world and an open publication use the top gutter while Opal's header is tucked away. */
 .pub-everyone { padding: 62px 14px 14px calc(var(--rail-space) + 8px); height: 100%; }
 .pub-world { flex: 1; align-self: stretch; min-height: 0; border-radius: 24px; overflow: hidden; background: #fbfcff; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 70px -30px var(--egg-shadow); animation: pub-rise 760ms var(--egg-ease) both 120ms; }
 .pub-world iframe { display: block; width: 100%; height: 100%; border: 0; background: #fbfcff; }
 .pub-world:has(.pub-world-setup) { display: grid; place-items: center; }
 .pub-world-setup { background: var(--egg-surface); }
 .app[data-world] > :is(.chrome-talk, .wisps) { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 200ms; }
-.world-top-edge { display: none; }
+.pub-top-edge { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .app[data-world-chrome] .pub-everyone { padding-top: 14px; }
-  .app[data-world-chrome] > .world-top-edge { display: block; position: fixed; inset: 0 0 auto; height: 18px; z-index: 38; }
-  .app[data-world-chrome] > .chrome-top { z-index: 38; opacity: 0; pointer-events: none; transition: opacity 180ms var(--egg-ease); }
-  .app[data-world-chrome]:has(> .world-top-edge:hover, > .chrome-top:is(:hover, :focus-within)) > .chrome-top { opacity: 1; pointer-events: auto; }
+  .app[data-edge-controls] .pub-everyone { padding-top: 14px; }
+  .app[data-edge-controls] > .pub-top-edge { display: block; position: fixed; inset: 0 0 auto; height: 18px; z-index: 38; }
+  .app[data-edge-controls] > .chrome-top { z-index: 38; opacity: 0; pointer-events: none; transition: opacity 180ms var(--egg-ease); }
+  .pub-visit { top: 14px; transition: left 420ms var(--egg-ease); }
+  .pub-visit-head { position: absolute; inset: 0 0 auto; box-sizing: content-box; padding-top: 38px; background: var(--egg-surface); opacity: 0; pointer-events: none; transition: opacity 180ms var(--egg-ease); }
+  .app[data-edge-controls]:has(> .pub-top-edge:hover, > .chrome-top:is(:hover, :focus-within), .pub-visit-head:is(:hover, :focus-within)) :is(.chrome-top, .pub-visit-head) { opacity: 1; pointer-events: auto; }
 }
 /* After a while in the world the rail goes off to the left and the window takes the gutter; the gap left is the edge that brings it back. */
 .pub-everyone { position: relative; transition: padding-left 420ms var(--egg-ease); }
-.app[data-world][data-tucked] .pub-everyone { padding-left: 14px; }
-.app[data-world][data-tucked] .rail[aria-label="Published"] { translate: calc(-100% - 48px) -50%; opacity: 0; pointer-events: none; }
+.pub-everyone[data-tucked] { padding-left: 14px; }
+.pub-visit[data-tucked] { left: 14px; }
+.app:has(.pub-everyone[data-tucked], > .pub-visit[data-tucked]) .rail[aria-label="Published"] { translate: calc(-100% - 48px) -50%; opacity: 0; pointer-events: none; }
 .pub-edge { position: absolute; z-index: 1; left: 0; top: 14px; bottom: 14px; width: 14px; }
-@media (prefers-reduced-motion: reduce) { .pub-everyone { transition: none; } }
+.pub-visit-edge { position: fixed; z-index: 37; }
+@media (prefers-reduced-motion: reduce) { .pub-everyone, .pub-visit, .pub-visit-head { transition: none; } }

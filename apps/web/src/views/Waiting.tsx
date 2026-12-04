@@ -172,10 +172,3 @@ export function Waiting() {
     </div>
   );
 }
-
-/** What is behind blurred round them, wherever they show. Outside the column, so it stays under the greeting and the top bar. */
-export function WaitingHalo() {
-  const bell = useStore((s) => s.bell);
-  if (!useWaiting(bell).length) return null;
-  return <div className="waiting-halo" aria-hidden><i /><i /><i /><i /></div>;
-}
