@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Record drawer fixture</title>
+<style>
+  .fixture { position: relative; width: 440px; height: 420px; display: flex; flex-direction: column; overflow: hidden; }
+  .fixture > header { height: 44px; flex: none; }
+  .fixture-body { flex: 1; min-height: 0; }
+  .fixture-body > .egg-block { height: 100%; }
+</style>
+<div class="egg-surface fixture" id="record" data-egg-panel></div>
+<script type="module">
+  import { createElement as h } from "react";
+  import { createRoot } from "react-dom/client";
+  import { RuntimeProvider } from "../../../../packages/blocks/src/core/runtime.ts";
+  import { Surface } from "../../../../packages/blocks/src/core/surface.tsx";
+  import { registerBlock } from "../../../../packages/blocks/src/core/registry.ts";
+  import "../../../../packages/blocks/src/render/layout.tsx";
+  import "../../../../packages/blocks/src/render/overlays.tsx";
+  import "../../../../packages/blocks/src/render/record.tsx";
+  import "@egg/blocks/styles.css";
+
+  registerBlock("FixtureProperties", () => h("div", { style: { height: 140 } }, "Recipe properties"));
+  const collection = { id: "c_recipes", name: "Recipes", title: "f_name", fields: [{ id: "f_name", type: "text", name: "Recipe" }] };
+  const record = { id: "r_recipe", collection: collection.id, data: { f_name: "Recipe title" }, body: "A long record needs room to wrap each line inside the panel. ".repeat(100) };
+  const page = {
+    id: "p_recipe", kind: "record", title: "Recipe", collection: collection.id, data: {},
+    components: [
+      { id: "root", component: "Page", children: ["before", "drawer", "after"] },
+      { id: "before", component: "FixtureProperties" },
+      { id: "drawer", component: "Drawer", label: "Full recipe", child: "reader" },
+      { id: "reader", component: "RecordPage", collection: collection.id },
+      { id: "after", component: "FixtureProperties" },
+    ],
+  };
+  const value = { definition: { collections: { [collection.id]: collection } }, useData: () => ({}), setFocus: () => {} };
+  createRoot(document.querySelector("#record")).render(h(RuntimeProvider, { value },
+    h("header", null, "Recipes"),
+    h("div", { className: "fixture-body" }, h(Surface, { page, record, collection, components: page.components, data: page.data, address: `page:${page.id}` })),
+  ));
+</script>

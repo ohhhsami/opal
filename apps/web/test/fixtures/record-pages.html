@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Record page fixture</title>
+<style>
+  .fixture { height: 220px; width: 380px; display: flex; flex-direction: column; }
+  .fixture > header { height: 44px; flex: none; }
+  .fixture p { margin: 0; }
+</style>
+<div class="egg-surface fixture" id="record"></div>
+<script type="module">
+  import { createElement as h } from "react";
+  import { createRoot } from "react-dom/client";
+  import { RecordPages } from "../../../../packages/blocks/src/render/record-pages.tsx";
+  import "@egg/blocks/styles.css";
+
+  createRoot(document.querySelector("#record")).render([
+    h("header", { key: "header" }, "Record header"),
+    h(RecordPages, { key: "body" },
+      h("ol", { start: 3 },
+        h("li", null, "First item"),
+        h("li", { id: "long" }, "A paragraph that wraps across several pages. ".repeat(85)),
+        h("li", { id: "last-item" }, "Third item")),
+      h("a", { href: "#source" }, "Composition tables")),
+  ]);
+</script>

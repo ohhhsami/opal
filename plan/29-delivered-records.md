@@ -9,7 +9,7 @@ A collection whose records an assistant delivers carries `present`, the format e
 | `present` | Use when | How it shows |
 |---|---|---|
 | `presentation` | Read through once, in order: a daily reading, a briefing, findings | A run of pages. The cover is the record's title and short fields; then one idea per page. Scrolling moves one page at a time, snapping, and each page's parts fade up as it arrives. Present fills the screen, with Next to press through it |
-| `document` | Kept and looked up: research, a guide, a reference | One measured column (760 wide, centred): the title, the short fields, then the design in sections, each part fading up as it comes into view. It is a long read, so it may scroll (E18) |
+| `document` | Kept and looked up: research, a guide, a reference | One measured column (760 wide, centred): the title, the short fields, then the design in sections. When it exceeds the record panel, Back and Next turn pages that fit (E18) |
 | `action` | Something to do now: a plan for today, a checklist, a decision | A page that fits its panel: the Todo, Buttons or Form to act, and little else |
 
 A collection without `present` keeps the editable record of [27-room-to-work.md](27-room-to-work.md): short fields as one list, long text as full-width sections, then notes.

@@ -1,0 +1,54 @@
+/* Pass the panel's remaining height through the wrappers on the way to a RecordPage. Siblings keep their room. */
+:is(.egg-page-measure, .egg-page-fold) > div:has(.egg-record-whole[data-pageable]),
+:is(.egg-block, .egg-block-body, .egg-expandable, .egg-tab-body, .egg-fold, .egg-fold-body):has(.egg-record-whole[data-pageable]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+:is(.egg-stack, .egg-section, .egg-tabs, .egg-accordion, .egg-columns, .egg-grid):has(.egg-record-whole[data-pageable]) { flex: 1; min-height: 0; }
+.egg-columns:has(.egg-record-whole[data-pageable]) { align-items: stretch; }
+.egg-tabs:has(.egg-record-whole[data-pageable]) > .egg-tabs-strip { flex-shrink: 0; }
+
+.egg-record-whole[data-pageable] { flex: 1; min-height: calc(var(--egg-row) * 3.5); overflow: visible; }
+.egg-record-pages { --record-page-gap: 56px; flex: 1; min-height: 0; position: relative; }
+.egg-record-page-content { display: flex; flex-direction: column; gap: var(--egg-5); min-width: 0; }
+.egg-record-page-content > .egg-record { flex: none; height: auto; }
+.egg-record-page-content > .egg-linked { margin-top: 0; }
+.egg-record-page-content .egg-page[data-flow] { height: auto; }
+.egg-record-page-content .egg-record-body { overflow-wrap: anywhere; }
+.egg-record-page-content .egg-composed[data-format="document"] :is(.egg-section, .egg-points > li, .egg-facts, .egg-lead, .egg-callout) { animation: none; }
+.egg-record-properties { display: flex; flex-direction: column; gap: var(--egg-3); }
+
+/* A page is one column. The gap leaves the normal gutter for block handles without exposing the next column. */
+.egg-record-page-window:has(> [data-paged]) { height: var(--record-page-height); overflow: clip; margin-inline: -24px; padding-inline: 24px; }
+.egg-record-page-content[data-paged] {
+  display: block;
+  height: 100%;
+  column-count: 1;
+  column-fill: auto;
+  column-gap: var(--record-page-gap);
+  translate: calc(-1 * var(--record-page) * (100% + var(--record-page-gap))) 0;
+}
+.egg-record-page-content[data-paged] > .egg-linked { margin-top: var(--egg-5); }
+.egg-record-page-content[data-paged] :is(.egg-prop, .egg-value-title, .egg-item, .egg-rich-body li, .egg-bookmark, .egg-facts) { break-inside: avoid; }
+.egg-record-page-content[data-paged] :is(.egg-section-title, .egg-heading, .egg-toggle-head) { break-after: avoid; }
+.egg-record-page-content[data-paged] :is(.egg-long-field, .egg-value-title) .egg-value-rest { display: block; height: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+.egg-record-page-content[data-paged] .egg-long-field .egg-value-rest { overflow: visible; }
+.egg-record-page-content[data-paged] .egg-reading { height: auto !important; overflow: visible; }
+.egg-record-page-content[data-paged] .egg-image img { max-height: min(420px, var(--record-page-height)); }
+
+.egg-record-page-controls {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--egg-3);
+  padding-top: var(--egg-2);
+  color: var(--egg-ink-2);
+  font-size: var(--egg-text-s);
+  visibility: hidden;
+}
+.egg-record-page-controls[data-visible] { visibility: visible; }

@@ -11,7 +11,7 @@ import { useSurface } from "../core/runtime.ts";
  */
 function Page(props: BlockProps<{ children: string[] }>) {
   const s = useSurface();
-  // A delivered record designed as a document or a presentation flows: it is the long read that may scroll.
+  // A delivered record lets its reader or deck decide where its content breaks.
   if (s.flow) return <div className="egg-page" data-flow="">{props.c.children.map((id) => s.render(id))}</div>;
   return <FitPage {...props} />;
 }
@@ -19,6 +19,10 @@ function Page(props: BlockProps<{ children: string[] }>) {
 function FitPage({ c }: BlockProps<{ children: string[] }>) {
   const s = useSurface();
   const ref = useRef<HTMLDivElement>(null);
+  const recordLayout = s.page?.kind === "record";
+  const deferred = useRef(false);
+  const panelOf = (el: Element) => recordLayout ? el.closest("[data-egg-panel]") : null;
+  const covered = (panel: Element | null) => !!panel?.querySelector(":scope > .egg-over");
   const [folds, setFolds] = useState<string[][] | null>(null);
   const [at, setAt] = useState(0);
   // Moving a block inside a row or a column changes heights too, so the whole shape is the key, not the top level.
@@ -31,6 +35,9 @@ function FitPage({ c }: BlockProps<{ children: string[] }>) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Rebuilding the background folds would unmount an open drawer. Its own reader can still measure its room.
+    deferred.current = covered(panelOf(el));
+    if (deferred.current) return;
     if (folded.current) return unfold();
     const room = el.clientHeight;
     const items = [...el.querySelectorAll<HTMLElement>(":scope > .egg-page-measure > *")];
@@ -53,21 +60,25 @@ function FitPage({ c }: BlockProps<{ children: string[] }>) {
       used += h;
     });
     if (groups.length > 1) setFolds(groups);
-  }, [key, again]);
+  }, [key, again, recordLayout]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const panel = panelOf(el);
+    const remeasure = () => setAgain((n) => n + 1);
     let w = el.clientWidth;
     let h = el.clientHeight;
     const ro = new ResizeObserver(() => {
       if (el.clientWidth === w && el.clientHeight === h) return;
       w = el.clientWidth;
       h = el.clientHeight;
-      if (folded.current) unfold(); else setAgain((n) => n + 1);
+      remeasure();
     });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    const layers = panel && new MutationObserver(() => { if (deferred.current && !covered(panel)) remeasure(); });
+    if (layers && panel) layers.observe(panel, { childList: true });
+    return () => { ro.disconnect(); layers?.disconnect(); };
+  }, [recordLayout]);
   // A folded page turns one fold per wheel or swipe, like a deck. Something inside that still scrolls takes it first.
   const count = folds?.length ?? 0;
   useEffect(() => {

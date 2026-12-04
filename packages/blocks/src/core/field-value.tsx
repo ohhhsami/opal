@@ -27,9 +27,9 @@ export function Rest({ field, value }: { field: Field; value: unknown }) {
   }
 }
 
-type Props = { field: Field; record: EggRecord; collection: Collection; address: string; title?: boolean };
+type Props = { field: Field; record: EggRecord; collection: Collection; address: string; title?: boolean; wrapAcrossPages?: boolean };
 
-export function FieldValue({ field, record, collection, address, title }: Props) {
+export function FieldValue({ field, record, collection, address, title, wrapAcrossPages }: Props) {
   const rt = useEgg();
   const [editing, setEditing] = useState(false);
   const raw = record.data[field.id];
@@ -61,11 +61,15 @@ export function FieldValue({ field, record, collection, address, title }: Props)
       </Addr>
     );
   }
+  const resting = <>{coerced.attention ? <span>{toText(raw)}</span> : <Rest field={field} value={value} />}{mark}</>;
   return (
     <Addr addr={addr} kind="field" label={field.name} why={field.why} className={cls}>
       {editing
         ? <FieldEditor field={field} value={coerced.attention ? toText(raw) : value} onChange={save} onDone={() => setEditing(false)} autoFocus />
-        : <button type="button" className="egg-bare egg-value-rest" onClick={() => setEditing(true)} onFocus={() => undefined}>{coerced.attention ? <span>{toText(raw)}</span> : <Rest field={field} value={value} />}{mark}</button>}
+        // Chrome treats a native button as one piece, even if its text takes more than a page.
+        : wrapAcrossPages ? <div className="egg-bare egg-value-rest" role="button" tabIndex={0} onClick={() => setEditing(true)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditing(true); } }}>{resting}</div>
+          : <button type="button" className="egg-bare egg-value-rest" onClick={() => setEditing(true)}>{resting}</button>}
     </Addr>
   );
 }

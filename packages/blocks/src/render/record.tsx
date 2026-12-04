@@ -14,6 +14,7 @@ import { toneOf } from "../core/field-editor.tsx";
 import { Icon } from "../core/icon.tsx";
 import { Surface } from "../core/surface.tsx";
 import { toneAt } from "./deck.tsx";
+import { RecordPages } from "./record-pages.tsx";
 import { Visual } from "./visual.tsx";
 
 const PER_GROUP = 8;
@@ -34,17 +35,17 @@ export function Properties({ record, collection, fields, address, columns = 1 }:
 }
 
 /** A long text field as a section of the page: its name above, the text the full width below, edited as a block. */
-export function LongField({ record, collection, field, address, label }: { record: EggRecord; collection: Collection; field: Field; address: string; label?: React.ReactNode }) {
+export function LongField({ record, collection, field, address, label, paged }: { record: EggRecord; collection: Collection; field: Field; address: string; label?: React.ReactNode; paged?: boolean }) {
   return (
     <section className="egg-long-field">
       {label ?? <FieldLabel field={field} collection={collection} />}
-      <FieldValue field={{ ...field, input: "long" }} record={record} collection={collection} address={address} />
+      <FieldValue field={{ ...field, input: "long" }} record={record} collection={collection} address={address} wrapAcrossPages={paged} />
     </section>
   );
 }
 
 /** A record as a page: its title, its short fields as one list, its long text as sections, then its body. */
-export function RecordBody({ record, collection, fieldIds, body = true, address }: { record: EggRecord; collection: Collection; fieldIds?: string[]; body?: boolean; address: string }) {
+export function RecordBody({ record, collection, fieldIds, body = true, address, paged }: { record: EggRecord; collection: Collection; fieldIds?: string[]; body?: boolean; address: string; paged?: boolean }) {
   const rt = useEgg();
   const [at, setAt] = useState(0);
   const title = fieldOf(collection, collection.title);
@@ -57,45 +58,45 @@ export function RecordBody({ record, collection, fieldIds, body = true, address 
   for (let i = 0; i < short.length; i += PER_GROUP) groups.push(short.slice(i, i + PER_GROUP));
   const notes = notesOf(record.body);
   const saveNotes = (text: string) => void rt.ops([{ op: "record.update", id: record.id, set: {}, body: withNotes(record.body, text) }]);
-  const props = short.length > 0 && <Properties record={record} collection={collection} fields={groups[Math.min(at, groups.length - 1)] ?? []} address={address} />;
+  const group = Math.min(at, groups.length - 1);
+  const props = short.length > 0 && <Properties record={record} collection={collection} fields={groups[group] ?? []} address={address} />;
   const titleValue = title && <FieldValue field={title} record={record} collection={collection} address={address} title />;
-  if (design && body) {
-    if (design.format === "presentation") {
-      const tone = toneAt(0);
-      const cover = (
-        <div className="egg-slide egg-cover-slide" data-tone={tone} data-art>
-          <div className="egg-slide-face">
-            <div className="egg-cover">{titleValue}{props}<span className="egg-cover-hint" aria-hidden><Icon name="chevron-down" size={18} /></span></div>
-            <Visual kind="mesh" tone={tone} icon={collection.icon} />
-          </div>
+  if (body && design?.format === "presentation") {
+    const tone = toneAt(0);
+    const cover = (
+      <div className="egg-slide egg-cover-slide" data-tone={tone} data-art>
+        <div className="egg-slide-face">
+          <div className="egg-cover">{titleValue}{props}<span className="egg-cover-hint" aria-hidden><Icon name="chevron-down" size={18} /></span></div>
+          <Visual kind="mesh" tone={tone} icon={collection.icon} />
         </div>
-      );
-      return <div className="egg-record" data-format="presentation"><Delivered record={record} collection={collection} design={design} address={address} cover={cover} /></div>;
-    }
-    return (
-      <div className="egg-record" data-format={design.format}>
-        {titleValue}{props}
-        <Delivered record={record} collection={collection} design={design} address={address} />
-        <EditText className="egg-record-body" multiline value={notes} placeholder="Notes" onCommit={saveNotes} />
       </div>
     );
+    return <div className="egg-record" data-format="presentation"><Delivered record={record} collection={collection} design={design} address={address} cover={cover} /></div>;
   }
   return (
-    <div className="egg-record">
+    <div className="egg-record" data-format={body ? design?.format : undefined}>
       {titleValue}
-      {props}
-      {groups.length > 1 && <div className="egg-dots" role="tablist">{groups.map((_, i) => <button type="button" key={i} role="tab" aria-selected={i === at} aria-label={`${i + 1}`} onClick={() => setAt(i)} />)}</div>}
-      {long.map((f) => <LongField key={f.id} record={record} collection={collection} field={f} address={address} />)}
+      {groups.length <= 1 ? props : (
+        <div className="egg-record-properties">
+          {props}
+          <div className="egg-dots" role="tablist" aria-label="Property groups">
+            {groups.map((_, i) => <button type="button" key={i} role="tab" aria-selected={i === group} aria-label={`${i + 1}`} onClick={() => setAt(i)} />)}
+          </div>
+        </div>
+      )}
+      {design && body
+        ? <Delivered record={record} collection={collection} design={design} address={address} paged={paged} />
+        : long.map((f) => <LongField key={f.id} record={record} collection={collection} field={f} address={address} paged={paged} />)}
       {body && <EditText className="egg-record-body" multiline value={notes} placeholder="Notes" onCommit={saveNotes} />}
     </div>
   );
 }
 
 /** The design a hatchling made for a delivered record, drawn with Egg's blocks and edited in place into the record's body. */
-function Delivered({ record, collection, design, address, cover }: { record: EggRecord; collection: Collection; design: Composition; address: string; cover?: React.ReactNode }) {
+function Delivered({ record, collection, design, address, cover, paged }: { record: EggRecord; collection: Collection; design: Composition; address: string; cover?: React.ReactNode; paged?: boolean }) {
   const rt = useEgg();
   const save = (components: Component[], reason: string) => void rt.ops([{ op: "record.update", id: record.id, set: {}, body: { ...design, components } }], reason);
-  const flows = design.format !== "action";
+  const flows = paged || design.format !== "action";
   return (
     <div className="egg-composed" data-format={design.format}>
       <Surface page={null} components={design.components as Component[]} data={{}} address={`${address}/design`} record={record} collection={collection} editable onChange={save}
@@ -107,7 +108,18 @@ function Delivered({ record, collection, design, address, cover }: { record: Egg
 /** A whole record: its body, then everything linked to it as tables. */
 export function RecordWhole({ record, collection, fieldIds, body = true, address }: { record: EggRecord; collection: Collection; fieldIds?: string[]; body?: boolean; address: string }) {
   const presents = body && compositionOf(record.body)?.format === "presentation";
-  return <div className="egg-record-whole" data-format={presents ? "presentation" : undefined}><RecordBody record={record} collection={collection} fieldIds={fieldIds} body={body} address={address} />{!presents && <Linked record={record} collection={collection} />}</div>;
+  const paged = body && !presents;
+  const contents = (
+    <>
+      <RecordBody key={record.id} record={record} collection={collection} fieldIds={fieldIds} body={body} address={address} paged={paged} />
+      {!presents && <Linked record={record} collection={collection} />}
+    </>
+  );
+  return (
+    <div className="egg-record-whole" data-format={presents ? "presentation" : undefined} data-pageable={paged || undefined}>
+      {paged ? <RecordPages key={record.id}>{contents}</RecordPages> : contents}
+    </div>
+  );
 }
 
 function RecordPage({ c }: BlockProps<{ collection: string; fields?: string[]; body?: boolean }>) {
