@@ -1,0 +1,16 @@
+.run-history-disclosure { flex: none; }
+.run-history-disclosure > summary { cursor: pointer; list-style: none; }
+.run-history-disclosure > summary::-webkit-details-marker { display: none; }
+.run-history-disclosure > summary:hover { background: var(--egg-accent-soft); }
+.run-history-disclosure > summary:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: -2px; }
+.run-history-disclosure[open] .run-history-chevron { transform: rotate(180deg); }
+.run-history-details {
+  display: grid;
+  gap: var(--egg-3);
+  margin: 0;
+  padding: var(--egg-3);
+  box-shadow: inset 0 -1px 0 var(--egg-line);
+}
+.run-history-details dt, .run-history-details time { font-size: var(--egg-text-s); color: var(--egg-ink-3); }
+.run-history-details dd { margin: var(--egg-1) 0 0; overflow-wrap: anywhere; }
+.run-history-message { white-space: pre-wrap; }

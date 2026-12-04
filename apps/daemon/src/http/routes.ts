@@ -234,7 +234,15 @@ export function routes(r: Router, app: App): void {
   r.post("/api/threads/:id/open", (c) => { const threads = s().stage.openThread(c.params.id!); s().resumeGoals(); return { threads }; });
   r.delete("/api/threads/:id", (c) => ({ threads: s().stage.removeThread(c.params.id!) }));
   r.post("/api/promote", async (c) => { const b = await c.body<{ card: unknown; target?: string }>(); return promoteCard(egg(), Card.parse(b.card), b.target ?? "home"); });
-  r.get("/api/runs", () => ({ runs: s().runs.list() }));
+  r.get("/api/runs", (c) => {
+    const hatchling = c.query.get("hatchling");
+    return { runs: hatchling === null ? s().runs.list() : s().runs.list(12, hatchling) };
+  });
+  r.get("/api/runs/:id/details", (c) => {
+    const details = s().runs.details(c.params.id!);
+    if (!details) throw new HttpError(404, "No such run");
+    return details;
+  });
   // One piece of work as the owner watches it: its steps and its words so far. And stopping it alone.
   r.get("/api/runs/:id/log", (c) => s().runs.log(c.params.id!));
   r.post("/api/runs/:id/stop", async (c) => ({ stopped: await s().runs.stopRun(c.params.id!) }));

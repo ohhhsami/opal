@@ -221,6 +221,12 @@ export type TimelineEntry = {
   undone?: boolean;
 };
 
+export type RunDetails = {
+  failure: string | null;
+  note: string | null;
+  lastSave: Pick<TimelineEntry, "at" | "summary" | "reason" | "undone"> | null;
+};
+
 /** `mark` is a place in the thread rather than something said: where the earlier part was summarised. */
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Opal). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };

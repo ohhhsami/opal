@@ -3,7 +3,7 @@
 // takes the result through the gate, and sends errors back at most three times.
 import { failedLine } from "./failed.ts";
 import { formatErrors, tidyList } from "@egg/checker";
-import { type BubbleAttachment, type ChannelName, type Hatchling, onThisMac, type Run, type RunEvent, type RunStatus, type Op, type SpendKind, type WorkItem } from "@egg/schema";
+import { type BubbleAttachment, type ChannelName, type Hatchling, onThisMac, type Run, type RunDetails, type RunEvent, type RunStatus, type Op, type SpendKind, type WorkItem } from "@egg/schema";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,7 @@ import { type Pick, pickModel, remember, standIn, summarise } from "./model-pick
 import { modelLabel, type Tier } from "./models.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
 import { keepStopped, keptFor, keptNote, takeKept } from "./kept.ts";
+import { readRunDetails } from "./run-details.ts";
 import { type RunLog, runLog } from "./run-log.ts";
 import { eggTools } from "./tools.ts";
 import { Requests } from "./requests.ts";
@@ -97,8 +98,17 @@ export class Runs {
     return r && { id: String(r.id), hatchling: String(r.hatchling), request: String(r.request), status: r.status as RunStatus, startedAt: String(r.started_at), endedAt: r.ended_at as string | null, commit: r.commit_id as string | null, tokens: Number(r.tokens), note: r.note as string | null, session: r.session as string | null };
   }
 
-  list(limit = 50): Run[] {
-    return this.s.egg.db.all<{ id: string }>("SELECT id FROM runs ORDER BY started_at DESC LIMIT ?", limit).map((r) => this.get(r.id)!);
+  list(limit = 50, hatchling?: string): Run[] {
+    const db = this.s.egg.db;
+    const rows = hatchling === undefined
+      ? db.all<{ id: string }>("SELECT id FROM runs ORDER BY started_at DESC, rowid DESC LIMIT ?", limit)
+      : db.all<{ id: string }>("SELECT id FROM runs WHERE hatchling = ? ORDER BY started_at DESC, rowid DESC LIMIT ?", hatchling, limit);
+    return rows.map((r) => this.get(r.id)!);
+  }
+
+  details(id: string): RunDetails | undefined {
+    const run = this.get(id);
+    return run && readRunDetails(this.s.egg.db, run);
   }
 
   /** Resolves once a run in flight has ended, its build landed or not. At once for a run already over. */
@@ -127,7 +137,8 @@ export class Runs {
     const ended = ["done", "failed", "stopped", "over-budget"].includes(status) ? new Date().toISOString() : null;
     // A run that has ended stays ended: a question it asked can resolve after it, even while the run is closing.
     if (!ended && (!this.active.has(id) || run.endedAt)) return;
-    this.s.egg.db.run("UPDATE runs SET status = ?, note = COALESCE(?, note), ended_at = COALESCE(?, ended_at) WHERE id = ?", status, note ?? null, ended, id);
+    const nextNote = note ?? (ended ? null : run.note ?? null);
+    this.s.egg.db.run("UPDATE runs SET status = ?, note = ?, ended_at = COALESCE(?, ended_at) WHERE id = ?", status, nextNote, ended, id);
     this.event(run, { type: "status", status, note });
   }
 
@@ -404,6 +415,10 @@ export class Runs {
       egg.stream.emit({ type: "activity", run: run.id, hatchling: h.id, line: null });
       return { run: this.get(run.id)!, text: text.trim() ? text : spoken, merged };
     };
+    const fail = (error?: string, note = error?.slice(0, 300)): Outcome => {
+      signal(egg, "run-failed", h.id, { run: run.id, error });
+      return finish("failed", "", false, note);
+    };
 
     // With Budget on in Settings, the daily run count caps work nobody asked for (routines, reviews, messages
     // between hatchlings). What the owner asks is never refused by it: each run still stops at its token budget.
@@ -423,7 +438,10 @@ export class Runs {
     // A working folder that cannot be opened ends this run, said and marked: it is not left looking queued.
     if (writes) {
       try { cwd = tree = await egg.gate.open(run.id, a.slot, kept); }
-      catch (e) { say("Something went wrong on my side."); return finish("failed", "", false, `Its working folder could not be opened: ${(e as Error).message.slice(0, 200)}`); }
+      catch (e) {
+        say("Something went wrong on my side.");
+        return fail(`Its working folder could not be opened: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
     if (kept) takeKept(egg, h.id, kept, run.id);
     this.setStatus(run.id, "running");
@@ -579,9 +597,8 @@ export class Runs {
         }
         if (result.overBudget) { say("I ran out of budget and stopped."); return finish("over-budget", result.text, false, "Token budget reached"); }
         if (!result.ok) {
-          signal(egg, "run-failed", h.id, { run: run.id, error: result.error });
           say(failedLine(result.error, pick.model));
-          return finish("failed", "", false, result.error?.slice(0, 300));
+          return fail(result.error);
         }
         if (!tree) break;
 
@@ -598,7 +615,7 @@ export class Runs {
           keepBranch = true;
           signal(egg, "checker-fallback", h.module ?? null, { run: run.id, errors: landed.errors.slice(0, 10) });
           say("That did not pass my own checks, so nothing changed.");
-          return finish("failed", "", false, formatErrors(landed.errors, 5));
+          return fail(formatErrors(landed.errors, landed.errors.length), formatErrors(landed.errors, 5));
         }
         this.setStatus(run.id, "running", "fixing");
         prompt = `The gate rejected your change, so nothing was applied. Fix every error below in your working folder, call check until it returns OK, then finish with one short sentence.\n\n${formatErrors(landed.errors)}`;
@@ -609,9 +626,9 @@ export class Runs {
       if (merged) this.s.afterBuild(h, run.id, input);
       return outcome;
     } catch (e) {
-      signal(egg, "run-failed", h.id, { run: run.id, error: (e as Error).message });
-      say(failedLine((e as Error).message, pick.model));
-      return finish("failed", "", false, (e as Error).message.slice(0, 300));
+      const error = e instanceof Error ? e.message : String(e);
+      say(failedLine(error, pick.model));
+      return fail(error);
     } finally {
       stage.dropAsks(run.id);
       // What the owner asked is done only when the work is in or the answer came back. A request decided after this is never opened.
