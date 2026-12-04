@@ -87,6 +87,7 @@ export class ClaudeDriver implements AgentDriver {
       ...(o.effort ? { effort: o.effort } : {}),
       ...(o.resume ? { resume: o.resume } : {}),
       ...(o.skills ? { plugins: [{ type: "local" as const, path: o.skills }], skills: "all" as const } : {}),
+      ...(o.textOnly ? { tools: [], mcpServers: {}, strictMcpConfig: true, maxTurns: 1, persistSession: false, canUseTool: async () => ({ behavior: "deny" as const, message: "Text response only" }) } : {}),
       spawnClaudeCodeProcess: (s) => spawner.spawn(s as never) as never,
     };
 

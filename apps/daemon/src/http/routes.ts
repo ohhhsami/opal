@@ -1,6 +1,6 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type BubbleAttachment, type EggRecord, fieldOf, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
+import { Card, type BubbleAttachment, type LocalVoiceTurn, type EggRecord, fieldOf, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { App } from "../app.ts";
@@ -20,6 +20,7 @@ import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from
 import { countUse, signal } from "../stage.ts";
 import { voicePrice } from "../spend/prices.ts";
 import { serveKept } from "../models/serve.ts";
+import { heardLine, spokenTurn } from "../voice/turn.ts";
 import { createVoiceSession } from "../voice/session.ts";
 import { isTier } from "../runs/models.ts";
 import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
@@ -164,7 +165,7 @@ export function routes(r: Router, app: App): void {
 
   // Stage and hatchlings
   r.post("/api/chat", async (c) => {
-    const b = await c.body<{ text?: string; hatchling?: string; context?: string; heard?: string; attachments?: { id: string }[]; goal?: boolean }>();
+    const b = await c.body<{ text?: string; hatchling?: string; context?: string; heard?: string; voice?: LocalVoiceTurn; attachments?: { id: string }[]; goal?: boolean }>();
     const requested = Array.isArray(b.attachments) ? b.attachments : [];
     if (b.attachments !== undefined && !Array.isArray(b.attachments)) throw new HttpError(400, "Attachments must be a list");
     const ids = [...new Set(requested.map((a) => a?.id).filter((id): id is string => typeof id === "string"))];
@@ -176,6 +177,7 @@ export function routes(r: Router, app: App): void {
     });
     const text = typeof b.text === "string" ? b.text.trim() : "";
     if (!text && !attachments.length) throw new HttpError(400, "Say something or attach a file");
+    if (b.voice) return spokenTurn(s(), b.voice, text, b.hatchling, b.context, b.heard);
     s().chat(text, b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined, attachments, b.goal === true);
   });
   // Something made apart (makes.ts): a game, a world, a figure or a body, in a conversation of its own. `job` again says more.
@@ -285,6 +287,7 @@ export function routes(r: Router, app: App): void {
     const { tone: _was, ...rest } = h;
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone: tone as VoiceTone }) }], `Give ${h.name ?? "the hatchling"} a ${tone} voice`);
   });
+  r.post("/api/voice/heard/:id", c => heardLine(s(), c.params.id!));
   r.post("/api/voice/session", async (c) => { const b = await c.body<{ sdp: string; resume?: { role: "user" | "assistant"; text: string }[]; delegation?: "responses" | "client" }>(); return createVoiceSession(s(), b.sdp, b.resume, b.delegation); });
 
   // What the egg has used. The voice and its drawer run in the page, so the page tells what they used: seconds

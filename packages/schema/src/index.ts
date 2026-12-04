@@ -37,3 +37,4 @@ export * from "./files.ts";
 export * from "./publish.ts";
 export * from "./creature-look.ts";
 export * from "./creature.ts";
+export * from "./local-voice.ts";

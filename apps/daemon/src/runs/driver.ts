@@ -21,6 +21,8 @@ export type DriveOptions = {
   tools: EggTool[];
   model?: string | null;
   /** How hard to think, where the agent offers a choice: low is the least it offers, high the most. Unset keeps its own default. */
+  /** A single text response with every built-in and MCP tool disabled (Claude). */
+  textOnly?: boolean;
   effort?: "low" | "medium" | "high";
   /** Resume an earlier session in the same folder, so the conversation continues. */
   resume?: string | null;

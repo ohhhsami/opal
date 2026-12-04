@@ -40,6 +40,7 @@ export type State = {
   adopted: Record<string, string>;
   /** Text streaming from a run, per hatchling, until its bubbles arrive. */
   live: Record<string, string>;
+  liveVoice: Record<string, string | undefined>;
   proposals: Proposal[];
   /** Pages kept at the top of the rail, the owner's first. */
   pins: Pin[];
@@ -115,7 +116,7 @@ export function hideWork(hidden: boolean): void {
 }
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false, workHidden: workWasHidden(),
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, liveVoice: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: false, workHidden: workWasHidden(),
   moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

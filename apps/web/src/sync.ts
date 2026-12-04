@@ -11,6 +11,7 @@ import { roomId } from "./views/room.ts";
 import { share } from "./views/published/store.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
 import { hasFloor, raise } from "./stage/floor.ts";
+import { localVoiceEvent } from "./stage/local-reply.ts";
 import { noteRun, workChanged } from "./stage/work.ts";
 import { actOf, isCardTool } from "./wisp/act.ts";
 
@@ -105,6 +106,7 @@ const OVER = ["done", "failed", "stopped", "over-budget"];
 const busiest = (list: string[]): Run["status"] | undefined => (["running", "checking", "waiting", "queued", "paused"] as const).find((s) => list.includes(s));
 
 function onEvent(ev: StreamEvent): void {
+  localVoiceEvent(ev);
   switch (ev.type) {
     case "data":
       applyData(ev.upserts, ev.removed);
@@ -175,7 +177,7 @@ function onEvent(ev: StreamEvent): void {
       // It has started on something: whoever is in front of you goes back down to the line (orb/presence.ts).
       if ((ev.event.type === "tool_use" || ev.event.type === "tool_start") && Date.now() - (getState().doing[ev.hatchling] ?? 0) > 400) setState((s) => ({ doing: { ...s.doing, [ev.hatchling]: Date.now() } }));
       // A run beside another writes in the background: only its finished words are shown, so two replies never mix.
-      if (ev.event.type === "text_delta" && !ev.beside) { const t = ev.event.text; setState((s) => ({ live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); if (hasFloor(ev.hatchling)) said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
+      if (ev.event.type === "text_delta" && !ev.beside) { const t = ev.event.text; setState((s) => ({ liveVoice: { ...s.liveVoice, [ev.hatchling]: ev.voiceTurn }, live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); if (hasFloor(ev.hatchling)) said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
       drawing(ev.hatchling, ev.event);
       // What it writes is kept as a draft, so the work can be watched before it is part of the app.
       const drafts = drafted(getState().drafts, ev.hatchling, ev.event, getState().definition);
@@ -249,7 +251,7 @@ type StageNow = { thread: string; threads: ThreadInfo[]; talks?: TalkInfo[]; bub
 /** Loads the conversation the daemon says is current: after a switch, a new one, or a removal. */
 export async function loadStage(): Promise<void> {
   const now = await get<StageNow>("/api/stage");
-  setState({ thread: now.thread, threads: now.threads, talks: now.talks ?? [], bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, pending: [], adopted: {} });
+  setState({ thread: now.thread, threads: now.threads, talks: now.talks ?? [], bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, liveVoice: {}, pending: [], adopted: {} });
 }
 
 /** A page left open across a release would go on running the old code. It loads itself again when the build is new. */

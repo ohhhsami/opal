@@ -7,6 +7,7 @@ import { onFocus, whyOf } from "../focus.ts";
 import { ask } from "../runtime.tsx";
 import { getState, setState, toast, watchState } from "../state.ts";
 import { chime } from "./chime.ts";
+import { currentLocalReply, endLocalReply, startLocalReply } from "./local-reply.ts";
 import { openEars } from "./ears.ts";
 import { floor, named, nameOf } from "./floor.ts";
 import { type Mouth, openMouth } from "./mouth.ts";
@@ -110,7 +111,7 @@ function turnStarts(): void { pusher?.update(snapshot()); pusher?.flush(); }
 // in the new thread once it has loaded, with that thread's last bubbles. What the old one is saying is not
 // cut: it stops hearing, finishes the words it is on, and fades.
 let reopen = false;
-addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(true); } else if (ears) set({ held: null, draft: { user: "", hatchling: "" } }); });
+addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(true); } else if (ears) { endLocalReply(); voiceOf?.cut(); set({ held: null, draft: { user: "", hatchling: "" } }); } });
 
 /** How long a session let go of may go on saying what it was saying, the silence that means it is done, and its fade. */
 const SAY_OUT_MS = 10_000, QUIET_MS = 600, FADE_MS = 800;
@@ -165,6 +166,7 @@ function saying(m: Mouth): { stop(): void; cut(): void } {
   /** Set when the user spoke over a reply: the rest of it, still arriving until its run stops, is not said. */
   let skip = false;
   let who = speaker();
+  let talk = getState().nav.talk;
   let live = getState().live[who] ?? "";
   let bubbles = saidBy(who);
   const say = (list: string[]) => { for (const s of list) m.say(s); };
@@ -173,8 +175,8 @@ function saying(m: Mouth): { stop(): void; cut(): void } {
   const stop = watchState(() => {
     const s = getState();
     // The floor went to another hatchling: the one before stops being said, and the new one is said from here on.
-    if (speaker() !== who) { who = speaker(); m.stop(); feed.reset(); skip = false; live = s.live[who] ?? ""; bubbles = saidBy(who); if (lull) clearTimeout(lull); lull = null; return; }
-    const now = s.live[who] ?? "";
+    if (speaker() !== who || s.nav.talk !== talk) { who = speaker(); talk = s.nav.talk; endLocalReply(); m.stop(); feed.reset(); skip = false; live = s.live[who] ?? ""; bubbles = saidBy(who); if (lull) clearTimeout(lull); lull = null; return; }
+    const now = s.liveVoice[who] ? "" : s.live[who] ?? "";
     if (now !== live) {
       live = now;
       if (skip) { if (!now) { skip = false; feed.end(); } }
@@ -188,12 +190,13 @@ function saying(m: Mouth): { stop(): void; cut(): void } {
       for (const b of bubbles) {
         if (known.has(b.id) || Date.now() - Date.parse(b.at) > 5000) continue;
         // The user's turn ends the reply before it: what is left of that is not said, nor counted.
-        if (b.who === "user") { m.stop(); if (live) skip = true; feed.reset(); }
+        if (b.voiceTurn) continue;
+        if (b.who === "user") { endLocalReply(); m.stop(); if (live) skip = true; feed.reset(); }
         else if (!b.mark && (b.hatchling ?? "h_first") === who && !sameWords(b.text.replace(/…$/, ""), feed.given())) say(feed.push(`${b.text}\n`));
       }
     }
   });
-  return { stop() { stop(); if (lull) clearTimeout(lull); feed.reset(); }, cut() { m.stop(); if (live) skip = true; else feed.end(); } };
+  return { stop() { stop(); if (lull) clearTimeout(lull); feed.reset(); }, cut() { if (lull) clearTimeout(lull); m.stop(); if (live) skip = true; else feed.end(); } };
 }
 
 // One window listens. Two would each hear the user and send each turn twice, in two transcriptions. The newest
@@ -210,9 +213,21 @@ addEventListener("focus", () => { if (yielded && !localStorage.getItem(OFF)) voi
 
 /** Goes to the thinker with every spoken turn: the words came from a transcriber, which gets names and terms wrong. */
 const MISHEARD = "This turn was spoken, and transcribed on this computer. The transcriber mishears names, rare words and technical terms. Read it for what was most likely said: match names against the workspace data and this thread before taking a strange word as given. Ask only when a wrong guess would change something that matters.";
-/** With Speaks on, the owner hears what was understood, so a mishearing shows before the work. */
-const RESTATE = " Your reply is said aloud. Begin it with one short, simple sentence that says what you understood they want, such as \"You want me to build it.\" One clause only: no \"and\", no comma. Skip it when the turn is only a greeting, thanks, or a yes or no to your question.";
-const heardNote = () => (getState().speaks ? MISHEARD + RESTATE : MISHEARD);
+/** One submission starts both the authoritative task and the optional short voice response. */
+function submitLocal(text: string, who: string, heard?: string): void {
+  voiceOf?.cut();
+  const s = getState();
+  if (!mouth || !s.speaks || !s.thread) {
+    void ask(text, MISHEARD, who, heard);
+    return;
+  }
+  const turn = { id: crypto.randomUUID(), thread: s.thread, page: s.nav.room ? "@room" : s.nav.page ?? "", focus: s.focus?.label ?? "", record: s.nav.record ?? "" };
+  const reply = startLocalReply(turn.id, mouth, () => { void post("/api/voice/heard/" + turn.id).catch(() => undefined); });
+  const note = MISHEARD + " Answer directly. A separate voice may already have named the task. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
+  void ask(text, note, who, heard, undefined, undefined, turn).then(r => {
+    if (currentLocalReply() === turn.id && speaker() === who && getState().thread === turn.thread) reply.offer(r?.line ?? null);
+  });
+}
 
 /** A refused microphone in Egg's words. Anything else as it was said. */
 const micOr = (e: Error): string => (e.name === "NotAllowedError" ? "Allow the microphone to talk" : e.message);
@@ -233,13 +248,11 @@ async function startEars(mine: number): Promise<void> {
         else if (e.type === "turn") {
           // A hatchling called by name is given the floor, and hears what was said after its name.
           const call = named(e.text, getState().definition);
-          if (call) { giveFloor(call.hatchling); voiceOf?.cut(); mouth?.ack(); set({ held: null }); if (call.rest) ask(call.rest, heardNote(), call.hatchling === "h_first" ? undefined : call.hatchling); return; }
+          if (call) { endLocalReply(); giveFloor(call.hatchling); voiceOf?.cut(); set({ held: null }); if (call.rest) submitLocal(call.rest, call.hatchling); return; }
           const to = speaker();
-          ask(e.text, heardNote(), to === "h_first" ? undefined : to, e.heard);
+          submitLocal(e.text, to, e.heard);
           // A reply that was spoken over stays held until it has really stopped, so none of it shows again.
-          if (e.heard === undefined) { mouth?.ack(); return set({ held: null }); }
-          voiceOf?.cut();
-          mouth?.ack();
+          if (e.heard === undefined) return set({ held: null });
           const until = Date.now() + 8000;
           const t = setInterval(() => { if (!getState().live[to] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
         }
@@ -314,6 +327,7 @@ export async function startVoice(): Promise<void> {
 /** `gently` lets the hosted voice finish what it is saying instead of cutting it. */
 export function stopVoice(gently = false): void {
   gen++;
+  endLocalReply();
   settle();
   heard = 0;
   const s = session;
@@ -343,7 +357,7 @@ export function setMuted(muted: boolean): void { session?.setMuted(muted); ears?
 /** You can always type instead of speaking. Typed and spoken turns behave the same. */
 export function sendTurn(text: string): void {
   if (session && voiceLive()) { void post("/api/bubbles", { who: "user", text }).catch(() => undefined); turnStarts(); session.sendText(text); }
-  else ask(text);
+  else void ask(text);
 }
 
 /** Results from the thinker: one sentence for the voice to say. The hatchling says done only once it is confirmed. */

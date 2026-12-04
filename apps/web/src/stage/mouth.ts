@@ -5,9 +5,7 @@ import { bandsOf, toneChain, tuneAnalyser } from "@egg/voice";
 type Reply = { id: number; ok?: boolean; error?: string; audio?: Float32Array; rate?: number };
 
 export type Mouth = {
-  say(sentence: string): void;
-  /** A short sound of agreement, the moment a spoken turn is sent, so the wait for the reply is not silent. Not part of the reply. */
-  ack(): void;
+  say(sentence: string, started?: () => void, ready?: () => void): void;
   /** While the user is speaking, no new sound is made, so hearing them is never slowed. What is made already plays on. */
   hush(on: boolean): void;
   /** Stops where it is, keeping what was to come. */
@@ -29,16 +27,20 @@ export type Mouth = {
 
 /** How long after a sentence its sound may still be coming back through the microphone. */
 const ECHO_MS = 1200;
-/** Said back when a turn is sent. Made once, when the voice loads, so they play at once. */
-const ACKS = ["Okay.", "Sure.", "Right.", "Got it.", "Alright."];
-
 /** `on` while sound plays. `busy` from the first sentence of a reply until its last has been played, gaps included. */
 export async function openMouth(model: string, voice: string, onSpeaking: (on: boolean, busy: boolean) => void): Promise<Mouth> {
   const worker = new Worker(new URL("./speak.worker.ts", import.meta.url), { type: "module" });
   const waiting = new Map<number, (r: Reply) => void>();
   let seq = 0;
   worker.onmessage = (e: MessageEvent<Reply>) => { waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); };
-  const call = (body: Record<string, unknown>) => new Promise<Reply>((resolve) => { const id = ++seq; waiting.set(id, resolve); worker.postMessage({ id, ...body }); });
+  let closed = false;
+  const release = () => {
+    closed = true;
+    for (const [id, resolve] of waiting) resolve({ id, error: "The speaking model stopped" });
+    waiting.clear();
+  };
+  worker.onerror = worker.onmessageerror = release;
+  const call = (body: Record<string, unknown>) => new Promise<Reply>((resolve) => { const id = ++seq; if (closed) return resolve({ id, error: "The speaking model stopped" }); waiting.set(id, resolve); worker.postMessage({ id, ...body }); });
   // The model makes one sound at a time.
   let line: Promise<unknown> = Promise.resolve();
   const speak = (text: string) => { const out = line.then(() => call({ type: "say", text, voice })); line = out; return out; };
@@ -54,14 +56,10 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   const samples = new Float32Array(analyser.fftSize);
   const bins = new Float32Array(analyser.frequencyBinCount);
   const bufferOf = (out: Reply) => { const b = context.createBuffer(1, out.audio!.length, out.rate ?? 24_000); b.copyToChannel(out.audio as Float32Array<ArrayBuffer>, 0); return b; };
-  const acks: { text: string; buffer: AudioBuffer }[] = [];
-  void (async () => { for (const text of ACKS) { const out = await speak(text); if (out.audio?.length) acks.push({ text, buffer: bufferOf(out) }); } })();
-  let lastAck = -1;
-  let acking: { text: string; source: AudioBufferSourceNode } | null = null;
-
   /** Sentences waiting for their sound, and sounds waiting to be played, in order. */
-  let texts: string[] = [];
-  let sounds: { text: string; buffer: AudioBuffer }[] = [];
+  type Piece = { text: string; started?: () => void; ready?: () => void };
+  let texts: Piece[] = [];
+  let sounds: (Piece & { buffer: AudioBuffer })[] = [];
   let making = false;
   let playing: { text: string; source: AudioBufferSourceNode } | null = null;
   let paused = false;
@@ -74,10 +72,10 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   let wake: (() => void) | null = null;
   const busy = () => !!playing || sounds.length > 0 || texts.length > 0 || making;
   let told = false;
-  const tell = () => { const on = (!!playing || !!acking) && !paused, b = busy(); if (on !== speaking || b !== told) { speaking = on; told = b; onSpeaking(on, b); } };
+  const tell = () => { const on = !!playing && !paused, b = busy(); if (on !== speaking || b !== told) { speaking = on; told = b; onSpeaking(on, b); } };
 
   function play(): void {
-    if (playing || acking || paused) return;
+    if (playing || paused || hushed) return;
     const next = sounds.shift();
     if (!next) return tell();
     const source = context.createBufferSource();
@@ -92,6 +90,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       play();
     };
     source.start();
+    next.started?.();
     tell();
   }
 
@@ -100,12 +99,13 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
     making = true;
     while (texts.length) {
       while (hushed) await new Promise<void>((r) => { wake = r; });
-      const text = texts.shift();
-      if (!text) break;
+      const piece = texts.shift();
+      if (!piece) break;
       const of = round;
-      const out = await speak(text);
+      const out = await speak(piece.text);
       if (of !== round || !out.audio?.length) continue;
-      sounds.push({ text, buffer: bufferOf(out) });
+      piece.ready?.();
+      sounds.push({ ...piece, buffer: bufferOf(out) });
       play();
     }
     making = false;
@@ -113,24 +113,8 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   }
 
   return {
-    say(sentence) { texts.push(sentence); void context.resume(); tell(); void make(); },
-    ack() {
-      if (acking || playing || paused || !acks.length) return;
-      let i = Math.floor(Math.random() * acks.length);
-      if (i === lastAck) i = (i + 1) % acks.length;
-      lastAck = i;
-      const { text, buffer } = acks[i]!;
-      void context.resume();
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.connect(analyser);
-      acking = { text, source };
-      // The reply waits for it to end, then plays.
-      source.onended = () => { if (acking?.source !== source) return; last = { text, until: performance.now() + ECHO_MS }; acking = null; play(); tell(); };
-      source.start();
-      tell();
-    },
-    hush(on) { hushed = on; if (!on) { wake?.(); wake = null; } },
+    say(sentence, started, ready) { texts.push({ text: sentence, started, ready }); void context.resume(); tell(); void make(); },
+    hush(on) { hushed = on; if (!on) { wake?.(); wake = null; play(); } },
     pause() { if (paused) return; paused = true; void context.suspend(); tell(); },
     resume() { if (!paused) return; paused = false; void context.resume(); play(); tell(); },
     stop() {
@@ -144,16 +128,16 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       tell();
     },
     said: () => said.join(" "),
-    recent: () => [acking?.text ?? "", playing?.text ?? "", performance.now() < last.until ? last.text : ""].filter(Boolean).join(" "),
+    recent: () => [playing?.text ?? "", performance.now() < last.until ? last.text : ""].filter(Boolean).join(" "),
     busy,
     level() {
-      if ((!playing && !acking) || paused) return 0;
+      if (!playing || paused) return 0;
       analyser.getFloatTimeDomainData(samples);
       let sum = 0;
       for (const s of samples) sum += s * s;
       return Math.min(1, Math.sqrt(sum / samples.length) * 4);
     },
-    bands(into) { if ((!playing && !acking) || paused) into.fill(0); else bandsOf(analyser, context.sampleRate, into, bins); },
-    close() { hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); acking?.source.stop(); } catch { /* already over */ } playing = null; acking = null; tell(); worker.terminate(); tone.close(); void context.close(); },
+    bands(into) { if (!playing || paused) into.fill(0); else bandsOf(analyser, context.sampleRate, into, bins); },
+    close() { release(); hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); tone.close(); void context.close(); },
   };
 }

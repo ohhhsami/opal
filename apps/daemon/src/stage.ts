@@ -96,7 +96,7 @@ export class Stage {
       .map((r) => JSON.parse(r.json) as Bubble).find((b) => b.who === "user" && sameTurn(b.text, text));
   }
 
-  bubble(who: Bubble["who"], text: string, given: { hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
+  bubble(who: Bubble["who"], text: string, given: { voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
     // `here`: a helper's words about work handed to it stay in the owner's conversation.
     const { here, ...extra } = given;
     const again = who === "user" && !extra.mark && !extra.attachments?.length && !extra.channel ? this.echo(text, extra.talk) : undefined;
@@ -104,7 +104,9 @@ export class Stage {
     // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
     const talk = extra.talk ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" && !here ? this.helperTalk(extra.hatchling) : undefined);
     // What a hatchling says never carries emoji. What the user says is theirs.
-    const bubble: Bubble = { id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
+    const voiceTurn = extra.voiceTurn ?? (extra.run && this.egg.db.meta(`voice:run:${extra.run}`));
+    const spoken = who === "user" && voiceTurn && this.egg.db.meta(`voice:heard:${voiceTurn}`);
+    const bubble: Bubble = { ...(spoken ? { spokenReply: JSON.parse(spoken) } : {}), ...(voiceTurn ? { voiceTurn } : {}), id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
     this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), talk ?? this.thread);
     this.egg.stream.emit({ type: "bubble", bubble });
     // A helper's words about work handed to it are in its own conversation too, under the work's name, so that
@@ -183,6 +185,8 @@ export class Stage {
     const askId = newId("card").replace("card_", "ask_");
     const content: CardContent = { question, options, askId, ...(several ? { several: true } : {}) };
     const card = this.card({ kind: "choice", content, by });
+    const turn = run && this.egg.db.meta(`voice:run:${run}`);
+    if (turn) this.egg.stream.emit({ type: "voice.question", turn, question });
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.asks.delete(askId); this.closed(askId); this.removeCard(card.id); resolve(""); }, timeoutMs);
       timer.unref();

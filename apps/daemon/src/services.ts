@@ -219,7 +219,7 @@ export class Services {
    * or something new beside it, first, or in its place.
    * `quiet` is for words already in the thread. Resolves once the words have reached their run.
    */
-  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false): Promise<void> {
+  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false, voiceTurn?: string): Promise<void> {
     // `/goal` typed, or a goal said in so many words, makes the turn a goal (plan/26-several-at-once.md).
     if (!goal) ({ goal, text } = goalInWords(text));
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
@@ -234,7 +234,7 @@ export class Services {
     const work = this.runs.running(hatchling).filter((r) => !this.runs.isMake(r.id));
     const front = this.runs.front(hatchling);
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
-    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, attachments: attachments.length ? attachments : undefined }); };
+    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, voiceTurn, attachments: attachments.length ? attachments : undefined }); };
     if (!(front && read)) say();
     // Whether the words are work, and how hard to think, are weighed while the words are placed, so they cost no extra wait.
     const last = read || this.lastReply(talk);
@@ -257,17 +257,17 @@ export class Services {
       const note = !onFront || heard === undefined ? "" : read
         ? `They spoke over your reply. It had got this far: "${read}". Do not repeat what they read.`
         : "They spoke over you before any of your reply was shown.";
-      if (front && read) { if (onFront) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
-      if (this.runs.steer(d.run, request, note)) return;
+      if (front && read) { if (onFront) this.speak(`${read.slice(0, 1200)} …`, hatchling, voiceTurn ? front?.id : undefined, talk); say(); }
+      if (this.runs.steer(d.run, request, note, voiceTurn)) return;
       // It was landing its work: the words wait for it, then are weighed again.
       await this.runs.ended(d.run);
-      return this.turn(text, hatchling, context, undefined, true, attachments);
+      return this.turn(text, hatchling, context, undefined, true, attachments, goal, voiceTurn);
     }
     if (d.how === "back") {
       if (front && read) say();
       // More for earlier work goes on with what that work was asked, not a request of its own.
       const again = this.runs.requests.ofTopic(talk ?? this.stage.thread, d.topic);
-      void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, again, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      void this.runs.start({ hatchling, request, voiceTurn, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, again, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
       return;
     }
     const how = d.how;
@@ -285,8 +285,8 @@ export class Services {
     const cancels = ends && byWords(request) === "stop";
     if (ends && !cancels) this.runs.requests.carry(front.id);
     if (ends) await this.runs.stop(hatchling, "front", cancels);
-    if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, undefined, talk); say(); }
-    void this.runs.start({ hatchling, request, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, voiceTurn ? front?.id : undefined, talk); say(); }
+    void this.runs.start({ hatchling, request, voiceTurn, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   /** The last thing a hatchling said in this conversation: what new words may answer. */

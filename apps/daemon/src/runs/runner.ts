@@ -36,7 +36,7 @@ export type WhileBusy = "stop" | "pause" | "beside";
 /** Runs beside a hatchling's own have no cap (the owner, 2026-11-30): each gets a folder of its own. */
 export const MAX_BESIDE = Number.POSITIVE_INFINITY;
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
-export type StartInput = { hatchling: string; request: string; origin: "chat" | "bus" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
+export type StartInput = { voiceTurn?: string; hatchling: string; request: string; origin: "chat" | "bus" | "schedule" | "growth" | "review" | "action" | "message" | "computer"; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
   /** The owner wrote through this chat channel, and the answer goes back through it. */
   channel?: ChannelName;
   /** Opal builds this run itself, even when it only delegates: the unseen polish of a page's layout (plan/42-polish.md). */
@@ -63,7 +63,7 @@ export type StartInput = { hatchling: string; request: string; origin: "chat" | 
 /** What the owner asked for: a turn, a press of run now, and the turn that brings back what their computer found. */
 const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
-type Active = { run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
+type Active = { voiceTurn?: string; conversational?: boolean; run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
 export type Outcome = { run: Run; text: string; merged: boolean };
 
 const SKILLS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills");
@@ -151,7 +151,7 @@ export class Runs {
     const file = join(this.s.egg.dir, "runs", run.id, "events.jsonl");
     try { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ seq: n, at: new Date().toISOString(), ...event }) + "\n"); } catch { /* the log is best effort */ }
     const a = this.active.get(run.id);
-    this.s.egg.stream.emit({ type: "run", run: run.id, hatchling: run.hatchling, event, ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
+    this.s.egg.stream.emit({ type: "run", run: run.id, hatchling: run.hatchling, event, ...(a?.voiceTurn ? { voiceTurn: a.voiceTurn, conversational: a.conversational === true } : {}), ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
     if (event.type === "tool_use") this.s.egg.stream.emit({ type: "activity", run: run.id, hatchling: run.hatchling, line: event.label });
     if (a && (event.type === "status" || (event.type === "tool_use" && event.label !== a.line))) { if (event.type === "tool_use") a.line = event.label; this.work(run.hatchling); }
     if (event.type === "compacted") this.s.stage.compacted(run.hatchling, this.talkOf.get(run.id));
@@ -175,12 +175,17 @@ export class Runs {
    * answer. Otherwise its present stretch ends and the agent goes on in the same memory and folder with them.
    * False when the run is gone or is landing its work.
    */
-  steer(id: string, words: string, note = ""): boolean {
+  steer(id: string, words: string, note = "", voiceTurn?: string): boolean {
     const a = this.active.get(id);
     const status = this.get(id)?.status;
     // A run landing its work has nothing left to steer: the words wait for it to end.
     // Nor has one that has ended and is only putting its folder away: nothing would read them.
     if (!a || a.closed || status === "checking") return false;
+    if (voiceTurn || a.voiceTurn) {
+      a.voiceTurn = voiceTurn;
+      a.conversational = false;
+      this.s.egg.db.setMeta(`voice:run:${id}`, voiceTurn ?? "");
+    }
     if (status === "waiting" && this.s.stage.answerRun(id, words)) return true;
     a.steer.push([a.memory ? this.meanwhile(a.memory) : "", note, `The user: "${words.trim()}"`].filter(Boolean).join("\n\n"));
     a.leg?.abort();
@@ -371,14 +376,18 @@ export class Runs {
     // Work a stopped run kept goes on in the next run the owner asks of this hatchling, or in the one that picks it up again.
     const kept = OWNER_ASKED.includes(input.origin) ? keptFor(this.s.egg, h.id) : undefined;
     const takes = kept && (input.again ? this.requests.get(input.again)?.run === kept : slot === h.id) ? kept : undefined;
-    const a: Active = { kept: takes, run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never, make: input.make };
+    if (input.voiceTurn) this.s.egg.db.setMeta(`voice:run:${id}`, input.voiceTurn);
+    const a: Active = { voiceTurn: input.voiceTurn, kept: takes, run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never, make: input.make };
     this.active.set(id, a);
     // What the owner asked is kept until it is really done.
     // Talk is no request: whether the words are work is known a moment later, so its request comes then (runs/effort.ts).
     if (input.origin === "chat" && !input.asks) this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal);
     else if (input.origin === "chat") {
       this.requests.takeCarried(thread, h.id, id);
-      void input.asks!.then((yes) => { if (yes && !a.closed) this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal); }).catch(() => undefined);
+      void input.asks!.then((yes) => {
+        if (a.voiceTurn === input.voiceTurn) a.conversational = !yes;
+        if (yes && !a.closed) this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal);
+      }).catch(() => undefined);
     }
     this.work(h.id);
     this.reserved.delete(slot);

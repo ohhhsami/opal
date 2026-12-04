@@ -1,6 +1,6 @@
 # 25 Local ears
 
-What this file decides: the other way to talk to an assistant by voice, with nothing hosted. A voice detector, a transcriber and a voice run on this computer. Serves E10 and E15 in [00-brief.md](00-brief.md). The hosted voice is in [07-stage-voice-canvas.md](07-stage-voice-canvas.md).
+This file covers voice on this computer. Speech detection, transcription and synthesis run on the Mac. The assistant can send text to its configured model provider. Serves E10 and E15 in [00-brief.md](00-brief.md). The hosted voice is in [07-stage-voice-canvas.md](07-stage-voice-canvas.md).
 
 ## What it is
 
@@ -9,7 +9,7 @@ Settings has one switch, Voice: GPT-Live or This Mac. This Mac needs no key and 
 | | GPT-Live | This Mac |
 |---|---|---|
 | Hears | OpenAI | Silero VAD and Cohere Transcribe, in the page |
-| Answers | The voice, then the drawer, then the thinker | The thinker, directly |
+| Answers | The voice, then the drawer, then the thinker | The thinker, with a short spoken reply in parallel when Speaks is on |
 | Speaks | Yes | Yes, with Kokoro, or text only: the Speaks switch under Voice |
 | Key | OpenAI | None |
 
@@ -22,7 +22,7 @@ Until it can hear, the loading veil is up ([07-stage-voice-canvas.md](07-stage-v
 1. The detector hears speech start and end. A stretch ends after 0.6 s of quiet.
 2. Each finished stretch is transcribed. While you are still speaking, what you have said so far is transcribed every 0.6 s and shown as your draft.
 3. When 0.7 s more passes with no new speech and every transcript is in, the stretches are joined and sent as one turn to the thinker. That is about 1.3 s after you stop. Speaking again inside that time carries the turn on.
-4. The turn goes where a typed turn goes: `POST /api/chat`. It carries one note for the thinker: the words were transcribed, names and terms may be misheard, match them against the workspace and the thread, and ask only when a wrong guess would matter. With Speaks on, it also says to begin the reply with one short, simple sentence of what was understood ("You want me to build it."), so a mishearing is heard before the work. Not for a greeting, thanks, or a yes or no.
+4. The page submits the transcript once through `POST /api/chat` with the thread, the assistant and the screen context. The thinker starts work with a reminder that names can be misheard. With the local voice ready, a fast answer can start alongside it. An answer that only needs the current page name or focused label can come directly from the snapshot.
 
 Sounds are not turns. A transcript that is only a bracketed sound, a filler, or the phrases a transcriber writes for silence is dropped.
 
@@ -44,7 +44,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 
 ## Speaking
 
-- The moment a spoken turn is sent, the assistant says a short "Okay", "Sure", "Right", "Got it" or "Alright", never the same twice in a row. Real words only: the voice spells out sounds such as "Mm-hm", so the wait for the reply is not silent. They are made when the voice loads. It is not part of the reply or the mark, and the reply plays after it.
+- One turn has one playback queue. An early line names something specific the user asked about. The thinker can supply the actual answer first.
 - The reply is said as it is written, a sentence at a time. A sentence of more than about 20 words is said in pieces, split at a comma where there is one, so the first sound comes soon and a hold lands close to where you came in.
 - A last sentence is said once nothing more has been written for 0.7 s, so "Building it now." is not kept back while a tool runs.
 - Only words are said: nothing inside `<canvas>`, no code, tables, links' addresses or marks.
@@ -53,7 +53,29 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 - While you are speaking no new sound is made, so hearing you is never slowed. Sound already made plays on until the hold.
 - **Its own voice is not you.** The microphone asks the browser for echo cancellation. As a second guard, a transcript whose words are mostly the words being spoken, or spoken in the last 1.2 s, is dropped.
 - What is shown of a reply above the line stays up while it is being said, and fades 1.5 s after the voice ends, not five seconds after it was written.
-- Only Opal's replies in the thread are said. Talks with helpers are text.
+- The assistant with the floor speaks. Changing threads, changing the speaker or ending voice discards pending speech from the old turn.
+
+## Faster spoken replies (E10, E16)
+
+The Mac transcribes once. The page gives the turn an ID before submission. The daemon claims it once in SQLite and starts the thinker. A separate, tool-free request can return one spoken line. Only the thinker decides and performs actions. When an OpenAI API key is available, the fast request uses the configured drawer model at low effort. Otherwise a Claude workspace can use its signed-in agent on Haiku at low effort. The request gets the transcript and the current page, record and focus labels. A missing provider, timeout or unusable answer leaves the turn with the thinker. Exact page and pointing questions can use the captured label without a model request.
+
+The browser picks one line for Kokoro. It records an early line with the user’s turn when playback starts. An interim line can be followed by a question, a confirmed result or a failure. Local echo detection and the interruption mark include the words that actually played. A streamed conversational answer can begin at a phrase boundary. Work that needs a decision waits for the thinker's result.
+
+| At the moment audio would play | What the user hears |
+|---|---|
+| The thinker has an answer, question or confirmed result before the fast line starts | Play the thinker's response once. Drop the pending fast line, including any synthesized buffer. |
+| A complete fast answer has already been heard | Close speech for that answer. A later paraphrase stays silent. A material correction gets one explicit correction. |
+| An interim line has already been heard | Speak again for a confirmed outcome, a necessary question or a failure. Suppress another acknowledgment, restatement or progress line. |
+| The fast model has insufficient context or fails | The thinker's answer goes through the same playback queue as soon as it is ready. |
+
+The warm target is a median of **3 seconds or less** from transcript ready to first useful audio. Browser Performance marks beginning with `opal.voice.<turn-id>.` separate the transcript, thinker text, speakable phrase, prepared audio, playback and run completion. Measure actual answer audio separately from interim audio.
+
+### Staging measurements, 2026-12-04
+
+- In the built app in Chrome, a recorded microphone asked “Which page am I on?” Moonshine transcribed it. Kokoro started playing “The studio” **0.56 s after the final transcript**. The scripted thinker returned later and produced no second spoken answer.
+- Ten warm page and focus requests through the daemon and the built Kokoro worker reached Web Audio playback in **0.37 s median, 0.45 s at the 95th percentile**. These were short answers resolved from the screen on this Mac. The clock ends at audio playback start in Chrome.
+- With recorded speech asking to move a review, the built app played one interim line and one result using scripted model replies and real local STT and TTS. Tests also exercise the thinker winning first, a late synthesized line, duplicate submissions and events, interruption, provider failure and a clarification.
+- A matched before-and-after comparison with a live decision model is outstanding. The isolated staging profile had no Claude login or OpenAI API key. The timings above establish the screen-answer path; hosted model latency is additional on model-generated turns.
 
 ## Where it runs
 

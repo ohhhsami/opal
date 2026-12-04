@@ -231,7 +231,7 @@ export type RunDetails = {
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Opal). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
 /** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
-export type Bubble = { id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
+export type Bubble = { voiceTurn?: string; spokenReply?: import("./local-voice.ts").VoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
   /** Came in, or went out, through this chat channel. */
   channel?: ChannelName };
 
@@ -265,7 +265,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "data"; batch: number; actor: string; upserts: EggRecord[]; removed: string[] }
   | { type: "definition"; commit: string | null; reason: string }
   /** `beside` marks a run that a hatchling started beside the one it was already in. */
-  | { type: "run"; run: string; hatchling: string; event: RunEvent; beside?: boolean }
+  | { type: "run"; run: string; hatchling: string; event: RunEvent; beside?: boolean; voiceTurn?: string; conversational?: boolean }
+  | { type: "voice.question"; turn: string; question: string }
   | { type: "bubble"; bubble: Bubble }
   | { type: "card"; card: Card; arrangement?: Arrangement }
   | { type: "card.remove"; id: string }

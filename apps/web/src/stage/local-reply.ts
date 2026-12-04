@@ -1,0 +1,110 @@
+// Owns speech for one submitted turn. A generated buffer only counts as heard when playback starts.
+import type { StreamEvent, VoiceLine } from "@egg/schema";
+import { sameWords, sayer } from "@egg/voice";
+import type { Mouth } from "./mouth.ts";
+
+// Some final messages still open with a separate acknowledgment despite the spoken-turn instructions.
+// Keep a sentence carrying a result after a comma, and leave genuine failures and questions intact.
+function isPreamble(line: string): boolean {
+  if (line.includes("?") || /[,;:]/.test(line)) return false;
+  return /^(?:okay|ok|sure|got it|alright|on it)[.!…]*$/i.test(line)
+    || /^(?:let me (?:check|look)|i(?:’|')ll (?:check|look)|i(?:’|')m (?:checking|looking into))\b/i.test(line);
+}
+
+export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHeard: () => void) {
+  const feed = sayer();
+  let text = "";
+  let live = true;
+  let offered = false;
+  let heard: VoiceLine | undefined;
+  let authoritative = false;
+  let lastSeq = -1;
+  let deferredAnswer = "";
+  const marks = new Set<string>();
+  let lull: ReturnType<typeof setTimeout> | undefined;
+  const bubbles = new Set<string>();
+  const questions = new Set<string>();
+  const mark = (part: string) => {
+    if (marks.has(part)) return;
+    marks.add(part);
+    performance.mark(`opal.voice.${id}.${part}`);
+  };
+  mark("transcript");
+
+  function say(lines: string[]) {
+    if (!live || !lines.length) return;
+    if (!authoritative) {
+      authoritative = true;
+      if (offered && !heard) mouth.stop();
+      mark("phrase");
+    }
+    for (const line of lines) mouth.say(line, () => mark("answer-audio"), () => mark("answer-buffer"));
+  }
+
+  return {
+    id,
+    offer(line: VoiceLine | null) {
+      if (!line || !live || offered || authoritative) return;
+      offered = true;
+      mouth.say(line.text, () => {
+        if (!live || authoritative) return;
+        heard = line;
+        mark(line.kind === "answer" ? "answer-audio" : "interim-audio");
+        onHeard();
+      }, () => mark(line.kind === "answer" ? "answer-buffer" : "interim-buffer"));
+    },
+    event(ev: StreamEvent) {
+      if (!live || ev.seq <= lastSeq) return;
+      lastSeq = ev.seq;
+      if (ev.type === "voice.question" && ev.turn === id && !questions.has(ev.question)) {
+        questions.add(ev.question);
+        say([ev.question]);
+      }
+      if (ev.type === "run" && ev.voiceTurn === id && ev.event.type === "status") {
+        const status = ev.event.status;
+        if (status === "done" || status === "failed" || status === "over-budget") mark("completion");
+        if ((status === "failed" || status === "over-budget") && deferredAnswer) {
+          say([deferredAnswer]); deferredAnswer = "";
+        }
+      }
+      if (ev.type === "run" && ev.voiceTurn === id && ev.event.type === "text_delta") {
+        if (!text) mark("text");
+        text += ev.event.text;
+        // After a fast line, wait for the committed result or an actual question.
+        if (heard || ev.beside || !ev.conversational) return;
+        say(feed.push(text));
+        clearTimeout(lull);
+        lull = setTimeout(() => { if (!heard) say(feed.settle()); }, 700);
+      }
+      if (ev.type !== "bubble" || ev.bubble.voiceTurn !== id || ev.bubble.who !== "hatchling" || ev.bubble.mark || bubbles.has(ev.bubble.id)) return;
+      bubbles.add(ev.bubble.id);
+      clearTimeout(lull);
+      const result = ev.bubble.text.trim();
+      if (!result || questions.has(result)) return;
+      // A grounded one-field answer is complete. The thinker can explicitly correct it or report failure.
+      if (heard?.kind === "answer" && !/^(actually\b|correction\b|i was wrong\b)/i.test(result)) {
+        deferredAnswer = result;
+        return;
+      }
+      const final = sayer();
+      const lines = final.push(result + "\n");
+      say(lines.filter(line => {
+        if (sameWords(line, feed.given()) || questions.has(line)) return false;
+        if (heard?.kind !== "interim") return true;
+        return !sameWords(line, heard.text) && !isPreamble(line);
+      }));
+    },
+    stop() { live = false; clearTimeout(lull); mouth.stop(); },
+  };
+}
+
+// The page's numbered event stream also drives the canvas. Subscribe only while a local voice is open.
+let active: ReturnType<typeof localReply> | null = null;
+export function startLocalReply(id: string, mouth: Mouth, onHeard: () => void) {
+  endLocalReply();
+  active = localReply(id, mouth, onHeard);
+  return active;
+}
+export function endLocalReply() { const was = active; active = null; was?.stop(); }
+export function localVoiceEvent(event: StreamEvent) { active?.event(event); }
+export function currentLocalReply() { return active?.id; }
