@@ -163,7 +163,12 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .talk { align-self: center; interpolate-size: allow-keywords; transition: width 300ms var(--egg-ease), padding 300ms var(--egg-ease), gap 300ms var(--egg-ease); }
 .talk[data-small] { width: fit-content; gap: var(--egg-1); padding-left: 18px; cursor: pointer; }
 .talk[data-small] .talk-attach { display: none; }
-.talk[data-small] .egg-input { flex: none; width: auto; field-sizing: content; padding-right: var(--egg-2); cursor: pointer; }
+.talk-entry { display: grid; align-items: center; flex: 1; min-width: 0; height: 100%; }
+.talk-entry > * { grid-area: 1 / 1; }
+.talk-entry > svg { justify-self: center; color: var(--egg-ink-3); pointer-events: none; }
+.talk > .egg-icon-button { flex: none; }
+.talk[data-small] .talk-entry { flex: none; }
+.talk[data-small] .egg-input { width: auto; field-sizing: content; padding-right: var(--egg-2); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .talk { transition: none; } }
 .chrome-talk { isolation: isolate; }
 /* The hatchlings' cursors: above the room and its chrome, below anything that opens over them. */

@@ -175,7 +175,7 @@ function TalkLine() {
   // When the voice is on, the line says whether it can hear you yet.
   // When it went off by itself, the line says why in its first few words, until the next start.
   const failed = v.status === "off" ? v.failed : null;
-  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" ? (v.muted ? "Muted" : "Listening") : failed ? failed.split(". ")[0]!.replace(/\.$/, "") : undefined;
+  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" && v.muted ? "Muted" : failed ? failed.split(". ")[0]!.replace(/\.$/, "") : undefined;
   const talk = useStore((s) => (s.nav.chat ? s.nav.talk : null));
   const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => nameOf(s.definition, m)).join(" · ") : ""; });
   const send = () => {
@@ -226,11 +226,14 @@ function TalkLine() {
           catch (err) { toast(err instanceof Error ? err.message : "Upload failed"); }
         }
       }} />
-      {!talk && <button type="button" className="egg-icon-button talk-attach" aria-label="Attach files or images" onClick={() => { go({ chat: true }); files.current?.click(); }}><Icon name="upload" size={16} /></button>}
+      {!talk && <button type="button" className="egg-icon-button talk-attach" aria-label="Attach files or images" onClick={() => { go({ chat: true }); files.current?.click(); }}><Icon name="paperclip" size={16} /></button>}
       {goal && <span className="talk-goal" aria-label="Goal" data-tip="Goal: kept at until it is reached"><Icon name="target" size={16} /></span>}
-      <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { setFocused(true); if (!chat) go({ chat: true }); }} onBlur={() => setFocused(false)}
-        onKeyDown={(e) => { if (e.key === "Enter") send(); else if (e.key === "Tab" && !talk && text.length > 1 && "/goal ".startsWith(text.toLowerCase())) { e.preventDefault(); setText("/goal "); } }}
-        placeholder={hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Opal"} />
+      <label className="talk-entry">
+        <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { setFocused(true); if (!chat) go({ chat: true }); }} onBlur={() => setFocused(false)}
+          onKeyDown={(e) => { if (e.key === "Enter") send(); else if (e.key === "Tab" && !talk && text.length > 1 && "/goal ".startsWith(text.toLowerCase())) { e.preventDefault(); setText("/goal "); } }}
+          placeholder={hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Opal"} />
+        {small && !hint && !to && <Icon name="message-circle" size={15} />}
+      </label>
       {busy && (chat || focused) && <button type="button" className="egg-icon-button" aria-label={`Stop ${toName || "Opal"}’s work`} onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button talk-mic" aria-label="Talk" data-mic data-tip={failed ? "Try again" : undefined} data-failed={failed ? "" : undefined} onClick={() => void startVoice()}><Icon name={failed ? "mic-off" : "mic"} size={16} /></button>

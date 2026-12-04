@@ -141,6 +141,7 @@ export const INTERFACE: Record<string, string> = {
   filter: "filter",
   "arrow-up-down": "arrow_sort",
   upload: "arrow_upload",
+  paperclip: "attach",
   link: "link",
   monitor: "desktop",
   file: "document",
