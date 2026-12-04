@@ -95,6 +95,8 @@ Deep thinking made replies slow: measured on 2026-11-30 in the workspace in use,
 
 The assistant says why when the owner can act on it: a model's usage limit reached (naming the model, with when it resets), or the agent signed out. Anything else is "Something went wrong on my side." (`runs/failed.ts`).
 
+In the Runs tab, open a failed, stopped or over-budget run to see its recorded error or run note and the last confirmed save (E1, E16). The save comes from the timeline receipt for a committed data batch or landed definition linked to that run. The receipt shows when it was saved and whether it was undone. Older runs may have only a short note, and work outside Opal's history has no receipt. Recovery is manual.
+
 ## No caps on what an agent may do
 
 The owner removed every cap that made assistants less able, on 2026-11-30: a run beside is given the whole conversation, not the last few messages, and nothing it is told is cut short; every topic keeps its memory; runs beside have no count; a Claude run has no step limit; assistants may hand a conversation on as far as it needs; a rejected change is fixed until it passes (only the same errors four times running stop it); an assistant asks and offers as often as it needs and keeps notes of any length; and **every assistant may search and read the whole web** from this Mac, whatever its file's internet scope, which still decides what its cloud half reaches. Kept on purpose: a new module is planned and waits for the owner's yes before it is built.

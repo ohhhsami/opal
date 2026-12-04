@@ -4,7 +4,7 @@
 // With no computer yet, a tab gives it one.
 import { Icon, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
 import { STAGE_NAMES, takesOver, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
-import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile, Run } from "@egg/schema";
+import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile } from "@egg/schema";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { del, get, post } from "../api.ts";
 import { go, setState as setAppState, talkTo, toast, useStore } from "../state.ts";
@@ -13,6 +13,7 @@ import { GrowthBody } from "./Growth.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { VoiceChooser } from "./VoicePicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
+import { RunHistory } from "./RunHistory.tsx";
 import { Sheet } from "./overlays.tsx";
 import { Seg } from "./Settings.tsx";
 import { TakeOver } from "./TakeOver.tsx";
@@ -36,7 +37,6 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   const [autoSignIn, setAutoSignIn] = useState<CloudAgent | null>(null);
   const [screen, setScreen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [runs, setRuns] = useState<Run[]>([]);
   const [state, setState] = useState<CloudState | null>(null);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [library, setLibrary] = useState<LibraryFile[]>([]);
@@ -47,7 +47,6 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   const call = <T,>(what: string) => get<T>(`/api/cloud/${id}/${what}`);
   useEffect(() => {
     void get<Profile>(`/api/hatchlings/${id}/profile`).then(setProfile).catch(() => undefined);
-    void get<{ runs: Run[] }>("/api/runs").then((r) => setRuns(r.runs.filter((x) => x.hatchling === id).slice(0, 12)));
     if (!cloud) return;
     const load = () => {
       void call<CloudState>("state").then(setState).catch(() => undefined);
@@ -90,7 +89,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {tab === "work" && profile && <Work p={profile} />}
           {tab === "growth" && <div className="growth hatchling-grows"><GrowthBody subject={id} name={nameOf(rt.definition, id)} /></div>}
           {tab === "computer" && profile && <NoComputer id={id} p={profile} changed={changed} />}
-          {tab === "runs" && runs.map((r) => <div className="timeline-row" key={r.id}><span className="egg-ink-3 timeline-when">{time(r.startedAt)}</span><span className="timeline-what"><span>{r.request}</span>{r.note && <span className="egg-ink-3">{r.note}</span>}</span><span className="egg-ink-2">{r.status}</span></div>)}
+          {tab === "runs" && <RunHistory hatchling={id} />}
           {tab === "activity" && activity.map((a) => <div className="timeline-row" key={a.seq}><span className="egg-ink-3 timeline-when">{time(a.at)}</span><span className="timeline-what"><span>{a.text}</span></span><span className="egg-ink-2">{a.kind}</span></div>)}
           {tab === "library" && library.map((f) => <div className="timeline-row" key={f.key}><span className="egg-ink-3 timeline-when">{time(f.at)}</span><a className="egg-link timeline-what" href={`/api/cloud/${id}/file?key=${encodeURIComponent(f.key)}`} target="_blank" rel="noreferrer">{f.name}</a><span className="egg-ink-2 egg-num">{Math.ceil(f.size / 1024)} KB</span></div>)}
           {tab === "approvals" && approvals.map((a) => <CloudAsk key={a.id} hatchling={id} name={nameOf(rt.definition, id)} a={a} done={changed} />)}
