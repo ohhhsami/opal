@@ -236,7 +236,7 @@ function TalkLine() {
       </label>
       {busy && (chat || focused) && <button type="button" className="egg-icon-button" aria-label={`Stop ${toName || "Opal"}’s work`} onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
-        ? <button type="button" className="egg-icon-button talk-mic" aria-label="Talk" data-mic data-tip={failed ? "Try again" : undefined} data-failed={failed ? "" : undefined} onClick={() => void startVoice()}><Icon name={failed ? "mic-off" : "mic"} size={16} /></button>
+        ? <button type="button" className="egg-icon-button talk-mic" aria-label="Talk" data-mic data-tip={failed ? "Try again" : undefined} data-failed={failed ? "" : undefined} onClick={() => { setMuted(false); void startVoice(); }}><Icon name={failed ? "mic-off" : "mic"} size={16} /></button>
         : <><button type="button" className="egg-icon-button talk-live" data-mic aria-label={v.muted ? "Unmute microphone" : "Mute microphone"} aria-keyshortcuts="Space" data-keys="Space" data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
             <button type="button" className="egg-bare talk-end" onClick={endVoice}>End voice</button></>)}
     </div>

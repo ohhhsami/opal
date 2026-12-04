@@ -134,7 +134,14 @@ let autoTried = false;
 export function autoVoice(): void {
   if (autoTried || session || ears || !getState().voice || localStorage.getItem(OFF)) return;
   autoTried = true;
-  const go = () => { removeEventListener("pointerdown", go, true); removeEventListener("keydown", go, true); if (!session && !ears && !localStorage.getItem(OFF)) void startVoice(); };
+  const go = (event?: Event) => {
+    removeEventListener("pointerdown", go, true);
+    removeEventListener("keydown", go, true);
+    if (session || ears || voice.status === "connecting" || localStorage.getItem(OFF)) return;
+    // Space that starts the microphone must not also mute it on the same keydown.
+    if (event instanceof KeyboardEvent && event.key === " " && event.target === document.body) event.preventDefault();
+    void startVoice();
+  };
   // With the microphone already allowed it starts at once; otherwise at the first touch, so the browser
   // asks for the microphone, and plays the voice, in answer to something the user did.
   void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => p.state, () => "prompt").then((state) => {
