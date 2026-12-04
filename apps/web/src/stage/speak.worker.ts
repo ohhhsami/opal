@@ -23,6 +23,6 @@ addEventListener("message", (e: MessageEvent<Ask>) => {
   const ask = e.data;
   const done = (body: Record<string, unknown>, move: Transferable[] = []) => (postMessage as (m: unknown, t: Transferable[]) => void)({ id: ask.id, ...body }, move);
   if (ask.type === "load") return void load(ask.model).then(() => done({ ok: true }), (err: Error) => done({ error: err.message }));
-  if (!tts) return done({});
-  void tts.generate(ask.text, { voice: ask.voice as never }).then((out) => { const audio = out.audio as Float32Array; done({ audio, rate: out.sampling_rate }, [audio.buffer]); }, () => done({}));
+  if (!tts) return done({ error: "The speaking model is unavailable" });
+  void tts.generate(ask.text, { voice: ask.voice as never }).then((out) => { const audio = out.audio as Float32Array; done({ audio, rate: out.sampling_rate }, [audio.buffer]); }, () => done({ error: "Couldn’t generate reply audio" }));
 });

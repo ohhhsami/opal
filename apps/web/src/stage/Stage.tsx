@@ -213,8 +213,8 @@ function TalkLine() {
   const goal = !talk && GOAL.test(text);
   return (
     <>
-    {v.warning && <div className="talk-warning">
-      <span role="status">{v.warning}</span>
+    {(v.warning || v.audioWarning) && <div className="talk-warning">
+      <span role="status">{v.warning ?? v.audioWarning}</span>
       <button type="button" className="egg-bare" onClick={() => { stopVoice(); void startVoice(); }}>Retry</button>
     </div>}
     {chat && attachments.length > 0 && <div className="attachment-tray">{attachments.map((file) => <span className="attachment-chip" key={file.id}>{file.name}<button type="button" aria-label={`Remove ${file.name}`} onClick={() => setAttachments((all) => all.filter((f) => f.id !== file.id))}>×</button></span>)}</div>}

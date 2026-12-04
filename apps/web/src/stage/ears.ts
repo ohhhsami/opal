@@ -13,14 +13,22 @@ const STOPPED = "The voice model stopped";
 
 /** `spoken` is what the voice is saying right now, if it speaks: hearing that back is not the user.
  *  `fetched` is told how much of the words model is here, 0 to 1, while it is fetched. */
-export async function openEars(options: EarsOptions, model: string, spoken: () => string = () => "", fetched: (share: number) => void = () => undefined): Promise<EarsSession> {
+export async function openEars(options: EarsOptions, model: string, spoken: () => string = () => "", fetched: (share: number) => void = () => undefined, signal?: AbortSignal): Promise<EarsSession> {
   const worker = new Worker(new URL("./hear.worker.ts", import.meta.url), { type: "module" });
   type Answer = Extract<Reply, { id: number }>;
   const waiting = new Map<number, (r: Answer) => void>();
   let seq = 0;
   let broken = false;
   let hearing = false;
-  worker.onmessage = (e: MessageEvent<Reply>) => { if ("type" in e.data) return fetched(e.data.share); waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); };
+  let loadTimer: ReturnType<typeof setTimeout>;
+  const waitForModel = () => {
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(() => {
+      for (const [id, done] of waiting) done({ id, error: "Speech recognition stopped responding" });
+      waiting.clear();
+    }, 90000);
+  };
+  worker.onmessage = (e: MessageEvent<Reply>) => { if ("type" in e.data) { waitForModel(); return fetched(e.data.share); } waiting.get(e.data.id)?.(e.data); waiting.delete(e.data.id); };
   // A worker that does not start, or stops, answers nothing more. What waits on it ends here, not never:
   // a start fails with its message, and ears that were hearing say so and close.
   worker.onerror = worker.onmessageerror = () => {
@@ -30,6 +38,13 @@ export async function openEars(options: EarsOptions, model: string, spoken: () =
     waiting.clear();
     if (hearing) options.onEvent({ type: "error", message: STOPPED, fatal: true });
   };
+  const abort = () => {
+    broken = true;
+    worker.terminate();
+    for (const [id, done] of waiting) done({ id, error: STOPPED });
+    waiting.clear();
+  };
+  signal?.addEventListener("abort", abort, { once: true });
   const call = (body: Record<string, unknown>, move: Transferable[] = []) => new Promise<Answer>((resolve) => { const id = ++seq; if (broken) return resolve({ id, error: STOPPED }); waiting.set(id, resolve); worker.postMessage({ id, ...body }, move); });
 
   const deps: EarsDeps = {
@@ -67,7 +82,9 @@ export async function openEars(options: EarsOptions, model: string, spoken: () =
 
   try {
     // The words model first, so nothing said is lost while it loads. The first time, it is fetched.
-    if ((await call({ type: "load", model })).error) throw new Error("The voice model did not load");
+    waitForModel();
+    const loaded = await call({ type: "load", model }).finally(() => clearTimeout(loadTimer));
+    if (loaded.error) throw new Error(loaded.error === "Speech recognition stopped responding" ? loaded.error : "The voice model did not load");
     const session = await connectEars(options, deps);
     hearing = true;
     return { ...session, close: async () => { await session.close(); worker.terminate(); } };

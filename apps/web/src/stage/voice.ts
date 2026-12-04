@@ -17,8 +17,8 @@ import { runTool } from "./tools.ts";
  *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one.
  *  `fetched` is how much of what hears is here while it starts, 0 to 1. Null when that is not known.
  *  `failed` is why the voice went off by itself, until it is started again or ended by hand. Null when it did not. */
-type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null; failed: string | null; warning: string | null };
-let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0, fetched: null, failed: null, warning: null };
+type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null; failed: string | null; warning: string | null; audioWarning: string | null };
+let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0, fetched: null, failed: null, warning: null, audioWarning: null };
 /** The voice went off by itself: the reason is said once, and stays on the line until the next start. */
 const fail = (why: string) => { const said = why.charAt(0).toUpperCase() + why.slice(1); set({ failed: said }); toast(said); };
 let session: VoiceSession | null = null;
@@ -26,6 +26,7 @@ let session: VoiceSession | null = null;
 let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number; bands(into: Float32Array): void } | null = null;
 /** The voice the local ears answer with, when they speak. */
 let mouth: Mouth | null = null;
+let localController: AbortController | null = null;
 let voiceOf: { stop(): void; cut(): void } | null = null;
 let pusher: ContextPusher | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
@@ -241,6 +242,8 @@ const micOr = (e: Error): string => (e.name === "NotAllowedError" ? "Allow the m
 
 /** The local ears: what is said goes to the thinker after a pause, and talking over a reply holds it. */
 async function startEars(mine: number): Promise<void> {
+  const controller = new AbortController();
+  localController = controller;
   try {
     const opened = await openEars({
       // With a voice, the mark is what has been said. Without one, what has been written.
@@ -266,14 +269,23 @@ async function startEars(mine: number): Promise<void> {
         else if (e.type === "warning") set({ warning: e.message });
         else if (e.type === "error") { if (e.fatal) { fail(e.message); stopVoice(); } else toast(e.message); }
       },
-    }, getState().hear, () => mouth?.recent() ?? "", (share) => { if (mine === gen && voice.status === "connecting") set({ fetched: share }); });
+    }, getState().hear, () => mouth?.recent() ?? "", (share) => { if (mine === gen && voice.status === "connecting") set({ fetched: share }); }, controller.signal);
     if (mine !== gen) return void opened.close().catch(() => undefined);
     ears = opened;
     opened.setMuted(voice.muted);
     taken();
     // The voice loads behind the ears: listening does not wait for it.
     const speaks = getState().speaks;
-    if (speaks) void openMouth(speaks.model, speaks.voice, (on, busy) => set({ speaking: on, saying: busy, saidAt: voice.saying && !busy ? Date.now() : voice.saidAt })).then((m) => { if (ears !== opened) return m.close(); mouth = m; voiceOf = saying(m); }, (e: Error) => toast(e.message));
+    const audioWarning = (message: string | null) => {
+      if (mine === gen && message !== voice.audioWarning) set({ audioWarning: message });
+    };
+    if (speaks) void openMouth(speaks.model, speaks.voice, (on, busy) => {
+      if (mine === gen) set({ speaking: on, saying: busy, saidAt: voice.saying && !busy ? Date.now() : voice.saidAt });
+    }, audioWarning, controller.signal).then(m => {
+      if (ears !== opened) return m.close();
+      mouth = m;
+      voiceOf = saying(m);
+    }, (e: Error) => audioWarning(e.message));
   } catch (e) {
     if (mine !== gen) return;
     ears = null;
@@ -337,6 +349,8 @@ export async function startVoice(): Promise<void> {
 /** `gently` lets the hosted voice finish what it is saying instead of cutting it. */
 export function stopVoice(gently = false): void {
   gen++;
+  localController?.abort();
+  localController = null;
   endLocalReply();
   settle();
   heard = 0;
@@ -347,7 +361,7 @@ export function stopVoice(gently = false): void {
   if (ticker) clearInterval(ticker);
   const e = ears;
   ears = null;
-  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, fetched: null, warning: null });
+  set({ status: "off", draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, fetched: null, warning: null, audioWarning: null });
   if (s) void (gently ? sayOut(s) : s.close()).catch(() => undefined);
   void e?.close().catch(() => undefined);
   voiceOf?.stop(); voiceOf = null;

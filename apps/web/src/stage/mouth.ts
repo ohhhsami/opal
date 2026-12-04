@@ -27,8 +27,9 @@ export type Mouth = {
 
 /** How long after a sentence its sound may still be coming back through the microphone. */
 const ECHO_MS = 1200;
+const SLOW_AUDIO_MS = 6000;
 /** `on` while sound plays. `busy` from the first sentence of a reply until its last has been played, gaps included. */
-export async function openMouth(model: string, voice: string, onSpeaking: (on: boolean, busy: boolean) => void): Promise<Mouth> {
+export async function openMouth(model: string, voice: string, onSpeaking: (on: boolean, busy: boolean) => void, warn: (message: string | null) => void, signal: AbortSignal): Promise<Mouth> {
   const worker = new Worker(new URL("./speak.worker.ts", import.meta.url), { type: "module" });
   const waiting = new Map<number, (r: Reply) => void>();
   let seq = 0;
@@ -39,12 +40,23 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
     for (const [id, resolve] of waiting) resolve({ id, error: "The speaking model stopped" });
     waiting.clear();
   };
-  worker.onerror = worker.onmessageerror = release;
+  const abort = () => { release(); worker.terminate(); };
+  signal.addEventListener("abort", abort, { once: true });
+  worker.onerror = worker.onmessageerror = () => { release(); warn("The speaking model stopped"); };
   const call = (body: Record<string, unknown>) => new Promise<Reply>((resolve) => { const id = ++seq; if (closed) return resolve({ id, error: "The speaking model stopped" }); waiting.set(id, resolve); worker.postMessage({ id, ...body }); });
   // The model makes one sound at a time.
   let line: Promise<unknown> = Promise.resolve();
   const speak = (text: string) => { const out = line.then(() => call({ type: "say", text, voice })); line = out; return out; };
-  if ((await call({ type: "load", model })).error) { worker.terminate(); throw new Error("The speaking model did not load"); }
+  const loading = setTimeout(() => warn("Still loading the speaking model…"), 15000);
+  try {
+    if (!(await call({ type: "load", model })).ok) throw new Error("The speaking model did not load");
+  } catch (error) {
+    abort();
+    throw error;
+  } finally {
+    clearTimeout(loading);
+  }
+  warn(null);
 
   const context = new AudioContext();
   const analyser = context.createAnalyser();
@@ -76,6 +88,10 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
 
   function play(): void {
     if (playing || paused || hushed) return;
+    if (sounds.length && context.state !== "running") {
+      warn("Reply audio is suspended");
+      return;
+    }
     const next = sounds.shift();
     if (!next) return tell();
     const source = context.createBufferSource();
@@ -90,9 +106,17 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       play();
     };
     source.start();
+    warn(null);
     next.started?.();
     tell();
   }
+
+  context.onstatechange = () => {
+    if (closed || paused) return;
+    if (playing && context.state !== "running") warn("Reply audio is suspended");
+    else if (playing) warn(null);
+    else play();
+  };
 
   async function make(): Promise<void> {
     if (making) return;
@@ -102,22 +126,39 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       const piece = texts.shift();
       if (!piece) break;
       const of = round;
-      const out = await speak(piece.text);
-      if (of !== round || !out.audio?.length) continue;
-      piece.ready?.();
-      sounds.push({ ...piece, buffer: bufferOf(out) });
-      play();
+      const slow = setTimeout(() => {
+        if (of === round && !playing && !paused && !hushed) warn("Still preparing reply audio…");
+      }, SLOW_AUDIO_MS);
+      const timeout = setTimeout(() => {
+        abort();
+        warn("The speaking model stopped responding");
+      }, 60000);
+      try {
+        const out = await speak(piece.text);
+        if (of !== round) continue;
+        if (!out.audio?.length) { warn(out.error || "Couldn’t generate reply audio"); continue; }
+        const buffer = bufferOf(out);
+        piece.ready?.();
+        sounds.push({ ...piece, buffer });
+        play();
+      } catch {
+        if (of === round) warn("Couldn’t play reply audio");
+      } finally {
+        clearTimeout(slow);
+        clearTimeout(timeout);
+      }
     }
     making = false;
     tell();
   }
 
   return {
-    say(sentence, started, ready) { texts.push({ text: sentence, started, ready }); void context.resume(); tell(); void make(); },
+    say(sentence, started, ready) { texts.push({ text: sentence, started, ready }); void context.resume().catch(() => warn("Reply audio is suspended")); tell(); void make(); },
     hush(on) { hushed = on; if (!on) { wake?.(); wake = null; play(); } },
     pause() { if (paused) return; paused = true; void context.suspend(); tell(); },
     resume() { if (!paused) return; paused = false; void context.resume(); play(); tell(); },
     stop() {
+      warn(null);
       round++;
       texts = []; sounds = []; said = [];
       const was = playing;
@@ -138,6 +179,6 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       return Math.min(1, Math.sqrt(sum / samples.length) * 4);
     },
     bands(into) { if (!playing || paused) into.fill(0); else bandsOf(analyser, context.sampleRate, into, bins); },
-    close() { release(); hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); tone.close(); void context.close(); },
+    close() { context.onstatechange = null; signal.removeEventListener("abort", abort); release(); hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); tone.close(); void context.close(); },
   };
 }

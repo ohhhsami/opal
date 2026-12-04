@@ -46,6 +46,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 
 ## Speaking
 
+- A slow speaking model shows “Still preparing reply audio…” after six seconds waiting for sound. A failed model or suspended playback shows the reason on the line with Retry. The microphone keeps listening and the written reply stays in the thread (E10, E16).
 - One turn has one playback queue. An early line names something specific the user asked about. The thinker can supply the actual answer first.
 - The reply is said as it is written, a sentence at a time. A sentence of more than about 20 words is said in pieces, split at a comma where there is one, so the first sound comes soon and a hold lands close to where you came in.
 - A last sentence is said once nothing more has been written for 0.7 s, so "Building it now." is not kept back while a tool runs.
