@@ -1,4 +1,5 @@
 // Where things live. Egg's code and the user's eggs are separate folders; keys sit in the user's home, owner-only.
+import type { DecisionProvider } from "@egg/schema";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ export const PORT = Number(process.env.EGG_PORT ?? (IN_USE ? 4317 : 4318));
 
 /** `claudeToken` is the owner's Claude subscription, as the one-year token `claude setup-token` prints. Cloud hatchlings use it. */
 export type Keys = {
+  decisionProvider?: DecisionProvider; jevKey?: string; clefAccountId?: string; clefToken?: string;
   openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; anthropic?: string; claudeToken?: string;
   /** The network this copy publishes to (plan/34-publishing.md). Unset, it is the owner's own cloud. */
   networkUrl?: string;

@@ -20,6 +20,9 @@
     status: "open", note: "Part of the request is still open",
     said: "I placed Add meal and Ingredients side by side beneath the weekly calendar. ".repeat(8),
     text: "Keep meal titles readable within each day. ".repeat(16), options: []
-  }] });
+  }], work: { h_first: [{
+    run: "meal-plan", title: "Plan meals", status: "waiting",
+    asking: { askId: "meals", question: "Which meals?", options: ["Breakfast", "Lunch", "Dinner"], several: true }
+  }] } });
   createRoot(document.querySelector("#work")).render(createElement(WorkRow));
 </script>

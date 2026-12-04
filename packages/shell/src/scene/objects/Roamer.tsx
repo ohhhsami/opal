@@ -106,14 +106,14 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
 
   return (
     <>
-      <group ref={group} onClick={pick} onPointerOver={over} onPointerOut={out}>
+      <group ref={group} visible={false} onClick={pick} onPointerOver={over} onPointerOut={out}>
         {orb ? <mesh geometry={GEO.sphere} material={mats.orb} scale={0.19} castShadow /> : pet ? <primitive object={pet.group} /> : <mesh geometry={GEO.egg} material={mats.shell} scale={0.5} castShadow />}
         {object.dot ? <mesh geometry={GEO.sphere} material={mats.tint} position={[0.22, 0.62, 0.1]} scale={0.05} /> : null}
       </group>
       <group ref={dreams} visible={false}>
         {DREAMS.map((i) => <mesh key={i} geometry={GEO.sphere} material={mats.shell} />)}
       </group>
-      <mesh ref={pool} geometry={GEO.floor} material={mats.contact} renderOrder={1} />
+      <mesh ref={pool} visible={false} geometry={GEO.floor} material={mats.contact} renderOrder={1} />
     </>
   );
 }

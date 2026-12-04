@@ -39,3 +39,4 @@ export * from "./publish.ts";
 export * from "./creature-look.ts";
 export * from "./creature.ts";
 export * from "./local-voice.ts";
+export * from "./decision-api.ts";

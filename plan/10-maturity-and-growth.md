@@ -96,7 +96,7 @@ Every `missing` item must cite evidence from the signals. No evidence, no item.
 
 ## Helper tasks in Mission Control
 
-The right-hand panel groups open suggestions and approved growth tasks under collapsible helper names. One helper opens at a time. The bar shows completed tasks out of the helper's current growth tasks, with declined ideas left out. Each suggested idea shows its title, the observed reason to act and a Run button. Resting on the row, focusing it with the keyboard or tapping its title shows the practical benefit, who will do the work, the instructions they will follow and what the maturity review measures in a small overlay above it. An approved idea shows Working (E13, E16, E18).
+The right-hand panel groups open suggestions and approved growth tasks under collapsible helper names. One helper opens at a time. The bar shows completed tasks out of the helper's current growth tasks, with declined ideas left out. Each suggested idea shows its title, the observed reason to act and a Run button. Resting on the row, focusing it with the keyboard or tapping its title shows the practical benefit, who will do the work, the instructions they will follow and what the maturity review measures. The overlay opens to the left of the panel beside the active row, or above or below the row when space is tight. An approved idea shows Working (E13, E16, E18).
 
 ## The detail view
 

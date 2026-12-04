@@ -1,4 +1,6 @@
 // The daemon's state: at most one open egg, and the setup that leads to it.
+import type { DecisionInput } from "@egg/schema";
+import { decisionKeys, decisionStatus } from "./judges/provider.ts";
 import { CloudBuild } from "./cloud/build.ts";
 import { CloudSetup } from "./cloud/setup.ts";
 import { existsSync, readdirSync } from "node:fs";
@@ -53,13 +55,15 @@ export class App {
   async status(): Promise<Record<string, unknown>> {
     const keys = loadKeys();
     const settings = loadSettings();
+    const decision = decisionStatus(keys);
     const driver = this.services?.driver ?? this.driver ?? Services.driverFor(settings);
     return {
       egg: this.services?.egg.name ?? null,
       ...(this.trouble && !this.services ? { trouble: this.trouble } : {}),
       staging: !IN_USE,
       agent: { name: driver.name, ...(await driver.available()) },
-      keys: { voice: !!keys.openai, judge: !!(keys.judge || keys.openai), cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt: (await codexSignIn()) === "chatgpt" },
+      decision,
+      keys: { voice: !!keys.openai, judge: decision.saved[decision.provider], cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt: (await codexSignIn()) === "chatgpt" },
       // What cloud hatchlings think with, and how setting the cloud up is going.
       // What a cloud hatchling will think with: the owner's choice, else a subscription before a key.
       cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),
@@ -81,8 +85,9 @@ export class App {
   }
 
   /** First launch: connect an agent, add keys, name the egg. Then the room opens with one egg in it. */
-  async setup(input: { name?: string; openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; agent?: "claude" | "acp" | "fake" }): Promise<Record<string, unknown>> {
+  async setup(input: { decision?: DecisionInput; name?: string; openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; agent?: "claude" | "acp" | "fake" }): Promise<Record<string, unknown>> {
     const keys = Object.fromEntries(Object.entries({ openai: input.openai, judge: input.judge, cloudUrl: input.cloudUrl, cloudToken: input.cloudToken }).filter(([, v]) => typeof v === "string" && v.trim()).map(([k, v]) => [k, v!.trim()]));
+    if (input.decision) Object.assign(keys, decisionKeys(input.decision, loadKeys()));
     if (Object.keys(keys).length) saveKeys(keys);
     if (input.agent) saveSettings({ agent: input.agent });
     if (input.name?.trim() && !this.services) {

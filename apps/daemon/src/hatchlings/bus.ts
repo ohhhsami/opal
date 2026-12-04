@@ -68,11 +68,13 @@ export class Bus {
     await egg.store.userEdit([
       { path: `hatchlings/${h.id}.json`, content: serialise(h) },
       { path: `hatchlings/${h.id}.notes.md`, content: "" },
-    ], `${h.name} arrived`, "user");
+    ], `${h.name} arrived`, "user", () => {
+      // Reserve its ride before the live definition can put its body in the play area.
+      egg.stream.emit({ type: "arrival", hatchling: h.id });
+    });
     await egg.store.flush();
     if (h.runs === "cloud+local") await this.s.cloud.provision(h).catch((e: Error) => egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` }));
     this.s.scheduler.register(h);
-    egg.stream.emit({ type: "arrival", hatchling: h.id });
     if (h.runs === "local" && !busy) void this.s.runs.start({ hatchling: h.id, request: "Introduce yourself: take a first look at what you are responsible for and report what you found in one sentence.", origin: "bus" }).catch(() => undefined);
     return h;
   }

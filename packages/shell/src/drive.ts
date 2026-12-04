@@ -48,14 +48,16 @@ export function useDrive(core: ShellCore, p: DriveProps): void {
   // Each arrival plays once, however often the list is given again; those given together come on one bus.
   const played = useRef(new Set<string>());
   const arrivalsKey = p.arrivals.map((a) => a.key).join("|");
-  useEffect(() => {
+  useLayoutEffect(() => {
     for (const a of p.arrivals) {
       if (played.current.has(a.key)) continue;
+      // The bus is announced before the definition loads. Start with the rider's first frame.
+      if (!p.objects.some(o => o.id === a.object)) continue;
       played.current.add(a.key);
       core.startMoment({ ...a, kind: "arrival" });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [core, arrivalsKey]);
+  }, [core, arrivalsKey, p.objects]);
   useEffect(() => {
     // A handle for the demo's self-check and for debugging. Development builds only.
     if (import.meta.env?.DEV) (window as unknown as { __eggShell?: ShellCore }).__eggShell = core;

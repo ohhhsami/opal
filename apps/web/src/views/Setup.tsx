@@ -2,18 +2,22 @@
 import { Icon } from "@egg/blocks";
 import { useState } from "react";
 import { post } from "../api.ts";
+import { decisionDraft, DecisionFields } from "./DecisionApi.tsx";
 import { Backdrop } from "./Backdrop.tsx";
 import type { Status } from "../App.tsx";
 
 export function Setup({ status, onDone }: { status: Status; onDone: (s: Status) => void }) {
   const [step, setStep] = useState(0);
   const [openai, setOpenai] = useState("");
+  const [decision, setDecision] = useState(() => decisionDraft(status.decision));
+  const [skipKeys, setSkipKeys] = useState(false);
+  const [error, setError] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const finish = async () => {
     if (!name.trim() || busy) return;
     setBusy(true);
-    try { onDone(await post<Status>("/api/setup", { name: name.trim(), openai: openai.trim() || undefined })); } finally { setBusy(false); }
+    try { onDone(await post<Status>("/api/setup", { name: name.trim(), ...(skipKeys ? {} : { openai: openai.trim() || undefined, decision }) })); } catch (e) { setError((e as Error).message); setStep(1); } finally { setBusy(false); }
   };
   return (
     <div className="setup egg-surface">
@@ -40,9 +44,11 @@ export function Setup({ status, onDone }: { status: Status; onDone: (s: Status) 
         </div>
       )}
       {step === 1 && (
-        <form className="setup-step" onSubmit={(e) => { e.preventDefault(); setStep(2); }}>
+        <form className="setup-step" onSubmit={(e) => { e.preventDefault(); setSkipKeys(false); setError(""); setStep(2); }}>
           <label className="setup-field"><span className="egg-label">OpenAI key</span><input className="egg-input" type="password" autoFocus autoComplete="off" value={openai} onChange={(e) => setOpenai(e.target.value)} /></label>
-          <div className="setup-row"><button type="button" className="egg-button" onClick={() => setStep(2)}>Skip</button><button type="submit" className="egg-button" data-tone="accent">Next</button></div>
+          <DecisionFields saved={status.decision} draft={decision} onChange={setDecision} setup />
+          {error && <small role="alert">{error}</small>}
+          <div className="setup-row"><button type="button" className="egg-button" onClick={() => { setSkipKeys(true); setStep(2); }}>Skip</button><button type="submit" className="egg-button" data-tone="accent">Next</button></div>
         </form>
       )}
       {step === 2 && (

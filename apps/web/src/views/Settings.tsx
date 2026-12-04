@@ -1,8 +1,9 @@
 // Settings: how the egg looks, and what it is connected to. A theme only remaps tokens. The user can recolour
 // and retype the whole egg; hatchlings cannot.
+import { DecisionForm } from "./DecisionApi.tsx";
 import { AccountRow } from "./published/Account.tsx";
 import { Icon, useEgg } from "@egg/blocks";
-import { familyOf, isTier, serialise, TIER_NAMES, TIERS, VENDORS } from "@egg/schema";
+import { DECISION_APIS, familyOf, isTier, serialise, TIER_NAMES, TIERS, VENDORS } from "@egg/schema";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
@@ -85,7 +86,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const egg = rt.definition.egg;
   const formats = useFormats();
   const hands = useStore((s) => s.hands);
-  const [open, setOpen] = useState<null | "openai" | "anthropic">(null);
+  const [open, setOpen] = useState<null | "openai" | "anthropic" | "decision">(null);
   const [key, setKey] = useState("");
   const [chatgpt, setChatgpt] = useState(false);
   const theme = (patch: Partial<typeof egg.theme>) => void rt.edit([{ path: "egg.json", content: serialise({ ...egg, theme: { ...egg.theme, ...patch } }) }], "Change the theme");
@@ -147,6 +148,12 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <h3 className="group-name">Model keys</h3>
         {keyRow("openai", "OpenAI")}
         {keyRow("anthropic", "Anthropic")}
+        <Link icon="key-round" label="Decision API" state={DECISION_APIS[status.decision.provider] + (status.keys.judge ? " · Key saved" : " · No key")} ok={status.keys.judge || null}
+          action={open === "decision" ? undefined : "Configure"} onAction={() => { setKey(""); setOpen("decision"); }}>
+          {open === "decision" && <DecisionForm saved={status.decision} onCancel={shut} onSave={async input => {
+            onStatus(await post<Status>("/api/settings/decision", input)); shut(); toast("Saved");
+          }} />}
+        </Link>
         <ClaudeToken saved={!!status.keys.claudeToken} onSave={(claudeToken, said) => send({ keys: { claudeToken } }, said)} />
         <ChatgptRow mac={!!status.keys.chatgpt} open={chatgpt} onOpen={setChatgpt} onStatus={onStatus} />
         <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each helper's" }] as const} value={status.budget ? "on" : "off"} onPick={(v) => void send({ settings: { budget: v === "on" } }).catch(() => undefined)} /></Field>

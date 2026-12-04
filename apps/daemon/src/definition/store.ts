@@ -44,7 +44,7 @@ export class DefinitionStore {
   }
 
   /** The user edits the same format a hatchling writes. Their change goes straight to the main tree. */
-  async userEdit(changes: FileChange[], reason: string, actor = "user"): Promise<void> {
+  async userEdit(changes: FileChange[], reason: string, actor = "user", afterWrite?: () => void): Promise<void> {
     const next = { ...this.files };
     for (const c of changes) { if (c.content === null) delete next[c.path]; else next[c.path] = c.content; }
     const { errors } = checkFiles(next, { author: actor === "user" ? "user" : "hatchling", base: this.current, items: actor === "user" ? undefined : itemTitles(this.db, this.current) });
@@ -54,6 +54,7 @@ export class DefinitionStore {
     this.redoStack = [];
     writeFiles(this.dir, changes);
     this.pending.push(reason);
+    afterWrite?.();
     await this.reload(reason);
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush().catch(() => undefined), IDLE_MS);

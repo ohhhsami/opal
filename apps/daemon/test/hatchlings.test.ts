@@ -52,6 +52,15 @@ describe("Opal", () => {
 });
 
 describe("the bus and proposals", () => {
+  it("announces the bus before the room can display the new helper", async () => {
+    const { egg, s } = await start(new FakeDriver(), true);
+    const since = egg.stream.head;
+    await s.bus.arrive({ ...tidier, name: "Pip" }, true);
+    const events = egg.stream.since(since).filter(e => e.type === "arrival" || e.type === "definition");
+    expect(events.map(e => e.type)).toEqual(["arrival", "definition"]);
+    expect(events[0]).toMatchObject({ hatchling: "h_tidy" });
+  });
+
   it("brings a tidier only after approval, and holds its deletes as a preview", async () => {
     const driver = new FakeDriver([{ calls: [{ tool: "bus", args: { hatchling: tidier, topics: ["Sales Log", "Purchase Log", "Fulfilment"] } }], say: "A tidier could help." }]);
     const { egg, s } = await start(driver, true);

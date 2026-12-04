@@ -22,7 +22,7 @@ Status words:
 | Voice notes in a chat | Workers AI through the worker's `AI` binding: `@cf/openai/whisper-large-v3-turbo` hears (any language), `@cf/deepgram/aura-2-en` and `aura-2-es` speak, as MP3 ([23-channels.md](23-channels.md)). Checked 2026-12-04 | New. Not run | OpenAI `gpt-transcribe` to hear, with the key in Settings. OpenAI's speech endpoint is not a fallback: every model on it shuts down on 2027-01-06. A voice for more languages when Workers AI has one: `melotts` was retired on 2026-11-20 |
 | Drawer (fast tool calls behind the voice) | `gpt-6-luna` through GPT-Live's Responses delegation | Stable | `gpt-6.1-terra` if luna is not capable enough. Measure in the spike |
 | Thinker (the assistant's agent) | Claude. Opal on `claude-opus-5-5`; helpers by the work on `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`, and `claude-fable-5-2` when the owner says yes. Codex: `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra` ([05-agent-runtime.md](05-agent-runtime.md)) | Stable | Any agent reachable over ACP |
-| Judges | OpenAI Decisions API (`POST /v1/decisions`). Yes or no, choice and score answers with probabilities, about $0.10 per million input tokens | Stable | The owner's other judge providers. A local classifier for offline use |
+| Judges | OpenAI Decisions API (`POST /v1/decisions`). Yes or no, choice and score answers with probabilities, about $0.10 per million input tokens | Stable | Cloudflare Clef on Workers AI and TypeSafe Jev (System One). Local Clef planned |
 | Cloud assistant models | Chosen per assistant. Called through the cloud worker | Stable | |
 
 ## Agents
@@ -134,6 +134,7 @@ Running Claude on the owner's own subscription login works through the Agent SDK
 
 - Image API (models, sizes, SVG output, edits with reference images, `background`, `complexity`, response `data[0].b64_json`), read 2026-11-30: https://developers.openai.com/api/docs/guides/image-generation , https://developers.openai.com/api/reference/resources/images/methods/generate/ , https://developers.openai.com/api/reference/resources/images/methods/edit/
 - Wikimedia Commons API and its User-Agent policy, read 2026-11-30: https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy ; Openverse images search, read 2026-11-30: https://api.openverse.org/v1/
+- Hosted decision providers, checked 2026-12-04. [Clef REST API](https://developers.cloudflare.com/workers-ai/models/clef/) and [Jev System One API](https://docs.typesafe.ai/introduction/quickstart).
 - GPT-Live, Decisions API, model prices: https://developers.openai.com/api/docs/guides/live , https://developers.openai.com/api/docs/guides/decisions.md , https://developers.openai.com/api/docs/pricing
 - Local ears, checked 2026-11-26: https://huggingface.co/onnx-community/cohere-transcribe-03-2026-ONNX , https://docs.vad.ricky0123.com/user-guide/api/ , https://github.com/moonshine-ai/moonshine , https://huggingface.co/onnx-community/moonshine-base-ONNX , https://huggingface.co/docs/transformers.js/index
 - Claude Agent SDK and sign-in terms: https://code.claude.com/docs/en/agent-sdk/overview.md , https://code.claude.com/docs/en/agent-sdk/typescript.md

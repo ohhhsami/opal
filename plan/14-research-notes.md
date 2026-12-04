@@ -216,7 +216,7 @@ Three hosted services ended or were absorbed within about a year. A simple log E
 
 ## Typed-judgment models
 
-Small, fast, non-generative judge models answer typed questions (yes or no, a choice, a score) with a confidence. Providers the owner has named: TypeSafe Jev, Cloudflare Clef, a local Clef, and OpenAI Decisions. Only the OpenAI Decisions API was checked against its public documentation in this research. How Egg uses them is in [05-agent-runtime.md](05-agent-runtime.md).
+Small, fast, non-generative judge models answer typed questions (yes or no, a choice, a score) with a confidence. Providers the owner has named: TypeSafe Jev, Cloudflare Clef, a local Clef, and OpenAI Decisions. The hosted Clef and Jev APIs were also checked against their provider documentation on 2026-12-04 (sources in file 16). How Egg uses them is in [05-agent-runtime.md](05-agent-runtime.md).
 
 ## Creatures written as documents (checked 2026-12-01)
 

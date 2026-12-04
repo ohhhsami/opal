@@ -23,7 +23,8 @@ import { Nudges } from "./hatchlings/nudges.ts";
 import { Pins } from "./pins.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
 import { Bus } from "./hatchlings/bus.ts";
-import { type Judge, noJudge, openaiJudge } from "./judges/index.ts";
+import { configuredJudge } from "./judges/provider.ts";
+import { type Judge } from "./judges/index.ts";
 import { AcpDriver } from "./runs/acp.ts";
 import { ClaudeDriver } from "./runs/claude.ts";
 import { codexDriver } from "./runs/codex.ts";
@@ -165,8 +166,7 @@ export class Services {
 
   /** The judge is always paid for by a key, and looks after no module in particular. */
   private makeJudge(): Judge {
-    const key = this.keys.judge || this.keys.openai;
-    return key ? openaiJudge(key, this.settings.models.judge, (u) => this.spend.add({ kind: "check", billed: "key", ...u })) : noJudge;
+    return configuredJudge(this.keys, this.settings.models.judge, (u) => this.spend.add({ kind: "check", billed: "key", ...u }), this.fetcher);
   }
 
   /** Brains beside the one in Settings, made when a limit first sends work to them. */
@@ -194,13 +194,17 @@ export class Services {
     void this.growth.review({ id, name: h.name ?? (h.kind === "first" ? "Opal" : "Helper"), kind: "hatchling" }, "first activity").catch(() => undefined).finally(() => this.hatching.delete(id));
   }
 
+  refreshDecisionApi(): void {
+    this.keys = loadKeys();
+    this.judge = this.makeJudge();
+  }
+
   reconfigure(): void {
     this.settings = loadSettings();
-    this.keys = loadKeys();
+    this.refreshDecisionApi();
     if (!this.driverProvided) { void this.driver.close?.()?.catch(() => undefined); this.driver = Services.driverFor(this.settings); }
     for (const d of this.brains.values()) void d.close?.()?.catch(() => undefined);
     this.brains.clear();
-    this.judge = this.makeJudge();
     // Keys and the choice of agent live in the app. Whenever they change, the cloud is told.
     void this.cloud.sync().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: `Cloud: ${e.message.slice(0, 120)}` }));
   }

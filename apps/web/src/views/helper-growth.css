@@ -1,4 +1,5 @@
 .helper-growth {
+  anchor-name: --helper-growth-panel;
   grid-column: 2;
   min-width: 0;
   padding: 14px;
@@ -49,17 +50,29 @@
 .helper-growth-count progress::-webkit-progress-value { background: var(--egg-accent); border-radius: 4px; }
 .helper-growth-body { display: grid; gap: 8px; padding: 0 4px 10px 12px; font-size: var(--egg-text-s); }
 .helper-growth-body ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.helper-task { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-block: 4px; }
+.helper-task {
+  anchor-scope: --helper-task-row; anchor-name: --helper-task-row;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-block: 4px;
+}
 .helper-task-title { all: unset; cursor: pointer; overflow-wrap: anywhere; }
 .helper-task-title small { display: block; margin-top: 2px; font-size: var(--egg-text-xs); color: var(--egg-ink-2); }
 .helper-task-title:focus-visible { outline: 2px solid var(--egg-accent); border-radius: 4px; }
 .helper-task-run { min-height: 26px; padding-inline: 9px; color: var(--egg-accent); }
 .helper-task-run:disabled { color: var(--egg-ink-3); }
 .helper-task-tip {
-  position: fixed; inset: auto; position-area: top span-left; justify-self: end; position-try-fallbacks: flip-block, flip-inline;
+  position: fixed; position-anchor: --helper-task-row; inset: 0 auto;
+  right: calc(anchor(--helper-growth-panel left) + 8px);
+  align-self: anchor-center;
+  position-try-fallbacks: --helper-tip-above, --helper-tip-below;
   margin: 0; width: min(340px, calc(100vw - 32px)); max-height: 75dvh; overflow-y: auto; padding: 12px 14px; border: 0; border-radius: 14px;
   font: inherit; font-size: var(--egg-text-s); color: var(--egg-ink); background: var(--egg-surface);
   box-shadow: 0 0 0 1px var(--egg-line), 0 12px 32px -10px var(--egg-shadow);
+}
+@position-try --helper-tip-above {
+  inset: auto; position-area: top span-all; justify-self: anchor-center; align-self: end;
+}
+@position-try --helper-tip-below {
+  inset: auto; position-area: bottom span-all; justify-self: anchor-center; align-self: start;
 }
 .helper-task-tip:popover-open { display: grid; gap: 6px; }
 @media (max-width: 880px) {

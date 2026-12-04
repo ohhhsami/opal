@@ -1,4 +1,5 @@
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
+import { decisionKeys } from "../judges/provider.ts";
 import { a2uiCatalogue } from "@egg/blocks/defs";
 import { Card, type BubbleAttachment, type LocalVoiceTurn, type EggRecord, fieldOf, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -57,6 +58,11 @@ export function routes(r: Router, app: App): void {
     return { text: await g.line(sky) };
   });
   r.post("/api/setup", async (c) => app.setup(await c.body()));
+  r.post("/api/settings/decision", async (c) => {
+    saveKeys(decisionKeys(await c.body(), loadKeys()));
+    app.services?.refreshDecisionApi();
+    return app.status();
+  });
   r.get("/api/settings", async () => ({ settings: s().settings, keys: Object.fromEntries(Object.entries(loadKeys()).map(([k, v]) => [k, k === "cloudUrl" ? v : !!v])) }));
   r.post("/api/settings", async (c) => {
     const b = await c.body<{ keys?: Record<string, string>; settings?: Record<string, unknown> }>();

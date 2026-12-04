@@ -74,7 +74,7 @@
 .work-panel .choices { flex-flow: column nowrap; align-items: stretch; min-height: 80px; }
 .work-panel .choices-options { display: flex; flex-wrap: wrap; gap: 6px; min-height: 0; overflow-y: auto; }
 .work-panel .choices-options .egg-button { box-sizing: border-box; line-height: 1.3; }
-.work-panel .choices-own { flex: none; }
+.work-panel .choices-reply { flex: none; }
 /* Room for an open card: what is above it slides up, and what slides past the top of the column hides (work-room.ts). */
 .side-column > * { translate: 0 calc(var(--shift, 0px) * -1); }
 :is(.waiting-toast, .waiting-more)[data-pushed], .work-chip[data-pushed] { opacity: 0; pointer-events: none; transition: opacity 180ms; }

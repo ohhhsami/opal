@@ -4,8 +4,10 @@ import { type JudgeAnswer, type JudgeQuestion } from "@egg/schema";
 
 export type Judge = (state: string, questions: JudgeQuestion[]) => Promise<JudgeAnswer[] | null>;
 
+export type JudgeUsage = { model: string; input: number; output: number; cacheRead: number };
+
 /** OpenAI's Decisions API: yes or no, a choice, or a score, with probabilities. Up to 400 questions a request. */
-export function openaiJudge(key: string, model = "gpt-6-luna", onUsage?: (u: { model: string; input: number; output: number; cacheRead: number }) => void): Judge {
+export function openaiJudge(key: string, model = "gpt-6-luna", onUsage?: (u: JudgeUsage) => void, fetcher: typeof fetch = fetch): Judge {
   return async (state, questions) => {
     if (!questions.length) return [];
     const body = {
@@ -15,7 +17,7 @@ export function openaiJudge(key: string, model = "gpt-6-luna", onUsage?: (u: { m
         : { type: "score", name: q.name, instructions: q.instructions, levels: q.levels }),
     };
     try {
-      const res = await fetch("https://api.openai.com/v1/decisions", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
+      const res = await fetcher("https://api.openai.com/v1/decisions", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
       if (!res.ok) return null;
       const json = (await res.json()) as { answers: { type: string; name: string; probability?: number; choice?: string; score?: number; confidence?: number }[]; usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } } };
       if (json.usage) { const cached = json.usage.input_tokens_details?.cached_tokens ?? 0; onUsage?.({ model, input: Math.max(0, (json.usage.input_tokens ?? 0) - cached), output: json.usage.output_tokens ?? 0, cacheRead: cached }); }

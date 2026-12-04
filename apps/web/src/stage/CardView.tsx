@@ -93,7 +93,7 @@ function Body({ card }: { card: Card }) {
     case "choice": return (
       <div className="card-choice">
         <div className="card-question">{c.question}</div>
-        <div className="card-options"><Choices options={c.options ?? []} several={c.several} onAnswer={(picks) => answer(c.askId ?? "", picks)} /></div>
+        <div className="card-options"><Choices key={c.askId} options={c.options ?? []} several={c.several} onAnswer={(picks) => answer(c.askId ?? "", picks)} /></div>
       </div>
     );
     case "diagram": return c.mermaid ? <Diagram source={c.mermaid} /> : null;

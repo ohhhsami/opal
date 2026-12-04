@@ -195,7 +195,7 @@ function WorkPanel({ w }: { w: Item }) {
       {w.asking && !w.ended && (
         <div className="work-ask">
           <span className="work-ask-question">{w.asking.question}</span>
-          <Choices options={w.asking.options} several={w.asking.several} onAnswer={(picks) => void post("/api/answer", { askId: w.asking!.askId, option: picks }).catch(() => undefined)} />
+          <Choices key={w.asking.askId} options={w.asking.options} several={w.asking.several} onAnswer={(picks) => void post("/api/answer", { askId: w.asking!.askId, option: picks }).catch(() => undefined)} />
         </div>
       )}
     </section>
