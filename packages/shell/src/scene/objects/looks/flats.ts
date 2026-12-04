@@ -72,7 +72,9 @@ export function hang(creature: Dressed, look: CreatureLook, line: Color): void {
       flatAct: new Vector3(),
       flatFoot: new Vector3(),
     };
-    const mesh = new Mesh(card, cardMaterial());
+    // Text printed on the front of a solid (such as its face) keeps its ink.
+    const strokes = part.shape === "scribble" || (part.shape === "text" && (look.bare || part.facing === "viewer" || part.facing === "upright"));
+    const mesh = new Mesh(card, cardMaterial(strokes));
     mesh.name = "flat-card";
     mesh.castShadow = true;
     Object.assign(mesh.userData, motion);

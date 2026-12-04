@@ -1,5 +1,6 @@
 // A hatchling's face: the picture of its creature, small. Used wherever a hatchling has to be told apart at a glance.
 // Opal has no body: its face is its orb, small.
+import { useEgg } from "@egg/blocks";
 import type { Definition } from "@egg/schema";
 import { creaturePortrait, creaturesVersion, onCreatures } from "@egg/shell";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -14,10 +15,11 @@ export function Face({ id, size = 28 }: { id: string; size?: number }) {
 }
 
 function Figure({ id, size }: { id: string; size: number }) {
+  const { dark } = useEgg();
   const species = useStore((s) => drawnAs(s.definition, id));
   const made = useSyncExternalStore(onCreatures, creaturesVersion);
   const [url, setUrl] = useState<string>();
-  useEffect(() => { let live = true; void creaturePortrait(species).then((u) => live && setUrl(u)).catch(() => undefined); return () => { live = false; }; }, [species, made]);
+  useEffect(() => { let live = true; void creaturePortrait(species, undefined, dark).then((u) => live && setUrl(u)).catch(() => undefined); return () => { live = false; }; }, [species, made, dark]);
   return <span className="hface" style={{ width: size, height: size }}>{url && <img src={url} alt="" />}</span>;
 }
 

@@ -1,15 +1,16 @@
-// The way around, beside the page, as icons that open to their names when rested on: home first, then what is pinned, then each module with its pages. Home is the
+// The way around, beside the page, as icons that open to their names when rested on: Home and Mission Control, then pins and each module with its pages. Home is the
 // room. A module opens on its overview. Hatchlings are not here: they are switched from the blob by the line you
 // talk into. Any page, and any one record, can be pinned to the top, by the owner or, for a few, by a hatchling.
 import { Icon, useEgg } from "@egg/blocks";
 import { moduleHome, type Page, pageModule, type Pin } from "@egg/schema";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { post } from "../api.ts";
 import { setPin } from "../pins.ts";
 import { go, useStore } from "../state.ts";
 import { lookOf } from "./Look.tsx";
 import { kindIcon, pinThing, usePinnedThings } from "./published/pinned.ts";
-import { goTo, leave, turn, usePublishing, visit } from "./published/store.ts";
+import { goTo, leave, usePublishing, visit } from "./published/store.ts";
+import "./rail-switch.css";
 
 /** A rail longer than the window scrolls. This marks which of its ends have more beyond them, so those ends fade. */
 function useEnds() {
@@ -33,9 +34,7 @@ function useEnds() {
 }
 
 /**
- * Published has its own way around, not the egg's pages: back home, everyone's, and what the owner put online, in
- * the order they lie (Everyone is above Published), then the things pinned from it, each opening the thing itself.
- * It rests mid-height, as icons, wherever you are in Published: on the gallery, beside the world, beside a thing that is open.
+ * The web rail adds Everyone, Published and the things pinned from it, each opening the thing itself.
  */
 function PublishedRail() {
   const place = usePublishing((s) => s.place);
@@ -46,10 +45,8 @@ function PublishedRail() {
   const row = (label: string, icon: string, current: boolean, act: () => void) => (
     <button type="button" className="rail-item" aria-current={current ? "page" : undefined} onClick={act}><Icon name={icon} size={16} /><span>{label}</span></button>
   );
-  const rail = useEnds();
   return (
-    <nav ref={rail} className="rail egg-surface" aria-label="Published" data-slim>
-      {row("Home", "home", false, () => { leave(); turn(false); })}
+    <>
       <div className="rail-group">
         {row("Everyone", "globe", place === "everyone" && !atPin, () => { leave(); goTo("everyone"); })}
         {row("Published", "upload", place === "mine" && !atPin, () => { leave(); goTo("mine"); })}
@@ -64,7 +61,7 @@ function PublishedRail() {
           ))}
         </div>
       )}
-    </nav>
+    </>
   );
 }
 
@@ -87,12 +84,23 @@ function PinnedRecord({ id, current, children }: { id: string; current: boolean;
 
 const byOrder = (a: Page, b: Page) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
 
-export function Rail() {
+export function Rail({ home, below, showHome, showWeb }: { home: boolean; below: boolean; showHome: (below: boolean) => void; showWeb: () => void }) {
   const side = usePublishing((s) => s.side);
-  return side ? <PublishedRail /> : <PagesRail />;
+  const rail = useEnds();
+  return (
+    <nav ref={rail} className="rail egg-surface" aria-label={side ? "Published" : "Pages"} data-slim data-tip-side="right">
+      <div className="rail-switch" role="group" aria-label="World or Yours">
+        <button type="button" aria-pressed={side} onClick={() => { if (!side) showWeb(); }}><span>World</span></button>
+        <button type="button" aria-pressed={!side} onClick={() => showHome(false)}><span>Yours</span></button>
+      </div>
+      <button type="button" className="rail-item" aria-current={home && !side && !below ? "page" : undefined} onClick={() => showHome(false)}><Icon name="home" size={16} /><span>Home</span></button>
+      <button type="button" className="rail-item" aria-current={home && !side && below ? "page" : undefined} onClick={() => showHome(true)}><Icon name="layout-dashboard" size={16} /><span>Mission Control</span></button>
+      {side ? <PublishedRail /> : <PagesRail rail={rail} below={below} />}
+    </nav>
+  );
 }
 
-function PagesRail() {
+function PagesRail({ rail, below }: { rail: RefObject<HTMLElement | null>; below: boolean }) {
   const definition = useStore((s) => s.definition);
   const nav = useStore((s) => s.nav);
   const pins = useStore((s) => s.pins);
@@ -105,7 +113,6 @@ function PagesRail() {
   useEffect(() => { if (here) void post("/api/use", { key: `page:${here}` }).catch(() => undefined); }, [here]);
   useEffect(() => { if (nav.record) void post("/api/use", { key: `page:${nav.record}` }).catch(() => undefined); }, [nav.record]);
   // In a rail longer than the window, the page you are on is brought clear of the faded ends.
-  const rail = useEnds();
   useEffect(() => {
     const el = rail.current;
     const at = el?.querySelector('[aria-current="page"]');
@@ -114,7 +121,7 @@ function PagesRail() {
     const it = at.getBoundingClientRect();
     if (it.top < box.top + 40) el.scrollTop -= box.top + 40 - it.top;
     else if (it.bottom > box.bottom - 40) el.scrollTop += it.bottom - box.bottom + 40;
-  }, [here, atHome, nav.overlay]);
+  }, [here, atHome, below, nav.overlay, rail]);
 
   const item = (p: Page, label = p.title) => {
     const mine = pins.some((x) => x.page === p.id && x.by === "user");
@@ -133,8 +140,7 @@ function PagesRail() {
   };
 
   return (
-    <nav ref={rail} className="rail egg-surface" aria-label="Pages" data-slim data-tip-side="right">
-      <button type="button" className="rail-item" aria-current={atHome ? "page" : undefined} onClick={() => go({ room: true, record: null, stage: "closed", overlay: null })}><Icon name="home" size={16} /><span>Home</span></button>
+    <>
       {pins.length > 0 && (
         <div className="rail-pins">
           {pins.map((pin) => {
@@ -167,6 +173,6 @@ function PagesRail() {
           </div>
         );
       })}
-    </nav>
+    </>
   );
 }

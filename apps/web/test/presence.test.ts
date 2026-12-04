@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPresence, LINGER_MS, type Inputs } from "../src/orb/presence.ts";
+import { createPresence, HOME_RETURN_MS, LINGER_MS, type Inputs } from "../src/orb/presence.ts";
 
 const base: Inputs = { home: true, chat: false, listening: false, talking: false, busy: false, doing: 0, now: 0 };
 const at = (now: number, more: Partial<Inputs> = {}): Inputs => ({ ...base, now, ...more });
@@ -22,6 +22,26 @@ describe("who is in front of the room at home", () => {
     expect(p.step(at(10, { chat: true, home: false })).mode).toBe("away");
     expect(p.step(at(20, { home: false, listening: true })).mode).toBe("away");
     expect(p.step(at(30, { home: false, talking: true })).mode).toBe("away");
+  });
+
+  it("brings Opal forward by default and waits five seconds after the most recent outside click", () => {
+    const p = createPresence();
+    expect(p.step(at(0, { opal: true })).mode).toBe("idle");
+    const dismissed = { opal: true, dismissedUntil: 100 + HOME_RETURN_MS };
+    expect(p.step(at(100, dismissed))).toEqual({ mode: "away", again: 5000 });
+    const clickedAgain = { ...dismissed, dismissedUntil: 3100 + HOME_RETURN_MS };
+    expect(p.step(at(3100, clickedAgain))).toEqual({ mode: "away", again: 5000 });
+    expect(p.step(at(8099, clickedAgain))).toEqual({ mode: "away", again: 1 });
+    expect(p.step(at(8100, clickedAgain)).mode).toBe("idle");
+  });
+
+  it("keeps a dismissed Opal down even in a conversation and only returns on home", () => {
+    const p = createPresence();
+    const dismissed = { opal: true, alone: true, chat: true, dismissedUntil: HOME_RETURN_MS };
+    expect(p.step(at(100, { ...dismissed, listening: true })).mode).toBe("away");
+    expect(p.step(at(200, { ...dismissed, talking: true })).mode).toBe("away");
+    expect(p.step(at(HOME_RETURN_MS, { ...dismissed, home: false })).mode).toBe("away");
+    expect(p.step(at(HOME_RETURN_MS + 1, dismissed)).mode).toBe("idle");
   });
 
   it("thinks where it is: up if you were talking to it, down if it began on its own", () => {
@@ -54,7 +74,7 @@ describe("who is in front of the room at home", () => {
     expect(p.step(at(5000, { busy: true, doing: 4000, chat: true })).mode).toBe("away");
   });
 
-  it("never goes down while there is no helper: Opal is all there is in the bare room", () => {
+  it("keeps showing Opal's work while there is no helper", () => {
     const p = createPresence(1000);
     expect(p.step(at(0, { alone: true })).mode).toBe("idle");
     expect(p.step(at(10, { alone: true, busy: true })).mode).toBe("thinking");

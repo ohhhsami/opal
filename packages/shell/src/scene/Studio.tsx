@@ -1,18 +1,19 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { mix, positionWorld, sin, smoothstep, uniform } from "three/tsl";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { AmbientLight, Color, DirectionalLight, Fog, Mesh, PlaneGeometry, PMREMGenerator, ShadowNodeMaterial, Vector3 } from "three/webgpu";
 import { D_FOCUS } from "../engine/constants.ts";
 import type { Engine } from "../engine/engine.ts";
+import { makeNightLamps } from "./night-lamps.ts";
 import { shadowColour, shifted } from "./shadowColour.ts";
 
 export { shadowColour } from "./shadowColour.ts";
 
 export const ROOM_COLORS = {
   // More of the light comes from the key than from the fill, so objects have a lit side and a shaded side.
-  light: { room: "#ffffff", floor: "#ffffff", key: 0.52, fill: 0.34 },
-  dark: { room: "#0b0a16", floor: "#0b0a16", key: 0.5, fill: 0.3 },
+  light: { room: "#ffffff", floor: "#ffffff", key: 0.52, fill: 0.34, environment: 0.3 },
+  dark: { room: "#0b0a16", floor: "#0b0a16", key: 0.22, fill: 0.10, environment: 0.09 },
 } as const;
 
 const LIGHT_OFFSET = new Vector3(-3.5, 12, 6.5);
@@ -65,6 +66,8 @@ export function Studio({ engine, dark, accent }: { engine: Engine; dark: boolean
     const c = dark ? ROOM_COLORS.dark : ROOM_COLORS.light;
     // The room is clear, light or dark: the app's own light field shows through, and the floor only holds shadows.
     scene.background = null;
+    scene.userData.creatureNight = dark;
+    scene.environmentIntensity = c.environment;
     (gl as unknown as { setClearColor(color: number, alpha: number): void }).setClearColor(dark ? 0x000000 : 0xffffff, 0);
     scene.fog = new Fog(c.room, 8, 30);
     parts.floor.material = parts.shadowMaterial;
@@ -89,7 +92,6 @@ export function Studio({ engine, dark, accent }: { engine: Engine; dark: boolean
       const pmrem = new PMREMGenerator(gl as never);
       const env = pmrem.fromScene(new RoomEnvironment() as never, 0.04);
       scene.environment = env.texture;
-      scene.environmentIntensity = 0.3;
       texture = env;
       pmrem.dispose();
     } catch { /* without reflections the objects are still lit by the key and fill */ }
@@ -122,4 +124,15 @@ export function Studio({ engine, dark, accent }: { engine: Engine; dark: boolean
       <primitive object={parts.floor} />
     </>
   );
+}
+
+/** Only mounted while the dark room is in view. Shared figure shaders read this scene's sources. */
+export function StudioLamps({ reach }: { reach: number }) {
+  const scene = useThree((s) => s.scene);
+  const lamps = useMemo(() => makeNightLamps(reach), [reach]);
+  useLayoutEffect(() => {
+    scene.userData.studioLamps = lamps.lights;
+    return () => { delete scene.userData.studioLamps; lamps.dispose(); };
+  }, [scene, lamps]);
+  return <primitive object={lamps.group} />;
 }

@@ -115,6 +115,7 @@ export const said = (m: ShapeSays): ShapeSays => ({ round: m.round, hole: m.hole
  */
 export function cardOf(part: FlatPart, step: Vector3): BufferGeometry {
   const b = building();
+  if (part.shape === "text" || part.shape === "scribble") b.penAcross = [];
   const copies = part.trail?.count ?? 0;
   // Text or a scribble with no line that always faces whoever looks is seen from the front alone: its face is all that is built.
   const thick = (part.shape === "text" || part.shape === "scribble") && !part.line && (part.facing === "viewer" || part.facing === "upright") ? 0 : part.thick;
@@ -124,7 +125,7 @@ export function cardOf(part: FlatPart, step: Vector3): BufferGeometry {
   }
   part.marks.forEach((m: FlatMark, i) => {
     // A mark is one picture, whatever it is: only the part itself shows several in turn.
-    slab(b, m.shape, m.size, { ...said(m), boil: 1 }, 0, m.color, { x: m.pos[0], y: m.pos[1], z: part.thick / 2 + rise(part) + LIFT * (i + 1), turn: (m.turn * Math.PI) / 180, scale: 1, copy: 0 });
+    slab(b, m.shape, m.size, { ...said(m), boil: 1 }, 0, m.color, { mark: true, x: m.pos[0], y: m.pos[1], z: part.thick / 2 + rise(part) + LIFT * (i + 1), turn: (m.turn * Math.PI) / 180, scale: 1, copy: 0 });
   });
   const g = geometryOf(b);
   // It may drift, and its copies with it: what must be in view for it to be drawn is that much wider.

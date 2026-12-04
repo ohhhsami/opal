@@ -8,17 +8,32 @@ import { toast } from "../../state.ts";
 /** `here`: how many people have it open in front of them now. */
 export type Published = Site & { url: string; here?: number };
 export type Candidate = { source: string; title: string; kind: "site" | "document"; together: boolean; login: "none" | "egg" };
-export type Shelf = { network: string | null; account: { id: string; name: string } | null; mine: Published[]; candidates: Candidate[] };
+export type Shelf = { network: string | null; account: { id: string; name: string } | null; hasCreations: boolean; mine: Published[]; candidates: Candidate[] };
 /** Where in Published the owner is: their own things, or the world above them. */
 export type Place = "mine" | "everyone";
 type State = { shelf: Shelf | null; side: boolean; place: Place; visit: { id: string; title: string; url: string; room?: string } | null; signingIn: boolean; signInAt: string | null; sharing: { source: string; title: string } | null };
 
 let state: State = { shelf: null, side: false, place: "mine", visit: null, signingIn: false, signInAt: null, sharing: null };
+let opening = 0;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>): void => { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); };
 export const usePublishing = <T,>(select: (s: State) => T): T => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => select(state));
 
-export const turn = (side: boolean): void => set(side ? { side } : { side, place: "mine" });
+/** A sideways turn lands on the world until the owner has something of their own. Share can still go straight to Published. */
+export async function openWeb(place?: Place): Promise<void> {
+  const request = ++opening;
+  const checking = refresh();
+  const shelf = place ? null : await checking ?? state.shelf;
+  if (request !== opening) return;
+  const landing = place ?? (shelf?.hasCreations || shelf?.mine.length ? "mine" : "everyone");
+  if (state.side) { leave(); goTo(landing); }
+  else set({ side: true, place: landing });
+}
+
+export function closeWeb(): void {
+  opening += 1;
+  if (state.side || state.visit) set({ side: false, visit: null });
+}
 export const setPlace = (place: Place): void => { if (place !== state.place) set({ place }); };
 /** Goes to one part of Published, from its own navigation. */
 export const goTo = (place: Place): void => {

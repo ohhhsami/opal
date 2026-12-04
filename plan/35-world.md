@@ -5,7 +5,7 @@ What this file decides: the public area as a place. Everyone is one white 3D wor
 ## Where it runs
 
 - **The world is a page of the network** (`/world`), like the frame round a published thing ([34-publishing.md](34-publishing.md)). One page for a visitor on the web and for the owner inside Opal.
-- **In Opal it is a window.** Everyone, up from Published, is that page in one window. Opal hands it the owner's visiting session after the `#`. Opening a thing, signing in and asking an assistant for something go back to Opal by message.
+- **In Opal it is a window.** Everyone is that page in one window. It opens on a sideways flick from an empty workspace and sits above the Published gallery ([34-publishing.md](34-publishing.md)). Opal hands it the owner's visiting session after the `#`. Opening a thing, signing in and asking an assistant for something go back to Opal by message.
 - **Drawn with the room's renderer** (three.js `WebGPURenderer`, held to its WebGL 2 backend: the owner asked for WebGL), with the room's own creatures, materials, shapes, motes and life, taken from `packages/shell` through one file (`world/egg.ts`) that brings no React. No model is loaded: the creatures are sculpted on the page, all ten before the loader lifts.
 - **One object keeps it** (`World`, named `public`): where everything stands, how often each thing was opened, and the room everyone is in.
 
@@ -86,7 +86,7 @@ All of it is by distance. Numbers are in `WORLD_TALK` in `packages/schema/src/wo
 
 One window. The world behind a ring of light while it loads, then: a panel at the top left, nothing else. The panel: Everyone and how many are here; who you are, as your creature's face and your name, which opens the centred body picker ([37-creatures.md](37-creatures.md)); Talk, Share, Live, Search; and at its foot the way to Worlds. The body you choose is kept in the browser as `egg-world-look` and told to the other parts as `look`. A guest sees their name and one Sign in, and only Talk (the glad reactions), Live and Search. No heading, no instructions (E16). At 720 px and below the panel spans the width and folds to its tabs, and the other sheets rise from the bottom.
 
-Inside Opal the top right belongs to what is waiting for the owner (cards about 320 px wide and up to 420 px tall), so there the inspector sits at the bottom right, small. Opal's talk line is hidden while the world shows, so the bottom is the page's own.
+Inside Opal the top right belongs to what is waiting for the owner (cards about 320 px wide and up to 420 px tall), so there the inspector sits at the bottom right, small. Opal's talk line is hidden while the world shows. With a mouse, Opal's header also starts tucked away and the world takes the top gutter. Resting on the top edge or focusing a header control brings it back over the world (E14, E16). The header stays visible on devices without hover.
 
 ## Kept from sliding
 

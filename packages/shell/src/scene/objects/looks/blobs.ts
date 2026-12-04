@@ -1,6 +1,8 @@
 // Blobs (plan/38-figure-look.md): a few balls that move by themselves, from the clock and their own numbers, and
 // melt into one surface (`melt.ts`): a cloud that boils, water that drips, foam that rises. The surface is made
 // again when the blob is drawn, up to thirty times a second, and drawn in flat colour with the figure's line.
+import { roomPaint } from "../../lamp-light.ts";
+import { blobInk } from "./night.ts";
 import { attribute } from "three/tsl";
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicNodeMaterial } from "three/webgpu";
 import type { Color, Object3D } from "three/webgpu";
@@ -22,7 +24,7 @@ function blobMaterial(): MeshBasicNodeMaterial {
   if (fill) return fill;
   fill = new MeshBasicNodeMaterial();
   fill.name = "blob";
-  fill.colorNode = attribute("color", "vec3");
+  fill.colorNode = roomPaint(blobInk(attribute("color", "vec3")));
   fill.userData.shared = true;
   return fill;
 }

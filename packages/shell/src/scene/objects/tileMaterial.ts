@@ -54,11 +54,11 @@ export function tileMaterial(accent: ColourUniform, paper: ColourUniform) {
     lay: (across: number, deep: number) => count.value.set(across, deep),
     /** By night the tiles sink into the room's ink, a little clearer than it, and the seams are the dark part. */
     setDark: (dark: boolean) => {
-      tint.a.value = dark ? 0.1 : 0.14;
-      tint.b.value = dark ? 0.14 : 0.215;
-      tint.rib.value = dark ? 0.022 : 0.045;
-      tint.seam.value = dark ? 0.03 : 0.4;
-      tint.far.value = dark ? -0.03 : 0.07;
+      tint.a.value = dark ? 0.045 : 0.14;
+      tint.b.value = dark ? 0.065 : 0.215;
+      tint.rib.value = dark ? 0.014 : 0.045;
+      tint.seam.value = dark ? 0.018 : 0.4;
+      tint.far.value = dark ? -0.018 : 0.07;
     },
   };
 }

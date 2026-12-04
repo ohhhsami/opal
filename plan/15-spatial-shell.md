@@ -85,11 +85,12 @@ Opal’s orb is in front from first launch. The studio is bare until a helper jo
 
 The owner's direction, 2026-11-24: no grey, and no cheap effects. Vibrant, white, with real design shaders. Every screen is looked at in a browser before it is called done.
 
-- **The room is light, not a box.** Behind everything is a slow field of light drawn by a shader (`apps/web/src/views/Backdrop.tsx`, Paper Shaders' mesh gradient): white by day, with pastel colour pooling where the light falls off, and a fine paper grain over it. Its colours come from the workspace's accent. Reduced motion holds it still.
+- **The room is light, not a box.** Behind everything is a slow field of light drawn by a shader (`apps/web/src/views/Backdrop.tsx`, Paper Shaders' mesh gradient): white by day, with pastel colour pooling where the light falls off, and a fine paper grain over it. Grain follows the moving colour transitions, with a little more texture at night. Its colours come from the workspace's accent. Reduced motion holds it still (E14).
+- **Grain on the blur.** When Opal or a dialog comes forward, fine paper grain fades in over soft patches of the existing blur. The room or page behind it keeps its shapes and colours (E14).
 - **The 3D canvas is clear.** The scene has no background and no floor of its own, so the light field is the room. One soft key light from above and in front, plus a fill that carries a little of the accent. A narrow field of view (about 35 degrees) gives the calm of a product shot.
 - **Shadows are colour, never grey.** The floor is a shadow catcher: it draws only where a shadow falls. A shadow runs from a warm hue to a cool one around the accent, like light through glass, and it is wide and soft. Contact shadows are the same colour. A colourless accent gives colourless shadows.
 - **Height is read from the shadow.** Higher means further offset. The focused panel floats highest.
-- **Night is colour too.** In the dark theme the field is deep ink in the accent's hue with slow glows, surfaces are tinted the same way, and shadows are the deepest part of that colour.
+- **Night is colour too.** In the dark theme the field is deep ink in the accent's hue with slow glows, surfaces are tinted the same way, and shadows are the deepest part of that colour. Night lowers the key, fill and reflections. Cyan and pink lamps stand beside the play floor and violet lights the bean bags. Each has a small halo and a pool on the floor. Helpers pick up its colour as they pass, including drawn figures and swarms (E14).
 
 Panels are shader-driven surfaces (`packages/shell/src/scene/slabMaterial.ts`), on the HTML-in-Canvas path:
 - **Clean.** A panel is a white sheet with a 28 px corner and no outline. Its shade is a trace of the accent, kept low so content reads as on paper.

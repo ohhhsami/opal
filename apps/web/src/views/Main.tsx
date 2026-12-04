@@ -19,9 +19,10 @@ import { PublishedLayer } from "./published/Published.tsx";
 import { Visit } from "./published/Visit.tsx";
 import { ShareSheet } from "./published/Share.tsx";
 import { shareSource, SiteOrLive, useCanShare } from "./published/LiveSite.tsx";
-import { share, turn, usePublishing } from "./published/store.ts";
+import { closeWeb, openWeb, share, usePublishing } from "./published/store.ts";
 import "./published/published.css";
-import { HomeOverview } from "./HomeOverview.tsx";
+import { HomeOverview, useBelowTheRoom } from "./HomeOverview.tsx";
+import { OpalBrand } from "./OpalBrand.tsx";
 import { Greeting } from "./Greeting.tsx";
 import { Hands } from "./Hands.tsx";
 import { FileSheet, Palette, Timeline } from "./overlays.tsx";
@@ -203,10 +204,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     if (id.startsWith("hatchling:")) go({ overlay: "hatchling", subject: id.slice(10) });
   };
 
-  // The way around sits beside the page once there is anything to go to: icons, with the names when rested on.
   const turned = usePublishing((s) => s.side);
-  const rail = Object.keys(definition.pages).length > 0 || turned;
-  const missionControl = rail || Object.values(definition.hatchlings).some((h) => h.kind !== "first");
+  const inWorld = usePublishing((s) => s.side && s.place === "everyone");
   // A panel made full takes the screen inside the rail and the top bar.
   const recordSize = nav.record ? sizes.record : null;
   // A page that is one Embed is a site: drawn flat over the room, outside the scene, filling the space.
@@ -221,7 +220,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   // A published thing opened inside Egg takes the width too.
   const visiting = usePublishing((s) => !!s.visit);
   const news = useNews();
-  const side = rail ? 104 : 60;
+  const side = 104;
   const fullWidth = Math.max(560, view.w - side * 2);
   const fullHeight = Math.max(420, view.h - 132);
   // At the side, the record and the page share the width between the rails: the page gives up what the record takes.
@@ -233,6 +232,17 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const room = !page;
   // The canvas takes the place of the page: it is a main surface, not something beside one.
   const canvas = nav.stage === "open";
+  const home = room && !canvas && !nav.record;
+  const homeScroll = useBelowTheRoom(home);
+  const showHome = (down: boolean) => {
+    closeWeb();
+    go({ room: true, record: null, stage: "closed", overlay: null });
+    homeScroll.show(down);
+  };
+  const showWeb = () => {
+    go({ room: true, record: null, stage: "closed", overlay: null });
+    void openWeb();
+  };
   const level = nav.record && recordSize !== "side" ? "record" : canvas ? "page" : room ? "room" : "page";
   const recordPanel = recordSize === "side" ? { slot: "beside" as const, width: sideWidth, height: page ? height : Math.max(420, view.h - 132) }
     : recordSize === "full" ? { slot: "peek" as const, width: fullWidth, height: fullHeight }
@@ -245,7 +255,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
-    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined}>
+    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-world-chrome={(inWorld && !visiting) || undefined}>
       <Backdrop accent={accent} dark={dark} />
       <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
         {row.map((s) => {
@@ -253,14 +263,16 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
           return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
         })}
         {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={sizes.record} /></Panel>}
-        {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - (rail ? 208 : 96)))} height={height}><CanvasPanel /></Panel>}
+        {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - side * 2))} height={height}><CanvasPanel /></Panel>}
       </Room>
       {site && <SiteOrLive page={page!} />}
       {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={hatchlingName(definition, screenOf)} close={() => setScreenOf(null)} />}
 
-      <div className="chrome chrome-top egg-surface">
-        {canvas && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button><span className="chrome-name">{definition.egg.name}</span></>}
-        {!canvas && (page ? <><button type="button" className="egg-icon-button" aria-label="Back" onClick={up}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></> : <span className="chrome-name">{definition.egg.name}</span>)}
+      {inWorld && !visiting && <div className="world-top-edge" aria-hidden />}
+      <header className="chrome chrome-top egg-surface">
+        <OpalBrand accent={accent} />
+        {canvas && <button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button>}
+        {!canvas && page && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={up}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></>}
         <span className="chrome-end" data-open={more || undefined} onMouseLeave={() => setMore(false)}>
           <button type="button" className="egg-icon-button chrome-more-toggle" aria-label="More" onClick={() => setMore(!more)}><Icon name="chevron-left" size={16} /></button>
           <span className="chrome-more" onClick={() => setMore(false)}>
@@ -272,13 +284,13 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
             {!canvasPinned && canvasButton}
           </span>
           {/* Share stays in sight: at home it opens what is online, on a page that can go online it opens the sheet. */}
-          {((room && !canvas) || (site && page && canShare)) && <button type="button" className="egg-button chrome-share" onClick={() => (room ? turn(true) : share({ source: shareOf!, title: page!.title }))}><Icon name="upload" size={14} />Share</button>}
+          {((room && !canvas) || (site && page && canShare)) && <button type="button" className="egg-button chrome-share" onClick={() => (room ? void openWeb("mine") : share({ source: shareOf!, title: page!.title }))}><Icon name="upload" size={14} />Share</button>}
           {camera && handsButton}
           {canvasPinned && canvasButton}
           <WorkToggle />
           <WaitingBell />
         </span>
-      </div>
+      </header>
 
       <div className="chrome chrome-talk egg-surface" data-quiet={site || undefined} data-news={news || undefined}><TalkDock /></div>
       {nav.overlay === "palette" && <Palette />}
@@ -297,10 +309,10 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       <Wisps accent={accent} dark={dark} />
       <Front accent={accent} dark={dark} />
       <Loading accent={accent} dark={dark} />
-      {rail && <Rail />}
-      {room && !canvas && !nav.record && <Greeting />}
-      {missionControl && room && !canvas && !nav.record && <HomeOverview />}
-      {rail && room && !canvas && !nav.record && <PublishedLayer />}
+      <Rail home={home} below={homeScroll.below} showHome={showHome} showWeb={showWeb} />
+      {home && <Greeting />}
+      {home && <HomeOverview scroller={homeScroll.scroller} below={homeScroll.below} hidden={turned} />}
+      <PublishedLayer enabled={home} />
       <Visit />
       <ShareSheet />
       <Tips />

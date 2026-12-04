@@ -8,7 +8,7 @@ import { go } from "../../state.ts";
 import { Everyone } from "./Everyone.tsx";
 import { SignIn } from "./Account.tsx";
 import { kindIcon, pinThing, useIsPinned } from "./pinned.ts";
-import { refresh, setPlace, share, signOut, turn, usePublishing, visit, type Published as Site } from "./store.ts";
+import { closeWeb, openWeb, refresh, setPlace, share, signOut, usePublishing, visit, type Published as Site } from "./store.ts";
 
 /** A tile is a picture, 16 to 10, over one line: its name, who is here, who can see it, its pin, its sharing. */
 const TILE = { min: 232, gap: 18, foot: 46, pad: 16, most: 4 } as const;
@@ -75,7 +75,7 @@ function Mine({ active }: { active: boolean }) {
     return () => clearInterval(again);
   }, [active]);
   return (
-    <section className="pub-stop pub-mine" aria-labelledby="pub-title">
+    <section className="pub-stop pub-mine" aria-labelledby="pub-title" inert={!active}>
       <h2 className="home-title pub-title" id="pub-title">Published</h2>
       <div className="pub-bar">
         {!shelf ? null : !shelf.network ? <button type="button" className="egg-button" onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>
@@ -99,57 +99,83 @@ function Mine({ active }: { active: boolean }) {
   );
 }
 
-export function PublishedLayer() {
-  const side = usePublishing((s) => s.side);
+function PublishedStops() {
   const above = usePublishing((s) => s.place === "everyone");
   const visiting = usePublishing((s) => !!s.visit);
   const scroller = useRef<HTMLDivElement>(null);
-  // Everyone lies above: turning to Published arrives on the owner's own things, and the world is one scroll up.
-  useLayoutEffect(() => { const el = scroller.current; if (side && el) el.scrollTop = el.clientHeight; }, [side]);
+  const startsInWorld = useRef(above);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && !startsInWorld.current) el.scrollTop = el.clientHeight;
+  }, []);
+  return (
+    <div className="pub-scroll" ref={scroller} onScroll={(e) => setPlace(e.currentTarget.scrollTop < e.currentTarget.clientHeight / 2 ? "everyone" : "mine")}>
+      <Everyone active={above && !visiting} />
+      <Mine active={!above && !visiting} />
+    </div>
+  );
+}
 
-  // A sideways flick over the room turns to Published; one back the other way, or Escape, returns.
+export function PublishedLayer({ enabled }: { enabled: boolean }) {
+  const side = usePublishing((s) => s.side);
+  const quietUntil = useRef(0);
+  // A sideways flick over the room turns left to the web. A flick back over the gallery, or Escape, returns.
   useEffect(() => {
-    let quietUntil = 0;
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 1.5 || Math.abs(e.deltaX) < 12 || performance.now() < quietUntil) return;
-      const target = e.target as Element | null;
-      const overRoom = !!target?.matches?.(".egg-room, .egg-room *, .backdrop *, .app, .greeting, .greeting *") && !target.closest(".egg-panel");
-      if (!side && e.deltaX < 0 && overRoom) { quietUntil = performance.now() + 700; turn(true); }
-      else if (side && e.deltaX > 0 && !!target?.closest?.(".pub-scroll") && !target.closest("input")) { quietUntil = performance.now() + 700; turn(false); }
+    if (!enabled) return;
+    let touch: { x: number; y: number; target: EventTarget | null } | undefined;
+    const turnFrom = (target: EventTarget | null, x: number, y: number, threshold: number) => {
+      if (Math.abs(x) < Math.abs(y) * 1.5 || Math.abs(x) < threshold || performance.now() < quietUntil.current || !(target instanceof Element)) return;
+      if (target.closest("input, textarea, [contenteditable], .egg-panel, .sheet-back, .pub-visit")) return;
+      const overRoom = target.closest(".egg-room, .backdrop, .greeting, .home-overview") || target.matches(".app");
+      if (!side && x < 0 && overRoom) {
+        quietUntil.current = performance.now() + 700;
+        void openWeb();
+      } else if (side && x > 0 && target.closest(".pub-scroll")) {
+        quietUntil.current = performance.now() + 700;
+        closeWeb();
+      }
     };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && side && !document.querySelector(".pub-visit, .sheet-back")) { e.stopPropagation(); turn(false); } };
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) turnFrom(e.target, e.deltaX, e.deltaY, 12);
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      const start = e.touches.length === 1 ? e.touches[0] : undefined;
+      touch = start && { x: start.clientX, y: start.clientY, target: e.target };
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const end = e.changedTouches[0];
+      if (touch && end && !e.touches.length) turnFrom(touch.target, end.clientX - touch.x, end.clientY - touch.y, 48);
+      touch = undefined;
+    };
+    const onTouchCancel = () => { touch = undefined; };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && side && !document.querySelector(".pub-visit, .sheet-back")) { e.stopPropagation(); closeWeb(); } };
     addEventListener("wheel", onWheel, { passive: true });
+    addEventListener("touchstart", onTouchStart, { passive: true });
+    addEventListener("touchend", onTouchEnd, { passive: true });
+    addEventListener("touchcancel", onTouchCancel);
     addEventListener("keydown", onKey, true);
-    return () => { removeEventListener("wheel", onWheel); removeEventListener("keydown", onKey, true); };
-  }, [side]);
+    return () => {
+      removeEventListener("wheel", onWheel);
+      removeEventListener("touchstart", onTouchStart);
+      removeEventListener("touchend", onTouchEnd);
+      removeEventListener("touchcancel", onTouchCancel);
+      removeEventListener("keydown", onKey, true);
+    };
+  }, [enabled, side]);
 
   useEffect(() => {
-    const app = document.querySelector<HTMLElement>(".app");
-    app?.toggleAttribute("data-side", side);
-    if (side) void refresh();
+    if (!side) return;
     // The room blurs to 80 px as it turns aside (published.css). Once the blur hides it, it is drawn cheaply.
-    const blurred = side ? setTimeout(() => setRoomBlur("side", 80), 250) : undefined;
-    return () => { clearTimeout(blurred); setRoomBlur("side", 0); app?.removeAttribute("data-side"); };
+    const blurred = setTimeout(() => setRoomBlur("side", 80), 250);
+    return () => { clearTimeout(blurred); setRoomBlur("side", 0); };
   }, [side]);
-  useEffect(() => () => turn(false), []);
-  // In Everyone the window is the whole place: the app marks it, so the line the owner
-  // talks into steps aside (owner, 2026-11-30: "the ai bar is still there for no reason").
-  useEffect(() => {
-    const app = document.querySelector<HTMLElement>(".app");
-    app?.toggleAttribute("data-world", side && above);
-    return () => { app?.removeAttribute("data-world"); };
-  }, [side, above]);
+  useEffect(() => { if (!enabled) closeWeb(); }, [enabled]);
+  useEffect(() => closeWeb, []);
 
   return (
     <>
       <div className="pub-frost" aria-hidden />
-      {side && (
-        // Its own way around is the rail beside it: Home, Everyone, Published.
-        <div className="pub-scroll" ref={scroller} onScroll={(e) => setPlace(e.currentTarget.scrollTop < e.currentTarget.clientHeight / 2 ? "everyone" : "mine")}>
-          <Everyone active={above} />
-          <Mine active={!above && !visiting} />
-        </div>
-      )}
+      {enabled && side && <PublishedStops />}
     </>
   );
 }

@@ -1,10 +1,14 @@
+import nightVersions from "./creature-thumbnails-dark.json" with { type: "json" };
 import versions from "./creature-thumbnails.json" with { type: "json" };
 
-const catalogue: Readonly<Record<string, string>> = versions;
+const day: Readonly<Record<string, string>> = versions;
+const night: Readonly<Record<string, string>> = nightVersions;
 
 /** Built-in portraits are pre-rendered and served as versioned static files in both pickers. */
-export function eggCreatureThumbnail(ref: string, base: string): string | undefined {
-  if (Object.hasOwn(catalogue, ref)) return `${base}/${encodeURIComponent(ref)}.png?v=${catalogue[ref]}`;
+export function eggCreatureThumbnail(ref: string, base: string, dark = false): string | undefined {
+  const file = encodeURIComponent(ref) + ".png";
+  if (dark && Object.hasOwn(night, ref)) return `${base}/dark/${file}?v=${night[ref]}`;
+  if (Object.hasOwn(day, ref)) return `${base}/${file}?v=${day[ref]}`;
 }
 
 /** Ask for PNGs only as their tiles enter view. The shimmer stays until the image is decoded. */

@@ -1,6 +1,8 @@
 // The line of the outline look (plan/38-figure-look.md): every solid part is drawn a second time, turned inside out
 // and grown along its normals, in the line's colour. The growing is done in the picture, not in the model, so the
 // line is as wide on a far figure as the pen is, and never thinner than it can be seen.
+import { roomPaint, worldFromClip } from "../../lamp-light.ts";
+import { night, rimInk } from "./night.ts";
 import { attribute, cameraProjectionMatrix, clamp, length, mix, modelViewMatrix, normalize, positionLocal, screenDPR, screenSize, uniform, vec4 } from "three/tsl";
 import { BackSide, BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicNodeMaterial } from "three/webgpu";
 import type { Object3D } from "three/webgpu";
@@ -35,7 +37,7 @@ export function grown(clip: Node<"vec4">, out: Node<"vec3">, reach: Node<"float"
   const wide = said.number("lineWide");
   const pen = screenSize.y.mul(PEN.usual / 1080).mul(said.number("linePen"));
   const perUnit = lens.mul(screenSize.y).mul(0.5).div(clip.w);
-  const px = clamp(wide.mul(perUnit), pen.mul(PEN.fine).max(screenDPR.mul(PEN.least)), pen.mul(PEN.heavy));
+  const px = clamp(wide.mul(perUnit), pen.mul(PEN.fine).max(screenDPR.mul(PEN.least)), pen.mul(PEN.heavy).max(screenDPR.mul(night).mul(0.92)));
   const step = normalize(out).xy.mul(reach).mul(px).mul(2).div(screenSize).mul(clip.w);
   // Set back a little way, so a small bump on a form (a nose on a muzzle) draws no line of its own: the line is
   // drawn where one form passes in front of another, or of nothing. A part made of steps (cubes) is set back by a
@@ -55,11 +57,12 @@ export function lineMaterial(kind: "solid" | "flat"): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({ side: BackSide });
   m.name = `line-${kind}`;
   const hull = attribute("hull", "vec3");
+  const clip = kind === "solid" ? times(cameraProjectionMatrix, times(modelViewMatrix, vec4(positionLocal, 1))) : inPicture(positionLocal);
   m.vertexNode = kind === "solid"
-    ? grown(times(cameraProjectionMatrix, times(modelViewMatrix, vec4(positionLocal, 1))), times(modelViewMatrix, vec4(hull, 0)).xyz, length(hull))
-    : grown(inPicture(positionLocal), inView(turned(hull)), length(hull).mul(shown()));
+    ? grown(clip, times(modelViewMatrix, vec4(hull, 0)).xyz, length(hull))
+    : grown(clip, inView(turned(hull)), length(hull).mul(shown()));
   if (kind === "flat") m.positionNode = placed(positionLocal);
-  m.colorNode = said.colour("lineColour");
+  m.colorNode = roomPaint(rimInk(said.colour("lineColour")), worldFromClip(clip));
   m.userData.shared = true;
   return (shared[kind] = m);
 }

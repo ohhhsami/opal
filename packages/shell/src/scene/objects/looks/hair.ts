@@ -2,7 +2,9 @@
 // so it swings as the figure moves, trails behind it as it walks, lifts in a breeze and falls back into its style.
 // It is the one part of a look that keeps state, and it keeps it in its own mesh: the step runs when the mesh is
 // drawn, so a creature's tick is untouched. Each lock is drawn as a tapered tube of flat colour with the line round it.
-import { attribute } from "three/tsl";
+import { roomPaint } from "../../lamp-light.ts";
+import { night, pigment } from "./night.ts";
+import { attribute, mix, normalView, smoothstep, vec3 } from "three/tsl";
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, Vector3 } from "three/webgpu";
 import type { Color, Object3D } from "three/webgpu";
 import type { CreatureLook, Hair } from "@egg/schema";
@@ -24,7 +26,9 @@ function hairMaterial(): MeshBasicNodeMaterial {
   if (fill) return fill;
   fill = new MeshBasicNodeMaterial();
   fill.name = "hair";
-  fill.colorNode = attribute("color", "vec3");
+  const colour = pigment(attribute("color", "vec3"), 0.075);
+  const sheen = smoothstep(0.48, 0.98, normalView.dot(vec3(-0.7, 0.35, 0.62)));
+  fill.colorNode = roomPaint(mix(colour, vec3(1, 0.88, 0.98), sheen.mul(night).mul(0.22)));
   fill.userData.shared = true;
   return fill;
 }
@@ -92,6 +96,7 @@ function tubes(h: Hair): BufferGeometry {
   g.setAttribute("position", new BufferAttribute(new Float32Array(n * 3), 3));
   g.setAttribute("hull", new BufferAttribute(new Float32Array(n * 3), 3));
   g.setAttribute("color", new BufferAttribute(colour, 3));
+  g.setAttribute("normal", g.getAttribute("hull"));
   g.setIndex(index);
   return g;
 }

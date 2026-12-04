@@ -1,6 +1,8 @@
 // The fill of the outline look (plan/38-figure-look.md): the room's materials with the light taken out. A colour
 // is what it is from every side, with at most one drawn tone on the side turned from the world's key light, in the
 // world's own shadow colour: which is what lets a flat figure stand in the same air as a felt one.
+import { roomPaint, worldFromClip } from "../../lamp-light.ts";
+import { penInk, pigment } from "./night.ts";
 import { attribute, Fn, fwidth, mix, normalWorld, positionLocal, smoothstep, uniform, vec3 } from "three/tsl";
 import { Color, MeshBasicNodeMaterial, Vector3 } from "three/webgpu";
 import type { Material } from "three/webgpu";
@@ -36,7 +38,7 @@ export function lit(colour: Node<"vec3">, shade: number): Node<"vec3"> {
 function flat(colour: Node<"vec3">, shade: number, lined: boolean, name: string): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial();
   m.name = name;
-  m.colorNode = lit(colour, shade);
+  m.colorNode = roomPaint(lit(lined ? pigment(colour, 0.045) : colour, shade));
   m.userData.lined = lined;
   m.userData.shared = true;
   return m;
@@ -56,18 +58,22 @@ const coat = Fn((builder) => {
   return geometry.hasAttribute("color") ? attribute("color", "vec3") : vec3(1, 1, 1);
 });
 
-let card: MeshBasicNodeMaterial | null = null;
+const cards = new Map<boolean, MeshBasicNodeMaterial>();
 
-/** The one material every flat part is filled with: its own colours, moving as it says (`motion.ts`). */
-export function cardMaterial(): MeshBasicNodeMaterial {
+/** Cards share their fill. Only drawn strokes sample a pen cross section. */
+export function cardMaterial(strokes = false): MeshBasicNodeMaterial {
+  const card = cards.get(strokes);
   if (card) return card;
   const m = new MeshBasicNodeMaterial();
   m.name = "flat-card";
   m.positionNode = placed(positionLocal);
-  m.vertexNode = inPicture(positionLocal);
-  m.colorNode = attribute("color", "vec3");
+  const clip = inPicture(positionLocal);
+  m.vertexNode = clip;
+  const colour = pigment(attribute("color", "vec3"), 0.032);
+  m.colorNode = roomPaint(strokes ? penInk(colour) : colour, worldFromClip(clip));
   m.userData.shared = true;
-  return (card = m);
+  cards.set(strokes, m);
+  return m;
 }
 
 /** Marks a material whose parts the look does not draw at all. */

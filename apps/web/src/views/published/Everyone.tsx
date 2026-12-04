@@ -3,7 +3,8 @@
 // What the world cannot do itself it asks of Egg: sign in, open a thing as the owner, ask for something to be made.
 import { useEffect, useRef, useState } from "react";
 import { get, post } from "../../api.ts";
-import { toast } from "../../state.ts";
+import { Icon } from "@egg/blocks";
+import { go, toast } from "../../state.ts";
 import { signIn, usePublishing, visit } from "./store.ts";
 import { useTuck } from "./tuck.ts";
 import { follow, type ThreadTell } from "./world-thread.ts";
@@ -13,7 +14,7 @@ type Answer = { ok: boolean; status: number; body: unknown };
 
 export function Everyone({ active }: { active: boolean }) {
   const account = usePublishing((s) => s.shelf?.account?.id ?? null);
-  const network = usePublishing((s) => s.shelf?.network ?? null);
+  const network = usePublishing((s) => s.shelf?.network);
   const [url, setUrl] = useState<string | null>(null);
   // The world is not fetched until the owner comes up to it, and then it stays: coming back finds it as it was left.
   const [wanted, setWanted] = useState(false);
@@ -73,7 +74,8 @@ export function Everyone({ active }: { active: boolean }) {
     <section className="pub-stop pub-everyone" data-in={active || undefined} aria-label="Everyone">
       {tuck.tucked && <div className="pub-edge" aria-hidden onPointerEnter={tuck.show} />}
       <div className="pub-world egg-surface" ref={tuck.world}>
-        {url && <iframe ref={frame} key={url} src={url} title="Everyone" allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
+        {url && network && <iframe ref={frame} key={url} src={url} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
+        {network === null && <button type="button" className="egg-button pub-world-setup" inert={!active} onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>}
       </div>
     </section>
   );

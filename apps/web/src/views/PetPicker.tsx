@@ -14,7 +14,7 @@ import { CreatureMake } from "./CreatureMake.tsx";
 const FILTER_FROM = 24;
 const TABS: PackName[] = ["Built-in", "Yours"];
 
-const thumbnail = (ref: CreatureRef) => ownedCreature(ref)?.thumbnail ?? eggCreatureThumbnail(ref, "/creature-thumbnails");
+const thumbnail = (ref: CreatureRef, dark: boolean) => ownedCreature(ref)?.thumbnail ?? eggCreatureThumbnail(ref, "/creature-thumbnails", dark);
 
 /** The hatchling's portrait opens a modal over its window. */
 export function PetChooser({ id, size = "large" }: { id: string; size?: "large" | "small" }) {
@@ -24,13 +24,13 @@ export function PetChooser({ id, size = "large" }: { id: string; size?: "large" 
   const [open, setOpen] = useState(false);
   useSyncExternalStore(onCreatures, creaturesVersion);
   const shown = drawnAs(rt.definition, id);
-  const pic = thumbnail(shown);
+  const pic = thumbnail(shown, rt.dark);
   const name = nameOf(shown);
   const show = () => { panel.current?.showModal(); setOpen(true); };
   const close = () => panel.current?.close();
   return (
     <>
-      <button type="button" className="pet-face" data-size={size} onClick={show} aria-haspopup="dialog" aria-expanded={open} aria-label={`Creature: ${name}`} title="Change creature">
+      <button type="button" className="pet-face" data-custom={!!ownedCreature(shown) || undefined} data-size={size} onClick={show} aria-haspopup="dialog" aria-expanded={open} aria-label={`Creature: ${name}`} title="Change creature">
         {pic && <img src={pic} alt="" />}
       </button>
       <dialog ref={panel} className="creature-picker egg-surface" closedby="any" aria-labelledby={title} onClose={() => setOpen(false)} onKeyDown={(e) => {
@@ -66,8 +66,8 @@ function PetPicker({ id, picked }: { id: string; picked: () => void }) {
   const shown = query ? all.filter((c) => c.name.toLowerCase().includes(query)) : all;
   const revision = tab === "Yours" ? made : null;
   useEffect(() => {
-    if (grid.current) return watchPickerPortraits(grid.current, thumbnail);
-  }, [tab, query, revision, making]);
+    if (grid.current) return watchPickerPortraits(grid.current, (ref) => thumbnail(ref, rt.dark));
+  }, [tab, query, revision, making, rt.dark]);
   const filter = (value: string) => {
     if (grid.current) grid.current.scrollTop = 0;
     setFind(value);
@@ -102,7 +102,7 @@ function PetPicker({ id, picked }: { id: string; picked: () => void }) {
         )}
         {shown.map((c) => (
           <button type="button" key={tab === "Yours" ? `${c.ref}/${made}` : c.ref} className="creature-picker-choice" aria-pressed={c.ref === now} title={c.name} onClick={() => pick(c.ref)}>
-            <span className="creature-picker-preview" data-portrait={c.ref} data-portrait-state="pending" aria-hidden="true" />
+            <span key={rt.dark ? "dark" : "light"} className="creature-picker-preview" data-portrait={c.ref} data-portrait-state="pending" aria-hidden="true" />
             <span className="creature-picker-name">{c.name}</span>
           </button>
         ))}

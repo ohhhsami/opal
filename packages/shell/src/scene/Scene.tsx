@@ -5,7 +5,7 @@ import { Motes } from "./Motes.tsx";
 import type { SceneHandle } from "./mount.tsx";
 import { RoomObjects } from "./objects/RoomObjects.tsx";
 import { Slab } from "./Slab.tsx";
-import { Studio } from "./Studio.tsx";
+import { Studio, StudioLamps } from "./Studio.tsx";
 
 /** The scene graph, rendered by React Three Fiber. The engine drives it; nothing here keeps state. */
 export function Scene({ engine, handle }: { engine: Engine; handle: SceneHandle }) {
@@ -19,6 +19,7 @@ export function Scene({ engine, handle }: { engine: Engine; handle: SceneHandle 
   return (
     <>
       <Studio engine={engine} dark={snap.dark} accent={snap.accent} />
+      {snap.dark && snap.level === "room" && <StudioLamps reach={snap.reach} />}
       <Motes engine={engine} handle={handle} dark={snap.dark} accent={snap.accent} />
       <RoomObjects engine={engine} snap={snap} />
       {snap.panels.map((p) => (

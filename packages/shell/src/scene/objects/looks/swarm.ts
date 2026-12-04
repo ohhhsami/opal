@@ -2,6 +2,8 @@
 // swarm is one mesh, and where each one is now is worked out where it is drawn, from the clock and the mote's own
 // numbers, so a swarm of a hundred and sixty costs two draws and no tick: an orbit round a nucleus, a murmuration
 // that stretches and folds, sparks that rise and go, dust that wanders.
+import { roomPaint, worldFromClip } from "../../lamp-light.ts";
+import { penInk, pigment, rimInk } from "./night.ts";
 import { abs, attribute, float, cameraProjectionMatrix, ceil, cos, floor, fract, length, max, min, mix, mod, modelScale, modelViewMatrix, positionLocal, pow, sign, sin, smoothstep, step, time, vec3, vec4 } from "three/tsl";
 import { BackSide, BufferAttribute, Group, Mesh, MeshBasicNodeMaterial, Sphere, Vector3 } from "three/webgpu";
 import type { BufferGeometry, Color, Object3D } from "three/webgpu";
@@ -102,8 +104,8 @@ function clipOf(kind: SwarmKind): { clip: Node<"vec4">; scale: F } {
 const made = new Map<string, MeshBasicNodeMaterial>();
 
 /** The material a swarm of one kind is filled with, or its line drawn with. One of each serves every swarm. */
-function material(kind: SwarmKind, line: boolean): MeshBasicNodeMaterial {
-  const key = `${kind}/${line}`;
+function material(kind: SwarmKind, line: boolean, strokes = false): MeshBasicNodeMaterial {
+  const key = `${kind}/${line}${strokes ? "/pen" : ""}`;
   const known = made.get(key);
   if (known) return known;
   const m = new MeshBasicNodeMaterial(line ? { side: BackSide } : {});
@@ -113,10 +115,11 @@ function material(kind: SwarmKind, line: boolean): MeshBasicNodeMaterial {
     const hull = attribute("hull", "vec3");
     // A mote that has shrunk away takes its line with it.
     m.vertexNode = grown(clip, shaped(hull).mul(modelScale.x), length(hull).mul(min(scale.mul(4), 1)));
-    m.colorNode = said.colour("lineColour");
+    m.colorNode = roomPaint(rimInk(said.colour("lineColour")), worldFromClip(clip));
   } else {
     m.vertexNode = clip;
-    m.colorNode = attribute("color", "vec3");
+    const colour = pigment(attribute("color", "vec3"), 0.32);
+    m.colorNode = roomPaint(strokes ? penInk(colour) : colour, worldFromClip(clip));
   }
   m.userData.shared = true;
   made.set(key, m);
@@ -131,6 +134,7 @@ function motesOf(s: Swarm): BufferGeometry {
   const known = kept.get(key);
   if (known) return known;
   const b = building();
+  if (s.shape === "text" || s.shape === "scribble") b.penAcross = [];
   const numbers: number[] = [];
   const rand = (i: number, k: number) => {
     const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
@@ -164,7 +168,7 @@ export function swarmOn(creature: Dressed, look: CreatureLook, line: Color): voi
     const holder = new Group();
     holder.name = "swarm";
     holder.position.set(...s.pos);
-    const mesh = new Mesh(motesOf(s), material(s.kind, false));
+    const mesh = new Mesh(motesOf(s), material(s.kind, false, s.shape === "text" || s.shape === "scribble"));
     mesh.name = "flat-swarm";
     mesh.castShadow = false;
     Object.assign(mesh.userData, {

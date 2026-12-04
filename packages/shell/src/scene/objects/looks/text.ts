@@ -17,10 +17,10 @@ type Colour = readonly [number, number, number];
 /** A convex piece of card: its corners anticlockwise, each with its way out, and which of its edges are open to the air. */
 function piece(b: Build, corners: P2[], ways: P2[], open: boolean[], thick: number, place: Place, colour: Colour): void {
   const marked = thick <= 0;
-  const front = corners.map((p, i) => point(b, p, thick / 2, place, colour, marked ? null : ways[i]!));
+  const front = corners.map((p, i) => point(b, p, thick / 2, place, colour, marked ? null : ways[i]!, ways[i]!));
   for (let i = 1; i < corners.length - 1; i++) b.index.push(front[0]!, front[i]!, front[i + 1]!);
   if (marked) return;
-  const back = corners.map((p, i) => point(b, p, -thick / 2, place, colour, ways[i]!));
+  const back = corners.map((p, i) => point(b, p, -thick / 2, place, colour, ways[i]!, ways[i]!));
   for (let i = 1; i < corners.length - 1; i++) b.index.push(back[0]!, back[i + 1]!, back[i]!);
   corners.forEach((_, a) => {
     if (!open[a]) return;

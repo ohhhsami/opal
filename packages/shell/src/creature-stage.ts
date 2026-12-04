@@ -22,6 +22,8 @@ export type CreatureStage = {
   ready: Promise<void>;
   /** Shows this creature, in this look (felt when left out). A document given here is this stage's to drop. */
   set(creature: CreatureRef | CreatureDoc, look?: Look): void;
+  /** Change the studio light in place while a move is playing. */
+  setDark(dark: boolean): void;
   /** Plays a move until another is asked for. `null` is standing. */
   play(move: CreatureMove | null): void;
   /** Turns it to face this way, in radians: 0 is toward the viewer. */
@@ -151,6 +153,11 @@ export function mountCreatureStage(canvas: HTMLCanvasElement, opts: CreatureStag
     set(creature, look) {
       wanted = { creature, look };
       build();
+    },
+    setDark(dark) {
+      scene.userData.creatureNight = dark;
+      mats.setDark(dark);
+      floorMat.color.set(dark ? "#0b0a16" : opts.accent ?? "#ff9a4d");
     },
     play(next) {
       move = next ?? "stand";

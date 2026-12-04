@@ -87,16 +87,23 @@
 .pub-search[data-busy] svg { animation: pub-busy 900ms ease-in-out infinite alternate; }
 @keyframes pub-busy { to { opacity: 0.25; scale: 0.86; } }
 
-/* Everyone: one window onto the world. It takes the whole stop, clear of the rail and of what sits along the top and bottom. */
+/* Everyone uses the top gutter while Opal's header is tucked away. */
 .pub-everyone { padding: 62px 14px 14px calc(var(--rail-space) + 8px); height: 100%; }
 .pub-world { flex: 1; align-self: stretch; min-height: 0; border-radius: 24px; overflow: hidden; background: #fbfcff; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 70px -30px var(--egg-shadow); animation: pub-rise 760ms var(--egg-ease) both 120ms; }
 .pub-world iframe { display: block; width: 100%; height: 100%; border: 0; background: #fbfcff; }
-/* In the world nothing of Egg's own sits over the window: not the line the owner talks into, nor the work shown above it. */
+.pub-world:has(.pub-world-setup) { display: grid; place-items: center; }
+.pub-world-setup { background: var(--egg-surface); }
 .app[data-world] > :is(.chrome-talk, .wisps) { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 200ms; }
-.app[data-world] .pub-everyone { padding: 62px 14px 14px calc(var(--rail-space) + 8px); }
+.world-top-edge { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .app[data-world-chrome] .pub-everyone { padding-top: 14px; }
+  .app[data-world-chrome] > .world-top-edge { display: block; position: fixed; inset: 0 0 auto; height: 18px; z-index: 38; }
+  .app[data-world-chrome] > .chrome-top { z-index: 38; opacity: 0; pointer-events: none; transition: opacity 180ms var(--egg-ease); }
+  .app[data-world-chrome]:has(> .world-top-edge:hover, > .chrome-top:is(:hover, :focus-within)) > .chrome-top { opacity: 1; pointer-events: auto; }
+}
 /* After a while in the world the rail goes off to the left and the window takes the gutter; the gap left is the edge that brings it back. */
 .pub-everyone { position: relative; transition: padding-left 420ms var(--egg-ease); }
 .app[data-world][data-tucked] .pub-everyone { padding-left: 14px; }
 .app[data-world][data-tucked] .rail[aria-label="Published"] { translate: calc(-100% - 48px) -50%; opacity: 0; pointer-events: none; }
-.pub-edge { position: absolute; z-index: 1; left: 0; top: 62px; bottom: 14px; width: 14px; }
+.pub-edge { position: absolute; z-index: 1; left: 0; top: 14px; bottom: 14px; width: 14px; }
 @media (prefers-reduced-motion: reduce) { .pub-everyone { transition: none; } }

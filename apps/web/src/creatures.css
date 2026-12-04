@@ -17,9 +17,14 @@
 .creature-draft-head { display: flex; align-items: center; gap: var(--egg-2); }
 .creature-draft-name { flex: 1; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .creature-draft-stage { width: 100%; aspect-ratio: 1; border-radius: 14px; cursor: grab; touch-action: none; background: radial-gradient(circle at 50% 45%, #ffffff, color-mix(in oklch, var(--egg-accent) 10%, white)); }
+[data-egg-mode="dark"] :is(.creature-draft-stage, .pet-face) { background: radial-gradient(circle at 50% 40%, color-mix(in oklch, var(--egg-accent) 15%, var(--egg-surface-2)), var(--egg-surface)); }
 .creature-draft-stage:active { cursor: grabbing; }
 .creature-draft-moves .chip { padding: 4px 9px; font-size: 12px; }
 .creature-draft .egg-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .creature-draft-voice { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
 .hatchling-voice { margin-top: 6px; }
 .hatchling-voice .chip { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Imported portraits carry their own saved daylight PNG. */
+[data-egg-mode="dark"] .creature-picker-preview[data-portrait^="own:"][data-portrait-state="ready"],
+[data-egg-mode="dark"] .pet-face[data-custom] { background: color-mix(in oklch, var(--egg-accent) 16%, #dad5df); }

@@ -2,6 +2,7 @@
 // It talks with its hands and its mouth while it speaks, nodding with its words and turning a little from side to
 // side as it goes, and stands and listens otherwise. It steps up from where
 // its cursor rests, by the line, and back down when it goes to work; the room has it again then.
+import { useEgg } from "@egg/blocks";
 import { mountCreatureStage, type CreatureStage } from "@egg/shell";
 import { useEffect, useRef } from "react";
 import { drawnAs } from "../species.ts";
@@ -18,6 +19,7 @@ export function Helper({ id, mode, accent, onAmount }: { id: string; mode: Mode;
   const canvas = useRef<HTMLCanvasElement>(null);
   const species = useStore((s) => drawnAs(s.definition, id));
   const grown = useStore((s) => Math.max(1, GROWN.indexOf(s.growth[id]?.stage ?? "hatched")));
+  const { dark } = useEgg();
   const stage = useRef<CreatureStage | null>(null);
   const ready = useRef(false);
   const live = useRef({ mode, onAmount });
@@ -39,6 +41,7 @@ export function Helper({ id, mode, accent, onAmount }: { id: string; mode: Mode;
     return () => { stage.current = null; ready.current = false; s.dispose(); };
   }, [made.current, species, grown, accent]);
 
+  useEffect(() => { stage.current?.setDark(dark); }, [dark, made.current, species, grown, accent]);
   useEffect(() => { stage.current?.play(mode === "talking" ? "talk" : "stand"); wake.current(); }, [mode]);
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 // The turntable (plan/37-creatures.md, Making one): what a hatchling has just written, turning, with its moves as
 // chips. Drag turns it. Keep makes it the hatchling's body, or the owner's figure in the world; until then nothing
 // is anyone's. Asking for a change in the thread makes it again here. A hatchling's body shows its voice too.
-import { Icon } from "@egg/blocks";
+import { Icon, useEgg } from "@egg/blocks";
 import { CREATURE_MOVES, type CreatureDraft as Draft, type CreatureMove } from "@egg/schema";
 import { type CreatureStage, drawCreatureThumbnail, FELT, mountCreatureStage, OUTLINE, prefersReducedMotion } from "@egg/shell";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +18,7 @@ export function CreatureDrafts() {
 }
 
 function Turntable({ draft }: { draft: Draft }) {
+  const { dark } = useEgg();
   const definition = useStore((s) => s.definition);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<CreatureStage | null>(null);
@@ -30,6 +31,7 @@ function Turntable({ draft }: { draft: Draft }) {
     stage.current = s;
     return () => { stage.current = null; s.dispose(); };
   }, []);
+  useEffect(() => { stage.current?.setDark(dark); }, [dark]);
   // A draft written again arrives as the same id with a new document: it is made again in front of the owner.
   useEffect(() => { stage.current?.set(draft.doc, draft.doc.look.style === "outline" ? OUTLINE : FELT); }, [draft.doc]);
 

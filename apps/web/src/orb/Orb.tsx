@@ -34,16 +34,15 @@ const BALL = BOX * 0.56;
 export const orbSize = (space: number): number => Math.max(110, Math.min(280, space * 0.5));
 
 /**
- * `act` is what Opal is doing, as its cursor would show it (wisp/shapes.ts), or null at rest. `veil` is whether
- * the room blurs behind it: not while it simply waits in a bare room.
+ * `act` is what Opal is doing, as its cursor would show it (wisp/shapes.ts), or null at rest.
  */
-export function Orb({ mode, act, veil, accent, dark, onAmount, openChat }: { mode: Mode; act: ShapeName | null; veil: boolean; accent: string; dark: boolean; onAmount: (k: number, veil: number) => void; openChat?: () => void }) {
+export function Orb({ mode, act, accent, dark, onAmount, openChat }: { mode: Mode; act: ShapeName | null; accent: string; dark: boolean; onAmount: (k: number, veil: number) => void; openChat?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const colours = useMemo(() => glowPalette(accent, 0), [accent]);
-  const live = useRef({ mode, act, veil, onAmount, colours, dark, openChat });
-  live.current = { mode, act, veil, onAmount, colours, dark, openChat };
+  const live = useRef({ mode, act, onAmount, colours, dark, openChat });
+  live.current = { mode, act, onAmount, colours, dark, openChat };
   const wake = useRef<() => void>(() => undefined);
-  useEffect(() => { wake.current(); }, [mode, act, veil, colours, dark]);
+  useEffect(() => { wake.current(); }, [mode, act, colours, dark]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -76,7 +75,9 @@ export function Orb({ mode, act, veil, accent, dark, onAmount, openChat }: { mod
     const drawn = { x: 0, y: 0, r: 0 };
     let struckAt = -1, swallow = 0;
     const struck = (e: PointerEvent) => {
-      if ((still && !live.current.openChat) || e.button !== 0 || k < 0.9 || Math.hypot(e.clientX - drawn.x, e.clientY - drawn.y) > drawn.r) return;
+      if (e.button !== 0) return;
+      swallow = 0;
+      if (live.current.mode === "away" || k < 0.9 || Math.hypot(e.clientX - drawn.x, e.clientY - drawn.y) > drawn.r) return;
       const on = e.target instanceof Element ? e.target : null;
       if (on?.closest("button, a, input, textarea, select, label, [role='button'], [contenteditable], [data-talk]")) return;
       if (!still) {
@@ -84,10 +85,8 @@ export function Orb({ mode, act, veil, accent, dark, onAmount, openChat }: { mod
         struckAt = t;
         splash[1] = Math.random() * 97;
       }
-      if (live.current.openChat || on?.closest(".egg-room")) {
-        e.stopPropagation();
-        swallow = performance.now();
-      }
+      e.stopPropagation();
+      swallow = performance.now();
     };
     const after = (e: MouseEvent) => {
       if (!swallow || performance.now() - swallow >= 700) return;
@@ -103,17 +102,25 @@ export function Orb({ mode, act, veil, accent, dark, onAmount, openChat }: { mod
     const to = new Float32Array(BALLS * 2);
     const tick = (now: number) => {
       frame = 0;
-      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+      const elapsed = last ? (now - last) / 1000 : 0.016;
+      const dt = Math.min(0.05, elapsed);
       last = now;
-      const { mode: m, act: doing, veil: behind, onAmount: tell, colours: hex, dark: night } = live.current;
+      const { mode: m, act: doing, onAmount: tell, colours: hex, dark: night } = live.current;
       if (painted !== hex.join() + night) { painted = hex.join() + night; paint.setColours(hex, night); }
       const up = m === "away" ? 0 : 1;
-      // A spring with no bounce: quick to rise, a little quicker to go.
+      // Step the critically damped spring by elapsed time so a slow frame cannot hold the room blurred.
       if (still) { k = up; vel = 0; }
-      else { const w = up ? 9.5 : 12; vel += (w * w * (up - k) - 2 * w * vel) * dt; k = Math.max(0, Math.min(1, k + vel * dt)); }
+      else {
+        const rate = up ? 9.5 : 12;
+        const offset = k - up;
+        const drift = vel + rate * offset;
+        const decay = Math.exp(-rate * elapsed);
+        k = Math.max(0, Math.min(1, up + (offset + drift * elapsed) * decay));
+        vel = (vel - rate * drift * elapsed) * decay;
+      }
       if (k < 0.002 && !up) { el.style.display = "none"; last = 0; veiled = 0; tell(0, 0); return; }
       const ease = (to: number, from: number, rate: number) => from + (to - from) * (still ? 1 : 1 - Math.exp(-dt * rate));
-      veiled = ease(behind ? 1 : 0, veiled, 5);
+      veiled = still ? 1 : 1 - (1 - veiled) * Math.exp(-5 * elapsed);
       look.listen = ease(m === "listening" ? 1 : 0, look.listen, 7);
       look.talk = ease(m === "talking" ? 1 : 0, look.talk, 7);
       look.work = ease(m === "working" ? 0.75 : m === "thinking" ? 0.4 : 0, look.work, 6);

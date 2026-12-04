@@ -261,8 +261,8 @@ export function TalkDock() {
       if (at instanceof HTMLElement && at.closest(".chrome-talk")) at.blur();
       go({ chat: false });
     };
-    addEventListener("pointerdown", away, true);
-    return () => removeEventListener("pointerdown", away, true);
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
   }, [chat]);
   return <>{chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<TalkLine /></>;
 }

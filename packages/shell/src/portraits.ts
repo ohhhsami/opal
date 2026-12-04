@@ -5,6 +5,7 @@ import { CREATURE_THUMBNAIL_SIZE, type CreatureDoc, type CreatureRef } from "@eg
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { AmbientLight, DirectionalLight, OrthographicCamera, PerspectiveCamera, PMREMGenerator, Scene, WebGPURenderer } from "three/webgpu";
 import type { Object3D } from "three/webgpu";
+import { framedPortrait } from "./portrait-frame.ts";
 import type { Look } from "./scene/objects/looks/look.ts";
 import { makeMaterials } from "./scene/objects/materials.ts";
 import { makeCreature } from "./scene/objects/pets/creature.ts";
@@ -15,7 +16,7 @@ type Studio = { canvas: HTMLCanvasElement; renderer: WebGPURenderer; scene: Scen
 let studio: Promise<Studio> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 const done = new Map<string, Promise<string>>();
-const drawn = new WeakMap<CreatureDoc, Map<Look | undefined, Promise<string>>>();
+const drawn = new WeakMap<CreatureDoc, Map<string, Promise<string>>>();
 const looks = new WeakMap<Look, number>();
 let lookCount = 0;
 
@@ -41,27 +42,39 @@ async function open(): Promise<Studio> {
   return { canvas, renderer, scene, camera, mats: makeMaterials(), key, fill };
 }
 
-async function draw(what: CreatureRef | CreatureDoc, look?: Look, size = SIZE): Promise<string> {
+async function draw(what: CreatureRef | CreatureDoc, look?: Look, size = SIZE, dark = false): Promise<string> {
   const st = await (studio ??= open().catch((e) => { studio = null; throw e; }));
   const pet = makeCreature(what, 2, st.mats, { look });
   pet.group.rotation.y = -0.35;
   pet.tick(0, { busy: false, hover: true, still: true });
   st.scene.add(pet.group);
-  if (size !== SIZE) st.renderer.setSize(size, size, false);
+  st.scene.userData.creatureNight = dark;
+  st.renderer.setSize(size * 2, size * 2, false);
   try {
     await st.renderer.compileAsync(st.scene, st.camera);
+    for (const zoom of [0.68, 0.34, 0.17]) {
+      st.camera.zoom = zoom;
+      st.camera.updateProjectionMatrix();
+      st.renderer.render(st.scene, st.camera);
+      const portrait = framedPortrait(st.canvas, size);
+      if (portrait) return portrait;
+    }
+    // An empty or unusually large custom drawing still gets a PNG of the requested size.
+    st.renderer.setSize(size, size, false);
     st.renderer.render(st.scene, st.camera);
-    // Read back in the same task as the draw, before the canvas is presented and cleared.
     return st.canvas.toDataURL("image/png");
   } finally {
+    st.scene.userData.creatureNight = false;
     st.scene.remove(pet.group);
-    if (size !== SIZE) st.renderer.setSize(SIZE, SIZE, false);
+    st.camera.zoom = 1;
+    st.camera.updateProjectionMatrix();
+    st.renderer.setSize(SIZE, SIZE, false);
   }
 }
 
 /** Draw once when keeping a custom creature or baking the built-in files. Never called by a picker tile. */
-export function drawCreatureThumbnail(what: CreatureRef | CreatureDoc, look?: Look): Promise<string> {
-  const p = queue.then(() => draw(what, look, CREATURE_THUMBNAIL_SIZE));
+export function drawCreatureThumbnail(what: CreatureRef | CreatureDoc, look?: Look, dark = false): Promise<string> {
+  const p = queue.then(() => draw(what, look, CREATURE_THUMBNAIL_SIZE, dark));
   queue = p.catch(() => undefined);
   return p;
 }
@@ -78,24 +91,25 @@ export async function withCreatureThumbnail(doc: CreatureDoc, look?: Look): Prom
  * document as it is. An `own:` reference the page does not have yet gives its stand-in's picture and is drawn
  * again once the document arrives. `look` draws it in another look than felt.
  */
-export function creaturePortrait(what: CreatureRef | CreatureDoc, look?: Look): Promise<string> {
+export function creaturePortrait(what: CreatureRef | CreatureDoc, look?: Look, dark = false): Promise<string> {
+  if (look && !looks.has(look)) looks.set(look, ++lookCount);
+  const style = `${look ? looks.get(look) : 0}/${dark}`;
   const start = (): Promise<string> => {
-    const p = queue.then(() => draw(what, look));
+    const p = queue.then(() => draw(what, look, SIZE, dark));
     queue = p.catch(() => undefined);
     return p;
   };
   if (typeof what !== "string") {
     let by = drawn.get(what);
     if (!by) drawn.set(what, (by = new Map()));
-    let p = by.get(look);
+    let p = by.get(style);
     if (!p) {
-      by.set(look, (p = start()));
-      p.catch(() => by!.delete(look));
+      by.set(style, (p = start()));
+      p.catch(() => by!.delete(style));
     }
     return p;
   }
-  if (look && !looks.has(look)) looks.set(look, ++lookCount);
-  const key = `${what}/${look ? looks.get(look) : 0}`;
+  const key = `${what}/${style}`;
   let p = done.get(key);
   if (!p) {
     p = start();

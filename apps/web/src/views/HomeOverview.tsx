@@ -7,13 +7,13 @@ import { Icon } from "@egg/blocks";
 import { type EggRecord, moduleHome, modulesOf } from "@egg/schema";
 import { setRoomBlur, tileColour } from "@egg/shell";
 import { useLiveQuery } from "@tanstack/react-db";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { talkTo, useStore } from "../state.ts";
 import { records } from "../sync.ts";
 import { FocusTile } from "./FocusTile.tsx";
 import { HelperGrowth } from "./HelperGrowth.tsx";
 
-export function HomeOverview() {
+export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<HTMLDivElement | null>; below: boolean; hidden: boolean }) {
   const definition = useStore((s) => s.definition);
   const proposals = useStore((s) => s.proposals);
   const { data } = useLiveQuery((q) => q.from({ r: records }));
@@ -23,14 +23,11 @@ export function HomeOverview() {
   const loose = proposals.filter((p) => !modules.some((m) => m.id === moduleOf(p.hatchling)));
   const helpers = Object.values(definition.hatchlings).filter((h) => h.kind !== "first");
   const tiles = modules.length + (loose.length > 0 ? 1 : 0);
-  const any = tiles > 0 || helpers.length > 0;
-  const { scroller, below } = useBelowTheRoom(any);
-  if (!any) return null;
   const order = (i: number) => ({ "--i": i }) as CSSProperties;
   return (
     <>
       <div className="home-frost" aria-hidden />
-      <div className="home-scroll" ref={scroller}>
+      <div className="home-scroll" ref={scroller} inert={hidden}>
         <div className="home-stop" aria-hidden />
         <section className="home-stop home-overview" data-in={below || undefined} inert={!below} aria-labelledby="home-title">
           <h2 className="home-title" id="home-title">Mission Control</h2>
@@ -55,10 +52,16 @@ export function HomeOverview() {
 // Over the room, the scroll goes to whatever is under the pointer: the room's own canvas. So one flick there goes
 // to the stop above or below; over the tiles the scroll is the page's own. `below` turns true once the scroll has
 // come to rest on the tiles, and false as soon as it starts back up.
-function useBelowTheRoom(on: boolean) {
+export function useBelowTheRoom(on: boolean) {
   const scroller = useRef<HTMLDivElement>(null);
   const [below, setBelow] = useState(false);
-  useEffect(() => {
+  const pending = useRef(false);
+  const show = (down: boolean) => {
+    const el = scroller.current;
+    if (!el) { pending.current = down; return; }
+    el.scrollTo({ top: down ? el.clientHeight : 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  };
+  useLayoutEffect(() => {
     const el = scroller.current;
     if (!on || !el) return;
     // The room can mount after this effect because its 3D renderer is lazy-loaded. Set the values on
@@ -66,7 +69,7 @@ function useBelowTheRoom(on: boolean) {
     const app = el.parentElement;
     let quietUntil = 0;
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
+      if (e.ctrlKey || app?.hasAttribute("data-side") || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
       const target = e.target as Element | null;
       // Up from the top of the tiles goes back to the room too, so the way back never waits on the browser.
       const tilesTop = !!target?.closest?.(".home-overview") && e.deltaY < 0 && el.scrollTop <= el.clientHeight + 2;
@@ -88,8 +91,11 @@ function useBelowTheRoom(on: boolean) {
       app?.style.setProperty("--home-progress", `${progress}`);
       if (el.scrollTop < el.clientHeight * 0.9) setBelow(false);
     };
-    // Home always opens on the room, even where the browser would put the scroll back after a reload.
-    el.scrollTop = 0;
+    // Home opens on the room unless the rail asked for Mission Control before this surface mounted.
+    const down = pending.current;
+    pending.current = false;
+    el.scrollTop = down ? el.clientHeight : 0;
+    setBelow(down);
     leave();
     addEventListener("wheel", onWheel, { passive: true });
     el.addEventListener("scrollend", settle);
@@ -103,5 +109,5 @@ function useBelowTheRoom(on: boolean) {
       app?.style.removeProperty("--home-progress");
     };
   }, [on]);
-  return { scroller, below };
+  return { scroller, below, show };
 }

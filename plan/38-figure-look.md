@@ -19,6 +19,12 @@ Each person chooses a distinct silhouette. Some figures are animals, some are ob
 9. **Every figure is a different kind.** Never a kit of parts with the pieces swapped. One idea each, read at a glance at 40 px tall: mostly a head and a little more.
 10. **It hangs in white.** No ground is needed. What it throws on a floor is a shadow in colour.
 
+## In the dark studio
+
+The pen takes a pearl tint on dark backgrounds (E14). Scribbles and freestanding letters have a pale centre with the pen colour at its edges. Ink printed on a face stays dark. Small swarm motes lift their own hues. Hair catches a narrow light along each lock, and a blob catches light where its moving surface turns away. Cards and voxels keep their flat paint. Felt keeps the room’s light.
+
+In Chrome, all 169 built-in bodies were checked on the dark backdrop and in the picker. Eight were also checked walking and dancing, including Murmur’s flock, Puff’s hair and Squall’s merging surface.
+
 ## Kinds of body
 
 What an assistant designs from. One kind, one idea, then the rest follows.

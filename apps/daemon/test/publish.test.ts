@@ -64,6 +64,24 @@ describe("what can be published", () => {
 });
 
 describe("publishing", () => {
+  it("reports local creations even before the owner signs in or publishes anything", async () => {
+    const egg = await newEgg(false);
+    const s = new Services(egg, { driver: new FakeDriver(), settings: settings as never, keys: {} });
+    expect(await shelf(s)).toMatchObject({ hasCreations: false, account: null, mine: [] });
+
+    egg.db.run("INSERT INTO files (id, name, size, at) VALUES ('file_art', 'Drawing.png', 10, '')");
+    expect((await shelf(s)).hasCreations).toBe(true);
+    egg.db.run("DELETE FROM files WHERE id = 'file_art'");
+
+    egg.db.run("INSERT INTO stage (id, kind, at, json) VALUES ('art', 'ink', '', '{}')");
+    expect((await shelf(s)).hasCreations).toBe(true);
+    egg.db.run("DELETE FROM stage WHERE id = 'art'");
+    expect((await shelf(s)).hasCreations).toBe(false);
+
+    await egg.store.userEdit([{ path: "pages/p_art.json", content: JSON.stringify({ id: "p_art", title: "Art", kind: "page", components: [{ id: "root", component: "Page", children: [] }] }) }]);
+    expect((await shelf(s)).hasCreations).toBe(true);
+  });
+
   it("sends the settings, every file, then what stays, as the signed-in owner", async () => {
     const { s, sent } = await world();
     const site = await publish(s, "page:p_board", { visibility: "public" });
