@@ -1,5 +1,4 @@
-/* The world's page: a canvas, and Egg's own interface over it. This sheet holds Egg's tokens (copied from
-   packages/blocks/src/styles/tokens.css: the page is served on its own and cannot read the app's sheet), the page's
+/* The world's page: a canvas, and Egg's own interface over it. The bundle starts with the home UI tokens. This sheet holds the page's
    base, and the pieces every part builds from. Each part's own sheet lies beside it and adds only what is its own.
 
    ---- Shared pieces -------------------------------------------------------------------------------------------
@@ -41,23 +40,12 @@
 @font-face { font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("/_egg/geist.woff2") format("woff2-variations"); }
 @font-face { font-family: "Instrument Serif"; font-style: normal; font-display: swap; font-weight: 400; src: url("/_egg/instrument-serif.woff2") format("woff2"); }
 :root {
-  --egg-accent-h: 228;
-  --egg-accent: oklch(0.54 0.22 268); --egg-accent-soft: oklch(0.54 0.22 268 / 0.09); --egg-on-accent: oklch(0.99 0 0);
-  --egg-ink: oklch(0.19 0.02 285); --egg-ink-2: oklch(0.43 0.025 285); --egg-ink-3: oklch(0.6 0.03 285);
-  --egg-line: oklch(0.3 0.06 285 / 0.09); --egg-line-strong: oklch(0.3 0.06 285 / 0.18);
-  --egg-surface: oklch(1 0 0); --egg-surface-2: oklch(0.975 0.012 288); --egg-hover: oklch(0.54 0.2 268 / 0.07); --egg-room: oklch(1 0 0);
-  --egg-shadow: oklch(0.5 0.2 278 / 0.22);
-  --egg-tone-neutral: oklch(0.5 0.07 278); --egg-tone-blue: oklch(0.56 0.15 255); --egg-tone-green: oklch(0.56 0.13 155);
-  --egg-tone-amber: oklch(0.66 0.14 75); --egg-tone-red: oklch(0.58 0.19 25); --egg-tone-violet: oklch(0.55 0.17 300);
-  --egg-font: "Geist Variable", ui-sans-serif, -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
-  --egg-font-display: "Instrument Serif", "New York", "Iowan Old Style", Georgia, serif;
-  --egg-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --egg-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: light dark;
   /* Glass over a scene that moves and is full of colour: whiter than Egg's rail, so words stay easy to read. */
   --glass: color-mix(in oklch, var(--egg-surface) 82%, transparent); --glass-blur: blur(22px) saturate(1.5);
   --edge: 16px;
   /* The scene's own colours, for the few places a panel names a thing of the scene. */
-  --bg: #fbfcff; --ink: var(--egg-ink); --muted: var(--egg-ink-3); --line: var(--egg-line); --line-strong: var(--egg-line-strong);
+  --bg: light-dark(#fbfcff, #0b0a16); --ink: var(--egg-ink); --muted: var(--egg-ink-3); --line: var(--egg-line); --line-strong: var(--egg-line-strong);
   --cyan: #2dd8ff; --pink: #ff4fa8; --yellow: #ffd84d; --green: #7ce85b; --orange: #ff9548; --sky: #7ed7ff;
   font: 14px/1.45 var(--egg-font); color: var(--egg-ink); -webkit-font-smoothing: antialiased;
 }
@@ -73,6 +61,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: 1; pointer-event
   radial-gradient(60% 50% at 0% 0%, oklch(0.9 0.06 300 / 0.2), transparent 70%),
   radial-gradient(50% 44% at 100% 0%, oklch(0.9 0.07 340 / 0.16), transparent 70%),
   linear-gradient(180deg, transparent 70%, oklch(0.93 0.04 268 / 0.16)); }
+@media (prefers-color-scheme: dark) { body::before { opacity: 0.12; } }
 #ui { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 :focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }

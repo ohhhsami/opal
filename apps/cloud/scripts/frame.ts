@@ -20,6 +20,7 @@ cpSync(join(root, "../web/public/creature-thumbnails"), join(out, "creature-thum
 // Each part of the world's page keeps its own look beside it. They go out as one sheet, the page's own first.
 const sheets = readdirSync(join(root, "world")).filter((f) => f.endsWith(".css")).sort((a, b) => Number(b === "world.css") - Number(a === "world.css") || a.localeCompare(b));
 const worldStyles = sheets.map((f) => readFileSync(join(root, "world", f), "utf8"));
+worldStyles.unshift(readFileSync(join(root, "../../packages/blocks/src/styles/tokens.css"), "utf8"));
 worldStyles.push(readFileSync(join(root, "../../packages/shell/src/creature-picker.css"), "utf8"));
 writeFileSync(join(out, "world.css"), worldStyles.join("\n"));
 // The world draws its labels on a canvas, so its typeface is a file of its own and not a hope about the visitor's computer.

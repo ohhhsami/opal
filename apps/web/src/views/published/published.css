@@ -89,8 +89,10 @@
 
 /* The world and an open publication use the top gutter while Opal's header is tucked away. */
 .pub-everyone { padding: 62px 14px 14px calc(var(--rail-space) + 8px); height: 100%; }
-.pub-world { flex: 1; align-self: stretch; min-height: 0; border-radius: 24px; overflow: hidden; background: #fbfcff; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 70px -30px var(--egg-shadow); animation: pub-rise 760ms var(--egg-ease) both 120ms; }
-.pub-world iframe { display: block; width: 100%; height: 100%; border: 0; background: #fbfcff; }
+.pub-world { flex: 1; align-self: stretch; min-height: 0; border-radius: 24px; overflow: hidden; background: var(--egg-room); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 70px -30px var(--egg-shadow); animation: pub-rise 760ms var(--egg-ease) both 120ms; }
+.pub-world iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--egg-room); }
+[data-egg-mode="light"] .pub-world iframe { color-scheme: light; }
+[data-egg-mode="dark"] .pub-world iframe { color-scheme: dark; }
 .pub-world:has(.pub-world-setup) { display: grid; place-items: center; }
 .pub-world-setup { background: var(--egg-surface); }
 .app[data-world] > :is(.chrome-talk, .wisps) { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 200ms; }

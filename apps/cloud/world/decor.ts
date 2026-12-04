@@ -1,4 +1,4 @@
-// The scenery, in the room's own forms: great pearl eggs in felt nests, stacks of lacquer pebbles, felt arches and
+// The scenery, in the room's own forms: clusters of faceted crystals, stacks of lacquer pebbles, felt arches and
 // low pale hills, standing about between the plazas, and soft clouds that drift over and throw their shadows. All
 // of it is laid out by arithmetic on where it stands, so the same world always has the same scenery. And the air.
 import * as THREE from "three";
@@ -10,14 +10,17 @@ import { GEO } from "./egg.ts";
 import { plazaSize } from "./plaza-layout.ts";
 import { mats, pale, shared } from "./stuff.ts";
 
-type Rocking = { group: THREE.Group; phase: number; by: number };
 type Cloud = { group: THREE.Group; x: number; z: number; y: number; speed: number; phase: number };
 
 /** Scenery stands on a grid this wide, each piece moved about inside its square. */
 const GRID = 132;
 /** How far from the middle of the pillars scenery is laid, and how much room a plaza is left. */
 const REACH = 1150, CLEAR = 46;
-const NEST = shared(new THREE.TorusGeometry(1, 0.3, 16, 48).rotateX(Math.PI / 2));
+const CRYSTAL = shared(new THREE.LatheGeometry([
+  new THREE.Vector2(0.01, 0), new THREE.Vector2(0.24, 0.08),
+  new THREE.Vector2(0.21, 0.72), new THREE.Vector2(0.001, 1),
+], 5).toNonIndexed());
+CRYSTAL.computeVertexNormals();
 const ARCH = shared(new THREE.TorusGeometry(1, 0.17, 16, 40, Math.PI));
 const CLOUDS = { count: 11, box: 1500, low: 165, high: 270 } as const;
 
@@ -27,7 +30,6 @@ const colourOf = (name: string): string => STYLE.accents[hash(name) % STYLE.acce
 
 export function init(ctx: Ctx): void {
   const air = createAir(ctx);
-  const rocking: Rocking[] = [];
   let laid: THREE.Group | null = null;
   let laidFor = "";
 
@@ -37,21 +39,20 @@ export function init(ctx: Ctx): void {
     return m;
   };
 
-  /** A great pearl egg sat in a felt nest. It rocks a little. */
-  function egg(key: string): THREE.Group {
+  /** Three cut crystal spires lean out of a common foot. */
+  function crystals(key: string): THREE.Group {
     const group = new THREE.Group();
+    group.name = "Crystal spires";
     const tall = 24 + of(`${key}-tall`) * 34;
-    const colour = colourOf(`${key}-nest`);
-    const rock = new THREE.Group();
-    const shell = mesh(GEO.egg, of(`${key}-pearl`) < 0.7 ? mats.shell : mats.pearl(colour));
-    shell.scale.setScalar(tall);
-    shell.position.y = tall * 0.1;
-    rock.add(shell);
-    const nest = mesh(NEST, mats.felt(pale(colour, 0.12)));
-    nest.scale.set(tall * 0.36, tall * 0.3, tall * 0.36);
-    nest.position.y = tall * 0.085;
-    group.add(rock, nest);
-    rocking.push({ group: rock, phase: of(`${key}-phase`) * 6.3, by: 0.035 });
+    const colour = colourOf(key);
+    for (const [side, height, lean] of [[0, 1, 0.08], [-0.14, 0.62, 0.34], [0.15, 0.48, -0.38]] as const) {
+      const spire = mesh(CRYSTAL, side === 0 ? mats.pearl(colour) : mats.tile(colour));
+      spire.scale.setScalar(tall * height);
+      spire.position.x = tall * side;
+      spire.rotation.z = lean;
+      group.add(spire);
+    }
+    group.rotation.y = of(`${key}-turn`) * Math.PI * 2;
     return group;
   }
 
@@ -103,7 +104,6 @@ export function init(ctx: Ctx): void {
     if (sig === laidFor) return;
     laidFor = sig;
     if (laid) ctx.drop(laid);
-    rocking.length = 0;
     laid = new THREE.Group();
     const cx = pillars.reduce((sum, p) => sum + p.x, 0) / pillars.length, cz = pillars.reduce((sum, p) => sum + p.z, 0) / pillars.length;
     const span = Math.ceil(REACH / GRID);
@@ -117,7 +117,7 @@ export function init(ctx: Ctx): void {
       const kind = of(`${key}-kind`);
       const room = kind < 0.34 ? 70 : 22;
       if (pillars.some((p) => Math.hypot(p.x - x, p.z - z) < plazaSize(p.radius).along + CLEAR + room)) continue;
-      const piece = kind < 0.34 ? hill(key) : kind < 0.58 ? egg(key) : kind < 0.86 ? stack(key) : arch(key);
+      const piece = kind < 0.34 ? hill(key) : kind < 0.58 ? crystals(key) : kind < 0.86 ? stack(key) : arch(key);
       piece.position.set(x, 0, z);
       laid.add(piece);
     }
@@ -146,7 +146,6 @@ export function init(ctx: Ctx): void {
 
   ctx.frame((dt, t) => {
     air.frame(dt);
-    for (const r of rocking) r.group.rotation.set(Math.sin(t * 0.5 + r.phase) * r.by, 0, Math.sin(t * 0.37 + r.phase * 1.3) * r.by);
     const me = ctx.me.pos;
     for (const cloud of clouds) {
       cloud.group.position.set(wrap(cloud.x + t * cloud.speed, me.x), cloud.y + Math.sin(t * 0.21 + cloud.phase) * 4, wrap(cloud.z + t * cloud.speed * 0.3, me.z));

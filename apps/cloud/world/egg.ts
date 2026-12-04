@@ -33,3 +33,5 @@ export { BALL_R } from "../../../packages/shell/src/life/ball.ts";
 export { BAG, bagsOf, nestSpot } from "../../../packages/shell/src/life/areas.ts";
 export { bagGeometry } from "../../../packages/shell/src/scene/objects/beanBag.ts";
 export type { Table } from "../../../packages/shell/src/life/areas.ts";
+export { ROOM_COLORS } from "../../../packages/shell/src/scene/room-colors.ts";
+export { makeNightLamps } from "../../../packages/shell/src/scene/night-lamps.ts";
