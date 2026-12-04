@@ -72,7 +72,7 @@ function PinnedRecord({ id, current, children }: { id: string; current: boolean;
   const label = rt.labelOf(id);
   return (
     <div className="rail-row">
-      <button type="button" className="rail-item" aria-current={current ? "true" : undefined} onClick={() => go({ record: id, overlay: null, stage: "closed" })}>
+      <button type="button" className="rail-item" aria-current={current ? "true" : undefined} onClick={() => go({ record: id, overlay: null })}>
         <Icon name={collection.icon ?? "file-text"} size={16} /><span>{label}</span>
       </button>
       {children}

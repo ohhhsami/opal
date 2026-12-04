@@ -98,7 +98,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const canvas = nav.stage === "open";
   const standalone = page && siteEmbed(page);
   const canDock = !!page && !canvas && !standalone;
-  const recordSize = nav.record ? (sizes.record === "side" && !canDock ? "centre" : sizes.record) : null;
+  const recordSize = sizes.record === "side" && !canDock ? "centre" : sizes.record;
+  const openRecordSize = nav.record ? recordSize : null;
   const up = () => go(page?.parent && definition.pages[page.parent] ? { page: page.parent, record: null } : { room: true, record: null });
   const tree = pageTree(definition);
   // A record page is how one record looks, not somewhere to go: it never sits beside a page.
@@ -114,14 +115,14 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   // A record opened over its page closes when you click anywhere that is not the record, or a part of it drawn
   // above the app (a deck being presented). At the side, the page beside it is live, so a click there is for the page.
   useEffect(() => {
-    if (!recordSize || recordSize === "side") return;
+    if (!openRecordSize || openRecordSize === "side") return;
     const down = (e: PointerEvent) => {
       if ((e.target as Element | null)?.closest?.('.egg-panel[data-slot="peek"], [data-egg-above], .chrome, .sheet-back, .toasts, .side-column')) return;
       go({ record: null });
     };
     addEventListener("pointerdown", down, true);
     return () => removeEventListener("pointerdown", down, true);
-  }, [recordSize]);
+  }, [openRecordSize]);
   // A click on the page beside this one goes to it. Side panels take no clicks themselves, so that the edge of
   // the page in front is never theirs: the click arrives at the room, and is matched by where it landed.
   useEffect(() => {
@@ -223,10 +224,10 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const site = !!standalone && !nav.record && !canvas;
   const shareOf = site && page ? shareSource(page) : null;
   const canShare = useCanShare(shareOf);
-  const full = recordSize === "full" || (!!page && sizes.page && !nav.record) || site;
+  const full = openRecordSize === "full" || (!!page && sizes.page && !nav.record) || site;
   // The pages in the room. Each keeps its panel while it is in the row, so a move to the page at a side
   // carries the row along by one. No pages at the sides while something else has the width.
-  const sides = !!page && nav.stage !== "open" && !full && recordSize !== "side";
+  const sides = !!page && nav.stage !== "open" && !full && openRecordSize !== "side";
   const row = usePageRow(page, sides ? prev : undefined, sides ? next : undefined, treeOrder(tree));
   // A published thing opened inside Egg takes the width too.
   const visiting = usePublishing((s) => !!s.visit);
@@ -237,7 +238,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const fullHeight = Math.max(420, view.h - 132);
   // At the side, the record and the page share the width between the rails: the page gives up what the record takes.
   const sideWidth = Math.min(sizes.side, Math.max(360, view.w - side * 2 - 24 - 480));
-  const width = recordSize === "side" ? Math.max(400, Math.min(960, view.w - side * 2 - 24 - sideWidth)) : sizes.page && page ? fullWidth : Math.max(560, Math.min(960, view.w - side * 2));
+  const width = openRecordSize === "side" ? Math.max(400, Math.min(960, view.w - side * 2 - 24 - sideWidth)) : sizes.page && page ? fullWidth : Math.max(560, Math.min(960, view.w - side * 2));
   // Panels rest a little above centre, clear of the names at the top and the line you talk into at the bottom.
   const height = sizes.page && page ? fullHeight : Math.max(420, Math.min(820, view.h - 172));
   const offsetY = -14;
@@ -266,14 +267,14 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
-    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={recordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined}>
+    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined}>
       <Backdrop accent={accent} dark={dark} />
       <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
         {row.map((s) => {
           const front = s.slot === "focus";
           return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
         })}
-        {nav.record && recordSize && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={recordSize} canDock={canDock} /></Panel>}
+        {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={recordSize} canDock={canDock} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - side * 2))} height={height}><CanvasPanel /></Panel>}
       </Room>
       {site && <SiteOrLive page={page!} />}
