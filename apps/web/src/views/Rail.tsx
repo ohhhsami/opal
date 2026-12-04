@@ -34,7 +34,7 @@ function useEnds() {
 }
 
 /**
- * The web rail adds Everyone, Published and the things pinned from it, each opening the thing itself.
+ * The web rail lists Everyone, Published and the things pinned from it, each opening the thing itself.
  */
 function PublishedRail() {
   const place = usePublishing((s) => s.place);
@@ -47,10 +47,8 @@ function PublishedRail() {
   );
   return (
     <>
-      <div className="rail-group">
-        {row("Everyone", "globe", place === "everyone" && !atPin, () => { leave(); goTo("everyone"); })}
-        {row("Published", "upload", place === "mine" && !atPin, () => { leave(); goTo("mine"); })}
-      </div>
+      {row("Everyone", "globe", place === "everyone" && !atPin, () => { leave(); goTo("everyone"); })}
+      {row("Published", "upload", place === "mine" && !atPin, () => { leave(); goTo("mine"); })}
       {pinned.length > 0 && (
         <div className="rail-group">
           {pinned.map((p) => (
@@ -93,9 +91,13 @@ export function Rail({ home, below, showHome, showWeb }: { home: boolean; below:
         <button type="button" aria-pressed={side} onClick={() => { if (!side) showWeb(); }}><span>World</span></button>
         <button type="button" aria-pressed={!side} onClick={() => showHome(false)}><span>Yours</span></button>
       </div>
-      <button type="button" className="rail-item" aria-current={home && !side && !below ? "page" : undefined} onClick={() => showHome(false)}><Icon name="home" size={16} /><span>Home</span></button>
-      <button type="button" className="rail-item" aria-current={home && !side && below ? "page" : undefined} onClick={() => showHome(true)}><Icon name="layout-dashboard" size={16} /><span>Mission Control</span></button>
-      {side ? <PublishedRail /> : <PagesRail rail={rail} below={below} />}
+      {side ? <PublishedRail /> : (
+        <>
+          <button type="button" className="rail-item" aria-current={home && !below ? "page" : undefined} onClick={() => showHome(false)}><Icon name="home" size={16} /><span>Home</span></button>
+          <button type="button" className="rail-item" aria-current={home && below ? "page" : undefined} onClick={() => showHome(true)}><Icon name="layout-dashboard" size={16} /><span>Mission Control</span></button>
+          <PagesRail rail={rail} below={below} />
+        </>
+      )}
     </nav>
   );
 }

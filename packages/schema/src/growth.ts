@@ -21,6 +21,8 @@ export const GrowthPath = z.strictObject({
   title: z.string().max(60),
   why: z.string().max(240),
   unlocks: z.string().max(160),
+  /** Observable evidence for the next maturity review, for model-written ideas. */
+  check: z.string().min(1).max(240).optional(),
   estTokens: z.number().int().nonnegative(),
   needs: z.array(z.enum(["user-input", "new-hatchling", "cloud", "new-block"])).default([]),
   status: z.enum(["suggested", "approved", "declined", "built"]).default("suggested"),

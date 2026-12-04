@@ -7,6 +7,7 @@ import { get } from "../api.ts";
 import { go, setState, useStore } from "../state.ts";
 import { Conversations } from "./Conversations.tsx";
 import { Face, Faces, hatchlingName } from "./Face.tsx";
+import { chatTranscript } from "./chat-transcript.ts";
 import { BubbleContent } from "./BubbleContent.tsx";
 
 const NONE: Bubble[] = [];
@@ -15,10 +16,11 @@ const BUSY = ["running", "checking"];
 /** `members` is who is in it before the daemon has said: a helper's talk can be opened before anything is said in it. */
 export function TalkThread({ id, members: before = [] }: { id: string; members?: string[] }) {
   const definition = useStore((s) => s.definition);
-  const bubbles = useStore((s) => s.talkBubbles[id] ?? NONE);
+  const stored = useStore((s) => s.talkBubbles[id] ?? NONE);
   const [talk, setTalk] = useState<TalkInfo | null>(null);
   const [listing, setListing] = useState(false);
   const members = [...(talk?.members ?? before)].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0));
+  const bubbles = chatTranscript(stored, members[0] ?? id.replace(/^w\./, ""));
   const speaker = useStore((s) => members.find((m) => s.live[m]) ?? null);
   const text = useStore((s) => (speaker ? s.live[speaker] ?? "" : ""));
   const live = speaker ? ([speaker, text] as const) : null;

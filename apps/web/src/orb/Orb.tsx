@@ -137,10 +137,8 @@ export function Orb({ mode, act, accent, dark, onAmount, openChat }: { mode: Mod
         }
       }
       look.form = ease(shape ? 1 : 0, look.form, 8);
-      // How loud: the microphone while it listens, its own voice while it speaks. Words written with no voice
-      // still move it, in the rhythm of speech.
-      const heard = levels();
-      const level = forcedLevel() ?? (m === "talking" ? spoken(t) : m === "listening" ? Math.max(heard.mic, 0.12) : 0);
+      // Each voice drives its own motion, including the pauses between words.
+      const level = forcedLevel() ?? (m === "talking" ? spoken() : m === "listening" ? levels().mic : 0);
       look.level = ease(Math.min(1, level * 1.6), look.level, level > look.level ? 22 : 9);
       // Only your voice runs through it: while it speaks it only pulses, so who is speaking is plain.
       if (m === "listening") {

@@ -54,7 +54,7 @@ export function Cursor({ shape, goal, home, small = 1, colours, dark, seed = 1, 
       const ease = (to: number, from: number, rate: number) => from + (to - from) * (still ? 1 : 1 - Math.exp(-dt * rate));
       look.talk = ease(hold.talk ? 1 : 0, look.talk, 7);
       look.work = ease(hold.work, look.work, 6);
-      const level = hold.talk ? spoken(t) : 0;
+      const level = hold.talk ? spoken() : 0;
       look.level = ease(Math.min(1, level * 1.6), look.level, level > look.level ? 22 : 9);
       // The figure of the act, poured from the same strokes as a helper's cursor and the orb in front.
       if (hold.figure) {

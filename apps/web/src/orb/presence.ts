@@ -20,7 +20,7 @@ export type Inputs = {
   chat: boolean;
   /** The owner is speaking, or typing into the line. */
   listening: boolean;
-  /** It is speaking aloud, or its words are being written. */
+  /** Its voice is playing. */
   talking: boolean;
   /** A run of its own is in flight. */
   busy: boolean;

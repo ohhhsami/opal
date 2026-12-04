@@ -1,6 +1,6 @@
 // The growth review: a checklist scored from evidence, a stage computed from the scores by fixed thresholds,
 // and growth paths the user steers. The reviewer suggests. It never builds.
-import { DIMENSIONS, type GrowthPath, GrowthRecord, type Scores, STAGE_NAMES, stageFor } from "@egg/schema";
+import { DIMENSIONS, type GrowthPath, GrowthRecord, growthWork, type Scores, STAGE_NAMES, stageFor } from "@egg/schema";
 import { SCORE_LEVELS } from "../judges/index.ts";
 import type { Services } from "../services.ts";
 import { pathsFrom } from "./ideas.ts";
@@ -135,11 +135,12 @@ export class Growth {
     const set = this.setPath(subject, path, "approved");
     if (!set) return;
     const p = set.path;
+    const work = growthWork(p, set.record.subjectKind);
     const h = this.s.egg.definition.hatchlings[subject];
     const comments = set.record.comments.map((c) => c.text).join(" / ");
     const said = comments ? `\nThe user's comments on this part of the workspace, which outrank everything else: ${comments}` : "";
     if (p.by === "self" && h) {
-      const task = p.task ?? p.title;
+      const task = work.task;
       const extra = `The owner asked for this from your growth view. Why: ${p.why}${said}`;
       const run = h.runs === "cloud+local" && h.kind !== "first"
         ? this.s.cloud.runNow(h, `${task}\n${extra}`).then(() => true)
@@ -151,7 +152,7 @@ export class Growth {
     void this.s.runs.start({
       hatchling: "h_first", origin: "growth", growthPath: path,
       request: `Grow ${subject}: ${p.title}`,
-      extra: `${p.task ? `What to do: ${p.task}\n` : ""}Why: ${p.why}\nIt should unlock: ${p.unlocks}${said}`,
+      extra: `What to do: ${work.task}\nWhy: ${p.why}\nIt should unlock: ${work.benefit}${said}`,
     }).then((o) => { if (o?.merged) this.setPath(subject, path, "built"); }).catch(() => undefined);
   }
 

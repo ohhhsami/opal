@@ -84,7 +84,6 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   const floor = floorOf(nav, definition);
   const running = useStore((s) => (floor ? s.running[floor] : undefined));
   const doing = useStore((s) => (floor ? s.doing[floor] ?? 0 : 0));
-  const live = useStore((s) => (floor ? !!s.live[floor] : false));
   const act = useAct();
   // No helper yet: the room is bare and Opal is all there is in it.
   const alone = useStore((s) => !Object.values(s.definition.hatchlings).some((h) => h.kind !== "first"));
@@ -142,7 +141,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
       const step = forced && home && now >= until ? { mode: forced.mode, again: Infinity } : presence.current.step({
         home, opal: chief, alone: alone && chief, dismissedUntil: until, chat: s.nav.chat, now,
         listening: v.listening || typing,
-        talking: v.speaking || v.saying || !!v.draft.hatchling || live,
+        talking: v.speaking,
         busy: BUSY.includes(running ?? ""), doing,
       });
       setMode(step.mode);
@@ -153,7 +152,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
     };
     look();
     return () => { if (timer) clearTimeout(timer); };
-  }, [who, floor, atHome, nav.chat, voice.listening, voice.speaking, voice.saying, voice.draft.hatchling, running, doing, live, alone, dismissedUntil]);
+  }, [who, floor, atHome, nav.chat, voice.listening, voice.speaking, running, doing, alone, dismissedUntil]);
 
   const amount = (k: number, veil = k) => { down.current = k < 0.02; setAmount(k, veil); if (who && who !== "h_first") setHelperUp(k > 0.02 ? who : null); };
   useEffect(() => () => { setAmount(0); setHelperUp(null); }, []);

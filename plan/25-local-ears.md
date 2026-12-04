@@ -59,7 +59,7 @@ If the reply ends while you are still speaking, your words are an ordinary turn 
 
 The Mac transcribes once. The page gives the turn an ID before submission. The daemon claims it once in SQLite and starts the thinker. A separate, tool-free request can return one spoken line. Only the thinker decides and performs actions. When an OpenAI API key is available, the fast request uses the configured drawer model at low effort. Otherwise a Claude workspace can use its signed-in agent on Haiku at low effort. The request gets the transcript and the current page, record and focus labels. A missing provider, timeout or unusable answer leaves the turn with the thinker. Exact page and pointing questions can use the captured label without a model request.
 
-The browser picks one line for Kokoro. It records an early line with the user’s turn when playback starts. An interim line can be followed by a question, a confirmed result or a failure. Local echo detection and the interruption mark include the words that actually played. A streamed conversational answer can begin at a phrase boundary. Work that needs a decision waits for the thinker's result.
+The browser picks one line for Kokoro. When playback starts, the chat shows the exact quick reply in an assistant bubble immediately after the user’s transcript. The line stays in that conversation when reopened (E10). An interim line can be followed by a question, a confirmed result or a failure. Local echo detection and the interruption mark include the words that actually played. A streamed conversational answer can begin at a phrase boundary. Work that needs a decision waits for the thinker's result.
 
 | At the moment audio would play | What the user hears |
 |---|---|

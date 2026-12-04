@@ -13,6 +13,7 @@ import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
 import { watch } from "./Work.tsx";
+import { chatTranscript } from "./chat-transcript.ts";
 import { BubbleContent } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named, nameOf } from "./floor.ts";
@@ -67,7 +68,7 @@ function Activity() {
 
 /** The whole conversation, opened from the line. */
 function Thread() {
-  const bubbles = useStore((s) => s.bubbles);
+  const bubbles = chatTranscript(useStore((s) => s.bubbles), "h_first");
   const proposals = useStore((s) => s.proposals);
   const title = useStore((s) => s.threads.find((t) => t.id === s.thread)?.title ?? "");
   const count = useStore((s) => s.threads.length);

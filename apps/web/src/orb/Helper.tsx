@@ -72,7 +72,7 @@ export function Helper({ id, mode, accent, onAmount }: { id: string; mode: Mode;
       // moves as one talking does, turning and leaning a little from side to side.
       t += dt;
       const talking = m === "talking";
-      const n = still ? nod.rest() : nod.step(dt, t, talking, talking ? spoken(t) : 0);
+      const n = still ? nod.rest() : nod.step(dt, t, talking, talking ? spoken() : 0);
       talk += ((talking && !still ? 1 : 0) - talk) * (1 - Math.exp(-dt * 4));
       const sway = Math.sin(t * 0.9) * 0.7 + Math.sin(t * 2.3 + 1) * 0.3;
       turn += (sway * 0.2 * talk - turn) * (1 - Math.exp(-dt * 6));

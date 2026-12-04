@@ -1,16 +1,15 @@
-/* Two marks in the icon rail. Hovering or focusing the switch opens its labels. */
+/* Two marks in the icon rail. Both labels appear as soon as the rail is wide enough. */
 .rail-switch {
   position: relative;
   container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-self: start;
-  width: 38px;
+  flex: none;
   height: 28px;
   gap: 2px;
   margin-bottom: 2px;
   border-radius: 10px;
-  transition: width 220ms var(--egg-ease), background 180ms;
+  transition: background 180ms;
 }
 .rail-switch > button {
   all: unset;
@@ -36,7 +35,7 @@
 .rail-switch > button[aria-pressed="true"] { color: var(--egg-ink); }
 .rail-switch > button[aria-pressed="true"]::before { background: var(--egg-ink-3); }
 .rail-switch > button > span { opacity: 0; }
-.rail-switch:is(:hover, :has(:focus-visible)) { width: 100%; background: var(--egg-hover); }
+.rail:is(:hover, :has(:focus-visible)) .rail-switch { background: var(--egg-hover); }
 /* Keep the strokes until both words fit, including while the rail is moving. */
 @container (min-width: 88px) {
   .rail-switch > button::before { opacity: 0; }

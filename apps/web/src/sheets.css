@@ -165,6 +165,12 @@ a.egg-button { text-decoration: none; flex: none; }
 .idea-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .idea-title { font-weight: 600; }
 .idea-why { font-size: var(--egg-text-s); }
+.idea-details summary { width: fit-content; cursor: pointer; font-size: var(--egg-text-s); color: var(--egg-accent); }
+.growth-explanation { margin: 0; font-size: var(--egg-text-s); overflow-wrap: anywhere; }
+.idea-details[open] .growth-explanation { margin-block: var(--egg-2); }
+.growth-explanation dt { font-weight: 600; }
+.growth-explanation dd { margin: 2px 0 0; color: var(--egg-ink-2); }
+.growth-explanation dd + dt { margin-top: var(--egg-2); }
 .idea-meta { display: flex; flex-wrap: wrap; gap: var(--egg-3); font-size: var(--egg-text-xs); }
 .idea-actions { display: inline-flex; align-items: center; gap: var(--egg-2); flex: none; }
 .idea-status { flex: none; font-size: var(--egg-text-s); font-weight: 600; color: var(--egg-accent); }

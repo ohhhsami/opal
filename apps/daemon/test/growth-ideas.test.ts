@@ -1,4 +1,4 @@
-import { serialise } from "@egg/schema";
+import { growthWork, serialise } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import { readIdeas } from "../src/growth/look.ts";
 import { subjectsOf } from "../src/growth/signals.ts";
@@ -49,6 +49,12 @@ describe("every hatchling has a way to grow", () => {
     const first = helper.paths.find((p) => p.id === "gp_first_task")!;
     expect(first).toMatchObject({ status: "suggested", by: "self" });
     expect(helper.paths.some((p) => p.id === "gp_run_now")).toBe(false);
+    const schedule = helper.paths.find((p) => p.id === "gp_schedule")!;
+    expect(growthWork(schedule, "hatchling")).toMatchObject({
+      task: expect.stringContaining(scout.job),
+      benefit: expect.stringContaining("by hand"),
+      check: expect.stringContaining("active routine"),
+    });
     driver.script({ say: "Three suppliers compared." });
     s.growth.grow("h_scout", "gp_first_task");
     expect(s.growth.get("h_scout")!.paths.find((p) => p.id === "gp_first_task")!.status).toBe("approved");
@@ -95,15 +101,16 @@ describe("every hatchling has a way to grow", () => {
 
 describe("the look that writes ideas", () => {
   const answer = JSON.stringify({ ideas: [
-    { subject: "h_scout", title: "Track supplier prices weekly", why: "It compared prices once, on request", task: "Check the same suppliers again and note what changed.", by: "self", cost: "small", needs: [] },
+    { subject: "h_scout", title: "Track supplier prices weekly", why: "It compared prices once, on request", unlocks: "See price changes before placing an order.", check: "Finishes counts the completed comparison run.", task: "Check the same suppliers again and note what changed.", by: "self", cost: "small", needs: [] },
     { subject: "h_gone", title: "Not a part", why: "x", task: "x", by: "self" },
     { subject: "h_scout", title: "No task" },
+    { subject: "h_scout", title: "Missing evidence", why: "Prices moved", task: "Compare suppliers.", unlocks: "Spot price changes" },
   ] });
 
   it("reads only what it asked for", () => {
     const ideas = readIdeas(`Here you go: ${answer}`, new Set(["h_scout"]), new Set());
     expect([...ideas.keys()]).toEqual(["h_scout"]);
-    expect(ideas.get("h_scout")).toMatchObject([{ id: "gp_x_track_supplier_prices_weekly", by: "self", estTokens: 20_000, status: "suggested" }]);
+    expect(ideas.get("h_scout")).toMatchObject([{ id: "gp_x_track_supplier_prices_weekly", unlocks: "See price changes before placing an order.", check: "Finishes counts the completed comparison run.", by: "self", estTokens: 20_000, status: "suggested" }]);
     expect(readIdeas("Nothing to do.", new Set(["h_scout"]), new Set()).size).toBe(0);
   });
 

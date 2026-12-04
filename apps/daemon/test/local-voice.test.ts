@@ -20,6 +20,8 @@ it("submits the thinker once, returns the screen answer in parallel, and records
     expect(await b).toEqual({ line: null });
     expect(await a).toEqual({ line: { kind: "answer", text: "Orders" } });
     heardLine(s, turn.id);
+    heardLine(s, turn.id);
+    expect(egg.stream.since(0).filter(e => e.type === "voice.heard")).toHaveLength(1);
     await vi.waitFor(() => expect(events).toContain("hatchling"), { timeout: 10000 });
     expect(events.filter(w => w === "user")).toHaveLength(1);
     expect(s.stage.snapshot().bubbles.find(b => b.who === "user")).toMatchObject({ spokenReply: { kind: "answer", text: "Orders" } });

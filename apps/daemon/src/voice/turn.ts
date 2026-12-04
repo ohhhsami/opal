@@ -25,5 +25,10 @@ export function heardLine(s: Services, id: string): void {
   const line = s.egg.db.meta(`voice:turn:${id}`);
   if (!line?.startsWith("{")) return;
   s.egg.db.setMeta(`voice:heard:${id}`, line);
-  s.egg.db.run("UPDATE stage SET json = json_set(json, '$.spokenReply', json(?)) WHERE kind = 'bubble' AND json_extract(json,'$.voiceTurn') = ? AND json_extract(json,'$.who') = 'user'", line, id);
+  const updated = s.egg.db.get<{ id: string; talk: string | null }>(
+    `UPDATE stage SET json = json_set(json, '$.spokenReply', json(?))
+     WHERE kind = 'bubble' AND json_extract(json,'$.voiceTurn') = ? AND json_extract(json,'$.who') = 'user'
+       AND json_extract(json,'$.spokenReply') IS NULL
+     RETURNING id, json_extract(json,'$.talk') AS talk`, line, id);
+  if (updated) s.egg.stream.emit({ type: "voice.heard", bubble: updated.id, talk: updated.talk ?? undefined, line: JSON.parse(line) });
 }

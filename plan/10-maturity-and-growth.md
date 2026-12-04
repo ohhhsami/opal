@@ -81,6 +81,7 @@ What a helper logs as left for later is its own idea, shown with the helper and 
   missing: [{ what, evidence }],
   paths: [{
     id, title, why, unlocks,
+    check,                       // model-written ideas supply the maturity evidence; built-in rules name it in code
     estTokens,
     needs: ["user-input" | "new-hatchling" | "cloud" | "new-block"],
     status: "suggested" | "approved" | "declined" | "built",
@@ -95,14 +96,14 @@ Every `missing` item must cite evidence from the signals. No evidence, no item.
 
 ## Helper tasks in Mission Control
 
-The right-hand panel groups open suggestions and approved growth tasks under collapsible helper names. One helper opens at a time. The bar shows completed tasks out of the helper's current growth tasks, with declined ideas left out. Each suggested idea shows its estimate and a Run button. Resting on the row, focusing it with the keyboard or tapping its title shows who will do it, why and what it unlocks in a small overlay above it. An approved idea shows Working (E13, E16, E18).
+The right-hand panel groups open suggestions and approved growth tasks under collapsible helper names. One helper opens at a time. The bar shows completed tasks out of the helper's current growth tasks, with declined ideas left out. Each suggested idea shows its title, the observed reason to act and a Run button. Resting on the row, focusing it with the keyboard or tapping its title shows the practical benefit, who will do the work, the instructions they will follow and what the maturity review measures in a small overlay above it. An approved idea shows Working (E13, E16, E18).
 
 ## The detail view
 
 An assistant's Growth tab and a module's growth sheet show the same three parts, in this order. They keep where it stands and what to do next apart, because they are not the same thing:
 
 - **Now.** The five stages, with the one reached.
-- **Ideas**, headed by the stage they lead towards. What it is, why, what it needs, and the estimated cost. Two actions. **Build** approves it as a task for Opal; when the assistant can do it itself the button reads **Do it** and the assistant runs it, on its own computer if it has one. **Not this** declines it.
+- **Ideas**, headed by the stage they lead towards. What it is, why now, and what it needs. **How this helps** reveals the same benefit, work and maturity check as Mission Control (E13, E16). Two actions. **Build** approves it as a task for Opal; when the assistant can do it itself the button reads **Do it** and the assistant runs it, on its own computer if it has one. **Not this** declines it.
 - **What the next stage takes.** One bar per dimension and one for the overall level. The bars that fall short of the next stage are marked, with a line at the level needed. This is read from the same thresholds that compute the stage, so it is always true. A subject with nothing built says so, never "Fully grown".
 
 An idea is not a step to a stage. Building one changes the evidence, the review runs again, and the stage follows from the new scores. The view must never draw ideas as steps along the stage path.
@@ -111,7 +112,7 @@ There is no comment box. To change direction, the user talks to the assistant: *
 
 ## Rules
 
-- The reviewer suggests. It never builds. Growth costs tokens, and the user sees the estimate before approving.
+- The reviewer suggests. It never builds. Growth suggestions keep all cost estimates internal (E16).
 - What the user says about a subject outranks every other signal in the next review and in the next build.
 - A declined path is not suggested again unless the evidence changes.
 - An idea an assistant did itself is done when its run finishes. A run that stopped or failed puts the idea back.

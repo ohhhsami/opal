@@ -87,7 +87,7 @@ void main() {
   float give = uTalk * loud * (0.014 * sin(2.0 * ang + t * 3.1) + 0.009 * sin(3.0 * ang - t * 2.3) + 0.004 * sin(5.0 * ang + t * 4.6));
   // And with each pitch of your voice, a little: low ones in long slow waves round it, high ones in short quick ones.
   for (int b = 0; b < ${BANDS}; b++) { float fb = float(b); give += uListen * uBand[b] * 0.0045 * sin((fb + 2.0) * ang + t * (1.3 + 0.37 * fb) + 1.7 * fb); }
-  float R = 0.56 * (1.0 + 0.06 * uTalk * loud - 0.045 * uListen + 0.01 * sin(t * 1.3)) * (1.0 + give + drop);
+  float R = 0.56 * (1.0 + 0.06 * uTalk * loud - 0.045 * uListen) * (1.0 + give + drop);
   vec2 q = p / R;
   float r = length(q);
   float aa = 2.0 / (R * 0.5 * uRes.y);
@@ -142,7 +142,7 @@ void main() {
   // Listening: rings travel from the rim to the middle, stronger with the voice it hears.
   // They ride the flow, so they are ripples in the liquid and not drawn circles.
   float ring = 0.5 + 0.5 * sin(length(q + flow * 0.5) * 11.0 + t * 5.0);
-  col = mix(col, vec3(1.0), uListen * (0.16 + 0.6 * loud) * ring * ring * smoothstep(1.0, 0.3, r));
+  col = mix(col, vec3(1.0), uListen * 0.76 * loud * ring * ring * smoothstep(1.0, 0.3, r));
 
   // Struck: one ring of light runs out through it from the middle.
   if (since >= 0.0 && since < 0.7) { float ripple = length(q + flow * 0.45) - since * 2.1; col = mix(col, vec3(1.0), 0.26 * uSplash.z * exp(-ripple * ripple / 0.02) * (1.0 - since / 0.7)); }

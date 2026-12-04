@@ -5,6 +5,7 @@ import { post } from "../api.ts";
 import { Face } from "../stage/Face.tsx";
 import { nameOf } from "../stage/floor.ts";
 import { toast, useStore } from "../state.ts";
+import { GrowthExplanation } from "./GrowthExplanation.tsx";
 import "./helper-growth.css";
 
 export function HelperGrowth({ helpers }: { helpers: string[] }) {
@@ -65,14 +66,13 @@ function GrowthTask({ helper, name, task }: { helper: string; name: string; task
       onFocus={(e) => { if (e.target.matches(":focus-visible")) tip.current?.showPopover({ source: e.currentTarget }); }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) tip.current?.hidePopover(); }}>
       <button type="button" className="helper-task-title" popoverTarget={tipId} popoverTargetAction="show" aria-describedby={tipId}>
-        {task.title}<small>{task.estTokens ? `≈ ${task.estTokens.toLocaleString()} tokens` : "Free"}</small>
+        {task.title}
+        <small>{task.why}</small>
       </button>
       <button type="button" className="egg-button helper-task-run" disabled={working} aria-label={`Run ${task.title}`} data-tip=""
         aria-describedby={tipId} onClick={() => void run()}>{working ? "Working" : "Run"}</button>
       <div id={tipId} ref={tip} className="helper-task-tip" popover="hint" role="tooltip">
-        <strong>{task.by === "self" ? name : "Opal"}</strong>
-        <span>{task.why}</span>
-        {task.unlocks && task.unlocks !== task.why && <span className="egg-ink-2">{task.unlocks}</span>}
+        <GrowthExplanation path={task} helper owner={task.by === "self" ? name : "Opal"} />
       </div>
     </li>
   );

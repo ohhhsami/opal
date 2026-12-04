@@ -11,6 +11,7 @@ export * from "./lesson.ts";
 export * from "./hatchling.ts";
 export * from "./routine.ts";
 export * from "./growth.ts";
+export * from "./growth-work.ts";
 export * from "./inbox.ts";
 export * from "./events.ts";
 export * from "./definition.ts";

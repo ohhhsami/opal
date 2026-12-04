@@ -7,11 +7,11 @@ import { DIMENSIONS, type GrowthPath, nextStage, PART_NAMES, STAGE_NAMES, STAGES
 import { useEffect } from "react";
 import { post } from "../api.ts";
 import { talkTo, toast } from "../state.ts";
+import { GrowthExplanation } from "./GrowthExplanation.tsx";
 import { Sheet } from "./overlays.tsx";
 
 const NEEDS: Record<string, string> = { "user-input": "Your input", "new-hatchling": "A hatchling", cloud: "Cloud", "new-block": "A new block" };
 const STATUS: Record<string, string> = { approved: "Building", built: "Built", declined: "Declined" };
-const cost = (tokens: number) => (tokens ? `${Math.round(tokens / 1000)}k tokens` : "Free");
 const review = () => void post("/api/growth/review").catch((e: Error) => toast(e.message));
 
 function Idea({ subject, name, path, hatchling }: { subject: string; name: string; path: GrowthPath; hatchling: boolean }) {
@@ -22,7 +22,15 @@ function Idea({ subject, name, path, hatchling }: { subject: string; name: strin
       <div className="idea-main">
         <span className="idea-title">{path.title}</span>
         <span className="egg-ink-2 idea-why">{path.why}</span>
-        <span className="idea-meta egg-ink-3"><span>{cost(path.estTokens)}</span>{path.needs.map((n) => <span key={n}>{NEEDS[n]}</span>)}</span>
+        <details className="idea-details">
+          <summary>How this helps</summary>
+          <GrowthExplanation path={path} helper={hatchling} owner={self ? name : "Opal"} />
+        </details>
+        {path.needs.length > 0 && (
+          <span className="idea-meta egg-ink-3">
+            {path.needs.map((n) => <span key={n}>{NEEDS[n]}</span>)}
+          </span>
+        )}
       </div>
       {path.status === "suggested" ? (
         <span className="idea-actions">

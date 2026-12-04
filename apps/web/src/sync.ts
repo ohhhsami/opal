@@ -131,6 +131,15 @@ function onEvent(ev: StreamEvent): void {
       break;
     case "computers": setState({ computers: ev.hatchlings }); break;
     case "board": setState((s) => ({ boardLines: s.boardLines + 1 })); break;
+    case "voice.heard": {
+      const { talk } = ev;
+      const current = talk ? getState().talkBubbles[talk] : getState().bubbles;
+      if (!current?.some(b => b.id === ev.bubble)) break;
+      const bubbles = current.map(b => b.id === ev.bubble ? { ...b, spokenReply: ev.line } : b);
+      if (talk) setState((s) => ({ talkBubbles: { ...s.talkBubbles, [talk]: bubbles } }));
+      else setState({ bubbles });
+      break;
+    }
     case "bubble": {
       // A helper's words about work handed to it come twice: in the thread, and in its own conversation. Its own is
       // the one that follows or waits; the thread's is only shown.

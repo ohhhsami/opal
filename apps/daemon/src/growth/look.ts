@@ -23,7 +23,7 @@ Never repeat an idea listed as already there, and never bring back a declined on
 "by" says who does it when the user presses Build. "self": the helper does it within its job as it is, as a task it runs now. "chief": its job, routines or reach, or the app's pages and data, have to change. For a module, always "chief".
 "needs" lists any of: "user-input" (the user must answer something first), "new-hatchling", "cloud" (a computer of its own), "new-block". Often none.
 Answer with one JSON object and nothing else:
-{"ideas": [{"subject": "<the part's id>", "title": "<at most 6 words>", "why": "<at most 12 words: what in the notes it rests on>", "task": "<what is done on Build, written to the one who does it, one or two sentences>", "by": "self" | "chief", "cost": "small" | "medium" | "large", "needs": []}]}
+{"ideas": [{"subject": "<the part's id>", "title": "<at most 6 words>", "why": "<at most 12 words: what in the notes it rests on>", "unlocks": "<the concrete benefit to the owner, distinct from the title>", "task": "<the specific steps taken on Build, written to the one who does it, one or two sentences>", "check": "<one sentence naming the maturity measure and the observed result the review will count; never promise a stage>", "by": "self" | "chief", "cost": "small" | "medium" | "large", "needs": []}]}
 No emoji, no quotation marks inside the strings, no exclamation marks.`;
 
 const plain = (x: unknown, words: number, chars: number): string | null => {
@@ -45,9 +45,12 @@ export function readIdeas(text: string, hatchlings: Set<string>, modules: Set<st
       if (!title || !task || !(hatchlings.has(subject) || modules.has(subject))) continue;
       const list = out.get(subject) ?? [];
       if (list.length >= PER_SUBJECT) continue;
-      const why = plain(i.why, 18, 240) ?? "";
+      const why = plain(i.why, 18, 240);
+      const unlocks = plain(i.unlocks, 30, 160);
+      const check = plain(i.check, 40, 240);
+      if (!why || !unlocks || unlocks.toLowerCase() === title.toLowerCase() || !check) continue;
       list.push({
-        id: `${WRITTEN}${slug(title)}`, title, why, unlocks: title, task, status: "suggested",
+        id: `${WRITTEN}${slug(title)}`, title, why, unlocks, check, task, status: "suggested",
         estTokens: COST[i.cost as keyof typeof COST] ?? COST.medium,
         needs: Array.isArray(i.needs) ? NEEDS.filter((n) => (i.needs as unknown[]).includes(n)) : [],
         by: i.by === "self" && hatchlings.has(subject) ? "self" : "chief",
@@ -70,6 +73,8 @@ function note(s: Services, r: Reviewed): string {
   return [
     `- ${g.subject} ${r.name} (${h ? (h.kind === "first" ? "Opal" : "helper") : "module"}), at ${STAGE_NAMES[g.stage]}${next ? `. ${STAGE_NAMES[next.stage]} takes more: ${next.gaps.map((x) => parts[x.part]).join(", ") || "of the same"}` : ""}`,
     h ? `  Job: ${h.job}` : holds.length ? `  Holds: ${holds.slice(0, 8).join(", ")}` : "",
+    h ? "  Measures: Finishes counts successful runs; Used counts accepted proposals; Reach counts access; Taught counts notes and routines; On its own counts active triggers; Fresh tracks recent activity; Reliable counts failures." :
+      "  Measures: Fit checks coverage of the request; Data counts filled fields; Views counts layouts and opened views; Input counts collections with entry controls; Automation counts assigned helpers and schedules; Fresh tracks record edits; Reliable counts checker failures.",
     e.facts.length ? `  Known: ${e.facts.slice(0, 5).join(". ")}` : "",
     runs.length ? `  Last runs: ${runs.map((x) => `${x.request.replace(/\s+/g, " ").slice(0, 70)} (${x.status})`).join("; ")}` : "",
     e.comments.length ? `  The user said: ${e.comments.slice(-3).join(" / ")}` : "",
@@ -80,7 +85,7 @@ function note(s: Services, r: Reviewed): string {
 /** A part gets a look once it has done something, when its review changed or it has no written idea waiting. */
 const wants = (r: Reviewed) => {
   const active = r.evidence.kind === "hatchling" ? (r.evidence.numbers.runs ?? 0) + (r.evidence.numbers.talks ?? 0) > 0 : r.evidence.built;
-  return active && r.record.stage !== "soaring" && (r.changed || !r.record.paths.some((p) => p.id.startsWith(WRITTEN) && p.status === "suggested"));
+  return active && r.record.stage !== "soaring" && (r.changed || !r.record.paths.some((p) => p.id.startsWith(WRITTEN) && p.status === "suggested" && p.check));
 };
 
 /** Returns the ideas written, by subject. None when nothing wants a look, nothing changed, or the model said nothing readable. */
@@ -88,7 +93,7 @@ export async function look(s: Services, reviewed: Reviewed[]): Promise<Map<strin
   const todo = reviewed.filter(wants);
   if (!todo.length) return new Map();
   const notes = todo.map((r) => note(s, r)).join("\n");
-  const key = createHash("sha256").update(notes).digest("hex").slice(0, 16);
+  const key = createHash("sha256").update(BRIEF).update(notes).digest("hex").slice(0, 16);
   if (s.egg.db.meta(KEY) === key) return new Map();
   s.egg.db.setMeta(KEY, key);
   const cwd = join(s.egg.dir, "runs", "scratch", "growth");

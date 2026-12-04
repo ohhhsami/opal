@@ -266,6 +266,7 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "definition"; commit: string | null; reason: string }
   /** `beside` marks a run that a hatchling started beside the one it was already in. */
   | { type: "run"; run: string; hatchling: string; event: RunEvent; beside?: boolean; voiceTurn?: string; conversational?: boolean }
+  | { type: "voice.heard"; bubble: string; talk?: string; line: import("./local-voice.ts").VoiceLine }
   | { type: "voice.question"; turn: string; question: string }
   | { type: "bubble"; bubble: Bubble }
   | { type: "card"; card: Card; arrangement?: Arrangement }
