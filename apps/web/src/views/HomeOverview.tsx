@@ -23,6 +23,21 @@ export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<
   const loose = proposals.filter((p) => !modules.some((m) => m.id === moduleOf(p.hatchling)));
   const helpers = Object.values(definition.hatchlings).filter((h) => h.kind !== "first");
   const tiles = modules.length + (loose.length > 0 ? 1 : 0);
+  const tileGrid = useRef<HTMLDivElement>(null);
+  const hasTilesAndHelpers = tiles > 0 && helpers.length > 0;
+  useLayoutEffect(() => {
+    const grid = tileGrid.current;
+    const layout = grid?.parentElement;
+    if (!hasTilesAndHelpers || !grid || !layout) return;
+    const resize = new ResizeObserver(([entry]) => {
+      layout.style.setProperty("--home-tiles-height", `${entry.borderBoxSize[0].blockSize}px`);
+    });
+    resize.observe(grid, { box: "border-box" });
+    return () => {
+      resize.disconnect();
+      layout.style.removeProperty("--home-tiles-height");
+    };
+  }, [hasTilesAndHelpers]);
   const order = (i: number) => ({ "--i": i }) as CSSProperties;
   return (
     <>
@@ -38,7 +53,7 @@ export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<
                 <span>No cards yet</span>
               </div>
             )}
-            {tiles > 0 && <div className="home-tiles" style={{ "--n": tiles } as CSSProperties}>
+            {tiles > 0 && <div ref={tileGrid} className="home-tiles" style={{ "--n": tiles } as CSSProperties}>
               {modules.map((m, i) => <FocusTile key={m.id} m={{ ...m, home: m.home! }} all={all} proposals={proposals.filter((p) => moduleOf(p.hatchling) === m.id)} style={order(i)} />)}
               {loose.length > 0 && (
                 <button type="button" className="home-tile egg-surface" style={order(modules.length)} onClick={() => talkTo("h_first")}>
@@ -77,6 +92,8 @@ export function useBelowTheRoom(on: boolean) {
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || app?.hasAttribute("data-side") || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
       const target = e.target as Element | null;
+      const growth = target?.closest?.(".helper-growth");
+      if (growth && e.deltaY < 0 && growth.scrollTop > 0) return;
       // Up from the top of the tiles goes back to the room too, so the way back never waits on the browser.
       const tilesTop = !!target?.closest?.(".home-overview") && e.deltaY < 0 && el.scrollTop <= el.clientHeight + 2;
       if (!tilesTop && (!target?.matches?.(".egg-room, .egg-room *, .backdrop *, .app, .greeting, .greeting *") || target.closest(".egg-panel"))) return;

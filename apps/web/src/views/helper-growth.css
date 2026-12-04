@@ -10,6 +10,11 @@
 }
 .home-overview[data-in] :is(.helper-growth, .home-tiles-empty) { visibility: visible; opacity: 1; }
 .helper-growth { anchor-name: --helper-growth-panel; grid-column: 2; }
+.home-tiles + .helper-growth {
+  box-sizing: border-box;
+  max-height: var(--home-tiles-height, none);
+  overflow-y: auto;
+}
 .home-layout:has(> .home-tiles-empty) { flex-grow: 1; }
 .home-tiles-empty {
   align-self: stretch;
