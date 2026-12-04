@@ -4,6 +4,7 @@ import type * as THREE from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import type { Person, Share, WorldHit, WorldMeta, WorldPillar, WorldSend, WorldTag, WorldTell, WorldThing } from "@egg/schema/world";
 import type { IconName } from "./icon-paths.ts";
+import type { displayLights } from "./display-light.ts";
 import type { StudioLook } from "./studio.ts";
 
 /** `world` is a tab only in a world someone builds; `search` only in the world everyone shares. */
@@ -150,6 +151,7 @@ export type Services = {
 };
 
 export type Ctx = {
+  displays: ReturnType<typeof displayLights>;
   canvas: HTMLCanvasElement;
   ui: HTMLElement;
   /** Egg's renderer, on its WebGL 2 backend. */

@@ -1,6 +1,6 @@
 // Topics: a lacquer tile in the topic's colour, like a module's tile in the room, hanging beside its pillar and
 // turned to whoever looks, with its `#name` on a pill under it. How high each hangs is worked out here, not sent:
-// the busiest topic of a pillar hangs highest. Far off, a topic is only its pill. The open one is larger, and beads turn round it.
+// the busiest topic of a pillar hangs highest. Far off, a topic is only its pill. The open one is larger.
 import * as THREE from "three";
 import type { WorldPillar, WorldTag } from "@egg/schema/world";
 import { FAR, accents, clamp, ease, lerp } from "./config.ts";
@@ -12,7 +12,7 @@ import { mats } from "./stuff.ts";
 
 type Topic = {
   data: WorldTag; sig: string; group: THREE.Group; at: THREE.Vector3; open: boolean; grown: number; phase: number;
-  detail: THREE.Group; tile: THREE.Mesh; beads: THREE.Mesh[]; label: Billboard; aspect: number;
+  detail: THREE.Group; tile: THREE.Mesh; label: Billboard; aspect: number;
 };
 
 export type Topics = {
@@ -72,12 +72,6 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
     stud.scale.set(0.085, 0.085, 0.03);
     stud.position.z = 0.092;
     tile.add(stud);
-    const beads = [c.secondary, c.tertiary, c.primary].map((colour) => {
-      const bead = new THREE.Mesh(GEO.sphere, mats.tile(colour));
-      bead.castShadow = true;
-      detail.add(bead);
-      return bead;
-    });
     detail.add(tile);
 
     const pill = pillTexture(tag.label || tag.id, c.primary, { mark: "hash" });
@@ -86,7 +80,7 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
     group.add(detail, label);
     ctx.layers.tags.add(group);
 
-    const topic: Topic = { data: tag, sig, group, at, open: false, grown: 0, phase: (tag.depth + tag.angle) * 3.1, detail, tile, beads, label, aspect: pill.width / pill.height };
+    const topic: Topic = { data: tag, sig, group, at, open: false, grown: 0, phase: (tag.depth + tag.angle) * 3.1, detail, tile, label, aspect: pill.width / pill.height };
     const pick = (): void => onPick(topic.data);
     ctx.pickables.add({ mesh: tile, shown: () => showing(tile), pick });
     ctx.pickables.add({ mesh: label, shown: () => showing(label) && label.material.opacity > 0.16, pick });
@@ -122,14 +116,17 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
       const eye = ctx.camera.position;
       for (const topic of all.values()) {
         const distance = topic.at.distanceTo(eye);
-        const far = distance > FAR.tag * (topic.detail.visible ? 1 + FAR.tagHysteresis : 1) * 2.4;
+        const fade = ctx.fadeAt(distance);
+        topic.group.visible = fade > 0;
+        if (!topic.group.visible) continue;
+        const far = distance > FAR.tag * (topic.detail.visible ? 1 + FAR.tagHysteresis : 1);
         const here = active(topic.data.cx, topic.data.cz);
         topic.detail.visible = !far;
         // Far off the pill is all there is, and it is drawn a little larger and where the tile was.
         const size = far ? LABEL.farHeight / LABEL.height : 1;
         topic.label.scale.set(LABEL.height * size * topic.aspect, LABEL.height * size, 1);
         topic.label.position.y = far ? 0 : LABEL.under - topic.grown * 1.4;
-        topic.label.material.opacity = (here ? 0.96 : 0.5) * (0.35 + ctx.fadeAt(distance) * 0.65);
+        topic.label.material.opacity = (here ? 0.96 : 0.5) * fade;
         if (far) continue;
 
         topic.grown += ((topic.open ? 1 : 0) - topic.grown) * ease(dt, 8);
@@ -138,12 +135,7 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
         topic.tile.rotation.set(Math.sin(t * 0.6 + topic.phase * 1.7) * 0.07, Math.atan2(eye.x - topic.at.x, eye.z - topic.at.z) + sway * 0.16, sway * 0.04);
         topic.tile.position.y = Math.sin(t * 1.1 + topic.phase) * 0.45;
         topic.tile.scale.setScalar(TILE * (1 + topic.grown * 0.22));
-        topic.beads.forEach((bead, i) => {
-          const a = t * (0.5 + topic.grown * 0.9) + topic.phase + (i * Math.PI * 2) / 3;
-          const wide = 7.6 + topic.grown * 2.6;
-          bead.position.set(Math.cos(a) * wide, Math.sin(a * 1.3 + i) * 1.6, Math.sin(a) * wide);
-          bead.scale.setScalar(0.55 + topic.grown * 0.45);
-        });
+
       }
     },
   };

@@ -1,5 +1,14 @@
 /* The look of the network's own pages: white, with colour in the shadows. No grey. */
 :root { --accent: oklch(0.54 0.22 268); --accent-soft: oklch(0.54 0.22 268 / 0.09); --ink: oklch(0.19 0.02 285); --ink-2: oklch(0.43 0.025 285); --line: oklch(0.54 0.2 268 / 0.16); --shadow: oklch(0.5 0.2 278 / 0.22); font-family: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif; color: var(--ink); }
+[data-egg-mode="dark"] {
+  color-scheme: dark;
+  --ink: #eeeef9; --ink-2: #c6c2db; --accent: #a9b5ff; --accent-soft: #929de024;
+  --line: #c0bbec33; --shadow: #07061999;
+}
+[data-egg-mode="dark"] body { background: #131221; }
+[data-egg-mode="dark"] .bar { background: rgb(32 31 50 / 88%); }
+[data-egg-mode="dark"] :is(.card, .sheet, .site) { background: #201f32; }
+[data-egg-mode="dark"] .face { border-color: #201f32; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; background: white; }
 body { display: grid; background: radial-gradient(120% 90% at 20% 0%, oklch(0.97 0.03 250), transparent 60%), radial-gradient(90% 80% at 100% 100%, oklch(0.97 0.04 330), transparent 55%), white; }

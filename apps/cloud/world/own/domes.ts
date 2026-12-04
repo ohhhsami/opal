@@ -6,9 +6,10 @@ import * as THREE from "three";
 import type { OwnLive, OwnLiveSeen } from "@egg/schema/own-world";
 import { OWN_MINI } from "@egg/schema/own-world";
 import { WORLD } from "@egg/schema/world";
-import { STYLE, accent } from "../config.ts";
+import { watchAppearance } from "../../frame/appearance.ts";
+import { accent } from "../config.ts";
 import type { Billboard, Ctx } from "../ctx.ts";
-import { FONT, canvasOf, drawIcon, roundRect, textureOf } from "../draw.ts";
+import { FONT, canvasOf, drawIcon, roundRect, paperTexture } from "../draw.ts";
 import { el, icon, iconButton } from "../parts.ts";
 import { getLives } from "./api.ts";
 import { createMini, type Mini } from "./dome-mini.ts";
@@ -34,24 +35,25 @@ type Dome = {
 
 /** The card over a dome: the world's name, and how many are inside. */
 function nameCard(live: OwnLive, colour: string): THREE.CanvasTexture {
-  const { canvas, g } = canvasOf(640, 176);
-  g.fillStyle = "rgba(255,255,255,0.96)";
-  roundRect(g, 6, 6, 628, 164, 44);
-  g.fill();
-  g.lineWidth = 6;
-  g.strokeStyle = colour;
-  g.stroke();
-  g.fillStyle = STYLE.ink;
-  g.textBaseline = "middle";
-  g.font = `800 54px ${FONT}`;
-  let name = live.name;
-  while (name.length > 3 && g.measureText(name).width > 560) name = `${name.slice(0, -2).trimEnd()}…`;
-  g.fillText(name, 40, 66);
-  drawIcon(g, "together", 40, 104, 40, colour);
-  g.fillStyle = STYLE.muted;
-  g.font = `700 40px ${FONT}`;
-  g.fillText(String(live.people), 92, 126);
-  return textureOf(canvas);
+  const { g } = canvasOf(640, 176);
+  return paperTexture(g, (paper) => {
+    g.fillStyle = paper.surface;
+    roundRect(g, 6, 6, 628, 164, 44);
+    g.fill();
+    g.lineWidth = 6;
+    g.strokeStyle = colour;
+    g.stroke();
+    g.fillStyle = paper.ink;
+    g.textBaseline = "middle";
+    g.font = `800 54px ${FONT}`;
+    let name = live.name;
+    while (name.length > 3 && g.measureText(name).width > 560) name = `${name.slice(0, -2).trimEnd()}…`;
+    g.fillText(name, 40, 66);
+    drawIcon(g, "together", 40, 104, 40, colour);
+    g.fillStyle = paper.muted;
+    g.font = `700 40px ${FONT}`;
+    g.fillText(String(live.people), 92, 126);
+  });
 }
 
 /** Set when the domes come up: shows a live world's dome, flying the person to it first when they are not near. */
@@ -91,10 +93,14 @@ export function initDomes(ctx: Ctx, enter: (id: string) => void): void {
     const radius = domeRadius(live);
     const group = new THREE.Group();
     group.position.set(live.x, live.y, live.z);
-    // Glass with a breath of the world's own colour in it, so it shows against a white sky.
-    const tint = (white: number): THREE.Color => new THREE.Color(colour).lerp(new THREE.Color(STYLE.white), white);
-    const glass = new THREE.MeshBasicMaterial({ color: tint(0.62), transparent: true, opacity: GLASSY, depthWrite: false, side: THREE.DoubleSide });
-    const floor = new THREE.MeshBasicMaterial({ color: tint(0.9), transparent: true, opacity: 0.94, side: THREE.DoubleSide });
+    const glass = new THREE.MeshBasicMaterial({ transparent: true, opacity: GLASSY, depthWrite: false, side: THREE.DoubleSide });
+    const floor = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.94, side: THREE.DoubleSide });
+    const stop = watchAppearance((dark) => {
+      const surface = new THREE.Color(dark ? "#292743" : "#ffffff");
+      glass.color.set(colour).lerp(surface, 0.62);
+      floor.color.set(colour).lerp(surface, 0.9);
+    });
+    glass.addEventListener("dispose", stop);
     const rim = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.95 });
     const shell = new THREE.Mesh(new THREE.SphereGeometry(radius, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2), glass);
     shell.renderOrder = 6;

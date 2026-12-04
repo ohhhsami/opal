@@ -4,7 +4,7 @@
 import type * as THREE from "three";
 import type { OwnSend, OwnTell } from "@egg/schema/own-world";
 import type { WorldSend, WorldTell } from "@egg/schema/world";
-import { appearance } from "../appearance.ts";
+import { watchAppearance } from "../../frame/appearance.ts";
 import { tellEgg } from "../api.ts";
 import type { Ctx, Services } from "../ctx.ts";
 import { getScene, getWorld } from "./api.ts";
@@ -66,7 +66,7 @@ export function init(ctx: Ctx): void {
   store.send = (message: OwnSend): boolean => (ctx.use as Partial<Services>).net?.send(message as unknown as WorldSend) ?? false;
 
   let stale = true;
-  appearance.addEventListener("change", () => { stale = true; });
+  watchAppearance(() => { stale = true; });
   subscribe(() => { stale = true; });
   ctx.frame((dt, t) => {
     if (!store.world || !store.scene) return;

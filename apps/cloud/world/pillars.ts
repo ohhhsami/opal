@@ -1,4 +1,4 @@
-// Pillars: a soft pearl tower with three lacquer bands in its colours, beads that climb round it, its name on a
+// Pillars: a soft pearl tower with three lacquer bands in its colours and its name on a
 // pill above, standing on a rounded plaza with a play mat before it and one behind. Flying into one fades it
 // out: nothing is bumped into.
 import * as THREE from "three";
@@ -6,18 +6,17 @@ import type { WorldPillar } from "@egg/schema/world";
 import { accents, clamp, easeInOutCubic, hash } from "./config.ts";
 import type { Billboard, Ctx } from "./ctx.ts";
 import { pillTexture } from "./draw.ts";
-import { GEO } from "./egg.ts";
 import { YARD, onYard, plazaSize, plazaYaw, yardsOf } from "./plaza-layout.ts";
 import { sheet, slab, tower } from "./shapes.ts";
+import { pillarPicture } from "./pillar-picture.ts";
 import { showing } from "./standing.ts";
-import { mats, pale, shared } from "./stuff.ts";
+import { mats, shared } from "./stuff.ts";
 
 type Band = { mesh: THREE.Mesh; baseY: number; bob: number; speed: number; phase: number };
-type Bead = { mesh: THREE.Mesh; angle: number; offset: number; speed: number; spin: number; size: number };
 type Pillar = {
   data: WorldPillar; sig: string; group: THREE.Group; centre: THREE.Vector3;
-  body: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; skin: THREE.Material; trim: THREE.Group; bands: Band[]; beads: Bead[];
-  crown: THREE.Mesh; label: Billboard; labelY: number; phase: number;
+  detail: THREE.Group; ground: THREE.Mesh; picture: Billboard; body: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; skin: THREE.Material; trim: THREE.Group; bands: Band[];
+  label: Billboard; labelY: number; phase: number;
 };
 
 export type Pillars = {
@@ -28,6 +27,7 @@ export type Pillars = {
 
 /** A band is a fat ring that hugs the tower. One shape for all of them, scaled to each tower. */
 const BAND = shared(new THREE.TorusGeometry(1, 0.05, 18, 72).rotateX(Math.PI / 2));
+const FAR_GROUND = shared(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2));
 const LABEL_HEIGHT = 8.4;
 /** The plaza's mat: how far its deeper edge shows round it, and how high its top lies. */
 const PLAZA = { rim: 5.4, top: 0.9, square: 4.4 } as const;
@@ -57,9 +57,9 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
     // The plaza: a wide pale mat with a deeper edge, as the room's play mat is, in the pillar's colour. Shadows
     // fall on a sheet laid over each mat, so they are colour there as they are on the floor.
     const size = plazaSize(p.radius);
-    const edge = new THREE.Mesh(slab(size.across + PLAZA.rim, size.along + PLAZA.rim, 0.5, PLAZA.square), mats.felt(pale(c.primary, 0.5)));
+    const edge = new THREE.Mesh(slab(size.across + PLAZA.rim, size.along + PLAZA.rim, 0.5, PLAZA.square), mats.fieldFelt(c.primary, 0.5));
     edge.position.y = 0.02;
-    const plaza = new THREE.Mesh(slab(size.across, size.along, 0.9, PLAZA.square), mats.felt(pale(c.primary, 0.8)));
+    const plaza = new THREE.Mesh(slab(size.across, size.along, 0.9, PLAZA.square), mats.fieldFelt(c.primary, 0.8));
     plaza.position.y = 0.1;
     const over = new THREE.Mesh(sheet(size.across, size.along, PLAZA.square), mats.shade());
     over.position.y = PLAZA.top + 0.03;
@@ -70,8 +70,8 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
     // A play mat for each yard, in the pillar's second colour.
     for (const frame of yardsOf(p)) {
       const at = onYard(frame, YARD.pen.x, YARD.pen.z);
-      const rim = new THREE.Mesh(penMat(PEN.rim, 0.34), mats.felt(pale(c.secondary, 0.3)));
-      const mat = new THREE.Mesh(penMat(PEN.grow, 0.5), mats.felt(pale(c.secondary, 0.62)));
+      const rim = new THREE.Mesh(penMat(PEN.rim, 0.34), mats.fieldFelt(c.secondary, 0.3));
+      const mat = new THREE.Mesh(penMat(PEN.grow, 0.5), mats.fieldFelt(c.secondary, 0.62));
       const cover = new THREE.Mesh(penSheet(), mats.shade());
       cover.receiveShadow = true;
       cover.renderOrder = -8;
@@ -98,19 +98,22 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
       trim.add(mesh);
       return { mesh, baseY: mesh.position.y, bob: 0.5 + i * 0.16, speed: 0.5 + i * 0.12, phase: i * 0.9 };
     });
-    // Beads that climb round the tower and start again at the bottom.
-    const count = clamp(Math.round(p.height / 12), 5, 9);
-    const beads = Array.from({ length: count }, (_, i): Bead => {
-      const mesh = new THREE.Mesh(GEO.sphere, i % 3 === 0 ? mats.shell : mats.tile([c.primary, c.secondary, c.tertiary][i % 3]!));
-      mesh.castShadow = true;
-      trim.add(mesh);
-      return { mesh, angle: ((Math.PI * 2) / count) * i + Math.random(), offset: Math.random(), speed: 0.018 + Math.random() * 0.02, spin: 0.16 + Math.random() * 0.16, size: 1 + Math.random() * 0.9 };
-    });
-    const crown = new THREE.Mesh(GEO.sphere, mats.tile(c.primary));
-    crown.scale.setScalar(Math.max(2.2, p.radius * 0.12));
-    crown.castShadow = true;
-    trim.add(crown);
     group.add(trim);
+
+    const detail = new THREE.Group();
+    detail.add(...group.children.slice());
+    const picture = ctx.billboard(pillarPicture([c.primary, c.secondary, c.tertiary]), p.radius * 2, p.height, { fog: true });
+    picture.position.y = p.height / 2;
+    picture.material.depthWrite = true;
+    picture.material.alphaTest = 0.35;
+    picture.visible = false;
+    const ground = new THREE.Mesh(FAR_GROUND, plaza.material);
+    ground.scale.set(size.across, 1, size.along);
+    ground.rotation.y = plazaYaw(p);
+    ground.position.y = plaza.position.y;
+    ground.visible = false;
+    group.add(detail, picture, ground);
+    ctx.pickables.add({ mesh: picture, shown: () => showing(picture), pick: () => undefined });
 
     const pill = pillTexture(p.title || "Pillar", c.primary, { under: `${p.tagCount} ${p.tagCount === 1 ? "topic" : "topics"}`, size: 64 });
     const label = ctx.billboard(pill.texture, (LABEL_HEIGHT * pill.width) / pill.height, LABEL_HEIGHT, { fog: true, order: 10 });
@@ -121,7 +124,7 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
     // Clicking a pillar does nothing, but it does stand in the way of what is behind it.
     ctx.pickables.add({ mesh: body, shown: () => showing(body) && skin.opacity > 0.18, pick: () => undefined });
     ctx.layers.pillars.add(group);
-    return { data: p, sig, group, centre: new THREE.Vector3(p.x, p.y + p.height / 2, p.z), body, skin, trim, bands, beads, crown, label, labelY, phase: (hash(p.id) % 360) * 0.024 };
+    return { data: p, sig, group, centre: new THREE.Vector3(p.x, p.y + p.height / 2, p.z), body, skin, trim, bands, label, labelY, detail, picture, ground, phase: (hash(p.id) % 360) * 0.024 };
   }
 
   return {
@@ -143,6 +146,13 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
       for (const p of all.values()) {
         const { radius, height } = p.data;
         const distance = p.centre.distanceTo(eye);
+        const fade = ctx.fadeAt(distance);
+        p.group.visible = fade > 0;
+        if (!p.group.visible) continue;
+        p.detail.visible = distance < (p.detail.visible ? 460 : 410);
+        p.picture.visible = p.ground.visible = !p.detail.visible;
+        p.label.material.opacity = (active(p.data.cx, p.data.cz) ? 1 : 0.56) * fade;
+        if (!p.detail.visible) continue;
         // Level with the pillar and close to its axis, it thins to nothing.
         const level = eye.y >= p.data.y - 6 && eye.y <= p.data.y + height + 30;
         const through = level ? easeInOutCubic(clamp((Math.hypot(eye.x - p.centre.x, eye.z - p.centre.z) - radius * 1.02) / Math.max(1, radius * 0.9), 0, 1)) : 1;
@@ -150,21 +160,12 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
         p.body.visible = through > 0.02;
         p.body.castShadow = through > 0.5;
         p.trim.visible = through > 0.6;
-        const here = active(p.data.cx, p.data.cz);
-        p.label.material.opacity = (here ? 0.3 + ctx.fadeAt(distance) * 0.7 : 0.4) * through;
+        p.label.material.opacity *= through;
         p.label.position.y = p.labelY + Math.sin(t * 0.7 + p.phase) * 0.5;
         if (!p.trim.visible || distance > 900) continue;
 
         for (const band of p.bands) band.mesh.position.y = band.baseY + Math.sin(t * band.speed + band.phase + p.phase) * band.bob;
-        p.crown.position.y = height + 4.6 + Math.sin(t * 0.9 + p.phase) * 0.9;
-        for (const bead of p.beads) {
-          const up = (bead.offset + t * bead.speed) % 1;
-          const angle = bead.angle + t * bead.spin;
-          // A bead grows from nothing at the foot and goes to nothing at the top, so it never pops.
-          const size = bead.size * Math.sin(Math.PI * up) ** 0.5;
-          bead.mesh.position.set(Math.cos(angle) * (radius + 3.2), 3 + up * (height - 4), Math.sin(angle) * (radius + 3.2));
-          bead.mesh.scale.setScalar(Math.max(0.001, size));
-        }
+
       }
     },
   };

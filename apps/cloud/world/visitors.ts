@@ -22,11 +22,8 @@ const AIR: readonly Spot[] = [
   { id: "air-3", x: -34, y: 46, z: -70 }, { id: "air-4", x: 46, y: 30, z: -84 },
 ];
 
-/** Who is about, by how many topics are loaded. One topic is enough for company; more topics, more parties. */
-const cast = (topics: number): Kind[] =>
-  topics === 0 ? [] : topics < 3 ? ["solo", "pair", "chasePair"] : topics < 6 ? ["solo", "pair", "chasePair", "solo", "group"] : ["solo", "pair", "group", "chasePair", "chaseGroup", "solo"];
-/** The same kind twice is two parties: each has a place in the cast. */
-const slotOf = (kind: Kind, nth: number): string => `${kind}-${nth}`;
+// One ambient activity at a time leaves space for the people who actually join.
+const FLIGHTS: readonly Kind[] = ["solo", "pair", "chasePair"];
 
 export function init(ctx: Ctx): void {
   const tags = new Map<string, WorldTag>();
@@ -64,15 +61,9 @@ export function init(ctx: Ctx): void {
   };
 
   const sync = (): void => {
-    const seen = new Map<Kind, number>();
-    const wanted = new Map<string, Kind>();
-    for (const kind of cast(spots().length)) {
-      const nth = seen.get(kind) ?? 0;
-      seen.set(kind, nth + 1);
-      wanted.set(slotOf(kind, nth), kind);
-    }
+    const kind = FLIGHTS[Math.floor(ctx.t / 120) % FLIGHTS.length]!;
     for (const [slot, r] of routines) {
-      r.wanted = wanted.has(slot);
+      r.wanted = slot === kind;
       const waiting = r.phase === "idle" || r.phase === "cooldown";
       if (!r.wanted) {
         if (waiting && hidden(r)) r.phase = "done";
@@ -83,7 +74,7 @@ export function init(ctx: Ctx): void {
         else if (r.phase !== "move") retarget(r, stage);
       }
     }
-    for (const [slot, kind] of wanted) if (!routines.has(slot)) routines.set(slot, build(stage, kind, (made += 1)));
+    if (routines.size === 0) routines.set(kind, build(stage, kind, (made += 1)));
   };
 
   ctx.on("land", (land) => {

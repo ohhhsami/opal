@@ -2,15 +2,15 @@
 // low pale hills, standing about between the plazas, and soft clouds that drift over and throw their shadows. All
 // of it is laid out by arithmetic on where it stands, so the same world always has the same scenery. And the air.
 import * as THREE from "three";
-import type { WorldPillar } from "@egg/schema/world";
+import { WORLD, type WorldPillar } from "@egg/schema/world";
 import { createAir } from "./air.ts";
 import { STYLE, hash } from "./config.ts";
 import type { Ctx, Events } from "./ctx.ts";
 import { GEO } from "./egg.ts";
 import { plazaSize } from "./plaza-layout.ts";
-import { mats, pale, shared } from "./stuff.ts";
+import { mats, shared } from "./stuff.ts";
 
-type Cloud = { group: THREE.Group; x: number; z: number; y: number; speed: number; phase: number };
+type Cloud = { piece: Scenery; group: THREE.Group; x: number; z: number; y: number; speed: number; phase: number };
 
 /** Scenery stands on a grid this wide, each piece moved about inside its square. */
 const GRID = 132;
@@ -22,6 +22,29 @@ const CRYSTAL = shared(new THREE.LatheGeometry([
 ], 5).toNonIndexed());
 CRYSTAL.computeVertexNormals();
 const ARCH = shared(new THREE.TorusGeometry(1, 0.17, 16, 40, Math.PI));
+const FAR_ROUND = shared(new THREE.SphereGeometry(1, 10, 7));
+const FAR_ARCH = shared(new THREE.TorusGeometry(1, 0.17, 5, 16, Math.PI));
+type Scenery = { group: THREE.Group; low: boolean; parts: { mesh: THREE.Mesh; near: THREE.BufferGeometry; far: THREE.BufferGeometry; shadow: boolean }[] };
+function scenery(group: THREE.Group): Scenery {
+  return { group, low: false, parts: group.children.map(child => {
+    const mesh = child as THREE.Mesh;
+    const near = mesh.geometry;
+    return { mesh, near, far: near === GEO.sphere ? FAR_ROUND : near === ARCH ? FAR_ARCH : near, shadow: mesh.castShadow };
+  }) };
+}
+
+function detailAt(piece: Scenery, eye: THREE.Vector3) {
+  const d = piece.group.position.distanceToSquared(eye);
+  piece.group.visible = d < (WORLD.fogFar + 90) ** 2;
+  if (!piece.group.visible) return;
+  const low = d > (piece.low ? 270 : 300) ** 2;
+  if (low === piece.low) return;
+  piece.low = low;
+  for (const { mesh, near, far, shadow } of piece.parts) {
+    mesh.geometry = low ? far : near;
+    mesh.castShadow = shadow && !low;
+  }
+}
 const CLOUDS = { count: 11, box: 1500, low: 165, high: 270 } as const;
 
 /** A number from 0 to 1 that belongs to a name. */
@@ -32,6 +55,7 @@ export function init(ctx: Ctx): void {
   const air = createAir(ctx);
   let laid: THREE.Group | null = null;
   let laidFor = "";
+  const pieces: Scenery[] = [];
 
   const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, shadow = true): THREE.Mesh => {
     const m = new THREE.Mesh(geometry, material);
@@ -78,9 +102,9 @@ export function init(ctx: Ctx): void {
     const group = new THREE.Group();
     const wide = 20 + of(`${key}-wide`) * 16;
     const colour = colourOf(`${key}-colour`);
-    const outer = mesh(ARCH, mats.felt(pale(colour, 0.18)));
+    const outer = mesh(ARCH, mats.fieldFelt(colour, 0.18));
     outer.scale.setScalar(wide);
-    const inner = mesh(ARCH, mats.felt(pale(colourOf(`${key}-inner`), 0.5)));
+    const inner = mesh(ARCH, mats.fieldFelt(colourOf(`${key}-inner`), 0.5));
     inner.scale.setScalar(wide * 0.66);
     group.add(outer, inner);
     group.rotation.y = of(`${key}-turn`) * Math.PI;
@@ -91,7 +115,7 @@ export function init(ctx: Ctx): void {
   function hill(key: string): THREE.Group {
     const group = new THREE.Group();
     const wide = 44 + of(`${key}-wide`) * 52;
-    const dome = mesh(GEO.sphere, mats.felt(pale(colourOf(`${key}-colour`), 0.72)), false);
+    const dome = mesh(GEO.sphere, mats.fieldFelt(colourOf(`${key}-colour`), 0.72), false);
     dome.scale.set(wide, wide * (0.22 + of(`${key}-tall`) * 0.16), wide * (0.7 + of(`${key}-deep`) * 0.5));
     dome.position.y = -dome.scale.y * 0.18;
     group.add(dome);
@@ -105,6 +129,7 @@ export function init(ctx: Ctx): void {
     laidFor = sig;
     if (laid) ctx.drop(laid);
     laid = new THREE.Group();
+    pieces.length = 0;
     const cx = pillars.reduce((sum, p) => sum + p.x, 0) / pillars.length, cz = pillars.reduce((sum, p) => sum + p.z, 0) / pillars.length;
     const span = Math.ceil(REACH / GRID);
     const gx = Math.round(cx / GRID), gz = Math.round(cz / GRID);
@@ -120,6 +145,7 @@ export function init(ctx: Ctx): void {
       const piece = kind < 0.34 ? hill(key) : kind < 0.58 ? crystals(key) : kind < 0.86 ? stack(key) : arch(key);
       piece.position.set(x, 0, z);
       laid.add(piece);
+      pieces.push(scenery(piece));
     }
     ctx.layers.decor.add(laid);
   }
@@ -140,15 +166,17 @@ export function init(ctx: Ctx): void {
       group.add(puff);
     }
     ctx.layers.decor.add(group);
-    return { group, x: of(`${key}-x`) * CLOUDS.box, z: of(`${key}-z`) * CLOUDS.box, y: CLOUDS.low + of(`${key}-y`) * (CLOUDS.high - CLOUDS.low), speed: 2.2 + of(`${key}-speed`) * 2.4, phase: of(`${key}-phase`) * 6.3 };
+    return { group, piece: scenery(group), x: of(`${key}-x`) * CLOUDS.box, z: of(`${key}-z`) * CLOUDS.box, y: CLOUDS.low + of(`${key}-y`) * (CLOUDS.high - CLOUDS.low), speed: 2.2 + of(`${key}-speed`) * 2.4, phase: of(`${key}-phase`) * 6.3 };
   });
   const wrap = (v: number, round: number): number => round + ((((v - round) % CLOUDS.box) + CLOUDS.box * 1.5) % CLOUDS.box) - CLOUDS.box / 2;
 
   ctx.frame((dt, t) => {
     air.frame(dt);
     const me = ctx.me.pos;
+    for (const piece of pieces) detailAt(piece, ctx.camera.position);
     for (const cloud of clouds) {
       cloud.group.position.set(wrap(cloud.x + t * cloud.speed, me.x), cloud.y + Math.sin(t * 0.21 + cloud.phase) * 4, wrap(cloud.z + t * cloud.speed * 0.3, me.z));
+      detailAt(cloud.piece, ctx.camera.position);
     }
   });
 }

@@ -16,7 +16,7 @@ export const WORLD = {
   /** Pillars and topics are sent from further off than things, so the skyline is there before the cards. */
   pillarPad: 37, tagPad: 5,
   /** Fog, and the distances things fade by. */
-  fogNear: 180, fogFar: 1728,
+  fogNear: 96, fogFar: 850,
   /** Minutes a thing counts as new: someone carries it in. */
   newMinutes: 10,
   /** Results a search returns. */

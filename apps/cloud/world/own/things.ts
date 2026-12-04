@@ -39,13 +39,14 @@ function unseen(geometry: THREE.BufferGeometry): THREE.Mesh {
   return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ visible: false }));
 }
 
-export function makeShape(s: Shape, look: Look): Made {
+export function makeShape(ctx: Ctx, s: Shape, look: Look): Made {
   const shown = shownNow(s.id, s.hidden, look.shared);
   if (!shown && !look.build) return plainMade(new THREE.Group(), []);
   const material = materialNow(s.id, s.material, look.shared);
   const [x, y, z] = s.size;
   const ghost = !shown;
   let mesh: THREE.Mesh;
+  let simpler: (() => THREE.BufferGeometry) | undefined;
   if (s.shape === "box" || s.shape === "plane") {
     const size = solidSize(s);
     mesh = new THREE.Mesh(tiledBox(size), materialOf(material, { ghost }));
@@ -58,9 +59,14 @@ export function makeShape(s: Shape, look: Look): Made {
     if (s.shape === "capsule") {
       const r = Math.max(0.05, Math.min(x, z) / 2), body = Math.max(0.001, y - 2 * r);
       mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, body, 8, 20), round);
+      simpler = () => new THREE.CapsuleGeometry(r, body, 3, 8);
       mesh.scale.set(x / (2 * r), y / (2 * r + body), z / (2 * r));
     } else {
-      mesh = new THREE.Mesh(s.shape === "sphere" ? new THREE.SphereGeometry(0.5, 28, 18) : s.shape === "cone" ? new THREE.ConeGeometry(0.5, 1, 28) : new THREE.CylinderGeometry(0.5, 0.5, 1, 28), round);
+      const geometry = (sides: number, rings: number) => s.shape === "sphere"
+        ? new THREE.SphereGeometry(0.5, sides, rings)
+        : s.shape === "cone" ? new THREE.ConeGeometry(0.5, 1, sides) : new THREE.CylinderGeometry(0.5, 0.5, 1, sides);
+      mesh = new THREE.Mesh(geometry(28, 18), round);
+      simpler = () => geometry(10, 7);
       mesh.scale.set(x, y, z);
     }
   }
@@ -68,7 +74,19 @@ export function makeShape(s: Shape, look: Look): Made {
   if (s.facing === "fixed") mesh.rotation.set(...s.turn);
   mesh.castShadow = !ghost && material.texture !== "glass";
   mesh.receiveShadow = s.shape !== "panel";
-  return plainMade(mesh, [mesh], s.facing);
+  const made = plainMade(mesh, [mesh], s.facing);
+  if (!simpler) return made;
+  const full = mesh.geometry, small = simpler;
+  let coarse: THREE.BufferGeometry | undefined;
+  return { ...made, step() {
+    const distance = Math.max(x, y, z) * (mesh.geometry === full ? 18 : 16);
+    if (mesh.position.distanceToSquared(ctx.camera.position) > distance ** 2) mesh.geometry = coarse ??= small();
+    else mesh.geometry = full;
+  }, free() {
+    mesh.geometry = full;
+    coarse?.dispose();
+    made.free();
+  } };
 }
 
 /** Words on a soft white pill, in their own colour. The picture is as wide as the words. */
@@ -78,7 +96,7 @@ export function wordsPicture(value: string, colour: string): { texture: THREE.Ca
 }
 function sticker(value: string, colour: string, height: number): THREE.Mesh {
   const { texture, aspect } = wordsPicture(value, colour);
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   mesh.scale.set(height * aspect, height, 1);
   return mesh;
 }
@@ -97,7 +115,7 @@ export function makeWords(w: Words, look: Look): Made {
 /** What a screen shows: its own state with whatever the rules have set laid over it. */
 export const screenState = (s: Screen, shared: ReadonlyMap<string, unknown>): Record<string, unknown> => ({ ...s.state, ...bag(shared.get(`screen:${s.id}`)) });
 
-export function makeScreen(s: Screen, look: Look): Made {
+export function makeScreen(ctx: Ctx, s: Screen, look: Look): Made {
   if (!shownNow(s.id, false, look.shared) && !look.build) return plainMade(new THREE.Group(), []);
   const depth = Math.max(0.05, s.size[2] * 0.1);
   const side = new THREE.MeshBasicMaterial({ color: STYLE.white });
@@ -105,6 +123,7 @@ export function makeScreen(s: Screen, look: Look): Made {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(s.size[0], s.size[1], depth), [side, side, side, side, front, side]);
   mesh.position.set(...s.at);
   if (s.facing === "fixed") mesh.rotation.set(...s.turn);
+  const lighting = ctx.displays.attach(mesh, s.size[0], s.size[1]);
   let gone = false;
   if (s.html.trim()) {
     const size = pictureSize(s.size[0], s.size[1]);
@@ -115,7 +134,7 @@ export function makeScreen(s: Screen, look: Look): Made {
       front.needsUpdate = true;
     }).catch(() => undefined);
   }
-  return { object: mesh, picks: [mesh], facing: s.facing, free: () => { gone = true; discard(mesh); } };
+  return { object: mesh, picks: [mesh], facing: s.facing, free: () => { gone = true; lighting.remove(); discard(mesh); } };
 }
 
 /** A zone is seen only by whoever builds: a pale dashed box, and all of it takes the pointer. */

@@ -21,9 +21,19 @@ export const shared = <T extends Material | BufferGeometry>(it: T): T => {
 for (const m of [made.shell, made.body, made.tint, made.ink, made.glyph, made.clay, made.eye, made.glint, made.mouth, made.contact, made.carpet, made.matEdge]) shared(m);
 for (const g of Object.values(GEO)) shared(g);
 
-/** A colour moved toward white by `k`: 0 is itself, 1 is white. */
-export function pale(colour: string, k: number): string {
-  return `#${new Color(colour).lerp(new Color("#ffffff"), k).getHexString()}`;
+// Plaza mats, arches and hills share the same dye, mixed into pale felt by day and ink by night.
+const fieldFelts = new Map<string, MeshStandardNodeMaterial>();
+function fieldFelt(colour: string, amount: number): MeshStandardNodeMaterial {
+  const key = `${colour}/${amount}`;
+  const kept = fieldFelts.get(key);
+  if (kept) return kept;
+  const dye = new Color(colour);
+  const day = dye.clone().lerp(new Color("#ffffff"), amount);
+  const dark = dye.clone().multiplyScalar(0.25).lerp(new Color("#353454"), amount);
+  const material = shared(new MeshStandardNodeMaterial({ roughness: 0.92 }));
+  material.colorNode = mix(vec3(...day.toArray()), vec3(...dark.toArray()), night);
+  fieldFelts.set(key, material);
+  return material;
 }
 
 const fresnel = float(1).sub(dot(normalView, positionViewDirection).clamp(0, 1));
@@ -95,6 +105,7 @@ export const mats = {
   tile: (colour: string) => shared(made.tile(colour)),
   felt: (colour: string) => shared(made.felt(colour)),
   sack: (colour: string) => shared(made.sack(colour)),
+  fieldFelt,
   pearl,
   wash,
   shade,

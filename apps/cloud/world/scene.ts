@@ -7,6 +7,8 @@ import { CAMERA, VIEW, clamp } from "./config.ts";
 import type { Billboard, Ctx, Events, Pickable, Services } from "./ctx.ts";
 import { BUILT_IN_ANIMALS } from "@egg/schema/creature";
 import { sculpt } from "./egg.ts";
+import { showing } from "./standing.ts";
+import { displayLights } from "./display-light.ts";
 import { createStudio } from "./studio.ts";
 import { shared } from "./stuff.ts";
 
@@ -40,7 +42,7 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
   let toastTimer = 0;
 
   const ctx: Ctx = {
-    canvas, ui, renderer, scene, camera, layers,
+    canvas, ui, renderer, scene, camera, layers, displays: displayLights(scene),
     me: { pos: new THREE.Vector3(0, 40, 120), yaw: 0, pitch: 0.3, radius: VIEW.radius, moving: false, rooted: false, firstPerson: 0, look: "", driver: null, limits: { minX: -Infinity, maxX: Infinity, minY: CAMERA.minY, maxY: CAMERA.maxY, minZ: -Infinity, maxZ: Infinity } },
     meta: null, t: 0, dt: 0, own: opened.own, inEgg: opened.inEgg, token: opened.token, narrow: innerWidth < 780,
     frame: (fn) => void frames.push(fn),
@@ -65,6 +67,7 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
         billboards.delete(node);
         const mesh = node as THREE.Mesh;
         // What is marked as shared (a sculpture, a material of Egg's) belongs to everyone and outlives this.
+        if ((mesh as THREE.InstancedMesh).isInstancedMesh) (mesh as THREE.InstancedMesh).dispose();
         if (mesh.geometry && !mesh.geometry.userData.shared) mesh.geometry.dispose();
         for (const material of mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : []) {
           if (material.userData.shared) continue;
@@ -126,11 +129,12 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
       try { fn(ctx.dt, ctx.t); } catch (e) { if (!failed.has(fn)) { failed.add(fn); console.error("A part of the world failed in its frame", e); } }
     }
     for (const b of billboards) {
-      if (!b.visible || !b.parent) continue;
+      if (!b.parent || !showing(b)) continue;
       b.parent.getWorldQuaternion(parentTurn);
       b.quaternion.copy(parentTurn.invert()).multiply(camera.quaternion);
     }
     try {
+      ctx.displays.frame(camera.position);
       studio.frame(ctx.dt, ctx.t);
       renderer.render(scene, camera);
     } catch (e) {

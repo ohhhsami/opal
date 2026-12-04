@@ -9,7 +9,7 @@ import { GEO } from "./egg.ts";
 import { advance, build, dispose, leave, leaving, motion, type Routine, type Stage } from "./routines.ts";
 import { mats } from "./stuff.ts";
 
-const MOST = 3;
+const MOST = 1;
 /** Seconds before the same thing is carried again. */
 const REST = 20;
 /** A real person this close to the spot, and the carrier leaves it to them. */

@@ -36,7 +36,7 @@ export function createDrawn(ctx: Ctx) {
   const effects = createEffects(ctx.layers.effects, anchorOf);
 
   const make = (kind: Kind, e: Entity, look: Look): Made =>
-    kind === "shape" ? makeShape(e as Shape, look) : kind === "screen" ? makeScreen(e as Screen, look) : kind === "text" ? makeWords(e as Words, look) : kind === "spawn" ? makeSpawn(ctx, e as Spawn, look) : makeZone(e as Zone, look);
+    kind === "shape" ? makeShape(ctx, e as Shape, look) : kind === "screen" ? makeScreen(ctx, e as Screen, look) : kind === "text" ? makeWords(e as Words, look) : kind === "spawn" ? makeSpawn(ctx, e as Spawn, look) : makeZone(e as Zone, look);
 
   function sync(scene: OwnScene, look: Look): void {
     blocks.sync(scene.blocks, look);

@@ -9,9 +9,9 @@ import { yardsOf } from "./plaza-layout.ts";
 import { makeYard, type Yard } from "./yard.ts";
 
 /** How many hatchlings the nearest yards hold, nearest first. Past these, a yard is empty. */
-const FILL = [10, 8, 6, 5, 4, 4, 3, 3] as const;
+const FILL = [3, 2] as const;
 /** A yard further than this from the view holds nobody, however few yards there are. */
-const SEEN = 520;
+const SEEN = 230;
 /** Near is measured from a point this far ahead of the person, the way the view looks: what is looked at fills first. */
 const AHEAD = 60;
 /** Seconds between counts of who is near. */

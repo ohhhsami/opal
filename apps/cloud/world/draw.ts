@@ -1,7 +1,7 @@
 // Pictures drawn on a 2D canvas and used as textures: soft pill labels, glows, icons. White, colour and ink: no
 // outline is drawn round anything.
 import * as THREE from "three";
-import { STYLE } from "./config.ts";
+import { watchAppearance } from "../frame/appearance.ts";
 import { ICON_PATHS, type IconName } from "./icon-paths.ts";
 
 export const FONT = '"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif';
@@ -16,6 +16,23 @@ export function textureOf(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
+  return texture;
+}
+
+type Paper = { surface: string; ink: string; muted: string };
+
+/** In-world labels and cards use the same paper and ink as the panel, including ones already in view. */
+export function paperTexture(g: CanvasRenderingContext2D, paint: (paper: Paper) => void): THREE.CanvasTexture {
+  const texture = textureOf(g.canvas);
+  const stop = watchAppearance(() => {
+    const css = getComputedStyle(document.documentElement);
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+    g.save();
+    paint({ surface: css.getPropertyValue("--egg-surface"), ink: css.getPropertyValue("--egg-ink"), muted: css.getPropertyValue("--egg-ink-2") });
+    g.restore();
+    texture.needsUpdate = true;
+  });
+  texture.addEventListener("dispose", stop);
   return texture;
 }
 
@@ -89,31 +106,33 @@ export function pillTexture(text: string, colour: string, opts: { mark?: "dot" |
   const high = size * (opts.under ? 2.25 : 1.62);
   const wide = Math.max(words + mark, below) + pad * 2;
   const { canvas, g } = canvasOf(Math.ceil(wide + margin * 2), Math.ceil(high + margin * 2));
-  g.save();
-  g.shadowColor = `${colour}59`;
-  g.shadowBlur = size * 0.34;
-  g.shadowOffsetY = size * 0.14;
-  g.fillStyle = STYLE.white;
-  roundRect(g, margin, margin, wide, high, opts.under ? size * 0.7 : high / 2);
-  g.fill();
-  g.restore();
-  const left = margin + (wide - (words + mark)) / 2;
-  const line = margin + (opts.under ? size * 0.82 : high / 2);
-  g.textBaseline = "middle";
-  g.textAlign = "left";
-  g.font = `700 ${size}px ${FONT}`;
-  g.fillStyle = colour;
-  if (opts.mark === "dot") { g.beginPath(); g.arc(left + size * 0.22, line, size * 0.2, 0, Math.PI * 2); g.fill(); }
-  if (opts.mark === "hash") g.fillText("#", left, line + size * 0.04);
-  g.fillStyle = opts.ink ?? STYLE.ink;
-  g.fillText(shown, left + mark, line + size * 0.04);
-  if (opts.under) {
-    g.font = `600 ${size * 0.56}px ${FONT}`;
-    g.fillStyle = STYLE.muted;
-    g.textAlign = "center";
-    g.fillText(opts.under, margin + wide / 2, margin + size * 1.62);
-  }
-  return { texture: textureOf(canvas), width: canvas.width, height: canvas.height };
+  const texture = paperTexture(g, (paper) => {
+    g.save();
+    g.shadowColor = `${colour}59`;
+    g.shadowBlur = size * 0.34;
+    g.shadowOffsetY = size * 0.14;
+    g.fillStyle = paper.surface;
+    roundRect(g, margin, margin, wide, high, opts.under ? size * 0.7 : high / 2);
+    g.fill();
+    g.restore();
+    const left = margin + (wide - (words + mark)) / 2;
+    const line = margin + (opts.under ? size * 0.82 : high / 2);
+    g.textBaseline = "middle";
+    g.textAlign = "left";
+    g.font = `700 ${size}px ${FONT}`;
+    g.fillStyle = colour;
+    if (opts.mark === "dot") { g.beginPath(); g.arc(left + size * 0.22, line, size * 0.2, 0, Math.PI * 2); g.fill(); }
+    if (opts.mark === "hash") g.fillText("#", left, line + size * 0.04);
+    g.fillStyle = opts.ink ?? paper.ink;
+    g.fillText(shown, left + mark, line + size * 0.04);
+    if (opts.under) {
+      g.font = `600 ${size * 0.56}px ${FONT}`;
+      g.fillStyle = paper.muted;
+      g.textAlign = "center";
+      g.fillText(opts.under, margin + wide / 2, margin + size * 1.62);
+    }
+  });
+  return { texture, width: canvas.width, height: canvas.height };
 }
 
 /** A plain soft dot, for something too far to draw. */

@@ -30,7 +30,7 @@ const FOCUS_RATE = 8.5;
 const HIT_MARGIN = 3.2;
 
 type Entry = {
-  share: Share; group: THREE.Group; face: Billboard; hit: THREE.Mesh | null;
+  share: Share; group: THREE.Group; face: Billboard; glow: THREE.Mesh; hit: THREE.Mesh | null;
   at: THREE.Vector3; placed: boolean; aspect: number;
   video: HTMLVideoElement | null; film: THREE.VideoTexture | null;
   /** A game's picture, and the address it was read from. */
@@ -135,7 +135,10 @@ function add(ctx: Ctx, share: Share): Entry {
   group.add(face);
   group.visible = false;
   ctx.layers.screens.add(group);
-  const e: Entry = { share, group, face, hit: null, at: new THREE.Vector3(), placed: false, aspect: share.aspect || 16 / 9, video: null, film: null, still: null, stillFrom: "" };
+  const lighting = ctx.displays.attach(face, 1, 1, () => focus?.id === share.id);
+  lighting.glow.visible = false;
+  face.material.addEventListener("dispose", lighting.remove);
+  const e: Entry = { share, group, face, glow: lighting.glow, hit: null, at: new THREE.Vector3(), placed: false, aspect: share.aspect || 16 / 9, video: null, film: null, still: null, stillFrom: "" };
   const shown = (): boolean => group.visible;
   if (share.kind === "game") {
     e.hit = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
@@ -274,6 +277,7 @@ export function init(ctx: Ctx): void {
         height = width * (BUBBLE.h / BUBBLE.w);
       }
       if (face.material.map !== map) { face.material.map = map; face.material.needsUpdate = true; }
+      e.glow.visible = !!picture;
       face.scale.set(width, height, 1);
       face.renderOrder = picture ? 10 : 11;
       e.hit?.scale.set((width + HIT_MARGIN) / width, (height + HIT_MARGIN) / height, 1);

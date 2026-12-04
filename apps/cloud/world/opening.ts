@@ -1,5 +1,6 @@
 // Opening a published thing from the world: inside Egg it opens as any published thing does there, on the web in
 // the world's own window over the scene. Either way the world is told, so the thing moves up.
+import { isDark, watchAppearance } from "../frame/appearance.ts";
 import { tellEgg } from "./api.ts";
 import type { Ctx } from "./ctx.ts";
 import { el, icon, iconButton } from "./parts.ts";
@@ -38,9 +39,13 @@ function show(ctx: Ctx, thing: Opened): void {
   const head = el("header", "thing-head", {}, el("strong", "thing-title", {}, thing.title), out, shut);
   const win = el("section", "thing-window", { role: "dialog", "aria-modal": "true", "aria-label": thing.title }, head, frame);
 
+  const sendAppearance = () => frame.contentWindow?.postMessage({ type: "egg:appearance", mode: isDark() ? "dark" : "light" }, location.origin);
+  const stop = watchAppearance(sendAppearance);
+  frame.addEventListener("load", sendAppearance);
   const back = document.activeElement;
   close = (): void => {
     close = null;
+    stop();
     backdrop.remove();
     win.remove();
     if (back instanceof HTMLElement && back.isConnected) back.focus();

@@ -10,8 +10,9 @@ import { WORLD } from "@egg/schema/world";
 import { STYLE } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
 import { ROOM_COLORS, shadowColour } from "./egg.ts";
-import { watchAppearance } from "./appearance.ts";
-import { galaxyMap } from "./galaxy.ts";
+import { watchAppearance } from "../frame/appearance.ts";
+import { auroraMap } from "./aurora.ts";
+import { routeLanterns, type RoomSize } from "./lanterns.ts";
 import { worldLamps } from "./night-lamps.ts";
 import { LIGHT, mats } from "./stuff.ts";
 
@@ -69,7 +70,7 @@ function backdrop() {
     air = mix(air, vec3(...new THREE.Color(pool.colour).toArray()), near.mul(near).mul(0.82));
   }
   const horizon = mix(white, vec3(...new THREE.Color("#202139").toArray()), night);
-  const airColour = mix(air, texture(galaxyMap(), uv()).rgb, night);
+  const airColour = mix(air, texture(auroraMap(), uv()).rgb, night);
   const sky = mix(horizon, airColour, smoothstep(float(0.005), float(0.27), ray.y));
   // The floor: where the ray meets the ground, large pools of the same pastels lie still, so flying over them is felt.
   const down = ray.y.negate().max(0.0001);
@@ -82,7 +83,7 @@ function backdrop() {
   floor = mix(floor, vec3(...new THREE.Color("#e0e6ff").toArray()), q.mul(q).mul(0.55));
   floor = mix(floor, vec3(...new THREE.Color("#fff4d6").toArray()), r.pow(3).mul(0.5));
   const nightFloor = mix(vec3(...new THREE.Color("#101222").toArray()), vec3(...new THREE.Color("#292440").toArray()), q.mul(p));
-  const ground = mix(mix(floor, nightFloor, night), horizon, exp(reach.mul(-1 / 900)).oneMinus());
+  const ground = mix(mix(floor, nightFloor, night), horizon, exp(reach.mul(-1 / 470)).oneMinus());
   const material = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false });
   material.colorNode = mix(ground, sky, smoothstep(float(-0.004), float(0.004), ray.y));
   const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), material);
@@ -97,7 +98,7 @@ function backdrop() {
  * (a place with a sky of its own hides it), and how strong and what colour the key light and the fill are.
  * Anything left out is the world's own.
  */
-export type StudioLook = { fog?: string; fogNear?: number; fogFar?: number; field?: boolean; creatureNight?: boolean; key?: string; keyPower?: number; fill?: string; fillBelow?: string; fillPower?: number };
+export type StudioLook = { fog?: string; fogNear?: number; fogFar?: number; field?: boolean; creatureNight?: boolean; room?: RoomSize; key?: string; keyPower?: number; fill?: string; fillBelow?: string; fillPower?: number };
 export type Studio = { frame(dt: number, t: number): void; tint(look: StudioLook): void };
 
 export function createStudio(ctx: Ctx): Studio {
@@ -130,6 +131,7 @@ export function createStudio(ctx: Ctx): Studio {
 
   const { ball: sky, night } = backdrop();
   const lamps = worldLamps(ctx);
+  const routes = routeLanterns(ctx);
   scene.add(key, key.target, fill, back, floor, sky);
 
   // Studio reflections, so pearl and lacquer have something real to show.
@@ -159,6 +161,7 @@ export function createStudio(ctx: Ctx): Studio {
     scene.environmentIntensity = dark ? ROOM_COLORS.dark.environment : LIGHTS.room;
     mats.setDark(dark);
     lamps.show(dark);
+    routes.show(dark, look.room);
     key.color.set(look.key ?? (dark ? "#cbdbff" : "#ffffff"));
     key.intensity = (dark ? ROOM_COLORS.dark.key : LIGHTS.key) * Math.PI * (look.keyPower ?? 1);
     if (look.fill || dark) fill.color.set(look.fill ?? "#b8cfff"); else fill.color.copy(fillOwn);
@@ -172,6 +175,7 @@ export function createStudio(ctx: Ctx): Studio {
     tint,
     frame() {
       lamps.frame();
+      routes.frame();
       // The shadows follow the person, in whole steps so they do not shimmer, and spread as the person climbs.
       const me = ctx.me.pos;
       const want = Math.min(REACH.most, REACH.least + Math.max(0, me.y - 40) * REACH.perHeight);

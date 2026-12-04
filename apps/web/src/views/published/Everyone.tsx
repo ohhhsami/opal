@@ -6,6 +6,7 @@ import { get, post } from "../../api.ts";
 import { Icon } from "@egg/blocks";
 import { go, toast } from "../../state.ts";
 import { signIn, usePublishing, visit } from "./store.ts";
+import { useFrameAppearance } from "./frame-appearance.ts";
 import { useTuck } from "./tuck.ts";
 import { follow, type ThreadTell } from "./world-thread.ts";
 
@@ -19,6 +20,7 @@ export function Everyone({ active }: { active: boolean }) {
   // The world is not fetched until the owner comes up to it, and then it stays: coming back finds it as it was left.
   const [wanted, setWanted] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  const sendAppearance = useFrameAppearance(frame, url);
   // The thread of the world's asking that is being followed: a game being made there (world-thread.ts).
   const following = useRef<{ thread: string; asked(): void; stop(): void } | null>(null);
   useEffect(() => { if (active) setWanted(true); }, [active]);
@@ -74,7 +76,7 @@ export function Everyone({ active }: { active: boolean }) {
     <section className="pub-stop pub-everyone" data-in={active || undefined} data-tucked={tuck.tucked || undefined} aria-label="Everyone">
       {tuck.tucked && <div className="pub-edge" aria-hidden onPointerEnter={tuck.show} />}
       <div className="pub-world egg-surface" ref={tuck.surface}>
-        {url && network && <iframe ref={frame} key={url} src={url} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
+        {url && network && <iframe ref={frame} key={url} src={url} onLoad={sendAppearance} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
         {network === null && <button type="button" className="egg-button pub-world-setup" inert={!active} onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>}
       </div>
     </section>

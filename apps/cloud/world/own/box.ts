@@ -3,7 +3,7 @@
 // shares; day, sunset and night are soft bands of colour on the inside of a large ball, and tint the studio's light.
 import * as THREE from "three";
 import { BLOCK, type OwnScene, type OwnWorld } from "@egg/schema/own-world";
-import { appearance } from "../appearance.ts";
+import { isDark } from "../../frame/appearance.ts";
 import { WORLD } from "@egg/schema/world";
 import type { Ctx } from "../ctx.ts";
 import { canvasOf, textureOf } from "../draw.ts";
@@ -40,7 +40,7 @@ function skyBall(sky: Sky): THREE.Mesh {
 const lines = (points: number[], colour: string, opacity: number): THREE.LineSegments => {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
-  return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, fog: false }));
+  return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false }));
 };
 
 export function createBox(ctx: Ctx) {
@@ -50,7 +50,7 @@ export function createBox(ctx: Ctx) {
 
   return {
     draw(world: OwnWorld, settings: OwnScene["settings"], build: boolean): void {
-      const nightField = settings.sky === "blank" && appearance.matches;
+      const nightField = settings.sky === "blank" && isDark();
       const key = `${world.width}:${world.length}:${world.height}:${world.kind}:${settings.sky}:${settings.light}:${build}:${nightField}`;
       if (key === drawn) return;
       drawn = key;
@@ -63,12 +63,12 @@ export function createBox(ctx: Ctx) {
       const own = sky.bands.length > 0;
       ctx.tint(own
         ? { field: false, creatureNight: settings.sky === "night", fog: sky.fog, fogNear: sky.fogNear, fogFar: sky.fogFar, key: sky.sun, keyPower: sky.sunPower * light.sun, fill: sky.above, fillBelow: sky.below, fillPower: light.above }
-        : { keyPower: light.sun, fillPower: light.above });
+        : { keyPower: light.sun, fillPower: light.above, room: world });
       if (own) group.add(skyBall(sky));
 
       // The floor sits a hair under 0, so a floor of blocks whose top is 0 lies over it without flickering. Under
       // the light field it is a pale sheet, so the box's floor reads against the ground round it.
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ color: sky.ground, transparent: !own, opacity: own ? 1 : 0.55, depthWrite: own, fog: false }));
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ color: sky.ground, transparent: !own, opacity: own ? 1 : 0.55, depthWrite: own }));
       floor.rotation.x = -Math.PI / 2;
       floor.position.y = -0.06;
       floor.renderOrder = -20;
@@ -81,14 +81,14 @@ export function createBox(ctx: Ctx) {
       pale.position.y = strong.position.y = 0.04;
       group.add(pale, strong);
 
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, l)), new THREE.LineBasicMaterial({ color: sky.line, transparent: true, opacity: build ? 0.5 : world.kind === "field" ? 0.2 : 0.32, depthWrite: false, fog: false }));
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, l)), new THREE.LineBasicMaterial({ color: sky.line, transparent: true, opacity: build ? 0.5 : world.kind === "field" ? 0.2 : 0.32, depthWrite: false }));
       edges.position.y = h / 2;
       group.add(edges);
 
       // A room has walls: faint, and seen only from inside, so the view can stand back through one.
       if (world.kind === "room") {
         const wall = (width: number, x: number, z: number, turn: number): void => {
-          const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, h), new THREE.MeshBasicMaterial({ color: sky.ground, transparent: true, opacity: 0.2, depthWrite: false, fog: false }));
+          const plane = new THREE.Mesh(new THREE.PlaneGeometry(width, h), new THREE.MeshBasicMaterial({ color: sky.ground, transparent: true, opacity: 0.2, depthWrite: false }));
           plane.position.set(x, h / 2, z);
           plane.rotation.y = turn;
           group.add(plane);

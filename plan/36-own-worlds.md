@@ -24,8 +24,9 @@ One JSON document. It is saved whole; the last save wins; a save from an older v
 | `zones` | An unseen box that notices who walks in and out | 128 |
 | `effects` | Sparkles or a trail on a thing | 256 |
 | `rules` | When something happens, do something | 256 |
-| `settings` | Gravity, the sky (blank, day, sunset, night), the light, the view | |
+| `settings` | Gravity, the sky (blank follows the shared world’s appearance, day, sunset and night keep the builder’s lighting), the light, the view | |
 
+- A blank sky inherits the home’s appearance. At night a short string of three lanterns marks one edge of a small room or two edges of a larger one. A built screen carries the same subtle edge lighting as a shared artifact. Small, distant curved shapes use fewer faces (E14).
 - **A rule** is `when` (a zone entered or left, a key pressed, a time after the scene starts, the scene starting, everyone ready) and `do` (push, move someone, move a platform there and back, change scene, change a colour, show or hide, turn an effect on or off, set words, set a screen's state, start the scene).
 - **Everything is clamped, never refused**: a number out of range is brought in, a list too long is cut, an unknown field is dropped. Only an unknown `when` or `do` is an error, said by its place in the list. An assistant is told and fixes it.
 - Colours are `#rrggbb`. A material is a colour, one of eight textures (grass, wood, wall, floor, stone, glass, metal, fabric) and how much it glows.

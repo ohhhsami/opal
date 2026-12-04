@@ -8,7 +8,7 @@ import type { Ctx } from "./ctx.ts";
 import { buildMotes } from "./egg.ts";
 
 /** They fill a box this size that goes with the view, so a large world is never empty of them. */
-const LOOK = { count: 2400, box: [1000, 320, 1000], size: [0.34, 0.9], sway: 7, near: [10, 46], far: [300, 620] } as const;
+const LOOK = { count: 360, box: [1000, 320, 1000], size: [0.2, 0.5], sway: 7, near: [10, 46], far: [300, 620] } as const;
 const AHEAD = 260;
 
 export function createAir(ctx: Ctx): { frame(dt: number): void } {
@@ -20,7 +20,7 @@ export function createAir(ctx: Ctx): { frame(dt: number): void } {
     colour = mix(colour, vec3(...new THREE.Color(c).toArray()), step(float((i + 1) / STYLE.accents.length), pick));
   });
   motes.material.colorNode = colour;
-  motes.u.opacity.value = 0.62;
+  motes.u.opacity.value = 0.28;
   motes.u.clearDepth.value = 0;
   ctx.layers.effects.add(motes.sprite);
 

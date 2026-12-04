@@ -3,7 +3,7 @@ import type * as THREE from "three";
 import type { WorldThing } from "@egg/schema/world";
 import { thumbUrl } from "./api.ts";
 import { STYLE } from "./config.ts";
-import { FONT, canvasOf, drawIcon, loadImage, roundRect, textureOf, wrap } from "./draw.ts";
+import { FONT, canvasOf, drawIcon, loadImage, paperTexture, roundRect, textureOf, wrap } from "./draw.ts";
 import type { IconName } from "./icon-paths.ts";
 
 /** A card's canvas is this wide. Its height follows from its tier. */
@@ -69,24 +69,27 @@ function fill(g: CanvasRenderingContext2D, image: HTMLImageElement): void {
  */
 export function cardTexture(thing: WorldThing, tier: Tier, accent: string): THREE.CanvasTexture {
   const height = cardPixels(tier);
-  const { canvas, g } = canvasOf(CARD_WIDTH, height);
-  g.fillStyle = STYLE.white;
-  roundRect(g, 0, 0, CARD_WIDTH, height, CARD_CORNER);
-  g.fill();
-  wash(g, accent, kindIcon(thing));
-  const title = titleOf(tier);
-  g.textBaseline = "top";
-  g.fillStyle = STYLE.ink;
-  g.font = `700 ${title.size}px ${FONT}`;
-  wrap(g, thing.title || "Untitled", CARD_WIDTH - PAD * 2 - 16, title.lines).forEach((line, i) => g.fillText(line, PAD + 8, TITLE_TOP + i * title.line));
-
-  const texture = textureOf(canvas);
+  const { g } = canvasOf(CARD_WIDTH, height);
+  let loaded: HTMLImageElement | null = null;
+  const texture = paperTexture(g, (paper) => {
+    g.fillStyle = paper.surface;
+    roundRect(g, 0, 0, CARD_WIDTH, height, CARD_CORNER);
+    g.fill();
+    wash(g, accent, kindIcon(thing));
+    const title = titleOf(tier);
+    g.textBaseline = "top";
+    g.fillStyle = paper.ink;
+    g.font = `700 ${title.size}px ${FONT}`;
+    wrap(g, thing.title || "Untitled", CARD_WIDTH - PAD * 2 - 16, title.lines).forEach((line, i) => g.fillText(line, PAD + 8, TITLE_TOP + i * title.line));
+    if (loaded) fill(g, loaded);
+  });
   const url = thumbUrl(thing.id, thing.thumb);
   if (url) {
     let gone = false;
     texture.addEventListener("dispose", () => { gone = true; });
     void picture(url).then((image) => {
       if (!image || gone || !image.naturalWidth) return;
+      loaded = image;
       fill(g, image);
       texture.needsUpdate = true;
     });

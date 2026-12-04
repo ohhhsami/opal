@@ -82,8 +82,8 @@
 .pub-visit { position: fixed; z-index: 36; background: var(--egg-surface); top: 62px; bottom: 14px; left: calc(var(--rail-space) + 8px); right: 14px; display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 70px -30px var(--egg-shadow); animation: pub-rise 420ms var(--egg-ease) both; }
 .pub-visit-head { flex: none; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; box-shadow: inset 0 -0.5px 0 var(--egg-line); }
 .pub-visit-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; }
-.pub-visit iframe { flex: 1; width: 100%; border: 0; background: white; }
-.pub-live iframe { display: block; width: 100%; height: 100%; border: 0; background: white; }
+.pub-visit iframe { flex: 1; width: 100%; border: 0; background: var(--egg-room); }
+.pub-live iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--egg-room); }
 .pub-search[data-busy] svg { animation: pub-busy 900ms ease-in-out infinite alternate; }
 @keyframes pub-busy { to { opacity: 0.25; scale: 0.86; } }
 

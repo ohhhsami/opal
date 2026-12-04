@@ -2,8 +2,8 @@
 // large icon or three dots.
 // Words get a picture fitted to them, so a short message is a small bubble.
 import type * as THREE from "three";
-import { STYLE, clamp } from "./config.ts";
-import { FONT, canvasOf, drawIcon, roundRect, textureOf, wrap } from "./draw.ts";
+import { clamp } from "./config.ts";
+import { FONT, canvasOf, drawIcon, roundRect, paperTexture, wrap } from "./draw.ts";
 import type { IconName } from "./icon-paths.ts";
 
 export type Said = { text?: string; icon?: IconName; dots?: boolean; thought?: boolean; label?: string };
@@ -68,55 +68,57 @@ export function bubbleArt(said: Said, colour: string, room: Room): Art {
   const fitted = text ? fit(text, label, room) : null;
   const width = fitted?.width ?? SMALL.width;
   const height = fitted?.height ?? SMALL.height;
-  const { canvas, g } = canvasOf(width, height);
+  const { g } = canvasOf(width, height);
   const x = 42, y = 26, w = width - 84, h = height - 90;
 
-  g.save();
-  g.shadowColor = `${colour}47`;
-  g.shadowBlur = 22;
-  g.shadowOffsetY = 10;
-  if (said.thought) {
-    // A thought: a round white cloud, and two small beads of the thinker's colour leading down to them.
-    g.fillStyle = colour;
-    for (const [cx, cy, radius] of [[0.3, 0.76, 0.04], [0.22, 0.88, 0.026]] as const) {
+  const texture = paperTexture(g, (paper) => {
+    g.save();
+    g.shadowColor = `${colour}47`;
+    g.shadowBlur = 22;
+    g.shadowOffsetY = 10;
+    if (said.thought) {
+      // A thought: a round white cloud, and two small beads of the thinker's colour leading down to them.
+      g.fillStyle = colour;
+      for (const [cx, cy, radius] of [[0.3, 0.76, 0.04], [0.22, 0.88, 0.026]] as const) {
+        g.beginPath();
+        g.arc(width * cx, height * cy, width * radius, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = paper.surface;
       g.beginPath();
-      g.arc(width * cx, height * cy, width * radius, 0, Math.PI * 2);
+      g.arc(width * 0.5, height * 0.45, width * 0.28, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      // Speech: the tail first, in colour, a soft drop under the pill's lower left; then the white pill over its root.
+      g.fillStyle = colour;
+      g.beginPath();
+      g.moveTo(width * 0.3, y + h - 22);
+      g.quadraticCurveTo(width * 0.34, height - 40, width * 0.4, height - 30);
+      g.quadraticCurveTo(width * 0.455, height - 46, width * 0.5, y + h - 22);
+      g.closePath();
+      g.fill();
+      g.fillStyle = paper.surface;
+      roundRect(g, x, y, w, h, Math.min(58, h / 2));
       g.fill();
     }
-    g.fillStyle = STYLE.white;
-    g.beginPath();
-    g.arc(width * 0.5, height * 0.45, width * 0.28, 0, Math.PI * 2);
-    g.fill();
-  } else {
-    // Speech: the tail first, in colour, a soft drop under the pill's lower left; then the white pill over its root.
-    g.fillStyle = colour;
-    g.beginPath();
-    g.moveTo(width * 0.3, y + h - 22);
-    g.quadraticCurveTo(width * 0.34, height - 40, width * 0.4, height - 30);
-    g.quadraticCurveTo(width * 0.455, height - 46, width * 0.5, y + h - 22);
-    g.closePath();
-    g.fill();
-    g.fillStyle = STYLE.white;
-    roundRect(g, x, y, w, h, Math.min(58, h / 2));
-    g.fill();
-  }
-  g.restore();
+    g.restore();
 
-  if (fitted) {
-    g.textAlign = "left";
-    g.textBaseline = "top";
-    if (label) {
-      g.font = LABEL;
-      g.fillStyle = colour;
-      g.fillText(label, LEFT, 52);
+    if (fitted) {
+      g.textAlign = "left";
+      g.textBaseline = "top";
+      if (label) {
+        g.font = LABEL;
+        g.fillStyle = colour;
+        g.fillText(label, LEFT, 52);
+      }
+      g.font = WORDS;
+      g.fillStyle = paper.ink;
+      fitted.lines.forEach((line, i) => g.fillText(line, LEFT, fitted.top + i * LINE));
+    } else {
+      const size = said.dots ? DOTS : ICON;
+      const middle = height * (said.thought ? 0.46 : 0.43);
+      drawIcon(g, said.dots ? "dots" : said.icon ?? "chat", width / 2 - size / 2, middle - size / 2, size, colour);
     }
-    g.font = WORDS;
-    g.fillStyle = STYLE.ink;
-    fitted.lines.forEach((line, i) => g.fillText(line, LEFT, fitted.top + i * LINE));
-  } else {
-    const size = said.dots ? DOTS : ICON;
-    const middle = height * (said.thought ? 0.46 : 0.43);
-    drawIcon(g, said.dots ? "dots" : said.icon ?? "chat", width / 2 - size / 2, middle - size / 2, size, colour);
-  }
-  return { texture: textureOf(canvas), width, height, fitted: !!fitted };
+  });
+  return { texture, width, height, fitted: !!fitted };
 }

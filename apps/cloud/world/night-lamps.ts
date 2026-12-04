@@ -49,6 +49,7 @@ export function worldLamps(ctx: Ctx) {
       let nearest: THREE.Group | undefined;
       let distance = Infinity;
       for (const stand of lamps.values()) {
+        stand.visible = stand.position.distanceToSquared(ctx.camera.position) < (stand.visible ? 290 : 265) ** 2;
         const d = stand.position.distanceToSquared(ctx.me.pos);
         if (d < distance) { distance = d; nearest = stand; }
       }

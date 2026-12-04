@@ -1,3 +1,4 @@
+import "./appearance.ts";
 // The frame round a published thing. It holds the visitor's session, the room and the bridge; the site itself
 // runs in a sandboxed frame with no address of its own, and reaches all of that only through window.egg.
 import type { RoomHello, SiteSeen } from "@egg/schema";

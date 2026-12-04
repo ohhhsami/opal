@@ -106,7 +106,6 @@ export function init(ctx: Ctx): void {
     pillarOf = new Map(drawn.pillars.map((p) => [p.id, p]));
     pillars.sync(drawn.pillars);
     topics.sync(drawn.tags, pillarOf);
-    branches.link(pillarOf, drawn.tags, topics.at);
     // The open topic was here and is gone: it was taken down, or left far behind.
     if (openId && openDrawn && !drawn.tags.some((t) => t.id === openId)) open(null);
     else fan();

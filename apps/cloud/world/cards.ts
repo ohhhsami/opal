@@ -77,6 +77,8 @@ export function createCards(ctx: Ctx, active: (cx: number, cz: number) => boolea
     const body = new THREE.Mesh(rounded(width, height, corner, DEPTH, 0.09), mats.body);
     body.castShadow = true;
     const face = plane(cardTexture(thing, tier, colour), width, height, 0.98, 10);
+    const lighting = ctx.displays.attach(face, 1, 1, () => read === thing.id);
+    face.material.addEventListener("dispose", lighting.remove);
     face.position.z = DEPTH / 2 + 0.12;
     // The shadow hangs a little below and behind, wider than the card.
     const shade = plane(shadeTexture(colour), width * 1.5, height * 1.5, 0.9, 9);
@@ -145,7 +147,7 @@ export function createCards(ctx: Ctx, active: (cx: number, cz: number) => boolea
       if (thing) lastRead = thing;
     },
 
-    leaves: () => [...all.values()].filter((card) => card.wanted).map((card) => ({ id: card.thing.id, tier: card.tier, base: card.place, elevation: card.elevation })),
+    leaves: () => [...all.values()].filter((card) => card.wanted).map((card) => ({ base: card.place, elevation: card.elevation })),
 
     frame(dt) {
       const eye = ctx.camera.position;
