@@ -33,8 +33,8 @@ export function useRevealed(): (Asked & { path: string[] }) | null {
   return { ...a, path: a.block ? pathTo(s.components.values(), a.block) : [] };
 }
 
-/** Marks the first of `texts` found in `root`, and returns the element it is in. */
-export function markText(root: Element, texts: string[]): Element | null {
+/** Marks the first of `texts` found in `root`, and returns its position in the text. */
+function markText(root: Element, texts: string[]): Range | null {
   for (const q of texts) {
     const needle = q.toLowerCase();
     if (needle.length < 2) continue;
@@ -47,7 +47,7 @@ export function markText(root: Element, texts: string[]): Element | null {
       range.setStart(t, i);
       range.setEnd(t, i + needle.length);
       try { CSS.highlights.set("egg-find", new Highlight(range)); setTimeout(() => CSS.highlights.delete("egg-find"), 6000); } catch { /* an older browser lights the block only */ }
-      return el;
+      return range;
     }
   }
   return null;
@@ -67,7 +67,8 @@ export function useShowRevealed(): void {
       // The way to it opens first (a tab, a fold), so the block may not be drawn yet.
       if (!el || !el.getClientRects().length) { if (++tries < 25) timer = setTimeout(look, 120); return; }
       const word = r.find?.length ? markText(el, r.find) : null;
-      (word ?? el).scrollIntoView({ block: "center", behavior: "smooth" });
+      const local = new CustomEvent("egg:show-in-reader", { bubbles: true, cancelable: true, detail: word ?? el });
+      if (el.dispatchEvent(local)) (word?.startContainer.parentElement ?? el).scrollIntoView({ block: "center", behavior: "smooth" });
       el.setAttribute("data-egg-found", "");
       timer = setTimeout(() => el.removeAttribute("data-egg-found"), 2600);
     };
