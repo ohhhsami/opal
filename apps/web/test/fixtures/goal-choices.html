@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Goal choices</title>
+<div class="side-column" id="work"></div>
+<script type="module">
+  import { createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import { WorkRow } from "../../src/stage/Work.tsx";
+  import { setState } from "../../src/state.ts";
+  import "@egg/blocks/styles.css";
+  import "../../src/views/waiting.css";
+
+  setState({ requests: [{
+    id: "ingredients", hatchling: "h_first", title: "Ingredients layout",
+    status: "waiting", note: "Pick another way", goal: true,
+    said: "The Ingredients table is ready.", text: "Polish the Ingredients page. ".repeat(15),
+    options: ["Save column widths", "Filter by branch", "Search ingredients"].map(s => s + " in the existing Ingredients table.")
+  }] });
+  createRoot(document.querySelector("#work")).render(createElement(WorkRow));
+</script>

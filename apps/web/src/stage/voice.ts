@@ -128,7 +128,7 @@ async function sayOut(s: VoiceSession): Promise<void> {
 }
 addEventListener("egg:thread-loaded", () => { if (reopen) { reopen = false; void startVoice(); } });
 
-/** Voice is on by default. Ending it with the cross keeps it off, on this device, until the mic is pressed. */
+/** Voice is on by default. Choosing End voice keeps it off, on this device, until the mic is pressed. */
 const OFF = "egg.voice.off";
 let autoTried = false;
 export function autoVoice(): void {
@@ -261,6 +261,7 @@ async function startEars(mine: number): Promise<void> {
     }, getState().hear, () => mouth?.recent() ?? "", (share) => { if (mine === gen && voice.status === "connecting") set({ fetched: share }); });
     if (mine !== gen) return void opened.close().catch(() => undefined);
     ears = opened;
+    opened.setMuted(voice.muted);
     taken();
     // The voice loads behind the ears: listening does not wait for it.
     const speaks = getState().speaks;
@@ -303,6 +304,7 @@ export async function startVoice(): Promise<void> {
     });
     if (mine !== gen) return void opened.close().catch(() => undefined);
     session = opened;
+    opened.setMuted(voice.muted);
     taken();
     let whyTold: string | null = null;
     pusher = contextPusher((text, shot) => {

@@ -8,7 +8,7 @@ import type { Status } from "../App.tsx";
 import { toggleHands } from "../hands.ts";
 import { go, talkTo, toast, useStore } from "../state.ts";
 import { CanvasPanel, TalkDock } from "../stage/Stage.tsx";
-import { screenChanged } from "../stage/voice.ts";
+import { screenChanged, setMuted, voiceNow } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
@@ -148,7 +148,15 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     const key = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       const typing = (e.target as Element | null)?.closest?.("input, textarea, [contenteditable]");
-      if (mod && e.key === "k") { e.preventDefault(); go({ overlay: nav.overlay === "palette" ? null : "palette" }); }
+      // Space belongs to the whiteboard while it is open, and to any control with keyboard focus.
+      if (e.key === " " && !mod && !e.shiftKey && !e.altKey && !e.isComposing && !e.defaultPrevented
+        && e.target === document.body && !document.body.isContentEditable && !nav.overlay && nav.stage !== "open") {
+        const voice = voiceNow();
+        if (voice.status !== "off" && voice.status !== "closed") {
+          e.preventDefault();
+          if (!e.repeat) setMuted(!voice.muted);
+        }
+      } else if (mod && e.key === "k") { e.preventDefault(); go({ overlay: nav.overlay === "palette" ? null : "palette" }); }
       else if (mod && e.key === "j") { e.preventDefault(); go({ stage: nav.stage === "closed" ? "open" : "closed" }); }
       else if (mod && e.key.toLowerCase() === "z" && !typing && e.shiftKey) { e.preventDefault(); void post<{ redone: boolean }>("/api/definition/redo").then((r) => { if (r.redone) toast("Redone"); }); }
       else if (mod && e.key === "z" && !typing && !e.shiftKey) { e.preventDefault(); void post<{ undone: boolean }>("/api/definition/undo").then((r) => { if (r.undone) toast("Undone"); }); }

@@ -6,7 +6,7 @@ import { Icon } from "@egg/blocks";
 import type { OwnerRequest, RunStatus } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
-import { getState, hideWork, setState, talkTo, useStore } from "../state.ts";
+import { getState, hideWork, setState, talkTo, toast, useStore } from "../state.ts";
 import { Face } from "./Face.tsx";
 import { Choices } from "./Choices.tsx";
 import { useRunLog } from "./work.ts";
@@ -125,9 +125,20 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
   const asks = r.status === "waiting" && r.note === "Waiting for you" && !!r.said;
   const [text, setText] = useState(asks ? "" : r.text);
   useEffect(() => setText(asks ? "" : r.text), [r.id, r.text, asks]);
-  const keep = (goal: string) => { watch(null); void post(`/api/requests/${r.id}/goal`, { text: goal }).catch(() => undefined); };
-  const answer = (words: string) => { watch(null); void post(`/api/requests/${r.id}/answer`, { text: words }).catch(() => undefined); };
-  const send = asks ? answer : keep;
+  const sending = useRef(false);
+  const send = async (words: string) => {
+    if (sending.current || !words.trim()) return;
+    sending.current = true;
+    try {
+      const result = await post<{ started: boolean }>(`/api/requests/${r.id}/${asks ? "answer" : "goal"}`, { text: words.trim() });
+      if (!result.started) toast("Could not resume this request");
+      else if (getState().watching === r.id) watch(null);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Could not send");
+    } finally {
+      sending.current = false;
+    }
+  };
   let retryLabel = "Retry automatically";
   if (r.goal) retryLabel = text.trim() === r.text.trim() ? "Resume automatic retries" : "Update goal and retry";
   return (
@@ -140,12 +151,12 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>
       {r.said && <div className="work-said">{r.said}</div>}
-      <textarea className="work-words work-goal-text" aria-label={asks ? "Answer" : "Goal"} placeholder={asks ? "Answer" : undefined} autoFocus={asks} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && text.trim()) { e.preventDefault(); send(text); } }} />
-      {r.options.length > 0 && <div className="work-ask-options work-ways">{r.options.map((o) => <button key={o} type="button" className="egg-button" onClick={() => keep(o)}>{o}</button>)}</div>}
+      <textarea className="work-words work-goal-text" aria-label={asks ? "Answer" : "Goal"} placeholder={asks ? "Answer" : undefined} autoFocus={asks} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && text.trim()) { e.preventDefault(); void send(text); } }} />
+      {r.options.length > 0 && <Choices options={r.options} onAnswer={([way]) => { if (way) void send(way); }} />}
       <div className="work-ask-options">
         {asks
-          ? <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => answer(text)}><Icon name="corner-down-left" size={13} />Answer</button>
-          : <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => keep(text)}><Icon name="target" size={13} />{retryLabel}</button>}
+          ? <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => void send(text)}><Icon name="corner-down-left" size={13} />Answer</button>
+          : <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => void send(text)}><Icon name="target" size={13} />{retryLabel}</button>}
         {!asks && !r.goal && text === r.text && <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Retry once</button>}
         <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/drop`).catch(() => undefined); }}>Drop</button>
       </div>

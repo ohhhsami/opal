@@ -37,8 +37,8 @@ export function Canvas() {
   /** Space held down: any tool pans while it is, as on any whiteboard. */
   const space = useRef(false);
   useEffect(() => {
-    const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
-    const down = (e: KeyboardEvent) => { if (e.code === "Space" && !typing(e.target)) { e.preventDefault(); space.current = true; ref.current?.setAttribute("data-panning", ""); } };
+    const hasControl = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable], button, a[href], [role=button]");
+    const down = (e: KeyboardEvent) => { if (e.code === "Space" && !e.defaultPrevented && !hasControl(e.target)) { e.preventDefault(); space.current = true; ref.current?.setAttribute("data-panning", ""); } };
     const up = (e: KeyboardEvent) => { if (e.code === "Space") { space.current = false; ref.current?.removeAttribute("data-panning"); } };
     addEventListener("keydown", down);
     addEventListener("keyup", up);

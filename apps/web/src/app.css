@@ -186,8 +186,10 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .talk:has(.egg-input:focus) { background: var(--egg-surface); box-shadow: 0 0 0 1.5px var(--egg-accent), 0 18px 44px -18px var(--egg-shadow); }
 .talk .egg-input { height: 100%; }
 .talk .egg-input:hover, .talk .egg-input:focus { background: transparent; box-shadow: none; }
-.talk-live[aria-pressed="true"] { color: var(--egg-accent); }
-.talk-live[data-status="live"][aria-pressed="true"] { background: var(--egg-accent-soft); }
+:where(.talk):not([data-muted]) .talk-live { color: var(--egg-accent); }
+:where(.talk):not([data-muted]) .talk-live[data-status="live"] { background: var(--egg-accent-soft); }
+.talk-end { flex: none; padding: 4px 7px; border-radius: var(--egg-radius-s); color: var(--egg-ink-2); font-size: 12px; white-space: nowrap; }
+.talk-end:hover { color: var(--egg-ink); background: var(--egg-hover); }
 /* Voice on: the line stays open to type into, and its placeholder says whether it can hear you. */
 .talk[data-voice] .egg-input::placeholder { font-weight: 500; color: var(--egg-accent); }
 .talk[data-status="connecting"] .egg-input::placeholder, .talk[data-status="reconnecting"] .egg-input::placeholder, .talk[data-muted] .egg-input::placeholder, .talk[data-status="standby"] .egg-input::placeholder { color: var(--egg-ink-3); }

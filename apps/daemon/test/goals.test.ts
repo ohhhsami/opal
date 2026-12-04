@@ -69,7 +69,7 @@ describe("a goal, kept at until it is reached", () => {
     expect(driver.drives[1]!.prompt).toContain('changed the goal. It was: "Import my bank statement from the PDF."');
   });
 
-  it("with no way, it waits with the ways that come closest, and a pick is the new goal", async () => {
+  it.each(["Book Bistro B tonight", "Find a table within walking distance tonight"])("waits for a suggested or typed replacement goal: %s", async (replacement) => {
     const { driver, s } = await open();
     s.chat("Book a table at Bistro A tonight.", "h_first", undefined, undefined, [], true);
     await until(() => driver.drives.length === 1);
@@ -81,9 +81,10 @@ describe("a goal, kept at until it is reached", () => {
     expect(r).toMatchObject({ note: "Pick another way", goal: true, options: ["Book Bistro A for tomorrow", "Book Bistro B tonight", "Join Bistro A's waiting list"] });
     await new Promise((r) => setTimeout(r, 40));
     expect(driver.drives.length).toBe(1);
-    expect(s.keepAt(r.id, "Book Bistro B tonight")).toBe(true);
+    expect(s.keepAt(r.id, replacement)).toBe(true);
     await until(() => driver.drives.length === 2);
-    expect(s.runs.requests.get(r.id)).toMatchObject({ text: "Book Bistro B tonight", options: [] });
+    expect(s.runs.requests.get(r.id)).toMatchObject({ text: replacement, options: [] });
+    expect(driver.drives[1]!.prompt).toContain(replacement);
     expect(driver.drives[1]!.prompt).toContain('It was: "Book a table at Bistro A tonight."');
   });
 

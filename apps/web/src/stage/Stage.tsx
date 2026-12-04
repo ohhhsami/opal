@@ -231,11 +231,11 @@ function TalkLine() {
       <input ref={line} className="egg-input" value={text} onChange={(e) => setText(e.target.value)} onFocus={() => { setFocused(true); if (!chat) go({ chat: true }); }} onBlur={() => setFocused(false)}
         onKeyDown={(e) => { if (e.key === "Enter") send(); else if (e.key === "Tab" && !talk && text.length > 1 && "/goal ".startsWith(text.toLowerCase())) { e.preventDefault(); setText("/goal "); } }}
         placeholder={hint ?? (talk ? talkName : to ? toName : undefined)} data-talk aria-label={to ? `Talk to ${toName}` : "Talk to Opal"} />
-      {busy && <button type="button" className="egg-icon-button" aria-label="Stop" onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
+      {busy && (chat || focused) && <button type="button" className="egg-icon-button" aria-label={`Stop ${toName || "Opal"}’s work`} onClick={() => void post("/api/stop", { hatchling: who })}><Icon name="square" size={13} /></button>}
       {canSpeak && (v.status === "off"
         ? <button type="button" className="egg-icon-button talk-mic" aria-label="Talk" data-mic data-tip={failed ? "Try again" : undefined} data-failed={failed ? "" : undefined} onClick={() => void startVoice()}><Icon name={failed ? "mic-off" : "mic"} size={16} /></button>
-        : <><button type="button" className="egg-icon-button talk-live" data-mic aria-label={v.muted ? "Unmute" : "Mute"} aria-pressed={!v.muted} data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
-            <button type="button" className="egg-icon-button" aria-label="End voice" onClick={endVoice}><Icon name="x" size={14} /></button></>)}
+        : <><button type="button" className="egg-icon-button talk-live" data-mic aria-label={v.muted ? "Unmute microphone" : "Mute microphone"} aria-keyshortcuts="Space" data-keys="Space" data-status={v.status} onClick={() => setMuted(!v.muted)}><Icon name={v.muted ? "mic-off" : "mic"} size={16} /></button>
+            <button type="button" className="egg-bare talk-end" onClick={endVoice}>End voice</button></>)}
     </div>
     </>
   );
