@@ -34,12 +34,12 @@ What this file decides: putting a website, an HTML file or a document online at 
 | `topics` | Up to four plain words it is about. Things that share topics stand together in the world ([35-world.md](35-world.md)) |
 | `thumb` | A stamp of its picture, taken when it is published, public or private. Empty: none yet |
 
-- **Decided when it is built.** The assistant that makes the site says `kind`, `together`, `login` and `topics` in `egg.site.json` beside the site's files. The owner chooses only public or private, and who edits.
+- **Decided when it is built.** The assistant that makes the site says `kind`, `together`, `login` and `topics` in `opal.site.json` beside the site's files. Existing sites can keep their settings under the old filename. When both names exist, Opal uses the new file. The owner chooses only public or private, and who edits.
 - **A site with its own sign-in** (another provider) is just a site: it brings its own code and talks to its own service. Opal adds nothing.
 - **Anything already in the workspace can be published later**: a website page, an HTML file, a document. Unpublishing removes the files and the address.
 - **One thing, one address.** Publishing again from the same source, or with the same title as something of the owner's already online, is a new version of it: it keeps that address and how it is seen, now from the new source (`replaces` on the put). Never a second copy (owner, 2026-11-30, after one shop was online three times). Assistants had published draft HTML files of the shop as previews, then its page. So the `publish` tool also refuses a new address while the owner has things online unless the assistant names `replaces` (a new version) or says `new` (a different thing the owner asked to share), and a site is published from its page, never from a file copy or to preview.
 
-Publishing stages the complete package as a revision. Opal opens the sealed candidate in a visitor browser and checks the bridge and page errors. A menu can use a form for search or filters. When a site promises to save a visitor record, its builder supplies the `verify` interaction in `egg.site.json`. Opal runs every declared check and reads the expected record from the candidate’s isolated store before promotion. Promotion compares the expected live version, and Share can restore the previous complete package (E1, E8, E16).
+Publishing stages the complete package as a revision. Opal opens the sealed candidate in a visitor browser and checks the bridge and page errors. A menu can use a form for search or filters. When a site promises to save a visitor record, its builder supplies the `verify` interaction in `opal.site.json`. Opal runs every declared check and reads the expected record from the candidate’s isolated store before promotion. Promotion compares the expected live version, and Share can restore the previous complete package (E1, E8, E16).
 
 ## How it is served
 

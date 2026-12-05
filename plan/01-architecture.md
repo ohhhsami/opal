@@ -84,7 +84,7 @@ Each workspace is a folder outside this repository.
     views/<id>.json
     pages/<id>.json
     hatchlings/<id>.json
-    hatchlings/<id>.notes.md   what that hatchling has learned about this egg
+    hatchlings/<id>.notes.md   what that hatchling has learned about this workspace
     recipes/<id>.json
     migrations/<n>-<slug>.json
     notes/deferred/<run>.json  what a run deliberately left out

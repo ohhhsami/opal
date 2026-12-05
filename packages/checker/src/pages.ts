@@ -126,7 +126,7 @@ export function checkPage(page: Page, def: Definition, report: Report, opts: Che
   const file = `pages/${page.id}.json`;
   if (page.parent && !def.pages[page.parent]) report(file, "/parent", "parent-exists", `No page ${page.parent}`, "INTEGRITY_ERROR");
   for (let p: Page | undefined = page, n = 0; p?.parent; p = def.pages[p.parent], n++) if (n > 40) { report(file, "/parent", "no-cycles", "The parent chain loops", "INTEGRITY_ERROR"); break; }
-  if (page.module && !def.egg.modules.some((m) => m.id === page.module)) report(file, "/module", "module-exists", `Module ${page.module} is not listed in egg.json`, "INTEGRITY_ERROR");
+  if (page.module && !def.egg.modules.some((m) => m.id === page.module)) report(file, "/module", "module-exists", `Module ${page.module} is missing from the workspace`, "INTEGRITY_ERROR");
   if (page.kind === "record" && !(page.collection && def.collections[page.collection])) report(file, "/collection", "record-collection", `A record page names an existing collection`, "INTEGRITY_ERROR");
   for (const [name, q] of Object.entries(page.data)) checkQuery(q, def, file, `/data/${name}`, report);
 

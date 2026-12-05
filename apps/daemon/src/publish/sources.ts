@@ -18,9 +18,12 @@ function embedOf(page: Page): Block | null {
   return embeds.length === 1 && blocks.length <= 2 ? embeds[0]! : null;
 }
 
+// Read pre-Opal sites in place. Neither settings file belongs in the visitor's package.
+const manifestNames = [SITE_MANIFEST_FILE, "egg.site.json"];
+
 function manifestIn(dir: string): SiteManifest {
-  const file = join(dir, SITE_MANIFEST_FILE);
-  return SiteManifest.parse(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
+  const file = manifestNames.map(name => join(dir, name)).find(path => existsSync(path));
+  return SiteManifest.parse(file ? JSON.parse(readFileSync(file, "utf8")) : {});
 }
 
 /** Every file under a folder, as paths with forward slashes. Links are not followed: a site is its own files. */
@@ -80,7 +83,7 @@ export function gather(egg: Egg, source: string, roots: string[] = [egg.store.di
     return { ...found, about: "", data, files: [{ path: "index.html", bytes: () => html, size: html.length }] };
   }
   const dir = roots.map((r) => join(r, "sites", embed.site!)).find((d) => existsSync(d))!;
-  const paths = walk(dir).filter((p) => p !== SITE_MANIFEST_FILE);
+  const paths = walk(dir).filter((p) => !manifestNames.includes(p));
   if (paths.length > SITE_LIMITS.files) throw new Error(`A site holds up to ${SITE_LIMITS.files} files`);
   const files = paths.map((path) => ({ path, bytes: () => readFileSync(join(dir, path)), size: lstatSync(join(dir, path)).size }));
   const total = files.reduce((n, f) => n + f.size, 0);

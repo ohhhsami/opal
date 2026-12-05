@@ -101,5 +101,5 @@ export const loadSettings = (): Settings => {
 };
 export const saveSettings = (patch: Partial<Settings>): Settings => { const next = { ...loadSettings(), ...patch }; write("settings.json", next); return next; };
 
-export const eggDir = (name: string) => join(EGGS_HOME, name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "Egg");
+export const eggDir = (name: string) => join(EGGS_HOME, name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "Workspace");
 export const eggExists = (name: string) => existsSync(join(eggDir(name), "definition", "egg.json"));

@@ -14,7 +14,7 @@ export function checkMapped(def: Definition, base: Definition | undefined, repor
     if (base.collections[c.id]) continue;
     const file = `collections/${c.id}.json`;
     if (!c.why) report(file, "/why", RULE, `Give ${c.id} a "why": one line on what it holds`);
-    if (known.size && !(c.module && known.has(c.module))) report(file, "/module", RULE, `Put ${c.id} in a module listed in egg.json`);
+    if (known.size && !(c.module && known.has(c.module))) report(file, "/module", RULE, `Put ${c.id} in a workspace module`);
   }
   const moduleOf = (p: Page): string | undefined => {
     for (let x: Page | undefined = p, i = 0; x && i < 20; x = x.parent ? def.pages[x.parent] : undefined, i++) if (x.module) return x.module;

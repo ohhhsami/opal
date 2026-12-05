@@ -71,7 +71,7 @@ export function topicsOf(value: unknown): string[] {
   return out;
 }
 
-/** What the hatchling that built a site says about it, in egg.site.json beside its files. */
+/** What the hatchling that built a site says about it, in opal.site.json beside its files. */
 export const VisitorCheck = z.object({
   fill: z.record(z.string().max(240), z.string().max(2000)).default({}),
   click: z.string().min(1).max(240),
@@ -94,7 +94,7 @@ export const SiteManifest = z.object({
   login: z.enum(["none", "egg"]).default("none"),
 });
 export type SiteManifest = z.infer<typeof SiteManifest>;
-export const SITE_MANIFEST_FILE = "egg.site.json";
+export const SITE_MANIFEST_FILE = "opal.site.json";
 /** A document's text, as HTML, is this one file. */
 export const DOCUMENT_FILE = "document.html";
 

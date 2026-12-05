@@ -6,7 +6,7 @@ What this file is: outside facts the plan leans on, gathered by web research on 
 
 **Cloudflare Sandbox.** Sources: https://developers.cloudflare.com/sandbox/concepts/lifetime/ , https://developers.cloudflare.com/containers/guides/snapshots/ , https://developers.cloudflare.com/containers/platform/limits/ , https://developers.cloudflare.com/containers/configuration/outbound-traffic/ , https://developers.cloudflare.com/browser-run/features/live-view/
 - Commands, background processes and a browser terminal: available, through the Container API on the object (`ctx.container.exec`).
-- Sandbox SDK 1.0 no longer owns the container. The object starts it. The SDK only adds file access, bucket mounts and directory backups, and needs its `sandbox-shim` helper in the image. That helper ships only inside a Docker image, so Egg does not use the SDK.
+- Sandbox SDK 1.0 no longer owns the container. The object starts it. The SDK only adds file access, bucket mounts and directory backups, and needs its `sandbox-shim` helper in the image. That helper ships only inside a Docker image, so Opal does not use the SDK.
 - With the `durable_object` policy an object can start a Cloudflare-managed image, `cloudflare/debian-trixie`, by name, with nothing built or pushed. That policy does not pull from Docker Hub or other registries. Source: https://developers.cloudflare.com/containers/guides/image-management/ , read 2026-11-24.
 - `setInactivityTimeout` belongs to one instance of the object. A restarted instance has none, and a machine whose object goes quiet without one is stopped shortly after. It must be set after `start()` and again in the constructor when the machine is already running. Source: https://developers.cloudflare.com/containers/api/durable-object-container/ , read 2026-11-24.
 - `exec` takes a `ReadableStream` as standard input and gives standard output as a stream. A command cannot start in a working folder that does not exist. Source: https://developers.cloudflare.com/containers/guides/execute-commands/ , read 2026-11-24.
@@ -19,7 +19,7 @@ What this file is: outside facts the plan leans on, gathered by web research on 
 - The hosted browser offers a live, interactive view but no lasting sign-ins.
 - Deploying new worker code (read 2026-12-03). An object keeps its old code for up to 300 seconds, or until it hibernates, then resets and takes the new. Sockets accepted with the hibernation API stay connected through that; others drop. A machine managed by its object takes no part in rollouts, and a deploy with no container change starts none. Whether a reset object's running machine is ever stopped is not stated; a restarted object has no inactivity timeout, as above. `wrangler deploy --var NAME:value` puts a string in `env.NAME` and wins over `vars` in the config. Sources: https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/ , https://developers.cloudflare.com/containers/configuration/rollouts/ , https://developers.cloudflare.com/workers/wrangler/commands/workers/
 - Not verified: snapshot pricing and restore time, and running a desktop and Chromium inside a Cloudflare container.
-- Testing: `@cloudflare/vitest-pool-workers` 0.23 needs vitest 4. Egg is on vitest 5, so the worker's logic is tested as plain modules.
+- Testing: `@cloudflare/vitest-pool-workers` 0.23 needs vitest 4. Opal is on vitest 5, so the worker's logic is tested as plain modules.
 - More sources: https://developers.cloudflare.com/containers/api/durable-object-container/ , https://developers.cloudflare.com/containers/configuration/scheduling-policy/ , https://developers.cloudflare.com/sandbox/reference/ , https://developers.cloudflare.com/sandbox/tutorials/claude-code/
 
 ## Cloud computers for hatchlings
@@ -39,7 +39,7 @@ Browsers: Cloudflare Browser Run includes 10 hours a month then $0.09 per hour. 
 
 **Agents that run in a machine.** Read on 2026-11-24 and run on Cloudflare the same day.
 - Claude Code: `claude -p --output-format stream-json`. `ANTHROPIC_BASE_URL` points it at the worker.
-- OpenAI Codex CLI 0.172.0: `codex exec --json`. A provider of Egg's own in `~/.codex/config.toml` (`base_url`, `env_key`, `supports_websockets = false`) points it at the worker. Usage arrives in the `response.completed` event.
+- OpenAI Codex CLI 0.172.0: `codex exec --json`. A provider of Opal's own in `~/.codex/config.toml` (`base_url`, `env_key`, `supports_websockets = false`) points it at the worker. Usage arrives in the `response.completed` event.
 - Neither needs a real key in the machine: the worker adds it on the way out.
 - Signing in with a subscription on a machine with no browser. Claude Code: `claude auth login` prints a link and reads the pasted code; it saves under `CLAUDE_CONFIG_DIR`; `ANTHROPIC_API_KEY` in the environment wins over a sign-in; with only `ANTHROPIC_BASE_URL` set, the sign-in is still used and a gateway must pass `Authorization` and `anthropic-beta` on unchanged. Codex: `codex login --device-auth` (the owner must allow device code login in ChatGPT's security settings); it saves `auth.json` under `CODEX_HOME`; `CODEX_API_KEY` wins for `codex exec`; a provider with `requires_openai_auth = true` sends the ChatGPT sign-in to its `base_url`; ChatGPT-paid calls go to `chatgpt.com/backend-api/codex`.
 - One subscription on many machines, read on 2026-11-25. Claude: `claude setup-token` "prints the token to the terminal without saving it", a "one-year OAuth token" to set as `CLAUDE_CODE_OAUTH_TOKEN` "wherever you want to authenticate". It only makes model requests, never renews, is not read in `--bare` mode (which the docs say will become the default for `-p`), and cannot be listed or revoked from a page the docs name. The command draws an interface and needs a terminal. Seen in the program itself: the token starts `sk-ant-oat`, and a stand-in is sent as it is, with `oauth-2025-04-20` in `anthropic-beta`.
@@ -49,11 +49,11 @@ Browsers: Cloudflare Browser Run includes 10 hours a month then $0.09 per hour. 
 - Sources: https://code.claude.com/docs/en/authentication , https://code.claude.com/docs/en/llm-gateway , https://code.claude.com/docs/en/cli-reference , https://learn.chatgpt.com/docs/auth , https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway
 - Sources: https://developers.openai.com/codex/noninteractive , https://developers.openai.com/codex/config-reference
 
-No provider offers a durable inbox for a desktop that is often offline. Egg has to keep one. That is what [09-cloud-halves.md](09-cloud-halves.md) designs.
+No provider offers a durable inbox for a desktop that is often offline. Opal has to keep one. That is what [09-cloud-halves.md](09-cloud-halves.md) designs.
 
 ## Chat channels
 
-Researched on 2026-11-26. How Egg uses this is in [23-channels.md](23-channels.md).
+Researched on 2026-11-26. How Opal uses this is in [23-channels.md](23-channels.md).
 
 **Telegram.**
 - Bot API 10.5 is current (2026-11-22). Webhooks, so nothing has to stay connected. `setWebhook` takes a `secret_token` that Telegram sends back in `X-Telegram-Bot-Api-Secret-Token`.
@@ -95,7 +95,7 @@ Researched on 2026-11-26. How Egg uses this is in [23-channels.md](23-channels.m
 
 ## Calls
 
-Read in OpenAI's and Telnyx's docs on 2026-12-03. Nothing here has been run. How Egg uses it is in [40-calls.md](40-calls.md).
+Read in OpenAI's and Telnyx's docs on 2026-12-03. Nothing here has been run. How Opal uses it is in [40-calls.md](40-calls.md).
 
 **GPT-Live over SIP.**
 - A call goes to `sip:<project id>@sip.api.openai.com;transport=tls`, port 5061, SRTP. Also `sip-eu` and `sip-in`. None in Asia. The project needs GPT-Live SIP access.
@@ -109,7 +109,7 @@ Read in OpenAI's and Telnyx's docs on 2026-12-03. Nothing here has been run. How
 - Sources: https://developers.openai.com/api/docs/guides/voice-sip , https://developers.openai.com/api/docs/guides/webhooks , https://developers.openai.com/api/docs/guides/live-delegation , https://developers.openai.com/api/reference/resources/live/sideband-websocket
 
 **Telnyx.**
-- Its guide for GPT-Live: an FQDN connection to `sip.api.openai.com:5061`, TLS, SRTP, and the number's translated number set to the OpenAI project ID. It sends a header `OpenAI-Alpha: quicksilver=v3` that OpenAI's guide does not name. Egg does not send it.
+- Its guide for GPT-Live: an FQDN connection to `sip.api.openai.com:5061`, TLS, SRTP, and the number's translated number set to the OpenAI project ID. It sends a header `OpenAI-Alpha: quicksilver=v3` that OpenAI's guide does not name. Opal does not send it.
 - API v2, with a bearer key: `GET /phone_numbers?filter[phone_number]=`, `POST /outbound_voice_profiles` (allowed countries, calls at once, a daily spend limit), `POST /fqdn_connections`, `POST /fqdns`, `POST /credential_connections` (user name of 4 to 32 letters and digits, password of 8 to 128), `PATCH /phone_numbers/{id}` (`connection_id`), `PATCH /phone_numbers/{id}/voice` (`translated_number`). The deletes, and the value that takes a number off a connection, were not found in the pages read.
 - For calls out its proxy is `sip.telnyx.com`, TLS on 5061, with a digest challenge. `sip.telnyx.asia` is a beta.
 - Media Streaming sends a call's audio over a WebSocket: the fallback in file 40. Not read in detail.
@@ -118,7 +118,7 @@ Read in OpenAI's and Telnyx's docs on 2026-12-03. Nothing here has been run. How
 
 ## Composio (checked 2026-12-03)
 
-How Egg uses this is in [41-app-events.md](41-app-events.md). Read from the docs pages and from the live OpenAPI file, `https://backend.composio.dev/api/v3.1/openapi.json`. This area changes monthly: re-read before trusting it.
+How Opal uses this is in [41-app-events.md](41-app-events.md). Read from the docs pages and from the live OpenAPI file, `https://backend.composio.dev/api/v3.1/openapi.json`. This area changes monthly: re-read before trusting it.
 
 **The API.**
 - Base `https://backend.composio.dev/api/v3.1`, header `x-api-key` with a project key. `/api/v3` is frozen and still supported; 3.1 is current.
@@ -149,11 +149,11 @@ How Egg uses this is in [41-app-events.md](41-app-events.md). Read from the docs
 - The body: `{id, type, timestamp, metadata: {trigger_id, trigger_slug, toolkit_slug, connected_account_id, user_id}, data}`. Any 2xx acknowledges; anything else is retried. How often is not documented.
 - Sources: https://docs.composio.dev/docs/setting-up-triggers/subscribing-to-events , https://docs.composio.dev/reference/api-reference/webhook-events/composio_trigger_message
 
-**Actions (checked 2026-12-04).** How Egg uses them: [43-app-actions.md](43-app-actions.md).
+**Actions (checked 2026-12-04).** How Opal uses them: [43-app-actions.md](43-app-actions.md).
 - `GET /tools?toolkit_slug=&query=&limit=` lists an app's actions. Each has `slug`, `name`, `description`, `human_description`, `toolkit.slug`, `input_parameters` (a JSON Schema), `tags`, `is_deprecated`. `query` is a soft full-text filter. `GET /tools/{slug}` is one.
 - Every action carries a hint among its `tags`: `readOnlyHint`, `createHint`, `updateHint` or `destructiveHint`. Composio sets them on a best-effort basis and says to list actions by name for anything that must be gated.
 - `POST /tools/execute/{slug}` with `user_id`, `connected_account_id`, `arguments` answers `{data, error, successful, log_id}`. A failed action is a 200 with `successful: false`.
-- Sessions (the tool router) and a per-user MCP address exist too, with their own approvals. Egg does not use them: each puts a credential in the caller.
+- Sessions (the tool router) and a per-user MCP address exist too, with their own approvals. Opal does not use them: each puts a credential in the caller.
 - Sources: the OpenAPI file above, https://docs.composio.dev/docs/sessions/tool-access , https://docs.composio.dev/docs/governance/approvals
 
 **Price.**
@@ -171,11 +171,11 @@ Considered for the cloud to local hand-off and rejected in favour of a plain inb
 - Zero and PowerSync: mature, but both assume a server database with a known schema.
 - LiveStore: closest in concept (an event log materialised into SQLite), still beta.
 
-Three hosted services ended or were absorbed within about a year. A simple log Egg owns carries less risk.
+Three hosted services ended or were absorbed within about a year. A simple log Opal owns carries less risk.
 
 ## Voice
 
-**OpenAI GPT-Live.** Egg's voice engine. Read from OpenAI's docs on 2026-11-24. Nothing here has been run against the live API yet.
+**OpenAI GPT-Live.** Opal's voice engine. Read from OpenAI's docs on 2026-11-24. Nothing here has been run against the live API yet.
 - Models: `gpt-live-1.1` and `gpt-live-1`. Full duplex: it listens while speaking.
 - Built around delegation: the voice converses and a backend does the work. The mode is fixed when the session is created.
   - Responses delegation: `session.delegation = { type: "responses", responses: { model, instructions, tools, tool_choice, parallel_tool_calls, max_output_tokens, service_tier, reasoning, text }, acknowledgement_delay_ms }`. Suggested backend model `gpt-6-luna`. Function tools use the Responses function schema and the app runs them. The voice model itself calls no tools.
@@ -202,7 +202,7 @@ Three hosted services ended or were absorbed within about a year. A simple log E
 - Measured here on 2026-11-26, the app's browser pane, M-series Mac, WebGPU, the same 12.8 s of speech cut to three lengths. Cohere Transcribe at four bits: 0.64 s for 2 s of sound, 0.69 s for 4 s, 1.2 s for 12.8 s. Moonshine base in the same pane: 0.42, 0.45 and 1.2 s. On the 2 s cut Moonshine wrote "Insects were the first to find the insects" and on 4 s ended "to the A."; Cohere wrote both as said. Cohere's first fetch is 2.1 GB (167 s here) and it takes 92 to 105 s to start from the browser's own copy, every time. On the Open ASR leaderboard its makers and others report it first for English; Parakeet TDT v3 is about 6.3% word error and Whisper large v3 turbo about 7.8%, from secondary write-ups, not checked against the leaderboard.
 - Sources: https://docs.vad.ricky0123.com/user-guide/algorithm/ , https://github.com/ten-framework/ten-vad , https://github.com/moonshine-ai/moonshine , https://huggingface.co/pipecat-ai/smart-turn-v3 , https://github.com/hexgrad/kokoro , https://github.com/kyutai-labs/pocket-tts
 
-**OpenAI Realtime.** The older voice API. Not used by Egg. Kept here for comparison.
+**OpenAI Realtime.** The older voice API. Not used by Opal. Kept here for comparison.
 - Models: `gpt-realtime-2.1` and a mini variant. The voice model calls function tools itself.
 - Audio price per million tokens: $32 in and $64 out. Session cap of 60 minutes.
 - OpenAI publishes a migration guide from Realtime to Live.
@@ -216,7 +216,7 @@ Three hosted services ended or were absorbed within about a year. A simple log E
 
 ## Typed-judgment models
 
-Small, fast, non-generative judge models answer typed questions (yes or no, a choice, a score) with a confidence. Providers the owner has named: TypeSafe Jev, Cloudflare Clef, a local Clef, and OpenAI Decisions. The hosted Clef and Jev APIs were also checked against their provider documentation on 2026-12-04 (sources in file 16). How Egg uses them is in [05-agent-runtime.md](05-agent-runtime.md).
+Small, fast, non-generative judge models answer typed questions (yes or no, a choice, a score) with a confidence. Providers the owner has named: TypeSafe Jev, Cloudflare Clef, a local Clef, and OpenAI Decisions. The hosted Clef and Jev APIs were also checked against their provider documentation on 2026-12-04 (sources in file 16). How Opal uses them is in [05-agent-runtime.md](05-agent-runtime.md).
 
 ## Creatures written as documents (checked 2026-12-01)
 
@@ -224,10 +224,10 @@ What the creature document, its clamps and its moves rely on ([37-creatures.md](
 
 **A model writing a 3D figure**
 - Parts written as a short list of named primitives come out far better than meshes, and meaning comes out better than geometry: across general models, part-match is about half. So the format is few solids, a closed list of five kinds, and a name on each. Sources: https://arxiv.org/html/2606.11152v2, https://arxiv.org/html/2604.02580v1 (four in ten errors were invented names).
-- The common faults are parts that float free, parts wholly inside others, and a wrong front or left. Placement relative to a parent beats absolute coordinates for the first of these (rooted chairs 94.5% against 73 to 90%). Egg keeps absolute coordinates in one small box, because limbs must turn about pivots written in the same frame, and answers the fault another way: a pair is written once and mirrored, eyes are set on the front surface by a ray, and a measured check says which solid touches nothing or will not show. Sources: https://ar5iv.labs.arxiv.org/html/2009.08026, https://arxiv.org/html/2402.09052v1, https://arxiv.org/html/2312.09067v2.
+- The common faults are parts that float free, parts wholly inside others, and a wrong front or left. Placement relative to a parent beats absolute coordinates for the first of these (rooted chairs 94.5% against 73 to 90%). Opal keeps absolute coordinates in one small box, because limbs must turn about pivots written in the same frame, and answers the fault another way: a pair is written once and mirrored, eyes are set on the front surface by a ray, and a measured check says which solid touches nothing or will not show. Sources: https://ar5iv.labs.arxiv.org/html/2009.08026, https://arxiv.org/html/2402.09052v1, https://arxiv.org/html/2312.09067v2.
 - A check must be deterministic and must say numbers: a picture judge passed a model with gaps between its parts. Validity feedback fixes what will not run and hardly moves the shape, so what is said back is measured geometry, not only what was out of range. Sources: https://arxiv.org/html/2603.26512v1, https://arxiv.org/html/2606.01057v1.
 - Rewrites stop paying after the second: plan one or two rounds of "what was wrong", not a loop. Sources: https://arxiv.org/html/2410.05340v2, https://arxiv.org/html/2406.00144v1.
-- No study was found of a model writing lists of distance-field solids, nor of clamps for zero-length limbs, bad radii or dull colours: those clamps are Egg's own.
+- No study was found of a model writing lists of distance-field solids, nor of clamps for zero-length limbs, bad radii or dull colours: those clamps are Opal's own.
 
 **Solids**
 - Exact distances for the rounded box, the flat-ended cone, the ring and the tapered limb, and the melt between solids (it swells the join by up to the melt, and is not the same in another order, so solids melt in the order written). A tapered limb has no surface when its ends differ by more than its length; a melt wider than a solid swallows it. Source: https://iquilezles.org/articles/distfunctions/, https://iquilezles.org/articles/smin/.
@@ -237,10 +237,10 @@ What the creature document, its clamps and its moves rely on ([37-creatures.md](
 - Two to three heads tall, the head a half or a third of the height, eyes low on the head and near each other, a small mouth, no neck. Round face and big eyes are rated cuter. One or two features carry the whole figure, and it should be known by its outline alone. Sources: https://tips.clip-studio.com/en-us/articles/4863, https://pmc.ncbi.nlm.nih.gov/articles/PMC3260535 (summary only).
 
 **The same moves on any body**
-- A move asks for what a part is for (a hand, a foot), not for a bone; a body without the part takes a written variant; a hand's place is said outright (up is up, whatever the arm's rest); parts no move drives get a damped lag that never feeds back. Egg's moves follow all four. Source: Hecker et al., SIGGRAPH 2008, https://doi.org/10.1145/1360612.1360626.
+- A move asks for what a part is for (a hand, a foot), not for a bone; a body without the part takes a written variant; a hand's place is said outright (up is up, whatever the arm's rest); parts no move drives get a damped lag that never feeds back. Opal's moves follow all four. Source: Hecker et al., SIGGRAPH 2008, https://doi.org/10.1145/1360612.1360626.
 - Follow-through from a spring or a damper that is the same at any frame rate; a new move starts from the pose it found, which is why any move can be cut into at any moment; a quarter of a second is the usual cross-fade. Sources: https://theorangeduck.com/page/spring-roll-call, https://issuetracker.unity3d.com/issues/anim-wrong-default-transition-duration-with-empty-states-or-blendshape-clips.
 - Timing: a blink about every 3.5 s; a breath every 3 to 5 s; a jump gathers for a few frames, is in the air a third to two thirds of a second, and sinks into its landing over about an eighth; stretch on one axis is paid for on the other two. Sources: https://en.wikipedia.org/wiki/Blinking, https://mocaponline.com/blogs/mocap-news/platformer-animation-guide.
-- No source gives the fallbacks themselves (a wave with no arm, a walk with no feet): those are Egg's.
+- No source gives the fallbacks themselves (a wave with no arm, a walk with no feet): those are Opal's.
 
 ## Figure outlines (checked 2026-12-01)
 

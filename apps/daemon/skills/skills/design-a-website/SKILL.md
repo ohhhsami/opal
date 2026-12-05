@@ -30,7 +30,7 @@ A website is not edited by hand after you leave. Before writing HTML, list what 
 
 ## Going online
 
-A site can be published at an address (the `publish` tool, only when the owner asks). The same files run there, with the same `window.egg`. A site has one address: publish it from its page, never from an HTML file copy of it, and never to preview or test (preview it inside Opal). Publishing again updates the same address. Decide these when you build it, in `sites/<page id>/egg.site.json`:
+A site can be published at an address (the `publish` tool, only when the owner asks). The same files run there, with the same `window.egg`. A site has one address: publish it from its page, never from an HTML file copy of it, and never to preview or test (preview it inside Opal). Publishing again updates the same address. Decide these when you build it, in `sites/<page id>/opal.site.json`:
 
 ```json
 { "title": "Team board", "about": "One line for the public list", "kind": "site", "together": true, "login": "none", "topics": ["planning", "teams"] }

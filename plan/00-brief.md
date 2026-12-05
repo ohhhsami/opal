@@ -20,7 +20,7 @@ Opal is UI first. It is not a chat app with widgets attached.
 | Stage | The surface where you converse with an assistant: speech bubbles plus a canvas |
 | Growth | The maturity of a module or assistant, and where it could go next |
 
-The interface and new generated text use **Opal** for the main assistant and **helper** for each other assistant. Lists that include both can say **Opal & helpers**. Saved workspace names, existing history, and storage and integration identifiers from before the rename are read as before.
+The interface and new generated text use **Opal** for the main assistant and **helper** for each other assistant. Lists that include both can say **Opal & helpers**. New helper-created publishing settings use `opal.site.json`. Errors for the owner use product language. Saved workspace names, existing history, and storage and integration identifiers from before the rename are read as before.
 
 ## Expectations
 

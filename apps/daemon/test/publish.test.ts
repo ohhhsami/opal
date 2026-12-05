@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FakeDriver } from "../src/runs/fake.ts";
@@ -20,7 +20,7 @@ async function world(keys: Record<string, unknown> = { networkToken: "tok", netw
   mkdirSync(join(dir, "assets"), { recursive: true });
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Board</title>");
   writeFileSync(join(dir, "assets", "app.js"), "let a = 1;");
-  writeFileSync(join(dir, "egg.site.json"), JSON.stringify({ title: "Team board", about: "Draw together", together: true }));
+  writeFileSync(join(dir, "opal.site.json"), JSON.stringify({ title: "Team board", about: "Draw together", together: true }));
   writeFileSync(join(egg.dir, "files", "file_notes"), "# Plan\n\nShip **it**.\n\n- one\n- two");
   egg.db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES ('file_notes', 'Launch plan.md', 'text/markdown', 30, ?, 'user')", new Date().toISOString());
   const sent: { method: string; path: string; body?: unknown; auth: string | null }[] = [];
@@ -53,6 +53,17 @@ describe("what can be published", () => {
     expect(doc.files.map((f) => f.path)).toEqual(["document.html"]);
     expect(doc.files[0]!.bytes().toString()).toContain("<article><h1>Plan</h1>");
     expect(() => gather(egg, "page:p_nope")).toThrow();
+  });
+
+  it("reads older site settings and prefers the Opal file when both exist", async () => {
+    const { egg } = await world();
+    const dir = join(egg.store.dir, "sites", "p_board");
+    renameSync(join(dir, "opal.site.json"), join(dir, "egg.site.json"));
+    expect(gather(egg, "page:p_board")).toMatchObject({ title: "Team board", together: true });
+    writeFileSync(join(dir, "opal.site.json"), JSON.stringify({ title: "Menu" }));
+    const menu = gather(egg, "page:p_board");
+    expect(menu).toMatchObject({ title: "Menu", together: false });
+    expect(menu.files.map(f => f.path).sort()).toEqual(["assets/app.js", "index.html"]);
   });
 
   it("turns Markdown into plain HTML and lets no tag through", () => {

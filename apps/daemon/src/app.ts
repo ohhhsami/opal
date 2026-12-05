@@ -4,7 +4,7 @@ import { decisionKeys, decisionStatus } from "./judges/provider.ts";
 import { CloudBuild } from "./cloud/build.ts";
 import { CloudSetup } from "./cloud/setup.ts";
 import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings, speaksOf, budgetOn } from "./config.ts";
 import { Egg } from "./egg.ts";
 import { codexSignIn } from "./runs/codex-sign-in.ts";
@@ -94,7 +94,7 @@ export class App {
       const name = input.name.trim().slice(0, 40);
       const dir = eggDir(name);
       const egg = existsSync(join(dir, "definition", "egg.json")) ? await Egg.open(dir) : await Egg.create(dir, name);
-      saveSettings({ egg: name.replace(/[^A-Za-z0-9 _-]/g, "").trim() || "Egg" });
+      saveSettings({ egg: basename(dir) });
       await this.open(egg);
       await this.services!.growth.reviewAll("created");
     }

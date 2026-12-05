@@ -28,7 +28,7 @@ export function checkCollections(def: Definition, report: Report): void {
       }
     });
     if (!ids.has(c.title)) report(file, "/title", "title-exists", `title must name one of the fields`, "INTEGRITY_ERROR");
-    if (c.module && !modules.has(c.module)) report(file, "/module", "module-exists", `Module ${c.module} is not listed in egg.json`, "INTEGRITY_ERROR");
+    if (c.module && !modules.has(c.module)) report(file, "/module", "module-exists", `Module ${c.module} is missing from the workspace`, "INTEGRITY_ERROR");
   }
 }
 

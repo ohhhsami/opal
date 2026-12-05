@@ -17,7 +17,7 @@ What this file decides: the public area as a place. Everyone is one shared 3D wo
 | Topic | One or two words a thing is about | In orbit round its pillar, eight to a ring, the busiest highest |
 | Thing | A published website or document, public | In a spiral round each of its topics. Its first topic is where a search takes you |
 
-- **Topics come from the thing.** The assistant that builds a site names up to four in `egg.site.json` (`topics`). With none, a thing stands under `writing` (a document), `together` or `websites`.
+- **Topics come from the thing.** The assistant that builds a site names up to four in `opal.site.json` (`topics`). With none, a thing stands under `writing` (a document), `together` or `websites`.
 - **Its picture.** When a thing is published, Chrome on the owner's computer opens it and takes a picture (1280 by 800, kept at half size as a JPEG), which goes up beside its files. The world draws the picture on the thing's card, in the inspector and in search. A thing with no picture yet shows its title on colour.
 - **Where things stand is arithmetic** on ids and counts: the same things always stand in the same places. Two topics are one pillar when they share at least two things, a fifth of their things, and more than chance would give.
 - **Order round a topic**: opens times four, plus up to six points for being less than three days old. The first three are large, ten are shown, the rest are found by searching.
