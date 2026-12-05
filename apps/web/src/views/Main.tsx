@@ -1,7 +1,7 @@
 import { useViewSwipes } from "../personal/view-swipes.ts";
 import { PersonalSource } from "../personal/PersonalSource.tsx";
 import { PersonalStops } from "../personal/PersonalStops.tsx";
-import { listenPersonal, backOriginal, destination } from "../personal/store.ts";
+import { listenPersonal, backOriginal, destination, openWorkspaceWeb } from "../personal/store.ts";
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
 import { places, CHANNEL_INFO, type Page, pageTree, type TreeNode } from "@egg/schema";
@@ -260,7 +260,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const navigateStop = useViewSwipes(swipable ? stop : undefined, showHome);
   const showWeb = () => {
     go({ room: true, record: null, stage: "closed", overlay: null });
-    void openWeb();
+    void openWorkspaceWeb();
   };
   const level = nav.record && recordSize !== "side" ? "record" : canvas ? "page" : room ? "room" : "page";
   const recordPanel = recordSize === "side" ? { slot: "beside" as const, width: sideWidth, height }

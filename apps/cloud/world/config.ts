@@ -34,14 +34,12 @@ export const FAR = {
   card: 525,
 } as const;
 
-/** What floats above a head, and where: heights are above the feet of a creature on the wing. */
+/** Maximum world sizes for the labels and previews that ride above a person. */
 export const OVERHEAD = {
-  nameY: 15.4,
-  bubble: { width: 18, height: 12, y: 17.6 },
-  screen: { width: 12.42, liveY: 19.4, restY: 18.2 },
-  av: { width: 7.452, x: -14.94, z: 2.95 },
-  voice: { width: 4.72, x: -12.67, z: 1.8 },
-  game: { width: 9.44, x: 19.13, z: -4.15, y: -1.35 },
+  gap: 0.35,
+  bubble: { width: 18, height: 12 },
+  screen: { width: 12.42 },
+  cameraWidth: 7.45, gameWidth: 9.44, previewHeight: 7, iconWidth: 2.85,
 } as const;
 
 /**

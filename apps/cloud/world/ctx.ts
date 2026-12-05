@@ -18,6 +18,7 @@ export type Pickable = { mesh: THREE.Object3D; priority?: number; shown?: () => 
 export type Me = {
   /** The point the person is at: their feet. The view circles a point `VIEW.lookHeight` above it. */
   pos: THREE.Vector3;
+  crown: THREE.Vector3;
   yaw: number; pitch: number; radius: number;
   /** Any movement key held, or being carried somewhere. */
   moving: boolean;
@@ -39,6 +40,7 @@ export type Me = {
 /** A figure: a person, real or not, as one of Egg's creatures on the wing. Built by figure.ts. */
 export type Figure = {
   group: THREE.Group;
+  crown(out: THREE.Vector3): THREE.Vector3;
   /** How much of the figure is there: it grows in from nothing and folds away to nothing. 0 hides it. */
   fade(opacity: number): void;
   /** Moves the figure to `to` this frame and poses it by how it got there: facing, lean, limbs, hoop. Call every frame. */
@@ -51,8 +53,8 @@ export type Bubble = {
   /** Words, one icon (a reaction, or what a pretend person shows), or the three dots of someone too far to read. */
   show(what: { text?: string; icon?: IconName; dots?: boolean; thought?: boolean; label?: string }, seconds: number, opts?: { bounce?: boolean }): void;
   hide(): void;
-  /** Call every frame with where the head's owner stands. */
-  step(at: THREE.Vector3, dt: number, t: number, opacity?: number): void;
+  /** For a person, start at the lower edge and return the occupied height in the camera plane. */
+  step(at: THREE.Vector3, dt: number, t: number, opacity?: number, scale?: number): number;
   dispose(): void;
 };
 
@@ -146,6 +148,8 @@ export type Services = {
     /** Asks the person to sign in: the network's page on the web, Egg itself inside Egg. */
     signIn(): void;
   };
+  /** The lower edge of this person's share row, above their name and current speech. */
+  shareBase(id: string): THREE.Vector3 | null;
   /** shares.ts */
   shares: { all(): Share[]; mine(): Share[]; watching(id: string): boolean };
 };

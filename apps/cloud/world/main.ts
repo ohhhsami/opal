@@ -22,6 +22,7 @@ import { init as sharePanel } from "./share-panel.ts";
 import { init as shares } from "./shares.ts";
 import { init as travel } from "./travel.ts";
 import { init as visitors } from "./visitors.ts";
+import { awaitEntry } from "./own/lobby.ts";
 import { init as ownBuild } from "./own/build.ts";
 import { init as ownPlay } from "./own/play.ts";
 import { init as ownScene } from "./own/scene.ts";
@@ -30,6 +31,7 @@ import { init as worlds } from "./own/worlds.ts";
 const META_MS = 10_000;
 
 export async function start(): Promise<void> {
+  const initial = own ? await awaitEntry(own) : null;
   // Labels are drawn on a canvas, which does not wait for a font: have it first.
   await Promise.allSettled([document.fonts.load('800 72px "Geist Variable"'), document.fonts.load('27px "Instrument Serif"')]);
   const { ctx, draw } = await createStage(document.querySelector<HTMLCanvasElement>("#world")!, document.querySelector<HTMLElement>("#ui")!, { inEgg, token, own });
@@ -40,7 +42,7 @@ export async function start(): Promise<void> {
   // Whoever offers something to the others comes up before whoever uses it. A world of someone's own has the same
   // person, talk and sharing, and its own scene, building and play in place of the standing world.
   const shared = [figures, bubbles, decor, land, plazas, player, travel, picking, panel, net, people, person, visitors, chat, guest, searching, inspector, shares, sharePanel, live, worlds];
-  const ownWorld = [figures, bubbles, ownScene, player, travel, picking, panel, net, people, person, chat, guest, shares, sharePanel, live, ownPlay, ownBuild, worlds];
+  const ownWorld = [figures, bubbles, (ctx: Parameters<typeof ownScene>[0]) => ownScene(ctx, initial!), player, travel, picking, panel, net, people, person, chat, guest, shares, sharePanel, live, ownPlay, ownBuild, worlds];
   await Promise.all((own ? ownWorld : shared).map((init) => init(ctx)));
 
   if (!own) {

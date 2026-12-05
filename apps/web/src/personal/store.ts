@@ -2,7 +2,7 @@ import { places, type ItemRef, type PersonalPlace, type PersonalRow, type Worksp
 import { useSyncExternalStore } from "react";
 import { get, post } from "../api.ts";
 import { getState, go, toast } from "../state.ts";
-import { closeWeb, visit } from "../views/published/store.ts";
+import { closeWeb, openWeb, visit } from "../views/published/store.ts";
 
 let snapshot: WorkspaceSummary & { offline: boolean; version: number } = {
   rows: [],
@@ -91,6 +91,11 @@ export function invalidate() {
     }
   }, 20);
 }
+/** Recheck the workspace only when a canvas edit could change where a swipe lands. */
+export function canvasCreationsChanged() {
+  const { cards, ink, items } = getState();
+  if (Boolean(cards.length || ink.length || items.length) !== snapshot.hasCreations) invalidate();
+}
 export function act(row: PersonalRow, op: string, extra: Record<string, string | boolean> = {}) {
   if (op === "collapse" && snapshot.workspace) {
     const workspace = snapshot.workspace;
@@ -112,6 +117,9 @@ export function pin(place: PersonalPlace, on: boolean) {
     .then(invalidate)
     .catch((e: Error) => toast(e.message));
 }
+/** Home already knows whether this workspace has something for Published. */
+export const openWorkspaceWeb = () => openWeb(undefined, snapshot.offline ? undefined : snapshot.hasCreations);
+
 export function destination(place: PersonalPlace) {
   closeWeb();
   go({ chat: false, personal: place, page: null, room: false, record: null, stage: "closed", overlay: null, personalSource: undefined });

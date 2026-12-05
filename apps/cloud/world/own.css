@@ -3,6 +3,7 @@
 body[data-own] .toast { bottom: 88px; }
 
 /* ---- The panel: Build or Play, the buttons that apply, then Play's tabs or the builder ---- */
+.own-back { align-self: flex-start; height: 28px; padding: 0 8px; margin-bottom: -8px; }
 .own-modes { flex: none; display: flex; align-items: center; gap: 6px; }
 .own-mode { flex: 1; display: grid; min-width: 0; }
 .own-mode .seg-one { height: 32px; }
@@ -170,3 +171,7 @@ body[data-own] .toast { bottom: 88px; }
 .own-ai-window[data-detached] .own-ask-lines { flex: 1; max-height: none; }
 .own-ai-window[data-detached] .own-ask { margin-top: auto; }
 .own-ai-window[data-detached] header { cursor: default; }
+
+.sheet[aria-label="Multiplayer"] .address input { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: inherit; }
+.sheet[aria-label="Multiplayer"] .own-row { grid-template-columns: minmax(0, 1fr) auto; }
+.sheet[aria-label="Multiplayer"] .own-label { overflow-wrap: anywhere; }

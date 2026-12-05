@@ -1,6 +1,6 @@
 // What a request about a world of someone's own says, read into shape before anything acts on it. Pure.
 import { AccountName } from "@egg/schema";
-import { OWN_KINDS, OWN_LIMITS, OWN_SIZES, type OwnKind, type OwnSize } from "@egg/schema/own-world";
+import { OWN_KINDS, OWN_LIMITS, OWN_SIZES, type MemberChange, type OwnKind, type OwnSize } from "@egg/schema/own-world";
 import { bagOf, isSlug, words } from "./clean.ts";
 import type { OwnPatch } from "./store.ts";
 
@@ -18,10 +18,21 @@ export function makeAsk(body: unknown): MakeAsk | null {
 }
 
 /** A change to a world: only what was written. Null when any of it is not understood, so nothing is half done. */
-export function patchAsk(body: unknown): OwnPatch | null {
+export function patchAsk(body: unknown): (OwnPatch & { member?: MemberChange }) | null {
   const b = bagOf(body);
   if (!b) return null;
-  const patch: OwnPatch = {};
+  const patch: OwnPatch & { member?: MemberChange } = {};
+  if (b.approval !== undefined) {
+    if (typeof b.approval !== "boolean") return null;
+    patch.approval = b.approval;
+  }
+  if (b.member !== undefined) {
+    const member = bagOf(b.member);
+    const name = AccountName.safeParse(member?.name);
+    const access = member?.access;
+    if (!name.success || (access !== "play" && access !== "edit" && access !== "remove")) return null;
+    patch.member = { name: name.data, access };
+  }
   if (b.name !== undefined) {
     if (typeof b.name !== "string" || !words(b.name, OWN_LIMITS.name)) return null;
     patch.name = words(b.name, OWN_LIMITS.name);

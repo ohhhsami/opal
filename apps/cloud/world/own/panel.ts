@@ -3,9 +3,10 @@
 // (step into a body, ready, leave it, reset); then in Play the tabs Talk, World, Share and Live, and in Build the
 // builder and nothing else. Play and Build fill the places made here.
 import type { Ctx, Services, Tab } from "../ctx.ts";
-import { createHead, createTabs, el, type TabDef } from "../parts.ts";
+import { createHead, createTabs, el, icon, type TabDef } from "../parts.ts";
 import { mayBuild, store, subscribe } from "./store.ts";
 import { worldAskWindow } from "./ask-window.ts";
+import { multiplayer } from "./multiplayer.ts";
 import { createWorldTab } from "./world-tab.ts";
 
 const TABS: TabDef[] = [
@@ -18,6 +19,7 @@ const GUEST: Tab[] = ["chat", "world", "live"];
 
 export type OwnPanel = {
   box: HTMLElement;
+  back: HTMLButtonElement;
   tabs: ReturnType<typeof createTabs>;
   /** Where Build puts its Build and Play switch, and beside it where Play puts what only a builder has (reset). */
   modes: HTMLElement;
@@ -35,6 +37,7 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
   const use = ctx.use as Partial<Services>;
   const box = el("aside", "panel glass own-panel", { "aria-label": "World", "data-mode": store.mode });
   const head = createHead(ctx, signIn);
+  const back = el("button", "btn-quiet own-back", { type: "button", "aria-label": "Back to Everyone" }, icon("back", 14), "Everyone");
   const owner = el("span", "panel-owner");
   const count = el("span", "panel-count");
   head.facts.append(owner, count);
@@ -51,7 +54,8 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
   const ask = el("div", "own-world-ask", { role: "region", "aria-label": "World builder" });
   ask.hidden = true;
   let ai: ReturnType<typeof worldAskWindow> | undefined;
-  box.append(head.root, modeRow, ask, actions, play, builder);
+  const members = multiplayer(ctx);
+  box.append(back, head.root, members.button, modeRow, ask, actions, play, builder);
   ctx.ui.append(box);
 
   const account = (who: { name: string } | null): void => {
@@ -90,7 +94,8 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
     }
   });
 
-  made = { box, tabs, modes, beside, actions, builder };
+  made = { box, back, tabs, modes, beside, actions, builder };
+  tabs.slot("share").prepend(members.share);
   createWorldTab(ctx, tabs.slot("world"), inside);
   return made;
 }

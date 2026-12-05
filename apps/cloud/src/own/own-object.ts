@@ -3,12 +3,13 @@
 // remembers of its person; the state is in SQLite, so it is there when the object wakes.
 import { DurableObject } from "cloudflare:workers";
 import type { Account } from "@egg/schema";
-import { OWN_LIMITS, OWN_MINI, type MiniMotion, type OwnLive, type OwnRole, type OwnScene, type OwnSeen, type OwnSend, type OwnTell, type OwnWorld as OwnWorldT, type SceneProblem, type Vec } from "@egg/schema/own-world";
+import { OWN_LIMITS, OWN_MINI, type MiniMotion, type MemberChange, type WorldEntry, type OwnLive, type OwnRole, type OwnScene, type OwnSeen, type OwnSend, type OwnTell, type OwnWorld as OwnWorldT, type SceneProblem, type Vec } from "@egg/schema/own-world";
 import { tidy, WORLD_TALK, type WorldSend, type WorldTell } from "@egg/schema/world";
 import { randomId } from "../network/token.ts";
 import type { Sql } from "../store/sql.ts";
 import { Room } from "../world/room.ts";
 import { moveOf } from "@egg/schema/platform-motion";
+import { changeMember, entry } from "./admission.ts";
 import { dotsOf, miniKey, miniOf } from "./mini.ts";
 import { normaliseScene, sceneBytes } from "./normalise.ts";
 import { leaving, mayDrop, mayPut, mayReset, newBudget, orphans, resetKeys, roleIn, spend, type Budget, type Held } from "./state.ts";
@@ -79,9 +80,37 @@ export class OwnWorld extends DurableObject<Env> {
 
   make(input: NewWorld): OwnWorldT { return makeWorld(this.#sql, input, this.#now()); }
 
+  entry(me: Account | null): WorldEntry | null {
+    const world = getWorld(this.#sql);
+    return world ? entry(world, me, this.#waiting()) : null;
+  }
+
+  #waiting(): string[] { return noteOf<string[]>(this.#sql, "waiting") ?? []; }
+
+  requestEntry(me: Account, cancel: boolean): Did<WorldEntry> {
+    const world = getWorld(this.#sql);
+    if (!world) return lost;
+    const waiting = this.#waiting();
+    const status = entry(world, me, waiting);
+    if (cancel) {
+      if (status !== "waiting") return { ok: true, value: status };
+      setNote(this.#sql, "waiting", waiting.filter(name => name !== me.name));
+      this.#tell(world.owner.id, { type: "own:changed", scene: null, version: 0 });
+      return { ok: true, value: "ask" };
+    }
+    if (status !== "ask") return { ok: true, value: status };
+    if (waiting.length >= 100) return { ok: false, status: 429, error: "Waiting room full" };
+    setNote(this.#sql, "waiting", [...waiting, me.name]);
+    this.#tell(world.owner.id, { type: "own:changed", scene: null, version: 0 });
+    return { ok: true, value: "waiting" };
+  }
+
   seen(me: Account | null): OwnSeen | null {
     const world = getWorld(this.#sql);
-    return world ? { world, role: roleIn(world, me), me, stands: noteOf<From>(this.#sql, "stands") } : null;
+    if (!world || entry(world, me) !== "enter") return null;
+    const role = roleIn(world, me);
+    if (role !== "owner") { delete world.players; world.editors = []; }
+    return { world, role, me, ...(role === "owner" && { waiting: this.#waiting() }), stands: noteOf<From>(this.#sql, "stands") };
   }
   /** Where the people inside are now: a dot each in the dome. Asked by the shared world for whoever stands near it. */
   places(): Vec[] { return dotsOf(this.#room.people.values()); }
@@ -107,12 +136,28 @@ export class OwnWorld extends DurableObject<Env> {
     return { dots: this.places(), motion };
   }
 
-  async patch(me: Account, patch: OwnPatch): Promise<Did<OwnWorldT>> {
+  async patch(me: Account, patch: OwnPatch & { member?: MemberChange }): Promise<Did<OwnWorldT>> {
     const world = getWorld(this.#sql);
     if (!world) return lost;
     if (roleIn(world, me) !== "owner") return { ok: false, status: 403, error: "Not yours" };
+    if (patch.member) {
+      if (patch.member.name === world.owner.name) return { ok: false, status: 400, error: "World owner" };
+      const roster = changeMember(world, patch.member);
+      if (!roster) return { ok: false, status: 400, error: "Member limit reached" };
+      Object.assign(patch, roster);
+    }
     const done = patchWorld(this.#sql, patch, this.#now());
     if (!done.ok) return done.why === "gone" ? lost : { ok: false, status: 400, error: "No such scene" };
+    if (patch.member || patch.editors || patch.approval !== undefined || patch.visibility) {
+      const waiting = this.#waiting().filter(name => name !== patch.member?.name && entry(done.world, { id: "", name }) === "ask");
+      setNote(this.#sql, "waiting", waiting);
+      for (const [id, socket] of this.#sockets) {
+        const person = socket.deserializeAttachment() as Kept;
+        if (entry(done.world, person.guest ? null : person) === "enter") continue;
+        this.#gone(id, socket);
+        socket.close(4003, "Approval required");
+      }
+    }
     if (patch.placement || patch.visibility === "private") setNote(this.#sql, "placeAgain", patch.placement ?? null);
     this.#all({ type: "own:changed", scene: null, version: 0 });
     // Its name, or whether it is found at all, may have changed.
@@ -141,19 +186,22 @@ export class OwnWorld extends DurableObject<Env> {
     return { ok: true, value: { owner: world.owner.id } };
   }
 
-  scene(id: string): { scene: OwnScene; version: number } | null {
-    const entry = getWorld(this.#sql)?.scenes.find((s) => s.id === id);
-    const scene = entry ? getScene(this.#sql, id) : null;
-    return entry && scene ? { scene, version: entry.version } : null;
+  scene(id: string, me: Account | null): { scene: OwnScene; version: number } | null {
+    const world = getWorld(this.#sql);
+    if (!world || entry(world, me) !== "enter") return null;
+    const ref = world.scenes.find((s) => s.id === id);
+    const scene = ref ? getScene(this.#sql, id) : null;
+    return ref && scene ? { scene, version: ref.version } : null;
   }
 
   /** Saves a scene whole, as the world keeps it. A new id makes a scene. Everyone inside is told and reads it again. */
-  putScene(me: Account, id: string, body: { scene: unknown; name?: unknown; base?: unknown }): Did<Written> {
+  putScene(me: Account, id: string, body: { scene: unknown; name?: unknown; base?: unknown; existing?: boolean }): Did<Written> {
     const world = getWorld(this.#sql);
     if (!world) return lost;
     if (roleIn(world, me) === "visit") return { ok: false, status: 403, error: "Not yours to build" };
     const { scene, problems, refused } = normaliseScene(body.scene);
     const was = world.scenes.find((s) => s.id === id);
+    if (body.existing && !was) return lost;
     // A rule that is not understood: nothing is kept, and whoever wrote it is told every problem so they write it again.
     if (refused) return { ok: true, value: { scene, version: was?.version ?? 0, problems, refused: true } };
     if (sceneBytes(scene) > OWN_LIMITS.scene) return { ok: false, status: 413, error: "That scene is too large" };
@@ -190,6 +238,7 @@ export class OwnWorld extends DurableObject<Env> {
     if (this.#sockets.size >= MAX_PEOPLE) return new Response("full", { status: 503 });
     const header = request.headers.get("x-egg-account");
     const account = header ? (JSON.parse(decodeURIComponent(header)) as Account) : null;
+    if (entry(world, account) !== "enter") return new Response("Approval required", { status: 403 });
     const id = account ? account.id : `g_${randomId(10)}`;
     // A guest names themself in the address, or is named by chance.
     const asked = account ? "" : tidy(new URL(request.url).searchParams.get("n"), WORLD_TALK.nameMax);

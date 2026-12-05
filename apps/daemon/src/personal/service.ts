@@ -1,3 +1,4 @@
+import { workspaceHasCreations } from "../publish/sources.ts";
 import { Curios } from "./curios.ts";
 import { randomUUID } from "node:crypto";
 import { Excerpts } from "./excerpts.ts";
@@ -130,6 +131,7 @@ export class PersonalWorkspace {
       partialHistory: db.meta("personal:mail-gap") === "1",
       declinedViews: db.all<{ key: PersonalPlace }>("SELECT key FROM personal_state WHERE facet='declined-view'").map(r => r.key),
       pins: db.all<{ key: PersonalPlace }>("SELECT key FROM personal_state WHERE facet='pin'").map((r) => r.key),
+      hasCreations: workspaceHasCreations(index.egg),
       hasDesktop: !!(folders.length || db.get("SELECT 1 FROM files WHERE coalesce(source,'')<>'appearance' LIMIT 1") || db.get("SELECT 1 FROM desktop_backgrounds LIMIT 1")),
       hasItems: !!(
         folders.length ||

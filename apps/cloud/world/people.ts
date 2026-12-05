@@ -6,13 +6,14 @@ import { CAMERA, OVERHEAD, PERSON, STYLE, accent, clamp, ease } from "./config.t
 import type { Billboard, Bubble, Ctx, Figure, Pickable } from "./ctx.ts";
 import { refFor } from "./creatures.ts";
 import { pillTexture } from "./draw.ts";
+import { overheadScale, placeAbove } from "./overhead.ts";
 import { drawn } from "./net.ts";
 
 type Said = Extract<WorldTell, { type: "said" }>;
-type One = { id: string; name: string; look: string; figure: Figure; label: Billboard; bubble: Bubble; pos: THREE.Vector3; to: THREE.Vector3; pick?: Pickable };
+type One = { id: string; name: string; look: string; figure: Figure; label: Billboard; bubble: Bubble; base: THREE.Vector3; nameWidth: number; pos: THREE.Vector3; to: THREE.Vector3; pick?: Pickable };
 
 /** A name is this tall in the world, whatever its length. */
-const LABEL = { order: 9, height: 3.5 };
+const LABEL = { order: 9, height: 2.4 };
 /** The page's own person is always the first accent. */
 const MINE = STYLE.accents[0];
 
@@ -49,7 +50,7 @@ export function init(ctx: Ctx): void {
     const pill = pillTexture(person.name, colour, person.guest ? {} : { mark: "dot" });
     const label = ctx.billboard(pill.texture, (LABEL.height * pill.width) / pill.height, LABEL.height, { opacity: 0, fog: false, depthTest: false, order: LABEL.order });
     const to = new THREE.Vector3(person.x, person.y, person.z);
-    const one: One = { id: person.id, name: person.name, look, figure, label, bubble: ctx.use.bubbles.make(colour), pos: from ?? to.clone(), to };
+    const one: One = { id: person.id, name: person.name, look, figure, label, nameWidth: label.scale.x, base: new THREE.Vector3(), bubble: ctx.use.bubbles.make(colour), pos: from ?? to.clone(), to };
     // Put there at once: appearing is not a flight.
     if (figure.place) figure.place(one.pos);
     else figure.group.position.copy(one.pos);
@@ -97,17 +98,29 @@ export function init(ctx: Ctx): void {
     }
   });
 
+  const myBase = new THREE.Vector3();
+  ctx.use.shareBase = id => id === ctx.use.net.id() ? (ctx.me.firstPerson >= 0.55 ? null : myBase) : all.get(id)?.base ?? null;
+
+  function aboveSpeech(base: THREE.Vector3, bubble: Bubble | null, dt: number, t: number, scale: number, opacity = 1): void {
+    const height = bubble?.step(base, dt, t, opacity, scale) ?? 0;
+    if (height) placeAbove(ctx, base, base, 0, height + OVERHEAD.gap * scale);
+  }
   ctx.frame((dt, t) => {
     const k = ease(dt, PERSON.ease);
     for (const one of all.values()) {
       one.pos.lerp(one.to, k);
       one.figure.step(one.pos, dt, t, { maxSpeed: CAMERA.speed * 1.35, bob: PERSON.bob });
       // The name and the bubble ride with the figure as it is drawn, bob and all.
-      const at = one.figure.group.position;
-      one.label.position.set(at.x, at.y + OVERHEAD.nameY, at.z);
-      one.label.material.opacity = ctx.fadeAt(ctx.camera.position.distanceTo(at));
-      one.bubble.step(at, dt, t);
+      const base = one.figure.crown(one.base);
+      const scale = overheadScale(ctx, base, Math.max(one.nameWidth, OVERHEAD.bubble.width));
+      one.label.scale.set(one.nameWidth * scale, LABEL.height * scale, 1);
+      placeAbove(ctx, one.label.position, base, 0, (OVERHEAD.gap + LABEL.height / 2) * scale);
+      one.label.material.opacity = ctx.fadeAt(ctx.camera.position.distanceTo(base));
+      placeAbove(ctx, base, base, 0, (2 * OVERHEAD.gap + LABEL.height) * scale);
+      aboveSpeech(base, one.bubble, dt, t, scale);
     }
-    mine?.step(ctx.me.pos, dt, t);
+    const scale = overheadScale(ctx, ctx.me.crown, OVERHEAD.bubble.width);
+    placeAbove(ctx, myBase, ctx.me.crown, 0, OVERHEAD.gap * scale);
+    aboveSpeech(myBase, mine, dt, t, scale, ctx.me.firstPerson >= 0.55 ? 0 : 1);
   });
 }

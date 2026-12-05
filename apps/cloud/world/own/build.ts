@@ -12,6 +12,8 @@ import { createGizmo, type Axis, type Mode as Held } from "./gizmo.ts";
 import { createHistory } from "./history.ts";
 import { createInspector } from "./inspector.ts";
 import { boxOf, copyOf, find, frameOf, type Entity, type Kind, type Placed } from "./model.ts";
+import { ownPanel } from "./panel.ts";
+import { go } from "./worlds.ts";
 import { createSaver } from "./save.ts";
 import { pickAt, readScene, readWorld } from "./scene.ts";
 import { gridBlock, inside, nudgeAxis, taken } from "./snap.ts";
@@ -50,7 +52,12 @@ export function init(ctx: Ctx): void {
   const toMode = (mode: Mode): void => {
     ctx.canvas.focus({ preventScroll: true });
     if (mode === store.mode) return;
-    if (mode === "play") { tool = heldTool = null; latched = null; pick(null); void saver.now(); }
+    if (mode === "play") {
+      inspector.finishEdit();
+      tool = heldTool = null; latched = null; pick(null);
+      void saver.flush().then(ok => { if (ok) setMode("play"); });
+      return;
+    }
     setMode(mode);
     ctx.canvas.focus({ preventScroll: true });
   };
@@ -66,7 +73,8 @@ export function init(ctx: Ctx): void {
 
   // Scenes: which one is being built, one more, its name, where visits start, and taking one away.
   const toScene = async (id: string): Promise<void> => {
-    await saver.now();
+    inspector.finishEdit();
+    if (!await saver.flush()) return;
     pick(null);
     await readScene(id);
   };
@@ -77,17 +85,19 @@ export function init(ctx: Ctx): void {
     while (world.scenes.some((s) => s.id === `scene-${n}`)) n += 1;
     // A new scene starts with the floor and the first body of this one, and its sky.
     const fresh: OwnScene = { settings: { ...from.settings }, blocks: from.blocks.filter((b) => b.id === "floor").map(copyOf), shapes: [], screens: [], texts: [], spawns: from.spawns.slice(0, 1).map(copyOf), zones: [], effects: [], rules: [] };
-    await saver.now();
-    await putScene(world.id, `scene-${n}`, { scene: fresh, name: `Scene ${n}` });
+    inspector.finishEdit();
+    if (!await saver.flush()) return;
+    await putScene(world.id, `scene-${n}`, { scene: fresh, base: 0, name: `Scene ${n}` });
     await readWorld();
     await toScene(`scene-${n}`);
   };
   const renameScene = async (name: string): Promise<void> => {
     const world = store.world, id = store.sceneId;
     if (!world || !store.scene) return;
-    await saver.now();
-    const kept = await putScene(world.id, id, { scene: store.scene, name, base: store.version });
-    if (store.sceneId === id) store.version = kept.version;
+    inspector.finishEdit();
+    if (!await saver.flush()) return;
+    const kept = await putScene(world.id, id, { scene: store.scene, name, base: store.version, existing: true });
+    if (store.sceneId === id && kept.version >= store.version) { store.baseline = kept.scene; store.version = kept.version; }
     await readWorld();
   };
   const startHere = async (): Promise<void> => {
@@ -133,6 +143,16 @@ export function init(ctx: Ctx): void {
     if (scene && e && store.picked && store.picked.kind !== "rule") duplicate(store.picked.kind, e, effectsOn(scene, e.id));
   };
   const inspector = createInspector(ctx, { copy: again });
+  const back = ownPanel().back;
+  back.addEventListener("click", async () => {
+    back.disabled = true;
+    try {
+      inspector.finishEdit();
+      if (await saver.flush()) go(ctx, null);
+    } finally {
+      back.disabled = false;
+    }
+  });
   const builder = createBuilder(ctx, {
     toScene: (id) => void toScene(id).catch(fail),
     addScene: () => void moreScene().catch(fail),
@@ -167,12 +187,12 @@ export function init(ctx: Ctx): void {
     if (!on || !inHand()) { ghost.hide(); place = null; }
   }
 
-  let first = true, shownScene = "";
+  let first = true;
   subscribe((what, detail) => {
-    if (what === "scene" && detail === "read" && store.scene) {
+    if (what === "scene" && (detail === "read" || detail === "sync") && store.scene) {
       const text = JSON.stringify(store.scene);
-      saver.forget();
-      if (shownScene !== store.sceneId) { shownScene = store.sceneId; history.reset(text); } else history.note(text);
+      if (detail === "read") saver.forget();
+      history.reset(text);
       if (store.picked && !find(store.scene, store.picked)) pick(null);
       // A world with nothing built yet opens ready to build.
       if (first && mayBuild()) {
@@ -183,7 +203,12 @@ export function init(ctx: Ctx): void {
       inspector.render();
       builder.scenes();
     }
-    if (what === "world" && !mayBuild() && store.mode === "build") setMode("play");
+    if (what === "world" && !mayBuild() && store.mode === "build") {
+      saver.forget();
+      pick(null);
+      setMode("play");
+      void readScene(store.world?.start ?? store.sceneId).catch(fail);
+    }
     if (what === "picked" || what === "mode") inspector.render();
     if (what === "world" || what === "mode") builder.scenes();
     if (what === "picked" || what === "mode") builder.picked();

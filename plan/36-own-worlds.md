@@ -6,13 +6,19 @@ What this file decides: a world a person builds. A bounded 3D space with its own
 
 - **A space with edges**, owned by one account, at an address (`/w/<id>`, 16 random characters, for ever). It has a name, a line about it, a kind and a size, and scenes. One scene is where a visit starts.
 - **Kinds and sizes**, in units, wide by long by high (a block is 5 units; a person stands 9 high): a room (40 by 30 by 20, 60 by 40 by 30, 100 by 60 by 40), a field (120 by 120 by 30, 200 by 200 by 40, 320 by 320 by 60), a board (40 by 40 by 10, 60 by 60 by 15, 100 by 100 by 20).
-- **Public or private**, as a published thing is ([34-publishing.md](34-publishing.md)). Private: whoever has the address enters. Public: while someone is in it, it is also found from the world everyone shares and stands there as a small glass dome with the world inside it, at the spot the owner chose, or where its first visitor came from.
+- **Public or private**, as a published thing is ([34-publishing.md](34-publishing.md)). A private world stays off the public list. Anyone with the address can visit by default. The owner can require approval. Public: while at least one signed-in person is in it, it is also found from the world everyone shares and stands there as a small glass dome with the world inside it, at the spot the owner chose, or where its first visitor came from.
 - **Who builds**: the owner, and the accounts the owner names. Everyone else visits.
 - **The same page as the world**, in another mode: the same figure, the same talk by distance, voice, sharing and games, the same glass panel.
 
+## Private multiplayer
+
+Multiplayer is available in Build and Play. Share → Invite to world opens the same sheet to copy the address. People can open it directly or paste it into Live → Join a world inside Opal (E9, E14, E16).
+
+With **Require approval** on, a visitor signs in and asks to join. The visitor can cancel while waiting. The owner can grant a named account access in advance, sees how many people are waiting and can choose **Play**, **Edit** or **Decline**. Play includes voice, video, screen and game sharing. Edit adds the builder. The owner can change the role or remove access while the person is connected. Named builders already have access. Approved accounts keep their role on the next visit. The worker checks admission before returning the world, its scenes or a live connection.
+
 ## What a scene holds
 
-One JSON document. It is saved whole; the last save wins; a save from an older version is refused so nothing is lost silently. Everyone inside is told and reads it again.
+One JSON document per scene. Each save carries the version the builder read. When another builder saves, the page merges independent additions, removals and field edits into the new revision. If two builders change the same field, the first saved value stays and the other builder sees a notice. Receiving a remote revision starts a new undo history so Undo cannot roll back another person’s work.
 
 | In it | Is | Most |
 |---|---|---|
@@ -44,8 +50,8 @@ One JSON document. It is saved whole; the last save wins; a save from an older v
 
 A world someone builds has an interface of its own, in Opal's look ([35-world.md](35-world.md)), not the shared world's.
 
-- **One panel, top left**: the world's name, its owner and how many are inside; who you are (or Sign in); Build or Play for whoever may build, with Reset beside it in Play; then the buttons that apply now: Enter a body by its label, Ready, Leave.
-- **In Play** the panel has Talk, World, Share and Live. World: the address to copy; for the owner, private or public and who may build (account names); who is inside; for the owner its name and the line about it; its kind and size; Everyone, Worlds, and for the owner Remove, which asks once. There is no Search here. A visitor not signed in is a guest as in the shared world ([35-world.md](35-world.md)): seen under their own name, Talk with the glad reactions, World and Live.
+- **One panel, top left**: a back arrow labelled Everyone above the world's name in both Build and Play (E3, E16); its owner and how many are inside; who you are (or Sign in); Build or Play for whoever may build, with Reset beside it in Play; then the buttons that apply now: Enter a body by its label, Ready, Leave.
+- **In Play** the panel has Talk, World, Share and Live. World: the address to copy; for the owner, private or public and who may build (account names); who is inside; for the owner its name and the line about it; its kind and size; Worlds, and for the owner Remove, which asks once. There is no Search here. A visitor not signed in is a guest as in the shared world ([35-world.md](35-world.md)): seen under their own name, Talk with the glad reactions, World and Live.
 - **In Build** the panel is the builder and nothing of the shared world shows: the scene (pick, add, rename, start here, remove), then one of Things (what the scene holds, a kind at a time; press one to pick it), Rules (with add) and Settings (sky, light, gravity, start when ready), and inside Opal the Edit this world field at its foot.
 - **The belt**, bottom centre, is icons with their names and keys: the six tools; move, size, turn and remove, which a press keeps on without the key held; undo and redo. The ready kinds of the tool in hand sit over it.
 - Code: `world/own/panel.ts`, `world-tab.ts`, `builder.ts`, `belt.ts`, `inspector.ts`, `own.css`.
@@ -58,7 +64,7 @@ A world someone builds has an interface of its own, in Opal's look ([35-world.md
 - **A scene starts itself** when the first signed-in person is in it, or, with `startOnReady`, once everyone in a body is ready. Its rules run on every page against the world's clock, so each page writes the same change and it is kept once.
 - **Gravity is per block**, and a jump is a block and a quarter high, about a second in the air. Walking off an edge falls and lands; nothing snaps a body to the floor from a height.
 - **A new world is private**, opens in Build for whoever may build it, and has a floor to its edges and one body in the middle. An account keeps up to 50 worlds; a world holds up to 100 people.
-- **Not built**: loose things that several people push about (they need one page to referee), sounds, loaded 3D models, a written script language beyond rules, picking several things at once, and naming who else may build from the page (the network takes the names; nothing asks for them yet).
+- **Not built**: loose things that several people push about (they need one page to referee), sounds, loaded 3D models, a written script language beyond rules, and picking several things at once.
 
 ## Made by an assistant
 

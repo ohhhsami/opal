@@ -10,6 +10,12 @@ import { documentPage, markdownToHtml } from "./markdown.ts";
 export type Candidate = { source: string; title: string; kind: "site" | "document"; together: boolean; login: "none" | "egg"; page?: string; file?: string };
 export type Gathered = Candidate & { gameRules?: GameRules; verify?: VisitorCheck; about: string; topics?: string[]; files: { path: string; bytes: () => Buffer; size: number }[]; data?: unknown };
 
+export function workspaceHasCreations({ definition, db }: Egg): boolean {
+  return Object.values(definition.pages).some(page => page.kind !== "folder")
+    || !!db.get("SELECT 1 FROM files LIMIT 1")
+    || !!db.get("SELECT 1 FROM stage WHERE kind IN ('card', 'ink', 'item') LIMIT 1");
+}
+
 type Block = { id: string; component: string; site?: string; html?: string; file?: string; children?: string[] };
 /** The one Embed a page is, if that is all it is. */
 function embedOf(page: Page): Block | null {

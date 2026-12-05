@@ -3,7 +3,7 @@
 import { assertVisibility } from "./decisions.ts";
 import type { Site, SiteCard, SiteList, SitePatch } from "@egg/schema";
 import type { Services } from "../services.ts";
-import { candidates, gather, type Candidate, type Gathered } from "./sources.ts";
+import { workspaceHasCreations, candidates, gather, type Candidate, type Gathered } from "./sources.ts";
 import { picture, pictureMissing } from "./thumb.ts";
 
 /** `here`: how many people have it open in front of them now, as the network last said. */
@@ -58,10 +58,7 @@ export async function publish(s: Services, source: string, opts: { visibility?: 
 export type Shelf = { network: string | null; account: { id: string; name: string } | null; hasCreations: boolean; mine: Published[]; mineUnavailable?: boolean; candidates: Candidate[] };
 /** What home's Published shows: what is online, and what in the egg could be. */
 export async function shelf(s: Services): Promise<Shelf> {
-  const { definition, db } = s.egg;
-  const hasCreations = Object.values(definition.pages).some((page) => page.kind !== "folder")
-    || !!db.get("SELECT 1 FROM files LIMIT 1")
-    || !!db.get("SELECT 1 FROM stage WHERE kind IN ('card', 'ink', 'item') LIMIT 1");
+  const hasCreations = workspaceHasCreations(s.egg);
   const local = { hasCreations, mine: [], candidates: [] };
   const state = s.network.state();
   if (!state.account) return { ...state, ...local };

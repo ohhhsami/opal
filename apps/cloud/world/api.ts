@@ -36,7 +36,7 @@ export const thumbUrl = (id: string, stamp: string): string | null => (stamp ? `
 
 /** What the page asks of Egg. Outside Egg none of these go anywhere, and the caller does the web's own thing. */
 export type ToEgg =
-  | { type: "egg:sign-in" }
+  | { type: "egg:sign-in"; world?: string }
   /** `room`: the table to open it at, for a game shared in the world. */
   | { type: "egg:open"; id: string; title: string; room?: string }
   /**

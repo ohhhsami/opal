@@ -106,6 +106,10 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
 
   return {
     group,
+    crown(out) {
+      if (far?.visible) return group.localToWorld(out.set(0, far.position.y + far.scale.y / 2, 0));
+      return pet.anchors.head.localToWorld(out.set(0, pet.crownHeight, 0));
+    },
     fade(opacity) { want = clamp(opacity, 0, 1); },
     place(at, face) {
       last = at.clone();

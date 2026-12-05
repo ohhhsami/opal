@@ -13,12 +13,14 @@ export type What = "world" | "scene" | "shared" | "mode" | "picked";
 
 export const store = {
   world: null as OwnWorld | null,
+  waiting: [] as string[],
   role: "visit" as OwnRole,
   me: null as { id: string; name: string } | null,
   /** The scene shown, its document as it is now on this page, and the version last read or saved. */
   sceneId: "",
   scene: null as OwnScene | null,
   version: 0,
+  baseline: null as OwnScene | null,
   mode: "play" as Mode,
   picked: null as Ref | null,
   shared: new Map<string, unknown>(),

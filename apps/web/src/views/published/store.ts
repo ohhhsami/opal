@@ -16,17 +16,20 @@ type State = { shelf: Shelf | null; side: boolean; place: Place; visit: { id: st
 let state: State = { shelf: null, side: false, place: "mine", visit: null, signingIn: false, signInAt: null, sharing: null };
 let opening = 0;
 let shelfVersion = 0;
+export const shelfFreshMs = 20_000;
+let fetchedAt = -Infinity;
+let listing: Promise<Shelf | null> | null = null;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>): void => { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); };
 export const usePublishing = <T,>(select: (s: State) => T): T => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => select(state));
 
 /** A sideways turn lands on the world until the owner has something of their own. Share can still go straight to Published. */
-export async function openWeb(place?: Place): Promise<void> {
+export async function openWeb(place?: Place, hasCreations?: boolean): Promise<void> {
   const request = ++opening;
-  const checking = refresh();
-  const shelf = place ? null : await checking ?? state.shelf;
+  const checking = warmShelf();
+  const shelf = state.shelf ?? (place || hasCreations ? null : await checking);
   if (request !== opening) return;
-  const landing = place ?? (shelf?.hasCreations || shelf?.mine.length ? "mine" : "everyone");
+  const landing = place ?? ((hasCreations ?? shelf?.hasCreations) || shelf?.mine.length ? "mine" : "everyone");
   if (state.side) { leave(); goTo(landing); }
   else set({ side: true, place: landing });
 }
@@ -46,8 +49,24 @@ export const leave = (): void => set({ visit: null });
 /** Opens, or with null closes, the sharing of one thing. It is asked for, never offered. */
 export const share = (sharing: State["sharing"]): void => { if (sharing) void refresh(); set({ sharing }); };
 
-export async function refresh(): Promise<Shelf | null> {
-  const version = shelfVersion;
+/** Swipes reuse a recent listing and share any background read already in flight. */
+export function warmShelf(maxAge = shelfFreshMs): Promise<Shelf | null> {
+  if (listing) return listing;
+  if (state.shelf && Date.now() - fetchedAt < maxAge) return Promise.resolve(state.shelf);
+  return refresh();
+}
+
+/** Explicit refreshes after account or publication changes supersede earlier reads. */
+export function refresh(): Promise<Shelf | null> {
+  const version = ++shelfVersion;
+  const request = readShelf(version).finally(() => {
+    if (listing === request) listing = null;
+  });
+  listing = request;
+  return request;
+}
+
+async function readShelf(version: number): Promise<Shelf | null> {
   const shelf = await get<Shelf>("/api/published").catch(() => null);
   if (version !== shelfVersion) return state.shelf;
   const previous = state.shelf;
@@ -56,7 +75,10 @@ export async function refresh(): Promise<Shelf | null> {
     const online = new Set(shelf.mine.map(site => site.source));
     shelf.candidates = shelf.candidates.filter(c => !online.has(c.source));
   }
-  if (shelf) set({ shelf });
+  if (shelf) {
+    fetchedAt = shelf.mineUnavailable ? -Infinity : Date.now();
+    set({ shelf });
+  }
   return shelf;
 }
 

@@ -2,7 +2,8 @@
 // Every message goes on to the other parts as a `tell`; the line coming up or going down as a `net`.
 import type * as THREE from "three";
 import { WORLD_TALK, type Person, type WorldSend, type WorldTell } from "@egg/schema/world";
-import { socketUrl } from "./api.ts";
+import { inEgg, socketUrl, token } from "./api.ts";
+import { getEntry } from "./own/api.ts";
 import type { Ctx } from "./ctx.ts";
 
 /** Where each other person's figure is drawn now. people.ts keeps it; `drawnAt` reads it. */
@@ -52,6 +53,12 @@ export function init(ctx: Ctx): void {
     ctx.emit("tell", told);
   };
 
+  const reopen = (): void => {
+    const url = new URL(location.href);
+    if (inEgg) url.hash = new URLSearchParams(token ? { egg: "", t: token } : { egg: "" }).toString();
+    history.replaceState(null, "", url);
+    location.reload();
+  };
   const retry = (): void => {
     if (timer || replaced) return;
     delay = delay ? Math.min(RETRY.most, Math.round(delay * RETRY.grow)) : RETRY.first;
@@ -78,6 +85,12 @@ export function init(ctx: Ctx): void {
       // Two windows of one person would otherwise take the line from each other for ever. This one waits to be looked at again.
       replaced = e.code === SUPERSEDED;
       if (up) { up = false; ctx.emit("net", { connected: false }); }
+      if (ctx.own && e.code === 4003) return reopen();
+      // A person who lost access while offline sees the lobby on their next handshake.
+      if (ctx.own && !replaced && e.code === 1006) {
+        void getEntry(ctx.own).then(({ entry }) => { if (entry !== "enter") reopen(); else retry(); }, retry);
+        return;
+      }
       if (replaced) ctx.toast("Open in another window");
       retry();
     });
@@ -105,5 +118,8 @@ export function init(ctx: Ctx): void {
     people: () => people,
     drawnAt: (who) => (who && who === id ? ctx.me.pos : drawn.get(who) ?? null),
   };
-  connect();
+  // A built world's arrival comes from its scene. Reporting the studio's initial position
+  // can root a new camera or screen share outside everyone's hearing distance.
+  if (ctx.own) ctx.on("meta", () => { if (!socket && !timer && !replaced) connect(); });
+  else connect();
 }

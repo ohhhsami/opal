@@ -38,7 +38,7 @@ export type Pet = { group: Group; tick(t: number, mood: Mood): number };
  * A pet that can be asked for a move by name, and has places to hang things from. `play(null)` gives it back to
  * its mood. `once` lets the move run through and then gives it back by itself.
  */
-export type Creature = Pet & { anchors: Record<CreatureAnchor, Object3D>; play(move: CreatureMove | null, once?: boolean): void; playing(): CreatureMove | null; height: number };
+export type Creature = Pet & { anchors: Record<CreatureAnchor, Object3D>; play(move: CreatureMove | null, once?: boolean): void; playing(): CreatureMove | null; height: number; crownHeight: number };
 
 const smooth = (x: number): number => x * x * (3 - 2 * x);
 const copy = (m: Motion): Motion => mix(m, m, 0);
@@ -67,6 +67,7 @@ export function alive(rig: Rig, phase: number | undefined, look: Look | null | u
     rig.drawn = !!look && !!says?.bare;
     rig.acts = actsOf(rig.group, rig.trunk, rig.h, rig.made.form.mouth === undefined ? ((look && says?.line.color) || LOOK_DEFAULTS.ink) : null);
   }
+  if (rig.acts) pet.crownHeight = rig.acts.top;
   return pet;
 }
 
@@ -345,5 +346,11 @@ export function animate(rig: Rig, phase = 0): Creature {
 
   tick(0, { busy: false, hover: false, still: true });
   last = -1;
-  return { group, tick, anchors: rig.anchors, play, playing: () => move, height: h };
+  // The visible crown in rig coordinates. Drawn bodies get their measured top after dressing.
+  const crownHeight = Math.max(...[made.body, made.head].map(geometry => {
+    if (!geometry) return 0;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    return geometry.boundingBox!.max.y;
+  }));
+  return { group, tick, crownHeight, anchors: rig.anchors, play, playing: () => move, height: h };
 }

@@ -3,11 +3,14 @@
 import * as THREE from "three";
 import { WORLD_TALK, type Share, type ShareKind } from "@egg/schema/world";
 import { thumbUrl } from "./api.ts";
-import { CAMERA, OVERHEAD, STYLE, VIEW, clamp, ease } from "./config.ts";
+import { CAMERA, OVERHEAD, VIEW, clamp, ease } from "./config.ts";
 import type { Billboard, Ctx } from "./ctx.ts";
-import { FONT, canvasOf, drawIcon, loadImage, roundRect, textureOf } from "./draw.ts";
+import { loadImage } from "./draw.ts";
 import type { IconName } from "./icon-paths.ts";
 import { openSharePicture, updateSharePicture } from "./share-viewer.ts";
+import { bubbleArt, ICON_ROOM } from "./bubble-art.ts";
+import { overheadScale, placeAbove } from "./overhead.ts";
+import { previewFrame } from "./preview-frame.ts";
 import { pictureOf } from "./media.ts";
 import { tableFace } from "./game-face.ts";
 import { openTable } from "./game-table.ts";
@@ -21,18 +24,17 @@ export const KIND_LOOK: Record<ShareKind, { icon: IconName; colour: string }> = 
   voice: { icon: "voice", colour: "#21c26b" },
   game: { icon: "game", colour: "#8c5cf5" },
 };
-const BUBBLE = { w: 384, h: 280, wide: OVERHEAD.screen.width * 0.43, small: OVERHEAD.screen.width * 0.39, opacity: 0.96 } as const;
-const BOB = { live: { rate: 1.3, by: 0.7 }, rest: { rate: 1.1, by: 0.18 } } as const;
+const SHARE_ORDER: ShareKind[] = ["screen", "camera", "audio", "game", "voice"];
+const ROW_GAP = 0.55;
 const CIRCLE = { colour: "#f2489b", ring: 3.4, fill: 0.09, edge: 0.42, lift: 1.3 } as const;
-const FOLLOW = 8;
 /** Looking at a screen, the view goes to the person's own eyes at this rate, and the figure is out of the way. */
 const FOCUS_RATE = 8.5;
 /** A game's picture is easy to hit: an unseen plane this much larger takes the click. */
-const HIT_MARGIN = 3.2;
+const HIT_MARGIN = ROW_GAP;
 
 type Entry = {
   share: Share; group: THREE.Group; face: Billboard; glow: THREE.Mesh; hit: THREE.Mesh | null;
-  at: THREE.Vector3; placed: boolean; aspect: number;
+  width: number; height: number; aspect: number; frame: ReturnType<typeof previewFrame>;
   video: HTMLVideoElement | null; film: THREE.VideoTexture | null;
   /** A game's picture, and the address it was read from. */
   still: THREE.Texture | null; stillFrom: string;
@@ -40,6 +42,7 @@ type Entry = {
 type Focus = { id: string; there: boolean };
 
 const entries = new Map<string, Entry>();
+const rows = new Map<string, Entry[]>();
 const circles = new Map<string, THREE.Group>();
 const bubbles = new Map<string, THREE.CanvasTexture>();
 let focus: Focus | null = null;
@@ -51,56 +54,19 @@ let reading = false;
 /** The share the view was flown to, if it is still on it. */
 export const focused = (): string | null => focus?.id ?? null;
 
-const soundOnly = (kind: ShareKind): boolean => kind === "audio" || kind === "voice";
-const widthOf = (kind: ShareKind): number => (kind === "screen" ? OVERHEAD.screen.width : kind === "game" ? OVERHEAD.game.width : kind === "voice" ? OVERHEAD.voice.width : OVERHEAD.av.width);
-
-/** Where a share hangs beside its host. World axes, not the way the host faces. A game moves aside only for another share. */
-function lane(share: Share): { x: number; y: number; z: number } {
-  if (share.kind === "screen") return { x: 0, y: 0, z: 0 };
-  if (share.kind === "voice") return { x: OVERHEAD.voice.x, y: 0, z: OVERHEAD.voice.z };
-  if (share.kind !== "game") return { x: OVERHEAD.av.x, y: 0, z: OVERHEAD.av.z };
-  for (const e of entries.values()) if (e.share.host === share.host && e.share.id !== share.id) return { x: OVERHEAD.game.x, y: OVERHEAD.game.y, z: OVERHEAD.game.z };
-  return { x: 0, y: 0, z: 0 };
+export function sharePosition(id: string): THREE.Vector3 | null {
+  const entry = entries.get(id);
+  return entry?.group.visible ? entry.group.position : null;
 }
 
-/** The small speech bubble with a kind's icon: a share this page is not shown. `full` adds the pill. */
 function bubble(kind: ShareKind, full: boolean): THREE.CanvasTexture {
-  const k = `${kind}:${full}`;
-  const made = bubbles.get(k);
-  if (made) return made;
-  const { icon, colour } = KIND_LOOK[kind];
-  const { canvas, g } = canvasOf(BUBBLE.w, BUBBLE.h);
-  // The same soft pill as a spoken bubble: white, no outline, its tail and its shadow in the kind's colour.
-  g.save();
-  g.shadowColor = `${colour}47`;
-  g.shadowBlur = 22;
-  g.shadowOffsetY = 10;
-  g.fillStyle = colour;
-  g.beginPath();
-  g.moveTo(BUBBLE.w * 0.3, BUBBLE.h - 86);
-  g.quadraticCurveTo(BUBBLE.w * 0.34, BUBBLE.h - 40, BUBBLE.w * 0.4, BUBBLE.h - 30);
-  g.quadraticCurveTo(BUBBLE.w * 0.455, BUBBLE.h - 46, BUBBLE.w * 0.5, BUBBLE.h - 86);
-  g.closePath();
-  g.fill();
-  g.fillStyle = STYLE.white;
-  roundRect(g, 42, 26, BUBBLE.w - 84, BUBBLE.h - 90, 58);
-  g.fill();
-  g.restore();
-  drawIcon(g, icon, BUBBLE.w * 0.5 - 56, BUBBLE.h * 0.43 - 56, 112, colour);
-  if (full) {
-    g.font = `700 22px ${FONT}`;
-    const width = Math.max(88, g.measureText("FULL").width + 36);
-    const left = BUBBLE.w - width - 42;
-    roundRect(g, left, 36, width, 42, 21);
-    g.fillStyle = CIRCLE.colour;
-    g.fill();
-    g.fillStyle = STYLE.white;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText("FULL", left + width / 2, 58);
+  const key = `${kind}:${full}`;
+  let texture = bubbles.get(key);
+  if (!texture) {
+    const { icon, colour } = KIND_LOOK[kind];
+    texture = bubbleArt({ icon, full }, colour, ICON_ROOM).texture;
+    bubbles.set(key, texture);
   }
-  const texture = textureOf(canvas);
-  bubbles.set(k, texture);
   return texture;
 }
 
@@ -132,14 +98,14 @@ function readStill(e: Entry): void {
 
 function add(ctx: Ctx, share: Share): Entry {
   const group = new THREE.Group();
-  const face = ctx.billboard(bubble(share.kind, false), BUBBLE.wide, BUBBLE.wide * (BUBBLE.h / BUBBLE.w), { opacity: BUBBLE.opacity, fog: false, depthTest: false, order: 11 });
+  const face = ctx.billboard(bubble(share.kind, false), 1, 1, { opacity: 1, fog: false, depthTest: false, order: 11 });
   group.add(face);
   group.visible = false;
   ctx.layers.screens.add(group);
   const lighting = ctx.displays.attach(face, 1, 1, () => focus?.id === share.id);
   lighting.glow.visible = false;
   face.material.addEventListener("dispose", lighting.remove);
-  const e: Entry = { share, group, face, glow: lighting.glow, hit: null, at: new THREE.Vector3(), placed: false, aspect: share.aspect || 16 / 9, video: null, film: null, still: null, stillFrom: "" };
+  const e: Entry = { share, group, face, glow: lighting.glow, hit: null, width: 1, height: 1, frame: previewFrame(face, KIND_LOOK[share.kind].colour), aspect: share.aspect || 16 / 9, video: null, film: null, still: null, stillFrom: "" };
   const shown = (): boolean => group.visible;
   if (share.kind === "game") {
     e.hit = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }));
@@ -187,6 +153,13 @@ function settle(ctx: Ctx): void {
     if (e) e.share = share;
     else entries.set(share.id, add(ctx, share));
   }
+  rows.clear();
+  for (const e of entries.values()) {
+    const row = rows.get(e.share.host);
+    if (row) row.push(e);
+    else rows.set(e.share.host, [e]);
+  }
+  for (const row of rows.values()) row.sort((a, b) => SHARE_ORDER.indexOf(a.share.kind) - SHARE_ORDER.indexOf(b.share.kind));
   const rooted = new Set(now.filter((s) => s.role === "origin").map((s) => s.host));
   for (const [host, group] of circles) if (!rooted.has(host)) { ctx.drop(group); circles.delete(host); }
   for (const host of rooted) if (!circles.has(host)) circles.set(host, circle(ctx));
@@ -199,13 +172,9 @@ function settle(ctx: Ctx): void {
  */
 function look(ctx: Ctx, e: Entry): void {
   const share = e.share;
-  const host = new THREE.Vector3();
-  if (share.host === me() || ctx.me.rooted || !hostAt(ctx, share.host, host)) return;
-  const quiet = soundOnly(share.kind);
-  const width = quiet ? BUBBLE.small : widthOf(share.kind);
-  const height = quiet ? width * (BUBBLE.h / BUBBLE.w) : width / e.aspect;
-  const off = lane(share);
-  const target = new THREE.Vector3(host.x + off.x, host.y + off.y + (quiet ? OVERHEAD.screen.restY : OVERHEAD.screen.liveY), host.z + off.z);
+  if (share.host === me() || ctx.me.rooted || !e.group.visible) return;
+  const target = e.group.position;
+  const { x: width, y: height } = e.face.scale;
   let ax = target.x - ctx.me.pos.x;
   let az = target.z - ctx.me.pos.z;
   const planar = Math.hypot(ax, az);
@@ -239,8 +208,7 @@ export function init(ctx: Ctx): void {
 
   const host = new THREE.Vector3();
   const centre = new THREE.Vector3();
-  const target = new THREE.Vector3();
-  ctx.frame((dt, t) => {
+  ctx.frame((dt) => {
     updateSharePicture();
     if (focus?.there) {
       const arrived = entries.get(focus.id);
@@ -255,7 +223,7 @@ export function init(ctx: Ctx): void {
     const self = me();
     for (const e of entries.values()) {
       const { share, face } = e;
-      if (!hostAt(ctx, share.host, host)) { e.group.visible = false; continue; }
+
       const given = share.host === self || watching(share.id);
 
       const video = given && share.kind !== "game" ? pictureOf(share.id) : null;
@@ -271,31 +239,38 @@ export function init(ctx: Ctx): void {
       let height: number;
       if (picture) {
         map = picture;
-        width = widthOf(share.kind);
-        height = width / Math.max(0.1, e.aspect);
+        const maxWidth = share.kind === "screen" ? OVERHEAD.screen.width : share.kind === "game" ? OVERHEAD.gameWidth : OVERHEAD.cameraWidth;
+        width = Math.min(maxWidth, OVERHEAD.previewHeight * e.aspect);
+        height = width / e.aspect;
       } else {
         // Inside the circle of a share that already has all the viewers it may, the bubble says so.
         const full = !given && share.viewers >= share.max && hostAt(ctx, centreOf(share), centre)
           && Math.hypot(ctx.me.pos.x - centre.x, ctx.me.pos.z - centre.z) <= WORLD_TALK.shareRadius;
         map = bubble(share.kind, full);
-        width = soundOnly(share.kind) ? BUBBLE.small : BUBBLE.wide;
-        height = width * (BUBBLE.h / BUBBLE.w);
+        width = OVERHEAD.iconWidth;
+        height = width * ICON_ROOM.height / ICON_ROOM.width;
       }
       if (face.material.map !== map) { face.material.map = map; face.material.needsUpdate = true; }
       e.glow.visible = !!picture;
-      face.scale.set(width, height, 1);
+      e.frame.show(!!picture);
+      e.width = width;
+      e.height = height;
       face.renderOrder = picture ? 10 : 11;
-      e.hit?.scale.set((width + HIT_MARGIN) / width, (height + HIT_MARGIN) / height, 1);
-
-      const off = lane(share);
-      const bob = picture ? BOB.live : BOB.rest;
-      target.set(host.x + off.x, host.y + off.y + (picture ? OVERHEAD.screen.liveY : OVERHEAD.screen.restY) + Math.sin(t * bob.rate) * bob.by, host.z + off.z);
-      if (e.placed) e.at.lerp(target, ease(dt, FOLLOW));
-      else { e.at.copy(target); e.placed = true; }
-      e.group.position.copy(e.at);
-      e.group.visible = true;
-      // A bubble far off fades with everything else. A picture is only ever near.
-      face.material.opacity = picture ? 1 : BUBBLE.opacity * ctx.fadeAt(ctx.camera.position.distanceTo(e.at));
+    }
+    for (const [id, row] of rows) {
+      const base = ctx.use.shareBase(id);
+      const wide = row.reduce((sum, e) => sum + e.width, ROW_GAP * (row.length - 1));
+      const scale = base ? overheadScale(ctx, base, wide) : 1;
+      let left = -wide / 2;
+      for (const e of row) {
+        e.group.visible = !!base;
+        if (!base) continue;
+        placeAbove(ctx, e.group.position, base, (left + e.width / 2) * scale, e.height * scale / 2);
+        left += e.width + ROW_GAP;
+        e.face.scale.set(e.width * scale, e.height * scale, 1);
+        e.hit?.scale.set(1 + HIT_MARGIN / e.width, 1 + HIT_MARGIN / e.height, 1);
+        e.face.material.opacity = e.glow.visible ? 1 : ctx.fadeAt(ctx.camera.position.distanceTo(base));
+      }
     }
     for (const [id, group] of circles) {
       group.visible = hostAt(ctx, id, host);

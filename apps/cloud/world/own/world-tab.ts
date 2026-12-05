@@ -1,5 +1,5 @@
 // The World tab of a built world's panel: its address to copy, who is inside, what kind and size it is, the way
-// back to Everyone and to other worlds. Its owner also has its name and the line about it, who sees it, who may
+// to other worlds. Its owner also has its name and the line about it, who sees it, who may
 // build it (account names) and Remove, which asks once.
 import { OWN_LIMITS, type OwnWorld } from "@egg/schema/own-world";
 import { face } from "../creatures.ts";
@@ -68,11 +68,9 @@ export function createWorldTab(ctx: Ctx, slot: HTMLElement, inside: () => number
       if (adding) (adder as HTMLInputElement | null)?.focus();
     }
 
-    const back = el("button", "btn", { type: "button" }, icon("home", 16), "Everyone");
-    back.addEventListener("click", () => go(ctx, null));
     const more = el("button", "btn", { type: "button" }, icon("cube", 16), "Worlds");
     more.addEventListener("click", () => hooks.open());
-    const foot = el("div", "world-foot", {}, back, more);
+    const foot = el("div", "world-foot", {}, more);
     const facts = el("div", "meta", {}, fact(cap(world.kind)), fact(cap(world.size)), fact(`${world.width} × ${world.length} × ${world.height}`));
     if (!owner) facts.prepend(fact(icon(world.visibility === "public" ? "eye" : "lock", 13), cap(world.visibility)));
     about.replaceChildren(facts, foot);

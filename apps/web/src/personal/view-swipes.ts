@@ -5,7 +5,7 @@ import "./view-swipes.css";
 import { places } from "@egg/schema";
 import { listenViewSwipes, type WorkspaceStop } from "./stack-gesture.ts";
 import { openWeb, closeWeb, usePublishing } from "../views/published/store.ts";
-import { destination, usePersonal } from "./store.ts";
+import { destination, openWorkspaceWeb, usePersonal } from "./store.ts";
 
 const order: readonly WorkspaceStop[] = ["home", "mission", ...places];
 
@@ -45,8 +45,9 @@ export function useViewSwipes(current: WorkspaceStop | undefined, showHome: (bel
     ? { current, published, stops: order.filter(p => p === "home" || p === "mission" || pins.includes(p)) } : undefined);
   const move = useEffectEvent(navigate);
   const turn = useEffectEvent((opening: boolean) => {
-    if (opening) void openWeb(current === "home" || current === "mission" ? undefined : "mine");
-    else closeWeb();
+    if (!opening) closeWeb();
+    else if (current === "home" || current === "mission") void openWorkspaceWeb();
+    else void openWeb("mine");
   });
   useEffect(() => listenViewSwipes(state, move, turn), []);
   return navigate;

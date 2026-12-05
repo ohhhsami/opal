@@ -74,13 +74,17 @@ export type OwnWorld = {
   kind: OwnKind; size: OwnSize; width: number; length: number; height: number;
   placement?: { x: number; y: number; z: number };
   visibility: "public" | "private"; editors: string[];
+  approval?: boolean;
+  players?: string[];
   /** The scenes there are, and the one a visit starts in. */
   scenes: { id: string; name: string; version: number }[]; start: string;
   createdAt: string; updatedAt: string;
 };
 export type OwnRole = "owner" | "edit" | "visit";
 /** `stands`: where its dome is in the shared world, while it is public and someone is in it. */
-export type OwnSeen = { world: OwnWorld; role: OwnRole; me: { id: string; name: string } | null; stands?: { x: number; y: number; z: number } | null };
+export type WorldEntry = "enter" | "sign-in" | "ask" | "waiting";
+export type MemberChange = { name: string; access: "play" | "edit" | "remove" };
+export type OwnSeen = { waiting?: string[]; world: OwnWorld; role: OwnRole; me: { id: string; name: string } | null; stands?: { x: number; y: number; z: number } | null };
 /** A world someone is in now, as the shared world lists and shows it. */
 export type OwnLive = { id: string; name: string; about: string; owner: string; kind: OwnKind; width: number; length: number; height: number; people: number; x: number; y: number; z: number };
 
@@ -117,6 +121,9 @@ export const OWN_ROUTES = {
   ownMine: "GET /worlds/mine",                     // signed in -> { worlds: OwnWorld[] }
   ownMake: "POST /worlds",                         // signed in, body { name, about?, kind, size } -> { world }
   ownGet: "GET /worlds/:world",                    // -> OwnSeen
+  ownEntry: "GET /worlds/:world/entry",
+  ownKnock: "POST /worlds/:world/entry",
+  ownCancel: "DELETE /worlds/:world/entry",
   ownPatch: "PATCH /worlds/:world",                // owner, body { name?, about?, visibility?, editors?, start? } -> { world }
   ownRemove: "DELETE /worlds/:world",              // owner
   sceneGet: "GET /worlds/:world/scenes/:scene",    // -> { scene: OwnScene, version }

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { OVERHEAD, clamp, ease } from "./config.ts";
 import type { Billboard, Bubble, Ctx } from "./ctx.ts";
+import { placeAbove } from "./overhead.ts";
 import { bubbleArt, type Room, type Said } from "./bubble-art.ts";
 
 /** How one kind of bubble sits and moves. */
@@ -23,8 +24,8 @@ export type Look = {
 
 /** Over a real person. */
 export const TALK: Look = {
-  layer: "people", width: OVERHEAD.bubble.width, height: OVERHEAD.bubble.height, least: { width: 6.2, height: 4.9 }, lift: OVERHEAD.bubble.y, order: 11,
-  pop: [0.92, 0.08], hop: 0.9, hops: () => 2, ghosts: true, room: { width: 820, height: 620, lines: 8 },
+  layer: "people", width: OVERHEAD.bubble.width, height: OVERHEAD.bubble.height, least: { width: 3.2, height: 2.5 }, lift: 0, order: 11,
+  pop: [0.92, 0.08], hop: 0.18, hops: () => 2, ghosts: true, room: { width: 820, height: 620, lines: 8 },
 };
 /** Over someone who is not real: smaller, and it leaves no ghost. */
 export const PRETEND: Look = {
@@ -100,7 +101,13 @@ export function makeBubble(ctx: Ctx, accent: string, look: Look = TALK, lift: nu
         const art = bubbleArt(what, colour, look.room);
         toWidth = art.fitted ? clamp((look.width * art.width) / look.room.width, look.least.width, look.width) : look.width;
         toHeight = art.fitted ? clamp((look.height * art.height) / look.room.height, look.least.height, look.height) : look.height;
+        if (!art.fitted) {
+          toWidth = look === TALK ? OVERHEAD.iconWidth : look.height * art.width / art.height;
+          toHeight = toWidth * art.height / art.width;
+        }
         if (!mesh) {
+          width = toWidth;
+          height = toHeight;
           mesh = ctx.billboard(art.texture, width, height, { opacity: 0, fog: false, depthTest: false, order: look.order });
           mesh.visible = false;
           ctx.layers[look.layer].add(mesh);
@@ -121,8 +128,8 @@ export function makeBubble(ctx: Ctx, accent: string, look: Look = TALK, lift: nu
     },
     hide() { want = 0; },
     showing: () => want > 0 || opacity > 0.02,
-    step(at, dt, _t, owner = 1) {
-      if (!mesh) return;
+    step(at, dt, _t, owner = 1, scale = 1) {
+      if (!mesh) return 0;
       width += (toWidth - width) * ease(dt, 12);
       height += (toHeight - height) * ease(dt, 12);
       opacity += (want - opacity) * ease(dt, 10);
@@ -133,14 +140,16 @@ export function makeBubble(ctx: Ctx, accent: string, look: Look = TALK, lift: nu
       } else if (opacity === 0) {
         // Gone: its picture is given back until there is something to say again.
         free();
-        return;
+        return 0;
       }
       const hop = hops && seconds > 0 ? Math.abs(Math.sin((age / seconds) * Math.PI * hops)) * look.hop : 0;
       const pulse = look.pop[0] + opacity * look.pop[1];
       mesh.visible = opacity > 0.01 && owner > 0.01;
-      mesh.position.set(at.x, at.y + lift + hop, at.z);
-      mesh.scale.set(width * pulse, height * pulse, 1);
+      mesh.scale.set(width * pulse * scale, height * pulse * scale, 1);
+      if (look === TALK) placeAbove(ctx, mesh.position, at, 0, hop * scale + mesh.scale.y / 2);
+      else mesh.position.set(at.x, at.y + lift + hop, at.z);
       mesh.material.opacity = opacity * owner;
+      return mesh.visible ? hop * scale + mesh.scale.y : 0;
     },
     dispose: free,
   };

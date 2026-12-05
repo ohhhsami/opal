@@ -67,9 +67,9 @@ export function boxOf(world: { width: number; length: number; height: number }):
   return { minX: -w / 2, maxX: w / 2, minY: 0, maxY: h, minZ: -l / 2, maxZ: l / 2 };
 }
 
-/** A name no other thing in the scene has: `block-7`. */
-export function freshId(scene: OwnScene, kind: Kind, also: ReadonlySet<string> = new Set()): string {
-  const taken = new Set<string>(also);
-  for (const k of KINDS) for (const e of listOf(scene, k)) taken.add(e.id);
-  for (let n = listOf(scene, kind).length + 1; ; n += 1) if (!taken.has(`${kind}-${n}`)) return `${kind}-${n}`;
+/** Independent builders can place the same kind of thing before either one saves. */
+export function freshId(scene: OwnScene, kind: Kind): string {
+  let id: string;
+  do { id = kind + "-" + crypto.randomUUID().replaceAll("-", "").slice(0, 16); } while (refOf(scene, id));
+  return id;
 }

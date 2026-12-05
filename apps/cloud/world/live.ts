@@ -4,11 +4,13 @@ import * as THREE from "three";
 import type { Share } from "@egg/schema/world";
 import { CAMERA, OVERHEAD, VIEW, clamp } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
+import { sharePosition } from "./screens.ts";
 import { openSharePicture } from "./share-viewer.ts";
 import { openTable } from "./game-table.ts";
 import { countOf } from "./games-data.ts";
 import { el, icon } from "./parts.ts";
 import { kindIcon } from "./share-dom.ts";
+import { joinLink } from "./own/join-link.ts";
 import { get, hostAt, list, me, onChange, watching } from "./shares.ts";
 
 /** How far from the host the person is put down, and the view's distance once there. */
@@ -25,9 +27,11 @@ function goTo(ctx: Ctx, share: Share): void {
   const planar = Math.hypot(ox, oz);
   if (planar < 0.01) { ox = -Math.sin(ctx.me.yaw); oz = -Math.cos(ctx.me.yaw); } else { ox /= planar; oz /= planar; }
   const to = { x: host.x + ox * STAND, y: clamp(host.y, ctx.me.limits.minY, ctx.me.limits.maxY), z: host.z + oz * STAND };
-  const up = host.y + OVERHEAD.screen.liveY - (to.y + VIEW.lookHeight);
-  const yaw = Math.atan2(ox, oz);
-  const pitch = clamp(Math.atan2(up, STAND), CAMERA.pitchMin, CAMERA.pitchMax);
+  const target = sharePosition(share.id) ?? host;
+  const dx = to.x - target.x, dz = to.z - target.z;
+  const up = target.y - (to.y + VIEW.lookHeight);
+  const yaw = Math.atan2(dx, dz);
+  const pitch = clamp(Math.atan2(up, Math.hypot(dx, dz)), CAMERA.pitchMin, CAMERA.pitchMax);
   const far = Math.hypot(to.x - ctx.me.pos.x, to.y - ctx.me.pos.y, to.z - ctx.me.pos.z);
   void ctx.use.land?.load(to.x, to.z).catch(() => undefined);
   void ctx.use.fly.to({ ...to, yaw, pitch, radius: RADIUS }, clamp(Math.round(far * 26), 700, 1800));
@@ -63,7 +67,7 @@ export function init(ctx: Ctx): void {
     filter.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); filter.blur(); } });
     const finder = el("label", "search-field", {}, icon("search", 16), filter);
     const rows = el("div", "list panel-list");
-    ctx.use.panel.slot("live").append(el("div", "stack", {}, finder, rows));
+    ctx.use.panel.slot("live").append(el("div", "stack", {}, finder, rows), joinLink(ctx));
     let drawn: string | null = null;
     const redraw = (): void => {
       const shares = ordered(filter.value);

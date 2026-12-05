@@ -295,9 +295,8 @@ describe("the grid", () => {
   });
   it("gives every new thing a name no other has", () => {
     const s = scene({ blocks: [block("block-1", 0, 0, 0), block("block-3", 0, 0, 0)], zones: [{ id: "block-4", label: "", at: [0, 0, 0], size: [1, 1, 1] }] });
-    expect(freshId(s, "block")).toBe("block-5");
-    expect(freshId(s, "shape")).toBe("shape-1");
-    expect(freshId(s, "shape", new Set(["shape-1"]))).toBe("shape-2");
+    expect(freshId(s, "block")).toMatch(/^block-[0-9a-f-]+$/);
+    expect(freshId(s, "shape")).not.toBe(freshId(s, "shape"));
   });
 });
 

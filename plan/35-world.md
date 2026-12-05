@@ -70,6 +70,7 @@ Everyone follows the home’s resolved light or dark appearance, including in Ti
 
 All of it is by distance. Numbers are in `WORLD_TALK` in `packages/schema/src/world.ts`.
 
+- The name sits just above the drawn figure’s crown. Speech and reactions sit above the name, with a short centered pointer. Active shares form a centered row above them that follows the view as it turns. Chat and mic badges use the current paper colour with a fine accent edge. Live pictures keep their proportions inside a rounded frame (E14, E16).
 - **Talk** is a bubble over your head for eight seconds, up to 160 characters. Nothing is kept. The nearest 20 within 180 read it; everyone further sees only that you spoke. A new bubble sends the old one drifting up. `/` goes to the field, Enter sends and gives the keys back to flying.
 - **Reactions** are twelve drawn icons sent the same way, as often as five a second. Words: two a second, forty a minute. A guest has nine: none of sad, angry or eyes.
 - **Voice** is a microphone that walks with you: on or off. Loudness is distance on the ground: full within 7.7, then falling steeply to nothing at 96.

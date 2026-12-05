@@ -8,7 +8,7 @@ import { go } from "../../state.ts";
 import { Everyone } from "./Everyone.tsx";
 import { SignIn } from "./Account.tsx";
 import { kindIcon, pinThing, useIsPinned } from "./pinned.ts";
-import { closeWeb, refresh, setPlace, share, signOut, usePublishing, visit, type Published as Site } from "./store.ts";
+import { closeWeb, warmShelf, shelfFreshMs, setPlace, share, signOut, usePublishing, visit, type Published as Site } from "./store.ts";
 
 /** A tile is a picture, 16 to 10, over one line: its name, who is here, who can see it, its pin, its sharing. */
 const TILE = { min: 232, gap: 18, foot: 46, pad: 16, most: 4 } as const;
@@ -34,14 +34,14 @@ function useFit() {
   return [ref, fit] as const;
 }
 
-function Tile({ site, i }: { site: Site; i: number }) {
+function Tile({ site }: { site: Site }) {
   const [broken, setBroken] = useState(false);
   const picture = site.thumb && !broken ? `${site.url}/thumb?v=${site.thumb}` : null;
   const open = site.visibility === "public";
   const here = site.here ?? 0;
   const pinned = useIsPinned(site.id);
   return (
-    <li className="pub-tile egg-surface" style={{ ["--i" as string]: i }}>
+    <li className="pub-tile egg-surface">
       <button type="button" className="pub-tile-open" aria-label={site.title} onClick={() => void visit(site.id, site.title)}>
         {picture ? <img src={picture} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} /> : <span className="pub-tile-blank" data-seen={site.visibility}><Icon name={kindIcon(site)} size={30} filled /></span>}
       </button>
@@ -71,7 +71,7 @@ function Mine({ active }: { active: boolean }) {
   // Who is here changes while the owner looks: the gallery asks again, only while it is in front.
   useEffect(() => {
     if (!active) return;
-    const again = setInterval(() => { if (!document.hidden) void refresh(); }, 20_000);
+    const again = setInterval(() => { if (!document.hidden) void warmShelf(0); }, shelfFreshMs);
     return () => clearInterval(again);
   }, [active]);
   return (
@@ -87,7 +87,7 @@ function Mine({ active }: { active: boolean }) {
       </div>
       <div className="pub-gallery" ref={space} style={{ ["--columns" as string]: fit.columns }}>
         {shelf?.account && (found.length
-          ? <ul className="pub-tiles" key={`${at}:${words}`}>{found.slice(at * size, at * size + size).map((site, i) => <Tile key={site.id} site={site} i={i} />)}</ul>
+          ? <ul className="pub-tiles" key={`${at}:${words}`}>{found.slice(at * size, at * size + size).map(site => <Tile key={site.id} site={site} />)}</ul>
           : <span className="pub-none">{words ? "Nothing found" : "Nothing online"}</span>)}
       </div>
       <div className="pub-pager" data-off={pages < 2 || undefined}>
@@ -118,6 +118,7 @@ function PublishedStops() {
 
 export function PublishedLayer({ enabled }: { enabled: boolean }) {
   const side = usePublishing((s) => s.side);
+  useEffect(() => { if (enabled) void warmShelf(); }, [enabled]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && side && !document.querySelector(".pub-visit, .sheet-back")) { e.stopPropagation(); closeWeb(); } };
     addEventListener("keydown", onKey, true);

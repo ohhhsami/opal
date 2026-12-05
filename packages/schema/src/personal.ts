@@ -109,6 +109,7 @@ export type WorkspaceSummary = {
   folders: Folder[];
   hasItems: boolean;
   hasDesktop?: boolean;
+  hasCreations?: boolean;
   pins: PersonalPlace[];
   declinedViews?: PersonalPlace[];
   bindings: Record<string, string>;

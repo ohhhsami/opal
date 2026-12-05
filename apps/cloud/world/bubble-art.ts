@@ -1,27 +1,27 @@
-// The picture on a bubble: a soft white pill with a tail in the speaker's colour, or a thought, holding words, one
+// The picture on a bubble: tinted paper with a short pointer, or a thought, holding words, one
 // large icon or three dots.
 // Words get a picture fitted to them, so a short message is a small bubble.
 import type * as THREE from "three";
 import { clamp } from "./config.ts";
-import { FONT, canvasOf, drawIcon, roundRect, paperTexture, wrap } from "./draw.ts";
+import { FONT, canvasOf, drawIcon, paperTexture, wrap } from "./draw.ts";
 import type { IconName } from "./icon-paths.ts";
 
-export type Said = { text?: string; icon?: IconName; dots?: boolean; thought?: boolean; label?: string };
+export type Said = { text?: string; icon?: IconName; dots?: boolean; thought?: boolean; label?: string; full?: boolean };
 /** The largest picture words may take, in pixels, and how many lines. */
 export type Room = { width: number; height: number; lines?: number };
 /** `fitted` is true when the picture was sized to its words: the bubble in the world is then sized to the picture. */
 export type Art = { texture: THREE.CanvasTexture; width: number; height: number; fitted: boolean };
 
-const SMALL = { width: 384, height: 280 };
+export const ICON_ROOM = { width: 216, height: 202 };
 const WORDS = `600 36px ${FONT}`;
 const LABEL = `700 30px ${FONT}`;
 const LINE = 44;
-const LEFT = 64;
-const SIDES = 128;
-const SPARE = 40;
-const LEAST = { width: 244, height: 196 };
-const ICON = 118;
-const DOTS = 128;
+const LEFT = 46;
+const SIDES = LEFT * 2;
+
+const LEAST = { width: 152, height: 126 };
+const ICON = 92;
+const DOTS = 90;
 
 let ruler: CanvasRenderingContext2D | null = null;
 
@@ -42,8 +42,8 @@ function pieces(g: CanvasRenderingContext2D, text: string, maxWidth: number): st
 /** Where the lines break and how large the picture is. The width is fitted twice over, so short words get a narrow bubble. */
 function fit(text: string, label: string, room: Room): { width: number; height: number; lines: string[]; top: number } {
   const g = (ruler ??= canvasOf(1, 1).g);
-  const top = label ? 100 : 58;
-  const bottom = label ? 108 : 102;
+  const top = label ? 76 : 36;
+  const bottom = 56;
   const capacity = Math.max(1, Math.floor((room.height - bottom - top) / LINE));
   const most = Math.min(capacity, room.lines ?? capacity);
   g.font = LABEL;
@@ -55,53 +55,63 @@ function fit(text: string, label: string, room: Room): { width: number; height: 
     lines = wrap(g, pieces(g, text, width - SIDES), width - SIDES, most);
     if (pass === 2) break;
     const longest = lines.reduce((widest, line) => Math.max(widest, g.measureText(line).width), labelWidth);
-    width = clamp(Math.ceil(longest + SIDES + SPARE), Math.min(LEAST.width, room.width), room.width);
+    width = clamp(Math.ceil(longest + SIDES), Math.min(LEAST.width, room.width), room.width);
   }
   const height = clamp(Math.ceil(top + lines.length * LINE + bottom), Math.min(LEAST.height, room.height), room.height);
   return { width, height, lines, top };
 }
 
-/** Draws a bubble. `colour` is the speaker's: the tail, the icon and the label take it. Nothing is outlined. */
+/** The speaker's colour tints the paper, edge, icon and label. */
 export function bubbleArt(said: Said, colour: string, room: Room): Art {
   const text = said.thought ? "" : (said.text ?? "").replace(/\s+/g, " ").trim();
   const label = (said.label ?? "").trim();
   const fitted = text ? fit(text, label, room) : null;
-  const width = fitted?.width ?? SMALL.width;
-  const height = fitted?.height ?? SMALL.height;
+  const width = fitted?.width ?? ICON_ROOM.width;
+  const height = fitted?.height ?? ICON_ROOM.height;
   const { g } = canvasOf(width, height);
-  const x = 42, y = 26, w = width - 84, h = height - 90;
-
+  const bodyBottom = height - 37;
+  const middle = (16 + bodyBottom) / 2;
+  const cx = width / 2;
   const texture = paperTexture(g, (paper) => {
     g.save();
-    g.shadowColor = `${colour}47`;
-    g.shadowBlur = 22;
-    g.shadowOffsetY = 10;
+    g.shadowColor = "#10112238";
+    g.shadowBlur = 10;
+    g.shadowOffsetY = 5;
     if (said.thought) {
-      // A thought: a round white cloud, and two small beads of the thinker's colour leading down to them.
       g.fillStyle = colour;
-      for (const [cx, cy, radius] of [[0.3, 0.76, 0.04], [0.22, 0.88, 0.026]] as const) {
+      for (const [x, y, radius] of [[0.33, 0.76, 0.04], [0.25, 0.87, 0.026]] as const) {
         g.beginPath();
-        g.arc(width * cx, height * cy, width * radius, 0, Math.PI * 2);
+        g.arc(width * x, height * y, width * radius, 0, Math.PI * 2);
         g.fill();
       }
-      g.fillStyle = paper.surface;
       g.beginPath();
-      g.arc(width * 0.5, height * 0.45, width * 0.28, 0, Math.PI * 2);
-      g.fill();
+      g.arc(cx, middle, width * 0.32, 0, Math.PI * 2);
     } else {
-      // Speech: the tail first, in colour, a soft drop under the pill's lower left; then the white pill over its root.
-      g.fillStyle = colour;
+      // One continuous silhouette keeps the short pointer joined to the card at every size.
+      const left = 15, right = width - left, top = 16;
+      const radius = Math.min(fitted ? 30 : 49, (bodyBottom - top) / 2);
       g.beginPath();
-      g.moveTo(width * 0.3, y + h - 22);
-      g.quadraticCurveTo(width * 0.34, height - 40, width * 0.4, height - 30);
-      g.quadraticCurveTo(width * 0.455, height - 46, width * 0.5, y + h - 22);
+      g.moveTo(left + radius, top);
+      g.arcTo(right, top, right, bodyBottom, radius);
+      g.arcTo(right, bodyBottom, cx, bodyBottom, radius);
+      g.lineTo(cx + 18, bodyBottom);
+      g.bezierCurveTo(cx + 10, bodyBottom, cx + 4, bodyBottom + 16, cx, bodyBottom + 16);
+      g.bezierCurveTo(cx - 4, bodyBottom + 16, cx - 10, bodyBottom, cx - 18, bodyBottom);
+      g.arcTo(left, bodyBottom, left, top, radius);
+      g.arcTo(left, top, right, top, radius);
       g.closePath();
-      g.fill();
-      g.fillStyle = paper.surface;
-      roundRect(g, x, y, w, h, Math.min(58, h / 2));
-      g.fill();
     }
+    g.fillStyle = paper.surface;
+    g.fill();
     g.restore();
+    const wash = g.createLinearGradient(0, 16, 0, bodyBottom);
+    wash.addColorStop(0, colour + "20");
+    wash.addColorStop(1, colour + "06");
+    g.fillStyle = wash;
+    g.fill();
+    g.strokeStyle = colour + "80";
+    g.lineWidth = 2.5;
+    g.stroke();
 
     if (fitted) {
       g.textAlign = "left";
@@ -109,15 +119,23 @@ export function bubbleArt(said: Said, colour: string, room: Room): Art {
       if (label) {
         g.font = LABEL;
         g.fillStyle = colour;
-        g.fillText(label, LEFT, 52);
+        g.fillText(label, LEFT, 34);
       }
       g.font = WORDS;
       g.fillStyle = paper.ink;
-      fitted.lines.forEach((line, i) => g.fillText(line, LEFT, fitted.top + i * LINE));
+      const center = !label && fitted.lines.length === 1;
+      g.textAlign = center ? "center" : "left";
+      fitted.lines.forEach((line, i) => g.fillText(line, center ? cx : LEFT, fitted.top + i * LINE));
     } else {
       const size = said.dots ? DOTS : ICON;
-      const middle = height * (said.thought ? 0.46 : 0.43);
-      drawIcon(g, said.dots ? "dots" : said.icon ?? "chat", width / 2 - size / 2, middle - size / 2, size, colour);
+      const iconY = middle - (said.full ? 18 : 0);
+      drawIcon(g, said.dots ? "dots" : said.icon ?? "chat", width / 2 - size / 2, iconY - size / 2, size, colour);
+      if (said.full) {
+        g.font = `700 26px ${FONT}`;
+        g.fillStyle = paper.ink;
+        g.textAlign = "center";
+        g.fillText("FULL", cx, bodyBottom - 10);
+      }
     }
   });
   return { texture, width, height, fitted: !!fitted };

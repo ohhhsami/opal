@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Public swipe</title>
+<div id="root"></div>
+<script type="module">
+  import { createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import { RuntimeProvider } from "@egg/blocks";
+  import { PublishedLayer } from "../../src/views/published/Published.tsx";
+  import { useViewSwipes } from "../../src/personal/view-swipes.ts";
+  import { invalidate, usePersonal } from "../../src/personal/store.ts";
+  import "../../src/views/published/published.css";
+  function Home() {
+    const personal = usePersonal();
+    useViewSwipes("home", () => {});
+    return createElement("main", { className: "app", "data-version": personal.version, style: { height: "100vh" } },
+      createElement(PublishedLayer, { enabled: true }));
+  }
+  invalidate();
+  createRoot(document.getElementById("root")).render(createElement(RuntimeProvider, { value: {} }, createElement(Home)));
+</script>

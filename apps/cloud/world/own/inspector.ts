@@ -25,14 +25,20 @@ export function createInspector(ctx: Ctx, hooks: InspectorHooks) {
   box.hidden = true;
   ctx.ui.append(box);
   let settle = 0;
+  const finishEdit = (): void => {
+    if (!settle) return;
+    clearTimeout(settle);
+    settle = 0;
+    commit();
+  };
   /** A change made here: drawn now, and remembered and saved once the typing or sliding stops. */
   const edited = (): void => {
     touched();
     clearTimeout(settle);
-    settle = window.setTimeout(commit, 400);
+    settle = window.setTimeout(finishEdit, 400);
   };
   /** A change that is whole as it is made: a choice, a switch. */
-  const chose = (): void => { clearTimeout(settle); commit(); };
+  const chose = (): void => { clearTimeout(settle); settle = 0; commit(); };
 
   function material(m: Block["material"], out: HTMLElement[]): void {
     out.push(stacked("Colour", swatches(m.color, (c) => { m.color = c; edited(); })));
@@ -128,5 +134,5 @@ export function createInspector(ctx: Ctx, hooks: InspectorHooks) {
     box.replaceChildren(el("header", "own-head", {}, name, copy, bin, shut), ...fields(ref, e, scene));
   }
 
-  return { render, edited, chose, element: box };
+  return { render, edited, chose, finishEdit, element: box };
 }

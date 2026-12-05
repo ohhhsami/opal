@@ -61,6 +61,11 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
     return (await liveFull(env, claims))?.account ?? null;
   };
 
+  const visitor = async () => {
+    const who = await whoAsks(secret, request, now);
+    return who && await accounts.live(who.account.id, who.issued) ? who.account : null;
+  };
+
   switch (route.name) {
     case "ownPage":
       return html(worldPage(request));
@@ -69,7 +74,7 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
     case "ownMine": {
       const me = await full();
       if (!me) return fail(401, "Sign in");
-      const seen: (OwnSeen | null)[] = await Promise.all((await accounts.ownedWorlds(me.id)).map((world: string) => env.OWN.getByName(world).seen(null)));
+      const seen: (OwnSeen | null)[] = await Promise.all((await accounts.ownedWorlds(me.id)).map((world: string) => env.OWN.getByName(world).seen(me)));
       return open({ worlds: seen.flatMap((s) => (s ? [s.world] : [])) satisfies OwnWorldT[] });
     }
     case "ownMake": {
@@ -81,9 +86,17 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
       if (!(await accounts.ownWorld(me.id, made))) return fail(409, "50 worlds at most");
       return open({ world: await env.OWN.getByName(made).make({ id: made, owner: me, ...ask }) });
     }
+    case "ownEntry": {
+      const entry = await stub!.entry(await visitor());
+      return entry ? open({ entry }) : fail(404, "Nothing here");
+    }
+    case "ownKnock":
+    case "ownCancel": {
+      const me = await full();
+      return me ? said(await stub!.requestEntry(me, route.name === "ownCancel"), entry => ({ entry })) : fail(401, "Sign in");
+    }
     case "ownGet": {
-      const who = await whoAsks(secret, request, now);
-      const seen = await stub!.seen(who?.account ?? null);
+      const seen = await stub!.seen(await visitor());
       return seen ? open(seen) : fail(404, "Nothing here");
     }
     case "ownPatch": {
@@ -91,9 +104,10 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
       if (!me) return fail(401, "Sign in");
       const patch = patchAsk(await readJson(request, 64 * 1024));
       if (!patch) return fail(400, "Not understood");
-      if (patch.editors?.length) {
-        const known = await accounts.named(patch.editors);
-        const unknown = patch.editors.filter((name) => !known.includes(name));
+      const names = [...(patch.editors ?? []), ...(patch.member && patch.member.access !== "remove" ? [patch.member.name] : [])];
+      if (names.length) {
+        const known = await accounts.named(names);
+        const unknown = names.filter((name) => !known.includes(name));
         if (unknown.length) return fail(400, `No account named ${unknown[0]}`);
       }
       return said(await stub!.patch(me, patch), (world) => ({ world }));
@@ -106,7 +120,7 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
       return said(done, () => ({ ok: true }));
     }
     case "sceneGet": {
-      const kept = await stub!.scene(sceneId!);
+      const kept = await stub!.scene(sceneId!, await visitor());
       return kept ? open(kept) : fail(404, "Nothing here");
     }
     case "scenePut": {
@@ -116,7 +130,7 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
       if (length > OWN_LIMITS.scene) return fail(413, "That scene is too large");
       const body = bagOf(await readJson(request, OWN_LIMITS.scene));
       if (!body) return fail(400, "A scene");
-      return said(await stub!.putScene(me, sceneId!, { scene: body.scene, name: body.name, base: body.base }), (value) => value);
+      return said(await stub!.putScene(me, sceneId!, { scene: body.scene, name: body.name, base: body.base, existing: body.existing === true }), (value) => value);
     }
     case "sceneRemove": {
       const me = await full();
@@ -124,10 +138,11 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
       return said(await stub!.removeScene(me, sceneId!), (world) => ({ world }));
     }
     case "ownSocket": {
-      const who = await whoAsks(secret, request, now);
+      if (!isOurs(request, url)) return fail(403, "Wrong origin");
+      const who = await visitor();
       const headers = new Headers(request.headers);
       headers.delete("x-egg-account");
-      if (who) headers.set("x-egg-account", encodeURIComponent(JSON.stringify(who.account)));
+      if (who) headers.set("x-egg-account", encodeURIComponent(JSON.stringify(who)));
       return stub!.fetch(new Request(request, { headers }));
     }
   }

@@ -155,15 +155,17 @@ export function createBuilder(ctx: Ctx, hooks: BuilderHooks) {
   }
 
   let drawn = "";
+  let drawnScene: OwnScene | null = null;
   function draw(): void {
     const scene = store.scene;
     if (!scene || store.mode !== "build") return;
     // Typing in a field here changes the scene, which asks for a redraw: the field being typed in is left alone.
-    if (body.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
+    if (drawnScene === scene && body.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
     const key = view === "things" ? `${kind}|${store.picked?.id}|${listOf(scene, kind).length}|${KINDS.map((k) => listOf(scene, k.kind).length)}|${listOf(scene, kind).slice(0, MOST).map((e) => `${e.id}:${named(kind, e).title}:${named(kind, e).colour}`).join(",")}`
       : view === "rules" ? `${store.picked?.id}|${scene.rules.map((r) => `${r.id}:${r.when}:${r.do}`).join(",")}`
       : JSON.stringify(scene.settings);
-    if (`${view}|${store.sceneId}|${key}` === drawn) return;
+    if (scene === drawnScene && `${view}|${store.sceneId}|${key}` === drawn) return;
+    drawnScene = scene;
     drawn = `${view}|${store.sceneId}|${key}`;
     body.dataset.view = view;
     body.replaceChildren(...(view === "things" ? things(scene) : view === "rules" ? rules(scene) : settings(scene)));

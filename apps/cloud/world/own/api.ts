@@ -1,6 +1,6 @@
 // The page's calls about worlds of someone's own (OWN_ROUTES in @egg/schema/own-world). On the web they go to the
 // network with the visitor's session. Inside Egg the page has no session of its own: Egg makes the call for it.
-import type { OwnKind, OwnLive, OwnLiveSeen, OwnScene, OwnSeen, OwnSize, OwnWorld, SceneProblem } from "@egg/schema/own-world";
+import type { MemberChange, WorldEntry, OwnKind, OwnLive, OwnLiveSeen, OwnScene, OwnSeen, OwnSize, OwnWorld, SceneProblem } from "@egg/schema/own-world";
 import type { CellRange } from "@egg/schema/world";
 import { inEgg, token } from "../api.ts";
 
@@ -67,10 +67,18 @@ export type SceneRead = { scene: OwnScene; version: number };
 /** `refused`: a rule had an unknown when or do, and nothing was kept. */
 export type SceneWritten = { scene: OwnScene; version: number; problems: SceneProblem[]; refused?: boolean };
 export type NewWorld = { name: string; about?: string; kind: OwnKind; size: OwnSize };
-export type WorldPatch = { placement?: OwnWorld["placement"]; name?: string; about?: string; visibility?: "public" | "private"; editors?: string[]; start?: string };
+export type WorldPatch = { member?: MemberChange; approval?: boolean; placement?: OwnWorld["placement"]; name?: string; about?: string; visibility?: "public" | "private"; editors?: string[]; start?: string };
 
 // Reading needs no more than the visiting session Egg hands the page. Inside Egg without one, Egg reads for it.
-const read = <T>(path: string): Promise<T> => (inEgg && !token ? throughEgg<T>("GET", path) : direct<T>("GET", path));
+async function read<T>(path: string): Promise<T> {
+  if (inEgg && !token) {
+    try { return await throughEgg<T>("GET", path); }
+    catch (error) { if (!(error instanceof OwnError) || error.status !== 401) throw error; }
+  }
+  return direct<T>("GET", path);
+}
+export const getEntry = (world: string) => read<{ entry: WorldEntry }>(at(world) + "/entry");
+export const requestEntry = (world: string, cancel = false) => ownApi<{ entry: WorldEntry }>(cancel ? "DELETE" : "POST", at(world) + "/entry");
 export const getWorld = (world: string): Promise<OwnSeen> => read<OwnSeen>(at(world));
 export const getScene = (world: string, scene: string): Promise<SceneRead> => read<SceneRead>(at(world, scene));
 export const findWorlds = (q: string): Promise<{ worlds: OwnLive[] }> => direct<{ worlds: OwnLive[] }>("GET", `/worlds?q=${encodeURIComponent(q)}`);
@@ -88,5 +96,5 @@ export const makeWorld = (input: NewWorld): Promise<{ world: OwnWorld }> => ownA
 export const patchWorld = (world: string, patch: WorldPatch): Promise<{ world: OwnWorld }> => ownApi<{ world: OwnWorld }>("PATCH", at(world), patch);
 export const removeWorld = (world: string): Promise<unknown> => ownApi<unknown>("DELETE", at(world));
 /** Saves a scene whole. `base` is the version it was read at: an older one than is kept is refused with 409. */
-export const putScene = (world: string, scene: string, body: { scene: OwnScene; name?: string; base?: number }): Promise<SceneWritten> => ownApi<SceneWritten>("PUT", at(world, scene), body);
+export const putScene = (world: string, scene: string, body: { scene: OwnScene; name?: string; base?: number; existing?: boolean }): Promise<SceneWritten> => ownApi<SceneWritten>("PUT", at(world, scene), body);
 export const removeScene = (world: string, scene: string): Promise<unknown> => ownApi<unknown>("DELETE", at(world, scene));

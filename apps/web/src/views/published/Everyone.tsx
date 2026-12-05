@@ -13,7 +13,7 @@ import { useTuck } from "./tuck.ts";
 import { followWorld } from "./world-progress.ts";
 import { follow, type ThreadTell } from "./world-thread.ts";
 
-type FromWorld = { type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown };
+type FromWorld = { world?: string; type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown };
 type Answer = { ok: boolean; status: number; body: unknown };
 
 export function Everyone({ active }: { active: boolean }) {
@@ -23,6 +23,7 @@ export function Everyone({ active }: { active: boolean }) {
   // The world is not fetched until the owner comes up to it, and then it stays: coming back finds it as it was left.
   const [wanted, setWanted] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  const joinAfterSignIn = useRef<string | null>(null);
   const sendAppearance = useFrameAppearance(frame, url);
   // The thread of the world's asking that is being followed: a game being made there (world-thread.ts).
   const following = useRef<{ thread: string; asked(): void; stop(): void } | null>(null);
@@ -36,6 +37,10 @@ export function Everyone({ active }: { active: boolean }) {
     void get<{ url: string }>("/api/world/visit").then((r) => {
       if (!live) return;
       const address = new URL(r.url);
+      if (account && joinAfterSignIn.current) {
+        address.pathname = "/w/" + joinAfterSignIn.current;
+        joinAfterSignIn.current = null;
+      }
       address.searchParams.set("appearance", document.documentElement.dataset.eggMode ?? "light");
       setUrl(address.href);
     }).catch(() => undefined);
@@ -50,7 +55,10 @@ export function Everyone({ active }: { active: boolean }) {
         following.current?.stop();
         const target = frame.current?.contentWindow;
         following.current = { thread: m.thread, ...followWorld(m.thread, msg => target?.postMessage(msg, e.origin)) };
-      } else if (m.type === "egg:sign-in") void signIn();
+      } else if (m.type === "egg:sign-in") {
+        joinAfterSignIn.current = url && e.origin === new URL(url).origin && typeof m.world === "string" && /^[a-z2-7]{16}$/.test(m.world) ? m.world : null;
+        void signIn();
+      }
       else if (m.type === "egg:open" && typeof m.id === "string") void visit(m.id, String(m.title ?? ""), typeof m.room === "string" ? m.room : undefined);
       else if (m.type === "egg:game-builds" && url && e.origin === new URL(url).origin) {
         const target = frame.current?.contentWindow;

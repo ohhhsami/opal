@@ -1,4 +1,4 @@
-import { invalidate as refreshPersonal } from "./personal/store.ts";
+import { canvasCreationsChanged, invalidate as refreshPersonal } from "./personal/store.ts";
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
 import { isDialogue, type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type DailyHandoff, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
@@ -239,6 +239,7 @@ function onEvent(ev: StreamEvent): void {
     case "creature.draft": setState((st) => ({ creatureDrafts: [...st.creatureDrafts.filter((d) => d.id !== ev.draft.id), ev.draft] })); break;
     case "creature.draft.drop": setState((st) => ({ creatureDrafts: st.creatureDrafts.filter((d) => d.id !== ev.id) })); break;
   }
+  if (["card", "card.remove", "ink", "ink.remove", "item", "item.remove"].includes(ev.type)) canvasCreationsChanged();
 }
 
 /** The room is what is in view: no page, canvas, record or sheet over it, and the window showing. */

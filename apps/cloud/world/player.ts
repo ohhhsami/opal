@@ -165,6 +165,7 @@ export function init(ctx: Ctx): void {
     trail.step(dt);
     figure.fade(me.firstPerson >= 0.55 ? 0 : 1);
     figure.step(me.pos, dt, t, { maxSpeed: CAMERA.speed * 1.35, bob: PERSON.bob });
+    figure.crown(me.crown);
     rig();
   });
 
