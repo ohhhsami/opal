@@ -365,6 +365,7 @@ export class LocalHalf {
         fileDelivery(this.s,h.id,id,item.run,item.request?.id ?? this.s.errands.requestFor(h.id,item.run));
         egg.db.run("DELETE FROM indexed WHERE key = ?", `file:${id}`);
         indexFilesSoon(egg.db, egg.dir);
+        egg.stream.emit({ type: "personal" });
         if (item.key === `reply_${item.run}`) stage.bubble("hatchling", "Your helper’s reply is attached.", {
           hatchling: h.id, source: "schedule", attachments: [{ id, name: file.name, mime: file.mime ?? "text/plain", size: bytes.length }],
         });

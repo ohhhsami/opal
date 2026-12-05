@@ -33,7 +33,7 @@ import { callTool } from "../cloud/call-log.ts";
 import { messageTool } from "../cloud/people.ts";
 import { appsTool } from "../cloud/sources.ts";
 import { fileTools } from "./file-tools.ts";
-import { agendaTool } from "../personal/agenda-tool.ts";
+import { personalTools } from "../personal/view-tools.ts";
 import { appTool } from "./app-tool.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
@@ -60,7 +60,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   const results = resultTools(egg.dir, JSON.stringify([h.id, run.memory ?? run.id, h.scope.read]));
   const tools: EggTool[] = [
     results.reader, decisionTool(s, run.id),
-    ...(h.scope.read.includes("*") ? [results.page(agendaTool(s))] : []),
+    ...personalTools(s, run).map(tool => results.page(tool)),
     {
       name: "catalogue", readOnly: true, label: () => "choosing blocks",
       description: "The block catalogue: one line per block with its signature. Pass a family to get only that part.",

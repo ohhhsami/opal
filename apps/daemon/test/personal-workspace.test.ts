@@ -3,6 +3,8 @@ import { afterEach, expect, it } from "vitest";
 import { Egg } from "../src/egg.ts";
 import { applyOps, undoBatch } from "../src/data/ops.ts";
 import { Services } from "../src/services.ts";
+import { directPersonalLookup } from "../src/personal/view-tools.ts";
+import { search } from "../src/data/search.ts";
 import { eggTools } from "../src/runs/tools.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { range } from "../src/personal/time.ts";
@@ -425,4 +427,61 @@ it("stores exact desktop positions per folder and keeps an item's icon when file
   editDesktop(catalog, child, {op:"icon",ref,image:null,icon:null});
   editDesktop(catalog, child, {op:"background",image:null});
   expect(readDesktop(catalog, child)).toMatchObject({background:null,icons:{}});
+});
+
+it("offers a schedule lookup in its conversation, and waits for a decision even with an empty agenda", async () => {
+  const s = services(await newEgg(false));
+  const h = s.egg.definition.hatchlings.h_first!;
+  const thread = s.stage.thread;
+  const tools = eggTools(s, { id: "lookup", tree: null, hatchling: h, thread, origin: "chat" });
+  const agenda = tools.find(t => t.name === "personal_agenda")!;
+  s.stage.bubble("user", "What's my schedule in general?", { thread });
+  await agenda.handler({});
+  await agenda.handler({});
+  expect(s.stage.history(thread).filter(b => b.personalView).map(b => b.text)).toEqual(["Add Calendar to your rail?"]);
+  expect(s.personal.summary(w).pins).toEqual([]);
+  await s.turn("Not now");
+  expect(s.personal.summary(w).declinedViews).toContain("calendar");
+  expect(s.personal.summary(w).pins).toEqual([]);
+
+  expect(await directPersonalLookup("What is Pip’s schedule?", tools)).toBeUndefined();
+  expect(await directPersonalLookup("Build a schedule for my team", tools)).toBeUndefined();
+  for (const [place, term] of Object.entries({ tasks: "tasks", inbox: "messages", waiting: "refunds", passes: "tickets", lists: "checklists", curios: "saved finds", folders: "files" })) {
+    expect(search(s.egg.db, term)[0]?.ref).toBe("action:" + place);
+    const request = "Show my " + term;
+    s.stage.bubble("user", request, { thread });
+    await directPersonalLookup(request, tools);
+    expect(s.stage.history(thread).at(-1)?.personalView).toBe(place);
+    expect(s.personal.summary(w).pins).toEqual([]);
+  }
+  await s.turn("Yes please");
+  expect(s.personal.summary(w).pins).toEqual(["folders"]);
+  expect(s.stage.history(thread).at(-1)?.text).toBe("Folders is on your rail.");
+  expect(() => s.personal.pin("tasks", true, "another workspace")).toThrow(/workspace changed/i);
+  const background = eggTools(s, { id: "review", tree: null, hatchling: h, thread, origin: "review" });
+  expect(background.some(t => t.name === "personal_view")).toBe(false);
+  const before = s.stage.history(thread).length;
+  await background.find(t => t.name === "personal_agenda")!.handler({});
+  expect(s.stage.history(thread)).toHaveLength(before);
+});
+
+it("recognizes a general schedule question on the normal chat run without relying on a model tool call", async () => {
+  const s = services(await newEgg(false));
+  const run = await s.runs.start({ hatchling: "h_first", origin: "chat", request: "What’s my schedule in general?" });
+  expect(run?.run.status).toBe("done");
+  expect(s.stage.history(s.stage.thread).filter(b => b.personalView).map(b => b.text)).toEqual(["Add Calendar to your rail?"]);
+  expect(s.personal.summary(w).pins).toEqual([]);
+});
+
+it("treats a helper-delivered file as grounds to offer Folders, preserving the owner's choice", async () => {
+  const s = services(await newEgg(false));
+  const add = (id: string, source: string) => s.egg.db.run(
+    "INSERT INTO files (id,name,mime,size,at,source) VALUES (?,?,?,1,?,?)",
+    id, "sample", "text/plain", new Date().toISOString(), source);
+  add("file_wallpaper", "appearance");
+  expect(s.personal.summary(w).hasDesktop).toBe(false);
+  add("file_delivery", "h_first");
+  expect(s.personal.summary(w)).toMatchObject({ hasDesktop: true, pins: [] });
+  s.personal.pin("folders", false);
+  expect(s.personal.summary(w)).toMatchObject({ hasDesktop: true, declinedViews: ["folders"], pins: [] });
 });

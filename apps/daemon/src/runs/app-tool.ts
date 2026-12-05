@@ -8,7 +8,7 @@ import type { EggTool } from "./driver.ts";
 import type { RunContext } from "./tools.ts";
 
 /** Routes a tool call cannot use: a stream that never ends, a paid voice session, the daemon's own waking. */
-const NOT_FOR_TOOLS = [/^\/api\/events$/, /^\/api\/voice\/session$/, /^\/api\/wake$/, /^\/api\/build$/];
+const NOT_FOR_TOOLS = [/^\/api\/events$/, /^\/api\/voice\/session$/, /^\/api\/wake$/, /^\/api\/build$/, /^\/api\/personal\/pin\/?$/];
 /** With delegateOnly, Opal hands data work over: these change data directly. */
 const DATA = [/^\/api\/ops$/, /^\/api\/quickadd$/, /^\/api\/fill$/];
 /** With delegateOnly, Opal hands work in the owner's apps over too: plan/43-app-actions.md. */

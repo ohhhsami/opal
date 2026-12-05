@@ -20,5 +20,6 @@ export function saveAnswer(egg: Egg, hatchling: string, run: string, answer: str
     id, name, mime, size, new Date().toISOString(), `hatchling:${hatchling}`);
   egg.db.run("INSERT OR REPLACE INTO artifact_origins(file,run) VALUES(?,?)", id, run);
   indexFilesSoon(egg.db, egg.dir);
+  egg.stream.emit({ type: "personal" });
   return { id, name, mime, size };
 }

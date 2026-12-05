@@ -60,8 +60,8 @@ export function personalRoutes(r: Router, services: () => Services) {
     ),
   );
   r.post("/api/personal/pin", async (c) => {
-    const b = z.object({ place: z.enum(places), on: z.boolean() }).parse(await c.body());
-    p().pin(b.place, b.on);
+    const b = z.object({ place: z.enum(places), on: z.boolean(), workspace: z.string().optional() }).parse(await c.body());
+    p().pin(b.place, b.on, b.workspace);
   });
   r.get("/api/personal/folders", (c) => {
     const catalog = p().catalog;

@@ -2,7 +2,7 @@ import { places, type ItemRef, type PersonalPlace, type PersonalRow, type Worksp
 import { useSyncExternalStore } from "react";
 import { get, post } from "../api.ts";
 import { getState, go, toast } from "../state.ts";
-import { visit } from "../views/published/store.ts";
+import { closeWeb, visit } from "../views/published/store.ts";
 
 let snapshot: WorkspaceSummary & { offline: boolean; version: number } = {
   rows: [],
@@ -107,12 +107,14 @@ export function act(row: PersonalRow, op: string, extra: Record<string, string |
     });
 }
 export function pin(place: PersonalPlace, on: boolean) {
-  void post("/api/personal/pin", { place, on })
+  if (!snapshot.workspace) return;
+  void post("/api/personal/pin", { place, on, workspace: snapshot.workspace })
     .then(invalidate)
     .catch((e: Error) => toast(e.message));
 }
 export function destination(place: PersonalPlace) {
-  go({ personal: place, page: null, room: false, record: null, stage: "closed", overlay: null, personalSource: undefined });
+  closeWeb();
+  go({ chat: false, personal: place, page: null, room: false, record: null, stage: "closed", overlay: null, personalSource: undefined });
 }
 export function openOriginal(item: ItemRef, title = "") {
   if (item.kind === "curio") {

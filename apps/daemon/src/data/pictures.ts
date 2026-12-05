@@ -36,6 +36,7 @@ function save(egg: Egg, bytes: Uint8Array, name: string, mime: string, source: s
   mkdirSync(join(egg.dir, "files"), { recursive: true });
   writeFileSync(join(egg.dir, "files", id), bytes);
   egg.db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, name.slice(0, 200), mime, bytes.length, new Date().toISOString(), source.slice(0, 500));
+  egg.stream.emit({ type: "personal" });
   return id;
 }
 

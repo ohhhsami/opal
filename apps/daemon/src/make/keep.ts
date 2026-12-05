@@ -32,5 +32,6 @@ export function keepFile(egg: Egg, path: string, source: string, name = basename
   copyFileSync(path, join(egg.dir, "files", id));
   egg.db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, clean, mime, size, new Date().toISOString(), source.slice(0, 500));
   indexFilesSoon(egg.db, egg.dir);
+  egg.stream.emit({ type: "personal" });
   return { id, name: clean, mime, size, look: lookOf(clean, mime) };
 }

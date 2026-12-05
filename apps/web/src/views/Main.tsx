@@ -3,7 +3,7 @@ import { Workspace } from "../personal/Workspace.tsx";
 import { listenPersonal, backOriginal, destination } from "../personal/store.ts";
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
-import { CHANNEL_INFO, type Page, pageTree, type TreeNode } from "@egg/schema";
+import { places, CHANNEL_INFO, type Page, pageTree, type TreeNode } from "@egg/schema";
 import { Panel, Room, type RoomCall, type RoomObject } from "@egg/shell";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
@@ -169,8 +169,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     };
     const action = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      if (id === "action:folders") destination("folders");
-      if (id === "action:curios") destination("curios");
+      const place = places.find(place => id === "action:" + place);
+      if (place) destination(place);
       if (id === "action:timeline") go({ overlay: "timeline" });
       if (id === "action:settings") go({ overlay: "settings" });
       if (id === "action:usage") go({ overlay: "usage" });

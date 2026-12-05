@@ -3,8 +3,8 @@ import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { expect, it } from "vitest";
 
-it("keeps module pages in Yours as individual personal views qualify and expire", async ({ skip }) => {
-  const browser = await chromium.launch({ channel: "chrome", headless: true }).catch((error: Error) => {
+it("keeps module pages in Yours while a qualifying view waits for the owner to accept", async ({ skip }) => {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_BROWSERS_PATH ? undefined : "chrome", headless: true }).catch((error: Error) => {
     if (!/executable doesn't exist|distribution .* is not found/i.test(error.message)) throw error;
     return null;
   });
@@ -17,8 +17,15 @@ it("keeps module pages in Yours as individual personal views qualify and expire"
     if (!address || typeof address === "string") throw new Error("Could not start the fixture server");
     const tab = await browser.newPage();
     let rows: { kind: string }[] = [];
+    let pins: string[] = [], declinedViews: string[] = [];
+    await tab.route("**/api/personal/pin", route => {
+      const { place, on } = route.request().postDataJSON();
+      pins = on ? [place] : [];
+      declinedViews = on ? [] : [place];
+      return route.fulfill({ json: {} });
+    });
     await tab.route("**/api/personal?**", route => route.fulfill({ json: {
-      workspace: "test", rows, folders: [], hasItems: true, pins: [], bindings: {},
+      workspace: "test", rows, folders: [], hasItems: true, pins, declinedViews, bindings: {},
     } }));
     await tab.route("**/api/use", route => route.fulfill({ json: {} }));
     await tab.goto(`http://127.0.0.1:${address.port}/test/fixtures/module-rail.html`);
@@ -30,7 +37,11 @@ it("keeps module pages in Yours as individual personal views qualify and expire"
     rows = [{ kind: "calendar" }];
     await tab.evaluate(() => window.dispatchEvent(new Event("refresh-fixture")));
     await tab.locator('output[data-version="2"]').waitFor();
-    expect(await link("Workspace shortcuts").isVisible()).toBe(true);
+    expect(await link("Workspace shortcuts").count()).toBe(0);
+    await tab.getByRole("button", {name:"Waiting for you"}).click();
+    await tab.getByRole("button", {name:"Add Calendar", exact:true}).click();
+    await link("Workspace shortcuts").waitFor();
+    expect(await tab.locator("output").textContent()).toBe("Home");
     await rail.hover();
     await link("Calendar").click();
     expect(await tab.locator("output").textContent()).toBe("calendar");
@@ -42,6 +53,8 @@ it("keeps module pages in Yours as individual personal views qualify and expire"
     expect(await tab.locator("output").textContent()).toBe("trip");
     rows = [];
     await tab.evaluate(() => window.dispatchEvent(new Event("refresh-fixture")));
+    await rail.hover();
+    await link("Unpin Calendar").click();
     await link("Calendar").waitFor({ state: "detached" });
     await link("Hotels").click();
     expect(await tab.locator("output").textContent()).toBe("hotels");

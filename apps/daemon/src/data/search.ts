@@ -1,7 +1,7 @@
 // One search over pages and every place on them, records and their designs, websites, files, hatchlings and
 // actions. Keyword search through SQLite's full-text index; what is in it is written by data/search-index.ts.
 // Meaning search plugs in behind `Embedder` when a local embedding model is installed; keyword works alone.
-import type { Definition, HitPlace, SearchHit } from "@egg/schema";
+import { places, placeNames, personalTerms, type Definition, type HitPlace, type SearchHit } from "@egg/schema";
 import type { Db } from "./db.ts";
 
 export type { SearchHit } from "@egg/schema";
@@ -70,7 +70,10 @@ export function search(db: Db, text: string, limit = 20, def?: Definition): Sear
     perHome.set(home, n + 1);
     hits.push(hitOf(db, def, r));
   }
-  return [...hits, ...[...ACTIONS, {ref:"action:folders", kind:"action" as const, title:"Folders"}, {ref:"action:curios", kind:"action" as const, title:"Curios"}].filter((a) => a.title.toLowerCase().includes(needle))].slice(0, limit);
+  const personal = places.filter(place => [placeNames[place].toLowerCase(), ...personalTerms[place]].some(term =>
+    term === needle || (needle.length >= 3 && term.startsWith(needle)))).map(place =>
+    ({ ref: "action:" + place, kind: "action" as const, title: placeNames[place] }));
+  return [...personal, ...hits, ...ACTIONS.filter(a => a.title.toLowerCase().includes(needle))].slice(0, limit);
 }
 
 /** Merges keyword and meaning results by reciprocal rank. */

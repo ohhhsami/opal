@@ -14,6 +14,14 @@ export const placeNames: Record<PersonalPlace, string> = {
   folders: "Folders",
   curios: "Curios",
 };
+export const personalTerms: Record<PersonalPlace, string[]> = {
+  calendar: ["personal calendar", "schedule", "my schedule", "appointments", "agenda"],
+  tasks: ["tasks", "to-do", "todos", "my deadlines"], inbox: ["messages", "mail", "my mail"],
+  waiting: ["owed to me", "waiting for", "refunds", "deliveries"], passes: ["tickets", "vouchers", "pickup codes", "boarding passes"],
+  lists: ["checklists", "my lists", "shopping lists"], curios: ["visual finds", "my interests", "shopping", "saved finds"],
+  folders: ["file browser", "files", "my files", "desktop", "documents"],
+};
+
 const condition = z.strictObject({ field: FieldId, is: z.union([z.boolean(), z.string()]) });
 export const PersonalMapping = z.strictObject({
   kind: z.enum(["calendar", "tasks", "waiting", "passes", "lists", "curios", "live"]),
@@ -102,5 +110,6 @@ export type WorkspaceSummary = {
   hasItems: boolean;
   hasDesktop?: boolean;
   pins: PersonalPlace[];
+  declinedViews?: PersonalPlace[];
   bindings: Record<string, string>;
 };

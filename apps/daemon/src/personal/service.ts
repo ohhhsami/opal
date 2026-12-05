@@ -114,8 +114,9 @@ export class PersonalWorkspace {
       rows,
       folders,
       partialHistory: db.meta("personal:mail-gap") === "1",
+      declinedViews: db.all<{ key: PersonalPlace }>("SELECT key FROM personal_state WHERE facet='declined-view'").map(r => r.key),
       pins: db.all<{ key: PersonalPlace }>("SELECT key FROM personal_state WHERE facet='pin'").map((r) => r.key),
-      hasDesktop: !!(folders.length || db.get("SELECT 1 FROM files WHERE source='user' LIMIT 1") || db.get("SELECT 1 FROM desktop_backgrounds LIMIT 1")),
+      hasDesktop: !!(folders.length || db.get("SELECT 1 FROM files WHERE coalesce(source,'')<>'appearance' LIMIT 1") || db.get("SELECT 1 FROM desktop_backgrounds LIMIT 1")),
       hasItems: !!(
         folders.length ||
         catalog.hasPublications() ||
@@ -132,10 +133,14 @@ export class PersonalWorkspace {
   tell() {
     this.s.egg.stream.emit({ type: "personal" });
   }
-  pin(place: PersonalPlace, on: boolean) {
+  pin(place: PersonalPlace, on: boolean, workspace?: string) {
     if (!places.includes(place)) throw new HttpError(400, "Unknown destination");
-    if (on) this.index.remember(place, "pin", "1");
-    else this.index.db.run("DELETE FROM personal_state WHERE key=? AND facet='pin'", place);
+    if (workspace && workspace !== this.workspaceId) throw new HttpError(409, "Workspace changed");
+    const db = this.index.db;
+    db.transaction(() => {
+      db.run("DELETE FROM personal_state WHERE key=? AND facet IN ('pin','declined-view')", place);
+      this.index.remember(place, on ? "pin" : "declined-view", "1");
+    });
     this.tell();
   }
   thread(id: string) {

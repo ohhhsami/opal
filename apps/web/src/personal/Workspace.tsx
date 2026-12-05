@@ -15,7 +15,7 @@ import type { CSSProperties } from "react";
 import { useStore } from "../state.ts";
 import { Sheet } from "../views/overlays.tsx";
 import { Folders } from "./Folders.tsx";
-import { act, linkedView, calendarStart, invalidate, openOriginal, usePersonal } from "./store.ts";
+import { act, pin, linkedView, calendarStart, invalidate, openOriginal, usePersonal } from "./store.ts";
 import "./workspace.css";
 import "./layouts.css";
 
@@ -142,6 +142,7 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
         <h1 className="home-title">{placeNames[place]}</h1>
         <span className="panel-head-end">
           {s.offline && <small role="status">Offline</small>}
+          {!s.pins.includes(place) && <button type="button" className="egg-icon-button" aria-label={`Add ${placeNames[place]} to your rail`} title="Add to rail" onClick={() => pin(place, true)}><Icon name="pin" size={16} /></button>}
           {place === "calendar" && (
             <div role="group" aria-label="Calendar view" className="egg-segmented pw-switch">
               {calendarViews.map((label) => (

@@ -19,14 +19,8 @@ export function Destinations({ home, below, showHome }: { home: boolean; below: 
   const [tapped, expand] = useState(false);
   const s = usePersonal(),
     current = useStore((s) => s.nav.personal);
-  const [focused, setFocused] = useState<string | null>(null);
-  const available = places.filter(
-    (k) =>
-      k === focused ||
-      k === current ||
-      s.pins.includes(k) ||
-      (k === "folders" ? s.hasDesktop || s.folders.length > 0 : s.rows.some((r) => r.kind === k)),
-  );
+  const available = places.filter(place => s.pins.includes(place));
+  const active = current && available.includes(current) ? current : undefined;
   const homeLinks = (
     <>
       <button
@@ -77,22 +71,18 @@ export function Destinations({ home, below, showHome }: { home: boolean; below: 
       <button
         className="rail-item rail-shortcut-trigger"
         type="button"
-        aria-label={current ? placeNames[current] + " shortcuts" : "Workspace shortcuts"}
+        aria-label={active ? placeNames[active] + " shortcuts" : "Workspace shortcuts"}
         onClick={() => {
           expand(true);
           requestAnimationFrame(() => shortcuts.current?.querySelector<HTMLButtonElement>(".rail-row .rail-item")?.focus());
         }}
       >
-        <Icon name={current ? icons[current] : "layout-grid"} size={16} />
+        <Icon name={active ? icons[active] : "layout-grid"} size={16} />
       </button>
       {available.map((k) => (
         <div
           className="rail-row"
           key={k}
-          onFocus={() => setFocused(k)}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null);
-          }}
         >
           <button
             type="button"

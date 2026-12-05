@@ -1,6 +1,7 @@
 import { Icon } from "@egg/blocks";
 import { type Bubble, CHANNEL_INFO } from "@egg/schema";
 import { isChatUpdate } from "./chat-transcript.ts";
+import { ViewOffer } from "../personal/ViewOffer.tsx";
 import { Linked } from "./Linked.tsx";
 
 export function ChatUpdates({ bubbles }: { bubbles: Bubble[] }) {
@@ -17,7 +18,9 @@ export function BubbleContent({ bubble }: { bubble: Bubble }) {
   const labels = { review: "Review", task: "Task", approval: "Approval", bus: "Arrival", schedule: "Routine", growth: "Growth", action: "Action", computer: "Computer", message: "Helper message" };
   return <>
     {bubble.source && bubble.source !== "chat" && <span className="bubble-topic">{labels[bubble.source]}</span>}
-    {bubble.text && <span><Linked text={bubble.text} /></span>}
+    {bubble.personalView
+      ? <ViewOffer place={bubble.personalView} conversation />
+      : bubble.text && <span><Linked text={bubble.text} /></span>}
     {!!bubble.attachments?.length && <div className="bubble-attachments">
       {bubble.attachments.map((file) => file.mime.startsWith("image/")
         ? <a className="bubble-image" key={file.id} href={`/api/files/${encodeURIComponent(file.id)}`} target="_blank" rel="noreferrer" aria-label={file.name}><img src={`/api/files/${encodeURIComponent(file.id)}`} alt={file.name} loading="lazy" /></a>

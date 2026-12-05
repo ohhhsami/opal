@@ -6,6 +6,7 @@
   import { createElement } from "react";
   import { createRoot } from "react-dom/client";
   import "../../src/app.css";
+  import { WaitingBell, Waiting } from "../../src/views/Waiting.tsx";
   import { Rail } from "../../src/views/Rail.tsx";
   import { invalidate, usePersonal } from "../../src/personal/store.ts";
   import { getState, go, setState, useStore } from "../../src/state.ts";
@@ -24,6 +25,7 @@
     const personal = usePersonal();
     return [
       createElement(Rail, { key: "rail", home: nav.room, below: false, showHome: () => go({ room: true, page: null }), showWeb() {} }),
+      createElement(WaitingBell, {key:"bell"}), createElement(Waiting, {key:"waiting"}),
       createElement("output", { key: "state", "data-version": personal.version }, nav.personal ?? nav.page ?? "Home"),
     ];
   }
