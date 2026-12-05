@@ -429,47 +429,68 @@ it("stores exact desktop positions per folder and keeps an item's icon when file
   expect(readDesktop(catalog, child)).toMatchObject({background:null,icons:{}});
 });
 
-it("offers a schedule lookup in its conversation, and waits for a decision even with an empty agenda", async () => {
+it("answers empty personal lookups without offering shortcuts or creating approvals", async () => {
   const s = services(await newEgg(false));
-  const h = s.egg.definition.hatchlings.h_first!;
   const thread = s.stage.thread;
-  const tools = eggTools(s, { id: "lookup", tree: null, hatchling: h, thread, origin: "chat" });
-  const agenda = tools.find(t => t.name === "personal_agenda")!;
-  s.stage.bubble("user", "What's my schedule in general?", { thread });
-  await agenda.handler({});
-  await agenda.handler({});
-  expect(s.stage.history(thread).filter(b => b.personalView).map(b => b.text)).toEqual(["Add Calendar to your rail?"]);
-  expect(s.personal.summary(w).pins).toEqual([]);
-  await s.turn("Not now");
-  expect(s.personal.summary(w).declinedViews).toContain("calendar");
-  expect(s.personal.summary(w).pins).toEqual([]);
-
-  expect(await directPersonalLookup("What is Pip’s schedule?", tools)).toBeUndefined();
-  expect(await directPersonalLookup("Build a schedule for my team", tools)).toBeUndefined();
-  for (const [place, term] of Object.entries({ tasks: "tasks", inbox: "messages", waiting: "refunds", passes: "tickets", lists: "checklists", curios: "saved finds", folders: "files" })) {
-    expect(search(s.egg.db, term)[0]?.ref).toBe("action:" + place);
-    const request = "Show my " + term;
-    s.stage.bubble("user", request, { thread });
-    await directPersonalLookup(request, tools);
-    expect(s.stage.history(thread).at(-1)?.personalView).toBe(place);
-    expect(s.personal.summary(w).pins).toEqual([]);
+  const tools = eggTools(s,{id:"lookup",tree:null,hatchling:s.egg.definition.hatchlings.h_first!,thread,origin:"chat"});
+  for (const term of ["my schedule","my tasks","my messages","my refunds","my tickets","my checklists","my saved finds","my files"]) {
+    s.stage.bubble("user",term,{thread});
+    await directPersonalLookup(term,tools);
   }
-  await s.turn("Yes please");
-  expect(s.personal.summary(w).pins).toEqual(["folders"]);
-  expect(s.stage.history(thread).at(-1)?.text).toBe("Folders is on your rail.");
-  expect(() => s.personal.pin("tasks", true, "another workspace")).toThrow(/workspace changed/i);
-  const background = eggTools(s, { id: "review", tree: null, hatchling: h, thread, origin: "review" });
-  expect(background.some(t => t.name === "personal_view")).toBe(false);
-  const before = s.stage.history(thread).length;
-  await background.find(t => t.name === "personal_agenda")!.handler({});
-  expect(s.stage.history(thread)).toHaveLength(before);
+  expect(s.proposals.list("waiting").filter(p => p.kind === "rail-view")).toEqual([]);
+  expect(s.stage.history(thread).filter(b => b.personalView)).toEqual([]);
+  expect(s.personal.summary(w).pins).toEqual([]);
+  expect(await directPersonalLookup("What is Pip’s schedule?",tools)).toBeUndefined();
+  expect(search(s.egg.db,"my schedule")[0]?.ref).toBe("action:calendar");
 });
 
-it("recognizes a general schedule question on the normal chat run without relying on a model tool call", async () => {
-  const s = services(await newEgg(false));
-  const run = await s.runs.start({ hatchling: "h_first", origin: "chat", request: "What’s my schedule in general?" });
-  expect(run?.run.status).toBe("done");
-  expect(s.stage.history(s.stage.thread).filter(b => b.personalView).map(b => b.text)).toEqual(["Add Calendar to your rail?"]);
+it("backfills schedules across modules and requests one real approval only while that view adds value", async () => {
+  const s = services(await newEgg(false)), egg = s.egg;
+  const dateField = field("f_date","Date","date");
+  const meals = {...col("c_meals",[dateField],[]),name:"Scheduled entries",icon:"calendar"};
+  const training = {...col("c_training",[dateField],[]),name:"Workout sessions"};
+  const staff = {...col("c_staff",[dateField],[]),name:"Staff schedule",icon:"calendar"};
+  await put(egg,meals,training,staff);
+  const date = Temporal.Now.plainDateISO().toString();
+  for (const [c,id,name] of [[meals,"r_meal","Lunch"],[training,"r_gym","Strength training"],[staff,"r_staff","Staff shift"]] as const)
+    write(egg,id,c.id,{f_title:name,f_date:date});
+  const thread = s.stage.thread, req = "What’s my schedule in general?";
+  s.stage.bubble("user",req,{thread});
+  const tools = eggTools(s,{id:"lookup",tree:null,hatchling:egg.definition.hatchlings.h_first!,thread,origin:"chat"});
+  const agenda = tools.find(t => t.name === "personal_agenda")!;
+  expect(JSON.parse(await agenda.handler({})).entries.map((r:{title:string})=>r.title)).toEqual(["Lunch","Strength training"]);
+  expect(s.proposals.list("waiting")).toHaveLength(0);
+  await directPersonalLookup(req,tools);
+  await directPersonalLookup(req,tools);
+  const proposals = s.proposals.list("waiting");
+  expect(proposals).toHaveLength(1);
+  expect(proposals[0]).toMatchObject({kind:"rail-view",title:"Add Calendar to your rail"});
+  expect(proposals[0]!.why).toContain("2 appointments");
+  expect(s.personal.summary(w).pins).toEqual([]);
+  await s.turn("Yes please");
+  expect(s.personal.summary(w).pins).toEqual(["calendar"]);
+  expect(s.proposals.get(proposals[0]!.id)?.status).toBe("accepted");
+});
+
+it("reuses a module calendar with equivalent content and withdraws an approval whose data disappears", async () => {
+  const s = services(await newEgg(false)), egg = s.egg;
+  const c = {...col("c_plan",[field("f_date","Date","date")],[]),name:"Meal plan"};
+  await put(egg,c);
+  const date = Temporal.Now.plainDateISO().toString();
+  write(egg,"r_one",c.id,{f_title:"Breakfast",f_date:date});
+  const thread = s.stage.thread;
+  const tools = eggTools(s,{id:"run_a",tree:null,hatchling:egg.definition.hatchlings.h_first!,thread,origin:"chat"});
+  const req = () => directPersonalLookup("my calendar",tools);
+  await req();
+  expect(s.stage.history(thread).at(-1)?.personalOriginal).toEqual({kind:"record",id:"r_one"});
+  write(egg,"r_two",c.id,{f_title:"Lunch",f_date:date});
+  const ask = () => directPersonalLookup("my calendar",eggTools(s,{id:"run_b",tree:null,hatchling:egg.definition.hatchlings.h_first!,thread,origin:"chat"}));
+  await ask();
+  const card = s.proposals.list("waiting")[0]!;
+  await egg.store.userEdit([{path:"views/v_plan.json",content:serialise({id:"v_plan",collection:c.id,name:"Meals calendar",layout:"calendar",fields:["f_title","f_date"],layouts:{calendar:{date:"f_date"}}})}],"Show the same meals in their module");
+  await ask();
+  expect(s.stage.history(thread).at(-1)?.personalOriginal).toEqual({kind:"view",id:"v_plan"});
+  expect((await s.proposals.decide(card.id,true)).status).toBe("stale");
   expect(s.personal.summary(w).pins).toEqual([]);
 });
 

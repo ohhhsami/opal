@@ -1,5 +1,3 @@
-import { suggestedViews, ViewOffer } from "../personal/ViewOffer.tsx";
-import { usePersonal } from "../personal/store.ts";
 import { LiveCards, useLive } from "../personal/Live.tsx";
 // Toasts that stay. Anything waiting for the owner's yes or no shows here, wherever they are, until it is answered
 // or put away: a proposal, a choice, what a hatchling's cloud computer asks to do, a message to someone, or what
@@ -148,7 +146,7 @@ function useWaiting(all: boolean): Item[] {
 /** The bell in the top bar collects everything that waits, including what was put away. It is there only while something does. */
 export function WaitingBell() {
   const live=useLive();
-  const count = useWaiting(true).length + live.length + suggestedViews(usePersonal()).length;
+  const count = useWaiting(true).length + live.length;
   const open = useStore((s) => s.bell);
   useEffect(() => { if (!count && open) setState({ bell: false }); }, [count, open]);
   if (!count) return null;
@@ -169,13 +167,11 @@ export function Waiting() {
     return () => { removeEventListener("mousedown", down, true); removeEventListener("keydown", key, true); };
   }, [bell]);
   const live=useLive();
-  const suggestions = suggestedViews(usePersonal());
-  if (!all.length && !live.length && !(bell && suggestions.length)) return null;
+  if (!all.length && !live.length) return null;
   const shown = bell ? LISTED : SHOWN;
   return (
     <div className="waiting" data-list={bell || undefined}>
       <LiveCards bell={bell}/>
-      {bell && suggestions[0] && <ViewOffer key={suggestions[0]} place={suggestions[0]} />}
       {all.slice(0, shown).map((w) => <One key={w.key} w={w} listed={bell} />)}
       {all.length > shown && <span className="waiting-more egg-num">+{all.length - shown}</span>}
     </div>

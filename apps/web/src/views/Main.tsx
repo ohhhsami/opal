@@ -1,5 +1,6 @@
+import { useViewSwipes } from "../personal/view-swipes.ts";
 import { PersonalSource } from "../personal/PersonalSource.tsx";
-import { Workspace } from "../personal/Workspace.tsx";
+import { PersonalStops } from "../personal/PersonalStops.tsx";
 import { listenPersonal, backOriginal, destination } from "../personal/store.ts";
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
@@ -253,6 +254,9 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
     go({ room: true, record: null, stage: "closed", overlay: null });
     homeScroll.show(down);
   };
+  const bellOpen = useStore(s => s.bell);
+  const swipable = !turned && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
+  useViewSwipes(swipable ? nav.personal ?? (home && homeScroll.below ? "mission" : undefined) : undefined, () => showHome(true));
   const showWeb = () => {
     go({ room: true, record: null, stage: "closed", overlay: null });
     void openWeb();
@@ -279,7 +283,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
         {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={recordSize} canDock={canDock} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - side * 2))} height={height}><CanvasPanel /></Panel>}
       </Room>
-      {nav.personal && <Workspace key={nav.personal} place={nav.personal} hidden={!!page || !!nav.record || canvas || turned}/>}
+      {(home || nav.personal) && <PersonalStops active={nav.personal} hidden={!!page || !!nav.record || canvas || turned}/>}
       <PersonalSource/>
       {site && <SiteOrLive page={page!} />}
       {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={hatchlingName(definition, screenOf)} close={() => setScreenOf(null)} />}

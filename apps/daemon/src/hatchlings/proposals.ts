@@ -1,4 +1,6 @@
 // Changes waiting for the user. Risky results become proposals; a run never needs blanket permission.
+import { viewFit } from "../personal/view-fit.ts";
+import { range } from "../personal/time.ts";
 import { newId, onThisMac, type Proposal } from "@egg/schema";
 import { applyOps } from "../data/ops.ts";
 import { applyPendingMigrations, applyStructure } from "../definition/structure.ts";
@@ -125,6 +127,15 @@ export class Proposals {
     if (p.status !== "waiting") return p;
     const egg = this.s.egg;
     const hatchling = egg.definition.hatchlings[p.hatchling];
+    if (p.kind === "rail-view") {
+      const {place, workspace} = p.payload as {place: import("@egg/schema").PersonalPlace; workspace:string};
+      if (accept && viewFit(this.s,this.s.personal.summary(range(Intl.DateTimeFormat().resolvedOptions().timeZone)),place).kind !== "aggregate")
+        return { ...this.settle(p,"stale"), failed:"The suggested view no longer adds anything to your workspace." };
+      const status = accept ? "accepted" : "declined";
+      this.s.personal.pin(place, accept, workspace, () => this.recordDecision(p, status, comment, true));
+      this.replied(p, accept, comment);
+      return this.announce(p, status);
+    }
     if (!accept) {
       signal(egg, "proposal-declined", p.hatchling, { title: p.title, comment: comment ?? null });
       if (p.kind === "definition" || p.kind === "conflict") await egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);

@@ -7,6 +7,7 @@
   import { createRoot } from "react-dom/client";
   import "../../src/app.css";
   import { WaitingBell, Waiting } from "../../src/views/Waiting.tsx";
+  import { RuntimeProvider } from "@egg/blocks";
   import { Rail } from "../../src/views/Rail.tsx";
   import { invalidate, usePersonal } from "../../src/personal/store.ts";
   import { getState, go, setState, useStore } from "../../src/state.ts";
@@ -29,7 +30,11 @@
       createElement("output", { key: "state", "data-version": personal.version }, nav.personal ?? nav.page ?? "Home"),
     ];
   }
-  createRoot(document.getElementById("root")).render(createElement(Fixture));
+  window.addEventListener("fixture-approval", () => setState({proposals:[{id:"pr_calendar",kind:"rail-view",title:"Add Calendar to your rail",why:"2 appointments from Meals and Training.",at:new Date().toISOString(),status:"waiting",hatchling:"h_first",payload:{place:"calendar",thread:"t"}}]}));
+  createRoot(document.getElementById("root")).render(createElement(RuntimeProvider,{value:{definition:getState().definition, decide:async (id,accept) => {
+    await fetch("/api/proposals/"+id,{method:"POST",body:JSON.stringify({accept})});
+    setState({proposals:[]}); invalidate();
+  }}},createElement(Fixture)));
   window.addEventListener("refresh-fixture", invalidate);
   invalidate();
 </script>

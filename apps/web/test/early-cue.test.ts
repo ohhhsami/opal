@@ -72,10 +72,10 @@ it("uses a neutral acknowledgment for any accepted words when the decision is la
   for (const text of ["How does drift affect the tides?", "Purple gears again.", "¿Y mañana?", "Thank you!"]) {
     const { c, play, decide, answer } = setup();
     c.draft(text); c.pause(); c.draft(text); c.draft("");
-    expect(c.finish(text)).toBe("neutral");
+    expect(c.finish(text)).toBe("neutral-v2");
     expect(decide).toHaveBeenCalledWith(text);
     await answer(text, "complaint");
-    expect(play.mock.calls).toEqual([["neutral", true]]);
+    expect(play.mock.calls).toEqual([["neutral-v2", true]]);
   }
 });
 
@@ -84,8 +84,8 @@ it("preserves a timely model choice for a question and uses neutral if no decisi
     const { c, play, answer } = setup();
     const text = "Where do the swallows go?";
     c.pause(); c.draft(text); await answer(text, choice);
-    expect(c.finish(text)).toBe(choice ?? "neutral");
-    expect(play).toHaveBeenCalledExactlyOnceWith(choice ?? "neutral", false);
+    expect(c.finish(text)).toBe(choice ?? "neutral-v2");
+    expect(play).toHaveBeenCalledExactlyOnceWith(choice ?? "neutral-v2", false);
   }
 });
 
@@ -121,5 +121,11 @@ it("cycles independently through five lines for each use case, including the neu
       expect(new Set(lines).size).toBe(5);
       expect(VOICE_CUES[receipt].text).toBe(lines[turn % 5]);
     }
+  }
+});
+
+it("uses spoken words for every active acknowledgment", () => {
+  for (const { text } of Object.values(VOICE_CUES)) {
+    expect(text).not.toMatch(/\b(?:hm+|m{2,}|uh|huh|um|ah|oh|ya)\b/i);
   }
 });

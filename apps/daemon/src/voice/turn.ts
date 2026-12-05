@@ -1,4 +1,4 @@
-import { isVoiceCue, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
+import { savedVoiceCueText, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
 import { speaksOf } from "../config.ts";
 import type { Services } from "../services.ts";
 import { HttpError } from "../http/router.ts";
@@ -22,7 +22,7 @@ export async function spokenTurn(s: Services, turn: LocalVoiceTurn, text: string
   const played = recent.filter(b => b.spokenReply).map(b => ({ user: b.text.slice(0, 400), reply: b.spokenReply!.text }));
   const previous = played.length ? "Earlier fast replies the user heard in this conversation: " + JSON.stringify(played) : "";
   const thinkerContext = [context, previous].filter(Boolean).join("\n\n") || undefined;
-  void s.turn(text, who, thinkerContext, heard, false, [], false, turn.id, undefined, isVoiceCue(turn.receipt) ? turn.receipt : undefined).catch(() => s.egg.stream.emit({ type: "notice", text: "Could not start the reply" }));
+  void s.turn(text, who, thinkerContext, heard, false, [], false, turn.id, undefined, savedVoiceCueText(turn.receipt) ? turn.receipt : undefined).catch(() => s.egg.stream.emit({ type: "notice", text: "Could not start the reply" }));
   const line = await fast;
   if (line) db.setMeta(key, JSON.stringify(line));
   return { line };

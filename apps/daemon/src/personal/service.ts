@@ -9,7 +9,8 @@ import type { Services } from "../services.ts";
 import { Catalog } from "./folders.ts";
 import { WorkspaceIndex, signature } from "./index.ts";
 import { inbox, type Message } from "./mail.ts";
-import { instant, type Window } from "./time.ts";
+import { syncRailApprovals, pendingRail } from "./rail-approval.ts";
+import { range, instant, type Window } from "./time.ts";
 
 export class PersonalWorkspace {
   readonly curios: Curios;
@@ -19,6 +20,7 @@ export class PersonalWorkspace {
   private reader: Excerpts;
   private timer?: ReturnType<typeof setInterval>;
   private off?: () => void;
+  private railTimer?: ReturnType<typeof setTimeout>;
   private pending?: ReturnType<typeof setTimeout>;
   constructor(s: Services) {
     this.s = s;
@@ -29,6 +31,17 @@ export class PersonalWorkspace {
   }
   start() {
     this.off = this.s.egg.stream.subscribe((e) => {
+      if (e.type === "personal" && !this.railTimer) {
+        this.railTimer = setTimeout(() => {
+          this.railTimer = undefined;
+          try {
+            if (this.index.db.get("SELECT 1 FROM personal_state WHERE facet='view-request' LIMIT 1") ||
+              this.s.proposals.list("waiting").some(p => p.kind === "rail-view"))
+              syncRailApprovals(this.s, this.summary(range(Intl.DateTimeFormat().resolvedOptions().timeZone)));
+          } catch (e) { console.error("Checking rail approvals", e); }
+        }, 100);
+        this.railTimer.unref();
+      }
       if (e.type === "definition" || e.type === "data") this.schedule();
     });
     this.schedule();
@@ -42,6 +55,7 @@ export class PersonalWorkspace {
   }
   async stop() {
     this.off?.();
+    clearTimeout(this.railTimer);
     clearTimeout(this.pending);
     clearInterval(this.timer);
     await Promise.all([this.reader.stop(), this.curios.stop()]);
@@ -77,7 +91,7 @@ export class PersonalWorkspace {
         ) ?? s.egg.definition.hatchlings.h_first;
       if (!h || !scopeAllows(h.scope.read, c.id)) continue;
       const id = "rq_" + signature(["personal-mapping", row.id, row.signature]);
-      const request = `Examine collection ${c.id} for the personal workspace. Read its fields and representative positive and negative records through your scoped query. Only edit collections/${c.id}.json, preserving other edits. Set personal:{version:1,mappings:[...]} through the gate. An empty array records an examined source with no personal content. Each mapping needs kind and owner:{field,is}, with optional when:[{field,is}], title/date field IDs, done:{field,is}, party for waiting, original for passes, children and optionally checked for lists. A collection of things the owner follows or wants can supply curios with curation:{kind:"art"|"story"|"product",image,url,price?,publisher?} naming the original and its visual. Use stable field and option IDs. Calendar can bind a source end date or date-range. A category select field can supply its label and color. Calendar needs an owner booking; deadlines alone are tasks. Include examples:{include:{...},exclude:{...}} naming the relevant fields and their real role values in the positive and negative case. Verify actor, active status and cancellations. Use sameAs for an explicit relation to the original record. Use identity:{provider,account,subject} for a stable external booking reference. Do not classify ambiguous prose. Never invent evidence or modify source records. End when the checked mapping lands.`;
+      const request = `Examine collection ${c.id} for the personal workspace. Read its fields and representative positive and negative records through your scoped query. Only edit collections/${c.id}.json, preserving other edits. Set personal:{version:1,mappings:[...]} through the gate. An empty array records an examined source with no personal content. Each mapping needs kind and owner:{field,is}, with optional when:[{field,is}], title/date field IDs, done:{field,is}, party for waiting, original for passes, children and optionally checked for lists. A collection of things the owner follows or wants can supply curios with curation:{kind:"art"|"story"|"product",image,url,price?,publisher?} naming the original and its visual. Use stable field and option IDs. Calendar can bind a source end date or date-range. A category select field can supply its label and color. For a schedule dedicated to the owner (including meals or training), Calendar may use owner:"workspace" with its date. For mixed bookings bind the attendee; deadlines alone are tasks. Include examples:{include:{...},exclude:{...}} naming the relevant fields and their real role values in the positive and negative case. Verify actor, active status and cancellations. Use sameAs for an explicit relation to the original record. Use identity:{provider,account,subject} for a stable external booking reference. Do not classify ambiguous prose. Never invent evidence or modify source records. End when the checked mapping lands.`;
       if (!s.steps.get(id)) {
         s.steps.queue({ hatchling: h.id, request, origin: "review", silent: true, builds: true }, undefined, undefined, id);
         void s.steps.dispatch(id);
@@ -133,14 +147,19 @@ export class PersonalWorkspace {
   tell() {
     this.s.egg.stream.emit({ type: "personal" });
   }
-  pin(place: PersonalPlace, on: boolean, workspace?: string) {
+  pin(place: PersonalPlace, on: boolean, workspace?: string, decision?: () => void) {
     if (!places.includes(place)) throw new HttpError(400, "Unknown destination");
     if (workspace && workspace !== this.workspaceId) throw new HttpError(409, "Workspace changed");
     const db = this.index.db;
     db.transaction(() => {
       db.run("DELETE FROM personal_state WHERE key=? AND facet IN ('pin','declined-view')", place);
       this.index.remember(place, on ? "pin" : "declined-view", "1");
+      decision?.();
     });
+    if (!decision) {
+      const pending = pendingRail(this.s, place);
+      if (pending) void this.s.proposals.withdraw(pending.id);
+    }
     this.tell();
   }
   thread(id: string) {

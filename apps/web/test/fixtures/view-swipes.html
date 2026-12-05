@@ -1,0 +1,18 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  body { margin:0; } section { height:100vh; }
+  article { height:220px; overflow-y:auto; } article div { height:1100px; }
+</style>
+<section class="home-overview" data-in><h1>Mission Control</h1></section>
+<section class="pw-surface" hidden><h1>Calendar</h1><article><div>Appointments</div></article></section>
+<section class="pw-surface" hidden><h1>Folders</h1></section>
+<script type="module">
+  import { listenViewSwipes } from "../../src/personal/view-swipes.ts";
+  const stops = ["mission","calendar","folders"], sections = document.querySelectorAll("section");
+  let current = "mission";
+  listenViewSwipes(() => ({current,stops}), place => {
+    current=place;
+    sections.forEach((section,i) => section.hidden = stops[i] !== current);
+  });
+</script>

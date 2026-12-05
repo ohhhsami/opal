@@ -11,13 +11,15 @@ export function mappingProblems(c: Collection, m: PersonalMapping, def: Definiti
       errors.push(`Reading ${collection.id}.${f.id} is outside this helper's scope`);
     return f;
   };
-  const check = (condition: PersonalMapping["owner"]) => {
+  const check = (condition: PersonalMapping["when"][number]) => {
     const f = field(condition.field, typeof condition.is === "boolean" ? ["checkbox"] : ["person", "text", "select", "email"]);
     if (f?.type === "select" && !f.options?.some((o) => o.id === condition.is)) errors.push("Use a stable option ID");
   };
-  check(m.owner);
+  const owner = m.owner;
+  if (owner !== "workspace") check(owner);
+  else if (m.kind !== "calendar") errors.push("Collection-wide ownership is for a personal schedule");
   if(m.category)field(m.category,["select"]);
-  if (m.owner.is === false || m.owner.is === "") errors.push("Owner participation needs positive evidence");
+  if (owner !== "workspace" && (owner.is === false || owner.is === "")) errors.push("Owner participation needs positive evidence");
   if (m.kind === "curios" && !m.curation) errors.push("Curios need an original and an image");
   if (m.curation) {
     if (m.kind !== "curios") errors.push("Curation belongs to Curios");
@@ -27,10 +29,10 @@ export function mappingProblems(c: Collection, m: PersonalMapping, def: Definiti
     if (m.curation.publisher) field(m.curation.publisher, ["text"]);
   }
   if (m.sameAs) field(m.sameAs, ["relation"]);
-  if (m.examples) {
-    const qualifies = (values: Record<string, string | boolean>) => [m.owner, ...m.when].every((p) => values[p.field] === p.is);
+  if (m.examples && owner !== "workspace") {
+    const qualifies = (values: Record<string, string | boolean>) => [owner, ...m.when].every((p) => values[p.field] === p.is);
     for (const values of [m.examples.include, m.examples.exclude]) for (const id of Object.keys(values)) field(id);
-    if (!qualifies(m.examples.include) || qualifies(m.examples.exclude) || m.examples.exclude[m.owner.field] === m.owner.is)
+    if (!qualifies(m.examples.include) || qualifies(m.examples.exclude) || m.examples.exclude[owner.field] === owner.is)
       errors.push("Examples must distinguish the owner's role from another actor");
   }
   m.when.forEach(check);

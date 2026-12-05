@@ -1,7 +1,8 @@
-import type { Collection, Field, PersonalMapping } from "@egg/schema";
+import { scheduleSource } from "./schedule-source.ts";
+import type { Collection, Definition, Field, PersonalMapping } from "@egg/schema";
 
 // Recognise explicit roles. A date, progress column, or module name alone means nothing.
-export function discover(c: Collection): PersonalMapping[] {
+export function discover(c: Collection, def?: Definition): PersonalMapping[] {
   const one = (names: string[], types: Field["type"][]) => {
     const hits = c.fields.filter((f) => !f.hidden && types.includes(f.type) && names.includes(f.name.trim().toLowerCase()));
     return hits.length === 1 ? hits[0] : undefined;
@@ -34,6 +35,10 @@ export function discover(c: Collection): PersonalMapping[] {
       end: one(["ends at", "end time", "appointment end", "booking end"], ["date"])?.id,
       when: cancelled ? [{ field: cancelled.id, is: false }] : [],
     });
+  if (def && !mappings.some(m => m.kind === "calendar")) {
+    const schedule = scheduleSource(c, def, attendee);
+    if (schedule) mappings.push(schedule);
+  }
   if (assignee && done)
     mappings.push({
       kind: "tasks",

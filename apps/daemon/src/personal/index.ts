@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { publicLink } from "@egg/schema";
+import { matches as matchesFilter, publicLink } from "@egg/schema";
 import { mappingProblems } from "@egg/checker";
 import type { Definition, Collection, EggRecord, ItemRef, PersonalMapping, PersonalRow } from "@egg/schema";
 import { indexRecord } from "../data/search-index.ts";
@@ -14,6 +14,7 @@ export type Fact = {
   mapping: PersonalMapping;
   closed?: boolean;
   childIds?: string[];
+  collection?: string;
   activity?: { sequence: number; terminal: boolean; updated: number; end: number };
 };
 const ref = (id: string): ItemRef => ({ kind: "record", id });
@@ -24,14 +25,18 @@ function firstId(value: unknown) {
 }
 function facts(c: Collection, r: EggRecord, m: PersonalMapping): Fact | undefined {
   const value = (id?: string) => (id ? r.data[id] : undefined);
-  const matches = (p: PersonalMapping["owner"]) => {
+  const matches = (p: PersonalMapping["when"][number]) => {
     const v = value(p.field);
     return (
       v === p.is || (p.is === false && v == null) || (p.is === "owner" && ["owner", "me", "you", "user"].includes(String(v).toLowerCase()))
     );
   };
+  if (m.owner === "workspace") {
+    const status = c.fields.find(f => !f.hidden && f.type === "select" && /^(status|booking status|appointment status)$/i.test(f.name));
+    if (status?.options?.some(o => o.id === value(status.id) && /^(cancelled|canceled|declined|void)$/i.test(o.name))) return;
+  }
   const terminal = m.activity && matches(m.activity.terminal);
-  if (!matches(m.owner) || (!terminal && !m.when.every(matches))) return;
+  if ((m.owner !== "workspace" && !matches(m.owner)) || (!terminal && !m.when.every(matches))) return;
   const dateValue = value(m.date);
   const date = typeof dateValue === "string" ? dateValue : (dateValue as { start?: string } | null)?.start;
   const title = String(value(m.title ?? c.title) ?? "").trim();
@@ -101,6 +106,7 @@ function facts(c: Collection, r: EggRecord, m: PersonalMapping): Fact | undefine
     if (m.kind === "passes" && !id) return;
   }
   const fact: Fact = { row, mapping: m, closed: !!m.done && matches(m.done) };
+  if (m.owner === "workspace") fact.collection = c.id;
   if (m.children)
     fact.childIds = Array.isArray(value(m.children))
       ? (value(m.children) as unknown[]).filter((v): v is string => typeof v === "string")
@@ -139,17 +145,21 @@ export class WorkspaceIndex {
           const old = known.get(c.id);
           known.delete(c.id);
           const stamp = signature([
-            5,
+            6,
+            Object.values(egg.definition.views).filter(v => v.collection === c.id && v.layout === "calendar"),
             c,
             c.personal?.mappings.map(
               (m) => m.children && egg.definition.collections[c.fields.find((f) => f.id === m.children)?.to ?? ""]?.fields,
             ),
           ]);
           const previous: PersonalMapping[] = JSON.parse(old?.mappings ?? "[]");
-          const inferred = discover(c);
-          const candidates = c.personal?.mappings ?? [
+          const inferred = discover(c, egg.definition);
+          const candidates = c.personal ? [
+            ...c.personal.mappings,
+            ...inferred.filter(m => m.kind === "calendar" && m.owner === "workspace" && !c.personal!.mappings.some(b => b.kind === "calendar")),
+          ] : [
             ...inferred,
-            ...previous.filter((m) => !inferred.some((n) => n.kind === m.kind) && old?.status === "discovered"),
+            ...previous.filter((m) => !inferred.some((n) => n.kind === m.kind) && old?.status === "discovered" && m.owner !== "workspace"),
           ];
           const mappings = candidates.filter((m) => !mappingProblems(c, m, egg.definition).length);
           this.bindings.set(c.id, mappings);
@@ -253,6 +263,16 @@ export class WorkspaceIndex {
         )
           continue;
         f.row.collapsed = !!this.db.get("SELECT 1 FROM personal_state WHERE key=? AND facet='collapsed'", f.row.key);
+      }
+      if (f.collection) {
+        const collection = this.egg.definition.collections[f.collection];
+        if (!collection) continue;
+        const views = Object.values(this.egg.definition.views).filter(v => v.collection === collection.id && v.layout === "calendar" &&
+          (v.layouts.calendar?.date ?? collection.fields.find(field => !field.hidden && ["date","date-range"].includes(field.type))?.id) === f.mapping.date);
+        if (views.length && views.every(v => v.filter)) {
+          const record = getRecord(this.db, f.row.source.id);
+          if (!record || !views.some(v => matchesFilter(record,v.filter,{collection,now:new Date(w.now)}))) continue;
+        }
       }
       const original = f.row.original;
       if (original?.kind === "file" && f.row.curio && !this.db.get("SELECT 1 FROM files WHERE id=? AND mime LIKE 'image/%'", original.id))

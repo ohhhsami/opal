@@ -48,6 +48,8 @@ export function appTool(s: Services, run: RunContext): EggTool {
       const path = String(a.path ?? "");
       if (!path.startsWith("/api/")) return "Give a path that starts with /api/. look lists them.";
       if (NOT_FOR_TOOLS.some((p) => p.test(pathOf(path)))) return "That route is not for a tool call.";
+      const proposal = /^\/api\/proposals\/([^/]+)\/?$/.exec(pathOf(path));
+      if (method !== "GET" && proposal && s.proposals.get(proposal[1]!)?.kind === "rail-view") return "The owner decides this approval card.";
       // Only a turn the user gave can speak for them: reading is open, changing is theirs to ask for.
       if (method !== "GET" && run.origin !== "chat") return "Not done: only the user's own turn can change things through the app.";
       if (method !== "GET" && s.settings.delegateOnly && DATA.some((p) => p.test(pathOf(path)))) return "You hand data work to a helper: delegate it.";

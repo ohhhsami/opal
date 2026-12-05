@@ -250,8 +250,9 @@ export class Services {
     if (!quiet && !attachments.length && this.stage.echo(text, talk, voiceTurn)) return;
     // The owner speaks: a look back waits for the next pause, and one in flight gives way.
     const thread = retryTurn?.thread ?? talk ?? this.stage.thread;
-    const railAnswer = !goal && !attachments.length && !retryTurn && viewReply(this, thread, text, voiceTurn);
-    if (railAnswer) {
+    const railDecision = !goal && !attachments.length && !retryTurn && viewReply(this, thread, text, voiceTurn);
+    if (railDecision) {
+      const railAnswer = await railDecision;
       if (!quiet) this.stage.bubble("user", text, { talk, thread, voiceTurn, receipt });
       this.stage.bubble("hatchling", railAnswer, { hatchling, talk, thread, voiceTurn });
       return;

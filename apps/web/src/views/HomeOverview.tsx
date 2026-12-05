@@ -11,6 +11,7 @@ import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState }
 import { talkTo, useStore } from "../state.ts";
 import { records } from "../sync.ts";
 import { FocusTile } from "./FocusTile.tsx";
+import { canScrollWithin } from "./scroll-edge.ts";
 import { HelperGrowth } from "./HelperGrowth.tsx";
 
 export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<HTMLDivElement | null>; below: boolean; hidden: boolean }) {
@@ -92,10 +93,10 @@ export function useBelowTheRoom(on: boolean) {
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || app?.hasAttribute("data-side") || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
       const target = e.target as Element | null;
-      const growth = target?.closest?.(".helper-growth-grid, .helper-growth-body");
-      if (growth && e.deltaY < 0 && growth.scrollHeight > growth.clientHeight) return;
+      const overview = target?.closest?.(".home-overview");
+      if (target && overview && canScrollWithin(target, overview, Math.sign(e.deltaY))) return;
       // Up from the top of the tiles goes back to the room too, so the way back never waits on the browser.
-      const tilesTop = !!target?.closest?.(".home-overview") && e.deltaY < 0 && el.scrollTop <= el.clientHeight + 2;
+      const tilesTop = !!overview && e.deltaY < 0 && el.scrollTop <= el.clientHeight + 2;
       if (!tilesTop && (!target?.matches?.(".egg-room, .egg-room *, .backdrop *, .app, .greeting, .greeting *") || target.closest(".egg-panel"))) return;
       if (performance.now() < quietUntil) return;
       const down = e.deltaY > 0;

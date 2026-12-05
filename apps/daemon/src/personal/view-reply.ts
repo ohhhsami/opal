@@ -9,14 +9,18 @@ export function viewReply(s: Services, thread: string, text: string, voiceTurn?:
   const turns = s.stage.dialogue(thread, 16);
   const latest = turns.at(-1);
   if (voiceTurn && latest?.who === "user" && latest.voiceTurn === voiceTurn) turns.pop();
-  const afterRequest = turns.slice(turns.findLastIndex(b => b.who === "user") + 1);
-  const offers = afterRequest.filter(b => b.personalView && b.text.endsWith("?"));
-  if (offers.length !== 1) return;
-  const offer = offers[0]!;
-  const place = offer.personalView!;
-  if (afterRequest.slice(afterRequest.indexOf(offer) + 1).some(b =>
-    b.run !== offer.run || (b.text.includes("?") && b.text.trim().toLowerCase() !== offer.text.toLowerCase()))) return;
-  if (s.egg.db.get("SELECT 1 FROM stage WHERE thread=? AND kind='card' AND json_extract(json,'$.content.askId') IS NOT NULL LIMIT 1", thread) || s.egg.db.get("SELECT 1 FROM personal_state WHERE key=? AND facet IN ('pin','declined-view')", place)) return;
-  s.personal.pin(place, accept);
-  return accept ? `${placeNames[place]} is on your rail.` : `I’ll leave ${placeNames[place]} off your rail.`;
+  const request = turns.findLast(b => b.who === "user");
+  if (!request) return;
+  const pending = s.proposals.list("waiting").filter(p => p.kind === "rail-view");
+  const matches = pending.filter(p => {
+    const origin = p.payload as {thread?:string; request?:string};
+    return origin.thread === thread && origin.request === request.id;
+  });
+  if (matches.length !== 1) return;
+  const p = matches[0]!;
+  const {place,run} = p.payload as {place: keyof typeof placeNames; run?:string};
+  if (turns.slice(turns.indexOf(request)+1).some(b => b.run !== run || b.text.includes("?"))) return;
+  if (s.egg.db.get("SELECT 1 FROM stage WHERE thread=? AND kind='card' AND json_extract(json,'$.content.askId') IS NOT NULL LIMIT 1", thread)) return;
+  return s.proposals.decide(p.id, accept).then(result =>
+    result.failed ?? (accept ? `${placeNames[place]} is on your rail.` : `I’ll leave ${placeNames[place]} off your rail.`));
 }

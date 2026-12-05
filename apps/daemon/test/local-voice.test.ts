@@ -107,7 +107,7 @@ it("answers the same spoken question on two distinct turns and accepts a retry o
   const fetcher = vi.spyOn(s,"fetcher").mockImplementation(async () => Response.json({
     status:"completed", output:[{content:[{type:"output_text",text:"```json\n" + JSON.stringify(line) + "\n```"}]}]
   }));
-  const turns = Array.from({length:2}, () => ({ id:crypto.randomUUID(),thread:s.stage.thread,screen:"Studio",page:"",record:"",focus:"",receipt:"neutral" as const }));
+  const turns = Array.from({length:2}, () => ({ id:crypto.randomUUID(),thread:s.stage.thread,screen:"Studio",page:"",record:"",focus:"",receipt:"neutral-v2" as const }));
   try {
     for (const turn of turns) {
       const submit = () => spokenTurn(s,turn,"What day is the review?");

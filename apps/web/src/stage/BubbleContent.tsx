@@ -1,7 +1,8 @@
+import { go } from "../state.ts";
 import { Icon } from "@egg/blocks";
-import { type Bubble, CHANNEL_INFO } from "@egg/schema";
+import { type Bubble, CHANNEL_INFO, placeNames } from "@egg/schema";
 import { isChatUpdate } from "./chat-transcript.ts";
-import { ViewOffer } from "../personal/ViewOffer.tsx";
+import { destination, openOriginal } from "../personal/store.ts";
 import { Linked } from "./Linked.tsx";
 
 export function ChatUpdates({ bubbles }: { bubbles: Bubble[] }) {
@@ -19,7 +20,12 @@ export function BubbleContent({ bubble }: { bubble: Bubble }) {
   return <>
     {bubble.source && bubble.source !== "chat" && <span className="bubble-topic">{labels[bubble.source]}</span>}
     {bubble.personalView
-      ? <ViewOffer place={bubble.personalView} conversation />
+      ? <button type="button" className="egg-button" onClick={() => {
+        if (!bubble.personalOriginal) return destination(bubble.personalView!);
+        if (["view","thread"].includes(bubble.personalOriginal.kind)) destination(bubble.personalView!);
+        else go({chat:false, stage:"closed", overlay:null});
+        openOriginal(bubble.personalOriginal, bubble.text.replace(/^Open /,""));
+      }}>{bubble.personalOriginal ? bubble.text : "Open " + placeNames[bubble.personalView]}</button>
       : bubble.text && <span><Linked text={bubble.text} /></span>}
     {!!bubble.attachments?.length && <div className="bubble-attachments">
       {bubble.attachments.map((file) => file.mime.startsWith("image/")

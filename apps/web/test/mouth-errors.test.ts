@@ -1,3 +1,4 @@
+import { voiceCueId } from "@egg/schema";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { openMouth } from "../src/stage/mouth.ts";
 
@@ -77,7 +78,7 @@ it("plays both receipts to their natural end before their answers, including aft
   try {
     await tick();
     for (let turn = 0; turn < 2; turn++) {
-      expect(mouth.cue("neutral")).toBe(true);
+      expect(mouth.cue(voiceCueId("neutral", 0))).toBe(true);
       const clip = sources.at(-1)!;
       if (turn === 1) { reply({ audio: new Float32Array(20) }); await tick(); }
       mouth.say("Answer " + turn, heard, ready);

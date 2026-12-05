@@ -1,6 +1,6 @@
 // The user bubble owns the quick line that played. Expand it for display only, so reopening
 // history or receiving the playback receipt never sends that line through speech again.
-import { isDialogue, isVoiceCue, VOICE_CUES, type Bubble } from "@egg/schema";
+import { isDialogue, savedVoiceCueText, type Bubble } from "@egg/schema";
 
 /** Keep both histories readable when many updates arrive between two human messages. */
 export function recentBubbles(bubbles: Bubble[], limit = 80): Bubble[] {
@@ -19,6 +19,7 @@ export function chatTranscript(bubbles: Bubble[], speaker: string): Bubble[] {
   const transcript: Bubble[] = [];
   const heard = new Map<string, Set<string>>();
   for (const bubble of bubbles) {
+    if (bubble.personalView && !bubble.personalOriginal && bubble.text.endsWith("?")) continue;
     const lines = bubble.voiceTurn ? heard.get(bubble.voiceTurn) : undefined;
     if (bubble.who === "hatchling" && lines?.has(words(bubble.text)) && !bubble.personalView && !bubble.attachments?.length && !bubble.mark) continue;
     transcript.push(bubble);
@@ -29,7 +30,8 @@ export function chatTranscript(bubbles: Bubble[], speaker: string): Bubble[] {
       shown.add(words(text));
       transcript.push({ source: bubble.source, id: bubble.id + suffix, who: "hatchling", hatchling: speaker, at, text, talk: bubble.talk });
     };
-    if (isVoiceCue(bubble.receipt)) append("-receipt", VOICE_CUES[bubble.receipt].text);
+    const receipt = savedVoiceCueText(bubble.receipt);
+    if (receipt) append("-receipt", receipt);
     if (bubble.spokenReply) append("-spoken", bubble.spokenReply.text, bubble.spokenReply.at);
     if (bubble.voiceTurn) heard.set(bubble.voiceTurn, shown);
   }

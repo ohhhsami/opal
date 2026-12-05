@@ -33,5 +33,6 @@ it("starts a delayed quick reply's caption when its audio plays", () => {
   const played = "2026-12-05T04:00:08Z";
   const transcript = chatTranscript([{id:"u", who:"user", text:"What happened?", at, receipt:"neutral",
     spokenReply:{kind:"answer", text:"Wren is looking.", at:played}}], "h_first");
+  expect(transcript[1]?.text).toBe("Ya."); // What the owner heard on this older turn.
   expect(transcript.map(b => b.at)).toEqual([at, at, played]);
 });

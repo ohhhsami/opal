@@ -18,6 +18,10 @@ it("keeps module pages in Yours while a qualifying view waits for the owner to a
     const tab = await browser.newPage();
     let rows: { kind: string }[] = [];
     let pins: string[] = [], declinedViews: string[] = [];
+    await tab.route("**/api/proposals/pr_calendar",route=>{
+      if (route.request().postDataJSON().accept) pins=["calendar"];
+      return route.fulfill({json:{}});
+    });
     await tab.route("**/api/personal/pin", route => {
       const { place, on } = route.request().postDataJSON();
       pins = on ? [place] : [];
@@ -38,8 +42,10 @@ it("keeps module pages in Yours while a qualifying view waits for the owner to a
     await tab.evaluate(() => window.dispatchEvent(new Event("refresh-fixture")));
     await tab.locator('output[data-version="2"]').waitFor();
     expect(await link("Workspace shortcuts").count()).toBe(0);
-    await tab.getByRole("button", {name:"Waiting for you"}).click();
-    await tab.getByRole("button", {name:"Add Calendar", exact:true}).click();
+    expect(await tab.getByRole("button", {name:"Waiting for you"}).count()).toBe(0);
+    await tab.evaluate(() => window.dispatchEvent(new Event("fixture-approval")));
+    const approval = tab.getByRole("alertdialog", {name:"Add Calendar to your rail"});
+    await approval.getByRole("button", {name:"Accept",exact:true}).click();
     await link("Workspace shortcuts").waitFor();
     expect(await tab.locator("output").textContent()).toBe("Home");
     await rail.hover();

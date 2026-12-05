@@ -27,7 +27,7 @@ export const PersonalMapping = z.strictObject({
   kind: z.enum(["calendar", "tasks", "waiting", "passes", "lists", "curios", "live"]),
   role: z.string().min(1).max(60).optional(),
   category: FieldId.optional(),
-  owner: condition,
+  owner: z.union([condition, z.literal("workspace")]),
   when: z.array(condition).default([]),
   title: FieldId.optional(),
   date: FieldId.optional(),
