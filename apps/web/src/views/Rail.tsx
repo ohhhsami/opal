@@ -91,11 +91,11 @@ export function Rail({ home, below, showHome, showWeb }: { home: boolean; below:
   return (
     <nav ref={rail} className="rail egg-surface" aria-label={side ? "Published" : "Pages"} data-slim data-tip-side="right">
       <div className="rail-switch" role="group" aria-label="World and personal space">
-        <button type="button" aria-pressed={side} onClick={() => { if (!side) showWeb(); }}>
-          <span><Icon name="globe" size={14} />World</span>
+        <button type="button" aria-label="World" aria-pressed={side} onClick={() => { if (!side) showWeb(); }}>
+          <Icon name="globe" size={16} />
         </button>
-        <button type="button" title={personalLabel} aria-pressed={!side} onClick={() => showHome(false)}>
-          <span><Icon name="user" size={14} /><span className="rail-switch-name">{personalLabel}</span></span>
+        <button type="button" aria-label={personalLabel} aria-pressed={!side} onClick={() => showHome(false)}>
+          <Icon name="user" size={16} />
         </button>
       </div>
       {side ? <PublishedRail /> : (

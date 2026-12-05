@@ -1,59 +1,42 @@
-/* Two dots in the icon rail. Both labels appear as soon as the rail is wide enough. */
+/* A single thumb moves between the two destinations, even in the narrow rail. */
 .rail-switch {
   position: relative;
-  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   flex: none;
-  height: 28px;
-  gap: 2px;
-  margin-bottom: 2px;
-  border-radius: 10px;
-  transition: background 180ms;
+  margin: 0 -7px 4px;
+  max-width: 76px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 2px;
+  background: var(--egg-hover);
+  box-shadow: inset 0 0 0 1px var(--egg-line-strong);
+  border-radius: 16px;
 }
+.rail-switch::before {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc(50% - 2px);
+  border-radius: inherit;
+  background: var(--egg-accent);
+  transition: transform 160ms var(--egg-ease);
+}
+.rail-switch:has(> button:last-child[aria-pressed="true"])::before { transform: translateX(100%); }
 .rail-switch > button {
   all: unset;
   position: relative;
   display: grid;
   place-items: center;
-  grid-template-columns: minmax(0, 1fr);
-  overflow: hidden;
-  border-radius: 8px;
+  border-radius: inherit;
   color: var(--egg-ink-2);
-  font-size: 12px;
-  font-weight: 550;
   cursor: pointer;
 }
-.rail-switch > button::before {
-  content: "";
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--egg-line-strong);
-  transition: opacity 120ms;
-}
-.rail-switch > button[aria-pressed="true"] { color: var(--egg-ink); }
-.rail-switch > button[aria-pressed="true"]::before { background: var(--egg-ink-3); }
-.rail-switch > button > span {
-  display: inline-flex;
-  max-width: calc(100% - 8px);
-  align-items: center;
-  gap: 5px;
-  opacity: 0;
-}
-.rail-switch > button svg { flex: none; }
-.rail-switch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rail:is(:hover, :has(:focus-visible)) .rail-switch { background: var(--egg-hover); }
-/* Keep the dots until both icons and labels fit as the rail opens. */
-@container (min-width: 124px) {
-  .rail-switch > button::before { opacity: 0; }
-  .rail-switch > button > span { opacity: 1; transition: opacity 160ms; }
-  .rail-switch > button[aria-pressed="true"] { background: var(--egg-surface); }
-}
-.rail-switch > button:focus-visible { box-shadow: inset 0 0 0 2px var(--egg-accent); }
+.rail-switch > button:hover { color: var(--egg-ink); }
+.rail-switch > button[aria-pressed="true"] { color: var(--egg-on-accent); }
+.rail-switch > button:focus-visible { outline: 2px solid var(--egg-ink); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
-  .rail-switch, .rail-switch > button::before, .rail-switch > button > span { transition: none; }
+  .rail-switch::before { transition: none; }
 }
 
 .rail-shortcuts { display: grid; gap: 2px; min-width: 0; }
