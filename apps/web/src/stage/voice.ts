@@ -230,13 +230,17 @@ const MISHEARD = "This turn was spoken, and transcribed on this computer. The tr
 function submitLocal(text: string, who: string, heard?: string, receipt?: VoiceCue, id: string = crypto.randomUUID(), screen = turnScreen()): void {
   voiceOf?.cut();
   const s = getState();
-  if (!mouth || !s.speaks || !s.thread) {
+  if (!s.thread) {
     void ask(text, MISHEARD, who, heard, undefined, undefined, undefined, screen);
     return;
   }
   const turn = { receipt, id, thread: s.thread, page: s.nav.room ? "@room" : s.nav.page ?? "", focus: s.focus?.label ?? "", record: s.nav.record ?? "" };
+  if (!mouth || !s.speaks) {
+    void ask(text, MISHEARD, who, heard, undefined, undefined, turn, screen);
+    return;
+  }
   const reply = startLocalReply(turn.id, mouth, () => { void post("/api/voice/heard/" + turn.id).catch(() => undefined); }, receipt);
-  const note = MISHEARD + (receipt ? " The user already heard: " + VOICE_CUES[receipt].text : "") + " Answer directly. The fast voice may already have answered from the recent conversation. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
+  const note = MISHEARD + (receipt ? " The user already received this acknowledgment: " + VOICE_CUES[receipt].text : "") + " Answer directly. The fast voice may already have answered from the recent conversation. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
   void ask(text, note, who, heard, undefined, undefined, turn, screen).then(r => {
     if (currentLocalReply() === turn.id && speaker() === who && getState().thread === turn.thread) reply.offer(r?.line ?? null);
   });
@@ -290,16 +294,15 @@ async function startEars(mine: number): Promise<void> {
   localController = controller;
   let turns = Promise.resolve();
   try {
-    const eligible = () => mine === gen && !!floor() && !!getState().thread && !!mouth && !!getState().speaks && !voice.muted && !handoff.pending() && !replying();
-    const cueWords = (text: string) => {
-      const call = named(text, getState().definition);
-      if (!call) return text;
-      return call.hatchling === speaker() ? call.rest : "";
-    };
+    const active = () => mine === gen && !!getState().thread && !voice.muted;
     cue = earlyCue({
-      decide: async text => eligible()
-        ? (await post<{ cue: VoiceCue | null }>("/api/voice/cue", { text, previous: saidBy(speaker()).findLast(isDialogue)?.text })).cue : null,
-      play: id => eligible() && playReceiptCaption(id, speaker() === "h_first" ? getState().thread! : "w." + speaker(), mouth!),
+      decide: async text => (await post<{ cue: VoiceCue | null }>("/api/voice/cue", { text, previous: saidBy(speaker()).findLast(isDialogue)?.text })).cue,
+      play: (id, accepted) => {
+        if (!active() || (!accepted && (handoff.pending() || replying()))) return false;
+        if (accepted && mouth?.busy()) voiceOf?.cut();
+        const scope = speaker() === "h_first" ? getState().thread! : "w." + speaker();
+        return playReceiptCaption(id, scope, mouth, accepted);
+      },
       stop: () => { clearReceiptCaption(); mouth?.stopCue(); },
     });
     const opened = await openEars({
@@ -310,11 +313,11 @@ async function startEars(mine: number): Promise<void> {
         if (mine !== gen) return;
         if (e.type === "status") { if (e.status === "live") chime(); if (e.status !== "closed") set({ status: e.status }); }
         else if (e.type === "listening") { mouth?.hush(e.on); if (e.on) cue?.start(); set({ listening: e.on }); }
-        else if (e.type === "draft") { cue?.draft(cueWords(e.text)); set({ draft: { user: e.text, hatchling: "" } }); }
+        else if (e.type === "draft") { cue?.draft(e.text); set({ draft: { user: e.text, hatchling: "" } }); }
         else if (e.type === "hold") { mouth?.pause(); set({ held: mouth ? getState().live[speaker()] ?? "" : e.mark }); }
         else if (e.type === "release") { mouth?.resume(); set({ held: null }); }
         else if (e.type === "turn") {
-          const receipt = cue?.finish(cueWords(e.text)), id = receipt && receiptTurnId();
+          const receipt = cue?.finish(e.text), id = receipt && receiptTurnId();
           const scope = scopeVersion;
           const invited = handoff.pending();
           const valid = () => mine === gen && scope === scopeVersion;

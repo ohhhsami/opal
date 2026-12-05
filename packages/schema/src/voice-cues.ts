@@ -1,5 +1,8 @@
 // Short audible receipts for the local voice. IDs also name the recorded clips.
 export const VOICE_CUES = {
+  neutral: { text: "Mm-hm.", description: "Attentive listening. A statement, mixed feeling, unfamiliar topic, or any turn where another reaction would presume too much." },
+  question: { text: "Let me think.", description: "The user asks for an explanation, information, advice or a judgment." },
+  greeting: { text: "Hi there.", description: "The user greets the assistant or starts a social exchange." },
   request: { text: "Got it.", description: "A clear request to do something." },
   agreement: { text: "Okay.", description: "The user agrees to a suggestion or confirms a choice." },
   preference: { text: "Understood.", description: "The user expresses a preference or constraint." },

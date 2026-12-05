@@ -308,7 +308,7 @@ export function routes(r: Router, app: App): void {
   });
   r.post("/api/voice/cue", async c => {
     const { text, previous } = await c.body();
-    if (typeof text !== "string" || s().settings.ears !== "local" || !speaksOf(s().settings)) return { cue: null };
+    if (typeof text !== "string" || s().settings.ears !== "local") return { cue: null };
     return { cue: await voiceCue(s().judge, text, typeof previous === "string" ? previous : "") };
   });
   r.post("/api/voice/topic", async c => {

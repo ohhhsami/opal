@@ -17,8 +17,9 @@ export function clearReceiptCaption() {
   notify();
 }
 
-export function playReceiptCaption(cue: VoiceCue, scope: string, mouth: Pick<Mouth, "cue">) {
-  if (!mouth.cue(cue)) return false;
+export function playReceiptCaption(cue: VoiceCue, scope: string, mouth: Pick<Mouth, "cue"> | null, accepted = false) {
+  const audible = mouth?.cue(cue) ?? false;
+  if (!audible && !accepted) return false;
   clearTimeout(expiry);
   caption = { id: crypto.randomUUID(), scope, text: VOICE_CUES[cue].text };
   notify();

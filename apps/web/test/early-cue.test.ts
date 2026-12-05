@@ -64,25 +64,34 @@ it("cuts the clip when speech resumes and gives at most one receipt per joined t
   expect(c.finish()).toBe("complaint");
 });
 
-it("records only clips that actually started, leaving a ready answer or silence alone", async () => {
-  const { c, play, answer } = setup();
-  play.mockReturnValue(false);
-  c.pause(); c.draft("change the date"); await answer("change the date", "request");
-  expect(c.finish()).toBeUndefined();
-  c.start(); c.pause(); c.draft("what time is it"); await answer("what time is it", null);
-  expect(play).toHaveBeenCalledTimes(1);
+it("uses the identical neutral acknowledgment for any accepted words when the decision is late", async () => {
+  for (const text of ["How does drift affect the tides?", "Purple gears again.", "¿Y mañana?", "Thank you!"]) {
+    const { c, play, decide, answer } = setup();
+    c.draft(text); c.pause(); c.draft(text); c.draft("");
+    expect(c.finish(text)).toBe("neutral");
+    expect(decide).toHaveBeenCalledWith(text);
+    await answer(text, "complaint");
+    expect(play.mock.calls).toEqual([["neutral", true]]);
+  }
 });
 
-it("plays a clear request at submission when the judge is late, and honors a timely silent decision", async () => {
-  for (const silent of [false, true]) {
+it("preserves a timely model choice for a question and uses neutral if no decision is available", async () => {
+  for (const choice of ["question", null] as const) {
     const { c, play, answer } = setup();
-    c.pause(); c.draft("Move the review to Monday.");
-    if (silent) await answer("Move the review to Monday.", null);
-    c.draft("");
-    expect(c.finish("Move the review to Monday.")).toBe(silent ? undefined : "request");
-    if (!silent) await answer("Move the review to Monday.", "agreement");
-    expect(play).toHaveBeenCalledTimes(silent ? 0 : 1);
+    const text = "Where do the swallows go?";
+    c.pause(); c.draft(text); await answer(text, choice);
+    expect(c.finish(text)).toBe(choice ?? "neutral");
+    expect(play).toHaveBeenCalledExactlyOnceWith(choice ?? "neutral");
   }
+});
+
+it("can still display the receipt at submission if audio was unavailable at the pause", async () => {
+  const { c, play, answer } = setup();
+  const text = "Wouldn't that be something?";
+  play.mockReturnValueOnce(false);
+  c.pause(); c.draft(text); await answer(text, "worry"); c.draft("");
+  expect(c.finish(text)).toBe("worry");
+  expect(play.mock.calls).toEqual([["worry"], ["worry", true]]);
 });
 
 it("retries the chosen clip at submission if playback became ready during the pause", async () => {
@@ -92,5 +101,5 @@ it("retries the chosen clip at submission if playback became ready during the pa
   await answer("My train was cancelled.", "disappointment");
   c.draft("");
   expect(c.finish("My train was cancelled.")).toBe("disappointment");
-  expect(play.mock.calls).toEqual([["disappointment"], ["disappointment"]]);
+  expect(play.mock.calls).toEqual([["disappointment"], ["disappointment", true]]);
 });

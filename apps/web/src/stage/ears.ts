@@ -6,7 +6,7 @@ declare const __EARS_BASE__: string;
 type Reply = { id: number; ok?: boolean; error?: string; text?: string } | { type: "progress"; share: number };
 
 /** Sounds a transcriber writes for silence or noise, which nobody said. */
-const NOISE = /^\W*(thank you|thanks for watching|you|uh|um|hmm|\(.*\)|\[.*\])?\W*$/i;
+const NOISE = /^\W*(thanks for watching|you|uh|um|hmm|\(.*\)|\[.*\])?\W*$/i;
 
 /** Said when the worker that transcribes did not start, or stopped. */
 const STOPPED = "The voice model stopped";

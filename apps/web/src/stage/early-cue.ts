@@ -1,15 +1,16 @@
-import { localCue, type VoiceCue } from "@egg/schema";
+import type { VoiceCue } from "@egg/schema";
 
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").trim();
 
-// Speculate once on an interim. A corrected, finished stretch gets its own decision.
+// Classify drafts while the user is speaking. The finished stretch can always request a fresh decision.
 // A decision may play only in this turn's pause. Submission never awaits it.
 export function earlyCue(deps: {
   decide(text: string): Promise<VoiceCue | null>;
-  play(cue: VoiceCue): boolean;
+  play(cue: VoiceCue, accepted?: boolean): boolean;
   stop(): void;
 }) {
-  let active = false, paused = false, stable = false, speculated = false;
+  let active = false, paused = false, stable = false;
+  let nextSpeculation = 0;
   let version = 0;
   let draft = "", latest = "", asked: string | null = null, candidate: VoiceCue | null = null;
   let decision: { words: string; result?: VoiceCue | null } | undefined;
@@ -26,7 +27,7 @@ export function earlyCue(deps: {
     void deps.decide(text).then(cue => {
       if (mine !== version) return;
       decision!.result = cue;
-      candidate = cue;
+      candidate = cue ?? "neutral";
       tryPlay();
     }).catch(() => {});
   }
@@ -35,7 +36,7 @@ export function earlyCue(deps: {
       decision = undefined;
       if (!draft) played = undefined;
       deps.stop(); discard();
-      active = true; paused = false; stable = false; speculated = false; draft = "";
+      active = true; paused = false; stable = false; nextSpeculation = 0; draft = "";
     },
     draft(text: string) {
       if (!active) return;
@@ -47,8 +48,9 @@ export function earlyCue(deps: {
         if (played) deps.stop();
         discard(); draft = next;
       }
-      if (paused || (!speculated && (stable || next.includes(" ")))) {
-        if (!paused) speculated = true;
+      const now = performance.now();
+      if (paused || stable || now >= nextSpeculation) {
+        if (!paused && asked !== draft) nextSpeculation = now + 1000;
         ask(text);
         tryPlay();
       }
@@ -60,11 +62,11 @@ export function earlyCue(deps: {
       tryPlay();
     },
     finish(text = "") {
-      // tick clears the draft immediately before emitting the accepted turn. A remote request
-      // can still be in flight. An explicit silent decision for these words has priority.
-      if (!played && active && paused && decision && decision.words === words(text)) {
-        const cue = decision.result === undefined ? localCue(text) : decision.result;
-        if (cue && deps.play(cue)) played = cue;
+      // The final transcript can arrive just before submission. Use the judge's choice
+      // for those words, or the neutral recording if the provider missed this turn.
+      if (!played && active && text.trim()) {
+        const cue = decision?.words === words(text) ? decision.result ?? "neutral" : "neutral";
+        if (deps.play(cue, true)) played = cue;
       }
       const receipt = played;
       discard(); active = false; played = undefined;

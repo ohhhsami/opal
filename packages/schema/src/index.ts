@@ -42,4 +42,3 @@ export * from "./local-voice.ts";
 export * from "./decision-api.ts";
 export * from "./evolution.ts";
 export * from "./voice-cues.ts";
-export * from "./local-cue.ts";
