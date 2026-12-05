@@ -5,6 +5,7 @@ import { Op } from "./ops.ts";
 export const InboxKind = z.enum(["data-ops", "definition-patch", "finding", "file", "question"]);
 
 export const InboxItem = z.strictObject({
+  request: z.object({ id:z.string(), text:z.string() }).optional(),
   seq: z.number().int().positive(),
   key: z.string().min(8),
   hatchling: z.string(),
@@ -23,7 +24,7 @@ export const DataOpsPayload = z.strictObject({ ops: z.array(Op).min(1) });
 /** Whole-file replacements inside the definition repo. content null deletes the file. */
 export const DefinitionPatchPayload = z.strictObject({ files: z.array(z.strictObject({ path: z.string(), content: z.string().nullable() })).min(1), summary: z.string().max(120) });
 export const FindingPayload = z.strictObject({ title: z.string().max(80), card: z.unknown() });
-export const FilePayload = z.strictObject({ name: z.string(), key: z.string(), size: z.number().int().nonnegative(), mime: z.string().optional() });
+export const FilePayload = z.strictObject({ name: z.string(), key: z.string(), snapshot: z.string().optional(), size: z.number().int().nonnegative(), mime: z.string().optional() });
 export const QuestionPayload = z.strictObject({ question: z.string().max(160), options: z.array(z.string().max(60)).min(2).max(5) });
 
 export const InboxAck = z.strictObject({

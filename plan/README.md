@@ -60,6 +60,7 @@ Do not read every file for every task.
 | [43-app-actions.md](43-app-actions.md) | A cloud assistant using the apps the owner signed in to through Composio: one sign-in for events and actions, `egg-app`, a card before the first read and before every change | E8, E9, E15, E16 |
 | [44-wallet.md](44-wallet.md) | Paying at a shop with a prepaid card the owner tops up: the card sealed in the worker, limits, a card per payment, the card typed into the checkout by the worker | E1, E8, E16 |
 | [45-agent-context.md](45-agent-context.md) | Smaller agent briefs, searchable tool results and how to measure their effect on cost and speech | E1, E2, E10, E16 |
+| [46-work-delivery.md](46-work-delivery.md) | Proposed architecture and acceptance tests for helper handoffs, durable results, publishing and Together | E1, E2, E7, E8, E9, E16 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences

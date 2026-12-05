@@ -29,7 +29,10 @@ export function parseSlack(body: string, type: string): Incoming[] {
   if (e.subtype === "file_share") return [{ kind: "other", id, chat: user }];
   if (e.subtype) return [];
   const text = asText(e.text)?.trim();
-  return text ? [{ kind: "text", id, chat: user, text: text.slice(0, 8000) }] : [{ kind: "other", id, chat: user }];
+  const channel = asText(e.channel);
+  const thread = asText(e.thread_ts);
+  const ref = channel ? { channel, ...(thread ? { thread } : {}) } : undefined;
+  return text ? [{ kind: "text", id, chat: user, ...(ref ? {ref} : {}), text: text.slice(0, 8000) }] : [{ kind: "other", id, chat: user }];
 }
 
 const blocks = (text: string, buttons: Button[]): unknown[] => [
@@ -70,7 +73,7 @@ export function slack(fetcher: typeof fetch = fetch, now: () => number = Date.no
       const parts = splitText(text, MAX_TEXT);
       for (const [i, part] of parts.entries()) {
         const last = i === parts.length - 1 && buttons.length > 0;
-        await api(creds.token, "chat.postMessage", { channel: to.chat, text: part, ...(last ? { blocks: blocks(part, buttons) } : {}) });
+        await api(creds.token, "chat.postMessage", { channel: to.ref.channel || to.chat, ...(to.ref.thread ? {thread_ts: to.ref.thread} : {}), text: part, ...(last ? { blocks: blocks(part, buttons) } : {}) });
       }
     },
     async settle(creds, to, press, text) {

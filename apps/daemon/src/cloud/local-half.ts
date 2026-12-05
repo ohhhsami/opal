@@ -1,3 +1,5 @@
+import { expectedResult } from "@egg/schema";
+import { verifiedFile } from "../runs/verify-file.ts";
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
 import { checkFiles } from "@egg/checker";
@@ -81,13 +83,22 @@ export class LocalHalf {
     return phone && !made.some((h) => h.id === phone.id) ? [...made, phone] : made;
   }
 
-  async call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, bytes = false): Promise<T> {
+  private async request(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
     if (!this.connected) throw new Error("No cloud account is connected");
     const res = await this.fetcher(`${this.s.keys.cloudUrl!.replace(/\/$/, "")}${path}`, {
       method, headers: { authorization: `Bearer ${this.s.keys.cloudToken}`, ...(body ? { "content-type": "application/json" } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) throw new Error(`Cloud ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    return res;
+  }
+
+  libraryFile(helper: string, key: string): Promise<Response> {
+    return this.request("GET", `/h/${encodeURIComponent(helper)}/files/${encodeURIComponent(key)}`);
+  }
+
+  async call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, bytes = false): Promise<T> {
+    const res = await this.request(method, path, body, headers);
     if (bytes) return await res.arrayBuffer() as T;
     const type = res.headers.get("content-type") ?? "";
     if (type.includes("event-stream")) {
@@ -113,7 +124,7 @@ export class LocalHalf {
       // Opal knows the shape of the whole app wherever it is. Records still follow its read scope.
       if (!fields.length && h.kind !== "first") continue;
       definition[`collections/${c.id}.json`] = serialise({ ...c, fields: h.kind === "first" ? c.fields.filter((f) => !f.hidden) : fields });
-      if (fields.length) extract[c.id] = recordsOf(egg.db, c.id).slice(0, 2000).map((r) => ({ id: r.id, ...Object.fromEntries(fields.map((f) => [f.id, r.data[f.id] ?? null])) }));
+      if (fields.length) extract[c.id] = recordsOf(egg.db, c.id).slice(0, 2000).map((r) => ({ id: r.id, updatedAt: r.updatedAt, ...Object.fromEntries(fields.map((f) => [f.id, r.data[f.id] ?? null])) }));
     }
     // What it may change, it is shown as it is now, so a proposal edits the real file and not a guess.
     // Opal's half answers the phone: it gets the collections the owner ticked, and no more.
@@ -125,7 +136,7 @@ export class LocalHalf {
    * Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. A routine
    * says so, so it counts against the day's runs there; what the owner asked for never does.
    */
-  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false): Promise<{ run: string | null; error?: string }> {
+  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false, operation?: string): Promise<{ run: string | null; error?: string }> {
     const state = await this.state(h.id).catch(() => null);
     const thinker = state?.machine?.thinksWith;
     const noStoredChoice = !!state?.machine && !thinker && !state.machine.signedIn?.length && !Object.keys(this.held()).length;
@@ -135,7 +146,11 @@ export class LocalHalf {
       return { run: null, error: "needs-sign-in" };
     }
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
-    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${source === "conversation" ? "?from=conversation" : source ? "?from=routine" : ""}`, task === undefined ? {} : { task });
+    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${source === "conversation" ? "?from=conversation" : source ? "?from=routine" : ""}`, task === undefined ? {} : { task, operation }).catch(error => {
+      if (error instanceof Error && /^Cloud (400|401|403|404|409|422|429):/.test(error.message)) return { run: null, error: error.message };
+      if (operation && !state?.operationReceipts) return { run:null, error:"Delivery is unknown on this worker. Check its activity before retrying." };
+      throw error;
+    });
     if (begun.run) this.s.working.started(h.id, task);
     return begun;
   }
@@ -226,7 +241,7 @@ export class LocalHalf {
         const payload = FilePayload.safeParse(item.payload);
         if (payload.success) {
           try {
-            file = Buffer.from(await this.call<ArrayBuffer>("GET", `/h/${h.id}/files/${encodeURIComponent(payload.data.key)}`, undefined, {}, true));
+            file = Buffer.from(await this.call<ArrayBuffer>("GET", `/h/${h.id}/files/${encodeURIComponent(payload.data.snapshot ?? payload.data.key)}`, undefined, {}, true));
           } catch (error) {
             if (!(error instanceof Error && error.message.startsWith("Cloud 404:"))) throw error;
             db.transaction(() => finish({ seq, outcome: "rejected", note: "The cloud file was missing." }));
@@ -235,7 +250,14 @@ export class LocalHalf {
           if (file.length !== payload.data.size) throw new Error("The cloud file download was incomplete.");
         }
       }
-      if (item.kind === "definition-patch") {
+      if (item.request && item.kind === "file" && ["markdown","file"].includes(expectedResult(item.request.text))) {
+        const result = db.transaction(() => this.apply(h,item,file));
+        const artifact = result.outcome === "applied" && await verifiedFile(this.s,item.run,item.request.text,h.id);
+        db.transaction(() => {
+          finish({ ...result, note: artifact ? "Verified " + artifact.id : "Requested file unverified" });
+          if (artifact) this.s.stage.bubble("hatchling",artifact.name,{hatchling:h.id,source:"computer",attachments:[artifact]});
+        });
+      } else if (item.kind === "definition-patch") {
         const result = await this.applyPatch(h, item);
         db.transaction(() => finish(result));
       } else {
@@ -338,6 +360,7 @@ export class LocalHalf {
         mkdirSync(join(egg.dir, "files"), { recursive: true });
         writeFileSync(join(egg.dir, "files", id), bytes);
         egg.db.run("INSERT OR REPLACE INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, file.name, file.mime ?? null, file.size, item.at, h.id);
+        egg.db.run("INSERT OR REPLACE INTO artifact_origins(file,run,request,cloud_key) VALUES(?,?,?,?)", id, item.run, item.request?.id ?? this.s.errands.requestFor(h.id, item.run) ?? null, file.key);
         egg.db.run("DELETE FROM indexed WHERE key = ?", `file:${id}`);
         indexFilesSoon(egg.db, egg.dir);
         if (item.key === `reply_${item.run}`) stage.bubble("hatchling", "Your helper’s reply is attached.", {

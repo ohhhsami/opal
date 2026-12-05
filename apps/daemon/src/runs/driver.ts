@@ -40,6 +40,8 @@ export type DriveOptions = {
   web?: boolean | string[];
   /** Exact user attachments the agent may read outside its working folder. */
   readableFiles?: string[];
+  /** The workspace's kept files, including results delivered on earlier turns. */
+  savedFilesDir?: string;
   skills?: string;
   sandbox: boolean;
   maxTokens: number;

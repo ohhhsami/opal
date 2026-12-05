@@ -188,23 +188,39 @@ export class Phone {
 
   /** Egg is running, so Opal answers itself. The worker gives the message to one side only. */
   async take(channel: ChannelName, id: string): Promise<void> {
-    const taken = await this.s.cloud.call<ChannelTaken>("POST", `/channels/${channel}/take/${id}`);
+    const db = this.s.egg.db;
+    let claimant = db.meta("phone:claimant");
+    if (!claimant) { claimant = crypto.randomUUID(); db.setMeta("phone:claimant", claimant); }
+    const taken = await this.s.cloud.call<ChannelTaken>("POST", `/channels/${channel}/take/${id}`, { claimant });
     if (!taken.ok) return;
-    const say = (text: string) => {
-      this.calls.ownerLine(channel, "out", text);
-      // A reply: the worker says it as a voice note when the owner sent one.
-      return this.s.cloud.call("POST", `/channels/${channel}/say`, { text: text.slice(0, 12_000), reply: true }).catch(() => undefined);
-    };
-    this.s.stage.bubble("user", taken.text, { channel });
-    this.calls.ownerLine(channel, "in", taken.text);
-    try {
+    if (!this.s.steps.get(id)) db.transaction(() => {
+      this.s.stage.bubble("user", taken.text, { channel });
       const extra = [FROM_PHONE, taken.spoken ? SPOKEN : ""].filter(Boolean).join("\n\n");
-      const out = await this.s.runs.start({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", replyTo: this.s.runs.beginTurn(this.s.stage.thread, taken.text), extra, channel });
-      // A newer turn replaced this one: its own reply is the answer.
-      if (!out) return;
-      await say(plain(out.text) || (out.run.status === "done" ? "Done." : "That did not work."));
-    } catch (e) {
-      await say(`That did not work. ${(e as Error).message.slice(0, 160)}`);
+      this.s.steps.queue({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", intakeId: id, busy: "beside",
+        replyTo: this.s.runs.beginTurn(this.s.stage.thread, taken.text), extra, channel }, undefined, undefined, id);
+      db.run("INSERT OR IGNORE INTO phone_replies(request,channel) VALUES(?,?)", id, channel);
+      this.calls.ownerLine(channel, "in", taken.text);
+    });
+    await this.s.steps.dispatch(id);
+    await this.flush();
+  }
+
+  private sending = new Set<string>();
+  async flush(): Promise<void> {
+    const db = this.s.egg.db;
+    const ready = db.all<{request: string; channel: ChannelName; result: string | null; status: string; note: string; said: string | null; result_id: string | null}>(`SELECT p.*,s.result,q.status,q.note,q.said,q.result_id FROM phone_replies p
+      JOIN work_steps s ON s.id=p.request LEFT JOIN requests q ON q.id=p.request
+      WHERE p.delivery='pending' AND s.state IN ('verified','blocked') AND COALESCE(q.status,'')!='working'`);
+    for (const row of ready) {
+      if (this.sending.has(row.request)) continue;
+      this.sending.add(row.request);
+      try {
+        const text = plain((row.status === "open" ? row.note : row.result_id || row.said || row.result) || "The requested result is unverified.");
+        const reply = await this.s.cloud.call<{sent: boolean}>("POST", `/channels/${row.channel}/say`, { text: text.slice(0,12000), reply: true, request: row.request });
+        db.run("UPDATE phone_replies SET delivery=? WHERE request=?", reply.sent ? "sent" : "unknown", row.request);
+        if (reply.sent) this.calls.ownerLine(row.channel, "out", text);
+      } catch { /* The hub reconciles retries by request ID. */ }
+      finally { this.sending.delete(row.request); }
     }
   }
 }

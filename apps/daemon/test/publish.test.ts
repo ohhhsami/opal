@@ -28,12 +28,13 @@ async function world(keys: Record<string, unknown> = { networkToken: "tok", netw
     const path = String(input).replace("https://net.test", "");
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body ? "(bytes)" : undefined;
     sent.push({ method: init?.method ?? "GET", path, body, auth: (init?.headers as Record<string, string>)?.authorization ?? null });
-    const site = { id: SITE, owner: { id: "a_ada", name: "ada" }, title: body?.title ?? "Team board", about: "", kind: body?.kind ?? "site", visibility: body?.visibility ?? "private", together: !!body?.together, edit: "owner", editors: [], login: "none", source: body?.source ?? "page:p_board", version: 1, createdAt: "", updatedAt: "" };
+    const site = { id: SITE, revision: "a".repeat(32), owner: { id: "a_ada", name: "ada" }, title: body?.title ?? "Team board", about: "", kind: body?.kind ?? "site", visibility: body?.visibility ?? "private", together: !!body?.together, edit: "owner", editors: [], login: "none", source: body?.source ?? "page:p_board", version: 1, createdAt: "", updatedAt: "" };
     if (path === "/sites/mine") return Response.json({ sites: [site] });
     if (path === "/account/visit") return Response.json({ token: "visit-token" });
     return Response.json({ site, ok: true });
   }) as typeof fetch;
   const s = new Services(egg, { driver: new FakeDriver(), settings: settings as never, keys: { cloudUrl: "https://net.test", cloudToken: "t", ...keys } as never, fetcher });
+  s.network.verify = async () => {};
   return { egg, s, sent };
 }
 
@@ -86,9 +87,9 @@ describe("publishing", () => {
     const { s, sent } = await world();
     const site = await publish(s, "page:p_board", { visibility: "public" });
     expect(site.url).toBe(`https://net.test/s/${SITE}`);
-    expect(sent[0]).toMatchObject({ method: "POST", path: "/sites", auth: "Bearer tok", body: { source: "page:p_board", title: "Team board", about: "Draw together", visibility: "public", together: true } });
-    expect(sent.filter((r) => r.method === "PUT").map((r) => r.path).sort()).toEqual([`/sites/${SITE}/files/assets/app.js`, `/sites/${SITE}/files/index.html`]);
-    expect(sent.at(-1)).toMatchObject({ path: `/sites/${SITE}/commit`, body: { files: ["index.html", "assets/app.js"].sort((a, b) => a.localeCompare(b)) } });
+    expect(sent[0]).toMatchObject({ method: "POST", path: "/sites/candidates", auth: "Bearer tok", body: { source: "page:p_board", title: "Team board", about: "Draw together", visibility: "public", together: true } });
+    expect(sent.filter((r) => r.method === "PUT").map((r) => r.path).sort()).toEqual([`/sites/${SITE}/files/assets/app.js?candidate=${"a".repeat(32)}`, `/sites/${SITE}/files/index.html?candidate=${"a".repeat(32)}`]);
+    expect(sent.at(-1)).toMatchObject({ path: `/sites/${SITE}/commit`, body: { revision: "a".repeat(32) } });
   });
 
   it("needs the owner signed in, and never sends the cloud token to the network's open routes", async () => {
@@ -131,15 +132,15 @@ describe("publishing", () => {
     const h = Object.values(egg.definition.hatchlings)[0]!;
     const tool = eggTools(s, { id: "run_1", hatchling: h, tree: null }).find((t) => t.name === "publish")!;
     expect(await tool.handler({ file: "file_notes", title: "team board" })).toContain("Updated privately");
-    expect(sent.find((x) => x.path === "/sites" && x.method === "POST")?.body).toMatchObject({ source: "file:file_notes", replaces: SITE });
+    expect(sent.find((x) => x.path === "/sites/candidates" && x.method === "POST")?.body).toMatchObject({ source: "file:file_notes", replaces: SITE });
     sent.length = 0;
     // Something else is online: a second address is not made unless the hatchling says it is a different thing.
     expect(await tool.handler({ file: "file_notes" })).toMatch(/^Not published\. Already online: abcdefghijklmnop "Team board"/);
-    expect(sent.some((x) => x.path === "/sites" && x.method === "POST")).toBe(false);
+    expect(sent.some((x) => x.path === "/sites/candidates" && x.method === "POST")).toBe(false);
     expect(await tool.handler({ file: "file_notes", replaces: "zzzzzzzzzzzzzzzz" })).toContain("Nothing of the owner's online");
     expect(await tool.handler({ file: "file_notes", replaces: SITE })).toContain("Updated");
     sent.length = 0;
     expect(await tool.handler({ file: "file_notes", new: true })).toContain("Published");
-    expect((sent.find((x) => x.path === "/sites" && x.method === "POST")?.body as { replaces?: string }).replaces).toBeUndefined();
+    expect((sent.find((x) => x.path === "/sites/candidates" && x.method === "POST")?.body as { replaces?: string }).replaces).toBeUndefined();
   });
 });

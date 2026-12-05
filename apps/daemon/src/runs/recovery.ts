@@ -16,7 +16,9 @@ export function interruptOldRuns(db: Db): void {
   const now = new Date().toISOString();
   db.transaction(() => {
     db.run("UPDATE runs SET status = 'stopped', ended_at = ?, note = ? WHERE status IN ('queued','running','checking','waiting','paused')", now, INTERRUPTED);
-    db.run("UPDATE requests SET status = 'open', note = ?, updated = ? WHERE status = 'working'", OPEN, now);
+    db.run("UPDATE requests SET status = 'open', note = ?, updated = ? WHERE status = 'working' AND NOT EXISTS (SELECT 1 FROM meta WHERE key = 'checking:' || requests.run)", OPEN, now);
+    db.run(`UPDATE work_steps SET state='queued',run=NULL WHERE state IN ('running','checking')
+      AND run IN (SELECT id FROM runs WHERE note=? AND status='stopped' AND origin IN ('schedule','message'))`, INTERRUPTED);
     // A surviving question or approval owns the next step, including cards from before restart recovery.
     db.run(`UPDATE requests SET status = 'waiting', note = 'Waiting for you' WHERE status = 'open' AND note = ?
       AND run IN (SELECT id FROM runs WHERE status = 'stopped' AND note = ?)
@@ -38,7 +40,10 @@ export function claimInterrupted(db: Db, from: string, next: string): boolean {
   for (const r of rows) {
     const tries = history(r);
     if (stuck(tries)) db.run("UPDATE requests SET tries = ?, note = ? WHERE id = ?", JSON.stringify(tries), GOAL_NOTE.stuck, r.id);
-    else db.run("UPDATE requests SET tries = ?, run = ?, status = 'working', note = NULL, updated = ? WHERE id = ?", JSON.stringify(tries), next, new Date().toISOString(), r.id);
+    else {
+      db.run("UPDATE work_steps SET state='running',run=? WHERE id=?", next, r.id);
+      db.run("UPDATE requests SET tries = ?, run = ?, status = 'working', note = NULL, updated = ? WHERE id = ?", JSON.stringify(tries), next, new Date().toISOString(), r.id);
+    }
   }
   return !!db.get("SELECT 1 FROM requests WHERE run = ? AND status = 'working'", next);
 }

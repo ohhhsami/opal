@@ -50,6 +50,7 @@ export function parseUpdate(raw: unknown): Update | null {
 }
 
 export class TelegramError extends ChannelError {}
+export class VoiceRefused extends TelegramError {}
 
 export class Telegram {
   readonly #token: string;
@@ -108,7 +109,8 @@ export class Telegram {
     if (text && text.length <= MAX_CAPTION) form.set("caption", text);
     const response = await this.#fetch.call(globalThis, `${API}/bot${this.#token}/sendVoice`, { method: "POST", body: form });
     const data = (await response.json().catch(() => null)) as { ok?: boolean; description?: string } | null;
-    if (!data?.ok) throw new TelegramError(`Telegram sendVoice: ${data?.description ?? response.status}`.slice(0, 200));
+    if (data?.ok === false && response.status < 500) throw new VoiceRefused(`Telegram sendVoice: ${data?.description ?? response.status}`.slice(0, 200));
+    if (!data?.ok) throw new TelegramError("Voice delivery unconfirmed");
   }
 
   /** Shows "typing" for a few seconds. Never worth failing over. */

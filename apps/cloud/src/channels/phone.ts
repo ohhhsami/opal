@@ -11,6 +11,8 @@ import { OK, VOICE_SECONDS, type Adapter, type Answer, type Button, type Creds, 
 import { cardFor, readReply, type Option } from "./cards.ts";
 import { SPOKEN_CHARS, type Heard, type Speech } from "./speech.ts";
 
+import { VoiceRefused } from "./telegram.ts";
+
 export type Decision = "once" | "always" | "deny";
 /** What a hatchling's object answers when handed a message. */
 export type ChatBegun = { ok: true } | { ok: false; reason: "not-provisioned" | "over-budget" | "busy" };
@@ -29,7 +31,7 @@ export type PhoneDeps = {
   /** Calls `due` again at this time. */
   wakeAt(ms: number): Promise<void>;
   /** `spoken` when the message was a voice note and the answer will be said. */
-  chat(hatchling: string, channel: ChannelName, text: string, spoken?: boolean): Promise<ChatBegun>;
+  chat(hatchling: string, channel: ChannelName, text: string, spoken?: boolean, request?: string, conversation?: string): Promise<ChatBegun>;
   /** Hears a voice note and says a reply as one. Without it every channel is text only. */
   speech?: Speech | null;
   /** `remark` is what the owner added after the number. */
@@ -148,7 +150,7 @@ export class Phone {
     if (e.kind === "call") return this.#d.ring?.({ session: e.session, chat: e.chat });
     if (!e.chat) return;
     const { row, creds } = held;
-    const ref = (e.kind !== "other" && e.ref) || jsonOf<Ref>(row.chat_ref) || {};
+    const ref = (e.kind !== "other" && e.ref) || {};
     const to: To = { chat: e.chat, ref };
     if (e.chat !== row.chat) {
       // Someone the owner added, or invited and now joining. Their own reference, never the owner's.
@@ -184,7 +186,7 @@ export class Phone {
     const asked = askedOf(row, this.#d.now()).at(-1);
     const reply = asked ? readReply(text, optionsOf(asked).length) : null;
     if (asked && reply) return this.#decided(channel, adapter, creds, to, optionsOf(asked)[reply.option]!.data, null, reply.remark);
-    await this.#heard(channel, adapter, creds, to, text, e.kind === "voice");
+    await this.#heard(channel, adapter, creds, to, text, e.kind === "voice", e.id, e.kind === "voice" ? e.voice : undefined);
   }
 
   /** A voice note as words, or the line to send back when it cannot be heard. */
@@ -202,14 +204,14 @@ export class Phone {
     const speech = this.#d.speech;
     const adapter = this.#d.adapter(channel);
     if (!speech || !adapter.speak || text.length > SPOKEN_CHARS) return false;
+    let sound: Sound & {ms: number};
     try {
       const said = await speech.speak(text, language);
       if (!said) return false;
-      await adapter.speak(creds, to, { ...said, keep: async () => `/channel/${channel}/voice/${keepNote(this.#d.sql, said, this.#d.now())}.mp3` }, text);
-      return true;
-    } catch {
-      return false;
-    }
+      sound = { ...said };
+    } catch { return false; }
+    try { await adapter.speak(creds, to, { ...sound, keep: async () => `/channel/${channel}/voice/${keepNote(this.#d.sql, sound, this.#d.now())}.mp3` }, text); } catch (error) { if (error instanceof VoiceRefused) return false; throw error; }
+    return true;
   }
 
   /** A voice note on its way out, for a platform that fetches it. Its name is the only key. */
@@ -218,8 +220,8 @@ export class Phone {
   }
 
   /** The local half takes a message it was nudged about. Only one side ever gets it. */
-  take(id: string): ChannelTaken {
-    const taken = claim(this.#d.sql, id, "local");
+  take(id: string, claimant?: string): ChannelTaken {
+    const taken = claimant ? this.#d.sql.exec<Pending>("UPDATE chat_pending SET state='local',claimant=? WHERE id=? AND (state='waiting' OR state='local' AND claimant=?) RETURNING *", claimant, id, claimant)[0] : claim(this.#d.sql, id, "local");
     return taken ? { ok: true, text: taken.text, ...(taken.spoken ? { spoken: true } : {}) } : { ok: false };
   }
 
@@ -231,12 +233,22 @@ export class Phone {
   }
 
   /** Something a hatchling says to the owner. False when no chat is paired. `reply` is its answer to their message: said, when they spoke. */
-  async say(channel: ChannelName, text: string, buttons: Button[] = [], reply = false): Promise<boolean> {
+  async say(channel: ChannelName, text: string, buttons: Button[] = [], reply = false, request?: string, operation?: string): Promise<boolean> {
     const held = await this.#held(channel);
     if (!held?.row.chat || !text.trim()) return false;
-    const to: To = { chat: held.row.chat, ref: jsonOf<Ref>(held.row.chat_ref) ?? {} };
-    if (reply && !buttons.length && held.row.voice && (await this.#spoken(channel, held.creds, to, text.trim(), held.row.voice))) return true;
-    await this.#d.adapter(channel).send(held.creds, to, text, buttons);
+    const pending = request ? this.#d.sql.exec<Pending>("SELECT * FROM chat_pending WHERE id=? AND channel=?", request, channel)[0] : undefined;
+    if (request && !pending) return false;
+    const route = pending?.route ? JSON.parse(pending.route) as { to: To; language?: string } : null;
+    const to = route?.to ?? { chat: held.row.chat, ref: jsonOf<Ref>(held.row.chat_ref) ?? {} };
+    if (to.chat !== held.row.chat) return false;
+    const language = route ? route.language : held.row.voice;
+    if (request && operation) {
+      const claimed = this.#d.sql.exec("INSERT OR IGNORE INTO chat_sends VALUES (?,?,'unknown') RETURNING request", request, operation);
+      if (!claimed.length) return this.#d.sql.exec<{ outcome: string }>("SELECT outcome FROM chat_sends WHERE request=? AND operation=?", request, operation)[0]?.outcome === "sent";
+    }
+    const voiced = reply && !buttons.length && language && await this.#spoken(channel, held.creds, to, text.trim(), language);
+    if (!voiced) await this.#d.adapter(channel).send(held.creds, to, text, buttons);
+    if (request && operation) this.#d.sql.exec("UPDATE chat_sends SET outcome='sent' WHERE request=? AND operation=?", request, operation);
     return true;
   }
 
@@ -277,21 +289,29 @@ export class Phone {
     return text.replace(/^\/start\s+/, "").trim().split(/\s+/)[0]!.toUpperCase() === row.code;
   }
 
-  async #heard(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, text: string, spoken = false): Promise<void> {
+  async #heard(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, text: string, spoken = false, message?: string, attachment?: Ref): Promise<void> {
     const now = this.#d.now();
     const local = this.#d.listeners() > 0;
     const pending: Pending = { id: `msg_${shortId()}`, channel, text, at: now.toISOString(), due: now.getTime() + (local ? CHANNEL_TAKE_MS : 0), state: "waiting", ...(spoken ? { spoken: 1 } : {}) };
+    pending.route = JSON.stringify({ to, message, attachment, language: spoken ? getChannel(this.#d.sql, channel)?.voice : null });
     addPending(this.#d.sql, pending);
+    await this.#d.wakeAt(pending.due);
     await adapter.typing?.(creds, to).catch(() => undefined);
     if (!local) return this.#toCloud(pending);
     this.#d.nudge({ type: "chat", channel, id: pending.id });
-    await this.#d.wakeAt(pending.due);
   }
 
   async #toCloud(p: Pending): Promise<void> {
-    if (!claim(this.#d.sql, p.id, "cloud")) return;
-    const begun = await this.#d.chat(PHONE_HATCHLING, p.channel, p.text, !!p.spoken).catch((): { ok: false; reason: "failed" } => ({ ok: false, reason: "failed" }));
-    if (!begun.ok) await this.say(p.channel, SAID[begun.reason]).catch(() => false);
+    const retry = this.#d.now().getTime() + 30_000;
+    const claimed = this.#d.sql.exec("UPDATE chat_pending SET state='dispatching',due=? WHERE id=? AND state IN ('waiting','dispatching') AND due<=? RETURNING id", retry, p.id, this.#d.now().getTime());
+    if (!claimed.length) return;
+    await this.#d.wakeAt(retry);
+    const route = p.route ? JSON.parse(p.route) as {to: To} : null;
+    const conversation = route ? JSON.stringify([p.channel, route.to.chat, route.to.ref.channel ?? route.to.ref.conv ?? "", route.to.ref.thread ?? ""]) : undefined;
+    const begun = await this.#d.chat(PHONE_HATCHLING, p.channel, p.text, !!p.spoken, p.id, conversation).catch(() => null);
+    if (!begun) return;
+    if (!begun.ok) await this.say(p.channel, SAID[begun.reason], [], false, p.id, "refused").catch(() => false);
+    this.#d.sql.exec("UPDATE chat_pending SET state='cloud' WHERE id=?", p.id);
   }
 
   /** What the owner typed for a channel, opened: for the calls, which dial out with it. */

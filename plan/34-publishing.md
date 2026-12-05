@@ -39,9 +39,11 @@ What this file decides: putting a website, an HTML file or a document online at 
 - **Anything already in the workspace can be published later**: a website page, an HTML file, a document. Unpublishing removes the files and the address.
 - **One thing, one address.** Publishing again from the same source, or with the same title as something of the owner's already online, is a new version of it: it keeps that address and how it is seen, now from the new source (`replaces` on the put). Never a second copy (owner, 2026-11-30, after one shop was online three times). Assistants had published draft HTML files of the shop as previews, then its page. So the `publish` tool also refuses a new address while the owner has things online unless the assistant names `replaces` (a new version) or says `new` (a different thing the owner asked to share), and a site is published from its page, never from a file copy or to preview.
 
+Publishing stages the complete package as a revision. Opal opens the sealed candidate in a visitor browser. For a submission check it reads the saved record from the candidate’s isolated store. Promotion compares the expected live version, and Share can restore the previous complete package (E1, E8).
+
 ## How it is served
 
-- `/s/<id>` is Opal's own frame page. The site's files are at `/s/<id>/~/<path>`, sent with `Content-Security-Policy: sandbox`, so a site runs with no address of its own however it is opened: no cookies, no storage, no reading the visitor's session or calling the network as them. This is the same wall as an `Embed` on a page ([04-ui-library.md](04-ui-library.md)).
+- `/s/<id>` is Opal's own frame page. The frame requests files at `/s/<id>/r/<revision>/<path>`. Older pages retain their `/s/<id>/~/<path>` assets, sent with `Content-Security-Policy: sandbox`, so a site runs with no address of its own however it is opened: no cookies, no storage, no reading the visitor's session or calling the network as them. This is the same wall as an `Embed` on a page ([04-ui-library.md](04-ui-library.md)).
 - `login: egg` guards the frame, the room and the data. The site's static files are still served to whoever asks for them by path.
 - The frame gives the site a bridge (`window.egg`, by `postMessage`): `egg.user()`, `egg.signIn()`, `egg.data` (the page's query results as they were when published), and for a thing that is together `egg.room` (shared `state`, `send` and `on` for passing events, `peers`), and `egg.mine` (a small store per visitor, for a site with login).
 - The frame draws the cursors, the faces of who is here, and a share corner. No other chrome (E16).
@@ -53,7 +55,8 @@ What this file decides: putting a website, an HTML file or a document online at 
 
 - One object per published thing (`Site`). It holds the thing's settings, the shared state and who is connected, over hibernating WebSockets, so an idle room costs nothing.
 - **A table of its own.** A thing shared as a game in the world is opened at a room key (`/s/<id>/room?room=`), which has its own shared state and its own people; the address alone is still the one room everyone shares. At a table anyone signed in may play ([35-world.md](35-world.md)).
-- The shared state is a Yjs document. The object relays and stores updates; it drops updates from a viewer. Presence (name, colour, cursor) is Yjs awareness.
+- Games opened on the action protocol pin their revision. The room validates moves against the stored board and manifest rules, orders the outcomes, and returns the original receipt for a replay. Saved games using Yjs retain their room and assets.
+- A collaborative document’s shared state is a Yjs document. The object relays and stores updates; it drops updates from a viewer. Presence (name, colour, cursor) is Yjs awareness.
 - A site never loads Yjs: the frame holds the document and passes `state` changes across the bridge.
 
 ## The public list
@@ -90,7 +93,7 @@ Found by walking each flow as a newcomer on 2026-11-30, after the owner could no
 
 ## As built
 
-- Worker: `apps/cloud/src/network/`. Three objects: `Accounts` (one), `Site` (one per published thing: settings, room, shared state, the per-visitor store) and `Directory` (16 shards). The contract is `NETWORK_ROUTES` in `packages/schema/src/publish.ts`. Files are in the workspaces bucket under `sites/`.
+- Worker: `apps/cloud/src/network/`. Three objects: `Accounts` (one), `Site` (one per published thing: settings, room, shared state, the per-visitor store) and `Directory` (16 shards). The contract is `NETWORK_ROUTES` in `packages/schema/src/publish.ts`. Immutable packages are in the workspaces bucket under `revisions/`. Older assets remain under `sites/`.
 - The frame and the sign-in page are `apps/cloud/frame/`, bundled into `public/_egg` by `scripts/frame.ts` before every dev start and deploy.
 - The room keeps Yjs updates as they come and folds them into one past 200. It never holds the document, so waking from hibernation loads nothing.
 - Daemon: `apps/daemon/src/publish/`. The session is `networkToken` in the keys file. `networkUrl` names another network.

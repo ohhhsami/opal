@@ -104,12 +104,15 @@ export default {
       }
       case "channelDelete":
         return json({ removed: await hub.channelRemove(channel!) });
-      case "channelTake":
-        return json(await hub.channelTake(route.params.message ?? ""));
+      case "channelTake": {
+        const body = await readJson(request, 4096) as { claimant?: unknown } | null;
+        const claimant = typeof body?.claimant === "string" && /^[0-9a-f-]{36}$/.test(body.claimant) ? body.claimant : undefined;
+        return json(await hub.channelTake(route.params.message ?? "", claimant));
+      }
       case "channelSay": {
         const body = ChannelSay.safeParse(await readJson(request, 64 * 1024));
         if (!body.success) return fail(400, "invalid body");
-        return json({ sent: await hub.channelSay(channel!, body.data.text, body.data.reply ?? false) });
+        return json({ sent: await hub.channelSay(channel!, body.data.text, body.data.reply ?? false, body.data.request, body.data.request ? "reply" : undefined) });
       }
       case "people":
         return json(await hub.people());

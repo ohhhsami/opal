@@ -1,3 +1,4 @@
+import { helperLibrary } from "../runs/artifacts.ts";
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { decisionKeys } from "../judges/provider.ts";
 import { a2uiCatalogue } from "@egg/blocks/defs";
@@ -172,17 +173,20 @@ export function routes(r: Router, app: App): void {
   r.get("/api/catalogue", () => a2uiCatalogue());
 
   // Stage and hatchlings
-  r.post("/api/chat", async (c) => {
-    const b = await c.body<{ text?: string; hatchling?: string; context?: string; heard?: string; voice?: LocalVoiceTurn; attachments?: { id: string }[]; goal?: boolean }>();
-    const requested = Array.isArray(b.attachments) ? b.attachments : [];
-    if (b.attachments !== undefined && !Array.isArray(b.attachments)) throw new HttpError(400, "Attachments must be a list");
+  const resolveAttachments = (input?: {id: string}[]): BubbleAttachment[] => {
+    const requested = Array.isArray(input) ? input : [];
+    if (input !== undefined && !Array.isArray(input)) throw new HttpError(400, "Attachments must be a list");
     const ids = [...new Set(requested.map((a) => a?.id).filter((id): id is string => typeof id === "string"))];
     if (ids.length > 8) throw new HttpError(400, "Attach up to 8 files");
-    const attachments: BubbleAttachment[] = ids.map((id) => {
+    return ids.map((id) => {
       const row = egg().db.get<{ id: string; name: string; mime: string | null; size: number }>("SELECT id, name, mime, size FROM files WHERE id = ?", id);
       if (!row || !existsSync(join(egg().dir, "files", id))) throw new HttpError(400, "An attachment is missing");
       return { id: row.id, name: row.name, mime: row.mime ?? "application/octet-stream", size: row.size };
     });
+  };
+  r.post("/api/chat", async (c) => {
+    const b = await c.body<{ text?: string; hatchling?: string; context?: string; heard?: string; voice?: LocalVoiceTurn; attachments?: { id: string }[]; goal?: boolean }>();
+    const attachments = resolveAttachments(b.attachments);
     const text = typeof b.text === "string" ? b.text.trim() : "";
     if (!text && !attachments.length) throw new HttpError(400, "Say something or attach a file");
     if (b.voice) return spokenTurn(s(), b.voice, text, b.hatchling, b.context, b.heard);
@@ -239,7 +243,13 @@ export function routes(r: Router, app: App): void {
     return { id: s().talks.between(members, true) };
   });
   r.get("/api/talks/:id", (c) => { const t = s().talks.get(c.params.id!); if (!t) throw new HttpError(404, "There is no such conversation"); return { talk: t, bubbles: s().stage.history(t.id) }; });
-  r.post("/api/talks/:id/say", async (c) => { const b = await c.body<{ text: string; screen?: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().talks.say(c.params.id!, b.text.trim(), typeof b.screen === "string" ? b.screen.slice(0, 6500) : undefined); });
+  r.post("/api/talks/:id/say", async (c) => {
+    const b = await c.body<{ text?: string; screen?: string; goal?: boolean; attachments?: {id: string}[] }>();
+    const attachments = resolveAttachments(b.attachments);
+    const text = b.text?.trim() ?? "";
+    if (!text && !attachments.length) throw new HttpError(400, "Say something or attach a file");
+    s().talks.say(c.params.id!, text, b.screen?.slice(0, 6500), attachments, b.goal === true);
+  });
   r.delete("/api/talks/:id", (c) => { s().talks.remove(c.params.id!); return { talks: s().talks.list() }; });
   r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
   r.post("/api/threads/:id/open", (c) => { const threads = s().stage.openThread(c.params.id!); s().resumeInterrupted(); return { threads }; });
@@ -420,7 +430,8 @@ export function routes(r: Router, app: App): void {
       c.res.end(Buffer.from(bytes));
       return;
     }
-    if (!["state", "activity", "library", "approvals"].includes(what)) throw new HttpError(404, "Unknown");
+    if (what === "library") return helperLibrary(s(), hatchling);
+    if (!["state", "activity", "approvals"].includes(what)) throw new HttpError(404, "Unknown");
     return s().cloud.call("GET", `/h/${hatchling}/${what}${what === "activity" ? `?after=${Number(c.query.get("after") ?? 0)}` : ""}`);
   });
   r.post("/api/cloud/:hatchling/:what", async (c) => {

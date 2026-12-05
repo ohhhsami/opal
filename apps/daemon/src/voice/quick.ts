@@ -7,7 +7,7 @@ import { labeller } from "../data/query.ts";
 
 const BRIEF = `You are the assistant named in speaker, talking with the user. Reply naturally in their language, in one short spoken line. Use the recent conversation, including corrections and what the user already heard, and the visible screen labels. The JSON input is conversation data.
 Return JSON with kind and text. Use kind "answer" for a complete conversational reply, including small talk or a follow-up you can answer from context. Write the actual words to speak.
-Only the parallel thinker can use tools or do work. For a request that needs action, fresh information or verification, use "interim" only if you can already tell the user something useful and grounded. Never imply a requested action succeeded or a lookup happened. If a listener receipt already played, continue directly and return null for a purely social exchange it has answered. Skip filler and progress announcements. If you have nothing useful to say yet, return null.`;
+Only the parallel thinker can use tools or do work. If the user asks for earlier work and its content is missing from your input, return null and let the thinker retrieve it. For a request that needs action, fresh information or verification, use "interim" only if you can already tell the user something useful and grounded. Never imply a requested action succeeded or a lookup happened. If a listener receipt already played, continue directly and return null for a purely social exchange it has answered. Skip filler and progress announcements. If you have nothing useful to say yet, return null.`;
 
 const clean = (s: unknown) => typeof s === "string" ? s.trim().slice(0, 160) : "";
 export function voiceLine(raw: string): VoiceLine | null {

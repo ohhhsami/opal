@@ -1,15 +1,17 @@
 // One published thing: its settings, and the room where people are in it together. Sockets hibernate, so an
 // idle room costs nothing. The object relays and keeps Yjs updates as they come; it never holds the document.
 import { DurableObject } from "cloudflare:workers";
-import { ROOM_AWARENESS, ROOM_UPDATE, roleOf, roomKeyOf, Site as SiteSchema, type Account, type RoomText, type Site as SiteT, type SitePatch, type SiteRole } from "@egg/schema";
+import { ROOM_AWARENESS, ROOM_UPDATE, roleOf, roomKeyOf, Site as SiteSchema, type Account, type RoomText, type Site as SiteT, type SitePatch, type SiteRole, type VisitorCheck } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import { shardName, shardOf } from "./directory.ts";
 import { countAt, countHere } from "./presence.ts";
-import { addUpdate, COMPACT_AFTER, compact, getData, getSite, migrateSite, mineGet, mineSet, putData, putSite, seatAt, updateCount, updates, wipe } from "./site-store.ts";
-import { randomId } from "./token.ts";
+import { addUpdate, COMPACT_AFTER, compact, kept, keep, getData, getSite, migrateSite, mineGet, mineSet, putData, putSite, seatAt, updateCount, updates, wipe } from "./site-store.ts";
+import { applyMove, gameSnapshot, joinGame, Move, pinned } from "./game.ts";
+import { candidate, promote, revisionOf, rollBack, saveRevision } from "./revisions.ts";
+import { randomId, sha256 } from "./token.ts";
 
 /** `room`: the table this one is at. None: the room everyone who opens the thing shares. */
-type Peer = { peer: string; account: Account | null; role: SiteRole; clients: number[]; seed: boolean; away?: boolean; room?: string };
+type Peer = { peer: string; account: Account | null; role: SiteRole; clients: number[]; seed: boolean; away?: boolean; room?: string; player?: string };
 const roomOf = (peer: Peer | null): string => peer?.room ?? "";
 /** A table opened for a share in the world is named by the share: the world is told how many are at it. */
 const sharedTable = (room: string): boolean => room.startsWith("sh_");
@@ -45,20 +47,72 @@ export class Site extends DurableObject<Env> {
     this.ctx.waitUntil(this.env.WORLD.getByName("public").table(site, room, this.roomCount(room, but)).catch(() => undefined));
   }
 
-  /** Publishing, the first time or again. What the owner set from the app (who edits, the people) is kept. */
-  async publish(next: SiteT, data: unknown): Promise<SiteT> {
-    const was = getSite(this.#sql);
-    const site = SiteSchema.parse(was ? { ...next, edit: was.edit, editors: was.editors, createdAt: was.createdAt, version: was.version + 1, thumb: was.thumb } : next);
-    putSite(this.#sql, site);
-    putData(this.#sql, data);
-    await this.#relist(site);
+  hold(until: string): void {
+    const was = kept(this.#sql, "private-until");
+    if (!was || Date.parse(until) > Date.parse(was)) keep(this.#sql, "private-until", until);
+  }
+  private heldPrivate(): boolean { return Date.parse(kept(this.#sql, "private-until") ?? "") > Date.now(); }
+
+  previewValue(rev: string, key: string, write: boolean, value: unknown) {
+    if (revisionOf(this.#sql, rev)?.state !== "sealed") return null;
+    return write ? mineSet(this.#sql, "preview:" + rev, key, value) : mineGet(this.#sql, "preview:" + rev, key);
+  }
+  snapshot(room = "") {
+    const live = getSite(this.#sql);
+    const rev = pinned(this.#sql, room) ?? this.#sql.exec<{revision:string}>("SELECT revision FROM legacy_rooms WHERE room=?", room)[0]?.revision;
+    const saved = rev && revisionOf(this.#sql, rev);
+    if (live && saved) return { site: { ...saved.site, edit: live.edit, editors: live.editors, login: live.login }, data: saved.data };
+    return { site: live, data: getData(this.#sql) };
+  }
+  revision(id: string) { return revisionOf(this.#sql, id); }
+  candidate(site: SiteT, data: unknown, files: string[], check?: VisitorCheck) {
+    const rev = randomId(32);
+    return this.ctx.storage.transactionSync(() => candidate(this.#sql, site, data, files, rev, check).site);
+  }
+  seal(rev: string, owner: string): boolean {
+    const row = revisionOf(this.#sql, rev);
+    if (!row || row.site.owner.id !== owner) return false;
+    if (row.state === "draft") saveRevision(this.#sql, rev, { ...row, state: "sealed" });
+    return true;
+  }
+  verified(rev: string, owner: string): boolean {
+    const row = revisionOf(this.#sql, rev);
+    if (!row || row.site.owner.id !== owner || row.state !== "sealed") return false;
+    if (row.check) {
+      const actual = mineGet(this.#sql, "preview:" + rev, row.check.stored.key);
+      if (actual === null || JSON.stringify(actual) !== JSON.stringify(row.check.stored.value)) return false;
+    }
+    saveRevision(this.#sql, rev, { ...row, state: "verified" });
+    return true;
+  }
+  async promote(rev: string, owner: string) {
+    const site = this.ctx.storage.transactionSync(() => {
+      if (revisionOf(this.#sql, rev)?.site.visibility === "public" && this.heldPrivate()) return null;
+      const previous = getSite(this.#sql);
+      const next = promote(this.#sql, rev, owner);
+      if (next && previous?.together && previous.kind === "site" && previous.topics.includes("games") && previous.revision !== next.revision) {
+        const was = previous.revision ?? "legacy";
+        const rooms = this.#sql.exec<{room:string}>("SELECT DISTINCT room FROM table_updates UNION SELECT '' AS room FROM updates");
+        const peers = this.ctx.getWebSockets().map(s => s.deserializeAttachment() as Peer).filter(p => !p.player);
+        for (const room of new Set([...rooms.map(r => r.room), ...peers.map(roomOf)])) {
+          this.#sql.exec("INSERT OR IGNORE INTO legacy_rooms(room,revision) VALUES(?,?)", room, was);
+        }
+      }
+      return next;
+    });
+    if (site) await this.#relist(site);
+    return site;
+  }
+  async rollback(version: number) {
+    const site = this.ctx.storage.transactionSync(() => rollBack(this.#sql, version));
+    if (site) await this.#relist(site);
     return site;
   }
 
   async patch(patch: SitePatch, now: string): Promise<SiteT | null> {
     const was = getSite(this.#sql);
-    if (!was) return null;
-    const site = SiteSchema.parse({ ...was, ...patch, updatedAt: now });
+    if (!was || patch.visibility === "public" && this.heldPrivate()) return null;
+    const site = SiteSchema.parse({ ...was, ...patch, version: was.version + 1, updatedAt: now });
     putSite(this.#sql, site);
     await this.#relist(site);
     // Who may edit can have changed under those who are here: they come back in and are asked again.
@@ -103,6 +157,7 @@ export class Site extends DurableObject<Env> {
     if (site.login === "egg" && !account) return new Response("sign in", { status: 401 });
     const room = roomKeyOf(new URL(request.url).searchParams.get("room"));
     if (room === null) return new Response("not a table", { status: 400 });
+    const current = this.snapshot(room).site ?? site;
     const peers = this.ctx.getWebSockets().map((s) => s.deserializeAttachment() as Peer);
     // The first one into an empty document writes the published text into it. Only one is asked. A table starts empty.
     const seed = !room && site.together && site.kind === "document" && updateCount(this.#sql) === 0 && !peers.some((p) => p.seed);
@@ -110,11 +165,21 @@ export class Site extends DurableObject<Env> {
     // At a table, whoever is signed in plays: it was opened for them. A guest watches, unless anyone may edit the thing.
     const role = room && account && roleOf(site, account) === "view" ? "edit" : roleOf(site, account);
     const me: Peer = { peer: randomId(8), account, role, clients: [], seed, ...(room ? { room } : {}) };
+    const params = new URL(request.url).searchParams;
+    const guest = params.get("player") ?? "";
+    if (pinned(this.#sql, room) || current.revision && current.together && current.kind === "site" && current.topics.includes("games") &&
+      params.has("revision") && !this.#sql.exec("SELECT 1 FROM legacy_rooms WHERE room=?",room).length && !updateCount(this.#sql, room) && !peers.some(p => roomOf(p) === room && !p.player)) {
+      const revision = joinGame(this.#sql, room, current.revision!);
+      if (revision !== params.get("revision") || !/^[0-9a-f-]{36}$/.test(guest)) return new Response("Reload the game", { status: 409 });
+      if (!account) me.peer = (await sha256(guest)).slice(0,22);
+      me.player = account ? `account:${account.id}` : `guest:${guest}`;
+    }
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(me);
     this.#say(server, { type: "hello", me: account, role: me.role, color: colourOf(me.peer), seed, peer: me.peer });
-    if (site.together) for (const update of updates(this.#sql, room)) server.send(frame(ROOM_UPDATE, update));
+    if (me.player) this.#say(server, gameSnapshot(this.#sql, room));
+    else if (site.together) for (const update of updates(this.#sql, room)) server.send(frame(ROOM_UPDATE, update));
     this.#say(server, { type: "synced" });
     this.#seated(site.id, room);
     return new Response(null, { status: 101, webSocket: client });
@@ -126,7 +191,7 @@ export class Site extends DurableObject<Env> {
       const data = new Uint8Array(message);
       if (data.length < 2 || data.length > MAX_FRAME) return;
       if (data[0] === ROOM_AWARENESS) return this.#others(socket, message);
-      if (data[0] !== ROOM_UPDATE || !getSite(this.#sql)?.together) return;
+      if (me.player || data[0] !== ROOM_UPDATE || !getSite(this.#sql)?.together) return;
       if (me.role === "view" && !me.seed) return;
       if (me.seed) socket.serializeAttachment({ ...me, seed: false });
       addUpdate(this.#sql, data.subarray(1), roomOf(me));
@@ -136,7 +201,20 @@ export class Site extends DurableObject<Env> {
     if (message.length > 256 * 1024) return;
     let text: RoomText;
     try { text = JSON.parse(message) as RoomText; } catch { return; }
-    if (text.type === "clients") socket.serializeAttachment({ ...me, clients: text.clients.slice(0, 4).map(Number) });
+    if (!text || typeof text !== "object") return;
+    if (text.type === "move" && me.player) {
+      const move = Move.safeParse(text);
+      if (!move.success) {
+        if (typeof text.id === "string" && text.id.length <= 64) this.#say(socket, { type:"moved", id:text.id, ack:true, player:me.peer, seq:0, accepted:false, changes:[] });
+        return;
+      }
+      const { outcome, fresh } = this.ctx.storage.transactionSync(() => applyMove(this.#sql, roomOf(me), me.player!, me.role !== "view", move.data, revisionOf(this.#sql, pinned(this.#sql,roomOf(me))!)?.site.gameRules, me.account?.id ?? me.peer));
+      // The public receipt identifies the seat, never a guest's reconnect credential.
+      const response = { ...outcome, player: me.account?.id ?? me.peer };
+      this.#say(socket, { ...response, ack: true });
+      if (fresh && outcome.accepted) this.#others(socket, JSON.stringify(response));
+    }
+    else if (text.type === "clients") socket.serializeAttachment({ ...me, clients: text.clients.slice(0, 4).map(Number) });
     else if (text.type === "here") socket.serializeAttachment({ ...me, away: text.on !== true });
     else if (text.type === "event" && me.role !== "view") this.#others(socket, JSON.stringify({ type: "event", from: me.peer, name: String(text.name).slice(0, 80), data: text.data } satisfies RoomText));
     else if (text.type === "mine") {

@@ -59,8 +59,8 @@ function under(root: string, path: string): string | null {
   return p === r ? "" : p.startsWith(r + sep) ? p.slice(r.length) : null;
 }
 
-type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools" | "web" | "readableFiles" | "evolutionTrial">;
-const readable = (o: Scope, path: string): boolean => [o.cwd, o.skills].some((root) => !!root && under(root, path) !== null) || !!o.readableFiles?.some((file) => resolve(file) === resolve(path));
+type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools" | "web" | "readableFiles" | "savedFilesDir" | "evolutionTrial">;
+const readable = (o: Scope, path: string): boolean => [o.cwd, o.skills, o.savedFilesDir].some((root) => !!root && under(root, resolve(o.cwd, path)) !== null) || !!o.readableFiles?.some((file) => resolve(file) === resolve(path));
 const writable = (o: Scope, path: string): boolean => {
   const rest = o.writes ? under(o.cwd, path) : null;
   return rest !== null && !rest.split(sep).includes(".git");
@@ -259,7 +259,7 @@ export class AcpDriver implements AgentDriver {
       update: params => { if (live && params.sessionId === session) update(params.update); },
       [methods.client.session.requestPermission]: ({ params }) => permit(params),
       [methods.client.fs.readTextFile]: ({ params }) => {
-        if (o.evolutionTrial || !readable(o, params.path)) throw new RequestError(-32602, "You may only read files inside your working folder.");
+        if (o.evolutionTrial || !readable(o, params.path)) throw new RequestError(-32602, "Use your working folder or the workspace’s saved files. Look up an earlier attachment with other_work.");
         let content: string;
         try { content = readFileSync(resolve(o.cwd, params.path), "utf8"); } catch { throw RequestError.resourceNotFound(params.path); }
         if (params.line != null || params.limit != null) {

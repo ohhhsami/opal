@@ -44,8 +44,9 @@ export class Proposals {
     const job = p.payload as { task?: string; queue?: string; title?: string; request?: string | null; thread?: string | null };
     const id = (file as { id?: string }).id;
     if (!job.task || !id) return;
-    void this.s.runs.start({ hatchling: id, request: job.task, queue: job.queue, origin: "chat", source: "approval", busy: "beside", here: true, title: job.title, again: job.request ?? undefined, talk: job.thread ?? undefined,
-      extra: `You were brought in to do this for the user. Do it fully, then say in a sentence or two what you did. Your words go to the user.` })
+    const step = this.s.steps.queue({ hatchling: id, request: job.task, queue: job.queue, origin: "chat", source: "approval", busy: "beside", here: true, title: job.title, goal: job.request ? this.s.runs.requests.get(job.request)?.goal : undefined, talk: job.thread ?? undefined,
+      extra: `You were brought in to do this for the user. Do it fully, then say in a sentence or two what you did. Your words go to the user.` }, job.request ?? undefined, undefined, "arrival:" + p.id);
+    void this.s.steps.dispatch(step)
       .catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 

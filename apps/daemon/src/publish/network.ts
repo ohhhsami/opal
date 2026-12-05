@@ -1,5 +1,6 @@
 // This copy of Egg's link to the network (plan/34-publishing.md): where it is, who is signed in, and calls made as them.
 // The session lives in the keys file, never in a page.
+import { verifyCandidate } from "./verify.ts";
 import { randomBytes } from "node:crypto";
 import type { Account } from "@egg/schema";
 import { PORT, saveKeys } from "../config.ts";
@@ -17,6 +18,7 @@ export class Network {
   /** A link the owner is in the middle of: the code in the address they opened, and the secret only Egg holds. */
   private pending: { code: string; secret: string; at: number } | null = null;
   /** Takes a picture of an address. None where the network is a stand-in, so a test opens no browser. */
+  verify = verifyCandidate;
   readonly snap: ((url: string) => Promise<Buffer>) | null;
 
   constructor(s: Services, fetcher?: typeof fetch, take?: (url: string) => Promise<Buffer>) {
@@ -45,8 +47,8 @@ export class Network {
   }
 
   /** One file of a published thing, sent as it is. */
-  async put(site: string, path: string, bytes: Buffer): Promise<void> {
-    const res = await this.fetcher(`${this.url}/sites/${site}/files/${path.split("/").map(encodeURIComponent).join("/")}`, {
+  async put(site: string, path: string, bytes: Buffer, revision: string): Promise<void> {
+    const res = await this.fetcher(`${this.url}/sites/${site}/files/${path.split("/").map(encodeURIComponent).join("/")}?candidate=${encodeURIComponent(revision)}`, {
       method: "PUT", headers: { authorization: `Bearer ${this.s.keys.networkToken}`, "content-length": String(bytes.length) }, body: new Uint8Array(bytes), signal: AbortSignal.timeout(120_000),
     });
     if (!res.ok) throw new NetworkError(res.status, ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `${path} did not go up`);

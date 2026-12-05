@@ -1,3 +1,4 @@
+import { applyOps } from "../src/data/ops.ts";
 import { describe, expect, it } from "vitest";
 import { buildBrief } from "../src/runs/brief.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
@@ -44,6 +45,8 @@ describe("offers", () => {
     const stock = s.stage.offer("Check shop stock?", [{ label: "Check stock", task: "Verify stock for the saved menu" }], "h_first", false, run, "Leave stock unconfirmed");
     const delivery = s.stage.offer("Check delivery?", [{ label: "Check delivery", task: "Verify delivery for the saved menu" }], "h_first", false, run, "Leave delivery unconfirmed");
     s.stage.offer("Check a different menu?", [{ label: "Check it", task: "Check other menu" }], "h_first", false, "other-run");
+    s.egg.db.run("INSERT INTO runs(id,hatchling,request,status,started_at) VALUES(?,?,?,'done',?)", run, "h_first", "Match and save the meal details", new Date().toISOString());
+    applyOps(s.egg.data, { actor:"h_first", run, reason:"Saved meal details", ops:[{op:"record.create",collection:"c_orders",data:{f_name:"Meal details"}}] });
     await requests.ended(run, { status: "done", merged: false, held: false, said: "I saved the meal details.", cancelled: false }, async () => null);
     expect(requests.inView()).toHaveLength(1);
     expect(requests.inView()[0]).toMatchObject({ id, status: "done", said: "I saved the meal details." });

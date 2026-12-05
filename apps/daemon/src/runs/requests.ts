@@ -1,17 +1,19 @@
 // Requests: what the owner asked for, kept until it is really done (plan/26-several-at-once.md). A run saying it is
 // done is not enough: its work must have landed, or its answer come back. Anything else stays open and in view, and
 // the hatchling is reminded of it, until it is done or the owner drops it. Only the owner drops one.
-import { newId, type Card, type OwnerRequest, type RequestStatus } from "@egg/schema";
+import { newId, type Card, type ChannelName, type OwnerRequest, type RequestStatus } from "@egg/schema";
 import type { Judge } from "../judges/index.ts";
 import type { Services } from "../services.ts";
 import { asksByWords } from "./effort.ts";
 import type { StartInput } from "./runner.ts";
 import { GOAL_NOTE, stuck, type Try, waitBefore } from "./goals.ts";
+import { expectedResult, type ExpectedResult } from "@egg/schema";
+import { verifiedFile } from "./verify-file.ts";
 import { assessRequest } from "./request-outcome.ts";
 import { shortTitle, type Topics } from "./topics.ts";
 
 /** How a run ended, for the requests it carried. */
-export type RunEnd = { status: string; merged: boolean; held: boolean; said: string; cancelled: boolean };
+export type RunEnd = { status: string; merged: boolean; held: boolean; said: string; cancelled: boolean; report?: {channel?: ChannelName; topic?: string} };
 
 const OPEN: RequestStatus[] = ["working", "waiting", "open"];
 const NOTE = { failed: "It went wrong", stopped: "Stopped before it was done", budget: "Ran out of budget", held: "Waiting for your choice", you: "Waiting for you", data: "Some of it was not saved", none: GOAL_NOTE.none };
@@ -82,8 +84,8 @@ export class Requests {
   }
 
   /** A crash can precede the turn classifier. Keep enough to finish opening the request in that case. */
-  rememberOpening(run: string, thread: string, { asks, goal, from, again, topic, replyTo }: StartInput): void {
-    this.db.setMeta(`opening:${run}`, JSON.stringify({ thread, classify: !!asks, goal, from, again, topic, ownerWords: replyTo?.words }));
+  rememberOpening(run: string, thread: string, { asks, goal, from, again, topic, replyTo, step, intakeId }: StartInput): void {
+    this.db.setMeta(`opening:${run}`, JSON.stringify({ thread, id: step ?? intakeId, classify: !!asks, goal, from, again, topic, ownerWords: replyTo?.words }));
   }
 
   forgetOpening(run: string): void { this.db.run("DELETE FROM meta WHERE key = ?", `opening:${run}`); }
@@ -94,10 +96,10 @@ export class Requests {
     for (const row of rows) this.db.transaction(() => {
       this.forgetOpening(row.id);
       if (["done", "failed", "over-budget"].includes(row.status) || (row.status === "stopped" && row.note !== "Interrupted by a restart")) return;
-      const o = JSON.parse(row.value) as Pick<StartInput, "from" | "goal" | "again" | "topic"> & { thread: string; classify: boolean; ownerWords?: string };
+      const o = JSON.parse(row.value) as Pick<StartInput, "from" | "goal" | "again" | "topic"> & { thread: string; id?: string; classify: boolean; ownerWords?: string };
       if (o.classify && !asksByWords(row.request)) return;
       const topic = o.topic ?? topics.get(o.thread, row.id)?.id;
-      this.opened(o.thread, row.hatchling, row.request, row.id, topic, o.again, o.from, o.goal, o.ownerWords);
+      this.opened(o.thread, row.hatchling, row.request, row.id, topic, o.again, o.from, o.goal, o.ownerWords, o.id);
     });
   }
 
@@ -105,14 +107,15 @@ export class Requests {
    * A run begins for something the owner asked. Work a stopped run left for it (`carried`) comes with it, so nothing
    * the owner asked is dropped because they spoke again. A run that picks up a request names it in `again`.
    */
-  opened(thread: string, hatchling: string, text: string, run: string, topic?: string, again?: string, from?: string, goal = false, ownerWords?: string): void {
+  opened(thread: string, hatchling: string, text: string, run: string, topic?: string, again?: string, from?: string, goal = false, ownerWords?: string, intakeId?: string): void {
     const now = new Date().toISOString();
     // Work handed to a helper takes the request with it: it is done when the helper's work is.
     // It takes the name of the work it became, so its chip and the helper's work are called the same.
     this.forgetOpening(run);
     const handed = from ? Number(this.db.run("UPDATE requests SET run = ?, hatchling = ?, topic = COALESCE(?, topic), updated = ? WHERE run = ? AND status = 'working'", run, hatchling, topic ?? null, now, from).changes ?? 0) : 0;
-    if (again && this.get(again)) { this.db.run("UPDATE requests SET hatchling = ?, topic = COALESCE(?, topic) WHERE id = ?", hatchling, topic ?? null, again); this.set(again, "working", null, run); }
-    else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal, owner_words) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?, ?)", newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0, ownerWords ?? null);
+    if (again && this.get(again)) { this.s.steps.retry(again, run); this.db.run("UPDATE requests SET hatchling = ?, topic = COALESCE(?, topic) WHERE id = ?", hatchling, topic ?? null, again); this.set(again, "working", null, run); }
+    else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal, owner_words, expected) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?, ?, ?)", intakeId ?? newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0, ownerWords ?? null, expectedResult(text));
+    this.db.run("UPDATE artifact_origins SET request=? WHERE run=? AND request IS NULL", this.ofRun(run) ?? null, run);
     this.takeCarried(thread, hatchling, run);
   }
 
@@ -146,9 +149,11 @@ export class Requests {
   }
 
   /** Resolve only work still owned by this handoff. A drop or a retry wins. */
-  cloudResult(run: string, status: "done" | "open", note: string | null): void {
+  cloudResult(run: string, status: "done" | "open", note: string | null, answer?: string, resultId?: string): void {
     for (const r of this.db.all<{ id: string }>("SELECT id FROM requests WHERE run=? AND status='waiting' AND note='Waiting for your computer'", run)) {
+      if (answer) this.db.run("UPDATE requests SET said=?,result_id=? WHERE id=?",answer,resultId ?? null,r.id);
       this.set(r.id, status, note);
+      this.s.steps.reconcile();
     }
   }
 
@@ -176,7 +181,7 @@ export class Requests {
     const now = text?.trim();
     const revised = !!now && now !== r.text;
     this.tried(id, { end: "owner", said: "", owner: true, ...(revised ? { was: r.text } : {}) });
-    this.db.run("UPDATE requests SET goal = 1, options = NULL, text = ? WHERE id = ?", revised ? now : r.text, id);
+    this.db.run("UPDATE requests SET goal = 1, options = NULL, text = ?, expected=? WHERE id = ?", revised ? now : r.text, expectedResult(revised ? now : r.text), id);
     return true;
   }
 
@@ -222,12 +227,42 @@ export class Requests {
     }
   }
 
+  private checking = new Map<string, Promise<void>>();
+
+  resumeChecks(judge: Judge): void {
+    for (const row of this.db.all<{key: string; value: string}>("SELECT key,value FROM meta WHERE key LIKE 'checking:%'")) {
+      void this.ended(row.key.slice("checking:".length), JSON.parse(row.value) as RunEnd, judge).catch(() => undefined);
+    }
+  }
+
+  ended(run: string, end: RunEnd, judge: Judge): Promise<void> {
+    const pending = this.checking.get(run);
+    if (pending) return pending;
+    const key = "checking:" + run;
+    if (!this.carries(run) && !this.db.meta(key)) return Promise.resolve();
+    this.db.setMeta(key, JSON.stringify(end));
+    const check = this.verify(run, end, judge)
+      .then(() => { this.db.run("DELETE FROM meta WHERE key=?", key); })
+      .finally(() => { this.checking.delete(run); });
+    this.checking.set(run, check);
+    return check;
+  }
+
   /** A run ended. Its requests are done only when its work is really in, or its answer came back. */
-  async ended(run: string, end: RunEnd, judge: Judge): Promise<void> {
+  private async verify(run: string, end: RunEnd, judge: Judge): Promise<void> {
     const mine = this.db.all<Record<string, unknown>>("SELECT * FROM requests WHERE run = ? AND status = 'working'", run).map((r) => this.row(r));
     if (!mine.length) return;
     const data = !!this.db.meta(`landdata:${run}`);
     for (const r of mine) {
+      const expected = this.db.get<{expected: ExpectedResult}>("SELECT expected FROM requests WHERE id=?", r.id)?.expected ?? expectedResult(r.text);
+      const fileNeeded = expected === "markdown" || expected === "file";
+      const publication = this.db.meta("published:" + run);
+      const save = this.s.runs.details(run)?.lastSave;
+      const changed = end.merged || save && !save.undone;
+      const parentId = fileNeeded && this.s.steps.get(r.id)?.parent;
+      const parent = parentId ? this.get(parentId) : undefined;
+      const ask = parent && ["file","markdown"].includes(expectedResult(parent.text)) ? parent.text + "\n" + r.text : r.text;
+      const file = fileNeeded && end.status === "done" ? await verifiedFile(this.s, run, ask, r.hatchling) : undefined;
       const [status, note, nextStep]: [RequestStatus, string | null, string?] = end.cancelled ? ["dropped", null]
         : end.status === "stopped" ? ["open", NOTE.stopped]
         : end.status === "failed" ? ["open", this.s.runs.get(run)?.note || NOTE.failed]
@@ -235,9 +270,13 @@ export class Requests {
         : end.held ? ["waiting", NOTE.held]
         : r.goal && r.options.length ? ["waiting", GOAL_NOTE.pick]
         : data ? ["open", NOTE.data]
+        : fileNeeded ? file ? ["done",null] : ["open",expected === "markdown" ? "Requested Markdown file unverified" : "Requested file unverified"]
         : await assessRequest(judge, r, end.said, this.s.runs.details(run)?.lastSave).then((outcome): [RequestStatus, string | null, string?] => {
           if (outcome.kind === "part") return ["open", outcome.nextStep ? "Still to do" : "Completion unconfirmed", outcome.nextStep];
-          if (outcome.kind === "done") return ["done", null];
+          if (outcome.kind === "done") {
+            if (expected === "publication" && !publication || expected === "change" && !changed) return ["open", "Completion unconfirmed"];
+            return ["done", null];
+          }
           return [outcome.kind === "you" ? "waiting" : "open", NOTE[outcome.kind]];
         });
       // The owner may have dropped or retried this request while the judge was replying.
@@ -245,7 +284,21 @@ export class Requests {
       if (current?.run !== run || current.status !== "working") continue;
       // What it last said stays with it, so the owner sees what it asks or why it stopped.
       if (status !== "dropped") this.db.run("UPDATE requests SET said = ?, next_step = ? WHERE id = ?", end.said.trim() || null, nextStep ?? null, r.id);
-      this.set(r.id, status, note);
+      if (status === "done" && (file || publication)) this.db.run("UPDATE requests SET result_id=? WHERE id=?", file?.id ?? publication!, r.id);
+      const thread = this.threadOf(r.id);
+      const destination = thread && this.s.talks.get(thread) ? { talk: thread } : { thread, here: true };
+      this.db.transaction(() => {
+        if (status === "done" && file) {
+          this.s.stage.bubble("hatchling", file.name, { hatchling: r.hatchling, run, source: "task", ...destination, attachments: [file] });
+        } else if (end.report && end.status === "done") {
+          const reply = status === "done" || note === NOTE.you ? end.said : nextStep || note;
+          if (reply) this.s.speak(reply, r.hatchling, run, destination.talk, end.report.topic, destination.here, end.report.channel, thread);
+        } else if (fileNeeded && status === "open" && end.status === "done") {
+          this.s.stage.bubble("hatchling", note ?? "The requested result is unverified.", { hatchling: r.hatchling, run, source: "task", ...destination });
+        }
+        this.set(r.id, status, note);
+      });
+      this.s.steps.reconcile();
       // A goal not reached is tried again, another way, unless it waits on the owner, ran out of budget or was cut off.
       if (!r.goal || status !== "open" || end.status === "over-budget" || end.status === "stopped") continue;
       const all = this.tried(r.id, { end: end.status === "failed" ? "failed" : (note ?? "not done").toLowerCase(), said: end.said });

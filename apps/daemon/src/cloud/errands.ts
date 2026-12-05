@@ -1,10 +1,13 @@
-import type { CloudRun, Hatchling } from "@egg/schema";
+import { createHash } from "node:crypto";
+import { newId, type BubbleAttachment, type CloudRun, type Hatchling } from "@egg/schema";
+import { expectsMarkdown } from "@egg/schema";
+import { verifiedFile } from "../runs/verify-file.ts";
 import { saveAnswer } from "./save-answer.ts";
 import type { Services } from "../services.ts";
 
 export type Expected = "answer" | "file" | "data-ops" | "definition-patch";
 
-type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; expected?: Expected; held?: boolean; overdue?: boolean };
+type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; expected?: Expected; operation?: string; dispatching?: boolean; held?: boolean; overdue?: boolean };
 
 const KEY = "cloud:errands";
 const EVERY_MS = 10_000;
@@ -17,24 +20,55 @@ export class Errands {
   constructor(services: Services) { this.s = services; }
 
   private list(): Errand[] { try { return JSON.parse(this.s.egg.db.meta(KEY) ?? "[]") as Errand[]; } catch { return []; } }
+  requestFor(helper: string, run: string): string | undefined {
+    const local = this.list().find(e => e.hatchling === helper && e.run === run)?.localRun;
+    return local ? this.s.runs.requests.ofRun(local) : undefined;
+  }
   private save(list: Errand[]): void { this.s.egg.db.setMeta(KEY, JSON.stringify(list)); }
 
   /** Hands a task to the hatchling's cloud half. Answers what the tool says back to the agent. */
   async send(h: Hatchling, task: string, talk?: string, thread = this.s.stage.thread, localRun?: string, expected: Expected = "answer"): Promise<string> {
     if (h.runs !== "cloud+local") return "You have no computer in the cloud.";
     if (!this.s.cloud.connected) return "No cloud is connected, so your computer cannot be reached.";
-    if (this.list().some((e) => e.hatchling === h.id && !e.overdue && !e.held)) return "Your computer is still on the last thing you gave it. Its answer comes here when it ends.";
-    const state = await this.s.cloud.state(h.id).catch(() => null);
-    if (state?.status === "waking" || state?.status === "running" || state?.status === "waiting-approval") return "Your computer is busy with another run. Try again later.";
-    const begun = await this.s.cloud.runNow(h, framed(task, expected), "conversation").catch((e: Error) => ({ run: null, error: e.message }));
-    if (!begun.run) return begun.error === "over-budget" ? "Your computer's budget for today is spent." : begun.error === "needs-sign-in" ? "I opened your computer's sign-in. Finish signing in, then ask me to run this task again." : `Your computer could not start: ${(begun.error ?? "unknown").slice(0, 160)}`;
-    const run = begun.run;
+    const ownerAsk = localRun ? this.s.runs.get(localRun)?.request : undefined;
+    if (expectsMarkdown(task) || ownerAsk && expectsMarkdown(ownerAsk)) expected = "file";
+    const parent = localRun && (this.s.runs.requests.ofRun(localRun) ?? localRun);
+    const operation = parent ? "run_" + createHash("sha256").update(JSON.stringify([parent,h.id,task,expected])).digest("hex").slice(0,32) : newId("run");
+    const prior = this.s.egg.db.meta("handoff:" + operation);
+    if (prior) return prior;
+    if (this.list().some(e => e.operation === operation)) return "Already accepted by your computer. The result comes back into this conversation.";
+    const e: Errand = { hatchling: h.id, run: operation, operation, dispatching: true, task, talk, thread, localRun, expected, at: new Date().toISOString() };
     this.s.egg.db.transaction(() => {
-      this.save([...this.list(), { hatchling: h.id, run, task: task.slice(0, 600), talk, thread, localRun, expected, at: new Date().toISOString() }]);
+      this.save([...this.list(), e]);
       if (localRun) this.s.runs.requests.waitOn(localRun, "Waiting for your computer");
     });
     this.watch();
+    const problem = await this.dispatch(h, e);
+    if (problem) return problem;
+    this.watch();
     return "Started on your computer. Tell the user in one sentence that it is working on it, then end your turn. Its answer comes back into this conversation when it ends.";
+  }
+
+  private sending = new Set<string>();
+  private async dispatch(h: Hatchling, e: Errand): Promise<string | null> {
+    if (this.sending.has(e.run)) return null;
+    this.sending.add(e.run);
+    try {
+      const begun = await this.s.cloud.runNow(h, framed(e.task, e.expected ?? "answer"), "conversation", e.operation);
+      if (!begun.run) {
+        const why = begun.error === "needs-sign-in" ? "Your computer needs you to sign in." : `Your computer could not start: ${begun.error}`;
+        this.s.egg.db.transaction(() => {
+          if (e.operation && begun.error?.startsWith("Delivery is unknown")) this.s.egg.db.setMeta("handoff:" + e.operation, why);
+          if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, "open", why);
+          this.save(this.list().filter(row => row.operation !== e.operation));
+        });
+        return why;
+      }
+      this.save(this.list().map(row => row.operation === e.operation ? { ...row, run: begun.run!, dispatching: false } : row));
+      return null;
+    } catch {
+      return "Queued for your computer. Delivery will resume with the same request ID.";
+    } finally { this.sending.delete(e.run); }
   }
 
   /** Looks every few seconds while something is waiting. Called at start too, for errands from before a restart. */
@@ -53,6 +87,7 @@ export class Errands {
     try {
       for (const e of this.list()) {
         const h = this.s.egg.definition.hatchlings[e.hatchling];
+        if (e.dispatching && h) { await this.dispatch(h, e); continue; }
         let run = h ? await this.read(e) : null;
         if (h && run?.status !== "done") {
           if (!e.overdue && Date.now() - Date.parse(e.at) > OVERDUE_MS) {
@@ -83,7 +118,8 @@ export class Errands {
           continue;
         }
         const outcome = run?.outcome ?? "";
-        const missing = e.expected && e.expected !== "answer" && !receipts.some(r => r.kind === e.expected && r.outcome === "applied");
+        const artifact = e.expected === "file" && executed && !refused ? await verifiedFile(this.s, e.run, e.localRun ? this.s.runs.get(e.localRun)?.request ?? e.task : e.task, e.hatchling) : undefined;
+        const missing = e.expected === "file" && !artifact || e.expected && e.expected !== "answer" && !receipts.some(r => r.kind === e.expected && r.outcome === "applied");
         const expectedName = e.expected === "file" ? "file" : e.expected === "data-ops" ? "record change" : "page or structure change";
         const needsSignIn = outcome.includes("Nothing to think with.");
         const answer = !h ? "The helper was removed before its answer arrived."
@@ -98,10 +134,11 @@ export class Errands {
           this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, agent });
         }
         this.s.egg.db.transaction(() => {
-          this.post(e, answer);
+          this.post(e, answer, artifact);
+          if (e.operation) this.s.egg.db.setMeta("handoff:" + e.operation, answer);
           if (e.localRun) {
             const delivered = !!h && !refused && !missing && outcome.startsWith("done") && (!!run?.answer?.trim() || receipts.some(r => r.outcome === "applied"));
-            this.s.runs.requests.cloudResult(e.localRun, delivered ? "done" : "open", delivered ? null : answer.slice(0, 280));
+            this.s.runs.requests.cloudResult(e.localRun, delivered ? "done" : "open", delivered ? null : answer.slice(0, 280), answer, artifact?.id);
           }
           this.save(this.list().filter((x) => x.run !== e.run));
         });
@@ -129,8 +166,8 @@ export class Errands {
     return { id: e.run, status: "done", outcome: last.outcome, answer, endedAt: null };
   }
 
-  private post(e: Errand, answer: string): void {
-    const file = answer.length > 600 ? saveAnswer(this.s.egg, e.hatchling, e.run, answer) : undefined;
+  private post(e: Errand, answer: string, artifact?: BubbleAttachment): void {
+    const file = artifact ?? (answer.length > 600 ? saveAnswer(this.s.egg, e.hatchling, e.run, answer) : undefined);
     this.s.stage.bubble("hatchling", file ? "Your reply is attached." : answer, {
       source: "computer", hatchling: e.hatchling, talk: e.talk, thread: e.thread, here: !!e.thread && !e.talk,
       ...(file ? { attachments: [file] } : {}),

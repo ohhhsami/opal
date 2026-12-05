@@ -50,7 +50,10 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   const call = <T,>(what: string) => get<T>(`/api/cloud/${id}/${what}`);
   useEffect(() => {
     void get<Profile>(`/api/hatchlings/${id}/profile`).then(setProfile).catch(() => undefined);
-    if (!cloud) return;
+    if (!cloud) {
+      if (tab === "library") void call<{ files: LibraryFile[] }>("library").then(r => setLibrary(r.files)).catch(() => undefined);
+      return;
+    }
     const load = () => {
       void call<CloudState>("state").then(setState).catch(() => undefined);
       if (tab === "activity") void call<{ entries: ActivityEntry[] }>("activity").then((r) => setActivity(r.entries.slice(-60).reverse())).catch(() => undefined);
@@ -72,7 +75,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   const name = nameOf(rt.definition, id);
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const working = (profile?.work.waiting.length ?? 0) + (profile?.work.running ? 1 : 0);
-  const tabs: Tab[] = cloud ? ["routines", "work", "runs", "growth", "evolution", "activity", "library", "approvals", "terminal", "about"] : h.kind === "first" ? ["routines", "work", "runs", "growth", "evolution", "about"] : ["routines", "work", "runs", "growth", "evolution", "computer", "about"];
+  const tabs: Tab[] = cloud ? ["routines", "work", "runs", "growth", "evolution", "activity", "library", "approvals", "terminal", "about"] : h.kind === "first" ? ["routines", "work", "runs", "growth", "evolution", "library", "about"] : ["routines", "work", "runs", "growth", "evolution", "library", "computer", "about"];
   const changed = () => setFresh((n) => n + 1);
   const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
@@ -95,7 +98,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {tab === "evolution" && <EvolutionTab key={id} id={id} />}
           {tab === "runs" && <RunHistory hatchling={id} />}
           {tab === "activity" && activity.map((a) => <div className="timeline-row" key={a.seq}><span className="egg-ink-3 timeline-when">{time(a.at)}</span><span className="timeline-what"><span>{a.text}</span></span><span className="egg-ink-2">{a.kind}</span></div>)}
-          {tab === "library" && library.map((f) => <div className="timeline-row" key={f.key}><span className="egg-ink-3 timeline-when">{time(f.at)}</span><a className="egg-link timeline-what" href={`/api/cloud/${id}/file?key=${encodeURIComponent(f.key)}`} target="_blank" rel="noreferrer">{f.name}</a><span className="egg-ink-2 egg-num">{Math.ceil(f.size / 1024)} KB</span></div>)}
+          {tab === "library" && library.map((f) => <div className="timeline-row" key={f.id ?? f.key}><span className="egg-ink-3 timeline-when">{time(f.at)}</span><a className="egg-link timeline-what" href={f.local && f.id ? `/api/files/${f.id}` : `/api/cloud/${id}/file?key=${encodeURIComponent(f.id ?? f.key)}`} target="_blank" rel="noreferrer">{f.name}</a><span className="egg-ink-2 egg-num">{Math.ceil(f.size / 1024)} KB</span></div>)}
           {tab === "approvals" && approvals.map((a) => <CloudAsk key={a.id} hatchling={id} name={nameOf(rt.definition, id)} a={a} done={changed} />)}
           {tab === "about" && (
             <div className="hatchling-about">

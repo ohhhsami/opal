@@ -19,7 +19,7 @@ async function world(cloudRun: { status: string; outcome?: string; answer?: stri
     const path = new URL(url).pathname;
     if (oldWorker && path.includes("/runs/")) return new Response("unknown route", { status: 404 });
     calls.push({ method: init.method ?? "GET", path, body: init.body ? JSON.parse(String(init.body)) : null });
-    const body = path.endsWith("/run") ? { run: "run_c1" }
+    const body = path.endsWith("/run") ? { run: "run_c" + calls.filter(c => c.path.endsWith("/run")).length }
       : path.includes("/runs/") ? { id: "run_c1", outcome: null, answer: null, endedAt: null, ...cloudRun }
       : path.endsWith("/state") ? { status: "idle", lastRun: oldWorker && cloudRun.status === "done" ? { id: "run_c1", at: "", outcome: cloudRun.outcome, tokens: 1 } : null }
       : path.endsWith("/inbox") ? { items: [], cursor: 0 } : { ok: true };
@@ -39,18 +39,43 @@ describe("the local half gives its cloud half work", () => {
     expect(eggTools(off.s, { id: "run_1", hatchling: pip, tree: null }).map((t) => t.name)).not.toContain("computer");
   });
 
+  it("reads the exact dated Markdown from its own private Library before a local delivery", async () => {
+    const { egg, s } = await world();
+    const key = "Daily readings/2026-12-05.md";
+    const original = "# December 5\n\nA previously saved reading.";
+    const requests: string[] = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input)).pathname;
+      requests.push(path);
+      if (path === "/h/h_prices/library") return Response.json({ files: [{ key, name: "2026-12-05.md" }] });
+      if (path === "/h/h_prices/files/" + encodeURIComponent(key)) return new Response(original, { headers: { "content-type": "text/markdown" } });
+      return new Response("file not found", { status: 404 });
+    });
+    const service = new Services(egg, { driver: new FakeDriver(), settings: base as never, keys: s.keys, fetcher });
+    try {
+      const tool = eggTools(service, { id: "run_lookup", tree: null, cwd: join(egg.dir, "runs", "lookup"), hatchling: pip }).find(t => t.name === "library")!;
+      expect(await tool.handler({})).toContain(key);
+      expect(await tool.handler({ key })).toContain(original);
+      expect(await tool.handler({ key: "../other" })).toContain("Invalid");
+      await expect(tool.handler({ key: "Daily readings/2026-12-06.md" })).rejects.toThrow("404");
+      expect(requests).toHaveLength(3);
+    } finally { await service.stop(); await s.stop(); }
+  });
+
   it("is told about its two halves, and never that it cannot reach its computer", async () => {
     const { egg } = await world();
     expect(buildBrief(pip, egg.definition, "", true)).toContain("## Your two halves");
     expect(buildBrief(pip, egg.definition, "", false)).not.toContain("## Your two halves");
   });
 
-  it("starts a run in the cloud with the task, one at a time", async () => {
+  it("starts a run in the cloud with the task, with a durable operation for each handoff", async () => {
     const { s, calls } = await world();
     const said = await s.errands.send(pip, "Find this week's flour price", "talk_pip");
     expect(said).toMatch(/^Started on your computer/);
     expect(calls.find((c) => c.path === "/h/h_prices/run")!.body.task).toContain("Find this week's flour price");
-    expect(await s.errands.send(pip, "Another", "talk_pip")).toMatch(/still on the last thing/);
+    expect(await s.errands.send(pip, "Another", "talk_pip")).toMatch(/^Started on your computer/);
+    const ops = calls.filter(c => c.path.endsWith("/run")).map(c => c.body.operation);
+    expect(new Set(ops).size).toBe(2);
     s.errands.stop();
   });
 

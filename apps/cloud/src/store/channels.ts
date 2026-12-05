@@ -27,7 +27,7 @@ const ASKED_KEPT = 10;
 /** What the owner answered to something Egg on the Mac asked, until the Mac takes it. `option` counts from 0. */
 export type Answer = { id: string; option: number; remark: string };
 /** `spoken` is 1 when the message was a voice note: its text is what was heard. */
-export type Pending = { id: string; channel: ChannelName; text: string; at: string; due: number; state: "waiting" | "local" | "cloud"; spoken?: number };
+export type Pending = { id: string; channel: ChannelName; text: string; at: string; due: number; state: "waiting" | "local" | "cloud"; spoken?: number; route?: string };
 /** A voice note on its way out is kept this long, for a platform that fetches it. */
 export const NOTE_MS = 10 * 60_000;
 
@@ -43,6 +43,9 @@ export function migrateChannels(sql: Sql): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_seen (channel TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (channel, id))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_pending (id TEXT PRIMARY KEY, channel TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, due INTEGER NOT NULL, state TEXT NOT NULL)`);
   try { sql.exec(`ALTER TABLE chat_pending ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0`); } catch { /* It is there. */ }
+  try { sql.exec("ALTER TABLE chat_pending ADD COLUMN claimant TEXT"); } catch { /* Already migrated. */ }
+  try { sql.exec("ALTER TABLE chat_pending ADD COLUMN route TEXT"); } catch { /* Already migrated. */ }
+  sql.exec("CREATE TABLE IF NOT EXISTS chat_sends (request TEXT, operation TEXT, outcome TEXT NOT NULL, PRIMARY KEY(request,operation))");
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_notes (id TEXT PRIMARY KEY, type TEXT NOT NULL, bytes TEXT NOT NULL, at TEXT NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_answers (id TEXT PRIMARY KEY, option INTEGER NOT NULL, remark TEXT NOT NULL, at TEXT NOT NULL)`);
   migrateContacts(sql);
@@ -146,9 +149,7 @@ export function stateOf(row: ChannelRow | null, channel: ChannelName, now: Date,
 }
 
 export function addPending(sql: Sql, p: Pending): void {
-  // A day is long past any use for these.
-  sql.exec(`DELETE FROM chat_pending WHERE at < ?`, new Date(Date.parse(p.at) - 24 * 3600_000).toISOString());
-  sql.exec(`INSERT INTO chat_pending (id, channel, text, at, due, state, spoken) VALUES (?, ?, ?, ?, ?, ?, ?)`, p.id, p.channel, p.text, p.at, p.due, p.state, p.spoken ? 1 : 0);
+  sql.exec(`INSERT INTO chat_pending (id, channel, text, at, due, state, spoken, route) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, p.id, p.channel, p.text, p.at, p.due, p.state, p.spoken ? 1 : 0, p.route ?? null);
 }
 
 /** Moves a waiting message to whoever asked first. null when the other side already has it. */
@@ -156,5 +157,5 @@ export function claim(sql: Sql, id: string, by: "local" | "cloud"): Pending | nu
   return sql.exec<Pending>(`UPDATE chat_pending SET state = ? WHERE id = ? AND state = 'waiting' RETURNING *`, by, id)[0] ?? null;
 }
 
-export const overdue = (sql: Sql, now: number): Pending[] => sql.exec<Pending>(`SELECT * FROM chat_pending WHERE state = 'waiting' AND due <= ? ORDER BY at`, now);
-export const nextDue = (sql: Sql): number | null => sql.exec<{ due: number | null }>(`SELECT MIN(due) AS due FROM chat_pending WHERE state = 'waiting'`)[0]?.due ?? null;
+export const overdue = (sql: Sql, now: number): Pending[] => sql.exec<Pending>(`SELECT * FROM chat_pending WHERE state IN ('waiting','dispatching') AND due <= ? ORDER BY at`, now);
+export const nextDue = (sql: Sql): number | null => sql.exec<{ due: number | null }>(`SELECT MIN(due) AS due FROM chat_pending WHERE state IN ('waiting','dispatching')`)[0]?.due ?? null;

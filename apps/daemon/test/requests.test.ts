@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
+import { applyOps } from "../src/data/ops.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
 
@@ -86,8 +87,8 @@ describe("what the owner asked, kept until it is really done", () => {
     expect(driver.drives[2]!.prompt).toContain("carry on with this");
     expect(s.runs.requests.get(id)!.status).toBe("working");
     driver.drives[2]!.finish("Saved.");
-    await until(() => s.runs.requests.get(id)!.status === "done");
-    expect(asked(s).map((r) => r.status)).toEqual(["done", "done"]);
+    await until(() => s.runs.requests.get(id)!.status === "open");
+    expect(asked(s).map((r) => r.status)).toEqual(["open", "done"]);
   });
 
   it("continues from the named missing step and checks the saved work before writing again", async () => {
@@ -112,6 +113,7 @@ describe("what the owner asked, kept until it is really done", () => {
     expect(driver.drives[1]!.prompt).toContain("Inspect the actual saved work first");
     expect(driver.drives[1]!.prompt).toContain("Previously identified unfinished step: Save buying links.");
     expect(driver.drives[1]!.prompt).toContain(report);
+    applyOps(s.egg.data, { actor: "h_first", run: s.runs.requests.get(request!.id)!.run!, reason: "Saved buying links", ops: [{op:"record.create", collection:"c_orders", data:{f_name:"Buying links"}}] });
     driver.drives[1]!.finish("The links are saved. Store availability may change.");
     await until(() => s.runs.requests.get(request!.id)?.status === "done");
     expect(s.runs.requests.inView()).toEqual([]);
@@ -130,7 +132,7 @@ describe("what the owner asked, kept until it is really done", () => {
     expect(driver.drives[0]!.prompt).toContain("Check the original artifact");
     expect(driver.drives[0]!.prompt).toContain("I saved the menu in the Library.");
     driver.drives[0]!.finish("All requested meal details are saved.");
-    await until(() => requests.get(id)?.status === "done");
+    await until(() => requests.get(id)?.status === "open" && requests.get(id)?.note === "Completion unconfirmed");
     s.resumeInterrupted();
     expect(driver.drives).toHaveLength(1);
   });

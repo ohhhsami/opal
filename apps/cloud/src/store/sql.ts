@@ -6,6 +6,11 @@ export interface Sql {
 }
 
 const TABLES = [
+  `CREATE TABLE IF NOT EXISTS work_queue (
+     id TEXT PRIMARY KEY, trigger TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'queued',
+     run TEXT UNIQUE, note TEXT, delivery TEXT)`,
+  `CREATE TABLE IF NOT EXISTS reply_outbox(operation TEXT PRIMARY KEY, channel TEXT, request TEXT, text TEXT, state TEXT)`,
+  `CREATE INDEX IF NOT EXISTS queued_work ON work_queue(state)`,
   `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS blobs (name TEXT NOT NULL, i INTEGER NOT NULL, chunk TEXT NOT NULL, PRIMARY KEY (name, i))`,
   `CREATE TABLE IF NOT EXISTS inbox (
@@ -28,7 +33,7 @@ const TABLES = [
 ];
 
 /** Columns added after a table was first made. Adding one that is there already fails, which is fine. */
-const COLUMNS = [`ALTER TABLE runs ADD COLUMN answer TEXT`, `ALTER TABLE approvals ADD COLUMN remark TEXT`];
+const COLUMNS = [`ALTER TABLE work_queue ADD COLUMN expected TEXT`, `ALTER TABLE work_queue ADD COLUMN verification TEXT`, `ALTER TABLE runs ADD COLUMN answer TEXT`, `ALTER TABLE approvals ADD COLUMN remark TEXT`];
 
 export function migrate(sql: Sql): void {
   for (const ddl of TABLES) sql.exec(ddl);

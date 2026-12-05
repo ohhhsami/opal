@@ -198,10 +198,15 @@ function TalkLine() {
     if (goal) { words = words.replace(GOAL, "").trim(); if (!words) return; }
     // Give each send path the open task before switching back to the conversation.
     queueMicrotask(() => watch(null));
-    if (goal) {
+    if (goal && !talk) {
       ask(words, undefined, to ?? undefined, undefined, attachments.length ? attachments : undefined, true);
       setAttachments([]);
       setText("");
+      return;
+    }
+    if (talk && (attachments.length || goal)) {
+      void post(`/api/talks/${talk}/say`, { text: words, screen: turnScreen(), attachments, goal })
+        .then(() => { setAttachments(all => all.filter(f => !attachments.some(sent => sent.id === f.id))); setText(current => current === text ? "" : current); }).catch((error: Error) => toast(error.message));
       return;
     }
     if (attachments.length) {

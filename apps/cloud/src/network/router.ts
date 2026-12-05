@@ -5,6 +5,7 @@ import { fail, json, readJson } from "../http.ts";
 import { mergePage, seenOf, shardName } from "./directory.ts";
 import { accountPage, framePage } from "./pages.ts";
 import { clearCookie, randomId, readToken, sessionCookie, sha256, signToken, whoAsks, type Claims } from "./token.ts";
+import { revisionKey } from "./revisions.ts";
 import { typeOf } from "./types.ts";
 
 type Name = keyof typeof NETWORK_ROUTES;
@@ -164,24 +165,37 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       const listed = asked.filter((l): l is Listed => l !== null);
       return json({ sites: listed.map((l) => l.site), here: Object.fromEntries(listed.filter((l) => l.here > 0).map((l) => [l.site.id, l.here])) });
     }
-    case "put": {
+    case "put": return fail(426, "Update Opal to publish a revision");
+    case "restrict": {
       if (!full) return fail(401, "Sign in");
-      const put = SitePut.safeParse(await readJson(request, 8 * 1024 * 1024));
-      if (!put.success) return fail(400, "A title");
-      // A new version of something already online keeps its address. Only the owner's own can be replaced.
-      const mine = put.data.replaces ? (await accounts.owned(full.account.id)).some((o: { site: string }) => o.site === put.data.replaces) : false;
-      const id = (mine ? put.data.replaces : null) ?? (await accounts.ownedSource(full.account.id, put.data.source)) ?? randomId(16);
-      const { data, replaces: _, ...settings } = put.data;
+      const b = await body();
+      if (typeof b.source !== "string" || b.source.length > 200 || typeof b.until !== "string" || !(Date.parse(b.until) > Date.now())) return fail(400, "A source and future date are required");
+      const id = await accounts.reserve(full.account.id, b.source, randomId(16));
+      await env.SITE.getByName(id).hold(b.until);
+      return json({ ok: true });
+    }
+    case "candidate": {
+      if (!full) return fail(401, "Sign in");
+      const input = await readJson(request, 8 * 1024 * 1024) as Record<string, unknown> | null;
+      const put = SitePut.safeParse(input);
+      const files = input?.files;
+      if (!put.success || !Array.isArray(files) || !files.length || files.length > SITE_LIMITS.files ||
+        !files.every(f => typeof f === "string" && safeSitePath(f) === f) || new Set(files).size !== files.length ||
+        !files.includes(put.data.kind === "document" ? "document.html" : "index.html")) return fail(400, "Invalid site package");
+      const { data, replaces, verify, ...settings } = put.data;
+      if (replaces && !(await accounts.owned(full.account.id)).some((o: {site: string}) => o.site === replaces)) return fail(403, "Not yours");
+      const id = replaces ?? await accounts.reserve(full.account.id, settings.source, randomId(16));
       const at = now.toISOString();
-      const site = await env.SITE.getByName(id).publish({ ...settings, id, owner: full.account, edit: "owner", editors: [], version: 1, createdAt: at, updatedAt: at }, data);
-      await accounts.own(full.account.id, id, put.data.source);
+      const site = await env.SITE.getByName(id).candidate({ ...settings, id, owner: full.account, edit: "owner", editors: [], version: 1, createdAt: at, updatedAt: at }, data, files, verify);
       return json({ site });
     }
     case "get": {
-      const site = await stub!.site();
-      if (!site) return fail(404, "Nothing here");
-      const me = who?.account ?? null;
-      return json({ site, role: roleOf(site, me), me, data: site.login === "egg" && !me ? {} : await stub!.data() } satisfies SiteSeen);
+      const rev = url.searchParams.get("candidate");
+      const snap = rev ? await stub!.revision(rev) : await stub!.snapshot(roomKeyOf(url.searchParams.get("room")) ?? "");
+      if (!snap?.site || ("state" in snap && snap.state !== "sealed")) return fail(404, "Nothing here");
+      const { site, data } = snap;
+      const me = rev && site.login === "egg" ? { id: "preview", name: "visitor" } : who?.account ?? null;
+      return json({ site, role: roleOf(site, me), me, data: site.login === "egg" && !me ? {} : data } satisfies SiteSeen);
     }
     case "patch": {
       const site = await owned();
@@ -193,14 +207,15 @@ export async function network(request: Request, env: Env): Promise<Response | nu
         const unknown = patch.data.editors.filter((name) => !known.includes(name));
         if (unknown.length) return fail(400, `No account named ${unknown[0]}`);
       }
-      return json({ site: await stub!.patch(patch.data, now.toISOString()) });
+      const updated = await stub!.patch(patch.data, now.toISOString());
+      return updated ? json({site: updated}) : fail(409, "Publication is held private");
     }
     case "remove": {
       const site = await owned();
       if (site instanceof Response) return site;
       await stub!.destroy();
       await accounts.disown(site.owner.id, site.id);
-      await emptyFiles(env.WORKSPACES, site.id, new Set());
+      await Promise.all(["sites", "revisions"].map(group => emptyFiles(env.WORKSPACES, `${group}/${site.id}/`)));
       await env.WORKSPACES.delete(thumbKey(site.id));
       return json({ ok: true });
     }
@@ -224,33 +239,81 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       } });
     }
     case "filePut": {
-      const site = await owned();
-      if (site instanceof Response) return site;
+      if (!full) return fail(401, "Sign in");
+      const rev = url.searchParams.get("candidate") ?? "";
+      const draft = await stub!.revision(rev);
       const key = safeSitePath(route.params.key ?? "");
+      if (!draft || draft.state !== "draft" || draft.site.owner.id !== full.account.id || !key || !draft.files.includes(key)) return fail(409, "No matching draft");
       const size = Number(request.headers.get("content-length") ?? NaN);
-      if (!key || !request.body) return fail(400, "A file");
-      if (!Number.isFinite(size) || size > SITE_LIMITS.file) return fail(413, "That file is too large");
-      await env.WORKSPACES.put(r2Key(site.id, key), request.body.pipeThrough(new FixedLengthStream(size)), { httpMetadata: { contentType: typeOf(key) } });
-      return json({ ok: true });
+      if (!request.body || !Number.isSafeInteger(size) || size < 0 || size > SITE_LIMITS.file) return fail(413, "Invalid file size");
+      const saved = await env.WORKSPACES.put(revisionKey(siteId!, rev, key), request.body.pipeThrough(new FixedLengthStream(size)), {
+        onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: typeOf(key) } });
+      return saved ? json({ ok: true }) : fail(409, "Already uploaded");
+    }
+    case "seal": {
+      if (!full) return fail(401, "Sign in");
+      const rev = String((await body()).revision);
+      const draft = await stub!.revision(rev);
+      if (!draft || draft.site.owner.id !== full.account.id) return fail(404, "No candidate");
+      let bytes = 0;
+      for (let i = 0; i < draft.files.length; i += 20) {
+        const batch = await Promise.all(draft.files.slice(i, i + 20).map((key: string) => env.WORKSPACES.head(revisionKey(siteId!, rev, key))));
+        for (const file of batch) {
+          if (!file) return fail(409, "Upload incomplete");
+          bytes += file.size;
+        }
+      }
+      if (bytes > SITE_LIMITS.bytes) return fail(413, "Site too large");
+      return json({ ok: await stub!.seal(rev, full.account.id) });
+    }
+    case "verified": {
+      if (!full) return fail(401, "Sign in");
+      return await stub!.verified(String((await body()).revision), full.account.id) ? json({ ok: true }) : fail(409, "Visitor verification incomplete");
     }
     case "commit": {
-      const site = await owned();
-      if (site instanceof Response) return site;
-      const files = (((await body()).files as unknown[]) ?? []).map(String);
-      if (files.length > SITE_LIMITS.files) return fail(413, "Too many files");
-      return json(await emptyFiles(env.WORKSPACES, site.id, new Set(files)));
+      if (!full) return fail(401, "Sign in");
+      const rev = String((await body()).revision);
+      const site = await stub!.promote(rev, full.account.id);
+      if (!site) return fail(409, "The candidate or the live revision changed");
+      await accounts.own(full.account.id, site.id, site.source);
+      return json({ site });
     }
-
+    case "candidateStore": {
+      const rev = route.params.revision!;
+      const draft = await stub!.revision(rev);
+      if (!ours || draft?.state !== "sealed" || draft.site.login !== "egg") return fail(403, "Visitor cannot store data");
+      const b = await body();
+      if (typeof b.key !== "string" || !["get","set"].includes(String(b.op))) return fail(400, "Invalid visitor operation");
+      return json(await stub!.previewValue(rev, b.key, b.op === "set", b.value));
+    }
+    case "rollback": {
+      const was = await owned();
+      if (was instanceof Response) return was;
+      const site = await stub!.rollback(Number((await body()).version));
+      if (!site) return fail(409, "No matching rollback target");
+      await accounts.own(site.owner.id, site.id, site.source);
+      return json({ site });
+    }
     case "frame": {
-      const site = await stub!.site();
+      const rev = url.searchParams.get("candidate");
+      const draft = rev ? await stub!.revision(rev) : null;
+      const site = rev ? draft?.state === "sealed" ? draft.site : null : await stub!.site();
       return site ? page(framePage(site), FRAME_POLICY) : page(framePage(null), FRAME_POLICY, 404);
     }
+    case "revisionFile":
     case "index":
     case "file": {
       const key = safeSitePath(route.name === "index" ? "index.html" : (route.params.key ?? ""));
       if (!key) return fail(404, "Nothing here");
+      const site = await stub!.site();
+      const revision = route.params.revision ?? (site?.revision && await stub!.revision("legacy") ? "legacy" : site?.revision);
+      if (route.params.revision) {
+        const row = await stub!.revision(route.params.revision);
+        if (!row || row.state === "draft") return fail(404, "Nothing here");
+      } else if (!site) return fail(404, "Nothing here");
       const path = key.endsWith("/") ? `${key}index.html` : key;
-      const kept = await env.WORKSPACES.get(r2Key(siteId!, path)) ?? (/\.[A-Za-z0-9]+$/.test(path) ? null : await env.WORKSPACES.get(r2Key(siteId!, `${path}/index.html`)));
+      const fileKey = (path: string) => revision && revision !== "legacy" ? revisionKey(siteId!, revision, path) : r2Key(siteId!, path);
+      const kept = await env.WORKSPACES.get(fileKey(path)) ?? (/\.[A-Za-z0-9]+$/.test(path) ? null : await env.WORKSPACES.get(fileKey(`${path}/index.html`)));
       if (!kept) return new Response("Not found", { status: 404, headers: { "content-security-policy": `sandbox ${SITE_SANDBOX}` } });
       const type = kept.httpMetadata?.contentType ?? typeOf(path);
       const headers = {
@@ -275,20 +338,13 @@ export async function network(request: Request, env: Env): Promise<Response | nu
   }
 }
 
-/** Removes every file of a site that is not in `keep`. Says how many stay and how large they are together. */
-async function emptyFiles(bucket: R2Bucket, site: string, keep: Set<string>): Promise<{ files: number; bytes: number }> {
-  const prefix = `sites/${site}/`;
+async function emptyFiles(bucket: R2Bucket, prefix: string): Promise<void> {
   let cursor: string | undefined;
-  let files = 0;
-  let bytes = 0;
   do {
     const listed = await bucket.list({ prefix, cursor });
-    const gone = listed.objects.filter((o) => !keep.has(o.key.slice(prefix.length)));
-    for (const o of listed.objects) if (keep.has(o.key.slice(prefix.length))) { files += 1; bytes += o.size; }
-    if (gone.length) await bucket.delete(gone.map((o) => o.key));
+    if (listed.objects.length) await bucket.delete(listed.objects.map(o => o.key));
     cursor = listed.truncated ? listed.cursor : undefined;
   } while (cursor);
-  return { files, bytes };
 }
 
 export type { Claims };

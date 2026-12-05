@@ -109,7 +109,7 @@ The owner removed every cap that made assistants less able, on 2026-11-30: a run
 A worktree separates normal Opal changes. The owner chose to let local CLI tools run with the user's normal computer permissions.
 
 - Claude's Bash tool, ACP terminal commands and Codex's own shell can read and change files across the computer, use installed programs, access the network and run git. They are not OS-sandboxed.
-- Opal's structured file tools remain scoped to the worktree and go through the gate. Opal's data tools use the ops endpoint. Web tools on this Mac reach the whole web; the declared internet scope applies to the cloud half.
+- Local structured file readers can open kept files from earlier turns in this workspace. Structured edits stay in the worktree and go through the gate (E1, E9). Opal's data tools use the ops endpoint. Web tools on this Mac reach the whole web; the declared internet scope applies to the cloud half.
 - CLI commands can bypass the gate, direct data validation, automatic history and proposals. This is a deliberate tradeoff against E1 and E7, recorded on 2026-11-27. Prefer Opal's tools for changes that should be validated and shown in the mini window.
 
 ## Rules every building assistant follows

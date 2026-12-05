@@ -16,16 +16,19 @@ import { Shell } from "./machine/shell.ts";
 import { teaching } from "./machine/teach.ts";
 import { afterTerminal, decideThinking } from "./machine/sign-in.ts";
 import { matchRoute } from "./routes.ts";
-import { afterRun, beginChat, chatChannel, sayNow } from "./run/chat.ts";
+import { afterRun, beginChat, chatChannel, drainWork, recoverWork, sayNow } from "./run/chat.ts";
 import { fire, type Fired as AppFired } from "./run/fire.ts";
+import { enqueue } from "./run/work-queue.ts";
 import { RunLoop } from "./run/loop.ts";
 import type { AppEvent } from "./sources/app-events.ts";
 import { nextRun, validZone } from "./run/schedule.ts";
 import { logActivity } from "./store/activity.ts";
 import { decide, expireApprovals } from "./store/approvals.ts";
+import { deriveKey } from "./store/proposals.ts";
+import { readDigest } from "./store/digest.ts";
 import { appendItem } from "./store/inbox.ts";
 import { activeRun } from "./store/runs.ts";
-import { getMeta, migrate, setMeta, type Sql } from "./store/sql.ts";
+import { getMeta, migrate, putBlob, setMeta, type Sql } from "./store/sql.ts";
 
 const HOUSEKEEP_SECONDS = 300;
 type Chain = "tickRun" | "housekeep";
@@ -88,10 +91,11 @@ export class HatchlingAgent extends Agent<Env> {
       after: (seconds, callback) => this.#after(seconds, callback),
       background: (work) => ctx.waitUntil(this.keepAliveWhile(work).catch((cause) => this.#log("error", errorText(cause)))),
       watched: () => this.#watched(),
-      say: (text, reply) => env.HUB.getByName("egg").channelSay(chatChannel(sql), text, reply),
+      say: (text, reply, channel, request, operation) => env.HUB.getByName("egg").channelSay(channel ?? chatChannel(sql), text, reply, request, operation),
       ended: (run) => afterRun(this.#core, this.#loop, run),
     };
     this.#loop = new RunLoop(this.#core);
+    if (this.#identity()) ctx.waitUntil(recoverWork(this.#core, this.#loop).catch(cause => this.#log("error", errorText(cause))));
     this.#hooks = {
       loop: this.#loop,
       adopt: (hatchling) => this.#adopt(hatchling),
@@ -208,8 +212,8 @@ export class HatchlingAgent extends Agent<Env> {
   // The owner's chat. Called by the Hub, which has checked that the message came from the paired chat.
 
   /** A message the local half did not take. It becomes a run; the run's last words are the reply. */
-  async chat(channel: ChannelName, text: string, spoken = false): Promise<ChatBegun> {
-    return this.#identity() ? beginChat(this.#core, this.#loop, channel, [text], spoken) : { ok: false, reason: "not-provisioned" };
+  async chat(channel: ChannelName, text: string, spoken = false, request?: string, conversation?: string): Promise<ChatBegun> {
+    return this.#identity() ? beginChat(this.#core, this.#loop, channel, [text], spoken, request, conversation) : { ok: false, reason: "not-provisioned" };
   }
 
   /** An approval answered in the chat, by its button or its number. The same store the app writes to. */
@@ -225,7 +229,12 @@ export class HatchlingAgent extends Agent<Env> {
     const identity = this.#identity();
     if (!identity) return { ok: false, error: "not provisioned" };
     if (!to.trim() || !text.trim()) return { ok: false, error: "to and text: say who and what" };
-    const asked = await this.env.HUB.getByName("egg").message({ hatchling: this.name, by: identity.hatchling.name ?? undefined, to: to.slice(0, 60), text: text.slice(0, 4000) });
+    const run = activeRun(this.#sql);
+    if (!run) return { ok: false, error: "No active helper run" };
+    const operation = "ms_" + (await deriveKey(run.id, "send", { helper: this.name, to, text })).slice(2);
+    setMeta(this.#sql, "send:" + operation, { run: run.id, to, text, outcome: "unknown" });
+    const asked = await this.env.HUB.getByName("egg").message({ operation, hatchling: this.name, by: identity.hatchling.name ?? undefined, to: to.slice(0, 60), text: text.slice(0, 4000) });
+    if (asked.ok) setMeta(this.#sql, "send:" + operation, { run: run.id, to, text, outcome: asked.status });
     this.#log("note", asked.ok ? `Message to ${to}: ${asked.status}` : `Message to ${to} refused: ${asked.error}`, activeRun(this.#sql)?.id ?? null);
     return asked;
   }
@@ -274,18 +283,25 @@ export class HatchlingAgent extends Agent<Env> {
   // Scheduled callbacks. Each is short: long work is detached and watched from the next tick.
 
   /** A routine's time came. Without a routine named (a schedule queued before routines), the first one. */
-  async scheduledRun(payload?: { routine?: string } | null): Promise<void> {
+  async scheduledRun(payload?: { routine?: string; due?: string } | null): Promise<void> {
     const identity = this.#identity();
     if (!identity) return;
     const routines = routinesOf(identity.hatchling);
     const routine = payload?.routine ? routines.find((r) => r.id === payload.routine) : routines[0];
-    // Planned first, so a failed run never breaks the chain.
-    await this.#plan();
-    if (!routine || routine.paused) return;
-    // The owner has its browser. This time is skipped; the next one is already planned.
-    if (teaching(this.#core)) { this.#log("note", `Skipped "${routine.name}": it is being taught`); return; }
-    const begun = await this.#loop.begin("schedule", routineTask(routine));
-    if (begun.run && payload?.routine) setMeta(this.#sql, `routine.${routine.id}`, new Date().toISOString());
+    if (routine) {
+      const due = payload?.due ?? new Date().toISOString();
+      const reason = routine.paused ? "Paused" : teaching(this.#core) ? "Being taught" : undefined;
+      const fresh = enqueue(this.#sql, `due:${routine.id}:${due}`, "schedule", { routine: routine.id, due, zone: identity.tz, task: routineTask(routine) }, reason);
+      if (fresh) {
+        const records = Object.values(readDigest(this.#sql)?.extract ?? {}).flat();
+        const revisions = Object.fromEntries(records.filter(r => typeof r.updatedAt === "string" && r.updatedAt <= due).map(r => [r.id,r.updatedAt]));
+        putBlob(this.#sql, "baseline:due:" + routine.id + ":" + due, JSON.stringify(revisions));
+        setMeta(this.#sql, `routine.${routine.id}`, due);
+        if (reason) this.#log("note", `Skipped "${routine.name}": ${reason}`);
+      }
+    }
+    await this.#plan(routine?.id);
+    await drainWork(this.#core, this.#loop);
   }
 
   async tickRun(_payload: unknown, fired?: Fired): Promise<void> {
@@ -333,20 +349,19 @@ export class HatchlingAgent extends Agent<Env> {
   }
 
   /** Replaces the pending scheduled runs with the next one of each routine, due in the owner's time zone. */
-  async #plan(): Promise<void> {
+  async #plan(only?: string): Promise<void> {
     const { hatchling, tz } = this.#core.identity();
-    for (const pending of await this.listSchedules()) if (pending.callback === "scheduledRun") await this.cancelSchedule(pending.id);
+    for (const pending of await this.listSchedules()) if (pending.callback === "scheduledRun" && (!only || (pending.payload as {routine?: string})?.routine === only)) await this.cancelSchedule(pending.id);
     const now = new Date();
     let soonest: Date | null = null;
     for (const routine of routinesOf(hatchling)) {
-      if (routine.paused) continue;
       // A "once" counts from when it was made or last ran here, so it never fires twice.
       const since = new Date(getMeta<string>(this.#sql, `routine.${routine.id}`) ?? now.toISOString());
-      const after = since > now ? since : now;
-      const due = routine.when.flatMap((t) => (t.kind === "time" ? [nextRun(t.every, t.every.startsWith("once") ? since : after, tz)] : [])).filter((d): d is Date => !!d && d > now);
+      if (!getMeta(this.#sql, `routine.${routine.id}`)) setMeta(this.#sql, `routine.${routine.id}`, since.toISOString());
+      const due = routine.when.flatMap((t) => (t.kind === "time" ? [nextRun(t.every, since, tz)] : [])).filter((d): d is Date => !!d && d > since);
       if (!due.length) continue;
       const next = new Date(Math.min(...due.map((d) => d.getTime())));
-      await this.schedule(next, "scheduledRun", { routine: routine.id });
+      if (!only || routine.id === only) await this.schedule(next > now ? next : new Date(now.getTime()+1000), "scheduledRun", { routine: routine.id, due: next.toISOString() });
       if (!soonest || next < soonest) soonest = next;
     }
     setMeta(this.#sql, "nextRun", soonest ? soonest.toISOString() : null);

@@ -23,7 +23,7 @@ export function limitToScope(digest: Digest, read: string[]): { digest: Digest; 
     extract[collection] = rows.map((row) => {
       const kept: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(row)) {
-        if (key === "id" || fields.has(key)) kept[key] = value;
+        if (key === "id" || key === "updatedAt" || fields.has(key)) kept[key] = value;
         else cut.add(`${collection}.${key}`);
       }
       return kept;

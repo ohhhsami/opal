@@ -117,8 +117,8 @@ export function lines(sql: Sql, contact: string, limit = KEPT_LINES): ContactLin
 
 export const hasWritten = (sql: Sql, contact: string): boolean => sql.exec(`SELECT 1 FROM contact_lines WHERE contact = ? AND dir = 'out' LIMIT 1`, contact).length > 0;
 
-export function addOut(sql: Sql, o: { contact: string; hatchling: string; text: string }, now: Date): OutRow {
-  const row: OutRow = { id: `ms_${shortId()}`, contact: o.contact, hatchling: o.hatchling, text: o.text, at: now.toISOString(), expires_at: new Date(now.getTime() + MESSAGE_WAIT_MS).toISOString(), status: "waiting", note: null, done_at: null };
+export function addOut(sql: Sql, o: { id?: string; contact: string; hatchling: string; text: string }, now: Date): OutRow {
+  const row: OutRow = { id: o.id ?? `ms_${shortId()}`, contact: o.contact, hatchling: o.hatchling, text: o.text, at: now.toISOString(), expires_at: new Date(now.getTime() + MESSAGE_WAIT_MS).toISOString(), status: "waiting", note: null, done_at: null };
   sql.exec(`INSERT INTO outgoing (id, contact, hatchling, text, at, expires_at, status) VALUES (?, ?, ?, ?, ?, ?, ?)`, row.id, row.contact, row.hatchling, row.text, row.at, row.expires_at, row.status);
   return row;
 }
@@ -140,13 +140,13 @@ export const claimOut = (sql: Sql, id: string, status: OutMessage["status"], now
 /** Closes what waited too long, and forgets what is a week old. */
 export function expireOut(sql: Sql, now: Date): void {
   sql.exec(`UPDATE outgoing SET status = 'expired' WHERE status = 'waiting' AND expires_at <= ?`, now.toISOString());
-  sql.exec(`DELETE FROM outgoing WHERE at < ?`, new Date(now.getTime() - 7 * 24 * 3600_000).toISOString());
+  sql.exec(`DELETE FROM outgoing WHERE length(id)<27 AND at < ?`, new Date(now.getTime() - 7 * 24 * 3600_000).toISOString());
 }
 
 export const waitingOut = (sql: Sql): OutRow[] => sql.exec<OutRow>(`SELECT * FROM outgoing WHERE status = 'waiting' ORDER BY at`);
 
 /** Messages that left in the last day, from every hatchling. */
 export const sentToday = (sql: Sql, now: Date): number =>
-  sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM outgoing WHERE status = 'sent' AND at > ?`, new Date(now.getTime() - 24 * 3600_000).toISOString())[0]?.n ?? 0;
+  sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM outgoing WHERE status IN ('sent','unknown') AND at > ?`, new Date(now.getTime() - 24 * 3600_000).toISOString())[0]?.n ?? 0;
 
 export type { OutRow };

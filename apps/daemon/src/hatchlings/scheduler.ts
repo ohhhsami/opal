@@ -31,8 +31,8 @@ export class Scheduler {
   }
 
   /** When this routine next starts on its clock. null when no time starts it, or it is paused. */
-  next(h: Hatchling, r: Routine): Date | null {
-    if (r.paused) return null;
+  next(h: Hatchling, r: Routine, includePaused = false): Date | null {
+    if (r.paused && !includePaused) return null;
     const last = this.last(h.id, r.id);
     const due = r.when.flatMap((t) => (t.kind === "time" ? [nextDue(t.every, last)] : [])).filter((d): d is Date => !!d);
     return due.length ? new Date(Math.min(...due.map((d) => d.getTime()))) : null;
@@ -90,7 +90,7 @@ export class Scheduler {
     for (const h of Object.values(this.s.egg.definition.hatchlings)) each(() => {
       this.register(h);
       for (const r of routinesOf(h)) {
-        const due = this.next(h, r);
+        const due = this.next(h, r, true);
         if (!due || due > now) continue;
         if (h.runs === "cloud+local") {
           // The cloud half keeps its own clock. This only notes the time passed and fetches what it made.
@@ -98,11 +98,30 @@ export class Scheduler {
           void this.s.cloud.pull(h).catch(() => undefined);
           continue;
         }
-        // One run per hatchling at a time. A routine due while another runs waits for the next tick.
-        if (this.s.runs.running(h.id).length) continue;
-        this.s.egg.db.setMeta(lastKey(h.id, r.id), now.toISOString());
+        if (r.paused) {
+          this.s.egg.db.transaction(() => {
+            const id = this.s.steps.queue({ hatchling: h.id, origin: "schedule", request: routineTask(r), due: due.toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+              undefined, undefined, "due:" + h.id + ":" + r.id + ":" + due.toISOString());
+            this.s.egg.db.run("UPDATE work_steps SET state='skipped',result='Paused' WHERE id=? AND state='queued'", id);
+            this.s.egg.db.setMeta(lastKey(h.id,r.id), due.toISOString());
+          });
+          continue;
+        }
+        if (h.kind === "reviewer" && r.id === LEGACY_ROUTINE) {
+          if (this.s.runs.running(h.id).length) continue;
+          this.s.egg.db.setMeta(lastKey(h.id,r.id), now.toISOString());
+          void this.fire(h,r,"schedule").catch(() => undefined);
+        } else {
+          const occurrence = "due:" + h.id + ":" + r.id + ":" + due.toISOString();
+          this.s.egg.db.transaction(() => {
+            this.s.steps.queue({ hatchling: h.id, origin: "schedule", due: due.toISOString(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, request: routineTask(r),
+              extra: h.kind === "analyst" || h.kind === "keeper" ? this.s.growth.usageNotes() : undefined }, undefined, undefined, occurrence);
+            this.s.egg.db.setMeta(lastKey(h.id,r.id), due.toISOString());
+          });
+          if (this.s.runs.running(h.id).length) continue;
+          void this.s.steps.dispatch(occurrence);
+        }
         started.push(`${h.id}/${r.id}`);
-        void this.fire(h, r, "schedule").catch(() => undefined);
       }
     });
     let watched: ReturnType<Scheduler["watchDue"]> = [];

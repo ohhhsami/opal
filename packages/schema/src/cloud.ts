@@ -115,6 +115,7 @@ export const Provision = z.strictObject({ hatchling: Hatchling, egg: z.string(),
 export type Provision = z.infer<typeof Provision>;
 
 export type CloudState = {
+  operationReceipts?: boolean;
   hatchling: string;
   status: "asleep" | "waking" | "idle" | "running" | "waiting-approval" | "over-budget" | "error";
   nextRun: string | null;
@@ -133,7 +134,7 @@ export type CloudState = {
 export type CloudRun = { id: string; status: "starting" | "running" | "finishing" | "done"; outcome: string | null; answer: string | null; endedAt: string | null };
 
 export type ActivityEntry = { seq: number; at: string; run: string | null; kind: "command" | "visit" | "file" | "model" | "approval" | "note" | "error"; text: string };
-export type LibraryFile = { key: string; name: string; size: number; at: string; mime?: string };
+export type LibraryFile = { local?: boolean; id?: string; key: string; name: string; size: number; at: string; mime?: string };
 export type Approval = { id: string; at: string; run: string; action: string; detail: string; expiresAt: string; status: "waiting" | "once" | "always" | "deny" | "expired"; remark?: string; /** Once or Deny only: a payment. */ onceOnly?: true };
 /** The action a run names when the owner must use its screen (a CAPTCHA, a sign-in). The app answers it with Open screen, then Done or Not done. */
 export const TAKE_OVER = "Take over screen";

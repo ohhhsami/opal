@@ -88,20 +88,25 @@ export function applyOps(ctx: DataCtx, input: unknown, options: ApplyOptions = {
     const id = op.op === "link.set" ? op.from : op.op === "file.attach" ? op.record : op.id;
     const before = load(id);
     if (!before) return fail("unknown_record", `No record ${id}`);
+    if (batch.run && ctx.db.get(`SELECT 1 FROM work_baselines b JOIN work_steps s ON s.id=b.step JOIN journal j ON j.seq>b.journal_seq
+      WHERE s.run=? AND j.target=? AND j.run IS NOT ? LIMIT 1`, batch.run, id, batch.run)) return fail("invalid", `Record ${id} changed after this routine was due`);
+    if (op.expectedRevision !== undefined && getRecord(ctx.db, id)?.updatedAt !== op.expectedRevision) return fail("invalid", `Record ${id} changed after it was read`);
     const collection = def.collections[before.collection];
     if (!collection) return fail("unknown_collection", `The collection of ${id} no longer exists`);
     if (options.scope && (op.op === "record.delete" || op.op === "record.restore") && !scopeAllows(options.scope.write, collection.id)) return fail("out_of_scope", `Removing from ${collection.id} is outside this helper's scope`);
+    // Two edits within a millisecond still have different revisions.
+    const revision = new Date(Math.max(Date.parse(now), Date.parse(before.updatedAt) + 1)).toISOString();
     let after: EggRecord;
     switch (op.op) {
-      case "record.update": after = { ...before, data: { ...before.data, ...normalise(op.set, collection, index, errors, options.scope) }, body: op.body === undefined ? before.body : op.body, updatedAt: now }; break;
-      case "record.delete": after = { ...before, deletedAt: now, updatedAt: now }; break;
-      case "record.restore": after = { ...before, deletedAt: null, updatedAt: now }; break;
-      case "link.set": after = { ...before, data: { ...before.data, ...normalise({ [op.field]: op.to }, collection, index, errors, options.scope) }, updatedAt: now }; break;
+      case "record.update": after = { ...before, data: { ...before.data, ...normalise(op.set, collection, index, errors, options.scope) }, body: op.body === undefined ? before.body : op.body, updatedAt: revision }; break;
+      case "record.delete": after = { ...before, deletedAt: now, updatedAt: revision }; break;
+      case "record.restore": after = { ...before, deletedAt: null, updatedAt: revision }; break;
+      case "link.set": after = { ...before, data: { ...before.data, ...normalise({ [op.field]: op.to }, collection, index, errors, options.scope) }, updatedAt: revision }; break;
       case "file.attach": {
         const field = fieldOf(collection, op.field);
         if (!field || (field.type !== "file" && field.type !== "image")) return fail("unknown_field", `${op.field} is not a file field of ${collection.name}`);
         const list = Array.isArray(before.data[op.field]) ? (before.data[op.field] as unknown[]) : [];
-        after = { ...before, data: { ...before.data, [op.field]: [...list, op.file] }, updatedAt: now };
+        after = { ...before, data: { ...before.data, [op.field]: [...list, op.file] }, updatedAt: revision };
         break;
       }
     }

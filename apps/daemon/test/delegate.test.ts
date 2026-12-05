@@ -48,7 +48,7 @@ describe("Opal hands the work to helpers", () => {
     await until(() => s.runs.running("h_first").length === 0);
     // The request went with the work: not done because Opal's turn ended.
     expect(driver.drives[1]!.brief).toContain("## The definition (your working folder)");
-    expect(asked(s)).toEqual([{ hatchling: "h_research", status: "working", note: null }]);
+    expect(asked(s)).toEqual([{ hatchling: "h_first", status: "waiting", note: expect.stringContaining("three coffee roasters") }, { hatchling: "h_research", status: "working", note: null }]);
     driver.drives[1]!.finish("Roaster A, Roaster B and Roaster C.");
     await until(() => asked(s)[0]!.status === "done");
     const said = s.stage.snapshot().bubbles.at(-1)!;
@@ -70,7 +70,7 @@ describe("Opal hands the work to helpers", () => {
     await tool(driver.drives[0]!, "delegate").handler({ to: "h_research", task: "Find coffee suppliers near the user.", title: "Coffee shop" });
     await until(() => driver.drives.length === 2);
     driver.drives[0]!.finish("Wren is on it.");
-    expect(s.runs.requests.inView()).toMatchObject([{ hatchling: "h_research", title: "Coffee shop", goal: true }]);
+    expect(s.runs.requests.inView()).toMatchObject([{ hatchling: "h_first", goal: true }, { hatchling: "h_research", title: "Coffee shop", goal: true }]);
     driver.drives[1]!.finish("I could not find any supplier yet.");
     // Tried again by itself, by the helper, and its words still land in the owner's conversation.
     await until(() => driver.drives.length === 3);
@@ -95,7 +95,7 @@ describe("Opal hands the work to helpers", () => {
     await s.proposals.decide(card.id, true);
     await until(() => driver.drives.length === 2);
     expect(driver.drives[1]!.prompt).toContain("Write today's BaZi reading");
-    expect(asked(s)[0]).toMatchObject({ hatchling: "h_bazi", status: "working" });
+    expect(asked(s)).toMatchObject([{ hatchling: "h_first", status:"waiting" }, { hatchling: "h_bazi", status:"working" }]);
     driver.drives[1]!.finish("Today favours steady work.");
     await until(() => asked(s)[0]!.status === "done");
 
@@ -105,6 +105,29 @@ describe("Opal hands the work to helpers", () => {
     driver.drives[2]!.finish("Asked.");
     await until(() => s.runs.running().length === 0);
     await s.proposals.decide(s.proposals.list("waiting").find((p) => p.kind === "bus")!.id, false);
-    expect(asked(s)[1]).toMatchObject({ status: "open", note: "You declined the helper" });
+    expect(asked(s).at(-1)).toMatchObject({ status: "open", note: "You declined the helper" });
   });
+});
+
+it("keeps the original request and blocks publishing when the check cannot verify a result", async () => {
+  const {s,driver} = await open();
+  try {
+    await s.bus.arrive(researcher("h_worker","Wren") as never,true);
+    const started = s.runs.start({hatchling:"h_first",request:"Prepare, check, then publish my reading.",origin:"chat"});
+    await until(() => driver.drives.length === 1);
+    const delegate = tool(driver.drives[0]!, "delegate");
+    const hand = async (task:string, after?:string) => /Step (rq_[a-z0-9]+)\./.exec(String(await delegate.handler({to:"h_worker",task,after})))![1]!;
+    const build = await hand("Plan the reading");
+    const check = await hand("Verify the Markdown reading",build);
+    const release = await hand("Publish the reading",check);
+    driver.drives[0]!.finish("Working on it.");
+    await started;
+    await until(() => driver.drives.length === 2);
+    driver.drives[1]!.finish("The reading will cover today's three cards.");
+    await until(() => driver.drives.length === 3);
+    driver.drives[2]!.finish("Done.");
+    await until(() => s.steps.get(check)?.state === "blocked");
+    expect(s.steps.get(release)).toMatchObject({dependency:check,state:"queued",run:null});
+    expect(s.runs.requests.get(s.steps.get(build)!.parent!)).toMatchObject({status:"waiting",note:"Verify the Markdown reading"});
+  } finally { await s.stop(); }
 });

@@ -41,21 +41,19 @@ export class Makes {
   }
 
   /** The owner says more in a make conversation, from Egg. */
-  say(talk: string, text: string, screen?: string): void {
+  say(talk: string, text: string, screen?: string, attachments: BubbleAttachment[] = [], goal = false): void {
     const job = this.job(talk);
     if (!job) throw new Error("There is no such conversation");
-    this.go(talk, job, text, [job.context, screen].filter(Boolean).join("\n\n"), []);
+    this.go(talk, job, text, [job.context, screen].filter(Boolean).join("\n\n"), attachments, goal);
   }
 
-  private go(talk: string, job: Job, text: string, context: string | undefined, attachments: BubbleAttachment[]): void {
+  private go(talk: string, job: Job, text: string, context: string | undefined, attachments: BubbleAttachment[], goal = false): void {
     this.s.stage.bubble("user", text, { talk, attachments: attachments.length ? attachments : undefined });
     // More while it works goes into that work.
     const run = this.s.runs.runIn(talk);
-    if (run && this.s.runs.steer(run, text, context)) return;
+    if (!goal && !attachments.length && run && this.s.runs.steer(run, text, context)) return;
     const extra = context ?? job.context;
-    void (async () => {
-      if (run) await this.s.runs.ended(run);
-      await this.s.runs.start({ hatchling: job.hatchling, request: text, origin: "chat", talk, topic: talk, title: job.title, make: true, extra, attachments });
-    })().catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    const step = this.s.steps.queue({ hatchling: job.hatchling, request: text, origin: "chat", talk, topic: talk, title: job.title, make: true, extra, attachments, goal });
+    void (run ? this.s.runs.ended(run).then(() => this.s.steps.dispatch(step)) : this.s.steps.dispatch(step)).catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 }

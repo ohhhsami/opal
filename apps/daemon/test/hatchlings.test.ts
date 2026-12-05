@@ -174,7 +174,7 @@ describe("the local half of a cloud hatchling", () => {
     const results = await s.cloud.pull(egg.definition.hatchlings.h_prices!);
     expect(results.map((r) => r.outcome)).toEqual(["applied", "held", "stale", "rejected"]);
     expect(recordsOf(egg.db, "c_orders")[0]!.data).toMatchObject({ f_total: 99, f_name: "Chairs" });
-    expect(digest!.extract.c_orders![0]).toEqual({ id: "r_a", f_name: "Chairs", f_total: 99 });
+    expect(digest!.extract.c_orders![0]).toEqual({ id: "r_a", updatedAt: expect.any(String), f_name: "Chairs", f_total: 99 });
     expect(await s.cloud.pull(egg.definition.hatchlings.h_prices!)).toEqual([]);
     expect(acks).toHaveLength(1);
   });

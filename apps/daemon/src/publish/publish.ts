@@ -1,5 +1,6 @@
 // Putting a thing online, changing who sees it, and taking it down. The network keeps what is published; this
 // copy only asks, as the signed-in owner.
+import { assertVisibility } from "./decisions.ts";
 import type { Site, SiteCard, SiteList, SitePatch } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { candidates, gather, type Candidate } from "./sources.ts";
@@ -12,20 +13,27 @@ const withUrl = (s: Services, site: Site, here = 0): Published => ({ ...site, ur
 /** `replaces`: something already online that this is a new version of. It keeps its address and how it is seen. */
 export async function publish(s: Services, source: string, opts: { visibility?: "public" | "private"; title?: string; about?: string; replaces?: Site } = {}, roots?: string[]): Promise<Published> {
   const g = gather(s.egg, source, roots);
-  const { site } = await s.network.call<{ site: Site }>("POST", "/sites", {
-    source, title: (opts.title ?? g.title).trim().slice(0, 120), about: (opts.about ?? g.about).slice(0, 300), kind: g.kind,
+  const { site } = await s.network.call<{ site: Site }>("POST", "/sites/candidates", {
+    gameRules: g.gameRules, verify: g.verify, files: g.files.map(f => f.path), source, title: (opts.title ?? g.title).trim().slice(0, 120), about: (opts.about ?? g.about).slice(0, 300), kind: g.kind,
     visibility: opts.visibility ?? opts.replaces?.visibility ?? "private", together: g.together, login: g.login, topics: g.topics ?? [], data: g.data,
     ...(opts.replaces ? { replaces: opts.replaces.id } : {}),
   });
+  const revision = site.revision;
+  if (!revision) throw new Error("The network did not create a candidate");
   // A few at a time: a site can be thousands of small files.
   const queue = [...g.files];
   await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let f = queue.shift(); f; f = queue.shift()) await s.network.put(site.id, f.path, f.bytes());
+    for (let f = queue.shift(); f; f = queue.shift()) await s.network.put(site.id, f.path, f.bytes(), revision);
   }));
-  await s.network.call("POST", `/sites/${site.id}/commit`, { files: g.files.map((f) => f.path) });
+  await s.network.call("POST", `/sites/${site.id}/seal`, { revision });
+  await s.network.verify(`${s.network.url}/s/${site.id}?candidate=${revision}`, site, g.verify);
+  await s.network.call("POST", `/sites/${site.id}/verified`, { revision });
+  assertVisibility(s, source, site.visibility);
+  if (opts.replaces) assertVisibility(s, opts.replaces.source, site.visibility);
+  const { site: live } = await s.network.call<{ site: Site }>("POST", `/sites/${site.id}/commit`, { revision });
   // How it looks now, for the world. After the answer, never in its way.
-  void picture(s, site);
-  return withUrl(s, site);
+  void picture(s, live);
+  return withUrl(s, live);
 }
 
 export type Shelf = { network: string | null; account: { id: string; name: string } | null; hasCreations: boolean; mine: Published[]; candidates: Candidate[] };
@@ -57,6 +65,11 @@ export function versionOf(online: Site[], source: string, title: string): Site |
 }
 
 export async function change(s: Services, id: string, patch: SitePatch): Promise<Published> {
+  if (patch.visibility === "public") {
+    const target = (await mine(s)).find(site => site.id === id);
+    if (!target) throw new Error("Unknown publication");
+    assertVisibility(s, target.source, "public");
+  }
   const { site } = await s.network.call<{ site: Site }>("PATCH", `/sites/${id}`, patch);
   // Turned public with no picture yet: it is about to be shown in the world.
   if (site.visibility === "public" && !site.thumb) void picture(s, site);

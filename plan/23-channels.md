@@ -177,7 +177,7 @@ The owner sends a voice note or types, as they like. The reply comes back the wa
 - A remark on a cloud approval is kept on the card. `egg-approve` prints it under its answer, so the machine's files changed and every machine builds itself again once.
 - A chat run may send up to four lines before its reply, with `$EGG_API/say`. Nothing was added to the machine's image, so no machine rebuilds.
 - Replies are plain text, sent whole. Streaming a reply as it is written is not built.
-- Messages that wait while a run is in flight are answered on the channel written from last.
+- Every incoming message keeps its own channel, conversation reference and reply mode. Each queued turn has a request ID. The hub records that ID and the send operation before calling the platform. An ambiguous send stays unknown (E7, E9).
 - Voice notes, 2026-12-04: `hear` and `speak` on the adapter shape, `channels/speech.ts` (the `AI` binding, and an MP3's length by its frames, which LINE asks for). The Hub keeps the language last spoken on the channel's row (`voice`, empty once the owner types), and `channelSay` takes `reply`. A note on its way to LINE is `chat_notes`, served without a bearer at `/channel/line/voice/<name>.mp3`.
 
 Proven:

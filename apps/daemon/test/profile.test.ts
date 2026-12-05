@@ -85,11 +85,25 @@ describe("a keeper's routines", () => {
     // Due together: one starts, the other waits for the run going now.
     expect(first).toHaveLength(1);
     await settled(s);
-    const second = await s.scheduler.tick(new Date(later.getTime() + 30_000));
+    await s.scheduler.tick(new Date(later.getTime() + 30_000));
     await settled(s);
-    expect([...first, ...second].sort()).toEqual([`h_health/${ids[2]}`, `h_health/${ids[3]}`].sort());
+    expect(s.egg.db.all<{input: string}>("SELECT input FROM work_steps WHERE state='verified'").map(r => JSON.parse(r.input).request).join(" ")).toMatch(/Remind me to weigh in/);
+    expect(s.egg.db.all("SELECT id FROM work_steps WHERE state='verified'")).toHaveLength(2);
     // The one-off does not come back.
     expect(await s.scheduler.tick(new Date(later.getTime() + 2 * 3600_000))).not.toContain(`h_health/${ids[2]}`);
+  });
+
+  it("records one skipped occurrence and its reason for a paused routine", async () => {
+    const {s,h} = await withKeeper();
+    const helper = await saveRoutine(s,h(),{name:"Paused check",do:"Review the log",when:[{kind:"time",every:"hourly"}],paused:true});
+    const routine = routinesOf(helper).find(r => r.name === "Paused check")!;
+    const now = new Date();
+    s.egg.db.setMeta("lastrun:" + helper.id + ":" + routine.id, new Date(now.getTime() - 65 * 60_000).toISOString());
+    await s.scheduler.tick(now);
+    await s.scheduler.tick(now);
+    expect(s.egg.db.all("SELECT state,result FROM work_steps WHERE id LIKE ?", "due:" + helper.id + ":" + routine.id + ":%"))
+      .toEqual([{state:"skipped",result:"Paused"}]);
+    await s.stop();
   });
 
   it("refuses a routine that says nothing, and removes one by id", async () => {

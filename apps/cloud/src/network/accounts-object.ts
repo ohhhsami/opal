@@ -101,6 +101,14 @@ export class Accounts extends DurableObject<Env> {
 
   named(names: string[]): string[] { return names.filter((name) => accountByName(this.#sql, name)); }
   owned(account: string): Owned[] { return ownedBy(this.#sql, account); }
+  reserve(account: string, source: string, candidate: string): string {
+    return this.ctx.storage.transactionSync(() => {
+      const existing = ownedSource(this.#sql, account, source);
+      if (existing) return existing;
+      own(this.#sql, account, candidate, source, new Date());
+      return candidate;
+    });
+  }
   ownedSource(account: string, source: string): string | null { return ownedSource(this.#sql, account, source); }
   own(account: string, site: string, source: string): void { own(this.#sql, account, site, source, new Date()); }
   disown(account: string, site: string): void { disown(this.#sql, account, site); }

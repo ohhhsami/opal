@@ -57,6 +57,7 @@ export function SharePanel({ source, title }: { source: string; title: string })
         </div>
       )}
       <div className="share-ends">
+        {site.canRollBack && <button type="button" className="egg-button" disabled={busy} onClick={() => run(post(`/api/published/${site.id}/rollback`, { version: site.version }))}>Restore previous version</button>}
         <button type="button" className="egg-button" disabled={busy} onClick={() => run(post("/api/published", { source, visibility: site.visibility, title: site.title }))}><Icon name="refresh-cw" size={14} />{busy ? "Working" : "Update"}</button>
         <button type="button" className="egg-button" disabled={busy} onClick={() => run(del(`/api/published/${site.id}`))}><Icon name="trash-2" size={14} />Unpublish</button>
       </div>

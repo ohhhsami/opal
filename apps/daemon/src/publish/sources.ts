@@ -2,13 +2,13 @@
 // an HTML file, or a text file as a document. The source's name is what keeps its address when published again.
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { DOCUMENT_FILE, lookOf, SITE_LIMITS, SITE_MANIFEST_FILE, SiteManifest, type Page } from "@egg/schema";
+import { DOCUMENT_FILE, lookOf, SITE_LIMITS, SITE_MANIFEST_FILE, SiteManifest, type Page, type VisitorCheck, type GameRules } from "@egg/schema";
 import { query } from "../data/query.ts";
 import type { Egg } from "../egg.ts";
 import { documentPage, markdownToHtml } from "./markdown.ts";
 
 export type Candidate = { source: string; title: string; kind: "site" | "document"; together: boolean; login: "none" | "egg"; page?: string; file?: string };
-export type Gathered = Candidate & { about: string; topics?: string[]; files: { path: string; bytes: () => Buffer; size: number }[]; data?: unknown };
+export type Gathered = Candidate & { gameRules?: GameRules; verify?: VisitorCheck; about: string; topics?: string[]; files: { path: string; bytes: () => Buffer; size: number }[]; data?: unknown };
 
 type Block = { id: string; component: string; site?: string; html?: string; file?: string; children?: string[] };
 /** The one Embed a page is, if that is all it is. */
@@ -19,7 +19,8 @@ function embedOf(page: Page): Block | null {
 }
 
 function manifestIn(dir: string): SiteManifest {
-  try { return SiteManifest.parse(JSON.parse(readFileSync(join(dir, SITE_MANIFEST_FILE), "utf8"))); } catch { return SiteManifest.parse({}); }
+  const file = join(dir, SITE_MANIFEST_FILE);
+  return SiteManifest.parse(existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {});
 }
 
 /** Every file under a folder, as paths with forward slashes. Links are not followed: a site is its own files. */
@@ -84,6 +85,11 @@ export function gather(egg: Egg, source: string, roots: string[] = [egg.store.di
   const files = paths.map((path) => ({ path, bytes: () => readFileSync(join(dir, path)), size: lstatSync(join(dir, path)).size }));
   const total = files.reduce((n, f) => n + f.size, 0);
   if (total > SITE_LIMITS.bytes || files.some((f) => f.size > SITE_LIMITS.file)) throw new Error("That site is too large to publish");
+  const frozen = files.map(f => {
+    const bytes = f.bytes();
+    if (bytes.length !== f.size) throw new Error("Site files changed while packaging");
+    return { ...f, bytes: () => bytes };
+  });
   const manifest = manifestIn(dir);
-  return { ...found, about: manifest.about ?? "", topics: manifest.topics, data, files };
+  return { ...found, verify: manifest.verify, gameRules: manifest.gameRules, about: manifest.about ?? "", topics: manifest.topics, data, files: frozen };
 }

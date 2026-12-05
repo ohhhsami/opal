@@ -50,11 +50,11 @@ export class ClaudeDriver implements AgentDriver {
     const eggTools = o.tools.map((t) => `mcp__egg__${t.name}`);
     // Structured file tools stay inside the worktree and skills. The owner has separately enabled unrestricted
     // Bash access, so shell commands run with the user's normal computer permissions.
-    const readable = (path: unknown) => path === undefined || inside(o.cwd, path) || (!!o.skills && inside(o.skills, path)) || (typeof path === "string" && o.readableFiles?.some((file) => resolve(file) === resolve(path)) === true);
+    const readable = (path: unknown) => path === undefined || inside(o.cwd, path) || (!!o.savedFilesDir && inside(o.savedFilesDir, typeof path === "string" ? resolve(o.cwd, path) : path)) || (!!o.skills && inside(o.skills, path)) || (typeof path === "string" && o.readableFiles?.some((file) => resolve(file) === resolve(path)) === true);
     const canUseTool: CanUseTool = async (name, input) => {
       if (eggTools.includes(name) || name === "Skill") return { behavior: "allow", updatedInput: input };
       if (name === "Bash") return { behavior: "allow", updatedInput: input };
-      if (READ_TOOLS.includes(name)) return readable(input.file_path ?? input.path) ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "You may only read files inside your working folder." };
+      if (READ_TOOLS.includes(name)) return readable(input.file_path ?? input.path) ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "Use your working folder or the workspace’s saved files. Look up an earlier attachment with other_work." };
       if (WRITE_TOOLS.includes(name) && o.writes && inside(o.cwd, input.file_path)) return { behavior: "allow", updatedInput: input };
       if (name === "WebSearch" && maySearch(o.web)) return { behavior: "allow", updatedInput: input };
       if (name === "WebFetch" && hostAllowed(o.web, input.url)) return { behavior: "allow", updatedInput: input };

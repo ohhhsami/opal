@@ -14,7 +14,8 @@ import {
   activeRun, addTokens, budgetStopText, canStart, dayOf, endRun, getRun, markBudgetHit, markFinishing, setAnswer, setRun, startRun, tokensLeft,
   type Run, type Trigger,
 } from "../store/runs.ts";
-import { getMeta, setMeta } from "../store/sql.ts";
+import { workFor } from "./work-queue.ts";
+import { getBlob, putBlob, getMeta, setMeta } from "../store/sql.ts";
 import { brief, rules } from "./brief.ts";
 import { parseStream, wholeLines, type Result } from "./stream-json.ts";
 import { hasOutput, localOutcome, queueRoutineAnswer } from "./delivery.ts";
@@ -39,7 +40,7 @@ export class RunLoop {
   }
 
   /** Starts a run now. One at a time. A busy helper cannot accept a different task. */
-  async begin(trigger: Trigger, task: string | null): Promise<Begun> {
+  async begin(trigger: Trigger, task: string | null, accepted?: (run: string) => void, operation?: string): Promise<Begun> {
     const { sql } = this.#core;
     const { hatchling, budget: on } = this.#core.identity();
     const now = new Date();
@@ -55,8 +56,9 @@ export class RunLoop {
       this.#core.append(systemFinding(newId("run"), `k_budget_${dayOf(now)}`, "Budget reached", check.text, "A run was due but today's budget is spent"));
       return { run: null, reason: "over-budget" };
     }
-    const id = newId("run");
+    const id = operation ?? newId("run");
     startRun(sql, { id, trigger, task: task?.slice(0, 12_000) ?? null, base_commit: digestInfo(sql)?.commit ?? null }, now);
+    accepted?.(id);
     this.#core.log("note", `Run started (${trigger})`, id);
     await this.#core.after(TICK_SECONDS, "tickRun");
     await this.#core.after(HOUSEKEEP_SECONDS, "housekeep");
@@ -154,6 +156,12 @@ export class RunLoop {
       files["extract.json"] = JSON.stringify(digest.extract, null, 1);
       files["notes.md"] = digest.notes;
       files["hatchling.json"] = JSON.stringify(hatchling, null, 2);
+    }
+    if (run.trigger === "schedule") {
+      const records = Object.values(digest?.extract ?? {}).flat();
+      const work = workFor(sql, run.id);
+      const baseline = work && getBlob(sql, "baseline:" + work.id);
+      putBlob(sql, `revisions:${run.id}`, baseline ?? JSON.stringify(Object.fromEntries(records.filter(r => typeof r.updatedAt === "string").map(r => [r.id, r.updatedAt]))));
     }
     const dir = runDir(run.id);
     await machine.run(["mkdir", "-p", dir]);

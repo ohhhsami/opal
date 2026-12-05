@@ -33,7 +33,7 @@ export type ContactPut = z.infer<typeof ContactPut>;
 /** The owner's own name, for the line that says whose assistant is writing. */
 export const PeopleSet = z.strictObject({ owner: z.string().trim().max(60) });
 /** A hatchling asks to message a contact, by name or id. `by` is its name, for the card. */
-export const MessageAsk = z.strictObject({ hatchling: z.string().min(1).max(64), by: z.string().max(60).optional(), to: z.string().trim().min(1).max(60), text: z.string().trim().min(1).max(4000) });
+export const MessageAsk = z.strictObject({ operation: z.string().regex(/^ms_[0-9a-f]{24,64}$/).optional(), hatchling: z.string().min(1).max(64), by: z.string().max(60).optional(), to: z.string().trim().min(1).max(60), text: z.string().trim().min(1).max(4000) });
 export type MessageAsk = z.infer<typeof MessageAsk>;
 export const MESSAGE_DECISIONS = ["send", "always", "deny"] as const;
 export type MessageDecision = (typeof MESSAGE_DECISIONS)[number];
@@ -55,7 +55,7 @@ export type Contact = {
 };
 export type OutMessage = {
   id: string; contact: string; name: string; channel: ChannelName; hatchling: string; text: string; at: string; expiresAt: string;
-  status: "waiting" | "sent" | "denied" | "expired" | "failed";
+  status: "waiting" | "sent" | "denied" | "expired" | "failed" | "unknown";
   note: string | null;
   /** When it was sent, refused or failed. */
   doneAt: string | null;

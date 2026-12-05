@@ -8,7 +8,7 @@ import { addCall, addHelper, answered, callsSince, endCall, getCall, keepLine, l
 import { getChannel, pairChat } from "../store/channels.ts";
 import { byChat, getMeta as peopleMeta } from "../store/contacts.ts";
 import type { Sql } from "../store/sql.ts";
-import { asRecord, asText, ChannelError, parseJson, splitText, type Creds, type To } from "./adapter.ts";
+import { asRecord, asText, SendRefused, ChannelError, parseJson, splitText, type Creds, type To } from "./adapter.ts";
 import { CHOICE_DIGIT, CHOICES, ownerUpdate, ownerVoice, sessionFor, TOOL_NAMES, type Choice } from "./call-session.ts";
 import { TELNYX_TRUNK } from "./telnyx.ts";
 
@@ -156,7 +156,7 @@ export class Calls {
   async #dial(who: "owner" | "contact", chat: string, text: string, creds: Creds, asked: boolean): Promise<string> {
     const { sql } = this.#d;
     const now = this.#d.now();
-    if (openCalls(sql).length) throw new ChannelError("Another call is going on");
+    if (openCalls(sql).length) throw new SendRefused("Another call is going on");
     if (callsSince(sql, now) >= CALL_LIMITS.perDay) throw new ChannelError("Enough calls for today");
     if (text.length > 1200) throw new ChannelError("Too long to say on a call");
     if (!creds.user || !creds.pass || !creds.number) throw new ChannelError("Calls out are not set up");

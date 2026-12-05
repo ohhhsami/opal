@@ -37,6 +37,10 @@ export function publishRoutes(r: Router, s: () => Services): void {
     if (!patch.success) throw new HttpError(400, patch.error.issues[0]?.message ?? "Not understood");
     return ask(change(s(), c.params.id!, patch.data));
   });
+  r.post("/api/published/:id/rollback", async c => {
+    const { version } = await c.body<{ version: number }>();
+    return ask(s().network.call("POST", `/sites/${c.params.id}/rollback`, { version }));
+  });
   r.delete("/api/published/:id", (c) => ask(unpublish(s(), c.params.id!)));
   r.get("/api/everyone", (c) => ask(everyone(s(), (c.query.get("q") ?? "").slice(0, 120), c.query.get("cursor"))));
   r.get("/api/world/visit", async () => ({ url: await ask(worldUrl(s())) }));

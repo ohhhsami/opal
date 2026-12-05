@@ -93,6 +93,8 @@ export async function soundAt(fetcher: typeof fetch, url: string, init: RequestI
 export const OK: Answer = { status: 200, body: `{"ok":true}`, type: "application/json" };
 
 export class ChannelError extends Error {}
+/** The destination was never contacted, or explicitly rejected the send. */
+export class SendRefused extends ChannelError {}
 
 /** Cuts a long reply at a paragraph, a line or a space, so no piece passes the platform's limit. */
 export function splitText(text: string, max: number): string[] {

@@ -49,6 +49,15 @@ CREATE TABLE IF NOT EXISTS pins (page TEXT PRIMARY KEY, by TEXT NOT NULL, why TE
 CREATE TABLE IF NOT EXISTS visits (page TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (page, day));
 CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, at TEXT NOT NULL, thread TEXT NOT NULL, hatchling TEXT NOT NULL, text TEXT NOT NULL,
   run TEXT, topic TEXT, status TEXT NOT NULL, note TEXT, updated TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS artifact_origins(file TEXT PRIMARY KEY REFERENCES files(id), run TEXT NOT NULL, request TEXT, cloud_key TEXT);
+CREATE INDEX IF NOT EXISTS artifact_run ON artifact_origins(run);
+CREATE TABLE IF NOT EXISTS publication_decisions(source TEXT PRIMARY KEY, until_at TEXT NOT NULL, run TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS work_steps(id TEXT PRIMARY KEY, parent TEXT, input TEXT NOT NULL, dependency TEXT, state TEXT NOT NULL, run TEXT, result TEXT);
+CREATE TABLE IF NOT EXISTS phone_replies(request TEXT PRIMARY KEY, channel TEXT NOT NULL, delivery TEXT NOT NULL DEFAULT 'pending');
+CREATE TABLE IF NOT EXISTS work_baselines(step TEXT PRIMARY KEY,journal_seq INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS work_run ON work_steps(run);
+CREATE INDEX IF NOT EXISTS work_parent ON work_steps(parent);
+CREATE INDEX IF NOT EXISTS work_state ON work_steps(state);
 CREATE INDEX IF NOT EXISTS requests_run ON requests(run);
 CREATE INDEX IF NOT EXISTS requests_thread ON requests(thread, status);
 `;
@@ -85,6 +94,8 @@ export class Db {
     });
     // A request can be a goal: kept at until it is reached (plan/26-several-at-once.md).
     const asked = new Set(this.all<{ name: string }>("PRAGMA table_info(requests)").map((c) => c.name));
+    if (!asked.has("expected")) this.db.exec("ALTER TABLE requests ADD COLUMN expected TEXT");
+    if (!asked.has("result_id")) this.db.exec("ALTER TABLE requests ADD COLUMN result_id TEXT");
     if (!asked.has("goal")) this.db.exec("ALTER TABLE requests ADD COLUMN goal INTEGER NOT NULL DEFAULT 0");
     if (!asked.has("tries")) this.db.exec("ALTER TABLE requests ADD COLUMN tries TEXT");
     if (!asked.has("options")) this.db.exec("ALTER TABLE requests ADD COLUMN options TEXT");

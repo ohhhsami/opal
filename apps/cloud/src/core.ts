@@ -1,5 +1,5 @@
 // What the parts of a hatchling's object share. The object builds one of these and hands it around.
-import type { ActivityEntry, Hatchling, CloudAgent } from "@egg/schema";
+import type { ChannelName, ActivityEntry, Hatchling, CloudAgent } from "@egg/schema";
 import type { Machine } from "./machine/machine.ts";
 import type { Appended, NewItem } from "./store/inbox.ts";
 import type { Run } from "./store/runs.ts";
@@ -26,7 +26,7 @@ export type Core = {
   /** Someone has the screen or a terminal open. */
   watched(): boolean;
   /** Sends a line to the owner's paired chat. False when there is none. `reply` is the answer to their message: said, when they spoke. */
-  say(text: string, reply?: boolean): Promise<boolean>;
+  say(text: string, reply?: boolean, channel?: ChannelName, request?: string, operation?: string): Promise<boolean>;
   /** A run is over and saved. */
   ended(run: Run): Promise<void>;
 };

@@ -16,6 +16,7 @@ import { ensureMerges } from "./hatchlings/grow.ts";
 import { Keepers } from "./hatchlings/keepers.ts";
 import { Proposals } from "./hatchlings/proposals.ts";
 import { Withdraw } from "./hatchlings/withdraw.ts";
+import { WorkSteps } from "./runs/work-steps.ts";
 import { resumeInterrupted } from "./runs/recovery.ts";
 import { Heartbeat } from "./hatchlings/heartbeat.ts";
 import { Polish } from "./polish/polish.ts";
@@ -60,6 +61,7 @@ export class Services {
   readonly bus: Bus;
   readonly keepers: Keepers;
   readonly runs: Runs;
+  readonly steps = new WorkSteps(this);
   /** A minute after the owner's work ends, the hatchling looks back for anything missed. */
   readonly lookBack: LookBack;
   readonly evolution: Evolution;
@@ -359,7 +361,10 @@ export class Services {
   }
 
   resumeInterrupted(): void {
+    this.runs.requests.resumeChecks(this.judge);
+    this.steps.drain();
     resumeInterrupted(this);
+    void this.phone.flush().catch(() => undefined);
     this.runs.requests.reviewPartial();
   }
 

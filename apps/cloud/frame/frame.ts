@@ -33,12 +33,14 @@ const toSignIn = (): void => {
 type PeerState = { user?: { name: string; color: string }; cursor?: { x: number; y: number } | null };
 
 async function start(): Promise<void> {
-  const seen = await fetch(`/sites/${id}`, token ? { headers: { authorization: `Bearer ${token}` } } : {}).then((r) => (r.ok ? (r.json() as Promise<SiteSeen>) : null));
+  const preview = new URLSearchParams(location.search).get("candidate");
+  const seen = await fetch(`/sites/${id}${preview ? "?candidate=" + encodeURIComponent(preview) : "?room=" + encodeURIComponent(table)}`, token ? { headers: { authorization: `Bearer ${token}` } } : {}).then((r) => (r.ok ? (r.json() as Promise<SiteSeen>) : null));
   if (!seen) return void root.append(card("Nothing here"));
   const { site, me } = seen;
   if (site.login === "egg" && !me) return void root.append(card(site.title, "Sign in", toSignIn));
 
-  const live = site.together || site.login === "egg";
+  const base = site.revision ? `/s/${id}/r/${site.revision}/` : `/s/${id}/~/`;
+  const live = !preview && (site.together || site.login === "egg");
   const bar = el("div", { class: "bar" });
   const faces = el("div", { class: "faces" });
   const share = el("button", { class: "icon", "aria-label": "Copy the address", title: "Copy the address" });
@@ -75,18 +77,26 @@ async function start(): Promise<void> {
 
   let hello: RoomHello | null = null;
   const name = me?.name ?? "Guest";
+  let game = false;
+  const cells = new Map<string, unknown>();
   const room: Room | null = live ? joinRoom(id, token, {
     hello: (h) => {
       hello = h;
       room!.awareness.setLocalStateField("user", { name, color: h.color });
       greet();
     },
+    game: (set, removed) => {
+      game = true;
+      for (const key of removed) cells.delete(key);
+      for (const [key, value] of Object.entries(set)) cells.set(key, value);
+      post({ type: "egg:state", set, removed });
+    },
     synced: () => synced(),
     event: (from, eventName, data) => post({ type: "egg:event", from, name: eventName, data }),
     gone: () => { root.replaceChildren(card("Nothing here")); },
-  }, table) : null;
+  }, table, site.revision) : null;
 
-  if (!room) attend(id, token, table);
+  if (!room && !preview) attend(id, token, table);
 
   // A document that is written together is an editor. Anything else is the site's own files in a sandboxed frame.
   let view: HTMLIFrameElement | null = null;
@@ -107,13 +117,13 @@ async function start(): Promise<void> {
       opened = true;
       void import("./doc.ts").then(async ({ openDocument, seedDocument }) => {
         const editor = openDocument(sheet, room, { name, color: hello?.color ?? "#4d6bfa" }, hello?.role !== "view");
-        if (hello?.seed) await seedDocument(editor, room, `/s/${id}/~/document.html`);
+        if (hello?.seed) await seedDocument(editor, room, base + "document.html");
         greet = () => editor.setEditable(hello?.role !== "view");
       });
     };
   } else {
     // The sandbox is on the files themselves (their Content-Security-Policy), so it holds however they are opened.
-    view = el("iframe", { class: "site", allow: "fullscreen; clipboard-write", referrerpolicy: "no-referrer", title: site.title, src: `/s/${id}/~/${site.kind === "document" ? "document.html" : ""}` });
+    view = el("iframe", { class: "site", allow: "fullscreen; clipboard-write", referrerpolicy: "no-referrer", title: site.title, src: base + (site.kind === "document" ? "document.html" : "index.html") });
     root.append(view, cursors);
     post = (message) => view!.contentWindow?.postMessage(message, "*");
     const state = room?.doc.getMap<unknown>("state");
@@ -128,18 +138,28 @@ async function start(): Promise<void> {
     });
     addEventListener("message", (e) => {
       if (e.source !== view!.contentWindow || !e.data || typeof e.data !== "object") return;
-      const m = e.data as { type: string; id?: string; key?: string; value?: unknown; name?: string; data?: unknown; op?: "get" | "set"; x?: number; y?: number };
+      const m = e.data as { type: string; id?: string; key?: string; before?: unknown; value?: unknown; name?: string; data?: unknown; changes?: Extract<import("@egg/schema").RoomText,{type:"move"}>["changes"]; op?: "get" | "set"; x?: number; y?: number };
       if (m.type === "egg:ready") {
         post({ type: "egg:data", data: seen.data ?? {} });
         helloToSite();
-        if (state) post({ type: "egg:state", set: Object.fromEntries(state.entries()), removed: [] });
+        if (state) post({ type: "egg:state", set: Object.fromEntries(game ? cells : state.entries()), removed: [] });
         peersChanged();
       } else if (m.type === "egg:ops") post({ type: "egg:result", id: m.id, ok: false, error: "Not on a published site" });
       else if (m.type === "egg:signin") toSignIn();
-      else if (m.type === "egg:state" && state && hello && hello.role !== "view" && typeof m.key === "string") {
-        room!.doc.transact(() => (m.value === undefined ? state.delete(m.key!) : state.set(m.key!, m.value)), "site");
+      else if (m.type === "egg:move" && room && Array.isArray(m.changes)) {
+        void room.move(m.changes).then(ok => post({ type: "egg:result", id: m.id, ok: true, result: ok }));
+      } else if (m.type === "egg:state" && state && hello && hello.role !== "view" && typeof m.key === "string") {
+        if (game) {
+          const key = m.key;
+          void room!.move([{ key, before: m.before, after: m.value }]).then(ok => {
+            if (!ok) post({ type: "egg:state", set: cells.has(key) ? { [key]: cells.get(key) } : {}, removed: cells.has(key) ? [] : [key] });
+          });
+        } else room!.doc.transact(() => (m.value === undefined ? state.delete(m.key!) : state.set(m.key!, m.value)), "site");
       } else if (m.type === "egg:send" && room) room.send({ type: "event", from: "", name: String(m.name ?? ""), data: m.data });
-      else if (m.type === "egg:mine") void (room ? room.mine(m.op ?? "get", String(m.key ?? ""), m.value) : Promise.resolve(null)).then((value) => post({ type: "egg:result", id: m.id, ok: true, result: value }));
+      else if (m.type === "egg:mine" && preview) {
+        void fetch(`/s/${id}/candidate-store/${encodeURIComponent(preview)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: m.op, key: m.key, value: m.value }) })
+          .then(async r => post({ type: "egg:result", id: m.id, ok: r.ok, result: r.ok ? await r.json() : null }));
+      } else if (m.type === "egg:mine") void (room ? room.mine(m.op ?? "get", String(m.key ?? ""), m.value) : Promise.resolve(null)).then((value) => post({ type: "egg:result", id: m.id, ok: true, result: value }));
       else if (m.type === "egg:cursor" && site.together) room?.awareness.setLocalStateField("cursor", typeof m.x === "number" ? { x: m.x, y: m.y } : null);
       else if (m.type === "egg:scroll") { scroll = { x: m.x ?? 0, y: m.y ?? 0 }; peersChanged(); }
     });

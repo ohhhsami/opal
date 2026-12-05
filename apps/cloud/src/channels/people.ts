@@ -9,6 +9,7 @@ import {
 } from "../store/contacts.ts";
 import { jsonOf } from "../store/channels.ts";
 import type { Sql } from "../store/sql.ts";
+import { SendRefused } from "./adapter.ts";
 import type { Adapter, Creds, Incoming, Ref } from "./adapter.ts";
 
 export type PeopleDeps = {
@@ -95,9 +96,11 @@ export class People {
     if (!c.address) return { ok: false, error: `${c.name} has not opened the invite yet.` };
     if (!(await this.#d.creds(c.channel))) return { ok: false, error: `${CHANNEL_INFO[c.channel].name} is not connected.` };
     expireOut(sql, now);
-    const out = addOut(sql, { contact: c.id, hatchling: a.hatchling, text: a.text.trim() }, now);
+    const existing = a.operation && getOut(sql, a.operation);
+    if (existing) return { ok: true, id: existing.id, status: existing.status, note: existing.note ?? undefined };
+    const out = addOut(sql, { id: a.operation, contact: c.id, hatchling: a.hatchling, text: a.text.trim() }, now);
     if (c.always && sentToday(sql, now) < MESSAGES_PER_DAY) {
-      claimOut(sql, out.id, "sent", now);
+      claimOut(sql, out.id, "unknown", now);
       return this.#send(out, c, out.text);
     }
     const capped = c.always ? `\n${MESSAGES_PER_DAY} sent today: this one asks.` : "";
@@ -115,7 +118,7 @@ export class People {
     if (out.status === "expired") return { ok: false, error: "This one has expired." };
     const c = getContact(sql, out.contact);
     if (!c) { claimOut(sql, id, "denied", this.#d.now()); return { ok: false, error: "That person was removed." }; }
-    if (!claimOut(sql, id, decision === "deny" ? "denied" : "sent", this.#d.now())) return { ok: false, error: "Already answered." };
+    if (!claimOut(sql, id, decision === "deny" ? "denied" : "unknown", this.#d.now())) return { ok: false, error: "Already answered." };
     if (decision === "deny") { this.#d.changed(); return { ok: true, id, status: "denied" }; }
     if (decision === "always") setAlways(sql, c.id);
     return this.#send(out, c, text?.trim() || out.text);
@@ -130,7 +133,7 @@ export class People {
     const name = out ? getContact(this.#d.sql, out.contact)?.name ?? "them" : "them";
     const r = await this.decide(id, decision);
     if (!r.ok) return r.error;
-    return r.status === "sent" ? `Sent to ${name}.` : r.status === "denied" ? "Not sent." : `Not sent: ${r.note ?? "it failed"}`;
+    return r.status === "unknown" ? "Delivery unknown." : r.status === "sent" ? `Sent to ${name}.` : r.status === "denied" ? "Not sent." : `Not sent: ${r.note ?? "it failed"}`;
   }
 
   /** Something on a channel from a chat that is not the owner's. True when it belonged to a person here. */
@@ -172,16 +175,18 @@ export class People {
     const words = hasWritten(sql, c.id) ? text : `${owner ? `${owner}'s` : "An"} assistant here.\n\n${text}`;
     const ref = jsonOf<Ref>(c.ref) ?? (c.channel === "email" ? { subject: owner ? `From ${owner}'s assistant` : "A message" } : {});
     let note: string | null = null;
+    let refused = !held;
     try {
       if (!held) throw new Error(`${CHANNEL_INFO[c.channel].name} is not connected`);
       await this.#d.adapter(c.channel).send(held.creds, { chat: c.address!, ref }, words);
       addLine(sql, c.id, "out", text, now);
     } catch (cause) {
+      refused ||= cause instanceof SendRefused;
       note = (cause as Error).message.slice(0, 200) || "It did not go";
     }
-    setOut(sql, out.id, note ? "failed" : "sent", text, note, now);
+    setOut(sql, out.id, note ? (refused ? "failed" : "unknown") : "sent", text, note, now);
     this.#d.changed();
-    return note ? { ok: true, id: out.id, status: "failed", note } : { ok: true, id: out.id, status: "sent" };
+    return note ? { ok: true, id: out.id, status: refused ? "failed" : "unknown", note } : { ok: true, id: out.id, status: "sent" };
   }
 
   /** Their face, where the platform gives one. Never worth failing over. */

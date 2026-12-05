@@ -32,6 +32,7 @@ export function publishTool(s: Services, run: RunContext): EggTool {
         const visibility = a.public === true ? "public" : a.public === false ? "private" : undefined;
         const site = await publish(s, source, { visibility, title: a.title as string | undefined, about: a.about as string | undefined, replaces }, roots);
         // The owner is shown where it went: the address and its code, in the thing's sharing.
+        s.egg.db.setMeta("published:" + run.id, site.url + "?revision=" + site.revision);
         s.egg.stream.emit({ type: "published", source, title: site.title });
         return `${replaces ? "Updated" : "Published"} ${site.visibility === "public" ? "for everyone" : "privately"} at ${site.url}${site.together ? ". People who open it are in it together." : ""}`;
       } catch (e) {

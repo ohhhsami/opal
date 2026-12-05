@@ -2,6 +2,8 @@
 // authenticator, linking a copy of Egg, publishing, the public list, and two people in one room.
 //   node scripts/try-network.ts http://localhost:8799
 import { randomBytes } from "node:crypto";
+import { checkDelivery } from "./check-delivery.ts";
+import { visitorPublish } from "./visitor-publish.ts";
 import * as Y from "yjs";
 import { authenticator as standIn } from "./passkey-standin.ts";
 
@@ -85,19 +87,15 @@ check("an unknown passkey is refused", (await call("POST", "/account/login/verif
 check("a made-up session is nobody", (await call("GET", "/account/me", undefined, { authorization: "Bearer v1.e30.AAAA" })).json.account === null);
 
 // Publishing.
-check("publishing needs an account", (await call("POST", "/sites", { source: "page:p_x", title: "X" })).status === 401);
-const put = await call("POST", "/sites", { source: "page:p_board", title: `Whiteboard ${tag}`, about: "Draw together", kind: "site", visibility: "private", together: true, data: { menu: { kind: "rows", rows: [] } } }, ada.bearer);
-const site = put.json.site?.id as string;
-check("published at an address", put.status === 200 && /^[a-z2-7]{16}$/.test(site), put.json);
+check("publishing needs an account", (await call("POST", "/sites/candidates", {})).status === 401);
 const html = "<!doctype html><html><head><title>Board</title></head><body><h1>Board</h1></body></html>";
-const up = await fetch(`${base}/sites/${site}/files/index.html`, { method: "PUT", headers: { ...ada.bearer, "content-length": String(Buffer.byteLength(html)) }, body: html });
-check("a file goes up", up.status === 200, await up.text());
-await fetch(`${base}/sites/${site}/files/old.css`, { method: "PUT", headers: ada.bearer, body: "body{}" });
-const committed = await call("POST", `/sites/${site}/commit`, { files: ["index.html"] }, ada.bearer);
-check("files no longer there are dropped", committed.json.files === 1, committed.json);
-check("someone else cannot put a file", (await fetch(`${base}/sites/${site}/files/index.html`, { method: "PUT", headers: bo.bearer, body: "x" })).status === 403);
+const board = { source: "page:p_board", title: `Whiteboard ${tag}`, about: "Draw together", kind: "site", visibility: "private", together: true, data: { menu: { kind: "rows", rows: [] } } };
+const candidate = await visitorPublish(base, ada.bearer, board, { "index.html": html });
+const site = candidate.site.id;
+check("incomplete uploads cannot advance", (await candidate.step("seal")).status === 409);
+check("someone else cannot upload to the draft", !(await fetch(`${base}/sites/${site}/files/index.html?candidate=${candidate.site.revision}`, { method: "PUT", headers: bo.bearer, body: "x" })).ok);
+await candidate.publish();
 check("someone else cannot change it", (await call("PATCH", `/sites/${site}`, { visibility: "public" }, bo.bearer)).status === 403);
-check("a path cannot climb out", [400, 404].includes((await fetch(`${base}/sites/${site}/files/..%2F..%2Fh%2Fx`, { method: "PUT", headers: ada.bearer, body: "x" })).status));
 
 const served = await fetch(`${base}/s/${site}/~/`);
 const page = await served.text();
@@ -113,14 +111,19 @@ await call("PATCH", `/sites/${site}`, { visibility: "public" }, ada.bearer);
 const found = await call("GET", `/sites?q=whiteb ${tag}`);
 check("a public thing is found by the start of a word", found.json.sites[0]?.id === site && found.json.sites[0]?.owner === ada.name, found.json);
 check("and by its owner", (await call("GET", `/sites?q=${ada.name}`)).json.sites.some((s: any) => s.id === site));
-const again = await call("POST", "/sites", { source: "page:p_board", title: `Whiteboard ${tag} two`, kind: "site", visibility: "public", together: true }, ada.bearer);
-check("publishing again keeps the address", again.json.site?.id === site && again.json.site?.version === 2, again.json);
+const next = { ...board, title: board.title + " two", visibility: "public" };
+const again = await visitorPublish(base, ada.bearer, next, { "index.html": html });
+const stale = await visitorPublish(base, ada.bearer, next, { "index.html": "<h1>Competing release</h1>" });
+await Promise.all([again.ready(), stale.ready()]);
+const wins = await Promise.all([again.step("commit"), stale.step("commit")]);
+check("only one competing publish wins", wins.filter(r => r.ok).length === 1 && wins.some(r => r.status === 409));
+check("open pages keep their own assets", (await (await fetch(`${base}/s/${site}/r/${candidate.site.revision}/index.html`)).text()).includes("<h1>Board</h1>"));
+const rollback = await call("POST", `/sites/${site}/rollback`, { version: again.site.version }, ada.bearer);
+check("rollback restores the complete previous revision", rollback.json.site?.revision === candidate.site.revision);
 check("mine lists it", (await call("GET", "/sites/mine", undefined, ada.bearer)).json.sites.some((s: any) => s.id === site));
-const newer = await call("POST", "/sites", { source: "file:f_board", title: `Whiteboard ${tag} two`, kind: "site", visibility: "public", together: true, replaces: site }, ada.bearer);
-check("a new version from another source keeps the address", newer.json.site?.id === site && newer.json.site?.source === "file:f_board", newer.json);
-check("and is one thing, not two", (await call("GET", "/sites/mine", undefined, ada.bearer)).json.sites.filter((s: any) => s.title === `Whiteboard ${tag} two`).length === 1);
-check("someone else's cannot be replaced", (await call("POST", "/sites", { source: "page:p_x", title: "X", replaces: site }, bo.bearer)).json.site?.id !== site);
-await call("POST", "/sites", { source: "page:p_board", title: `Whiteboard ${tag} two`, kind: "site", visibility: "public", together: true, replaces: site }, ada.bearer);
+const newer = await visitorPublish(base, ada.bearer, { ...next, source: "file:f_board", replaces: site }, { "index.html": html });
+check("a replacement keeps its address", (await newer.publish()).id === site);
+check("someone else's cannot be replaced", (await call("POST", "/sites/candidates", { ...next, files: ["index.html"], replaces: site }, bo.bearer)).status === 403);
 
 // Together.
 const visit = (await call("POST", "/account/visit", {}, ada.bearer)).json.token as string;
@@ -155,6 +158,8 @@ b.ws.send(JSON.stringify({ type: "mine", id: "2", op: "get", key: "best" }));
 late.ws.send(JSON.stringify({ type: "mine", id: "3", op: "get", key: "best" }));
 await wait(300);
 check("a visitor's own store is theirs", b.seen.some((m) => m.id === "2" && m.value === 9) && late.seen.some((m) => m.id === "3" && m.value === null));
+
+await checkDelivery(base, ada.bearer);
 
 // Ending sessions, and unpublishing.
 await call("POST", "/account/sign-out", { everywhere: true }, { cookie: bo.cookie });

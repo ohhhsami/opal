@@ -379,3 +379,20 @@ describe("what the Mac asks in the chat", () => {
     expect(w.chats).toEqual(["h_first/telegram: 1"]);
   });
 });
+
+it("reconciles a confirmed send and preserves an ambiguous destination outcome", async () => {
+  const w = world({listeners:1});
+  const secret = await w.paired();
+  await w.hook(secret, text(11,7,"Read my message"));
+  const msg = w.nudges[0] as Extract<Nudge,{type:"chat"}>;
+  expect(w.phone.take(msg.id,"copy-a").ok).toBe(true);
+  expect(w.phone.take(msg.id,"copy-b").ok).toBe(false);
+  expect(w.phone.take(msg.id,"copy-a").ok).toBe(true);
+  expect(await w.phone.say("telegram","received",[],true,msg.id,"reply")).toBe(true);
+  expect(await w.phone.say("telegram","received",[],true,msg.id,"reply")).toBe(true);
+  expect(w.says()).toEqual(["received"]);
+  // Simulate worker termination after the provider accepted the call and before its response was recorded.
+  w.sql.exec("UPDATE chat_sends SET outcome='unknown' WHERE request=?", msg.id);
+  expect(await w.phone.say("telegram","received",[],true,msg.id,"reply")).toBe(false);
+  expect(w.says()).toEqual(["received"]);
+});

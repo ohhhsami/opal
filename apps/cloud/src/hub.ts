@@ -61,7 +61,7 @@ export class Hub extends DurableObject<Env> {
       listeners: () => ctx.getWebSockets().length,
       nudge: (message) => this.nudge(message),
       wakeAt: (ms) => this.#wake(ms),
-      chat: (hatchling, channel, text, spoken) => env.HATCHLING.getByName(hatchling).chat(channel, text, spoken),
+      chat: (hatchling, channel, text, spoken, request, conversation) => env.HATCHLING.getByName(hatchling).chat(channel, text, spoken, request, conversation),
       // Voice notes are heard and said by Workers AI, on the owner's own account.
       speech: env.AI ? workersSpeech(env.AI as unknown as Runner) : null,
       decide: (hatchling, approval, decision, remark) => env.HATCHLING.getByName(hatchling).decideApproval(approval, decision, remark),
@@ -94,6 +94,9 @@ export class Hub extends DurableObject<Env> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return fail(426, "websocket only");
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
+    for (const row of this.#sql.exec<{channel: ChannelName; id: string}>("SELECT channel,id FROM chat_pending p WHERE state='waiting' OR state='local' AND claimant IS NOT NULL AND NOT EXISTS(SELECT 1 FROM chat_sends s WHERE s.request=p.id AND s.operation='reply') ORDER BY rowid")) {
+      server.send(JSON.stringify({ type: "chat", ...row } satisfies Nudge));
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -122,9 +125,9 @@ export class Hub extends DurableObject<Env> {
   channelHook(channel: ChannelName, hooked: Hooked): Promise<Answer | null> { return this.#phone.hook(channel, hooked); }
   /** Something that reached the worker another way than the channel's address: a mail. */
   channelEvent(channel: ChannelName, event: Incoming): Promise<void> { return this.#phone.event(channel, event); }
-  channelTake(id: string): ChannelTaken { return this.#phone.take(id); }
+  channelTake(id: string, claimant?: string): ChannelTaken { return this.#phone.take(id, claimant); }
   /** `reply` is a hatchling's answer to the owner's message: a voice note when they sent one. */
-  channelSay(channel: ChannelName, text: string, reply = false): Promise<boolean> { return this.#phone.say(channel, text, [], reply); }
+  channelSay(channel: ChannelName, text: string, reply = false, request?: string, operation?: string): Promise<boolean> { return this.#phone.say(channel, text, [], reply, request, operation); }
   /** A voice note on its way out, for a platform that fetches it. */
   channelNote(id: string): Sound | null { return this.#phone.note(id); }
   channels(): ChannelsState { return this.#phone.states(); }

@@ -1,6 +1,7 @@
 // A run: one hatchling doing one job. A hatchling has one run of its own, and may have others beside it
 // (plan/26-several-at-once.md). The daemon opens its worktree, drives the agent, reads its events,
 // takes the result through the gate, and sends errors back at most three times.
+import { expectedResult } from "@egg/schema";
 import { failedLine } from "./failed.ts";
 import { formatErrors, tidyList } from "@egg/checker";
 import { type ChatSource, type RunOrigin, type BubbleAttachment, type ChannelName, type Hatchling, onThisMac, type Run, type RunStatus, type SpendKind } from "@egg/schema";
@@ -34,7 +35,8 @@ export type WhileBusy = "stop" | "pause" | "beside";
 /** Runs beside a hatchling's own have no cap (the owner, 2026-11-30): each gets a folder of its own. */
 export const MAX_BESIDE = Number.POSITIVE_INFINITY;
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
-export type StartInput = { replyTo?: DialogueTurn; voiceTurn?: string; hatchling: string; request: string; origin: RunOrigin; source?: ChatSource; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
+export type StartInput = {
+  due?: string; zone?: string; step?: string; intakeId?: string; replyTo?: DialogueTurn; voiceTurn?: string; hatchling: string; request: string; origin: RunOrigin; source?: ChatSource; extra?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
   /** The owner wrote through this chat channel, and the answer goes back through it. */
   channel?: ChannelName;
   /** Opal builds this run itself, even when it only delegates: the unseen polish of a page's layout (plan/42-polish.md). */
@@ -166,6 +168,7 @@ export class Runs extends RunRegistry {
     do { id = `run_${stamp()}_${++this.counter}`; } while (this.get(id));
     const now = new Date().toISOString();
     const opened = !this.closing && db.transaction(() => {
+      if (input.step && !db.run("UPDATE work_steps SET state='running',run=? WHERE id=? AND state='queued'", id, input.step).changes) return false;
       if (input.interrupted && !claimInterrupted(db, input.interrupted, id)) return false;
       db.run("INSERT INTO runs (id, hatchling, request, status, started_at, origin, source, restart_context, resumed_from) VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
         id, h.id, input.request, now, input.origin, source, input.origin === "chat" ? restartContext(input) : null, input.interrupted ?? null);
@@ -198,12 +201,12 @@ export class Runs extends RunRegistry {
     // What the owner asked is kept until it is really done.
     // Talk is no request: whether the words are work is known a moment later, so its request comes then (runs/effort.ts).
     if (input.interrupted) this.requests.tell(thread);
-    else if (input.origin === "chat" && !input.asks) db.transaction(() => this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal, input.replyTo?.words));
+    else if (input.origin === "chat" && !input.asks) db.transaction(() => this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal, input.replyTo?.words, input.step ?? input.intakeId));
     else if (input.origin === "chat") {
       this.requests.takeCarried(thread, h.id, id);
       void input.asks!.then((yes) => {
         if (a.voiceTurn === input.voiceTurn) a.conversational = !yes;
-        if (yes && !a.closed && !a.cancelled) db.transaction(() => this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal, input.replyTo?.words));
+        if (yes && !a.closed && !a.cancelled && db.meta(`opening:${id}`)) db.transaction(() => this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal, input.replyTo?.words, input.step ?? input.intakeId));
         else if (!yes || !this.closing || a.cancelled) this.requests.forgetOpening(id);
       }).catch(() => undefined);
     }
@@ -228,6 +231,7 @@ export class Runs extends RunRegistry {
     const side = a.slot !== h.id;
     // What the run last said: it is also what it answers, so one that asked it (a hatchling, a phone) hears the same.
     let spoken = "";
+    let deferred = false;
     const say = (text: string) => { if (!text.trim()) return; spoken = text.trim(); if (!input.silent) this.s.speak(text, h.id, run.id, input.talk, a.topic ? a.title : undefined, input.here, input.channel, a.thread); };
     const finish = (status: RunStatus, text: string, merged = false, note?: string): Outcome => {
       this.setStatus(run.id, status, note);
@@ -345,7 +349,7 @@ export class Runs extends RunRegistry {
         const drive = (resume: string | null) => {
           const method = this.s.evolution.dispatch(h.id, pick.agent, pick.model, run.id, prompt, tools);
           return this.s.brain(pick.agent).drive({
-            run: run.id, cwd, brief, prompt: method.prompt, tools: method.tools, model: pick.model, effort: effortOf(pick.tier), resume, signal: leg.signal, writes, network, web, readableFiles: attachmentPaths,
+            run: run.id, cwd, brief, prompt: method.prompt, tools: method.tools, model: pick.model, effort: effortOf(pick.tier), resume, signal: leg.signal, writes, network, web, readableFiles: attachmentPaths, savedFilesDir: join(egg.dir, "files"),
             keepWarm: input.origin === "chat", skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => {
               if (e.type === "tool_use") method.observe?.(e.name);
               this.event(run, e);
@@ -455,7 +459,9 @@ export class Runs extends RunRegistry {
         this.setStatus(run.id, "running", "fixing");
         prompt = `The gate rejected your change, so nothing was applied. Fix every error below in your working folder, call check until it returns OK, then finish with one short sentence.\n\n${formatErrors(landed.errors)}`;
       }
-      say(result.text);
+      deferred = expectedResult(input.request) !== "answer" && !!egg.db.get("SELECT 1 FROM requests WHERE run=? AND status='working'",run.id);
+      if (deferred) spoken = result.text.trim();
+      else say(result.text);
       if (clashed) say("It clashed with other work, so it waits for you to choose before it goes in.");
       const outcome = finish("done", result.text, merged);
       if (merged) this.s.afterBuild(h, run.id, input);
@@ -469,7 +475,8 @@ export class Runs extends RunRegistry {
       stage.dropAsks(run.id);
       // What the owner asked is done only when the work is in or the answer came back. A request decided after this is never opened.
       a.closed = true;
-      void this.requests.ended(run.id, { status: this.get(run.id)?.status ?? "failed", merged, held: keepBranch, said: spoken, cancelled: !!a.cancelled }, this.s.judge).catch(() => undefined);
+      const checking = this.requests.ended(run.id, { status: this.get(run.id)?.status ?? "failed", merged, held: keepBranch, said: spoken, cancelled: !!a.cancelled, report: deferred && !input.silent ? { channel: input.channel, topic: a.topic ? a.title : undefined } : undefined }, this.s.judge).catch(() => undefined);
+      if (input.step || deferred) await checking;
       // Stopped by new words that do not cancel it, what it wrote waits for the run that takes its place.
       if (tree && this.get(run.id)?.note === INTERRUPTED) {
         // If saving fails, leave the slot on its branch. The next opener must save it before resetting it.

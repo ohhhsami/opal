@@ -80,7 +80,7 @@ describe("slack", () => {
     const state = w.phone.pair("slack")!;
     expect(state).toMatchObject({ bot: "Supplier A", link: "slack://user?team=T1&id=U0BOT" });
     await w.hook(await signed(dm("Ev1", state.code!)), dm("Ev1", state.code!));
-    expect(w.sent.at(-1)).toMatchObject({ url: "https://slack.com/api/chat.postMessage", json: { channel: "U7", text: "Paired. Say anything." } });
+    expect(w.sent.at(-1)).toMatchObject({ url: "https://slack.com/api/chat.postMessage", json: { channel: "D1", text: "Paired. Say anything." } });
     expect(w.sent.at(-1)!.headers.authorization).toBe("Bearer xoxb-1");
     for (let i = 0; i < 2; i++) await w.hook(await signed(dm("Ev2", "what is open?")), dm("Ev2", "what is open?"));
     expect(w.chats).toEqual(["h_first/slack: what is open?"]);

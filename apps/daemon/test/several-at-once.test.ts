@@ -119,7 +119,7 @@ describe("a turn that arrives while the hatchling is working", () => {
     driver.drives[0]!.finish("Sleep is tracked.");
     await settle(s);
     expect(s.stage.snapshot().bubbles.at(-1)?.source).toBe("task");
-    expect(said(s)).toEqual(["Build me a way to track my sleep.", "What is the weather like in Lisbon?", "Sunny.", "Sleep is tracked."]);
+    expect(said(s)).toEqual(["Build me a way to track my sleep.", "What is the weather like in Lisbon?", "Sunny.", "Completion unconfirmed"]);
     expect(s.egg.db.all("SELECT key FROM meta WHERE key LIKE '%beside:%'")).toEqual([]);
   });
 
@@ -143,7 +143,7 @@ describe("a turn that arrives while the hatchling is working", () => {
     await settle(s);
     expect(s.runs.list().map((r) => r.status)).toEqual(["done"]);
     expect(s.stage.snapshot().bubbles.at(-1)?.source).toBe("chat");
-    expect(said(s)).toEqual(["Build me a way to track my sleep.", "No, track naps too.", "and weekends.", "Sleep and naps, weekends too."]);
+    expect(said(s)).toEqual(["Build me a way to track my sleep.", "No, track naps too.", "and weekends.", "Completion unconfirmed"]);
   });
 
   it("ends the work when the turn cancels it", async () => {
@@ -201,7 +201,7 @@ describe("a turn that arrives while the hatchling is working", () => {
     driver.drives[3]!.finish("Sleep is tracked.");
     await settle(s);
     expect(s.runs.list().map((r) => r.status)).toEqual(["done", "done", "done"]);
-    expect(said(s).at(-1)).toBe("Sleep is tracked.");
+    expect(said(s).at(-1)).toBe("Completion unconfirmed");
   });
 
   it("stops everything when asked to stop", async () => {
@@ -269,7 +269,10 @@ describe("one turn asking for several things", () => {
     driver.drives[1]!.finish("Reading list is up.");
     driver.drives[0]!.finish("Sleep tracker is up.");
     await settle(s);
-    expect(said(s).slice(1).sort()).toEqual(["Budget is up.", "Plants page is up.", "Reading list is up.", "Sleep tracker is up."]);
+    // The driver reported three builds without saving them. Each request keeps its own report for inspection.
+    expect(said(s).slice(1).sort()).toEqual(["Budget is up.", "Completion unconfirmed", "Completion unconfirmed", "Completion unconfirmed"]);
+    expect(s.egg.db.all<{said:string}>("SELECT said FROM requests WHERE status='open' ORDER BY said").map(r => r.said))
+      .toEqual(["Plants page is up.", "Reading list is up.", "Sleep tracker is up."]);
     expect(s.runs.list().map((r) => r.status)).toEqual(["done", "done", "done", "done"]);
   });
 

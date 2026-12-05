@@ -29,7 +29,7 @@ export function madeSince(before: Before, now: readonly Game[]): Game | null {
 export const GAME_BRIEF = [
   "This was asked from the game library in the world (Everyone). The owner wants a game they can share there.",
   "Build it as a website (load the design-a-website skill) for 2 or more people in a browser, each on their own screen.",
-  "Everything the players must agree on lives in egg.room.state (the board, whose turn it is, the score, who sits where), so everyone at a table sees the same game and someone who joins late sees it as it is. Use egg.room.send for moments that are not kept.",
+  "Everything the players must agree on lives in egg.room.state (the board, whose turn it is, the score, who sits where), so everyone at a table sees the same game and someone who joins late sees it as it is. Use await egg.room.move([{key,before,after}]) for a move, with one key per square and checkOnly conditions for the turn. The room returns whether it accepted the move. Use egg.room.send for moments that are not kept.",
   "Each share of the game in the world is a table of its own with its own egg.room.state, starting empty: the game must begin from an empty state and offer a way to play again.",
   "Give each player a seat: a key in the state per seat, claimed with the player's id ((await egg.user())?.id, else egg.room.me) and shown with their name, with a way to leave a seat. Anyone without a seat watches. A viewer (egg.room.role is \"view\") only watches.",
   "In egg.site.json set together to true, login to none, and topics that include \"games\" beside one or two words for what kind of game it is.",

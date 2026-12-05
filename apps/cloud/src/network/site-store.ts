@@ -1,6 +1,7 @@
 // What one published thing keeps in its own object: its settings, the data it was published with, the shared state
 // (Yjs updates, as they came), and a small store per visitor. A thing has one room everyone shares, and tables: rooms
 // named by whoever opened them (a game shared in the world), each with a shared state of its own.
+import { clearGame, migrateGame } from "./game.ts";
 import { Site } from "@egg/schema";
 import * as Y from "yjs";
 import type { Sql } from "../store/sql.ts";
@@ -11,6 +12,7 @@ export const MINE_KEYS = 200;
 export const MINE_BYTES = 64 * 1024;
 
 export function migrateSite(sql: Sql): void {
+  migrateGame(sql);
   sql.exec("CREATE TABLE IF NOT EXISTS kept (key TEXT NOT NULL, part INTEGER NOT NULL, value TEXT NOT NULL, PRIMARY KEY (key, part))");
   sql.exec("CREATE TABLE IF NOT EXISTS updates (seq INTEGER NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (seq, part))");
   sql.exec("CREATE TABLE IF NOT EXISTS mine (account TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (account, key))");
@@ -18,11 +20,11 @@ export function migrateSite(sql: Sql): void {
   sql.exec("CREATE TABLE IF NOT EXISTS tables (room TEXT PRIMARY KEY, seen INTEGER NOT NULL)");
 }
 
-function keep(sql: Sql, key: string, text: string): void {
+export function keep(sql: Sql, key: string, text: string): void {
   sql.exec("DELETE FROM kept WHERE key = ?", key);
   for (let i = 0, part = 0; i < text.length || part === 0; i += PART, part += 1) sql.exec("INSERT INTO kept (key, part, value) VALUES (?, ?, ?)", key, part, text.slice(i, i + PART));
 }
-const kept = (sql: Sql, key: string): string | null => {
+export const kept = (sql: Sql, key: string): string | null => {
   const rows = sql.exec<{ value: string }>("SELECT value FROM kept WHERE key = ? ORDER BY part", key);
   return rows.length ? rows.map((r) => r.value).join("") : null;
 };
@@ -36,6 +38,7 @@ export const putData = (sql: Sql, data: unknown): void => keep(sql, "data", JSON
 export const getData = (sql: Sql): unknown => JSON.parse(kept(sql, "data") ?? "{}");
 
 export function wipe(sql: Sql): void {
+  clearGame(sql);
   for (const table of ["kept", "updates", "mine", "table_updates", "tables"]) sql.exec(`DELETE FROM ${table}`);
 }
 
@@ -96,6 +99,7 @@ export const TABLES_MOST = 400;
 export function seatAt(sql: Sql, room: string, now: number, inUse: ReadonlySet<string>): boolean {
   const idle = sql.exec<{ room: string }>("SELECT room FROM tables WHERE seen < ?", now - TABLE_IDLE_MS).map((r) => r.room).filter((r) => r !== room && !inUse.has(r));
   for (const gone of idle) {
+    clearGame(sql, gone);
     sql.exec("DELETE FROM table_updates WHERE room = ?", gone);
     sql.exec("DELETE FROM tables WHERE room = ?", gone);
   }

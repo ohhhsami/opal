@@ -2,15 +2,11 @@
 // on their own, a group of hatchlings with or without the user, or the user and one hatchling about one thing being
 // made apart (makes.ts). A hatchling keeps its own memory across them; the
 // talk carries what was said, and each turn in it is given the last of that.
-import { assistantName, type Bubble, newId, type TalkInfo } from "@egg/schema";
+import { createHash } from "node:crypto";
+import { assistantName, type Bubble, type BubbleAttachment, newId, type TalkInfo } from "@egg/schema";
 import type { Services } from "./services.ts";
 
 type Row = { id: string; kind: TalkInfo["kind"]; members: string; user: number; created_at: string };
-
-/** How far one hatchling's message may set off others before the chain has to end. */
-/** How many hand-ons a conversation between hatchlings has come through. No longer a limit (the owner, 2026-11-30). */
-/** How long a message waits for a busy hatchling, then for its reply. */
-const WAIT_MS = 5 * 60_000;
 
 /** Who sent a message, and who is waiting on whom, so a hatchling is never asked by one it is waiting on. */
 export type Chain = { depth: number; waiting: string[] };
@@ -83,24 +79,27 @@ export class Talks {
   }
 
   /** The user says something in a talk. Every hatchling in it takes a turn. */
-  say(id: string, text: string, screen?: string): void {
+  say(id: string, text: string, screen?: string, attachments: BubbleAttachment[] = [], goal = false): void {
     const t = this.get(id);
     if (!t) throw new Error("There is no such conversation");
-    if (t.kind === "make") return this.s.makes.say(id, text, screen);
+    if (t.kind === "make") return this.s.makes.say(id, text, screen, attachments, goal);
     if (!t.user) { this.db.run("UPDATE talks SET user = 1 WHERE id = ?", id); t.user = true; this.s.egg.stream.emit({ type: "talks" }); }
-    this.s.stage.bubble("user", text, { talk: id });
-    const replyTo = this.s.runs.beginTurn(id, text);
-    for (const h of t.members) {
-      const extra = [this.brief(t, h, t.kind === "helper"), screen].filter(Boolean).join("\n\n");
-      void this.s.runs.start({ hatchling: h, request: text, origin: "chat", replyTo, talk: id, extra }).catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
-    }
+    const steps = this.db.transaction(() => {
+      this.s.stage.bubble("user", text, { talk: id, attachments: attachments.length ? attachments : undefined });
+      const replyTo = this.s.runs.beginTurn(id, text);
+      return t.members.map(h => {
+        const extra = [this.brief(t, h, t.kind === "helper"), screen].filter(Boolean).join("\n\n");
+        return this.s.steps.queue({ hatchling: h, request: text, origin:"chat", busy:"beside", replyTo, talk:id, extra, attachments, goal });
+      });
+    });
+    for (const step of steps) void this.s.steps.dispatch(step);
   }
 
   /**
    * A hatchling's message to others, in a talk it is in or one between it and them. Each one it reaches takes a
    * turn there, and the message waits for their replies. A hatchling already waiting on this one is not asked again.
    */
-  async send(from: string, message: { to?: string[]; talk?: string; text: string }, chain: Chain): Promise<string> {
+  async send(from: string, message: { to?: string[]; talk?: string; text: string }, chain: Chain, sourceRun?: string): Promise<string> {
     // No limit on how far hatchlings hand a conversation on (the owner, 2026-11-30). One already waiting is not asked again.
     const hatchlings = this.s.egg.definition.hatchlings;
     let t = message.talk ? this.get(message.talk) : null;
@@ -110,14 +109,26 @@ export class Talks {
       if (!to.length) return `Name who to talk to: ${Object.keys(hatchlings).filter((id) => id !== from).join(", ") || "there are no other helpers"}.`;
       t = this.get(this.between([from, ...to], false))!;
     }
-    this.s.stage.bubble("hatchling", message.text, { source: "message", hatchling: from, talk: t.id });
+    const talk = t;
+    const request = sourceRun && (this.s.runs.requests.ofRun(sourceRun) ?? this.db.get<{id:string}>("SELECT id FROM work_steps WHERE run=?",sourceRun)?.id ?? sourceRun);
+    const operation = request && createHash("sha256").update(JSON.stringify([request,from,talk.id,message.text])).digest("hex");
     const waiting = [...chain.waiting, from];
-    const replies = await Promise.all(t.members.filter((m) => m !== from).map(async (m) => {
-      if (waiting.includes(m)) return `${this.name(m)} is waiting on you: answer it in your final words.`;
-      const out = await this.s.runs.startWhenFree({ hatchling: m, request: `${this.name(from)} says: ${message.text}`, origin: "message", talk: t.id, chain: { depth: chain.depth + 1, waiting }, extra: this.brief(t, m) }, WAIT_MS).catch(() => null);
-      // Only what is true: its words, or why there are none.
-      if (!out) return `${this.name(m)} was busy the whole time, so it was not asked.`;
-      return out.text.trim() ? `${this.name(m)}: ${out.text.trim()}` : `${this.name(m)} ended without a word (${out.run.status}).`;
+    const jobs = this.db.transaction(() => {
+      if (!operation || !this.db.meta("message:" + operation)) {
+        const bubble = this.s.stage.bubble("hatchling", message.text, { source: "message", hatchling: from, talk: talk.id });
+        if (operation) this.db.setMeta("message:" + operation,bubble.id);
+      }
+      return talk.members.filter(m => m !== from).map(m => {
+        const id = waiting.includes(m) ? null : this.s.steps.queue({ hatchling: m, request: `${this.name(from)} says: ${message.text}`,
+          origin: "message", talk: talk.id, chain: { depth: chain.depth + 1, waiting }, extra: this.brief(talk,m) },
+          undefined, undefined, operation ? `message:${operation}:${m}` : undefined);
+        return { m,id };
+      });
+    });
+    const replies = await Promise.all(jobs.map(async ({m,id}) => {
+      if (!id) return `${this.name(m)} is waiting on you: answer it in your final words.`;
+      const reply = await this.s.steps.dispatch(id);
+      return reply ? `${this.name(m)}: ${reply}` : `Queued for ${this.name(m)} in ${talk.id} (${id}). Its reply will appear there.`;
     }));
     return replies.join("\n");
   }

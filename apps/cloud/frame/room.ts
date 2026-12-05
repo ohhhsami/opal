@@ -4,6 +4,7 @@ import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwareness
 import * as Y from "yjs";
 
 export type Room = {
+  move: (changes: Extract<RoomText,{type:"move"}>["changes"]) => Promise<boolean>;
   doc: Y.Doc;
   awareness: Awareness;
   hello: () => RoomHello | null;
@@ -12,7 +13,7 @@ export type Room = {
   seed: (fn: () => void) => void;
   mine: (op: "get" | "set", key: string, value?: unknown) => Promise<unknown>;
 };
-export type RoomEvents = { hello: (hello: RoomHello) => void; synced: () => void; event: (from: string, name: string, data: unknown) => void; gone: () => void };
+export type RoomEvents = { game?: (cells: Record<string, unknown>, removed: string[]) => void; hello: (hello: RoomHello) => void; synced: () => void; event: (from: string, name: string, data: unknown) => void; gone: () => void };
 
 const frame = (kind: number, data: Uint8Array): Uint8Array<ArrayBuffer> => {
   const out = new Uint8Array(data.length + 1);
@@ -51,11 +52,17 @@ export function attend(site: string, token: string | null, table = ""): void {
   addEventListener("visibilitychange", () => { if (open()) socket!.send(hereNow()); });
 }
 
-export function joinRoom(site: string, token: string | null, on: RoomEvents, table = ""): Room {
+export function joinRoom(site: string, token: string | null, on: RoomEvents, table = "", revision?: string): Room {
   const doc = new Y.Doc();
   const awareness = new Awareness(doc);
   let socket: WebSocket | null = null;
   let hello: RoomHello | null = null;
+  let game = false;
+  let cursor = 0;
+  let keys = new Set<string>();
+  const player = crypto.randomUUID();
+  type Move = Extract<RoomText,{type:"move"}>;
+  const moves = new Map<string, { move: Move; resolve: (ok: boolean) => void }>();
   let seeding: Uint8Array[] | null = null;
   let tries = 0;
   let n = 0;
@@ -77,7 +84,9 @@ export function joinRoom(site: string, token: string | null, on: RoomEvents, tab
   };
 
   const connect = (): void => {
-    const ws = new WebSocket(roomUrl(site, token, table));
+    const url = new URL(roomUrl(site, token, table));
+    if (revision) { url.searchParams.set("revision", revision); url.searchParams.set("player", player); }
+    const ws = new WebSocket(url);
     ws.binaryType = "arraybuffer";
     socket = ws;
     ws.onmessage = (e) => {
@@ -96,9 +105,28 @@ export function joinRoom(site: string, token: string | null, on: RoomEvents, tab
         ws.send(JSON.stringify({ type: "clients", clients: [doc.clientID] } satisfies RoomText));
         if (document.hidden) ws.send(hereNow());
         // Coming back after a drop: what was written meanwhile is sent whole. Applying it twice changes nothing.
-        if (again && mayWrite()) ws.send(frame(ROOM_UPDATE, Y.encodeStateAsUpdate(doc)));
+        if (again && !game && mayWrite()) ws.send(frame(ROOM_UPDATE, Y.encodeStateAsUpdate(doc)));
         on.hello(text);
         tellAll();
+      } else if (text.type === "game") {
+        game = true;
+        cursor = text.seq;
+        const removed = [...keys].filter(key => !Object.hasOwn(text.cells, key));
+        keys = new Set(Object.keys(text.cells));
+        on.game?.(text.cells, removed);
+        for (const {move} of moves.values()) ws.send(JSON.stringify(move));
+      } else if (text.type === "moved") {
+        if (text.ack) { moves.get(text.id)?.resolve(text.accepted); moves.delete(text.id); }
+        if (text.accepted && text.seq > cursor) {
+          cursor = text.seq;
+          const set = Object.create(null) as Record<string, unknown>;
+          const removed: string[] = [];
+          for (const c of text.changes) {
+            if (c.after === undefined) { keys.delete(c.key); removed.push(c.key); }
+            else { keys.add(c.key); set[c.key] = c.after; }
+          }
+          on.game?.(set, removed);
+        }
       } else if (text.type === "synced") on.synced();
       else if (text.type === "event") on.event(text.from, text.name, text.data);
       else if (text.type === "left") removeAwarenessStates(awareness, text.clients, "remote");
@@ -119,6 +147,13 @@ export function joinRoom(site: string, token: string | null, on: RoomEvents, tab
   addEventListener("visibilitychange", () => { if (open()) socket!.send(hereNow()); });
 
   return {
+    move: changes => new Promise(resolve => {
+      if (!game || !revision || !mayWrite()) return resolve(false);
+      const move: Move = { type: "move", id: crypto.randomUUID(), room: table, revision, changes };
+      if (changes.length > 64 || !changes.length || JSON.stringify(move).length > 256 * 1024) return resolve(false);
+      moves.set(move.id, { move, resolve });
+      if (open()) socket!.send(JSON.stringify(move));
+    }),
     doc, awareness, hello: () => hello,
     send: (text) => { if (open()) socket!.send(JSON.stringify(text)); },
     seed: (fn) => {

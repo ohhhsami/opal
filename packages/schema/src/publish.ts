@@ -18,6 +18,13 @@ export const NETWORK_ROUTES = {
   visit: "POST /account/visit",                   // bearer -> { token }. A short token for opening things inside Egg.
   list: "GET /sites",                             // ?q=&cursor= -> SiteList. Public things only. ?owner= one person's, newest first.
   mine: "GET /sites/mine",                        // bearer -> { sites: Site[], here: { [site]: people in it now } }
+  restrict: "POST /sites/hold",
+  candidate: "POST /sites/candidates",
+  verified: "POST /sites/:site/verified",
+  seal: "POST /sites/:site/seal",
+  rollback: "POST /sites/:site/rollback",
+  candidateStore: "POST /s/:site/candidate-store/:revision",
+  revisionFile: "GET /s/:site/r/:revision/:key",
   put: "POST /sites",                             // bearer, body SitePut -> { site }. Same source, or `replaces`: same address.
   get: "GET /sites/:site",                        // -> SiteSeen
   patch: "PATCH /sites/:site",                    // owner, body SitePatch -> { site }
@@ -65,7 +72,20 @@ export function topicsOf(value: unknown): string[] {
 }
 
 /** What the hatchling that built a site says about it, in egg.site.json beside its files. */
+export const VisitorCheck = z.object({
+  fill: z.record(z.string().max(240), z.string().max(2000)).default({}),
+  click: z.string().min(1).max(240),
+  stored: z.object({ key: z.string().min(1).max(100), value: z.json() }),
+});
+export type VisitorCheck = z.infer<typeof VisitorCheck>;
+export const GameRules = z.object({
+  cells: z.array(z.object({ prefix: z.string().min(1).max(64), emptyOnly: z.boolean().default(false), values: z.array(z.string().max(80)).min(1).max(64).optional() })).min(1).max(64),
+  turnKey: z.string().min(1).max(128).optional(),
+});
+export type GameRules = z.infer<typeof GameRules>;
 export const SiteManifest = z.object({
+  gameRules: GameRules.optional(),
+  verify: VisitorCheck.optional(),
   title: z.string().max(120).optional(),
   about: z.string().max(300).optional(),
   topics: z.preprocess(topicsOf, SiteTopics),
@@ -79,6 +99,7 @@ export const SITE_MANIFEST_FILE = "egg.site.json";
 export const DOCUMENT_FILE = "document.html";
 
 export const Site = z.object({
+  gameRules: GameRules.optional(),
   id: SiteId,
   owner: Account,
   title: z.string().max(120),
@@ -90,6 +111,8 @@ export const Site = z.object({
   editors: z.array(AccountName).max(200).default([]),
   login: z.enum(["none", "egg"]).default("none"),
   source: z.string().max(200).default(""),
+  canRollBack: z.boolean().optional(),
+  revision: z.string().regex(/^[a-z2-7]{32}$/).optional(),
   version: z.number().int().default(0),
   /** A stamp of its picture, new whenever the picture is. Empty: it has none. */
   thumb: z.string().max(40).default(""),
@@ -100,6 +123,8 @@ export const Site = z.object({
 export type Site = z.infer<typeof Site>;
 
 export const SitePut = z.object({
+  gameRules: GameRules.optional(),
+  verify: VisitorCheck.optional(),
   source: z.string().min(1).max(200),
   title: z.string().trim().min(1).max(120),
   about: z.string().max(300).default(""),
@@ -160,6 +185,9 @@ export const ROOM_UPDATE = 0;
 export const ROOM_AWARENESS = 1;
 export type RoomHello = { type: "hello"; me: Account | null; role: SiteRole; color: string; seed: boolean; peer: string };
 export type RoomText =
+  | { type: "game"; revision: string; room: string; seq: number; cells: Record<string, unknown> }
+  | { type: "move"; id: string; revision: string; room: string; changes: {key: string; before?: unknown; after?: unknown; checkOnly?: boolean}[] }
+  | { type: "moved"; ack?: true; id: string; player: string; seq: number; accepted: boolean; changes: {key: string; after?: unknown}[] }
   | RoomHello
   | { type: "synced" }
   | { type: "event"; from: string; name: string; data: unknown }

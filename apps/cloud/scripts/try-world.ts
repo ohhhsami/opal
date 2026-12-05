@@ -1,3 +1,4 @@
+import { visitorPublish } from "./visitor-publish.ts";
 // Walks the world end to end against a running worker (`wrangler dev`): things published with topics and pictures,
 // where they stand, search that answers with a place, and two people and a guest in the room: seen, heard by
 // distance, sharing in a circle. It leaves the things it published, so the world can then be looked at in a browser.
@@ -71,12 +72,9 @@ async function seed(owner: Awaited<ReturnType<typeof account>>, tag: string, fro
   const ids: string[] = [];
   for (const [i, s] of SEEDS.slice(from, to).entries()) {
     const n = from + i;
-    const put = await call("POST", "/sites", { source: `page:p_seed_${tag}_${n}`, title: s.title, about: s.about, kind: s.kind ?? "site", visibility: "public", together: !!s.together, topics: s.topics }, owner.bearer);
-    const id = put.json.site?.id as string;
-    const html = pageOf(s.title, s.about, n);
     const file = s.kind === "document" ? "document.html" : "index.html";
-    await fetch(`${base}/sites/${id}/files/${file}`, { method: "PUT", headers: { ...owner.bearer, "content-length": String(Buffer.byteLength(html)) }, body: html });
-    await call("POST", `/sites/${id}/commit`, { files: [file] }, owner.bearer);
+    const candidate = await visitorPublish(base, owner.bearer, { source: `page:p_seed_${tag}_${n}`, title: s.title, about: s.about, kind: s.kind ?? "site", visibility: "public", together: !!s.together, topics: s.topics }, { [file]: pageOf(s.title, s.about, n) });
+    const { id } = await candidate.publish();
     ids.push(id);
   }
   return ids;

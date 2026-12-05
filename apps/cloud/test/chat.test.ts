@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Core } from "../src/core.ts";
-import { SAYS_PER_RUN, ackSummary, afterRun, beginChat, chatReply, chatTask, noteTurn, sayNow } from "../src/run/chat.ts";
+import { recoverWork, SAYS_PER_RUN, ackSummary, afterRun, beginChat, chatReply, chatTask, noteTurn, sayNow } from "../src/run/chat.ts";
 import type { RunLoop } from "../src/run/loop.ts";
 import { appendItem } from "../src/store/inbox.ts";
 import { endRun, getRun, markFinishing, setRun, startRun, type Trigger } from "../src/store/runs.ts";
@@ -17,11 +17,12 @@ function world(options: { budget?: boolean } = {}) {
   let n = 0;
   const core = { sql, say: async (text: string) => { said.push(text); return true; } } as unknown as Core;
   const loop = {
-    begin: async (trigger: Trigger, task: string) => {
+    begin: async (trigger: Trigger, task: string, accepted?: (id: string) => void) => {
       if (options.budget === false) return { run: null, reason: "over-budget" };
       const id = `run_${++n}`;
       startRun(sql, { id, trigger, task, base_commit: null }, now);
       setRun(sql, id, { status: "running" });
+      accepted?.(id);
       tasks.push(task);
       return { run: id };
     },
@@ -72,7 +73,9 @@ describe("a message the cloud half answers", () => {
     await afterRun(w.core, w.loop, w.finish("run_1", "done: ok", "One."));
     expect(w.said).toEqual(["One."]);
     expect(w.tasks).toHaveLength(2);
-    expect(w.tasks[1]).toContain("New messages from the owner\nsecond\nthird");
+    expect(w.tasks[1]).toContain("New message from the owner\nsecond");
+    await afterRun(w.core, w.loop, w.finish("run_2", "done", "Two."));
+    expect(w.tasks[2]).toContain("New message from the owner\nthird");
   });
 
   it("refuses when the day's budget is spent", async () => {
@@ -105,7 +108,7 @@ describe("the reply", () => {
     const done = world();
     await beginChat(done.core, done.loop, "telegram", ["hi"]);
     setMeta(done.sql, "run.result", { ok: true, text: "from an older run", run: "run_0" });
-    expect(chatReply(done.sql, done.finish("run_1", "done: finished"))).toBe("Done.");
+    expect(chatReply(done.sql, done.finish("run_1", "done: finished"))).toBe("No answer was returned.");
   });
 
   it("is not sent for a run that was not a chat", async () => {
@@ -161,4 +164,43 @@ describe("the chat log", () => {
     expect(task).toContain("Owner: m5\n");
     expect(task).toContain("Owner: m24");
   });
+});
+
+it("recovers eleven interleaved follow-ups without mixing destinations or replaying an accepted operation", async () => {
+  const w = world();
+  const routes: unknown[][] = [];
+  w.core.say = async (...args) => { routes.push(args); return true; };
+  const channels = Array.from({length:12}, (_,i) => i % 2 ? "slack" as const : "telegram" as const);
+  for (const [i,channel] of channels.entries()) {
+    await beginChat(w.core,w.loop,channel,["message " + i], false,"intake-" + i, channel + "-" + i);
+  }
+  await beginChat(w.core,w.loop,"telegram",["message 0"], false,"intake-0","telegram-0");
+  for (let i=0; i<12; i++) {
+    expect(w.tasks[i]).not.toContain("Earlier in this chat");
+    const final = w.finish("run_" + (i+1), "done", "reply " + i);
+    if (i%2) await recoverWork(w.core,w.loop);
+    else await afterRun(w.core,w.loop,final);
+    await recoverWork(w.core,w.loop);
+  }
+  expect(routes).toEqual(channels.map((channel,i) => ["reply " + i,true,channel,"intake-" + i,"reply"]));
+  expect(w.sql.exec("SELECT id FROM work_queue WHERE delivery='sent'")).toHaveLength(12);
+});
+
+it("resumes a verification reply with the same destination and operation after a lost acknowledgement", async () => {
+  const w = world();
+  const deliveries = new Map<string, string>();
+  let attempts = 0;
+  w.core.say = async (text, _reply, channel, request, operation) => {
+    const key = JSON.stringify([channel,request,operation]);
+    deliveries.set(key,text);
+    if (++attempts === 1) throw new Error("Lost acknowledgement");
+    return true;
+  };
+  w.sql.exec("INSERT INTO reply_outbox VALUES(?,?,?,?,'pending')","ack:1applied","slack","original","Verified file_reading");
+  await recoverWork(w.core,w.loop);
+  await recoverWork(w.core,w.loop);
+  await recoverWork(w.core,w.loop);
+  expect(attempts).toBe(2);
+  expect([...deliveries.values()]).toEqual(["Verified file_reading"]);
+  expect(w.sql.exec("SELECT state FROM reply_outbox")).toEqual([{state:"sent"}]);
 });
