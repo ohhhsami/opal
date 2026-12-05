@@ -166,22 +166,12 @@ button.row:hover, a.row:hover { background: var(--egg-hover); }
 
 .toast { position: fixed; z-index: 60; left: 50%; bottom: 22px; translate: -50% 0; max-width: min(520px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 17px; font-size: 13px; font-weight: 500; color: var(--egg-surface); background: color-mix(in oklch, var(--egg-ink) 92%, var(--egg-accent)); box-shadow: 0 12px 28px -12px var(--egg-shadow); animation: rise-in 200ms var(--egg-ease); }
 
-/* ---- While the world loads: a ring of light where the person will be. No words. It takes no clicks. ---- */
-.loader { position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity 320ms ease; background: radial-gradient(40% 36% at 50% 50%, color-mix(in oklch, var(--egg-accent) 7%, var(--egg-room)), transparent 78%); }
-body[data-loading] .loader { opacity: 1; }
-.loader-art { position: relative; width: min(30vw, 168px); aspect-ratio: 1; }
-.loader-art > * { position: absolute; inset: 0; margin: auto; }
-.loader-glow { border-radius: 50%; filter: blur(16px); background: radial-gradient(circle, white 0, color-mix(in oklch, var(--egg-accent) 34%, white) 22%, color-mix(in oklch, var(--egg-tone-violet) 22%, transparent) 48%, transparent 72%); animation: loader-breathe 2.8s ease-in-out infinite; }
-.loader-ring { border-radius: 50%; border: 1.5px solid color-mix(in oklch, var(--egg-accent) 60%, transparent); animation: loader-ring 3.2s ease-out infinite; }
-.loader-ring + .loader-ring { border-color: color-mix(in oklch, var(--egg-tone-violet) 50%, transparent); animation-delay: 1.2s; }
-.loader-ray { width: 2px; height: 44%; inset: 0 auto auto 50%; margin: 0; transform-origin: 50% 108%; border-radius: 2px; background: color-mix(in oklch, var(--egg-accent) 70%, white); rotate: var(--a); animation: loader-ray 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; animation-delay: calc(var(--i) * 90ms); }
-.loader-ray:nth-child(3n) { background: color-mix(in oklch, var(--egg-tone-violet) 60%, white); }
-.loader-ray:nth-child(3n + 1) { background: color-mix(in oklch, var(--egg-tone-blue) 50%, white); }
-.loader-core { width: 12%; height: 12%; border-radius: 50%; background: radial-gradient(circle, white, color-mix(in oklch, var(--egg-accent) 30%, white) 60%, var(--egg-accent)); box-shadow: 0 0 22px var(--egg-accent); animation: loader-core 1.9s ease-in-out infinite; }
-@keyframes loader-breathe { 50% { scale: 1.03; } from, to { scale: 0.96; } }
-@keyframes loader-ring { from { scale: 0.76; opacity: 0; } 28% { opacity: 0.4; } to { scale: 1.16; opacity: 0; } }
-@keyframes loader-ray { from { scale: 1 0.08; opacity: 0.7; } to { scale: 1 1.04; opacity: 0; } }
-@keyframes loader-core { 50% { scale: 1.06; } from, to { scale: 0.88; } }
+/* The loading surface has the world's resolved background from the first paint. */
+body[data-loading]::before { content: none; }
+body[data-loading] > :not(.loader) { visibility: hidden; }
+.loader { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--bg); }
+.loader-orb { width: min(45vmin, 180px); aspect-ratio: 1; height: auto; }
+.loader-orb[data-fallback] { background: radial-gradient(circle at 46% 44%, white, transparent 13%), radial-gradient(circle closest-side, var(--egg-tone-violet), var(--egg-tone-blue) 50%, transparent 54%); }
 
 /* ---- Small windows: a dialog rises from the bottom, as Egg's sheets do ---- */
 @media (max-width: 720px) {
@@ -189,10 +179,9 @@ body[data-loading] .loader { opacity: 1; }
   .backdrop { align-content: end; padding: 0; }
   .sheet { width: 100%; max-height: 86dvh; padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; animation-name: sheet-up; }
   .toast { left: 12px; right: 12px; translate: none; max-width: none; text-align: center; }
-  .loader-art { width: min(44vw, 150px); }
 }
 @keyframes sheet-up { from { translate: 0 24px; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .loader-art *, .backdrop, .sheet, .toast, .search-field[data-busy] > .icon { animation: none; }
+  .backdrop, .sheet, .toast, .search-field[data-busy] > .icon { animation: none; }
   .btn, .btn-primary, .btn-quiet, .seg-one, .row, .switch, .switch::after, .tip { transition-duration: 0.01ms; }
 }

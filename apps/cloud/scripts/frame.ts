@@ -11,7 +11,7 @@ const out = join(root, "public", "_egg");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({
-  entryPoints: [join(root, "frame", "frame.ts"), join(root, "frame", "account.ts"), { in: join(root, "world", "main.ts"), out: "world" }],
+  entryPoints: [join(root, "frame", "frame.ts"), join(root, "frame", "account.ts"), { in: join(root, "world", "loading.ts"), out: "world" }],
   outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true, legalComments: "none",
   entryNames: "[name]", chunkNames: "c-[hash]", logLevel: "warning",
 });

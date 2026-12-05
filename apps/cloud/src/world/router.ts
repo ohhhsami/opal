@@ -27,7 +27,7 @@ export async function world(request: Request, env: Env): Promise<Response | null
 
   switch (name) {
     case "worldPage":
-      return html(worldPage());
+      return html(worldPage(request));
     case "worldMeta": {
       const who = await whoAsks(secret, request, new Date());
       return open({ world: "public", ...(await stub.meta()), me: who?.account ?? null } satisfies WorldMeta);

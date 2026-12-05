@@ -24,7 +24,9 @@ export function go(ctx: Ctx, id: string | null): void {
   // Leaving a world someone built, where its dome stands goes along: the person lands beside it (between.ts).
   const from = id && !ctx.own ? `?x=${Math.round(p.x)}&y=${Math.round(p.y)}&z=${Math.round(p.z)}` : backQuery();
   const session = inEgg ? (token ? `#egg&t=${encodeURIComponent(token)}` : "#egg") : "";
-  location.assign(`${id ? `/w/${id}` : "/world"}${from}${session}`);
+  const address = new URL(`${id ? `/w/${id}` : "/world"}${from}${session}`, location.origin);
+  if (inEgg) address.searchParams.set("appearance", document.documentElement.dataset.eggMode ?? "light");
+  location.assign(address.href);
 }
 
 export function init(ctx: Ctx): void {

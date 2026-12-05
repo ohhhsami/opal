@@ -63,7 +63,7 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
 
   switch (route.name) {
     case "ownPage":
-      return html(worldPage());
+      return html(worldPage(request));
     case "ownList":
       return open({ worlds: await env.WORLD.getByName("public").ownList((url.searchParams.get("q") ?? "").slice(0, 120)) });
     case "ownMine": {

@@ -10,7 +10,7 @@
 // With each word it speaks a wave of light leaves its edge, its colours split as through a lens (`waves`).
 // Your voice, pitch by pitch (`bands`), stands across its middle while it listens, a comb of fine upright lines of
 // light shaped like its pitches, swayed by water and gathered into a moving web, never a drawn shape.
-import { BANDS } from "@egg/voice";
+import { BANDS } from "@egg/voice/bands";
 import { BALLS } from "../wisp/shapes.ts";
 
 /** How many words' waves can be out at once, and how long one runs in seconds. */

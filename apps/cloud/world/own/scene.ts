@@ -5,7 +5,6 @@ import type * as THREE from "three";
 import type { OwnSend, OwnTell } from "@egg/schema/own-world";
 import type { WorldSend, WorldTell } from "@egg/schema/world";
 import { watchAppearance } from "../../frame/appearance.ts";
-import { tellEgg } from "../api.ts";
 import type { Ctx, Services } from "../ctx.ts";
 import { getScene, getWorld } from "./api.ts";
 import { createBox } from "./box.ts";
@@ -57,7 +56,7 @@ export function runningScene(): { id: string; at: number } | null {
   return store.world?.scenes.some((s) => s.id === running.id) ? { id: running.id, at: running.at } : null;
 }
 
-export function init(ctx: Ctx): void {
+export async function init(ctx: Ctx): Promise<void> {
   if (!ctx.own) return;
   world = ctx.own;
   const view = createDrawn(ctx);
@@ -107,30 +106,22 @@ export function init(ctx: Ctx): void {
     }
   });
 
-  void (async () => {
-    try {
-      await readWorld();
-      const w = store.world!;
-      await readScene(runningScene()?.id ?? w.start);
-      const b = boxOf(w);
-      ctx.me.limits = { minX: b.minX + 1, maxX: b.maxX - 1, minY: 0, maxY: Math.max(8, b.maxY - 6), minZ: b.minZ + 1, maxZ: b.maxZ - 1 };
-      // The person arrives in the air a little behind the first body, looking at it. A body with no turn looks along -z.
-      const first = store.scene?.spawns[0];
-      const l = ctx.me.limits;
-      const clampTo = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
-      if (first) {
-        const tall = bodySize(first.scale).y;
-        ctx.me.pos.set(clampTo(first.at[0] + Math.sin(first.turn) * 16, l.minX, l.maxX), clampTo(first.at[1] + tall / 2 + 2, l.minY, l.maxY), clampTo(first.at[2] + Math.cos(first.turn) * 16, l.minZ, l.maxZ));
-        ctx.me.yaw = first.turn;
-      } else ctx.me.pos.set(0, clampTo(8, l.minY, l.maxY), clampTo(b.maxZ * 0.5, l.minZ, l.maxZ));
-      ctx.me.pitch = -0.34;
-      // Further back than in the shared world: here the person is looking at what is built, not at themselves.
-      ctx.me.radius = 44;
-    } catch (e) {
-      ctx.toast((e as Error).message, 8000);
-    } finally {
-      delete document.body.dataset.loading;
-      tellEgg({ type: "egg:world-ready" });
-    }
-  })();
+  await readWorld();
+  const w = store.world!;
+  await readScene(runningScene()?.id ?? w.start);
+  const b = boxOf(w);
+  ctx.me.limits = { minX: b.minX + 1, maxX: b.maxX - 1, minY: 0, maxY: Math.max(8, b.maxY - 6), minZ: b.minZ + 1, maxZ: b.maxZ - 1 };
+  // The person arrives in the air a little behind the first body, looking at it. A body with no turn looks along -z.
+  const first = store.scene?.spawns[0];
+  const l = ctx.me.limits;
+  const clampTo = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+  if (first) {
+    const tall = bodySize(first.scale).y;
+    ctx.me.pos.set(clampTo(first.at[0] + Math.sin(first.turn) * 16, l.minX, l.maxX), clampTo(first.at[1] + tall / 2 + 2, l.minY, l.maxY), clampTo(first.at[2] + Math.cos(first.turn) * 16, l.minZ, l.maxZ));
+    ctx.me.yaw = first.turn;
+  } else ctx.me.pos.set(0, clampTo(8, l.minY, l.maxY), clampTo(b.maxZ * 0.5, l.minZ, l.maxZ));
+  ctx.me.pitch = -0.34;
+  // Further back than in the shared world: here the person is looking at what is built, not at themselves.
+  ctx.me.radius = 44;
+  ctx.emit("meta", { world, builtAt: "", bounds: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, pillars: 0, tags: 0, things: 0, people: 0, me: store.me });
 }

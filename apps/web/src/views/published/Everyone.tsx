@@ -31,7 +31,12 @@ export function Everyone({ active }: { active: boolean }) {
   useEffect(() => {
     if (!wanted || !network) return;
     let live = true;
-    void get<{ url: string }>("/api/world/visit").then((r) => { if (live) setUrl(r.url); }).catch(() => undefined);
+    void get<{ url: string }>("/api/world/visit").then((r) => {
+      if (!live) return;
+      const address = new URL(r.url);
+      address.searchParams.set("appearance", document.documentElement.dataset.eggMode ?? "light");
+      setUrl(address.href);
+    }).catch(() => undefined);
     return () => { live = false; };
   }, [wanted, network, account]);
 

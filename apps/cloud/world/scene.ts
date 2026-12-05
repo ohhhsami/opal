@@ -14,7 +14,7 @@ import { shared } from "./stuff.ts";
 
 const LAYERS = ["decor", "pillars", "lines", "tags", "things", "people", "anchors", "screens", "visitors", "player", "trails", "routes", "effects"] as const;
 
-export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: { inEgg: boolean; token: string | null; own: string | null }): Promise<Ctx> {
+export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, opened: { inEgg: boolean; token: string | null; own: string | null }): Promise<{ ctx: Ctx; draw(): void }> {
   // The owner asked for WebGL: the renderer is the room's, held to its WebGL 2 backend.
   const renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", forceWebGL: true });
   await renderer.init();
@@ -120,13 +120,14 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
   const parentTurn = new THREE.Quaternion();
   const clock = new THREE.Timer();
   const failed = new Set<unknown>();
+  let opening = true;
   const tick = (): void => {
     clock.update();
     ctx.dt = Math.min(0.05, clock.getDelta());
     ctx.t += ctx.dt;
     // One part that throws must not stop the clock for the rest: it is said once, and the frame goes on.
     for (const fn of frames) {
-      try { fn(ctx.dt, ctx.t); } catch (e) { if (!failed.has(fn)) { failed.add(fn); console.error("A part of the world failed in its frame", e); } }
+      try { fn(ctx.dt, ctx.t); } catch (e) { if (opening) throw e; if (!failed.has(fn)) { failed.add(fn); console.error("A part of the world failed in its frame", e); } }
     }
     for (const b of billboards) {
       if (!b.parent || !showing(b)) continue;
@@ -138,10 +139,11 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
       studio.frame(ctx.dt, ctx.t);
       renderer.render(scene, camera);
     } catch (e) {
+      if (opening) throw e;
       if (!failed.has(tick)) { failed.add(tick); console.error("The world could not be drawn", e); }
     }
+    opening = false;
     requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
-  return ctx;
+  return { ctx, draw: tick };
 }

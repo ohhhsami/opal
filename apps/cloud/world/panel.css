@@ -1,8 +1,6 @@
 /* The panel at the top left, the inspector of the thing being read, and a thing opened in
    the world's own window. Surfaces, buttons, fields and rows are the page's own (world.css). */
 .panel { position: absolute; top: var(--edge); left: var(--edge); width: min(336px, calc(100vw - 2 * var(--edge))); max-height: calc(100dvh - 2 * var(--edge)); display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow: hidden; transition: opacity 260ms ease, translate 260ms var(--egg-ease); }
-body[data-loading] #ui > :is(.panel, .inspector, .own-belt, .own-inspector) { opacity: 0; pointer-events: none; }
-body[data-loading] #ui > .panel { translate: -14px 0; }
 .panel-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 0 0 4px; }
 .panel-place { flex: 1; display: grid; gap: 3px; min-width: 0; }
 .panel-title { overflow: hidden; font-family: var(--egg-font-display); font-size: 27px; font-weight: 400; letter-spacing: -0.01em; line-height: 1.05; text-overflow: ellipsis; white-space: nowrap; }
@@ -95,4 +93,3 @@ body[data-loading] #ui > .panel { translate: -14px 0; }
 .guest-row { display: flex; gap: 8px; width: 100%; }
 .guest-field { height: 40px; border-radius: 20px; padding: 0 16px; }
 .guest .btn-primary { width: 40px; height: 40px; padding: 0; border-radius: 20px; }
-body[data-loading] #ui > .guest { opacity: 0; pointer-events: none; }

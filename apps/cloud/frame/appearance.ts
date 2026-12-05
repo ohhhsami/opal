@@ -1,6 +1,7 @@
 // A direct visit follows the device. In Opal the home window sends its resolved setting.
 const system = matchMedia("(prefers-color-scheme: dark)");
-let owner: boolean | undefined;
+const initial = document.documentElement.dataset.eggMode;
+let owner = parent !== window && (initial === "dark" || initial === "light") ? initial === "dark" : undefined;
 const listeners = new Set<(dark: boolean) => void>();
 export const isDark = (): boolean => owner ?? system.matches;
 

@@ -190,7 +190,7 @@ export function init(ctx: Ctx): void {
   let aimed = arriveBeside(me), framed = aimed;
   if (aimed) figure.place(me.pos, me.yaw + Math.PI);
   ctx.on("meta", ({ bounds }) => {
-    if (aimed || framed) return;
+    if (ctx.own || aimed || framed) return;
     aimed = true;
     const span = Math.max(1, bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
     open((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2, clamp(span * 0.08, 22, 42));
