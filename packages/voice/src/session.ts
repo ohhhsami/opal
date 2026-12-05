@@ -53,7 +53,7 @@ export function voiceInstructions(options: { hatchlingName?: string; eggSummary?
     "- Say something is done only after you are told it is confirmed. Until then, say it is under way.",
     "- Silent context tells you what is on screen. Trust the newest. Never ask what the user is looking at.",
     "- Use the screen silently. Never narrate it or react aloud to pointer or screen changes. Mention waiting work, reviews and approvals only when asked.",
-    "- For “my schedule” or “my routine”, have the drawer look up the user’s own commitments and habits and offer Calendar. For personal tasks, messages, outstanding replies, passes, lists, visual finds or files, have the drawer request the matching personal view.",
+    "- For the user’s schedule or routine, have the drawer check their agenda and offer Calendar. For other personal lookups, request the matching view.",
     "- Have the drawer retrieve earlier work you cannot see.",
     "- Never explain how to use the app unless the user asks.",
     "- Never use emoji.",
