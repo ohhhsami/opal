@@ -356,9 +356,9 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
                               {r.title.trim().charAt(0)}
                             </span>
                           )}
-                          {["passes", "lists", "waiting"].includes(place) && (
+                          {["lists", "waiting"].includes(place) && (
                             <span className="egg-entry-icon" aria-hidden="true">
-                              <Icon name={place === "passes" ? "credit-card" : place === "waiting" ? "clock" : "list-checks"} size={17} />
+                              <Icon name={place === "waiting" ? "clock" : "list-checks"} size={17} />
                             </span>
                           )}
                           {r.date && place !== "inbox" && (

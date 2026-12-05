@@ -1,5 +1,6 @@
-import { Icon, ICONS } from "@egg/blocks";
+import { Icon } from "@egg/blocks";
 import { useLayoutEffect, useRef } from "react";
+import { illustrations, artworkUrl, type Artwork } from "./desktop-art.ts";
 import type { Point } from "./DesktopSurface.tsx";
 
 export type MenuAction = { label: string; glyph: string; run: () => void };
@@ -55,36 +56,6 @@ export function DesktopMenu({ point, actions, close }: { point: Point; actions: 
   );
 }
 
-const choices = [
-  "folder",
-  "file-text",
-  "home",
-  "briefcase",
-  "bookmark",
-  "star",
-  "heart",
-  "camera",
-  "image",
-  "music",
-  "globe",
-  "sparkles",
-  "calendar",
-  "clock",
-  "mail",
-  "wallet",
-  "book",
-  "map-pin",
-  "table",
-  "check",
-  "coffee",
-  "leaf",
-  "sun",
-  "moon",
-  "flag",
-  "gift",
-  "cube",
-  "palette",
-];
 export function DesktopIconPicker({
   name,
   choose,
@@ -111,13 +82,12 @@ export function DesktopIconPicker({
         </button>
       </header>
       <div className="desk-icon-choices">
-        {choices
-          .filter((icon) => (ICONS as readonly string[]).includes(icon))
-          .map((icon) => (
-            <button type="button" key={icon} className="egg-icon-button" aria-label={icon} title={icon} onClick={() => choose(icon)}>
-              <Icon name={icon} size={23} />
-            </button>
-          ))}
+        {(Object.keys(illustrations) as Artwork[]).map(art => (
+          <button type="button" key={art} aria-label={illustrations[art]} title={illustrations[art]} onClick={() => choose(art)}>
+            <img src={artworkUrl(art)} alt="" draggable={false} />
+          </button>
+        ))}
+
       </div>
       <footer>
         <button className="egg-bare" onClick={reset}>

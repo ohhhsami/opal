@@ -117,7 +117,7 @@ export function makeBus(mats: Materials): Bus {
   const geo = (parts ??= build());
   // It stands far back, where the room's haze would wash it out: its own materials are the room's, without the haze.
   const own: Material[] = [];
-  const clear = <M extends Material>(m: M): M => {
+  const clear = <M extends Material & { fog: boolean }>(m: M): M => {
     const c = m.clone();
     c.fog = false;
     own.push(c);

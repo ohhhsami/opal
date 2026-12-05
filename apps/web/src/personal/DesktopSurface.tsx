@@ -1,9 +1,11 @@
 import { Icon } from "@egg/blocks";
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from "react";
 
-export type Point = { x: number; y: number };
+import { artworkUrl, isArtwork, type Artwork } from "./desktop-art.ts";
+import { arrangeDesktop, iconWidth as W, iconHeight as H, type Point } from "./desktop-layout.ts";
+export type { Point } from "./desktop-layout.ts";
 export type Appearance = { icon: string | null; image: string | null };
-export type DesktopItem = { ref: string; name: string; kind: string; glyph: string; preview?: string; folder?: string };
+export type DesktopItem = { ref: string; name: string; kind: string; art: Artwork; preview?: string; folder?: string };
 export type DesktopSettings = {
   folder: string;
   positions: Record<string, Point>;
@@ -23,36 +25,10 @@ type Props = {
   move: (item: DesktopItem, point: Point, into?: string) => void;
   files: (files: File[], point: Point, into?: string) => void;
 };
-const W = 104,
-  H = 88,
-  GAP = 8;
+const GAP = 8;
 const fileUrl = (id: string) => "/api/files/" + encodeURIComponent(id);
 const coords = (x: number, y: number) => ({ x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) });
 
-// Only untouched icons are laid out automatically. A moved icon keeps its exact coordinates on resize.
-function arrange(items: DesktopItem[], positions: Record<string, Point>, width: number) {
-  const columns = Math.max(1, Math.floor((width - GAP) / (W + GAP)));
-  const used = new Set<number>(),
-    arranged = new Map<string, Point>();
-  for (const item of items) {
-    const p = positions[item.ref];
-    if (!p) continue;
-    arranged.set(item.ref, p);
-    const left = Math.max(0, Math.floor((p.x - GAP) / (W + GAP))),
-      right = Math.min(columns - 1, Math.floor((p.x + W - 1) / (W + GAP)));
-    const top = Math.max(0, Math.floor((p.y - GAP) / (H + GAP))),
-      bottom = Math.floor((p.y + H - 1) / (H + GAP));
-    for (let r = top; r <= bottom; r++) for (let c = left; c <= right; c++) used.add(r * columns + c);
-  }
-  let slot = 0;
-  for (const item of items) {
-    if (arranged.has(item.ref)) continue;
-    while (used.has(slot)) slot++;
-    arranged.set(item.ref, { x: GAP + (slot % columns) * (W + GAP), y: GAP + Math.floor(slot / columns) * (H + GAP) });
-    slot++;
-  }
-  return arranged;
-}
 export function DesktopSurface({ items, grid, settings, selected, reveal, more, select, open, menu, move, files }: Props) {
   const viewport = useRef<HTMLDivElement>(null),
     plane = useRef<HTMLDivElement>(null);
@@ -91,7 +67,7 @@ export function DesktopSurface({ items, grid, settings, selected, reveal, more, 
       app?.style.removeProperty("--folder-wallpaper");
     };
   }, [settings.background]);
-  const layout = arrange(items, settings.positions, width);
+  const layout = arrangeDesktop(items, settings.positions, width);
   let height = 0,
     extent = width;
   for (const p of layout.values()) {
@@ -205,7 +181,10 @@ export function DesktopSurface({ items, grid, settings, selected, reveal, more, 
         {items.map((item) => {
           const p = drag?.ref === item.ref ? drag.point : layout.get(item.ref)!;
           const appearance = settings.icons[item.ref];
-          const image = appearance?.image ? fileUrl(appearance.image) : !appearance?.icon && item.preview;
+          const chosen = appearance?.icon;
+          const art = chosen && isArtwork(chosen) ? chosen : item.art;
+          const legacyGlyph = chosen && !isArtwork(chosen) ? chosen : null;
+          const image = appearance?.image ? fileUrl(appearance.image) : !chosen ? item.preview : undefined;
           return (
             <button
               key={item.ref}
@@ -215,8 +194,9 @@ export function DesktopSurface({ items, grid, settings, selected, reveal, more, 
               data-target={over === item.ref || undefined}
               data-moving={drag?.ref === item.ref || undefined}
               data-kind={item.kind}
-              title={item.name}
+              title={item.name + " · " + item.kind}
               aria-label={item.name}
+              aria-description={item.kind}
               aria-pressed={selected === item.ref}
               style={grid ? { left: p.x, top: p.y, width: W, height: H } : undefined}
               onPointerDown={(e) => start(e, item)}
@@ -253,10 +233,11 @@ export function DesktopSurface({ items, grid, settings, selected, reveal, more, 
               }}
             >
               <span className="desk-glyph">
-                {image ? (
-                  <img src={image} alt="" draggable={false} loading="lazy" />
+                {legacyGlyph && !image ? (
+                  <Icon name={legacyGlyph} size={35} />
                 ) : (
-                  <Icon name={appearance?.icon ?? item.glyph} size={35} filled={item.folder !== undefined} />
+                  <img key={image ?? art} src={image || artworkUrl(art)} alt="" draggable={false} loading="lazy"
+                    onError={image ? e => { if (e.currentTarget.getAttribute("src") !== artworkUrl(art)) e.currentTarget.src = artworkUrl(art); } : undefined} />
                 )}
               </span>
               <span className="desk-name">{item.name}</span>

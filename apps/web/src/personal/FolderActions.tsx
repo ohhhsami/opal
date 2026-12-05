@@ -2,7 +2,7 @@ import { Icon } from "@egg/blocks";
 import type { CatalogItem, Folder } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 
-export type FolderAction = { kind: "new" | "text" | "edit" } | { kind: "organize"; item: CatalogItem };
+export type FolderAction = { kind: "new" } | { kind: "text" } | { kind: "edit" } | { kind: "organize"; item: CatalogItem };
 type Props = {
   action: FolderAction;
   folder: string;

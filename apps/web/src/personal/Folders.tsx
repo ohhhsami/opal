@@ -8,6 +8,7 @@ import { FolderActions, type FolderAction } from "./FolderActions.tsx";
 import { invalidate, linkedView, openOriginal, usePersonal } from "./store.ts";
 import { DesktopSurface, type DesktopItem, type DesktopSettings, type Point } from "./DesktopSurface.tsx";
 import { DesktopMenu, DesktopIconPicker, type MenuAction } from "./DesktopMenu.tsx";
+import { itemPresentation } from "./desktop-art.ts";
 import "./folders.css";
 
 type Data = {
@@ -20,17 +21,6 @@ type Data = {
 };
 const key = (i: ItemRef) => i.kind + ":" + i.id;
 const locations: Record<string, string> = { "": "Folders", unfiled: "Unfiled", all: "All items", modules: "By module" };
-const glyphs: Record<CatalogItem["kind"], string> = {
-  page: "layout-dashboard",
-  view: "table",
-  file: "file-text",
-  record: "circle-dot",
-  publication: "globe",
-  thread: "mail",
-  conversation: "message-circle",
-  curio: "sparkles",
-};
-
 export function Folders({ root = "", initial = root }: { root?: string; initial?: string }) {
   const [data, setData] = useState<Data>(),
     [grid, setGrid] = useState(() => linkedView("folders") !== "list");
@@ -162,18 +152,13 @@ export function Folders({ root = "", initial = root }: { root?: string; initial?
   const shortcuts =
     folder === "" ? ["unfiled", "modules", "all"] : folder === "modules" ? definition.egg.modules.map((m) => "module:" + m.id) : [];
   const folders = [...shortcuts.filter((id) => matches(label(id))), ...childFolders.map((f) => f.id)];
+  const files = new Map(data.items.filter(i => i.kind === "file").map(i => [i.id, i]));
   const items: DesktopItem[] = [
-    ...folders.map((id) => ({ ref: "folder:" + id, name: label(id), kind: "Folder", glyph: "folder", folder: id })),
-    ...entries
-      .slice(0, visibleCount)
-      .map((i) => ({
-        ref: key(i),
-        name: i.title,
-        kind: i.kind,
-        glyph: (i.kind === "page" && definition.pages[i.id]?.icon) || glyphs[i.kind],
-        preview:
-          i.kind === "file" && /\.(png|jpe?g|webp|gif|avif|bmp|ico)$/i.test(i.title) ? "/api/files/" + encodeURIComponent(i.id) : undefined,
-      })),
+    ...folders.map((id) => ({ ref: "folder:" + id, name: label(id), kind: "Folder", art: "folder" as const, folder: id })),
+    ...entries.slice(0, visibleCount).map(i => {
+      const { art, label, preview } = itemPresentation(i, definition, files);
+      return { ref: key(i), name: i.title, kind: label, art, preview };
+    }),
   ];
   const original = (item: DesktopItem) => data.items.find((i) => key(i) === item.ref);
   const openItem = (item: DesktopItem) => {
@@ -237,7 +222,7 @@ export function Folders({ root = "", initial = root }: { root?: string; initial?
     add("Change icon…", "image", () => pickIcon(item));
     if (source) {
       add("Add to folder…", "folder", () => edit({ kind: "organize", item: source }));
-      if (item.preview) add("Use as background", "image", () => void desktop({ op: "background", image: source.id }).catch(report));
+      if (source.kind === "file" && item.preview) add("Use as background", "image", () => void desktop({ op: "background", image: source.id }).catch(report));
       if (source.kind === "page" || source.kind === "record") {
         const pinned = pins.some((p) => p.page === source.id);
         add(pinned ? "Unpin" : "Pin", "pin", () => setPin(source.id, !pinned));

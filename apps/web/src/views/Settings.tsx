@@ -154,7 +154,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
             onStatus(await post<Status>("/api/settings/decision", input)); shut(); toast("Saved");
           }} />}
         </Link>
-        <ClaudeToken saved={!!status.keys.claudeToken} onSave={(claudeToken, said) => send({ keys: { claudeToken } }, said)} />
+        <ClaudeToken saved={!!status.keys.claudeToken} onSave={async (claudeToken, said) => { await send({ keys: { claudeToken } }, said); }} />
         <ChatgptRow mac={!!status.keys.chatgpt} open={chatgpt} onOpen={setChatgpt} onStatus={onStatus} />
         <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each helper's" }] as const} value={status.budget ? "on" : "off"} onPick={(v) => void send({ settings: { budget: v === "on" } }).catch(() => undefined)} /></Field>
         <Field label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={status.heartbeat === false ? "off" : "on"} onPick={(v) => void send({ settings: { heartbeat: v === "on" } }).catch(() => undefined)} /></Field>

@@ -16,7 +16,10 @@ function catalogSites(s:Services,sites:Site[],replace=false) {
   const key=JSON.stringify([s.network.url,account.id]), db=s.egg.db;
   const changed=db.transaction(()=>{
     let changes=replace ? db.run("DELETE FROM personal_publications WHERE account=? AND id NOT IN (SELECT value FROM json_each(?))",key,JSON.stringify(sites.map(x=>x.id))).changes : 0;
-    for(const site of sites) changes+=db.run("INSERT INTO personal_publications VALUES(?,?,?) ON CONFLICT(account,id) DO UPDATE SET title=excluded.title WHERE title!=excluded.title",key,site.id,site.title).changes;
+    for(const site of sites) {
+      changes+=db.run("INSERT INTO personal_publications VALUES(?,?,?) ON CONFLICT(account,id) DO UPDATE SET title=excluded.title WHERE title!=excluded.title",key,site.id,site.title).changes;
+      changes+=db.run("INSERT INTO personal_publication_kinds(account,id,kind) VALUES(?,?,?) ON CONFLICT(account,id) DO UPDATE SET kind=excluded.kind WHERE kind!=excluded.kind",key,site.id,site.kind).changes;
+    }
     return changes;
   });
   if(changed)s.personal.tell();

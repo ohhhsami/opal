@@ -56,7 +56,7 @@ export const PersonalMapping = z.strictObject({
 });
 export type PersonalMapping = z.infer<typeof PersonalMapping>;
 export type ItemRef = { kind: "record" | "page" | "view" | "file" | "thread" | "publication" | "conversation" | "curio"; id: string };
-export type CatalogItem = ItemRef & { title: string; module?: string };
+export type CatalogItem = ItemRef & { title: string; module?: string; mime?: string; preview?: string; publishedKind?: "site" | "document" | null };
 export type Folder = { id: string; parent: string; name: string; revision: number };
 export type PersonalRow = {
   key: string;

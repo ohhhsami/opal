@@ -110,7 +110,7 @@ export function fit(p: Picture, most = BALLS): Fit | null {
   const n = p.size;
   const unit = n / p.span;
   const floor = n - (p.floor / p.span) * n;
-  let on = new Uint8Array(n * n);
+  let on: Uint8Array = new Uint8Array(n * n);
   let count = 0;
   for (let i = 0; i < n * n; i++) if (p.rgba[i * 4 + 3]! > 110) { on[i] = 1; count++; }
   if (count < 40) return null;
@@ -143,7 +143,7 @@ export function fit(p: Picture, most = BALLS): Fit | null {
   const small = Math.max(1.3, unit * 0.028);
   let discs: Disc[] = [];
   let deep = depth(on, n);
-  let left = Uint8Array.from(on);
+  let left: Uint8Array = Uint8Array.from(on);
 
   /** How far past its own edge a ball counts as covering, in its radii: more, and the balls are beads with gaps between. */
   let gap = 1.1;

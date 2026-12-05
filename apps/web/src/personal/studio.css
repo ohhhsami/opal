@@ -71,3 +71,12 @@
     border-radius: 14px;
   }
 }
+@media (min-width: 900px) {
+  .app .pw-surface.panel[data-place="folders"] {
+    left: max(82px, 7vw);
+    right: max(82px, 7vw);
+  }
+  .app:has(.side-column .waiting-toast, .side-column .pw-live) .pw-surface.panel[data-place="folders"] {
+    right: max(290px, 7vw);
+  }
+}

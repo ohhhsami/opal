@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS desktop_backgrounds(folder TEXT PRIMARY KEY,image TEX
 CREATE TABLE IF NOT EXISTS desktop_icons(ref TEXT PRIMARY KEY,icon TEXT,image TEXT);
 CREATE INDEX IF NOT EXISTS personal_files_by_ref ON personal_placements(ref);
 CREATE TABLE IF NOT EXISTS personal_publications(account TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL, PRIMARY KEY(account,id));
+CREATE TABLE IF NOT EXISTS personal_publication_kinds(account TEXT NOT NULL,id TEXT NOT NULL,kind TEXT NOT NULL,PRIMARY KEY(account,id), FOREIGN KEY(account,id) REFERENCES personal_publications(account,id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS personal_imports (block TEXT PRIMARY KEY, root TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS personal_messages (id TEXT PRIMARY KEY, thread TEXT NOT NULL, contact TEXT NOT NULL, sender TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0,direction TEXT NOT NULL DEFAULT 'in',seq INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS personal_by_contact ON personal_messages(contact);

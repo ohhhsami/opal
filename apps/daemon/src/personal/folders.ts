@@ -89,8 +89,8 @@ export class Catalog {
       ...this.db
         .all<{
           id: string;
-          title: string;
-        }>(`SELECT id,json_extract(json,'$.title') AS title FROM curio_library WHERE NOT EXISTS(SELECT 1 FROM personal_state WHERE key='curio:'||curio_library.id AND facet='hidden') GROUP BY id`)
+          title: string; preview?: string;
+        }>(`SELECT id,json_extract(json,'$.title') AS title,json_extract(json,'$.image') AS preview FROM curio_library WHERE NOT EXISTS(SELECT 1 FROM personal_state WHERE key='curio:'||curio_library.id AND facet='hidden') GROUP BY id`)
         .map((r) => ({ ...r, kind: "curio" as const })),
       ...Object.values(def.pages)
         .filter((p) => p.kind !== "record")
@@ -104,15 +104,15 @@ export class Catalog {
           module: def.collections[v.collection].module,
         })),
       ...this.db
-        .all<{ id: string; title: string }>("SELECT id,title FROM personal_publications WHERE account=?", this.account())
+        .all<{ id: string; title: string; publishedKind?: "site" | "document" }>("SELECT p.id,p.title,k.kind AS publishedKind FROM personal_publications p LEFT JOIN personal_publication_kinds k USING(account,id) WHERE p.account=?", this.account())
         .map((p) => ({ ...p, kind: "publication" as const })),
       ...records.flatMap((r) => {
         const c = def.collections[r.collection];
         return c ? [{ kind: "record" as const, id: r.id, title: String(JSON.parse(r.data)[c.title] ?? c.name), module: c.module }] : [];
       }),
       ...this.db
-        .all<{ id: string; name: string }>("SELECT id,name FROM files WHERE coalesce(source,'')<>'appearance'")
-        .map((f) => ({ kind: "file" as const, id: f.id, title: f.name })),
+        .all<{ id: string; name: string; mime: string }>("SELECT id,name,mime FROM files WHERE coalesce(source,'')<>'appearance'")
+        .map((f) => ({ kind: "file" as const, id: f.id, title: f.name, mime: f.mime })),
       ...this.db
         .all<{ thread: string; sender: string }>("SELECT thread,sender FROM personal_messages GROUP BY thread")
         .map((m) => ({ kind: "thread" as const, id: m.thread, title: m.sender })),
