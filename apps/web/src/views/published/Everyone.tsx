@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { get, post } from "../../api.ts";
 import { Icon } from "@egg/blocks";
+import { LEGACY_SITE_MANIFEST_FILE, SITE_MANIFEST_FILE } from "@egg/schema";
 import { go, toast } from "../../state.ts";
 import { signIn, usePublishing, visit } from "./store.ts";
 import { useFrameAppearance } from "./frame-appearance.ts";
@@ -51,7 +52,10 @@ export function Everyone({ active }: { active: boolean }) {
           following.current?.stop();
           following.current = { thread, ...follow(thread, say) };
         }
-        const context = typeof m.context === "string" && m.context.trim() ? m.context.trim().slice(0, 4000) : undefined;
+        // Older hosted worlds still send the former filename in their instructions to the builder.
+        const context = typeof m.context === "string"
+          ? m.context.trim().slice(0, 4000).replaceAll(LEGACY_SITE_MANIFEST_FILE, SITE_MANIFEST_FILE) || undefined
+          : undefined;
         void post("/api/makes", { job: thread ?? undefined, text: m.text.trim().slice(0, 2000), context }).then(
           () => { toast("Asked"); if (thread) following.current?.asked(); },
           (err: Error) => { toast(err.message); if (thread) say({ type: "egg:thread", thread, state: "failed", error: err.message }); },

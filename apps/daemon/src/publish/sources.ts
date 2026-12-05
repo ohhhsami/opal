@@ -2,7 +2,7 @@
 // an HTML file, or a text file as a document. The source's name is what keeps its address when published again.
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { DOCUMENT_FILE, lookOf, SITE_LIMITS, SITE_MANIFEST_FILE, SiteManifest, type Page, type VisitorCheck, type GameRules } from "@egg/schema";
+import { DOCUMENT_FILE, LEGACY_SITE_MANIFEST_FILE, lookOf, SITE_LIMITS, SITE_MANIFEST_FILE, SiteManifest, type Page, type VisitorCheck, type GameRules } from "@egg/schema";
 import { query } from "../data/query.ts";
 import type { Egg } from "../egg.ts";
 import { documentPage, markdownToHtml } from "./markdown.ts";
@@ -19,7 +19,7 @@ function embedOf(page: Page): Block | null {
 }
 
 // Read pre-Opal sites in place. Neither settings file belongs in the visitor's package.
-const manifestNames = [SITE_MANIFEST_FILE, "egg.site.json"];
+const manifestNames = [SITE_MANIFEST_FILE, LEGACY_SITE_MANIFEST_FILE];
 
 function manifestIn(dir: string): SiteManifest {
   const file = manifestNames.map(name => join(dir, name)).find(path => existsSync(path));

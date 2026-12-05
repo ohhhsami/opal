@@ -13,9 +13,6 @@ it("keeps the old publishing filename out of product messages and helper instruc
   const matches = paths.flatMap(path =>
     readFileSync(join(root, path), "utf8").split("\n")
       .filter(line => line.includes("egg.site.json"))
-      .map(line => ({ path, line: line.trim() })));
-  expect(matches).toEqual([{
-    path: "apps/daemon/src/publish/sources.ts",
-    line: 'const manifestNames = [SITE_MANIFEST_FILE, "egg.site.json"];',
-  }]);
+      .map(() => path));
+  expect(matches).toEqual(["packages/schema/src/publish.ts"]);
 });

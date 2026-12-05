@@ -95,6 +95,7 @@ export const SiteManifest = z.object({
 });
 export type SiteManifest = z.infer<typeof SiteManifest>;
 export const SITE_MANIFEST_FILE = "opal.site.json";
+export const LEGACY_SITE_MANIFEST_FILE = "egg.site.json";
 /** A document's text, as HTML, is this one file. */
 export const DOCUMENT_FILE = "document.html";
 
