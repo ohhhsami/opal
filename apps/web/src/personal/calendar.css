@@ -359,3 +359,6 @@
     min-height: 30px;
   }
 }
+.pw-surface[data-place="calendar"] .pw-section-item > .pw-row {
+  border-inline-start: 3px solid var(--entry-color);
+}

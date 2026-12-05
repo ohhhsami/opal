@@ -60,7 +60,7 @@ it("follows, caches real pictures, preserves bookmarks after unfollow and expire
     expect(kept.rows.map((r) => r.title)).toEqual(["Print book"]);
     expect(kept.savedCurios).toEqual([shop.curio!.url]);
     expect(kept.hasItems).toBe(true);
-    expect(p.catalog.items()).toContainEqual({ kind: "curio", id: shop.source.id, title: shop.title });
+    expect(p.catalog.items()).toContainEqual({ kind: "curio", id: shop.source.id, title: shop.title, preview: shop.curio!.image });
     egg.db.run("UPDATE curio_kept SET checked=checked-90000000");
     const old = p.summary(now).rows[0];
     expect(old.curio?.price).toBeUndefined();
