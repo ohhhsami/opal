@@ -40,7 +40,8 @@ const marks = (q: string, hit: SearchHit) => [q.trim(), ...q.split(/\s+/).filter
 export function openHit(rt: ReturnType<typeof useEgg>, hit: SearchHit, q = ""): void {
   const at = hit.at;
   // A place inside something: the page, the record or the website opens at it.
-  if (at?.page && rt.definition.pages[at.page]) rt.open({ page: at.page, at: { block: at.block, file: at.file, find: marks(q, hit) } });
+  if (at?.item) rt.open({item:at.item});
+  else if (at?.page && rt.definition.pages[at.page]) rt.open({ page: at.page, at: { block: at.block, file: at.file, find: marks(q, hit) } });
   else if (at?.record) rt.open({ record: at.record, at: { block: at.block, find: marks(q, hit) } });
   else if (at?.doc) rt.open({ file: at.doc });
   else if (hit.kind === "page") rt.open({ page: hit.ref });

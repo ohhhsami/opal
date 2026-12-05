@@ -13,7 +13,7 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 
 /* Panels. On the HTML-in-Canvas path a shader gives them their edge and their light. Elsewhere CSS gives them
    a hairline, a soft coloured shadow and a pool of light under the pointer. */
-.egg-room:not([data-path="canvas"]) .panel, .egg-room:not([data-path="canvas"]) .stage {
+.egg-room:not([data-path="canvas"]) .panel, .egg-room:not([data-path="canvas"]) .stage, .pw-surface.panel {
   background: radial-gradient(520px circle at var(--egg-px, -999px) var(--egg-py, -999px), color-mix(in oklch, var(--egg-accent) 4%, var(--egg-surface)), var(--egg-surface) 70%);
   box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 2px 6px -2px var(--egg-line), 0 40px 80px -40px var(--egg-shadow);
 }

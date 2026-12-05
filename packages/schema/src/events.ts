@@ -271,10 +271,12 @@ export type WorkItem = { source?: ChatSource; queue?: string; run: string; title
 export type TalkInfo = { id: string; kind: "helper" | "pair" | "group" | "make"; members: string[]; user: boolean; at: string; bubbles: number; title?: string };
 
 /** One conversation, with the canvas that belongs to it. */
+export type DailyHandoff = { previous: string; summary: string; cards: { id: string; thread: string; title: string }[] };
 export type ThreadInfo = { id: string; title: string; at: string; bubbles: number; cards: number };
 
 /** One numbered stream per egg. The app resumes from the last number it saw. */
 export type StreamEvent = { seq: number; at: string } & (
+  | { type: "personal"; seq: number; at: string }
   | { type: "data"; batch: number; actor: string; upserts: EggRecord[]; removed: string[] }
   | { type: "definition"; commit: string | null; reason: string }
   /** `beside` marks a run that a hatchling started beside the one it was already in. */

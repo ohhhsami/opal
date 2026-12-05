@@ -98,7 +98,7 @@ Not adopted, and why:
 
 | Job | Choice | Status | Fallback |
 |---|---|---|---|
-| Daemon runtime | Node 26 LTS, running TypeScript directly | Stable | Bun, once its Rust rewrite has settled |
+| Daemon runtime | Node 26 LTS, running TypeScript directly. Personal recurrence uses native Temporal for local dates, IANA zones and daylight-saving transitions | Stable | Bun, once its Rust rewrite has settled |
 | Database | SQLite 3.53 or later, through Node's built-in `node:sqlite` behind a thin wrapper | Preview (release candidate) | `better-sqlite3` behind the same wrapper |
 | Keyword search | SQLite FTS5 | Stable | |
 | Meaning search | sqlite-vec for vectors, with a small local embedding model (EmbeddingGemma, about 300M parameters) run in the daemon. Not built yet: search is keyword only, and `mergeByRank` and the `Embedder` contract are in place for it | Preview | Keyword search alone |

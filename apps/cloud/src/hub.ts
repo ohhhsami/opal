@@ -144,6 +144,10 @@ export class Hub extends DurableObject<Env> {
   channelAnswers(): ChannelAnswer[] { return this.#phone.answers(); }
   // People a hatchling may message besides the owner: plan/30-reaching-others.md.
 
+  correspondence(after:number) {
+    return this.#sql.exec<import("@egg/schema").Correspondence>(`SELECT c.*, t.conversation,
+      CASE WHEN c.direction='out' THEN 'owner' ELSE 'contact' END AS senderType FROM correspondence c LEFT JOIN correspondence_targets t ON t.seq=c.seq WHERE c.seq>? ORDER BY c.seq LIMIT 100`,after);
+  }
   people(): Promise<People> { return this.#phone.people.state(); }
   peopleSet(owner: string): Promise<People> { this.#phone.people.setOwner(owner); return this.#phone.people.state(); }
   contactAdd(input: ContactPut): Promise<Result<Contact>> { return this.#phone.people.add(input); }

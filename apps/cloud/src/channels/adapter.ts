@@ -18,7 +18,7 @@ export const VOICE_BYTES = 8 * 1024 * 1024;
 
 /** What a platform's call means to Egg. Anything that is not a private text, a voice note or a button press is "other". */
 export type Incoming =
-  | { kind: "text"; id: string; chat: string; text: string; ref?: Ref }
+  | { kind: "text"; id: string; chat: string; text: string; at?: string; ref?: Ref }
   /** A voice note. `voice` is what `hear` needs to fetch it. `forwarded` when it is someone else's, passed on. */
   | { kind: "voice"; id: string; chat: string; voice: Ref; seconds: number; forwarded?: boolean; ref?: Ref }
   | { kind: "button"; id: string; chat: string; data: string; ref?: Ref; press?: Ref }

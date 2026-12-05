@@ -1,0 +1,377 @@
+import { type Collection, type Contact, type Correspondence, type PersonalMapping, serialise } from "@egg/schema";
+import { afterEach, expect, it } from "vitest";
+import { Egg } from "../src/egg.ts";
+import { applyOps, undoBatch } from "../src/data/ops.ts";
+import { Services } from "../src/services.ts";
+import { FakeDriver } from "../src/runs/fake.ts";
+import { range } from "../src/personal/time.ts";
+import { intake } from "../src/personal/mail.ts";
+import { catalogSearch } from "../src/personal/search.ts";
+import { newEgg } from "./fixture.ts";
+
+const active: Services[] = [];
+const services = (egg: Egg) => {
+  const s = new Services(egg, { driver: new FakeDriver(), keys: {}, fetcher: fetch });
+  active.push(s);
+  return s;
+};
+afterEach(async () => {
+  while (active.length) {
+    const s = active.pop()!;
+    await s.stop();
+    await s.egg.close();
+  }
+});
+const field = (id: string, name: string, type: Collection["fields"][number]["type"]) => ({ id, name, type });
+const col = (id: string, fields: Collection["fields"], mappings?: PersonalMapping[]): Collection => ({
+  id,
+  name: id.slice(2),
+  title: "f_title",
+  fields: [field("f_title", "Name", "text"), ...fields],
+  ...(mappings ? { personal: { version: 1, mappings } } : {}),
+});
+const owner = { field: "f_owner", is: "owner" };
+const put = (egg: Egg, ...cols: Collection[]) =>
+  egg.store.userEdit(
+    cols.map((c) => ({ path: `collections/${c.id}.json`, content: serialise(c) })),
+    "Change sources",
+  );
+const write = (egg: Egg, id: string, collection: string, data: Record<string, unknown>) =>
+  applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", id, collection, data }] });
+const edit = (egg: Egg, id: string, set: Record<string, unknown>) =>
+  applyOps(egg.data, { actor: "user", ops: [{ op: "record.update", id, set }] });
+const w = range("Europe/London", "2026-10-20", "2026-11-07", Date.parse("2026-10-24T10:00Z"));
+const ownerField = field("f_owner", "Assignee", "person");
+const done = field("f_done", "Done", "checkbox");
+
+it("discovers old and newly landed sources, keeps stable field bindings through rename and replays undo", async () => {
+  const egg = await newEgg(false);
+  const a = col("c_red", [ownerField, done, field("f_birth", "Birthday", "date")]);
+  const b = col("c_blue", [field("f_owner", "Attendee", "person"), field("f_start", "Appointment time", "date")]);
+  await put(egg, a, b);
+  write(egg, "r_a", a.id, { f_title: "Approve repair", f_owner: "me" });
+  write(egg, "r_b", a.id, { f_title: "Analyst task", f_owner: "helper", f_birth: "2026-10-24" });
+  write(egg, "r_c", b.id, { f_title: "Pickup", f_owner: "owner", f_start: "2026-10-24T10:00:00Z" });
+  const s = services(egg),
+    p = s.personal;
+  expect(
+    p
+      .summary(w)
+      .rows.map((r) => r.title)
+      .sort(),
+  ).toEqual(["Approve repair", "Pickup"]);
+  const c = { ...a, id: "c_xylophone" };
+  await put(egg, c);
+  write(egg, "r_d", c.id, { f_title: "Water plants", f_owner: "owner" });
+  expect(p.summary(w).rows).toHaveLength(3);
+  await put(egg, { ...a, fields: a.fields.map((f) => (f.id === "f_owner" ? { ...f, name: "Tends" } : f)) });
+  const task = p.summary(w).rows.find((r) => r.source.id === "r_a")!;
+  const changed = edit(egg, "r_a", { f_done: true });
+  expect(() => p.act({ key: task.key, op: "done", revision: task.revision }, w)).toThrow(/changed/);
+  undoBatch(egg.data, changed.batch);
+  expect(p.summary(w).rows.find((r) => r.source.id === "r_a")?.title).toBe("Approve repair");
+});
+
+it("preserves local recurring times across DST, applies one exception, and rolls missed tasks to one row", async () => {
+  const egg = await newEgg(false),
+    s = services(egg);
+  const m: PersonalMapping = { kind: "calendar", owner, when: [], date: "f_start", repeat: { days: 7, zone: "Europe/London" } };
+  const c = col("c_care", [ownerField, field("f_start", "Start", "date")], [m]);
+  await put(egg, c);
+  write(egg, "r_book", c.id, { f_title: "Physiotherapy", f_owner: "owner", f_start: "2026-10-24T10:00:00" });
+  const rows = s.personal.summary(w).rows;
+  expect(rows.map((r) => r.date)).toEqual(["2026-10-24T09:00:00Z", "2026-10-31T10:00:00Z", "2026-11-07T10:00:00Z"]);
+  s.personal.act({ ...rows[1], op: "skip" }, w);
+  s.personal.act({ ...rows[2], op: "move", date: "2026-11-06T10:00:00" }, w);
+  const other = s.personal.summary({ ...w, zone: "Asia/Singapore" }).rows;
+  expect(other.map((r) => r.key)).toEqual([rows[0].key, rows[2].key]);
+  await put(egg, { ...c, personal: { version: 1, mappings: [{ ...m, kind: "tasks", repeat: { ...m.repeat!, retainMissed: true } }] } });
+  const later = { ...w, now: Date.parse("2026-11-06T09:00Z") };
+  const tasks = s.personal.summary(later).rows;
+  expect(tasks).toHaveLength(1);
+  expect(tasks[0].overdueCount).toBe(2);
+  s.personal.act({ ...tasks[0], op: "done" }, later);
+  expect(s.personal.summary(later).rows[0]?.overdueCount).toBe(1);
+});
+
+it("files native references once, gives owner moves precedence, and preserves links after reopen and undo", async () => {
+  const egg = await newEgg(),
+    s = services(egg),
+    c = s.personal.catalog;
+  write(egg, "r_invoice", "c_orders", { f_name: "Invoice" });
+  egg.db.run("INSERT INTO files(id,name,at) VALUES('file_pass','Ticket.pdf','2026-12-05')");
+  c.edit({ op: "create", folder: "", name: "Bike", revision: c.revision });
+  c.edit({ op: "create", folder: "", name: "Japan", revision: c.revision });
+  const [bike, japan] = c.roots();
+  for (const item of [
+    { kind: "page", id: "p_home" },
+    { kind: "record", id: "r_invoice" },
+    { kind: "file", id: "file_pass" },
+  ] as const)
+    c.edit({ op: "add", folder: "", to: bike.id, item, revision: c.revision });
+  const pdf = { kind: "file" as const, id: "file_pass" };
+  c.edit({ op: "add", folder: "", to: bike.id, item: pdf, revision: c.revision });
+  expect(c.placements()).toHaveLength(3);
+  const revision = c.revision;
+  c.edit({ op: "move", folder: bike.id, to: japan.id, item: pdf, revision });
+  expect(() => c.edit({ op: "add", folder: "", item: pdf, to: bike.id, revision }, "h_helper")).toThrow(/changed/);
+  c.edit({ op: "add", folder: "", item: pdf, to: bike.id, revision: c.revision }, "h_helper");
+  expect(c.placements().filter((p) => p.ref === "file:file_pass")).toEqual([{ folder: japan.id, ref: "file:file_pass" }]);
+  expect(catalogSearch(c, "Invoice", [])[0]?.crumb).toBe("Bike");
+  const gone = applyOps(egg.data, { actor: "user", ops: [{ op: "record.delete", id: "r_invoice" }] });
+  expect(catalogSearch(c, "Invoice", [])).toEqual([]);
+  undoBatch(egg.data, gone.batch);
+  s.personal.pin("calendar", true);
+  await egg.store.flush();
+  await s.stop();
+  await egg.close();
+  active.pop();
+  const fresh = services(await Egg.open(egg.dir));
+  expect(fresh.personal.summary(w).pins).toEqual(["calendar"]);
+  expect(fresh.personal.catalog.placements()).toHaveLength(3);
+});
+
+it("replays three external messages, closes only the evidenced obligation, and remembers what was actually read", async () => {
+  const s = services(await newEgg(false)),
+    db = s.egg.db;
+  const c = { id: "shop", name: "Bike shop", channel: "telegram", address: "123", inboxAccount: "sales" } as Contact;
+  const line = (i: number, text: string): Correspondence => ({
+    seq: i,
+    contact: c.id,
+    address: c.address!,
+    account: "sales",
+    direction: "in",
+    senderType: "contact",
+    channel: c.channel,
+    message: "m" + i,
+    text,
+    at: `2026-10-24T09:0${i}:00Z`,
+  });
+  const lines = [
+    line(1, "Booking BK-10. We will send you a quote. We owe you a refund."),
+    line(2, "Booking BK-10. Still checking parts."),
+    line(3, "Booking BK-10. Your quote is £65. Please approve the repair."),
+  ];
+  intake(db, "worker", [c], [lines[2], lines[0], lines[1], lines[1]]);
+  db.run("INSERT INTO proposals VALUES('pr_x','','waiting','{}')");
+  const rows = s.personal.summary(w).rows,
+    inbox = rows.filter((r) => r.kind === "inbox");
+  expect(inbox).toHaveLength(1);
+  expect(inbox[0].unread).toBe(3);
+  expect(rows.filter((r) => r.kind === "waiting").map((r) => r.title)).toEqual(["Bike shop · refund"]);
+  expect(rows.filter((r) => r.kind === "tasks")).toHaveLength(1);
+  const messages = s.personal.thread(inbox[0].key);
+  expect(messages.map((x) => x.text)).toEqual(lines.map((x) => x.text));
+  s.personal.seen(
+    inbox[0].key,
+    messages.map((x) => x.id),
+  );
+  intake(db, "worker", [c], lines);
+  expect(s.personal.summary(w).rows.find((r) => r.kind === "inbox")?.unread).toBe(0);
+  intake(db, "worker", [], []);
+  expect(s.personal.summary(w).rows).toEqual([]);
+});
+
+it("shares a list check with My Tasks, deduplicates passes by provider and keeps codes out of Live", async () => {
+  const egg = await newEgg(false),
+    s = services(egg);
+  const task = col("c_items", [ownerField, done]),
+    list = col(
+      "c_lists",
+      [ownerField, { ...field("f_items", "Items", "relation"), to: task.id }],
+      [{ kind: "lists", owner, when: [], children: "f_items", checked: "f_done" }],
+    );
+  const pass = col(
+    "c_travel",
+    [ownerField, ...["code", "account", "booking"].map((k) => field("f_" + k, k, "text"))],
+    [{ kind: "passes", owner, when: [], original: "f_code", identity: { provider: "rail", account: "f_account", subject: "f_booking" } }],
+  );
+  await put(egg, task, list, pass, { ...pass, id: "c_import" });
+  write(egg, "r_pack", task.id, { f_title: "Pack helmet", f_owner: "owner" });
+  write(egg, "r_spare", task.id, { f_title: "Spare bag" });
+  write(egg, "r_list", list.id, { f_title: "Packing", f_owner: "owner", f_items: ["r_pack", "r_spare"] });
+  for (const [id, collection] of [
+    ["r_pass", pass.id],
+    ["r_mail", "c_import"],
+  ])
+    write(egg, id, collection, { f_title: "Rail ticket", f_owner: "owner", f_account: "A", f_booking: "BK-10", f_code: "123456" });
+  const rows = s.personal.summary(w).rows,
+    l = rows.find((r) => r.kind === "lists")!,
+    p = rows.find((r) => r.kind === "passes")!;
+  expect(rows.filter((r) => r.kind === "tasks")).toHaveLength(1);
+  expect(p.evidence).toHaveLength(2);
+  const child = l.children![0];
+  s.personal.act({ ...l, op: "check", child: child.id, childRevision: child.revision }, w);
+  expect(s.personal.summary(w).rows.filter((r) => r.kind === "tasks")).toHaveLength(0);
+  s.personal.act({ ...p, op: "hide" }, w);
+  expect(s.personal.summary(w).rows.filter((r) => r.kind === "passes")).toHaveLength(0);
+});
+
+it("expires Live while the delivery stays open, survives dismissal and rejects late replay after completion", async () => {
+  const egg = await newEgg(false),
+    s = services(egg);
+  const c = col(
+    "c_tracking",
+    [
+      ownerField,
+      field("f_party", "Debtor", "person"),
+      ...["start", "updated", "end"].map((k) => field("f_" + k, k, "date")),
+      field("f_seq", "Sequence", "number"),
+      done,
+    ],
+    [
+      { kind: "waiting", when: [], owner, party: "f_party", done: { field: "f_done", is: true } },
+      {
+        kind: "live",
+        when: [],
+        owner,
+        date: "f_start",
+        activity: { sequence: "f_seq", updated: "f_updated", end: "f_end", freshMinutes: 15, terminal: { field: "f_done", is: true } },
+      },
+    ],
+  );
+  await put(egg, c);
+  const id = "r_delivery";
+  write(egg, id, c.id, {
+    f_title: "Bike delivery",
+    f_owner: "owner",
+    f_party: "Shop",
+    f_start: "2026-12-05T23:00:00Z",
+    f_updated: "2026-12-05T23:52:00Z",
+    f_end: "2026-12-06T01:00:00Z",
+    f_seq: 1,
+  });
+  const at = (time: string) => range("UTC", null, null, Date.parse(time));
+  const rows = (t: string) => s.personal.summary(at(t)).rows;
+  const live = rows("2026-12-05T23:58Z").find((r) => r.kind === "live")!;
+  s.personal.act({ ...live, op: "collapse" }, at("2026-12-05T23:58Z"));
+  expect(rows("2026-12-06T00:01Z").map((r) => r.kind)).toEqual(["waiting"]);
+  edit(egg, id, { f_seq: 2, f_updated: "2026-12-06T00:02Z" });
+  expect(rows("2026-12-06T00:03Z").find((r) => r.kind === "live")?.collapsed).toBe(true);
+  edit(egg, id, { f_seq: 2, f_updated: "2026-12-06T00:16Z" });
+  expect(rows("2026-12-06T00:18Z").map((r) => r.kind)).toEqual(["waiting"]);
+  edit(egg, id, { f_done: true, f_seq: 4 });
+  edit(egg, id, { f_done: false, f_seq: 3 });
+  expect(rows("2026-12-06T00:16Z").some((r) => r.kind === "live")).toBe(false);
+});
+
+it("binds a literal folder block once and keeps its authored page and placements on reopen", async () => {
+  const egg = await newEgg(),
+    s = services(egg);
+  const original = {
+    ...egg.definition.pages.p_home,
+    id: "p_trips",
+    kind: "folder",
+    title: "Receipts",
+    components: [
+      { id: "root", component: "Page", children: ["files"] },
+      {
+        id: "files",
+        component: "FolderView",
+        items: [
+          { kind: "folder", ref: "d_city", label: "City" },
+          { kind: "page", ref: "p_home", in: "d_city" },
+          { kind: "file", ref: "file_pass", in: "d_city" },
+          { kind: "file", ref: "file_pass", in: "d_city" },
+        ],
+      },
+    ],
+  };
+  await egg.store.userEdit([{ path: "pages/p_trips.json", content: serialise(original) }], "File receipts");
+  egg.db.run("INSERT INTO files(id,name,at) VALUES('file_pass','Pass.pdf','2026-12-05')");
+  const key = JSON.stringify(["p_trips", "files"]),
+    root = s.personal.summary(w).bindings[key];
+  expect(root).toBeTruthy();
+  const folders = s.personal.catalog.roots();
+  expect(folders.find((f) => f.name === "City")?.parent).toBe(root);
+  expect(s.personal.catalog.placements()).toHaveLength(2);
+  await egg.store.flush();
+  await s.stop();
+  await egg.close();
+  active.pop();
+  const next = services(await Egg.open(egg.dir));
+  expect(next.personal.summary(w).bindings[key]).toBe(root);
+  expect(next.personal.catalog.roots()).toEqual(folders);
+  expect(next.personal.catalog.placements()).toHaveLength(2);
+  expect(next.egg.definition.pages.p_trips.components).toEqual(original.components);
+});
+
+it("shares a recurring checklist occurrence without completing the series", async () => {
+  const egg = await newEgg(false),
+    s = services(egg);
+  const tasks = col(
+    "c_care",
+    [ownerField, done, field("f_start", "Start", "date")],
+    [{ kind: "tasks", owner, when: [], date: "f_start", done: { field: "f_done", is: true }, repeat: { zone: w.zone, days: 7 } }],
+  );
+  const list = col(
+    "c_cares",
+    [ownerField, { ...field("f_items", "Care", "relation"), to: tasks.id }],
+    [{ kind: "lists", owner, when: [], children: "f_items", checked: "f_done" }],
+  );
+  await put(egg, tasks, list);
+  write(egg, "r_water", tasks.id, { f_title: "Water fern", f_owner: "owner", f_start: "2026-10-24" });
+  write(egg, "r_ferns", list.id, { f_title: "Fern care", f_owner: "owner", f_items: ["r_water"] });
+  const initial = s.personal.summary(w).rows,
+    task = initial.find((r) => r.kind === "tasks")!,
+    parent = initial.find((r) => r.kind === "lists")!,
+    child = parent.children![0];
+  expect(task.key).toBe(child.occurrence);
+  s.personal.act({ ...parent, op: "check", child: child.id, childRevision: child.revision, childOccurrence: child.occurrence }, w);
+  const after = s.personal.summary(w).rows;
+  expect(after.find((r) => r.kind === "lists")?.children?.[0].checked).toBe(true);
+  expect(after.find((r) => r.kind === "tasks")?.date).toBe("2026-10-31");
+  s.personal.act({ ...parent, op: "check", child: child.id, childRevision: child.revision, childOccurrence: child.occurrence }, w);
+  expect(s.personal.summary(w).rows.find((r) => r.kind === "tasks")?.key).toBe(task.key);
+});
+
+it("withdraws an invalidated pass and its searched credential immediately, and restores the mapping on undo", async () => {
+  const egg = await newEgg(false),
+    s = services(egg);
+  const c = col(
+    "c_credentials",
+    [ownerField, field("f_secret", "Pickup code", "text")],
+    [{ kind: "passes", owner, when: [], original: "f_secret" }],
+  );
+  await put(egg, c);
+  write(egg, "r_credential", c.id, { f_title: "Pickup", f_secret: "UNIQUE881", f_owner: "owner" });
+  expect(s.personal.summary(w).rows[0].code).toBe("UNIQUE881");
+  await put(egg, { ...c, fields: c.fields.map((f) => (f.id === "f_secret" ? { ...f, hidden: true } : f)) });
+  expect(s.personal.summary(w).rows).toHaveLength(0);
+  expect(egg.db.get("SELECT 1 FROM search WHERE text LIKE '%UNIQUE881%'")).toBeUndefined();
+  expect(egg.db.get<{ status: string }>("SELECT status FROM personal_sources WHERE id=?", c.id)?.status).toBe("awaiting");
+  await put(egg, c);
+  expect(s.personal.summary(w).rows[0].code).toBe("UNIQUE881");
+});
+
+it("separates provider conversations and keeps outbound-only contacts out of the personal Inbox", async () => {
+  const s = services(await newEgg(false)),
+    db = s.egg.db;
+  const c = { id: "shop", name: "Shop", channel: "email", address: "shop@example.test", inboxAccount: "a" } as Contact;
+  const base: Correspondence = {
+    seq: 1,
+    contact: c.id,
+    channel: c.channel,
+    account: "a",
+    address: c.address!,
+    message: "1",
+    at: "2026-10-24T09:00:00Z",
+    text: "Booking BK-102. We will send you a quote by Friday.",
+    direction: "in",
+    senderType: "contact",
+    conversation: "quotes",
+  };
+  intake(
+    db,
+    "worker",
+    [c],
+    [
+      base,
+      { ...base, seq: 2, message: "2", conversation: "returns", text: "Hello" },
+      { ...base, seq: 3, message: "3", conversation: "new", direction: "out", senderType: "owner" },
+    ],
+  );
+  const rows = s.personal.summary(w).rows;
+  expect(rows.filter((r) => r.kind === "inbox")).toHaveLength(2);
+  expect(rows.find((r) => r.kind === "waiting")?.date).toBe("2026-10-30");
+});

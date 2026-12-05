@@ -44,7 +44,7 @@ export class People {
     const contacts = await Promise.all(rows.map((c) => this.#contact(c)));
     const names = new Map(rows.map((c) => [c.id, c]));
     return {
-      owner: getMeta(sql, "owner") ?? "", contacts, waiting: waitingOut(sql).map((o) => outOf(o, names.get(o.contact))),
+      partialHistory:getMeta(sql,"correspondence-imported")==="partial", owner: getMeta(sql, "owner") ?? "", contacts, waiting: waitingOut(sql).map((o) => outOf(o, names.get(o.contact))),
       recent: recentOut(sql, now, RECENT_MS).map((o) => outOf(o, names.get(o.contact))), sentToday: sentToday(sql, now),
     };
   }
@@ -98,7 +98,11 @@ export class People {
     expireOut(sql, now);
     const existing = a.operation && getOut(sql, a.operation);
     if (existing) return { ok: true, id: existing.id, status: existing.status, note: existing.note ?? undefined };
+    const target = a.replyTo && sql.exec<{seq:number}>(`SELECT seq FROM correspondence WHERE contact=? AND channel=? AND address=? AND account=? AND message=?`,
+      c.id,c.channel,c.address,a.replyTo.account,a.replyTo.message)[0];
+    if (a.replyTo && !target) return {ok:false,error:"That conversation is no longer available."};
     const out = addOut(sql, { id: a.operation, contact: c.id, hatchling: a.hatchling, text: a.text.trim() }, now);
+    if(target)sql.exec("INSERT INTO outgoing_targets VALUES(?,?)",out.id,target.seq);
     if (c.always && sentToday(sql, now) < MESSAGES_PER_DAY) {
       claimOut(sql, out.id, "unknown", now);
       return this.#send(out, c, out.text);
@@ -137,7 +141,7 @@ export class People {
   }
 
   /** Something on a channel from a chat that is not the owner's. True when it belonged to a person here. */
-  async heard(channel: ChannelName, e: Incoming, ref: Ref): Promise<boolean> {
+  async heard(channel: ChannelName, e: Incoming, ref: Ref, verifiedAccount?: string): Promise<boolean> {
     if (!e.chat) return false;
     const { sql } = this.#d;
     const now = this.#d.now();
@@ -146,6 +150,13 @@ export class People {
       // A person's words are only ever passed on. Buttons and files from them do nothing.
       if (e.kind !== "text") return true;
       if (e.ref && Object.keys(e.ref).length) setContactRef(sql, c.id, e.ref);
+      const account = verifiedAccount ?? (await this.#d.creds(channel))?.bot;
+      if (!account || !e.id) return true;
+      const inserted = sql.exec<{seq:number}>(`INSERT OR IGNORE INTO correspondence(contact,channel,account,address,message,at,text,direction)
+        VALUES(?,?,?,?,?,?,?,'in') RETURNING seq`, c.id,channel,account,e.chat,e.id,e.at && Number.isFinite(Date.parse(e.at)) ? new Date(e.at).toISOString() : now.toISOString(),e.text.slice(0,4000));
+      if (!inserted.length) return true;
+      const conversation=ref.thread || ref.conv || (channel==="email" ? (ref.refs?.match(/<[^>]+>/)?.[0] ?? e.id) : ref.space || e.chat);
+      sql.exec("INSERT INTO correspondence_targets VALUES(?,?,?)",inserted[0].seq,conversation,JSON.stringify(ref));
       addLine(sql, c.id, "in", e.text, now);
       if (!c.picture) await this.#picture(c.id, channel, e.chat);
       await this.#d.tellOwner(`${c.name}: ${e.text}`).catch(() => false);
@@ -173,12 +184,21 @@ export class People {
     const owner = getMeta(sql, "owner") ?? "";
     // The first message to someone says whose assistant is writing.
     const words = hasWritten(sql, c.id) ? text : `${owner ? `${owner}'s` : "An"} assistant here.\n\n${text}`;
-    const ref = jsonOf<Ref>(c.ref) ?? (c.channel === "email" ? { subject: owner ? `From ${owner}'s assistant` : "A message" } : {});
+    const bound=sql.exec<{account:string|null;address:string|null;channel:string|null;route:string|null;conversation:string|null}>(`SELECT c.account,c.address,c.channel,t.route,t.conversation FROM outgoing_targets o LEFT JOIN correspondence c ON c.seq=o.receipt
+      LEFT JOIN correspondence_targets t ON c.seq=t.seq WHERE o.id=?`,out.id)[0];
+    if (bound && (!held || bound.account!==held.bot || bound.address!==c.address || bound.channel!==c.channel || (!bound.route && c.channel==="email"))) {
+      setOut(sql,out.id,"failed",text,"Original conversation unavailable",now);
+      return {ok:false,error:"Original conversation unavailable"};
+    }
+    const ref = jsonOf<Ref>(bound ? bound.route : c.ref) ?? (c.channel === "email" ? { subject: owner ? `From ${owner}'s assistant` : "A message" } : {});
     let note: string | null = null;
     let refused = !held;
     try {
       if (!held) throw new Error(`${CHANNEL_INFO[c.channel].name} is not connected`);
       await this.#d.adapter(c.channel).send(held.creds, { chat: c.address!, ref }, words);
+      const receipt=sql.exec<{seq:number}>(`INSERT OR IGNORE INTO correspondence(contact,channel,account,address,message,at,text,direction)
+        VALUES(?,?,?,?,?,?,?,'out') RETURNING seq`,c.id,c.channel,held.bot,c.address,"sent:"+out.id,now.toISOString(),text)[0];
+      if(receipt)sql.exec("INSERT INTO correspondence_targets VALUES(?,?,?)",receipt.seq,bound?.conversation || ref.thread || ref.conv || ref.space || c.address,JSON.stringify(ref));
       addLine(sql, c.id, "out", text, now);
     } catch (cause) {
       refused ||= cause instanceof SendRefused;
@@ -212,7 +232,8 @@ export class People {
       const link = held ? (this.#d.adapter(c.channel).link?.(held.bot, held.shown, c.invite!) ?? null) : null;
       invite = { code: c.invite!, expiresAt: c.invite_expires!, link };
     }
-    return { id: c.id, name: c.name, channel: c.channel, address: c.address, always: !!c.always, invite, at: c.at, last: lines(this.#d.sql, c.id, 1)[0] ?? null, picture: c.picture ?? null };
+    const account=(await this.#d.creds(c.channel).catch(()=>null))?.bot ?? null;
+    return { inboxAccount:account, id: c.id, name: c.name, channel: c.channel, address: c.address, always: !!c.always, invite, at: c.at, last: lines(this.#d.sql, c.id, 1)[0] ?? null, picture: c.picture ?? null };
   }
 }
 

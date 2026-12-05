@@ -39,7 +39,7 @@ export async function readMail(raw: ReadableStream | ArrayBuffer | string): Prom
   const first = /^(re|fwd?|tr|aw)\s*:/i.test(subject) ? "" : subject;
   const text = [first, newWords(mail.text ?? "")].filter(Boolean).join("\n").trim();
   const ref: Ref = { subject: subject.slice(0, 200), ...(mail.messageId ? { id: mail.messageId, refs: `${header("references")} ${mail.messageId}`.trim().slice(-1800) } : {}) };
-  return text ? { kind: "text", id, chat, text: text.slice(0, 8000), ref } : { kind: "other", id, chat };
+  return text ? { kind: "text", id, chat, text: text.slice(0, 8000), ref,...(mail.date?{at:mail.date}:{}) } : { kind: "other", id, chat };
 }
 
 export function email(mailer: Mailer | undefined): Adapter {

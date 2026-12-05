@@ -1,3 +1,5 @@
+import { Destinations } from "../personal/Destinations.tsx";
+import { usePersonal } from "../personal/store.ts";
 // The way around, beside the page, as icons that open to their names when rested on: Home and Mission Control, then pins and each module with its pages. Home is the
 // room. A module opens on its overview. Hatchlings are not here: they are switched from the blob by the line you
 // talk into. Any page, and any one record, can be pinned to the top, by the owner or, for a few, by a hatchling.
@@ -95,6 +97,7 @@ export function Rail({ home, below, showHome, showWeb }: { home: boolean; below:
         <>
           <button type="button" className="rail-item" aria-current={home && !below ? "page" : undefined} onClick={() => showHome(false)}><Icon name="home" size={16} /><span>Home</span></button>
           <button type="button" className="rail-item" aria-current={home && below ? "page" : undefined} onClick={() => showHome(true)}><Icon name="layout-dashboard" size={16} /><span>Mission Control</span></button>
+          <Destinations/>
           <PagesRail rail={rail} below={below} />
         </>
       )}
@@ -106,6 +109,7 @@ function PagesRail({ rail, below }: { rail: RefObject<HTMLElement | null>; below
   const definition = useStore((s) => s.definition);
   const nav = useStore((s) => s.nav);
   const pins = useStore((s) => s.pins);
+  const legacy = !usePersonal().version;
   const pages = Object.values(definition.pages).filter((p) => p.kind !== "record").sort(byOrder);
   const canvas = nav.stage === "open";
   const here = nav.room || canvas ? null : nav.page;
@@ -162,8 +166,8 @@ function PagesRail({ rail, below }: { rail: RefObject<HTMLElement | null>; below
           })}
         </div>
       )}
-      {pages.filter((p) => !pageModule(definition, p)).map((p) => item(p))}
-      {definition.egg.modules.map((m) => {
+      {legacy && pages.filter((p) => !pageModule(definition, p)).map((p) => item(p))}
+      {legacy && definition.egg.modules.map((m) => {
         const first = moduleHome(definition, m.id);
         const mine = pages.filter((p) => pageModule(definition, p) === m.id && p.id !== first?.id);
         if (!first) return null;

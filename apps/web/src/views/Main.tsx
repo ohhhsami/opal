@@ -1,3 +1,6 @@
+import { PersonalSource } from "../personal/PersonalSource.tsx";
+import { Workspace } from "../personal/Workspace.tsx";
+import { listenPersonal, backOriginal } from "../personal/store.ts";
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
 import { CHANNEL_INFO, type Page, pageTree, type TreeNode } from "@egg/schema";
@@ -95,12 +98,13 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
 
   // Home is the room. A page is somewhere you go from it, and going up from a page ends there.
   const page = (!nav.room && nav.page && definition.pages[nav.page]) || null;
+  useEffect(listenPersonal, []);
   const canvas = nav.stage === "open";
   const standalone = page && siteEmbed(page);
   const canDock = !!page && !canvas && !standalone;
   const recordSize = sizes.record === "side" && !canDock ? "centre" : sizes.record;
   const openRecordSize = nav.record ? recordSize : null;
-  const up = () => go(page?.parent && definition.pages[page.parent] ? { page: page.parent, record: null } : { room: true, record: null });
+  const up = () => backOriginal() || go(page?.parent && definition.pages[page.parent] ? { page: page.parent, record: null } : { room: true, record: null });
   const tree = pageTree(definition);
   // A record page is how one record looks, not somewhere to go: it never sits beside a page.
   const { prev, next } = page ? neighbours(tree, page.id, (p) => p.kind !== "record") : {};
@@ -166,7 +170,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
       else if (mod && e.key.toLowerCase() === "z" && !typing && e.shiftKey) { e.preventDefault(); void post<{ redone: boolean }>("/api/definition/redo").then((r) => { if (r.redone) toast("Redone"); }); }
       else if (mod && e.key === "z" && !typing && !e.shiftKey) { e.preventDefault(); void post<{ undone: boolean }>("/api/definition/undo").then((r) => { if (r.undone) toast("Undone"); }); }
       else if (mod && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); if (nav.record) setSizes({ record: getSizes().record === "full" ? "centre" : "full" }); else if (page) setSizes({ page: !getSizes().page }); }
-      else if (e.key === "Escape" && !typing && !document.querySelector(":popover-open")) { if (nav.overlay) go({ overlay: null }); else if (nav.chat) go({ chat: false }); else if (nav.record && getSizes().record === "full") setSizes({ record: "centre" }); else if (nav.record) go({ record: null }); else if (page && getSizes().page) setSizes({ page: false }); else if (nav.stage === "open") go({ stage: "closed" }); else if (page) up(); }
+      else if (e.key === "Escape" && !typing && !document.querySelector(":popover-open")) { if (nav.overlay) go({ overlay: null }); else if (nav.personalSource) go({personalSource:undefined}); else if (nav.chat) go({ chat: false }); else if (nav.record && getSizes().record === "full") setSizes({ record: "centre" }); else if (nav.record) go({ record: null }); else if (page && getSizes().page) setSizes({ page: false }); else if (nav.stage === "open") go({ stage: "closed" }); else if (page) up(); }
       else if (e.key === "/" && !typing && !mod) { e.preventDefault(); document.querySelector<HTMLInputElement>("[data-talk]")?.focus(); }
     };
     const action = (e: Event) => {
@@ -244,7 +248,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const offsetY = -14;
   const room = !page;
   // The canvas takes the place of the page: it is a main surface, not something beside one.
-  const home = room && !canvas && !nav.record;
+  const home = room && !canvas && !nav.record && !nav.personal;
   const homeScroll = useBelowTheRoom(home);
   const showHome = (down: boolean) => {
     closeWeb();
@@ -267,9 +271,9 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
-    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined}>
+    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-personal={nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
+      <Room covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
         {row.map((s) => {
           const front = s.slot === "focus";
           return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
@@ -277,12 +281,15 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
         {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={recordSize} canDock={canDock} /></Panel>}
         {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - side * 2))} height={height}><CanvasPanel /></Panel>}
       </Room>
+      {nav.personal && <Workspace key={nav.personal} place={nav.personal} hidden={!!page || !!nav.record || canvas || turned}/>}
+      <PersonalSource/>
       {site && <SiteOrLive page={page!} />}
       {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={hatchlingName(definition, screenOf)} close={() => setScreenOf(null)} />}
 
       {edgeControls && <div className="pub-top-edge" aria-hidden />}
       <header className="chrome chrome-top egg-surface">
         <OpalBrand accent={accent} />
+        {nav.personal && (nav.record || nav.personalSource || nav.overlay==="file") && <button className="egg-icon-button" aria-label="Back" onClick={backOriginal}><Icon name="chevron-left" size={16}/></button>}
         {canvas && <button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button>}
         {!canvas && page && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={up}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></>}
         <span className="chrome-end" data-open={more || undefined} onMouseLeave={() => setMore(false)}>
@@ -296,10 +303,11 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
             {!canvasPinned && canvasButton}
           </span>
           {/* Share stays in sight: at home it opens what is online, on a page that can go online it opens the sheet. */}
-          {((room && !canvas) || (site && page && canShare)) && <button type="button" className="egg-button chrome-share" onClick={() => (room ? void openWeb("mine") : share({ source: shareOf!, title: page!.title }))}><Icon name="upload" size={14} />Share</button>}
+          {((room && !canvas && !nav.personal) || (site && page && canShare)) && <button type="button" className="egg-button chrome-share" onClick={() => (room ? void openWeb("mine") : share({ source: shareOf!, title: page!.title }))}><Icon name="upload" size={14} />Share</button>}
           {camera && handsButton}
           {canvasPinned && canvasButton}
           <WorkToggle />
+          {nav.personal && <button className="egg-icon-button" aria-label="Search workspace" onClick={()=>go({overlay:"palette"})}><Icon name="search" size={16}/></button>}
           <WaitingBell />
         </span>
       </header>

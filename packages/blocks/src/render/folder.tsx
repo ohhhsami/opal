@@ -156,6 +156,8 @@ function FolderView({ c }: BlockProps<{ items: Item[]; look?: "list" | "grid" }>
   };
   const openView = view ? rt.definition.views[view] : undefined;
   const viewCollection = openView && rt.definition.collections[openView.collection];
+  const catalog = s.page && Array.isArray(s.page.components.find(b=>b.id===c.id)?.items) && rt.catalogFolder?.(s.page.id,c.id);
+  if (catalog) return <>{catalog}</>;
   return (
     <div className="egg-files" ref={box} data-over={overFiles || undefined}
       onDragOver={(e) => { if (s.editable && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOverFiles(true); } }} onDragLeave={(e) => { if (!box.current?.contains(e.relatedTarget as Node)) setOverFiles(false); }}

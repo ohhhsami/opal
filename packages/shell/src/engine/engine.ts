@@ -37,6 +37,7 @@ const before = makePose();
  * tweens, and keeps the DOM in step. The scene reads from it every frame.
  */
 export class Engine implements ShellCore {
+  covered=false;
   readonly path: ShellPath;
   reduced: boolean;
   readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 90);

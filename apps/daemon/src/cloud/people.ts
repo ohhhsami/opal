@@ -2,6 +2,8 @@
 // can be answered from the phone with this Mac asleep. This side shows the cards in the app, passes the owner's
 // answers up, gives the hatchlings here their `message_person` tool, and says when someone wrote back.
 // Design: plan/30-reaching-others.md.
+import { intake } from "../personal/mail.ts";
+import type { Correspondence } from "@egg/schema";
 import { createHash } from "node:crypto";
 import { CHANNELS, ContactPut, MESSAGE_DECISIONS, type Contact, type Hatchling, type MessageAsked, type MessageDecision, type People } from "@egg/schema";
 import { z } from "zod";
@@ -17,8 +19,47 @@ export class PeopleLink {
   last: People | null = null;
   constructor(services: Services) { this.s = services; }
 
-  async state(): Promise<People> {
+  private intakeQueue:Promise<unknown>=Promise.resolve();
+  state():Promise<People> {
+    const current=this.intakeQueue.then(()=>this.load());
+    this.intakeQueue=current.catch(()=>undefined);
+    return current;
+  }
+  reset(): void {
+    this.heard=null;
+    this.last=null;
+    const db=this.s.egg.db;
+    db.transaction(()=>{
+      db.run("DELETE FROM personal_messages");
+      db.run("DELETE FROM meta WHERE key LIKE 'correspondence:%' OR key='personal:mail-gap'");
+    });
+    this.s.egg.stream.emit({type:"personal"});
+  }
+  private async load(): Promise<People> {
+    const {cloudUrl,cloudToken}=this.s.keys;
+    const current=()=>cloudUrl===this.s.keys.cloudUrl && cloudToken===this.s.keys.cloudToken;
     const people = await this.s.cloud.call<People>("GET", "/people");
+    if (!current()) throw new Error("Cloud connection changed");
+    const db = this.s.egg.db;
+    const account = String(this.s.keys.cloudUrl ?? "");
+    let changed = intake(db,account,people.contacts,[]);
+    const checkpoint = "correspondence:" + account;
+    let after = Number(db.meta(checkpoint) ?? 0);
+    for (;;) {
+      const page = await this.s.cloud.call<{receipts:Correspondence[]}>("GET","/people/receipts?after=" + after).catch(() => null);
+      if (!current()) throw new Error("Cloud connection changed");
+      if (people.partialHistory || !page?.receipts) db.setMeta("personal:mail-gap","1");
+      if (!page?.receipts?.length) break;
+      const next = Math.max(...page.receipts.map(r => r.seq));
+      if (!(next > after)) break;
+      db.transaction(() => {
+        changed = intake(db,account,people.contacts,page.receipts) || changed;
+        db.setMeta(checkpoint,String(Math.max(next,Number(db.meta(checkpoint) ?? 0))));
+      });
+      after = next;
+      if (page.receipts.length < 100) break;
+    }
+    if (changed) this.s.egg.stream.emit({type:"personal"});
     this.seen(people);
     return people;
   }
@@ -39,7 +80,7 @@ export class PeopleLink {
       heard.set(c.id, c.last.at);
       if (first) continue;
       fresh.add(c.id);
-      this.s.egg.stream.emit({ type: "notice", text: `${c.name}: ${c.last.text}`.slice(0, 200) });
+      this.s.egg.stream.emit({ type: "notice", text: `Message from ${c.name}`.slice(0, 200) });
     }
     this.heard = heard;
     this.s.phone.calls.people(people, fresh);
@@ -52,9 +93,9 @@ export class PeopleLink {
   }
 
   /** A hatchling on this Mac asks. The worker decides whether it goes now or waits for the owner. */
-  async ask(h: Hatchling, to: string, text: string, operation?: string): Promise<MessageAsked> {
+  async ask(h: Hatchling, to: string, text: string, operation?: string, replyTo?:{account:string;message:string}): Promise<MessageAsked> {
     if (!this.s.cloud.connected) return { ok: false, error: "No channel is connected." };
-    return this.s.cloud.call<MessageAsked>("POST", "/messages", { operation, hatchling: h.id, ...(h.name ? { by: h.name.slice(0, 60) } : {}), to: to.slice(0, 60), text: text.slice(0, 4000) });
+    return this.s.cloud.call<MessageAsked>("POST", "/messages", { operation, replyTo, hatchling: h.id, ...(h.name ? { by: h.name.slice(0, 60) } : {}), to: to.slice(0, 60), text: text.slice(0, 4000) });
   }
 }
 

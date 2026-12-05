@@ -1,4 +1,5 @@
 // One short spoken line while the normal agent runs. Only the normal agent can do work.
+import { handoffSummary } from "../memory/store.ts";
 import { isVoiceCue, VOICE_CUES, LADDER, type Bubble, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -41,7 +42,7 @@ export async function quickVoice(s: Services, text: string, turn: LocalVoiceTurn
   const currentWork = s.runs.conversationWork(thread);
   const waiting = s.runs.requests.pending(thread).filter(r => r.status === "waiting").slice(-4)
     .map(r => ({ task: r.title, reason: r.note }));
-  const input = JSON.stringify({ speaker, history, currentWork, waiting, receiptAlreadySpoken: isVoiceCue(turn.receipt) ? VOICE_CUES[turn.receipt].text : undefined, interruptedReply: heard?.slice(-800), visible: visibleScreen(s, turn), transcript: text });
+  const input = JSON.stringify({ speaker, handoff: who === "h_first" ? handoffSummary(s.egg.db, thread) : undefined, history, currentWork, waiting, receiptAlreadySpoken: isVoiceCue(turn.receipt) ? VOICE_CUES[turn.receipt].text : undefined, interruptedReply: heard?.slice(-800), visible: visibleScreen(s, turn), transcript: text });
   const signal = AbortSignal.timeout(7000);
   try {
     if (s.keys.openai) {

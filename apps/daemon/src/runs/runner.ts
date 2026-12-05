@@ -1,6 +1,7 @@
 // A run: one hatchling doing one job. A hatchling has one run of its own, and may have others beside it
 // (plan/26-several-at-once.md). The daemon opens its worktree, drives the agent, reads its events,
 // takes the result through the gate, and sends errors back at most three times.
+import { handoffSummary } from "../memory/store.ts";
 import { expectedResult } from "@egg/schema";
 import { failedLine } from "./failed.ts";
 import { formatErrors, tidyList } from "@egg/checker";
@@ -19,7 +20,7 @@ import { forgetSeen, turnUsage } from "../spend/session.ts";
 import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
 import type { Effort } from "./effort.ts";
-import { buildBrief } from "./brief.ts";
+import { buildBrief, delegateReminder } from "./brief.ts";
 import { type Pick, pickModel, remember, standIn, summarise } from "./model-pick.ts";
 import { modelLabel, type Tier } from "./models.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
@@ -77,16 +78,6 @@ const subjectOf = (request: string) => { const s = request.replace(/\s+/g, " ").
 
 export class Runs extends RunRegistry {
   private counter = 0;
-
-  /**
-   * Each turn of Opal, when it only delegates, says so, with who is here to take the work: its memory may
-   * hold turns from before, when it built things itself.
-   */
-  private handOver(h: Hatchling): string {
-    if (h.kind !== "first" || !this.s.settings.delegateOnly) return "";
-    const helpers = Object.values(this.s.egg.definition.hatchlings).filter((x) => x.kind !== "first");
-    return `You hand work over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here: ${helpers.map((x) => `${x.id} (${this.s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""})`).join("; ")}. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, call the bus for one with the task. Do not note it for later instead.`;
-  }
 
   /** Starts a run once the hatchling is free, waiting at most `waitMs`. Null if it stayed busy. */
   async startWhenFree(input: StartInput, waitMs: number): Promise<Outcome | null> {
@@ -296,7 +287,7 @@ export class Runs extends RunRegistry {
     // made apart reports to the conversation the owner has open, so the hatchling knows of it without being stopped.
     const ownKey = h.kind === "first" ? `session:${h.id}:${(input.make ? undefined : input.talk) ?? this.s.stage.thread}` : `session:${h.id}`;
     // Only the hatchling's own memory hears what lasting work did meanwhile; that work has its own.
-    if (sessionKey === ownKey) { a.memory = sessionKey; const told = [this.meanwhile(sessionKey), this.handOver(h)].filter(Boolean).join("\n\n"); if (told) prompt = [told, prompt].join("\n\n"); }
+    if (sessionKey === ownKey) { a.memory = sessionKey; const told = [this.meanwhile(sessionKey), delegateReminder(h, egg.definition, this.s.settings.delegateOnly, id => this.s.talks.name(id))].filter(Boolean).join("\n\n"); if (told) prompt = [told, prompt].join("\n\n"); }
     // What is asked, before the map is put with it.
     const asked = prompt;
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.
@@ -308,7 +299,8 @@ export class Runs extends RunRegistry {
     const before = session ? egg.db.meta(mapKey) : undefined;
     const whole = `## The map\n\n${map}`;
     const changes = before === undefined ? null : mapChanges(before, map);
-    const fresh = (p: string) => [whole, p].join("\n\n");
+    const handoff = h.kind === "first" && run.source === "chat" && !input.talk ? handoffSummary(egg.db, a.thread) : undefined;
+    const fresh = (p: string) => [whole, handoff ? "Earlier conversation (background only): " + handoff : "", p].filter(Boolean).join("\n\n");
     prompt = changes === null ? fresh(prompt) : changes ? `## The map, changed since your last turn\n\n${changes}\n\n${prompt}` : prompt;
     let opening = prompt;
     egg.db.setMeta(mapKey, map);

@@ -43,6 +43,7 @@ export const CLOUD_ROUTES = {
   channelSay: "POST /channels/:channel/say",   // body ChannelSay. The local half's reply, sent to the paired chat.
   channelHook: "POST /channel/:channel", // the platform's webhook. No bearer: each platform signs its calls its own way.
   channelVoice: "GET /channel/:channel/voice/:note", // a voice note on its way out, for a platform that fetches it. No bearer: its name is the key, for ten minutes.
+  correspondence: "GET /people/receipts",
   people: "GET /people",                // -> People. Contacts, the owner's name, and the messages waiting for a yes.
   peopleSet: "PUT /people",             // body PeopleSet. -> People
   contactAdd: "POST /people",           // body ContactPut. -> Contact

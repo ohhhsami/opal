@@ -38,12 +38,12 @@ describe("the people a hatchling may message", () => {
     // Something said before Egg looked is not news.
     w.people.contacts = [{ ...ana, last: { at: "2026-11-30T09:00:00Z", dir: "in", text: "old" } }];
     await w.s.phone.nudged({ type: "people" });
-    expect(w.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /people"]);
+    expect(w.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /people", "GET /people/receipts"]);
     expect(w.events).toContainEqual({ type: "messages", messages: [waiting] });
     w.people.contacts = [{ ...ana, last: { at: "2026-11-30T11:00:00Z", dir: "in", text: "Fine, see you at 3" } }];
     await w.s.phone.nudged({ type: "people" });
     await w.s.phone.nudged({ type: "people" });
-    expect(w.events.filter((e) => e.type === "notice")).toEqual([{ type: "notice", text: "Ana: Fine, see you at 3" }]);
+    expect(w.events.filter((e) => e.type === "notice")).toEqual([{ type: "notice", text: "Message from Ana" }]);
   });
 
   it("gives a run a tool that lists who it can reach, and asks the worker to send", async () => {

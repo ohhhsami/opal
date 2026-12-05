@@ -1,3 +1,4 @@
+import { LiveCards, useLive } from "../personal/Live.tsx";
 // Toasts that stay. Anything waiting for the owner's yes or no shows here, wherever they are, until it is answered
 // or put away: a proposal, a choice, what a hatchling's cloud computer asks to do, a message to someone, or what
 // the heartbeat raised (plan/32-heartbeat.md). Putting one away leaves it waiting where it was raised.
@@ -144,11 +145,12 @@ function useWaiting(all: boolean): Item[] {
 
 /** The bell in the top bar collects everything that waits, including what was put away. It is there only while something does. */
 export function WaitingBell() {
-  const count = useWaiting(true).length;
+  const live=useLive();
+  const count = useWaiting(true).length + live.length;
   const open = useStore((s) => s.bell);
   useEffect(() => { if (!count && open) setState({ bell: false }); }, [count, open]);
   if (!count) return null;
-  return <button type="button" className="egg-icon-button waiting-bell" aria-label="Waiting for you" aria-pressed={open} data-dot={(count > 0 && !open) || undefined} onClick={() => setState({ bell: !open })}><Icon name="bell" size={16} filled={open} /></button>;
+  return <button type="button" className="egg-icon-button waiting-bell" aria-label="Waiting for you" aria-pressed={open} data-dot={(count > 0 && !open) || undefined} onClick={() => setState({ bell: !open })}><Icon name="bell" size={16} filled={open} />{live[0] && <span className="pw-bell-line">{live[0].title}</span>}</button>;
 }
 
 /** With the bell open its list takes the toasts' place. Pressing anywhere else shuts it. */
@@ -164,10 +166,12 @@ export function Waiting() {
     addEventListener("keydown", key, true);
     return () => { removeEventListener("mousedown", down, true); removeEventListener("keydown", key, true); };
   }, [bell]);
-  if (!all.length) return null;
+  const live=useLive();
+  if (!all.length && !live.length) return null;
   const shown = bell ? LISTED : SHOWN;
   return (
     <div className="waiting" data-list={bell || undefined}>
+      <LiveCards bell={bell}/>
       {all.slice(0, shown).map((w) => <One key={w.key} w={w} listed={bell} />)}
       {all.length > shown && <span className="waiting-more egg-num">+{all.length - shown}</span>}
     </div>

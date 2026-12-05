@@ -3,6 +3,7 @@
 // tool lets any run look: the work in flight beside it, the work finished here, what is not done yet, and the
 // owner's other conversations. Read only.
 import type { Bubble, Hatchling } from "@egg/schema";
+import { recall } from "../memory/store.ts";
 import { readArtifact, savedWork } from "./saved-work.ts";
 import { z } from "zod";
 import type { Services } from "../services.ts";
@@ -24,9 +25,13 @@ export function elsewhereTool(s: Services, run: { id: string; talk?: string; thr
 
   return {
     name: "other_work", readOnly: true, label: () => "looking at other work",
-    description: "Look here before answering about work or conversations outside your memory. Call without arguments for your saved work across sessions. Pass artifact for an original file, record body or card. Pass run for its steps and words, or thread for its messages and saved canvas cards.",
-    shape: { artifact: z.string().optional(), run: z.string().optional(), thread: z.string().optional() },
+    description: "Look here before answering about work or conversations outside your memory. Call without arguments for your saved work across sessions. Pass artifact for an original file, record body or card. Pass run for its steps and words, or thread for its messages and saved canvas cards." + (run.hatchling.kind === "first" ? " Search past decisions and preferences by passing memory with a few topic words. Matches include the original message and canvas reference." : ""),
+    shape: { ...(run.hatchling.kind === "first" ? { memory: z.string().optional() } : {}), artifact: z.string().optional(), run: z.string().optional(), thread: z.string().optional() },
     handler: async (a) => {
+      if (typeof a.memory === "string" && run.hatchling.kind === "first") {
+        const hits = recall(s.egg.db, a.memory);
+        return hits.length ? JSON.stringify(hits) : "No matching memories. Look up the original thread if needed.";
+      }
       if (typeof a.artifact === "string" && a.artifact) return readArtifact(s, run.hatchling, a.artifact, here);
       if (typeof a.run === "string" && a.run) {
         const r = s.runs.get(a.run);

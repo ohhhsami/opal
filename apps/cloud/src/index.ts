@@ -114,6 +114,7 @@ export default {
         if (!body.success) return fail(400, "invalid body");
         return json({ sent: await hub.channelSay(channel!, body.data.text, body.data.reply ?? false, body.data.request, body.data.request ? "reply" : undefined) });
       }
+      case "correspondence": return json({receipts:await hub.correspondence(Math.max(0,Number(new URL(request.url).searchParams.get("after")) || 0))});
       case "people":
         return json(await hub.people());
       case "peopleSet": {

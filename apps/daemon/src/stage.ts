@@ -1,5 +1,6 @@
 // The stage's state in the daemon: bubbles, canvas cards and open questions. Kept so a reload loses nothing.
-import { type Arrangement, BoardItem, type Bubble, type BubbleAttachment, type ChatSource, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
+import { type Arrangement, BoardItem, type Bubble, type BubbleAttachment, type ChatSource, type DailyHandoff, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
+import { handoffFor, handoffSummary } from "./memory/store.ts";
 import type { Egg } from "./egg.ts";
 
 /** A turn heard twice: two windows listening at once each send it, each in its own transcription. */
@@ -23,6 +24,7 @@ export class Stage {
     const db = egg.db;
     // Older eggs had one endless conversation. It becomes their first thread, and keeps its agent session.
     if (!db.all<{ name: string }>("PRAGMA table_info(stage)").some((c) => c.name === "thread")) db.run("ALTER TABLE stage ADD COLUMN thread TEXT");
+    db.exec("CREATE INDEX IF NOT EXISTS stage_owner_time ON stage(at) WHERE kind='bubble' AND json_extract(json,'$.who')='user'; CREATE INDEX IF NOT EXISTS stage_thread_kind ON stage(thread,kind,at)");
     const current = this.thread;
     db.run("UPDATE stage SET thread = ? WHERE thread IS NULL", current);
     const old = db.meta("session:h_first");
@@ -36,11 +38,11 @@ export class Stage {
   }
 
   /** The conversation that everything said and drawn now belongs to. */
-  get thread(): string { return this.egg.db.meta("thread:current") ?? this.create(); }
+  get thread(): string { return this.egg.db.meta("thread:current") ?? this.createThread(); }
 
-  private create(): string {
+  createThread(title: string | null = null): string {
     const id = newId("card").replace("card_", "t_");
-    this.egg.db.run("INSERT INTO threads (id, title, created_at) VALUES (?, NULL, ?)", id, new Date().toISOString());
+    this.egg.db.run("INSERT INTO threads (id, title, created_at) VALUES (?, ?, ?)", id, title, new Date().toISOString());
     this.egg.db.setMeta("thread:current", id);
     return id;
   }
@@ -60,9 +62,9 @@ export class Stage {
     });
   }
 
-  private switched(id: string): ThreadInfo[] {
+  private switched(id: string, leaving = this.thread): ThreadInfo[] {
     this.dropAsks();
-    this.dropOffers();
+    this.dropOffers(leaving);
     this.egg.db.setMeta("thread:current", id);
     this.egg.stream.emit({ type: "thread", id });
     return this.threads();
@@ -71,7 +73,7 @@ export class Stage {
   /** Starts a fresh conversation with an empty canvas. An empty one is reused rather than piling up. */
   newThread(): ThreadInfo[] {
     const now = this.threads().find((t) => t.id === this.thread);
-    return now && now.bubbles + now.cards === 0 ? this.threads() : this.switched(this.create());
+    return now && now.bubbles + now.cards === 0 && !handoffSummary(this.egg.db, now.id) ? this.threads() : this.switched(this.createThread(), now?.id);
   }
 
   openThread(id: string): ThreadInfo[] {
@@ -83,7 +85,7 @@ export class Stage {
     this.egg.db.run("DELETE FROM stage WHERE thread = ?", id);
     this.egg.db.run("DELETE FROM threads WHERE id = ?", id);
     if (id !== this.thread) return this.threads();
-    return this.switched(this.threads()[0]?.id ?? this.create());
+    return this.switched(this.threads()[0]?.id ?? this.createThread(), id);
   }
 
   /** Where a helper's words go when they belong to no other talk: its own conversation with the user. Set by the talks. */
@@ -196,10 +198,14 @@ export class Stage {
   }
 
   /** The current conversation: what was said, what is on its canvas, and the other conversations there are. */
-  snapshot(): { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink: InkStroke[]; items: BoardItem[] } {
+  snapshot(): { handoff?: DailyHandoff; thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink: InkStroke[]; items: BoardItem[] } {
     const thread = this.thread;
     const rows = (kind: string, limit: number) => this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = ? AND thread = ? ORDER BY at DESC, rowid DESC LIMIT ?", kind, thread, limit).map((r) => JSON.parse(r.json)).reverse();
-    return { thread, threads: this.threads(), bubbles: this.history(thread), cards: rows("card", 60), ink: rows("ink", 1500), items: rows("item", 600) };
+    const cards = rows("card", 60) as Card[];
+    // A handoff can still point to an older card after more cards have landed on its board.
+    const linked = this.egg.db.all<{ json: string }>("SELECT DISTINCT s.json FROM daily_handoffs h, json_each(h.cards) link JOIN stage s ON s.id=link.value WHERE s.kind='card' AND s.thread=?", thread);
+    for (const row of linked) { const card = JSON.parse(row.json) as Card; if (!cards.some(c => c.id === card.id)) cards.unshift(card); }
+    return { thread, handoff: handoffFor(this.egg.db, thread), threads: this.threads(), bubbles: this.history(thread), cards, ink: rows("ink", 1500), items: rows("item", 600) };
   }
 
   /** One question with two to five options, as a choice card. Resolves with the chosen options, or the owner's own words. */
@@ -302,10 +308,12 @@ export class Stage {
       .filter((b, i, all) => b.text && !b.mark && all.findIndex((x) => x.at === b.at && x.text === b.text && x.hatchling === b.hatchling) === i);
   }
 
-  private dropOffers(): void {
+  private dropOffers(thread: string): void {
     for (const r of this.egg.db.all<{ key: string; value: string }>("SELECT key, value FROM meta WHERE key LIKE 'offer:%'")) {
+      const offer = JSON.parse(r.value) as { thread: string; card: string };
+      if (offer.thread !== thread) continue;
       this.egg.db.run("DELETE FROM meta WHERE key = ?", r.key);
-      this.removeCard((JSON.parse(r.value) as { card: string }).card);
+      this.removeCard(offer.card);
     }
   }
 

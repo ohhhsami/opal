@@ -11,6 +11,7 @@ const SpatialRoom = lazy(() => import("./SpatialRoom.tsx"));
 
 export type RoomProps = {
   path?: ShellPath;
+  covered?:boolean;
   accent?: string;
   /** Shifts where panels rest, in CSS px. Negative lifts them, to leave room at the bottom. */
   offsetY?: number;
@@ -75,7 +76,7 @@ export function Room(props: RoomProps) {
         <FlatRoom drive={drive}>{props.children}</FlatRoom>
       ) : (
         <Suspense fallback={<div className="egg-room" data-dark={dark || undefined} />}>
-          <SpatialRoom key={path} path={path} drive={drive} onFail={() => setDrop((d) => d + 1)}>
+          <SpatialRoom key={path} path={path} covered={props.covered} drive={drive} onFail={() => setDrop((d) => d + 1)}>
             {props.children}
           </SpatialRoom>
         </Suspense>

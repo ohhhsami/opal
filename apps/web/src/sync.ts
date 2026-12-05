@@ -1,6 +1,7 @@
+import { invalidate as refreshPersonal } from "./personal/store.ts";
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { isDialogue, type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
+import { isDialogue, type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type DailyHandoff, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -89,7 +90,10 @@ async function refreshDefinition(): Promise<void> {
   const d = await get<{ definition: never; commit: string | null }>("/api/definition");
   const apply = () => setState({ definition: d.definition, commit: d.commit });
   // Changes inside a panel use the browser's View Transitions.
-  if (document.startViewTransition && !document.hidden) document.startViewTransition(apply); else apply();
+  if (document.startViewTransition && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const transition=document.startViewTransition(apply);
+    void transition.ready.catch(() => undefined); // A newer definition may supersede its animation.
+  } else apply();
 }
 
 async function refreshGrowth(): Promise<void> {
@@ -107,6 +111,7 @@ const OVER = ["done", "failed", "stopped", "over-budget"];
 const busiest = (list: string[]): Run["status"] | undefined => (["running", "checking", "waiting", "queued", "paused"] as const).find((s) => list.includes(s));
 
 function onEvent(ev: StreamEvent): void {
+  if (["data","definition","personal","published","inbox"].includes(ev.type)) refreshPersonal();
   localVoiceEvent(ev);
   switch (ev.type) {
     case "data":
@@ -269,12 +274,12 @@ function said(hatchling: string, text: string, whole = false): void {
   else if (id && id !== before.card) follow(id);
 }
 
-type StageNow = { thread: string; threads: ThreadInfo[]; talks?: TalkInfo[]; bubbles: Bubble[]; cards: Card[]; ink?: InkStroke[]; items?: BoardItem[] };
+type StageNow = { handoff?: DailyHandoff; thread: string; threads: ThreadInfo[]; talks?: TalkInfo[]; bubbles: Bubble[]; cards: Card[]; ink?: InkStroke[]; items?: BoardItem[] };
 
 /** Loads the conversation the daemon says is current: after a switch, a new one, or a removal. */
 export async function loadStage(): Promise<void> {
   const now = await get<StageNow>("/api/stage");
-  setState({ thread: now.thread, threads: now.threads, talks: now.talks ?? [], bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, liveVoice: {}, pending: [], adopted: {} });
+  setState({ thread: now.thread, handoff: now.handoff, threads: now.threads, talks: now.talks ?? [], bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, liveVoice: {}, pending: [], adopted: {} });
 }
 
 /** A page left open across a release would go on running the old code. It loads itself again when the build is new. */
@@ -291,9 +296,10 @@ let opens = 0;
 /** Loads everything once, then follows the stream. */
 export async function connect(): Promise<void> {
   const snap = await get<Snapshot>("/api/snapshot");
+  refreshPersonal();
   applySnapshot(snap.records);
   setState({
-    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], nudges: snap.nudges ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
+    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, handoff: snap.stage.handoff, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, pins: snap.pins ?? [], nudges: snap.nudges ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, busiest(snap.running.filter((r) => r.hatchling === h).map((r) => r.status)) ?? "running"])),
     runsOf: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, Object.fromEntries(snap.running.filter((r) => r.hatchling === h).map((r) => [r.id, r.status]))])),
     work: snap.work ?? {}, requests: snap.requests ?? [],

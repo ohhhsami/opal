@@ -10,6 +10,18 @@ import { picture, pictureMissing } from "./thumb.ts";
 export type Published = Site & { url: string; here: number };
 const withUrl = (s: Services, site: Site, here = 0): Published => ({ ...site, url: `${s.network.url}/s/${site.id}`, here });
 
+function catalogSites(s:Services,sites:Site[],replace=false) {
+  const account=s.network.account;
+  if(!account)return;
+  const key=JSON.stringify([s.network.url,account.id]), db=s.egg.db;
+  const changed=db.transaction(()=>{
+    let changes=replace ? db.run("DELETE FROM personal_publications WHERE account=? AND id NOT IN (SELECT value FROM json_each(?))",key,JSON.stringify(sites.map(x=>x.id))).changes : 0;
+    for(const site of sites) changes+=db.run("INSERT INTO personal_publications VALUES(?,?,?) ON CONFLICT(account,id) DO UPDATE SET title=excluded.title WHERE title!=excluded.title",key,site.id,site.title).changes;
+    return changes;
+  });
+  if(changed)s.personal.tell();
+}
+
 /** `replaces`: something already online that this is a new version of. It keeps its address and how it is seen. */
 export async function publish(s: Services, source: string, opts: { visibility?: "public" | "private"; title?: string; about?: string; replaces?: Site } = {}, roots?: string[]): Promise<Published> {
   const g = gather(s.egg, source, roots);
@@ -32,6 +44,7 @@ export async function publish(s: Services, source: string, opts: { visibility?: 
   if (opts.replaces) assertVisibility(s, opts.replaces.source, site.visibility);
   const { site: live } = await s.network.call<{ site: Site }>("POST", `/sites/${site.id}/commit`, { revision });
   // How it looks now, for the world. After the answer, never in its way.
+  catalogSites(s,[live]);
   void picture(s, live);
   return withUrl(s, live);
 }
@@ -52,6 +65,7 @@ export async function shelf(s: Services): Promise<Shelf> {
   // Signing out can have happened inside that call.
   if (!s.network.account) return { ...s.network.state(), ...local };
   if (!mine) return { ...state, hasCreations, mine: [], mineUnavailable: true, candidates: candidates(s.egg) };
+  catalogSites(s,mine,true);
   pictureMissing(s, mine);
   const online = new Set(mine.map((m) => m.source));
   return { ...state, hasCreations, mine, candidates: candidates(s.egg).filter((c) => !online.has(c.source)) };
@@ -74,9 +88,14 @@ export async function change(s: Services, id: string, patch: SitePatch): Promise
   const { site } = await s.network.call<{ site: Site }>("PATCH", `/sites/${id}`, patch);
   // Turned public with no picture yet: it is about to be shown in the world.
   if (site.visibility === "public" && !site.thumb) void picture(s, site);
+  catalogSites(s,[site]);
   return withUrl(s, site);
 }
-export const unpublish = (s: Services, id: string): Promise<unknown> => s.network.call("DELETE", `/sites/${id}`);
+export async function unpublish(s:Services,id:string) {
+  const account=JSON.stringify([s.network.url,s.network.account?.id]);
+  const out=await s.network.call("DELETE",`/sites/${id}`);
+  s.egg.db.run("DELETE FROM personal_publications WHERE account=? AND id=?",account,id);s.personal.tell();return out;
+}
 
 /** The public list. Asked without the session: it is the same for everyone. */
 export const everyone = (s: Services, q: string, cursor: string | null): Promise<SiteList> =>

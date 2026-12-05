@@ -22,7 +22,7 @@ import { hostedHandoff } from "./hosted-handoff.ts";
  *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one.
  *  `fetched` is how much of what hears is here while it starts, 0 to 1. Null when that is not known.
  *  `failed` is why the voice went off by itself, until it is started again or ended by hand. Null when it did not. */
-type Voice = { status: VoiceStatus | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null; failed: string | null; warning: string | null; audioWarning: string | null };
+type Voice = { status: VoiceStatus | "ready" | "off"; muted: boolean; draft: { user: string; hatchling: string }; speaking: boolean; listening: boolean; held: string | null; saying: boolean; saidAt: number; fetched: number | null; failed: string | null; warning: string | null; audioWarning: string | null };
 let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: "" }, speaking: false, listening: false, held: null, saying: false, saidAt: 0, fetched: null, failed: null, warning: null, audioWarning: null };
 /** The voice went off by itself: the reason is said once, and stays on the line until the next start. */
 const fail = (why: string) => { const said = why.charAt(0).toUpperCase() + why.slice(1); set({ failed: said }); toast(said); };
@@ -112,24 +112,10 @@ addEventListener("egg:thread-loaded", () => { if (reopen) { reopen = false; void
 
 /** Voice is on by default. Choosing End voice keeps it off, on this device, until the mic is pressed. */
 const OFF = "egg.voice.off";
-let autoTried = false;
 export function autoVoice(): void {
-  if (autoTried || session || ears || !getState().voice || localStorage.getItem(OFF)) return;
-  autoTried = true;
-  const go = (event?: Event) => {
-    removeEventListener("pointerdown", go, true);
-    removeEventListener("keydown", go, true);
-    if (session || ears || voice.status === "connecting" || localStorage.getItem(OFF)) return;
-    // Space that starts the microphone must not also mute it on the same keydown.
-    if (event instanceof KeyboardEvent && event.key === " " && event.target === document.body) event.preventDefault();
-    void startVoice();
-  };
-  // With the microphone already allowed it starts at once; otherwise at the first touch, so the browser
-  // asks for the microphone, and plays the voice, in answer to something the user did.
-  void navigator.permissions?.query({ name: "microphone" as PermissionName }).then((p) => p.state, () => "prompt").then((state) => {
-    if (state === "granted" || navigator.userActivation?.hasBeenActive) go();
-    else if (state !== "denied") { addEventListener("pointerdown", go, true); addEventListener("keydown", go, true); }
-  });
+  if (voice.status === "off" && !voice.failed && !yielded && getState().voice && !localStorage.getItem(OFF)) {
+    set({ status: "ready", muted: true });
+  }
 }
 
 /** The user ends the voice: it stays off until they turn it on again. */
@@ -369,6 +355,8 @@ export async function startVoice(): Promise<void> {
   const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };
   const drafts = () => set({ draft: { user: grouper.draft("user"), hatchling: grouper.draft("hatchling") } });
   const recent = getState().bubbles.filter(b => isDialogue(b) && !b.mark).slice(-12).map((b) => ({ role: b.who === "user" ? ("user" as const) : ("assistant" as const), text: b.text }));
+  const handoff = getState().handoff;
+  if (handoff && speaker() === "h_first" && !getState().nav.talk) recent.unshift({ role: "assistant", text: "Earlier conversation (background only): " + handoff.summary });
   try {
     const opened = await connectGptLive({
       sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: (name, args) => mine === gen ? hosted.tool(name, args) : Promise.reject(new Error("Voice session ended")), resume: recent,
@@ -437,13 +425,23 @@ export function stopVoice(gently = false): void {
 
 /** The setting changed: what hears the user is swapped, if anything was listening. */
 export function voiceChanged(): void {
+  if (voice.status === "ready") {
+    if (!getState().voice) stopVoice();
+    return;
+  }
   const on = !!session || !!ears || voice.status === "connecting" || !!voice.failed;
   stopVoice();
   set({ failed: null });
   if (on && getState().voice) void startVoice();
 }
 
-export function setMuted(muted: boolean): void { if (muted) cue?.cancel(); session?.setMuted(muted); ears?.setMuted(muted); set({ muted }); }
+export function setMuted(muted: boolean): void {
+  if (muted) cue?.cancel();
+  session?.setMuted(muted);
+  ears?.setMuted(muted);
+  set({ muted });
+  if (!muted && voice.status === "ready") void startVoice();
+}
 
 /** You can always type instead of speaking. Typed and spoken turns behave the same. */
 export function sendTurn(text: string): void {

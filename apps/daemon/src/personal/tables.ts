@@ -1,0 +1,27 @@
+export const PERSONAL_SCHEMA = `
+CREATE TABLE IF NOT EXISTS curio_topics(topic TEXT COLLATE NOCASE PRIMARY KEY,due INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS curio_finds(topic TEXT COLLATE NOCASE NOT NULL REFERENCES curio_topics(topic) ON DELETE CASCADE,id TEXT NOT NULL,json TEXT NOT NULL,checked INTEGER NOT NULL,PRIMARY KEY(topic,id));
+CREATE TABLE IF NOT EXISTS curio_media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,bytes BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS curio_feedback(url TEXT PRIMARY KEY,rating TEXT NOT NULL,remark TEXT NOT NULL,revision TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS curio_kept(id TEXT PRIMARY KEY,json TEXT NOT NULL,checked INTEGER NOT NULL,topic TEXT NOT NULL);
+CREATE VIEW IF NOT EXISTS curio_library AS SELECT id,json,checked,topic FROM curio_finds UNION ALL SELECT id,json,checked,topic FROM curio_kept;
+CREATE TABLE IF NOT EXISTS personal_readings(ref TEXT PRIMARY KEY, revision TEXT NOT NULL,native TEXT NOT NULL,status TEXT NOT NULL,facts TEXT NOT NULL,retry INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS personal_sources (id TEXT PRIMARY KEY, signature TEXT NOT NULL, mappings TEXT NOT NULL, status TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS personal_dirty (id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS personal_evidence (source TEXT NOT NULL, slot INTEGER NOT NULL, subject TEXT NOT NULL, facts TEXT NOT NULL, PRIMARY KEY(source,slot));
+CREATE INDEX IF NOT EXISTS personal_subject ON personal_evidence(subject);
+CREATE TABLE IF NOT EXISTS personal_state (key TEXT NOT NULL, facet TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(key,facet));
+CREATE TABLE IF NOT EXISTS personal_activity (subject TEXT PRIMARY KEY, sequence REAL NOT NULL, terminal INTEGER NOT NULL, source TEXT NOT NULL, facts TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS personal_folders (id TEXT PRIMARY KEY, parent TEXT NOT NULL, name TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS personal_placements (folder TEXT NOT NULL, ref TEXT NOT NULL, origin TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(folder,ref));
+CREATE INDEX IF NOT EXISTS personal_files_by_ref ON personal_placements(ref);
+CREATE TABLE IF NOT EXISTS personal_publications(account TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL, PRIMARY KEY(account,id));
+CREATE TABLE IF NOT EXISTS personal_imports (block TEXT PRIMARY KEY, root TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS personal_messages (id TEXT PRIMARY KEY, thread TEXT NOT NULL, contact TEXT NOT NULL, sender TEXT NOT NULL, at TEXT NOT NULL, text TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0,direction TEXT NOT NULL DEFAULT 'in',seq INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS personal_by_contact ON personal_messages(contact);
+CREATE TABLE IF NOT EXISTS personal_mail_facts(message TEXT NOT NULL REFERENCES personal_messages(id) ON DELETE CASCADE, kind TEXT NOT NULL,booking TEXT NOT NULL, obligation TEXT NOT NULL,json TEXT NOT NULL,PRIMARY KEY(message,kind,booking,obligation));
+CREATE INDEX IF NOT EXISTS personal_thread ON personal_messages(thread,at);
+CREATE TRIGGER IF NOT EXISTS personal_created AFTER INSERT ON records BEGIN INSERT INTO personal_dirty SELECT NEW.id WHERE NOT EXISTS(SELECT 1 FROM personal_dirty WHERE id=NEW.id); END;
+CREATE TRIGGER IF NOT EXISTS personal_edited AFTER UPDATE ON records BEGIN INSERT INTO personal_dirty SELECT NEW.id WHERE NOT EXISTS(SELECT 1 FROM personal_dirty WHERE id=NEW.id); END;
+CREATE TRIGGER IF NOT EXISTS personal_removed AFTER DELETE ON records BEGIN INSERT INTO personal_dirty SELECT OLD.id WHERE NOT EXISTS(SELECT 1 FROM personal_dirty WHERE id=OLD.id); END;
+`;

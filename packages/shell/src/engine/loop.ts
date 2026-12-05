@@ -45,6 +45,7 @@ export function startLoop(engine: Engine, opts: Options): Loop {
 
   const tick = (now: number) => {
     raf = requestAnimationFrame(tick);
+    if (engine.covered && engine.frames>0) return;
     const blur = roomBlur();
     if (veiled ? blur < VEIL_OFF : blur >= VEIL_ON) {
       veiled = !veiled;

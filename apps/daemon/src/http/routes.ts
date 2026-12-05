@@ -1,3 +1,5 @@
+import { catalogSearch } from "../personal/search.ts";
+import { personalRoutes } from "../personal/routes.ts";
 import { helperLibrary } from "../runs/artifacts.ts";
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { decisionKeys } from "../judges/provider.ts";
@@ -48,6 +50,7 @@ import { askPicture, type PictureAsk } from "../data/picture-ask.ts";
 export function routes(r: Router, app: App): void {
   const s = () => { if (!app.services) throw new HttpError(409, "No workspace is open yet"); return app.services; };
   const egg = () => s().egg;
+  personalRoutes(r,s);
 
   r.get("/api/status", async () => app.status());
   r.get("/api/you", async () => ({ name: await ownerName() }));
@@ -135,7 +138,8 @@ export function routes(r: Router, app: App): void {
   });
   r.get("/api/search", (c) => {
     const q = c.query.get("q") ?? "";
-    const hits = search(egg().db, q, 20, egg().definition);
+    s().personal.index.refresh();
+    const hits = catalogSearch(s().personal.catalog,q,search(egg().db, q, 20, egg().definition));
     if (q.trim().length > 2 && !hits.length) signal(egg(), "search-empty", null, { q });
     return { hits };
   });
@@ -369,6 +373,7 @@ export function routes(r: Router, app: App): void {
     const name = decodeURIComponent(String(c.req.headers["x-file-name"] ?? "file")).slice(0, 200);
     egg().db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, 'user')", id, name, String(c.req.headers["content-type"] ?? ""), bytes.length, new Date().toISOString());
     indexFilesSoon(egg().db, egg().dir);
+    s().personal.tell();
     return { id, name, mime: String(c.req.headers["content-type"] ?? "application/octet-stream"), size: bytes.length };
   });
   r.get("/api/files", () => ({ files: egg().db.all("SELECT id, name, mime, size, at, source FROM files ORDER BY at DESC LIMIT 200") }));

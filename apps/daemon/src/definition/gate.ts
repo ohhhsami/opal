@@ -107,7 +107,7 @@ export class Gate {
       const committed = (await this.git.exclusive(() => this.changed(runId))).files;
       const outside = outsideScope([...new Set([...status, ...committed])], hatchling);
       const confined: CheckError[] = outside.map((file) => ({ code: "VALIDATION_FAILED", file, path: "/", rule: "confined", message: `This file is outside your scope. Remove the change` }));
-      return [...confined, ...checkFiles(readTree(tree), { author: "hatchling", base: this.store.current, items: itemTitles(this.db, this.store.current) }).errors];
+      return [...confined, ...checkFiles(readTree(tree), { author: "hatchling", sourceRead:hatchling.scope.read, base: this.store.current, items: itemTitles(this.db, this.store.current) }).errors];
     } catch (e) { return crashed(e); }
   }
 
@@ -142,7 +142,7 @@ export class Gate {
           ({ base, files } = await this.changed(runId));
         }
 
-        const { definition, errors } = checkFiles(readTree(tree), { author: "hatchling", base: this.store.current, items: itemTitles(this.db, this.store.current) });
+        const { definition, errors } = checkFiles(readTree(tree), { author: "hatchling", sourceRead:info.hatchling.scope.read, base: this.store.current, items: itemTitles(this.db, this.store.current) });
         if (errors.length) return { status: "rejected", errors };
 
         const reasons = info.approved ? [] : structureWaived(info.hatchling, destructiveReasons(this.store.current, definition, files));
@@ -167,7 +167,7 @@ export class Gate {
     const trailers: Trailers = { Hatchling: info.hatchling.id, Run: runId, Request: info.request, "Growth-Path": info.growthPath, "Data-Seq": this.store.dataSeq() };
     await this.git.raw(["commit", "-q", "-m", commitMessage(info.subject, trailers)]);
     // Validation after every merge: the merged tree is what goes live.
-    const after = checkFiles(readTree(this.store.dir), { author: "user" });
+    const after = checkFiles(readTree(this.store.dir), { author: "user",base:this.store.current });
     if (after.errors.length) {
       await this.git.raw(["reset", "-q", "--hard", "HEAD~1"]);
       throw new Error(`the merged definition was invalid: ${after.errors[0]!.message}`);
@@ -241,7 +241,7 @@ export class Gate {
       const subject = (await this.git.raw(["log", "-1", "--format=%s", commit])).trim();
       const back = async () => { await this.git.raw(["revert", "--abort"]).catch(() => undefined); await this.git.raw(["reset", "-q", "--hard", "HEAD"]); throw new Error(blocked); };
       try { await this.git.raw(["revert", "--no-commit", commit]); } catch { await back(); }
-      const { errors } = checkFiles(readTree(this.store.dir), { author: "user" });
+      const { errors } = checkFiles(readTree(this.store.dir), { author: "user",base:this.store.current });
       if (errors.length) await back();
       await this.git.raw(["commit", "-q", "-m", commitMessage(redo ? `Redo: ${subject.replace(/^Undo: /, "")}` : `Undo: ${subject}`, { Actor: actor, Reverts: commit, "Data-Seq": this.store.dataSeq() })]);
       return (await this.git.raw(["rev-parse", "HEAD"])).trim();

@@ -1,8 +1,9 @@
+import type { ItemRef } from "./personal.ts";
 // What search returns, and how the text of an HTML page is read without a browser. Shared by the daemon, which
 // keeps the index, and the page, which opens a hit at the place it names (plan/02-data-model.md).
 
 /** Where a hit is, inside the thing it opens: a block of a page or of a record's design, a file of a website. */
-export type HitPlace = { page?: string; record?: string; block?: string; /** A page of a website: its path in the site's folder. */ file?: string; /** A kept file, when no page or record shows it. */ doc?: string };
+export type HitPlace = { item?: ItemRef; page?: string; record?: string; block?: string; /** A page of a website: its path in the site's folder. */ file?: string; /** A kept file, when no page or record shows it. */ doc?: string };
 
 export type SearchKind = "record" | "page" | "hatchling" | "action" | "collection" | "place" | "file";
 export type SearchHit = { ref: string; kind: SearchKind; collection?: string; title: string; snippet?: string; /** The way to it, shortest first: Health › Plans. */ crumb?: string; at?: HitPlace };

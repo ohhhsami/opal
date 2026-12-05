@@ -33,7 +33,7 @@ export type ContactPut = z.infer<typeof ContactPut>;
 /** The owner's own name, for the line that says whose assistant is writing. */
 export const PeopleSet = z.strictObject({ owner: z.string().trim().max(60) });
 /** A hatchling asks to message a contact, by name or id. `by` is its name, for the card. */
-export const MessageAsk = z.strictObject({ operation: z.string().regex(/^ms_[0-9a-f]{24,64}$/).optional(), hatchling: z.string().min(1).max(64), by: z.string().max(60).optional(), to: z.string().trim().min(1).max(60), text: z.string().trim().min(1).max(4000) });
+export const MessageAsk = z.strictObject({ replyTo: z.object({account:z.string().max(200),message:z.string().max(900)}).optional(), operation: z.string().regex(/^ms_[0-9a-f]{24,64}$/).optional(), hatchling: z.string().min(1).max(64), by: z.string().max(60).optional(), to: z.string().trim().min(1).max(60), text: z.string().trim().min(1).max(4000) });
 export type MessageAsk = z.infer<typeof MessageAsk>;
 export const MESSAGE_DECISIONS = ["send", "always", "deny"] as const;
 export type MessageDecision = (typeof MESSAGE_DECISIONS)[number];
@@ -50,6 +50,7 @@ export type Contact = {
   invite: { code: string; expiresAt: string; link: string | null } | null;
   at: string;
   last: ContactLine | null;
+  inboxAccount?:string|null;
   /** Their profile picture as a data URL, where the platform gives one. */
   picture: string | null;
 };
@@ -62,7 +63,7 @@ export type OutMessage = {
 };
 export type MessageAsked = { ok: true; id: string; status: OutMessage["status"]; note?: string } | { ok: false; error: string };
 /** `recent` is what was sent in the last minute. */
-export type People = { owner: string; contacts: Contact[]; waiting: OutMessage[]; recent: OutMessage[]; sentToday: number };
+export type People = { partialHistory?:boolean; owner: string; contacts: Contact[]; waiting: OutMessage[]; recent: OutMessage[]; sentToday: number };
 
 /**
  * Someone writing through a channel, as the room shows it: a hatchling in a phone booth, the channel's icon and the
@@ -79,3 +80,6 @@ export function contactAddress(channel: ChannelName, address: string | undefined
   if (!rule.pattern.test(given)) return { ok: false, error: `${rule.label} does not look right` };
   return { ok: true, address: rule.lower ? given.toLowerCase() : given };
 }
+
+export type Correspondence = { conversation?:string; seq:number; contact:string; channel:string; account:string; address:string; message:string;
+  at:string; text:string; direction:"in"|"out"; senderType:"contact"|"owner" };

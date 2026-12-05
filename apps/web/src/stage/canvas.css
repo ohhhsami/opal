@@ -214,3 +214,6 @@
 .card[data-kind="file"]:has(.egg-preview[data-look="audio"]) .egg-preview { height: calc(var(--egg-row) * 3) !important; }
 .card[data-kind="file"] .egg-preview { margin: 0 10px 10px; width: auto; border-radius: 14px; }
 .card[data-pending][data-kind="file"] { width: 480px; }
+
+.handoff-links { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
+.handoff-links button { text-decoration: underline; text-underline-offset: 2px; }

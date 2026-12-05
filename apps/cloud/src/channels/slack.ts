@@ -32,7 +32,8 @@ export function parseSlack(body: string, type: string): Incoming[] {
   const channel = asText(e.channel);
   const thread = asText(e.thread_ts);
   const ref = channel ? { channel, ...(thread ? { thread } : {}) } : undefined;
-  return text ? [{ kind: "text", id, chat: user, ...(ref ? {ref} : {}), text: text.slice(0, 8000) }] : [{ kind: "other", id, chat: user }];
+  const ms=Number(e.ts)*1000;
+  return text ? [{ kind: "text", id, chat: user,...(Number.isFinite(new Date(ms).getTime())?{at:new Date(ms).toISOString()}:{}), ...(ref ? {ref} : {}), text: text.slice(0, 8000) }] : [{ kind: "other", id, chat: user }];
 }
 
 const blocks = (text: string, buttons: Button[]): unknown[] => [

@@ -1,5 +1,6 @@
+import type { ItemRef, PersonalPlace } from "@egg/schema";
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
-import { type Approval, type ChannelCall, type OutMessage, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Pin, type Proposal, type Suggestion, type Run, type TalkInfo, type ThreadInfo, type CloudAgent, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
+import { type Approval, type ChannelCall, type OutMessage, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Pin, type Proposal, type Suggestion, type Run, type TalkInfo, type DailyHandoff, type ThreadInfo, type CloudAgent, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
@@ -14,7 +15,7 @@ export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "h
 /** A card that is still being written: its tool call's id, who is writing it, and what is known of it so far. */
 export type PendingCard = { id: string; hatchling: string; kind?: string; title?: string; topic?: string; at: number };
 /** `to` is the hatchling the line talks to, when it is not the first one. */
-export type Nav = { fromScreen?: string; room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; canvasTarget?: string; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
+export type Nav = { personal?:PersonalPlace; personalSource?:ItemRef; fromScreen?: string; room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; canvasTarget?: string; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
 
 export type State = {
   ready: boolean;
@@ -23,6 +24,7 @@ export type State = {
   /** The conversation on screen, and the others there are. Each has its own bubbles and canvas. */
   thread: string | null;
   threads: ThreadInfo[];
+  handoff?: DailyHandoff;
   bubbles: Bubble[];
   /** Every conversation that is not a thread: with a helper, between hatchlings, or a group. */
   talks: TalkInfo[];
@@ -167,6 +169,6 @@ export function go(patch: Partial<Nav>): void {
   setState((s) => {
     const nav = patch.stage === "open" ? openCanvas(s.nav, patch.canvasTarget) : s.nav;
     const movingPage = patch.page !== undefined && patch.page !== nav.page;
-    return { nav: { ...nav, fromScreen: undefined, ...(movingPage ? { record: null } : {}), ...patch, ...(patch.stage === "closed" ? { canvasTarget: undefined } : {}), ...(patch.chat === false ? { talk: null } : {}) } };
+    return { nav: { ...nav, ...((patch.room || movingPage) && !patch.personal ? {personal:undefined,personalSource:undefined} : {}), fromScreen: undefined, ...(movingPage ? { record: null } : {}), ...patch, ...(patch.stage === "closed" ? { canvasTarget: undefined } : {}), ...(patch.chat === false ? { talk: null } : {}) } };
   });
 }

@@ -20,7 +20,7 @@ export type Update =
   | { kind: "other"; update: number; chat: string | null };
 
 type Chat = { id?: unknown; type?: unknown };
-type Message = { message_id?: unknown; chat?: Chat; text?: unknown; voice?: { file_id?: unknown; duration?: unknown; file_size?: unknown }; forward_origin?: unknown };
+type Message = { from?:{is_bot?:boolean}; date?:number; message_id?: unknown; chat?: Chat; text?: unknown; voice?: { file_id?: unknown; duration?: unknown; file_size?: unknown }; forward_origin?: unknown };
 type Raw = { update_id?: unknown; message?: Message; callback_query?: { id?: unknown; data?: unknown; message?: Message } };
 
 const privateChat = (chat: Chat | undefined): string | null => (chat && chat.type === "private" && (typeof chat.id === "number" || typeof chat.id === "string") ? String(chat.id) : null);
@@ -39,6 +39,7 @@ export function parseUpdate(raw: unknown): Update | null {
     }
     return { kind: "other", update, chat: null };
   }
+  if (u.message?.from?.is_bot) return {kind:"other",update,chat:null};
   const chat = privateChat(u.message?.chat);
   if (chat && typeof u.message?.text === "string" && u.message.text.trim()) return { kind: "text", update, chat, text: u.message.text.trim().slice(0, 8000) };
   const voice = u.message?.voice;
@@ -158,7 +159,10 @@ export function telegram(fetcher: typeof fetch = fetch): Adapter {
       if (!update) return { events: [] };
       // The spinner on a pressed button ends now, whatever the press turns out to mean.
       if (update.kind === "button") await bot(creds).answer(update.query);
-      return { events: [toIncoming(update)] };
+      const event=toIncoming(update);
+      const seconds=(raw as Raw).message?.date;
+      if (event.kind==="text" && typeof seconds==="number" && Number.isFinite(new Date(seconds*1000).getTime())) event.at=new Date(seconds*1000).toISOString();
+      return { events: [event] };
     },
     send: (creds, to, text, buttons) => bot(creds).send(to.chat, text, buttons),
     typing: (creds, to) => bot(creds).typing(to.chat),

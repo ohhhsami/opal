@@ -22,7 +22,7 @@ export function checkDefinition(definition: Definition, opts: CheckOptions = { a
   const errors: CheckError[] = [];
   const report: Report = (file, path, rule, message, code = "VALIDATION_FAILED") => { errors.push({ code, file, path, rule, message }); };
   try {
-    checkCollections(definition, report);
+    checkCollections(definition, report,opts);
     if (opts.author === "hatchling") { checkNames(definition, opts.base, report); checkMapped(definition, opts.base, report); checkMultiplicity(definition, opts.base, report); checkItemPages(definition, opts.base, opts.items, report); checkSites(definition, opts.base, report); }
     checkViews(definition, report);
     checkHatchlings(definition, report);
@@ -58,3 +58,5 @@ export function formatErrors(errors: CheckError[], limit = 30): string {
   if (errors.length > limit) lines.push(`…and ${errors.length - limit} more`);
   return lines.join("\n");
 }
+
+export { mappingProblems } from "./personal.ts";

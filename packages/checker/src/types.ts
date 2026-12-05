@@ -12,6 +12,7 @@ export type CheckError = {
 export type CheckOptions = {
   /** The definition before this change. Text that was already there is the user's and is not judged. */
   base?: Definition;
+  sourceRead?: string[];
   /** Anti-slop rules apply to what a hatchling writes. The user's own words are never blocked. */
   author: "user" | "hatchling";
   /** Record titles by collection, so a page named after one item is caught. The daemon reads them; tests pass them. */

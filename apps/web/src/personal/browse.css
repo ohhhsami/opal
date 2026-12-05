@@ -1,0 +1,113 @@
+.pw-browse {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+.pw-browse input,
+.pw-browse select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.pw-browse input {
+  flex: 1 1 130px;
+  max-width: 380px;
+}
+.pw-browse small {
+  margin-inline-start: auto;
+  font-size: var(--egg-text-xs);
+  color: var(--egg-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pw-entries[data-shelf]:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(225px, 100%), 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.pw-entries[data-shelf] > .pw-group,
+.pw-entries[data-shelf] > footer {
+  grid-column: 1/-1;
+}
+[data-place="lists"] .pw-entries[data-shelf] .pw-section-item {
+  min-width: 0;
+  background: var(--egg-surface-2);
+  border-radius: var(--egg-radius);
+  padding-bottom: 8px;
+}
+[data-place="lists"] .pw-entries[data-shelf] .pw-row {
+  margin: 0;
+  padding: 8px 12px;
+  align-items: flex-start;
+}
+[data-place="lists"] .pw-entries[data-shelf] .egg-entry-icon {
+  margin-top: 10px;
+}
+.pw-list-preview {
+  margin: 0 14px 5px 38px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+  color: var(--egg-ink-2);
+  font-size: var(--egg-text-xs);
+}
+.pw-list-preview li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pw-list-preview li::before {
+  content: "";
+  display: inline-block;
+  margin-right: 6px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--egg-line-strong);
+  border-radius: 2px;
+}
+.pw-list-preview li[data-checked] {
+  text-decoration: line-through;
+}
+.pw-entries[data-shelf] .pw-ticket {
+  width: 100%;
+  margin: 0;
+}
+.pw-entries[data-shelf] .pw-ticket-body strong {
+  font-size: clamp(20px, 3.4cqw, 30px);
+}
+[data-place="inbox"] .pw-sender,
+[data-place="lists"] .pw-row > .egg-entry-icon {
+  color: var(--entry-color);
+  background: color-mix(in srgb, var(--entry-color) 14%, var(--egg-surface));
+}
+[data-place="lists"] .pw-row > .egg-entry-icon {
+  padding: 5px;
+  border-radius: 7px;
+}
+.pw-section-item .pw-meter {
+  accent-color: var(--entry-color);
+}
+.pw-section-item .pw-meter::-webkit-progress-value {
+  background: var(--entry-color);
+}
+.pw-section-item .pw-ticket {
+  background: linear-gradient(120deg, color-mix(in srgb, var(--entry-color) 13%, var(--egg-surface)), var(--egg-surface-2) 78%);
+}
+.pw-ticket-stub {
+  color: var(--entry-color, var(--egg-accent));
+}
+.pw-lanes button:nth-child(1) {
+  --lane: var(--egg-tone-red);
+}
+.pw-lanes button:nth-child(2) {
+  --lane: var(--egg-tone-blue);
+}
+.pw-lanes button:nth-child(3) {
+  --lane: var(--egg-tone-green);
+}
+.pw-lanes button[data-occupied] {
+  background: color-mix(in srgb, var(--lane, var(--egg-accent)) 10%, var(--egg-surface));
+}

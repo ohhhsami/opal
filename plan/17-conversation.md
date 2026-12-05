@@ -6,7 +6,7 @@ What this file decides: how conversations are kept apart, how you see what the a
 
 A conversation is a thread. There can be many, and you choose which one you are in.
 
-- **A thread owns three things:** what was said in it, the canvas drawn in it, and Opal's memory of it. Switching threads switches all three. A new thread starts with an empty canvas and an assistant with a clear head.
+- **A thread owns three things:** what was said in it, the canvas drawn in it, and Opal's memory of it. Switching threads switches all three. A manually started thread starts with an empty canvas and an assistant with a clear head.
 - **Managing them.** The thread opened from the talk line shows the current thread's name. Pressing the name lists every thread, newest first, with when it was last used and how many cards are on its canvas. Plus starts a new one. A thread can be deleted from the list. An empty thread is reused, so pressing plus twice does not pile up blanks.
 - **Names.** A thread is called by the first thing you said in it.
 - **The canvas says whose it is.** The canvas header shows the thread's name beside the title.
@@ -15,6 +15,14 @@ A conversation is a thread. There can be many, and you choose which one you are 
 - Older workspaces had one endless conversation. It becomes their first thread and keeps its memory.
 - Other assistants (the ones that run on a schedule) keep one memory each, not one per thread.
 - **A helper has its own conversation.** Picking a helper (from the blob by the line, its sheet, or a proposal) opens its conversation in place of the thread: its name at the top, everything ever said with it below. It matches its one memory, so there is one per helper. Nothing said with a helper, nor its "Earlier part summarised" line, goes into a thread, and its longer words stay in its conversation rather than on the thread's canvas. Work Opal hands a helper is the exception: its words land in the thread where it was asked, and in the helper's own conversation too, under the work's name, so that conversation holds everything the helper did, is in the list, and is what turning to the helper opens (the owner, 2026-11-30: it was empty and missing from the list). The helper keeps the floor when its conversation is shut: the line still talks to it, and its words show above the line, until you turn to another ([26-several-at-once.md](26-several-at-once.md)).
+
+## Overnight handoff
+
+Once per local night, between 2 and 5 am, Opal waits for ten minutes since the last owner message anywhere in the workspace and for active work to finish (E10, E16). If the Mac sleeps through the window, the daemon catches up at the next idle opportunity for a thread with conversation before the window closed. A thread with no new owner dialogue stays as it is. A message or thread switch during the read puts it off.
+
+Opal reads the current thread in batches. The new dated thread starts with a short handoff of decisions, open questions and next work. Its new agent session and its voice receive the handoff. The old transcript stays available. Durable facts have a subject, a source message and an optional card in workspace SQLite. A correction updates the same subject. Opal can search these memories by topic or part of a name through `other_work(memory)` and open the original thread.
+
+The new canvas starts empty. **Previous canvas** opens the original board, and unfinished cards named in the handoff link directly to their places (E11). A helper's own talk stays separate. A failed read leaves the thread in place. The daemon saves the memories, handoff and new current thread together before telling open windows.
 
 ## Talks
 

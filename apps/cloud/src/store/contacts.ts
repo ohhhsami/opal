@@ -26,6 +26,16 @@ export function migrateContacts(sql: Sql): void {
     id TEXT PRIMARY KEY, contact TEXT NOT NULL, hatchling TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL,
     expires_at TEXT NOT NULL, status TEXT NOT NULL, note TEXT)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS people_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS correspondence(seq INTEGER PRIMARY KEY AUTOINCREMENT,contact TEXT NOT NULL,channel TEXT NOT NULL,account TEXT NOT NULL,address TEXT NOT NULL,message TEXT NOT NULL,at TEXT NOT NULL,text TEXT NOT NULL,direction TEXT NOT NULL DEFAULT 'in', UNIQUE(channel,account,address,message))`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS correspondence_targets(seq INTEGER PRIMARY KEY, conversation TEXT NOT NULL, route TEXT NOT NULL)`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS outgoing_targets(id TEXT PRIMARY KEY, receipt INTEGER NOT NULL)`);
+  // Earlier workers retained a short history. Only import lines with a known contact.
+  if (!getMeta(sql,"correspondence-imported")) {
+    sql.exec(`INSERT OR IGNORE INTO correspondence(contact,channel,account,address,message,at,text)
+      SELECT c.id,c.channel,ch.bot,c.address,'legacy:'||l.seq,l.at,l.text FROM contact_lines l JOIN contacts c ON c.id=l.contact JOIN channels ch ON ch.channel=c.channel
+      WHERE l.dir='in' AND c.address IS NOT NULL`);
+    setMeta(sql,"correspondence-imported",sql.exec("SELECT 1 FROM contact_lines LIMIT 1").length?"partial":"new");
+  }
   // Added after the tables were first made.
   for (const ddl of [`ALTER TABLE contacts ADD COLUMN picture TEXT`, `ALTER TABLE outgoing ADD COLUMN done_at TEXT`]) {
     try { sql.exec(ddl); } catch { /* It is there. */ }
@@ -64,6 +74,7 @@ export function updateContact(sql: Sql, id: string, c: { name: string; channel: 
   const was = getContact(sql, id);
   if (!was) return null;
   const moved = was.channel !== c.channel || (c.address !== null && c.address !== was.address);
+  if (moved) { sql.exec("DELETE FROM correspondence WHERE contact=?",id); sql.exec("DELETE FROM contact_lines WHERE contact=?",id); }
   const address = moved ? c.address : (c.address ?? was.address);
   sql.exec(`UPDATE contacts SET name = ?, channel = ?, address = ?, always = ?, ref = ?, invite = ?, invite_expires = ?, picture = ? WHERE id = ?`,
     c.name.trim(), c.channel, address, c.always ? 1 : 0, moved ? null : was.ref, moved ? null : was.invite, moved ? null : was.invite_expires, moved ? null : was.picture, id);
@@ -71,6 +82,7 @@ export function updateContact(sql: Sql, id: string, c: { name: string; channel: 
 }
 
 export function dropContact(sql: Sql, id: string): boolean {
+  sql.exec("DELETE FROM correspondence WHERE contact=?",id);
   sql.exec(`DELETE FROM contact_lines WHERE contact = ?`, id);
   sql.exec(`UPDATE outgoing SET status = 'denied', note = 'Contact removed' WHERE contact = ? AND status = 'waiting'`, id);
   return sql.exec(`DELETE FROM contacts WHERE id = ? RETURNING id`, id).length > 0;

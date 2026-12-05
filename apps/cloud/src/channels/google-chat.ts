@@ -43,7 +43,7 @@ export function parseGoogleChat(body: string): Incoming[] {
   if (p.pressed) return p.data ? [{ kind: "button", id: `${name}:${p.at}`, chat, data: p.data, ref, press: MESSAGE.test(name) ? { message: name } : {} }] : [];
   if (!p.addon && e.type !== "MESSAGE") return [];
   const text = (asText(p.message?.argumentText) ?? asText(p.message?.text))?.trim();
-  return [text ? { kind: "text", id: name, chat, text: text.slice(0, 8000), ref } : { kind: "other", id: name, chat }];
+  return [text ? { kind: "text", id: name, chat, ...(Number.isFinite(Date.parse(p.at))?{at:p.at}:{}), text: text.slice(0, 8000), ref } : { kind: "other", id: name, chat }];
 }
 
 /** An add-on's button names the address to call. A classic app's names a function, which Egg does not use. */

@@ -154,7 +154,7 @@ export class Phone {
     const to: To = { chat: e.chat, ref };
     if (e.chat !== row.chat) {
       // Someone the owner added, or invited and now joining. Their own reference, never the owner's.
-      if (await this.people.heard(channel, e, (e.kind !== "other" && e.ref) || {})) return;
+      if (await this.people.heard(channel, e, ref, row.bot)) return;
       // Any other chat gets an answer to one thing only: the code on the owner's screen.
       if (e.kind === "text" && this.#isCode(row, e.text)) {
         // The first chat paired is the main one, and stays so until the owner picks another.

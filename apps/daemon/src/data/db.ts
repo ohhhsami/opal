@@ -1,4 +1,6 @@
 // SQLite through Node's built-in driver, behind a thin wrapper so the driver can be swapped.
+import { PERSONAL_SCHEMA } from "../personal/tables.ts";
+import { MEMORY_SCHEMA } from "../memory/store.ts";
 import * as sqlite from "node:sqlite";
 
 type Row = Record<string, unknown>;
@@ -75,6 +77,12 @@ export class Db {
     // The search index is rebuilt from what it indexes, so an older shape of it is dropped, not migrated (data/search-index.ts).
     if (this.all<{ name: string }>("PRAGMA table_info(search)").length && !this.all<{ name: string }>("PRAGMA table_info(search)").some((c) => c.name === "home")) this.db.exec("DROP TABLE search");
     this.db.exec(SCHEMA);
+    this.db.exec(MEMORY_SCHEMA);
+    this.db.exec(PERSONAL_SCHEMA);
+    if (!this.all<{name:string}>("PRAGMA table_info(personal_placements)").some(c=>c.name==="revision")) this.db.exec("ALTER TABLE personal_placements ADD COLUMN revision INTEGER NOT NULL DEFAULT 1");
+    const mailColumns=new Set(this.all<{name:string}>("PRAGMA table_info(personal_messages)").map(c=>c.name));
+    if (!mailColumns.has("direction")) this.db.exec("ALTER TABLE personal_messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'in'");
+    if (!mailColumns.has("seq")) this.db.exec("ALTER TABLE personal_messages ADD COLUMN seq INTEGER NOT NULL DEFAULT 0");
     // Added after the first eggs were made: the commit that undid a change, so the change can be redone.
     if (!this.all<{ name: string }>("PRAGMA table_info(timeline)").some((c) => c.name === "undo_commit")) this.db.exec("ALTER TABLE timeline ADD COLUMN undo_commit TEXT");
     // Added later: what started a run, so the daily run count leaves out what the owner asked for.

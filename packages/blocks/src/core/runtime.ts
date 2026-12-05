@@ -6,6 +6,7 @@ export type StructurePreview = { summary: string; destructive: boolean; columns:
 export type { SearchHit } from "@egg/schema";
 
 export type EggRuntime = {
+  catalogFolder?: (page:string,block:string) => React.ReactNode;
   definition: Definition;
   /** Live records of a collection. A hook: call it unconditionally. */
   useRecords: (collection: string) => EggRecord[];
@@ -22,7 +23,7 @@ export type EggRuntime = {
   edit: (changes: { path: string; content: string | null }[], reason: string) => Promise<void>;
   structure: { preview: (action: unknown) => Promise<StructurePreview>; apply: (action: unknown) => Promise<void> };
   /** `at` opens a page or a record at one place on it: a block, a page of a website, the words looked for. `file` shows a kept file by itself. */
-  open: (target: { page?: string; record?: string; growth?: string; talk?: string; stage?: boolean; file?: string; at?: { block?: string; file?: string; find?: string[] } }) => void;
+  open: (target: { item?:import("@egg/schema").ItemRef; page?: string; record?: string; growth?: string; talk?: string; stage?: boolean; file?: string; at?: { block?: string; file?: string; find?: string[] } }) => void;
   /** Sends a turn to the hatchling. */
   ask: (text: string, context?: string, hatchling?: string) => void;
   setFocus: (focus: Omit<Focus, "at"> | null) => void;

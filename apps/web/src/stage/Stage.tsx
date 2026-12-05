@@ -8,6 +8,7 @@ import { loadStage } from "../sync.ts";
 import { ask } from "../runtime.tsx";
 import { isDialogue, type Bubble, type BubbleAttachment } from "@egg/schema";
 import { getState, go, toast, useStore } from "../state.ts";
+import { Handoff } from "./Handoff.tsx";
 import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
@@ -34,7 +35,7 @@ function Presence() {
   const stage = useStore((s) => s.growth.h_first?.stage ?? "hatched");
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (v.status === "off") return;
+    if (v.status === "off" || v.status === "ready") return;
     let raf = 0;
     const tick = () => { const l = levels(); ref.current?.style.setProperty("--level", String(Math.max(l.mic, l.out))); raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
@@ -97,6 +98,7 @@ function Thread() {
         {proposals.length > 0 && <div className="egg-proposals">{proposals.slice(0, 3).map((p) => <ProposalRow key={p.id} p={p} />)}</div>}
         <ChatUpdates key={thread} bubbles={stored} />
         <div className="bubbles">
+          <Handoff />
           {recent.map((b) => b.mark === "compacted"
             ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div>
             : <div key={b.id} className="bubble" data-who={b.who}>{b.topic && <span className="bubble-topic">{b.topic}</span>}<BubbleContent bubble={b} /></div>)}
@@ -187,7 +189,7 @@ function TalkLine() {
   // When the voice is on, the line says whether it can hear you yet.
   // When it went off by itself, the line says why in its first few words, until the next start.
   const failed = v.status === "off" ? v.failed : null;
-  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "live" && v.muted ? "Muted" : v.listening ? "Hearing you" : failed ? failed.split(". ")[0]!.replace(/\.$/, "") : undefined;
+  const hint = v.status === "connecting" || v.status === "reconnecting" ? "Connecting" : v.status === "standby" ? "Paused" : v.status === "ready" || (v.status === "live" && v.muted) ? "Muted" : v.listening ? "Hearing you" : failed ? failed.split(". ")[0]!.replace(/\.$/, "") : undefined;
   const talk = useStore((s) => (s.nav.chat ? s.nav.talk : null));
   const talkName = useStore((s) => { const t = talk ? s.talks.find((x) => x.id === talk) : null; return t ? [...t.members].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((m) => nameOf(s.definition, m)).join(" · ") : ""; });
   const send = () => {
@@ -302,6 +304,7 @@ export function CanvasPanel() {
         <span className="panel-title">Canvas</span>
         {title && <button type="button" className="egg-bare stage-thread" onClick={() => go({ chat: true })}>{title}</button>}
         <span className="panel-head-end">
+          <Handoff compact />
           {cards > 1 && <button type="button" className="egg-icon-button" aria-label="Fit all" onClick={fitAll}><Icon name="maximize-2" size={14} /></button>}
           {cards > 0 && <button type="button" className="egg-icon-button" aria-label="Clear" onClick={() => void post("/api/cards/clear")}><Icon name="trash-2" size={14} /></button>}
           <button type="button" className="egg-icon-button" aria-label="Close" data-keys="esc" onClick={() => go({ stage: "closed" })}><Icon name="x" size={15} /></button>

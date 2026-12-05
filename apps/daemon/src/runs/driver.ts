@@ -21,7 +21,7 @@ export type DriveOptions = {
   tools: EggTool[];
   model?: string | null;
   /** How hard to think, where the agent offers a choice: low is the least it offers, high the most. Unset keeps its own default. */
-  /** A single text response with every built-in and MCP tool disabled (Claude). */
+  /** A text response with no tools. Claude also limits the session to one turn. */
   textOnly?: boolean;
   /** An isolated evolution session with only its supplied simulation tools. */
   evolutionTrial?: boolean;

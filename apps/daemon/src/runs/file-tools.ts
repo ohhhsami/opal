@@ -1,3 +1,4 @@
+import { fileDelivery } from "../personal/filing.ts";
 // Files a hatchling makes: any format it can write (a document, a sheet, slides, a PDF, a picture, a motion graphic),
 // kept in the workspace and shown on the canvas as a preview of what it is. `render` turns an HTML file into a PDF, a
 // picture or a video with Chrome, so anything the web can draw or animate can become a file.
@@ -21,6 +22,8 @@ export function fileTools(s: Services, run: RunContext, cwd: string): EggTool[] 
   /** Puts the kept file on the canvas, unless the hatchling only wants its id for a page. */
   const shown = (kept: KeptFile, a: Record<string, unknown>): string => {
     s.egg.db.run("INSERT OR REPLACE INTO artifact_origins(file,run,request) VALUES(?,?,?)", kept.id, run.id, s.runs.requests.ofRun(run.id) ?? null);
+    fileDelivery(s,h.id,kept.id,run.id,s.runs.requests.ofRun(run.id));
+    s.personal.tell();
     const said = `Kept as ${kept.id} (${kept.name}, ${kb(kept.size)}). On a page beside other blocks: {"component":"File","file":"${kept.id}","size":"large"}. As a page of its own, shown full size like a website: a page whose only block is {"component":"File","file":"${kept.id}"}.`;
     if (a.show === false) return said;
     const topic = typeof a.topic === "string" && a.topic.trim() ? stripEmoji(a.topic).trim() : undefined;

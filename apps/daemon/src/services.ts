@@ -1,4 +1,6 @@
+import { PersonalWorkspace } from "./personal/service.ts";
 // Everything that runs around one open egg, wired together.
+import { NightMemory } from "./memory/night.ts";
 import type { Bubble, BubbleAttachment, ChannelName, Hatchling, Proposal } from "@egg/schema";
 import { Errands } from "./cloud/errands.ts";
 import { InStep } from "./cloud/in-step.ts";
@@ -46,6 +48,8 @@ import { Stage } from "./stage.ts";
 import { Talks } from "./talks.ts";
 
 export class Services {
+  readonly personal: PersonalWorkspace;
+  readonly night: NightMemory;
   readonly egg: Egg;
   settings: Settings;
   keys: Keys;
@@ -100,6 +104,7 @@ export class Services {
 
   constructor(egg: Egg, options: { driver?: AgentDriver; settings?: Settings; keys?: Keys; fetcher?: typeof fetch } = {}) {
     this.egg = egg;
+    this.personal = new PersonalWorkspace(this);
     this.settings = options.settings ?? loadSettings();
     this.keys = options.keys ?? loadKeys();
     this.fetcher = options.fetcher ?? fetch;
@@ -141,6 +146,7 @@ export class Services {
     this.runs = new Runs(this);
     this.lookBack = new LookBack(this);
     this.evolution = new Evolution(this);
+    this.night = new NightMemory(this);
     this.scheduler = new Scheduler(this);
     this.growth = new Growth(this);
     this.talks = new Talks(this);
@@ -209,8 +215,10 @@ export class Services {
   }
 
   reconfigure(): void {
+    const previous=this.keys;
     this.settings = loadSettings();
     this.refreshDecisionApi();
+    if (previous.cloudUrl!==this.keys.cloudUrl || previous.cloudToken!==this.keys.cloudToken) this.phone.people.reset();
     if (!this.driverProvided) { void this.driver.close?.()?.catch(() => undefined); this.driver = Services.driverFor(this.settings); }
     for (const d of this.brains.values()) void d.close?.()?.catch(() => undefined);
     this.brains.clear();
@@ -370,9 +378,9 @@ export class Services {
 
   start(): void {
     // Each on its own: one that trips over something left behind does not keep the egg from opening.
-    for (const step of [() => this.resumeInterrupted(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) this.phone.listen(); }, () => this.withdraw.listen()]) {
+    for (const step of [() => this.personal.start(), () => this.resumeInterrupted(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) this.phone.listen(); }, () => this.withdraw.listen()]) {
       try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }
-  async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
+  async stop(): Promise<void> { await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

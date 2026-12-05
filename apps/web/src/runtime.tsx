@@ -1,3 +1,5 @@
+import { Folders } from "./personal/Folders.tsx";
+import { openOriginal, usePersonal } from "./personal/store.ts";
 import { turnScreen } from "./stage/screen.ts";
 import { endLocalReply } from "./stage/local-reply.ts";
 import type { LocalVoiceTurn, VoiceLine } from "@egg/schema";
@@ -96,19 +98,23 @@ export function EggProvider({ children, dark, definition: given, quiet }: { chil
   const proposals = useStore((s) => s.proposals);
   const growth = useStore((s) => s.growth);
   const activity = useStore((s) => s.activity);
+  const personal=usePersonal();
   const rt: EggRuntime = {
+    catalogFolder: quiet || given ? undefined : (page,block) => {const root=personal.bindings[JSON.stringify([page,block])];return root!==undefined ? <Folders root={root}/> : null;},
     definition, useRecords, useRecord, useData, useQuery, labelOf, ops, proposals, growth, activity, toast, dark, ask, upload, setFocus,
     quickAdd: async (collection, line, fields, data) => { await post("/api/quickadd", { collection, line, fields, data }); },
     edit: async (changes, reason) => { await post("/api/definition", { changes, reason }); },
     structure: { preview: (action) => post("/api/structure/preview", action), apply: async (action) => { await post("/api/structure/apply", action); } },
     open: (t) => {
+      if (t.item) return openOriginal(t.item);
       if (t.stage) return go({ stage: "open" });
       if (t.talk) return talkTo(t.talk);
       if (t.growth) return go({ overlay: "growth", subject: t.growth });
       // A kept file no page or record shows opens by itself.
-      if (t.file) return go({ overlay: "file", subject: t.file });
+      if (t.file) return openOriginal({kind:"file",id:t.file});
       // Opened at a place: the page or the record's design shows that block, and marks the words looked for.
       if (t.at && (t.page || t.record)) reveal({ page: t.record ? undefined : t.page, record: t.record, ...t.at });
+      if (getState().nav.personal && (t.record || t.page)) return openOriginal(t.record?{kind:"record",id:t.record}:{kind:"page",id:t.page!});
       if (t.record) return go({ record: t.record, overlay: null });
       if (t.page) go({ room: false, page: t.page, record: null, overlay: null, stage: "closed" });
     },

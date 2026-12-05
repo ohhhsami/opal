@@ -1,5 +1,6 @@
 // The definition of a collection: which fields exist. Records are stored apart, keyed by field id.
 import { z } from "zod";
+import { PersonalMapping } from "./personal.ts";
 import { CollectionId, FieldId, OptionId } from "./ids.ts";
 
 export const FIELD_TYPES = [
@@ -52,6 +53,7 @@ export const Collection = z.strictObject({
   title: FieldId,
   module: z.string().max(40).optional(),
   fields: z.array(Field).min(1),
+  personal: z.strictObject({ version: z.literal(1), mappings: z.array(PersonalMapping).max(24) }).optional(),
   why: z.string().max(200).optional(),
   /** Records a hatchling delivers here (readings, research, briefs) are designed in this format. See composed.ts. */
   present: z.enum(["document", "presentation", "action"]).optional(),

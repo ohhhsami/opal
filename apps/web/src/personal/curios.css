@@ -1,0 +1,263 @@
+.curios {
+  container-type: inline-size;
+}
+.curio-nav,
+.curio-nav nav,
+.curio-follow form,
+.curio-tags,
+.curio-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--egg-2);
+  flex-wrap: wrap;
+}
+.curio-nav {
+  justify-content: space-between;
+  margin: 14px 0 18px;
+}
+.curio-nav nav {
+  gap: 4px;
+}
+.curio-nav nav button {
+  color: var(--egg-ink-2);
+  font-size: var(--egg-text-s);
+  padding: 6px 10px;
+  border-radius: 20px;
+}
+.curio-nav button[aria-pressed="true"] {
+  background: var(--egg-ink);
+  color: var(--egg-surface);
+}
+.curio-follow {
+  margin-bottom: var(--egg-4);
+}
+.curio-follow .egg-input {
+  min-width: 0;
+  flex: 1;
+  max-width: 330px;
+}
+.curio-tags {
+  margin-top: 8px;
+}
+.curio-cover-shelf,
+.curio-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--egg-4);
+}
+.curio-cover-shelf {
+  margin: 12px 0 20px;
+}
+.curio-cover-shelf button {
+  display: grid;
+  position: relative;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  align-content: end;
+  overflow: hidden;
+  aspect-ratio: 4/5;
+  border-radius: var(--egg-radius);
+  cursor: pointer;
+  background: var(--egg-surface-2);
+}
+.curio-cover-shelf img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+}
+.curio-cover-shelf span {
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: white;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
+  padding: 40px 14px 14px;
+  font: 400 25px var(--egg-font-display);
+}
+.curio-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-self: start;
+}
+.curio-grid {
+  grid-auto-rows: 8px;
+  row-gap: 0;
+  align-items: start;
+}
+.curio-image {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--egg-radius);
+  background: var(--egg-surface-2);
+}
+.curio-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.curio-image img:not([width]) {
+  aspect-ratio: auto 1;
+}
+.curio-caption {
+  padding: 10px 2px;
+}
+.curio-caption > small,
+.curio-foot {
+  font-size: var(--egg-text-xs);
+  color: var(--egg-ink-2);
+}
+.curio-caption > a {
+  display: block;
+  margin: 4px 0 2px;
+  color: var(--egg-ink);
+  text-decoration: none;
+  font: 400 clamp(19px, 3cqw, 28px) / 1.08 var(--egg-font-display);
+}
+.curio-foot span {
+  margin-right: auto;
+}
+.curio-foot button[aria-pressed="true"] {
+  color: var(--egg-accent);
+}
+@container (max-width:530px) {
+  .curio-grid,
+  .curio-cover-shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 10px;
+  }
+
+  .curio-cover-shelf button {
+    aspect-ratio: 1.4;
+  }
+  .curio-cover-shelf span {
+    font-size: 21px;
+  }
+  .curio-nav nav button {
+    padding: 5px 8px;
+  }
+}
+.curio-nav nav.pw-switch {
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  overflow: visible;
+  gap: 2px;
+}
+.curio-nav nav.pw-switch button {
+  padding: 2px 10px;
+}
+.curio-nav nav.pw-switch [aria-pressed="true"] {
+  background: var(--egg-ink);
+  color: var(--egg-surface);
+}
+@container (max-width: 360px) {
+  .curio-nav nav.pw-switch {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex-basis: 100%;
+  }
+}
+
+@container (min-width:840px) {
+  .curio-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.curio-foot span {
+  font-variant-numeric: tabular-nums;
+}
+.curio-tile[data-kind="product"] .curio-foot span {
+  font-weight: 600;
+  color: var(--egg-ink);
+}
+.curio-reactions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 6px;
+}
+.curio-reactions button {
+  font-size: var(--egg-text-xs);
+  padding: 4px 6px;
+  color: var(--egg-ink-2);
+  border-radius: 6px;
+}
+.curio-reactions button[aria-pressed="true"] {
+  background: var(--egg-accent-soft);
+  color: var(--egg-accent);
+}
+.curio-note {
+  margin: 5px 0 2px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  color: var(--egg-ink-2);
+  font-size: var(--egg-text-s);
+}
+.curio-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 24px));
+  max-height: 85dvh;
+  overflow: auto;
+  border: 1px solid var(--egg-line);
+  border-radius: var(--egg-radius-l);
+  padding: 24px;
+  background: var(--egg-surface);
+  color: var(--egg-ink);
+}
+.curio-dialog::backdrop {
+  background: color-mix(in srgb, var(--egg-ink) 23%, transparent);
+  backdrop-filter: blur(5px);
+}
+.curio-dialog header,
+.curio-dialog footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.curio-dialog h2 {
+  margin: 0;
+  font: 400 27px/1.13 var(--egg-font-display);
+  overflow-wrap: anywhere;
+}
+.curio-dialog form,
+.curio-dialog label {
+  display: grid;
+  gap: 10px;
+  margin-top: 15px;
+  justify-items: start;
+}
+.curio-dialog label,
+.curio-dialog textarea,
+.curio-dialog footer {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.curio-dialog textarea {
+  height: auto;
+  min-height: 5.5em;
+  padding: 8px 10px;
+  line-height: 1.45;
+  background: var(--egg-surface-2);
+  resize: vertical;
+}
+.curio-dialog footer {
+  align-items: center;
+}
+.curio-dialog footer .egg-button {
+  margin-inline-start: auto;
+}
+@container (max-width:260px) {
+  .curio-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

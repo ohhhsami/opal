@@ -1,3 +1,4 @@
+import { fileDelivery } from "../personal/filing.ts";
 import { expectedResult } from "@egg/schema";
 import { verifiedFile } from "../runs/verify-file.ts";
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
@@ -310,7 +311,7 @@ export class LocalHalf {
       try { safePath(f.path); } catch { return { seq, outcome: "rejected", note: "Invalid definition path." }; }
       if (f.content === null) delete next[f.path]; else next[f.path] = f.content;
     }
-    const { definition, errors } = checkFiles(next, { author: "hatchling", base: egg.definition, items: itemTitles(egg.db, egg.definition) });
+    const { definition, errors } = checkFiles(next, { author: "hatchling",sourceRead:h.scope.read, base: egg.definition, items: itemTitles(egg.db, egg.definition) });
     if (errors.length) return { seq, outcome: stale ? "stale" : "rejected", note: errors.slice(0, 3).map((e) => `${e.file} ${e.message}`).join("; ").slice(0, 280) };
     // It goes through the gate like any hatchling change: in a worktree, held when destructive.
     const tree = await egg.gate.open(runId);
@@ -361,6 +362,7 @@ export class LocalHalf {
         writeFileSync(join(egg.dir, "files", id), bytes);
         egg.db.run("INSERT OR REPLACE INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, file.name, file.mime ?? null, file.size, item.at, h.id);
         egg.db.run("INSERT OR REPLACE INTO artifact_origins(file,run,request,cloud_key) VALUES(?,?,?,?)", id, item.run, item.request?.id ?? this.s.errands.requestFor(h.id, item.run) ?? null, file.key);
+        fileDelivery(this.s,h.id,id,item.run,item.request?.id ?? this.s.errands.requestFor(h.id,item.run));
         egg.db.run("DELETE FROM indexed WHERE key = ?", `file:${id}`);
         indexFilesSoon(egg.db, egg.dir);
         if (item.key === `reply_${item.run}`) stage.bubble("hatchling", "Your helper’s reply is attached.", {

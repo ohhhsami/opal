@@ -1,11 +1,18 @@
 // Reference integrity for collections, views and queries: every field named exists and supports the operation.
 import { type Collection, type Definition, DATED, fieldOf, INPUTS_FOR, type Filter, formulaRefs, layoutNeed, NUMERIC, parseFormula, type QuerySpec } from "@egg/schema";
-import type { Report } from "./types.ts";
+import { mappingProblems } from "./personal.ts";
+import type { Report, CheckOptions } from "./types.ts";
 
-export function checkCollections(def: Definition, report: Report): void {
+export function checkCollections(def: Definition, report: Report,opts:CheckOptions): void {
   const modules = new Set(def.egg.modules.map((m) => m.id));
   for (const c of Object.values(def.collections)) {
     const file = `collections/${c.id}.json`;
+    const old=opts.base?.collections[c.id]?.personal?.mappings ?? [];
+    for (const [i,mapping] of (c.personal?.mappings ?? []).entries()) {
+      // A changed field may invalidate an existing mapping. The index suppresses it and queues repair.
+      if (old.some(m=>JSON.stringify(m)===JSON.stringify(mapping))) continue;
+      for (const problem of mappingProblems(c,mapping,def,opts.sourceRead)) report(file,`/personal/mappings/${i}`,"personal-evidence",problem,"INTEGRITY_ERROR");
+    }
     const ids = new Set<string>();
     c.fields.forEach((f, i) => {
       const at = `/fields/${i}`;

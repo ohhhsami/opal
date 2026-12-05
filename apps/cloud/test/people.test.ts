@@ -247,3 +247,19 @@ describe("what the room needs", () => {
     expect((await w.people.state()).recent).toEqual([]);
   });
 });
+
+it("retains ordered external receipts, binds the approved reply to its original route, and excludes bots",async()=>{
+  const w=await world(),ana=await withAna(w);
+  const words=text(11,8,"Still checking parts.");
+  await w.hook(words);await w.hook(words);
+  await w.hook({...text(12,8,"machine"),message:{...text(12,8,"machine").message,from:{is_bot:true}}});
+  const receipts=w.sql.exec<{message:string;account:string;direction:string}>("SELECT * FROM correspondence");
+  expect(receipts).toHaveLength(1);expect(receipts[0].direction).toBe("in");
+  const reply=await w.people.ask({hatchling:"h_first",to:ana.id,text:"Thank you",replyTo:{account:receipts[0].account,message:receipts[0].message}});
+  expect(reply.ok).toBe(true);
+  expect(w.said(8)).toHaveLength(0);
+  if(!reply.ok)throw Error(reply.error);
+  await w.people.decide(reply.id,"send");
+  expect(w.sql.exec<{direction:string}>("SELECT direction FROM correspondence ORDER BY seq").map(r=>r.direction)).toEqual(["in","out"]);
+  expect(w.said(8)).toHaveLength(1);
+});
