@@ -24,11 +24,11 @@ export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<
   const helpers = Object.values(definition.hatchlings).filter((h) => h.kind !== "first");
   const tiles = modules.length + (loose.length > 0 ? 1 : 0);
   const tileGrid = useRef<HTMLDivElement>(null);
-  const hasTilesAndHelpers = tiles > 0 && helpers.length > 0;
+  const measureTileRows = tiles > 1 && helpers.length > 0;
   useLayoutEffect(() => {
     const grid = tileGrid.current;
     const layout = grid?.parentElement;
-    if (!hasTilesAndHelpers || !grid || !layout) return;
+    if (!measureTileRows || !grid || !layout) return;
     const resize = new ResizeObserver(([entry]) => {
       layout.style.setProperty("--home-tiles-height", `${entry.borderBoxSize[0].blockSize}px`);
     });
@@ -37,7 +37,7 @@ export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<
       resize.disconnect();
       layout.style.removeProperty("--home-tiles-height");
     };
-  }, [hasTilesAndHelpers]);
+  }, [measureTileRows]);
   const order = (i: number) => ({ "--i": i }) as CSSProperties;
   return (
     <>
@@ -46,7 +46,7 @@ export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<
         <div className="home-stop" aria-hidden />
         <section className="home-stop home-overview" data-in={below || undefined} inert={!below} aria-labelledby="home-title">
           <h2 className="home-title" id="home-title">Mission Control</h2>
-          <div className="home-layout" data-helpers={helpers.length > 0 || undefined}>
+          <div className="home-layout" data-helpers={helpers.length > 0 || undefined} data-single={tiles === 1 || undefined}>
             {tiles === 0 && helpers.length > 0 && (
               <div className="home-tiles-empty egg-surface">
                 <Icon name="layout-dashboard" size={22} />

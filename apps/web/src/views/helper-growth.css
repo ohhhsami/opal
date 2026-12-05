@@ -18,6 +18,7 @@
   gap: 8px;
   max-height: min(60dvh, var(--home-tiles-height, 60dvh));
 }
+.home-layout[data-single] > .helper-growth { max-height: min(60dvh, 240px); }
 .home-layout:has(> .home-tiles-empty) { flex-grow: 1; }
 .home-tiles-empty {
   align-self: stretch;

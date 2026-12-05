@@ -98,7 +98,7 @@ Every `missing` item must cite evidence from the signals. No evidence, no item.
 
 ## Helper tasks in Mission Control
 
-When Mission Control has cards, Helper growth is at most as tall as all card rows together, including the gaps. Long helper grids and task lists scroll inside the panel (E18).
+With one card, Helper growth fits its contents up to 240 px high. The card fills the shared row. On narrow windows the two stack at their own heights. With several cards, Helper growth is at most as tall as all card rows together, including the gaps. Long helper grids and task lists scroll inside the panel (E18).
 
 The panel opens on a grid of helpers. Each tile shows the helper’s face, name and completed tasks out of its current growth tasks, with declined ideas left out. Choosing a helper shows its tasks beneath a pill that stays at the top as the list scrolls. Hovering over the pill brings back the grid. The pill also opens the grid by tap or keyboard (E9, E13).
 
