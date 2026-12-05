@@ -5,6 +5,10 @@ import { getState, type Nav, setState, toast } from "./state.ts";
 
 export type Waiting = { key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage } | { key: string; kind: "nudge"; nudge: Suggestion };
 
+export function waitingOwner(w: Waiting): string | undefined {
+  return w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.kind === "nudge" ? w.nudge.hatchlings[0] : w.card.by;
+}
+
 /** How many proposals the open thread lists itself. */
 export const THREAD_SHOWS = 3;
 const KEY = "egg.waiting.dismissed";

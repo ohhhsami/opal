@@ -20,3 +20,10 @@ it("keeps human dialogue visible through a burst of updates", () => {
   expect(history.filter(isChatUpdate)).toHaveLength(80);
   expect(isChatUpdate({ ...user, who: "hatchling", source: "message", talk: "p.one.two" })).toBe(false);
 });
+
+it("keeps the prerecorded receipt and a distinct quick answer once after reloading", () => {
+  const user: Bubble = { id: "u", voiceTurn: "turn", who: "user", at: "", text: "Move the review.", receipt: "request", spokenReply: { kind: "interim", text: "Friday is free." } };
+  const reply: Bubble = { id: "a", voiceTurn: "turn", who: "hatchling", at: "", text: "Got it." };
+  expect(chatTranscript([user, reply, { ...reply, id: "b", text: "Moved." }], "h_first").map(b => b.text))
+    .toEqual(["Move the review.", "Got it.", "Friday is free.", "Moved."]);
+});

@@ -1,6 +1,7 @@
 // Toasts that stay. Anything waiting for the owner's yes or no shows here, wherever they are, until it is answered
 // or put away: a proposal, a choice, what a hatchling's cloud computer asks to do, a message to someone, or what
 // the heartbeat raised (plan/32-heartbeat.md). Putting one away leaves it waiting where it was raised.
+import { focusProps } from "../focus.ts";
 import { canAlways, QueuePoints, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@egg/blocks";
 import { CHANNEL_INFO, takesOver } from "@egg/schema";
 import { type MouseEvent as Press, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -8,7 +9,7 @@ import { post } from "../api.ts";
 import { Choices } from "../stage/Choices.tsx";
 import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
-import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor } from "../waiting.ts";
+import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
 import { TakeOver } from "./TakeOver.tsx";
 import "./waiting.css";
 import { nameOf } from "../stage/floor.ts";
@@ -44,7 +45,7 @@ function useWhole(always = false) {
 
 function One({ w, listed }: { w: Item; listed?: boolean }) {
   const rt = useEgg();
-  const by = w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.kind === "nudge" ? w.nudge.hatchlings[0] : w.card.by;
+  const by = waitingOwner(w);
   const [words, setWords] = useState(w.kind === "message" ? w.message.text : "");
   // What the heartbeat raised may concern several: all are named, and the first is the one that acts.
   const name = w.kind === "nudge" ? w.nudge.hatchlings.map((h) => nameOf(rt.definition, h)).join(", ") : nameOf(rt.definition, by ?? "h_first");
@@ -79,7 +80,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   const open = () => (w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
   const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? w.approval.action : w.kind === "message" ? `To ${w.message.name}` : w.kind === "nudge" ? w.nudge.title : w.card.content.question;
   return (
-    <div ref={whole.box} className="waiting-toast egg-surface" role="alertdialog" aria-label={label} data-cut={whole.can || undefined} data-open={whole.open || undefined} onClick={whole.press}>
+    <div {...focusProps(w.kind, w.key, label)} ref={whole.box} className="waiting-toast egg-surface" role="alertdialog" aria-label={label} data-cut={whole.can || undefined} data-open={whole.open || undefined} onClick={whole.press}>
       <header className="waiting-head">
         <span className="egg-pulse" />
         <button type="button" className="egg-bare waiting-who" onClick={open}>{name}</button>
@@ -157,7 +158,7 @@ export function Waiting() {
   useEffect(loadDismissed, []);
   useEffect(() => {
     if (!bell) return;
-    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".waiting, .waiting-bell")) setState({ bell: false }); };
+    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".waiting, .waiting-bell, .chrome-talk")) setState({ bell: false }); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") setState({ bell: false }); };
     addEventListener("mousedown", down, true);
     addEventListener("keydown", key, true);

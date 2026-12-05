@@ -20,6 +20,15 @@ export function voiceLine(raw: string): VoiceLine | null {
   } catch { return null; }
 }
 
+function visibleScreen(s: Services, turn: LocalVoiceTurn) {
+  if (typeof turn.screen === "string" && turn.screen) return turn.screen.slice(0, 8000);
+  const page = s.egg.definition.pages[clean(turn.page)];
+  const record = clean(turn.record);
+  const facts = { page: page?.title ?? (turn.page === "@room" ? "The studio" : ""), focus: clean(turn.focus), record: record ? labeller(s.egg.db, s.egg.definition)(record) : "" };
+  if (facts.record === record) facts.record = "";
+  return facts;
+}
+
 export async function quickVoice(s: Services, text: string, turn: LocalVoiceTurn, who: string, recent: Bubble[], heard?: string): Promise<VoiceLine | null> {
   const speaker = s.talks.name(who);
   const history = recent.filter(b => !b.mark).map(b => ({
@@ -27,11 +36,7 @@ export async function quickVoice(s: Services, text: string, turn: LocalVoiceTurn
     text: b.text.length <= 800 ? b.text : b.text.slice(0, 400) + " … " + b.text.slice(-400),
     spokenReply: b.spokenReply?.text,
   }));
-  const page = s.egg.definition.pages[clean(turn.page)];
-  const record = clean(turn.record);
-  const facts = { page: page?.title ?? (turn.page === "@room" ? "The studio" : ""), focus: clean(turn.focus), record: record ? labeller(s.egg.db, s.egg.definition)(record) : "" };
-  if (facts.record === record) facts.record = "";
-  const input = JSON.stringify({ speaker, history, receiptAlreadySpoken: isVoiceCue(turn.receipt) ? VOICE_CUES[turn.receipt].text : undefined, interruptedReply: heard?.slice(-800), visible: facts, transcript: text });
+  const input = JSON.stringify({ speaker, history, receiptAlreadySpoken: isVoiceCue(turn.receipt) ? VOICE_CUES[turn.receipt].text : undefined, interruptedReply: heard?.slice(-800), visible: visibleScreen(s, turn), transcript: text });
   const signal = AbortSignal.timeout(7000);
   try {
     if (s.keys.openai) {

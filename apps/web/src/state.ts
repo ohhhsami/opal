@@ -14,7 +14,7 @@ export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "h
 /** A card that is still being written: its tool call's id, who is writing it, and what is known of it so far. */
 export type PendingCard = { id: string; hatchling: string; kind?: string; title?: string; topic?: string; at: number };
 /** `to` is the hatchling the line talks to, when it is not the first one. */
-export type Nav = { room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; canvasTarget?: string; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
+export type Nav = { fromScreen?: string; room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; canvasTarget?: string; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
 
 export type State = {
   ready: boolean;
@@ -140,11 +140,11 @@ export function toast(text: string): void {
 }
 
 /** Picking a hatchling talks to it: the conversation opens and the line is ready, with words in it if given. */
-export function talkTo(hatchling: string | null, text = ""): void {
+export function talkTo(hatchling: string | null, text = "", fromScreen?: string): void {
   const to = hatchling && hatchling !== "h_first" ? hatchling : null;
   // Its conversation is kept from now on, so what it says while the thread is shut is not lost.
   if (to) setState((s) => (s.talkBubbles[`w.${to}`] ? {} : { talkBubbles: { ...s.talkBubbles, [`w.${to}`]: [] } }));
-  go({ chat: true, overlay: null, talk: null, to });
+  go({ chat: true, overlay: null, talk: null, to, fromScreen });
   setTimeout(() => dispatchEvent(new CustomEvent("egg:talk", { detail: text })), 0);
 }
 
@@ -167,6 +167,6 @@ export function go(patch: Partial<Nav>): void {
   setState((s) => {
     const nav = patch.stage === "open" ? openCanvas(s.nav, patch.canvasTarget) : s.nav;
     const movingPage = patch.page !== undefined && patch.page !== nav.page;
-    return { nav: { ...nav, ...(movingPage ? { record: null } : {}), ...patch, ...(patch.stage === "closed" ? { canvasTarget: undefined } : {}), ...(patch.chat === false ? { talk: null } : {}) } };
+    return { nav: { ...nav, fromScreen: undefined, ...(movingPage ? { record: null } : {}), ...patch, ...(patch.stage === "closed" ? { canvasTarget: undefined } : {}), ...(patch.chat === false ? { talk: null } : {}) } };
   });
 }

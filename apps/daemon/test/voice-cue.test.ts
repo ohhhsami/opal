@@ -17,3 +17,10 @@ it("stays silent for uncertainty, invalid choices, silence and provider failure"
     expect(await voiceCue(async () => [{ name: "receipt", type: "choice", choice, confidence }], "Some words", "")).toBeNull();
   expect(await voiceCue(async () => { throw Error("offline"); }, "Some words", "")).toBeNull();
 });
+
+it("recognizes clear offline turns and leaves a question or an explicit silent decision alone", async () => {
+  expect(await voiceCue(async () => null, "Move Friday’s review to Monday.", "")).toBe("request");
+  expect(await voiceCue(async () => null, "It didn't appear.", "")).toBe("complaint");
+  expect(await voiceCue(async () => null, "Did the review move?", "")).toBeNull();
+  expect(await voiceCue(async () => [{ type: "choice", name: "receipt", choice: "silence", confidence: 1 }], "Move it now.", "")).toBeNull();
+});

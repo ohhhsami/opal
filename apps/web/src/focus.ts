@@ -14,6 +14,16 @@ export function setFocus(next: Omit<Focus, "at"> | null): void {
   for (const l of listeners) l(focus, before);
 }
 
+/** Give a studio list item the same address and pointing behaviour as a page block. */
+export function focusProps(kind: string, id: string, label: string) {
+  const ref = `${kind}:${id}`;
+  return {
+    "data-egg-ref": ref, "data-egg-kind": kind, "data-egg-label": label,
+    onMouseEnter: () => setFocus({ ref, kind, label, source: "mouse" }),
+    onFocus: () => setFocus({ ref, kind, label, source: "keyboard" }),
+  };
+}
+
 export function onFocus(listener: (f: Focus | null, before: Focus | null) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

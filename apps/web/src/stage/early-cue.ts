@@ -1,4 +1,4 @@
-import type { VoiceCue } from "@egg/schema";
+import { localCue, type VoiceCue } from "@egg/schema";
 
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").trim();
 
@@ -12,6 +12,7 @@ export function earlyCue(deps: {
   let active = false, paused = false, stable = false, speculated = false;
   let version = 0;
   let draft = "", latest = "", asked: string | null = null, candidate: VoiceCue | null = null;
+  let decision: { words: string; pending: boolean } | undefined;
   let played: VoiceCue | undefined;
   function discard() { version++; asked = null; candidate = null; }
   function tryPlay() {
@@ -21,14 +22,17 @@ export function earlyCue(deps: {
     if (!active || played || !draft || asked === draft) return;
     const mine = ++version;
     asked = draft;
+    decision = { words: draft, pending: true };
     void deps.decide(text).then(cue => {
       if (mine !== version) return;
+      decision!.pending = false;
       candidate = cue;
       tryPlay();
     }).catch(() => {});
   }
   return {
     start() {
+      decision = undefined;
       if (!draft) played = undefined;
       deps.stop(); discard();
       active = true; paused = false; stable = false; speculated = false; draft = "";
@@ -55,7 +59,13 @@ export function earlyCue(deps: {
       if (draft) ask(latest);
       tryPlay();
     },
-    finish() {
+    finish(text = "") {
+      // tick clears the draft immediately before emitting the accepted turn. A remote request
+      // can still be in flight. An explicit silent decision for these words has priority.
+      if (!played && active && paused && decision?.pending && decision.words === words(text)) {
+        const fallback = localCue(text);
+        if (fallback && deps.play(fallback)) played = fallback;
+      }
       const receipt = played;
       discard(); active = false; played = undefined;
       return receipt;

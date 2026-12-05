@@ -41,17 +41,17 @@ export class Makes {
   }
 
   /** The owner says more in a make conversation, from Egg. */
-  say(talk: string, text: string): void {
+  say(talk: string, text: string, screen?: string): void {
     const job = this.job(talk);
     if (!job) throw new Error("There is no such conversation");
-    this.go(talk, job, text, undefined, []);
+    this.go(talk, job, text, [job.context, screen].filter(Boolean).join("\n\n"), []);
   }
 
   private go(talk: string, job: Job, text: string, context: string | undefined, attachments: BubbleAttachment[]): void {
     this.s.stage.bubble("user", text, { talk, attachments: attachments.length ? attachments : undefined });
     // More while it works goes into that work.
     const run = this.s.runs.runIn(talk);
-    if (run && this.s.runs.steer(run, text)) return;
+    if (run && this.s.runs.steer(run, text, context)) return;
     const extra = context ?? job.context;
     void (async () => {
       if (run) await this.s.runs.ended(run);

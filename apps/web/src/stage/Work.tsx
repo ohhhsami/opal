@@ -2,6 +2,7 @@
 // name, how it is going and what it is doing now (plan/26-several-at-once.md). Shown once more than one thing is
 // going on, so work beside is never invisible. Pressing a chip opens that work in a card above it (work-room.ts):
 // its steps as they happen and its words as they are written. Its icon in the top bar puts the column away.
+import { focusProps } from "../focus.ts";
 import { Icon, QueuePoints } from "@egg/blocks";
 import type { OwnerRequest, RunStatus } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
@@ -70,7 +71,7 @@ export function WorkRow() {
   // Escape, or a press anywhere but the chips and the panel, closes it.
   useEffect(() => {
     if (!watching) return;
-    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".work-panel, .work-chip, .work-toggle")) watch(null); };
+    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".work-panel, .work-chip, .work-toggle, .chrome-talk")) watch(null); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
     addEventListener("mousedown", down, true);
     addEventListener("keydown", key);
@@ -85,7 +86,7 @@ export function WorkRow() {
           // What it does now, in its own few words, or how it waits.
           const doing = w.ended ? null : w.status === "running" || w.status === "checking" ? w.line : STATE[w.status] ?? null;
           return { key: w.run, amber: state === "waiting", el: (
-            <button key={w.run} type="button" role="listitem" className="work-chip" data-work={w.run} data-state={state} aria-pressed={watching === w.run} aria-label={`${w.title}: ${doing ?? "Working"}`} onClick={() => watch(watching === w.run ? null : w.run)}>
+            <button key={w.run} {...focusProps("task", w.run, w.title)} type="button" role="listitem" className="work-chip" data-work={w.run} data-state={state} aria-pressed={watching === w.run} aria-label={`${w.title}: ${doing ?? "Working"}`} onClick={() => watch(watching === w.run ? null : w.run)}>
               {w.hatchling !== "h_first" && <Face id={w.hatchling} size={16} />}
               <Mark state={state} goal={w.goal} />
               <span className="work-title">{w.title}</span>
@@ -93,7 +94,7 @@ export function WorkRow() {
             </button>
           ) };
         }), ...left.map((r) => ({ key: r.id, amber: true, el: (
-          <button key={r.id} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
+          <button key={r.id} {...focusProps("task", r.id, r.title)} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
             {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
             <Mark state="open" goal={r.goal} />
             <span className="work-title">{r.title}</span>

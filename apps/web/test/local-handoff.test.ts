@@ -33,10 +33,13 @@ it("handles the whole spoken exchange with the conversation closed", async () =>
     await vi.waitFor(() => expect(say).toHaveBeenCalledWith(expect.stringMatching(/^It’s Trip\..*Meals/)));
     expect(ask).not.toHaveBeenCalled();
     expect(ears.replying()).toBe(false); // a one-word answer can interrupt the invitation
+    setState({ bell: true });
     turn("yes");
     await vi.waitFor(() => expect(getState().nav.to).toBe("h_food"));
     expect(ask).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ask).mock.calls[0]?.slice(0, 3)).toEqual([original, expect.any(String), "h_food"]);
+    expect(vi.mocked(ask).mock.calls[0]?.at(-1)).toContain("Surface: Studio");
+    expect(vi.mocked(ask).mock.calls[0]?.at(-1)).not.toContain("Open list");
     giveFloor("h_trip");
     say.mockClear();
     turn(original);

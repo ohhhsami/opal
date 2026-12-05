@@ -7,6 +7,7 @@ import { get } from "../api.ts";
 import { go, setState, useStore } from "../state.ts";
 import { Conversations } from "./Conversations.tsx";
 import { Face, Faces, hatchlingName } from "./Face.tsx";
+import { useReceiptCaption } from "./receipt-caption.ts";
 import { chatTranscript, isChatUpdate } from "./chat-transcript.ts";
 import { BubbleContent, ChatUpdates } from "./BubbleContent.tsx";
 
@@ -17,6 +18,7 @@ const BUSY = ["running", "checking"];
 export function TalkThread({ id, members: before = [] }: { id: string; members?: string[] }) {
   const definition = useStore((s) => s.definition);
   const stored = useStore((s) => s.talkBubbles[id] ?? NONE);
+  const receipt = useReceiptCaption(stored, id);
   const [talk, setTalk] = useState<TalkInfo | null>(null);
   const [listing, setListing] = useState(false);
   const members = [...(talk?.members ?? before)].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0));
@@ -31,7 +33,7 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
     void get<{ talk: TalkInfo; bubbles: Bubble[] }>(`/api/talks/${id}`).then((r) => { setTalk(r.talk); setState((s) => ({ talkBubbles: { ...s.talkBubbles, [id]: r.bubbles } })); }).catch(() => setState((s) => ({ talkBubbles: { ...s.talkBubbles, [id]: s.talkBubbles[id] ?? [] } })));
   }, [id]);
   const draft = live ? live[1].replace(/```[\s\S]*$/, "").split(/(?<=[.!?])\s/).slice(0, 2).join(" ").slice(0, 160) : "";
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [bubbles.length, draft, listing]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [bubbles.length, draft, receipt, listing]);
   const many = members.length > 1;
   const said = (b: Bubble) => (many && b.who === "hatchling" && b.hatchling
     ? <div key={b.id} className="said"><Face id={b.hatchling} size={22} /><div className="bubble" data-who="hatchling"><BubbleContent bubble={b} /></div></div>
@@ -46,6 +48,7 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
       {listing ? <Conversations onDone={() => setListing(false)} /> : (
         <><ChatUpdates key={id} bubbles={stored} /><div className="bubbles">
           {bubbles.slice(-40).map((b) => (b.mark === "compacted" ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div> : said(b)))}
+          {receipt && <div className="bubble" data-who="hatchling" data-draft>{receipt}</div>}
           {draft && live && (many ? <div className="said"><Face id={live[0]} size={22} /><div className="bubble" data-who="hatchling" data-draft>{draft}</div></div> : <div className="bubble" data-who="hatchling" data-draft>{draft}</div>)}
           <div ref={end} />
         </div></>

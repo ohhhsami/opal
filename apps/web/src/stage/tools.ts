@@ -32,7 +32,7 @@ async function fill(ref: string, value: unknown): Promise<unknown> {
   return { ok: true };
 }
 
-export async function runTool(name: string, raw: unknown): Promise<unknown> {
+export async function runTool(name: string, raw: unknown, screen?: string): Promise<unknown> {
   const a = (raw ?? {}) as Args;
   switch (name) {
     case "add_card": {
@@ -88,7 +88,7 @@ export async function runTool(name: string, raw: unknown): Promise<unknown> {
     }
     case "fill_field": case "select_option": return fill(String(a.ref ?? getState().focus?.ref ?? ""), a.value);
     // Work goes to the hatchling the drawer names, or the one with the floor.
-    case "ask_thinker": return post("/api/thinker", { task: String(a.task), refs: a.refs ?? [], hatchling: typeof a.hatchling === "string" && a.hatchling ? a.hatchling : floor() ?? "h_first", ...(a.goal === true ? { goal: true } : {}) });
+    case "ask_thinker": return post("/api/thinker", { task: String(a.task), screen, refs: a.refs ?? [], hatchling: typeof a.hatchling === "string" && a.hatchling ? a.hatchling : floor() ?? "h_first", ...(a.goal === true ? { goal: true } : {}) });
     case "give_floor": {
       const d = getState().definition;
       const said = String(a.hatchling ?? "").trim().toLowerCase();

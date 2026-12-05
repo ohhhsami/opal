@@ -36,7 +36,7 @@ it("names the speaker and destination and accepts only the live offer", () => {
 it("waits for a spoken reply, switches and submits the saved task once", async () => {
   setState({ definition: d, nav: { ...getState().nav, to: "h_trip" } });
   const change = vi.fn();
-  const hosted = hostedHandoff(voiceHandoff(), change);
+  const hosted = hostedHandoff(voiceHandoff(), change, () => "Open task: Lunch");
   await hosted.tool("offer_handoff", { target: "h_budget", request: request.text, refs: request.refs });
   expect(await hosted.tool("give_floor", { hatchling: "h_budget" })).toMatchObject({ waiting: true });
   expect(change).not.toHaveBeenCalled();
@@ -46,6 +46,6 @@ it("waits for a spoken reply, switches and submits the saved task once", async (
   await hosted.tool("answer_handoff", {});
   await hosted.tool("ask_thinker", { task: "Repeat the work" });
   expect(change).toHaveBeenCalledExactlyOnceWith("h_first");
-  expect(post).toHaveBeenCalledExactlyOnceWith("/api/thinker", { task: request.text, refs: request.refs, goal: false, hatchling: "h_first" });
+  expect(post).toHaveBeenCalledExactlyOnceWith("/api/thinker", { task: request.text, refs: request.refs, screen: "Open task: Lunch", goal: false, hatchling: "h_first" });
   expect(runTool).not.toHaveBeenCalled();
 });

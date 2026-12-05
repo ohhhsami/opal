@@ -203,10 +203,11 @@ export function routes(r: Router, app: App): void {
   });
   // The voice's drawer hands work over. It is a turn like any other: if the hatchling is working, the turn ends that, puts it down or runs beside it.
   r.post("/api/thinker", async (c) => {
-    const b = await c.body<{ task: string; refs?: string[]; hatchling?: string; goal?: boolean }>();
+    const b = await c.body<{ task: string; screen?: string; refs?: string[]; hatchling?: string; goal?: boolean }>();
     const hatchling = b.hatchling && egg().definition.hatchlings[b.hatchling] ? b.hatchling : "h_first";
     const before = new Set(s().runs.running(hatchling).map((r) => r.id));
-    await s().turn(b.task, hatchling, b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : undefined, undefined, true, [], b.goal === true);
+    const context = [typeof b.screen === "string" && b.screen ? "Current UI labels and data:\n" + b.screen.slice(0, 6500) : "", b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : ""].filter(Boolean).join("\n");
+    await s().turn(b.task, hatchling, context || undefined, undefined, true, [], b.goal === true);
     await new Promise((res) => setTimeout(res, 50));
     return { operation: s().runs.running(hatchling).find((r) => r.source === "chat" && !before.has(r.id))?.id ?? null };
   });
@@ -238,7 +239,7 @@ export function routes(r: Router, app: App): void {
     return { id: s().talks.between(members, true) };
   });
   r.get("/api/talks/:id", (c) => { const t = s().talks.get(c.params.id!); if (!t) throw new HttpError(404, "There is no such conversation"); return { talk: t, bubbles: s().stage.history(t.id) }; });
-  r.post("/api/talks/:id/say", async (c) => { const b = await c.body<{ text: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().talks.say(c.params.id!, b.text.trim()); });
+  r.post("/api/talks/:id/say", async (c) => { const b = await c.body<{ text: string; screen?: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().talks.say(c.params.id!, b.text.trim(), typeof b.screen === "string" ? b.screen.slice(0, 6500) : undefined); });
   r.delete("/api/talks/:id", (c) => { s().talks.remove(c.params.id!); return { talks: s().talks.list() }; });
   r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
   r.post("/api/threads/:id/open", (c) => { const threads = s().stage.openThread(c.params.id!); s().resumeInterrupted(); return { threads }; });

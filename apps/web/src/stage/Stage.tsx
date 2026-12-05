@@ -13,6 +13,8 @@ import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
 import { watch } from "./Work.tsx";
+import { turnScreen } from "./screen.ts";
+import { useReceiptCaption } from "./receipt-caption.ts";
 import { chatTranscript, isChatUpdate } from "./chat-transcript.ts";
 import { BubbleContent, ChatUpdates } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
@@ -75,9 +77,10 @@ function Thread() {
   const title = useStore((s) => s.threads.find((t) => t.id === s.thread)?.title ?? "");
   const count = useStore((s) => s.threads.length);
   const drafts = useDrafts();
+  const receipt = useReceiptCaption(stored, thread);
   const [listing, setListing] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [bubbles.length, drafts.user, drafts.hatchling, listing]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [bubbles.length, drafts.user, drafts.hatchling, receipt, listing]);
   // The list shows how each conversation stands now, not how it stood when the page loaded.
   useEffect(() => { if (listing) void loadStage().catch(() => undefined); }, [listing]);
   const fresh = () => { void post("/api/threads").catch(() => undefined); setListing(false); };
@@ -98,6 +101,7 @@ function Thread() {
             ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div>
             : <div key={b.id} className="bubble" data-who={b.who}>{b.topic && <span className="bubble-topic">{b.topic}</span>}<BubbleContent bubble={b} /></div>)}
           {drafts.user && <div className="bubble" data-who="user" data-draft>{drafts.user}</div>}
+          {receipt && <div className="bubble" data-who="hatchling" data-draft>{receipt}</div>}
           {drafts.hatchling && <div className="bubble" data-who="hatchling" data-draft data-held={drafts.held || undefined}>{drafts.hatchling}</div>}
           <Activity />
           <div ref={end} />
@@ -121,7 +125,11 @@ function Caption({ who, end, onClick, children }: { who: string; end: number; on
 
 /** With the thread shut, the last thing said still shows for a moment, so you are never talking into nothing. */
 function Captions() {
-  const bubbles = useSaid(useFloor());
+  const who = useFloor();
+  const stored = useSaid(who);
+  const thread = useStore(s => s.thread);
+  const receipt = useReceiptCaption(stored, who === "h_first" ? thread : "w." + who);
+  const bubbles = chatTranscript(stored, who);
   const drafts = useDrafts();
   const v = useVoice();
   const [, tick] = useState(0);
@@ -144,6 +152,7 @@ function Captions() {
     <div className="captions">
       {fresh.map((b) => <Caption key={b.id} who={b.who} end={endOf(b)} onClick={open}>{b.text}</Caption>)}
       {drafts.user && <button type="button" className="caption" data-who="user" data-draft onClick={open}>{drafts.user}</button>}
+      {receipt && <button type="button" className="caption" data-who="hatchling" data-draft onClick={open}>{receipt}</button>}
       {drafts.hatchling && <button type="button" className="caption" data-who="hatchling" data-draft data-held={drafts.held || undefined} onClick={open}>{drafts.hatchling}</button>}
       <Activity />
     </div>
@@ -187,8 +196,8 @@ function TalkLine() {
     // `/goal` makes the turn a goal: kept at, another way each try, until it is reached (plan/26-several-at-once.md).
     const goal = !talk && GOAL.test(words);
     if (goal) { words = words.replace(GOAL, "").trim(); if (!words) return; }
-    // What you say goes to the conversation: it swaps back in to show the reply.
-    watch(null);
+    // Give each send path the open task before switching back to the conversation.
+    queueMicrotask(() => watch(null));
     if (goal) {
       ask(words, undefined, to ?? undefined, undefined, attachments.length ? attachments : undefined, true);
       setAttachments([]);
@@ -204,7 +213,7 @@ function TalkLine() {
     // A hatchling called by name is given the floor, and hears what came after its name.
     const call = talk ? null : named(words, getState().definition);
     if (call) { giveFloor(call.hatchling); if (call.rest) { if (call.hatchling === "h_first") sendTurn(call.rest); else ask(call.rest, undefined, call.hatchling); } }
-    else if (talk) void post(`/api/talks/${talk}/say`, { text: words }).catch(() => undefined);
+    else if (talk) void post(`/api/talks/${talk}/say`, { text: words, screen: turnScreen() }).catch(() => undefined);
     else if (to) ask(words, undefined, to);
     else sendTurn(words);
     setText("");

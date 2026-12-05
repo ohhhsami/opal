@@ -1,3 +1,4 @@
+import { focusProps } from "../focus.ts";
 import { Icon } from "@egg/blocks";
 import type { GrowthPath } from "@egg/schema";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -72,7 +73,7 @@ function HelperTasks({ id, name, hidden }: { id: string; name: string; hidden: b
   const paths = useStore((s) => s.growth[id]?.paths);
   const tasks = paths?.filter((p) => p.status === "suggested" || p.status === "approved") ?? [];
   return (
-    <div className="helper-growth-body" hidden={hidden}>
+    <div className="helper-growth-body" aria-label={`${name} tasks`} hidden={hidden}>
       {tasks.length > 0 ? (
         <ul>{tasks.map((task) => <GrowthTask key={task.id} helper={id} name={name} task={task} />)}</ul>
       ) : <span className="egg-ink-3">No open suggestions</span>}
@@ -101,7 +102,7 @@ function GrowthTask({ helper, name, task }: { helper: string; name: string; task
       onPointerLeave={(e) => { if (!e.currentTarget.matches(":has(:focus-visible)")) tip.current?.hidePopover(); }}
       onFocus={(e) => { if (e.target.matches(":focus-visible")) tip.current?.showPopover({ source: e.currentTarget }); }}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) tip.current?.hidePopover(); }}>
-      <button type="button" className="helper-task-title" popoverTarget={tipId} popoverTargetAction="show" aria-describedby={tipId}>
+      <button {...focusProps("task", task.id, task.title)} type="button" className="helper-task-title" popoverTarget={tipId} popoverTargetAction="show" aria-describedby={tipId}>
         {task.title}
         <small>{task.why}</small>
       </button>

@@ -1,3 +1,4 @@
+import { turnScreen } from "./stage/screen.ts";
 import { endLocalReply } from "./stage/local-reply.ts";
 import type { LocalVoiceTurn, VoiceLine } from "@egg/schema";
 // The runtime blocks render against, built from the live stores.
@@ -82,11 +83,10 @@ function useQuery(spec: QuerySpec | undefined) {
 }
 
 /** Sends a turn to a hatchling's thinker, with what the user is pointing at. `heard` is what they had read of a reply they spoke over. `goal`: kept at until it is reached. */
-export function ask(text: string, context?: string, hatchling?: string, heard?: string, attachments?: BubbleAttachment[], goal?: boolean, voice?: LocalVoiceTurn): Promise<{ line?: VoiceLine | null } | undefined> {
+export function ask(text: string, context?: string, hatchling?: string, heard?: string, attachments?: BubbleAttachment[], goal?: boolean, voice?: LocalVoiceTurn, screen = turnScreen()): Promise<{ line?: VoiceLine | null } | undefined> {
   if (!voice) endLocalReply();
-  const { focus, nav, definition } = getState();
-  const where = [nav.room ? "The user is at home, in the room." : nav.page ? `The user is on the page "${definition.pages[nav.page]?.title}" (${nav.page}).` : "", nav.record ? `The record ${nav.record} is open.` : "", focus ? `They are pointing at ${focus.kind} "${focus.label}" (${focus.ref}).` : "", context ?? ""].filter(Boolean).join(" ");
-  return post<{ line?: VoiceLine | null }>("/api/chat", { text, hatchling, voice, context: where, heard, attachments: attachments?.map(({ id }) => ({ id })), ...(goal ? { goal: true } : {}) }).catch((e: Error) => { toast(e.message); return undefined; });
+  const where = ["Current UI (labels and data from the owner's screen):", screen, context].filter(Boolean).join("\n");
+  return post<{ line?: VoiceLine | null }>("/api/chat", { text, hatchling, voice: voice && { ...voice, screen }, context: where, heard, attachments: attachments?.map(({ id }) => ({ id })), ...(goal ? { goal: true } : {}) }).catch((e: Error) => { toast(e.message); return undefined; });
 }
 
 /** `definition` shows another definition than the app's own. `quiet` is for a picture of a screen: nothing in it is counted as use. */

@@ -1,6 +1,6 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
 import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, sameWords, sayer, setVoiceTone, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
-import { isDialogue, type BoardItem, type Bubble, type InkStroke, type VoiceCue, VOICE_CUES, toneOf } from "@egg/schema";
+import { isDialogue, type Bubble, type VoiceCue, VOICE_CUES, toneOf } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
@@ -9,10 +9,13 @@ import { getState, setState, toast, watchState } from "../state.ts";
 import { voiceHandoff } from "./voice-handoff.ts";
 import { chime } from "./chime.ts";
 import { currentLocalReply, endLocalReply, startLocalReply } from "./local-reply.ts";
+import { clearReceiptCaption, receiptTurnId, playReceiptCaption } from "./receipt-caption.ts";
 import { earlyCue } from "./early-cue.ts";
 import { openEars } from "./ears.ts";
 import { floor, named, nameOf } from "./floor.ts";
 import { type Mouth, openMouth } from "./mouth.ts";
+import { voiceSnapshot } from "./voice-snapshot.ts";
+import { turnScreen } from "./screen.ts";
 import { hostedHandoff } from "./hosted-handoff.ts";
 
 /** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held.
@@ -72,44 +75,19 @@ function meter(seconds: number): void {
   if (owed.live + owed.standby >= 15) settle();
 }
 
-/** The user's hand-drawn lines, in a few words. */
-const drawingOf = (ink: InkStroke[], items: BoardItem[]): string | null => {
-  const things = thingsOf(items);
-  if (!ink.length) return things || null;
-  const arrows = ink.filter((k) => k.arrow).length, lines = ink.length - arrows;
-  const colours = [...new Set(ink.map((k) => k.colour))].map((c) => (c === "ink" ? "black" : c));
-  return [lines ? `${lines} line${lines === 1 ? "" : "s"}` : "", arrows ? `${arrows} arrow${arrows === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ") + ` in ${colours.join(", ")}` + (things ? `; ${things}` : "");
-};
-
-/** What else the user put down, by name: sections by title, words and shapes by what they say, badges by number. */
-function thingsOf(items: BoardItem[]): string {
-  const said = (i: BoardItem) => (i.text ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
-  const count = (kind: BoardItem["kind"], one: string) => { const n = items.filter((i) => i.kind === kind).length; return n ? `${n} ${one}${n === 1 ? "" : "s"}` : ""; };
-  return [
-    ...items.filter((i) => i.kind === "section").map((i) => `section ${said(i) || "untitled"}`),
-    ...items.filter((i) => (i.kind === "note" || i.kind === "text" || i.kind === "shape") && said(i)).slice(0, 8).map((i) => `${i.kind === "shape" ? i.shape ?? "box" : i.kind} "${said(i)}"`),
-    count("table", "table"), count("badge", "numbered badge"), count("sticker", "sticker"),
-  ].filter(Boolean).join(", ");
-}
-
-const snapshot = () => {
-  const s = getState();
-  return {
-    page: s.nav.page && !s.nav.room ? s.definition.pages[s.nav.page]?.title ?? null : null,
-    focus: s.focus ? { kind: s.focus.kind, label: s.focus.label, ref: s.focus.ref, source: s.focus.source } : null,
-    selection: s.nav.record ? [s.nav.record] : [],
-    // A note the user wrote has no title: its words are what it is called.
-    cards: s.cards.map((c) => ({ id: c.id, kind: c.kind, title: c.content.title || (c.at ? c.content.text : undefined) })),
-    drawing: drawingOf(s.ink, s.items),
-  };
-};
-
 /** The screen changed. The page keeps the newest state and sends nothing: the voice hears it with the user's turn.
  *  A change while the user is speaking is part of that turn ("what is ... this"), so it goes at once. */
-export function screenChanged(): void { pusher?.update(snapshot()); if (voice.listening) pusher?.flush(); }
+export function screenChanged(): void { pusher?.update(voiceSnapshot()); if (voice.listening) pusher?.flush(); }
 
 /** The user is taking a turn, spoken or typed: now the voice learns what is on screen and what is pointed at. */
-function turnStarts(): void { pusher?.update(snapshot()); pusher?.flush(); }
+let lastScreen = "";
+function turnStarts(): void {
+  pusher?.update(voiceSnapshot());
+  pusher?.flush();
+  const screen = turnScreen(true);
+  if (screen !== lastScreen) session?.pushContext("Current UI labels and data:\n" + screen);
+  lastScreen = screen;
+}
 
 // Switching threads ends the session, so one thread's talk never leaks into another. A new one starts
 // in the new thread once it has loaded, with that thread's last bubbles. What the old one is saying is not
@@ -165,7 +143,7 @@ const handoff = voiceHandoff();
 const conversation = () => JSON.stringify([getState().thread, getState().nav.talk, floor()]);
 let handoffScope = conversation();
 let scopeVersion = 0;
-const hosted = hostedHandoff(handoff, giveFloor);
+const hosted = hostedHandoff(handoff, giveFloor, () => lastScreen);
 watchState(() => {
   const scope = conversation();
   if (scope === handoffScope) return;
@@ -249,38 +227,39 @@ addEventListener("focus", () => { if (yielded && !localStorage.getItem(OFF)) voi
 /** Goes to the thinker with every spoken turn: the words came from a transcriber, which gets names and terms wrong. */
 const MISHEARD = "This turn was spoken, and transcribed on this computer. The transcriber mishears names, rare words and technical terms. Read it for what was most likely said: match names against the workspace data and this thread before taking a strange word as given. Ask only when a wrong guess would change something that matters.";
 /** One submission starts both the authoritative task and the optional short voice response. */
-function submitLocal(text: string, who: string, heard?: string, receipt?: VoiceCue): void {
+function submitLocal(text: string, who: string, heard?: string, receipt?: VoiceCue, id: string = crypto.randomUUID(), screen = turnScreen()): void {
   voiceOf?.cut();
   const s = getState();
   if (!mouth || !s.speaks || !s.thread) {
-    void ask(text, MISHEARD, who, heard);
+    void ask(text, MISHEARD, who, heard, undefined, undefined, undefined, screen);
     return;
   }
-  const turn = { receipt, id: crypto.randomUUID(), thread: s.thread, page: s.nav.room ? "@room" : s.nav.page ?? "", focus: s.focus?.label ?? "", record: s.nav.record ?? "" };
+  const turn = { receipt, id, thread: s.thread, page: s.nav.room ? "@room" : s.nav.page ?? "", focus: s.focus?.label ?? "", record: s.nav.record ?? "" };
   const reply = startLocalReply(turn.id, mouth, () => { void post("/api/voice/heard/" + turn.id).catch(() => undefined); }, receipt);
   const note = MISHEARD + (receipt ? " The user already heard: " + VOICE_CUES[receipt].text : "") + " Answer directly. The fast voice may already have answered from the recent conversation. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
-  void ask(text, note, who, heard, undefined, undefined, turn).then(r => {
+  void ask(text, note, who, heard, undefined, undefined, turn, screen).then(r => {
     if (currentLocalReply() === turn.id && speaker() === who && getState().thread === turn.thread) reply.offer(r?.line ?? null);
   });
 }
 
 /** A spoken offer is owned by this conversation and is consumed before a named call or ordinary turn. */
-async function localTurn(text: string, heard: string | undefined, valid: () => boolean, receipt?: VoiceCue): Promise<void> {
+async function localTurn(text: string, heard: string | undefined, valid: () => boolean, receipt?: VoiceCue, id?: string): Promise<void> {
   const s = getState(), from = speaker();
   const answer = handoff.answer(text, s.definition);
   if (answer) {
     endLocalReply(); voiceOf?.cut(); set({ held: null });
     if (answer.to && answer.request) {
       giveFloor(answer.to);
-      submitLocal(answer.request.text, answer.to);
+      submitLocal(answer.request.text, answer.to, undefined, undefined, undefined, answer.request.screen);
       mouth?.say(`It’s ${nameOf(s.definition, answer.to)}.`);
     } else mouth?.say(`You’re still with ${nameOf(s.definition, from)}.`);
     return;
   }
+  const screen = turnScreen();
   const call = named(text, s.definition);
   if (call) {
     endLocalReply(); giveFloor(call.hatchling); voiceOf?.cut(); set({ held: null });
-    if (call.rest) submitLocal(call.rest, call.hatchling);
+    if (call.rest) submitLocal(call.rest, call.hatchling, undefined, undefined, undefined, screen);
     return;
   }
   if (floor() && from !== "h_first" && !(s.work[from] ?? []).some(w => !w.ended && isDialogue(w) && w.status === "waiting")) {
@@ -288,7 +267,7 @@ async function localTurn(text: string, heard: string | undefined, valid: () => b
     const { target } = await post<{ target: string | null }>("/api/voice/topic", { from, text, previous }).catch(() => ({ target: null }));
     if (!valid()) return;
     if (target) {
-      const line = handoff.offer(getState().definition, from, target, { text });
+      const line = handoff.offer(getState().definition, from, target, { text, screen });
       if (line) {
         endLocalReply(); voiceOf?.cut(); set({ held: null });
         toast(line); mouth?.say(line);
@@ -296,7 +275,7 @@ async function localTurn(text: string, heard: string | undefined, valid: () => b
       }
     }
   }
-  submitLocal(text, from, heard, receipt);
+  submitLocal(text, from, heard, receipt, id, screen);
   if (heard === undefined) return set({ held: null });
   const until = Date.now() + 8000;
   const t = setInterval(() => { if (!getState().live[from] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
@@ -311,12 +290,12 @@ async function startEars(mine: number): Promise<void> {
   localController = controller;
   let turns = Promise.resolve();
   try {
-    const eligible = () => mine === gen && !!mouth && !!getState().speaks && !voice.muted && !handoff.pending() && !replying();
+    const eligible = () => mine === gen && !!floor() && !!getState().thread && !!mouth && !!getState().speaks && !voice.muted && !handoff.pending() && !replying();
     cue = earlyCue({
       decide: async text => eligible() && !named(text, getState().definition)
         ? (await post<{ cue: VoiceCue | null }>("/api/voice/cue", { text, previous: saidBy(speaker()).findLast(isDialogue)?.text })).cue : null,
-      play: id => eligible() && !!mouth?.cue(id),
-      stop: () => mouth?.stopCue(),
+      play: id => eligible() && playReceiptCaption(id, speaker() === "h_first" ? getState().thread! : "w." + speaker(), mouth!),
+      stop: () => { clearReceiptCaption(); mouth?.stopCue(); },
     });
     const opened = await openEars({
       onPause: () => { if (mine === gen) cue?.pause(); },
@@ -330,14 +309,14 @@ async function startEars(mine: number): Promise<void> {
         else if (e.type === "hold") { mouth?.pause(); set({ held: mouth ? getState().live[speaker()] ?? "" : e.mark }); }
         else if (e.type === "release") { mouth?.resume(); set({ held: null }); }
         else if (e.type === "turn") {
-          const receipt = cue?.finish();
+          const receipt = cue?.finish(e.text), id = receipt && receiptTurnId();
           const scope = scopeVersion;
           const invited = handoff.pending();
           const valid = () => mine === gen && scope === scopeVersion;
           turns = turns.then(() => {
             if (!valid()) return;
             if (!invited) handoff.clear();
-            return localTurn(e.text, e.heard, valid, receipt);
+            return localTurn(e.text, e.heard, valid, receipt, id);
           }).catch((err: Error) => toast(err.message));
         }
         else if (e.type === "warning") set({ warning: e.message });
@@ -390,7 +369,7 @@ export async function startVoice(): Promise<void> {
       onEvent: (e: VoiceEvent) => {
         if (mine !== gen) return;
         // A start that fails closes too, with no session yet. That one is left to the catch below, which says why.
-        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); describeSpeaker(); pusher?.reset(); screenChanged(); } if (e.status === "closed" && session) stopVoice(); }
+        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); describeSpeaker(); pusher?.reset(); lastScreen = ""; screenChanged(); } if (e.status === "closed" && session) stopVoice(); }
         else if (e.type === "user") { hosted.heard(e.delta); done(grouper.push("user", e.delta, Date.now())); drafts(); }
         else if (e.type === "assistant") { done(grouper.push("hatchling", e.delta, Date.now())); drafts(); }
         else if (e.type === "listening") { if (e.on) turnStarts(); set({ listening: e.on }); }
@@ -399,6 +378,7 @@ export async function startVoice(): Promise<void> {
       },
     });
     if (mine !== gen) return void opened.close().catch(() => undefined);
+    lastScreen = "";
     session = opened;
     describeSpeaker();
     opened.setMuted(voice.muted);

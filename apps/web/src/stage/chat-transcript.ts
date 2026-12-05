@@ -1,6 +1,6 @@
 // The user bubble owns the quick line that played. Expand it for display only, so reopening
 // history or receiving the playback receipt never sends that line through speech again.
-import { isDialogue, type Bubble } from "@egg/schema";
+import { isDialogue, isVoiceCue, VOICE_CUES, type Bubble } from "@egg/schema";
 
 /** Keep both histories readable when many updates arrive between two human messages. */
 export function recentBubbles(bubbles: Bubble[], limit = 80): Bubble[] {
@@ -17,14 +17,21 @@ const words = (line: string) => line.trim().toLowerCase().replace(/\s+/gu, " ").
 
 export function chatTranscript(bubbles: Bubble[], speaker: string): Bubble[] {
   const transcript: Bubble[] = [];
-  const heard = new Map<string, string>();
+  const heard = new Map<string, Set<string>>();
   for (const bubble of bubbles) {
-    if (bubble.who === "hatchling" && bubble.voiceTurn && heard.get(bubble.voiceTurn) === words(bubble.text) && !bubble.attachments?.length && !bubble.mark) continue;
+    const lines = bubble.voiceTurn ? heard.get(bubble.voiceTurn) : undefined;
+    if (bubble.who === "hatchling" && lines?.has(words(bubble.text)) && !bubble.attachments?.length && !bubble.mark) continue;
     transcript.push(bubble);
-    if (bubble.who !== "user" || !bubble.spokenReply) continue;
-    const text = bubble.spokenReply.text;
-    transcript.push({ source: bubble.source, id: bubble.id + "-spoken", who: "hatchling", hatchling: speaker, at: bubble.at, text, talk: bubble.talk });
-    if (bubble.voiceTurn) heard.set(bubble.voiceTurn, words(text));
+    if (bubble.who !== "user" || (!bubble.receipt && !bubble.spokenReply)) continue;
+    const shown = new Set<string>();
+    const append = (suffix: string, text: string) => {
+      if (shown.has(words(text))) return;
+      shown.add(words(text));
+      transcript.push({ source: bubble.source, id: bubble.id + suffix, who: "hatchling", hatchling: speaker, at: bubble.at, text, talk: bubble.talk });
+    };
+    if (isVoiceCue(bubble.receipt)) append("-receipt", VOICE_CUES[bubble.receipt].text);
+    if (bubble.spokenReply) append("-spoken", bubble.spokenReply.text);
+    if (bubble.voiceTurn) heard.set(bubble.voiceTurn, shown);
   }
   return transcript;
 }

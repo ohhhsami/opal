@@ -72,3 +72,15 @@ it("records only clips that actually started, leaving a ready answer or silence 
   c.start(); c.pause(); c.draft("what time is it"); await answer("what time is it", null);
   expect(play).toHaveBeenCalledTimes(1);
 });
+
+it("plays a clear request at submission when the judge is late, and honors a timely silent decision", async () => {
+  for (const silent of [false, true]) {
+    const { c, play, answer } = setup();
+    c.pause(); c.draft("Move the review to Monday.");
+    if (silent) await answer("Move the review to Monday.", null);
+    c.draft("");
+    expect(c.finish("Move the review to Monday.")).toBe(silent ? undefined : "request");
+    if (!silent) await answer("Move the review to Monday.", "agreement");
+    expect(play).toHaveBeenCalledTimes(silent ? 0 : 1);
+  }
+});

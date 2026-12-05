@@ -1,7 +1,7 @@
 import type { Definition } from "@egg/schema";
 import { named, nameOf } from "./floor.ts";
 
-type VoiceRequest = { text: string; refs?: string[]; goal?: boolean };
+type VoiceRequest = { text: string; screen?: string; refs?: string[]; goal?: boolean };
 type Offer = { target: string; request: VoiceRequest; line: string };
 const clean = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 

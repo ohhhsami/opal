@@ -1,5 +1,5 @@
 // Everything that runs around one open egg, wired together.
-import type { BubbleAttachment, ChannelName, Hatchling, Proposal } from "@egg/schema";
+import type { Bubble, BubbleAttachment, ChannelName, Hatchling, Proposal } from "@egg/schema";
 import { Errands } from "./cloud/errands.ts";
 import { InStep } from "./cloud/in-step.ts";
 import { WorkingComputers } from "./cloud/working.ts";
@@ -230,7 +230,7 @@ export class Services {
    * or something new beside it, first, or in its place.
    * `quiet` is for words already in the thread. Resolves once the words have reached their run.
    */
-  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false, voiceTurn?: string, retryTurn?: DialogueTurn): Promise<void> {
+  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false, voiceTurn?: string, retryTurn?: DialogueTurn, receipt?: Bubble["receipt"]): Promise<void> {
     this.evolution.interrupt();
     // `/goal` typed, or a goal said in so many words, makes the turn a goal (plan/26-several-at-once.md).
     if (!goal) ({ goal, text } = goalInWords(text));
@@ -250,7 +250,7 @@ export class Services {
     const own = this.runs.front(hatchling);
     const front = work.find(r => r.id === own?.id);
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
-    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, thread: replyTo.thread, voiceTurn, attachments: attachments.length ? attachments : undefined }); };
+    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, thread: replyTo.thread, voiceTurn, receipt, attachments: attachments.length ? attachments : undefined }); };
     if (!(front && read)) say();
     // Whether the words are work, and how hard to think, are weighed while the words are placed, so they cost no extra wait.
     const last = read || this.lastReply(replyTo.thread);
@@ -277,7 +277,7 @@ export class Services {
         ? `They spoke over your reply. It had got this far: "${read}". Do not repeat what they read.`
         : "They spoke over you before any of your reply was shown.";
       if (front && read) { if (onFront) this.speak(`${read.slice(0, 1200)} …`, hatchling, voiceTurn ? front?.id : undefined, talk); say(); }
-      if (this.runs.steer(d.run, request, note, voiceTurn, replyTo)) return;
+      if (this.runs.steer(d.run, request, [context, note].filter(Boolean).join("\n\n"), voiceTurn, replyTo)) return;
       // It was landing its work: the words wait for it, then are weighed again.
       await this.runs.ended(d.run);
       return this.turn(text, hatchling, context, undefined, true, attachments, goal, voiceTurn, replyTo);

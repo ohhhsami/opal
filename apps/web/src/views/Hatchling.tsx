@@ -2,6 +2,8 @@
 // computer, which opens its screen full window. Talk below the sheet. In tabs: its routines, work in progress, runs,
 // its growth (where it stands and what it could do next), activity, library, approvals, a terminal and its reach.
 // With no computer yet, a tab gives it one.
+import { surfaceContext } from "../stage/screen.ts";
+import { focusProps } from "../focus.ts";
 import { Icon, QueuePoints, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
 import { STAGE_NAMES, takesOver, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile } from "@egg/schema";
@@ -74,7 +76,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   const changed = () => setFresh((n) => n + 1);
   const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
-    <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id)}><Icon name="message-circle" size={16} />Talk to {nameOf(rt.definition, id)}</button>}>
+    <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id, "", surfaceContext())}><Icon name="message-circle" size={16} />Talk to {nameOf(rt.definition, id)}</button>}>
       <div className="hatchling">
         <header className="hatchling-head">
           {h.kind === "first" ? <Face id={id} size={76} /> : <PetChooser id={id} />}
@@ -85,7 +87,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}{t === "growth" && ideas > 0 && <span className="egg-num routine-count">{ideas}</span>}</button>)}</div>}
-        <div className="hatchling-body">
+        <div className="hatchling-body" data-opal-list={["work", "growth", "approvals"].includes(tab) || undefined}>
           {tab === "routines" && profile && <Routines id={id} name={nameOf(rt.definition, id)} p={profile} cloud={cloud} teach={cloud ? "yes" : h.kind === "first" ? "no" : "computer"} needComputer={() => setTab("computer")} running={profile.work.running?.request ?? null} changed={changed} />}
           {tab === "work" && profile && <Work p={profile} />}
           {tab === "growth" && <div className="growth hatchling-grows"><GrowthBody subject={id} name={nameOf(rt.definition, id)} /></div>}
@@ -163,7 +165,7 @@ function CloudAsk({ hatchling, name, a, done }: { hatchling: string; name: strin
   const k = usePressing();
   const allow = (decision: "once" | "always" | "deny") => k.press(decision, () => allowCloud(hatchling, a.id, decision).finally(done));
   return (
-    <div className="egg-proposal">
+    <div className="egg-proposal" {...focusProps("approval", a.id, a.action)}>
       <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><QueuePoints className="egg-ink-2" text={a.detail} /></div>
       {takesOver(a) ? <TakeOver hatchling={hatchling} name={name} k={k} answer={allow} /> : <>
         <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
