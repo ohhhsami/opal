@@ -1,7 +1,7 @@
 // Opal can do anything the owner can in Opal, through the app's own API (plan/05-agent-runtime.md).
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/app.ts";
 import { startDaemon } from "../src/main.ts";
 import { failedLine } from "../src/runs/failed.ts";
@@ -49,6 +49,29 @@ describe("the app tool", () => {
 });
 
 describe("Opal in the owner's apps", () => {
+  it("reads Gmail and Calendar from an owner turn through the connector with delegation on", async () => {
+    const { s, d } = await daemon();
+    try {
+      s.settings.delegateOnly = true;
+      s.keys.cloudUrl = "https://cloud.test";
+      s.keys.cloudToken = "test";
+      const tools = (origin: RunContext["origin"]) => eggTools(s, { id: "lookup", origin, hatchling: first(s.egg), tree: null });
+      const read = tools("chat").find(t => t.name === "read_app")!;
+      expect(tools("schedule").some(t => t.name === "read_app")).toBe(false);
+      const run = vi.spyOn(s.sources, "run").mockResolvedValue({ ok: true, data: "lookup result" });
+      const computer = vi.spyOn(s.cloud, "runNow");
+      for (const [app, action] of [["gmail","GMAIL_FETCH_EMAILS"], ["googlecalendar","GOOGLECALENDAR_EVENTS_LIST"]] as const) {
+        const info = { action, app, appName: app, name: "List", does: "Read", args: [], reads: true };
+        vi.spyOn(s.sources, "actions").mockResolvedValue([info, { ...info, action: "WRITE", reads: false }]);
+        expect(await read.handler({app, search:"list"})).toContain(action);
+        expect(await read.handler({app, action:"WRITE"})).toContain("Choose a read action");
+        expect(await read.handler({app, action, args:{}})).toBe("lookup result");
+      }
+      expect(run).toHaveBeenCalledTimes(2);
+      expect(computer).not.toHaveBeenCalled();
+    } finally { await d.close(); }
+  });
+
   it("hands app work to a helper by default, and can do it itself when delegating is off", async () => {
     const { s, d, tool } = await daemon();
     try {

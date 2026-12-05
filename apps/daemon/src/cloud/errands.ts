@@ -154,7 +154,7 @@ export class Errands {
           this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, agent });
         }
         this.s.egg.db.transaction(() => {
-          this.post(e, answer, artifact);
+          this.post(e, answer, artifact, !!e.localRun && this.s.runs.requests.carries(e.localRun));
           if (e.operation) this.s.egg.db.setMeta("handoff:" + e.operation, answer);
           const delivered = !!h && !refused && !missing && outcome.startsWith("done") && (!!run?.answer?.trim() || receipts.some(r => r.outcome === "applied"));
           if (e.growthPath) this.s.growth.finished(e.hatchling, e.growthPath, delivered ? undefined : answer);
@@ -185,10 +185,10 @@ export class Errands {
     return { id: e.run, status: "done", outcome: last.outcome, answer, endedAt: null };
   }
 
-  private post(e: Errand, answer: string, artifact?: BubbleAttachment): void {
+  private post(e: Errand, answer: string, artifact?: BubbleAttachment, requestedReply = false): void {
     const file = artifact ?? (answer.length > 600 ? saveAnswer(this.s.egg, e.hatchling, e.run, answer) : undefined);
     this.s.stage.bubble("hatchling", file ? "Your reply is attached." : answer, {
-      source: "computer", hatchling: e.hatchling, talk: e.talk, thread: e.thread, here: !!e.thread && !e.talk,
+      source: "computer", ...(requestedReply ? { requestedReply: true } : {}), hatchling: e.hatchling, talk: e.talk, thread: e.thread, here: !!e.thread && !e.talk,
       ...(file ? { attachments: [file] } : {}),
     });
   }

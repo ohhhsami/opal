@@ -171,6 +171,16 @@ describe("the local half gives its cloud half work", () => {
     expect(egg.db.meta("cloud:errands")).toBe("[]");
   });
 
+  it("returns a cloud failure to the chat that requested the lookup", async () => {
+    const { s } = await world({ status: "done", outcome: "failed: OpenAI API quota exceeded" });
+    try {
+      s.runs.requests.opened(s.stage.thread, "h_prices", "Read my latest email", "local");
+      await s.errands.send(pip, "Read my latest email", undefined, s.stage.thread, "local");
+      await s.errands.check();
+      expect(s.stage.history(s.stage.thread).at(-1)).toMatchObject({ requestedReply: true, text: expect.stringContaining("OpenAI API quota") });
+    } finally { await s.stop(); }
+  });
+
   it("keeps a promised file open when the cloud only returns a claim", async () => {
     const { s, egg } = await world({ status: "done", outcome: "done: saved", answer: "I saved the file." });
     s.runs.requests.opened(s.stage.thread, "h_prices", "Save the price list", "run_local");

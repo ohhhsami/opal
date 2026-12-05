@@ -39,7 +39,7 @@ import { FakeDriver } from "./runs/fake.ts";
 import { byWords, type Decision, whileBusy } from "./runs/busy.ts";
 import { readTurn } from "./runs/effort.ts";
 import { goalInWords, goalNote } from "./runs/goals.ts";
-import type { DialogueTurn } from "./runs/run-registry.ts";
+import { sameTurn, type DialogueTurn } from "./runs/run-registry.ts";
 import { LookBack } from "./runs/look-back.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
@@ -279,7 +279,7 @@ export class Services {
     const past = this.runs.topics.recent(replyTo.thread, hatchling, this.runs.busyTopics(hatchling));
     if (work.length || past.length) {
       d = await whileBusy(this.judge, work.map(r => ({
-        ...r, earlier: this.runs.replyTo(r.id) !== previousTurn, asking: r.status === "waiting" ? this.stage.askOf(r.id) : undefined,
+        ...r, earlier: !sameTurn(this.runs.replyTo(r.id), previousTurn), asking: r.status === "waiting" ? this.stage.askOf(r.id) : undefined,
       })), request, heard !== undefined, last, past);
       // Files reach a run only when it starts.
       if (d.how === "steer" && attachments.length) d = { how: "beside" };

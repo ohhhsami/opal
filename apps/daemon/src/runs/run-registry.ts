@@ -13,7 +13,10 @@ import { shortTitle, Topics } from "./topics.ts";
 import { interruptOldRuns, INTERRUPTED } from "./recovery.ts";
 
 /** Identity is shared by all runs answering one human turn, including work handed to a helper. */
-export type DialogueTurn = { thread: string; words?: string };
+export type DialogueTurn = { id?: string; thread: string; words?: string };
+export function sameTurn(a?: DialogueTurn, b?: DialogueTurn): boolean {
+  return a === b || (!!a?.id && a.id === b?.id && a.thread === b.thread);
+}
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
 export type Active = { source: ChatSource; replyTo?: DialogueTurn; voiceTurn?: string; conversational?: boolean; run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
 
@@ -22,17 +25,17 @@ export const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"
 export class RunRegistry {
   private latest = new Map<string, DialogueTurn>();
   beginTurn(thread: string, words?: string): DialogueTurn {
-    const turn = { thread, words };
+    const turn = { id: crypto.randomUUID(), thread, words };
     this.latest.set(thread, turn);
     return turn;
   }
   currentTurn(thread: string) { return this.latest.get(thread); }
   replyTo(id: string) { return this.active.get(id)?.replyTo; }
-  stale(turn: DialogueTurn) { return this.currentTurn(turn.thread) !== turn; }
+  stale(turn: DialogueTurn) { return !sameTurn(turn, this.currentTurn(turn.thread)); }
   private delivery(id: string): ChatSource | undefined {
     const a = this.active.get(id);
     if (!a) return undefined;
-    if (a.source === "chat" && a.replyTo !== this.currentTurn(a.replyTo?.thread ?? a.thread)) return "task";
+    if (a.source === "chat" && !sameTurn(a.replyTo, this.currentTurn(a.replyTo?.thread ?? a.thread))) return "task";
     return a.source;
   }
   protected active = new Map<string, Active>();

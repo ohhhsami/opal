@@ -5,12 +5,12 @@ import { isDialogue, savedVoiceCueText, type Bubble } from "@egg/schema";
 /** Keep both histories readable when many updates arrive between two human messages. */
 export function recentBubbles(bubbles: Bubble[], limit = 80): Bubble[] {
   let dialogue = 0, updates = 0;
-  return bubbles.toReversed().filter(b => isDialogue(b) ? ++dialogue <= limit : ++updates <= limit).reverse();
+  return bubbles.toReversed().filter(b => (isDialogue(b) || b.requestedReply) ? ++dialogue <= limit : ++updates <= limit).reverse();
 }
 
 export function isChatUpdate(b: Bubble): boolean {
   // A pair or group talk is the place someone opens to read the helpers' messages.
-  return !isDialogue(b) && !(b.source === "message" && (b.talk?.startsWith("p.") || b.talk?.startsWith("g_")));
+  return !b.requestedReply && !isDialogue(b) && !(b.source === "message" && (b.talk?.startsWith("p.") || b.talk?.startsWith("g_")));
 }
 
 const words = (line: string) => line.trim().toLowerCase().replace(/\s+/gu, " ").replace(/[.!?]+$/u, "");

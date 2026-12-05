@@ -86,12 +86,35 @@ describe("Opal hands the work to helpers", () => {
     driver.drives[1]!.finish("Roaster A, Roaster B and Roaster C.");
     await until(() => asked(s)[0]!.status === "done");
     const said = s.stage.snapshot().bubbles.at(-1)!;
-    expect(said).toMatchObject({ hatchling: "h_research", text: "Roaster A, Roaster B and Roaster C.", topic: "Roasters" });
+    expect(said).toMatchObject({ source: "chat", hatchling: "h_research", text: "Roaster A, Roaster B and Roaster C.", topic: "Roasters" });
     expect(said.talk).toBeUndefined();
     // Its own conversation holds what it did too, so turning to it opens its words, and it is listed.
     expect(s.talks.bubbles("w.h_research").at(-1)).toMatchObject({ text: "Roaster A, Roaster B and Roaster C.", topic: "Roasters", talk: "w.h_research" });
     expect(s.talks.list().some((t) => t.id === "w.h_research")).toBe(true);
     expect(await tool(driver.drives[0]!, "delegate").handler({ to: "h_first", task: "x" })).toContain("No such helper");
+  });
+
+  it("delivers a read-only result after another turn without requiring a calendar edit", async () => {
+    const { driver, s } = await open();
+    try {
+      await s.bus.arrive(researcher("h_calendar", "Calera") as never, true);
+      s.chat("Get today's calendar events.");
+      await until(() => driver.drives.length === 1);
+      await tool(driver.drives[0]!, "delegate").handler({ to: "h_calendar", task: "List today's events. Do not change any events." });
+      await until(() => driver.drives.length === 2);
+      driver.drives[0]!.finish("Calera is checking.");
+      await until(() => !s.runs.running("h_first").length);
+      s.chat("There is no update. Thank you.");
+      await until(() => driver.drives.length === 3);
+      driver.drives[2]!.finish("Calera is checking your calendar.");
+      driver.drives[1]!.finish("Haircut is an all-day event.");
+      await until(() => asked(s).every(r => r.status === "done"));
+      // A saved task bubble from the previous release has no visibility marker.
+      s.egg.db.run("UPDATE stage SET json=json_remove(json,'$.requestedReply') WHERE json_extract(json,'$.text')=?", "Haircut is an all-day event.");
+      const bubbles = s.stage.history(s.stage.thread);
+      expect(bubbles.find(b => b.text === "Haircut is an all-day event.")).toMatchObject({ source: "task", requestedReply: true });
+      expect(bubbles.some(b => b.text === "Completion unconfirmed")).toBe(false);
+    } finally { await s.stop(); await s.egg.close(); }
   });
 
   it("skips a repeated permission question offline and still waits for a new decision", async () => {
@@ -252,9 +275,9 @@ it("keeps the original request and blocks publishing when the check cannot verif
     await until(() => s.steps.get(check)?.state === "blocked");
     expect(s.steps.get(release)).toMatchObject({dependency:check,state:"queued",run:null});
     const parent = s.steps.get(build)!.parent!;
-    expect(s.runs.requests.get(parent)).toMatchObject({status:"waiting",note:"Waiting for helper",pendingStep:{id:check,state:"blocked"}});
+    expect(s.runs.requests.get(parent)).toMatchObject({status:"waiting",note:"Helper’s step is blocked",pendingStep:{id:check,state:"blocked"}});
     // Saved parents from before the status was separated from the private instructions.
     s.egg.db.run("UPDATE requests SET note=? WHERE id=?", "Private handoff", parent);
-    expect(s.runs.requests.get(parent)?.note).toBe("Waiting for helper");
+    expect(s.runs.requests.get(parent)?.note).toBe("Helper’s step is blocked");
   } finally { await s.stop(); }
 });

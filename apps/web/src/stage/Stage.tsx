@@ -141,7 +141,7 @@ function Captions() {
   const voiceEnd = v.saying ? Infinity : v.saidAt + AFTER_VOICE_MS;
   if (voiceEnd <= now) kept.current.clear();
   const endOf = (b: Bubble) => Math.max(Date.parse(b.at) + CAPTION_MS, kept.current.has(b.id) ? voiceEnd : 0);
-  const fresh = bubbles.filter((b) => isDialogue(b) && !b.mark).slice(-2).filter((b) => endOf(b) > now);
+  const fresh = bubbles.filter((b) => (isDialogue(b) || b.requestedReply) && !b.mark).slice(-2).filter((b) => endOf(b) > now);
   if (v.saying) for (const b of fresh) if (b.who !== "user") kept.current.add(b.id);
   const next = Math.min(...fresh.map(endOf));
   useEffect(() => {
@@ -277,7 +277,7 @@ export function TalkDock() {
   // What the thinker reported is said by the voice, once.
   useEffect(() => {
     const last = bubbles.at(-1);
-    if (last && isDialogue(last) && last.who === "hatchling" && last.run && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
+    if (last && (last.requestedReply || (isDialogue(last) && last.run)) && last.who === "hatchling" && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
   }, [bubbles]);
   // A press anywhere else shuts the thread and lets go of the line, even where the room keeps the press to itself.
   useEffect(() => {

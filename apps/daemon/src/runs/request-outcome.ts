@@ -1,5 +1,5 @@
 // The judge can select an unfinished step from the plan without inventing work for the owner.
-import type { OwnerRequest, RunDetails } from "@egg/schema";
+import { actionWords, type OwnerRequest, type RunDetails } from "@egg/schema";
 import type { Judge } from "../judges/index.ts";
 
 type Outcome = { kind: "done" | "you" | "part" | "none"; nextStep?: string };
@@ -37,7 +37,7 @@ export async function assessRequest(judge: Judge, request: OwnerRequest, said: s
     const promised = /^(?:(?:okay|ok|sure|yes)[,.!]?\s+)?(?:i|we)(?:['’]ll| will|(?:['’]m| am| are) going to)\b/i;
     const acknowledgement = /^(ok(?:ay)?|sure|yes|understood|got it)[.!]?$/i;
     if (sentences.some(line => promised.test(line)) && sentences.every(line => promised.test(line) || acknowledgement.test(line))) return { kind: "part" };
-    const action = /\b(save|publish|update|change|create|build|send|delete|schedule|attach|upload|write to|edit)\b/i.test(request.text);
+    const action = /\b(save|publish|update|change|create|build|send|delete|schedule|attach|upload|write to|edit)\b/i.test(actionWords(request.text));
     return { kind: action && (!save || save.undone) || !said.trim() ? "part" : "done" };
   }
   const step = steps.find((_, i) => answer.choice === `step_${i}`);

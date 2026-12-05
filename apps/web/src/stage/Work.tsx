@@ -170,6 +170,8 @@ function requestState(r: OwnerRequest, step?: StepStatus): string {
  */
 function RequestPanel({ r, step }: { r: OwnerRequest; step?: StepStatus }) {
   const childAsks = step?.asks;
+  const blockedChild = r.pendingStep?.state === "blocked" ? step?.child : undefined;
+  const report = blockedChild?.said || r.said;
   const stepTarget = step?.target;
   // Its hatchling asked the owner something: the panel is for the answer, which it goes on with.
   const questions = r.questions ?? [];
@@ -229,7 +231,7 @@ function RequestPanel({ r, step }: { r: OwnerRequest; step?: StepStatus }) {
           </div>}
           {r.pendingStep && <div className="work-field">
             {r.pendingStep.title && <span>{r.pendingStep.title}</span>}
-            {r.pendingStep.state === "blocked" && step?.child?.note && !childAsks && <span className="work-caption">{step.child.nextStep ?? step.child.note}</span>}
+            {r.pendingStep.state === "blocked" && step?.child?.note && !childAsks && <span className="work-caption">{step.child.nextStep ?? (step.child.note !== report ? step.child.note : null)}</span>}
             {stepTarget && <button className="egg-button" type="button" onClick={() => watch(stepTarget)}>{childAsks ? "Answer question" : "View helper’s work"}</button>}
           </div>}
           {proposals.map(p => <ProposalRow key={p.id} p={p} />)}
@@ -254,8 +256,8 @@ function RequestPanel({ r, step }: { r: OwnerRequest; step?: StepStatus }) {
           {r.ownerWords ? <div><div className="work-caption">You asked</div><div className="work-said">{r.ownerWords}</div></div>
             : r.queue && <div><div className="work-caption">Requested work</div><QueuePoints text={r.queue} /></div>}
           {r.nextStep && <div className="work-said">{r.nextStep}</div>}
-          {r.said && !asks && r.said.trim() !== r.nextStep && !questions.some(q => q.question === r.said) && <div><div className="work-caption">Last update</div>
-            <div className="work-said"><Linked text={r.said.replace(/\*\*([^*\n]+)\*\*/g, "$1")} /></div>
+          {report && !asks && report.trim() !== r.nextStep && !questions.some(q => q.question === report) && <div><div className="work-caption">Last update</div>
+            <div className="work-said"><Linked text={report.replace(/\*\*([^*\n]+)\*\*/g, "$1")} /></div>
           </div>}
           {r.status !== "working" && <details className="work-request-details">
             <summary>{r.goal ? "Goal details" : "Request details"}</summary>

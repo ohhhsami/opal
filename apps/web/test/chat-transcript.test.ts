@@ -36,3 +36,9 @@ it("starts a delayed quick reply's caption when its audio plays", () => {
   expect(transcript[1]?.text).toBe("Ya."); // What the owner heard on this older turn.
   expect(transcript.map(b => b.at)).toEqual([at, at, played]);
 });
+
+it.each(["computer", "task"] as const)("shows the owner's %s result in the main chat", source => {
+  const reply: Bubble = { source, requestedReply: true, who: "hatchling", id: "b", at: "", text: "The result" };
+  expect(isChatUpdate(reply)).toBe(false);
+  expect(isChatUpdate({ ...reply, requestedReply: undefined })).toBe(true);
+});

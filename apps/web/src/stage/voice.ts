@@ -189,6 +189,10 @@ function saying(m: Mouth): { stop(): void; cut(): void } {
       for (const b of bubbles) {
         if (known.has(b.id) || Date.now() - Date.parse(b.at) > 5000) continue;
         // The user's turn ends the reply before it: what is left of that is not said, nor counted.
+        if (b.requestedReply && !b.mark && !b.voiceTurn && !b.talk && !talk && who === "h_first" && b.hatchling !== who) {
+          m.say(b.text);
+          continue;
+        }
         if (!isDialogue(b) || b.voiceTurn) continue;
         if (b.who === "user") { cue?.cancel(); endLocalReply(); m.stop(); if (live) skip = true; feed.reset(); }
         else if (!b.mark && (b.hatchling ?? "h_first") === who && !sameWords(b.text.replace(/…$/, ""), feed.given())) say(feed.push(`${b.text}\n`));

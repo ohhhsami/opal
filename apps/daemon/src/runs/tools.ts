@@ -35,6 +35,7 @@ import { appsTool } from "../cloud/sources.ts";
 import { fileTools } from "./file-tools.ts";
 import { personalTools } from "../personal/view-tools.ts";
 import { appTool } from "./app-tool.ts";
+import { readAppTool } from "./read-app.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
 export type RunContext = { id: string; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
@@ -398,6 +399,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     ...(s.cloud.connected ? [appsTool(s)] : []),
     // Opal may do anything the owner can in Egg, through the app's own API.
     appTool(s, run),
+    ...(s.cloud.connected && h.kind === "first" && run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds ? [results.page(readAppTool(s.sources))] : []),
   ];
   // Opal delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make && !run.builds;

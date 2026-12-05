@@ -102,12 +102,19 @@ export class Stage {
 
   history(thread: string, limit = 80): Bubble[] {
     // Select each source group before combining them in the original display order.
+    // Recover older delegated replies already stored as task updates. Keep each in its own conversation.
+    const linked = new Set(this.egg.db.all<{ run: string }>(`SELECT w.run FROM work_steps w JOIN requests q ON q.id=w.id
+      WHERE q.thread=? AND w.parent IS NOT NULL AND json_extract(w.input, '$.source')='chat'`, thread).map(row => row.run));
     const group = (operator: "=" | "!=") => `SELECT json, at, rowid AS position FROM stage
       WHERE kind = 'bubble' AND thread = ? AND COALESCE(json_extract(json, '$.source'), 'chat') ${operator} 'chat'
       ORDER BY at DESC, rowid DESC LIMIT ?`;
     return this.egg.db.all<{ json: string }>(`SELECT * FROM (${group("=")})
       UNION ALL SELECT * FROM (${group("!=")}) ORDER BY at, position`, thread, limit, thread, limit)
-      .map(r => JSON.parse(r.json) as Bubble);
+      .map(r => {
+        const bubble = JSON.parse(r.json) as Bubble;
+        if (bubble.source === "task" && bubble.who === "hatchling" && bubble.run && linked.has(bubble.run)) bubble.requestedReply = true;
+        return bubble;
+      });
   }
 
   /** The user's bubble of a moment ago that says nearly the same as `text`, when this is that turn heard again. */
@@ -119,7 +126,7 @@ export class Stage {
 
   liveSource: (id: string) => ChatSource | undefined = () => undefined;
 
-  bubble(who: Bubble["who"], text: string, given: { personalOriginal?: Bubble["personalOriginal"]; personalView?: Bubble["personalView"]; receipt?: Bubble["receipt"]; source?: ChatSource; thread?: string; voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
+  bubble(who: Bubble["who"], text: string, given: { requestedReply?: boolean; personalOriginal?: Bubble["personalOriginal"]; personalView?: Bubble["personalView"]; receipt?: Bubble["receipt"]; source?: ChatSource; thread?: string; voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
     // `here`: a helper's words about work handed to it stay in the owner's conversation.
     const { here, thread, ...extra } = given;
     const again = (!extra.source || extra.source === "chat") && who === "user" && !extra.mark && !extra.attachments?.length && !extra.channel ? this.echo(text, extra.talk ?? thread, extra.voiceTurn) : undefined;
@@ -130,7 +137,10 @@ export class Stage {
     const voiceTurn = extra.voiceTurn ?? (extra.run && this.egg.db.meta(`voice:run:${extra.run}`));
     const spoken = who === "user" && voiceTurn && this.egg.db.meta(`voice:heard:${voiceTurn}`);
     const source = extra.source ?? (extra.run ? this.liveSource(extra.run) ?? this.egg.db.get<{ source: ChatSource }>("SELECT source FROM runs WHERE id = ?", extra.run)?.source : undefined) ?? "chat";
-    const bubble: Bubble = { source, ...(spoken ? { spokenReply: JSON.parse(spoken) } : {}), ...(voiceTurn ? { voiceTurn } : {}), id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
+    // A delegated reply remains visible in its original chat after a newer turn takes the floor.
+    const requestedReply = (source === "chat" || source === "task") && who === "hatchling" && extra.run && this.egg.db.get(
+      "SELECT 1 FROM work_steps WHERE run=? AND parent IS NOT NULL AND json_extract(input, '$.source')='chat'", extra.run);
+    const bubble: Bubble = { source, ...(requestedReply ? { requestedReply: true } : {}), ...(spoken ? { spokenReply: JSON.parse(spoken) } : {}), ...(voiceTurn ? { voiceTurn } : {}), id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
     this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), talk ?? thread ?? this.thread);
     if (talk || !thread || thread === this.thread) this.egg.stream.emit({ type: "bubble", bubble });
     // A helper's words about work handed to it are in its own conversation too, under the work's name, so that

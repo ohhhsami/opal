@@ -47,7 +47,8 @@ The brief lists the apps signed in to, by name, under Tools, with the three comm
 Decided by the owner on 2026-12-04: Opal can do anything, and by default delegates.
 
 - Opal reaches the same actions through its `app` tool: `GET /api/apps/actions?app=&q=` and `POST /api/apps/run {action, args}`, which the Mac passes to the worker's `/actions` routes.
-- With `delegateOnly` on (the default), running one is refused with "delegate it": a helper with its own computer does the work, with these apps and the wallet. Opal's brief says so. Finding actions stays open.
+- In an owner chat, Opal reads Gmail and Google Calendar through `read_app` on the Mac, including with delegation on. It discovers read-only Composio actions and uses the existing worker connection. The answer goes back to the conversation. A cloud computer is unnecessary for these lookups (E8, E9, E16).
+- With `delegateOnly` on (the default), running a change or any other app action is refused with "delegate it": a helper with its own computer does the work, with these apps and the wallet. Opal's brief says so. Finding actions stays open.
 - With it off, Opal runs one in the owner's own chat turn only, as with any change through its `app` tool. That turn is the owner's yes, so no card is raised.
 - Opal does not pay: it has no browser. Paying is always a helper's.
 

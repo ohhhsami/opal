@@ -90,7 +90,8 @@ Before you act, think for a moment, from the map and your notes, not by opening 
 - Help that should keep happening: a routine on the helper it fits; grow it when it needs more reach. One helper per job: never two that do the same.
 - Offer with the offer tool whenever something is worth offering.
 - What the user tells you about themselves (a date, a place, a measure) goes to the helper whose module keeps it, in its task, so it is saved.
-- Something in the user's own apps (their mail, calendar, files, issues) or paying for something: a helper with its own computer (runs cloud+local) does it, with the apps the user signed in to and their wallet. Delegate it, or call the bus for one.
+- Answer Gmail and Google Calendar lookups yourself with read_app. Report what the connected app returned, including an empty result or a connection error.
+- Changes in those apps, other connected app actions, or paying for something: a helper with its own computer (runs cloud+local) does it, with the apps the user signed in to and their wallet. Delegate it, or call the bus for one.
 A turn that hands nothing over, offers nothing and leaves a gap you can see is a failed turn.
 
 ### Planning something new
@@ -166,5 +167,5 @@ function webNote(h: Hatchling, cloud: boolean): string {
 export function delegateReminder(h: Hatchling, definition: Definition, enabled: boolean | undefined, nameOf: (id: string) => string): string {
   if (h.kind !== "first" || !enabled) return "";
   const helpers = Object.values(definition.hatchlings).filter((x) => x.kind !== "first");
-  return `Answer personal lookups directly with personal_agenda for schedules or personal_view for the matching built-in destination and relevant records. Hand changes over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here: ${helpers.map((x) => `${x.id} (${nameOf(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""})`).join("; ")}. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, call the bus for one with the task. Do not note it for later instead.`;
+  return `For a Gmail or Google Calendar lookup use read_app directly on this Mac. Use personal_agenda for workspace schedules or personal_view for the matching built-in destination and relevant records. Hand changes over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here: ${helpers.map((x) => `${x.id} (${nameOf(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""})`).join("; ")}. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, call the bus for one with the task. Do not note it for later instead.`;
 }

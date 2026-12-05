@@ -138,6 +138,7 @@ export class RunLoop {
     const { agent, by } = await decideThinking(this.#core);
     if (by === "nothing") throw new Error("Nothing to think with. Add a Claude subscription token or a model key in Settings, or sign in from this machine's terminal");
     setMeta(sql, "run.agent", agent);
+    setMeta(sql, "run.auth", { id, by });
     // Each provider has its own model names, so a model chosen for one agent is not handed to the other.
     const named = agent === (chosen ?? "claude") ? model : agent === "claude" ? this.#core.env.EGG_MODEL : "";
     const code = await machine.detach([`${BIN}/egg-run`, id, named, reach, agent, by]);
@@ -210,7 +211,11 @@ export class RunLoop {
       const last = result ?? (saved?.run === run.id ? saved : null);
       if (exit === "0" && !last) return this.#end(run.id, "failed: The agent returned no final result.");
       if (exit === "0" && last?.ok && !last.text.trim() && !hasOutput(sql, run.id)) return this.#end(run.id, "failed: The agent returned no answer or proposal.");
-      const said = last?.text.slice(0, 300) ?? "";
+      const auth = getMeta<{ id: string; by: string }>(sql, "run.auth");
+      const agent = getMeta<CloudAgent>(sql, "run.agent");
+      const said = agent === "codex" && last?.ok === false && /^quota exceeded\b/i.test(last.text) && auth?.id === run.id
+        ? (auth.by === "key" ? "The OpenAI API key in Opal Settings has reached its quota." : "The ChatGPT account signed in on this helper’s computer has reached its quota.")
+        : last?.text.slice(0, 300) ?? "";
       return this.#end(run.id, exit === "0" && last?.ok !== false ? `done: ${said || "finished"}` : `failed: ${said || `the agent exited with code ${exit}`}`);
     }
     if (now.getTime() - Date.parse(run.at) > RUN_LIMIT_MS) return this.#kill(run, "stopped: the run passed its one hour limit");
