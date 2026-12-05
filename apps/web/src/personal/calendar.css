@@ -1,3 +1,25 @@
+/* The studio's pearl surfaces pick up the color of their source along the edge. */
+.pw-surface[data-place="calendar"] {
+  --calendar-violet: #7362c9;
+  --calendar-blue: #4e78bc;
+  --calendar-green: #328c89;
+  --calendar-orchid: #996ea8;
+  --calendar-slate: #667b9a;
+  --calendar-neutral: var(--calendar-slate);
+  --calendar-amber: #a27a4d;
+  --calendar-red: #b76976;
+  --calendar-wash: 9%;
+}
+[data-egg-mode="dark"] .pw-surface[data-place="calendar"] {
+  --calendar-violet: #b4a3fa;
+  --calendar-blue: #93b4f2;
+  --calendar-green: #83c9bf;
+  --calendar-orchid: #cea6da;
+  --calendar-slate: #a2b3cd;
+  --calendar-amber: #dfbd91;
+  --calendar-red: #e9a0ac;
+  --calendar-wash: 13%;
+}
 .pw-heading .pw-switch {
   flex-wrap: wrap;
   overflow: visible;
@@ -77,7 +99,7 @@
   border-inline-start: 2px solid var(--event-color, var(--egg-accent));
   padding: 4px 5px;
   text-align: left;
-  background: color-mix(in oklch, var(--event-color, var(--egg-accent)) 10%, var(--egg-surface));
+  background: color-mix(in oklch, var(--event-color, var(--egg-accent)) var(--calendar-wash, 9%), var(--egg-surface));
   color: var(--egg-ink);
   cursor: pointer;
 }
@@ -191,7 +213,7 @@
   border: 1px solid var(--egg-surface);
   border-inline-start: 3px solid var(--event-color);
   border-radius: 5px;
-  background: color-mix(in oklch, var(--event-color) 14%, var(--egg-surface));
+  background: color-mix(in oklch, var(--event-color) calc(var(--calendar-wash, 9%) + 3%), var(--egg-surface));
   color: var(--egg-ink);
   cursor: pointer;
   gap: 1px;
