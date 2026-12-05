@@ -1,4 +1,5 @@
 import "./browse.css";
+import "./studio.css";
 import { Curios } from "./Curios.tsx";
 import { Thread, useReadingPane } from "./Thread.tsx";
 import { calendarViews, periodStart, onDay, type CalendarView } from "./calendar-dates.ts";
@@ -138,7 +139,7 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
       }}
     >
       <header className="panel-head pw-heading">
-        <h1 className="panel-title">{placeNames[place]}</h1>
+        <h1 className="home-title">{placeNames[place]}</h1>
         <span className="panel-head-end">
           {s.offline && <small role="status">Offline</small>}
           {place === "calendar" && (

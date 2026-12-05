@@ -70,7 +70,7 @@ export function search(db: Db, text: string, limit = 20, def?: Definition): Sear
     perHome.set(home, n + 1);
     hits.push(hitOf(db, def, r));
   }
-  return [...hits, ...ACTIONS.filter((a) => a.title.toLowerCase().includes(needle))].slice(0, limit);
+  return [...hits, ...[...ACTIONS, {ref:"action:folders", kind:"action" as const, title:"Folders"}, {ref:"action:curios", kind:"action" as const, title:"Curios"}].filter((a) => a.title.toLowerCase().includes(needle))].slice(0, limit);
 }
 
 /** Merges keyword and meaning results by reciprocal rank. */

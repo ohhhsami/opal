@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS personal_state (key TEXT NOT NULL, facet TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS personal_activity (subject TEXT PRIMARY KEY, sequence REAL NOT NULL, terminal INTEGER NOT NULL, source TEXT NOT NULL, facts TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS personal_folders (id TEXT PRIMARY KEY, parent TEXT NOT NULL, name TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS personal_placements (folder TEXT NOT NULL, ref TEXT NOT NULL, origin TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(folder,ref));
+CREATE TABLE IF NOT EXISTS desktop_positions(folder TEXT NOT NULL,ref TEXT NOT NULL,x INTEGER NOT NULL,y INTEGER NOT NULL,PRIMARY KEY(folder,ref));
+CREATE TABLE IF NOT EXISTS desktop_backgrounds(folder TEXT PRIMARY KEY,image TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS desktop_icons(ref TEXT PRIMARY KEY,icon TEXT,image TEXT);
 CREATE INDEX IF NOT EXISTS personal_files_by_ref ON personal_placements(ref);
 CREATE TABLE IF NOT EXISTS personal_publications(account TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL, PRIMARY KEY(account,id));
 CREATE TABLE IF NOT EXISTS personal_imports (block TEXT PRIMARY KEY, root TEXT NOT NULL);

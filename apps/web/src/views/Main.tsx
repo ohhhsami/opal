@@ -1,6 +1,6 @@
 import { PersonalSource } from "../personal/PersonalSource.tsx";
 import { Workspace } from "../personal/Workspace.tsx";
-import { listenPersonal, backOriginal } from "../personal/store.ts";
+import { listenPersonal, backOriginal, destination } from "../personal/store.ts";
 // The room. Everything lives in it: panels are real page content placed as objects, and navigation is movement.
 import { Crumbs, Icon } from "@egg/blocks";
 import { CHANNEL_INFO, type Page, pageTree, type TreeNode } from "@egg/schema";
@@ -175,6 +175,8 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     };
     const action = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
+      if (id === "action:folders") destination("folders");
+      if (id === "action:curios") destination("curios");
       if (id === "action:timeline") go({ overlay: "timeline" });
       if (id === "action:settings") go({ overlay: "settings" });
       if (id === "action:usage") go({ overlay: "usage" });

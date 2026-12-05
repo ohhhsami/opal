@@ -84,6 +84,14 @@ export class PersonalWorkspace {
       }
     }
   }
+  get workspaceId() {
+    const db = this.index.db;
+    const existing = db.meta("personal:workspace");
+    if (existing) return existing;
+    const id = randomUUID();
+    db.setMeta("personal:workspace", id);
+    return id;
+  }
   summary(w: Window): WorkspaceSummary {
     const { index, catalog } = this;
     catalog.imports();
@@ -97,10 +105,8 @@ export class PersonalWorkspace {
     const codes = rows.filter((r) => r.kind === "passes" && r.code).map((r) => r.code!);
     for (const row of rows) if (row.kind === "live" && codes.some((code) => row.title.includes(code))) row.title = "Activity in progress";
     const folders = catalog.roots();
-    const workspace = db.meta("personal:workspace") ?? randomUUID();
-    if (!db.meta("personal:workspace")) db.setMeta("personal:workspace", workspace);
     return {
-      workspace,
+      workspace: this.workspaceId,
       interests: this.curios.topics(),
       findingCurios: !!db.get("SELECT 1 FROM curio_topics WHERE due=0 LIMIT 1"),
       savedCurios: db.all<{ key: string }>("SELECT key FROM personal_state WHERE facet='saved-curio'").map((s) => s.key),
@@ -108,6 +114,7 @@ export class PersonalWorkspace {
       folders,
       partialHistory: db.meta("personal:mail-gap") === "1",
       pins: db.all<{ key: PersonalPlace }>("SELECT key FROM personal_state WHERE facet='pin'").map((r) => r.key),
+      hasDesktop: !!(folders.length || db.get("SELECT 1 FROM files WHERE source='user' LIMIT 1") || db.get("SELECT 1 FROM desktop_backgrounds LIMIT 1")),
       hasItems: !!(
         folders.length ||
         catalog.hasPublications() ||

@@ -1,3 +1,4 @@
+import { editDesktop, imageMime, point } from "../personal/desktop.ts";
 import { catalogSearch } from "../personal/search.ts";
 import { personalRoutes } from "../personal/routes.ts";
 import { helperLibrary } from "../runs/artifacts.ts";
@@ -5,7 +6,7 @@ import { helperLibrary } from "../runs/artifacts.ts";
 import { decisionKeys } from "../judges/provider.ts";
 import { a2uiCatalogue } from "@egg/blocks/defs";
 import { Card, type BubbleAttachment, type LocalVoiceTurn, type EggRecord, fieldOf, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { App } from "../app.ts";
 import { loadKeys, saveKeys, saveSettings, speaksOf } from "../config.ts";
@@ -366,15 +367,35 @@ export function routes(r: Router, app: App): void {
 
   // Files
   r.post("/api/files", async (c) => {
+    const owner = s(), target = owner.egg, folder = c.query.get("folder");
     const bytes = await c.raw();
-    const id = newId("file");
-    mkdirSync(join(egg().dir, "files"), { recursive: true });
-    writeFileSync(join(egg().dir, "files", id), bytes);
+    if (owner !== s() || (folder !== null && c.query.get("workspace") !== target.db.meta("personal:workspace")))
+      throw new HttpError(409, "Workspace changed. Open the folder again.");
+    const id = newId("file"), path = join(target.dir, "files", id);
     const name = decodeURIComponent(String(c.req.headers["x-file-name"] ?? "file")).slice(0, 200);
-    egg().db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, 'user')", id, name, String(c.req.headers["content-type"] ?? ""), bytes.length, new Date().toISOString());
-    indexFilesSoon(egg().db, egg().dir);
-    s().personal.tell();
-    return { id, name, mime: String(c.req.headers["content-type"] ?? "application/octet-stream"), size: bytes.length };
+    const mime = String(c.req.headers["content-type"] || "application/octet-stream");
+    const purpose = c.query.get("appearance");
+    if (purpose && (!["background","icon"].includes(purpose) || folder === null || !imageMime.test(mime))) throw new HttpError(400,"Choose an image");
+    const position = c.query.has("x") && c.query.has("y") ? point.parse({x:Number(c.query.get("x")), y:Number(c.query.get("y"))}) : null;
+    mkdirSync(join(target.dir, "files"), { recursive: true });
+    try {
+      target.db.transaction(() => {
+        if (folder !== null && !purpose) owner.personal.catalog.placeUploadedFile(id, folder);
+        writeFileSync(path, bytes, { flag: "wx" });
+        target.db.run("INSERT INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, name, mime, bytes.length, new Date().toISOString(), purpose ? "appearance" : "user");
+        if (folder !== null) {
+          if (purpose === "background") editDesktop(owner.personal.catalog,folder,{op:"background",image:id});
+          else if (purpose === "icon") editDesktop(owner.personal.catalog,folder,{op:"icon",ref:c.query.get("ref") ?? "",icon:null,image:id});
+          else if (position) editDesktop(owner.personal.catalog,folder,{op:"position",ref:"file:"+id,point:position});
+        }
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") rmSync(path, { force: true });
+      throw error;
+    }
+    indexFilesSoon(target.db, target.dir);
+    owner.personal.tell();
+    return { id, name, mime, size: bytes.length };
   });
   r.get("/api/files", () => ({ files: egg().db.all("SELECT id, name, mime, size, at, source FROM files ORDER BY at DESC LIMIT 200") }));
   // What a file is, so a preview knows how to show it before it loads it.

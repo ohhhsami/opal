@@ -46,3 +46,24 @@
 @media (prefers-reduced-motion: reduce) {
   .rail-switch, .rail-switch > button::before, .rail-switch > button > span { transition: none; }
 }
+
+.rail-shortcuts { display: grid; gap: 2px; min-width: 0; }
+.rail-shortcuts > .rail-row { display: none; }
+.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 3px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--egg-line);
+}
+.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts .rail-row { display:flex; }
+.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts .rail-item {
+  width:100%; min-width:0; height:auto; min-height:57px; flex-flow:column; align-items:center; justify-content:center;
+  padding:5px 1px; gap:3px; white-space:normal; text-align:center;
+}
+.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts .rail-item span {
+  font-size:11px; line-height:1.15; opacity:1; overflow-wrap:anywhere;
+}
+.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts .rail-shortcut-trigger { display:none; }
+.rail .rail-shortcuts .rail-pin { top:0; right:0; width:18px; height:18px; border-radius:5px; }
+.rail[data-slim]:has(.rail-shortcuts[data-tapped]) { width:206px; }

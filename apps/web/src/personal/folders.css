@@ -1,0 +1,334 @@
+.fb-browser {
+  container-type: inline-size;
+  min-width: 0;
+  min-height: 220px;
+}
+.fb-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: color-mix(in oklch, var(--egg-surface) 78%, transparent);
+  box-shadow: inset 0 0 0 1px var(--egg-line);
+}
+.fb-tools .pw-switch {
+  justify-self: end;
+}
+.fb-path,
+.fb-path > span,
+.fb-create,
+.fb-search,
+.fb-drop,
+.fb-dialog footer,
+.fb-dialog header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fb-path,
+.fb-create,
+.fb-drop,
+.fb-dialog footer {
+  flex-wrap: wrap;
+}
+.fb-path {
+  gap: 2px;
+  min-width: 0;
+}
+.fb-path > span,
+.fb-path button {
+  min-width: 0;
+  max-width: 100%;
+}
+.fb-path button {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.fb-path button[aria-current] {
+  color: var(--egg-ink);
+  font-weight: 650;
+}
+.fb-search {
+  box-sizing: border-box;
+  padding: 0 8px;
+  background: var(--egg-surface-2);
+  border-radius: 8px;
+  min-width: 0;
+  max-width: 180px;
+}
+.fb-search input {
+  min-width: 0;
+}
+.fb-create .egg-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fb-destinations {
+  max-height: 190px;
+  overflow: auto;
+}
+.fb-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 24px));
+  max-height: 85dvh;
+  overflow: auto;
+  border: 1px solid var(--egg-line);
+  border-radius: 20px;
+  padding: 22px;
+  color: var(--egg-ink);
+  background: var(--egg-surface);
+}
+.fb-dialog::backdrop {
+  background: color-mix(in srgb, var(--egg-ink) 22%, transparent);
+  backdrop-filter: blur(5px);
+}
+.fb-dialog header {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.fb-dialog h2 {
+  font: 400 27px/1.1 var(--egg-font-display);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fb-dialog label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+.fb-dialog .egg-input {
+  background: var(--egg-surface-2);
+  padding: 7px 10px;
+}
+.fb-dialog textarea.egg-input {
+  height: auto;
+  min-height: 5.5em;
+  resize: vertical;
+}
+.fb-destinations {
+  display: grid;
+  gap: 2px;
+}
+.fb-destinations button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
+.fb-destinations button span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.fb-destinations button[aria-pressed="true"] {
+  background: var(--egg-accent-soft);
+}
+.fb-dialog footer {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+@container (max-width:500px) {
+  .fb-tools {
+    padding: 10px;
+    gap: 8px;
+  }
+  .fb-create,
+  .fb-search {
+    grid-column: 1/-1;
+  }
+  .fb-search {
+    max-width: none;
+  }
+}
+.desk-viewport {
+  position: relative;
+  width: 100%;
+  height: clamp(220px, 54dvh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 14px;
+  background-position: center;
+  background-size: cover;
+}
+.desk-plane {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  outline-offset: -2px;
+}
+.desk-icon {
+  appearance: none;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  padding: 4px;
+  color: var(--egg-ink);
+  background: transparent;
+  font: inherit;
+  text-align: center;
+  user-select: none;
+  cursor: default;
+}
+.desk-icon:focus-visible {
+  outline: 2px solid var(--egg-accent);
+  outline-offset: -2px;
+}
+.desk-plane[data-grid] .desk-icon {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  touch-action: none;
+}
+.desk-glyph {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 43px;
+  place-items: center;
+  color: var(--egg-ink-2);
+}
+.desk-glyph img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.desk-icon[data-kind="Folder"] .desk-glyph {
+  color: var(--egg-tone-blue, var(--egg-accent));
+}
+.desk-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.desk-plane[data-grid] .desk-name {
+  padding: 1px 4px;
+  border-radius: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.desk-icon:hover,
+.desk-icon[data-target] {
+  background: var(--egg-hover);
+}
+.desk-icon[aria-pressed="true"] .desk-name {
+  color: var(--egg-on-accent);
+  background: var(--egg-accent);
+  border-radius: 4px;
+}
+.desk-icon[data-target] {
+  outline: 2px solid var(--egg-accent);
+}
+.desk-icon[data-moving] {
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.8;
+}
+.desk-viewport[data-image] .desk-name {
+  background: color-mix(in srgb, var(--egg-surface) 85%, transparent);
+}
+.desk-viewport[data-image] .desk-glyph {
+  filter: drop-shadow(0 1px 2px #5558);
+}
+.desk-viewport[data-image] [aria-pressed="true"] .desk-name {
+  background: var(--egg-accent);
+}
+.desk-plane:not([data-grid]) .desk-icon {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 7px;
+  width: 100%;
+  align-items: center;
+  min-height: 37px;
+  border-radius: 5px;
+  padding: 3px 8px;
+  text-align: start;
+  background: color-mix(in oklch, var(--egg-surface) 77%, transparent);
+  border-bottom: 1px solid var(--egg-line);
+}
+.desk-plane:not([data-grid]) .desk-glyph,
+.desk-plane:not([data-grid]) .desk-glyph svg {
+  width: 22px;
+  height: 22px;
+}
+.desk-icon small {
+  text-transform: capitalize;
+  color: var(--egg-ink-2);
+}
+.desk-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: 200px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100dvh - 8px);
+  overflow: auto;
+  padding: 5px;
+  background: var(--egg-surface);
+  color: var(--egg-ink);
+  border: 1px solid var(--egg-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px var(--egg-shadow);
+}
+.desk-menu button {
+  all: unset;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.desk-menu button:is(:hover, :focus-visible) {
+  background: var(--egg-hover);
+}
+.desk-icon-choices {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.desk-icon-choices button {
+  width: 100%;
+  min-height: 36px;
+}
+@container (max-width:430px) {
+  .fb-create {
+    gap: 3px;
+  }
+  .fb-create .egg-button {
+    padding: 4px 5px;
+    font-size: 11px;
+  }
+}
+
+.app[data-personal]:has(> .pw-surface[data-place="folders"]:not([hidden]) .desk-viewport[data-image])::before {
+  background-image: linear-gradient(color-mix(in srgb, var(--egg-room) 17%, transparent), transparent), var(--folder-wallpaper);
+  background-size: cover;
+  background-position: center;
+}
+.pw-surface[data-place="folders"] .desk-viewport[data-image] {
+  background-image: none !important;
+}
+.app:has(.desk-viewport[data-image]) .pw-surface[data-place="folders"] .home-title {
+  text-shadow:
+    0 1px 6px var(--egg-surface),
+    0 0 14px var(--egg-surface);
+}
+
+.desk-plane[data-grid] .desk-icon[aria-pressed="true"] { z-index: 1; }
+.desk-plane[data-grid] .desk-icon[data-moving] { z-index: 3; }

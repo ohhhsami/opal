@@ -94,9 +94,7 @@ export function Rail({ home, below, showHome, showWeb }: { home: boolean; below:
       </div>
       {side ? <PublishedRail /> : (
         <>
-          <button type="button" className="rail-item" aria-current={home && !below ? "page" : undefined} onClick={() => showHome(false)}><Icon name="home" size={16} /><span>Home</span></button>
-          <button type="button" className="rail-item" aria-current={home && below ? "page" : undefined} onClick={() => showHome(true)}><Icon name="layout-dashboard" size={16} /><span>Mission Control</span></button>
-          <Destinations/>
+          <Destinations home={home} below={below} showHome={showHome}/>
           <PagesRail rail={rail} below={below} />
         </>
       )}

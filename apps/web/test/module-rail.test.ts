@@ -29,8 +29,15 @@ it("keeps module pages in Yours as individual personal views qualify and expire"
     for (const name of ["Calendar", "Curios", "Folders", "All views", "Fewer views"]) expect(await link(name).count()).toBe(0);
     rows = [{ kind: "calendar" }];
     await tab.evaluate(() => window.dispatchEvent(new Event("refresh-fixture")));
+    await tab.locator('output[data-version="2"]').waitFor();
+    expect(await link("Workspace shortcuts").isVisible()).toBe(true);
+    await rail.hover();
     await link("Calendar").click();
     expect(await tab.locator("output").textContent()).toBe("calendar");
+    expect(await rail.locator(".rail-shortcuts").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(3);
+    await tab.mouse.move(1000,650);
+    await link("Calendar shortcuts").waitFor();
+    await rail.hover();
     await link("Travel").click();
     expect(await tab.locator("output").textContent()).toBe("trip");
     rows = [];

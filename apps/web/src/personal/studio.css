@@ -1,0 +1,73 @@
+/* The same room and display typography as Mission Control, with the chrome above it. */
+.app[data-personal]:not([data-side]) > .egg-room {
+  filter: blur(68px);
+  pointer-events: none;
+}
+.app[data-personal]:not([data-side])::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: color-mix(in oklch, var(--egg-room) 42%, transparent);
+}
+.app .pw-surface.panel[data-place] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  left: max(78px, calc((100vw - 1000px) / 2));
+  right: max(78px, calc((100vw - 1000px) / 2));
+  top: clamp(70px, 10vh, 105px);
+  bottom: 90px;
+}
+.app .pw-surface[data-place] .panel-head.pw-heading {
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0 16px;
+  gap: 12px;
+  height: auto;
+}
+.pw-heading .home-title {
+  opacity: 1;
+  translate: none;
+  filter: none;
+}
+.app .pw-heading .panel-head-end {
+  margin: 0;
+}
+.pw-heading .panel-head-end:empty {
+  display: none;
+}
+.app .pw-surface .pw-body {
+  box-sizing: border-box;
+  min-height: 0;
+  padding: clamp(12px, 2vw, 24px);
+  background: color-mix(in oklch, var(--egg-surface) 66%, transparent);
+  border-radius: 20px;
+  box-shadow: inset 0 0 0 1px var(--egg-line);
+}
+.app .pw-surface[data-place="folders"] .pw-body,
+.app .pw-surface[data-place="curios"] .pw-body {
+  background: transparent;
+  box-shadow: none;
+}
+@media (min-width: 1050px) {
+  .app[data-personal]:has(.side-column .waiting-toast, .side-column .pw-live) .pw-surface.panel[data-place] {
+    right: max(290px, calc((100vw - 1000px) / 2));
+  }
+}
+@media (max-width: 700px) {
+  .app .pw-surface.panel[data-place] {
+    left: 58px;
+    right: 8px;
+    top: 65px;
+    bottom: 82px;
+  }
+  .app .pw-surface .pw-body {
+    padding: 10px;
+    border-radius: 14px;
+  }
+}

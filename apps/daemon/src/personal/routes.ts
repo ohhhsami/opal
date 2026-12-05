@@ -2,12 +2,15 @@ import { z } from "zod";
 import { places } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { HttpError, type Router } from "../http/router.ts";
+import { desktopEdit, editDesktop, point, readDesktop } from "./desktop.ts";
 import { range } from "./time.ts";
 
 const folderEdit = z.object({
   op: z.enum(["create", "rename", "remove", "reparent", "add", "move", "unlink"]),
   folder: z.string(),
+  workspace: z.string().optional(),
   to: z.string().optional(),
+  point: point.optional(),
   name: z.string().optional(),
   revision: z.number().int(),
   item: z.object({ kind: z.enum(["file", "view", "page", "record", "thread", "publication", "curio"]), id: z.string() }).optional(),
@@ -60,14 +63,30 @@ export function personalRoutes(r: Router, services: () => Services) {
     const b = z.object({ place: z.enum(places), on: z.boolean() }).parse(await c.body());
     p().pin(b.place, b.on);
   });
-  r.get("/api/personal/folders", () => {
+  r.get("/api/personal/folders", (c) => {
     const catalog = p().catalog;
     catalog.imports();
-    return { folders: catalog.roots(), items: catalog.items(), placements: catalog.placements(), revision: catalog.revision };
+    return { workspace: p().workspaceId, desktop: readDesktop(catalog,c.query.get("folder") ?? ""), folders: catalog.roots(), items: catalog.items(), placements: catalog.placements(), revision: catalog.revision };
   });
   r.post("/api/personal/folders", async (c) => {
-    p().catalog.edit(folderEdit.parse(await c.body()));
+    const edit = folderEdit.parse(await c.body());
+    if (edit.workspace && edit.workspace !== p().workspaceId) throw new HttpError(409, "Workspace changed");
+    const catalog = p().catalog;
+    const created = catalog.db.transaction(() => {
+      const id = catalog.edit(edit);
+      if (id && edit.point) editDesktop(catalog, edit.folder, {op:"position",ref:"folder:" + id,point:edit.point});
+      return id;
+    });
     p().tell();
+    return { created };
+  });
+  r.post("/api/personal/desktop", async c => {
+    const {workspace, folder, edit} = z.object({workspace:z.string(),folder:z.string(),edit:desktopEdit}).parse(await c.body());
+    if (workspace !== p().workspaceId) throw new HttpError(409,"Workspace changed");
+    const catalog = p().catalog;
+    catalog.db.transaction(() => editDesktop(catalog,folder,edit));
+    p().tell();
+    return {ok:true};
   });
   r.get("/api/personal/thread", (c) => {
     const id = c.query.get("id") ?? "",

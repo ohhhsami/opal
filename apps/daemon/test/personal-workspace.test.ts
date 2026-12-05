@@ -375,3 +375,23 @@ it("separates provider conversations and keeps outbound-only contacts out of the
   expect(rows.filter((r) => r.kind === "inbox")).toHaveLength(2);
   expect(rows.find((r) => r.kind === "waiting")?.date).toBe("2026-10-30");
 });
+
+it("stores exact desktop positions per folder and keeps an item's icon when filed elsewhere", async () => {
+  const egg = await newEgg();
+  const catalog = services(egg).personal.catalog;
+  const { editDesktop, readDesktop } = await import("../src/personal/desktop.ts");
+  const child = catalog.edit({ op:"create", folder:"unfiled", name:"Design", revision:catalog.revision })!;
+  egg.db.run("INSERT INTO files(id,name,mime,at) VALUES('file_notes','Notes.txt','text/plain','2026-12-05'),('file_photo','Photo.png','image/png','2026-12-05')");
+  const ref = "file:file_notes";
+  editDesktop(catalog, "unfiled", { op:"position",ref,point:{ x:137,y:209 } });
+  editDesktop(catalog, "unfiled", { op:"icon",ref,image:"file_photo",icon:null });
+  editDesktop(catalog, child, { op:"background",image:"file_photo" });
+  catalog.edit({op:"add",folder:"unfiled",to:child,item:{kind:"file",id:"file_notes"},revision:catalog.revision});
+  expect(readDesktop(catalog, "unfiled")).toMatchObject({ background:null,positions:{[ref]:{x:137,y:209}} });
+  expect(readDesktop(catalog, child)).toMatchObject({background:"file_photo",positions:{},icons:{[ref]:{image:"file_photo"}}});
+  expect(() => editDesktop(catalog, child, {op:"background",image:"file_notes"})).toThrow(/image/);
+  expect(() => editDesktop(catalog, "removed", {op:"position",ref,point:{x:1,y:3}})).toThrow(/removed/);
+  editDesktop(catalog, child, {op:"icon",ref,image:null,icon:null});
+  editDesktop(catalog, child, {op:"background",image:null});
+  expect(readDesktop(catalog, child)).toMatchObject({background:null,icons:{}});
+});

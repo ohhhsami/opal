@@ -99,6 +99,7 @@ export type WorkspaceSummary = {
   rows: PersonalRow[];
   folders: Folder[];
   hasItems: boolean;
+  hasDesktop?: boolean;
   pins: PersonalPlace[];
   bindings: Record<string, string>;
 };

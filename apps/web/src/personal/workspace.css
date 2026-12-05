@@ -256,12 +256,6 @@
   display: none;
 }
 @media (min-width: 1050px) {
-  .app[data-personal] .rail[data-slim] {
-    width: 206px;
-  }
-  .app[data-personal] .rail[data-slim] .rail-item > span:last-child {
-    opacity: 1;
-  }
   .app[data-personal] .pw-surface {
     left: max(248px, calc((100vw - 940px) / 2));
   }
@@ -282,32 +276,6 @@
 }
 .pw-bell-line {
   display: none;
-}
-@media (max-width: 700px) {
-  .app[data-personal] .rail[data-slim]:not(:has(:focus-visible)) {
-    width: 48px;
-  }
-  .app[data-personal] .rail[data-slim]:not(:has(:focus-visible)) .rail-item > span:last-child {
-    opacity: 0;
-  }
-  .app[data-personal] .rail[data-slim]:not(:has(:focus-visible)) .rail-pin {
-    display: none;
-  }
-  .app[data-personal] .waiting-bell:has(.pw-bell-line) {
-    display: inline-flex;
-    align-items: center;
-    width: auto;
-    gap: 5px;
-    padding-inline: 7px;
-  }
-  .app[data-personal] .pw-bell-line {
-    display: block;
-    max-width: 95px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 11px;
-  }
 }
 .pw-sender {
   flex: none;
