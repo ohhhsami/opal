@@ -109,7 +109,7 @@ export async function look(s: Services, reviewed: Reviewed[]): Promise<Map<strin
 
 /** A record with what the look wrote for it: new written ideas take the place of the ones still only suggested. */
 export function withWritten(record: GrowthRecord, written: GrowthPath[]): GrowthRecord {
-  const kept = record.paths.filter((p) => !(p.id.startsWith(WRITTEN) && p.status === "suggested"));
+  const kept = record.paths.filter((p) => !(p.id.startsWith(WRITTEN) && p.status === "suggested" && !p.issue));
   const titles = new Set(kept.map((p) => p.title.toLowerCase()));
   const fresh = written.filter((p) => !kept.some((k) => k.id === p.id) && !titles.has(p.title.toLowerCase()));
   if (!fresh.length) return record;

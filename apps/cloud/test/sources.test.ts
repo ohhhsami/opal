@@ -34,9 +34,9 @@ async function world(options: { accounts?: string[] } = {}) {
     if (path === "/webhook_subscriptions/whs_1" && method === "PATCH") return json((there.subscription = { ...there.subscription!, ...body }));
     if (path === "/webhook_subscriptions/whs_1" && method === "DELETE") { there.subscription = null; return json({ success: true }); }
     if (path === "/toolkits") return json({ items: [
-      { slug: "gmail", name: "Gmail", deprecated: false, composio_managed_auth_schemes: ["OAUTH2"], meta: { logo: "https://logos.example/gmail.svg", triggers_count: 2 } },
-      { slug: "weather", name: "Weather", deprecated: false, no_auth: true, meta: { logo: "", triggers_count: 0 } },
-      { slug: "selfhosted", name: "Self hosted", deprecated: false, composio_managed_auth_schemes: [], meta: { logo: "", triggers_count: 3 } },
+      { slug: "gmail", name: "Gmail", deprecated: { toolkitId: "legacy-gmail" }, composio_managed_auth_schemes: ["OAUTH2"], meta: { logo: "https://logos.example/gmail.svg", triggers_count: 2 } },
+      { slug: "weather", name: "Weather", deprecated: { toolkitId: "legacy-weather" }, no_auth: true, meta: { logo: "", triggers_count: 0 } },
+      { slug: "selfhosted", name: "Self hosted", deprecated: { toolkitId: "legacy-selfhosted" }, composio_managed_auth_schemes: [], meta: { logo: "", triggers_count: 3 } },
     ] });
     if (path === "/toolkits/gmail") return json({ slug: "gmail", name: "Gmail", meta: { logo: "https://logos.example/gmail.svg" } });
     if (path === "/toolkits/github") return json({ slug: "github", name: "GitHub", meta: { logo: "" } });
@@ -107,6 +107,7 @@ describe("connecting Composio", () => {
     const w = await world();
     await w.connect();
     expect(await w.apps.apps("composio", "mail")).toEqual([{ app: "gmail", name: "Gmail", logo: "https://logos.example/gmail.svg" }]);
+    expect((await w.apps.apps("composio", "", true)).map((a) => a.app)).toEqual(["gmail", "weather"]);
     const gmail = await w.apps.app("composio", "gmail");
     expect(gmail.connected).toBe(true);
     expect(gmail.events).toEqual([{ event: "GMAIL_NEW_GMAIL_MESSAGE", name: "New Gmail Message Received", fields: [{ key: "labelIds", label: "Label", type: "text", required: false, value: "INBOX" }, { key: "interval", label: "Interval", type: "number", required: false }] }]);

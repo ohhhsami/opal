@@ -7,7 +7,7 @@ import type { Services } from "../services.ts";
 
 export type Expected = "answer" | "file" | "data-ops" | "definition-patch";
 
-type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; expected?: Expected; operation?: string; dispatching?: boolean; held?: boolean; overdue?: boolean };
+type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; growthPath?: string; expected?: Expected; operation?: string; dispatching?: boolean; held?: boolean; overdue?: boolean };
 
 const KEY = "cloud:errands";
 const EVERY_MS = 10_000;
@@ -49,16 +49,36 @@ export class Errands {
     return "Started on your computer. Tell the user in one sentence that it is working on it, then end your turn. Its answer comes back into this conversation when it ends.";
   }
 
+  /** The same durable handoff also keeps a growth idea working until its result arrives. */
+  grow(h: Hatchling, growthPath: string, task: string): void {
+    if (!this.s.cloud.connected) {
+      this.s.growth.finished(h.id, growthPath, "Connect the helper’s cloud computer to run this idea.");
+      return;
+    }
+    const operation = newId("run");
+    const e: Errand = { hatchling: h.id, run: operation, operation, dispatching: true, growthPath, task, thread: this.s.stage.thread, at: new Date().toISOString() };
+    this.save([...this.list(), e]);
+    this.watch();
+    void this.dispatch(h, e);
+  }
+
   private sending = new Set<string>();
   private async dispatch(h: Hatchling, e: Errand): Promise<string | null> {
     if (this.sending.has(e.run)) return null;
     this.sending.add(e.run);
     try {
-      const begun = await this.s.cloud.runNow(h, framed(e.task, e.expected ?? "answer"), "conversation", e.operation);
+      const task = e.growthPath ? e.task : framed(e.task, e.expected ?? "answer");
+      const begun = await this.s.cloud.runNow(h, task, "conversation", e.operation).catch(error => {
+        // A rejected digest never reached dispatch. Waiting on the same credentials would leave the idea working forever.
+        if (e.growthPath && error instanceof Error && /^Cloud (401|403|404):/.test(error.message))
+          return { run: null, error: "Reconnect the helper’s cloud computer and try again." };
+        throw error;
+      });
       if (!begun.run) {
-        const why = begun.error === "needs-sign-in" ? "Your computer needs you to sign in." : `Your computer could not start: ${begun.error}`;
+        const why = begun.error === "needs-sign-in" ? "Your computer needs you to sign in." : `Your computer could not start. ${begun.error ?? "Try again."}`;
         this.s.egg.db.transaction(() => {
           if (e.operation && begun.error?.startsWith("Delivery is unknown")) this.s.egg.db.setMeta("handoff:" + e.operation, why);
+          if (e.growthPath) this.s.growth.finished(h.id, e.growthPath, why);
           if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, "open", why);
           this.save(this.list().filter(row => row.operation !== e.operation));
         });
@@ -136,10 +156,9 @@ export class Errands {
         this.s.egg.db.transaction(() => {
           this.post(e, answer, artifact);
           if (e.operation) this.s.egg.db.setMeta("handoff:" + e.operation, answer);
-          if (e.localRun) {
-            const delivered = !!h && !refused && !missing && outcome.startsWith("done") && (!!run?.answer?.trim() || receipts.some(r => r.outcome === "applied"));
-            this.s.runs.requests.cloudResult(e.localRun, delivered ? "done" : "open", delivered ? null : answer.slice(0, 280), answer, artifact?.id);
-          }
+          const delivered = !!h && !refused && !missing && outcome.startsWith("done") && (!!run?.answer?.trim() || receipts.some(r => r.outcome === "applied"));
+          if (e.growthPath) this.s.growth.finished(e.hatchling, e.growthPath, delivered ? undefined : answer);
+          if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, delivered ? "done" : "open", delivered ? null : answer.slice(0, 280), answer, artifact?.id);
           this.save(this.list().filter((x) => x.run !== e.run));
         });
       }

@@ -30,6 +30,29 @@ async function world(cloudRun: { status: string; outcome?: string; answer?: stri
 }
 
 describe("the local half gives its cloud half work", () => {
+  it("keeps cloud growth retryable on refusal and working until its accepted run delivers", async () => {
+    const result = { status: "running", answer: "", outcome: "" };
+    const { s, calls } = await world(result);
+    const helper = "h_prices", path = "gp_first_task";
+    const idea = () => s.growth.get(helper)?.paths.find(p => p.id === path);
+    await s.growth.reviewAll("test");
+    const launch = vi.spyOn(s.cloud, "runNow").mockResolvedValueOnce({ run: null, error: "needs-sign-in" });
+    try {
+      s.growth.grow(helper, path);
+      await vi.waitFor(() => expect(idea()).toMatchObject({ status: "suggested", issue: expect.stringContaining("sign in") }));
+      s.growth.grow(helper, path);
+      expect(s.growth.grow(helper, path)).toBe(false);
+      await vi.waitFor(() => expect(calls.filter(c => c.path.endsWith("/run"))).toHaveLength(1));
+      await s.errands.check();
+      expect(idea()?.status).toBe("approved");
+      expect(idea()?.issue).toBeUndefined();
+      Object.assign(result, { status: "done", outcome: "done", answer: "Prices updated." });
+      await s.errands.check();
+      expect(idea()?.status).toBe("built");
+      expect(launch).toHaveBeenCalledTimes(2);
+    } finally { await s.stop(); }
+  });
+
   it("has a computer tool only with a computer and a connected cloud", async () => {
     const { s } = await world();
     const names = (h: unknown) => eggTools(s, { id: "run_1", hatchling: h as never, tree: null }).map((t) => t.name);

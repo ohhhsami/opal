@@ -110,10 +110,11 @@ export function composio(fetcher: typeof fetch = fetch): Source {
       if (creds.subscription) await api(creds.key, "DELETE", `/webhook_subscriptions/${encodeURIComponent(creds.subscription)}`, undefined, {});
     },
     async apps(creds, search, all = false) {
-      const found = items(await api(creds.key, "GET", `/toolkits${q({ ...(search ? { search } : {}), sort_by: "usage", limit: 100 })}`));
+      // Composio filters retired toolkits. A row's "deprecated" object holds its legacy ID.
+      const found = items(await api(creds.key, "GET", `/toolkits${q({ ...(search ? { search } : {}), include_deprecated: false, sort_by: "usage", limit: 100 })}`));
       // Only apps that Composio can sign the owner in to without the owner registering an app of their own, and for
       // a routine's trigger, only those that have events.
-      return found.filter((t) => !t.deprecated && (all || Number(asRecord(t.meta)?.triggers_count ?? 0) > 0) && (t.no_auth === true || (Array.isArray(t.composio_managed_auth_schemes) && t.composio_managed_auth_schemes.length > 0)))
+      return found.filter((t) => (all || Number(asRecord(t.meta)?.triggers_count ?? 0) > 0) && (t.no_auth === true || (Array.isArray(t.composio_managed_auth_schemes) && t.composio_managed_auth_schemes.length > 0)))
         .flatMap((t) => appOf(t) ?? []).slice(0, 40);
     },
     async app(creds, app) {

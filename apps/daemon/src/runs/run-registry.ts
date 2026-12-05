@@ -17,7 +17,7 @@ export type DialogueTurn = { thread: string; words?: string };
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
 export type Active = { source: ChatSource; replyTo?: DialogueTurn; voiceTurn?: string; conversational?: boolean; run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
 
-export const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
+export const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer", "growth"];
 
 export class RunRegistry {
   private latest = new Map<string, DialogueTurn>();

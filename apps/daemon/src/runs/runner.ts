@@ -106,7 +106,7 @@ export class Runs extends RunRegistry {
     const named = this.s.egg.definition.hatchlings[input.hatchling];
     if (!named) throw new Error(`No assistant ${input.hatchling}`);
     const h = onThisMac(named);
-    if (input.origin !== "chat" && this.of(h.id).length) return null;
+    if (input.origin !== "chat" && !(input.origin === "growth" && input.busy === "beside") && this.of(h.id).length) return null;
     let slot = h.id;
     let other: Active | undefined;
     let pause = false;

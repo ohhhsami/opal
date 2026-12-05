@@ -58,10 +58,10 @@ const open = (p: GrowthPath) => p.status === "suggested" || p.status === "approv
  */
 export function pathsFrom(e: Evidence, previous: GrowthPath[], scores: Scores): GrowthPath[] {
   const seen = new Map(previous.map((p) => [p.id, p]));
-  const carry = (d: GrowthPath): GrowthPath => { const was = seen.get(d.id); return was && !(AGAIN.has(d.id) && was.status === "built") ? { ...d, status: was.status } : d; };
+  const carry = (d: GrowthPath): GrowthPath => { const was = seen.get(d.id); return was && !(AGAIN.has(d.id) && was.status === "built") ? { ...d, status: was.status, issue: was.issue } : d; };
   const drafts = e.kind === "hatchling" ? hatchlingIdeas(e) : moduleIdeas(e);
   const out = drafts.filter((d, i) => drafts.findIndex((x) => x.id === d.id) === i).map(carry);
-  for (const p of previous) if (!out.some((d) => d.id === p.id) && (p.status !== "suggested" || p.id.startsWith(WRITTEN))) out.push(p);
+  for (const p of previous) if (!out.some((d) => d.id === p.id) && (p.status !== "suggested" || p.issue || p.id.startsWith(WRITTEN))) out.push(p);
   // With nothing else open, or when the next stage waits on finished work that no other idea brings, more of its work.
   const next = nextStage(scores, e.built);
   const works = (p: GrowthPath) => open(p) && WORK.has(p.id);

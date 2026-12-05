@@ -96,8 +96,11 @@ async function refreshDefinition(): Promise<void> {
   } else apply();
 }
 
-async function refreshGrowth(): Promise<void> {
+let growthRequest = 0;
+export async function refreshGrowth(): Promise<void> {
+  const request = ++growthRequest;
   const { growth } = await get<{ growth: GrowthRecord[] }>("/api/growth");
+  if (request !== growthRequest) return;
   const before = getState().growth;
   const next = Object.fromEntries(growth.map((g) => [g.subject, g]));
   // Something reviewed for the first time was an egg until now.

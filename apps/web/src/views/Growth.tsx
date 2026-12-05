@@ -21,7 +21,7 @@ function Idea({ subject, name, path, hatchling }: { subject: string; name: strin
     <div className="idea" data-status={path.status}>
       <div className="idea-main">
         <span className="idea-title">{path.title}</span>
-        <span className="egg-ink-2 idea-why">{path.why}</span>
+        <span className="egg-ink-2 idea-why">{path.issue ?? path.why}</span>
         <details className="idea-details">
           <summary>How this helps</summary>
           <GrowthExplanation path={path} helper={hatchling} owner={self ? name : "Opal"} />

@@ -6,6 +6,7 @@ import { post } from "../api.ts";
 import { Face } from "../stage/Face.tsx";
 import { nameOf } from "../stage/floor.ts";
 import { toast, useStore } from "../state.ts";
+import { refreshGrowth } from "../sync.ts";
 import { GrowthExplanation } from "./GrowthExplanation.tsx";
 import "./helper-growth.css";
 
@@ -94,6 +95,7 @@ function GrowthTask({ helper, name, task }: { helper: string; name: string; task
     } catch (error) {
       toast((error as Error).message);
     } finally {
+      await refreshGrowth().catch(() => undefined);
       setSending(false);
     }
   };
@@ -104,9 +106,9 @@ function GrowthTask({ helper, name, task }: { helper: string; name: string; task
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) tip.current?.hidePopover(); }}>
       <button {...focusProps("task", task.id, task.title)} type="button" className="helper-task-title" popoverTarget={tipId} popoverTargetAction="show" aria-describedby={tipId}>
         {task.title}
-        <small>{task.why}</small>
+        <small>{task.issue ?? task.why}</small>
       </button>
-      <button type="button" className="egg-button helper-task-run" disabled={working} aria-label={`Run ${task.title}`} data-tip=""
+      <button type="button" className="egg-button helper-task-run" disabled={working} aria-label={`${working ? "Working on" : "Run"} ${task.title}`} data-tip=""
         aria-describedby={tipId} onClick={() => void run()}>{working ? "Working" : "Run"}</button>
       <div id={tipId} ref={tip} className="helper-task-tip" popover="hint" role="tooltip">
         <GrowthExplanation path={task} helper owner={task.by === "self" ? name : "Opal"} />

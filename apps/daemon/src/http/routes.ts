@@ -359,7 +359,9 @@ export function routes(r: Router, app: App): void {
     const { subject, action } = c.params as { subject: string; action: string };
     if (action === "seen") g.seen(subject);
     else if (action === "comment" && b.text) g.comment(subject, b.text, b.path ?? null);
-    else if (action === "grow" && b.path) g.grow(subject, b.path);
+    else if (action === "grow" && b.path) {
+      if (!g.grow(subject, b.path)) throw new HttpError(409, "This idea is no longer waiting to run.");
+    }
     else if (action === "decline" && b.path) g.decline(subject, b.path, b.text);
     else throw new HttpError(400, "Unknown action");
     return { growth: g.get(subject) };

@@ -104,7 +104,7 @@ With one card, Helper growth fits its contents up to 240 px high. The card fills
 
 The panel opens on a grid of helpers. Each tile shows the helper’s face, name and completed tasks out of its current growth tasks, with declined ideas left out. Choosing a helper shows its tasks beneath a pill that stays at the top as the list scrolls. Hovering over the pill brings back the grid. The pill also opens the grid by tap or keyboard (E9, E13).
 
-Each suggested idea shows its title, the observed reason to act and a Run button. Resting on the row, focusing it with the keyboard or tapping its title shows the practical benefit, who will do the work, the instructions they will follow and what the maturity review measures. The overlay opens to the left of the panel beside the active row, or above or below the row when space is tight. An approved idea shows Working (E13, E16, E18).
+Each suggested idea shows its title, the observed reason to act and a Run button. Resting on the row, focusing it with the keyboard or tapping its title shows the practical benefit, who will do the work, the instructions they will follow and what the maturity review measures. The overlay opens to the left of the panel beside the active row, or above or below the row when space is tight. An approved idea shows Working until its run finishes. A cloud idea waits for the result from the helper’s computer. Completion names the idea. If the run fails, the row gives the reason and Run becomes available again (E9, E13, E16, E18).
 
 ## The detail view
 

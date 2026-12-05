@@ -68,10 +68,10 @@ export class Growth {
   }
 
   private async reviewOne(subject: { id: string; name: string; kind: "module" | "hatchling" }, basedOn: string): Promise<Reviewed> {
-    const previous = this.get(subject.id);
-    const comments = (previous?.comments ?? []).map((c) => c.text);
+    const comments = (this.get(subject.id)?.comments ?? []).map((c) => c.text);
     const e = subject.kind === "module" ? moduleEvidence(this.s.egg, subject.id, comments) : hatchlingEvidence(this.s.egg, subject.id, comments);
     const scores = await this.checklist(e, subject.name);
+    const previous = this.get(subject.id);
     const changed = !previous || DIMENSIONS.some((d) => Math.abs(previous.scores[d] - scores[d]) > 0.05) || previous.missing.length !== e.facts.length;
     // The rules cost nothing, so they are read every time. Only the model's look waits for a change (look.ts).
     const paths = pathsFrom(e, previous?.paths ?? [], scores);
@@ -115,13 +115,13 @@ export class Growth {
     return next;
   }
 
-  private setPath(subject: string, path: string, status: GrowthPath["status"]): { record: GrowthRecord; path: GrowthPath } | undefined {
+  private setPath(subject: string, path: string, status: GrowthPath["status"], issue?: string): { record: GrowthRecord; path: GrowthPath } | undefined {
     const r = this.get(subject);
     const p = r?.paths.find((x) => x.id === path);
     if (!r || !p) return undefined;
-    const record = { ...r, paths: r.paths.map((x) => (x.id === path ? { ...x, status } : x)) };
+    const record = { ...r, paths: r.paths.map((x) => (x.id === path ? { ...x, status, issue } : x)) };
     this.save(record);
-    return { record, path: { ...p, status } };
+    return { record, path: { ...p, status, issue } };
   }
 
   decline(subject: string, path: string, comment?: string): void {
@@ -130,30 +130,42 @@ export class Growth {
   }
 
   /** Build approves the idea. Opal builds it, or the hatchling it is about does it as a task of its own. */
-  grow(subject: string, path: string): void {
-    if (!this.get(subject)?.paths.some((p) => p.id === path && p.status === "suggested")) return;
+  grow(subject: string, path: string): boolean {
+    if (!this.get(subject)?.paths.some((p) => p.id === path && p.status === "suggested")) return false;
     const set = this.setPath(subject, path, "approved");
-    if (!set) return;
+    if (!set) return false;
     const p = set.path;
     const work = growthWork(p, set.record.subjectKind);
     const h = this.s.egg.definition.hatchlings[subject];
     const comments = set.record.comments.map((c) => c.text).join(" / ");
     const said = comments ? `\nThe user's comments on this part of the workspace, which outrank everything else: ${comments}` : "";
-    if (p.by === "self" && h) {
-      const task = work.task;
-      const extra = `The owner asked for this from your growth view. Why: ${p.why}${said}`;
-      const run = h.runs === "cloud+local" && h.kind !== "first"
-        ? this.s.cloud.runNow(h, `${task}\n${extra}`).then(() => true)
-        : this.s.runs.start({ hatchling: h.id, origin: "growth", growthPath: path, request: task, extra, busy: "beside" }).then((o) => !!o && (o.merged || o.run.status === "done"));
-      // Done, it is built. Stopped or failed, it is offered again.
-      void run.catch(() => false).then((ok) => { this.setPath(subject, path, ok ? "built" : "suggested"); return this.review({ id: h.id, name: h.name ?? (h.kind === "first" ? "Opal" : "Helper"), kind: "hatchling" }, "after-build"); }).catch(() => undefined);
-      return;
+    const self = p.by === "self" && !!h;
+    const request = self ? work.task : `Grow ${subject}: ${p.title}`;
+    const extra = self ? `The owner asked for this from your growth view. Why: ${p.why}${said}`
+      : `What to do: ${work.task}\nWhy: ${p.why}\nIt should unlock: ${work.benefit}${said}`;
+    if (self && h.runs === "cloud+local" && h.kind !== "first") {
+      this.s.errands.grow(h, path, `${request}\n${extra}`);
+    } else {
+      void this.s.runs.start({
+        hatchling: self ? h.id : "h_first", origin: "growth", growthPath: path, request, extra,
+        busy: "beside", memory: `growth:${subject}:${path}`,
+      }).then((outcome) => {
+        const done = outcome && (outcome.merged || self && outcome.run.status === "done");
+        const issue = done ? undefined : outcome?.run.note ?? (outcome?.run.status === "done"
+          ? "Opal finished without applying a build." : "The run stopped. Try again.");
+        this.finished(subject, path, issue);
+      }, () => this.finished(subject, path, "The run could not start. Try again."));
     }
-    void this.s.runs.start({
-      hatchling: "h_first", origin: "growth", growthPath: path,
-      request: `Grow ${subject}: ${p.title}`,
-      extra: `What to do: ${work.task}\nWhy: ${p.why}\nIt should unlock: ${work.benefit}${said}`,
-    }).then((o) => { if (o?.merged) this.setPath(subject, path, "built"); }).catch(() => undefined);
+    return true;
+  }
+
+  finished(subject: string, path: string, issue?: string): void {
+    if (!this.get(subject)?.paths.some(p => p.id === path && p.status === "approved")) return;
+    const set = this.setPath(subject, path, issue ? "suggested" : "built", issue?.slice(0, 240));
+    if (!set) return;
+    this.s.egg.stream.emit({ type: "notice", text: issue ? issue.slice(0, 240) : `Finished · ${set.path.title}` });
+    const h = this.s.egg.definition.hatchlings[subject];
+    if (!issue && h) void this.review({ id: h.id, name: h.name ?? (h.kind === "first" ? "Opal" : "Helper"), kind: "hatchling" }, "after-build").catch(() => undefined);
   }
 
   /** What the analyst is told about how the app is used. */
