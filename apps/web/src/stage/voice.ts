@@ -259,7 +259,7 @@ async function localTurn(text: string, heard: string | undefined, valid: () => b
   const call = named(text, s.definition);
   if (call) {
     endLocalReply(); giveFloor(call.hatchling); voiceOf?.cut(); set({ held: null });
-    if (call.rest) submitLocal(call.rest, call.hatchling, undefined, undefined, undefined, screen);
+    if (call.rest) submitLocal(call.rest, call.hatchling, undefined, from === call.hatchling ? receipt : undefined, from === call.hatchling ? id : undefined, screen);
     return;
   }
   if (floor() && from !== "h_first" && !(s.work[from] ?? []).some(w => !w.ended && isDialogue(w) && w.status === "waiting")) {
@@ -291,8 +291,13 @@ async function startEars(mine: number): Promise<void> {
   let turns = Promise.resolve();
   try {
     const eligible = () => mine === gen && !!floor() && !!getState().thread && !!mouth && !!getState().speaks && !voice.muted && !handoff.pending() && !replying();
+    const cueWords = (text: string) => {
+      const call = named(text, getState().definition);
+      if (!call) return text;
+      return call.hatchling === speaker() ? call.rest : "";
+    };
     cue = earlyCue({
-      decide: async text => eligible() && !named(text, getState().definition)
+      decide: async text => eligible()
         ? (await post<{ cue: VoiceCue | null }>("/api/voice/cue", { text, previous: saidBy(speaker()).findLast(isDialogue)?.text })).cue : null,
       play: id => eligible() && playReceiptCaption(id, speaker() === "h_first" ? getState().thread! : "w." + speaker(), mouth!),
       stop: () => { clearReceiptCaption(); mouth?.stopCue(); },
@@ -305,11 +310,11 @@ async function startEars(mine: number): Promise<void> {
         if (mine !== gen) return;
         if (e.type === "status") { if (e.status === "live") chime(); if (e.status !== "closed") set({ status: e.status }); }
         else if (e.type === "listening") { mouth?.hush(e.on); if (e.on) cue?.start(); set({ listening: e.on }); }
-        else if (e.type === "draft") { cue?.draft(e.text); set({ draft: { user: e.text, hatchling: "" } }); }
+        else if (e.type === "draft") { cue?.draft(cueWords(e.text)); set({ draft: { user: e.text, hatchling: "" } }); }
         else if (e.type === "hold") { mouth?.pause(); set({ held: mouth ? getState().live[speaker()] ?? "" : e.mark }); }
         else if (e.type === "release") { mouth?.resume(); set({ held: null }); }
         else if (e.type === "turn") {
-          const receipt = cue?.finish(e.text), id = receipt && receiptTurnId();
+          const receipt = cue?.finish(cueWords(e.text)), id = receipt && receiptTurnId();
           const scope = scopeVersion;
           const invited = handoff.pending();
           const valid = () => mine === gen && scope === scopeVersion;

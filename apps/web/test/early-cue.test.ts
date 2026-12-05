@@ -84,3 +84,13 @@ it("plays a clear request at submission when the judge is late, and honors a tim
     expect(play).toHaveBeenCalledTimes(silent ? 0 : 1);
   }
 });
+
+it("retries the chosen clip at submission if playback became ready during the pause", async () => {
+  const { c, play, answer } = setup();
+  c.pause(); c.draft("My train was cancelled.");
+  play.mockReturnValueOnce(false);
+  await answer("My train was cancelled.", "disappointment");
+  c.draft("");
+  expect(c.finish("My train was cancelled.")).toBe("disappointment");
+  expect(play.mock.calls).toEqual([["disappointment"], ["disappointment"]]);
+});

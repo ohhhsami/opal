@@ -24,3 +24,12 @@ it("recognizes clear offline turns and leaves a question or an explicit silent d
   expect(await voiceCue(async () => null, "Did the review move?", "")).toBeNull();
   expect(await voiceCue(async () => [{ type: "choice", name: "receipt", choice: "silence", confidence: 1 }], "Move it now.", "")).toBeNull();
 });
+
+it("acknowledges common spoken requests and complaints without a provider", async () => {
+  for (const [text, cue] of [
+    ["Can you move the review to Monday?", "request"], ["Could you please show me the calendar?", "request"],
+    ["Still nothing.", "complaint"], ["It still didn't show up.", "complaint"], ["Yes, please.", "agreement"],
+    ["Can you hear me?", null], ["Still nothing?", null], ["Can you move it? What would happen?", null],
+    ["Could you move it unless someone objects?", null],
+  ] as const) expect(await voiceCue(async () => null, text, "")).toBe(cue);
+});
