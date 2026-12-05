@@ -21,7 +21,8 @@ it("shows ordered tasks and approval facts without exposing the private handoff"
     await tab.getByRole("region", { name: "Lift history" }).waitFor();
     await expect.poll(() => tab.getByRole("region", { name: "Lift history" }).locator("ol li").allTextContents()).toEqual(["Check the empty table.", "Keep the normal height."]);
     expect(await tab.getByRole("textbox", { name: "Goal" }).count()).toBe(0);
-    await tab.getByRole("button", { name: "Edit goal" }).click();
+    await tab.getByText("Request details", { exact: true }).click();
+    await tab.getByRole("button", { name: "Set a goal" }).click();
     expect(await tab.getByRole("textbox", { name: "Goal" }).inputValue()).toBe("Private implementation instructions.");
     await tab.getByRole("button", { name: "Close", exact: true }).click();
     expect(await tab.locator(".waiting-toast ul li").allTextContents()).toEqual(["The total is $8.50.", "Tax is included."]);

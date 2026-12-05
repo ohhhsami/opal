@@ -1,21 +1,20 @@
 // Requests: what the owner asked for, kept until it is really done (plan/26-several-at-once.md). A run saying it is
 // done is not enough: its work must have landed, or its answer come back. Anything else stays open and in view, and
 // the hatchling is reminded of it, until it is done or the owner drops it. Only the owner drops one.
-import { newId, type OwnerRequest, type RequestStatus } from "@egg/schema";
+import { newId, type Card, type OwnerRequest, type RequestStatus } from "@egg/schema";
 import type { Judge } from "../judges/index.ts";
 import type { Services } from "../services.ts";
 import { asksByWords } from "./effort.ts";
 import type { StartInput } from "./runner.ts";
 import { GOAL_NOTE, stuck, type Try, waitBefore } from "./goals.ts";
+import { assessRequest } from "./request-outcome.ts";
 import { shortTitle, type Topics } from "./topics.ts";
 
 /** How a run ended, for the requests it carried. */
 export type RunEnd = { status: string; merged: boolean; held: boolean; said: string; cancelled: boolean };
 
-const JUDGE_MS = 4000;
-const SURE = 0.6;
 const OPEN: RequestStatus[] = ["working", "waiting", "open"];
-const NOTE = { failed: "It went wrong", stopped: "Stopped before it was done", budget: "Ran out of budget", held: "Waiting for your choice", you: "Waiting for you", part: "Part of it is left", data: "Some of it was not saved", none: GOAL_NOTE.none };
+const NOTE = { failed: "It went wrong", stopped: "Stopped before it was done", budget: "Ran out of budget", held: "Waiting for your choice", you: "Waiting for you", data: "Some of it was not saved", none: GOAL_NOTE.none };
 const tries = (raw: unknown): Try[] => (typeof raw === "string" ? JSON.parse(raw) as Try[] : []);
 
 export class Requests {
@@ -31,8 +30,20 @@ export class Requests {
     return topic?.title ?? shortTitle(String(r.text));
   }
 
+  private questions(run: string): OwnerRequest["questions"] {
+    const rows = this.db.all<{ id: string; json: string; optional: number }>(`SELECT s.id, s.json, m.key LIKE 'offer:%' AS optional FROM meta m JOIN stage s ON s.kind = 'card'
+      AND m.key IN ('ask:' || json_extract(s.json, '$.content.askId'), 'offer:' || json_extract(s.json, '$.content.askId'))
+      WHERE (m.key LIKE 'ask:%' AND m.value = ?) OR (m.key LIKE 'offer:%' AND CASE WHEN json_valid(m.value) THEN json_extract(m.value, '$.run') END = ?)
+      ORDER BY s.at, s.rowid`, run, run);
+    return rows.flatMap(row => {
+      const { askId, question, options, several } = (JSON.parse(row.json) as Card).content;
+      return askId && question && options ? [{ card: row.id, askId, question, options, several, optional: !!row.optional }] : [];
+    });
+  }
+
   private row(r: Record<string, unknown>): OwnerRequest {
-    return { queue: r.run ? this.db.meta(`run:queue:${r.run}`) : undefined, id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: this.title(r), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
+    return { ownerWords: typeof r.owner_words === "string" ? r.owner_words : undefined, questions: r.run && (r.status === "open" || r.status === "waiting" || r.status === "done") ? this.questions(String(r.run)) : undefined,
+      nextStep: r.note === "Still to do" ? String(r.next_step ?? "") || undefined : undefined, queue: r.run ? this.db.meta(`run:queue:${r.run}`) : undefined, id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: this.title(r), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
       goal: !!r.goal, tries: tries(r.tries).filter((t) => !t.owner).length, options: typeof r.options === "string" ? JSON.parse(r.options) as string[] : [], said: (r.said as string | null) || null };
   }
 
@@ -42,7 +53,11 @@ export class Requests {
    */
   inView(): OwnerRequest[] {
     const marks = OPEN.map(() => "?").join(", ");
-    return this.db.all<Record<string, unknown>>(`SELECT * FROM requests WHERE (thread = ? OR thread LIKE 'w.%') AND status IN (${marks}) ORDER BY at`, this.s.stage.thread, ...OPEN).map((r) => this.row(r));
+    return this.db.all<Record<string, unknown>>(`SELECT * FROM requests WHERE (thread = ? OR thread LIKE 'w.%') AND
+      (status IN (${marks}) OR (status = 'done' AND run IN (
+        SELECT json_extract(m.value, '$.run') FROM meta m JOIN stage s ON s.id = json_extract(m.value, '$.card')
+        WHERE m.key GLOB 'offer:*' AND s.kind = 'card'
+      ))) ORDER BY at`, this.s.stage.thread, ...OPEN).map((r) => this.row(r));
   }
 
   /** What is not done yet in a conversation, oldest first. */
@@ -67,8 +82,8 @@ export class Requests {
   }
 
   /** A crash can precede the turn classifier. Keep enough to finish opening the request in that case. */
-  rememberOpening(run: string, thread: string, { asks, goal, from, again, topic }: StartInput): void {
-    this.db.setMeta(`opening:${run}`, JSON.stringify({ thread, classify: !!asks, goal, from, again, topic }));
+  rememberOpening(run: string, thread: string, { asks, goal, from, again, topic, replyTo }: StartInput): void {
+    this.db.setMeta(`opening:${run}`, JSON.stringify({ thread, classify: !!asks, goal, from, again, topic, ownerWords: replyTo?.words }));
   }
 
   forgetOpening(run: string): void { this.db.run("DELETE FROM meta WHERE key = ?", `opening:${run}`); }
@@ -79,10 +94,10 @@ export class Requests {
     for (const row of rows) this.db.transaction(() => {
       this.forgetOpening(row.id);
       if (["done", "failed", "over-budget"].includes(row.status) || (row.status === "stopped" && row.note !== "Interrupted by a restart")) return;
-      const o = JSON.parse(row.value) as Pick<StartInput, "from" | "goal" | "again" | "topic"> & { thread: string; classify: boolean };
+      const o = JSON.parse(row.value) as Pick<StartInput, "from" | "goal" | "again" | "topic"> & { thread: string; classify: boolean; ownerWords?: string };
       if (o.classify && !asksByWords(row.request)) return;
       const topic = o.topic ?? topics.get(o.thread, row.id)?.id;
-      this.opened(o.thread, row.hatchling, row.request, row.id, topic, o.again, o.from, o.goal);
+      this.opened(o.thread, row.hatchling, row.request, row.id, topic, o.again, o.from, o.goal, o.ownerWords);
     });
   }
 
@@ -90,14 +105,14 @@ export class Requests {
    * A run begins for something the owner asked. Work a stopped run left for it (`carried`) comes with it, so nothing
    * the owner asked is dropped because they spoke again. A run that picks up a request names it in `again`.
    */
-  opened(thread: string, hatchling: string, text: string, run: string, topic?: string, again?: string, from?: string, goal = false): void {
+  opened(thread: string, hatchling: string, text: string, run: string, topic?: string, again?: string, from?: string, goal = false, ownerWords?: string): void {
     const now = new Date().toISOString();
     // Work handed to a helper takes the request with it: it is done when the helper's work is.
     // It takes the name of the work it became, so its chip and the helper's work are called the same.
     this.forgetOpening(run);
     const handed = from ? Number(this.db.run("UPDATE requests SET run = ?, hatchling = ?, topic = COALESCE(?, topic), updated = ? WHERE run = ? AND status = 'working'", run, hatchling, topic ?? null, now, from).changes ?? 0) : 0;
     if (again && this.get(again)) { this.db.run("UPDATE requests SET hatchling = ?, topic = COALESCE(?, topic) WHERE id = ?", hatchling, topic ?? null, again); this.set(again, "working", null, run); }
-    else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?)", newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0);
+    else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal, owner_words) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?, ?)", newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0, ownerWords ?? null);
     this.takeCarried(thread, hatchling, run);
   }
 
@@ -192,25 +207,44 @@ export class Requests {
     return `Still not done for the user in this conversation. Do not forget them: finish one when the user's words are about it, and say so when you do.\n${left.map((r) => `- "${r.text}"${r.note ? ` (${r.note.toLowerCase()})` : ""}`).join("\n")}`;
   }
 
+  /** One verification in the original conversation, including partial reports from older versions. */
+  reviewPartial(): void {
+    const requests = this.inView();
+    for (const r of requests) {
+      if (r.goal || r.status !== "open" || !r.run || !["Part of it is left", "Completion unconfirmed", "Still to do"].includes(r.note ?? "")) continue;
+      if (r.questions?.length || this.s.runs.running(r.hatchling).length || !this.s.egg.definition.hatchlings[r.hatchling]) continue;
+      const key = `request-reviewed:${r.id}`;
+      if (this.db.meta(key)) continue;
+      this.db.transaction(() => {
+        this.db.setMeta(key, r.run!);
+        if (!this.s.carryOn(r.id, undefined, undefined, true)) this.db.run("DELETE FROM meta WHERE key = ?", key);
+      });
+    }
+  }
+
   /** A run ended. Its requests are done only when its work is really in, or its answer came back. */
   async ended(run: string, end: RunEnd, judge: Judge): Promise<void> {
     const mine = this.db.all<Record<string, unknown>>("SELECT * FROM requests WHERE run = ? AND status = 'working'", run).map((r) => this.row(r));
     if (!mine.length) return;
     const data = !!this.db.meta(`landdata:${run}`);
     for (const r of mine) {
-      const [status, note]: [RequestStatus, string | null] = end.cancelled ? ["dropped", null]
+      const [status, note, nextStep]: [RequestStatus, string | null, string?] = end.cancelled ? ["dropped", null]
         : end.status === "stopped" ? ["open", NOTE.stopped]
         : end.status === "failed" ? ["open", this.s.runs.get(run)?.note || NOTE.failed]
         : end.status === "over-budget" ? ["open", NOTE.budget]
         : end.held ? ["waiting", NOTE.held]
         : r.goal && r.options.length ? ["waiting", GOAL_NOTE.pick]
         : data ? ["open", NOTE.data]
-        : await this.left(judge, r.text, end.said).then((left): [RequestStatus, string | null] => (left === "done" ? ["done", null] : [left === "you" ? "waiting" : "open", NOTE[left]]));
+        : await assessRequest(judge, r, end.said, this.s.runs.details(run)?.lastSave).then((outcome): [RequestStatus, string | null, string?] => {
+          if (outcome.kind === "part") return ["open", outcome.nextStep ? "Still to do" : "Completion unconfirmed", outcome.nextStep];
+          if (outcome.kind === "done") return ["done", null];
+          return [outcome.kind === "you" ? "waiting" : "open", NOTE[outcome.kind]];
+        });
       // The owner may have dropped or retried this request while the judge was replying.
       const current = this.get(r.id);
       if (current?.run !== run || current.status !== "working") continue;
       // What it last said stays with it, so the owner sees what it asks or why it stopped.
-      if (status !== "done" && status !== "dropped") this.db.run("UPDATE requests SET said = ? WHERE id = ?", end.said.trim().slice(0, 1200) || null, r.id);
+      if (status !== "dropped") this.db.run("UPDATE requests SET said = ?, next_step = ? WHERE id = ?", end.said.trim() || null, nextStep ?? null, r.id);
       this.set(r.id, status, note);
       // A goal not reached is tried again, another way, unless it waits on the owner, ran out of budget or was cut off.
       if (!r.goal || status !== "open" || end.status === "over-budget" || end.status === "stopped") continue;
@@ -220,22 +254,4 @@ export class Requests {
     }
   }
 
-  /** Whether the reply finished the request, waits on the owner, or left part of it. Without a sure judge: finished. */
-  private async left(judge: Judge, asked: string, said: string): Promise<"done" | "you" | "part" | "none"> {
-    if (!said.trim()) return "done";
-    const answers = await Promise.race([
-      judge(`The user asked:\n${asked}\n\nThe helper's last reply:\n${said}`, [{
-        type: "choice", name: "left", instructions: "After this reply, is what the user asked for done?",
-        choices: [
-          { value: "done", description: "Done, or fully answered." },
-          { value: "you", description: "It waits for the user: an approval, a choice or an answer the reply asks for before it goes on." },
-          { value: "part", description: "Part of what was asked is not done, and the reply does not wait for the user." },
-          { value: "none", description: "It says it could not do it, or did something else in its place." },
-        ],
-      }]).catch(() => null),
-      new Promise<null>((r) => setTimeout(() => r(null), JUDGE_MS).unref()),
-    ]);
-    const a = answers?.find((x) => x.type === "choice" && x.name === "left");
-    return a?.type === "choice" && a.confidence >= SURE && (a.choice === "you" || a.choice === "part" || a.choice === "none") ? a.choice : "done";
-  }
 }

@@ -88,3 +88,11 @@
 .goal-next input[type="radio"] { flex: none; margin: 0; accent-color: var(--egg-accent); }
 .goal-custom { align-items: center; }
 .goal-next > button { justify-self: start; }
+
+.work-request-details { font-size: 12px; }
+.work-request-details summary { cursor: pointer; color: var(--egg-ink-2); }
+.work-request-details[open] > * + * { margin-top: 8px; }
+
+.work-decision { min-width: 0; margin: 0; padding: 0; border: 0; }
+.work-decision legend { padding: 0 0 6px; font-weight: 600; overflow-wrap: anywhere; }
+.work-decision .work-ask-options, .work-decision .work-caption + button { margin-top: 6px; }

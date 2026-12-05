@@ -188,7 +188,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "ask_user", label: () => "asking you",
-      description: "Asks the user a question with short options and waits for the answer. several: true when more than one option can apply, so the user may pick any number. The user may always type an answer of their own instead. Only for what the user alone knows or decides (their own facts, taste, plans, a choice, a yes to spend): anything that can be found, look up first in the workspace, other_work and the web, and never ask the user to fill it in.",
+      description: "Asks one concrete question and waits for its answer. Name the item and the decision in the question. Each option answers that question and names what will happen, including what declining leaves as it is. Ask separate questions for independent decisions. several: true when more than one option can apply, so the user may pick any number. The user may always type an answer of their own instead. Only for what the user alone knows or decides (their own facts, taste, plans, a choice, a yes to spend): anything that can be found, look up first in the workspace, other_work and the web, and never ask the user to fill it in.",
       shape: { question: z.string(), options: z.array(z.string().max(60)).min(2), several: z.boolean().optional() },
       handler: async (a) => {
         // The question is up before the run is said to wait, so whoever watches the work sees what it asks.
@@ -201,16 +201,17 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "offer", label: () => "offering more",
-      description: "Offers the user more than they asked for, without waiting: a choice card with the things you could do next, each with the task you would be given if they pick it, plus Not now. several: true when they could want more than one. Picking starts that work as a new turn; the user may also type a task of their own.",
+      description: "Offers the user more than they asked for, without waiting: a choice card with the things you could do next, each with the task you would be given if they pick it, plus a decline label that describes leaving that item as it is. State one concrete question per independent decision. several: true when they could want more than one. Picking starts that work as a new turn; the user may also type a task of their own.",
       shape: {
         question: z.string().max(120),
+        decline: z.string().trim().min(1).max(60).describe("Answer to this question that keeps this item as it is, e.g. Leave stock unconfirmed").optional(),
         choices: z.array(z.object({ label: z.string().max(40), task: z.string() })).min(1).max(4),
         several: z.boolean().optional(),
       },
       handler: async (a) => {
         const choices = (a.choices as { label: string; task: string }[]).map((c) => ({ label: stripEmoji(c.label).trim(), task: c.task.trim() })).filter((c) => c.label && c.task);
         if (!choices.length) return "Give each choice a label and a task.";
-        s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id, a.several === true, run.id);
+        s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id, a.several === true, run.id, typeof a.decline === "string" ? a.decline : undefined);
         return "Offer shown. Do not wait for it: finish your turn.";
       },
     },

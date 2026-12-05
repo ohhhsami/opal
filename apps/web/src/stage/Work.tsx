@@ -4,10 +4,11 @@
 // its steps as they happen and its words as they are written. Its icon in the top bar puts the column away.
 import { focusProps } from "../focus.ts";
 import { Icon, QueuePoints } from "@egg/blocks";
-import type { OwnerRequest, RunStatus } from "@egg/schema";
+import type { OwnerRequest, RunStatus, WorkQuestion } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { getState, hideWork, setState, talkTo, toast, useStore } from "../state.ts";
+import { Linked } from "./Linked.tsx";
 import { Face } from "./Face.tsx";
 import { GoalChoices } from "./GoalChoices.tsx";
 import { Choices } from "./Choices.tsx";
@@ -42,10 +43,20 @@ function useOpen() {
   return { items, left, watching, open: items.find((w) => w.run === watching), openAsk: left.find((r) => r.id === watching) };
 }
 
+function partialReport(r: OwnerRequest): boolean {
+  return !!r.nextStep || r.note === "Completion unconfirmed" || r.note === "Part of it is left";
+}
+
+function requestMark(r: OwnerRequest) {
+  if (r.questions?.length) return r.questions.every(q => q.optional) ? "report" : "waiting";
+  if (r.status === "waiting") return "waiting";
+  return partialReport(r) ? "report" : "open";
+}
+
 /** Whether there is work to show: more than one thing going on, something beside, or something asked and not done. */
 function useAny(): { any: boolean; amber: boolean } {
   const { items, left, open } = useOpen();
-  return { any: items.length > 1 || items.some((w) => w.beside) || !!open || left.length > 0, amber: left.length > 0 || items.some((w) => stateOf(w) === "waiting") };
+  return { any: items.length > 1 || items.some((w) => w.beside) || !!open || left.length > 0, amber: left.some(r => requestMark(r) !== "report") || items.some((w) => stateOf(w) === "waiting") };
 }
 
 /**
@@ -93,12 +104,12 @@ export function WorkRow() {
               {doing && <span className="work-doing">{doing}</span>}
             </button>
           ) };
-        }), ...left.map((r) => ({ key: r.id, amber: true, el: (
-          <button key={r.id} {...focusProps("task", r.id, r.title)} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={r.status === "waiting" ? "waiting" : "open"} aria-pressed={watching === r.id} aria-label={`${r.title}: ${r.note ?? "Not done"}`} onClick={() => watch(watching === r.id ? null : r.id)}>
+        }), ...left.map((r) => ({ key: r.id, amber: requestMark(r) !== "report", el: (
+          <button key={r.id} {...focusProps("task", r.id, r.title)} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={requestMark(r)} aria-pressed={watching === r.id} aria-label={`${r.title}: ${requestState(r)}`} onClick={() => watch(watching === r.id ? null : r.id)}>
             {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
             <Mark state="open" goal={r.goal} />
             <span className="work-title">{r.title}</span>
-            <span className="work-doing">{r.note ?? "Not done"}</span>
+            <span className="work-doing">{requestState(r)}</span>
           </button>
         ) }))].sort((a, b) => Number(b.amber) - Number(a.amber)).flatMap((c) => (c.key === watching && panel ? [panel, c.el] : [c.el]))}
     </div>
@@ -117,6 +128,14 @@ function Who({ id }: { id: string }) {
   return <button type="button" className="work-who" aria-label="Open conversation" onClick={() => { watch(null); talkTo(id); }}><Face id={id} size={20} /></button>;
 }
 
+function requestState(r: OwnerRequest): string {
+  if (r.questions?.length) return r.questions[0]!.question;
+  if (r.nextStep) return r.nextStep;
+  if (r.note === "Part of it is left" || r.note === "Completion unconfirmed") return "No question for you";
+  if (r.note === "Pick another way") return "Waiting for your choice";
+  return r.note ?? (r.status === "working" ? "Working" : "Open");
+}
+
 /**
  * Something asked that is not done: what it was, why it is not done, and the ways on. Automatic retries make it a goal,
  * tried another way each time until it is reached; its words can be rewritten first, or one of the ways that come
@@ -124,17 +143,18 @@ function Who({ id }: { id: string }) {
  */
 function RequestPanel({ r }: { r: OwnerRequest }) {
   // Its hatchling asked the owner something: the panel is for the answer, which it goes on with.
-  const asks = r.status === "waiting" && r.note === "Waiting for you" && !!r.said;
+  const questions = r.questions ?? [];
+  const asks = !questions.length && r.status === "waiting" && r.note === "Waiting for you" && /[?？؟]/.test(r.said ?? "");
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(asks ? "" : r.text);
   useEffect(() => { setEditing(false); setText(asks ? "" : r.text); }, [r.id, r.text, asks]);
   const sending = useRef(false);
-  const send = async (words?: string) => {
-    if (sending.current || ((asks || words !== undefined) && !words?.trim())) return;
+  const send = async (words?: string, action: "answer" | "goal" | "again" | "drop" = asks ? "answer" : "goal") => {
+    if (sending.current || ((action === "answer" || words !== undefined) && !words?.trim())) return;
     sending.current = true;
     try {
-      const result = await post<{ started: boolean }>(`/api/requests/${r.id}/${asks ? "answer" : "goal"}`, { text: words?.trim() });
-      if (!result.started) toast("Could not resume this request");
+      const result = await post<{ started?: boolean; dropped?: boolean }>(`/api/requests/${r.id}/${action}`, { text: words?.trim() });
+      if (!(result.started || result.dropped)) toast(action === "drop" ? "Could not close this request" : "Could not resume this request");
       else if (getState().watching === r.id) watch(null);
     } catch (error) {
       toast(error instanceof Error ? error.message : "Could not send");
@@ -142,17 +162,20 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
       sending.current = false;
     }
   };
-  const hasAlternatives = !asks && r.options.length > 0;
-  const retryLabel = r.goal ? "Retry current goal" : "Retry automatically";
+  const hasAlternatives = !questions.length && !asks && r.options.length > 0;
+  const retryLabel = r.goal ? "Retry current goal" : "Make goal and continue";
+  const plain = r.status === "open" && !r.goal;
+  const partial = partialReport(r);
+  const retry = !questions.length && r.status === "open" && !hasAlternatives && !partial;
   return (
-    <section className="work-panel" aria-label={r.title} data-state={r.status === "waiting" ? "waiting" : "open"}>
+    <section className="work-panel" aria-label={r.title} data-state={requestMark(r)}>
       <header className="work-panel-head">
         <Who id={r.hatchling} />
         <Mark state="open" goal={r.goal} />
         <div className="work-request-heading">
-          <span className="work-caption">{r.goal ? "Current goal" : "Request"}</span>
+          <span className="work-caption">{r.goal ? "Current goal" : partial && !questions.length ? "Work update" : "Request"}</span>
           <span className="work-panel-title">{r.title}</span>
-          <span className="work-panel-state">{r.note === "Pick another way" ? "Waiting for your choice" : r.note ?? "Not done"}</span>
+          <span className="work-panel-state">{questions.length ? (questions.every(q => q.optional) ? "Optional follow-ups" : "Waiting for your answer") : r.nextStep ? "Still to do" : requestState(r)}</span>
         </div>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>
@@ -169,31 +192,62 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
         </>
       ) : (
         <>
-          {r.queue && <div><div className="work-caption">Planned work</div><QueuePoints text={r.queue} /></div>}
-          {r.said && <div><div className="work-caption">{asks ? "Question for you" : "Outcome of last attempt"}</div>
-            <div className="work-said"><QueuePoints text={r.said} /></div>
+          {r.ownerWords ? <div><div className="work-caption">You asked</div><div className="work-said">{r.ownerWords}</div></div>
+            : r.queue && !retry && <div><div className="work-caption">Requested work</div><QueuePoints text={r.queue} /></div>}
+          {r.nextStep && <div className="work-said">{r.nextStep}</div>}
+          {r.said && !asks && r.said.trim() !== r.nextStep && !questions.some(q => q.question === r.said) && <div><div className="work-caption">Last update</div>
+            <div className="work-said"><Linked text={r.said.replace(/\*\*([^*\n]+)\*\*/g, "$1")} /></div>
           </div>}
+          {questions.map(q => <QuestionCard key={q.askId} question={q} />)}
           {hasAlternatives && <GoalChoices options={r.options} onRetry={send} />}
-          {asks && (r.options.length > 0
-            ? <Choices options={r.options} onAnswer={([answer]) => void send(answer)} />
-            : <label className="work-field"><span className="work-caption">Your answer</span>
-                <textarea className="work-words work-goal-text" autoFocus value={text} onChange={e => setText(e.target.value)}
-                  onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
-              </label>)}
-          <div className="work-ask-options">
-            {asks && !r.options.length && <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()} onClick={() => void send(text)}>Send answer</button>}
-            {!asks && !hasAlternatives && <button type="button" className="egg-button" data-tone="accent" onClick={() => void send()}>{retryLabel}</button>}
-            {!asks && !r.goal && <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/again`).catch(() => undefined); }}>Retry once</button>}
-            {!asks && <button type="button" className="egg-button" onClick={() => setEditing(true)}>Edit goal</button>}
-            <button type="button" className="egg-button" onClick={() => { watch(null); void post(`/api/requests/${r.id}/drop`).catch(() => undefined); }}>{r.goal ? "Stop pursuing goal" : "Drop request"}</button>
-          </div>
+          {asks && <fieldset className="work-decision">
+            <legend>{r.said}</legend>
+            {r.options.length ? <Choices options={r.options} onAnswer={([answer]) => void send(answer)} />
+              : <form onSubmit={e => { e.preventDefault(); void send(text); }}>
+                  <textarea className="work-words work-goal-text" aria-label="Your answer" autoFocus value={text} onChange={e => setText(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
+                  <button type="submit" className="egg-button" data-tone="accent" disabled={!text.trim()}>Send answer</button>
+                </form>}
+          </fieldset>}
+          {retry && <fieldset className="work-decision">
+            <legend>Try {r.goal ? "this goal" : "this request"} again?</legend>
+            {r.queue ? <QueuePoints text={r.queue} /> : <div className="work-said">{r.text}</div>}
+            <div className="work-ask-options">
+              <button type="button" className="egg-button" onClick={() => void send(undefined, r.goal ? "goal" : "again")}>{r.goal ? "Resume automatic attempts" : "Try once more"}</button>
+              <button type="button" className="egg-button" onClick={() => watch(null)}>Leave for later</button>
+            </div>
+          </fieldset>}
+          {r.status !== "working" && <details className="work-request-details">
+            <summary>{r.goal ? "Goal details" : "Request details"}</summary>
+            {!retry && r.ownerWords && r.queue && <QueuePoints text={r.queue} />}
+            {!retry && !r.queue && r.text !== r.ownerWords && <div className="work-said">{r.text}</div>}
+            {(plain || (r.goal && r.status !== "done")) && <button type="button" className="egg-button" onClick={() => setEditing(true)}>{r.goal ? "Edit goal" : "Set a goal"}</button>}
+            {r.status === "open" && !questions.length && <fieldset className="work-decision">
+              <legend>Stop all further work on this {r.goal ? "goal" : "request"}?</legend>
+              <div className="work-caption">Anything already saved stays in place.</div>
+              <button type="button" className="egg-button" onClick={() => void send(undefined, "drop")}>Stop all further work</button>
+            </fieldset>}
+          </details>}
         </>
       )}
     </section>
   );
 }
 
-/** One piece of work, open to watch: what it has done, what it does now, what it has written so far. */
+/** A saved or live question and the answers that belong to its ID. */
+function QuestionCard({ question: q }: { question: WorkQuestion }) {
+  const answer = async (picks: string[]) => {
+    try {
+      const result = await post<{ ok: boolean }>("/api/answer", { askId: q.askId, option: picks });
+      if (!result.ok) toast("This question is no longer open");
+    } catch { toast("Could not send your answer"); }
+  };
+  return <fieldset className="work-decision">
+    <legend>{q.question}</legend>
+    <Choices immediate options={q.options} several={q.several} onAnswer={picks => void answer(picks)} />
+  </fieldset>;
+}
+
 function WorkPanel({ w }: { w: Item }) {
   const log = useRunLog(w.run);
   const state = stateOf(w);
@@ -218,12 +272,7 @@ function WorkPanel({ w }: { w: Item }) {
         </ol>
       )}
       {log.text.trim() && <div className="work-words"><QueuePoints text={log.text.trim()} /></div>}
-      {w.asking && !w.ended && (
-        <div className="work-ask">
-          <span className="work-ask-question">{w.asking.question}</span>
-          <Choices key={w.asking.askId} options={w.asking.options} several={w.asking.several} onAnswer={(picks) => void post("/api/answer", { askId: w.asking!.askId, option: picks }).catch(() => undefined)} />
-        </div>
-      )}
+      {w.asking && !w.ended && <QuestionCard key={w.asking.askId} question={w.asking} />}
     </section>
   );
 }

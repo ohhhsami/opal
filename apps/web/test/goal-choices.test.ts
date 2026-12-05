@@ -16,6 +16,7 @@ it("sends typed answers and selected options from waiting work in a small panel"
     const address = server.httpServer!.address();
     if (!address || typeof address !== "object") throw new Error("Missing fixture address");
     const tab = await browser.newPage({ viewport: { width: 390, height: 650 } });
+    tab.setDefaultTimeout(5000);
     const submitted: (string | undefined)[] = [];
     await tab.route("**/api/requests/ingredients/goal", async route => {
       submitted.push(route.request().postDataJSON().text);
@@ -29,8 +30,8 @@ it("sends typed answers and selected options from waiting work in a small panel"
     expect(await request.getByText("The Ingredients table is ready.", { exact: true }).isVisible()).toBe(true);
     expect(await goal.count()).toBe(0);
     expect(await request.getByText("Current goal", { exact: true }).isVisible()).toBe(true);
-    expect(await request.getByText("Outcome of last attempt").isVisible()).toBe(true);
-    const choices = request.getByRole("group", { name: "Goal for the next attempt" });
+    expect(await request.getByText("Last update").isVisible()).toBe(true);
+    const choices = request.getByRole("group", { name: "Which goal should Opal pursue next?" });
     expect(await choices.getByRole("radio", { name: "Keep current goal" }).isChecked()).toBe(true);
     const custom = choices.getByRole("textbox", { name: "New goal" });
     const replace = request.getByRole("button", { name: "Replace goal and retry" });
@@ -53,6 +54,7 @@ it("sends typed answers and selected options from waiting work in a small panel"
     await replace.click();
     await custom.waitFor({ state: "hidden" });
     await chip.click();
+    await request.getByText("Goal details", { exact: true }).click();
     await request.getByRole("button", { name: "Edit goal" }).click();
     expect(await goal.inputValue()).toContain("Polish the Ingredients page.");
     await goal.fill("Unsaved change");
@@ -79,9 +81,18 @@ it("sends typed answers and selected options from waiting work in a small panel"
         el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1);
       expect(fits, selector).toBe(true);
     }
-    const retry = panel.getByRole("button", { name: "Retry automatically" });
-    await retry.scrollIntoViewIfNeeded();
-    await retry.click({ trial: true });
+    expect(await panel.getByText("No question for you").isVisible()).toBe(true);
+    expect(await panel.locator(".work-said").first().innerText()).toContain("I saved December 4–17 meal details");
+    expect(await panel.getByRole("button", { name: /retry|drop/i }).count()).toBe(0);
+    expect(await panel.getByText("Save verified buying links.").isVisible()).toBe(true);
+    expect(await panel.getByRole("button", { name: /Check and finish|Finish remaining work|Close request|Stop all further work/ }).count()).toBe(0);
+    await panel.getByRole("button", { name: "Close", exact: true }).click();
+
+    await tab.getByRole("listitem", { name: /Buying links/ }).click();
+    const remaining = tab.getByRole("region", { name: "Buying links" });
+    expect(await remaining.getByText("Add buying links for Thursday.", { exact: true }).isVisible()).toBe(true);
+    expect(await remaining.getByRole("button", { name: "Finish remaining work" }).count()).toBe(0);
+    await remaining.getByRole("button", { name: "Close", exact: true }).click();
 
     await tab.route("**/api/runs/meal-plan/log", route => route.fulfill({ json: { steps: [], text: "", thinking: false } }));
     const answers: unknown[] = [];
@@ -89,7 +100,17 @@ it("sends typed answers and selected options from waiting work in a small panel"
       answers.push(route.request().postDataJSON());
       await route.fulfill({ json: { ok: true } });
     });
-    await panel.getByRole("button", { name: "Close" }).click();
+    await tab.getByRole("listitem", { name: /^Meal details:/ }).click();
+    expect(await tab.getByText("Can you match the recipes to my two-week menu and save them?").isVisible()).toBe(true);
+    expect(await tab.getByText("Optional follow-ups").isVisible()).toBe(true);
+    const stock = tab.getByRole("group", { name: "Check which Geylang shops have the ingredients in stock?" });
+    const delivery = tab.getByRole("group", { name: "Check which shops deliver to your address?" });
+    expect(await stock.getByRole("button", { name: "Check delivery" }).count()).toBe(0);
+    await stock.getByRole("button", { name: "Leave stock unconfirmed" }).click();
+    await delivery.getByRole("button", { name: "Check delivery", exact: true }).click();
+    await expect.poll(() => answers).toEqual([{ askId: "stock", option: ["Leave stock unconfirmed"] }, { askId: "delivery", option: ["Check delivery"] }]);
+    answers.length = 0;
+    await tab.getByRole("region", { name: "Meal details" }).getByRole("button", { name: "Close", exact: true }).click();
     await tab.getByRole("listitem", { name: /Plan meals/ }).click();
     const send = tab.getByRole("button", { name: "Send", exact: true });
     const other = tab.getByRole("textbox", { name: "Other" });

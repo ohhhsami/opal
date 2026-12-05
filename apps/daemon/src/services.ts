@@ -240,7 +240,7 @@ export class Services {
     // The owner speaks: a look back waits for the next pause, and one in flight gives way.
     const thread = retryTurn?.thread ?? talk ?? this.stage.thread;
     const previousTurn = this.runs.currentTurn(thread);
-    const replyTo = retryTurn ?? this.runs.beginTurn(thread);
+    const replyTo = retryTurn ?? this.runs.beginTurn(thread, text);
     const looking = this.lookBack.yieldTo(hatchling);
     if (looking) await looking;
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
@@ -318,7 +318,7 @@ export class Services {
    * their answer to what its hatchling last asked (`asked`, when that was a question card), said in the conversation
    * and given to the run.
    */
-  carryOn(id: string, answer?: string, asked?: string): boolean {
+  carryOn(id: string, answer?: string, asked?: string, reviewing = false): boolean {
     const r = this.runs.requests.get(id);
     if (!r || r.status === "working" || r.status === "done" || r.status === "dropped") return false;
     if (!this.egg.definition.hatchlings[r.hatchling]) return false;
@@ -329,10 +329,21 @@ export class Services {
     const here = !talk && r.hatchling !== "h_first";
     if (answer) this.stage.bubble("user", answer, { talk, source: "task" });
     // A goal is told every try before this one, the owner's answers among them, so it finds another way.
-    const extra = r.goal ? goalNote(this.runs.requests.triesOf(r.id))
-      : answer ? `You last said: "${asked ?? r.said ?? ""}". The user answers: "${answer}". Go on with this from there, finish it, and say when it is done.`
-      : `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.`;
-    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", source: "task", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "high", extra })
+    const history = r.goal ? this.runs.requests.triesOf(r.id) : [];
+    const revised = !!history.at(-1)?.was;
+    const offerAnswers = r.run && this.egg.db.meta(`offer-answers:${r.run}`);
+    const extra = [
+      offerAnswers && `Decisions already made about separate offers (accepted offers have their own work): ${offerAnswers}. Respect each answer.`,
+      r.goal && goalNote(history),
+      r.note && `Previous request status: ${r.note}`,
+      !answer && r.said && `The helper's last report: "${r.said}"`,
+      reviewing && "Check the original artifact and each requested item. Complete what was already requested where possible. If a decision really belongs to the owner, call ask_user with one concrete question naming the item and the choice. Give answers that state what happens to that item. Ask independent questions separately. An optional follow-up is a separate offer. A caveat by itself needs no decision. If blocked, report exactly which item is missing and why.",
+      answer ? `You last said: "${asked ?? r.said ?? ""}". The user answers: "${answer}". Go on with this answer.`
+        : reviewing ? "" : "The user asks you to carry on with this. Inspect the actual saved work first. Finish only what is missing from the request. If it is already complete, report where it is and stop.",
+      !revised && r.nextStep && `Previously identified unfinished step: ${r.nextStep}`,
+      !revised && r.queue && `Previous plan: ${r.queue}`,
+    ].filter(Boolean).join("\n\n");
+    void this.runs.start({ hatchling: r.hatchling, request: r.text, queue: revised ? undefined : r.queue, origin: "chat", source: "task", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "high", extra })
       .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     return true;
   }
@@ -347,7 +358,10 @@ export class Services {
     void this.turn(text, hatchling, context, heard, false, attachments, goal).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
-  resumeInterrupted(): void { resumeInterrupted(this); }
+  resumeInterrupted(): void {
+    resumeInterrupted(this);
+    this.runs.requests.reviewPartial();
+  }
 
   start(): void {
     // Each on its own: one that trips over something left behind does not keep the egg from opening.

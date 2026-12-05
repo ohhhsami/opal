@@ -64,7 +64,7 @@ describe("what the owner asked, kept until it is really done", () => {
     await until(() => driver.drives.length === 1);
     driver.drives[0]!.finish("Here is the plan. Shall I build it?");
     await until(() => asked(s)[0]!.status === "waiting");
-    expect(s.runs.requests.pending(s.stage.thread)[0]).toMatchObject({ status: "waiting", note: "Waiting for you", title: "Coffee shop with suppliers" });
+    expect(s.runs.requests.pending(s.stage.thread)[0]).toMatchObject({ status: "waiting", note: "Waiting for you", title: "Coffee shop with suppliers", ownerWords: "Set up my coffee shop with suppliers and an online store." });
   });
 
   it("keeps a failed request open, keeps it out of unrelated chat and picks it up on retry", async () => {
@@ -88,6 +88,51 @@ describe("what the owner asked, kept until it is really done", () => {
     driver.drives[2]!.finish("Saved.");
     await until(() => s.runs.requests.get(id)!.status === "done");
     expect(asked(s).map((r) => r.status)).toEqual(["done", "done"]);
+  });
+
+  it("continues from the named missing step and checks the saved work before writing again", async () => {
+    const { driver, s } = await open();
+    const queue = "1. Match portions and recipes.\n2. Save buying links.";
+    const report = "I saved the recipes. The buying links are missing.";
+    s.judge = async (state, questions) => {
+      const q = questions.find(q => q.name === "left");
+      if (q?.type !== "choice") return null;
+      expect(state).toContain(queue);
+      expect(q.choices.some(c => c.value === "step_1" && c.description.includes("Save buying links."))).toBe(true);
+      return [{ type: "choice", name: "left", choice: state.includes(report) ? "step_1" : "done", confidence: 0.95 }];
+    };
+    const first = s.runs.start({ hatchling: "h_first", request: "Match the recipes and save the buying links.", origin: "chat", queue });
+    await until(() => driver.drives.length === 1);
+    driver.drives[0]!.finish(report);
+    await first;
+    const [request] = s.runs.requests.pending(s.stage.thread);
+    expect(request).toMatchObject({ nextStep: "Save buying links.", said: report });
+    expect(s.carryOn(request!.id)).toBe(true);
+    await until(() => driver.drives.length === 2);
+    expect(driver.drives[1]!.prompt).toContain("Inspect the actual saved work first");
+    expect(driver.drives[1]!.prompt).toContain("Previously identified unfinished step: Save buying links.");
+    expect(driver.drives[1]!.prompt).toContain(report);
+    driver.drives[1]!.finish("The links are saved. Store availability may change.");
+    await until(() => s.runs.requests.get(request!.id)?.status === "done");
+    expect(s.runs.requests.inView()).toEqual([]);
+  });
+
+  it("checks an old partial report once without asking the owner what to retry", async () => {
+    const { driver, s } = await open();
+    const requests = s.runs.requests;
+    requests.opened(s.stage.thread, "h_first", "Match and save the meal details.", "old-menu");
+    const id = requests.ofRun("old-menu")!;
+    requests.reopen(id, "Part of it is left");
+    s.egg.db.run("UPDATE requests SET said = ? WHERE id = ?", "I saved the menu in the Library.", id);
+    s.resumeInterrupted();
+    s.resumeInterrupted();
+    await until(() => driver.drives.length === 1);
+    expect(driver.drives[0]!.prompt).toContain("Check the original artifact");
+    expect(driver.drives[0]!.prompt).toContain("I saved the menu in the Library.");
+    driver.drives[0]!.finish("All requested meal details are saved.");
+    await until(() => requests.get(id)?.status === "done");
+    s.resumeInterrupted();
+    expect(driver.drives).toHaveLength(1);
   });
 
   it("drops what the owner stops, and carries what new words stop without cancelling it", async () => {

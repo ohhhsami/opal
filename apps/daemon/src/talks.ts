@@ -89,7 +89,7 @@ export class Talks {
     if (t.kind === "make") return this.s.makes.say(id, text, screen);
     if (!t.user) { this.db.run("UPDATE talks SET user = 1 WHERE id = ?", id); t.user = true; this.s.egg.stream.emit({ type: "talks" }); }
     this.s.stage.bubble("user", text, { talk: id });
-    const replyTo = this.s.runs.beginTurn(id);
+    const replyTo = this.s.runs.beginTurn(id, text);
     for (const h of t.members) {
       const extra = [this.brief(t, h, t.kind === "helper"), screen].filter(Boolean).join("\n\n");
       void this.s.runs.start({ hatchling: h, request: text, origin: "chat", replyTo, talk: id, extra }).catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));

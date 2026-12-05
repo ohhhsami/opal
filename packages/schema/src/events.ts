@@ -255,11 +255,12 @@ export type Bubble = { receipt?: import("./voice-cues.ts").VoiceCue; source?: Ch
 export type RequestStatus = "working" | "waiting" | "open" | "done" | "dropped";
 /** `goal`: kept at, another way each try, until it is reached or dropped. `tries` so far. `options`: the ways that come closest, when there is none. */
 /** `said`: what its hatchling last said about it, such as the question it waits on. */
-export type OwnerRequest = { queue?: string; id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
+export type WorkQuestion = { askId: string; question: string; options: string[]; several?: boolean };
+export type OwnerRequest = { ownerWords?: string; questions?: (WorkQuestion & { card: string; optional?: boolean })[]; nextStep?: string; queue?: string; id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
 
 /** `asking` is the question it waits on, to answer where the work is watched. */
 /** `talk`: set for something being made apart (a make conversation), so whoever asked for it can follow it. */
-export type WorkItem = { source?: ChatSource; queue?: string; run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; talk?: string; asking?: { askId: string; question: string; options: string[]; several?: boolean } };
+export type WorkItem = { source?: ChatSource; queue?: string; run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; talk?: string; asking?: WorkQuestion };
 
 /**
  * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.

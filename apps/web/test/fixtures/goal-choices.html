@@ -17,9 +17,22 @@
     options: ["Save column widths", "Filter by branch", "Search ingredients"].map(s => s + " in the existing Ingredients table.")
   }, {
     id: "meal-overview", hatchling: "h_first", title: "Meal overview polish",
-    status: "open", note: "Part of the request is still open",
-    said: "I placed Add meal and Ingredients side by side beneath the weekly calendar. ".repeat(8),
+    status: "open", note: "Part of it is left",
+    said: "I saved **December 4–17 meal details** in the Library and flagged stock and delivery for confirmation.",
+    queue: "1. Match portions and recipes.\n2. Save verified buying links.",
     text: "Keep meal titles readable within each day. ".repeat(16), options: []
+  }, {
+    id: "menu-questions", hatchling: "h_first", title: "Meal details", status: "open", note: "Still to do",
+    ownerWords: "Can you match the recipes to my two-week menu and save them?",
+    said: "I saved the meal details in your Library.", text: "Match and save the meal details.", options: [],
+    questions: [
+      { card: "card_stock", optional: true, askId: "stock", question: "Check which Geylang shops have the ingredients in stock?", options: ["Check shop stock", "Leave stock unconfirmed"] },
+      { card: "card_delivery", optional: true, askId: "delivery", question: "Check which shops deliver to your address?", options: ["Check delivery", "Leave delivery unconfirmed"] }
+    ]
+  }, {
+    id: "missing-links", hatchling: "h_first", title: "Buying links",
+    status: "open", note: "Still to do", nextStep: "Add buying links for Thursday.",
+    said: "I saved the matched recipes.", text: "Match the recipes and save the links.", options: []
   }], work: { h_first: [{
     run: "meal-plan", title: "Plan meals", status: "waiting",
     asking: { askId: "meals", question: "Which meals?", options: ["Breakfast", "Lunch", "Dinner", ...Array.from({ length: 18 }, (_, i) => "Meal option " + (i + 1) + " with seasonal ingredients")], several: true }

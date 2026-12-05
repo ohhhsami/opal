@@ -174,7 +174,10 @@ function onEvent(ev: StreamEvent): void {
     }
     case "talks": void get<{ talks: TalkInfo[] }>("/api/talks").then((r) => setState({ talks: r.talks })).catch(() => undefined); break;
     case "thread": void get<{ requests: OwnerRequest[] }>("/api/requests").then((r) => setState({ requests: r.requests })).catch(() => undefined); window.dispatchEvent(new Event("egg:thread")); void loadStage().finally(() => window.dispatchEvent(new Event("egg:thread-loaded"))); break;
-    case "card.remove": setState((s) => ({ cards: s.cards.filter((c) => c.id !== ev.id) })); break;
+    case "card.remove": setState((s) => ({
+      cards: s.cards.filter(c => c.id !== ev.id),
+      requests: s.requests.map(r => r.questions?.some(q => q.card === ev.id) ? { ...r, questions: r.questions.filter(q => q.card !== ev.id) } : r).filter(r => r.status !== "done" || r.questions?.length),
+    })); break;
     case "ink": setState((s) => ({ ink: [...s.ink.filter((k) => k.id !== ev.stroke.id), ev.stroke] })); break;
     case "item": setState((s) => ({ items: s.items.some((k) => k.id === ev.item.id) ? s.items.map((k) => (k.id === ev.item.id ? ev.item : k)) : [...s.items, ev.item] })); break;
     case "item.remove": { const gone = new Set(ev.ids); setState((s) => ({ items: s.items.filter((k) => !gone.has(k.id)) })); break; }

@@ -198,12 +198,12 @@ export class Runs extends RunRegistry {
     // What the owner asked is kept until it is really done.
     // Talk is no request: whether the words are work is known a moment later, so its request comes then (runs/effort.ts).
     if (input.interrupted) this.requests.tell(thread);
-    else if (input.origin === "chat" && !input.asks) db.transaction(() => this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal));
+    else if (input.origin === "chat" && !input.asks) db.transaction(() => this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal, input.replyTo?.words));
     else if (input.origin === "chat") {
       this.requests.takeCarried(thread, h.id, id);
       void input.asks!.then((yes) => {
         if (a.voiceTurn === input.voiceTurn) a.conversational = !yes;
-        if (yes && !a.closed && !a.cancelled) db.transaction(() => this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal));
+        if (yes && !a.closed && !a.cancelled) db.transaction(() => this.requests.opened(thread, h.id, input.request, id, topic?.id, input.again, input.from, input.goal, input.replyTo?.words));
         else if (!yes || !this.closing || a.cancelled) this.requests.forgetOpening(id);
       }).catch(() => undefined);
     }

@@ -13,7 +13,7 @@ export function GoalChoices({ options, onRetry }: { options: string[]; onRetry: 
       if (replacement !== "") onRetry(replacement);
     }}>
       <fieldset>
-        <legend className="work-caption">Goal for the next attempt</legend>
+        <legend className="work-caption">Which goal should Opal pursue next?</legend>
         <label><input type="radio" name={group} checked={choice === "current"} onChange={() => setChoice("current")} />Keep current goal</label>
         {options.map(option => (
           <label key={option}><input type="radio" name={group} checked={typeof choice === "object" && choice.option === option}

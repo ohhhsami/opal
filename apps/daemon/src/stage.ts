@@ -246,23 +246,33 @@ export class Stage {
    * It outlives the run that made it, and a restart, until it is answered or the thread changes.
    * `several`: more than one may be taken at once. Words the owner types instead become the task.
    */
-  offer(question: string, choices: { label: string; task: string }[], by: string, several = false, run?: string): string {
+  offer(question: string, choices: { label: string; task: string }[], by: string, several = false, run?: string, decline?: string): string {
     const askId = newId("card").replace("card_", "ask_");
-    const options = [...choices.map((c) => c.label), NOT_NOW];
+    const labels = choices.map(c => c.label);
+    const pass = !several && decline?.trim() && !labels.includes(decline.trim()) ? decline.trim() : NOT_NOW;
+    const options = [...labels, pass];
     const card = this.card({ kind: "choice", content: { question, options, askId, ...(several && choices.length > 1 ? { several: true } : {}) }, by });
-    this.egg.db.setMeta(`offer:${askId}`, JSON.stringify({ by, run, card: card.id, thread: this.thread, tasks: Object.fromEntries(choices.map((c) => [c.label, c.task])) }));
+    this.egg.db.setMeta(`offer:${askId}`, JSON.stringify({ by, run, question, pass, card: card.id, thread: this.thread, tasks: Object.fromEntries(choices.map((c) => [c.label, c.task])) }));
     return askId;
   }
 
   private takeOffer(askId: string, picks: string[]): boolean {
     const raw = this.egg.db.meta(`offer:${askId}`);
     if (!raw) return false;
-    const o = JSON.parse(raw) as { by: string; run?: string; card: string; tasks: Record<string, string> };
+    const o = JSON.parse(raw) as { by: string; run?: string; card: string; question?: string; pass?: string; tasks: Record<string, string> };
+    if (o.run) {
+      const key = `offer-answers:${o.run}`;
+      const question = o.question ?? this.egg.db.get<{ question: string }>("SELECT json_extract(json, '$.content.question') AS question FROM stage WHERE id = ?", o.card)?.question;
+      if (question) {
+        const answers = JSON.parse(this.egg.db.meta(key) ?? "[]") as { question: string; picks: string[] }[];
+        this.egg.db.setMeta(key, JSON.stringify([...answers, { question, picks }]));
+      }
+    }
     this.egg.db.run("DELETE FROM meta WHERE key = ?", `offer:${askId}`);
     this.removeCard(o.card);
     this.bubble("user", picks.join(", "), { source: "approval" });
     // Every option taken goes in one turn; words of the owner's own are a task as they are.
-    const tasks = picks.filter((p) => p !== NOT_NOW).map((p) => o.tasks[p] ?? p);
+    const tasks = picks.filter((p) => p !== (o.pass ?? NOT_NOW)).map((p) => o.tasks[p] ?? p);
     if (tasks.length) this.onOffer(o.by, tasks.join("\n\n"), o.run);
     return true;
   }

@@ -32,6 +32,32 @@ describe("offers", () => {
     expect(choice(s)).toBeUndefined();
   });
 
+  it("keeps independent decisions attached to their own questions and scopes a decline to one offer", async () => {
+    const { s } = await setup();
+    const run = "menu-run";
+    const requests = s.runs.requests;
+    requests.opened(s.stage.thread, "h_first", "Match and save the meal details", run);
+    const id = requests.ofRun(run)!;
+
+    const started: string[] = [];
+    s.stage.onOffer = (_h, task) => started.push(task);
+    const stock = s.stage.offer("Check shop stock?", [{ label: "Check stock", task: "Verify stock for the saved menu" }], "h_first", false, run, "Leave stock unconfirmed");
+    const delivery = s.stage.offer("Check delivery?", [{ label: "Check delivery", task: "Verify delivery for the saved menu" }], "h_first", false, run, "Leave delivery unconfirmed");
+    s.stage.offer("Check a different menu?", [{ label: "Check it", task: "Check other menu" }], "h_first", false, "other-run");
+    await requests.ended(run, { status: "done", merged: false, held: false, said: "I saved the meal details.", cancelled: false }, async () => null);
+    expect(requests.inView()).toHaveLength(1);
+    expect(requests.inView()[0]).toMatchObject({ id, status: "done", said: "I saved the meal details." });
+    expect(requests.pending(s.stage.thread)).toEqual([]);
+    expect(requests.get(id)?.questions?.map(q => q.askId)).toEqual([stock, delivery]);
+    expect(s.stage.answer(stock, "Leave stock unconfirmed")).toBe(true);
+    expect(started).toEqual([]);
+    expect(requests.get(id)?.questions?.map(q => q.question)).toEqual(["Check delivery?"]);
+    expect(requests.get(id)?.status).toBe("done");
+    expect(s.stage.answer(delivery, "Check delivery")).toBe(true);
+    expect(started).toEqual(["Verify delivery for the saved menu"]);
+    expect(requests.inView()).toEqual([]);
+  });
+
   it("Not now starts nothing, and a new thread drops the offer", async () => {
     const { s } = await setup();
     const started: string[] = [];
