@@ -2,7 +2,8 @@ import { Icon } from "@egg/blocks";
 import { places, placeNames, type PersonalPlace } from "@egg/schema";
 import { useRef, useState } from "react";
 import { useStore } from "../state.ts";
-import { destination, pin, usePersonal } from "./store.ts";
+import type { WorkspaceStop } from "./stack-gesture.ts";
+import { pin, usePersonal } from "./store.ts";
 
 export const icons: Record<PersonalPlace, string> = {
   calendar: "calendar",
@@ -14,7 +15,7 @@ export const icons: Record<PersonalPlace, string> = {
   folders: "folder",
   curios: "sparkles",
 };
-export function Destinations({ home, below, showHome }: { home: boolean; below: boolean; showHome: (below: boolean) => void }) {
+export function Destinations({ home, below, navigateStop }: { home: boolean; below: boolean; navigateStop: (stop: WorkspaceStop) => void }) {
   const shortcuts = useRef<HTMLDivElement>(null);
   const [tapped, expand] = useState(false);
   const s = usePersonal(),
@@ -29,7 +30,7 @@ export function Destinations({ home, below, showHome }: { home: boolean; below: 
         aria-current={home && !below ? "page" : undefined}
         onClick={() => {
           expand(false);
-          showHome(false);
+          navigateStop("home");
         }}
       >
         <Icon name="home" size={16} />
@@ -41,7 +42,7 @@ export function Destinations({ home, below, showHome }: { home: boolean; below: 
         aria-current={home && below ? "page" : undefined}
         onClick={() => {
           expand(false);
-          showHome(true);
+          navigateStop("mission");
         }}
       >
         <Icon name="layout-dashboard" size={16} />
@@ -90,7 +91,7 @@ export function Destinations({ home, below, showHome }: { home: boolean; below: 
             aria-current={current === k ? "page" : undefined}
             onClick={() => {
               expand(false);
-              destination(k);
+              navigateStop(k);
             }}
           >
             <Icon name={icons[k]} size={16} />

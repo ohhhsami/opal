@@ -8,7 +8,7 @@ import { go } from "../../state.ts";
 import { Everyone } from "./Everyone.tsx";
 import { SignIn } from "./Account.tsx";
 import { kindIcon, pinThing, useIsPinned } from "./pinned.ts";
-import { closeWeb, openWeb, refresh, setPlace, share, signOut, usePublishing, visit, type Published as Site } from "./store.ts";
+import { closeWeb, refresh, setPlace, share, signOut, usePublishing, visit, type Published as Site } from "./store.ts";
 
 /** A tile is a picture, 16 to 10, over one line: its name, who is here, who can see it, its pin, its sharing. */
 const TILE = { min: 232, gap: 18, foot: 46, pad: 16, most: 4 } as const;
@@ -118,50 +118,13 @@ function PublishedStops() {
 
 export function PublishedLayer({ enabled }: { enabled: boolean }) {
   const side = usePublishing((s) => s.side);
-  const quietUntil = useRef(0);
-  // A sideways flick over the room turns left to the web. A flick back over the gallery, or Escape, returns.
   useEffect(() => {
-    if (!enabled) return;
-    let touch: { x: number; y: number; target: EventTarget | null } | undefined;
-    const turnFrom = (target: EventTarget | null, x: number, y: number, threshold: number) => {
-      if (Math.abs(x) < Math.abs(y) * 1.5 || Math.abs(x) < threshold || performance.now() < quietUntil.current || !(target instanceof Element)) return;
-      if (target.closest("input, textarea, [contenteditable], .egg-panel, .sheet-back, .pub-visit")) return;
-      const overRoom = target.closest(".egg-room, .backdrop, .greeting, .home-overview") || target.matches(".app");
-      if (!side && x < 0 && overRoom) {
-        quietUntil.current = performance.now() + 700;
-        void openWeb();
-      } else if (side && x > 0 && target.closest(".pub-scroll")) {
-        quietUntil.current = performance.now() + 700;
-        closeWeb();
-      }
-    };
-    const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) turnFrom(e.target, e.deltaX, e.deltaY, 12);
-    };
-    const onTouchStart = (e: TouchEvent) => {
-      const start = e.touches.length === 1 ? e.touches[0] : undefined;
-      touch = start && { x: start.clientX, y: start.clientY, target: e.target };
-    };
-    const onTouchEnd = (e: TouchEvent) => {
-      const end = e.changedTouches[0];
-      if (touch && end && !e.touches.length) turnFrom(touch.target, end.clientX - touch.x, end.clientY - touch.y, 48);
-      touch = undefined;
-    };
-    const onTouchCancel = () => { touch = undefined; };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && side && !document.querySelector(".pub-visit, .sheet-back")) { e.stopPropagation(); closeWeb(); } };
-    addEventListener("wheel", onWheel, { passive: true });
-    addEventListener("touchstart", onTouchStart, { passive: true });
-    addEventListener("touchend", onTouchEnd, { passive: true });
-    addEventListener("touchcancel", onTouchCancel);
     addEventListener("keydown", onKey, true);
     return () => {
-      removeEventListener("wheel", onWheel);
-      removeEventListener("touchstart", onTouchStart);
-      removeEventListener("touchend", onTouchEnd);
-      removeEventListener("touchcancel", onTouchCancel);
       removeEventListener("keydown", onKey, true);
     };
-  }, [enabled, side]);
+  }, [side]);
 
   useEffect(() => {
     if (!side) return;

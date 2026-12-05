@@ -1,18 +1,24 @@
 <!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-  body { margin:0; } section { height:100vh; }
-  article { height:220px; overflow-y:auto; } article div { height:1100px; }
+  body { margin:0; } .app { position:fixed; inset:0; } section { width:70%; height:65vh; }
+  article { height:220px; overflow-y:auto; } article div { height:1100px; width:1100px; }
 </style>
+<div class="app">
 <section class="home-overview" data-in><h1>Mission Control</h1></section>
 <section class="pw-surface" hidden><h1>Calendar</h1><article><div>Appointments</div></article></section>
 <section class="pw-surface" hidden><h1>Folders</h1></section>
+<div class="pub-scroll" hidden><h1>Published</h1></div>
+<nav class="rail" style="position:absolute;bottom:0">Pages</nav>
+</div>
 <script type="module">
-  import { listenViewSwipes } from "../../src/personal/view-swipes.ts";
+  import { listenViewSwipes } from "../../src/personal/stack-gesture.ts";
   const stops = ["mission","calendar","folders"], sections = document.querySelectorAll("section");
-  let current = "mission";
-  listenViewSwipes(() => ({current,stops}), place => {
-    current=place;
-    sections.forEach((section,i) => section.hidden = stops[i] !== current);
-  });
+  let current = "mission", published = false;
+  function render() {
+    sections.forEach((section,i) => section.hidden = published || stops[i] !== current);
+    document.querySelector(".pub-scroll").hidden = !published;
+  }
+  listenViewSwipes(() => ({current,stops,published}), place => { current=place; render(); },
+    side => { published=side; render(); });
 </script>

@@ -1,13 +1,14 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Module navigation</title>
-<div id="root"></div>
+<div id="root" class="app"></div>
 <script type="module">
-  import { createElement } from "react";
+  import { createElement, useState } from "react";
   import { createRoot } from "react-dom/client";
   import "../../src/app.css";
   import { WaitingBell, Waiting } from "../../src/views/Waiting.tsx";
   import { RuntimeProvider } from "@egg/blocks";
+  import { useViewSwipes } from "../../src/personal/view-swipes.ts";
   import { Rail } from "../../src/views/Rail.tsx";
   import { invalidate, usePersonal } from "../../src/personal/store.ts";
   import { getState, go, setState, useStore } from "../../src/state.ts";
@@ -24,8 +25,14 @@
   function Fixture() {
     const nav = useStore(s => s.nav);
     const personal = usePersonal();
+    const [below, setBelow] = useState(false);
+    const current = nav.personal ?? (nav.room ? (below ? "mission" : "home") : undefined);
+    const navigateStop = useViewSwipes(current, down => { setBelow(down); go({room:true, page:null}); });
     return [
-      createElement(Rail, { key: "rail", home: nav.room, below: false, showHome: () => go({ room: true, page: null }), showWeb() {} }),
+      createElement(Rail, { key: "rail", home: nav.room, below, navigateStop, showWeb() {} }),
+      nav.personal ? createElement("main",{key:nav.personal,className:"pw-surface"},nav.personal) :
+        createElement("div",{key:"scroller",className:"home-scroll","data-away":below || undefined}),
+      nav.room && createElement("div",{key:"greeting",className:"greeting"},"Home"),
       createElement(WaitingBell, {key:"bell"}), createElement(Waiting, {key:"waiting"}),
       createElement("output", { key: "state", "data-version": personal.version }, nav.personal ?? nav.page ?? "Home"),
     ];

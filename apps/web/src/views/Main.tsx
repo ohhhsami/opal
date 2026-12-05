@@ -255,8 +255,9 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
     homeScroll.show(down);
   };
   const bellOpen = useStore(s => s.bell);
-  const swipable = !turned && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
-  useViewSwipes(swipable ? nav.personal ?? (home && homeScroll.below ? "mission" : undefined) : undefined, () => showHome(true));
+  const swipable = !visiting && !screenOf && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
+  const stop = nav.personal ?? (home ? (homeScroll.below ? "mission" : "home") : undefined);
+  const navigateStop = useViewSwipes(swipable ? stop : undefined, showHome);
   const showWeb = () => {
     go({ room: true, record: null, stage: "closed", overlay: null });
     void openWeb();
@@ -331,10 +332,10 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       <Wisps accent={accent} dark={dark} />
       <Front accent={accent} dark={dark} />
       <Loading accent={accent} dark={dark} />
-      <Rail home={home} below={homeScroll.below} showHome={showHome} showWeb={showWeb} />
+      <Rail home={home} below={homeScroll.below} navigateStop={navigateStop} showWeb={showWeb} />
       {home && <Greeting />}
       {home && <HomeOverview scroller={homeScroll.scroller} below={homeScroll.below} hidden={turned} />}
-      <PublishedLayer enabled={home} />
+      <PublishedLayer enabled={home || (!!nav.personal && !page && !canvas && !nav.record)} />
       <Visit />
       <ShareSheet />
       <Tips />

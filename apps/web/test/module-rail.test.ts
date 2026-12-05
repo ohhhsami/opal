@@ -50,9 +50,24 @@ it("keeps module pages in Yours while a qualifying view waits for the owner to a
     expect(await tab.locator("output").textContent()).toBe("Home");
     await rail.hover();
     await link("Calendar").click();
-    expect(await tab.locator("output").textContent()).toBe("calendar");
+    await expect.poll(() => tab.locator("output").textContent()).toBe("calendar");
+    const motion = () => tab.evaluate(() => document.getAnimations().filter(a => a instanceof CSSAnimation)
+      .map(a => (a as CSSAnimation).animationName));
+    await expect.poll(motion).toContain("workspace-enter");
+    await expect.poll(motion).toContain("workspace-leave");
+    await rail.hover();
+    await link("Mission Control").click();
+    await tab.locator(".home-scroll[data-away]").waitFor();
+    await expect.poll(() => tab.evaluate(() => document.documentElement.matches(":active-view-transition-type(workspace-up)"))).toBe(true);
+    await tab.emulateMedia({reducedMotion:"reduce"});
+    await tab.evaluate(() => document.activeViewTransition?.finished);
+    await rail.hover();
+    await link("Calendar").focus();
+    await tab.keyboard.press("Enter");
+    await expect.poll(() => tab.locator("output").textContent()).toBe("calendar");
+    expect(await motion()).not.toContain("workspace-enter");
     expect(await rail.locator(".rail-shortcuts").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(3);
-    await tab.mouse.move(1000,650);
+    await tab.mouse.click(1000,650);
     await link("Calendar shortcuts").waitFor();
     await rail.hover();
     await link("Travel").click();

@@ -1,0 +1,23 @@
+/* Slide the page over the studio. The rail and the room stay in place. */
+:root:active-view-transition-type(workspace-down, workspace-up) {
+  view-transition-name: none;
+  --workspace-travel: 100dvh;
+}
+:root:active-view-transition-type(workspace-up) { --workspace-travel: -100dvh; }
+
+:root:active-view-transition-type(workspace-down, workspace-up) .app > :is(
+  .pw-surface:not([hidden]), .home-scroll[data-away]
+),
+:root:active-view-transition-type(workspace-down, workspace-up) .app:has(> .home-scroll:not([data-away])) > .greeting {
+  view-transition-name: match-element;
+  view-transition-class: workspace-page;
+}
+
+::view-transition-old(*.workspace-page) {
+  animation: workspace-leave 420ms cubic-bezier(.32, 0, .2, 1) both;
+}
+::view-transition-new(*.workspace-page) {
+  animation: workspace-enter 420ms cubic-bezier(.32, 0, .2, 1) both;
+}
+@keyframes workspace-leave { to { translate: 0 calc(-1 * var(--workspace-travel)); } }
+@keyframes workspace-enter { from { translate: 0 var(--workspace-travel); } }

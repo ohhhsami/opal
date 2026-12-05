@@ -19,12 +19,13 @@ it("turns one personal view at the scroll edge with wheel or touch input", async
     await tab.goto(`http://127.0.0.1:${address.port}/test/fixtures/view-swipes.html`);
     const title=(name:string)=>tab.getByRole("heading",{name,exact:true});
     const scroll=tab.locator("article");
-    await tab.mouse.move(180,150);
+    await tab.mouse.move(240,580); // Blank studio below Mission Control.
     await tab.mouse.wheel(0,90);
     await title("Calendar").waitFor();
     await tab.mouse.wheel(0,120);
     expect(await scroll.evaluate(el=>el.scrollTop)).toBe(0);
     await tab.waitForTimeout(220);
+    await tab.mouse.move(180,150);
     await tab.mouse.wheel(0,135);
     await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
     await title("Calendar").waitFor();
@@ -33,10 +34,10 @@ it("turns one personal view at the scroll edge with wheel or touch input", async
     await tab.mouse.wheel(0,150);
     await title("Folders").waitFor();
     const session=await tab.context().newCDPSession(tab);
-    async function swipe(start:number,end:number) {
-      await session.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:180,y:start}]});
+    async function swipe(start:number,end:number,x=180) {
+      await session.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y:start}]});
       for(let i=1;i<=5;i++) {
-        await session.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:180,y:start+(end-start)*i/5}]});
+        await session.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:start+(end-start)*i/5}]});
       }
       await session.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
     }
@@ -47,6 +48,27 @@ it("turns one personal view at the scroll edge with wheel or touch input", async
     await scroll.evaluate(el=>{el.scrollTop=0});
     await tab.waitForTimeout(300);
     await swipe(120,260);
+    await title("Mission Control").waitFor();
+    await swipe(320,140,460); // Outside the page on the studio background.
+    await title("Calendar").waitFor();
+    await scroll.evaluate(el => { el.scrollLeft=100; });
+    await tab.mouse.move(180,150);
+    await tab.mouse.wheel(-150,0);
+    await expect.poll(() => scroll.evaluate(el => el.scrollLeft)).toBe(0);
+    await title("Calendar").waitFor();
+    await tab.waitForTimeout(230);
+    await tab.mouse.wheel(-100,0);
+    await title("Published").waitFor();
+    await tab.waitForTimeout(230);
+    await tab.mouse.wheel(120,0);
+    await title("Calendar").waitFor();
+    await tab.waitForTimeout(230);
+    await tab.locator("nav").hover();
+    await tab.mouse.wheel(0,-140);
+    await tab.waitForTimeout(240);
+    await title("Calendar").waitFor();
+    await tab.mouse.move(460,160); // Right margin beside Calendar.
+    await tab.mouse.wheel(0,-140);
     await title("Mission Control").waitFor();
   } finally {await browser.close();await server.close();}
 },60000);

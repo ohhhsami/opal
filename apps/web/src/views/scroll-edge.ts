@@ -1,8 +1,11 @@
-export function canScrollWithin(target: Element, limit: Element, direction: number) {
+export function canScrollWithin(target: Element, limit: Element, direction: number, axis: "x" | "y") {
   for (let el: Element | null = target; el; el = el.parentElement) {
-    if (/^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY)) {
-      const bottom = el.scrollHeight - el.clientHeight;
-      if (bottom > 2 && (direction > 0 ? el.scrollTop < bottom - 2 : el.scrollTop > 2)) return true;
+    const style = getComputedStyle(el);
+    const horizontal = axis === "x";
+    if (/^(auto|scroll|overlay)$/.test(horizontal ? style.overflowX : style.overflowY)) {
+      const end = horizontal ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
+      const position = horizontal ? el.scrollLeft : el.scrollTop;
+      if (end > 2 && (direction > 0 ? position < end - 2 : position > 2)) return true;
     }
     if (el === limit) break;
   }

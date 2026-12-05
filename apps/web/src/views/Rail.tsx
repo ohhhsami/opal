@@ -1,3 +1,4 @@
+import type { WorkspaceStop } from "../personal/stack-gesture.ts";
 import { Destinations } from "../personal/Destinations.tsx";
 // The way around, beside the page, as icons that open to their names when rested on: Home and Mission Control, then pins and each module with its pages. Home is the
 // room. A module opens on its overview. Hatchlings are not here: they are switched from the blob by the line you
@@ -84,7 +85,7 @@ function PinnedRecord({ id, current, children }: { id: string; current: boolean;
 
 const byOrder = (a: Page, b: Page) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0);
 
-export function Rail({ home, below, showHome, showWeb }: { home: boolean; below: boolean; showHome: (below: boolean) => void; showWeb: () => void }) {
+export function Rail({ home, below, navigateStop, showWeb }: { home: boolean; below: boolean; navigateStop: (stop: WorkspaceStop) => void; showWeb: () => void }) {
   const side = usePublishing((s) => s.side);
   const personalLabel = useOwnerName() || "You";
   const rail = useEnds();
@@ -94,13 +95,13 @@ export function Rail({ home, below, showHome, showWeb }: { home: boolean; below:
         <button type="button" aria-label="World" aria-pressed={side} onClick={() => { if (!side) showWeb(); }}>
           <Icon name="globe" size={16} />
         </button>
-        <button type="button" aria-label={personalLabel} aria-pressed={!side} onClick={() => showHome(false)}>
+        <button type="button" aria-label={personalLabel} aria-pressed={!side} onClick={() => navigateStop("home")}>
           <Icon name="user" size={16} />
         </button>
       </div>
       {side ? <PublishedRail /> : (
         <>
-          <Destinations home={home} below={below} showHome={showHome}/>
+          <Destinations home={home} below={below} navigateStop={navigateStop}/>
           <PagesRail rail={rail} below={below} />
         </>
       )}

@@ -11,7 +11,6 @@ import { type CSSProperties, type RefObject, useLayoutEffect, useRef, useState }
 import { talkTo, useStore } from "../state.ts";
 import { records } from "../sync.ts";
 import { FocusTile } from "./FocusTile.tsx";
-import { canScrollWithin } from "./scroll-edge.ts";
 import { HelperGrowth } from "./HelperGrowth.tsx";
 
 export function HomeOverview({ scroller, below, hidden }: { scroller: RefObject<HTMLDivElement | null>; below: boolean; hidden: boolean }) {
@@ -89,22 +88,6 @@ export function useBelowTheRoom(on: boolean) {
     // The room can mount after this effect because its 3D renderer is lazy-loaded. Set the values on
     // the stable app root so the eventual room and the frost layer both receive the current progress.
     const app = el.parentElement;
-    let quietUntil = 0;
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || app?.hasAttribute("data-side") || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
-      const target = e.target as Element | null;
-      const overview = target?.closest?.(".home-overview");
-      if (target && overview && canScrollWithin(target, overview, Math.sign(e.deltaY))) return;
-      // Up from the top of the tiles goes back to the room too, so the way back never waits on the browser.
-      const tilesTop = !!overview && e.deltaY < 0 && el.scrollTop <= el.clientHeight + 2;
-      if (!tilesTop && (!target?.matches?.(".egg-room, .egg-room *, .backdrop *, .app, .greeting, .greeting *") || target.closest(".egg-panel"))) return;
-      if (performance.now() < quietUntil) return;
-      const down = e.deltaY > 0;
-      const atTop = el.scrollTop < el.clientHeight / 2;
-      if (down !== atTop) return;
-      quietUntil = performance.now() + 700;
-      el.scrollTo({ top: down ? el.clientHeight : 0, behavior: "smooth" });
-    };
     const settle = () => setBelow(el.scrollTop > el.clientHeight / 2);
     // Once past halfway the room is gone, so the scroll takes the pointer itself and a scroll anywhere moves it.
     const leave = () => {
@@ -121,11 +104,9 @@ export function useBelowTheRoom(on: boolean) {
     el.scrollTop = down ? el.clientHeight : 0;
     setBelow(down);
     leave();
-    addEventListener("wheel", onWheel, { passive: true });
     el.addEventListener("scrollend", settle);
     el.addEventListener("scroll", leave, { passive: true });
     return () => {
-      removeEventListener("wheel", onWheel);
       el.removeEventListener("scrollend", settle);
       el.removeEventListener("scroll", leave);
       app?.style.removeProperty("--home-blur");
