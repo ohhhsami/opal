@@ -3,15 +3,17 @@
 // What the world cannot do itself it asks of Egg: sign in, open a thing as the owner, ask for something to be made.
 import { useEffect, useRef, useState } from "react";
 import { get, post } from "../../api.ts";
+import type { GameBuild } from "@egg/schema/world";
 import { Icon } from "@egg/blocks";
 import { LEGACY_SITE_MANIFEST_FILE, SITE_MANIFEST_FILE } from "@egg/schema";
 import { go, toast } from "../../state.ts";
 import { signIn, usePublishing, visit } from "./store.ts";
 import { useFrameAppearance } from "./frame-appearance.ts";
 import { useTuck } from "./tuck.ts";
+import { followWorld } from "./world-progress.ts";
 import { follow, type ThreadTell } from "./world-thread.ts";
 
-type FromWorld = { type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; n?: number; method?: string; path?: string; body?: unknown };
+type FromWorld = { type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown };
 type Answer = { ok: boolean; status: number; body: unknown };
 
 export function Everyone({ active }: { active: boolean }) {
@@ -44,26 +46,46 @@ export function Everyone({ active }: { active: boolean }) {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return;
       const m = (e.data ?? {}) as FromWorld;
-      if (m.type === "egg:sign-in") void signIn();
+      if (m.type === "egg:watch-world" && url && e.origin === new URL(url).origin && typeof m.thread === "string" && /^w-[a-z2-7]{16}$/.test(m.thread)) {
+        following.current?.stop();
+        const target = frame.current?.contentWindow;
+        following.current = { thread: m.thread, ...followWorld(m.thread, msg => target?.postMessage(msg, e.origin)) };
+      } else if (m.type === "egg:sign-in") void signIn();
       else if (m.type === "egg:open" && typeof m.id === "string") void visit(m.id, String(m.title ?? ""), typeof m.room === "string" ? m.room : undefined);
+      else if (m.type === "egg:game-builds" && url && e.origin === new URL(url).origin) {
+        const target = frame.current?.contentWindow;
+        const talk = typeof m.thread === "string" && /^g[A-Za-z0-9_-]{3,39}$/.test(m.thread) ? `?talk=m.${m.thread}` : "";
+        const reply = (data: { builds: GameBuild[] } | { error: string }) =>
+          target?.postMessage({ type: "egg:game-builds-result", n: m.n, ...data }, e.origin);
+        void get<{ builds: GameBuild[] }>(`/api/game-builds${talk}`).then(reply, () => reply({ error: "Couldn’t load game builds" }));
+      }
       else if (m.type === "egg:ask" && typeof m.text === "string" && m.text.trim()) {
         // Something to make, in a conversation of its own (plan/17-conversation.md, Made apart): never the hatchling's
         // thread, never handed to a helper. Asked with a thread, the world is told how it goes: only the network's own
         // page, and only this window's. The same thread again says more about the same thing.
         const origin = e.origin;
         const thread = typeof m.thread === "string" && /^[A-Za-z0-9_-]{4,40}$/.test(m.thread) && url && origin === new URL(url).origin ? m.thread : null;
+        const worldAsk = !!thread && /^w-[a-z2-7]{16}$/.test(thread);
         const say = (told: ThreadTell): void => frame.current?.contentWindow?.postMessage(told, origin);
-        if (thread && following.current?.thread !== thread) {
+        if (thread && !m.gameBuild && following.current?.thread !== thread) {
           following.current?.stop();
-          following.current = { thread, ...follow(thread, say) };
+          following.current = { thread, ...(worldAsk ? followWorld : follow)(thread, say) };
         }
+        if (worldAsk && following.current?.thread === thread) following.current!.asked();
         // Older hosted worlds still send the former filename in their instructions to the builder.
         const context = typeof m.context === "string"
           ? m.context.trim().slice(0, 4000).replaceAll(LEGACY_SITE_MANIFEST_FILE, SITE_MANIFEST_FILE) || undefined
           : undefined;
         void post("/api/makes", { job: thread ?? undefined, text: m.text.trim().slice(0, 2000), context }).then(
-          () => { toast("Asked"); if (thread) following.current?.asked(); },
-          (err: Error) => { toast(err.message); if (thread) say({ type: "egg:thread", thread, state: "failed", error: err.message }); },
+          () => {
+            if (!worldAsk) toast("Asked");
+            if (thread && m.gameBuild) say({ type: "egg:thread", thread, state: "asked" });
+            else if (!worldAsk && following.current?.thread === thread) following.current?.asked();
+          },
+          (err: Error) => {
+            if (!worldAsk || !m.requestId) toast(err.message);
+            if (thread) say({ type: "egg:thread", thread, state: "failed", requestId: m.requestId, error: err.message });
+          },
         );
       }
       // The owner's own worlds are made and built as the owner: Egg holds that session, so the call goes through

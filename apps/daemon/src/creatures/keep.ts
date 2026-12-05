@@ -17,10 +17,8 @@ export class Creatures {
   list(): CreatureDoc[] { return Object.values(this.egg.definition.creatures); }
   pending(): CreatureDraft[] { return [...this.drafts.values()]; }
 
-  /** Clamps, looks, and puts it on the turntable. Writing the same draft again replaces it in front of the owner. */
-  write(raw: unknown, whose: { for: "hatchling" | "me"; hatchling?: string; draft?: string; keepId?: string }): Written {
-    const { doc, fixed } = clampCreature(raw);
-    delete doc.thumbnail; // Each revision gets its own portrait when kept.
+  /** Puts a reviewed candidate on the turntable. Writing the same draft again replaces it in front of the owner. */
+  publish({ doc, fixed }: ReturnType<typeof clampCreature>, whose: { for: "hatchling" | "me"; hatchling?: string; draft?: string; keepId?: string }): Written {
     const seen = safe(() => inspectCreature(doc));
     const id = whose.draft && this.drafts.has(whose.draft) ? whose.draft : newCreatureId();
     // Changing a kept one keeps its id, so Keep writes over it.
@@ -35,7 +33,7 @@ export class Creatures {
       `On the turntable as draft ${id}, "${doc.name || "unnamed"}", waiting for the owner to press Keep.`,
       said,
       fixed.length ? `The clamp changed:\n${fixed.slice(0, 30).map((f) => `- ${f}`).join("\n")}` : "",
-      seen.length ? `Looking at it:\n${seen.slice(0, 20).map((f) => `- ${f}`).join("\n")}` : "Looking at it: nothing wrong.",
+      seen.length ? `Looking at it:\n${seen.slice(0, 20).map((f) => `- ${f}`).join("\n")}` : "Geometry and motion checks returned no notes.",
     ].filter(Boolean).join("\n");
     return { draft, text };
   }

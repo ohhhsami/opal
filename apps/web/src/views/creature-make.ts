@@ -28,7 +28,7 @@ export async function askForCreature(whose: { id: string; name: string }, what: 
   else if (goBy) ref = await referenceOf(goBy.ref);
   const attachments = ref ? await pictures(ref).catch(() => []) : [];
   const context = [
-    `The owner asked for a creature: a body for ${whose.name} (${whose.id}). Load the make-a-creature skill. Ideas first: three, each one short line, as your reply, and let the owner pick. Then write it with the creature tool, for: hatchling, hatchling: ${whose.id}. The owner keeps it on the turntable.`,
+    `The owner asked for a creature: a body for ${whose.name} (${whose.id}). Load the make-a-creature skill. Ideas first: three, each one short line, as your reply, and let the owner pick. When the owner picks, sculpt the anatomy and surface markings from their request and the chosen line. Compare the rendered draft with both. Write it with the creature tool, for: hatchling, hatchling: ${whose.id}. The owner keeps it on the turntable.`,
     ref ? `Go by this${ref.kind === "model" ? " 3D model" : " creature"} (pictures attached, front, side, back, turned):\n${ref.notes}` : "",
     ref?.doc ? `Its document:\n${JSON.stringify(ref.doc)}` : "",
   ].filter(Boolean).join("\n\n").slice(0, 3900);

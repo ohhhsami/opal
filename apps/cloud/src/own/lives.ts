@@ -44,11 +44,11 @@ export function freeSpot(want: Spot, taken: readonly Spot[]): Spot {
 }
 
 /** A world that is new to the list is given its place; one already there keeps the place it has. */
-export function placed(summary: OwnLive, lives: ReadonlyMap<string, Lived>): OwnLive {
+export function placed(summary: OwnLive, lives: ReadonlyMap<string, Lived>, relocate = false): OwnLive {
   const live = tidyLive(summary);
   const was = lives.get(live.id)?.live;
-  if (was) return { ...live, x: was.x, y: was.y, z: was.z };
-  return { ...live, ...freeSpot(live, [...lives.values()].map((l) => l.live)) };
+  if (was && !relocate) return { ...live, x: was.x, y: was.y, z: was.z };
+  return { ...live, ...freeSpot(live, [...lives.values()].map((l) => l.live).filter((l) => l.id !== live.id)) };
 }
 
 export const staleLives = (lives: ReadonlyMap<string, Lived>, now: number): string[] => [...lives].filter(([, l]) => now - l.seen > LIVE_MS).map(([id]) => id);
@@ -83,5 +83,5 @@ export function seenLive(live: OwnLive, at: At | null, mini: OwnMini | null, hel
 
 /** A miniature as the shared world keeps it: no more of anything than a dome shows. */
 export function tidyMini(mini: OwnMini): OwnMini {
-  return { key: String(mini.key).slice(0, 80), blocks: (mini.blocks ?? []).slice(0, OWN_MINI.blocks), shapes: (mini.shapes ?? []).slice(0, OWN_MINI.shapes), screens: (mini.screens ?? []).slice(0, OWN_MINI.screens) };
+  return { key: String(mini.key).slice(0, 120), blocks: (mini.blocks ?? []).slice(0, OWN_MINI.blocks), shapes: (mini.shapes ?? []).slice(0, OWN_MINI.shapes), screens: (mini.screens ?? []).slice(0, OWN_MINI.screens) };
 }

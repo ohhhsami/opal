@@ -3,11 +3,12 @@
 // remembers of its person; the state is in SQLite, so it is there when the object wakes.
 import { DurableObject } from "cloudflare:workers";
 import type { Account } from "@egg/schema";
-import { OWN_LIMITS, type OwnLive, type OwnRole, type OwnScene, type OwnSeen, type OwnSend, type OwnTell, type OwnWorld as OwnWorldT, type SceneProblem, type Vec } from "@egg/schema/own-world";
+import { OWN_LIMITS, OWN_MINI, type MiniMotion, type OwnLive, type OwnRole, type OwnScene, type OwnSeen, type OwnSend, type OwnTell, type OwnWorld as OwnWorldT, type SceneProblem, type Vec } from "@egg/schema/own-world";
 import { tidy, WORLD_TALK, type WorldSend, type WorldTell } from "@egg/schema/world";
 import { randomId } from "../network/token.ts";
 import type { Sql } from "../store/sql.ts";
 import { Room } from "../world/room.ts";
+import { moveOf } from "@egg/schema/platform-motion";
 import { dotsOf, miniKey, miniOf } from "./mini.ts";
 import { normaliseScene, sceneBytes } from "./normalise.ts";
 import { leaving, mayDrop, mayPut, mayReset, newBudget, orphans, resetKeys, roleIn, spend, type Budget, type Held } from "./state.ts";
@@ -65,10 +66,15 @@ export class OwnWorld extends DurableObject<Env> {
     for (const id of this.#sockets.keys()) this.#tell(id, { type: "shares", shares: [] });
   }
 
-  /** A game is shared from the shared world, where published things stand: here no thing is found. */
+  /** A game table carries the room it must report its seats to. */
   #newRoom(): Room {
-    return new Room({ tell: (to, message) => this.#tell(to, message), now: () => Date.now(), id: () => randomId(10), thing: () => null, noGames: "Share games from Everyone" });
+    return new Room({
+      tell: (to, message) => this.#tell(to, message), now: () => Date.now(),
+      id: kind => kind === "game" ? `w_${getWorld(this.#sql)!.id}_${randomId(10)}` : randomId(10),
+      thing: async id => /^[a-z2-7]{16}$/.test(id) ? this.env.SITE.getByName(id).sharedGame() : null,
+    });
   }
+  table(thing: string, share: string, count: number): void { this.#room.seated(share, thing, count); }
   #now(): string { return new Date().toISOString(); }
 
   make(input: NewWorld): OwnWorldT { return makeWorld(this.#sql, input, this.#now()); }
@@ -80,12 +86,34 @@ export class OwnWorld extends DurableObject<Env> {
   /** Where the people inside are now: a dot each in the dome. Asked by the shared world for whoever stands near it. */
   places(): Vec[] { return dotsOf(this.#room.people.values()); }
 
+  #visibleScene(world: OwnWorldT) {
+    const active = this.#state.get("scene")?.value as { id?: unknown; at?: unknown } | null;
+    const running = typeof active?.at === "number" && world.scenes.find(s => s.id === active.id);
+    return running || world.scenes.find(s => s.id === world.start)!;
+  }
+
+  /** Only the transforms of shapes in the published miniature travel outside. */
+  preview(key: string, shapes: string[]): { dots: Vec[]; motion: MiniMotion } {
+    const motion: MiniMotion = { key, platforms: [] };
+    const world = getWorld(this.#sql);
+    if (world?.visibility !== "public") return { dots: [], motion };
+    const scene = this.#visibleScene(world);
+    if (key === miniKey(world.id, scene.id, scene.version)) {
+      for (const id of shapes.slice(0, OWN_MINI.shapes)) {
+        const move = moveOf(this.#state.get(`move:${id}`)?.value);
+        if (move) motion.platforms.push({ id, move });
+      }
+    }
+    return { dots: this.places(), motion };
+  }
+
   async patch(me: Account, patch: OwnPatch): Promise<Did<OwnWorldT>> {
     const world = getWorld(this.#sql);
     if (!world) return lost;
     if (roleIn(world, me) !== "owner") return { ok: false, status: 403, error: "Not yours" };
     const done = patchWorld(this.#sql, patch, this.#now());
     if (!done.ok) return done.why === "gone" ? lost : { ok: false, status: 400, error: "No such scene" };
+    if (patch.placement || patch.visibility === "private") setNote(this.#sql, "placeAgain", patch.placement ?? null);
     this.#all({ type: "own:changed", scene: null, version: 0 });
     // Its name, or whether it is found at all, may have changed.
     await this.#report();
@@ -137,7 +165,7 @@ export class OwnWorld extends DurableObject<Env> {
     }
     this.#all({ type: "own:changed", scene: id, version: wrote.version });
     // What the dome shows is the start scene: the next beat comes early, and carries it.
-    if (id === wrote.world.start && noteOf(this.#sql, "listed")) this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + REDRAW_MS));
+    if (id === this.#visibleScene(wrote.world).id && noteOf(this.#sql, "listed")) this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + REDRAW_MS));
     // A new scene, or a new name for one, is a change to the world's own list of scenes.
     if (was?.name !== wrote.world.scenes.find((s) => s.id === id)?.name) this.#all({ type: "own:changed", scene: null, version: 0 });
     return { ok: true, value: { scene, version: wrote.version, problems, refused: false } };
@@ -150,6 +178,7 @@ export class OwnWorld extends DurableObject<Env> {
     const done = removeScene(this.#sql, id, this.#now());
     if (!done.ok) return done.why === "gone" ? lost : { ok: false, status: 400, error: "A world keeps its last scene" };
     this.#all({ type: "own:changed", scene: null, version: 0 });
+    this.ctx.waitUntil(this.#report());
     return { ok: true, value: done.world };
   }
 
@@ -198,7 +227,8 @@ export class OwnWorld extends DurableObject<Env> {
       // Nothing stands here to be opened: that is counted in the shared world.
       case "opened": return;
     }
-    this.#room.receive(kept.id, m);
+    const pending = this.#room.receive(kept.id, m);
+    if (pending) this.ctx.waitUntil(pending);
     // A guest's new name is kept at once, so a woken room still knows it.
     if (m.type === "name") { const me = this.#room.people.get(kept.id); if (me && me.name !== kept.name) socket.serializeAttachment({ ...kept, name: me.name } satisfies Kept); return; }
     if (m.type !== "here") return;
@@ -231,6 +261,7 @@ export class OwnWorld extends DurableObject<Env> {
     if (!statePut(this.#sql, key, verdict.value, kept.id)) return this.#truth(kept.id, key);
     this.#state.set(key, { value: verdict.value, by: kept.id });
     this.#all({ type: "own:set", key, value: verdict.value, by: kept.id });
+    if (key === "scene") this.#sceneChanged();
     for (const other of verdict.drop) this.#forget(other);
   }
   #drop(kept: Kept, key: unknown): void {
@@ -246,6 +277,10 @@ export class OwnWorld extends DurableObject<Env> {
     if (!this.#state.delete(key)) return;
     stateDrop(this.#sql, key);
     this.#all({ type: "own:gone", key });
+    if (key === "scene") this.#sceneChanged();
+  }
+  #sceneChanged(): void {
+    if (noteOf(this.#sql, "listed")) this.ctx.waitUntil(this.ctx.storage.setAlarm(Date.now() + REDRAW_MS));
   }
   #truth(to: string, key: string): void {
     const held = this.#state.get(key);
@@ -298,17 +333,20 @@ export class OwnWorld extends DurableObject<Env> {
     const shared = this.env.WORLD.getByName("public");
     try {
       if (world.visibility === "public" && people > 0) {
-        const from = noteOf<From>(this.#sql, "from") ?? { x: 0, y: 20, z: 0 };
+        const from = world.placement ?? noteOf<From>(this.#sql, "from") ?? { x: 0, y: 20, z: 0 };
         if (!noteOf(this.#sql, "listed")) setNote(this.#sql, "listed", true);
         const summary: OwnLive = { id: world.id, name: world.name, about: world.about, owner: world.owner.name, kind: world.kind, width: world.width, length: world.length, height: world.height, people, ...from };
         // The miniature goes along when the shared world does not hold the one of the start scene as it is now.
-        const key = miniKey(world.id, world.start, world.scenes.find((s) => s.id === world.start)?.version ?? 0);
-        const scene = this.#miniHeld === key ? null : getScene(this.#sql, world.start);
-        let said = await shared.ownLive(summary, { dots: this.places(), ...(scene ? { mini: miniOf(key, scene) } : {}) });
+        const visible = this.#visibleScene(world);
+        const key = miniKey(world.id, visible.id, visible.version);
+        const pending = noteOf<From>(this.#sql, "placeAgain");
+        const scene = this.#miniHeld === key ? null : getScene(this.#sql, visible.id);
+        let said = await shared.ownLive(summary, { relocate: !!pending, dots: this.places(), ...(scene ? { mini: miniOf(key, scene) } : {}) });
         if (said.mini !== key && !scene) {
-          const again = getScene(this.#sql, world.start);
+          const again = getScene(this.#sql, visible.id);
           if (again) said = await shared.ownLive(summary, { mini: miniOf(key, again) });
         }
+        if (pending && JSON.stringify(pending) === JSON.stringify(noteOf(this.#sql, "placeAgain"))) setNote(this.#sql, "placeAgain", null);
         this.#miniHeld = said.mini;
         const stands = noteOf<From>(this.#sql, "stands");
         if (!stands || stands.x !== said.x || stands.y !== said.y || stands.z !== said.z) setNote(this.#sql, "stands", { x: said.x, y: said.y, z: said.z });

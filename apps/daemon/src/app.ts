@@ -70,6 +70,7 @@ export class App {
       cloudSetup: this.cloudSetup.state,
       // True once the worker has said it is another build than the one this copy carries.
       cloudUpdate: this.cloudBuild.update === true,
+      worldModel: settings.worldModel ?? null,
       models: settings.models,
       // What Opal thinks with: the setting, else Opus (or Sol); with another agent, what it chose last time.
       thinker: chiefModel(driver.name, null, settings.models.thinker) ?? this.services?.spend.thinker() ?? null,

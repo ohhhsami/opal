@@ -72,6 +72,7 @@ export type OwnScene = {
 export type OwnWorld = {
   id: string; owner: { id: string; name: string }; name: string; about: string;
   kind: OwnKind; size: OwnSize; width: number; length: number; height: number;
+  placement?: { x: number; y: number; z: number };
   visibility: "public" | "private"; editors: string[];
   /** The scenes there are, and the one a visit starts in. */
   scenes: { id: string; name: string; version: number }[]; start: string;
@@ -92,7 +93,7 @@ export type OwnMini = {
   key: string;
   /** The blocks nearest the middle. */
   blocks: MiniBox[];
-  shapes: (MiniBox & { shape: ShapeKind })[];
+  shapes: (MiniBox & { shape: ShapeKind; id?: string; turn?: Vec })[];
   /** Screens, as bright panels: `turn` is about the upright. */
   screens: { at: Vec; size: Vec; turn: number }[];
 };
@@ -100,7 +101,13 @@ export type OwnMini = {
  * A live world as one viewer of the shared world is sent it. `near`: with the key of its miniature, the miniature
  * itself unless the page holds it, and where the people inside are. `far`: what it is, and nothing more.
  */
-export type OwnLiveSeen = OwnLive & { band: "near" | "far"; miniKey: string; mini: OwnMini | null; dots: Vec[] };
+export type PlatformMotion = { delta: Vec; ms: number; loop: "once" | "pingpong" | "loop"; at: number };
+export type MiniMotion = { key: string; platforms: { id: string; move: PlatformMotion }[] };
+export type OwnLiveSeen = OwnLive & { band: "near" | "far"; miniKey: string; mini: OwnMini | null; dots: Vec[]; motion?: MiniMotion; now?: number };
+/** Progress shown to the owner inside the builder, carried by the local app. */
+export type WorldProgress = {
+  run: string; status: import("./events.ts").RunStatus; label: string; since: number; steps: string[]; words: string;
+};
 /** What was wrong with a scene as it was written. It was kept all the same, unless `refused`. */
 export type SceneProblem = { where: string; message: string };
 

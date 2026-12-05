@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./world": "./src/world.ts",
     "./own-world": "./src/own-world.ts",
+    "./platform-motion": "./src/platform-motion.ts",
     "./creature": "./src/creature.ts",
     "./creature-look": "./src/creature-look.ts"
   },

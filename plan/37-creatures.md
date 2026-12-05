@@ -51,11 +51,11 @@ Nothing here takes a model key: an assistant makes it, on the owner's own agent 
 
 1. **Ask.** One field: what should it be. Said or typed.
 2. **Ideas first.** The assistant answers with three, each one line of its reply: a name, three words, its colours and its shape. The owner picks one, or says more and gets three again. Nothing is sculpted until one is picked.
-3. **The creature.** It is sculpted and stands on a turntable. Under it, the moves as chips: pressing one plays it. Drag turns it. For an assistant's body, the turntable also shows its voice ([39-voice-tone.md](39-voice-tone.md)).
+3. **The creature.** A name-only pick carries the design conversation into sculpting. Before a candidate reaches the turntable, a fresh turn of the helper’s model checks its front, three-quarter and side views against the request and chosen suggestion (E14). If images are unavailable it checks the clamped geometry and paints. A mismatch goes back to the sculptor for correction. Only a passing revision appears. The PNG view shows the 128 × 128 portrait that Keep saves with this revision. A helper also has a Wisp view of its fitted liquid cursor. Under the body, pressing a move plays it. A helper’s Room tab also previews writing, playing, calling, speaking and listening from its room rig (E9, E16). Drag turns it. For an assistant's body, the turntable also shows its voice ([39-voice-tone.md](39-voice-tone.md)).
 4. **Change or keep.** The owner says what to change in the same conversation and it is made again in front of them, or presses Keep. Until Keep nothing is theirs and nothing is sent anywhere.
 5. **Its voice.** Only for an assistant's body that is not one of Opal's own: the assistant asks what it should sound like and shows the voice picker, cute first, each voice heard saying a greeting and a sentence ([39-voice-tone.md](39-voice-tone.md)). An Opal creature stays cute and nothing asks.
 
-- **The `creature` tool**: lists the owner's creatures, reads one, writes one, removes one. A write comes back as kept, with what was wrong.
+- **The `creature` tool**: lists the owner's creatures, reads one, writes one, removes one. A write returns a draft, measured feedback and a rendered sheet when the local browser is available.
 - **The make-a-creature skill** says how a document is written, what makes a figure read at a glance, and the two looks.
 - The same four steps make a person's figure and an assistant's body. Only where it starts and the look differ.
 

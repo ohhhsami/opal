@@ -187,7 +187,7 @@ function limb(raw: unknown, at: string, coat: string, say: Say): CreatureLimb | 
 }
 
 /** Brings anything into a document that can be sculpted, and says what it changed. Never refuses. */
-export function clampCreature(raw: unknown): { doc: CreatureDoc; fixed: string[] } {
+export function clampCreature(raw: unknown): { doc: CreatureDoc; fixed: string[]; fallbackBody?: true } {
   const fixed: string[] = [];
   const say: Say = (what) => void fixed.push(what);
   let given = raw;
@@ -215,7 +215,8 @@ export function clampCreature(raw: unknown): { doc: CreatureDoc; fixed: string[]
     body = headParts;
     headParts = [];
   }
-  if (!body.length) {
+  const fallbackBody = !body.length;
+  if (fallbackBody) {
     if (obj(given)) say("body: nothing to sculpt, gave it a round body");
     body = [{ kind: "ball", at: [0, 0.4, 0], r: [0.4, 0.4, 0.38], colour: coat, melt: 0.05, mirror: false }];
   }
@@ -440,5 +441,5 @@ export function clampCreature(raw: unknown): { doc: CreatureDoc; fixed: string[]
   if (thumbnail) doc.thumbnail = thumbnail;
   else if (r.thumbnail !== undefined) say("thumbnail: expected a small 128 × 128 PNG");
   if (fixed.length > 60) fixed.splice(60, fixed.length - 60, `and ${fixed.length - 60} more`);
-  return { doc, fixed };
+  return fallbackBody ? { doc, fixed, fallbackBody: true } : { doc, fixed };
 }

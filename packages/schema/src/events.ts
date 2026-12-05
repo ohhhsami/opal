@@ -19,7 +19,7 @@ export type RunEvent =
    * to a page, collection or view file, it carries the file's place in the definition (`path`) and, where the
    * whole file is being written, its text so far (`text`).
    */
-  | { type: "tool_start"; id: string; name: string; hint?: { kind?: string; title?: string; topic?: string; path?: string; text?: string } }
+  | { type: "tool_start"; id: string; name: string; hint?: { progress?: string; kind?: string; title?: string; topic?: string; path?: string; text?: string } }
   | { type: "tool_use"; id: string; name: string; input: unknown; label: string }
   | { type: "tool_result"; id: string; ok: boolean; summary?: string }
   | { type: "usage"; tokens: number; costUsd?: number }
@@ -318,7 +318,7 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "open"; target: string }
   | { type: "notice"; text: string }
   /** A hatchling put a thing online: its sharing opens, with the address and its code (plan/34-publishing.md). */
-  | { type: "published"; source: string; title: string }
+  | { type: "published"; source: string; title: string; gameTalk?: string }
   /** What is pinned to the rail, whole each time. */
   | { type: "pins"; pins: Pin[] }
   /** What the heartbeat raised that is still open, whole each time. */

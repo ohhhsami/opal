@@ -1,4 +1,5 @@
 // Where things live. Egg's code and the user's eggs are separate folders; keys sit in the user's home, owner-only.
+import type { WorldModel } from "./world/local-model.ts";
 import type { DecisionProvider } from "@egg/schema";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -33,6 +34,7 @@ export type Settings = {
   egg: string | null;
   agent: "claude" | "codex" | "acp" | "fake";
   acpCommand?: string;
+  worldModel?: WorldModel | null;
   /** What cloud hatchlings think with. Unset means whichever provider has a key. */
   cloudAgent?: "claude" | "codex";
   /** What hears the user: the hosted voice, or a detector and a transcriber on this computer that speak nothing. */

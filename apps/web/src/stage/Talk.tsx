@@ -5,6 +5,7 @@ import type { Bubble, TalkInfo } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
 import { go, setState, useStore } from "../state.ts";
+import { GameBuildProgress } from "./GameBuildProgress.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { Face, Faces, hatchlingName } from "./Face.tsx";
 import { useReceiptCaption } from "./receipt-caption.ts";
@@ -23,10 +24,11 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
   const [listing, setListing] = useState(false);
   const members = [...(talk?.members ?? before)].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0));
   const bubbles = chatTranscript(stored.filter(b => !isChatUpdate(b)), members[0] ?? id.replace(/^w\./, ""));
-  const speaker = useStore((s) => members.find((m) => s.live[m]) ?? null);
+  const game = id.startsWith("m.g");
+  const speaker = useStore((s) => game ? null : members.find((m) => s.live[m]) ?? null);
   const text = useStore((s) => (speaker ? s.live[speaker] ?? "" : ""));
   const live = speaker ? ([speaker, text] as const) : null;
-  const busy = useStore((s) => members.some((m) => BUSY.includes(s.running[m] ?? "")));
+  const busy = useStore((s) => game ? Object.values(s.work).some(items => items.some(w => w.talk === id && !w.ended && BUSY.includes(w.status))) : members.some((m) => BUSY.includes(s.running[m] ?? "")));
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setTalk(null);
@@ -51,7 +53,7 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
           {receipt && <div className="bubble" data-who="hatchling" data-draft>{receipt}</div>}
           {draft && live && (many ? <div className="said"><Face id={live[0]} size={22} /><div className="bubble" data-who="hatchling" data-draft>{draft}</div></div> : <div className="bubble" data-who="hatchling" data-draft>{draft}</div>)}
           <div ref={end} />
-        </div></>
+        </div>{game && <GameBuildProgress key={id} talk={id} />}</>
       )}
     </div>
   );

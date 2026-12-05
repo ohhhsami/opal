@@ -1,8 +1,10 @@
-// What is inside a dome (plan/36-own-worlds.md): the world's start scene made small. Its blocks are little boxes in
+// What is inside a dome (plan/36-own-worlds.md): the world's visible scene made small. Its blocks are little boxes in
 // their colours, its shapes their own shapes, its screens bright panels, and each person inside is a dot that moves
 // as they do. Plain unlit shapes: the light on them is painted into their corners, so no lamp is needed.
 import * as THREE from "three";
-import { BLOCK, type OwnMini, type Vec } from "@egg/schema/own-world";
+import { BLOCK, type MiniMotion, type OwnMini, type Vec } from "@egg/schema/own-world";
+
+import { along } from "@egg/schema/platform-motion";
 
 const DOT = "#ff4fa8";
 const SCREEN = "#a9e7ff";
@@ -47,7 +49,8 @@ export type Mini = {
   /** The miniature this was last built from. Empty: none yet. */
   key(): string;
   build(mini: OwnMini): void;
-  /** Where the people inside are now, in their world's own units. */
+  /** The moving platforms in the visible scene. */
+  motion(value?: MiniMotion, now?: number): void;
   people(dots: readonly Vec[]): void;
   /** Call every frame it is shown. */
   step(dt: number): void;
@@ -76,6 +79,9 @@ export function createMini(size: { width: number; length: number; height: number
   const dotSize = Math.max(0.3, Math.min(0.55, radius * 0.04));
   const tinted: THREE.MeshBasicMaterial[] = [];
   const panels: THREE.BufferGeometry[] = [];
+  const platforms = new Map<string, { mesh: THREE.Mesh; home: Vec }>();
+  let motions: MiniMotion["platforms"] = [];
+  let clockOffset = 0;
   let held = "";
   let opacity = 1;
 
@@ -83,6 +89,8 @@ export function createMini(size: { width: number; length: number; height: number
   const dots: Dot[] = [];
 
   const clear = (): void => {
+    platforms.clear();
+    motions = [];
     for (const child of [...built.children]) {
       built.remove(child);
       if ((child as THREE.InstancedMesh).isInstancedMesh) (child as THREE.InstancedMesh).dispose();
@@ -117,6 +125,8 @@ export function createMini(size: { width: number; length: number; height: number
         const flat = s.shape === "plane";
         mesh.scale.set(Math.max(0.1, s.size[0]), flat ? 0.2 : Math.max(0.1, s.size[1]), Math.max(s.shape === "panel" ? 0.2 : 0.1, s.size[2]));
         mesh.position.set(s.at[0], s.at[1], s.at[2]);
+        if (s.turn) mesh.rotation.set(...s.turn);
+        if (s.id) platforms.set(s.id, { mesh, home: s.at });
         built.add(mesh);
       }
       for (const s of mini.screens) {
@@ -127,6 +137,14 @@ export function createMini(size: { width: number; length: number; height: number
         mesh.rotation.y = s.turn;
         built.add(mesh);
       }
+    },
+    motion(value, now) {
+      for (const { id } of motions) {
+        const platform = platforms.get(id);
+        if (platform) platform.mesh.position.set(...platform.home);
+      }
+      motions = value?.key === held ? value.platforms : [];
+      if (now !== undefined) clockOffset = now - Date.now();
     },
     people(now) {
       while (dots.length > now.length) dotGroup.remove(dots.pop()!.mesh);
@@ -144,6 +162,14 @@ export function createMini(size: { width: number; length: number; height: number
       now.forEach((p, i) => dots[i]!.to.set(p[0] * k, (p[1] + PERSON / 2) * k + lift, p[2] * k));
     },
     step(dt) {
+      const now = Date.now() + clockOffset;
+      for (const { id, move } of motions) {
+        const platform = platforms.get(id);
+        if (!platform) continue;
+        const [x, y, z] = platform.home;
+        const t = along(move, now);
+        platform.mesh.position.set(x + move.delta[0] * t, y + move.delta[1] * t, z + move.delta[2] * t);
+      }
       const by = 1 - Math.exp(-dt * DOT_EASE);
       for (const dot of dots) {
         if (dot.placed) dot.mesh.position.lerp(dot.to, by);

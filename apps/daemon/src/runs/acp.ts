@@ -4,7 +4,7 @@
 import { limitOf } from "./limits.ts";
 import {
   methods, PROTOCOL_VERSION, RequestError,
-  type McpServer, type NewSessionRequest, type RequestPermissionRequest, type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type ToolCallUpdate, type ToolKind,
+  type ContentBlock, type McpServer, type NewSessionRequest, type RequestPermissionRequest, type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type ToolCallUpdate, type ToolKind,
 } from "@agentclientprotocol/sdk";
 import { randomUUID } from "node:crypto";
 import type { RunEvent } from "@egg/schema";
@@ -431,7 +431,13 @@ export class AcpDriver implements AgentDriver {
       chars += prompt.length + (slot && !resumed ? brief.length : 0);
       live = true;
       submitted = true;
-      const asked = agent.request(methods.agent.session.prompt, { sessionId: id, prompt: [{ type: "text", text: prompt }] });
+      const content: ContentBlock[] = [{ type: "text", text: prompt }];
+      if (o.image) {
+        if (can.promptCapabilities?.image) content.push({ type: "image", mimeType: "image/png", data: o.image.toString("base64") });
+        else if (o.imageFallback) content.push({ type: "text", text: o.imageFallback });
+        else throw new Error("This agent cannot inspect images");
+      }
+      const asked = agent.request(methods.agent.session.prompt, { sessionId: id, prompt: content });
       turn = asked;
       const end = await ask(asked);
       used = turnUsageOf(end);

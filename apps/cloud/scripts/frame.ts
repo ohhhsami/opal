@@ -11,10 +11,11 @@ const out = join(root, "public", "_egg");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({
-  entryPoints: [join(root, "frame", "frame.ts"), join(root, "frame", "account.ts"), { in: join(root, "world", "loading.ts"), out: "world" }],
+  entryPoints: [join(root, "frame", "frame.ts"), join(root, "frame", "account.ts"), join(root, "world", "own", "ai-popup.ts"), { in: join(root, "world", "loading.ts"), out: "world" }],
   outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true, legalComments: "none",
   entryNames: "[name]", chunkNames: "c-[hash]", logLevel: "warning",
 });
+copyFileSync(join(root, "world", "own", "ai-popup.html"), join(out, "ai-popup.html"));
 copyFileSync(join(root, "frame", "egg.css"), join(out, "egg.css"));
 cpSync(join(root, "../web/public/creature-thumbnails"), join(out, "creature-thumbnails"), { recursive: true });
 // Each part of the world's page keeps its own look beside it. They go out as one sheet, the page's own first.

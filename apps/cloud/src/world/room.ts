@@ -7,8 +7,7 @@ export type Member = Omit<Person, "guest"> & { guest: boolean; here: boolean; pa
 type Held = Share & { audience: Set<string> };
 type Ask = { anchor: string; host: string; who: string; kind: ShareKind };
 export type ThingBrief = { id: string; title: string; thumb: string };
-/** `noGames`: said to whoever shares a game where none can be: a world of someone's own, where no published thing stands. */
-export type RoomDeps = { tell: (to: string, message: WorldTell) => void; now: () => number; id: () => string; thing?: (id: string) => ThingBrief | null; noGames?: string };
+export type RoomDeps = { tell: (to: string, message: WorldTell) => void; now: () => number; id: (kind: ShareKind) => string; thing?: (id: string) => ThingBrief | null | Promise<ThingBrief | null> };
 
 const key = (host: string, who: string): string => `${host}:${who}`;
 const brief = (s: Share): ShareBrief => ({ id: s.id, host: s.host, hostName: s.hostName, kind: s.kind, title: s.title, viewers: s.viewers, max: s.max });
@@ -17,6 +16,7 @@ const DEFAULT_TITLE: Record<ShareKind, string> = { screen: "Screen", camera: "Vi
 export class Room {
   readonly people = new Map<string, Member>();
   readonly shares = new Map<string, Held>();
+  private readonly pendingGames = new Map<string, symbol>();
   private readonly asks = new Map<string, Ask>();
   private readonly yeses = new Map<string, { kind: ShareKind; until: number }>();
   private readonly deps: RoomDeps;
@@ -31,6 +31,7 @@ export class Room {
     const me = this.people.get(id);
     if (!me) return;
     this.people.delete(id);
+    this.pendingGames.delete(id);
     for (const share of [...this.shares.values()]) if (share.host === id) this.end(share);
     for (const [k, ask] of this.asks) {
       if (ask.who !== id) continue;
@@ -41,7 +42,7 @@ export class Room {
     this.settle();
   }
 
-  receive(id: string, m: WorldSend): void {
+  receive(id: string, m: WorldSend): void | Promise<void> {
     const me = this.people.get(id);
     if (!me) return;
     switch (m.type) {
@@ -50,7 +51,7 @@ export class Room {
       case "name": return this.rename(me, m.name);
       case "share:start": return this.start(me, m.kind, m);
       case "share:title": { const s = this.shares.get(m.id); if (s && s.host === id && s.role === "origin") { s.title = tidy(m.title, WORLD_TALK.titleMax) || DEFAULT_TITLE[s.kind]; this.show(s); } return; }
-      case "share:stop": { const s = m.id ? this.shares.get(m.id) : [...this.shares.values()].find((x) => x.host === id && x.kind !== "voice"); if (s && s.host === id) { this.end(s); this.settle(); } return; }
+      case "share:stop": { this.pendingGames.delete(id); const s = m.id ? this.shares.get(m.id) : [...this.shares.values()].find((x) => x.host === id && x.kind !== "voice"); if (s && s.host === id) { this.end(s); this.settle(); } return; }
       case "voice:start": return this.start(me, "voice", { video: false, audio: true });
       case "voice:stop": { const s = [...this.shares.values()].find((x) => x.host === id && x.kind === "voice"); if (s) { this.end(s); this.settle(); } return; }
       case "join:ask": return this.ask(me, m.kind, m.anchor);
@@ -127,13 +128,26 @@ export class Room {
     return origins.filter(inside).sort((a, b) => far2(me, this.people.get(a.host)!) - far2(me, this.people.get(b.host)!) || a.at - b.at)[0] ?? null;
   }
 
-  private start(me: Member, kind: ShareKind, m: { title?: string; aspect?: number; video: boolean; audio: boolean; thing?: string; anchor?: string }): void {
+  private start(me: Member, kind: ShareKind, m: { title?: string; aspect?: number; video: boolean; audio: boolean; thing?: string; anchor?: string }): void | Promise<void> {
     const what = kind === "voice" ? "voice" : "share";
     if (!me.here) return;
     if (me.guest) return this.deps.tell(me.id, { type: "refused", what, message: "Sign in to share" });
-    if (kind === "game" && this.deps.noGames) return this.deps.tell(me.id, { type: "refused", what, message: this.deps.noGames });
-    const thing = kind === "game" ? (m.thing ? this.deps.thing?.(m.thing) ?? null : null) : null;
-    if (kind === "game" && !thing) return this.deps.tell(me.id, { type: "refused", what, message: "Publish it for everyone first" });
+    if (kind !== "game") return this.begin(me, kind, m, null);
+    this.pendingGames.delete(me.id);
+    const found = m.thing ? this.deps.thing?.(m.thing) ?? null : null;
+    if (!(found instanceof Promise)) return this.begin(me, kind, m, found);
+    const request = Symbol();
+    this.pendingGames.set(me.id, request);
+    const finish = (thing: ThingBrief | null) => {
+      if (this.pendingGames.get(me.id) !== request) return;
+      this.pendingGames.delete(me.id);
+      this.begin(me, kind, m, thing);
+    };
+    return found.then(finish, () => finish(null));
+  }
+
+  private begin(me: Member, kind: ShareKind, m: { title?: string; aspect?: number; video: boolean; audio: boolean; anchor?: string }, thing: ThingBrief | null): void {
+    if (kind === "game" && !thing) return this.deps.tell(me.id, { type: "refused", what: "share", message: "Publish it for everyone first" });
     let role: Share["role"] = kind === "voice" ? "voice" : "origin";
     let origin: Held | null = null;
     if (kind !== "voice") {
@@ -154,7 +168,7 @@ export class Room {
     }
     const aspect = typeof m.aspect === "number" && Number.isFinite(m.aspect) ? Math.max(0.3, Math.min(6, m.aspect)) : 16 / 9;
     const share: Held = {
-      id: `sh_${this.deps.id()}`, host: me.id, hostName: me.name, kind, title: role === "origin" ? tidy(m.title, WORLD_TALK.titleMax) || thing?.title || DEFAULT_TITLE[kind] : "",
+      id: `sh_${this.deps.id(kind)}`, host: me.id, hostName: me.name, kind, title: role === "origin" ? tidy(m.title, WORLD_TALK.titleMax) || thing?.title || DEFAULT_TITLE[kind] : "",
       aspect, video: kind === "game" ? false : m.video === true, audio: m.audio === true, role, anchor: origin?.id ?? null, anchorHost: origin?.host ?? null,
       viewers: 0, max: WORLD_TALK.most, thing, at: this.deps.now(), audience: new Set(), ...(kind === "game" ? { seated: 0 } : {}),
     };

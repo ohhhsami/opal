@@ -65,7 +65,7 @@ The same as a chat, and no more. A call adds no way to change the workspace.
 
 ## Setting it up
 
-Settings, Chat, Phone call. The owner types four things; the worker does the rest.
+Settings → Chat shows Phone call only for a configured number, including one awaiting pairing. New setup is hidden until the owner can obtain a Singapore number (E16). The connection uses four settings.
 
 | The owner types | From |
 |---|---|
@@ -77,7 +77,7 @@ Settings, Chat, Phone call. The owner types four things; the worker does the res
 - The OpenAI API key is the one already in Settings. It must belong to the same project as the webhook.
 - With the Telnyx key the worker finds the number, makes the outbound profile, the FQDN connection to OpenAI and the credential connection for calls out, assigns the number, and sets its translated number. Remove undoes it.
 - Copy SIP address gives `sip:<project>@sip.api.openai.com;transport=tls`, for an owner who sets Telnyx up by hand.
-- A Singapore number needs papers and about three days at Telnyx: [14-research-notes.md](14-research-notes.md).
+- Singapore ordering depends on the account and available numbers. Telnyx also reviews identity and address documents. See [14-research-notes.md](14-research-notes.md).
 
 ## The engine
 
@@ -114,7 +114,7 @@ Proven:
 - In the app in the Browser pane, 2026-12-03, against a stand-in cloud running the worker's real `Phone` and call adapter over a made-up Telnyx: the Phone call chip, the four fields, Copy address and Copy SIP address, Connect, the six-digit code with Call and the number, light and dark.
 
 Not proven:
-- Anything against Telnyx or OpenAI. No account, number or SIP access exists yet. Not one real call has been made.
+- Anything against Telnyx or OpenAI. The owner has a Telnyx Pretrial account. A real call still needs a number and SIP access.
 - That OpenAI accepts a SIP call from Telnyx at all (the report of a 400), the model name over SIP, and Telnyx's proxy as OpenAI's trunk for calls out.
 - Every call the worker makes to Telnyx. That Remove takes down what was made there: the delete calls were not found in the pages read ([14-research-notes.md](14-research-notes.md)), so Remove tries them and goes on if one fails.
 - That a socket from the `Hub` stays up for a whole call on Cloudflare.

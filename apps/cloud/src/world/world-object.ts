@@ -2,11 +2,11 @@
 // Sockets hibernate. The room is in memory and is made again from what each socket remembers of its person.
 import { DurableObject } from "cloudflare:workers";
 import { DIRECTORY_SHARDS, type Account, type SiteCard } from "@egg/schema";
-import type { OwnLive, OwnLiveSeen, OwnMini, Vec } from "@egg/schema/own-world";
+import type { MiniMotion, OwnLive, OwnLiveSeen, OwnMini, Vec } from "@egg/schema/own-world";
 import { tidy, WORLD_TALK, type CellRange, type WorldSend, type WorldStream, type WorldTell, type WorldThing } from "@egg/schema/world";
 import { shardName } from "../network/directory.ts";
 import { randomId } from "../network/token.ts";
-import { findLives, livesIn, nearest, placed, seenLive, staleLives, tidyMini, type At, type Lived } from "../own/lives.ts";
+import { bandOf, findLives, livesIn, nearest, placed, seenLive, staleLives, tidyMini, type At, type Lived } from "../own/lives.ts";
 import type { Sql } from "../store/sql.ts";
 import { pillarsOf, topicsAndEdges } from "./graph.ts";
 import { layWorld, type Listed } from "./layout.ts";
@@ -37,7 +37,7 @@ export class World extends DurableObject<Env> {
   #building: Promise<Built> | null = null;
   #lives: Map<string, Lived>;
   /** Where the people inside each live world were when last heard, and what is being asked of it now. */
-  #dots = new Map<string, { dots: Vec[]; at: number; asking: Promise<void> | null }>();
+  #dots = new Map<string, { dots: Vec[]; motion?: MiniMotion; at: number; asking: Promise<void> | null }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -69,14 +69,18 @@ export class World extends DurableObject<Env> {
    * given once and kept. With it come where its people are, and its miniature when that changed. The answer is
    * where it stands and which miniature is held here, so the world sends another when this one is not its newest.
    */
-  ownLive(summary: OwnLive, more: { mini?: OwnMini; dots?: Vec[] } = {}): { x: number; y: number; z: number; mini: string } {
+  ownLive(summary: OwnLive, more: { relocate?: boolean; mini?: OwnMini; dots?: Vec[] } = {}): { x: number; y: number; z: number; mini: string } {
     const now = Date.now();
     this.#quiet(now);
-    const live = placed(summary, this.#lives);
+    const live = placed(summary, this.#lives, more.relocate);
     this.#lives.set(live.id, { live, seen: now });
     keepLive(this.#sql, live, now);
     if (more.mini) keepMini(this.#sql, live.id, tidyMini(more.mini));
-    if (more.dots) this.#dots.set(live.id, { dots: more.dots, at: now, asking: null });
+    if (more.dots) {
+      const known = this.#dots.get(live.id);
+      if (known) known.dots = more.dots;
+      else this.#dots.set(live.id, { dots: more.dots, at: 0, asking: null });
+    }
     return { x: live.x, y: live.y, z: live.z, mini: miniKeyOf(this.#sql, live.id) };
   }
   ownGone(id: string): void {
@@ -91,17 +95,30 @@ export class World extends DurableObject<Env> {
    */
   async lives(range: Partial<CellRange>, at: At | null = null, held: string[] = []): Promise<OwnLiveSeen[]> {
     const worlds = livesIn(this.#live(), cellsOf(range));
-    await Promise.all(nearest(worlds, at, NEAR_MOST).map((live) => this.#ask(live.id)));
+    const minis = new Map(worlds.filter(live => bandOf(live, at) === "near").map(live => [live.id, miniOfLive(this.#sql, live.id)]));
+    await Promise.all(nearest(worlds, at, NEAR_MOST).map(live => this.#ask(live.id, minis.get(live.id) ?? null)));
     const has = new Set(held);
-    return worlds.map((live) => seenLive(live, at, at ? miniOfLive(this.#sql, live.id) : null, has, this.#dots.get(live.id)?.dots ?? []));
+    return worlds.filter(live => this.#lives.has(live.id)).map(live => {
+      const mini = minis.get(live.id) ?? null;
+      const known = this.#dots.get(live.id);
+      const result = seenLive(live, at, mini, has, known?.dots ?? []);
+      if (mini && known?.motion?.key === mini.key) {
+        result.motion = known.motion;
+        result.now = Date.now();
+      }
+      return result;
+    });
   }
   /** Asks a live world where its people are now. One question at a time for each, and not again within a second. */
-  #ask(id: string): Promise<void> {
+  #ask(id: string, mini: OwnMini | null): Promise<void> {
     const known = this.#dots.get(id) ?? { dots: [], at: 0, asking: null };
     this.#dots.set(id, known);
     if (known.asking) return known.asking;
     if (Date.now() - known.at < DOTS_MS) return Promise.resolve();
-    const asking = this.env.OWN.getByName(id).places().then((dots: Vec[]) => { known.dots = dots; }, () => undefined).finally(() => { known.at = Date.now(); known.asking = null; });
+    const asking = this.env.OWN.getByName(id).preview(mini?.key ?? "", mini?.shapes.flatMap(s => s.id ? [s.id] : []) ?? []).then((sample: { dots: Vec[]; motion: MiniMotion }) => {
+      known.dots = sample.dots;
+      known.motion = sample.motion;
+    }, () => undefined).finally(() => { known.at = Date.now(); known.asking = null; });
     known.asking = asking;
     return asking;
   }

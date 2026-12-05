@@ -7,6 +7,7 @@ import { CAMERA, OVERHEAD, STYLE, VIEW, clamp, ease } from "./config.ts";
 import type { Billboard, Ctx } from "./ctx.ts";
 import { FONT, canvasOf, drawIcon, loadImage, roundRect, textureOf } from "./draw.ts";
 import type { IconName } from "./icon-paths.ts";
+import { openSharePicture, updateSharePicture } from "./share-viewer.ts";
 import { pictureOf } from "./media.ts";
 import { tableFace } from "./game-face.ts";
 import { openTable } from "./game-table.ts";
@@ -146,7 +147,7 @@ function add(ctx: Ctx, share: Share): Entry {
     ctx.pickables.add({ mesh: e.hit, priority: 12, shown, pick: () => openTable(ctx, e.share) });
   } else {
     // Drawn over everything, so a click on it is a click on it whatever stands nearer.
-    ctx.pickables.add({ mesh: face, priority: 10, shown, pick: () => look(ctx, e) });
+    ctx.pickables.add({ mesh: face, priority: 10, shown, pick: () => { if (!openSharePicture(e.share)) look(ctx, e); } });
   }
   return e;
 }
@@ -240,7 +241,11 @@ export function init(ctx: Ctx): void {
   const centre = new THREE.Vector3();
   const target = new THREE.Vector3();
   ctx.frame((dt, t) => {
-    if (focus?.there && ctx.me.moving) focus = null;
+    updateSharePicture();
+    if (focus?.there) {
+      const arrived = entries.get(focus.id);
+      if (ctx.me.moving || (arrived && openSharePicture(arrived.share))) focus = null;
+    }
     // While a thing is read the view is pushed in by whoever reads it. Otherwise it is at rest, and this may.
     if (!reading && (mix > 0 || focus)) {
       mix += ((focus ? 1 : 0) - mix) * ease(dt, FOCUS_RATE);

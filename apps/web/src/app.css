@@ -50,12 +50,12 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 .chrome-share:hover { background: var(--egg-hover); }
 .opal-brand { display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--egg-ink); font-family: var(--egg-font-display); font-size: 22px; letter-spacing: -0.01em; }
 /* The way around, beside the page. */
-.rail { --rail-open-content: 190px; --rail-padding: 8px; container: nav-rail / inline-size; position: fixed; z-index: 20; left: 22px; top: 74px; width: calc(var(--rail-open-content) + 2 * var(--rail-padding)); max-height: calc(100vh - 190px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; padding: var(--rail-padding); border-radius: 20px; background: color-mix(in oklch, var(--egg-surface) 62%, transparent); backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong); transition: width 240ms var(--egg-ease); }
+.rail { --rail-open-content: 190px; --rail-fade-out: 100ms; --rail-padding: 8px; container: nav-rail / inline-size; position: fixed; z-index: 20; left: 22px; top: 74px; width: calc(var(--rail-open-content) + 2 * var(--rail-padding)); max-height: calc(100vh - 190px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; padding: var(--rail-padding); border-radius: 20px; background: color-mix(in oklch, var(--egg-surface) 62%, transparent); backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong); transition: width 240ms var(--egg-ease); }
 /* Longer than the window, it scrolls: nothing in it is squeezed to make room, and the end with more beyond it fades. */
 nav.rail > * { flex: none; }
 @property --rail-above { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --rail-below { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.rail { mask-image: linear-gradient(to bottom, transparent, #000 var(--rail-above), #000 calc(100% - var(--rail-below)), transparent); mask-clip: no-clip; transition: width 240ms var(--egg-ease), background 240ms, box-shadow 240ms, --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
+.rail { mask-image: linear-gradient(to bottom, transparent, #000 var(--rail-above), #000 calc(100% - var(--rail-below)), transparent); mask-clip: no-clip; transition: width 240ms var(--egg-ease) var(--rail-fade-out), background 240ms, box-shadow 240ms, --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
 .rail[data-above] { --rail-above: 40px; }
 .rail[data-below] { --rail-below: 40px; }
 .rail-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 11px; font-size: 13.5px; color: var(--egg-ink-2); cursor: pointer; white-space: nowrap; overflow: hidden; transition: background 140ms, color 140ms; }
@@ -89,7 +89,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .rail-pin[aria-pressed="true"], .rail-pin[data-by="hatchling"] { color: var(--egg-accent); }
 .rail-pins { display: flex; flex-direction: column; gap: 2px; }
 .rail[data-slim]:not(:hover, :has(:focus-visible)) .rail-pin { display: none; }
-.rail[data-slim]:not(:hover, :has(:focus-visible)) .rail-row > .rail-item { padding-right: 11px; }
+.rail[data-slim]:not(:hover, :has(:focus-visible)) .rail-row:not(:where(.rail-shortcuts > *)) > .rail-item { padding-right: 11px; }
 .rail-pins:empty { display: none; }
 /* A collapsed module heading supplies its own divider immediately after the pins. */
 .rail[data-slim] .rail-pins:not(:has(+ .rail-group > .rail-name)),
@@ -147,14 +147,14 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .home-tile-stats small { font-size: 11px; color: var(--egg-ink-3); }
 .rail[data-slim] { width: 54px; }
 .rail[data-slim] .rail-item { padding: 0 11px; }
-.rail[data-slim] .rail-item > span:last-child { opacity: 0; }
+.rail[data-slim] .rail-item > span:last-child { opacity: 0; transition: opacity var(--rail-fade-out); }
 /* A module's name keeps its row as a line between groups, and is read when the rail opens. */
-.rail[data-slim] .rail-name { position: relative; overflow: hidden; white-space: nowrap; color: transparent; }
+.rail[data-slim] .rail-name { position: relative; overflow: hidden; white-space: nowrap; color: transparent; transition: color var(--rail-fade-out); }
 .rail[data-slim] .rail-name::after { content: ""; position: absolute; left: 10px; right: 10px; top: 50%; height: 1px; background: var(--egg-line); transition: opacity 100ms; }
 /* Narrowed to icons, it opens over the page when rested on, names beside the icons. The page does not move. */
-.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) { width: calc(var(--rail-open-content) + 2 * var(--rail-padding)); background: color-mix(in oklch, var(--egg-surface) 92%, transparent); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 44px -20px var(--egg-shadow); transition: width 220ms var(--egg-ease) 80ms, background 220ms 80ms, box-shadow 220ms 80ms, --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
+.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) { --rail-open: 1; width: calc(var(--rail-open-content) + 2 * var(--rail-padding)); background: color-mix(in oklch, var(--egg-surface) 92%, transparent); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 44px -20px var(--egg-shadow); transition: width 220ms var(--egg-ease) 80ms, background 220ms 80ms, box-shadow 220ms 80ms, --rail-above 200ms var(--egg-ease), --rail-below 200ms var(--egg-ease); }
 /* Reveal text only at the full content width (--rail-open-content). */
-@container nav-rail (min-width: 190px) {
+@container nav-rail (min-width: 190px) and style(--rail-open: 1) {
   .rail[data-slim] .rail-item > span:last-child { opacity: 1; transition: opacity 160ms; }
   .rail[data-slim] .rail-name { color: var(--egg-ink-3); transition: color 160ms; }
   .rail[data-slim] button.rail-name:hover { color: var(--egg-ink); }
@@ -456,3 +456,15 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* One page alone for a picture of it (Shot.tsx): the panel on the room's colour, with room round it for its shadow. */
 .egg-room.shot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--egg-room); }
 .shot-panel { flex: none; }
+
+/* A game build stays readable even before Opal sends its first reply. */
+.chrome-talk:has(.thread[data-talk^="m.g"]) { width: min(740px, calc(100vw - 32px)); }
+.thread[data-talk^="m.g"] { height: min(54dvh, 460px); max-height: max(110px, calc(100dvh - 160px)); }
+.thread[data-talk^="m.g"] .bubbles { flex: 1; mask-image: none; }
+.game-build-progress { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 8px; font-size: 13px; color: var(--egg-ink-2); overflow-wrap: anywhere; }
+.game-build-progress { flex-direction: column; align-items: flex-start; }
+.game-build-state { display: flex; align-items: baseline; gap: 8px; }
+.game-build-state > span { font-variant-numeric: tabular-nums; color: var(--egg-ink-3); }
+.game-build-state [data-active]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--egg-accent); }
+.game-build-steps { margin: 0; padding-inline-start: 18px; font-size: 12px; color: var(--egg-ink-3); list-style: disc; }
+.game-build-steps li[aria-current] { color: var(--egg-ink); }

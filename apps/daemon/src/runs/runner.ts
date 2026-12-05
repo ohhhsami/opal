@@ -1,6 +1,9 @@
 // A run: one hatchling doing one job. A hatchling has one run of its own, and may have others beside it
 // (plan/26-several-at-once.md). The daemon opens its worktree, drives the agent, reads its events,
 // takes the result through the gate, and sends errors back at most three times.
+import { worldBrain } from "../world/local-model.ts";
+import { checkLikeness } from "../creatures/likeness.ts";
+import type { CheckCreature } from "../creatures/likeness.ts";
 import { handoffSummary } from "../memory/store.ts";
 import { expectedResult } from "@egg/schema";
 import { alreadyRequested, delegatedWords, consentNote } from "./request-consent.ts";
@@ -244,8 +247,20 @@ export class Runs extends RunRegistry {
 
     // Opal's memory goes with the conversation: a new thread or talk starts with a clear head.
     // Every other hatchling keeps one memory, whichever conversation it is in.
-    const sessionKey = input.memory ? `session:${h.id}:${input.memory}` : h.kind === "first" ? `session:${h.id}:${a.thread}` : `session:${h.id}`;
-    const tools = eggTools(this.s, { id: run.id, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, source: run.source, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds });
+    const local = input.make ? worldBrain(input.talk, this.s.settings.worldModel) : null;
+    const memoryKey = input.memory ? `session:${h.id}:${input.memory}` : h.kind === "first" ? `session:${h.id}:${a.thread}` : `session:${h.id}`;
+    const sessionKey = local ? `${memoryKey}:local:${local.memory}` : memoryKey;
+    const checkCreature: CheckCreature = (doc, picture) => {
+      const dialogue = this.s.stage.dialogue(a.thread, input.make ? -1 : 12);
+      const design = dialogue.map(b => `${b.who === "user" ? "Owner" : "Assistant"}: ${b.text}`).join("\n");
+      return checkLikeness({
+        driver: this.s.brain(pick.agent), model: pick.model, run: run.id, cwd, doc, picture,
+        design: [input.extra, design, `Current request: ${input.request}`].filter(Boolean).join("\n\n"),
+        signal: a.leg?.signal ?? abort.signal, budget: limited ? Math.max(0, h.budget.tokensPerRun - tokens) : 20_000,
+        record: r => { tokens += r.tokens; used.push(...spent(r)); },
+      });
+    };
+    const tools = eggTools(this.s, { id: run.id, checkCreature, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, source: run.source, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds });
     const baseBrief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken), delegates, !!input.make);
     const brief = run.source === "chat" ? baseBrief + "\nAnswer the current human turn. Consult other_work for pending tasks, reviews or approvals only when the user brings them up. Leave unrelated work quiet." : baseBrief;
     // Every hatchling may search and read the whole web (the owner, 2026-11-30). Its file's internet scope still
@@ -258,6 +273,12 @@ export class Runs extends RunRegistry {
     const personal = run.source === "chat" && !input.part && !input.attachments?.length ? await directPersonalLookup(input.request, tools) : undefined;
     let prompt = [input.request, personal, input.extra, consentNote(words), input.continuation, kept && !input.interrupted ? keptNote(this.get(kept)?.request ?? "") : "", attachmentNote].filter(Boolean).join("\n\n");
     let session = egg.db.meta(sessionKey) ?? null;
+    // A named design pick needs the conversation even if the adapter silently starts a fresh session.
+    if (input.make && input.talk && (!session || input.extra?.includes("make-a-creature"))) {
+      const history = this.s.stage.dialogue(input.talk);
+      if (history.at(-1)?.who === "user" && history.at(-1)?.text === input.request) history.pop();
+      if (history.length) prompt = [history.map(b => `${b.who === "user" ? "Owner" : "Assistant"}: ${b.text}`).join("\n"), prompt].join("\n\n");
+    }
     if (run.source === "chat" && session && egg.db.meta(`mixed:${sessionKey}`) === session) {
       session = null;
       prompt = [this.lastSaid(a.thread), prompt].filter(Boolean).join("\n\n");
@@ -291,7 +312,7 @@ export class Runs extends RunRegistry {
     // A quick turn thinks little, for speed; real thinking gets the agent's full thinking, no cap (the owner, 2026-11-30).
     // The same tier picks a helper's model; Opal keeps its own (runs/model-pick.ts).
     const chosen = typeof input.effort === "function" ? input.effort() : input.effort;
-    let pick = await pickModel(this.s, h, run.id, input.request, chosen, sessionKey, session);
+    let pick: Pick = local ? { agent: local.driver.name, model: local.model, tier: "high", from: null } : await pickModel(this.s, h, run.id, input.request, chosen, sessionKey, session);
     let moved = false;
     const effortOf = (t: Tier) => (t === "low" || t === "medium" ? t : "high" as const);
     // A memory moving to another model is summarised on the one it was made on, and goes on in a new session.
@@ -318,7 +339,7 @@ export class Runs extends RunRegistry {
         if (abort.signal.aborted) end(); else abort.signal.addEventListener("abort", end, { once: true });
         const drive = (resume: string | null) => {
           const method = this.s.evolution.dispatch(h.id, pick.agent, pick.model, run.id, prompt, tools);
-          return this.s.brain(pick.agent).drive({
+          return (local?.driver ?? this.s.brain(pick.agent)).drive({
             run: run.id, cwd, brief, prompt: method.prompt, tools: method.tools, model: pick.model, effort: effortOf(pick.tier), resume, signal: leg.signal, writes, network, web, readableFiles: attachmentPaths, savedFilesDir: join(egg.dir, "files"),
             keepWarm: input.origin === "chat", skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => {
               if (e.type === "tool_use") method.observe?.(e.name);
@@ -352,7 +373,7 @@ export class Runs extends RunRegistry {
         abort.signal.removeEventListener("abort", end);
 
         if (abort.signal.aborted) return finish("stopped", "", false, "Stopped");
-        if (!cut && a.retarget) {
+        if (!cut && a.retarget && !local) {
           // The owner changed its model: the work moves there and goes on, its folder as it left it.
           a.retarget = false;
           const was = pick.model;
@@ -389,7 +410,7 @@ export class Runs extends RunRegistry {
           attempt--;
           continue;
         }
-        if (!result.ok && result.limit && !abort.signal.aborted) {
+        if (!local && !result.ok && result.limit && !abort.signal.aborted) {
           // A model at its limit: the work goes on with the nearest one that is free, from the conversation so far.
           this.s.limits.met(result.limit);
           const held = pick.model;

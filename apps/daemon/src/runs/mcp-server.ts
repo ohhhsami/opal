@@ -6,7 +6,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { EggTool } from "./driver.ts";
+import { type EggTool, toolResponse } from "./driver.ts";
 
 /** The name agents see the server under, so a tool reads as `egg` + its own name. */
 export const TOOL_SERVER = "egg";
@@ -16,10 +16,7 @@ export type ToolServer = { url: string; close(): Promise<void> };
 function build(tools: EggTool[]): McpServer {
   const server = new McpServer({ name: TOOL_SERVER, version: "1" });
   for (const t of tools) {
-    server.registerTool(t.name, { description: t.description, inputSchema: t.shape, annotations: { readOnlyHint: !!t.readOnly, openWorldHint: false } }, async (args) => {
-      try { return { content: [{ type: "text" as const, text: await t.handler(args as Record<string, unknown>) }] }; }
-      catch (e) { return { content: [{ type: "text" as const, text: `Error: ${(e as Error).message}` }], isError: true }; }
-    });
+    server.registerTool(t.name, { description: t.description, inputSchema: t.shape, annotations: { readOnlyHint: !!t.readOnly, openWorldHint: false } }, (args) => toolResponse(t, args as Record<string, unknown>));
   }
   return server;
 }

@@ -1,3 +1,5 @@
+import { readWorldModel } from "../world/local-model.ts";
+import { gameBuilds } from "../game-builds.ts";
 import { editDesktop, imageMime, point } from "../personal/desktop.ts";
 import { catalogSearch } from "../personal/search.ts";
 import { personalRoutes } from "../personal/routes.ts";
@@ -76,6 +78,11 @@ export function routes(r: Router, app: App): void {
     // A token copied from a terminal can carry the line break it was wrapped at.
     if (b.keys?.claudeToken) b.keys.claudeToken = b.keys.claudeToken.replace(/\s+/g, "");
     if (b.keys?.claudeToken && !/^sk-ant-oat[\w-]{20,}$/.test(b.keys.claudeToken)) throw new HttpError(400, "That is not a Claude subscription token. It starts with sk-ant-oat");
+    if (b.settings?.worldModel !== undefined && b.settings.worldModel !== null) {
+      const model = readWorldModel(b.settings.worldModel);
+      if (!model) throw new HttpError(400, "Use a local server address and a model ID");
+      b.settings.worldModel = model;
+    }
     if (b.keys) saveKeys(b.keys);
     // An empty token is the owner taking it away, here and in the cloud.
     if (b.keys?.claudeToken === "") await app.services?.cloud.forget("claude-token").catch(() => undefined);
@@ -198,6 +205,7 @@ export function routes(r: Router, app: App): void {
     s().chat(text, b.hatchling, b.context, typeof b.heard === "string" ? b.heard : undefined, attachments, b.goal === true);
   });
   // Something made apart (makes.ts): a game, a world, a figure or a body, in a conversation of its own. `job` again says more.
+  r.get("/api/game-builds", (c) => ({ builds: gameBuilds(s(), c.query.get("talk"), c.query.has("only")) }));
   r.post("/api/makes", async (c) => {
     const b = await c.body<{ job?: unknown; text?: unknown; context?: unknown; hatchling?: unknown; title?: unknown; attachments?: unknown }>();
     const text = typeof b.text === "string" ? b.text.trim().slice(0, 2000) : "";

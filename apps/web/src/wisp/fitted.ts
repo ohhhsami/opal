@@ -1,6 +1,7 @@
 // The cursor of a creature that is not one of the ten: fitted from a picture of it the first time it is needed
 // (fit.ts), and kept. The picture is drawn by the shell as the room would draw the creature, so a Monster, a
 // figure and one made in this egg all come out of the same few lines, and a new one needs nothing written for it.
+import type { CreatureDoc } from "@egg/schema";
 import { creatureFront, creaturesVersion, onCreatures, resolveCreature } from "@egg/shell";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fit } from "./fit.ts";
@@ -15,10 +16,23 @@ export function fitted(ref: string): Promise<WispPet | null> {
   const found = resolveCreature(ref);
   if (found.from === "ten") return Promise.resolve(null);
   const made = found.from === "made" ? found.doc : undefined;
-  let p = made ? byDoc.get(made) : byRef.get(found.ref);
+  if (made) return fittedDraft(made);
+  let p = byRef.get(found.ref);
+  if (!p) { p = fitPicture(found.ref); byRef.set(found.ref, p); }
+  return p;
+}
+
+function fitPicture(creature: CreatureDoc | string): Promise<WispPet | null> {
+  return creatureFront(creature).then(front => { const f = fit(front); return f ? fittedPet(f) : null; }).catch(() => null);
+}
+
+/** A draft has no reference until Keep. Fit the very document on the turntable. */
+export function fittedDraft(doc: CreatureDoc): Promise<WispPet | null> {
+  let p = byDoc.get(doc);
   if (!p) {
-    p = creatureFront(made ?? found.ref).then((front) => { const f = fit(front); return f ? fittedPet(f) : null; }).catch(() => null);
-    if (made) byDoc.set(made, p); else byRef.set(found.ref, p);
+    p = fitPicture(doc);
+    byDoc.set(doc, p);
+    void p.then(pet => { if (!pet) byDoc.delete(doc); });
   }
   return p;
 }

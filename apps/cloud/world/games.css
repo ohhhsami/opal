@@ -1,6 +1,7 @@
 /* The game library, the thread a game is made in, and the Things and Worlds switch of Search. Surfaces, buttons,
    fields, rows and pills are the page's own (world.css). */
-.games-sheet { width: min(680px, 100%); }
+.games-backdrop { grid-template-columns: minmax(0, 1fr); }
+.games-sheet { min-width: 0; width: min(680px, 100%); }
 .games-head { justify-content: flex-start; }
 .games-head .sheet-title { flex: 1; min-width: 0; }
 
@@ -55,3 +56,12 @@
   .games-made { grid-template-columns: 72px minmax(0, 1fr) auto; }
 }
 @media (prefers-reduced-motion: reduce) { .games-empty[aria-busy="true"] .games-art, .games-making .pill::before { animation: none; } }
+
+.games-sheet[data-thread] { height: min(64dvh, 540px); }
+.games-sheet[data-thread] .sheet-body, .games-sheet[data-thread] .games-thread, .games-sheet[data-thread] .games-lines { flex: 1; }
+.games-sheet[data-thread] .games-lines { min-height: 0; max-height: none; }
+.games-head .sheet-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-build-row .row-text { min-width: 0; }
+.game-build-steps { margin: 0; padding-inline-start: 18px; font-size: 13px; color: var(--egg-ink-3); list-style: disc; overflow-wrap: anywhere; }
+.game-build-steps li[aria-current] { color: var(--egg-ink); }
+.games-now > .btn { justify-self: start; }

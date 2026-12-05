@@ -2,6 +2,7 @@
 // on their own, a group of hatchlings with or without the user, or the user and one hatchling about one thing being
 // made apart (makes.ts). A hatchling keeps its own memory across them; the
 // talk carries what was said, and each turn in it is given the last of that.
+import { gameTitle } from "./game-builds.ts";
 import { createHash } from "node:crypto";
 import { assistantName, type Bubble, type BubbleAttachment, newId, type TalkInfo } from "@egg/schema";
 import type { Services } from "./services.ts";
@@ -23,7 +24,7 @@ export class Talks {
 
   private info(r: Row): TalkInfo {
     const n = this.db.get<{ last: string | null; count: number }>("SELECT MAX(at) AS last, COUNT(*) AS count FROM stage WHERE thread = ? AND kind = 'bubble'", r.id);
-    const title = r.kind === "make" ? this.s.makes.job(r.id)?.title : undefined;
+    const title = r.kind === "make" ? gameTitle(this.s, r.id) ?? this.s.makes.job(r.id)?.title : undefined;
     return { id: r.id, kind: r.kind, members: JSON.parse(r.members) as string[], user: !!r.user, at: n?.last ?? r.created_at, bubbles: n?.count ?? 0, ...(title ? { title } : {}) };
   }
 

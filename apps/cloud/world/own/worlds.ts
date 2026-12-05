@@ -5,7 +5,7 @@ import { OWN_KINDS, OWN_SIZES, OWN_TEMPLATES, type OwnKind, type OwnLive, type O
 import { inEgg, token } from "../api.ts";
 import type { Ctx, Services } from "../ctx.ts";
 import { el, icon, iconButton } from "../parts.ts";
-import { findWorlds, makeWorld, myWorlds, type OwnError } from "./api.ts";
+import { findWorlds, makeWorld, myWorlds, patchWorld, type OwnError } from "./api.ts";
 import { backQuery } from "./between.ts";
 import { initDomes } from "./domes.ts";
 import { seg, words } from "./form.ts";
@@ -51,7 +51,20 @@ export function init(ctx: Ctx): void {
     return line;
   };
   const liveRow = (w: OwnLive): HTMLElement => worldRow(w.id, w.name, [w.owner, el("span", "with-icon", {}, icon("together", 13), String(w.people))]);
-  const mineRow = (w: OwnWorld): HTMLElement => worldRow(w.id, w.name, [cap(w.kind), el("span", "with-icon", {}, icon(w.visibility === "public" ? "eye" : "lock", 13), cap(w.visibility))]);
+  const mineRow = (w: OwnWorld): HTMLElement => {
+    const row = worldRow(w.id, w.name, [cap(w.kind), el("span", "with-icon", {}, icon(w.visibility === "public" ? "eye" : "lock", 13), cap(w.visibility))]);
+    if (ctx.own) return row;
+    const place = el("button", "btn", { type: "button", "aria-label": `Place ${w.name} here in Everyone` }, "Place in Everyone");
+    place.addEventListener("click", async () => {
+      place.disabled = true;
+      const { x, y, z } = ctx.me.pos;
+      try {
+        await patchWorld(w.id, { visibility: "public", placement: { x, y, z } });
+        go(ctx, w.id);
+      } catch (err) { place.disabled = false; fail(err); }
+    });
+    return el("div", "own-world-placement", {}, row, place);
+  };
 
   function fill(): void {
     // The person's own.

@@ -5,6 +5,7 @@
 import type { Ctx, Services, Tab } from "../ctx.ts";
 import { createHead, createTabs, el, type TabDef } from "../parts.ts";
 import { mayBuild, store, subscribe } from "./store.ts";
+import { worldAskWindow } from "./ask-window.ts";
 import { createWorldTab } from "./world-tab.ts";
 
 const TABS: TabDef[] = [
@@ -47,7 +48,10 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
   const tabs = createTabs(ctx, TABS, box);
   const play = el("div", "own-playing", {}, tabs.bar, ...tabs.views);
   const builder = el("div", "own-builder");
-  box.append(head.root, modeRow, actions, play, builder);
+  const ask = el("div", "own-world-ask", { role: "region", "aria-label": "World builder" });
+  ask.hidden = true;
+  let ai: ReturnType<typeof worldAskWindow> | undefined;
+  box.append(head.root, modeRow, ask, actions, play, builder);
   ctx.ui.append(box);
 
   const account = (who: { name: string } | null): void => {
@@ -77,6 +81,12 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
     if (what === "mode" || what === "world" || what === "scene") {
       box.dataset.mode = store.mode === "build" && mayBuild() ? "build" : "play";
       modeRow.hidden = !mayBuild() || !store.scene;
+      ask.hidden = modeRow.hidden || !ctx.inEgg;
+      if (!ask.hidden && ctx.own && !ai) {
+        ai = worldAskWindow(ctx, ctx.own);
+        ask.append(ai.button);
+      }
+      ai?.allow(!ask.hidden);
     }
   });
 

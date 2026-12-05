@@ -102,10 +102,10 @@ describe("a table of its own for each share of a game", () => {
 });
 
 describe("a game above its host says how many are at its table", () => {
-  function room(noGames?: string) {
+  function room() {
     const told: { to: string; m: WorldTell }[] = [];
     let n = 0;
-    const r = new Room({ tell: (to, m) => told.push({ to, m }), now: () => 1_000_000, id: () => `x${(n += 1)}`, thing: (id) => (id === "game1" ? { id, title: "Chess", thumb: "t1" } : null), noGames });
+    const r = new Room({ tell: (to, m) => told.push({ to, m }), now: () => 1_000_000, id: () => `x${(n += 1)}`, thing: (id) => (id === "game1" ? { id, title: "Chess", thumb: "t1" } : null) });
     const come = (id: string, x: number) => { r.enter(id, id, false); r.receive(id, { type: "here", x, y: 20, z: 0, heading: 0, moving: false }); };
     const shares = (to: string) => told.filter((t) => t.to === to && t.m.type === "share").map((t) => (t.m as Extract<WorldTell, { type: "share" }>).share);
     return { r, told, come, shares };
@@ -141,11 +141,24 @@ describe("a game above its host says how many are at its table", () => {
     expect(screen.seated).toBeUndefined();
   });
 
-  it("in a world someone built, says where games are shared from", () => {
-    const w = room("Share games from Everyone");
+  it("drops a pending game lookup if its host leaves before the answer", async () => {
+    let resolve!: (game: { id: string; title: string; thumb: string }) => void;
+    const r = new Room({ tell: () => undefined, now: Date.now, id: () => "table",
+      thing: () => new Promise(done => { resolve = done; }) });
+    r.enter("ada", "Ada", false);
+    r.receive("ada", { type: "here", x: 0, y: 0, z: 0, heading: 0, moving: false });
+    const pending = r.receive("ada", { type: "share:start", kind: "game", thing: "game1", video: false, audio: false });
+    r.leave("ada");
+    resolve({ id: "game1", title: "Chess", thumb: "" });
+    await pending;
+    expect(r.shares.size).toBe(0);
+  });
+
+  it("only a published game can start a table", () => {
+    const w = room();
     w.come("ada", 0);
-    w.r.receive("ada", { type: "share:start", kind: "game", thing: "game1", video: false, audio: false });
-    expect(w.told.filter((t) => t.m.type === "refused").map((t) => t.m)).toEqual([{ type: "refused", what: "share", message: "Share games from Everyone" }]);
+    w.r.receive("ada", { type: "share:start", kind: "game", thing: "missing", video: false, audio: false });
+    expect(w.told.filter((t) => t.m.type === "refused").map((t) => t.m)).toEqual([{ type: "refused", what: "share", message: "Publish it for everyone first" }]);
     expect(w.r.shares.size).toBe(0);
     // Everything else is shared there as anywhere.
     w.r.receive("ada", { type: "share:start", kind: "screen", video: true, audio: false });

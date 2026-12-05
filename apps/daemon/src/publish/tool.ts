@@ -1,10 +1,12 @@
 // The hatchling's way to put something online. Only what the owner asked to share: an address is public to whoever has it.
+import { gameTitle } from "../game-builds.ts";
+import { formatErrors } from "@egg/checker";
 import { z } from "zod";
 import type { EggTool } from "../runs/driver.ts";
 import type { RunContext } from "../runs/tools.ts";
 import type { Services } from "../services.ts";
 import { mine, publish, versionOf } from "./publish.ts";
-import { candidates } from "./sources.ts";
+import { gather } from "./sources.ts";
 
 export function publishTool(s: Services, run: RunContext): EggTool {
   // A site the run just wrote is still in its own tree.
@@ -17,9 +19,13 @@ export function publishTool(s: Services, run: RunContext): EggTool {
       if (!s.network.account) return "Not published. The owner is not signed in: they sign in from Share, in the top bar at home.";
       const source = typeof a.page === "string" ? `page:${a.page}` : typeof a.file === "string" ? `file:${a.file}` : null;
       if (!source) return "Not published. Give a page or a file.";
-      if (!candidates(s.egg, roots).some((c) => c.source === source)) return "Not published. A page must be one Embed with its files in sites/<page id>/ (index.html), and a file must be HTML, Markdown or text.";
       try {
-        const title = (a.title as string | undefined) ?? candidates(s.egg, roots).find((c) => c.source === source)!.title;
+        if (run.tree && source.startsWith("page:")) {
+          const errors = await s.egg.gate.check(run.id, run.hatchling);
+          if (errors.length) return "Not published. " + formatErrors(errors);
+        }
+        const draft = gather(s.egg, source, roots, run.tree);
+        const title = (a.title as string | undefined) ?? draft.title;
         const online = await mine(s);
         const named = typeof a.replaces === "string" ? online.find((x) => x.id === a.replaces) : undefined;
         if (typeof a.replaces === "string" && !named) return `Not published. Nothing of the owner's online has the id ${a.replaces}.`;
@@ -30,10 +36,11 @@ export function publishTool(s: Services, run: RunContext): EggTool {
           return `Not published. Already online: ${list}${online.length > 12 ? `, and ${online.length - 12} more` : ""}. If this is a new version of one of them, publish again with replaces: its id. Only if it is a different thing the owner asked to share, publish again with new: true.`;
         }
         const visibility = a.public === true ? "public" : a.public === false ? "private" : undefined;
-        const site = await publish(s, source, { visibility, title: a.title as string | undefined, about: a.about as string | undefined, replaces }, roots);
+        const site = await publish(s, source, { visibility, title: a.title as string | undefined, about: a.about as string | undefined, replaces }, draft, step => s.runs.gameStep(run.id, step));
         // The owner is shown where it went: the address and its code, in the thing's sharing.
         s.egg.db.setMeta("published:" + run.id, site.url + "?revision=" + site.revision);
-        s.egg.stream.emit({ type: "published", source, title: site.title });
+        const gameTalk = run.talk && gameTitle(s, run.talk) ? run.talk : undefined;
+        s.egg.stream.emit({ type: "published", source, title: site.title, ...(gameTalk ? { gameTalk } : {}) });
         return `${replaces ? "Updated" : "Published"} ${site.visibility === "public" ? "for everyone" : "privately"} at ${site.url}${site.together ? ". People who open it are in it together." : ""}`;
       } catch (e) {
         return `Not published. ${(e as Error).message}`;

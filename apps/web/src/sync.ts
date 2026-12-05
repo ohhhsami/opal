@@ -9,7 +9,7 @@ import { getState, go, openCanvas, type PendingCard, setState, toast } from "./s
 import { mentioned } from "@egg/voice";
 import { drafted } from "./mini/drafts.ts";
 import { roomId } from "./views/room.ts";
-import { share } from "./views/published/store.ts";
+import { refresh as refreshPublished, share } from "./views/published/store.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
 import { recentBubbles } from "./stage/chat-transcript.ts";
 import { hasFloor, raise } from "./stage/floor.ts";
@@ -230,7 +230,10 @@ function onEvent(ev: StreamEvent): void {
     case "arrival": if (atHome()) setState((s) => ({ arrivals: [...s.arrivals.slice(-11), { kind: "arrival" as const, object: roomId(ev.hatchling), key: `${ev.hatchling}:${Date.now()}` }] })); break;
     case "open": go({ room: false, page: ev.target }); break;
     case "notice": toast(ev.text); break;
-    case "published": share({ source: ev.source, title: ev.title }); break;
+    case "published":
+      if (ev.gameTalk) { void refreshPublished(); toast(`${ev.title} is ready`); }
+      else share({ source: ev.source, title: ev.title });
+      break;
     case "pins": setState({ pins: ev.pins }); break;
     case "nudges": setState({ nudges: ev.nudges }); break;
     case "creature.draft": setState((st) => ({ creatureDrafts: [...st.creatureDrafts.filter((d) => d.id !== ev.draft.id), ev.draft] })); break;

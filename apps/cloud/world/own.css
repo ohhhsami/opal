@@ -31,6 +31,7 @@ body[data-own] .toast { bottom: 88px; }
 .own-rule .row-sub { flex: 1; font-family: inherit; font-size: 12.5px; }
 .own-rule .row-title { flex: 1; }
 .own-rule > .icon { rotate: 180deg; color: var(--egg-ink-3); }
+.own-world-ask { display: grid; gap: 6px; min-width: 0; }
 .own-ask { flex: none; }
 .own-ask > .icon { color: var(--egg-tone-violet); }
 
@@ -104,6 +105,8 @@ body[data-own] .toast { bottom: 88px; }
 .world-foot > .btn-danger { margin-left: auto; }
 
 /* ---- The Worlds sheet, and the card of a world met in the shared world ---- */
+.own-world-placement { display: flex; align-items: center; gap: 6px; }
+.own-world-placement > .row { flex: 1; min-width: 0; }
 .sheet-list { max-height: 204px; }
 .sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .world-tile { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; color: var(--egg-accent); background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 4px 10px -6px var(--egg-shadow); }
@@ -134,3 +137,36 @@ body[data-own] .toast { bottom: 88px; }
   .own-presets { animation: none; }
   .own-tool, .own-swatch, .own-inspector, .own-belt { transition-duration: 0.01ms; }
 }
+
+.own-ask-lines { max-height: min(22dvh, 168px); }
+.own-progress { flex: none; min-width: 0; background: var(--egg-hover); border-radius: 12px; padding: 8px 10px; }
+.own-progress summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.own-progress summary::after { content: ""; width: 6px; height: 6px; border: solid var(--egg-ink-2); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); margin-inline: 2px; }
+.own-progress[open] summary::after { transform: rotate(45deg); }
+.own-progress summary::-webkit-details-marker { display: none; }
+.own-progress summary strong { flex: 1; overflow-wrap: anywhere; }
+.own-progress summary .icon { flex: none; color: var(--egg-tone-violet); }
+.own-progress-clock { color: var(--egg-ink-2); font-variant-numeric: tabular-nums; }
+.own-progress-steps, .own-progress-words, .own-progress-saved { margin: 6px 0 0; font-size: 12px; color: var(--egg-ink-2); overflow-wrap: anywhere; }
+.own-progress-steps { padding-left: 22px; max-height: 10dvh; overflow: auto; }
+.own-progress-words { max-height: 8dvh; overflow: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .own-progress[data-active] summary .icon { animation: own-working 1.6s ease-in-out infinite alternate; }
+  @keyframes own-working { to { opacity: 0.4; } }
+}
+.own-ask .btn-icon { width: 28px; height: 28px; }
+.own-ask-error { display: block; margin-top: 4px; font-size: 12px; }
+
+.own-ai-button { width: 100%; justify-content: flex-start; }
+.own-ai-button > .icon { color: var(--egg-tone-violet); }
+.own-ai-status { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--egg-ink-2); font-size: 12px; }
+.own-ai-button[data-working] .own-ai-status { color: var(--egg-tone-violet); }
+.own-ai-window { position: fixed; z-index: 12; right: var(--edge); bottom: max(84px, 12dvh); width: min(360px, calc(100vw - 2 * var(--edge))); max-height: min(75dvh, 580px); display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: auto; pointer-events: auto; }
+.own-ai-head { display: flex; align-items: center; gap: 4px; flex: none; cursor: grab; touch-action: none; user-select: none; }
+.own-ai-head:active { cursor: grabbing; }
+.own-ai-head h2 { flex: 1; margin: 0; }
+.own-ai-window .own-ask-lines { min-height: 0; max-height: min(30dvh, 240px); overflow-y: auto; }
+.own-ai-window[data-detached] { position: fixed; inset: 0 !important; width: 100%; height: 100dvh; max-height: none; border-radius: 0; background: var(--egg-surface); }
+.own-ai-window[data-detached] .own-ask-lines { flex: 1; max-height: none; }
+.own-ai-window[data-detached] .own-ask { margin-top: auto; }
+.own-ai-window[data-detached] header { cursor: default; }

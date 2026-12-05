@@ -73,7 +73,7 @@
 .share-sheet { width: min(380px, calc(100vw - 32px)); }
 
 /* Everywhere in Published, the way around is icons only, resting mid-height in the middle of the gutter. */
-.rail[aria-label="Published"] { transition: width 240ms var(--egg-ease), background 240ms, box-shadow 240ms, top 420ms var(--egg-ease), left 420ms var(--egg-ease), translate 420ms var(--egg-ease), opacity 320ms var(--egg-ease); }
+.rail[aria-label="Published"] { transition: width 240ms var(--egg-ease) var(--rail-fade-out), background 240ms, box-shadow 240ms, top 420ms var(--egg-ease), left 420ms var(--egg-ease), translate 420ms var(--egg-ease), opacity 320ms var(--egg-ease); }
 .rail[aria-label="Published"] { z-index: 37; top: 50%; translate: 0 -50%; left: calc((var(--rail-space) + 8px - 54px) / 2); }
 
 /* A published thing opened inside Egg. */

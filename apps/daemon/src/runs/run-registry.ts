@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { applyOps, OpsError } from "../data/ops.ts";
 import type { Services } from "../services.ts";
 import type { Outcome, StartInput } from "./runner.ts";
+import { recordGameActivity, recordGameStep, type GameActivity } from "./game-progress.ts";
 import { readRunDetails } from "./run-details.ts";
 import { type RunLog, runLog } from "./run-log.ts";
 import { changedAssignment } from "./request-consent.ts";
@@ -18,7 +19,7 @@ export function sameTurn(a?: DialogueTurn, b?: DialogueTurn): boolean {
   return a === b || (!!a?.id && a.id === b?.id && a.thread === b.thread);
 }
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
-export type Active = { source: ChatSource; replyTo?: DialogueTurn; voiceTurn?: string; conversational?: boolean; run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
+export type Active = { gameActivity?: GameActivity; source: ChatSource; replyTo?: DialogueTurn; voiceTurn?: string; conversational?: boolean; run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
 
 export const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer", "growth"];
 
@@ -52,6 +53,13 @@ export class RunRegistry {
       this.requests.restoreOpenings(this.topics);
       interruptOldRuns(services.egg.db);
     });
+  }
+
+  gameActivity(run: string): GameActivity | undefined { return this.active.get(run)?.gameActivity; }
+
+  gameStep(run: string, step: string): void {
+    const activity = this.gameActivity(run);
+    if (activity) recordGameStep(activity, step);
   }
 
   get(id: string): Run | undefined {
@@ -144,6 +152,10 @@ export class RunRegistry {
     const file = join(this.s.egg.dir, "runs", run.id, "events.jsonl");
     try { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ seq: n, at: new Date().toISOString(), ...event }) + "\n"); } catch { /* the log is best effort */ }
     const a = this.active.get(run.id);
+    if (a?.make && a.thread.startsWith("m.g")) {
+      a.gameActivity ??= { previous: [], current: "" };
+      recordGameActivity(a.gameActivity, event);
+    }
     this.s.egg.stream.emit({ type: "run", run: run.id, thread: a?.thread, source: this.delivery(run.id) ?? run.source, hatchling: run.hatchling, event, ...(a?.voiceTurn ? { voiceTurn: a.voiceTurn, conversational: a.conversational === true } : {}), ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
     if (event.type === "tool_use") this.s.egg.stream.emit({ type: "activity", run: run.id, hatchling: run.hatchling, line: event.label });
     if (a && (event.type === "status" || (event.type === "tool_use" && event.label !== a.line))) { if (event.type === "tool_use") a.line = event.label; this.work(run.hatchling); }

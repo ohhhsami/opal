@@ -18,5 +18,5 @@ export type { GlbOpts } from "./creature-file.ts";
 export { readModel, REFERENCE_FILES, referenceFromFile, referenceOf } from "./creature-reference.ts";
 export type { Reference } from "./creature-reference.ts";
 export { describeCreature } from "./scene/objects/pets/measure.ts";
-export { mountCreatureStage } from "./creature-stage.ts";
-export type { CreatureStage, CreatureStageOpts } from "./creature-stage.ts";
+export { mountCreatureStage, ROOM_ACTIVITIES } from "./creature-stage.ts";
+export type { CreatureStage, CreatureStageOpts, RoomActivity } from "./creature-stage.ts";

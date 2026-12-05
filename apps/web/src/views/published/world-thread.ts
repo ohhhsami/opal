@@ -1,10 +1,11 @@
+import type { WorldProgress } from "@egg/schema/own-world";
 // What the world is told of something it asked Egg to make (plan/35-world.md): that it was asked, that the hatchling
 // is at work and on what, what it has said since, and that it is done. Each thread of the world's asking is a make
 // conversation of its own (`m.<thread>`, daemon makes.ts), apart from the hatchling's threads, and is read from what
 // the app already knows of it. Nothing is asked of the daemon and nothing is changed.
 import { getState, setState, type State, watchState } from "../../state.ts";
 
-export type ThreadTell = { type: "egg:thread"; thread: string; state: "asked" | "working" | "idle" | "failed"; line?: string | null; said?: { id: string; text: string; at: string }[]; error?: string };
+export type ThreadTell = { type: "egg:thread"; thread: string; requestId?: string; progress?: WorldProgress; state: "asked" | "working" | "idle" | "failed"; line?: string | null; said?: { id: string; text: string; at: string }[]; error?: string };
 type Known = Pick<State, "talkBubbles" | "work">;
 
 const BUSY = ["queued", "running", "checking", "waiting"];

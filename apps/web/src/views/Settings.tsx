@@ -1,5 +1,6 @@
 // Settings: how the egg looks, and what it is connected to. A theme only remaps tokens. The user can recolour
 // and retype the whole egg; hatchlings cannot.
+import { WorldModelRow } from "./WorldModelRow.tsx";
 import { DecisionForm } from "./DecisionApi.tsx";
 import { AccountRow } from "./published/Account.tsx";
 import { Icon, useEgg } from "@egg/blocks";
@@ -166,6 +167,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={status.ears ?? "live"} onPick={hears} /></Field>
         {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={status.speaks ? "on" : "off"} onPick={(v) => talks(v === "on")} /></Field>}
         <Field label="Coding agent"><Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }] as const} value={status.agent.name === "codex" ? "codex" : "claude"} onPick={(agent) => void send({ settings: { agent } }, "Saved").catch(() => undefined)} /></Field>
+        <WorldModelRow saved={status.worldModel ?? null} onSave={worldModel => send({ settings: { worldModel } })} />
         {family && <Field label="Opal"><Seg options={TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))} value={isTier(status.models.thinker) ? status.models.thinker : "high"} onPick={(thinker) => pickModel({ thinker })} /></Field>}
         {family && <Field label="Helpers"><Seg options={[{ id: "auto" as const, label: "By the work" }, ...TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))]} value={isTier(status.models.helper) ? status.models.helper : "auto"} onPick={(helper) => pickModel({ helper: helper === "auto" ? null : helper })} /></Field>}
         {family && <Field label="On a limit"><Seg options={[{ id: "same", label: "Same brain" }, { id: "any", label: "Any brain" }] as const} value={status.otherBrain === false ? "same" : "any"} onPick={(v) => void send({ settings: { otherBrain: v === "any" } }).catch(() => undefined)} /></Field>}

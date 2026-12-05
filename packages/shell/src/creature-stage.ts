@@ -17,6 +17,15 @@ import { dropCreature } from "./scene/objects/pets/packs.ts";
  */
 export type CreatureStageOpts = { stage?: number; accent?: string; spin?: number; still?: boolean; webgl?: boolean };
 
+export const ROOM_ACTIVITIES = {
+  Write: { working: true },
+  Play: { gaming: true },
+  Call: { call: 1 },
+  Speak: { talk: 1 },
+  Listen: { talk: 0 },
+} as const;
+export type RoomActivity = keyof typeof ROOM_ACTIVITIES;
+
 export type CreatureStage = {
   /** Resolves once the renderer is up and the first creature is drawn. */
   ready: Promise<void>;
@@ -26,6 +35,7 @@ export type CreatureStage = {
   setDark(dark: boolean): void;
   /** Plays a move until another is asked for. `null` is standing. */
   play(move: CreatureMove | null): void;
+  room(activity: RoomActivity): void;
   /** Turns it to face this way, in radians: 0 is toward the viewer. */
   face(angle: number): void;
   /** What is on it now, for a test or a caller that wants to reach the creature itself. */
@@ -65,6 +75,7 @@ export function mountCreatureStage(canvas: HTMLCanvasElement, opts: CreatureStag
   let mine: CreatureDoc | null = null;
   let wanted: { creature: CreatureRef | CreatureDoc; look?: Look } | null = null;
   let move: CreatureMove | null = "stand";
+  let activity: RoomActivity | null = null;
   let turn = -0.35;
   let up = false;
   let gone = false;
@@ -102,7 +113,7 @@ export function mountCreatureStage(canvas: HTMLCanvasElement, opts: CreatureStag
     if (!drag && opts.spin && !opts.still) turn += opts.spin * dt;
     table.rotation.y = turn;
     let lift = 0;
-    if (shown) lift = shown.tick(t, { busy: false, hover: false, still: !!opts.still });
+    if (shown) lift = shown.tick(t, { busy: false, hover: false, still: !!opts.still, ...(activity && { down: true, ...ROOM_ACTIVITIES[activity] }) });
     // The camera stays on its middle, and goes up with one that leaves the floor.
     const h = shown?.height ?? 0.8;
     aim += (h * 0.5 + lift * 0.75 - aim) * Math.min(1, dt * 5);
@@ -159,7 +170,13 @@ export function mountCreatureStage(canvas: HTMLCanvasElement, opts: CreatureStag
       mats.setDark(dark);
       floorMat.color.set(dark ? "#0b0a16" : opts.accent ?? "#ff9a4d");
     },
+    room(next) {
+      activity = next;
+      move = null;
+      shown?.play(null);
+    },
     play(next) {
+      activity = null;
       move = next ?? "stand";
       shown?.play(move);
     },

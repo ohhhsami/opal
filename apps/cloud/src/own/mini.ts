@@ -16,7 +16,7 @@ export function miniOf(key: string, scene: OwnScene): OwnMini {
   return {
     key,
     blocks: scene.blocks.filter((b) => !b.hidden).sort((a, b) => fromMiddle(a.at) - fromMiddle(b.at)).slice(0, OWN_MINI.blocks).map(box),
-    shapes: scene.shapes.filter((s) => !s.hidden).sort((a, b) => volume(b.size) - volume(a.size)).slice(0, OWN_MINI.shapes).map((s) => ({ ...box(s), shape: s.shape })),
+    shapes: scene.shapes.filter((s) => !s.hidden).sort((a, b) => volume(b.size) - volume(a.size)).slice(0, OWN_MINI.shapes).map((s) => ({ ...box(s), shape: s.shape, id: s.id, turn: vec(s.turn) })),
     screens: scene.screens.slice(0, OWN_MINI.screens).map((s) => ({ at: vec(s.at), size: vec(s.size), turn: s.facing === "fixed" ? round(s.turn[1]) : 0 })),
   };
 }

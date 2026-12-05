@@ -51,24 +51,27 @@
 
 .rail-shortcuts { display: grid; gap: 2px; min-width: 0; }
 .rail-shortcuts > .rail-row { display: none; }
-.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts {
-  /* Lay out the final columns while the opening rail reveals them. */
-  --shortcut-gap: 3px;
-  grid-template-columns: repeat(3, calc((var(--rail-open-content) - 2 * var(--shortcut-gap)) / 3));
-  overflow: clip;
-  overflow-clip-margin: 2px;
-  align-items: stretch;
-  gap: var(--shortcut-gap);
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--egg-line);
+/* Keep the grid in place through the exit fade, until the rail starts narrowing. */
+@container nav-rail style(--rail-open: 1) or (min-width: 190px) {
+  .rail[data-slim] .rail-shortcuts {
+    /* Lay out the final columns while the opening rail reveals them. */
+    --shortcut-gap: 3px;
+    grid-template-columns: repeat(3, calc((var(--rail-open-content) - 2 * var(--shortcut-gap)) / 3));
+    overflow: clip;
+    overflow-clip-margin: 2px;
+    align-items: stretch;
+    gap: var(--shortcut-gap);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--egg-line);
+  }
+  .rail[data-slim] .rail-shortcuts .rail-row { display:flex; }
+  .rail[data-slim] .rail-shortcuts .rail-item {
+    width:100%; min-width:0; height:auto; min-height:57px; flex-flow:column; align-items:center; justify-content:center;
+    padding:5px 1px; gap:3px; white-space:normal; text-align:center;
+  }
+  .rail[data-slim] .rail-shortcuts .rail-item span {
+    font-size:11px; line-height:1.15; overflow-wrap:anywhere;
+  }
+  .rail[data-slim] .rail-shortcuts .rail-shortcut-trigger { display:none; }
 }
-.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts .rail-row { display:flex; }
-.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts .rail-item {
-  width:100%; min-width:0; height:auto; min-height:57px; flex-flow:column; align-items:center; justify-content:center;
-  padding:5px 1px; gap:3px; white-space:normal; text-align:center;
-}
-.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts .rail-item span {
-  font-size:11px; line-height:1.15; overflow-wrap:anywhere;
-}
-.rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped])) .rail-shortcuts .rail-shortcut-trigger { display:none; }
 .rail .rail-shortcuts .rail-pin { top:0; right:0; width:18px; height:18px; border-radius:5px; }

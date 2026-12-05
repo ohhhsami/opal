@@ -28,3 +28,10 @@
 /* Imported portraits carry their own saved daylight PNG. */
 [data-egg-mode="dark"] .creature-picker-preview[data-portrait^="own:"][data-portrait-state="ready"],
 [data-egg-mode="dark"] .pet-face[data-custom] { background: color-mix(in oklch, var(--egg-accent) 16%, #dad5df); }
+
+.creature-draft .draft-views { max-width: 100%; }
+.creature-draft .draft-views button { padding-inline: 10px; height: 27px; }
+.creature-draft-stage { max-height: max(100px, calc(100dvh - 395px)); }
+.draft-portrait { display: grid; place-items: center; position: relative; overflow: hidden; cursor: default; }
+.draft-portrait img { max-height: 100%; object-fit: contain; background: #eee7ef; border-radius: 12px; }
+.draft-wisp { position: absolute; top: 50%; left: 50%; transform: scale(2); }

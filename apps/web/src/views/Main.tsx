@@ -328,7 +328,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       {nav.overlay === "module" && nav.subject && <ModuleLook id={nav.subject} />}
       {nav.overlay === "page" && nav.subject && <PageLook id={nav.subject} />}
       <Mini dark={dark} small={site || visiting} />
-      <CreatureDrafts />
+      <CreatureDrafts accent={accent} />
       <Wisps accent={accent} dark={dark} />
       <Front accent={accent} dark={dark} />
       <Loading accent={accent} dark={dark} />

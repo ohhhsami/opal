@@ -1,8 +1,8 @@
 // What in an egg can be put online, and its files when it is: a website page, an HTML page written inline,
 // an HTML file, or a text file as a document. The source's name is what keeps its address when published again.
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { DOCUMENT_FILE, LEGACY_SITE_MANIFEST_FILE, lookOf, SITE_LIMITS, SITE_MANIFEST_FILE, SiteManifest, type Page, type VisitorCheck, type GameRules } from "@egg/schema";
+import { DOCUMENT_FILE, LEGACY_SITE_MANIFEST_FILE, lookOf, SITE_LIMITS, SITE_MANIFEST_FILE, SiteManifest, Page, PageId, type VisitorCheck, type GameRules } from "@egg/schema";
 import { query } from "../data/query.ts";
 import type { Egg } from "../egg.ts";
 import { documentPage, markdownToHtml } from "./markdown.ts";
@@ -23,6 +23,7 @@ const manifestNames = [SITE_MANIFEST_FILE, LEGACY_SITE_MANIFEST_FILE];
 
 function manifestIn(dir: string): SiteManifest {
   const file = manifestNames.map(name => join(dir, name)).find(path => existsSync(path));
+  if (file && !lstatSync(file).isFile()) throw new Error("The site settings must be a regular file");
   return SiteManifest.parse(file ? JSON.parse(readFileSync(file, "utf8")) : {});
 }
 
@@ -45,16 +46,47 @@ const publishableFile = (row: FileRow): "site" | "document" | null => {
 };
 const titleOf = (name: string): string => name.replace(/\.[A-Za-z0-9]+$/, "").replace(/[-_]+/g, " ").trim().slice(0, 120) || "Untitled";
 
-/** `roots` are where a site's folder may be: a run's own tree first, so a hatchling can publish what it just wrote. */
-export function candidates(egg: Egg, roots: string[] = [egg.store.dir]): Candidate[] {
+/** Resolve a page and its package in the same definition tree. A new page exists here before its first merge. */
+function pagePackage(page: Page, root: string) {
+  const embed = embedOf(page);
+  if (!embed) return null;
+  let dir: string | null = null;
+  if (embed.site) {
+    if (typeof embed.site !== "string" || !/^[A-Za-z0-9_-]+$/.test(embed.site)) return null;
+    const folder = join(root, "sites", embed.site);
+    if (!existsSync(folder) || realpathSync(folder) !== join(realpathSync(root), "sites", embed.site)) return null;
+    if (!["index.html", DOCUMENT_FILE].some(name => lstatSync(join(folder, name), { throwIfNoEntry: false })?.isFile())) return null;
+    dir = folder;
+  } else if (typeof embed.html !== "string") return null;
+  const manifest = dir ? manifestIn(dir) : SiteManifest.parse({});
+  const candidate: Candidate = { source: `page:${page.id}`, title: manifest.title ?? page.title, kind: manifest.kind, together: manifest.together, login: manifest.login, page: page.id };
+  return { page, embed, dir, manifest, candidate };
+}
+
+function resolvePage(egg: Egg, id: string, roots: string[], draftRoot: string | null) {
+  if (!PageId.safeParse(id).success) return null;
+  for (const root of roots) {
+    if (root !== draftRoot || root === egg.store.dir) {
+      const page = egg.definition.pages[id];
+      const saved = page && pagePackage(page, root);
+      if (saved) return saved;
+    } else {
+      const file = join(root, "pages", id + ".json");
+      if (!existsSync(file)) continue;
+      if (!lstatSync(file).isFile() || realpathSync(file) !== join(realpathSync(root), "pages", id + ".json")) return null;
+      const page = Page.parse(JSON.parse(readFileSync(file, "utf8")));
+      return page.id === id ? pagePackage(page, root) : null;
+    }
+  }
+  return null;
+}
+
+/** The owner's shelf lists saved pages. Drafts are resolved only for the run publishing its own page. */
+export function candidates(egg: Egg): Candidate[] {
   const out: Candidate[] = [];
   for (const page of Object.values(egg.definition.pages)) {
-    const embed = embedOf(page);
-    if (!embed) continue;
-    const dir = embed.site ? roots.map((r) => join(r, "sites", embed.site!)).find((d) => existsSync(join(d, "index.html")) || existsSync(join(d, DOCUMENT_FILE))) : null;
-    if (embed.site && !dir) continue;
-    const m = dir ? manifestIn(dir) : SiteManifest.parse({});
-    out.push({ source: `page:${page.id}`, title: m.title ?? page.title, kind: m.kind, together: m.together, login: m.login, page: page.id });
+    const site = pagePackage(page, egg.store.dir);
+    if (site) out.push(site.candidate);
   }
   for (const row of egg.db.all<FileRow>("SELECT id, name, mime, size FROM files ORDER BY at DESC LIMIT 200")) {
     const kind = publishableFile(row);
@@ -63,9 +95,10 @@ export function candidates(egg: Egg, roots: string[] = [egg.store.dir]): Candida
   return out;
 }
 
-export function gather(egg: Egg, source: string, roots: string[] = [egg.store.dir]): Gathered {
-  const found = candidates(egg, roots).find((c) => c.source === source);
-  if (!found) throw new Error("That cannot be published");
+export function gather(egg: Egg, source: string, roots: string[] = [egg.store.dir], draftRoot: string | null = null): Gathered {
+  const site = source.startsWith("page:") ? resolvePage(egg, source.slice(5), roots, draftRoot) : null;
+  const found = site?.candidate ?? (source.startsWith("file:") ? candidates(egg).find(c => c.source === source) : null);
+  if (!found) throw new Error("A page must be one Embed with its site files or inline HTML. A file must be HTML, Markdown or text.");
   if (found.file) {
     const row = egg.db.get<FileRow>("SELECT id, name, mime, size FROM files WHERE id = ?", found.file)!;
     const bytes = (): Buffer => readFileSync(join(egg.dir, "files", row.id));
@@ -74,15 +107,13 @@ export function gather(egg: Egg, source: string, roots: string[] = [egg.store.di
     const html = Buffer.from(documentPage(found.title, /\.txt$/i.test(row.name) ? markdownToHtml(text.replace(/^(#|>|\s*[-*+]\s|\s*\d+[.)]\s)/gm, "\\$1")) : markdownToHtml(text)));
     return { ...found, about: "", files: [{ path: DOCUMENT_FILE, bytes: () => html, size: html.length }] };
   }
-  const page = egg.definition.pages[found.page!]!;
-  const embed = embedOf(page)!;
+  const { page, embed, dir, manifest } = site!;
   // The page's own queries, as they are now: egg.data on the published site.
   const data = Object.fromEntries(Object.entries(page.data ?? {}).map(([name, spec]) => { try { return [name, query(egg.db, egg.definition, spec)]; } catch { return [name, { kind: "rows", rows: [] }]; } }));
-  if (!embed.site) {
+  if (!dir) {
     const html = Buffer.from(embed.html ?? "");
     return { ...found, about: "", data, files: [{ path: "index.html", bytes: () => html, size: html.length }] };
   }
-  const dir = roots.map((r) => join(r, "sites", embed.site!)).find((d) => existsSync(d))!;
   const paths = walk(dir).filter((p) => !manifestNames.includes(p));
   if (paths.length > SITE_LIMITS.files) throw new Error(`A site holds up to ${SITE_LIMITS.files} files`);
   const files = paths.map((path) => ({ path, bytes: () => readFileSync(join(dir, path)), size: lstatSync(join(dir, path)).size }));
@@ -93,6 +124,5 @@ export function gather(egg: Egg, source: string, roots: string[] = [egg.store.di
     if (bytes.length !== f.size) throw new Error("Site files changed while packaging");
     return { ...f, bytes: () => bytes };
   });
-  const manifest = manifestIn(dir);
   return { ...found, verify: manifest.verify, gameRules: manifest.gameRules, about: manifest.about ?? "", topics: manifest.topics, data, files: frozen };
 }

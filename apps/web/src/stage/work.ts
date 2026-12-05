@@ -28,33 +28,57 @@ function sweep(hatchling: string): void {
 }
 
 /** What one run has done so far: the steps it took, its words as written, and whether it is thinking now. */
-export type RunLog = { steps: string[]; text: string; thinking: boolean };
+export type RunLog = { steps: string[]; text: string; thinking: boolean; activity?: string };
 const EMPTY: RunLog = { steps: [], text: "", thinking: false };
 const logs = new Map<string, RunLog>();
 const listeners = new Set<() => void>();
 let queued = false;
 // Words arrive many times a second: the panel is told at most once a frame.
-const tell = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; for (const l of listeners) l(); }); };
+const tell = () => {
+  if (queued) return;
+  queued = true;
+  const notify = () => { queued = false; for (const fn of listeners) fn(); };
+  // The separate AI window can be visible while the main page's animation frames are suspended.
+  if (typeof document !== "undefined" && document.hidden) setTimeout(notify, 100);
+  else requestAnimationFrame(notify);
+};
 
 /** Every run event passes through here. */
 export function noteRun(run: string, e: RunEvent): void {
   // A step that has ended leaves it thinking about what came back, until its next step or words.
-  if (e.type !== "tool_use" && e.type !== "text_delta" && e.type !== "thinking_delta" && e.type !== "tool_result") return;
+  if (e.type !== "tool_start" && e.type !== "tool_use" && e.type !== "text_delta" && e.type !== "thinking_delta" && e.type !== "tool_result") return;
   const was = logs.get(run) ?? EMPTY;
-  const next: RunLog = e.type === "tool_use" ? { ...was, steps: was.steps.at(-1) === e.label ? was.steps : [...was.steps, e.label].slice(-8), thinking: false }
-    : e.type === "text_delta" ? { ...was, text: (was.text + e.text).slice(-1500), thinking: false }
-    : was.thinking ? was : { ...was, thinking: true };
-  if (next === was) return;
+  const next: RunLog = e.type === "tool_start" ? { ...was, activity: e.hint?.progress || (/write|edit|patch/i.test(e.name) ? "Preparing edits" : "Preparing a tool call"), thinking: false }
+    : e.type === "tool_use" ? { ...was, activity: e.label, steps: was.steps.at(-1) === e.label ? was.steps : [...was.steps, e.label].slice(-8), thinking: false }
+    : e.type === "text_delta" ? { ...was, activity: "Writing a reply", text: (was.text + e.text).slice(-1500), thinking: false }
+    : was.thinking ? was : { ...was, activity: "Thinking", thinking: true };
+  if (next === was || (e.type === "tool_start" && next.activity === was.activity)) return;
   logs.set(run, next);
   tell();
 }
 
-/** A run's log, kept live. A run that began before this page opened is read once from the daemon. */
+export const watchRunLogs = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+export const readRunLog = (run: string): RunLog => logs.get(run) ?? EMPTY;
+
+/** Restore earlier steps when a panel opens on work that is already in flight. */
+export function loadRunLog(run: string): void {
+  if (logs.has(run)) return;
+  logs.set(run, EMPTY);
+  void get<RunLog>(`/api/runs/${run}/log`).then(history => {
+    const now = logs.get(run);
+    if (!now) return;
+    logs.set(run, {
+      steps: now.steps.length ? now.steps : history.steps,
+      text: now.text || history.text,
+      thinking: now === EMPTY ? history.thinking : now.thinking,
+      activity: now.activity,
+    });
+    tell();
+  }).catch(() => undefined);
+}
+
 export function useRunLog(run: string | null): RunLog {
-  const log = useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => (run ? logs.get(run) ?? EMPTY : EMPTY));
-  if (run && !logs.has(run)) {
-    logs.set(run, EMPTY);
-    void get<RunLog>(`/api/runs/${run}/log`).then((r) => { const now = logs.get(run) ?? EMPTY; logs.set(run, { steps: now.steps.length ? now.steps : r.steps, text: now.text || r.text, thinking: now.thinking || r.thinking }); tell(); }).catch(() => undefined);
-  }
+  const log = useSyncExternalStore(watchRunLogs, () => run ? readRunLog(run) : EMPTY);
+  if (run) loadRunLog(run);
   return log;
 }

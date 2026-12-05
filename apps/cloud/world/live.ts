@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { Share } from "@egg/schema/world";
 import { CAMERA, OVERHEAD, VIEW, clamp } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
+import { openSharePicture } from "./share-viewer.ts";
 import { openTable } from "./game-table.ts";
 import { countOf } from "./games-data.ts";
 import { el, icon } from "./parts.ts";
@@ -36,6 +37,7 @@ function choose(ctx: Ctx, id: string): void {
   const share = get(id);
   if (!share) return;
   if (share.kind === "game" && share.thing) return openTable(ctx, share);
+  if (openSharePicture(share)) return;
   if (share.host === me()) return ctx.use.panel.show("share");
   goTo(ctx, share);
 }

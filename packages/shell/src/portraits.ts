@@ -142,9 +142,9 @@ export function picturesOf(build: (mats: ReturnType<typeof makeMaterials>) => Ob
   const p = queue.then(async () => {
     const st = await (studio ??= open().catch((e) => { studio = null; throw e; }));
     const object = build(st.mats);
-    const flat = document.createElement("canvas");
-    flat.width = flat.height = size;
-    const pen = flat.getContext("2d", { willReadFrequently: true })!;
+    const readback = document.createElement("canvas");
+    readback.width = readback.height = size;
+    const pen = readback.getContext("2d", { willReadFrequently: true })!;
     const camera = new OrthographicCamera(-PICTURE_SPAN / 2, PICTURE_SPAN / 2, PICTURE_SPAN - 0.02, -0.02, 0.1, 50);
     camera.position.set(0, 0, 10);
     const out = {} as Record<View, Seen>;

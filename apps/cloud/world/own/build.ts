@@ -3,7 +3,6 @@
 // clicked, with 1, 2, 3 keeping a drag to x, z or y. Arrows nudge by a block, Delete removes, and there is copy,
 // paste, duplicate, undo and redo. In Build the person flies; every change is saved two seconds after the last.
 import { BLOCK, OWN_LIMITS, type Block, type Effect, type OwnScene, type Vec } from "@egg/schema/own-world";
-import { tellEgg } from "../api.ts";
 import type { Ctx } from "../ctx.ts";
 import { patchWorld, putScene, removeScene } from "./api.ts";
 import { createBelt, createModeSwitch } from "./belt.ts";
@@ -140,13 +139,6 @@ export function init(ctx: Ctx): void {
     renameScene: (name) => void renameScene(name).catch(fail),
     startHere: () => void startHere().catch(fail),
     removeScene: () => void dropScene().catch(fail),
-    ask: (typed) => {
-      const world = store.world, about = store.picked;
-      if (!world) return;
-      // One conversation per world: what is asked about it is made in the same one, apart from the hatchling's threads.
-      tellEgg({ type: "egg:ask", text: `In my world "${world.name}" (id ${world.id}, scene ${store.sceneId})${about ? `, about the ${about.kind} "${about.id}"` : ""}: ${typed}`, thread: `w-${world.id}`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) });
-      ctx.toast("Asked");
-    },
     edited: inspector.edited,
     chose: inspector.chose,
   });

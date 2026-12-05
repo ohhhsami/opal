@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serialise } from "@egg/schema";
 import { describe, expect, it } from "vitest";
+import type { CheckCreature } from "../src/creatures/likeness.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { eggTools } from "../src/runs/tools.ts";
 import { Services } from "../src/services.ts";
@@ -16,7 +17,7 @@ const tidier = { id: "h_tidy", name: "Pip", job: "Keep orders tidy", kind: "tidi
 
 type Sent = { method: string; path: string; body?: Record<string, unknown> };
 
-async function setup() {
+async function setup(checkCreature: CheckCreature = async () => ({ matches: true, feedback: "" })) {
   const egg = await newEgg();
   const sent: Sent[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -31,7 +32,7 @@ async function setup() {
   // Opal has no body: a creature is made for a helper.
   await egg.store.userEdit([{ path: "hatchlings/h_tidy.json", content: serialise(tidier) }], "A helper");
   const h = egg.definition.hatchlings.h_tidy!;
-  const tool = eggTools(s, { id: "run_1", hatchling: h, tree: null, cwd: mkdtempSync(join(tmpdir(), "egg-creature-")) }).find((t) => t.name === "creature")!;
+  const tool = eggTools(s, { id: "run_1", checkCreature, hatchling: h, tree: null, cwd: mkdtempSync(join(tmpdir(), "egg-creature-")) }).find((t) => t.name === "creature")!;
   const events: { type: string }[] = [];
   egg.stream.subscribe((ev) => void events.push(ev));
   return { egg, s, h, tool, sent, events };
@@ -47,6 +48,46 @@ describe("making a creature", () => {
     expect(s.creatures.pending()).toHaveLength(1);
     expect(events.some((e) => e.type === "creature.draft")).toBe(true);
     expect(Object.keys(egg.definition.creatures)).toHaveLength(0);
+  });
+
+  it("rejects a schema fallback before review and preserves the last passing revision", async () => {
+    let reviews = 0;
+    const { s, tool, events } = await setup(async (doc) => {
+      reviews++;
+      return { matches: doc.body[0]!.colour === "#7FC8FF", feedback: "Use the chosen blue surface." };
+    });
+    expect(await tool.handler({ action: "write", document: { name: "Puff", body: [{ kind: "sphere" }] } })).toMatch(/No usable body geometry/);
+    expect(reviews).toBe(0);
+    await tool.handler({ action: "write", document: BODY });
+    const original = s.creatures.pending()[0]!;
+    const wrong = { ...BODY, body: [{ ...BODY.body[0], colour: "#FF0080" }] };
+    expect(await tool.handler({ action: "write", draft: original.id, document: wrong })).toMatch(/Use the chosen blue/);
+    expect(s.creatures.pending()).toEqual([original]);
+    expect(events.filter(e => e.type === "creature.draft")).toHaveLength(1);
+  });
+
+  it("keeps a candidate private when the reviewer is unavailable", async () => {
+    const { tool, s, events } = await setup(async () => { throw new Error("Review unavailable"); });
+    expect(await tool.handler({ action: "write", document: BODY })).toMatch(/Not done. Review unavailable/);
+    expect(s.creatures.pending()).toHaveLength(0);
+    expect(events.filter(e => e.type === "creature.draft")).toHaveLength(0);
+  });
+
+  it("keeps a draft dropped during review off the turntable", async () => {
+    let resume: (() => void) | undefined;
+    let hold = false;
+    const { s, tool } = await setup(async () => {
+      if (hold) await new Promise<void>(resolve => { resume = resolve; });
+      return { matches: true, feedback: "" };
+    });
+    await tool.handler({ action: "write", document: BODY });
+    const draft = s.creatures.pending()[0]!.id;
+    hold = true;
+    const changing = tool.handler({ action: "write", draft, document: BODY });
+    s.creatures.drop(draft);
+    resume!();
+    expect(await changing).toMatch(/draft changed during review/);
+    expect(s.creatures.pending()).toHaveLength(0);
   });
 
   it("writes the same draft again in place, and Keep makes it the hatchling's body", async () => {

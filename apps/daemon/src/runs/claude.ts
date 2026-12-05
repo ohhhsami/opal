@@ -1,10 +1,10 @@
 // Claude, driven through the Claude Agent SDK: the same Claude Code the user has, with a permission callback
 // for every tool use, Egg's tools defined in this process, sessions with resume, and a given working folder.
 import { type Limit, limitOf, limitOfEvent } from "./limits.ts";
-import { createSdkMcpServer, query, tool, type CanUseTool, type Options } from "@anthropic-ai/claude-agent-sdk";
+import { createSdkMcpServer, query, tool, type CanUseTool, type Options, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { RunEvent, SpendBilling } from "@egg/schema";
 import { basename, resolve, sep } from "node:path";
-import type { AgentDriver, DriveOptions, DriveResult, DriveUsage, EggTool } from "./driver.ts";
+import { type AgentDriver, type DriveOptions, type DriveResult, type DriveUsage, type EggTool, toolResponse } from "./driver.ts";
 import { prepareSpawner } from "./sandbox.ts";
 import { cardHint, fileHint, isCardTool, isWriteTool } from "./tool-hint.ts";
 import { hostAllowed, mayFetch, maySearch } from "./web.ts";
@@ -17,6 +17,13 @@ const inside = (cwd: string, path: unknown): boolean => {
   const full = resolve(cwd, path);
   return full === cwd || (full.startsWith(cwd + sep) && !full.slice(cwd.length).split(sep).includes(".git"));
 };
+
+async function* withImage(text: string, png: Buffer): AsyncGenerator<SDKUserMessage> {
+  yield { type: "user", parent_tool_use_id: null, message: { role: "user", content: [
+    { type: "text", text },
+    { type: "image", source: { type: "base64", media_type: "image/png", data: png.toString("base64") } },
+  ] } };
+}
 
 function label(name: string, input: Record<string, unknown>, tools: EggTool[]): string {
   const egg = tools.find((t) => `mcp__egg__${t.name}` === name);
@@ -42,10 +49,7 @@ export class ClaudeDriver implements AgentDriver {
     const server = createSdkMcpServer({
       name: "egg",
       version: "1",
-      tools: o.tools.map((t) => tool(t.name, t.description, t.shape, async (args) => {
-        try { return { content: [{ type: "text" as const, text: await t.handler(args as Record<string, unknown>) }] }; }
-        catch (e) { return { content: [{ type: "text" as const, text: `Error: ${(e as Error).message}` }], isError: true }; }
-      }, { annotations: { readOnlyHint: !!t.readOnly, openWorldHint: false } })),
+      tools: o.tools.map((t) => tool(t.name, t.description, t.shape, (args) => toolResponse(t, args as Record<string, unknown>), { annotations: { readOnlyHint: !!t.readOnly, openWorldHint: false } })),
     });
     const eggTools = o.tools.map((t) => `mcp__egg__${t.name}`);
     // Structured file tools stay inside the worktree and skills. The owner has separately enabled unrestricted
@@ -107,9 +111,9 @@ export class ClaudeDriver implements AgentDriver {
     let limit: Limit | null = null;
     let totals: DriveUsage[] | null = null;
     const replies = new Map<string, DriveUsage>();
-    const writing = new Map<number, { id: string; name: string; json: string; sent: string; at: number }>();
+    const writing = new Map<number, { id: string; name: string; json: string; sent: string; at: number; chars?: number }>();
     try {
-      for await (const m of query({ prompt: o.prompt, options })) {
+      for await (const m of query({ prompt: o.image ? withImage(o.prompt, o.image) : o.prompt, options })) {
         if (m.type === "system" && m.subtype === "init") { session = m.session_id; billed = !m.apiKeySource || m.apiKeySource === "none" || m.apiKeySource === "oauth" ? "plan" : "key"; }
         else if (m.type === "system" && m.subtype === "compact_boundary") emit({ type: "compacted" });
         // Claude says when a window of the plan is used up, before the error that follows it.
@@ -129,6 +133,16 @@ export class ClaudeDriver implements AgentDriver {
               const hint = cardHint(call.json);
               const now = JSON.stringify(hint);
               if (now !== "{}" && now !== call.sent) { call.sent = now; emit({ type: "tool_start", id: call.id, name: call.name, hint }); }
+            }
+            if (call && (call.name === "world" || call.name.endsWith("__world"))) {
+              const piece = ev.delta.partial_json ?? "";
+              call.chars = (call.chars ?? 0) + piece.length;
+              if (call.json.length < 2048) call.json += piece.slice(0, 2048 - call.json.length);
+              if (Date.now() - call.at >= 250 && /"action"\s*:\s*"write"/.test(call.json)) {
+                const progress = `Preparing scene · ${call.chars.toLocaleString("en-US")} characters`;
+                call.at = Date.now();
+                emit({ type: "tool_start", id: call.id, name: call.name, hint: { progress } });
+              }
             }
             // A page, collection or view being written is told of as it grows, a few times a second at most.
             if (call && isWriteTool(call.name)) {

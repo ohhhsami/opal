@@ -6,7 +6,7 @@ What this file decides: a world a person builds. A bounded 3D space with its own
 
 - **A space with edges**, owned by one account, at an address (`/w/<id>`, 16 random characters, for ever). It has a name, a line about it, a kind and a size, and scenes. One scene is where a visit starts.
 - **Kinds and sizes**, in units, wide by long by high (a block is 5 units; a person stands 9 high): a room (40 by 30 by 20, 60 by 40 by 30, 100 by 60 by 40), a field (120 by 120 by 30, 200 by 200 by 40, 320 by 320 by 60), a board (40 by 40 by 10, 60 by 60 by 15, 100 by 100 by 20).
-- **Public or private**, as a published thing is ([34-publishing.md](34-publishing.md)). Private: whoever has the address enters. Public: while someone is in it, it is also found from the world everyone shares and stands there as a small glass dome with the world inside it, where its first visitor came from.
+- **Public or private**, as a published thing is ([34-publishing.md](34-publishing.md)). Private: whoever has the address enters. Public: while someone is in it, it is also found from the world everyone shares and stands there as a small glass dome with the world inside it, at the spot the owner chose, or where its first visitor came from.
 - **Who builds**: the owner, and the accounts the owner names. Everyone else visits.
 - **The same page as the world**, in another mode: the same figure, the same talk by distance, voice, sharing and games, the same glass panel.
 
@@ -46,7 +46,7 @@ A world someone builds has an interface of its own, in Opal's look ([35-world.md
 
 - **One panel, top left**: the world's name, its owner and how many are inside; who you are (or Sign in); Build or Play for whoever may build, with Reset beside it in Play; then the buttons that apply now: Enter a body by its label, Ready, Leave.
 - **In Play** the panel has Talk, World, Share and Live. World: the address to copy; for the owner, private or public and who may build (account names); who is inside; for the owner its name and the line about it; its kind and size; Everyone, Worlds, and for the owner Remove, which asks once. There is no Search here. A visitor not signed in is a guest as in the shared world ([35-world.md](35-world.md)): seen under their own name, Talk with the glad reactions, World and Live.
-- **In Build** the panel is the builder and nothing of the shared world shows: the scene (pick, add, rename, start here, remove), then one of Things (what the scene holds, a kind at a time; press one to pick it), Rules (with add) and Settings (sky, light, gravity, start when ready), and inside Opal the Ask field at its foot.
+- **In Build** the panel is the builder and nothing of the shared world shows: the scene (pick, add, rename, start here, remove), then one of Things (what the scene holds, a kind at a time; press one to pick it), Rules (with add) and Settings (sky, light, gravity, start when ready), and inside Opal the Edit this world field at its foot.
 - **The belt**, bottom centre, is icons with their names and keys: the six tools; move, size, turn and remove, which a press keeps on without the key held; undo and redo. The ready kinds of the tool in hand sit over it.
 - Code: `world/own/panel.ts`, `world-tab.ts`, `builder.ts`, `belt.ts`, `inspector.ts`, `own.css`.
 
@@ -62,14 +62,14 @@ A world someone builds has an interface of its own, in Opal's look ([35-world.md
 
 ## Made by an assistant
 
-Nothing here takes a model key. What a model makes for a world, an assistant makes, with the owner's own agent ([05-agent-runtime.md](05-agent-runtime.md)).
+The workspace coding agent builds worlds by default. Settings → Connections → World builder can route world edits through the bundled Codex adapter to a tool-capable Responses API on this Mac. The owner supplies its loopback base URL and model ID. Each model keeps its own world conversation session. An unavailable local model reports failure in the world (E9, E15).
 
 - **The `world` tool**: lists the owner's worlds, makes one, reads a scene, writes a scene, changes the name and who sees it. A written scene comes back as the world kept it, with what was wrong, so the assistant fixes and writes again.
 - **It reads before it writes.** A write carries the version the run last read, and a scene that exists is never written unread: what the owner built by hand is not written over. The scene is also a file in the run's folder, one thing to a line, and is written from there. A second world of the same name is not made.
 - **The build-a-world skill** says how a scene is written, what makes a space good to be in, how to lay out floors, walls and light, how to write a screen's page and rules.
 - **A screen's page, a rule, a whole scene, a world from nothing** are all the same thing to an assistant: the scene document, edited.
 - **A picture on a wall** is the `picture` tool's picture, put into a screen's page. The assistant writes `picture:<id>`; the tool puts the picture into the page itself, made smaller until the page fits, and shows it as a short name when the scene is read back.
-- **Asked from inside the world**: in Build, inside Opal, one field (Ask) sends what the owner typed to Opal with which world and scene it is about and what is picked, made apart: one conversation per world, never its thread, never handed to a helper ([17-conversation.md](17-conversation.md)). The scene changes in front of them as the assistant writes it.
+- **Edit this world.** The same **Ask Opal** button sits under the mode switch in Build and Play. It opens a separate, draggable AI window for the conversation, progress and edit field. The owner can pop that window out beside Opal. Closing it keeps the edit running and its status on the button. The manual builder and the 3D scene stay available. It appears for people who can build when they open the world inside Opal. Opal applies it anywhere in the existing world, across scenes when needed. The same box works with any object selected or with nothing selected. Opal receives the world ID and the scene the owner is viewing so it can understand “here”. Follow-ups stay in the world's own [conversation](17-conversation.md). The request and reply stay with the field. The activity panel appears in the AI window on Send. It shows elapsed time, the current action and the last five tools used. A scene read back after a save shows its name and version. The panel follows the specific world’s run from queue through completion, waiting or failure, including when the owner changes modes (E9, E16). A send error appears there and the owner can edit and retry. The scene updates as Opal writes it (E9, E16).
 - **A game** is still a published thing ([35-world.md](35-world.md)).
 
 ## Where it is reached
@@ -80,11 +80,11 @@ Nothing here takes a model key. What a model makes for a world, an assistant mak
 
 ## Seen from the shared world
 
-- **The dome is as large as the world is wide**, 9 to 15 across its radius. Within 150 of it the world itself is inside the glass: its start scene's blocks nearest the middle (120 at most) as small boxes in their colours, its largest shapes (24), its screens as bright panels (16), and a dot for each signed-in person where they are. Further off: the glass, the disc and the name. Past 420: the disc and the name.
-- **The world says what is inside it.** With each beat (20 s, and at once when someone comes, leaves or the start scene is written) it tells the shared world how many are in, and its miniature when that changed. The shared world keeps the miniature beside the world's place and hands it to a page once: a page names the miniatures it holds.
+- **The dome is as large as the world is wide**, 9 to 15 across its radius. Within 150 of it the world itself is inside the glass: the running scene’s blocks (the start scene before Play begins) nearest the middle (120 at most) as small boxes in their colours, its largest shapes with their rotation and live platform movement (24), its screens as bright panels (16), and a dot for each signed-in person where they are. Further off: the glass, the disc and the name. Past 420: the disc and the name.
+- **The world says what is inside it.** With each beat (20 s, and at once when someone comes, leaves, the running scene changes or the visible scene is written) it tells the shared world how many are in, and its miniature when that changed. The shared world keeps the miniature beside the world's place and hands it to a page once: a page names the miniatures it holds.
 - **Dots are asked for, not sent.** A page near a dome asks every second (every five otherwise). For the six live worlds nearest that viewer the shared world asks each world where its people are, at most once a second for each, however many are looking.
-- **Going in carries where the person stood**; a world with nobody in it comes alive there, 40 clear of any other dome. **Going out carries where the dome stands**, and the shared world puts the person down beside it, the dome in view. A private world has no dome: leaving it arrives as anyone arrives.
-- **A game is not shared inside a built world**: no published thing stands there. Asking says to share it from Everyone.
+- **Place in Everyone**, beside each of the owner's worlds in Everyone → Worlds, makes that world public, places its live dome at the nearest free spot and enters it. The requested spot is kept for later visits. Making the world private removes the placement. **Going in carries where the person stood**; a world with no chosen spot comes alive there, 40 clear of any other dome. **Going out carries where the dome stands**, and the shared world puts the person down beside it, the dome in view. A private world has no dome: leaving it arrives as anyone arrives.
+- **Sharing inside a built world** works like Everyone. A screen or camera appears above the host and opens in a large viewer on click. Share → Game opens the same library, including games made with Opal. Sharing puts the game picture above its host. Opening it seats the visitor at that share’s table. Its player count returns to this world (E9, E11, E16).
 
 ## As built
 

@@ -134,7 +134,25 @@ async function domes(k: Kit): Promise<void> {
   const redrawn = (await domesAt({ x: FROM.x + 40, y: FROM.y, z: FROM.z }, near?.miniKey)).find((w) => w.id === id);
   check("its miniature is made again when the scene is written", again.status === 200 && redrawn?.miniKey !== near?.miniKey && redrawn?.mini?.blocks.length === 8, { key: redrawn?.miniKey, was: near?.miniKey });
 
-  // Sharing inside a world someone built: the circle and the ask are as anywhere, a game is shared from Everyone.
+  const bridge = { id: "lift", shape: "box", at: [0, 4, 0], size: [12, 1, 5], turn: [0, 0.6, 0], carries: true };
+  await call("PUT", `/worlds/${id}/scenes/bridge`, { scene: { ...built, shapes: [bridge] } }, ada.bearer);
+  const started = Date.now();
+  quiet.send({ type: "own:put", key: "scene", value: { id: "bridge", at: started } });
+  quiet.send({ type: "own:put", key: "move:lift", value: { delta: [0, 7, 0], ms: 2000, loop: "pingpong", at: started } });
+  await wait(2400);
+  const playing = (await domesAt(FROM, redrawn?.miniKey)).find(w => w.id === id);
+  check("the outside spectator sees the playing scene, turned bridge and its live movement", playing?.mini?.shapes[0]?.id === "lift" && playing.mini.shapes[0].turn?.[1] === 0.6 && playing.motion?.platforms[0]?.move.at === started && playing.dots.length === 2);
+  quiet.send({ type: "own:reset" });
+  await wait(2400);
+  const reset = (await domesAt(FROM, playing?.miniKey)).find(w => w.id === id);
+  check("reset returns the spectator to the start scene", reset?.miniKey === redrawn?.miniKey && !reset?.motion?.platforms.length);
+  const moved = { x: FROM.x + 8, y: FROM.y, z: FROM.z };
+  check("only the owner places a world", (await call("PATCH", `/worlds/${id}`, { visibility: "public", placement: moved }, bo.bearer)).status === 403);
+  await call("PATCH", `/worlds/${id}`, { visibility: "public", placement: moved }, ada.bearer);
+  check("Place in Everyone moves the live dome", (await listed()).find(w => w.id === id)?.x === moved.x);
+  await call("PATCH", `/worlds/${id}`, { visibility: "public", placement: FROM }, ada.bearer);
+
+  // Sharing inside a world someone built: the circle, the invitation and the game table work inside it.
   quiet.at(0, 0, 0); second.at(20, 0, 0); await wait(300);
   quiet.send({ type: "share:start", kind: "screen", title: "Plans", video: true, audio: false }); await wait(300);
   const origin = second.seen.filter((m) => m.type === "share").at(-1)?.share as Share | undefined;
@@ -144,7 +162,16 @@ async function domes(k: Kit): Promise<void> {
   second.send({ type: "share:start", kind: "camera", video: true, audio: true }); await wait(300);
   check("inside it a share roots its host, and a second sharer asks and joins", origin?.role === "origin" && second.seen.some((m) => m.type === "join:needed") && quiet.seen.some((m) => m.type === "share" && m.share.host === second.me() && m.share.role === "member"));
   second.send({ type: "share:start", kind: "game", thing: k.games[0], video: false, audio: false }); await wait(300);
-  check("a game there is refused with where games are shared", second.seen.some((m) => m.type === "refused" && m.message === "Share games from Everyone"), second.seen.filter((m) => m.type === "refused"));
+  const game = k.games[0]!;
+  const entry = quiet.seen.filter(m => m.type === "share" && m.share.kind === "game").at(-1)?.share as Share | undefined;
+  check("a published game appears over its host inside the built world", entry?.thing?.id === game && entry?.host === second.me() && entry?.seated === 0);
+  if (entry) {
+    const player = sit(base, game, entry.id, ada.visit);
+    check("the private world's game window opens the shared table", await player.open);
+    await wait(400);
+    check("the private world's overhead game shows its table count", second.seen.some(m => m.type === "share" && m.share.id === entry.id && m.share.seated === 1));
+    player.ws.close();
+  }
 
   // A second world, entered from the same spot, stands beside the first and not in it.
   const other = await call("POST", "/worlds", { name: `Pond ${ada.name}`, kind: "board", size: "small" }, bo.bearer);

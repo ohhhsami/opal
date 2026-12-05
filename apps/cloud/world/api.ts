@@ -1,3 +1,4 @@
+import type { WorldProgress } from "@egg/schema/own-world";
 // The page's calls to the network, and its words with Egg when it is shown inside Egg.
 import type { CellRange, WorldHit, WorldMeta, WorldStream } from "@egg/schema/world";
 import { nameNow } from "./guest-name.ts";
@@ -42,7 +43,9 @@ export type ToEgg =
    * Ask Opal for something: a game to play together, a world. `context` is what it must know and the
    * person did not type. With `thread`, Egg says back how it is going (FromEgg) until the hatchling is done.
    */
-  | { type: "egg:ask"; text: string; context?: string; thread?: string }
+  | { type: "egg:ask"; text: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean }
+  | { type: "egg:game-builds"; n: number; thread?: string }
+  | { type: "egg:watch-world"; thread: string }
   | { type: "egg:world-ready" };
 export const tellEgg = (message: ToEgg): void => { if (inEgg) parent.postMessage(message, "*"); };
 
@@ -50,7 +53,7 @@ export const tellEgg = (message: ToEgg): void => { if (inEgg) parent.postMessage
  * What Egg says back about something asked with a `thread`: that it was asked, that the hatchling is at work and on
  * what, what it has said since, and that it is done. `said` is everything it said in the thread so far, oldest first.
  */
-export type FromEgg = { type: "egg:thread"; thread: string; state: "asked" | "working" | "idle" | "failed"; line?: string | null; said?: { id: string; text: string; at: string }[]; error?: string };
+export type FromEgg = { type: "egg:thread"; thread: string; requestId?: string; progress?: WorldProgress; state: "asked" | "working" | "idle" | "failed"; line?: string | null; said?: { id: string; text: string; at: string }[]; error?: string };
 /** Hears what Egg says back. Only Egg, the window this page is shown in, is listened to. */
 export function onEgg(fn: (message: FromEgg) => void): void {
   if (!inEgg) return;

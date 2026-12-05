@@ -10,11 +10,11 @@ const settings = { egg: "Test", agent: "fake" as const, models: { voice: "", dra
 
 /** Says what each turn was given, and can hold a turn until it is let go. */
 class Watching extends FakeDriver {
-  seen: { prompt: string; brief: string; tools: string[]; writes: boolean; resume: string | null }[] = [];
+  seen: { effort?: DriveOptions["effort"]; prompt: string; brief: string; tools: string[]; writes: boolean; resume: string | null }[] = [];
   private held: { prompt: RegExp; go: Promise<void> } | null = null;
   hold(prompt: RegExp): () => void { let go!: () => void; this.held = { prompt, go: new Promise<void>((r) => { go = r; }) }; return go; }
   override async drive(o: DriveOptions): Promise<DriveResult> {
-    this.seen.push({ prompt: o.prompt, brief: o.brief, tools: o.tools.map((t) => t.name), writes: o.writes, resume: o.resume });
+    this.seen.push({ effort: o.effort, prompt: o.prompt, brief: o.brief, tools: o.tools.map((t) => t.name), writes: o.writes, resume: o.resume });
     if (this.held && this.held.prompt.test(o.prompt)) await this.held.go;
     return super.drive(o);
   }
@@ -54,6 +54,52 @@ describe("something made apart", () => {
     expect(s.talks.get(talk)?.title).toBe("Body for Egg");
     // Told to the hatchling's own memory of the conversation open now, for its next turn there.
     expect(s.egg.db.meta(`meanwhile:session:h_first:${s.stage.thread}`)).toContain("Body for Egg");
+  });
+
+  it("carries the design and the offered ideas into a name-only pick with no saved model session", async () => {
+    const idea = "Little Cosmos — plum, rose and cyan, a gentle centaur with a glowing nebula face.";
+    const driver = new Watching([{ say: idea }, { say: "On the turntable." }]);
+    const s = new Services(await newEgg(), { driver, settings, keys: {} });
+    const talk = s.makes.ask({ job: "cosmos", text: "Centaur with galaxy head" });
+    await until(() => !s.runs.runIn(talk) && s.talks.bubbles(talk).length >= 2);
+    const memory = s.runs.topics.get(talk, talk)!.memory;
+    s.egg.db.setMeta(`session:h_first:${memory}`, "");
+    s.talks.say(talk, "Little Cosmos");
+    await until(() => !s.runs.runIn(talk) && driver.seen.length === 2);
+    expect(driver.seen[1]!.prompt).toContain("Centaur with galaxy head");
+    expect(driver.seen[1]!.prompt).toContain(idea);
+  });
+
+  it("checks a proposed body against the chosen idea before the first preview, even with a warm session", async () => {
+    const request = "A floating lantern shaped like a cube";
+    const idea = "Ember — a square copper lantern with a golden light.";
+    const colour = "#BF8040";
+    const candidate = (kind: string) => ({ for: "me", action: "write", document: { name: "Ember", body: [{ kind, at: [0, 0.4, 0], r: 0.35, half: [0.3, 0.4, 0.3], colour }] } });
+    const driver = new Watching([
+      { say: [idea, "Dew — a blue glass cube.", "Cinder — a charcoal cube."].join("\n") },
+      { calls: ["ball", "box"].map(kind => ({ tool: "creature", args: candidate(kind) })), say: "Ready." },
+      { say: '{"matches":false,"feedback":"Make the body a square lantern."}' },
+      { say: '{"matches":true,"feedback":""}' },
+    ]);
+    const s = new Services(await newEgg(), { driver, settings, keys: {} });
+    const published: string[] = [];
+    s.egg.stream.subscribe(e => { if (e.type === "creature.draft") published.push(e.draft.doc.body[0]!.kind); });
+    const talk = s.makes.ask({ job: "lantern", text: request, context: "Load the make-a-creature skill." });
+    await until(() => !s.runs.runIn(talk) && s.talks.bubbles(talk).length >= 2);
+    s.talks.say(talk, "Ember");
+    await until(() => !s.runs.runIn(talk) && driver.seen.length >= 4);
+    const [, author, firstReview, secondReview] = driver.seen;
+    expect(author).toMatchObject({ resume: "fake", effort: "high" });
+    for (const turn of [author!, firstReview!, secondReview!]) {
+      expect(turn.prompt).toContain(request);
+      expect(turn.prompt).toContain(idea);
+      expect(turn.prompt).toContain("Ember");
+    }
+    expect(firstReview).toMatchObject({ tools: [], writes: false });
+    expect(firstReview!.prompt).toContain('"kind":"ball"');
+    expect(secondReview!.prompt).toContain('"kind":"box"');
+    expect(published).toEqual(["box"]);
+    expect(s.creatures.pending()).toHaveLength(1);
   });
 
   it("never stops, steers or waits on the hatchling's own work", async () => {

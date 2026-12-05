@@ -67,7 +67,7 @@ export type SceneRead = { scene: OwnScene; version: number };
 /** `refused`: a rule had an unknown when or do, and nothing was kept. */
 export type SceneWritten = { scene: OwnScene; version: number; problems: SceneProblem[]; refused?: boolean };
 export type NewWorld = { name: string; about?: string; kind: OwnKind; size: OwnSize };
-export type WorldPatch = { name?: string; about?: string; visibility?: "public" | "private"; editors?: string[]; start?: string };
+export type WorldPatch = { placement?: OwnWorld["placement"]; name?: string; about?: string; visibility?: "public" | "private"; editors?: string[]; start?: string };
 
 // Reading needs no more than the visiting session Egg hands the page. Inside Egg without one, Egg reads for it.
 const read = <T>(path: string): Promise<T> => (inEgg && !token ? throughEgg<T>("GET", path) : direct<T>("GET", path));

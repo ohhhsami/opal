@@ -201,3 +201,15 @@ export function tidy(text: unknown, max: number): string {
   // eslint-disable-next-line no-control-regex
   return String(text ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 }
+
+/** A game conversation saved in the local workspace, as shown inside Opal's world. */
+export type GameBuild = {
+  id: string;
+  title: string;
+  status: string;
+  activity: string;
+  previous?: string[];
+  elapsed?: string;
+  site: string | null;
+  lines?: { id: string; who: "you" | "hatchling"; text: string; at: string }[];
+};

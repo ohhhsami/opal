@@ -1,6 +1,7 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { gameBuilds } from "../src/game-builds.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { markdownToHtml } from "../src/publish/markdown.ts";
 import { publish, shelf, visitUrl } from "../src/publish/publish.ts";
@@ -13,9 +14,9 @@ const settings = { egg: "Test", agent: "fake" as const, models: { voice: "", dra
 const SITE = "abcdefghijklmnop";
 
 /** An egg with a website page and a text file, and a stand-in network that records what it is sent. */
-async function world(keys: Record<string, unknown> = { networkToken: "tok", networkAccount: { id: "a_ada", name: "ada" } }) {
+async function world(keys: Record<string, unknown> = { networkToken: "tok", networkAccount: { id: "a_ada", name: "ada" } }, driver = new FakeDriver()) {
   const egg = await newEgg();
-  await egg.store.userEdit([{ path: "pages/p_board.json", content: JSON.stringify({ id: "p_board", title: "Board", kind: "page", data: {}, components: [{ id: "root", component: "Page", children: ["site"] }, { id: "site", component: "Embed", site: "p_board" }] }) }]);
+  await egg.store.userEdit([{ path: "pages/p_board.json", content: JSON.stringify({ id: "p_board", title: "Board", kind: "page", data: {}, components: [{ id: "root", component: "Page", children: ["site"] }, { id: "site", component: "Embed", site: "p_board" }] }) }], "Seed board");
   const dir = join(egg.store.dir, "sites", "p_board");
   mkdirSync(join(dir, "assets"), { recursive: true });
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Board</title>");
@@ -33,7 +34,7 @@ async function world(keys: Record<string, unknown> = { networkToken: "tok", netw
     if (path === "/account/visit") return Response.json({ token: "visit-token" });
     return Response.json({ site, ok: true });
   }) as typeof fetch;
-  const s = new Services(egg, { driver: new FakeDriver(), settings: settings as never, keys: { cloudUrl: "https://net.test", cloudToken: "t", ...keys } as never, fetcher });
+  const s = new Services(egg, { driver, settings: settings as never, keys: { cloudUrl: "https://net.test", cloudToken: "t", ...keys } as never, fetcher });
   s.network.verify = async () => {};
   return { egg, s, sent };
 }
@@ -102,6 +103,32 @@ describe("publishing", () => {
     expect(sent.filter((r) => r.method === "PUT").map((r) => r.path).sort()).toEqual([`/sites/${SITE}/files/assets/app.js?candidate=${"a".repeat(32)}`, `/sites/${SITE}/files/index.html?candidate=${"a".repeat(32)}`]);
     expect(sent.at(-1)).toMatchObject({ path: `/sites/${SITE}/commit`, body: { revision: "a".repeat(32) } });
   });
+
+  it("publishes the new game from its build folder before the run merges its page", async () => {
+    const driver = new FakeDriver([{
+      files: {
+        "pages/p_new_game.json": { id: "p_new_game", title: "Four-player tic-tac-toe", kind: "page", why: "Play tic-tac-toe with four people",
+          components: [{ id: "root", component: "Page", children: ["game"] }, { id: "game", component: "Embed", site: "p_new_game" }] },
+        "sites/p_new_game/index.html": "<title>Four-player tic-tac-toe</title>",
+        "sites/p_new_game/opal.site.json": { together: true, topics: ["games"] },
+      },
+      calls: [{ tool: "publish", args: { page: "p_new_game", public: true, new: true } }],
+      say: "Four-player tic-tac-toe is online.",
+    }]);
+    const { s, egg, sent } = await world(undefined, driver);
+    let atVerification: ReturnType<typeof gameBuilds> = [];
+    s.network.verify = async () => { atVerification = gameBuilds(s, "m.gboard", true); };
+    const announced: string[] = [];
+    s.egg.stream.subscribe(e => { if (e.type === "published" && e.gameTalk) announced.push(e.gameTalk); });
+    expect(candidates(egg).some(c => c.source === "page:p_new_game")).toBe(false);
+    const talk = s.makes.ask({ job: "gboard", text: "Make a game: Four-player tic-tac-toe" });
+    await expect.poll(() => gameBuilds(s, talk, true)[0]?.status, { timeout: 12000 }).toBe("Published");
+    expect(sent.find(r => r.path === "/sites/candidates")?.body).toMatchObject({ source: "page:p_new_game", visibility: "public", together: true, topics: ["games"] });
+    expect(atVerification[0]).toMatchObject({ status: "Making", activity: "Checking the visitor page",
+      previous: expect.arrayContaining(["Uploading files"]), elapsed: expect.stringMatching(/s$/) });
+    expect(announced).toEqual([talk]);
+    expect(gameBuilds(s, talk)[0]).toMatchObject({ site: SITE, lines: [{ who: "you" }, { who: "hatchling", text: "Four-player tic-tac-toe is online." }] });
+  }, 15000);
 
   it("needs the owner signed in, and never sends the cloud token to the network's open routes", async () => {
     const { s, sent } = await world({});

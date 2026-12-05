@@ -34,6 +34,15 @@ export function patchAsk(body: unknown): OwnPatch | null {
     if (b.visibility !== "public" && b.visibility !== "private") return null;
     patch.visibility = b.visibility;
   }
+  if (b.placement !== undefined) {
+    const point = bagOf(b.placement);
+    if (patch.visibility !== "public" || !point) return null;
+    const { x, y, z } = point;
+    if (typeof x !== "number" || !Number.isFinite(x) || Math.abs(x) > 1e6 ||
+        typeof y !== "number" || !Number.isFinite(y) || y < 0 || y > 1e4 ||
+        typeof z !== "number" || !Number.isFinite(z) || Math.abs(z) > 1e6) return null;
+    patch.placement = { x, y, z };
+  }
   if (b.editors !== undefined) {
     if (!Array.isArray(b.editors)) return null;
     const names = b.editors.map((name) => AccountName.safeParse(name));

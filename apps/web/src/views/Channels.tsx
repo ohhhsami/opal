@@ -38,7 +38,9 @@ export function Channels() {
   const load = () => void get<Phone>("/api/channels").then(setPhone).catch(() => undefined);
   useEffect(load, []);
   const of = (name: ChannelName) => phone?.channels.find((c) => c.channel === name);
-  const channel = picked ? of(picked) : undefined;
+  // Singapore number setup is on hold. Keep pairing and removal available for configured calls.
+  const visibleChannels = CHANNELS.filter((name) => name !== "call" || of(name)?.bot);
+  const channel = picked && visibleChannels.includes(picked) ? of(picked) : undefined;
   const info = picked ? CHANNEL_INFO[picked] : null;
   const waiting = !!channel?.bot && !channel.paired;
   // While a code is on the screen, look for the chat that used it.
@@ -77,7 +79,7 @@ export function Channels() {
     <Link icon="message-circle" label="Chat" state={state} ok={paired.length ? true : null}>
       {phone?.cloud && (
         <div className="link-pick" data-wrap>
-          <span className="link-chips">{CHANNELS.map((name) => <button type="button" key={name} className="chip" data-on={of(name)?.paired || undefined} aria-pressed={picked === name} onClick={() => pick(name)}>{CHANNEL_INFO[name].name}</button>)}</span>
+          <span className="link-chips">{visibleChannels.map((name) => <button type="button" key={name} className="chip" data-on={of(name)?.paired || undefined} aria-pressed={picked === name} onClick={() => pick(name)}>{CHANNEL_INFO[name].name}</button>)}</span>
         </div>
       )}
       {picked && info && channel && !channel.bot && (

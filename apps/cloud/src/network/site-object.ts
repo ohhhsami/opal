@@ -31,6 +31,10 @@ export class Site extends DurableObject<Env> {
   }
 
   site(): SiteT | null { return getSite(this.#sql); }
+  sharedGame() {
+    const site = getSite(this.#sql);
+    return site?.visibility === "public" && site.together && site.kind === "site" ? { id: site.id, title: site.title, thumb: site.thumb } : null;
+  }
   data(): unknown { return getData(this.#sql); }
   /** The thing as its owner lists it: with how many people have it open in front of them now. Sockets asleep are counted without waking. */
   listed(): { site: SiteT; here: number } | null {
@@ -44,7 +48,9 @@ export class Site extends DurableObject<Env> {
   /** Someone sat down at a shared table, or left it: the world shows the count on the game above its host. */
   #seated(site: string, room: string, but?: WebSocket): void {
     if (!sharedTable(room)) return;
-    this.ctx.waitUntil(this.env.WORLD.getByName("public").table(site, room, this.roomCount(room, but)).catch(() => undefined));
+    const own = /^sh_w_([a-z2-7]{16})_[a-z2-7]{10}$/.exec(room);
+    const host = own ? this.env.OWN.getByName(own[1]!) : this.env.WORLD.getByName("public");
+    this.ctx.waitUntil(host.table(site, room, this.roomCount(room, but)).catch(() => undefined));
   }
 
   hold(until: string): void {

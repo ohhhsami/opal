@@ -2,45 +2,45 @@
 // chips. Drag turns it. Keep makes it the hatchling's body, or the owner's figure in the world; until then nothing
 // is anyone's. Asking for a change in the thread makes it again here. A hatchling's body shows its voice too.
 import { Icon, useEgg } from "@egg/blocks";
-import { CREATURE_MOVES, type CreatureDraft as Draft, type CreatureMove } from "@egg/schema";
-import { type CreatureStage, drawCreatureThumbnail, FELT, mountCreatureStage, OUTLINE, prefersReducedMotion } from "@egg/shell";
-import { useEffect, useRef, useState } from "react";
+import type { CreatureDraft as Draft } from "@egg/schema";
+import { drawCreatureThumbnail, OUTLINE } from "@egg/shell";
+import { useMemo, useState } from "react";
 import { del, post } from "../api.ts";
 import "../creatures.css";
 import { toast, useStore } from "../state.ts";
 import { nameOf } from "./floor.ts";
 import { VoiceChooser } from "../views/VoicePicker.tsx";
+import { glowPalette } from "../views/Backdrop.tsx";
+import { DraftMoves } from "./DraftMoves.tsx";
+import { DraftPortrait } from "./DraftPortrait.tsx";
 
-export function CreatureDrafts() {
+const HELPER_VIEWS = ["Body", "Room", "Wisp", "PNG"] as const;
+const FIGURE_VIEWS = ["Body", "PNG"] as const;
+
+export function CreatureDrafts({ accent }: { accent: string }) {
   const drafts = useStore((s) => s.creatureDrafts);
   const draft = drafts[drafts.length - 1];
-  return draft ? <Turntable key={draft.id} draft={draft} /> : null;
+  return draft ? <Turntable key={draft.id} draft={draft} accent={accent} /> : null;
 }
 
-function Turntable({ draft }: { draft: Draft }) {
+function Turntable({ draft, accent }: { draft: Draft; accent: string }) {
   const { dark } = useEgg();
   const definition = useStore((s) => s.definition);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const stage = useRef<CreatureStage | null>(null);
-  const [move, setMove] = useState<CreatureMove | null>(null);
+  const helpers = Object.keys(definition.hatchlings).filter(id => id !== "h_first");
+  const hue = Math.min(helpers.indexOf(draft.hatchling ?? "") + 1, 3) * 70;
+  const colours = useMemo(() => glowPalette(accent, hue), [accent, hue]);
+  const [view, setView] = useState<(typeof HELPER_VIEWS)[number]>("Body");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!canvas.current) return;
-    const s = mountCreatureStage(canvas.current, { stage: 3, spin: 0.5, still: prefersReducedMotion() });
-    stage.current = s;
-    return () => { stage.current = null; s.dispose(); };
-  }, []);
-  useEffect(() => { stage.current?.setDark(dark); }, [dark]);
-  // A draft written again arrives as the same id with a new document: it is made again in front of the owner.
-  useEffect(() => { stage.current?.set(draft.doc, draft.doc.look.style === "outline" ? OUTLINE : FELT); }, [draft.doc]);
-
-  const play = (m: CreatureMove) => { const next = m === move ? null : m; setMove(next); stage.current?.play(next); };
+  const thumbnail = useMemo(() => {
+    let picture: Promise<string> | undefined;
+    return () => picture ??= drawCreatureThumbnail(draft.doc, draft.for === "me" ? OUTLINE : undefined)
+      .catch(error => { picture = undefined; throw error; });
+  }, [draft.doc, draft.for]);
   const keep = async () => {
     setBusy(true);
     try {
-      const thumbnail = await drawCreatureThumbnail(draft.doc, draft.for === "me" ? OUTLINE : undefined).catch(() => undefined);
-      await post(`/api/creatures/drafts/${draft.id}/keep`, { thumbnail, at: draft.at });
+      const png = await thumbnail();
+      await post(`/api/creatures/drafts/${draft.id}/keep`, { thumbnail: png, at: draft.at });
       toast("Kept");
     } catch (e) { toast((e as Error).message); setBusy(false); }
   };
@@ -52,10 +52,12 @@ function Turntable({ draft }: { draft: Draft }) {
         {whose && <span className="egg-ink-3">{whose}</span>}
         <button type="button" className="chip" aria-label="Not this one" title="Not this one" onClick={() => void del(`/api/creatures/drafts/${draft.id}`).catch(() => undefined)}><Icon name="x" size={14} /></button>
       </div>
-      <canvas ref={canvas} className="creature-draft-stage" />
-      <div className="link-chips creature-draft-moves" role="group" aria-label="Moves">
-        {CREATURE_MOVES.filter((m) => m !== "stand").map((m) => <button type="button" key={m} className="chip" aria-pressed={m === move} onClick={() => play(m)}>{m[0]!.toUpperCase() + m.slice(1)}</button>)}
+      <div className="seg draft-views" role="group" aria-label="Creature preview">
+        {(draft.for === "me" ? FIGURE_VIEWS : HELPER_VIEWS).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{v}</button>)}
       </div>
+      {view === "Body" || view === "Room"
+        ? <DraftMoves draft={draft} dark={dark} room={view === "Room"} />
+        : <DraftPortrait key={draft.at + view} view={view} doc={draft.doc} dark={dark} colours={colours} thumbnail={thumbnail} />}
       {draft.for === "hatchling" && draft.hatchling && definition.hatchlings[draft.hatchling] && <div className="creature-draft-voice"><span className="egg-ink-3">Voice</span><VoiceChooser id={draft.hatchling} /></div>}
       <button type="button" className="egg-button sheet-cta" disabled={busy} onClick={() => void keep()}><Icon name="check" size={15} />Keep</button>
     </aside>

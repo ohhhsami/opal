@@ -10,8 +10,8 @@ A creature is one JSON document. Opal sculpts it on the page: no model file, no 
 ## With the owner
 
 1. **Ideas first.** Answer with three ideas, one short line each: a name, three words, its colours, its shape. They are your reply: end your turn with them, and the owner picks in their next words. Nothing is written until one is picked. If they say more, give three again.
-2. **Write it.** `creature` write with the whole document and `for`: `helper` (a helper's body: yours unless they named another, then its id) or `me` (the owner's own figure in the world).
-3. **Read what comes back.** It says what the clamp changed and what looking at it found (a solid that touches nothing, eyes with no body behind them). Fix and write again with the same `draft`. One or two rounds.
+2. **Sculpt the picked idea.** Read the original request and the full line the owner chose. Block out the silhouette from the side as well as the front. Give each defining feature visible geometry or paint. For a hybrid, model both anatomies and their join. For a patterned head, lay colour on its surface using top-level `paints`. A name or a coat colour alone cannot draw a marking. `creature` write with the whole document and `for`: `hatchling` (a helper's body: yours unless they named another, then its id) or `me` (the owner's own figure in the world).
+3. **Inspect the front, three-quarter and side pictures returned by write.** The tool checks the candidate against this conversation before putting it on the turntable. If it returns a missing feature, change the geometry or surface pattern and write again. Preserve the target and any existing draft id. It says what the clamp changed and what looking at it found (a solid that touches nothing, eyes with no body behind them). Fix and write again with the same `draft`. One or two rounds.
 4. **Change.** When the owner asks for a change, write the whole document again with the same `draft`. It changes in front of them.
 5. **Its voice.** For a helper's body that is not one of Opal's own, ask what it should sound like, with three or four of the tones as your reply (cute, bright (`chirpy` in the tool), soft, tiny, plain, goblin, orc, robot, pixel, glitch), the cute ones first. Set the one picked with `creature` voice {tone, hatchling}. The owner can hear each under the helper's Voice.
 6. Say one short line and stop. The owner presses Keep.
@@ -60,9 +60,9 @@ Odder bodies (outline only). Any of these may be the whole figure:
 
 ## What makes it read
 
-- **One idea.** A silhouette first: one thing that sticks out (ears, a spout, a flame, a hat) and no second.
+- **One idea.** A silhouette first: keep every feature promised in the picked idea legible.
 - **Few colours, bright.** Two to four, plus white. No grey: Opal has none.
-- **A friendly face.** Ink eyes low and wide apart. A thing needs only a small face.
+- **A friendly face.** When the chosen face has eyes, place them where its anatomy calls for them. A thing needs only a small face.
 - **One part that moves by itself**, at most.
 - It need not be an animal: a kettle, a cloud, a card with a face, a head and floating hands.
 

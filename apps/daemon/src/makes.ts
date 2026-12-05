@@ -52,8 +52,9 @@ export class Makes {
     // More while it works goes into that work.
     const run = this.s.runs.runIn(talk);
     if (!goal && !attachments.length && run && this.s.runs.steer(run, text, context)) return;
-    const extra = context ?? job.context;
-    const step = this.s.steps.queue({ hatchling: job.hatchling, request: text, origin: "chat", talk, topic: talk, title: job.title, make: true, extra, attachments, goal });
+    const isCreature = job.context?.includes("make-a-creature");
+    const sculpt = isCreature && this.s.stage.dialogue(talk, 1, "hatchling").length > 0;
+    const step = this.s.steps.queue({ hatchling: job.hatchling, request: text, origin: "chat", talk, topic: talk, title: job.title, make: true, extra: context ?? job.context, attachments, goal, ...(sculpt ? { effort: "high" as const } : {}) });
     void (run ? this.s.runs.ended(run).then(() => this.s.steps.dispatch(step)) : this.s.steps.dispatch(step)).catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 }

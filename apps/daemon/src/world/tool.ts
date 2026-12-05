@@ -123,7 +123,13 @@ export function worldTool(s: Services, run: RunContext): EggTool {
   };
 
   return {
-    name: "world", label: (a) => LABELS[a.action as Action] ?? "building a world",
+    name: "world", label: (a) => {
+      const scene = said(a.name) || said(a.scene);
+      if (scene && (a.action === "read" || a.action === "write")) {
+        return `${a.action === "read" ? "Reading" : "Saving"} scene · ${scene.slice(0, OWN_LIMITS.label)}`;
+      }
+      return LABELS[a.action as Action] ?? "building a world";
+    },
     description: WORLD_TOOL_SAYS,
     shape: {
       action: z.enum(ACTIONS), world: z.string().optional(), scene: z.string().optional(), name: z.string().optional(), about: z.string().optional(),

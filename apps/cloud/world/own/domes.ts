@@ -136,7 +136,10 @@ export function initDomes(ctx: Ctx, enter: (id: string) => void): void {
     if ("band" in live) {
       dome.near = live.band === "near";
       if (live.mini && live.mini.key !== dome.mini.key()) dome.mini.build(live.mini);
-      if (dome.near) dome.mini.people(live.dots);
+      if (dome.near) {
+        dome.mini.people(live.dots);
+        dome.mini.motion(live.motion, live.now);
+      }
     }
     if (showing === live.id) fillCard(live);
     return dome;
@@ -201,7 +204,7 @@ export function initDomes(ctx: Ctx, enter: (id: string) => void): void {
       if (inside) { dome.mini.fade(fade); dome.mini.step(dt); }
       const chosen = showing === dome.live.id;
       dome.hoop.scale.setScalar(chosen ? 1.035 : 1);
-      dome.glass.opacity = (chosen ? GLASSY * 1.45 : GLASSY) * fade;
+      dome.glass.opacity = (inside ? 0.12 : GLASSY) * fade;
       dome.floor.opacity = 0.94 * fade;
       dome.rim.opacity = 0.95 * fade;
       dome.card.material.opacity = fade;

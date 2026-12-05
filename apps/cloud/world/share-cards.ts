@@ -2,6 +2,7 @@
 // itself has live.
 import { WORLD_TALK, slotOf, type Share } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
+import { openSharePicture } from "./share-viewer.ts";
 import { openTable } from "./game-table.ts";
 import { el } from "./parts.ts";
 import { KIND_LABEL, button, field, kindIcon, pill } from "./share-dom.ts";
@@ -73,6 +74,7 @@ export function cards(ctx: Ctx): { requests: HTMLElement; group: HTMLElement; st
       const title = el("span", "row-title", {}, share.title || KIND_LABEL[share.kind]);
       const row = el("div", "row share-row", {}, kindIcon(share.kind), title, pill(share.role === "member" ? "Joined" : "Live", "live"));
       if (share.thing) row.append(button("btn-quiet", { icon: "open", label: "Open", press: () => openTable(ctx, share) }));
+      if (share.kind === "screen" || share.kind === "camera") row.append(button("btn-quiet", { icon: "open", label: "Open", press: () => openSharePicture(share) }));
       if (share.role === "origin") row.append(button("btn-quiet", { icon: "edit", label: "Rename", press: () => rename(share, title) }));
       row.append(button("btn-quiet", { icon: "stop", label: "Stop", press: () => stop(ctx, share.id) }));
       return row;

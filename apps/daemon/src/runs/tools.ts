@@ -4,6 +4,7 @@ import type { Expected } from "../cloud/errands.ts";
 import { decisionTool } from "../publish/decisions.ts";
 import { publishTool } from "../publish/tool.ts";
 import { worldTool } from "../world/tool.ts";
+import type { CheckCreature } from "../creatures/likeness.ts";
 import { creatureTool } from "../creatures/tool.ts";
 import { checkFiles, formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
@@ -34,11 +35,11 @@ import { messageTool } from "../cloud/people.ts";
 import { appsTool } from "../cloud/sources.ts";
 import { fileTools } from "./file-tools.ts";
 import { personalTools } from "../personal/view-tools.ts";
-import { appTool } from "./app-tool.ts";
 import { readAppTool } from "./read-app.ts";
+import { appTool } from "./app-tool.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
-export type RunContext = { id: string; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
+export type RunContext = { id: string; checkCreature?: CheckCreature; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
 
 /**
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
@@ -398,8 +399,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     // Apps whose events can start a routine (plan/41-app-events.md).
     ...(s.cloud.connected ? [appsTool(s)] : []),
     // Opal may do anything the owner can in Egg, through the app's own API.
-    appTool(s, run),
     ...(s.cloud.connected && h.kind === "first" && run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds ? [results.page(readAppTool(s.sources))] : []),
+    appTool(s, run),
   ];
   // Opal delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make && !run.builds;

@@ -37,7 +37,6 @@ function named(kind: Kind, e: Entity): { title: string; colour: string | null } 
 
 export type BuilderHooks = {
   toScene(id: string): void; addScene(): void; renameScene(name: string): void; startHere(): void; removeScene(): void;
-  ask(text: string): void;
   /** A change still being typed or slid, and a change that is whole as it is made. */
   edited(): void; chose(): void;
 };
@@ -60,21 +59,6 @@ export function createBuilder(ctx: Ctx, hooks: BuilderHooks) {
   tabs.dataset.fill = "";
   const body = el("div", "own-view");
   root.append(scenes, tabs, body);
-
-  if (ctx.inEgg) {
-    const input = el("input", "", { type: "text", placeholder: "Ask", "aria-label": "Ask", autocomplete: "off", maxlength: "1000", enterkeyhint: "send" });
-    const form = el("form", "search-field own-ask", {}, icon("wand", 16), input);
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      if (!text) return;
-      input.value = "";
-      hooks.ask(text);
-      ctx.canvas.focus({ preventScroll: true });
-    });
-    input.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); input.blur(); } });
-    root.append(form);
-  }
 
   /** The scene being built: pick another, add one, rename it, start visits in it, remove it. */
   function drawScenes(): void {

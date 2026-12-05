@@ -54,7 +54,7 @@ export function makeWorld(sql: Sql, input: NewWorld, now: string): OwnWorld {
   return world;
 }
 
-export type OwnPatch = { name?: string; about?: string; visibility?: "public" | "private"; editors?: string[]; start?: string };
+export type OwnPatch = { placement?: OwnWorld["placement"]; name?: string; about?: string; visibility?: "public" | "private"; editors?: string[]; start?: string };
 export type Patched = { ok: true; world: OwnWorld; was: OwnWorld } | { ok: false; why: "gone" | "scene" };
 
 export function patchWorld(sql: Sql, patch: OwnPatch, now: string): Patched {
@@ -65,6 +65,8 @@ export function patchWorld(sql: Sql, patch: OwnPatch, now: string): Patched {
     ...was, name: patch.name ?? was.name, about: patch.about ?? was.about, visibility: patch.visibility ?? was.visibility,
     editors: patch.editors ?? was.editors, start: patch.start ?? was.start, updatedAt: now,
   };
+  if (world.visibility === "private") delete world.placement;
+  else if (patch.placement) world.placement = patch.placement;
   putWorld(sql, world);
   return { ok: true, world, was };
 }

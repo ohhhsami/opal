@@ -10,14 +10,29 @@ export type EggTool = {
   readOnly?: boolean;
   /** One quiet line for the activity display, e.g. "reading your orders". */
   label: (args: Record<string, unknown>) => string;
-  handler: (args: Record<string, unknown>) => Promise<string>;
+  handler: (args: Record<string, unknown>, showImage?: (png: Buffer) => void) => Promise<string>;
 };
+
+/** Both local agent adapters see the same text and any rendered preview from this invocation. */
+export async function toolResponse(tool: EggTool, args: Record<string, unknown>) {
+  const images: { type: "image"; mimeType: "image/png"; data: string }[] = [];
+  try {
+    const text = await tool.handler(args, png => images.push({ type: "image", mimeType: "image/png", data: png.toString("base64") }));
+    return { content: [{ type: "text" as const, text }, ...images] };
+  } catch (error) {
+    return { content: [{ type: "text" as const, text: `Error: ${(error as Error).message}` }], isError: true };
+  }
+}
 
 export type DriveOptions = {
   run: string;
   cwd: string;
   brief: string;
   prompt: string;
+  /** A local render to inspect in the same message as the prompt. */
+  image?: Buffer;
+  /** Equivalent evidence for adapters that only accept text. */
+  imageFallback?: string;
   tools: EggTool[];
   model?: string | null;
   /** How hard to think, where the agent offers a choice: low is the least it offers, high the most. Unset keeps its own default. */
