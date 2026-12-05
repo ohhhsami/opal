@@ -109,10 +109,10 @@ export class Stage {
   }
 
   /** The user's bubble of a moment ago that says nearly the same as `text`, when this is that turn heard again. */
-  echo(text: string, talk?: string): Bubble | undefined {
+  echo(text: string, talk?: string, voiceTurn?: string): Bubble | undefined {
     const since = new Date(Date.now() - ECHO_MS).toISOString();
     return this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? AND at >= ? ORDER BY at DESC LIMIT 6", talk ?? this.thread, since)
-      .map((r) => JSON.parse(r.json) as Bubble).find((b) => (!b.source || b.source === "chat") && b.who === "user" && sameTurn(b.text, text));
+      .map((r) => JSON.parse(r.json) as Bubble).find((b) => (!b.source || b.source === "chat") && b.who === "user" && (!voiceTurn || !b.voiceTurn || b.voiceTurn === voiceTurn) && sameTurn(b.text, text));
   }
 
   liveSource: (id: string) => ChatSource | undefined = () => undefined;
@@ -120,7 +120,7 @@ export class Stage {
   bubble(who: Bubble["who"], text: string, given: { receipt?: Bubble["receipt"]; source?: ChatSource; thread?: string; voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
     // `here`: a helper's words about work handed to it stay in the owner's conversation.
     const { here, thread, ...extra } = given;
-    const again = (!extra.source || extra.source === "chat") && who === "user" && !extra.mark && !extra.attachments?.length && !extra.channel ? this.echo(text, extra.talk ?? thread) : undefined;
+    const again = (!extra.source || extra.source === "chat") && who === "user" && !extra.mark && !extra.attachments?.length && !extra.channel ? this.echo(text, extra.talk ?? thread, extra.voiceTurn) : undefined;
     if (again) return again;
     // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
     const talk = extra.talk ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" && !here ? this.helperTalk(extra.hatchling) : undefined);

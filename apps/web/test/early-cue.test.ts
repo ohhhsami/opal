@@ -58,8 +58,12 @@ it("cuts the clip when speech resumes and gives at most one receipt per joined t
   const { c, play, stop, answer } = setup();
   c.pause(); c.draft("this is frustrating"); await answer("this is frustrating", "complaint");
   stop.mockClear(); c.start();
+  expect(stop).not.toHaveBeenCalled();
+  c.draft(""); c.draft("this is frustrating");
+  expect(stop).not.toHaveBeenCalled();
+  c.draft("this is frustrating to use");
   expect(stop).toHaveBeenCalledOnce();
-  c.pause(); c.draft("this is frustrating to use");
+  c.pause();
   expect(play).toHaveBeenCalledTimes(1);
   expect(c.finish()).toBe("complaint");
 });

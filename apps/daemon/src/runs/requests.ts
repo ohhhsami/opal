@@ -44,8 +44,11 @@ export class Requests {
   }
 
   private row(r: Record<string, unknown>): OwnerRequest {
-    return { ownerWords: typeof r.owner_words === "string" ? r.owner_words : undefined, questions: r.run && (r.status === "open" || r.status === "waiting" || r.status === "done") ? this.questions(String(r.run)) : undefined,
-      nextStep: r.note === "Still to do" ? String(r.next_step ?? "") || undefined : undefined, queue: r.run ? this.db.meta(`run:queue:${r.run}`) : undefined, id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: this.title(r), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
+    // Older waiting parents stored the private handoff as their status. Read the current step from the ledger.
+    const pendingStep = r.status === "waiting" ? this.db.get<NonNullable<OwnerRequest["pendingStep"]>>(
+      "SELECT id, run, state, COALESCE(json_extract(input, '$.title'),'') AS title FROM work_steps WHERE parent=? AND state!='verified' ORDER BY rowid LIMIT 1", String(r.id)) : undefined;
+    return { pendingStep, ownerWords: typeof r.owner_words === "string" ? r.owner_words : undefined, questions: r.run && (r.status === "open" || r.status === "waiting" || r.status === "done") ? this.questions(String(r.run)) : undefined,
+      nextStep: r.note === "Still to do" ? String(r.next_step ?? "") || undefined : undefined, queue: r.run ? this.db.meta(`run:queue:${r.run}`) : undefined, id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: this.title(r), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: pendingStep ? "Waiting for helper" : (r.note as string | null) ?? null,
       goal: !!r.goal, tries: tries(r.tries).filter((t) => !t.owner).length, options: typeof r.options === "string" ? JSON.parse(r.options) as string[] : [], said: (r.said as string | null) || null };
   }
 

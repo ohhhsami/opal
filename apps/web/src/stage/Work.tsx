@@ -49,6 +49,7 @@ function partialReport(r: OwnerRequest): boolean {
 
 function requestMark(r: OwnerRequest) {
   if (r.questions?.length) return r.questions.every(q => q.optional) ? "report" : "waiting";
+  if (r.pendingStep) return "report";
   if (r.status === "waiting") return "waiting";
   return partialReport(r) ? "report" : "open";
 }
@@ -75,14 +76,25 @@ export function WorkRow() {
   const { items, left, watching, open, openAsk } = useOpen();
   const hidden = useStore((s) => s.workHidden);
   const row = useRef<HTMLDivElement>(null);
-  const panel = open ? <WorkPanel key={`card-${open.run}`} w={open} /> : openAsk ? <RequestPanel key={`card-${openAsk.id}`} r={openAsk} /> : null;
+  const step = openAsk?.pendingStep;
+  const child = step && left.find(r => r.id === step.id);
+  const run = step && items.find(w => w.run === step.run);
+  const stepTarget = child?.id ?? run?.run;
+  const childAsks = child ? child.questions?.some(q => !q.optional) || child.note === "Waiting for you" : run?.asking && !run.ended;
+  const content = open ? <WorkPanel key={`card-${open.run}`} w={open} /> : openAsk ? <RequestPanel key={`card-${openAsk.id}`} r={openAsk} stepTarget={stepTarget} childAsks={!!childAsks} /> : null;
+  const panel = content && <dialog open role="presentation" className="work-frame" key={`frame-${watching}`}
+    onClick={e => {
+      if (e.target !== e.currentTarget) return;
+      const box = e.currentTarget.getBoundingClientRect();
+      if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) watch(null);
+    }} onCancel={e => { e.preventDefault(); watch(null); }}>{content}</dialog>;
   useMakeRoom(row, panel ? watching : null);
   // The panel goes with its work.
   useEffect(() => { if (watching && !open && !openAsk) setState({ watching: null }); }, [watching, open, openAsk]);
   // Escape, or a press anywhere but the chips and the panel, closes it.
   useEffect(() => {
     if (!watching) return;
-    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".work-panel, .work-chip, .work-toggle, .chrome-talk")) watch(null); };
+    const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".work-frame, .work-chip, .work-toggle, .chrome-talk")) watch(null); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") watch(null); };
     addEventListener("mousedown", down, true);
     addEventListener("keydown", key);
@@ -130,6 +142,14 @@ function Who({ id }: { id: string }) {
 
 function requestState(r: OwnerRequest): string {
   if (r.questions?.length) return r.questions[0]!.question;
+  if (r.pendingStep) {
+    switch (r.pendingStep.state) {
+      case "blocked": return "Helper’s step is blocked";
+      case "queued": return "Queued for the helper";
+      case "checking": return "Checking the helper’s work";
+      default: return "With the helper";
+    }
+  }
   if (r.nextStep) return r.nextStep;
   if (r.note === "Part of it is left" || r.note === "Completion unconfirmed") return "No question for you";
   if (r.note === "Pick another way") return "Waiting for your choice";
@@ -141,10 +161,10 @@ function requestState(r: OwnerRequest): string {
  * tried another way each time until it is reached; its words can be rewritten first, or one of the ways that come
  * closest picked as the new goal (plan/26-several-at-once.md).
  */
-function RequestPanel({ r }: { r: OwnerRequest }) {
+function RequestPanel({ r, stepTarget, childAsks }: { r: OwnerRequest; stepTarget?: string; childAsks: boolean }) {
   // Its hatchling asked the owner something: the panel is for the answer, which it goes on with.
   const questions = r.questions ?? [];
-  const asks = !questions.length && r.status === "waiting" && r.note === "Waiting for you" && /[?？؟]/.test(r.said ?? "");
+  const asks = !questions.length && r.status === "waiting" && r.note === "Waiting for you";
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(asks ? "" : r.text);
   useEffect(() => { setEditing(false); setText(asks ? "" : r.text); }, [r.id, r.text, asks]);
@@ -175,7 +195,7 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
         <div className="work-request-heading">
           <span className="work-caption">{r.goal ? "Current goal" : partial && !questions.length ? "Work update" : "Request"}</span>
           <span className="work-panel-title">{r.title}</span>
-          <span className="work-panel-state">{questions.length ? (questions.every(q => q.optional) ? "Optional follow-ups" : "Waiting for your answer") : r.nextStep ? "Still to do" : requestState(r)}</span>
+          <span className="work-panel-state">{questions.length ? (questions.every(q => q.optional) ? "Optional follow-ups" : "Waiting for your answer") : childAsks ? "Waiting for your answer" : r.nextStep ? "Still to do" : requestState(r)}</span>
         </div>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>
@@ -186,41 +206,44 @@ function RequestPanel({ r }: { r: OwnerRequest }) {
           </label>
           <div className="work-ask-options">
             <button type="button" className="egg-button" data-tone="accent" disabled={!text.trim()}
-              onClick={() => void send(text === r.text ? undefined : text)}>{text === r.text ? retryLabel : "Save goal and retry"}</button>
+              onClick={() => void send(text === r.text ? undefined : text, "goal")}>{text === r.text ? retryLabel : "Save goal and retry"}</button>
             <button type="button" className="egg-button" onClick={() => { setEditing(false); setText(r.text); }}>Cancel</button>
           </div>
         </>
       ) : (
         <>
-          {r.ownerWords ? <div><div className="work-caption">You asked</div><div className="work-said">{r.ownerWords}</div></div>
-            : r.queue && !retry && <div><div className="work-caption">Requested work</div><QueuePoints text={r.queue} /></div>}
-          {r.nextStep && <div className="work-said">{r.nextStep}</div>}
-          {r.said && !asks && r.said.trim() !== r.nextStep && !questions.some(q => q.question === r.said) && <div><div className="work-caption">Last update</div>
-            <div className="work-said"><Linked text={r.said.replace(/\*\*([^*\n]+)\*\*/g, "$1")} /></div>
+          {r.pendingStep && <div className="work-field">
+            {r.pendingStep.title && <span>{r.pendingStep.title}</span>}
+            {stepTarget && <button className="egg-button" type="button" onClick={() => watch(stepTarget)}>{childAsks ? "Answer question" : "View helper’s work"}</button>}
           </div>}
           {questions.map(q => <QuestionCard key={q.askId} question={q} />)}
           {hasAlternatives && <GoalChoices options={r.options} onRetry={send} />}
           {asks && <fieldset className="work-decision">
-            <legend>{r.said}</legend>
+            <legend>{r.said || "Your answer"}</legend>
             {r.options.length ? <Choices options={r.options} onAnswer={([answer]) => void send(answer)} />
               : <form onSubmit={e => { e.preventDefault(); void send(text); }}>
-                  <textarea className="work-words work-goal-text" aria-label="Your answer" autoFocus value={text} onChange={e => setText(e.target.value)}
+                  <textarea className="work-words work-goal-text" aria-label="Your answer" placeholder="Your answer…" autoFocus value={text} onChange={e => setText(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
                   <button type="submit" className="egg-button" data-tone="accent" disabled={!text.trim()}>Send answer</button>
                 </form>}
           </fieldset>}
           {retry && <fieldset className="work-decision">
             <legend>Try {r.goal ? "this goal" : "this request"} again?</legend>
-            {r.queue ? <QueuePoints text={r.queue} /> : <div className="work-said">{r.text}</div>}
             <div className="work-ask-options">
               <button type="button" className="egg-button" onClick={() => void send(undefined, r.goal ? "goal" : "again")}>{r.goal ? "Resume automatic attempts" : "Try once more"}</button>
               <button type="button" className="egg-button" onClick={() => watch(null)}>Leave for later</button>
             </div>
           </fieldset>}
+          {r.ownerWords ? <div><div className="work-caption">You asked</div><div className="work-said">{r.ownerWords}</div></div>
+            : r.queue && <div><div className="work-caption">Requested work</div><QueuePoints text={r.queue} /></div>}
+          {r.nextStep && <div className="work-said">{r.nextStep}</div>}
+          {r.said && !asks && r.said.trim() !== r.nextStep && !questions.some(q => q.question === r.said) && <div><div className="work-caption">Last update</div>
+            <div className="work-said"><Linked text={r.said.replace(/\*\*([^*\n]+)\*\*/g, "$1")} /></div>
+          </div>}
           {r.status !== "working" && <details className="work-request-details">
             <summary>{r.goal ? "Goal details" : "Request details"}</summary>
-            {!retry && r.ownerWords && r.queue && <QueuePoints text={r.queue} />}
-            {!retry && !r.queue && r.text !== r.ownerWords && <div className="work-said">{r.text}</div>}
+            {r.ownerWords && r.queue && <QueuePoints text={r.queue} />}
+            {!r.queue && r.text !== r.ownerWords && <div className="work-said">{r.text}</div>}
             {(plain || (r.goal && r.status !== "done")) && <button type="button" className="egg-button" onClick={() => setEditing(true)}>{r.goal ? "Edit goal" : "Set a goal"}</button>}
             {r.status === "open" && !questions.length && <fieldset className="work-decision">
               <legend>Stop all further work on this {r.goal ? "goal" : "request"}?</legend>
@@ -264,6 +287,7 @@ function WorkPanel({ w }: { w: Item }) {
         {!w.ended && <button type="button" className="egg-icon-button" aria-label={`Stop ${w.title}`} data-tip="Stop" onClick={() => void post(`/api/runs/${w.run}/stop`).catch(() => undefined)}><Icon name="square" size={12} /></button>}
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>
+      {w.asking && !w.ended && <QuestionCard key={w.asking.askId} question={w.asking} />}
       {w.queue && <QueuePoints text={w.queue} />}
       {(steps.length > 0 || (live && log.thinking)) && (
         <ol className="work-steps" start={log.steps.length - steps.length + 1}>
@@ -272,7 +296,6 @@ function WorkPanel({ w }: { w: Item }) {
         </ol>
       )}
       {log.text.trim() && <div className="work-words"><QueuePoints text={log.text.trim()} /></div>}
-      {w.asking && !w.ended && <QuestionCard key={w.asking.askId} question={w.asking} />}
     </section>
   );
 }

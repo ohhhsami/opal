@@ -3,3 +3,6 @@ import type { VoiceCue } from "./voice-cues.ts";
 
 export type LocalVoiceTurn = { id: string; thread: string; page: string; focus: string; screen?: string; record: string; receipt?: VoiceCue };
 export type VoiceLine = { kind: "answer" | "interim"; text: string };
+
+/** Older playback receipts predate the timestamp. */
+export type PlayedVoiceLine = VoiceLine & { at?: string };

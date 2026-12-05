@@ -12,7 +12,7 @@ export async function spokenTurn(s: Services, turn: LocalVoiceTurn, text: string
   const key = `voice:turn:${turn.id}`;
   // Claim synchronously, before either request yields. A replay cannot create another run.
   const talk = who === "h_first" ? undefined : s.talks.helper(who);
-  if (db.meta(key) || s.stage.echo(text, talk)) return { line: null };
+  if (db.meta(key) || s.stage.echo(text, talk, turn.id)) return { line: null };
   db.setMeta(key, "submitted");
   // Capture the conversation before the thinker adds the current transcript. Neither model waits for the other.
   const speaking = s.settings.ears === "local" && speaksOf(s.settings);
@@ -33,11 +33,12 @@ export function heardLine(s: Services, id: string): void {
   if (!uuid.test(id)) return;
   const line = s.egg.db.meta(`voice:turn:${id}`);
   if (!line?.startsWith("{")) return;
-  s.egg.db.setMeta(`voice:heard:${id}`, line);
+  const receipt = s.egg.db.meta(`voice:heard:${id}`) ?? JSON.stringify({ ...JSON.parse(line), at: new Date().toISOString() });
+  s.egg.db.setMeta(`voice:heard:${id}`, receipt);
   const updated = s.egg.db.get<{ id: string; talk: string | null }>(
     `UPDATE stage SET json = json_set(json, '$.spokenReply', json(?))
      WHERE kind = 'bubble' AND json_extract(json,'$.voiceTurn') = ? AND json_extract(json,'$.who') = 'user'
        AND json_extract(json,'$.spokenReply') IS NULL
-     RETURNING id, json_extract(json,'$.talk') AS talk`, line, id);
-  if (updated) s.egg.stream.emit({ type: "voice.heard", bubble: updated.id, talk: updated.talk ?? undefined, line: JSON.parse(line) });
+     RETURNING id, json_extract(json,'$.talk') AS talk`, receipt, id);
+  if (updated) s.egg.stream.emit({ type: "voice.heard", bubble: updated.id, talk: updated.talk ?? undefined, line: JSON.parse(receipt) });
 }

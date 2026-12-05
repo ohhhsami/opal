@@ -27,3 +27,11 @@ it("keeps the prerecorded receipt and a distinct quick answer once after reloadi
   expect(chatTranscript([user, reply, { ...reply, id: "b", text: "Moved." }], "h_first").map(b => b.text))
     .toEqual(["Move the review.", "Got it.", "Friday is free.", "Moved."]);
 });
+
+it("starts a delayed quick reply's caption when its audio plays", () => {
+  const at = "2026-12-05T04:00:00Z";
+  const played = "2026-12-05T04:00:08Z";
+  const transcript = chatTranscript([{id:"u", who:"user", text:"What happened?", at, receipt:"neutral",
+    spokenReply:{kind:"answer", text:"Wren is looking.", at:played}}], "h_first");
+  expect(transcript.map(b => b.at)).toEqual([at, at, played]);
+});

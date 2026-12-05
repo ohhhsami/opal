@@ -98,3 +98,23 @@ it("uses the helper's recent talk and played words on the light Claude path", as
     expect(call.prompt).not.toContain("invoice review");
   } finally { await s.stop(); }
 });
+
+it("answers the same spoken question on two distinct turns and accepts a retry only once", async () => {
+  const egg = await newEgg();
+  const s = new Services(egg, { settings: { ...loadSettings(), agent: "fake", ears: "local", speaks: true }, keys: {} });
+  s.keys.openai = "fixture";
+  const line = {kind:"answer",text:"The review is on Monday."};
+  const fetcher = vi.spyOn(s,"fetcher").mockImplementation(async () => Response.json({
+    status:"completed", output:[{content:[{type:"output_text",text:"```json\n" + JSON.stringify(line) + "\n```"}]}]
+  }));
+  const turns = Array.from({length:2}, () => ({ id:crypto.randomUUID(),thread:s.stage.thread,screen:"Studio",page:"",record:"",focus:"",receipt:"neutral" as const }));
+  try {
+    for (const turn of turns) {
+      const submit = () => spokenTurn(s,turn,"What day is the review?");
+      expect((await submit()).line).toEqual(line);
+      await vi.waitFor(() => expect(s.stage.snapshot().bubbles.some(b => b.who === "user" && b.voiceTurn === turn.id)).toBe(true));
+      expect((await submit()).line).toBeNull();
+    }
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally { await s.stop(); }
+});

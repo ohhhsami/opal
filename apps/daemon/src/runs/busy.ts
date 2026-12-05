@@ -32,6 +32,7 @@ export function byWords(text: string, spokenOver = false): WhileBusy | "steer" {
   if (STOP.test(text)) return "stop";
   if (FIRST.test(text)) return "pause";
   const words = text.trim().split(/\s+/).length;
+  if (!CORRECT.test(text) && /[?？]$/.test(text.trim())) return "beside";
   return CORRECT.test(text) || words <= FRAGMENT_WORDS || (spokenOver && words <= OVER_WORDS) ? "steer" : "beside";
 }
 
@@ -65,7 +66,7 @@ export async function whileBusy(judge: Judge, work: (Run & { earlier?: boolean; 
     `The user now says:\n${text}`,
   ].filter(Boolean).join("\n\n");
   const asked = judge(state, [{
-    type: "choice", name: "busy", instructions: "Answer the current topic. Keep short follow-ups with the current conversation. Only route words to an earlier topic when the user refers back to it, and to a waiting question when they answer it. Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on. Words about a different subject are new, even when spoken over the helper or right after it: a coffee shop and a gym routine are two pieces of work.",
+    type: "choice", name: "busy", instructions: "Answer the current topic. Keep short follow-ups with the current conversation. Answer a question about progress beside the work without redirecting the running job. Only route words to an earlier topic when the user refers back to it, and to a waiting question when they answer it. Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on. Words about a different subject are new, even when spoken over the helper or right after it: a coffee shop and a gym routine are two pieces of work.",
     choices: [
       ...work.map((r, i) => ({ value: `steer_${i + 1}`, description: `More for work ${i + 1}: they add to it, correct it, change it, answer its question, or carry on the thought that asked for it. It takes them in and goes on.` })),
       ...past.map((p, i) => ({ value: `back_${String.fromCharCode(97 + i)}`, description: `About earlier work ${String.fromCharCode(65 + i)} (${p.title}): they answer it, approve it, change it or ask for more of it. It is picked up again in its own memory.` })),

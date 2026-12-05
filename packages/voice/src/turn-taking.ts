@@ -55,8 +55,8 @@ export function turnTaker(options: {
 
   const said = () => [...parts, partial].filter(Boolean).join(" ");
   /** Enough clear words over a reply holds it, once. */
-  const hold = (): TurnOut[] => {
-    if (mark !== null || !options.replying() || count(said()) < clear) return [];
+  const hold = (question = false): TurnOut[] => {
+    if (mark !== null || !options.replying() || (!question && count(said()) < clear)) return [];
     mark = options.shown();
     return [{ type: "hold", mark }];
   };
@@ -91,7 +91,7 @@ export function turnTaker(options: {
       const words = speech(text);
       if (words) parts.push(words);
       quietSince ??= now;
-      return [{ type: "draft", text: said() }, ...hold()];
+      return [{ type: "draft", text: said() }, ...hold(/[?？]$/.test(words))];
     },
     misfire(now) {
       speaking = false;
@@ -103,7 +103,7 @@ export function turnTaker(options: {
       if (!idle() || quietSince === null || now - quietSince < pause) return [];
       const text = parts.join(" ");
       // A word or two over a reply is a noise or an aside, not a turn: the reply goes on.
-      if (!text || (mark === null && options.replying() && count(text) < clear)) return parts.length || mark !== null ? clearAll() : ((quietSince = null), []);
+      if (!text || (mark === null && options.replying() && count(text) < clear && !/[?？]$/.test(text))) return parts.length || mark !== null ? clearAll() : ((quietSince = null), []);
       const heard = mark;
       parts = []; partial = ""; mark = null; quietSince = null;
       return [{ type: "draft", text: "" }, { type: "turn", text, ...(heard !== null ? { heard } : {}) }];

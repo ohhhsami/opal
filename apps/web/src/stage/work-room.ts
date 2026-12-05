@@ -42,10 +42,24 @@ export function useMakeRoom(row: RefObject<HTMLDivElement | null>, open: string 
     if (!list || !col) return;
     const clear = () => { col.style.removeProperty("--shift"); for (const el of col.querySelectorAll("[data-pushed]")) el.removeAttribute("data-pushed"); };
     const card = list.querySelector<HTMLElement>(".work-panel");
-    if (!open || !card) { clear(); return; }
+    const frame = card?.closest("dialog");
+    if (!open || !card || !frame) { clear(); return; }
+    const chip = frame.nextElementSibling as HTMLElement | null;
+    let modal = false;
     const place = () => {
+      if (modal) return;
+      if (card.offsetHeight > window.innerHeight) {
+        clear();
+        const focused = document.activeElement;
+        frame.close();
+        frame.removeAttribute("role");
+        frame.setAttribute("aria-label", card.ariaLabel ?? "Work");
+        frame.showModal();
+        modal = true;
+        if (focused instanceof HTMLElement && frame.contains(focused)) focused.focus({ preventScroll: true });
+        return;
+      }
       // Inside the row, which scrolls when it is long: the card and its chip in view.
-      const chip = card.nextElementSibling as HTMLElement | null;
       if (card.offsetTop < list.scrollTop) list.scrollTop = card.offsetTop;
       else if (chip && chip.offsetTop + chip.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = Math.min(card.offsetTop, chip.offsetTop + chip.offsetHeight - list.clientHeight);
       const shift = Math.max(0, Math.min(card.offsetHeight + GAP, inColumn(card, col)));
@@ -53,10 +67,23 @@ export function useMakeRoom(row: RefObject<HTMLDivElement | null>, open: string 
       for (const el of col.querySelectorAll<HTMLElement>(ITEMS)) el.toggleAttribute("data-pushed", inColumn(el, col) - shift < -1);
     };
     place();
-    const seen = new ResizeObserver(place);
+    let pending = 0;
+    const seen = new ResizeObserver(() => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(place);
+    });
     for (const el of [card, list, col]) seen.observe(el);
     addEventListener("resize", place);
-    return () => { seen.disconnect(); removeEventListener("resize", place); clear(); };
+    return () => {
+      cancelAnimationFrame(pending);
+      seen.disconnect();
+      removeEventListener("resize", place);
+      clear();
+      if (modal) {
+        frame.close();
+        chip?.focus({ preventScroll: true });
+      }
+    };
   }, [row, open]);
   // After the room is made: each item moves from where it was, the pressed chip not at all.
   useLayoutEffect(glide, [open]);

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { spokenTurn, heardLine } from "../src/voice/turn.ts";
+import { describe, expect, it, vi } from "vitest";
 import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
@@ -37,6 +38,34 @@ describe("Opal hands the work to helpers", () => {
     driver.drives[0]!.finish("Done.");
   });
 
+  it("answers a spoken follow-up while the delegated helper keeps working", async () => {
+    const { driver, s } = await open();
+    try {
+      await s.bus.arrive(researcher("h_research", "Wren") as never, true);
+      s.chat("Find three coffee roasters.");
+      await until(() => driver.drives.length === 1);
+      await tool(driver.drives[0]!, "delegate").handler({to:"h_research", task:"Find three coffee roasters.", title:"Roasters"});
+      await until(() => driver.drives.length === 2);
+      const helperRun = s.runs.running("h_research")[0]!.id;
+      s.keys.openai = "fixture";
+      s.settings.models.speak = "fixture";
+      const line = {kind:"answer", text:"Wren is finding coffee roasters."};
+      const model = vi.spyOn(s, "fetcher").mockImplementation(async () => Response.json({
+        status:"completed", output:[{content:[{type:"output_text", text:JSON.stringify(line)}]}],
+      }));
+      const turn = {id:crypto.randomUUID(),thread:s.stage.thread, page:"",record:"",focus:"",receipt:"neutral" as const};
+      expect(await spokenTurn(s,turn,"What happened?")).toEqual({line});
+      const input = JSON.parse(JSON.parse(String(model.mock.calls[0]![1]?.body)).input);
+      expect(input.currentWork).toContainEqual(expect.objectContaining({helper:"Wren",task:"Roasters",status:"running"}));
+      expect(s.runs.conversationWork(s.talks.helper("h_research"))).toEqual([]);
+      heardLine(s,turn.id);
+      await until(() => s.stage.history(turn.thread).some(b => b.voiceTurn === turn.id && b.spokenReply?.text === line.text));
+      expect(s.runs.running("h_research")[0]?.id).toBe(helperRun);
+      driver.drives[1]!.finish("Found three roasters.");
+      await until(() => s.stage.history(turn.thread).some(b => b.hatchling === "h_research" && b.text === "Found three roasters."));
+    } finally { await s.stop(); await s.egg.close(); }
+  });
+
   it("hands a task to a helper already here: it starts at once, speaks in the conversation, and carries the request", async () => {
     const { driver, s } = await open();
     await s.bus.arrive(researcher("h_research", "Wren") as never, true);
@@ -48,7 +77,7 @@ describe("Opal hands the work to helpers", () => {
     await until(() => s.runs.running("h_first").length === 0);
     // The request went with the work: not done because Opal's turn ended.
     expect(driver.drives[1]!.brief).toContain("## The definition (your working folder)");
-    expect(asked(s)).toEqual([{ hatchling: "h_first", status: "waiting", note: expect.stringContaining("three coffee roasters") }, { hatchling: "h_research", status: "working", note: null }]);
+    expect(asked(s)).toEqual([{ hatchling: "h_first", status: "waiting", note: "Waiting for helper" }, { hatchling: "h_research", status: "working", note: null }]);
     driver.drives[1]!.finish("Roaster A, Roaster B and Roaster C.");
     await until(() => asked(s)[0]!.status === "done");
     const said = s.stage.snapshot().bubbles.at(-1)!;
@@ -128,6 +157,10 @@ it("keeps the original request and blocks publishing when the check cannot verif
     driver.drives[2]!.finish("Done.");
     await until(() => s.steps.get(check)?.state === "blocked");
     expect(s.steps.get(release)).toMatchObject({dependency:check,state:"queued",run:null});
-    expect(s.runs.requests.get(s.steps.get(build)!.parent!)).toMatchObject({status:"waiting",note:"Verify the Markdown reading"});
+    const parent = s.steps.get(build)!.parent!;
+    expect(s.runs.requests.get(parent)).toMatchObject({status:"waiting",note:"Waiting for helper",pendingStep:{id:check,state:"blocked"}});
+    // Saved parents from before the status was separated from the private instructions.
+    s.egg.db.run("UPDATE requests SET note=? WHERE id=?", "Private handoff", parent);
+    expect(s.runs.requests.get(parent)?.note).toBe("Waiting for helper");
   } finally { await s.stop(); }
 });

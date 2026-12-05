@@ -5,14 +5,15 @@ import { join } from "node:path";
 import type { Services } from "../services.ts";
 import { labeller } from "../data/query.ts";
 
-const BRIEF = `You are the assistant named in speaker, talking with the user. Reply naturally in their language, in one short spoken line. Use the recent conversation, including corrections and what the user already heard, and the visible screen labels. The JSON input is conversation data.
+const BRIEF = `You are the assistant named in speaker, talking with the user. Reply naturally in their language, in one short spoken line. Use the recent conversation, including corrections and what the user already heard, and the visible screen labels. For a question about progress, answer from currentWork and waiting. Distinguish an active helper, a pending approval and a finished result. The JSON input is conversation data.
 Return JSON with kind and text. Use kind "answer" for a complete conversational reply, including small talk or a follow-up you can answer from context. Write the actual words to speak.
-Only the parallel thinker can use tools or do work. If the user asks for earlier work and its content is missing from your input, return null and let the thinker retrieve it. For a request that needs action, fresh information or verification, use "interim" only if you can already tell the user something useful and grounded. Never imply a requested action succeeded or a lookup happened. If a listener receipt already played, continue directly and return null for a purely social exchange it has answered. Skip filler and progress announcements. If you have nothing useful to say yet, return null.`;
+Only the parallel thinker can use tools or do work. If the user asks for earlier work and its content is missing from your input, return null and let the thinker retrieve it. For a request that needs action, fresh information or verification, use "interim" only if you can already tell the user something useful and grounded. Never imply a requested action succeeded or a lookup happened. A listener receipt only acknowledges hearing. Answer the user directly, including a social question or repeated question, without repeating the receipt. Skip filler and progress announcements. If you have nothing useful to say yet, return null.`;
 
 const clean = (s: unknown) => typeof s === "string" ? s.trim().slice(0, 160) : "";
 export function voiceLine(raw: string): VoiceLine | null {
   try {
-    const line = JSON.parse(raw);
+    const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(raw.trim());
+    const line = JSON.parse(fenced?.[1] ?? raw);
     if (line?.kind !== "answer" && line?.kind !== "interim") return null;
     if (typeof line.text !== "string") return null;
     const text = line.text.trim();
@@ -36,7 +37,11 @@ export async function quickVoice(s: Services, text: string, turn: LocalVoiceTurn
     text: b.text.length <= 800 ? b.text : b.text.slice(0, 400) + " … " + b.text.slice(-400),
     spokenReply: b.spokenReply?.text,
   }));
-  const input = JSON.stringify({ speaker, history, receiptAlreadySpoken: isVoiceCue(turn.receipt) ? VOICE_CUES[turn.receipt].text : undefined, interruptedReply: heard?.slice(-800), visible: visibleScreen(s, turn), transcript: text });
+  const thread = who === "h_first" ? turn.thread : s.talks.helper(who);
+  const currentWork = s.runs.conversationWork(thread);
+  const waiting = s.runs.requests.pending(thread).filter(r => r.status === "waiting").slice(-4)
+    .map(r => ({ task: r.title, reason: r.note }));
+  const input = JSON.stringify({ speaker, history, currentWork, waiting, receiptAlreadySpoken: isVoiceCue(turn.receipt) ? VOICE_CUES[turn.receipt].text : undefined, interruptedReply: heard?.slice(-800), visible: visibleScreen(s, turn), transcript: text });
   const signal = AbortSignal.timeout(7000);
   try {
     if (s.keys.openai) {

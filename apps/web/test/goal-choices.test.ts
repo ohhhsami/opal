@@ -43,7 +43,10 @@ it("sends typed answers and selected options from waiting work in a small panel"
       return [box.top + 3, box.bottom - 3].every(y => row.contains(document.elementFromPoint(box.left + box.width / 2, y)));
     }));
     await expect.poll(visible).toBe(true);
-    await tab.setViewportSize({ width: 320, height: 440 });
+    await custom.fill("Draft before resizing");
+    await tab.setViewportSize({ width: 320, height: 340 });
+    await tab.getByRole("dialog", { name: "Ingredients layout" }).waitFor();
+    expect(await custom.inputValue()).toBe("Draft before resizing");
     for (const row of await suggestions.all()) await row.click({ trial: true });
     await tab.setViewportSize({ width: 390, height: 650 });
     const words = "Group ingredients by aisle.";
@@ -89,6 +92,7 @@ it("sends typed answers and selected options from waiting work in a small panel"
     await panel.getByRole("button", { name: "Close", exact: true }).click();
 
     await tab.getByRole("listitem", { name: /Buying links/ }).click();
+    expect(await tab.locator("dialog:modal").count()).toBe(0);
     const remaining = tab.getByRole("region", { name: "Buying links" });
     expect(await remaining.getByText("Add buying links for Thursday.", { exact: true }).isVisible()).toBe(true);
     expect(await remaining.getByRole("button", { name: "Finish remaining work" }).count()).toBe(0);
@@ -111,25 +115,46 @@ it("sends typed answers and selected options from waiting work in a small panel"
     await expect.poll(() => answers).toEqual([{ askId: "stock", option: ["Leave stock unconfirmed"] }, { askId: "delivery", option: ["Check delivery"] }]);
     answers.length = 0;
     await tab.getByRole("region", { name: "Meal details" }).getByRole("button", { name: "Close", exact: true }).click();
-    await tab.getByRole("listitem", { name: /Plan meals/ }).click();
-    const send = tab.getByRole("button", { name: "Send", exact: true });
-    const other = tab.getByRole("textbox", { name: "Other" });
+    await tab.getByRole("listitem", { name: /Dinner research/ }).click();
+    expect(await tab.getByRole("region", { name: "Dinner research" }).getByText("Waiting for your answer").isVisible()).toBe(true);
+    await tab.getByRole("button", { name: "Answer question" }).click();
+    const dialog = tab.getByRole("dialog", { name: "Plan meals" });
+    const send = dialog.getByRole("button", { name: "Send", exact: true });
+    const other = dialog.getByRole("textbox", { name: "Other" });
     expect(await send.isDisabled()).toBe(true);
-    const expanded = tab.getByRole("region", { name: "Plan meals" });
-    const fullHeight = await expanded.evaluate(el => {
-      const choices = el.querySelector<HTMLElement>(".choices-options")!;
-      return choices.clientHeight > window.innerHeight &&
-        choices.scrollHeight <= choices.clientHeight + 1 &&
-        el.scrollHeight <= el.clientHeight + 1 &&
-        el.getBoundingClientRect().bottom >= el.querySelector(".choices-reply")!.getBoundingClientRect().bottom;
+    const fits = await dialog.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const chip = document.querySelector('[data-work="meal-plan"]').getBoundingClientRect();
+      return el.matches(":modal") && box.width > chip.width && box.top >= 0 && box.bottom <= innerHeight &&
+        el.scrollHeight > el.clientHeight && getComputedStyle(el, "::backdrop").backdropFilter.includes("blur");
     });
-    expect(fullHeight).toBe(true);
+    expect(fits).toBe(true);
     await tab.getByRole("button", { name: "Breakfast" }).click();
     await tab.getByRole("button", { name: "Dinner" }).click();
     await other.fill("Snacks");
     expect(answers).toEqual([]);
     await send.click();
     await expect.poll(() => answers).toEqual([{ askId: "meals", option: ["Breakfast", "Dinner", "Snacks"] }]);
+    expect(await dialog.evaluate(el => el.scrollTop > 0)).toBe(true);
+    await tab.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    expect(await tab.locator('[data-work="meal-plan"]').evaluate(el => el === document.activeElement)).toBe(true);
+
+    const replies: string[] = [];
+    await tab.route("**/api/requests/meal-reply/answer", async route => {
+      replies.push(route.request().postDataJSON().text);
+      await route.fulfill({ json: { started: true } });
+    });
+    await tab.getByRole("listitem", { name: /Dinner preferences/ }).click();
+    const reply = tab.getByRole("dialog", { name: "Dinner preferences" });
+    await reply.getByRole("textbox", { name: "Your answer" }).fill("Friday");
+    await reply.getByRole("button", { name: "Send answer" }).click();
+    await expect.poll(() => replies).toEqual(["Friday"]);
+    await reply.waitFor({ state: "hidden" });
+    await tab.getByRole("listitem", { name: /Dinner preferences/ }).click();
+    await reply.waitFor();
+    await tab.mouse.click(2, 2);
+    await reply.waitFor({ state: "hidden" });
   } finally {
     await browser.close();
     await server.close();

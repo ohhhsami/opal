@@ -238,7 +238,7 @@ export class Services {
     if (!goal) ({ goal, text } = goalInWords(text));
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
     // The same words again a moment later are one turn heard twice, not a second request.
-    if (!quiet && !attachments.length && this.stage.echo(text, talk)) return;
+    if (!quiet && !attachments.length && this.stage.echo(text, talk, voiceTurn)) return;
     // The owner speaks: a look back waits for the next pause, and one in flight gives way.
     const thread = retryTurn?.thread ?? talk ?? this.stage.thread;
     const previousTurn = this.runs.currentTurn(thread);

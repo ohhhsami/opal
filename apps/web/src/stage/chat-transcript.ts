@@ -24,13 +24,13 @@ export function chatTranscript(bubbles: Bubble[], speaker: string): Bubble[] {
     transcript.push(bubble);
     if (bubble.who !== "user" || (!bubble.receipt && !bubble.spokenReply)) continue;
     const shown = new Set<string>();
-    const append = (suffix: string, text: string) => {
+    const append = (suffix: string, text: string, at = bubble.at) => {
       if (shown.has(words(text))) return;
       shown.add(words(text));
-      transcript.push({ source: bubble.source, id: bubble.id + suffix, who: "hatchling", hatchling: speaker, at: bubble.at, text, talk: bubble.talk });
+      transcript.push({ source: bubble.source, id: bubble.id + suffix, who: "hatchling", hatchling: speaker, at, text, talk: bubble.talk });
     };
     if (isVoiceCue(bubble.receipt)) append("-receipt", VOICE_CUES[bubble.receipt].text);
-    if (bubble.spokenReply) append("-spoken", bubble.spokenReply.text);
+    if (bubble.spokenReply) append("-spoken", bubble.spokenReply.text, bubble.spokenReply.at);
     if (bubble.voiceTurn) heard.set(bubble.voiceTurn, shown);
   }
   return transcript;

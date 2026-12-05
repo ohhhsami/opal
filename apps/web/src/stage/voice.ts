@@ -167,8 +167,8 @@ const NOTHING: Bubble[] = [];
 /** What the speaker has said to the owner: the thread for Opal, its own conversation for a helper. */
 const saidBy = (who: string): Bubble[] => (who === "h_first" ? getState().bubbles : getState().talkBubbles[`w.${who}`] ?? NOTHING);
 
-/** A reply is in flight while the speaker's run is writing, or while it is still being said. A run waiting on a question is not one. */
-const replying = () => !!mouth?.busy() || (getState().work[speaker()] ?? []).some(w => !w.ended && isDialogue(w) && (w.status === "running" || w.status === "checking"));
+/** A silent background run still leaves the floor open for a short follow-up. */
+const replying = () => mouth ? mouth.busy() : !!getState().live[speaker()];
 
 /**
  * Says the reply of the hatchling with the floor aloud as it is written, a sentence at a time. Something it says that was never
@@ -299,7 +299,7 @@ async function startEars(mine: number): Promise<void> {
       decide: async text => (await post<{ cue: VoiceCue | null }>("/api/voice/cue", { text, previous: saidBy(speaker()).findLast(isDialogue)?.text })).cue,
       play: (id, accepted) => {
         if (!active() || (!accepted && (handoff.pending() || replying()))) return false;
-        if (accepted && mouth?.busy()) voiceOf?.cut();
+        if (accepted && (mouth?.busy() || voice.held !== null)) voiceOf?.cut();
         const scope = speaker() === "h_first" ? getState().thread! : "w." + speaker();
         return playReceiptCaption(id, scope, mouth, accepted);
       },

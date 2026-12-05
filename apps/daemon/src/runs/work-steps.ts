@@ -67,7 +67,7 @@ export class WorkSteps {
     const steps = this.db.all<Step>("SELECT * FROM work_steps WHERE parent=? ORDER BY rowid", parent);
     if (!steps.length) return;
     const pending = steps.find(step => step.state !== "verified");
-    let note = pending ? (JSON.parse(pending.input) as StartInput).request : null;
+    let note = pending ? "Waiting for helper" : null;
     let status = pending ? "waiting" : "done";
     let resultId: string | null = null;
     let said: string | null = null;

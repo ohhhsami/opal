@@ -74,6 +74,14 @@ describe("turn-taking", () => {
     expect(out).toEqual([{ type: "draft", text: "" }]);
   });
 
+  it("accepts a short follow-up question over an earlier reply", () => {
+    const { t } = setup(true, "Earlier answer");
+    t.speechStart(0);
+    t.speechEnd(500);
+    expect(t.segment("What happened?", 650)).toContainEqual({type:"hold", mark:"Earlier answer"});
+    expect(turn(t.tick(1300))).toEqual({type:"turn", text:"What happened?", heard:"Earlier answer"});
+  });
+
   it("does not hold for one word heard several times", () => {
     const { t } = setup(true, "A reply");
     t.speechStart(0);

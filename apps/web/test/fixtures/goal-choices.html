@@ -30,6 +30,13 @@
       { card: "card_delivery", optional: true, askId: "delivery", question: "Check which shops deliver to your address?", options: ["Check delivery", "Leave delivery unconfirmed"] }
     ]
   }, {
+    id: "meal-parent", hatchling: "h_first", title: "Dinner research",
+    status: "waiting", note: "Waiting for helper", text: "Plan dinners.", options: [],
+    pendingStep: { id: "meal-child", run: "meal-plan", state: "running", title: "Plan meals" }
+  }, {
+    id: "meal-reply", hatchling: "h_first", title: "Dinner preferences", status: "waiting", note: "Waiting for you",
+    said: "Tell me which night you cook.", ownerWords: "Make a dinner plan. ".repeat(200), options: [], text: "Plan dinners."
+  }, {
     id: "missing-links", hatchling: "h_first", title: "Buying links",
     status: "open", note: "Still to do", nextStep: "Add buying links for Thursday.",
     said: "I saved the matched recipes.", text: "Match the recipes and save the links.", options: []

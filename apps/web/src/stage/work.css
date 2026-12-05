@@ -96,3 +96,14 @@
 .work-decision { min-width: 0; margin: 0; padding: 0; border: 0; }
 .work-decision legend { padding: 0 0 6px; font-weight: 600; overflow-wrap: anywhere; }
 .work-decision .work-ask-options, .work-decision .work-caption + button { margin-top: 6px; }
+
+/* The same mounted panel keeps its answers when its inline height outgrows the window. */
+.work-frame:not(:modal) { display: contents; color: inherit; }
+.work-frame:modal {
+  box-sizing: border-box; width: min(700px, calc(100vw - 24px)); max-height: calc(100dvh - 32px);
+  margin: auto; padding: 0; border: 1px solid var(--egg-line); border-radius: 18px;
+  background: var(--egg-surface); color: var(--egg-ink); overflow: auto; overscroll-behavior: contain;
+  box-shadow: 0 22px 64px -20px var(--egg-shadow);
+}
+.work-frame::backdrop { background: rgb(22 20 36 / 16%); backdrop-filter: blur(8px); }
+.work-frame:modal .work-panel { background: transparent; backdrop-filter: none; box-shadow: none; animation: none; }

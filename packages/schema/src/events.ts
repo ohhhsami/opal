@@ -242,7 +242,7 @@ export type RunDetails = {
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Opal). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
 /** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
-export type Bubble = { receipt?: import("./voice-cues.ts").VoiceCue; source?: ChatSource; voiceTurn?: string; spokenReply?: import("./local-voice.ts").VoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
+export type Bubble = { receipt?: import("./voice-cues.ts").VoiceCue; source?: ChatSource; voiceTurn?: string; spokenReply?: import("./local-voice.ts").PlayedVoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
   /** Came in, or went out, through this chat channel. */
   channel?: ChannelName };
 
@@ -256,7 +256,8 @@ export type RequestStatus = "working" | "waiting" | "open" | "done" | "dropped";
 /** `goal`: kept at, another way each try, until it is reached or dropped. `tries` so far. `options`: the ways that come closest, when there is none. */
 /** `said`: what its hatchling last said about it, such as the question it waits on. */
 export type WorkQuestion = { askId: string; question: string; options: string[]; several?: boolean };
-export type OwnerRequest = { ownerWords?: string; questions?: (WorkQuestion & { card: string; optional?: boolean })[]; nextStep?: string; queue?: string; id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
+export type PendingWorkStep = { id: string; run: string | null; state: string; title?: string };
+export type OwnerRequest = { pendingStep?: PendingWorkStep; ownerWords?: string; questions?: (WorkQuestion & { card: string; optional?: boolean })[]; nextStep?: string; queue?: string; id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
 
 /** `asking` is the question it waits on, to answer where the work is watched. */
 /** `talk`: set for something being made apart (a make conversation), so whoever asked for it can follow it. */
@@ -278,7 +279,7 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "definition"; commit: string | null; reason: string }
   /** `beside` marks a run that a hatchling started beside the one it was already in. */
   | { type: "run"; thread?: string; source?: ChatSource; run: string; hatchling: string; event: RunEvent; beside?: boolean; voiceTurn?: string; conversational?: boolean }
-  | { type: "voice.heard"; bubble: string; talk?: string; line: import("./local-voice.ts").VoiceLine }
+  | { type: "voice.heard"; bubble: string; talk?: string; line: import("./local-voice.ts").PlayedVoiceLine }
   | { type: "voice.question"; turn: string; question: string }
   | { type: "bubble"; bubble: Bubble }
   | { type: "card"; card: Card; arrangement?: Arrangement; deliveryThread?: string }

@@ -70,6 +70,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   let texts: Piece[] = [];
   let sounds: (Piece & { buffer: AudioBuffer })[] = [];
   let making = false;
+  let synthesizing: number | null = null;
   let playing: { text: string; source: AudioBufferSourceNode } | null = null;
   let paused = false;
   /** Raised by stop: a sound made for an earlier reply is dropped. */
@@ -79,9 +80,12 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   let speaking = false;
   let hushed = false;
   let wake: (() => void) | null = null;
-  const busy = () => !!playing || sounds.length > 0 || texts.length > 0 || making;
+  const busy = () => !!playing || sounds.length > 0 || texts.length > 0 || synthesizing === round;
   let told = false;
-  const cue = cueAudio(context, analyser, () => tell());
+  const cue = cueAudio(context, analyser, () => {
+    if (!cue.playing()) play();
+    tell();
+  });
   function tell() {
     const on = (!!playing || cue.playing()) && !paused;
     const pending = busy() || cue.playing();
@@ -91,7 +95,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   }
 
   function play(): void {
-    if (playing || paused || hushed) return;
+    if (closed || cue.playing() || playing || paused || hushed) return;
     if (sounds.length && context.state !== "running") {
       warn("Reply audio is suspended");
       return;
@@ -109,7 +113,6 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       playing = null;
       play();
     };
-    cue.stop();
     source.start();
     warn(null);
     next.started?.();
@@ -137,6 +140,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       const piece = texts.shift();
       if (!piece) break;
       const of = round;
+      synthesizing = of;
       const slow = setTimeout(() => {
         if (of === round && !playing && !paused && !hushed) warn("Still preparing reply audio…");
       }, SLOW_AUDIO_MS);
@@ -155,6 +159,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       } catch {
         if (of === round) warn("Couldn’t play reply audio");
       } finally {
+        synthesizing = null;
         clearTimeout(slow);
         clearTimeout(timeout);
       }
@@ -192,6 +197,6 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       return Math.min(1, Math.sqrt(sum / samples.length) * 4);
     },
     bands(into) { if ((!playing && !cue.playing()) || paused) into.fill(0); else bandsOf(analyser, context.sampleRate, into, bins); },
-    close() { cue.stop(); context.onstatechange = null; signal.removeEventListener("abort", abort); release(); hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); tone.close(); void context.close(); },
+    close() { closed = true; cue.stop(); context.onstatechange = null; signal.removeEventListener("abort", abort); release(); hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); tone.close(); void context.close(); },
   };
 }

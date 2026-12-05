@@ -6,10 +6,13 @@ vi.mock("@egg/voice", () => ({
   toneChain: () => ({ input: {}, output: { connect() {} }, close() {} }),
 }));
 
+const sources: {start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; onended: (() => void) | null}[] = [];
 let reply: (data: Record<string, unknown>) => void;
 let crash: () => void;
 beforeEach(() => {
+  sources.length = 0;
   vi.useFakeTimers();
+  vi.stubGlobal("fetch", async () => ({ arrayBuffer: async () => new ArrayBuffer(8) }));
   vi.stubGlobal("Worker", class {
     onmessage!: (event: { data: unknown }) => void;
     onerror!: () => void;
@@ -24,7 +27,12 @@ beforeEach(() => {
     state = "running";
     createAnalyser() { return { connect() {}, fftSize: 16, frequencyBinCount: 8 }; }
     createBuffer() { return { copyToChannel() {} }; }
-    createBufferSource() { return { connect() {}, start() {}, stop() {} }; }
+    async decodeAudioData() { return {}; }
+    createBufferSource() {
+      const node = { connect() {}, disconnect() {}, start: vi.fn(), stop: vi.fn(), onended: null };
+      sources.push(node);
+      return node;
+    }
     async resume() {}
     async close() {}
   });
@@ -60,4 +68,31 @@ it("reports an empty result and a stopped worker without marking either reply as
   expect(warn).toHaveBeenLastCalledWith("The speaking model stopped");
   expect(started).not.toHaveBeenCalled();
   mouth.close();
+});
+
+it("plays both receipts to their natural end before their answers, including after cancelling stale synthesis", async () => {
+  const mouth = await openMouth("model", "voice", vi.fn(), vi.fn(), new AbortController().signal);
+  const ready = vi.fn(), heard = vi.fn();
+  const tick = () => vi.advanceTimersByTimeAsync(0);
+  try {
+    await tick();
+    for (let turn = 0; turn < 2; turn++) {
+      expect(mouth.cue("neutral")).toBe(true);
+      const clip = sources.at(-1)!;
+      if (turn === 1) { reply({ audio: new Float32Array(20) }); await tick(); }
+      mouth.say("Answer " + turn, heard, ready);
+      await tick(); reply({ audio: new Float32Array(20) }); await tick();
+      expect(ready).toHaveBeenCalledTimes(turn + 1);
+      expect(heard).toHaveBeenCalledTimes(turn);
+      expect(clip.stop).not.toHaveBeenCalled();
+      clip.onended!();
+      expect(heard).toHaveBeenCalledTimes(turn + 1);
+      sources.at(-1)!.onended!();
+      if (turn === 0) {
+        mouth.say("Left over from the first question"); await tick();
+        mouth.stop();
+        expect(mouth.busy()).toBe(false);
+      }
+    }
+  } finally { mouth.close(); }
 });

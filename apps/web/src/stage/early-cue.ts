@@ -11,6 +11,7 @@ export function earlyCue(deps: {
 }) {
   let active = false, paused = false, stable = false;
   let nextSpeculation = 0;
+  let beforeStretch: string | null = null;
   let version = 0;
   let draft = "", latest = "", asked: string | null = null, candidate: VoiceCue | null = null;
   let decision: { words: string; result?: VoiceCue | null } | undefined;
@@ -35,17 +36,22 @@ export function earlyCue(deps: {
     start() {
       decision = undefined;
       if (!draft) played = undefined;
-      deps.stop(); discard();
+      beforeStretch = draft;
+      discard();
       active = true; paused = false; stable = false; nextSpeculation = 0; draft = "";
     },
     draft(text: string) {
       if (!active) return;
       const next = words(text);
       if (!next) { discard(); draft = ""; return; }
+      // Wait for words from this stretch. A detector start can be the speaker's own audio.
+      if (beforeStretch !== null && next !== beforeStretch) {
+        deps.stop();
+        beforeStretch = null;
+      }
       stable = paused || next === draft;
       latest = text;
       if (next !== draft) {
-        if (played) deps.stop();
         discard(); draft = next;
       }
       const now = performance.now();

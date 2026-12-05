@@ -98,6 +98,14 @@ export class RunRegistry {
     });
   }
 
+  /** Current work the owner can ask about from this conversation, including delegated jobs. */
+  conversationWork(thread: string) {
+    return [...this.active.values()].filter(a => a.thread === thread && !a.closed && !a.make && (a.source === "chat" || a.source === "approval"))
+      .slice(-6).map(a => ({
+        helper: this.s.talks.name(a.hatchling), task: a.title, status: this.get(a.run)?.status, activity: a.line,
+      }));
+  }
+
   protected of(hatchling: string): Active[] { return [...this.active.values()].filter((a) => a.hatchling === hatchling); }
   /** Every run in flight, a hatchling's own before the ones beside it. */
   running(hatchling?: string): Run[] {

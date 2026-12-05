@@ -22,7 +22,7 @@ export function cueAudio(context: AudioContext, output: AudioNode, changed: () =
   return {
     play(id: VoiceCue) {
       const buffer = buffers.get(id);
-      if (source || !buffer || context.state !== "running") return false;
+      if (source || !buffer || context.state === "closed") return false;
       const node = context.createBufferSource();
       node.buffer = buffer; node.connect(output);
       source = node; text = VOICE_CUES[id].text;
@@ -31,6 +31,7 @@ export function cueAudio(context: AudioContext, output: AudioNode, changed: () =
         source = null; until = performance.now() + 1200; changed();
       };
       node.start(); changed();
+      if (context.state !== "running") void context.resume().catch(() => { if (source === node) stop(); });
       return true;
     },
     stop,
