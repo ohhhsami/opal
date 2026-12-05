@@ -6,6 +6,7 @@ import { Icon } from "@egg/blocks";
 import { type ReactNode, useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { clock, degrees, useFormats } from "../formats.ts";
+import { useOwnerName } from "../owner-name.ts";
 import { useWeather } from "../weather.ts";
 import "./greeting.css";
 
@@ -29,16 +30,6 @@ function useNow(): Date {
     return () => clearTimeout(t);
   }, []);
   return now;
-}
-
-let named: Promise<string | null> | null = null;
-function useOwnerName(): string | null {
-  const [name, setName] = useState<string | null>(null);
-  useEffect(() => {
-    named ??= get<{ name: string | null }>("/api/you").then((r) => r.name).catch(() => null);
-    void named.then(setName);
-  }, []);
-  return name;
 }
 
 /** Opal's line, once it has one. Asked when the weather is known, or after a short wait without it. */

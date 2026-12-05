@@ -6,6 +6,7 @@ import { Icon, useEgg } from "@egg/blocks";
 import { moduleHome, type Page, pageModule, type Pin } from "@egg/schema";
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { post } from "../api.ts";
+import { useOwnerName } from "../owner-name.ts";
 import { setPin } from "../pins.ts";
 import { go, useStore } from "../state.ts";
 import { lookOf } from "./Look.tsx";
@@ -85,12 +86,17 @@ const byOrder = (a: Page, b: Page) => (a.order < b.order ? -1 : a.order > b.orde
 
 export function Rail({ home, below, showHome, showWeb }: { home: boolean; below: boolean; showHome: (below: boolean) => void; showWeb: () => void }) {
   const side = usePublishing((s) => s.side);
+  const personalLabel = useOwnerName() || "You";
   const rail = useEnds();
   return (
     <nav ref={rail} className="rail egg-surface" aria-label={side ? "Published" : "Pages"} data-slim data-tip-side="right">
-      <div className="rail-switch" role="group" aria-label="World or Yours">
-        <button type="button" aria-pressed={side} onClick={() => { if (!side) showWeb(); }}><span>World</span></button>
-        <button type="button" aria-pressed={!side} onClick={() => showHome(false)}><span>Yours</span></button>
+      <div className="rail-switch" role="group" aria-label="World and personal space">
+        <button type="button" aria-pressed={side} onClick={() => { if (!side) showWeb(); }}>
+          <span><Icon name="globe" size={14} />World</span>
+        </button>
+        <button type="button" title={personalLabel} aria-pressed={!side} onClick={() => showHome(false)}>
+          <span><Icon name="user" size={14} /><span className="rail-switch-name">{personalLabel}</span></span>
+        </button>
       </div>
       {side ? <PublishedRail /> : (
         <>
