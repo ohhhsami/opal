@@ -40,7 +40,7 @@ Live is an ongoing state of the existing notification, available from the bell a
 
 Every Live occurrence supplies a start, a freshness limit appropriate to the source, and a hard end. The card ends at the earliest of confirmed completion, cancellation, its hard end or the end of the owner’s local day. If updates stop early, drop the live indicator and show the last confirmed time in the underlying item. Expiry never marks a delivery complete. On wake, calculate validity before drawing anything. An overnight activity may resume on the new day only on fresh evidence that it is still active. Routine polling, helper runs and an unanswered message never qualify on their own.
 
-Calendar uses one studio accent per source category or calendar across Agenda, Day, 3 days, Week and Month. An explicitly assigned source tone takes precedence. Event text stays in the theme’s ink (E5).
+Calendar carries a two-hue pearl finish across Agenda, Day, 3 days, Week and Month. An assigned tone or category keeps its color. Otherwise each event has a stable accent, shared by all its recurrences. Event text stays in the theme’s ink (E5).
 
 ## Folders
 

@@ -1,24 +1,40 @@
-/* The studio's pearl surfaces pick up the color of their source along the edge. */
+/* Thin-film reflections use a second hue, as on the studio shell. Text stays in the theme's ink. */
 .pw-surface[data-place="calendar"] {
-  --calendar-violet: #7362c9;
-  --calendar-blue: #4e78bc;
-  --calendar-green: #328c89;
-  --calendar-orchid: #996ea8;
-  --calendar-slate: #667b9a;
-  --calendar-neutral: var(--calendar-slate);
-  --calendar-amber: #a27a4d;
-  --calendar-red: #b76976;
-  --calendar-wash: 9%;
+  --calendar-blue: #4966ef;
+  --glint-blue: #51dff4;
+  --calendar-violet: #8751e8;
+  --glint-violet: #ea99fa;
+  --calendar-green: #21a47d;
+  --glint-green: #afed9a;
+  --calendar-teal: #059fbe;
+  --glint-teal: #96b6ff;
+  --calendar-orchid: #bf50ad;
+  --glint-orchid: #ffaba7;
+  --calendar-orange: #ea8162;
+  --glint-orange: #ffd58b;
+  --calendar-amber: #c9932d;
+  --glint-amber: #ffbb92;
+  --calendar-red: #d75472;
+  --glint-red: #ffc28e;
+  --calendar-neutral: #7988a6;
+  --glint-neutral: #bfcee5;
+  --calendar-wash: 25%;
+  --calendar-glow: 37%;
+  --calendar-light: #fff8;
 }
 [data-egg-mode="dark"] .pw-surface[data-place="calendar"] {
-  --calendar-violet: #b4a3fa;
-  --calendar-blue: #93b4f2;
-  --calendar-green: #83c9bf;
-  --calendar-orchid: #cea6da;
-  --calendar-slate: #a2b3cd;
-  --calendar-amber: #dfbd91;
-  --calendar-red: #e9a0ac;
-  --calendar-wash: 13%;
+  --calendar-blue: #8c9bff;
+  --calendar-violet: #b296ff;
+  --calendar-green: #69dcb5;
+  --calendar-teal: #55d6e6;
+  --calendar-orchid: #ec94d5;
+  --calendar-orange: #ffa78a;
+  --calendar-amber: #f1c565;
+  --calendar-red: #ff92a5;
+  --calendar-neutral: #b7c3df;
+  --calendar-wash: 24%;
+  --calendar-glow: 30%;
+  --calendar-light: #c2dcff18;
 }
 .pw-heading .pw-switch {
   flex-wrap: wrap;
@@ -361,4 +377,30 @@
 }
 .pw-surface[data-place="calendar"] .pw-section-item > .pw-row {
   border-inline-start: 3px solid var(--entry-color);
+}
+
+.pw-month-board .pw-month-event,
+.pw-all-day button,
+.pw-time-event,
+.pw-surface[data-place="calendar"] .pw-section-item > .pw-row {
+  background-color: var(--egg-surface);
+  background-image:
+    radial-gradient(ellipse at 77% -45%, var(--calendar-light), transparent 65%),
+    linear-gradient(114deg,
+      color-mix(in oklab, var(--event-color) var(--calendar-wash), var(--egg-surface)),
+      color-mix(in oklab, var(--event-glint) var(--calendar-glow), var(--egg-surface)) 68%,
+      color-mix(in oklab, var(--event-color) var(--calendar-wash), var(--egg-surface)));
+  background-size: 135% 100%;
+  background-position: 18% 0;
+  box-shadow: inset 0 1px 0 var(--calendar-light);
+}
+@media (hover: hover) {
+  .pw-surface[data-place="calendar"] :is(.pw-month-event, .pw-all-day button, .pw-time-event, .pw-row):is(:hover, :focus-within) {
+    background-position: 95% 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pw-surface[data-place="calendar"] :is(.pw-month-event, .pw-all-day button, .pw-time-event, .pw-row) {
+    transition: background-position 280ms var(--egg-ease);
+  }
 }

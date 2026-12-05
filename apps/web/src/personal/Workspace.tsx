@@ -10,7 +10,7 @@ import { PassCard, ListMeter } from "./Highlights.tsx";
 import { Icon } from "@egg/blocks";
 import { placeNames, type PersonalPlace, type PersonalRow } from "@egg/schema";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { entryColor } from "./entry-tone.ts";
+import { calendarPaint, entryColor } from "./entry-tone.ts";
 import type { CSSProperties } from "react";
 import { useStore } from "../state.ts";
 import { Sheet } from "../views/overlays.tsx";
@@ -333,7 +333,7 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
                     )}
                     <div
                       className="pw-section-item"
-                      style={{ "--entry-color": entryColor(r) } as CSSProperties}
+                      style={{ "--entry-color": entryColor(r), ...(place === "calendar" ? calendarPaint(r) : {}) } as CSSProperties}
                       data-expanded={expanded === r.key || undefined}
                     >
                       {place === "passes" ? (

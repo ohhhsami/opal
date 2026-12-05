@@ -1,4 +1,4 @@
-import { entryColor } from "./entry-tone.ts";
+import { calendarPaint, entryColor } from "./entry-tone.ts";
 import { Icon } from "@egg/blocks";
 import type { PersonalRow } from "@egg/schema";
 
@@ -79,7 +79,7 @@ export function CalendarBoard({ month, selectMonth, selected, choose, rows, full
                       title={eventTime(e) + " · " + e.title}
                       key={e.key}
                       onClick={() => openOriginal(e.source, e.title)}
-                      style={{ "--event-color": entryColor(e) } as CSSProperties}
+                      style={calendarPaint(e) as CSSProperties}
                     >
                       {e.date!.length > 10 && (
                         <time>

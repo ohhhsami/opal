@@ -1,4 +1,4 @@
-import { entryColor } from "./entry-tone.ts";
+import { calendarPaint } from "./entry-tone.ts";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "@egg/blocks";
 import type { PersonalRow } from "@egg/schema";
@@ -96,7 +96,7 @@ export function TimeCalendar({ view, date, rows, navigate, openDay }: Props) {
                     {list.map((r) => (
                       <button
                         key={r.key}
-                        style={{ "--event-color": entryColor(r) } as CSSProperties}
+                        style={calendarPaint(r) as CSSProperties}
                         onClick={() => openOriginal(r.source, r.title)}
                       >
                         {r.title}
@@ -128,7 +128,7 @@ export function TimeCalendar({ view, date, rows, navigate, openDay }: Props) {
                         height: ((end - start) / 1440) * 100 + "%",
                         left: (lane / lanes) * 100 + "%",
                         width: 100 / lanes + "%",
-                        "--event-color": entryColor(row),
+                        ...calendarPaint(row),
                       } as CSSProperties
                     }
                   >

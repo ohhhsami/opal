@@ -29,5 +29,5 @@ it("includes an overnight booking on the next day only until its actual end", ()
   const day = new Date(2026, 11, 5);
   expect(onDay(event("Night train", "2026-12-04T23:30", "2026-12-05T02:00"), day)).toBe(true);
   expect(onDay(event("Evening", "2026-12-04T19:00", "2026-12-05T00:00"), day)).toBe(false);
-  expect(entryColor({ ...event("Studio", "2026-12-05"), tone: "green" })).toBe("var(--egg-tone-green)");
+  expect(entryColor({ ...event("Studio", "2026-12-05"), tone: "green" })).toBe("var(--calendar-green)");
 });
