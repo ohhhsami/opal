@@ -1,4 +1,5 @@
 // What travels on the egg's numbered event stream, and the shapes the app and daemon share around runs.
+import { CHART_KINDS } from "./charts.ts";
 import { z } from "zod";
 import { QuerySpec, type EggRecord } from "./query.ts";
 import { View } from "./page.ts";
@@ -86,7 +87,8 @@ export const CardContent = z.strictObject({
   fields: z.array(z.string()).optional(),
   columns: z.array(z.string().max(40)).max(8).optional(),
   rows: z.array(z.array(z.union([z.string(), z.number(), z.null()]))).max(40).optional(),
-  chart: z.enum(["bar", "line", "pie"]).optional(),
+  chart: z.enum(CHART_KINDS).optional(),
+  target: z.number().nonnegative().optional(),
   /** diagram */
   mermaid: z.string().max(4000).optional(),
   /** image: a picture id kept in the egg, or an address. Its caption is `text`. */

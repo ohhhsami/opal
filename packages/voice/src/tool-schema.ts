@@ -1,6 +1,6 @@
 // JSON Schema pieces for the drawer's tools, in the strict subset:
 // every property required, optional ones nullable, no extra properties, no length keywords.
-import { CARD_TONES, DATE_WINDOWS } from "@egg/schema";
+import { CARD_TONES, CHART_KINDS, DATE_WINDOWS } from "@egg/schema";
 
 export type Json = Record<string, unknown>;
 
@@ -67,7 +67,8 @@ export const CONTENT = obj(
     fields: optList({ type: "string" }, "table and view: field ids to show."),
     columns: optList({ type: "string" }, "table and chart: column names, only for facts that are not in the workspace. At most 8."),
     rows: optList({ type: "array", items: { type: ["string", "number", "null"] } }, "Rows for those columns. At most 40."),
-    chart: optPick(["bar", "line", "pie"], "chart: the chart type."),
+    chart: optPick(CHART_KINDS, "Chart type. For spending use flow by category, calendar-heatmap by ISO date, or running-total by date."),
+    target: { type: ["number", "null"], description: "Optional known budget for a running-total chart, in the measured units." },
     mermaid: optStr("diagram: Mermaid source."),
     url: optStr("image: the image address."),
     view: optStr("view: a saved view id, like v_open_orders. Null builds a view from query, fields and layout."),

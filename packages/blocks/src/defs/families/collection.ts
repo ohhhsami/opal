@@ -1,7 +1,7 @@
 import { defineBlock } from "../define.ts";
-import { LAYOUTS } from "@egg/schema";
+import { CHART_KINDS, LAYOUTS } from "@egg/schema";
 import { z } from "zod";
-import { bool, bound, oneOf, raw, text, viewRef } from "../props.ts";
+import { bool, bound, number, oneOf, raw, text, viewRef } from "../props.ts";
 
 export const VIEW_ROWS = { small: 6, medium: 10, large: 14, fill: 16 } as const;
 const size = () => oneOf(["small", "medium", "large", "fill"]).optional();
@@ -21,7 +21,12 @@ for (const [name, layout, oneLine] of PINNED) {
     props: { view: viewRef(), size: size() }, editable: [], rows });
 }
 
-defineBlock({ name: "Chart", family: "collection", oneLine: "A bar, line or pie chart of a grouped query", useWhen: "Comparing a count or sum across groups",
+defineBlock({ name: "Chart", family: "collection", oneLine: "A chart of a grouped query", useWhen: "Comparing groups, tracking change, or showing shares and stages",
   notFor: "A single figure (use Stat). Diagrams (use Diagram)",
-  props: { data: bound("groups"), kind: oneOf(["bar", "line", "pie"]).optional(), label: text({ role: "label" }).optional(), format: oneOf(["number", "money", "percent"]).optional(), size: oneOf(["small", "medium", "large"]).optional() },
-  editable: ["label"], rows: (p) => ({ small: 5, medium: 8, large: 11 })[(p.size as "small") ?? "medium"] });
+  props: { data: bound("groups"), kind: oneOf(CHART_KINDS).optional(), target: number({ min: 0 }).optional(), label: text({ role: "label" }).optional(), format: oneOf(["number", "money", "percent"]).optional(), size: oneOf(["small", "medium", "large"]).optional() },
+  editable: ["label", "kind"], rows: (p) => ({ small: 5, medium: 8, large: 11 })[(p.size as "small") ?? "medium"] });
+
+defineBlock({ name: "CompareChart", family: "collection", oneLine: "Two periods joined by group, with change in each amount",
+  useWhen: "Seeing which categories rose or fell between two comparable periods",
+  props: { data: bound("groups"), previous: bound("groups"), label: text(), currentLabel: text(), previousLabel: text() },
+  editable: ["label", "currentLabel", "previousLabel"], rows: 8 });

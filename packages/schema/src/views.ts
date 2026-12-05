@@ -1,5 +1,5 @@
 // What each layout of a view needs from its collection.
-import { type Collection, DATED, fieldOf, GROUPABLE } from "./collection.ts";
+import { CHART_GROUPABLE, type Collection, DATED, fieldOf, GROUPABLE } from "./collection.ts";
 import type { View } from "./page.ts";
 
 /**
@@ -14,7 +14,7 @@ export function layoutNeed(view: View, c: Collection, layout: string): string | 
     case "board": return ok(set.board?.groupBy, GROUPABLE) ? null : has(GROUPABLE) ? "pick" : "select";
     case "calendar": return ok(set.calendar?.date, DATED) ? null : has(DATED) ? "pick" : "date";
     case "timeline": return ok(set.timeline?.start, DATED) ? null : has(DATED) ? "pick" : "date";
-    case "chart": return set.chart && fieldOf(c, set.chart.groupBy) ? null : has(GROUPABLE) ? "pick" : "select";
+    case "chart": return set.chart && fieldOf(c, set.chart.groupBy) ? null : has(CHART_GROUPABLE) ? "pick" : "select";
     default: return null;
   }
 }

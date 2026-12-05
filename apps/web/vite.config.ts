@@ -67,7 +67,7 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, host: "127.0.0.1", proxy: { "/api": { target: DAEMON, changeOrigin: false, ws: true } } },
   build: {
     target: "esnext", chunkSizeWarningLimit: 4000,
-    rolldownOptions: { input: { index: join(import.meta.dirname, "index.html"), creatureReview: join(import.meta.dirname, "creature-review.html") } },
+    rolldownOptions: { input: { index: join(import.meta.dirname, "index.html"), creatureReview: join(import.meta.dirname, "creature-review.html"), chartSamples: join(import.meta.dirname, "chart-samples.html") } },
   },
   worker: { format: "es" },
 });

@@ -20,6 +20,7 @@ Do not read every file for every task.
 | [02-data-model.md](02-data-model.md) | Flexible data: collections, records, ops, queries, structure changes, search | E4, E5, E17 |
 | [03-pages-and-views.md](03-pages-and-views.md) | The UI format, switching presentations, fixing fields, navigation | E3, E5, E17 |
 | [04-ui-library.md](04-ui-library.md) | The block vocabulary, quiet rendering, least input, no scrolling, the rules against over-explaining, the checker | E5, E6, E16, E18 |
+| [Spending charts](spending-charts.md) | How to log spending and ask for category flows, daily heatmaps, budget tracking and period comparisons | E1, E5, E11, E16 |
 | [05-agent-runtime.md](05-agent-runtime.md) | How assistants run on coding agents, Opal tools, sandboxing, judges | E1, E2 |
 | [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) | What an assistant is, how the first one grows the app, the bus | E2, E7, E9 |
 | [07-stage-voice-canvas.md](07-stage-voice-canvas.md) | Bubbles, the GPT-Live voice session, fast canvas drawing, arrangements | E10, E11 |

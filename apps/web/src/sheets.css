@@ -200,19 +200,20 @@ a.egg-button { text-decoration: none; flex: none; }
 @media (prefers-reduced-motion: reduce) { .look-colour { transition: none; } }
 
 /* Usage: one figure, then a bar a day. A bar is made of colours for hatchlings, modules, activities or models,
-   and resting on it says which is which. The most costly is at the bottom, in the accent. */
+   and resting on it says which is which. The most costly is at the bottom, in the primary chart colour. */
 .usage { display: flex; flex-direction: column; gap: 20px; }
 .usage-picks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
 .usage-picks .seg { max-width: 100%; flex-wrap: wrap; }
 .usage-total { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; }
 .usage-figure { font-family: var(--egg-font-display); font-size: 54px; line-height: 1; letter-spacing: -0.02em; }
 .usage-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
-.usage [data-colour="0"] { background: var(--egg-accent); }
-.usage [data-colour="1"] { background: color-mix(in oklch, var(--egg-tone-amber) 78%, white); }
-.usage [data-colour="2"] { background: color-mix(in oklch, var(--egg-tone-green) 78%, white); }
-.usage [data-colour="3"] { background: color-mix(in oklch, var(--egg-tone-violet) 78%, white); }
-.usage [data-colour="4"] { background: color-mix(in oklch, var(--egg-tone-red) 78%, white); }
-.usage [data-colour="5"] { background: color-mix(in oklch, var(--egg-accent) 34%, var(--egg-surface)); }
+.usage [data-colour="0"] { --part: var(--egg-opal-base); }
+.usage [data-colour="1"] { --part: var(--egg-opal-cool); }
+.usage [data-colour="2"] { --part: var(--egg-opal-violet); }
+.usage [data-colour="3"] { --part: var(--egg-opal-pink); }
+.usage [data-colour="4"] { --part: color-mix(in oklab, var(--egg-opal-cool), var(--egg-tone-green)); }
+.usage [data-colour="5"] { --part: var(--egg-tone-neutral); }
+.usage [data-colour] { background: var(--part); }
 .usage-bars { position: relative; display: flex; align-items: flex-end; gap: 6px; height: 264px; padding-bottom: 22px; }
 .usage-bars[data-many] { gap: 3px; }
 .usage-bar { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; border-radius: 7px; background: var(--egg-hover); transition: background 160ms var(--egg-ease); }

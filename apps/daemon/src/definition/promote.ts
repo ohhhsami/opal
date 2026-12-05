@@ -27,7 +27,7 @@ function build(egg: Egg, card: Card): Built {
     case "chart": {
       if (!c.query?.aggregate || !c.query.group) throw new Error("This chart has no data in the workspace to keep");
       const name = `q${shortId(5)}`;
-      return { components: [{ id, component: "Chart", data: { "@path": `/data/${name}` }, kind: c.chart ?? "bar", ...(c.title ? { label: c.title.split(/\s+/).slice(0, 3).join(" ") } : {}) }], data: { [name]: c.query }, files, title };
+      return { components: [{ id, component: "Chart", data: { "@path": `/data/${name}` }, kind: c.chart ?? "bar", ...(c.target !== undefined ? { target: c.target } : {}), ...(c.title ? { label: c.title.split(/\s+/).slice(0, 3).join(" ") } : {}) }], data: { [name]: c.query }, files, title };
     }
     case "diagram": return { components: [{ id, component: "Diagram", mermaid: c.mermaid ?? "", size: "medium" }], data: {}, files, title };
     case "note": return { components: [{ id, component: "Text", text: c.text ?? "" }], data: {}, files, title };

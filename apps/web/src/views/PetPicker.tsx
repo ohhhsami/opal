@@ -22,6 +22,7 @@ export function PetChooser({ id, size = "large" }: { id: string; size?: "large" 
   const title = useId();
   const panel = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [making, setMaking] = useState(false);
   useSyncExternalStore(onCreatures, creaturesVersion);
   const shown = drawnAs(rt.definition, id);
   const pic = thumbnail(shown, rt.dark);
@@ -33,15 +34,16 @@ export function PetChooser({ id, size = "large" }: { id: string; size?: "large" 
       <button type="button" className="pet-face" data-custom={!!ownedCreature(shown) || undefined} data-size={size} onClick={show} aria-haspopup="dialog" aria-expanded={open} aria-label={`Creature: ${name}`} title="Change creature">
         {pic && <img src={pic} alt="" />}
       </button>
-      <dialog ref={panel} className="creature-picker egg-surface" closedby="any" aria-labelledby={title} onClose={() => setOpen(false)} onKeyDown={(e) => {
+      <dialog ref={panel} className="creature-picker egg-surface" data-making={making || undefined} closedby="any" aria-labelledby={title} onClose={() => { setOpen(false); setMaking(false); }} onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Escape" && !e.nativeEvent.isComposing) { e.preventDefault(); close(); }
       }}>
         <header className="creature-picker-head">
-          <h2 id={title}>Choose a body</h2>
+          {making && <button type="button" className="egg-icon-button" onClick={() => setMaking(false)} aria-label="Back to bodies"><Icon name="chevron-left" size={18} /></button>}
+          <h2 id={title}>{making ? `New body for ${hatchlingName(rt.definition, id)}` : "Choose a body"}</h2>
           <button type="button" className="egg-icon-button" onClick={close} aria-label="Close"><Icon name="x" size={18} /></button>
         </header>
-        {open && <PetPicker id={id} picked={close} />}
+        {open && <PetPicker id={id} picked={close} making={making} make={() => setMaking(true)} />}
       </dialog>
     </>
   );
@@ -52,12 +54,11 @@ function nameOf(ref: CreatureRef): string {
   return ref[0]!.toUpperCase() + ref.slice(1);
 }
 
-function PetPicker({ id, picked }: { id: string; picked: () => void }) {
+function PetPicker({ id, picked, making, make }: { id: string; picked: () => void; making: boolean; make: () => void }) {
   const rt = useEgg();
   const made = useSyncExternalStore(onCreatures, creaturesVersion);
   const now = speciesOf(rt.definition, id);
   const [tab, setTab] = useState<PackName>(() => resolveCreature(now, seedOf(rt.definition, id)).pack);
-  const [making, setMaking] = useState(false);
   const [find, setFind] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -83,7 +84,7 @@ function PetPicker({ id, picked }: { id: string; picked: () => void }) {
       picked();
     } catch (e) { toast((e as Error).message || "Not a creature file"); }
   };
-  if (making) return <div className="creature-picker-body"><CreatureMake whose={{ id, name: hatchlingName(rt.definition, id) }} now={now} done={picked} back={() => setMaking(false)} /></div>;
+  if (making) return <CreatureMake whose={{ id, name: hatchlingName(rt.definition, id) }} now={now} done={picked} />;
   return (
     <div className="creature-picker-body">
       <div className="creature-picker-tools">
@@ -95,7 +96,7 @@ function PetPicker({ id, picked }: { id: string; picked: () => void }) {
       <div className="creature-picker-grid" key={tab} ref={grid} role="group" aria-label={tab}>
         {tab === "Yours" && (
           <>
-            <button type="button" className="creature-picker-choice pet-add" onClick={() => setMaking(true)}><span className="creature-picker-preview"><Icon name="sparkles" size={22} /></span>Make</button>
+            <button type="button" className="creature-picker-choice pet-add" onClick={make}><span className="creature-picker-preview"><Icon name="sparkles" size={22} /></span>Make</button>
             <button type="button" className="creature-picker-choice pet-add" onClick={() => file.current?.click()}><span className="creature-picker-preview"><Icon name="upload" size={22} /></span>From file</button>
             <input ref={file} type="file" hidden accept={`${CREATURE_FILE.ext},.json`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void fromFile(f); }} />
           </>

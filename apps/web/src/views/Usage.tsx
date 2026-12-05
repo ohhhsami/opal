@@ -1,6 +1,5 @@
-// What the egg has used, and what it cost. One chart: a bar a day, each made of colours for the hatchlings,
-// the modules, the activities or the models, whichever is chosen. Resting on a bar says what each colour is.
-// A subscription is not charged by the token, so its figure is what the API would have asked, and says so.
+// Ledger breakdowns and cumulative paid API charges. Subscription estimates stay labelled separately.
+import { GroupsChart } from "@egg/blocks";
 import { emptySum, type SpendKind, type SpendPeriod, type SpendReport, type SpendRow, type SpendSplit, type SpendSum } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { get } from "../api.ts";
@@ -32,11 +31,16 @@ export function Usage() {
   const definition = useStore((s) => s.definition);
   const running = useStore((s) => s.running);
   const [period, setPeriod] = useState<SpendPeriod>("week");
+  const [chart, setChart] = useState<"breakdown" | "paid">("breakdown");
   const [pickedSplit, setSplit] = useState<SpendSplit>("hatchlings");
   const [report, setReport] = useState<SpendReport | null>(null);
   const [over, setOver] = useState<number | null>(null);
   // A run that ends has just been written down.
-  useEffect(() => { void get<SpendReport>(`/api/spend?period=${period}`).then(setReport).catch(() => undefined); }, [period, running]);
+  useEffect(() => {
+    let active = true;
+    void get<SpendReport>(`/api/spend?period=${period}`).then((next) => { if (active) setReport(next); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [period, running]);
   if (!report) return <Sheet wide title="Usage"><div className="usage" /></Sheet>;
 
   // The browser can load a new build while the staging daemon is still serving the older report.
@@ -76,11 +80,12 @@ export function Usage() {
   return (
     <Sheet wide title="Usage">
       <div className="usage">
-        <div className="usage-picks"><Seg value={period} options={PERIODS} onPick={setPeriod} /><Seg value={split} options={splits} onPick={setSplit} /></div>
+        <div className="usage-picks"><Seg value={period} options={PERIODS} onPick={setPeriod} /><Seg value={chart} options={[{ id: "breakdown", label: "Breakdown" }, { id: "paid", label: "Paid to date" }]} onPick={setChart} />
+          {chart === "breakdown" && <Seg value={split} options={splits} onPick={setSplit} />}</div>
         <div className="usage-total">
-          <span className="usage-figure egg-num">{priced ? usd(worth(t)) : count(t.tokens)}</span>
+          <span className="usage-figure egg-num">{chart === "paid" ? usd(t.paid) : priced ? usd(worth(t)) : count(t.tokens)}</span>
           <span className="usage-facts egg-ink-2 egg-num">
-            {t.paid > 0 && <span>Paid {usd(t.paid)}</span>}
+            {chart === "breakdown" && t.paid > 0 && <span>Paid {usd(t.paid)}</span>}
             {t.plan > 0 && <span>Plan, at API rates {usd(t.plan)}</span>}
             {t.tokens > 0 && <span>{count(t.tokens)} tokens</span>}
             {t.cached > 0 && <span>{count(t.cached)} cached</span>}
@@ -88,7 +93,9 @@ export function Usage() {
             {t.unpriced > 0 && priced && <span>{count(t.unpriced)} unpriced</span>}
           </span>
         </div>
-        <div className="usage-bars" data-many={report.buckets.length > 12 || undefined} onPointerLeave={() => setOver(null)}>
+        {chart === "paid" ? <GroupsChart kind="running-total" height={180} format={usd} groups={report.buckets
+          .filter((b) => new Date(b.at).getTime() <= Date.now())
+          .map((b) => ({ key: b.at, label: tick(b.at), value: b.paid }))} /> : <div className="usage-bars" data-many={report.buckets.length > 12 || undefined} onPointerLeave={() => setOver(null)}>
           {report.buckets.map((b, i) => {
             const rows = b.parts[split];
             const value = size(b);
@@ -119,7 +126,7 @@ export function Usage() {
               ))}
             </div>
           )}
-        </div>
+        </div>}
         {!rank.size && <span className="egg-ink-3 usage-none">Nothing yet</span>}
       </div>
     </Sheet>

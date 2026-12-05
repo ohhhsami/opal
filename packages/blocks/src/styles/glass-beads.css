@@ -1,0 +1,47 @@
+/* The pearl surface is nearly white. The coloured reflection belongs to the glass. */
+.egg-chart-block:has(.egg-glass-chart), .egg-chart:has(.egg-glass-chart) { background: var(--egg-chart-panel); }
+.egg-chart-block .egg-chart:has(.egg-glass-chart) { background: transparent; }
+.egg-bead-shadow { fill: var(--egg-opal-base); opacity: .22; filter: blur(1.9px); }
+.egg-chart-block:has(.egg-glass-chart)::before, .egg-chart:has(.egg-glass-chart)::before { opacity: .14; }
+.egg-glass-chart { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(108px, 1fr); align-items: center; gap: clamp(8px, 3cqi, 32px); }
+.egg-bead-field { display: grid; height: 100%; min-width: 0; min-height: 0; place-items: center; }
+.egg-bead-svg { width: 100%; height: 100%; overflow: visible; }
+.egg-bead-hit { cursor: pointer; border-radius: 50%; }
+.egg-bead { display: inline-block; height: 100%; width: 100%; position: relative; isolation: isolate; border-radius: 50%; overflow: hidden;
+  --bead-texture: url("../assets/beads/glass-1.webp");
+  background: var(--bead-tone) center / cover var(--bead-texture); background-blend-mode: luminosity;
+  filter: grayscale(calc(1 - var(--egg-chart-chroma, 1))); }
+.egg-bead[data-cut="1"] { --bead-texture: url("../assets/beads/glass-2.webp"); }
+.egg-bead[data-cut="2"] { --bead-texture: url("../assets/beads/glass-3.webp"); }
+.egg-bead::before { content: ""; position: absolute; inset: 0; background: center / cover var(--bead-texture);
+  mask-image: radial-gradient(ellipse 50% 43% at 76% 74%, color-mix(in oklab, var(--egg-chart-paper) 80%, transparent), transparent); }
+.egg-bead i { position: absolute; inset: -12%; pointer-events: none;
+  background: radial-gradient(ellipse 22% 10% at 37% 30%, var(--egg-chart-paper), transparent 92%);
+  mix-blend-mode: screen; opacity: .24; }
+.egg-bead-hit:hover .egg-bead i, .egg-bead-hit[data-picked] i { opacity: .65; }
+.egg-bead-details { min-width: 0; max-height: 100%; overflow: auto; scrollbar-width: thin; }
+.egg-bead-summary { display: flex; flex-direction: column; align-items: flex-start; padding-bottom: clamp(5px, 1.6cqi, 18px); }
+.egg-bead-summary small, .egg-bead-summary span, .egg-bead-pages { font-size: var(--egg-text-xs); color: var(--egg-ink-2); }
+.egg-bead-summary strong { font: 400 clamp(22px, 6cqi, 48px)/1.08 var(--egg-font-display); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.egg-bead-list { display: grid; }
+.egg-bead-list button { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: clamp(4px, 1.2cqi, 10px);
+  padding: 4px 1px; min-width: 0; background: transparent; color: var(--egg-ink); border: 0; border-radius: 5px; cursor: pointer; text-align: left; font: 400 var(--egg-text-s)/1.2 var(--egg-font); }
+.egg-bead-list button:hover, .egg-bead-list button[aria-pressed="true"] { background: var(--egg-hover); }
+.egg-bead-list .egg-bead, .egg-chart-key-row .egg-bead { flex: none; width: 12px; height: 12px; }
+.egg-bead-list span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.egg-bead-list b { font-weight: 500; }
+.egg-bead-pages { display: flex; align-items: center; gap: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .egg-bead i { animation: egg-bead-light 12s ease-in-out infinite alternate; transition: opacity 220ms ease; }
+}
+@keyframes egg-bead-light { from { transform: translate(-3%, 1%); } to { transform: translate(5%, -3%); } }
+.egg-tree-inspect { display: flex; align-items: baseline; gap: 8px; height: 25px; overflow: hidden; white-space: nowrap; color: var(--egg-ink-2); font-size: var(--egg-text-s); }
+.egg-tree-inspect b { font-weight: 550; color: var(--egg-ink); }
+.egg-tree-facets { border-radius: 18px; corner-shape: squircle; overflow: hidden; }
+.egg-tree-cell { cursor: pointer; isolation: isolate; }
+.egg-tree-reflection { pointer-events: none; mix-blend-mode: luminosity; opacity: var(--egg-glass-reflection); }
+.egg-tree-seam { stroke: var(--egg-chart-panel); stroke-width: 2px; stroke-linejoin: round; }
+.egg-tree-cell:is(:focus-visible,[aria-pressed="true"]) .egg-tree-seam { stroke: var(--egg-ink); stroke-width: 2.5px; }
+.egg-facet-label, .egg-facet-share { fill: var(--egg-ink); pointer-events: none; }
+.egg-facet-label { font: 500 var(--egg-text-s) var(--egg-font); }
+.egg-facet-share { font: 400 clamp(18px, 6cqi, 26px) var(--egg-font-display); }

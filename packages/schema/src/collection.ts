@@ -64,6 +64,7 @@ export const NUMERIC: FieldType[] = ["number", "money", "rating", "progress"];
 export const TEXTUAL: FieldType[] = ["text", "url", "email", "phone", "person"];
 export const DATED: FieldType[] = ["date", "date-range"];
 export const GROUPABLE: FieldType[] = ["select", "relation", "person", "checkbox", "multi-select"];
+export const CHART_GROUPABLE: FieldType[] = [...GROUPABLE, "date", ...NUMERIC, "text", "formula"];
 
 export function fieldOf(collection: Collection, fieldId: string): Field | undefined {
   return collection.fields.find((f) => f.id === fieldId);

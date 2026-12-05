@@ -14,7 +14,7 @@ Wide and quiet work together: the breadth is what makes governing possible, and 
 
 - A field at rest is plain text. Its edit affordance appears on hover and focus. No box around inputs at rest.
 - Click to edit in place. No separate "edit mode" and no save button for single values.
-- One accent colour. Colour otherwise carries data meaning only (a select option, a status). There is no grey: surfaces are white, soft surfaces and hover states are a tint of the accent, and shadows are the accent colour.
+- One accent colour for controls. Charts take their colours from the workspace accent and its studio light. Other colour carries data meaning (a select option, a status). There is no grey: surfaces are white, soft surfaces and hover states are a tint of the accent, and shadows are the accent colour.
 - Lines separate data (table rows). They do not frame decoration. No card inside a card.
 - No decorative icons inside content. An icon appears only where a block declares an icon prop, and is chosen by name from a fixed set. The drawings are Fluent UI System Icons ([16-technology-choices.md](16-technology-choices.md)).
 - Depth belongs to the room, not to the content. Panels float, cast shadows and move in 3D ([15-spatial-shell.md](15-spatial-shell.md)). What is inside a panel stays flat and quiet.
@@ -68,7 +68,7 @@ Families and their blocks. Names are final enough to build against; props are de
 |---|---|
 | Text | heading, text, bullet-list, todo, quote, callout, toggle, code, divider, lead, points, facts (the last three for delivered content: [29-delivered-records.md](29-delivered-records.md)) |
 | Field (an editable value) | text, number, money, date, date-range, select, multi-select, checkbox, rating, progress, person, url, email, phone, file, image, relation, formula |
-| Collection view | table, cards, board, calendar, timeline, list, gallery, chart |
+| Collection view | table, cards, board, calendar, timeline, list, gallery, chart, CompareChart |
 | Summary | stat, stat-row, sparkline, meter, trend, leaderboard |
 | Record | record-page, record-peek, property-list, linked-table, status-path |
 | Input flow | form, step-flow, quick-add, filter-bar, bulk-edit, button |
@@ -79,6 +79,20 @@ Families and their blocks. Names are final enough to build against; props are de
 | Media | image, file (with a size, a live preview of the file; alone on a page, the whole page: [33-files.md](33-files.md)), bookmark, diagram, embed, reading (the one block that may scroll) |
 | Assistant | assistant-chip, activity-line, proposal-card, growth-marker, ask |
 | Feedback | empty-state, toast, confirm |
+
+### Charts (E5, E11, E16)
+
+Pages, saved views and stage cards draw the same grouped values. Use columns, horizontal bars, dots or lollipops for comparisons. Use line, step or area for ordered values, and waterfall for successive changes. Pie, donut and treemap show shares. Funnel keeps stage order. Radar compares at least three measured groups on one scale.
+
+Pareto ranks groups and overlays their cumulative percentage. Scatter plots a numeric group key against its measure. Histogram counts measured groups in equal-width intervals. A category flow draws ribbons in proportion to each group's contribution. Calendar heatmaps place ISO dates on a month grid. Running totals add the signed amounts in order and can show a known budget. CompareChart binds two grouped queries, joins by stable group key and shows both amounts and the change. Money takes the measured field's currency. Chart ideas on a money view opens spending questions that the owner can send to Opal. See [Tracking spending with Opal](spending-charts.md).
+
+Squircle chart surfaces carry the studio backdrop’s soft pools of light. Only the light drifts. Chart points, comparison markers and calendar dates are circles. The running total draws a monotone curve through recorded totals, including refunds, and Step line retains its discrete steps. Category marks and legend keys share a hue across charts and periods. Saved option tones take precedence, and groups without a tone get a colour from their stable key. A green ring marks refunds. Reduced motion holds the light still and shows the chart immediately (E14). Figures use the same type as Stats, bars have rounded ends, and period comparisons show the two amounts when a row is inspected. Chart controls use the view toolbar (E6, E16).
+
+Glass beads show category totals as round iridescent glass. Projected area measures the amount. Each legend bead repeats the colour and reflection of its plotted bead. Selecting a bead or its label shows the category total and share, and the system motion preference governs the reflection (E5, E14).
+
+The line and calendar sample the original bead artwork. One WebGL2 canvas renders a sphere map and a shallow pane from that artwork. Light and dark appearances control the ground, exposure and text separately. Line, area, running total and step share an opalescent stroke. Their beads sit on the trace and have a one-pixel rim in the chart panel colour in either appearance. The treemap divides a single pane into angled cells in proportion to spending. Larger cells show the category share. Selecting a tile gives its amount and share (E5, E14, E16).
+
+Missing measures remain gaps. A saved chart view lets the owner change its style, grouping field, measure and running-total budget.
 
 ## Block definition
 

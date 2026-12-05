@@ -1,5 +1,5 @@
 // Mounts each collection layout with fake data and a stub runtime. Not part of the app.
-import { type Collection, type EggRecord, type Op, runQuery, type View, viewQuery } from "@egg/schema";
+import { CHART_KINDS, type ChartKind, type Collection, type EggRecord, type Op, runQuery, type View, viewQuery } from "@egg/schema";
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { layoutOf } from "../src/core/layouts.ts";
@@ -66,6 +66,12 @@ function Demo() {
     dark,
   }) as unknown as EggRuntime, [records, dark]);
   const rows = useMemo(() => { const r = runQuery(viewQuery(view), records, { collection, labelOf: rt.labelOf }); return r.kind === "rows" ? r.rows : []; }, [records, view]);
+  const showChart = (kind: ChartKind) => {
+    const usesDates = kind === "running-total" || kind === "calendar-heatmap";
+    const groupBy = usesDates ? "f_due" : kind === "scatter" ? "f_progress" : "f_status";
+    setView((v) => ({ ...v, filter: usesDates ? { all: [{ field: "f_due", empty: false }] } : null,
+      layouts: { ...v.layouts, chart: { ...v.layouts.chart!, kind, groupBy } } }));
+  };
   const Layout = layoutOf(layout)!;
   return (
     <RuntimeProvider value={rt}>
@@ -73,7 +79,7 @@ function Demo() {
         <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
           {LAYOUTS.map((l) => <button key={l} type="button" className="egg-button" data-tone={l === layout ? "accent" : undefined} onClick={() => setLayout(l)}>{l}</button>)}
           {[0, 40, 2000].map((n) => <button key={n} type="button" className="egg-button" id={`n${n}`} onClick={() => setRecords(make(n))}>{n}</button>)}
-          {(["bar", "line", "pie"] as const).map((k) => <button key={k} type="button" className="egg-button" onClick={() => setView((v) => ({ ...v, layouts: { ...v.layouts, chart: { ...v.layouts.chart!, kind: k } } }))}>{k}</button>)}
+          {CHART_KINDS.map((k) => <button key={k} type="button" className="egg-button" onClick={() => showChart(k)}>{k}</button>)}
           {["f_status", "f_owner", "f_done"].map((f) => <button key={f} type="button" className="egg-button" onClick={() => setView((v) => ({ ...v, layouts: { ...v.layouts, board: { groupBy: f } } }))}>{f}</button>)}
           {["f_due", "f_span"].map((f) => <button key={f} type="button" className="egg-button" onClick={() => setView((v) => ({ ...v, layouts: { ...v.layouts, calendar: { date: f } } }))}>cal {f}</button>)}
           <button type="button" className="egg-button" onClick={() => setDark(!dark)}>dark</button>

@@ -7,6 +7,7 @@ export * from "./query.ts";
 export * from "./query-eval.ts";
 export * from "./ops.ts";
 export * from "./page.ts";
+export * from "./charts.ts";
 export * from "./lesson.ts";
 export * from "./hatchling.ts";
 export * from "./routine.ts";

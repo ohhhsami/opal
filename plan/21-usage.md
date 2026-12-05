@@ -53,12 +53,12 @@ Claude reports a session's usage as a running total, and a resumed session carri
 
 Opened from the top bar, behind its arrow, and from Usage in search. `GET /api/spend?period=day|week|month`.
 
-One chart, not two.
+One chart at a time. Breakdown shows activity by period and split. Paid to date draws the running total of API-key charges through the current bucket. Subscription usage stays in its separately labelled estimate (E1, E16).
 
 - A choice of Day, Week or Month. Day is today by the hour. Week and Month are the last 7 and 30 days, a bar each, in the owner's own time.
 - A choice of Assistants, Modules, Activity or Models. It changes what the colours of the bars stand for.
 - One figure, then Paid, Plan at API rates, tokens, cached and voice time.
-- Each bar is made of colours for the selected breakdown. A colour means the same thing in every bar: the most costly over the whole period takes the accent and sits at the bottom, the next four take a tone each, and the rest share one tint.
+- Each bar is made of colours for the selected breakdown. A colour means the same thing in every bar: the most costly over the whole period takes the primary chart colour and sits at the bottom, the next four take a tone each, and the rest share one tint.
 - Resting on a bar shows what each colour is, what it used and what it cost, for that day or hour. The shared tint shows as "More" in Assistants, Modules and Activity. Models shows each recorded model ID, with Paid, Plan and unpriced usage on each row. Rows with no recorded model show as "Unknown model". A small mark shows use with no cost on the chart (E1). There is no legend and no list (E16, E18).
 
 Labels and numbers only (E16).

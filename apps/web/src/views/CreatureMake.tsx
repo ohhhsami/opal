@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { openTalk, toast } from "../state.ts";
 import { askForCreature, type GoBy } from "./creature-make.ts";
 
-export function CreatureMake({ whose, now, done, back }: { whose: { id: string; name: string }; now: CreatureRef; done: () => void; back: () => void }) {
+export function CreatureMake({ whose, now, done }: { whose: { id: string; name: string }; now: CreatureRef; done: () => void }) {
   const [what, setWhat] = useState("");
   const [goBy, setGoBy] = useState<GoBy>(null);
   const [busy, setBusy] = useState(false);
@@ -19,6 +19,7 @@ export function CreatureMake({ whose, now, done, back }: { whose: { id: string; 
     setGoBy({ file: f });
   };
   const ask = async () => {
+    if (busy) return;
     setBusy(true);
     // Its conversation opens: the ideas come there, and the owner picks or says more there.
     try { const talk = await askForCreature(whose, what, goBy); done(); openTalk(talk); } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
@@ -27,20 +28,18 @@ export function CreatureMake({ whose, now, done, back }: { whose: { id: string; 
   return (
     <form className="pet-make" data-over={over || undefined} onSubmit={(e) => { e.preventDefault(); void ask(); }}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}>
-      <div className="pet-make-head">
-        <button type="button" className="chip" onClick={back} aria-label="Back"><Icon name="chevron-left" size={14} /></button>
-        <span>New body for {whose.name}</span>
+      <textarea rows={3} autoFocus aria-label="Body description" placeholder="Describe the body…" value={what} maxLength={600} onChange={(e) => setWhat(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
+      <div className="pet-make-actions">
+        <div className="link-chips" role="group" aria-label="Reference">
+          <button type="button" className="chip" aria-pressed={byNow} onClick={() => setGoBy(byNow ? null : { ref: now, name: now })}><Icon name="copy" size={14} />Use current body</button>
+          <button type="button" className="chip" aria-pressed={!!goBy && "file" in goBy} onClick={() => (goBy && "file" in goBy ? setGoBy(null) : file.current?.click())}>
+            <Icon name="upload" size={14} /><span>{goBy && "file" in goBy ? goBy.file.name : "3D file"}</span>
+          </button>
+          <input ref={file} type="file" hidden accept={REFERENCE_FILES.join(",")} onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
+        </div>
+        <button type="submit" className="egg-button" data-tone="accent" disabled={busy}><Icon name="sparkles" size={15} />{busy ? "Asking" : "Make"}</button>
       </div>
-      <textarea className="well" rows={2} autoFocus placeholder="What should it be" value={what} maxLength={600} onChange={(e) => setWhat(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(); } }} />
-      <div className="link-chips" role="group" aria-label="Go by">
-        <button type="button" className="chip" aria-pressed={byNow} onClick={() => setGoBy(byNow ? null : { ref: now, name: now })}><Icon name="copy" size={14} />Go by this one</button>
-        <button type="button" className="chip" aria-pressed={!!goBy && "file" in goBy} onClick={() => (goBy && "file" in goBy ? setGoBy(null) : file.current?.click())}>
-          <Icon name="upload" size={14} />{goBy && "file" in goBy ? goBy.file.name : "3D file"}
-        </button>
-        <input ref={file} type="file" hidden accept={REFERENCE_FILES.join(",")} onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
-      </div>
-      <button type="submit" className="egg-button sheet-cta" disabled={busy}><Icon name="sparkles" size={15} />{busy ? "Asking" : "Make"}</button>
     </form>
   );
 }

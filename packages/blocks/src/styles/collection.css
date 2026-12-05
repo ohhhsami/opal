@@ -84,15 +84,6 @@
 .egg-tl-bar { position: absolute; top: 7px; bottom: 7px; box-sizing: border-box; border-radius: var(--egg-radius-s); background: color-mix(in oklab, var(--egg-accent) 30%, transparent); transition: background var(--egg-fast); }
 .egg-tl-bar:hover, .egg-tl-row:hover .egg-tl-bar { background: color-mix(in oklab, var(--egg-accent) 50%, transparent); }
 
-/* Chart */
-.egg-chart { display: flex; align-items: center; gap: var(--egg-5); min-width: 0; overflow: hidden; }
-.egg-chart svg, .egg-chart svg * { outline: none; }
-.egg-chart-tip { display: flex; align-items: baseline; gap: var(--egg-3); padding: var(--egg-1) var(--egg-2); border-radius: var(--egg-radius-s); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 8px 24px -8px var(--egg-shadow); font-size: var(--egg-text-s); }
-.egg-chart-key { flex: 1; min-width: 0; max-height: 100%; overflow: hidden; display: flex; flex-direction: column; justify-content: center; max-width: 220px; }
-.egg-chart-key-row { flex: none; display: flex; align-items: center; gap: var(--egg-2); height: 22px; font-size: var(--egg-text-s); }
-.egg-chart-key-row .egg-label { flex: 1; }
-.egg-chart-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-
 /* Calendar. FullCalendar brings structure only; every look below is Egg's, from tokens. */
 .egg-cal { font: inherit; color: inherit; }
 .egg-cal-bar { display: flex; align-items: center; justify-content: space-between; height: var(--egg-row); flex: none; }

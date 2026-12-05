@@ -1,4 +1,5 @@
 // A typed thinker reply into bubbles. Only what it wraps in a <canvas> tag becomes cards.
+import { CHART_KINDS } from "@egg/schema";
 import { MAX_WORDS, firstSentence, toBubbles } from "./bubbles.ts";
 import type { CardDraft } from "./to-card.ts";
 
@@ -78,7 +79,7 @@ function block(lang: string, info: string, body: string, title?: string): CardDr
     const lines = body.split("\n");
     const start = lines.findIndex((_, i) => isTableAt(lines, i));
     if (start >= 0) {
-      const kind = (["bar", "line", "pie"] as const).find((k) => info.split(/\s+/).includes(k)) ?? "bar";
+      const kind = CHART_KINDS.find((k) => info.split(/\s+/).includes(k)) ?? "bar";
       const heading = plainText(lines.slice(0, start).join(" "));
       const chartTitle = heading ? { title: clip(heading, 60) } : named;
       return { kind: "chart", content: { ...chartTitle, chart: kind, ...table(lines.slice(start).filter((l) => l.includes("|"))) } };

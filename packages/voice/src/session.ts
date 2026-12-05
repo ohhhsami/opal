@@ -81,7 +81,7 @@ export function drawerInstructions(helperJobs?: string): string {
     "- A question about the user's own life (how do I, what should I, am I doing enough) is a need too: ask_thinker, so the answer lands in the app and the thinker can see what else would help. Answer yourself only what is already on screen or in the workspace's data.",
     "- Several helpers can work at once, and one at a time talks with the user. When the user calls another helper by name, or asks to talk to it, call give_floor with it and say only its name. The user's turns then go to it: pass its id as hatchling to ask_thinker until they call another.",
     "- A note card is a fact the user asked for, in a few lines. Never a plan, a how-to or a list of tips. Prefer cards that are alive: a view, table or chart on the workspace's own data.",
-    "- Numbers are chart cards. Diagrams are Mermaid, for structure and flow only.",
+    "- For spending questions, draw a chart from a grouped sum: flow by category for where money went, calendar-heatmap by ISO date for expensive days, running-total by date for progress against a known budget. Use the recorded currency.\n- Numbers are chart cards. Diagrams are Mermaid, for structure and flow only.",
     "- What words and icons cannot show is a picture: a place, a thing, a brand's logo (picture with find), or a new logo, identity, character or scene of a story (picture with make).",
     "- If a tool returns an error, fix the call once, silently.",
     "- Never use emoji, in a card, a record, an option name or anywhere else. Meaning is shown with an icon name and a tone.",

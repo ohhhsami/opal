@@ -1,0 +1,41 @@
+body { margin: 0; background: var(--egg-surface); color: var(--egg-ink); font-family: var(--egg-font); }
+#samples { max-width: 1320px; margin: 0 auto; padding: clamp(20px, 4vw, 62px); }
+#samples h1, #samples h2 { margin: 0; font-family: var(--egg-font-display); font-weight: 400; line-height: 1.12; }
+#samples h1 { font-size: clamp(44px, 5vw, 72px); }
+#samples header p, #samples article > p, #samples dialog > p { color: var(--egg-ink-2); font-size: 14px; margin: 8px 0 14px; }
+#samples section { margin-top: 40px; }
+#samples h2 { font-size: 32px; }
+.sample-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 24px; margin-top: 18px; }
+.sample-grid article { min-width: 0; }
+#samples h3 { margin: 0; font-size: 16px; font-weight: 550; }
+#samples h3 button { display: inline-flex; align-items: baseline; gap: 8px; font: inherit; color: inherit; border: 0; background: transparent; padding: 0; cursor: pointer; }
+#samples h3 button span { font-size: .8em; color: var(--egg-ink-3); }
+#samples article > p { min-height: 2.5em; margin: 3px 0 4px; font-size: 13px; }
+#samples dialog { width: min(800px, 82vw); border: 0; border-radius: var(--egg-radius-l); padding: 24px; color: var(--egg-ink); background: var(--egg-surface); box-shadow: 0 22px 78px -20px var(--egg-shadow); }
+#samples dialog::backdrop { backdrop-filter: blur(8px); background: var(--egg-hover); }
+.sample-heading { display: flex; align-items: center; justify-content: space-between; }
+.sample-heading button { color: var(--egg-ink); border: 0; background: var(--egg-hover); border-radius: var(--egg-radius-s); padding: 6px 12px; cursor: pointer; }
+
+#samples .sample-plot { height: auto; }
+.sample-key, #samples header nav { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.sample-key { list-style: none; padding: 0; margin: 16px 0; }
+.sample-key li { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.sample-key .egg-bead { height: 16px; width: 16px; }
+#samples header nav { padding-block: 12px; border-block: 1px solid var(--egg-line); }
+#samples header nav a { text-decoration: none; font-size: 13px; color: var(--egg-ink-2); }
+#samples header nav a:hover { color: var(--egg-ink); text-decoration: underline; }
+#samples header nav small { color: var(--egg-ink-3); }
+.bead-sample .egg-chart { padding: 0; }
+.bead-months { width: fit-content; display: inline-flex; align-items: center; gap: 2px; padding: 3px; background: var(--egg-hover); border-radius: 18px; }
+.bead-months button { cursor: pointer; font: 500 var(--egg-text-s)/1 var(--egg-font); background: transparent; color: var(--egg-ink-2); border: 0; border-radius: inherit; padding: 8px 12px; }
+.bead-months button[aria-pressed="true"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: 0 1px 3px var(--egg-line-strong); }
+@media (max-width: 540px) {
+  dialog .bead-sample .egg-chart { height: auto !important; }
+  dialog .bead-sample .egg-glass-chart { height: auto !important; grid-template-columns: 1fr; }
+  dialog .bead-sample .egg-bead-field { height: 210px; }
+  dialog .bead-sample .egg-bead-summary strong { font-size: 32px; }
+  dialog .bead-sample .egg-bead-list button { padding-block: 7px; }
+}
+.gallery-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.gallery-appearance { background: var(--egg-surface-2); border: 1px solid var(--egg-line-strong); border-radius: 20px; padding: 7px 12px; color: var(--egg-ink-2); font: 500 var(--egg-text-s) var(--egg-font); cursor: pointer; }
+.gallery-appearance[aria-pressed="true"] { color: var(--egg-ink); background: var(--egg-hover); }

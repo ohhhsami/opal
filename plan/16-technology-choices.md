@@ -57,7 +57,7 @@ Things to know:
 | Board drag and drop | dnd-kit's new React package | Preview | The browser's native drag and drop |
 | Calendar | FullCalendar 7, standard edition (MIT) | New | |
 | Timeline | Built in Opal on TanStack Virtual. No good free library was found | | |
-| Charts | Recharts 3, coloured from Opal's tokens | Stable | TanStack Charts |
+| Charts | Recharts 3, Opal colour tokens and shared [WebGL2](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) optical textures (checked 2026-12-06; SVG/CSS paints when unavailable) | Stable | TanStack Charts |
 | Diagrams | Mermaid 12, with layout and look pinned | New | |
 | Formulas | Opal's own small expression evaluator | | |
 | Making files | `docx` 9.16.2, `exceljs` 4.4.0, SheetJS `xlsx` 0.20.3 (from cdn.sheetjs.com: the npm copy stopped at 0.18.5), `pptxgenjs` 4.0.1, `pdfkit` 0.21.0, on the agents' `NODE_PATH`. Checked on npm on 2026-11-30 | Stable | Python libraries when the computer has them |

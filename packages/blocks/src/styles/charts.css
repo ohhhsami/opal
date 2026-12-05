@@ -1,0 +1,107 @@
+/* A plot has one continuous-corner surface across pages, views and stage cards. */
+.egg-chart-block, .egg-compare, .egg-chart {
+  min-width: 0; border-radius: var(--egg-chart-radius); corner-shape: squircle;
+  background: var(--egg-chart-panel);
+}
+.egg-chart-block, .egg-compare { box-sizing: border-box; padding: var(--egg-4); }
+.egg-chart-block > .egg-label { color: var(--egg-ink-2); font-weight: 550; }
+.egg-chart { box-sizing: border-box; padding-inline: var(--egg-3); }
+.egg-chart-block .egg-chart { padding: 0; background: transparent; border-radius: 0; }
+.egg-chart-block, .egg-chart, .egg-compare { position: relative; isolation: isolate; overflow: clip; }
+.egg-chart-block::before, .egg-chart::before, .egg-compare::before {
+  content: ""; position: absolute; inset: -12%; pointer-events: none; z-index: -1;
+  --pool: var(--egg-chart-cloud-strength, 64%);
+  background:
+    radial-gradient(ellipse 46% 78% at 13% 76%, color-mix(in oklab, var(--egg-chart-cloud) var(--pool), transparent), transparent),
+    radial-gradient(ellipse 43% 75% at 64% 97%, color-mix(in oklab, var(--egg-chart-cloud-violet) var(--pool), transparent), transparent),
+    radial-gradient(ellipse 32% 65% at 100% 35%, color-mix(in oklab, var(--egg-chart-cloud-rose) var(--pool), transparent), transparent),
+    radial-gradient(ellipse 38% 54% at 35% 0%, color-mix(in oklab, var(--egg-chart-cloud-warm) 36%, transparent), transparent);
+  filter: blur(14px); opacity: .24;
+}
+.egg-chart-block .egg-chart::before { content: none; }
+.egg-compare::before { opacity: .24; }
+.egg-chart-tip { color: var(--egg-ink); corner-shape: squircle; }
+.egg-chart { display: flex; align-items: center; gap: var(--egg-5); min-width: 0; overflow: hidden; }
+.egg-chart { container-type: inline-size; font-family: var(--egg-font); font-variant-numeric: tabular-nums; }
+.egg-chart .recharts-treemap-depth-1 text { stroke: none; }
+.egg-chart svg:focus-visible { outline: 1px solid var(--egg-accent); outline-offset: -2px; }
+.egg-chart-tip { display: flex; align-items: baseline; gap: var(--egg-3); padding: var(--egg-1) var(--egg-2); border-radius: var(--egg-radius-s); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line), 0 8px 24px -8px var(--egg-shadow); font-size: var(--egg-text-s); }
+.egg-chart-key { flex: 1; min-width: 0; max-height: 100%; overflow: auto; display: flex; flex-direction: column; justify-content: safe center; max-width: 220px; }
+.egg-chart-key-row { flex: none; display: flex; align-items: center; gap: var(--egg-2); height: 22px; font-size: var(--egg-text-s); }
+.egg-chart-key-row .egg-label { flex: 1; }
+.egg-chart-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+
+.egg-chart-plot { flex: 1; min-width: 0; }
+.egg-chart-empty { margin: auto; color: var(--egg-ink-3); font-size: var(--egg-text-s); }
+.egg-chart-values { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.egg-chart-picker { max-width: 10em; border: 0; color: var(--egg-ink-2); background: transparent; font: inherit; font-size: var(--egg-text-s); cursor: pointer; }
+.egg-flow { display: grid; grid-template-columns: fit-content(35%) minmax(15px, 1fr) minmax(0, 1.35fr); align-items: center; gap: var(--egg-3); }
+.egg-flow-total { display: grid; gap: var(--egg-1); min-width: 0; }
+.egg-flow-total strong { font-size: clamp(var(--egg-text-l), 6cqi, var(--egg-text-2xl)); line-height: 1; letter-spacing: -.045em; font-weight: 500; overflow-wrap: anywhere; }
+.egg-flow-total small, .egg-heat-head span, .egg-chart-ideas small { color: var(--egg-ink-3); font-size: var(--egg-text-s); }
+.egg-flow svg { width: 100%; height: 100%; }
+.egg-flow-key { height: 100%; display: grid; grid-auto-rows: 1fr; }
+.egg-flow-key > div { display: flex; align-items: center; gap: var(--egg-2); min-width: 0; font-size: var(--egg-text-s); }
+.egg-flow-key span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--egg-ink-2); }
+.egg-flow-key b { font-weight: 500; }
+.egg-heatmap { display: flex; flex-direction: column; gap: var(--egg-1); }
+.egg-heat-head { display: flex; align-items: center; gap: var(--egg-2); min-height: 20px; font-size: var(--egg-text-s); }
+.egg-heat-head strong { font-weight: 500; }
+.egg-heat-head div { margin-left: auto; display: flex; }
+.egg-heat-days { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: 1fr; min-height: 0; justify-items: stretch; }
+.egg-heat-days small { font-size: var(--egg-text-xs); color: var(--egg-ink-3); text-align: center; }
+.egg-heat-days button { display: grid; place-items: center; padding: 0; min-height: 0; color: var(--egg-ink-3); font: inherit; font-size: var(--egg-text-xs); border: 0; background: transparent; cursor: pointer; }
+.egg-heat-date { display: grid; place-items: center; position: relative; height: min(95%, 31px); aspect-ratio: 1; }
+.egg-heat-date .egg-bead { position: absolute; inset: 0; opacity: calc(22% + var(--day-fill) * .78); }
+.egg-heat-date b { position: relative; color: var(--egg-ink); font-weight: 550;
+  text-shadow: 0 0 4px var(--egg-surface), 0 0 2px var(--egg-surface); }
+.egg-heat-days button:not([data-level]) b { color: var(--egg-ink-3); }
+.egg-heat-days button[data-level="0"] { --day-fill: 4%; }
+.egg-heat-days button[data-level="1"] { --day-fill: 16%; }
+.egg-heat-days button[data-level="2"] { --day-fill: 36%; }
+.egg-heat-days button[data-level="3"] { --day-fill: 57%; }
+.egg-heat-days button[data-level="4"] { --day-fill: 80%; }
+.egg-heat-days button[data-level="5"] { --day-fill: 100%; }
+.egg-heat-days button[data-credit] { --day-ink: var(--egg-tone-green); }
+.egg-heat-days button[data-credit] .egg-bead { outline: 1px solid var(--egg-tone-green); outline-offset: 1px; }
+.egg-heat-days button:is(:focus-visible, :hover) b { text-decoration: underline; color: var(--egg-ink); }
+.egg-chart-ideas { display: grid; gap: var(--egg-1); }
+.egg-chart-ideas button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--egg-2); border: 0; border-radius: var(--egg-radius-s); background: transparent; color: var(--egg-ink); padding: var(--egg-2); font: inherit; text-align: left; cursor: pointer; }
+.egg-chart-ideas button:is(:focus-visible, :hover) { background: var(--egg-hover); }
+.egg-chart-ideas-open { white-space: nowrap; }
+.egg-compare { padding-block: 13px; display: grid; align-content: start; font-size: var(--egg-text-s); }
+.egg-compare-head, .egg-compare-legend { display: flex; align-items: center; gap: var(--egg-3); }
+.egg-compare-head { justify-content: space-between; }
+.egg-compare-head strong { color: var(--egg-ink-3); font-weight: 500; }
+.egg-compare-legend { padding: var(--egg-2) 0 var(--egg-1); color: var(--egg-ink-2); }
+.egg-compare-legend span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--egg-ink-3); margin-right: 5px; }
+.egg-compare-legend span + span::before { border-color: var(--egg-ink-2); background: var(--egg-ink-2); }
+.egg-compare-row { display: grid; grid-template-columns: minmax(44px, 1fr) minmax(42px, 1.65fr) minmax(46px, auto); align-items: center; gap: var(--egg-3); min-height: calc(var(--egg-row) - 1px); border: 0; border-bottom: 1px solid var(--egg-line); padding: 0 var(--egg-1); background: transparent; color: var(--egg-ink); font: inherit; text-align: left; cursor: pointer; }
+.egg-compare-row:is(:hover, :focus-visible) { background: var(--egg-hover); }
+.egg-compare-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egg-compare-row > strong { text-align: right; font-weight: 500; }
+.egg-compare-detail { min-height: 1.5em; margin-top: var(--egg-1); font-size: var(--egg-text-xs); color: var(--egg-ink-2); }
+.egg-compare-track { position: relative; }
+.egg-compare-track i, .egg-compare-track b { position: absolute; top: 0; transform: translateY(-50%); }
+.egg-compare-track i { height: 2px; background: var(--bead-tone); opacity: .68; }
+.egg-compare-track b { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--egg-ink-3); background: var(--egg-surface); transform: translate(-50%, -50%); }
+.egg-compare-track b[data-current] { width: 10px; height: 10px; border-color: var(--bead-tone); background: var(--bead-tone) center / cover url("../assets/beads/glass-1.webp"); background-blend-mode: luminosity; }
+.egg-view .egg-view-bar:has(.egg-chart-ideas-open) { height: auto; min-height: var(--egg-row); flex-wrap: wrap; gap: 3px var(--egg-2); }
+.egg-view-bar:has(.egg-chart-ideas-open) .egg-view-bar-end { max-width: 100%; flex-wrap: wrap; }
+.egg-chart-settings { display: grid; gap: var(--egg-3); }
+.egg-chart-settings label { display: grid; grid-template-columns: 5em minmax(0, 1fr); align-items: center; gap: var(--egg-2); font-size: var(--egg-text-s); }
+@media (hover: none) {
+  .egg-chart-ideas-open.egg-view-tool { opacity: 1; }
+}
+
+/* Marks keep their data coordinates throughout the entrance and inspection states. */
+@media (prefers-reduced-motion: no-preference) {
+  .egg-chart-block::before, .egg-chart::before, .egg-compare::before { animation: egg-chart-light 18s ease-in-out infinite alternate; }
+  .egg-chart-plot, .egg-compare { animation: egg-chart-appear 280ms var(--egg-ease) both; }
+  .egg-compare-row, .egg-compare-track b, .egg-heat-days button span { transition: background-color 160ms var(--egg-ease), box-shadow 160ms var(--egg-ease); }
+  .egg-heat-days button:is(:hover, :focus-visible) span { animation: egg-chart-focus 180ms var(--egg-ease); }
+}
+.egg-compare-row:is(:hover, :focus-visible) b[data-current] { box-shadow: 0 0 0 3px color-mix(in oklab, var(--bead-tone) 19%, transparent); }
+@keyframes egg-chart-appear { from { opacity: .35; } to { opacity: 1; } }
+@keyframes egg-chart-focus { from { outline-offset: 0; } to { outline-offset: 2px; } }
+@keyframes egg-chart-light { from { transform: translate(-2%, 1%) scale(1.02); } to { transform: translate(3%, -2%) scale(1.06); } }

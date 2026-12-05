@@ -2,6 +2,7 @@
 import "./layout.tsx";
 import "./summary.tsx";
 import "./collection.tsx";
+import "./compare-chart.tsx";
 import "./record.tsx";
 import "./input.tsx";
 import "./overlays.tsx";

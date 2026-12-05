@@ -62,7 +62,7 @@
 [data-egg-accent="green"] { --egg-accent-h: 115; }
 [data-egg-accent="amber"] { --egg-accent-h: 35; }
 [data-egg-accent="red"] { --egg-accent-h: 345; }
-[data-egg-accent="ink"] { --egg-surface-2: var(--egg-base-surface-2); --egg-accent: var(--egg-ink); --egg-accent-soft: var(--egg-hover); --egg-ink-2: oklch(0.44 0 0); --egg-ink-3: oklch(0.63 0 0); --egg-line: oklch(0.22 0 0 / 0.1); --egg-line-strong: oklch(0.22 0 0 / 0.2); --egg-base-surface-2: oklch(0.965 0 0); --egg-hover: oklch(0.22 0 0 / 0.05); --egg-shadow: oklch(0.2 0 0 / 0.16); }
+[data-egg-accent="ink"] { --egg-chart-chroma: 0; --egg-surface-2: var(--egg-base-surface-2); --egg-accent: var(--egg-ink); --egg-accent-soft: var(--egg-hover); --egg-ink-2: oklch(0.44 0 0); --egg-ink-3: oklch(0.63 0 0); --egg-line: oklch(0.22 0 0 / 0.1); --egg-line-strong: oklch(0.22 0 0 / 0.2); --egg-base-surface-2: oklch(0.965 0 0); --egg-hover: oklch(0.22 0 0 / 0.05); --egg-shadow: oklch(0.2 0 0 / 0.16); }
 
 [data-egg-mode="dark"] {
   --egg-surface: var(--egg-base-surface);
@@ -88,4 +88,47 @@
   --egg-surface: color-mix(in oklab, var(--egg-base-surface), var(--egg-sun-color) calc(14% * var(--egg-sun-strength)));
   --egg-surface-2: color-mix(in oklab, var(--egg-base-surface-2), var(--egg-sun-color) calc(16% * var(--egg-sun-strength)));
   --egg-room: color-mix(in oklab, var(--egg-base-room), var(--egg-sun-color) calc(32% * var(--egg-sun-strength)));
+}
+
+/* Chart inks rotate with the workspace accent. Ink mode keeps the same lightness scale. */
+:root, [data-egg-accent], [data-egg-mode] {
+  --egg-opal-base: oklch(.49 calc(.095 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 41));
+  --egg-opal-cool: oklch(.77 calc(.088 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 5));
+  --egg-opal-violet: oklch(.57 calc(.15 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 63));
+  --egg-opal-pink: oklch(.76 calc(.074 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 139));
+  --egg-chart-deep: oklch(.30 calc(.042 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 48));
+  --egg-chart-panel: color-mix(in oklab, var(--egg-surface) 97%, var(--egg-opal-base));
+  --egg-chart-trace: color-mix(in oklab, var(--egg-accent) 58%, var(--egg-opal-violet));
+  /* The studio lightPalette hue turns, diffused into the local surface. */
+  --egg-chart-cloud: hsl(from var(--egg-accent) h calc(85 * var(--egg-chart-chroma, 1)) 80);
+  --egg-chart-cloud-violet: hsl(from var(--egg-accent) calc(h + 38) calc(85 * var(--egg-chart-chroma, 1)) 81);
+  --egg-chart-cloud-rose: hsl(from var(--egg-accent) calc(h + 75) calc(80 * var(--egg-chart-chroma, 1)) 84);
+  --egg-chart-cloud-warm: hsl(from var(--egg-accent) calc(h - 165) calc(76 * var(--egg-chart-chroma, 1)) 87);
+  --egg-chart-paper: oklch(.98 .005 165);
+  --egg-chart-radius: 52px;
+}
+
+[data-egg-mode="dark"] { --egg-chart-cloud-strength: 26%; }
+
+:root, [data-egg-mode="light"] {
+  --egg-glass-iris: oklch(.52 calc(.17 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 70));
+  --egg-glass-aqua: oklch(.57 calc(.105 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) - 22));
+  --egg-glass-orchid: oklch(.57 calc(.16 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 90));
+  --egg-glass-reflection: .27;
+  --egg-glass-tile-tint: 45%;
+  --egg-glass-tile-ground: var(--egg-chart-paper);
+  --egg-glass-thread: color-mix(in oklab, var(--egg-accent) 68%, var(--egg-opal-violet));
+  --egg-glass-day-ground: var(--egg-chart-paper);
+  --egg-glass-day-peak: var(--egg-opal-base);
+}
+[data-egg-mode="dark"] {
+  --egg-glass-iris: oklch(.74 calc(.14 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 70));
+  --egg-glass-aqua: oklch(.79 calc(.105 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) - 22));
+  --egg-glass-orchid: oklch(.76 calc(.14 * var(--egg-chart-chroma, 1)) calc(var(--egg-accent-h) + 90));
+  --egg-glass-reflection: .12;
+  --egg-glass-tile-tint: 43%;
+  --egg-glass-tile-ground: var(--egg-base-surface);
+  --egg-glass-thread: color-mix(in oklab, var(--egg-accent) 65%, var(--egg-opal-pink));
+  --egg-glass-day-ground: var(--egg-base-surface-2);
+  --egg-glass-day-peak: color-mix(in oklab, var(--egg-accent) 60%, var(--egg-opal-cool));
 }

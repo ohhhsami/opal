@@ -1,7 +1,7 @@
 // A card on the canvas. A card and a page are the same thing at different sizes: the same blocks render both,
 // which is why a card can be promoted into the app.
 import { EmbedFrame, FilePreview, GroupsChart, Icon, renderMermaid, useEgg, ViewBody } from "@egg/blocks";
-import type { Card, CardItem } from "@egg/schema";
+import { chartCurrency, type Card, type CardItem } from "@egg/schema";
 import { type CSSProperties, type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { del, post } from "../api.ts";
 import { getState, type PendingCard, setState, toast } from "../state.ts";
@@ -101,8 +101,11 @@ function Body({ card }: { card: Card }) {
     case "embed": return c.html ? <EmbedFrame html={c.html} rows={8} /> : null;
     case "file": return c.file ? <FilePreview file={c.file} title={c.title} rows={10} /> : null;
     case "chart": {
-      const groups = result?.kind === "groups" ? result.groups : (c.rows ?? []).map((r) => ({ key: String(r[0]), label: String(r[0] ?? ""), value: typeof r[1] === "number" ? r[1] : Number(r[1]) || 0 }));
-      return <div className="card-chart"><GroupsChart groups={groups} kind={c.chart ?? "bar"} height={210} /></div>;
+      const groups = result?.kind === "groups" ? result.groups : (c.rows ?? []).map((r) => ({ key: String(r[0]), label: String(r[0] ?? ""), value: r[1] != null && String(r[1]).trim() && Number.isFinite(Number(r[1])) ? Number(r[1]) : null }));
+      const collection = c.query && rt.definition.collections[c.query.collection];
+      const currency = chartCurrency(c.query, collection);
+      const options = collection?.fields.find((f) => f.id === c.query?.group)?.options;
+      return <div className="card-chart"><GroupsChart groups={groups} kind={c.chart ?? "bar"} height={210} currency={currency} options={options} target={c.target} /></div>;
     }
     case "view": case "table": {
       const view = typeof c.view === "string" ? rt.definition.views[c.view] : c.view ?? (c.query ? { id: `v_card_${card.id.replace(/[^a-z0-9]/g, "")}`, collection: c.query.collection, layout: "table" as const, fields: c.fields ?? [], filter: c.query.filter ?? null, sort: c.query.sort, layouts: {} } : undefined);

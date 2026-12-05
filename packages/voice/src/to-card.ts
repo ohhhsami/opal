@@ -30,7 +30,7 @@ export function toQuery(raw: unknown): QuerySpec | undefined {
   return parsed.success ? parsed.data : fail(parsed.error);
 }
 
-const PLAIN = ["title", "text", "fields", "columns", "rows", "chart", "mermaid", "url", "html", "sources"] as const;
+const PLAIN = ["title", "text", "fields", "columns", "rows", "chart", "target", "mermaid", "url", "html", "sources"] as const;
 
 /** Flattened content arguments to card content. Nulls are dropped. */
 export function toContent(raw: unknown, kind?: CardKind): CardContent {

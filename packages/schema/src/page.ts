@@ -1,4 +1,5 @@
 // Pages are A2UI 1.0 component lists with Egg's page metadata and named queries. Views are Egg's own format.
+import { CHART_KINDS } from "./charts.ts";
 import { z } from "zod";
 import { CollectionId, FieldId, PageId, ViewId } from "./ids.ts";
 import { Filter, QuerySpec, Sort } from "./query.ts";
@@ -60,7 +61,8 @@ export const View = z.strictObject({
     gallery: z.strictObject({ cover: FieldId.nullable().optional() }).optional(),
     timeline: z.strictObject({ start: FieldId, end: FieldId.optional() }).optional(),
     chart: z.strictObject({
-      kind: z.enum(["bar", "line", "pie"]).default("bar"),
+      kind: z.enum(CHART_KINDS).default("bar"),
+      target: z.number().nonnegative().optional(),
       groupBy: FieldId,
       fn: z.enum(["count", "sum", "avg", "min", "max"]).default("count"),
       measure: FieldId.optional(),

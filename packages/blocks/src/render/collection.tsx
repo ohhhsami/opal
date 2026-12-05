@@ -1,6 +1,6 @@
 // A saved view of a collection. Switching presentation changes only `layout`: the data is untouched,
 // and each layout's settings are remembered.
-import { type Collection, DATED, type EggRecord, type Field, fieldOf, GROUPABLE, type Layout, LAYOUTS, layoutNeed, runQuery, serialise, type View, viewQuery, visibleFields } from "@egg/schema";
+import { CHART_GROUPABLE, chartCurrency, isBinding, type ChartKind, type Collection, DATED, type EggRecord, type Field, fieldOf, GROUPABLE, type Layout, LAYOUTS, layoutNeed, runQuery, serialise, type View, viewQuery, visibleFields } from "@egg/schema";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { VIEW_ROWS } from "../defs/index.ts";
 import { useExpand } from "../core/expand.ts";
@@ -11,6 +11,8 @@ import { useEgg, useSurface } from "../core/runtime.ts";
 import { resolve } from "../core/surface-model.ts";
 import { setViewState, useViewState } from "../core/view-state.ts";
 import { AddLine, ViewEmpty } from "./layouts/add.tsx";
+import { ChartControls } from "./chart-controls.tsx";
+import { ChartIdeas } from "./chart-ideas.tsx";
 import { GroupsChart } from "./layouts/groups-chart.tsx";
 import "./layouts/index.ts";
 
@@ -23,7 +25,7 @@ function settingsFor(layout: Layout, c: Collection): View["layouts"] | null {
   if (layout === "board") { const f = first(GROUPABLE); return f ? { board: { groupBy: f } } : null; }
   if (layout === "calendar") { const f = first(DATED); return f ? { calendar: { date: f } } : null; }
   if (layout === "timeline") { const f = first(DATED); return f ? { timeline: { start: f } } : null; }
-  if (layout === "chart") { const f = first(GROUPABLE); return f ? { chart: { kind: "bar", groupBy: f, fn: "count" } } : null; }
+  if (layout === "chart") { const f = first(GROUPABLE) ?? first(CHART_GROUPABLE); return f ? { chart: { kind: "bar", groupBy: f, fn: "count" } } : null; }
   return {};
 }
 
@@ -85,8 +87,11 @@ export function ViewBody({ view, collection, address, pinned, rows: size = "medi
       {/* The bar is always there, so the tools that appear on hover have a place of their own and never cover a record. */}
       <div className="egg-view-bar">
         {switcher && <div className="egg-switcher" role="tablist">{offered.map((l) => <button type="button" key={l} role="tab" aria-selected={l === layout} aria-label={NAME[l]} className="egg-icon-button" aria-pressed={l === layout} onClick={() => change(l)}><Icon name={ICON[l]} size={14} filled={l === layout} /></button>)}</div>}
+        {layout === "chart" && view.layouts.chart && rt.definition.views[view.id] && <ChartControls collection={collection} settings={view.layouts.chart}
+          save={(chart) => saveView({ layouts: { ...view.layouts, chart } }, "Change chart settings")} />}
         {missing && <span className="egg-view-need"><span className="egg-ink-2">{NAME[missing.layout]} needs {missing.need === "date" ? "a date" : "options"}</span><button type="button" className="egg-button" onClick={() => void fix()}>Add</button></span>}
         <span className="egg-view-bar-end">
+          {(layout === "chart" || collection.fields.some((f) => !f.hidden && f.type === "money")) && <ChartIdeas collection={collection} />}
           {searching && <input className="egg-input egg-view-search" autoFocus value={state.search} onChange={(e) => setViewState(view.id, { search: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { setViewState(view.id, { search: "" }); setSearching(false); } }} />}
           <button type="button" className="egg-icon-button egg-view-tool" aria-label="Search" aria-pressed={searching} onClick={() => { if (searching) setViewState(view.id, { search: "" }); setSearching(!searching); }}><Icon name="search" size={14} /></button>
           {expand && <button type="button" className="egg-icon-button egg-view-tool" aria-label="Full screen" onClick={expand}><Icon name="full-screen" size={13} /></button>}
@@ -110,8 +115,13 @@ function CollectionView({ c, pinned }: BlockProps<{ view: string; size?: keyof t
   return <ViewBody view={view} collection={collection} address={s.address} pinned={pinned} rows={c.size} offer={c.offer} />;
 }
 
-function Chart({ c }: BlockProps<{ data: unknown; kind?: "bar" | "line" | "pie"; label?: string; format?: string; size?: "small" | "medium" | "large" }>) {
+function Chart({ c }: BlockProps<{ data: unknown; kind?: ChartKind; target?: number; label?: string; format?: string; size?: "small" | "medium" | "large" }>) {
   const s = useSurface();
+  const rt = useEgg();
+  const query = isBinding(c.data) ? s.page?.data[c.data["@path"].split("/")[2] ?? ""] : undefined;
+  const collection = query && rt.definition.collections[query.collection];
+  const currency = chartCurrency(query, collection);
+  const options = collection?.fields.find((f) => f.id === query?.group)?.options;
   const groups = resolve<{ key: string | null; label: string; value: number | null }[]>(c.data, s.model) ?? [];
   const rows = { small: 5, medium: 8, large: 11 }[c.size ?? "medium"];
   // The chart takes whatever height its place on the page gives it.
@@ -126,7 +136,7 @@ function Chart({ c }: BlockProps<{ data: unknown; kind?: "bar" | "line" | "pie";
   return (
     <div className="egg-chart-block" style={{ ["--rows" as string]: rows }}>
       {c.label && <div className="egg-label">{c.label}</div>}
-      <div className="egg-chart-fit" ref={fit}>{height > 0 && <GroupsChart groups={groups} kind={c.kind ?? "bar"} height={height} format={c.format} />}</div>
+      <div className="egg-chart-fit" ref={fit}>{height > 0 && <GroupsChart groups={groups} kind={c.kind ?? "bar"} height={height} format={c.format} currency={currency} options={options} target={c.target} />}</div>
     </div>
   );
 }
