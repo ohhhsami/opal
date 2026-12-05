@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Module navigation</title>
+<div id="root"></div>
+<script type="module">
+  import { createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import { Rail } from "../../src/views/Rail.tsx";
+  import { invalidate, usePersonal } from "../../src/personal/store.ts";
+  import { getState, go, setState, useStore } from "../../src/state.ts";
+
+  const { definition } = getState();
+  const page = (id, title, kind, module) => ({ id, title, kind, module, order: id, components: [] });
+  setState({ definition: { ...definition, egg: { ...definition.egg, modules: [{ id: "travel", name: "Travel" }] },
+    pages: {
+      trip: page("trip", "Travel home", "home", "travel"),
+      hotels: page("hotels", "Hotels", "page", "travel"),
+      journal: page("journal", "Journal", "page"),
+    },
+  } });
+  function Fixture() {
+    const nav = useStore(s => s.nav);
+    const personal = usePersonal();
+    return [
+      createElement(Rail, { key: "rail", home: nav.room, below: false, showHome: () => go({ room: true, page: null }), showWeb() {} }),
+      createElement("output", { key: "state", "data-version": personal.version }, nav.personal ?? nav.page ?? "Home"),
+    ];
+  }
+  createRoot(document.getElementById("root")).render(createElement(Fixture));
+  window.addEventListener("refresh-fixture", invalidate);
+  invalidate();
+</script>

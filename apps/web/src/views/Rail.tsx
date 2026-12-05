@@ -1,5 +1,4 @@
 import { Destinations } from "../personal/Destinations.tsx";
-import { usePersonal } from "../personal/store.ts";
 // The way around, beside the page, as icons that open to their names when rested on: Home and Mission Control, then pins and each module with its pages. Home is the
 // room. A module opens on its overview. Hatchlings are not here: they are switched from the blob by the line you
 // talk into. Any page, and any one record, can be pinned to the top, by the owner or, for a few, by a hatchling.
@@ -109,12 +108,11 @@ function PagesRail({ rail, below }: { rail: RefObject<HTMLElement | null>; below
   const definition = useStore((s) => s.definition);
   const nav = useStore((s) => s.nav);
   const pins = useStore((s) => s.pins);
-  const legacy = !usePersonal().version;
   const pages = Object.values(definition.pages).filter((p) => p.kind !== "record").sort(byOrder);
   const canvas = nav.stage === "open";
   const here = nav.room || canvas ? null : nav.page;
   const atHome = !canvas && (nav.room || !nav.page || !definition.pages[nav.page]);
-  const open = (id: string) => go({ room: false, page: id, record: null, stage: "closed", overlay: null });
+  const open = (id: string) => go({ personal: undefined, personalSource: undefined, room: false, page: id, record: null, stage: "closed", overlay: null });
   // Each page opened is counted, so a hatchling can see which ones the owner comes back to.
   useEffect(() => { if (here) void post("/api/use", { key: `page:${here}` }).catch(() => undefined); }, [here]);
   useEffect(() => { if (nav.record) void post("/api/use", { key: `page:${nav.record}` }).catch(() => undefined); }, [nav.record]);
@@ -166,8 +164,8 @@ function PagesRail({ rail, below }: { rail: RefObject<HTMLElement | null>; below
           })}
         </div>
       )}
-      {legacy && pages.filter((p) => !pageModule(definition, p)).map((p) => item(p))}
-      {legacy && definition.egg.modules.map((m) => {
+      {pages.filter((p) => !pageModule(definition, p)).map((p) => item(p))}
+      {definition.egg.modules.map((m) => {
         const first = moduleHome(definition, m.id);
         const mine = pages.filter((p) => pageModule(definition, p) === m.id && p.id !== first?.id);
         if (!first) return null;

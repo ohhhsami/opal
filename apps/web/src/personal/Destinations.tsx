@@ -2,7 +2,7 @@ import { Icon } from "@egg/blocks";
 import { places, placeNames, type PersonalPlace } from "@egg/schema";
 import { useState } from "react";
 import { useStore } from "../state.ts";
-import { destination, opened, pin, usePersonal } from "./store.ts";
+import { destination, pin, usePersonal } from "./store.ts";
 
 export const icons: Record<PersonalPlace, string> = {
   calendar: "calendar",
@@ -18,19 +18,16 @@ export function Destinations() {
   const s = usePersonal(),
     current = useStore((s) => s.nav.personal);
   const [focused, setFocused] = useState<string | null>(null);
-  const [all, showAll] = useState(false);
   const available = places.filter(
     (k) =>
-      ((k === "calendar" || k === "curios") && !!s.workspace) ||
       k === focused ||
       k === current ||
-      opened.has(k) ||
       s.pins.includes(k) ||
-      (k === "folders" ? s.hasItems : s.rows.some((r) => r.kind === k)),
+      (k === "folders" ? s.folders.length > 0 : s.rows.some((r) => r.kind === k)),
   );
   return (
     <>
-      {(all ? places : available).map((k) => (
+      {available.map((k) => (
         <div
           className="rail-row"
           key={k}
@@ -53,12 +50,6 @@ export function Destinations() {
           </button>
         </div>
       ))}
-      {s.workspace && available.length < places.length && (
-        <button type="button" className="rail-item" aria-expanded={all} onClick={() => showAll(!all)}>
-          <Icon name={all ? "chevron-up" : "layout-grid"} size={16} />
-          <span>{all ? "Fewer views" : "All views"}</span>
-        </button>
-      )}
     </>
   );
 }

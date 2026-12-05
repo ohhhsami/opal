@@ -1,0 +1,45 @@
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+import { createServer } from "vite";
+import { expect, it } from "vitest";
+
+it("keeps module pages in Yours as individual personal views qualify and expire", async ({ skip }) => {
+  const browser = await chromium.launch({ channel: "chrome", headless: true }).catch((error: Error) => {
+    if (!/executable doesn't exist|distribution .* is not found/i.test(error.message)) throw error;
+    return null;
+  });
+  if (!browser) return skip();
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const server = await createServer({ root, configFile: false, server: { host: "127.0.0.1", port: 0, hmr: false } });
+  try {
+    await server.listen(0);
+    const address = server.httpServer!.address();
+    if (!address || typeof address === "string") throw new Error("Could not start the fixture server");
+    const tab = await browser.newPage();
+    let rows: { kind: string }[] = [];
+    await tab.route("**/api/personal?**", route => route.fulfill({ json: {
+      workspace: "test", rows, folders: [], hasItems: true, pins: [], bindings: {},
+    } }));
+    await tab.route("**/api/use", route => route.fulfill({ json: {} }));
+    await tab.goto(`http://127.0.0.1:${address.port}/test/fixtures/module-rail.html`);
+    const rail = tab.getByRole("navigation", { name: "Pages" });
+    const link = (name: string) => rail.getByRole("button", { name, exact: true });
+    await tab.locator('output[data-version="1"]').waitFor();
+    for (const name of ["Travel", "Travel overview", "Hotels", "Journal"]) expect(await link(name).count()).toBe(1);
+    for (const name of ["Calendar", "Curios", "Folders", "All views", "Fewer views"]) expect(await link(name).count()).toBe(0);
+    rows = [{ kind: "calendar" }];
+    await tab.evaluate(() => window.dispatchEvent(new Event("refresh-fixture")));
+    await link("Calendar").click();
+    expect(await tab.locator("output").textContent()).toBe("calendar");
+    await link("Travel").click();
+    expect(await tab.locator("output").textContent()).toBe("trip");
+    rows = [];
+    await tab.evaluate(() => window.dispatchEvent(new Event("refresh-fixture")));
+    await link("Calendar").waitFor({ state: "detached" });
+    await link("Hotels").click();
+    expect(await tab.locator("output").textContent()).toBe("hotels");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}, 60_000);

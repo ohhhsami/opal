@@ -1,6 +1,6 @@
 # Personal workspace staging acceptance
 
-5 December 2026. The personal workspace opens from **Yours**. Calendar, Curios and All views are available in an empty workspace. My Tasks, Inbox, Waiting, Passes, Lists and Folders appear as their sources qualify. [Desktop gallery](staging-desktop.webp) · [Narrow gallery in dark mode](staging-mobile.webp) · [Curios board](curios-staging.webp) · [Private feedback](curios-feedback.webp) · [Calendar views](view-switches.webp)
+5 December 2026. The personal workspace opens from **Yours**. Module overviews and pages remain in the rail. Each personal destination appears with qualifying content or an explicit pin. [Desktop gallery](staging-desktop.webp) · [Narrow gallery in dark mode](staging-mobile.webp) · [Curios board](curios-staging.webp) · [Private feedback](curios-feedback.webp) · [Calendar views](view-switches.webp)
 
 ## Layout decisions
 

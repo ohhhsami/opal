@@ -84,7 +84,6 @@ export function invalidate() {
       const next = await get<WorkspaceSummary>("/api/personal" + queryString());
       if (!Array.isArray(next.rows) || !Array.isArray(next.pins)) throw new Error("Workspace unavailable");
       if (request !== version) return;
-      if (next.workspace && snapshot.workspace && next.workspace !== snapshot.workspace) opened.clear();
       await restoreDismissals(next);
       if (request === version) publish({ ...next, offline: false, version: request });
     } catch {
@@ -112,9 +111,7 @@ export function pin(place: PersonalPlace, on: boolean) {
     .then(invalidate)
     .catch((e: Error) => toast(e.message));
 }
-export const opened = new Set<PersonalPlace>();
 export function destination(place: PersonalPlace) {
-  opened.add(place);
   go({ personal: place, page: null, room: false, record: null, stage: "closed", overlay: null, personalSource: undefined });
 }
 export function openOriginal(item: ItemRef, title = "") {
