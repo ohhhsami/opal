@@ -21,7 +21,10 @@ function wav(samples: Float32Array, rate: number): Buffer {
 }
 
 for (const { id, text } of lines) {
-  const said = await tts.generate(text, { voice: "af_heart" });
+  // Kokoro spells the caption “Mm-hm.” letter by letter. Record two voiced hums directly.
+  const said = cues && id === "neutral"
+    ? await tts.generate_from_ids(tts.tokenizer("ˌmː hˈmː.").input_ids, { voice: "af_heart" })
+    : await tts.generate(text, { voice: "af_heart" });
   const audio = said.audio as Float32Array;
   // Quiet at either end is cut, so a line plays the moment it is pressed.
   let a = 0, z = audio.length;
