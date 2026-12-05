@@ -3,13 +3,14 @@ import { type CloudRun, Digest, InboxAck, webhookOf } from "@egg/schema";
 import { z } from "zod";
 import type { Core } from "./core.ts";
 import { errorText, fail, json, readJson } from "./http.ts";
-import { listLibrary, serveFile } from "./machine/library.ts";
+import { listLibrary, MissingLibraryFile, serveFile } from "./machine/library.ts";
 import { signedIn, type ThinksWith } from "./machine/sign-in.ts";
 import { startTeaching, stopTeaching, taughtSoFar, teaching } from "./machine/teach.ts";
 import { terminal } from "./machine/terminal.ts";
 import { getMeta, setMeta } from "./store/sql.ts";
 import { safeKey, type Match } from "./routes.ts";
 import { ackSummary } from "./run/chat.ts";
+import { localOutcome } from "./run/delivery.ts";
 import { fire } from "./run/fire.ts";
 import { getRun } from "./store/runs.ts";
 import type { RunLoop } from "./run/loop.ts";
@@ -64,14 +65,14 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       if (!body.success) return bad(body.error);
       if (teaching(core)) return fail(409, "It is being taught. Run it when the lesson ends");
       // A routine the local half starts says so, so it counts against the day; anything else the owner asked for.
-      const routine = new URL(request.url).searchParams.get("from") === "routine";
-      const begun = await hooks.loop.begin(routine ? "schedule" : "manual", body.data.task ?? null);
-      return begun.run === null ? json({ run: null, error: begun.reason }, 429) : json(begun);
+      const from = url.searchParams.get("from");
+      const begun = await hooks.loop.begin(from === "routine" ? "schedule" : from === "conversation" ? "conversation" : "manual", body.data.task ?? null);
+      return begun.run === null ? json({ run: null, error: begun.reason }, begun.reason === "busy" ? 409 : 429) : json(begun);
     }
     case "runOf": {
       const run = getRun(sql, route.params.run ?? "");
       if (!run) return fail(404, "no such run");
-      return json({ id: run.id, status: run.status, outcome: run.outcome, answer: run.answer ?? null, endedAt: run.ended_at } satisfies CloudRun);
+      return json({ id: run.id, status: run.status, outcome: localOutcome(sql, run), answer: run.answer ?? null, endedAt: run.ended_at } satisfies CloudRun);
     }
     case "stop":
       return json({ stopped: await hooks.loop.stop("the owner stopped it") });
@@ -80,9 +81,14 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
     case "ack": {
       const body = InboxAck.safeParse(await readJson(request));
       if (!body.success) return bad(body.error);
-      const recorded = ack(sql, body.data, new Date());
+      const changes: InboxAck["results"] = [];
+      const recorded = ack(sql, body.data, new Date(), (receipt, run) => {
+        changes.push(receipt);
+        const reason = receipt.note ? ` — ${receipt.note}` : "";
+        core.log("note", `Opal reported ${receipt.outcome} for item ${receipt.seq}${reason}`, run);
+      });
       // Changes a chat run proposed have now reached the egg, or not. The owner is told where they asked.
-      const said = ackSummary(sql, body.data.results);
+      const said = ackSummary(sql, changes);
       if (said) core.background(async () => void (await core.say(said)));
       return json(recorded);
     }
@@ -98,7 +104,7 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
         if (machine.running) await hooks.housekeeping();
         return response;
       } catch (cause) {
-        return fail(404, "file not found", errorText(cause));
+        return cause instanceof MissingLibraryFile ? fail(404, "file not found", cause.message) : fail(503, "file unavailable", errorText(cause));
       }
     }
     case "approvals":

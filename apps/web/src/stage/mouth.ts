@@ -1,10 +1,14 @@
 // The voice of the local ears: sentences in, sound out, one after another. It can be paused where it is,
 // carried on, or stopped, and it knows what it has said so far. It wears the voice tone in force.
 import { bandsOf, toneChain, tuneAnalyser } from "@egg/voice";
+import type { VoiceCue } from "@egg/schema";
+import { cueAudio } from "./cue-audio.ts";
 
 type Reply = { id: number; ok?: boolean; error?: string; audio?: Float32Array; rate?: number };
 
 export type Mouth = {
+  cue(id: VoiceCue): boolean;
+  stopCue(): void;
   say(sentence: string, started?: () => void, ready?: () => void): void;
   /** While the user is speaking, no new sound is made, so hearing them is never slowed. What is made already plays on. */
   hush(on: boolean): void;
@@ -44,19 +48,12 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   signal.addEventListener("abort", abort, { once: true });
   worker.onerror = worker.onmessageerror = () => { release(); warn("The speaking model stopped"); };
   const call = (body: Record<string, unknown>) => new Promise<Reply>((resolve) => { const id = ++seq; if (closed) return resolve({ id, error: "The speaking model stopped" }); waiting.set(id, resolve); worker.postMessage({ id, ...body }); });
-  // The model makes one sound at a time.
-  let line: Promise<unknown> = Promise.resolve();
-  const speak = (text: string) => { const out = line.then(() => call({ type: "say", text, voice })); line = out; return out; };
+  // Recorded receipts can play while the normal voice is still warming.
   const loading = setTimeout(() => warn("Still loading the speaking model…"), 15000);
-  try {
-    if (!(await call({ type: "load", model })).ok) throw new Error("The speaking model did not load");
-  } catch (error) {
-    abort();
-    throw error;
-  } finally {
-    clearTimeout(loading);
-  }
-  warn(null);
+  const loaded = call({ type: "load", model }).then(result => {
+    if (!closed) warn(result.ok ? null : result.error || "The speaking model did not load");
+    return !!result.ok;
+  }).finally(() => clearTimeout(loading));
 
   const context = new AudioContext();
   const analyser = context.createAnalyser();
@@ -84,7 +81,14 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   let wake: (() => void) | null = null;
   const busy = () => !!playing || sounds.length > 0 || texts.length > 0 || making;
   let told = false;
-  const tell = () => { const on = !!playing && !paused, b = busy(); if (on !== speaking || b !== told) { speaking = on; told = b; onSpeaking(on, b); } };
+  const cue = cueAudio(context, analyser, () => tell());
+  function tell() {
+    const on = (!!playing || cue.playing()) && !paused;
+    const pending = busy() || cue.playing();
+    if (on === speaking && pending === told) return;
+    speaking = on; told = pending;
+    onSpeaking(on, pending);
+  }
 
   function play(): void {
     if (playing || paused || hushed) return;
@@ -105,6 +109,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       playing = null;
       play();
     };
+    cue.stop();
     source.start();
     warn(null);
     next.started?.();
@@ -121,6 +126,12 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   async function make(): Promise<void> {
     if (making) return;
     making = true;
+    if (!await loaded) {
+      making = false;
+      texts = [];
+      tell();
+      return;
+    }
     while (texts.length) {
       while (hushed) await new Promise<void>((r) => { wake = r; });
       const piece = texts.shift();
@@ -134,7 +145,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
         warn("The speaking model stopped responding");
       }, 60000);
       try {
-        const out = await speak(piece.text);
+        const out = await call({ type: "say", text: piece.text, voice });
         if (of !== round) continue;
         if (!out.audio?.length) { warn(out.error || "Couldn’t generate reply audio"); continue; }
         const buffer = bufferOf(out);
@@ -153,8 +164,10 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   }
 
   return {
+    cue(id) { return !closed && !paused && !hushed && !busy() && cue.play(id); },
+    stopCue: cue.stop,
     say(sentence, started, ready) { texts.push({ text: sentence, started, ready }); void context.resume().catch(() => warn("Reply audio is suspended")); tell(); void make(); },
-    hush(on) { hushed = on; if (!on) { wake?.(); wake = null; play(); } },
+    hush(on) { hushed = on; if (on && !paused && context.state === "suspended") void context.resume().catch(() => {}); if (!on) { wake?.(); wake = null; play(); } },
     pause() { if (paused) return; paused = true; void context.suspend(); tell(); },
     resume() { if (!paused) return; paused = false; void context.resume(); play(); tell(); },
     stop() {
@@ -169,16 +182,16 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       tell();
     },
     said: () => said.join(" "),
-    recent: () => [playing?.text ?? "", performance.now() < last.until ? last.text : ""].filter(Boolean).join(" "),
+    recent: () => [cue.recent(), playing?.text ?? "", performance.now() < last.until ? last.text : ""].filter(Boolean).join(" "),
     busy,
     level() {
-      if (!playing || paused) return 0;
+      if ((!playing && !cue.playing()) || paused) return 0;
       analyser.getFloatTimeDomainData(samples);
       let sum = 0;
       for (const s of samples) sum += s * s;
       return Math.min(1, Math.sqrt(sum / samples.length) * 4);
     },
-    bands(into) { if (!playing || paused) into.fill(0); else bandsOf(analyser, context.sampleRate, into, bins); },
-    close() { context.onstatechange = null; signal.removeEventListener("abort", abort); release(); hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); tone.close(); void context.close(); },
+    bands(into) { if ((!playing && !cue.playing()) || paused) into.fill(0); else bandsOf(analyser, context.sampleRate, into, bins); },
+    close() { cue.stop(); context.onstatechange = null; signal.removeEventListener("abort", abort); release(); hushed = false; wake?.(); round++; texts = []; sounds = []; try { playing?.source.stop(); } catch { /* already over */ } playing = null; tell(); worker.terminate(); tone.close(); void context.close(); },
   };
 }

@@ -1,12 +1,15 @@
-// Says the voice picker's example lines once with Egg's own voice (Kokoro, af_heart), so every tone can be heard
-// at once, offline, whichever voice the egg speaks with. Run again only to change the lines:
-//   node apps/web/scripts/voice-samples.ts
+// Record the voice picker samples with Kokoro, or pass --cues for listener acknowledgments.
+// EGG_SAMPLE_MODEL can name a locally kept fp32 model.
 import { writeFileSync } from "node:fs";
 import { KokoroTTS } from "kokoro-js";
+import { VOICE_CUES } from "@egg/schema";
 import { VOICE_SAMPLES } from "../src/stage/voice-samples/lines.ts";
 
-const out = new URL("../src/stage/voice-samples/", import.meta.url);
-const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
+const cues = process.argv.includes("--cues");
+const out = new URL(cues ? "../src/stage/voice-cues/" : "../src/stage/voice-samples/", import.meta.url);
+const lines = cues ? Object.entries(VOICE_CUES).map(([id, { text }]) => ({ id, text })) : VOICE_SAMPLES;
+const model = process.env.EGG_SAMPLE_MODEL;
+const tts = await KokoroTTS.from_pretrained(model ?? "onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: model ? "fp32" : "q8", device: "cpu" });
 
 function wav(samples: Float32Array, rate: number): Buffer {
   const b = Buffer.alloc(44 + samples.length * 2);
@@ -17,7 +20,7 @@ function wav(samples: Float32Array, rate: number): Buffer {
   return b;
 }
 
-for (const { id, text } of VOICE_SAMPLES) {
+for (const { id, text } of lines) {
   const said = await tts.generate(text, { voice: "af_heart" });
   const audio = said.audio as Float32Array;
   // Quiet at either end is cut, so a line plays the moment it is pressed.

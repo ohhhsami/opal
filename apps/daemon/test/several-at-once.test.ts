@@ -1,6 +1,8 @@
+import type { Run } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
 import { byWords, whileBusy } from "../src/runs/busy.ts";
+import { Egg } from "../src/egg.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
 
@@ -26,6 +28,66 @@ const open = async () => { const driver = new SlowDriver(); const s = new Servic
 const said = (s: Services) => s.stage.snapshot().bubbles.map((b) => b.text);
 
 describe("a turn that arrives while the hatchling is working", () => {
+  it("reopens old mixed memory using only the saved human conversation", async () => {
+    const egg = await newEgg();
+    const before = new Services(egg, { settings, keys: {}, driver: new SlowDriver() });
+    const thread = before.stage.thread;
+    before.stage.bubble("user", "Our cat's name is Clover.");
+    before.stage.bubble("hatchling", "I'll remember Clover.");
+    egg.db.run("INSERT INTO runs(id,hatchling,request,started_at,status,origin,session) VALUES('old','h_first','Look back',?,'done','review','mixed-memory')", new Date().toISOString());
+    before.stage.bubble("hatchling", "Review the outstanding invoices.", { run: "old" });
+    egg.db.setMeta(`session:h_first:${thread}`, "mixed-memory");
+    egg.db.exec("UPDATE stage SET json = json_remove(json, '$.source') WHERE kind = 'bubble'");
+    egg.db.exec("ALTER TABLE runs DROP COLUMN source");
+    await before.stop();
+    await egg.close();
+
+    const reopened = await Egg.open(egg.dir);
+    const driver = new SlowDriver();
+    const s = new Services(reopened, { settings, keys: {}, driver });
+    try {
+      expect(s.stage.history(thread).map(b => b.source)).toEqual(["chat", "chat", "review"]);
+      await s.turn("What was our cat called?");
+      await until(() => driver.drives.length === 1);
+      expect(driver.drives[0]!.resume).toBeNull();
+      expect(driver.drives[0]!.prompt).toContain("Clover");
+      expect(driver.drives[0]!.prompt).not.toContain("outstanding invoices");
+      driver.drives[0]!.finish("Clover.");
+      await settle(s);
+    } finally { await s.stop(); await reopened.close(); }
+  });
+
+  it("keeps a review and an approval out of the human turn while both finish", async () => {
+    const { driver, s } = await open();
+    try {
+      s.chat("My cat is called Clover.");
+      await until(() => driver.drives.length === 1);
+      driver.drives[0]!.finish("Clover is a lovely name.");
+      await settle(s);
+      const review = s.runs.start({ hatchling: "h_first", origin: "review", request: "Review last week's invoices." });
+      await until(() => driver.drives.length === 2);
+      expect(driver.drives[1]!.resume).toBeNull();
+      await s.turn("What is her name?");
+      await until(() => driver.drives.length === 3);
+      expect(driver.drives[2]!.resume).toBe("s0");
+      expect(driver.drives[2]!.prompt).not.toContain("invoices");
+      const approval = s.stage.offer("Update invoices?", [{ label: "Update", task: "Update the invoices" }], "h_first");
+      s.stage.answer(approval, "Update");
+      await until(() => driver.drives.length === 4);
+      expect(driver.drives[2]!.ended).toBe(false);
+      expect(driver.drives[3]!.resume).toBeNull();
+      driver.drives[1]!.finish("Review finished.");
+      await review;
+      driver.drives[3]!.finish("Invoices updated.");
+      await until(() => s.runs.running().length === 1);
+      expect(s.stage.snapshot().bubbles.slice(-3).map(b => b.source)).toEqual(["approval", "review", "approval"]);
+      expect(s.stage.dialogue(s.stage.thread, 1, "hatchling")[0]?.text).toBe("Clover is a lovely name.");
+      driver.drives[2]!.finish("Clover.");
+      await settle(s);
+      expect(s.stage.dialogue(s.stage.thread, 2).map(b => b.text)).toEqual(["What is her name?", "Clover."]);
+    } finally { await s.stop(); }
+  });
+
   it("starts preparing a chat run while its effort judge is still pending", async () => {
     const { driver, s } = await open();
     const pending = Promise.withResolvers<null>();
@@ -56,6 +118,7 @@ describe("a turn that arrives while the hatchling is working", () => {
     await until(() => s.runs.running("h_first").length === 1);
     driver.drives[0]!.finish("Sleep is tracked.");
     await settle(s);
+    expect(s.stage.snapshot().bubbles.at(-1)?.source).toBe("task");
     expect(said(s)).toEqual(["Build me a way to track my sleep.", "What is the weather like in Lisbon?", "Sunny.", "Sleep is tracked."]);
     expect(s.egg.db.all("SELECT key FROM meta WHERE key LIKE '%beside:%'")).toEqual([]);
   });
@@ -79,6 +142,7 @@ describe("a turn that arrives while the hatchling is working", () => {
     driver.drives[2]!.finish("Sleep and naps, weekends too.");
     await settle(s);
     expect(s.runs.list().map((r) => r.status)).toEqual(["done"]);
+    expect(s.stage.snapshot().bubbles.at(-1)?.source).toBe("chat");
     expect(said(s)).toEqual(["Build me a way to track my sleep.", "No, track naps too.", "and weekends.", "Sleep and naps, weekends too."]);
   });
 
@@ -220,7 +284,7 @@ describe("one turn asking for several things", () => {
 });
 
 describe("the decision", () => {
-  const run = (status = "running", id = "r", request = "Build a sleep tracker") => ({ id, hatchling: "h_first", request, status, startedAt: "", tokens: 0 }) as never;
+  const run = (status: Run["status"] = "running", id = "r", request = "Build a sleep tracker"): Run => ({ id, hatchling: "h_first", request, status, startedAt: "", tokens: 0 });
   const judge = (choice: string, confidence = 0.9) => async () => [{ type: "choice" as const, name: "busy", choice, confidence }];
   it("reads the words when there is no judge", async () => {
     expect(byWords("Stop.")).toBe("stop");
@@ -238,7 +302,8 @@ describe("the decision", () => {
     expect(await whileBusy(async () => null, [run()], "Hold on, first tell me the time", true)).toEqual({ how: "pause" });
   });
   it("gives a run that asked a question its answer", async () => {
-    expect(await whileBusy(judge("beside", 1), [run("waiting")], "Nights", false)).toEqual({ how: "steer", run: "r" });
+    expect(await whileBusy(judge("beside", 1), [{ ...run("waiting"), asking: { question: "Nights or days?", options: ["Nights", "Days"] } }], "Nights", false)).toEqual({ how: "steer", run: "r" });
+    expect(await whileBusy(async () => null, [run("waiting")], "How are you?", false)).toEqual({ how: "beside" });
   });
   it("lets the judge pick which work the words are for", async () => {
     const work = [run("running", "a", "Research coffee suppliers"), run("running", "b", "Build a workout routine")];

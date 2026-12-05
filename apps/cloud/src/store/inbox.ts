@@ -42,11 +42,12 @@ export function pull(sql: Sql, hatchling: string, after: number, limit = PAGE): 
 }
 
 /** Records what the local half did. A later ack for the same seq replaces the earlier one (held, then applied). */
-export function ack(sql: Sql, body: InboxAck, now: Date): { ackedSeq: number; recorded: number } {
+export function ack(sql: Sql, body: InboxAck, now: Date, changed?: (r: InboxAck["results"][number], run: string) => void): { ackedSeq: number; recorded: number } {
   let recorded = 0;
   for (const r of body.results) {
-    const hit = sql.exec(`UPDATE inbox SET outcome = ?, note = ?, acked_at = ? WHERE seq = ? RETURNING seq`, r.outcome, r.note ?? null, now.toISOString(), r.seq);
+    const hit = sql.exec(`UPDATE inbox SET outcome = ?, note = ?, acked_at = ? WHERE seq = ? AND (outcome IS NULL OR outcome = 'held') AND (outcome IS NOT ? OR note IS NOT ?) RETURNING run`, r.outcome, r.note ?? null, now.toISOString(), r.seq, r.outcome, r.note ?? null);
     recorded += hit.length;
+    if (hit[0]) changed?.(r, String(hit[0].run));
   }
   const next = Math.max(ackedSeq(sql), Math.min(body.cursor, inboxSeq(sql)));
   setMeta(sql, "inbox.acked", next);

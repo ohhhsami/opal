@@ -67,17 +67,17 @@ describe("what the owner asked, kept until it is really done", () => {
     expect(s.runs.requests.pending(s.stage.thread)[0]).toMatchObject({ status: "waiting", note: "Waiting for you", title: "Coffee shop with suppliers" });
   });
 
-  it("keeps a failed request open, picks it up again, and reminds the hatchling of it meanwhile", async () => {
+  it("keeps a failed request open, keeps it out of unrelated chat and picks it up on retry", async () => {
     const { driver, s } = await open();
     s.chat("Save my birth details: York, 1 January 2000.");
     await until(() => driver.drives.length === 1);
     driver.drives[0]!.finish("", false);
     await until(() => asked(s)[0]!.status === "open" && s.runs.running().length === 0);
-    // The next turn is told it is not done.
+    // Unrelated dialogue does not inherit the backlog.
     s.chat("What day is it today?");
     await until(() => driver.drives.length === 2);
-    expect(driver.drives[1]!.prompt).toContain('Still not done for the user in this conversation');
-    expect(driver.drives[1]!.prompt).toContain('"Save my birth details: York, 1 January 2000."');
+    expect(driver.drives[1]!.prompt).not.toContain('Still not done for the user in this conversation');
+    expect(driver.drives[1]!.prompt).not.toContain('"Save my birth details: York, 1 January 2000."');
     driver.drives[1]!.finish("Monday.");
     await until(() => s.runs.running().length === 0);
     const id = s.runs.requests.pending(s.stage.thread)[0]!.id;

@@ -163,7 +163,7 @@ export class Polish {
       const page = d.pages[first.page]!;
       const tasks = open.filter((t) => t.page === page.id);
       for (const t of tasks) this.save({ ...t, status: "working" });
-      const out = await this.s.runs.start({ hatchling: "h_first", origin: "schedule", silent: true, builds: true, memory: "polish", request: request(page.title, page.id, tasks) }).catch(() => null);
+      const out = await this.s.runs.start({ hatchling: "h_first", origin: "schedule", silent: true, builds: true, title: page.title, queue: tasks.map(t => `- ${t.title}`).join("\n"), memory: "polish", request: request(page.title, page.id, tasks) }).catch(() => null);
       const at = new Date().toISOString();
       const status: PolishStatus = !out ? "open" : out.merged ? "done" : out.run.status === "done" ? "dropped" : "failed";
       const ended = tasks.map((t): PolishTask => {

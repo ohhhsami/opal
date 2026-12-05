@@ -41,10 +41,10 @@ export class Proposals {
 
   /** A newcomer the owner let in starts on the job it was asked in for, and the owner's request goes with it. */
   private firstJob(p: Proposal, file: unknown): void {
-    const job = p.payload as { task?: string; title?: string; request?: string | null; thread?: string | null };
+    const job = p.payload as { task?: string; queue?: string; title?: string; request?: string | null; thread?: string | null };
     const id = (file as { id?: string }).id;
     if (!job.task || !id) return;
-    void this.s.runs.start({ hatchling: id, request: job.task, origin: "chat", busy: "beside", here: true, title: job.title, again: job.request ?? undefined, talk: job.thread ?? undefined,
+    void this.s.runs.start({ hatchling: id, request: job.task, queue: job.queue, origin: "chat", source: "approval", busy: "beside", here: true, title: job.title, again: job.request ?? undefined, talk: job.thread ?? undefined,
       extra: `You were brought in to do this for the user. Do it fully, then say in a sentence or two what you did. Your words go to the user.` })
       .catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
@@ -60,8 +60,11 @@ export class Proposals {
     return row && stored(row);
   }
 
-  private settle(p: Proposal, status: Proposal["status"]): Proposal {
-    this.s.egg.db.run("UPDATE proposals SET status = ? WHERE id = ?", status, p.id);
+  private settle(p: Proposal, status: Proposal["status"], reason?: string): Proposal {
+    this.s.egg.db.transaction(() => {
+      this.s.egg.db.run("UPDATE proposals SET status = ? WHERE id = ?", status, p.id);
+      if (status !== "waiting") void this.s.inStep.decided(p, status === "stale" ? "stale" : status === "accepted", reason).catch(() => undefined);
+    });
     const next = { ...p, status };
     this.s.egg.stream.emit({ type: "proposal", proposal: next });
     return next;
@@ -88,7 +91,7 @@ export class Proposals {
     const said = accepted ? `The owner accepted "${p.title}" and wrote: ${words}` : `The owner did not take "${p.title}" as it was, and wrote: ${words}`;
     const fail = (e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) });
     if (h.runs === "cloud+local") void this.s.cloud.runNow(h, said).catch(fail);
-    else void this.s.runs.start({ hatchling: h.id, request: words, origin: "chat", busy: "beside", title: p.title, extra: `${said}\nDo what they wrote, point by point. ${accepted ? "What was accepted is in already." : "Nothing of it went in."}` }).catch(fail);
+    else void this.s.runs.start({ hatchling: h.id, request: words, origin: "chat", source: "approval", busy: "beside", title: p.title, extra: `${said}\nDo what they wrote, point by point. ${accepted ? "What was accepted is in already." : "Nothing of it went in."}` }).catch(fail);
   }
 
   /** Answers being carried out. A second press while one is joins it, so nothing is done twice. */
@@ -117,12 +120,11 @@ export class Proposals {
       signal(egg, "proposal-declined", p.hatchling, { title: p.title, comment: comment ?? null });
       if (p.kind === "definition" || p.kind === "conflict") await egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);
       this.s.onDecision?.(p, false, comment);
-      void this.s.inStep.decided(p, false, comment).catch(() => undefined);
       // A newcomer declined: the job it was asked in for is Opal's to find another way for.
       const asked = (p.payload as { request?: string | null }).request;
       if (p.kind === "bus" && asked) this.s.runs.requests.reopen(asked, "You declined the helper");
       this.replied(p, false, comment);
-      return this.settle(p, "declined");
+      return this.settle(p, "declined", comment);
     }
     try {
       switch (p.kind) {
@@ -132,7 +134,7 @@ export class Proposals {
           // A change held from a run on this Mac had the reach of one; one from a cloud half keeps its file's.
           const cloud = String((p.payload as { run?: string }).run ?? "").startsWith("run_cloud_");
           const result = await egg.gate.acceptHeld(p, cloud ? hatchling : onThisMac(hatchling));
-          if (result.status === "rejected") return { ...this.settle(p, "stale"), failed: (result.errors[0]?.message ?? "This change no longer fits").slice(0, 120) };
+          if (result.status === "rejected") return { ...this.settle(p, "stale", result.errors[0]?.message), failed: (result.errors[0]?.message ?? "This change no longer fits").slice(0, 120) };
           if (result.status === "conflict") return { ...this.settle(p, "stale"), failed: "Something else changed the same thing first" };
           await applyPendingMigrations(egg);
           // Records the run kept for the collections it built go in with it.
@@ -177,12 +179,11 @@ export class Proposals {
           break;
       }
     } catch (e) {
-      return { ...this.settle(p, "stale"), failed: (e as Error).message.slice(0, 120) || "It could not go in" };
+      return { ...this.settle(p, "stale", (e as Error).message), failed: (e as Error).message.slice(0, 120) || "It could not go in" };
     }
     if (always && hatchling && asksOf(p).length) await setAsking(this.s, hatchling.id, asksOf(p), false, "user");
     this.s.onDecision?.(p, true, comment);
-    void this.s.inStep.decided(p, true, comment).catch(() => undefined);
     this.replied(p, true, comment);
-    return this.settle(p, "accepted");
+    return this.settle(p, "accepted", comment);
   }
 }

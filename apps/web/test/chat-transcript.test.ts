@@ -1,6 +1,6 @@
 import type { Bubble } from "@egg/schema";
 import { expect, it } from "vitest";
-import { chatTranscript } from "../src/stage/chat-transcript.ts";
+import { chatTranscript, isChatUpdate, recentBubbles } from "../src/stage/chat-transcript.ts";
 
 it("shows the played words once with their speaker, keeping the user's words and distinct results", () => {
   const user: Bubble = { id: "u", at: "", who: "user", voiceTurn: "t", text: "Where am I?", spokenReply: { kind: "answer", text: "Weekly orders" } };
@@ -10,4 +10,13 @@ it("shows the played words once with their speaker, keeping the user's words and
   expect(chatTranscript([{ ...user, spokenReply: { kind: "interim", text: "Checking orders." } }, echo], "helper").map(b => b.text))
     .toEqual(["Where am I?", "Checking orders.", "Weekly orders."]);
   expect(chatTranscript([{ ...user, spokenReply: undefined }, echo], "helper")).toHaveLength(2);
+});
+
+it("keeps human dialogue visible through a burst of updates", () => {
+  const user: Bubble = { id: "u", who: "user", text: "Which plant?", at: "" };
+  const updates = Array.from({ length: 100 }, (_, n): Bubble => ({ id: String(n), who: "hatchling", source: "review", at: "", text: "Reviewed" }));
+  const history = recentBubbles([user, ...updates]);
+  expect(history.filter(b => !isChatUpdate(b))).toEqual([user]);
+  expect(history.filter(isChatUpdate)).toHaveLength(80);
+  expect(isChatUpdate({ ...user, who: "hatchling", source: "message", talk: "p.one.two" })).toBe(false);
 });

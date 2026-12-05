@@ -92,8 +92,8 @@ export function useBelowTheRoom(on: boolean) {
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || app?.hasAttribute("data-side") || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 4) return;
       const target = e.target as Element | null;
-      const growth = target?.closest?.(".helper-growth");
-      if (growth && e.deltaY < 0 && growth.scrollTop > 0) return;
+      const growth = target?.closest?.(".helper-growth-grid, .helper-growth-body");
+      if (growth && e.deltaY < 0 && growth.scrollHeight > growth.clientHeight) return;
       // Up from the top of the tiles goes back to the room too, so the way back never waits on the browser.
       const tilesTop = !!target?.closest?.(".home-overview") && e.deltaY < 0 && el.scrollTop <= el.clientHeight + 2;
       if (!tilesTop && (!target?.matches?.(".egg-room, .egg-room *, .backdrop *, .app, .greeting, .greeting *") || target.closest(".egg-panel"))) return;

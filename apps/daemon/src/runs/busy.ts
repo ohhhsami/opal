@@ -4,6 +4,7 @@
 // something new that must come first (pause); or the end of the first work (stop).
 // A judge decides when there is one. Without it, or when it is unsure or slow, a few words of the turn do.
 import type { Run } from "@egg/schema";
+import { asksByWords } from "./effort.ts";
 import type { Judge } from "../judges/index.ts";
 import type { WhileBusy } from "./runner.ts";
 
@@ -41,15 +42,21 @@ export type Past = { id: string; title: string; request: string; said: string };
  * What a new turn does. `work` is every run of the hatchling in flight, its own first. `said` is the last thing it
  * said to the user, which the words may answer. `past` is work it finished here, newest first, which keeps its memory.
  */
-export async function whileBusy(judge: Judge, work: Run[], text: string, spokenOver: boolean, said = "", past: Past[] = []): Promise<Decision> {
+export async function whileBusy(judge: Judge, work: (Run & { earlier?: boolean; asking?: { question: string; options: string[] } })[], text: string, spokenOver: boolean, said = "", past: Past[] = []): Promise<Decision> {
   const front = work[0];
-  // A lone run waiting on a question is waiting for these very words.
-  if (front && work.length === 1 && front.status === "waiting") return { how: "steer", run: front.id };
   const words = byWords(text, spokenOver);
-  // With nothing in flight the words start the hatchling's own work, unless the judge sends them back to earlier work.
-  const fallback: Decision = !front ? { how: "stop" } : words === "steer" ? { how: "steer", run: (work.find((r) => r.status === "waiting") ?? front).id } : { how: words };
+  const normal = (value: string) => value.trim().toLowerCase().replace(/[.!?]+$/, "");
+  const current = work.find(r => !r.earlier);
+  const matches = work.filter(r => !r.earlier && r.asking?.options.some(option => normal(option) === normal(text)));
+  if (matches.length === 1 && matches[0] === current) return { how: "steer", run: matches[0]!.id };
+  let fallback: Decision = { how: "stop" };
+  if (front) {
+    if (words !== "steer") fallback = { how: words };
+    else if (!current || !asksByWords(text) || current.status === "waiting") fallback = { how: "beside" };
+    else fallback = { how: "steer", run: current.id };
+  }
   const flat = (t: string, _n?: number) => t.replace(/\s+/g, " ");
-  const listed = work.map((r, i) => `${i + 1}. ${flat(r.request, 400)}${r.status === "waiting" ? " (waiting for the user's answer)" : r.status === "paused" ? " (put down for now)" : ""}`).join("\n");
+  const listed = work.map((r, i) => `${i + 1}. ${flat(r.request, 400)}${r.earlier ? " (earlier topic)" : ""}${r.status === "waiting" ? ` (waiting for an answer to: ${r.asking?.question ?? "a question"})` : r.status === "paused" ? " (put down for now)" : ""}`).join("\n");
   const before = past.map((p, i) => `${String.fromCharCode(65 + i)}. ${p.title}: asked "${flat(p.request, 300)}"${p.said ? `, ended saying "${flat(p.said, 300)}"` : ""}`).join("\n");
   const state = [
     front ? `The helper is in the middle of this work:\n${listed}` : "The helper has nothing in flight.",
@@ -58,7 +65,7 @@ export async function whileBusy(judge: Judge, work: Run[], text: string, spokenO
     `The user now says:\n${text}`,
   ].filter(Boolean).join("\n\n");
   const asked = judge(state, [{
-    type: "choice", name: "busy", instructions: "What are the user's new words? Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on. Words about a different subject are new, even when spoken over the helper or right after it: a coffee shop and a gym routine are two pieces of work.",
+    type: "choice", name: "busy", instructions: "Answer the current topic. Keep short follow-ups with the current conversation. Only route words to an earlier topic when the user refers back to it, and to a waiting question when they answer it. Spoken words often arrive in pieces: a piece that carries on a thought belongs to the work it carries on. Words about a different subject are new, even when spoken over the helper or right after it: a coffee shop and a gym routine are two pieces of work.",
     choices: [
       ...work.map((r, i) => ({ value: `steer_${i + 1}`, description: `More for work ${i + 1}: they add to it, correct it, change it, answer its question, or carry on the thought that asked for it. It takes them in and goes on.` })),
       ...past.map((p, i) => ({ value: `back_${String.fromCharCode(97 + i)}`, description: `About earlier work ${String.fromCharCode(65 + i)} (${p.title}): they answer it, approve it, change it or ask for more of it. It is picked up again in its own memory.` })),

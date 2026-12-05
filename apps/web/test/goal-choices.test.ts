@@ -16,7 +16,7 @@ it("sends typed answers and selected options from waiting work in a small panel"
     const address = server.httpServer!.address();
     if (!address || typeof address !== "object") throw new Error("Missing fixture address");
     const tab = await browser.newPage({ viewport: { width: 390, height: 650 } });
-    const submitted: string[] = [];
+    const submitted: (string | undefined)[] = [];
     await tab.route("**/api/requests/ingredients/goal", async route => {
       submitted.push(route.request().postDataJSON().text);
       await route.fulfill({ json: { started: submitted.length > 1 } });
@@ -24,31 +24,53 @@ it("sends typed answers and selected options from waiting work in a small panel"
     await tab.goto(`http://127.0.0.1:${address.port}/test/fixtures/goal-choices.html`);
     const chip = tab.getByRole("listitem", { name: /Ingredients layout/ });
     await chip.click();
-    const other = tab.getByRole("textbox", { name: "Other" });
-    await other.waitFor();
-    await expect.poll(() => other.evaluate(el => {
-      const bounds = el.getBoundingClientRect();
-      return document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2) === el;
-    })).toBe(true);
-    const send = tab.getByRole("button", { name: "Send", exact: true });
-    expect(await send.innerText()).toBe("Send");
-    expect(await send.isDisabled()).toBe(true);
+    const request = tab.getByRole("region", { name: "Ingredients layout" });
+    const goal = request.getByRole("textbox", { name: "Goal", exact: true });
+    expect(await request.getByText("The Ingredients table is ready.", { exact: true }).isVisible()).toBe(true);
+    expect(await goal.count()).toBe(0);
+    expect(await request.getByText("Current goal", { exact: true }).isVisible()).toBe(true);
+    expect(await request.getByText("Outcome of last attempt").isVisible()).toBe(true);
+    const choices = request.getByRole("group", { name: "Goal for the next attempt" });
+    expect(await choices.getByRole("radio", { name: "Keep current goal" }).isChecked()).toBe(true);
+    const custom = choices.getByRole("textbox", { name: "New goal" });
+    const replace = request.getByRole("button", { name: "Replace goal and retry" });
+    const suggestions = choices.locator("label");
+    expect(await suggestions.count()).toBe(4);
+    // Every offered goal is shown together before scrolling on a phone.
+    const visible = () => suggestions.evaluateAll(rows => rows.every(row => {
+      const box = row.getBoundingClientRect();
+      return [box.top + 3, box.bottom - 3].every(y => row.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+    }));
+    await expect.poll(visible).toBe(true);
+    await tab.setViewportSize({ width: 320, height: 440 });
+    for (const row of await suggestions.all()) await row.click({ trial: true });
+    await tab.setViewportSize({ width: 390, height: 650 });
     const words = "Group ingredients by aisle.";
-    await other.fill(words);
-    await other.press("Enter");
+    await custom.fill(words);
+    await custom.press("Enter");
     await expect.poll(() => submitted.length).toBe(1);
-    expect(await other.inputValue()).toBe(words);
-    await send.click();
-    await other.waitFor({ state: "hidden" });
+    expect(await custom.inputValue()).toBe(words);
+    await replace.click();
+    await custom.waitFor({ state: "hidden" });
     await chip.click();
-    const suggestion = tab.getByRole("button", { name: /Filter by branch/ });
-    const suggestedWords = await suggestion.innerText();
+    await request.getByRole("button", { name: "Edit goal" }).click();
+    expect(await goal.inputValue()).toContain("Polish the Ingredients page.");
+    await goal.fill("Unsaved change");
+    await request.getByRole("button", { name: "Cancel" }).click();
+    expect(await goal.count()).toBe(0);
+    const suggestion = choices.getByRole("radio", { name: /Filter by branch/ });
+    const suggestedWords = await suggestion.locator("..").innerText();
     await suggestion.click();
-    expect(await suggestion.getAttribute("aria-pressed")).toBe("true");
+    expect(await suggestion.isChecked()).toBe(true);
     expect(submitted).toEqual([words, words]);
-    await send.click();
-    await other.waitFor({ state: "hidden" });
+    await replace.click();
+    await custom.waitFor({ state: "hidden" });
     expect(submitted).toEqual([words, words, suggestedWords]);
+
+    await chip.click();
+    await request.getByRole("button", { name: "Retry current goal" }).click();
+    await expect.poll(() => submitted.length).toBe(4);
+    expect(submitted[3]).toBeUndefined();
 
     await tab.getByRole("listitem", { name: /Meal overview polish/ }).click();
     const panel = tab.getByRole("region", { name: "Meal overview polish" });
@@ -69,7 +91,18 @@ it("sends typed answers and selected options from waiting work in a small panel"
     });
     await panel.getByRole("button", { name: "Close" }).click();
     await tab.getByRole("listitem", { name: /Plan meals/ }).click();
+    const send = tab.getByRole("button", { name: "Send", exact: true });
+    const other = tab.getByRole("textbox", { name: "Other" });
     expect(await send.isDisabled()).toBe(true);
+    const expanded = tab.getByRole("region", { name: "Plan meals" });
+    const fullHeight = await expanded.evaluate(el => {
+      const choices = el.querySelector<HTMLElement>(".choices-options")!;
+      return choices.clientHeight > window.innerHeight &&
+        choices.scrollHeight <= choices.clientHeight + 1 &&
+        el.scrollHeight <= el.clientHeight + 1 &&
+        el.getBoundingClientRect().bottom >= el.querySelector(".choices-reply")!.getBoundingClientRect().bottom;
+    });
+    expect(fullHeight).toBe(true);
     await tab.getByRole("button", { name: "Breakfast" }).click();
     await tab.getByRole("button", { name: "Dinner" }).click();
     await other.fill("Snacks");

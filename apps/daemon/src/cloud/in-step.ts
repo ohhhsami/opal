@@ -17,14 +17,14 @@ export class InStep {
    * The owner accepted or declined something a cloud half proposed. A held item is acknowledged again with what
    * they chose, so a decline joins the cloud half's "turned down before" and is not proposed again.
    */
-  async decided(p: Proposal, accepted: boolean, comment?: string): Promise<void> {
+  async decided(p: Proposal, accepted: boolean | "stale", comment?: string): Promise<void> {
     const h = this.s.egg.definition.hatchlings[p.hatchling];
-    if (!h || h.runs !== "cloud+local" || !this.s.cloud.connected) return;
+    if (!h || h.runs !== "cloud+local") return;
     const seq = inboxSeqOf(p);
     if (seq === null) return;
-    const cursor = Number(this.s.egg.db.meta(`inbox:${h.id}`) ?? 0);
-    const note = `${accepted ? "Accepted" : "Declined"} by the owner${comment?.trim() ? `: ${comment.trim()}` : ""}`;
-    await this.s.cloud.call("POST", `/h/${h.id}/ack`, { cursor, results: [{ seq, outcome: accepted ? "applied" : "rejected", note: note.slice(0, 300) }] });
+    const note = accepted === "stale" ? comment || "This change no longer fits." : `${accepted ? "Accepted" : "Declined"} by the owner${comment?.trim() ? `: ${comment.trim()}` : ""}`;
+    this.s.cloud.recordReceipt(h.id, { seq, outcome: accepted === "stale" ? "stale" : accepted ? "applied" : "rejected", note: note.slice(0, 300) }, p.run ?? undefined);
+    if (this.s.cloud.connected) await this.s.cloud.sendReceipts(h.id);
   }
 
   /** Something in the egg changed. Halves that can see it get a fresh digest once things settle. */

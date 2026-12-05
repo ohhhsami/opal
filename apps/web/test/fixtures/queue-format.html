@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<div class="side-column" id="queue"></div>
+<script type="module">
+  import { createElement as el } from "react";
+  import { createRoot } from "react-dom/client";
+  import { RuntimeProvider } from "@egg/blocks";
+  import { emptyDefinition } from "@egg/schema";
+  import { WorkRow } from "../../src/stage/Work.tsx";
+  import { Waiting } from "../../src/views/Waiting.tsx";
+  import { setState } from "../../src/state.ts";
+  import "@egg/blocks/styles.css";
+  setState({
+    requests: [{ id: "layout", title: "Lift history", hatchling: "h_first", status: "open", options: [],
+      text: "Private implementation instructions.", queue: ["1. Check the empty table.", "2. Keep the normal height."].join("\n") }],
+    approvals: { h_first: [{ id: "pay", action: "Confirm payment", detail: "The total is $8.50. Tax is included.",
+      status: "waiting", expiresAt: "2099-01-01" }] }
+  });
+  createRoot(document.querySelector("#queue")).render(el(RuntimeProvider, { value: { definition: emptyDefinition() } }, el(Waiting), el(WorkRow)));
+</script>

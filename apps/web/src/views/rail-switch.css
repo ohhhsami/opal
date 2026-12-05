@@ -1,4 +1,4 @@
-/* Two marks in the icon rail. Both labels appear as soon as the rail is wide enough. */
+/* Two dots in the icon rail. Both labels appear as soon as the rail is wide enough. */
 .rail-switch {
   position: relative;
   container-type: inline-size;
@@ -26,9 +26,9 @@
 .rail-switch > button::before {
   content: "";
   position: absolute;
-  width: 11px;
-  height: 2px;
-  border-radius: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: var(--egg-line-strong);
   transition: opacity 120ms;
 }
@@ -36,7 +36,7 @@
 .rail-switch > button[aria-pressed="true"]::before { background: var(--egg-ink-3); }
 .rail-switch > button > span { opacity: 0; }
 .rail:is(:hover, :has(:focus-visible)) .rail-switch { background: var(--egg-hover); }
-/* Keep the strokes until both words fit, including while the rail is moving. */
+/* Keep the dots until both words fit, including while the rail is moving. */
 @container (min-width: 88px) {
   .rail-switch > button::before { opacity: 0; }
   .rail-switch > button > span { opacity: 1; transition: opacity 160ms; }

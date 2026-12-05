@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, name TEXT NOT NULL, mime 
 CREATE TABLE IF NOT EXISTS usage (key TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, last_at TEXT);
 CREATE TABLE IF NOT EXISTS growth (subject TEXT PRIMARY KEY, record TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS proposals (id TEXT PRIMARY KEY, at TEXT NOT NULL, status TEXT NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS cloud_receipts (
+  helper TEXT NOT NULL, seq INTEGER NOT NULL, run TEXT, kind TEXT, outcome TEXT NOT NULL, note TEXT, pending INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY(helper, seq));
 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, hatchling TEXT NOT NULL, request TEXT NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL,
   ended_at TEXT, commit_id TEXT, tokens INTEGER NOT NULL DEFAULT 0, note TEXT, session TEXT);
 CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, json TEXT NOT NULL);
@@ -37,6 +40,11 @@ CREATE TABLE IF NOT EXISTS spend (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT
 CREATE INDEX IF NOT EXISTS spend_at ON spend(at);
 CREATE TABLE IF NOT EXISTS nudges (id TEXT PRIMARY KEY, at TEXT NOT NULL, status TEXT NOT NULL, json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS polish (id TEXT PRIMARY KEY, page TEXT NOT NULL, at TEXT NOT NULL, status TEXT NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS evolution_trials (id INTEGER PRIMARY KEY, helper TEXT NOT NULL, agent TEXT NOT NULL, model TEXT NOT NULL, revision TEXT NOT NULL, at TEXT NOT NULL, status TEXT NOT NULL, detail TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS evolution_subject ON evolution_trials(helper,agent,model,revision,status);
+CREATE TABLE IF NOT EXISTS evolution_lookups (run TEXT NOT NULL, helper TEXT NOT NULL, agent TEXT NOT NULL, model TEXT NOT NULL, trial INTEGER NOT NULL, full INTEGER NOT NULL, PRIMARY KEY(run,agent,model,trial));
+CREATE TABLE IF NOT EXISTS evolution_actions (run TEXT NOT NULL, agent TEXT NOT NULL, model TEXT NOT NULL, trial INTEGER NOT NULL, activity TEXT NOT NULL, calls INTEGER NOT NULL, PRIMARY KEY(run,agent,model,trial,activity));
+CREATE INDEX IF NOT EXISTS evolution_used ON evolution_lookups(helper,trial,full);
 CREATE TABLE IF NOT EXISTS pins (page TEXT PRIMARY KEY, by TEXT NOT NULL, why TEXT, until TEXT, at TEXT NOT NULL, off INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS visits (page TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (page, day));
 CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, at TEXT NOT NULL, thread TEXT NOT NULL, hatchling TEXT NOT NULL, text TEXT NOT NULL,
@@ -65,6 +73,16 @@ export class Db {
     const runColumns = new Set(this.all<{ name: string }>("PRAGMA table_info(runs)").map((c) => c.name));
     if (!runColumns.has("resumed_from")) this.db.exec("ALTER TABLE runs ADD COLUMN resumed_from TEXT");
     if (!runColumns.has("restart_context")) this.db.exec("ALTER TABLE runs ADD COLUMN restart_context TEXT");
+    if (!runColumns.has("source")) this.transaction(() => {
+      this.db.exec("ALTER TABLE runs ADD COLUMN source TEXT");
+      this.db.exec(`UPDATE runs SET source = COALESCE(origin, 'chat');
+        INSERT INTO meta (key, value)
+          SELECT 'mixed:' || key, value FROM meta WHERE key LIKE 'session:%'
+          AND value IN (SELECT session FROM runs WHERE source != 'chat' AND session IS NOT NULL);
+        UPDATE stage SET json = json_set(json, '$.source', COALESCE(
+          (SELECT source FROM runs WHERE id = json_extract(stage.json, '$.run')), 'chat'))
+        WHERE kind = 'bubble' AND json_extract(json, '$.source') IS NULL`);
+    });
     // A request can be a goal: kept at until it is reached (plan/26-several-at-once.md).
     const asked = new Set(this.all<{ name: string }>("PRAGMA table_info(requests)").map((c) => c.name));
     if (!asked.has("goal")) this.db.exec("ALTER TABLE requests ADD COLUMN goal INTEGER NOT NULL DEFAULT 0");

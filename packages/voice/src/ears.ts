@@ -34,6 +34,8 @@ export type EarsOptions = {
   replying: () => boolean;
   shown: () => string;
   onEvent: (event: EarsEvent) => void;
+  /** A real stretch ended, as distinct from a detector misfire. */
+  onPause?: () => void;
   pauseMs?: number;
   clearWords?: number;
 };
@@ -125,6 +127,7 @@ export async function connectEars(options: EarsOptions, deps: EarsDeps): Promise
       }, () => {
         if (!closed && of === generation) emit({ type: "error", message: "The voice model could not transcribe speech", fatal: true });
       }).finally(() => pending.delete(request));
+      options.onPause?.();
     },
     onMisfire() {
       if (!speaking) return;

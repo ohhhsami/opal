@@ -1,4 +1,4 @@
-import { Icon } from "@egg/blocks";
+import { Icon, QueuePoints } from "@egg/blocks";
 import type { Run, RunDetails } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { get } from "../api.ts";
@@ -10,6 +10,7 @@ const saved = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyl
 
 export function RunHistory({ hatchling }: { hatchling: string }) {
   const live = useStore((s) => s.runsOf[hatchling]);
+  const requests = useStore((s) => s.requests);
   const [runs, setRuns] = useState<Run[] | "unavailable" | null>(null);
   useEffect(() => {
     let current = true;
@@ -17,7 +18,7 @@ export function RunHistory({ hatchling }: { hatchling: string }) {
       .then((result) => { if (current) setRuns(result.runs); })
       .catch(() => { if (current) setRuns((now) => now ?? "unavailable"); });
     return () => { current = false; };
-  }, [hatchling, live]);
+  }, [hatchling, live, requests]);
 
   if (runs === null) return <p className="egg-ink-3" role="status">Loading runs…</p>;
   if (runs === "unavailable") return <p className="egg-ink-3" role="status">Run history unavailable</p>;
@@ -28,10 +29,10 @@ export function RunHistory({ hatchling }: { hatchling: string }) {
 }
 
 function RunSummary({ run, note }: { run: Run; note?: string | null }) {
-  const status = run.status === "stopped" && run.note === "Continued after a restart" ? "Continued" : run.status === "over-budget" ? "Over budget" : run.status[0]!.toUpperCase() + run.status.slice(1);
+  const status = run.unfinished ? (run.unfinished.status === "waiting" ? "Waiting" : "Incomplete") : run.status === "stopped" && run.note === "Continued after a restart" ? "Continued" : run.status === "over-budget" ? "Over budget" : run.status[0]!.toUpperCase() + run.status.slice(1);
   return <>
     <time className="egg-ink-3 timeline-when" dateTime={run.startedAt}>{started.format(new Date(run.startedAt))}</time>
-    <span className="timeline-what"><span>{run.request}</span>{note && <span className="egg-ink-3">{note}</span>}</span>
+    <div className="timeline-what"><span>{run.title || run.request.split(/\r?\n/)[0]?.slice(0, 80)}</span>{(run.unfinished?.said || run.unfinished?.note || note) && <QueuePoints className="egg-ink-3" text={run.unfinished?.said || run.unfinished?.note || note || ""} />}</div>
     <span className="egg-ink-2">{status}</span>
   </>;
 }

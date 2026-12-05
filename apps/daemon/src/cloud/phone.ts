@@ -198,8 +198,8 @@ export class Phone {
     this.s.stage.bubble("user", taken.text, { channel });
     this.calls.ownerLine(channel, "in", taken.text);
     try {
-      const extra = [FROM_PHONE, taken.spoken ? SPOKEN : "", this.s.growth.commentsFor()].filter(Boolean).join("\n\n");
-      const out = await this.s.runs.start({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", extra, channel });
+      const extra = [FROM_PHONE, taken.spoken ? SPOKEN : ""].filter(Boolean).join("\n\n");
+      const out = await this.s.runs.start({ hatchling: PHONE_HATCHLING, request: taken.text, origin: "chat", replyTo: this.s.runs.beginTurn(this.s.stage.thread), extra, channel });
       // A newer turn replaced this one: its own reply is the answer.
       if (!out) return;
       await say(plain(out.text) || (out.run.status === "done" ? "Done." : "That did not work."));

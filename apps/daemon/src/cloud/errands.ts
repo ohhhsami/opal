@@ -2,7 +2,9 @@ import type { CloudRun, Hatchling } from "@egg/schema";
 import { saveAnswer } from "./save-answer.ts";
 import type { Services } from "../services.ts";
 
-type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; overdue?: boolean };
+export type Expected = "answer" | "file" | "data-ops" | "definition-patch";
+
+type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; expected?: Expected; held?: boolean; overdue?: boolean };
 
 const KEY = "cloud:errands";
 const EVERY_MS = 10_000;
@@ -18,15 +20,19 @@ export class Errands {
   private save(list: Errand[]): void { this.s.egg.db.setMeta(KEY, JSON.stringify(list)); }
 
   /** Hands a task to the hatchling's cloud half. Answers what the tool says back to the agent. */
-  async send(h: Hatchling, task: string, talk?: string, thread = this.s.stage.thread): Promise<string> {
+  async send(h: Hatchling, task: string, talk?: string, thread = this.s.stage.thread, localRun?: string, expected: Expected = "answer"): Promise<string> {
     if (h.runs !== "cloud+local") return "You have no computer in the cloud.";
     if (!this.s.cloud.connected) return "No cloud is connected, so your computer cannot be reached.";
-    if (this.list().some((e) => e.hatchling === h.id && !e.overdue)) return "Your computer is still on the last thing you gave it. Its answer comes here when it ends.";
+    if (this.list().some((e) => e.hatchling === h.id && !e.overdue && !e.held)) return "Your computer is still on the last thing you gave it. Its answer comes here when it ends.";
     const state = await this.s.cloud.state(h.id).catch(() => null);
-    if (state?.status === "running" || state?.status === "waiting-approval") return "Your computer is busy with another run. Try again later.";
-    const begun = await this.s.cloud.runNow(h, framed(task)).catch((e: Error) => ({ run: null, error: e.message }));
+    if (state?.status === "waking" || state?.status === "running" || state?.status === "waiting-approval") return "Your computer is busy with another run. Try again later.";
+    const begun = await this.s.cloud.runNow(h, framed(task, expected), "conversation").catch((e: Error) => ({ run: null, error: e.message }));
     if (!begun.run) return begun.error === "over-budget" ? "Your computer's budget for today is spent." : begun.error === "needs-sign-in" ? "I opened your computer's sign-in. Finish signing in, then ask me to run this task again." : `Your computer could not start: ${(begun.error ?? "unknown").slice(0, 160)}`;
-    this.save([...this.list(), { hatchling: h.id, run: begun.run, task: task.slice(0, 600), talk, thread, at: new Date().toISOString() }]);
+    const run = begun.run;
+    this.s.egg.db.transaction(() => {
+      this.save([...this.list(), { hatchling: h.id, run, task: task.slice(0, 600), talk, thread, localRun, expected, at: new Date().toISOString() }]);
+      if (localRun) this.s.runs.requests.waitOn(localRun, "Waiting for your computer");
+    });
     this.watch();
     return "Started on your computer. Tell the user in one sentence that it is working on it, then end your turn. Its answer comes back into this conversation when it ends.";
   }
@@ -47,7 +53,7 @@ export class Errands {
     try {
       for (const e of this.list()) {
         const h = this.s.egg.definition.hatchlings[e.hatchling];
-        const run = h ? await this.read(e) : null;
+        let run = h ? await this.read(e) : null;
         if (h && run?.status !== "done") {
           if (!e.overdue && Date.now() - Date.parse(e.at) > OVERDUE_MS) {
             this.s.egg.db.transaction(() => {
@@ -58,13 +64,34 @@ export class Errands {
           continue;
         }
 
-        if (h) await this.s.cloud.pull(h).catch(() => undefined);
+        if (h) {
+          try { await this.s.cloud.pull(h); } catch { continue; }
+          if (run?.outcome?.startsWith("pending:") || run?.outcome?.startsWith("held:")) {
+            run = await this.read(e);
+            if (!run || run.outcome?.startsWith("pending:")) continue;
+          }
+        }
+        const receipts = this.s.egg.db.all<{ kind: string | null; outcome: string; note: string | null }>(
+          "SELECT kind, outcome, note FROM cloud_receipts WHERE helper=? AND run=? ORDER BY seq", e.hatchling, e.run);
+        const refused = receipts.find(r => r.outcome === "rejected" || r.outcome === "stale");
+        const executed = run?.outcome?.startsWith("done") || run?.outcome?.startsWith("held:");
+        if (h && executed && !refused && (run?.outcome?.startsWith("held:") || receipts.some(r => r.outcome === "held"))) {
+          if (!e.held) this.s.egg.db.transaction(() => {
+            this.post(e, "A result is waiting for your choice in Opal.");
+            this.save(this.list().map(x => x.run === e.run ? { ...x, held: true } : x));
+          });
+          continue;
+        }
         const outcome = run?.outcome ?? "";
+        const missing = e.expected && e.expected !== "answer" && !receipts.some(r => r.kind === e.expected && r.outcome === "applied");
+        const expectedName = e.expected === "file" ? "file" : e.expected === "data-ops" ? "record change" : "page or structure change";
         const needsSignIn = outcome.includes("Nothing to think with.");
         const answer = !h ? "The helper was removed before its answer arrived."
+          : refused ? `Opal could not apply the result. ${refused.note ?? ""}`.trim()
           : needsSignIn ? "My computer needs you to sign in before it can finish."
           : outcome && !outcome.startsWith("done") ? `My computer could not finish. ${outcome}`
-          : run?.answer?.trim() || "My computer finished without returning an answer.";
+          : missing ? `Opal received no ${expectedName} for this task.`
+          : run?.answer?.trim() || (receipts.some(r => r.outcome === "applied") ? "Opal received the result." : "My computer finished without returning an answer.");
         if (needsSignIn && h) {
           const state = await this.s.cloud.state(h.id).catch(() => null);
           const agent = state?.machine?.thinksWith?.agent ?? this.s.cloud.agent ?? "claude";
@@ -72,6 +99,10 @@ export class Errands {
         }
         this.s.egg.db.transaction(() => {
           this.post(e, answer);
+          if (e.localRun) {
+            const delivered = !!h && !refused && !missing && outcome.startsWith("done") && (!!run?.answer?.trim() || receipts.some(r => r.outcome === "applied"));
+            this.s.runs.requests.cloudResult(e.localRun, delivered ? "done" : "open", delivered ? null : answer.slice(0, 280));
+          }
           this.save(this.list().filter((x) => x.run !== e.run));
         });
       }
@@ -101,13 +132,14 @@ export class Errands {
   private post(e: Errand, answer: string): void {
     const file = answer.length > 600 ? saveAnswer(this.s.egg, e.hatchling, e.run, answer) : undefined;
     this.s.stage.bubble("hatchling", file ? "Your reply is attached." : answer, {
-      hatchling: e.hatchling, talk: e.talk, thread: e.thread, here: !!e.thread && !e.talk,
+      source: "computer", hatchling: e.hatchling, talk: e.talk, thread: e.thread, here: !!e.thread && !e.talk,
       ...(file ? { attachments: [file] } : {}),
     });
   }
 }
 
 /** What the cloud half is told: the task comes from its own local half, in a conversation with the owner. */
-function framed(task: string): string {
-  return `${task.trim()}\n\nThis comes from your local half, in a conversation with the owner on their Mac. Your final answer goes back to that conversation: write the requested result in full, ready for the owner to read, with sources where appropriate. Changes to the workspace go through egg-propose as always.`;
+function framed(task: string, expected: Expected): string {
+  const delivery = expected === "answer" ? "" : `\nSend the requested result using egg-propose ${expected}. Opal checks the local receipt.`;
+  return `${task.trim()}${delivery}\n\nThis comes from your local half, in a conversation with the owner on their Mac. Your final answer goes back to that conversation: write the requested result in full, ready for the owner to read, with sources where appropriate. Changes to the workspace go through egg-propose as always.`;
 }

@@ -1,5 +1,5 @@
 import { growthWork, serialise } from "@egg/schema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readIdeas } from "../src/growth/look.ts";
 import { subjectsOf } from "../src/growth/signals.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
@@ -84,9 +84,10 @@ describe("every hatchling has a way to grow", () => {
     // Done once, it is offered again while the next stage still waits on finished work.
     driver.script({ say: "Done again." });
     s.growth.grow("h_scout", "gp_run_now");
-    for (let i = 0; i < 100 && s.egg.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM runs WHERE status = 'done'")!.n < 2; i++) await new Promise((r) => setTimeout(r, 50));
-    await new Promise((r) => setTimeout(r, 100));
-    expect(open(s.growth.get("h_scout")!.paths).map((p) => [p.id, p.status])).toEqual([["gp_run_now", "suggested"]]);
+    await vi.waitFor(() => {
+      expect(s.egg.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM runs WHERE status = 'done'")!.n).toBeGreaterThanOrEqual(2);
+      expect(open(s.growth.get("h_scout")!.paths).map(p => [p.id, p.status])).toEqual([["gp_run_now", "suggested"]]);
+    }, { timeout: 10000 });
   });
 
   it("what a helper left for later is its own idea, not the module's", async () => {

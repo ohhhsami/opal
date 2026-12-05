@@ -59,7 +59,7 @@ export async function beginChat(core: Core, loop: RunLoop, channel: ChannelName,
   }
   const task = chatTask(sql, channel, texts, now, spoken);
   const begun = await loop.begin("chat", task);
-  if (begun.run === null) return { ok: false, reason: "over-budget" };
+  if (begun.run === null) return { ok: false, reason: begun.reason };
   for (const text of texts) noteTurn(sql, "owner", text, now);
   return { ok: true };
 }

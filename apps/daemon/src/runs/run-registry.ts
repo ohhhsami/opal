@@ -1,20 +1,39 @@
 // Live runs, their history, and the controls shared by the stage and the runner.
-import type { Hatchling, Op, Run, RunDetails, RunEvent, RunStatus, WorkItem } from "@egg/schema";
+import type { ChatSource, Hatchling, Op, Run, RunDetails, RunEvent, RunStatus, WorkItem } from "@egg/schema";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { applyOps, OpsError } from "../data/ops.ts";
 import type { Services } from "../services.ts";
-import type { Outcome } from "./runner.ts";
+import type { Outcome, StartInput } from "./runner.ts";
 import { readRunDetails } from "./run-details.ts";
 import { type RunLog, runLog } from "./run-log.ts";
 import { Requests } from "./requests.ts";
-import { Topics } from "./topics.ts";
+import { shortTitle, Topics } from "./topics.ts";
 import { interruptOldRuns, INTERRUPTED } from "./recovery.ts";
 
+/** Identity is shared by all runs answering one human turn, including work handed to a helper. */
+export type DialogueTurn = { thread: string };
 /** `slot` is the folder the run works in: the hatchling's own, or one beside it. `leg` ends the agent's present stretch, `hold` is what a put-down run waits for. `steer` holds what the user said for it meanwhile. `memory` is the key of its session. `topic` is the lasting work it does beside the hatchling's own, `title` its name, `line` what it does now. */
-export type Active = { voiceTurn?: string; conversational?: boolean; run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
+export type Active = { source: ChatSource; replyTo?: DialogueTurn; voiceTurn?: string; conversational?: boolean; run: string; hatchling: string; request: string; slot: string; abort: AbortController; leg: AbortController | null; retarget?: boolean; hold: Promise<string> | null; steer: string[]; memory?: string; thread: string; cancelled?: boolean; topic?: string; title: string; named: boolean; line: string | null; done: Promise<Outcome>; kept?: string; closed?: boolean; make?: boolean };
+
+export const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"];
 
 export class RunRegistry {
+  private latest = new Map<string, DialogueTurn>();
+  beginTurn(thread: string): DialogueTurn {
+    const turn = { thread };
+    this.latest.set(thread, turn);
+    return turn;
+  }
+  currentTurn(thread: string) { return this.latest.get(thread); }
+  replyTo(id: string) { return this.active.get(id)?.replyTo; }
+  stale(turn: DialogueTurn) { return this.currentTurn(turn.thread) !== turn; }
+  private delivery(id: string): ChatSource | undefined {
+    const a = this.active.get(id);
+    if (!a) return undefined;
+    if (a.source === "chat" && a.replyTo !== this.currentTurn(a.replyTo?.thread ?? a.thread)) return "task";
+    return a.source;
+  }
   protected active = new Map<string, Active>();
   readonly topics: Topics;
   readonly requests: Requests;
@@ -22,6 +41,7 @@ export class RunRegistry {
   protected s: Services;
   constructor(services: Services) {
     this.s = services;
+    services.stage.liveSource = id => this.delivery(id);
     this.topics = new Topics(services.egg);
     this.requests = new Requests(services);
     services.egg.db.transaction(() => {
@@ -32,7 +52,7 @@ export class RunRegistry {
 
   get(id: string): Run | undefined {
     const r = this.s.egg.db.get<Record<string, string | number | null>>("SELECT * FROM runs WHERE id = ?", id);
-    return r && { id: String(r.id), hatchling: String(r.hatchling), request: String(r.request), status: r.status as RunStatus, startedAt: String(r.started_at), endedAt: r.ended_at as string | null, commit: r.commit_id as string | null, tokens: Number(r.tokens), note: r.note as string | null, session: r.session as string | null };
+    return r && { queue: this.s.egg.db.meta(`run:queue:${id}`), title: this.s.egg.db.meta(`run:title:${id}`) ?? shortTitle(String(r.request)), source: (r.source ?? r.origin ?? "chat") as Run["source"], id: String(r.id), hatchling: String(r.hatchling), request: String(r.request), status: r.status as RunStatus, startedAt: String(r.started_at), endedAt: r.ended_at as string | null, commit: r.commit_id as string | null, tokens: Number(r.tokens), note: r.note as string | null, session: r.session as string | null };
   }
 
   list(limit = 50, hatchling?: string): Run[] {
@@ -40,7 +60,22 @@ export class RunRegistry {
     const rows = hatchling === undefined
       ? db.all<{ id: string }>("SELECT id FROM runs ORDER BY started_at DESC, rowid DESC LIMIT ?", limit)
       : db.all<{ id: string }>("SELECT id FROM runs WHERE hatchling = ? ORDER BY started_at DESC, rowid DESC LIMIT ?", hatchling, limit);
-    return rows.map((r) => this.get(r.id)!);
+    return rows.map(({ id }) => {
+      const run = this.get(id)!;
+      if (run.status !== "done") return run;
+      const unfinished = db.get<NonNullable<Run["unfinished"]>>(
+        "SELECT status, note, said FROM requests WHERE run=? AND status IN ('waiting','open') ORDER BY updated DESC LIMIT 1", id);
+      return unfinished ? { ...run, unfinished } : run;
+    });
+  }
+
+  /** Runs today of work nobody asked for in words. A run from before origins were kept counts too. */
+  runsToday(hatchling: string): number {
+    const day = new Date().toISOString().slice(0, 10);
+    const owners = OWNER_ASKED.map((o) => `'${o}'`).join(", ");
+    return this.s.egg.db.get<{ n: number }>(`SELECT
+      (SELECT count(*) FROM runs WHERE hatchling=? AND substr(started_at,1,10)=? AND status!='over-budget' AND (origin IS NULL OR origin NOT IN (${owners}))) +
+      (SELECT count(*) FROM evolution_trials WHERE helper=? AND substr(at,1,10)=?) AS n`, hatchling, day, hatchling, day)?.n ?? 0;
   }
 
   details(id: string): RunDetails | undefined {
@@ -56,7 +91,12 @@ export class RunRegistry {
   /** The run in flight in a conversation, whichever hatchling has it. */
   runIn(thread: string): string | undefined { return [...this.active.values()].find((a) => a.thread === thread)?.run; }
   /** Whether a run in flight makes something apart (`makes.ts`): no new turn of the hatchling's is weighed against it. */
-  isMake(id: string): boolean { return !!this.active.get(id)?.make; }
+  dialogueWork(hatchling: string, thread: string): Run[] {
+    return this.running(hatchling).filter(r => {
+      const a = this.active.get(r.id);
+      return a?.source === "chat" && !a.make && a.thread === thread;
+    });
+  }
 
   protected of(hatchling: string): Active[] { return [...this.active.values()].filter((a) => a.hatchling === hatchling); }
   /** Every run in flight, a hatchling's own before the ones beside it. */
@@ -88,10 +128,10 @@ export class RunRegistry {
     const file = join(this.s.egg.dir, "runs", run.id, "events.jsonl");
     try { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ seq: n, at: new Date().toISOString(), ...event }) + "\n"); } catch { /* the log is best effort */ }
     const a = this.active.get(run.id);
-    this.s.egg.stream.emit({ type: "run", run: run.id, hatchling: run.hatchling, event, ...(a?.voiceTurn ? { voiceTurn: a.voiceTurn, conversational: a.conversational === true } : {}), ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
+    this.s.egg.stream.emit({ type: "run", run: run.id, thread: a?.thread, source: this.delivery(run.id) ?? run.source, hatchling: run.hatchling, event, ...(a?.voiceTurn ? { voiceTurn: a.voiceTurn, conversational: a.conversational === true } : {}), ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
     if (event.type === "tool_use") this.s.egg.stream.emit({ type: "activity", run: run.id, hatchling: run.hatchling, line: event.label });
     if (a && (event.type === "status" || (event.type === "tool_use" && event.label !== a.line))) { if (event.type === "tool_use") a.line = event.label; this.work(run.hatchling); }
-    if (event.type === "compacted") this.s.stage.compacted(run.hatchling, this.talkOf.get(run.id));
+    if (event.type === "compacted") this.s.stage.compacted(run.hatchling, this.talkOf.get(run.id), run.id);
   }
 
   async shutdown(): Promise<void> {
@@ -129,12 +169,13 @@ export class RunRegistry {
    * answer. Otherwise its present stretch ends and the agent goes on in the same memory and folder with them.
    * False when the run is gone or is landing its work.
    */
-  steer(id: string, words: string, note = "", voiceTurn?: string): boolean {
+  steer(id: string, words: string, note = "", voiceTurn?: string, replyTo?: DialogueTurn): boolean {
     const a = this.active.get(id);
     const status = this.get(id)?.status;
     // A run landing its work has nothing left to steer: the words wait for it to end.
     // Nor has one that has ended and is only putting its folder away: nothing would read them.
     if (!a || a.closed || status === "checking") return false;
+    if (replyTo) a.replyTo = replyTo;
     if (voiceTurn || a.voiceTurn) {
       a.voiceTurn = voiceTurn;
       a.conversational = false;
@@ -162,7 +203,7 @@ export class RunRegistry {
     return list.map((a) => {
       const status = this.get(a.run)?.status ?? "queued";
       const asking = status === "waiting" ? this.s.stage.askOf(a.run) : undefined;
-      return { run: a.run, title: a.title, status, line: a.line, beside: a.slot !== hatchling || !!a.topic, ...(a.make ? { talk: a.thread } : {}), ...(this.requests.goalOf(a.run) ? { goal: true } : {}), ...(asking ? { asking } : {}) };
+      return { source: this.delivery(a.run), run: a.run, title: a.title, queue: this.s.egg.db.meta(`run:queue:${a.run}`), status, line: a.line, beside: a.slot !== hatchling || !!a.topic, ...(a.make ? { talk: a.thread } : {}), ...(this.requests.goalOf(a.run) ? { goal: true } : {}), ...(asking ? { asking } : {}) };
     });
   }
   /** What every hatchling has in flight now, for a page that has just opened. */
@@ -188,7 +229,7 @@ export class RunRegistry {
     if (!raw) return "";
     this.s.egg.db.run("DELETE FROM meta WHERE key = ?", `meanwhile:${key}`);
     const done = JSON.parse(raw) as { title?: string; request: string; said: string; status: string }[];
-    return `Meanwhile, runs beside you did this for the user. Each keeps its own memory and can be picked up again. It is yours to remember:\n${done.map((d) => `- ${d.title ? `${d.title}. ` : ""}Asked: "${d.request}". ${d.status === "done" ? "Ended" : `Ended ${d.status}`}${d.said ? `, saying: "${d.said}"` : ""}.`).join("\n")}`;
+    return `Meanwhile, runs beside you did this for the user. Each keeps its own memory and can be picked up again. Use a result only when the current human turn refers to it:\n${done.map((d) => `- ${d.title ? `${d.title}. ` : ""}Asked: "${d.request}". ${d.status === "done" ? "Ended" : `Ended ${d.status}`}${d.said ? `, saying: "${d.said}"` : ""}.`).join("\n")}`;
   }
 
   /**

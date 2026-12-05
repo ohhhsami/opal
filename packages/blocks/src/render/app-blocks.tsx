@@ -1,5 +1,6 @@
 // Navigation, hatchling and feedback blocks.
 import { assistantName, breadcrumbs, pageTree, type Proposal, STAGE_NAMES, type TreeNode } from "@egg/schema";
+import { QueuePoints } from "../core/queue-points.tsx";
 import { useRef, useState } from "react";
 import { runAction } from "../core/actions.ts";
 import { EditText } from "../core/edit-text.tsx";
@@ -138,13 +139,29 @@ export function ProposalMain({ p }: { p: Proposal }) {
   const rt = useEgg();
   // An arrival, a hatchling growing, or two becoming one: what it does, the reach it gains, the cost.
   const a = p.kind === "bus" || p.kind === "grow" || p.kind === "merge" ? (p.preview as Arrival) : null;
-  const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
+  const names = (refs: string[]) => refs.map(ref => {
+    if (ref === "*") return "all records";
+    const [id, field] = ref.split(".");
+    const collection = rt.definition.collections[id!];
+    if (!collection) return ref;
+    return field ? `${collection.name} (${collection.fields.find(f => f.id === field)?.name ?? field})` : collection.name;
+  }).join(", ");
+  const growing = p.kind === "grow";
   const reasons = (p.payload as { reasons?: string[] } | undefined)?.reasons;
   return (
     <div className="egg-proposal-main">
       <span className="egg-proposal-title">{p.title}</span>
-      {a ? <div className="egg-proposal-facts"><span><span className="egg-ink-3">Does</span>{a.job}</span><span><span className="egg-ink-3">Reads</span>{names(a.reads)}</span><span><span className="egg-ink-3">Changes</span>{names(a.changes)}</span><span><span className="egg-ink-3">Leaves this Mac</span>{a.dataLeaves ? names(a.dataLeaves) || "Yes" : "Nothing"}</span>{p.kind === "merge" && a.routines?.length ? <span><span className="egg-ink-3">Routines</span>{a.routines.join(", ")}</span> : null}{a.tokensPerDay ? <span><span className="egg-ink-3">Up to</span>{Math.round(a.tokensPerDay / 1000)}k tokens a day</span> : null}</div>
-        : reasons?.length ? <span className="egg-ink-2">{reasons.slice(0, 2).join(" · ")}</span> : p.why !== p.title ? <span className="egg-ink-2">{p.why}</span> : null}
+      {a ? <div className="egg-proposal-facts">
+        <QueuePoints text={a.job} />
+        <ul className="egg-queue-points">
+          <li>{a.reads.length ? `${growing ? "It gains read access to" : "It can read"} ${names(a.reads)}.` : growing ? "Its read access stays the same." : "It has no record read access."}</li>
+          <li>{a.changes.length ? `${growing ? "It gains write access to" : "It can change"} ${names(a.changes)}.` : growing ? "Its write access stays the same." : "It has no record write access."}</li>
+          <li>{a.dataLeaves?.length ? `Data sent to its computer includes ${names(a.dataLeaves)}.` : growing && a.dataLeaves === null ? "Its network access stays the same." : "No record data leaves this Mac."}</li>
+          {p.kind === "merge" && !!a.routines?.length && <li>It keeps these routines: {a.routines.join(", ")}.</li>}
+          {!!a.tokensPerDay && <li>Its daily limit is {a.tokensPerDay.toLocaleString("en")} tokens.</li>}
+        </ul>
+      </div> : <QueuePoints className="egg-ink-2" text={reasons?.length ? reasons.join("\n") : p.why !== p.title ? p.why : ""} />}
+      {p.kind === "bus" && typeof (p.payload as { queue?: string })?.queue === "string" && <QueuePoints text={(p.payload as { queue: string }).queue} />}
       {p.sources?.length ? <span className="egg-ink-3">{p.sources.map((u) => { try { return new URL(u).hostname; } catch { return u; } }).join(" · ")}</span> : null}
     </div>
   );

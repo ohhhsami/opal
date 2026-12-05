@@ -2,6 +2,7 @@
 import type { Bubble } from "@egg/schema";
 import { get } from "../api.ts";
 import { getState, go, setState, watchState } from "../state.ts";
+import { recentBubbles } from "./chat-transcript.ts";
 import { floor } from "./floor.ts";
 import { sayHeld } from "./voice.ts";
 
@@ -12,7 +13,7 @@ function keep(hatchling: string): void {
   const id = `w.${hatchling}`;
   void get<{ bubbles: Bubble[] }>(`/api/talks/${id}`).then((r) => setState((s) => {
     const known = new Set(r.bubbles.map((b) => b.id));
-    return { talkBubbles: { ...s.talkBubbles, [id]: [...r.bubbles, ...(s.talkBubbles[id] ?? []).filter((b) => !known.has(b.id))].slice(-80) } };
+    return { talkBubbles: { ...s.talkBubbles, [id]: recentBubbles([...r.bubbles, ...(s.talkBubbles[id] ?? []).filter(b => !known.has(b.id))]) } };
   })).catch(() => undefined);
 }
 

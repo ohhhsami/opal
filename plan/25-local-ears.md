@@ -128,3 +128,11 @@ The models are not in Opal's code. The first start of the voice on this computer
 - **A model that judges the end of a turn** from the sound of it (Smart Turn v3, BSD-2). The pause alone decides today.
 - **The drawer.** Cards come only from the thinker, so the first card is slower than with GPT-Live.
 - **What is on screen** goes with the turn as it does for a typed turn: the page, the open record and the focus.
+
+## The first pause (E10, E16)
+
+With Speaks on, This Mac can play one short recorded acknowledgment during the pause before submission. While the user speaks, the page sends a draft and the previous bubble to the configured decision provider (Jev, Clef or OpenAI Decisions). A repeated draft can play at the detector’s first pause, about 600 ms after speech. A changing draft waits for the finished stretch to confirm it. Revised words discard the earlier choice. The full turn keeps its usual timing and never waits for the judge.
+
+The English Kokoro clips cover requests, agreement, preferences, corrections, complaints, worries, disappointments, good news and thanks. Direct questions, unfinished thoughts, other languages and uncertain decisions get silence. A confidence below 0.8, an unavailable judge or a decision arriving after submission also gets silence. The clips load from the app and use the speaker’s tone while the normal voice warms. Speech resuming cuts a clip. The normal answer has priority. A receipt that played goes with the submitted turn so the two answering models know what the user already heard.
+
+Verified in staging Chrome with a recorded request to move Friday’s review. A scripted decision selected “Got it” and Web Audio started the saved clip before the page submitted the turn. In a timed Moonshine run the clip began 103 ms before submission. One separate run hit a browser WebAssembly memory error before submission. Live provider latency and a real microphone remain unmeasured.

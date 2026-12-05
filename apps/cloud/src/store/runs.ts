@@ -3,7 +3,7 @@ import { getMeta, setMeta, type Sql } from "./sql.ts";
 
 export type Budget = { tokensPerRun: number; runsPerDay: number };
 export type RunStatus = "starting" | "running" | "finishing" | "done";
-export type Trigger = "schedule" | "manual" | "webhook" | "chat";
+export type Trigger = "schedule" | "manual" | "webhook" | "chat" | "conversation";
 
 export type Run = {
   id: string; at: string; day: string; trigger: Trigger; task: string | null; base_commit: string | null;

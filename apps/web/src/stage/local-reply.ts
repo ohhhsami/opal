@@ -1,5 +1,5 @@
 // Owns speech for one submitted turn. A generated buffer only counts as heard when playback starts.
-import type { StreamEvent, VoiceLine } from "@egg/schema";
+import { isDialogue, VOICE_CUES, type VoiceCue, type StreamEvent, type VoiceLine } from "@egg/schema";
 import { sameWords, sayer } from "@egg/voice";
 import type { Mouth } from "./mouth.ts";
 
@@ -11,7 +11,7 @@ function isPreamble(line: string): boolean {
     || /^(?:let me (?:check|look)|i(?:’|')ll (?:check|look)|i(?:’|')m (?:checking|looking into))\b/i.test(line);
 }
 
-export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHeard: () => void) {
+export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHeard: () => void, receipt?: VoiceCue) {
   const feed = sayer();
   let text = "";
   let live = true;
@@ -32,7 +32,9 @@ export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHea
   };
   mark("transcript");
 
+  const redundant = (line: string) => !!receipt && (isPreamble(line) || (sameWords(line, VOICE_CUES[receipt].text) && sameWords(VOICE_CUES[receipt].text, line)));
   function say(lines: string[]) {
+    lines = lines.filter(line => !redundant(line));
     if (!live || !lines.length) return;
     if (!authoritative) {
       authoritative = true;
@@ -45,7 +47,7 @@ export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHea
   return {
     id,
     offer(line: VoiceLine | null) {
-      if (!line || !live || offered || authoritative) return;
+      if (!line || !live || offered || authoritative || redundant(line.text)) return;
       offered = true;
       mouth.say(line.text, () => {
         if (!live || authoritative) return;
@@ -57,6 +59,7 @@ export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHea
     event(ev: StreamEvent) {
       if (!live || ev.seq <= lastSeq) return;
       lastSeq = ev.seq;
+      if ((ev.type === "run" && !isDialogue(ev)) || (ev.type === "bubble" && !isDialogue(ev.bubble))) return;
       if (ev.type === "voice.question" && ev.turn === id && !questions.has(ev.question)) {
         questions.add(ev.question);
         say([ev.question]);
@@ -103,9 +106,9 @@ export function localReply(id: string, mouth: Pick<Mouth, "say" | "stop">, onHea
 
 // The page's numbered event stream also drives the canvas. Subscribe only while a local voice is open.
 let active: ReturnType<typeof localReply> | null = null;
-export function startLocalReply(id: string, mouth: Mouth, onHeard: () => void) {
+export function startLocalReply(id: string, mouth: Mouth, onHeard: () => void, receipt?: VoiceCue) {
   endLocalReply();
-  active = localReply(id, mouth, onHeard);
+  active = localReply(id, mouth, onHeard, receipt);
   return active;
 }
 export function endLocalReply() { const was = active; active = null; was?.stop(); }

@@ -53,7 +53,7 @@ export class LookBack {
 
   /** When the owner last spoke in a conversation. */
   private lastWords(thread: string): string {
-    return this.s.egg.db.get<{ at: string | null }>("SELECT MAX(at) AS at FROM stage WHERE kind = 'bubble' AND thread = ? AND json LIKE '%\"who\":\"user\"%'", thread)?.at ?? "";
+    return this.s.stage.dialogue(thread, 1, "user")[0]?.at ?? "";
   }
 
   private async look({ hatchling, talk, thread }: Spot): Promise<void> {
@@ -66,12 +66,13 @@ export class LookBack {
     const last = this.lastWords(thread);
     if (!last || last <= (s.egg.db.meta(key) ?? "")) return;
     s.egg.db.setMeta(key, last);
-    const going = s.runs.start({ hatchling, request: LOOK_REQUEST, origin: "review", talk, silent: true, effort: "high", extra: lookNote(s.runs.lastSaid(talk)) });
+    const pending = s.runs.requests.reminder(thread, hatchling, "", hatchling === "h_first");
+    const going = s.runs.start({ hatchling, request: LOOK_REQUEST, origin: "review", talk, silent: true, effort: "high", extra: [lookNote(s.runs.lastSaid(talk)), pending].filter(Boolean).join("\n\n") });
     // The run is in flight as soon as it starts: nothing else is in flight here to wait for.
     const run = s.runs.running(hatchling).find((r) => r.request === LOOK_REQUEST);
     if (run) this.looks.add(run.id);
     const out = await going.finally(() => { if (run) this.looks.delete(run.id); });
     const text = out?.run.status === "done" ? out.text.trim() : "";
-    if (text && !missedNothing(text)) s.speak(text, hatchling, out!.run.id, talk);
+    if (text && !missedNothing(text)) s.speak(text, hatchling, out!.run.id, talk, undefined, false, undefined, thread);
   }
 }

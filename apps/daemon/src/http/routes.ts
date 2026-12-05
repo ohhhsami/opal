@@ -21,6 +21,7 @@ import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from
 import { countUse, signal } from "../stage.ts";
 import { voicePrice } from "../spend/prices.ts";
 import { serveKept } from "../models/serve.ts";
+import { voiceCue } from "../voice/cue.ts";
 import { heardLine, spokenTurn } from "../voice/turn.ts";
 import { voiceTopic } from "../voice/topic.ts";
 import { createVoiceSession } from "../voice/session.ts";
@@ -207,7 +208,7 @@ export function routes(r: Router, app: App): void {
     const before = new Set(s().runs.running(hatchling).map((r) => r.id));
     await s().turn(b.task, hatchling, b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : undefined, undefined, true, [], b.goal === true);
     await new Promise((res) => setTimeout(res, 50));
-    return { operation: s().runs.running(hatchling).find((r) => !before.has(r.id))?.id ?? null };
+    return { operation: s().runs.running(hatchling).find((r) => r.source === "chat" && !before.has(r.id))?.id ?? null };
   });
   r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first"), "own", true) }));
   // What the owner asked that is not done yet: in view, picked up again, or dropped by them.
@@ -236,7 +237,7 @@ export function routes(r: Router, app: App): void {
     if (members.length < 2) throw new HttpError(400, "Pick at least two participants");
     return { id: s().talks.between(members, true) };
   });
-  r.get("/api/talks/:id", (c) => { const t = s().talks.get(c.params.id!); if (!t) throw new HttpError(404, "There is no such conversation"); return { talk: t, bubbles: s().talks.bubbles(t.id) }; });
+  r.get("/api/talks/:id", (c) => { const t = s().talks.get(c.params.id!); if (!t) throw new HttpError(404, "There is no such conversation"); return { talk: t, bubbles: s().stage.history(t.id) }; });
   r.post("/api/talks/:id/say", async (c) => { const b = await c.body<{ text: string }>(); if (!b.text?.trim()) throw new HttpError(400, "Say something"); s().talks.say(c.params.id!, b.text.trim()); });
   r.delete("/api/talks/:id", (c) => { s().talks.remove(c.params.id!); return { talks: s().talks.list() }; });
   r.post("/api/threads", () => ({ threads: s().stage.newThread() }));
@@ -260,6 +261,16 @@ export function routes(r: Router, app: App): void {
   // Runs one routine now, or the first one. The run itself goes on after the answer.
   r.post("/api/hatchlings/:id/run", async (c) => { const b = await c.body<{ routine?: string }>().catch(() => ({} as { routine?: string })); const h = hatchling(c.params.id!); const r = b.routine; if (r && !routinesOf(h).some((x) => x.id === r)) throw new HttpError(404, "No such routine"); void s().scheduler.run(h, "action", r).catch((e: Error) => egg().stream.emit({ type: "notice", text: e.message.slice(0, 120) })); return { ok: true }; });
   r.get("/api/room", () => roomNow(s()));
+  r.get("/api/hatchlings/:id/evolution", c => s().evolution.history(hatchling(c.params.id!).id));
+  r.get("/api/hatchlings/:id/evolution/:trial/runs", c => {
+    const offset = Number(c.query.get("offset") ?? 0);
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new HttpError(400, "Invalid offset");
+    return s().evolution.uses(hatchling(c.params.id!).id, Number(c.params.trial), offset);
+  });
+  r.post("/api/hatchlings/:id/evolution/:trial/revert", c => {
+    if (!s().evolution.revert(hatchling(c.params.id!).id, Number(c.params.trial))) throw new HttpError(409, "This instruction is no longer active");
+    return { ok: true };
+  });
   r.get("/api/hatchlings/:id/profile", (c) => profileOf(s(), hatchling(c.params.id!)));
   r.post("/api/hatchlings/:id/routines", async (c) => owner(saveRoutine(s(), hatchling(c.params.id!), await c.body<RoutineInput>())));
   r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
@@ -293,6 +304,11 @@ export function routes(r: Router, app: App): void {
     if (!(VOICE_TONES as readonly string[]).includes(tone)) throw new HttpError(400, "No such voice");
     const { tone: _was, ...rest } = h;
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone: tone as VoiceTone }) }], `Give ${h.name ?? "the helper"} a ${tone} voice`);
+  });
+  r.post("/api/voice/cue", async c => {
+    const { text, previous } = await c.body();
+    if (typeof text !== "string" || s().settings.ears !== "local" || !speaksOf(s().settings)) return { cue: null };
+    return { cue: await voiceCue(s().judge, text, typeof previous === "string" ? previous : "") };
   });
   r.post("/api/voice/topic", async c => {
     const { from, text, previous } = await c.body<{ from: string; text: string; previous?: string }>();
@@ -398,7 +414,7 @@ export function routes(r: Router, app: App): void {
   r.get("/api/cloud/:hatchling/:what", async (c) => {
     const { hatchling, what } = c.params as { hatchling: string; what: string };
     if (what === "file") {
-      const bytes = await s().cloud.call<ArrayBuffer>("GET", `/h/${hatchling}/files/${encodeURIComponent(c.query.get("key") ?? "")}`);
+      const bytes = await s().cloud.call<ArrayBuffer>("GET", `/h/${hatchling}/files/${encodeURIComponent(c.query.get("key") ?? "")}`, undefined, {}, true);
       c.res.writeHead(200, { "content-type": "application/octet-stream", "content-disposition": "attachment", "x-content-type-options": "nosniff" });
       c.res.end(Buffer.from(bytes));
       return;

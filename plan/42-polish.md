@@ -20,7 +20,7 @@ An assistant builds a page from its blocks and a wireframe in words; it never se
 |---|---|
 | Title | At most 6 words |
 | Why | At most 12 words: what the picture shows |
-| Task | One to three sentences to the builder: which blocks, how |
+| Task | One simple English sentence per step |
 | Status | `open`, `working`, `done`, `failed`, `dropped` |
 
 - Stored in the workspace's `polish` table. Not shown anywhere. The id is the page and the title, so the same thing raised again is the same task: left alone while it waits, not raised again for 14 days after it was done or dropped, given up after failing twice.

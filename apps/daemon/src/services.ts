@@ -22,6 +22,7 @@ import { Polish } from "./polish/polish.ts";
 import { BoardLines } from "./hatchlings/board-lines.ts";
 import { Nudges } from "./hatchlings/nudges.ts";
 import { Pins } from "./pins.ts";
+import { Evolution } from "./evolution/evolution.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
 import { Bus } from "./hatchlings/bus.ts";
 import { configuredJudge } from "./judges/provider.ts";
@@ -34,6 +35,7 @@ import { FakeDriver } from "./runs/fake.ts";
 import { byWords, type Decision, whileBusy } from "./runs/busy.ts";
 import { readTurn } from "./runs/effort.ts";
 import { goalInWords, goalNote } from "./runs/goals.ts";
+import type { DialogueTurn } from "./runs/run-registry.ts";
 import { LookBack } from "./runs/look-back.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
@@ -60,6 +62,7 @@ export class Services {
   readonly runs: Runs;
   /** A minute after the owner's work ends, the hatchling looks back for anything missed. */
   readonly lookBack: LookBack;
+  readonly evolution: Evolution;
   readonly scheduler: Scheduler;
   readonly growth: Growth;
   readonly talks: Talks;
@@ -106,34 +109,36 @@ export class Services {
     this.stage = new Stage(egg);
     // A taken offer is a turn the user gave with one click: the hatchling that offered does the work.
     // Offered while its work was still in flight, it is more for that work: it takes it in and goes on, never stopped by it.
-    this.stage.onOffer = (hatchling, task) => void (async () => {
+    this.stage.onOffer = (hatchling, task, run) => void (async () => {
       if (!this.egg.definition.hatchlings[hatchling]) return;
       const took = "The user took your offer with one click: build it now, no plan card and no further question unless it changes or removes existing data.";
-      const front = this.runs.front(hatchling);
-      if (front && this.runs.steer(front.id, task, took)) return;
-      if (front) await this.runs.ended(front.id);
-      await this.runs.start({ hatchling, request: task, origin: "chat", busy: "beside", extra: took });
+      if (run && this.runs.steer(run, task, took)) return;
+      await this.runs.start({ hatchling, request: task, origin: "chat", source: "approval", busy: "beside", extra: took });
     })().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     // A question answered after a restart: nobody waits on it, so its hatchling gets the answer as a turn.
     this.stage.onLate = ({ by, question, answer, run }) => void (async () => {
       const h = this.egg.definition.hatchlings[by];
       if (!h) return;
+      const cloudQuestion = /^cloud-question:(\d+)$/.exec(run ?? "");
+      if (cloudQuestion) {
+        this.stage.bubble("user", answer, { source: "approval" });
+        await this.cloud.answerQuestion(h, Number(cloudQuestion[1]), question, answer);
+        return;
+      }
       // What it was doing when it asked is picked up again, with the answer.
       const asked = run ? this.runs.requests.ofRun(run) : undefined;
       if (asked && this.runs.requests.answered(asked, answer) && this.carryOn(asked, answer, question)) return;
-      this.stage.bubble("user", answer);
+      this.stage.bubble("user", answer, { source: "approval" });
       const told = `The user answered "${question}" with: ${answer}`;
       if (h.runs === "cloud+local") { await this.cloud.runNow(h, told); return; }
-      const front = this.runs.front(by);
-      // Work of its own that waits on another question is not answered with this one.
-      if (front && front.status !== "waiting" && this.runs.steer(front.id, told)) return;
-      await this.runs.start({ hatchling: by, request: answer, origin: "chat", busy: "beside", extra: `You asked the user: "${question}". This is their answer, given after you had stopped waiting for it. Go on from there.` });
+      await this.runs.start({ hatchling: by, request: answer, origin: "chat", source: "approval", busy: "beside", extra: `You asked the user: "${question}". This is their answer, given after you had stopped waiting for it. Go on from there.` });
     })().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     this.proposals = new Proposals(this);
     this.bus = new Bus(this);
     this.keepers = new Keepers(this);
     this.runs = new Runs(this);
     this.lookBack = new LookBack(this);
+    this.evolution = new Evolution(this);
     this.scheduler = new Scheduler(this);
     this.growth = new Growth(this);
     this.talks = new Talks(this);
@@ -145,6 +150,7 @@ export class Services {
     this.board = new BoardLines(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
+      if (ev.type === "bubble" && ev.bubble.who === "user") this.evolution.interrupt();
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
       if (id) this.hatch(id);
       // A module that gets its first collection gets a keeper.
@@ -224,32 +230,39 @@ export class Services {
    * or something new beside it, first, or in its place.
    * `quiet` is for words already in the thread. Resolves once the words have reached their run.
    */
-  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false, voiceTurn?: string): Promise<void> {
+  async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false, voiceTurn?: string, retryTurn?: DialogueTurn): Promise<void> {
+    this.evolution.interrupt();
     // `/goal` typed, or a goal said in so many words, makes the turn a goal (plan/26-several-at-once.md).
     if (!goal) ({ goal, text } = goalInWords(text));
     const talk = hatchling === "h_first" ? undefined : this.talks.helper(hatchling);
     // The same words again a moment later are one turn heard twice, not a second request.
     if (!quiet && !attachments.length && this.stage.echo(text, talk)) return;
     // The owner speaks: a look back waits for the next pause, and one in flight gives way.
+    const thread = retryTurn?.thread ?? talk ?? this.stage.thread;
+    const previousTurn = this.runs.currentTurn(thread);
+    const replyTo = retryTurn ?? this.runs.beginTurn(thread);
     const looking = this.lookBack.yieldTo(hatchling);
     if (looking) await looking;
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";
     const request = text.trim() || "Please inspect the attached files and tell me what you find.";
     // What it makes apart (makes.ts) is never weighed against new words here: those go in its own conversation.
-    const work = this.runs.running(hatchling).filter((r) => !this.runs.isMake(r.id));
-    const front = this.runs.front(hatchling);
+    const work = this.runs.dialogueWork(hatchling, replyTo.thread);
+    const own = this.runs.front(hatchling);
+    const front = work.find(r => r.id === own?.id);
     // What was shown of a reply the user spoke over goes into the thread before their words. Otherwise their words show at once.
-    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, voiceTurn, attachments: attachments.length ? attachments : undefined }); };
+    const say = () => { if (!quiet) this.stage.bubble("user", text, { talk, thread: replyTo.thread, voiceTurn, attachments: attachments.length ? attachments : undefined }); };
     if (!(front && read)) say();
     // Whether the words are work, and how hard to think, are weighed while the words are placed, so they cost no extra wait.
-    const last = read || this.lastReply(talk);
+    const last = read || this.lastReply(replyTo.thread);
     const { effort, asks: judged } = readTurn(this.judge, request, last);
     // A goal is work whatever its words.
     const asks = goal ? undefined : judged;
     let d: Decision = { how: "stop" };
-    const past = this.runs.topics.recent(talk ?? this.stage.thread, hatchling, this.runs.busyTopics(hatchling));
+    const past = this.runs.topics.recent(replyTo.thread, hatchling, this.runs.busyTopics(hatchling));
     if (work.length || past.length) {
-      d = await whileBusy(this.judge, work, request, heard !== undefined, last, past);
+      d = await whileBusy(this.judge, work.map(r => ({
+        ...r, earlier: this.runs.replyTo(r.id) !== previousTurn, asking: r.status === "waiting" ? this.stage.askOf(r.id) : undefined,
+      })), request, heard !== undefined, last, past);
       // Files reach a run only when it starts.
       if (d.how === "steer" && attachments.length) d = { how: "beside" };
       // A goal is a request of its own, kept at: it takes the place of the work it would steer, carrying what that was asked.
@@ -257,22 +270,23 @@ export class Services {
       // While its own work is put down there is nothing in flight to end or put down: something new runs beside it.
       if ((d.how === "stop" || d.how === "pause") && this.runs.putDown(hatchling)) d = { how: "beside" };
     }
+    if (this.runs.stale(replyTo)) d = { how: "beside" };
     if (d.how === "steer") {
       const onFront = d.run === front?.id;
       const note = !onFront || heard === undefined ? "" : read
         ? `They spoke over your reply. It had got this far: "${read}". Do not repeat what they read.`
         : "They spoke over you before any of your reply was shown.";
       if (front && read) { if (onFront) this.speak(`${read.slice(0, 1200)} …`, hatchling, voiceTurn ? front?.id : undefined, talk); say(); }
-      if (this.runs.steer(d.run, request, note, voiceTurn)) return;
+      if (this.runs.steer(d.run, request, note, voiceTurn, replyTo)) return;
       // It was landing its work: the words wait for it, then are weighed again.
       await this.runs.ended(d.run);
-      return this.turn(text, hatchling, context, undefined, true, attachments, goal, voiceTurn);
+      return this.turn(text, hatchling, context, undefined, true, attachments, goal, voiceTurn, replyTo);
     }
     if (d.how === "back") {
       if (front && read) say();
       // More for earlier work goes on with what that work was asked, not a request of its own.
-      const again = this.runs.requests.ofTopic(talk ?? this.stage.thread, d.topic);
-      void this.runs.start({ hatchling, request, voiceTurn, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, again, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      const again = this.runs.requests.ofTopic(replyTo.thread, d.topic);
+      void this.runs.start({ hatchling, request, voiceTurn, replyTo, origin: "chat", talk, extra: [context, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: "beside", topic: d.topic, again, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
       return;
     }
     const how = d.how;
@@ -284,20 +298,19 @@ export class Services {
     const unfinished = !ends ? "" : byWords(request) === "stop"
       ? `These words stopped your work on "${front.request}" before it was finished.`
       : `Your work on "${front.request}" was not finished when these words came, and has stopped. It is still to do unless they cancel it or ask for something in its place: do it together with what they ask now, and say if part of it is left.`;
-    const extra = [context, cut, unfinished, hatchling === "h_first" ? this.growth.commentsFor() : ""].filter(Boolean).join("\n\n");
+    const extra = [context, cut, unfinished].filter(Boolean).join("\n\n");
     // The reply in flight ends first, so none of it arrives after the user's words. What was shown of it stays in the thread.
     // Words that cancel drop what the work was asked; any others carry it to the run that follows.
     const cancels = ends && byWords(request) === "stop";
     if (ends && !cancels) this.runs.requests.carry(front.id);
     if (ends) await this.runs.stop(hatchling, "front", cancels);
     if (front && read) { if (ends) this.speak(`${read.slice(0, 1200)} …`, hatchling, voiceTurn ? front?.id : undefined, talk); say(); }
-    void this.runs.start({ hatchling, request, voiceTurn, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+    void this.runs.start({ hatchling, request, voiceTurn, replyTo, origin: "chat", talk, extra: [extra, goal ? goalNote([]) : ""].filter(Boolean).join("\n\n") || undefined, busy: how, attachments, effort: goal ? "high" : effort, goal, asks }).catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
   }
 
   /** The last thing a hatchling said in this conversation: what new words may answer. */
-  private lastReply(talk?: string): string {
-    const row = this.egg.db.get<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? AND json NOT LIKE '%\"who\":\"user\"%' ORDER BY at DESC, rowid DESC LIMIT 1", talk ?? this.stage.thread);
-    return row ? (JSON.parse(row.json) as { text?: string }).text ?? "" : "";
+  private lastReply(thread: string): string {
+    return this.stage.dialogue(thread, 1, "hatchling")[0]?.text ?? "";
   }
 
   /**
@@ -314,12 +327,12 @@ export class Services {
     const where = this.runs.requests.threadOf(id) ?? this.stage.thread;
     const talk = this.talks.get(where) ? where : undefined;
     const here = !talk && r.hatchling !== "h_first";
-    if (answer) this.stage.bubble("user", answer, { talk });
+    if (answer) this.stage.bubble("user", answer, { talk, source: "task" });
     // A goal is told every try before this one, the owner's answers among them, so it finds another way.
     const extra = r.goal ? goalNote(this.runs.requests.triesOf(r.id))
       : answer ? `You last said: "${asked ?? r.said ?? ""}". The user answers: "${answer}". Go on with this from there, finish it, and say when it is done.`
       : `The user asks you to carry on with this. It was not done${r.note ? `: ${r.note.toLowerCase()}` : ""}. Look at what is already there first, finish it, and say when it is done.`;
-    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "high", extra })
+    void this.runs.start({ hatchling: r.hatchling, request: r.text, origin: "chat", source: "task", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "high", extra })
       .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     return true;
   }
@@ -342,5 +355,5 @@ export class Services {
       try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }
-  async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
+  async stop(): Promise<void> { this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

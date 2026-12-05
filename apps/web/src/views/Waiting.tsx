@@ -1,7 +1,7 @@
 // Toasts that stay. Anything waiting for the owner's yes or no shows here, wherever they are, until it is answered
 // or put away: a proposal, a choice, what a hatchling's cloud computer asks to do, a message to someone, or what
 // the heartbeat raised (plan/32-heartbeat.md). Putting one away leaves it waiting where it was raised.
-import { canAlways, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@egg/blocks";
+import { canAlways, QueuePoints, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@egg/blocks";
 import { CHANNEL_INFO, takesOver } from "@egg/schema";
 import { type MouseEvent as Press, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
@@ -105,7 +105,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           <button type="button" className="egg-button" data-tone="accent" {...k.button("send")} disabled={!words.trim() || !!k.busy} onClick={() => deliver("send")}>Send</button>
         </div>
       </> : w.kind === "approval" ? <>
-        <div className="egg-proposal-main"><span className="waiting-question">{w.approval.action}</span>{w.approval.detail && <span className="egg-ink-2">{w.approval.detail}</span>}</div>
+        <div className="egg-proposal-main"><span className="waiting-question">{w.approval.action}</span>{w.approval.detail && <QueuePoints className="egg-ink-2" text={w.approval.detail} />}</div>
         {replyBox}
         <div className="waiting-actions">
           {takesOver(w.approval) ? <TakeOver hatchling={w.hatchling} name={name} k={k} answer={allow} /> : <>
@@ -115,7 +115,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           </>}
         </div>
       </> : w.kind === "nudge" ? <>
-        <div className="egg-proposal-main"><span className="waiting-question">{w.nudge.title}</span>{w.nudge.detail && <span className="egg-ink-2">{w.nudge.detail}</span>}</div>
+        <div className="egg-proposal-main"><span className="waiting-question">{w.nudge.title}</span>{w.nudge.detail && <QueuePoints className="egg-ink-2" text={w.nudge.detail} />}</div>
         {replyBox}
         <div className="waiting-actions">
           <button type="button" className="egg-button" {...k.button("later")} onClick={() => take(false)}>Not now</button>

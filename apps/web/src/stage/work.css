@@ -25,11 +25,14 @@
 @media (prefers-reduced-motion: reduce) { .work-chip, .work-chip .work-mark { animation: none !important; } }
 
 /* The name of the work a reply came from, over the reply. */
+.chat-updates { max-height: 18vh; overflow-y: auto; font-size: 12px; }
+.chat-updates > summary { cursor: pointer; color: var(--egg-ink-3); }
+.chat-updates .bubble { margin-top: var(--egg-2); }
 .bubble-topic { display: block; margin-bottom: 3px; font: 600 11px/1.2 var(--egg-font, inherit); letter-spacing: 0.01em; color: var(--egg-accent); }
 
 .work-chip[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--egg-accent), 0 10px 26px -14px var(--egg-shadow); }
 .work-doing { max-width: 110px; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--egg-ink-2); }
-.work-panel { flex: none; align-self: stretch; box-sizing: border-box; max-height: min(56vh, 460px); overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 14px 16px; border-radius: 18px; background: color-mix(in oklch, var(--egg-surface) 88%, transparent); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 22px 50px -20px var(--egg-shadow); animation: work-in 200ms var(--egg-ease, ease-out); }
+.work-panel { flex: none; align-self: stretch; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 14px 16px; border-radius: 18px; background: color-mix(in oklch, var(--egg-surface) 88%, transparent); backdrop-filter: blur(22px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 22px 50px -20px var(--egg-shadow); animation: work-in 200ms var(--egg-ease, ease-out); }
 .work-panel-head { display: flex; align-items: center; gap: 8px; }
 .work-panel .work-mark { width: 8px; height: 8px; margin: 3px; border-radius: 50%; }
 .work-panel[data-state="running"] .work-mark, .work-panel[data-state="checking"] .work-mark { background: var(--egg-accent); animation: work-breathe 1.4s ease-in-out infinite; }
@@ -39,12 +42,11 @@
 .work-panel[data-state="ended"] .work-mark { width: 14px; height: 14px; margin: 0; display: grid; place-items: center; color: #fff; background: var(--egg-ink-3); }
 .work-panel-title { font: 600 13.5px/1.2 var(--egg-font, inherit); color: var(--egg-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .work-panel-state { flex: 1; min-width: 0; font: 400 12.5px/1.2 var(--egg-font, inherit); color: var(--egg-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.work-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
-.work-steps li { position: relative; padding-left: 16px; font: 400 12.5px/1.3 var(--egg-font, inherit); color: var(--egg-ink-2); }
-.work-steps li::before { content: ""; position: absolute; left: 3px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--egg-ink-3); }
+.work-steps { list-style: decimal outside; margin: 0; padding-inline-start: 1.65em; }
+.work-steps li { padding-block: 2px; font: 400 12.5px/1.3 var(--egg-font, inherit); color: var(--egg-ink-2); }
 .work-steps li[data-now] { color: var(--egg-ink); }
-.work-steps li[data-now]::before { background: var(--egg-accent); animation: work-breathe 1.4s ease-in-out infinite; }
-.work-words { overflow: auto; min-height: 0; flex: 0 1 auto; max-height: 220px; padding-top: 8px; border-top: 0.5px solid var(--egg-line); font: 400 13px/1.45 var(--egg-font, inherit); color: var(--egg-ink); white-space: pre-wrap; }
+.work-steps li[data-now]::marker { color: var(--egg-accent); }
+.work-words { overflow-wrap: anywhere; padding-top: 8px; border-top: 0.5px solid var(--egg-line); font: 400 13px/1.45 var(--egg-font, inherit); color: var(--egg-ink); white-space: pre-wrap; }
 @media (prefers-reduced-motion: reduce) { .work-panel, .work-panel .work-mark, .work-steps li::before { animation: none !important; } }
 .work-ask { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 0.5px solid var(--egg-line); }
 .work-ask-question { font: 500 13.5px/1.35 var(--egg-font, inherit); color: var(--egg-ink); }
@@ -61,20 +63,28 @@
 .work-who:hover { box-shadow: 0 0 0 2px color-mix(in oklch, var(--egg-accent) 35%, transparent); }
 .work-who:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* What its hatchling last said about it: the question it waits on, or why it stopped. */
-.work-request { overflow-y: auto; }
-.work-request-heading { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.work-request-heading { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .work-request-heading > span { flex: 0 1 auto; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .work-said { flex: none; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/1.45 var(--egg-font, inherit); color: var(--egg-ink); }
 .work-goal-text::placeholder { color: var(--egg-ink-3); }
-.work-goal-text { all: unset; box-sizing: border-box; width: 100%; field-sizing: content; min-height: 1lh; max-height: 220px; overflow-y: auto; cursor: text; }
+.work-goal-text { all: unset; box-sizing: border-box; width: 100%; field-sizing: content; min-height: 1lh; overflow: clip; cursor: text; }
 .work-goal-text:focus-visible { border-top-color: var(--egg-accent); }
-/* Long suggestions scroll together, keeping the owner's own reply in reach. */
-.work-panel:has(.choices) { overflow-y: auto; }
-.work-panel .work-ask { min-height: 0; }
-.work-panel .choices { flex-flow: column nowrap; align-items: stretch; min-height: 80px; }
-.work-panel .choices-options { display: flex; flex-wrap: wrap; gap: 6px; min-height: 0; overflow-y: auto; }
-.work-panel .choices-options .egg-button { box-sizing: border-box; line-height: 1.3; }
-.work-panel .choices-reply { flex: none; }
+/* All choices share a row that wraps and grows above the reply. */
+.work-panel .choices-options { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: inherit; }
+.work-panel .choices .egg-button { box-sizing: border-box; line-height: 1.3; overflow-wrap: anywhere; }
 /* Room for an open card: what is above it slides up, and what slides past the top of the column hides (work-room.ts). */
 .side-column > * { translate: 0 calc(var(--shift, 0px) * -1); }
 :is(.waiting-toast, .waiting-more)[data-pushed], .work-chip[data-pushed] { opacity: 0; pointer-events: none; transition: opacity 180ms; }
+
+.work-caption { font-size: 12px; font-weight: 550; color: var(--egg-ink-2); }
+.work-caption + .work-said { margin-top: 3px; }
+.work-field, .goal-next { display: grid; gap: 6px; }
+.goal-next { border-block-start: 1px solid var(--egg-line); padding-top: 10px; }
+.goal-next fieldset { min-width: 0; margin: 0; border: 0; padding: 0; }
+.goal-next legend { padding: 0 0 4px; }
+.goal-next label, .goal-custom { display: flex; align-items: baseline; gap: 8px; padding: 6px; border-radius: 8px; font-size: var(--egg-text-s); overflow-wrap: anywhere; }
+.goal-next label { cursor: pointer; }
+.goal-next :is(label, .goal-custom):has(:checked) { background: var(--egg-accent-soft); }
+.goal-next input[type="radio"] { flex: none; margin: 0; accent-color: var(--egg-accent); }
+.goal-custom { align-items: center; }
+.goal-next > button { justify-self: start; }

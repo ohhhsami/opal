@@ -1,6 +1,6 @@
 // A hatchling's routines and its work in progress. Each routine is one job: what it does, what starts it, when it
 // next runs; any of them runs now on a press. Also what it has waiting for the owner. Labels and data only (E16).
-import { Icon, ProposalRow } from "@egg/blocks";
+import { Icon, ProposalRow, QueuePoints } from "@egg/blocks";
 import type { LessonStep, Proposal, Run, SourceTriggerState, Tier } from "@egg/schema";
 import { useState } from "react";
 import { post } from "../api.ts";
@@ -79,9 +79,9 @@ export function Work({ p }: { p: Profile }) {
   if (!running && !waiting.length && !deferred.length) return <div className="egg-ink-3 routine-empty">Nothing in progress</div>;
   return (
     <div className="routine">
-      {running && <section><div className="routine-label"><span className="egg-pulse" />Now</div><div className="routine-line"><span>{running.request}</span>{running.note && <span className="egg-ink-3">{running.note}</span>}</div></section>}
+      {running && <section><div className="routine-label"><span className="egg-pulse" />Now</div><div className="routine-line"><span>{running.title || running.request.split("\n")[0]?.slice(0, 80)}</span>{running.queue && <QueuePoints text={running.queue} />}{running.note && <span className="egg-ink-3">{running.note}</span>}</div></section>}
       {waiting.length > 0 && <section><div className="routine-label"><Icon name="check" size={14} />Waiting for you</div><div className="egg-proposals">{waiting.map((x) => <ProposalRow key={x.id} p={x} />)}</div></section>}
-      {deferred.length > 0 && <section><div className="routine-label"><Icon name="history" size={14} />Later</div>{deferred.map((d) => <div className="routine-line" key={d.what}><span>{d.what}</span><span className="egg-ink-3">{d.why}</span></div>)}</section>}
+      {deferred.length > 0 && <section><div className="routine-label"><Icon name="history" size={14} />Later</div>{deferred.map((d) => <div className="routine-line" key={d.what}><span>{d.what}</span><QueuePoints className="egg-ink-3" text={d.why} /></div>)}</section>}
     </div>
   );
 }

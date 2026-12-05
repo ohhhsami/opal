@@ -71,14 +71,15 @@ export class Talks {
   }
 
   /** The last of a talk, as lines a hatchling can read. */
-  private transcript(id: string, n = 12): string {
-    return this.bubbles(id, n).filter((b) => !b.mark && b.text).map((b) => `${b.who === "user" ? "User" : this.name(b.hatchling ?? "")}: ${b.text}`).join("\n");
+  private transcript(id: string, dialogue: boolean, n = 12): string {
+    const bubbles = dialogue ? this.s.stage.dialogue(id, n) : this.bubbles(id, n);
+    return bubbles.filter((b) => !b.mark && b.text).map((b) => `${b.who === "user" ? "User" : this.name(b.hatchling ?? "")}: ${b.text}`).join("\n");
   }
 
-  private brief(t: TalkInfo, me: string): string {
+  private brief(t: TalkInfo, me: string, dialogue = false): string {
     const others = t.members.filter((m) => m !== me).map((m) => `${this.name(m)} (${m})`);
     const who = [...(t.user ? ["the user"] : []), ...others].join(", ");
-    return `This turn is in a conversation (${t.id}) with ${who}. Your final words are posted there: one or two short sentences. To ask the others something, use message with talk "${t.id}".\n\nSo far:\n${this.transcript(t.id)}`;
+    return `This turn is in a conversation (${t.id}) with ${who}. Your final words are posted there: one or two short sentences. To ask the others something, use message with talk "${t.id}".\n\nSo far:\n${this.transcript(t.id, dialogue)}`;
   }
 
   /** The user says something in a talk. Every hatchling in it takes a turn. */
@@ -88,9 +89,10 @@ export class Talks {
     if (t.kind === "make") return this.s.makes.say(id, text);
     if (!t.user) { this.db.run("UPDATE talks SET user = 1 WHERE id = ?", id); t.user = true; this.s.egg.stream.emit({ type: "talks" }); }
     this.s.stage.bubble("user", text, { talk: id });
+    const replyTo = this.s.runs.beginTurn(id);
     for (const h of t.members) {
-      const extra = this.brief(t, h);
-      void this.s.runs.start({ hatchling: h, request: text, origin: "chat", talk: id, extra }).catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
+      const extra = this.brief(t, h, t.kind === "helper");
+      void this.s.runs.start({ hatchling: h, request: text, origin: "chat", replyTo, talk: id, extra }).catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     }
   }
 
@@ -108,7 +110,7 @@ export class Talks {
       if (!to.length) return `Name who to talk to: ${Object.keys(hatchlings).filter((id) => id !== from).join(", ") || "there are no other helpers"}.`;
       t = this.get(this.between([from, ...to], false))!;
     }
-    this.s.stage.bubble("hatchling", message.text, { hatchling: from, talk: t.id });
+    this.s.stage.bubble("hatchling", message.text, { source: "message", hatchling: from, talk: t.id });
     const waiting = [...chain.waiting, from];
     const replies = await Promise.all(t.members.filter((m) => m !== from).map(async (m) => {
       if (waiting.includes(m)) return `${this.name(m)} is waiting on you: answer it in your final words.`;

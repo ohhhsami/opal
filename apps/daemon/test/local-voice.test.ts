@@ -82,6 +82,7 @@ it("uses the helper's recent talk and played words on the light Claude path", as
     const previous = crypto.randomUUID();
     egg.db.setMeta("voice:heard:" + previous, JSON.stringify(line));
     s.stage.bubble("user", "Which plant?", { talk, voiceTurn: previous });
+    for (let i = 0; i < 15; i++) s.stage.bubble("hatchling", "Unrelated invoice review " + i, { talk, source: "review" });
     const thinker = vi.spyOn(s, "turn").mockResolvedValue(undefined);
     s.settings.ears = "local";
     expect(await spokenTurn(s, turn, "Which one again?", "h_garden")).toEqual({ line });
@@ -92,5 +93,6 @@ it("uses the helper's recent talk and played words on the light Claude path", as
     expect(input.history).toHaveLength(12);
     expect(input.history.at(-1)).toMatchObject({ text: "Which plant?", spokenReply: line.text });
     expect(call.prompt).not.toContain("Keep this thread private");
+    expect(call.prompt).not.toContain("invoice review");
   } finally { await s.stop(); }
 });

@@ -16,13 +16,13 @@ function adapter(): string {
 export const CODEX_COMMAND = adapter();
 
 /** What Codex is started with for one run. */
-export function codexEnv(o: Pick<DriveOptions, "web">): Record<string, string> {
+export function codexEnv(o: Pick<DriveOptions, "web" | "evolutionTrial">): Record<string, string> {
   let owner: Record<string, unknown> = {};
   try { owner = JSON.parse(process.env.CODEX_CONFIG ?? "{}") as Record<string, unknown>; } catch { /* not JSON: replaced */ }
   return {
     // The owner gave hatchlings the CLI with their own computer permissions (file 13). Codex's default mode keeps
     // the network off and the worktree's git data, which lives outside the working folder, out of reach.
-    INITIAL_AGENT_MODE: "agent-full-access",
+    INITIAL_AGENT_MODE: o.evolutionTrial ? "read-only" : "agent-full-access",
     CODEX_CONFIG: JSON.stringify({ ...owner, web_search: o.web === true ? "live" : "disabled" }),
   };
 }

@@ -123,6 +123,21 @@ describe("the local half gives its cloud half work", () => {
     expect(egg.db.meta("cloud:errands")).toBe("[]");
   });
 
+  it("keeps a promised file open when the cloud only returns a claim", async () => {
+    const { s, egg } = await world({ status: "done", outcome: "done: saved", answer: "I saved the file." });
+    s.runs.requests.opened(s.stage.thread, "h_prices", "Save the price list", "run_local");
+    await s.errands.send(pip, "Save the price list", undefined, s.stage.thread, "run_local", "file");
+    s.errands.stop();
+    expect(s.runs.requests.inView()[0]?.status).toBe("waiting");
+    const pull = vi.spyOn(s.cloud, "pull").mockRejectedValueOnce(new Error("offline"));
+    await s.errands.check();
+    expect(s.runs.requests.inView()[0]?.status).toBe("waiting");
+    pull.mockRestore();
+    await s.errands.check();
+    expect(s.runs.requests.inView()[0]).toMatchObject({ status: "open", note: "Opal received no file for this task." });
+    expect(egg.db.meta("cloud:errands")).toBe("[]");
+  });
+
   it("says why when the computer does not finish", async () => {
     const { s } = await world({ status: "done", outcome: "failed: the agent exited with code 1" });
     await s.errands.send(pip, "Find the flour price");

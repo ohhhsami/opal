@@ -1,5 +1,6 @@
 // The one-glance state the app shows for a cloud half.
 import type { CloudState, Hatchling } from "@egg/schema";
+import { localOutcome } from "./run/delivery.ts";
 import { waitingFor } from "./store/approvals.ts";
 import { ackedSeq, inboxSeq } from "./store/inbox.ts";
 import { activeRun, budgetHitToday, lastRun, usage } from "./store/runs.ts";
@@ -16,7 +17,7 @@ export function cloudState(sql: Sql, hatchling: Hatchling, machine: MachineFacts
     hatchling: hatchling.id,
     status: statusOf(sql, run, last?.outcome ?? null, machine.running, now, limited),
     nextRun: getMeta<string | null>(sql, "nextRun"),
-    lastRun: last ? { id: last.id, at: last.at, outcome: last.outcome ?? "done", tokens: last.tokens } : null,
+    lastRun: last ? { id: last.id, at: last.at, outcome: localOutcome(sql, last) ?? "done", tokens: last.tokens } : null,
     inboxSeq: inboxSeq(sql),
     ackedSeq: ackedSeq(sql),
     budget: { tokensToday: spent.tokensToday, runsToday: spent.runsToday, tokensPerRun: hatchling.budget.tokensPerRun, runsPerDay: hatchling.budget.runsPerDay },

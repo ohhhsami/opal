@@ -23,6 +23,8 @@ export type DriveOptions = {
   /** How hard to think, where the agent offers a choice: low is the least it offers, high the most. Unset keeps its own default. */
   /** A single text response with every built-in and MCP tool disabled (Claude). */
   textOnly?: boolean;
+  /** An isolated evolution session with only its supplied simulation tools. */
+  evolutionTrial?: boolean;
   effort?: "low" | "medium" | "high";
   /** Resume an earlier session in the same folder, so the conversation continues. */
   resume?: string | null;

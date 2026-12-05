@@ -1,6 +1,6 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
 import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, sameWords, sayer, setVoiceTone, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
-import { type BoardItem, type Bubble, type InkStroke, toneOf } from "@egg/schema";
+import { isDialogue, type BoardItem, type Bubble, type InkStroke, type VoiceCue, VOICE_CUES, toneOf } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
@@ -9,6 +9,7 @@ import { getState, setState, toast, watchState } from "../state.ts";
 import { voiceHandoff } from "./voice-handoff.ts";
 import { chime } from "./chime.ts";
 import { currentLocalReply, endLocalReply, startLocalReply } from "./local-reply.ts";
+import { earlyCue } from "./early-cue.ts";
 import { openEars } from "./ears.ts";
 import { floor, named, nameOf } from "./floor.ts";
 import { type Mouth, openMouth } from "./mouth.ts";
@@ -27,6 +28,7 @@ let session: VoiceSession | null = null;
 let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number; bands(into: Float32Array): void } | null = null;
 /** The voice the local ears answer with, when they speak. */
 let mouth: Mouth | null = null;
+let cue: ReturnType<typeof earlyCue> | null = null;
 let localController: AbortController | null = null;
 let voiceOf: { stop(): void; cut(): void } | null = null;
 let pusher: ContextPusher | null = null;
@@ -113,7 +115,7 @@ function turnStarts(): void { pusher?.update(snapshot()); pusher?.flush(); }
 // in the new thread once it has loaded, with that thread's last bubbles. What the old one is saying is not
 // cut: it stops hearing, finishes the words it is on, and fades.
 let reopen = false;
-addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(true); } else if (ears) { scopeVersion++; handoff.clear(); endLocalReply(); voiceOf?.cut(); set({ held: null, draft: { user: "", hatchling: "" } }); } });
+addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(true); } else if (ears) { scopeVersion++; cue?.cancel(); handoff.clear(); endLocalReply(); voiceOf?.cut(); set({ held: null, draft: { user: "", hatchling: "" } }); } });
 
 /** How long a session let go of may go on saying what it was saying, the silence that means it is done, and its fade. */
 const SAY_OUT_MS = 10_000, QUIET_MS = 600, FADE_MS = 800;
@@ -167,6 +169,7 @@ const hosted = hostedHandoff(handoff, giveFloor);
 watchState(() => {
   const scope = conversation();
   if (scope === handoffScope) return;
+  cue?.cancel();
   handoffScope = scope;
   scopeVersion++;
   handoff.clear();
@@ -187,7 +190,7 @@ const NOTHING: Bubble[] = [];
 const saidBy = (who: string): Bubble[] => (who === "h_first" ? getState().bubbles : getState().talkBubbles[`w.${who}`] ?? NOTHING);
 
 /** A reply is in flight while the speaker's run is writing, or while it is still being said. A run waiting on a question is not one. */
-const replying = () => ["running", "checking"].includes(getState().running[speaker()] ?? "") || !!mouth?.busy();
+const replying = () => !!mouth?.busy() || (getState().work[speaker()] ?? []).some(w => !w.ended && isDialogue(w) && (w.status === "running" || w.status === "checking"));
 
 /**
  * Says the reply of the hatchling with the floor aloud as it is written, a sentence at a time. Something it says that was never
@@ -222,8 +225,8 @@ function saying(m: Mouth): { stop(): void; cut(): void } {
       for (const b of bubbles) {
         if (known.has(b.id) || Date.now() - Date.parse(b.at) > 5000) continue;
         // The user's turn ends the reply before it: what is left of that is not said, nor counted.
-        if (b.voiceTurn) continue;
-        if (b.who === "user") { endLocalReply(); m.stop(); if (live) skip = true; feed.reset(); }
+        if (!isDialogue(b) || b.voiceTurn) continue;
+        if (b.who === "user") { cue?.cancel(); endLocalReply(); m.stop(); if (live) skip = true; feed.reset(); }
         else if (!b.mark && (b.hatchling ?? "h_first") === who && !sameWords(b.text.replace(/…$/, ""), feed.given())) say(feed.push(`${b.text}\n`));
       }
     }
@@ -246,23 +249,23 @@ addEventListener("focus", () => { if (yielded && !localStorage.getItem(OFF)) voi
 /** Goes to the thinker with every spoken turn: the words came from a transcriber, which gets names and terms wrong. */
 const MISHEARD = "This turn was spoken, and transcribed on this computer. The transcriber mishears names, rare words and technical terms. Read it for what was most likely said: match names against the workspace data and this thread before taking a strange word as given. Ask only when a wrong guess would change something that matters.";
 /** One submission starts both the authoritative task and the optional short voice response. */
-function submitLocal(text: string, who: string, heard?: string): void {
+function submitLocal(text: string, who: string, heard?: string, receipt?: VoiceCue): void {
   voiceOf?.cut();
   const s = getState();
   if (!mouth || !s.speaks || !s.thread) {
     void ask(text, MISHEARD, who, heard);
     return;
   }
-  const turn = { id: crypto.randomUUID(), thread: s.thread, page: s.nav.room ? "@room" : s.nav.page ?? "", focus: s.focus?.label ?? "", record: s.nav.record ?? "" };
-  const reply = startLocalReply(turn.id, mouth, () => { void post("/api/voice/heard/" + turn.id).catch(() => undefined); });
-  const note = MISHEARD + " Answer directly. The fast voice may already have answered from the recent conversation. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
+  const turn = { receipt, id: crypto.randomUUID(), thread: s.thread, page: s.nav.room ? "@room" : s.nav.page ?? "", focus: s.focus?.label ?? "", record: s.nav.record ?? "" };
+  const reply = startLocalReply(turn.id, mouth, () => { void post("/api/voice/heard/" + turn.id).catch(() => undefined); }, receipt);
+  const note = MISHEARD + (receipt ? " The user already heard: " + VOICE_CUES[receipt].text : "") + " Answer directly. The fast voice may already have answered from the recent conversation. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
   void ask(text, note, who, heard, undefined, undefined, turn).then(r => {
     if (currentLocalReply() === turn.id && speaker() === who && getState().thread === turn.thread) reply.offer(r?.line ?? null);
   });
 }
 
 /** A spoken offer is owned by this conversation and is consumed before a named call or ordinary turn. */
-async function localTurn(text: string, heard: string | undefined, valid: () => boolean): Promise<void> {
+async function localTurn(text: string, heard: string | undefined, valid: () => boolean, receipt?: VoiceCue): Promise<void> {
   const s = getState(), from = speaker();
   const answer = handoff.answer(text, s.definition);
   if (answer) {
@@ -280,8 +283,8 @@ async function localTurn(text: string, heard: string | undefined, valid: () => b
     if (call.rest) submitLocal(call.rest, call.hatchling);
     return;
   }
-  if (floor() && from !== "h_first" && s.running[from] !== "waiting") {
-    const previous = saidBy(from).slice(-2).map(b => b.text).join("\n");
+  if (floor() && from !== "h_first" && !(s.work[from] ?? []).some(w => !w.ended && isDialogue(w) && w.status === "waiting")) {
+    const previous = saidBy(from).filter(isDialogue).slice(-2).map(b => b.text).join("\n");
     const { target } = await post<{ target: string | null }>("/api/voice/topic", { from, text, previous }).catch(() => ({ target: null }));
     if (!valid()) return;
     if (target) {
@@ -293,7 +296,7 @@ async function localTurn(text: string, heard: string | undefined, valid: () => b
       }
     }
   }
-  submitLocal(text, from, heard);
+  submitLocal(text, from, heard, receipt);
   if (heard === undefined) return set({ held: null });
   const until = Date.now() + 8000;
   const t = setInterval(() => { if (!getState().live[from] || Date.now() > until || !ears) { clearInterval(t); set({ held: null }); } }, 100);
@@ -308,24 +311,33 @@ async function startEars(mine: number): Promise<void> {
   localController = controller;
   let turns = Promise.resolve();
   try {
+    const eligible = () => mine === gen && !!mouth && !!getState().speaks && !voice.muted && !handoff.pending() && !replying();
+    cue = earlyCue({
+      decide: async text => eligible() && !named(text, getState().definition)
+        ? (await post<{ cue: VoiceCue | null }>("/api/voice/cue", { text, previous: saidBy(speaker()).findLast(isDialogue)?.text })).cue : null,
+      play: id => eligible() && !!mouth?.cue(id),
+      stop: () => mouth?.stopCue(),
+    });
     const opened = await openEars({
+      onPause: () => { if (mine === gen) cue?.pause(); },
       // With a voice, the mark is what has been said. Without one, what has been written.
       replying: () => !handoff.pending() && replying(), shown: () => (mouth ? mouth.said() : getState().live[speaker()] ?? ""),
       onEvent: (e) => {
         if (mine !== gen) return;
         if (e.type === "status") { if (e.status === "live") chime(); if (e.status !== "closed") set({ status: e.status }); }
-        else if (e.type === "listening") { mouth?.hush(e.on); set({ listening: e.on }); }
-        else if (e.type === "draft") set({ draft: { user: e.text, hatchling: "" } });
+        else if (e.type === "listening") { mouth?.hush(e.on); if (e.on) cue?.start(); set({ listening: e.on }); }
+        else if (e.type === "draft") { cue?.draft(e.text); set({ draft: { user: e.text, hatchling: "" } }); }
         else if (e.type === "hold") { mouth?.pause(); set({ held: mouth ? getState().live[speaker()] ?? "" : e.mark }); }
         else if (e.type === "release") { mouth?.resume(); set({ held: null }); }
         else if (e.type === "turn") {
+          const receipt = cue?.finish();
           const scope = scopeVersion;
           const invited = handoff.pending();
           const valid = () => mine === gen && scope === scopeVersion;
           turns = turns.then(() => {
             if (!valid()) return;
             if (!invited) handoff.clear();
-            return localTurn(e.text, e.heard, valid);
+            return localTurn(e.text, e.heard, valid, receipt);
           }).catch((err: Error) => toast(err.message));
         }
         else if (e.type === "warning") set({ warning: e.message });
@@ -369,7 +381,7 @@ export async function startVoice(): Promise<void> {
   const grouper = bubbler();
   const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };
   const drafts = () => set({ draft: { user: grouper.draft("user"), hatchling: grouper.draft("hatchling") } });
-  const recent = getState().bubbles.slice(-12).map((b) => ({ role: b.who === "user" ? ("user" as const) : ("assistant" as const), text: b.text }));
+  const recent = getState().bubbles.filter(b => isDialogue(b) && !b.mark).slice(-12).map((b) => ({ role: b.who === "user" ? ("user" as const) : ("assistant" as const), text: b.text }));
   try {
     const opened = await connectGptLive({
       sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: (name, args) => mine === gen ? hosted.tool(name, args) : Promise.reject(new Error("Voice session ended")), resume: recent,
@@ -413,6 +425,7 @@ export async function startVoice(): Promise<void> {
 
 /** `gently` lets the hosted voice finish what it is saying instead of cutting it. */
 export function stopVoice(gently = false): void {
+  cue?.cancel(); cue = null;
   gen++;
   handoff.clear();
   localController?.abort();
@@ -442,10 +455,11 @@ export function voiceChanged(): void {
   if (on && getState().voice) void startVoice();
 }
 
-export function setMuted(muted: boolean): void { session?.setMuted(muted); ears?.setMuted(muted); set({ muted }); }
+export function setMuted(muted: boolean): void { if (muted) cue?.cancel(); session?.setMuted(muted); ears?.setMuted(muted); set({ muted }); }
 
 /** You can always type instead of speaking. Typed and spoken turns behave the same. */
 export function sendTurn(text: string): void {
+  cue?.cancel();
   if (session && voiceLive()) { void post("/api/bubbles", { who: "user", text }).catch(() => undefined); turnStarts(); hosted.heard(text); session.sendText(text); }
   else void ask(text);
 }

@@ -9,6 +9,7 @@ export * from "./core/surface.tsx";
 export * from "./core/surface-model.ts";
 export * from "./core/addr.tsx";
 export * from "./core/icon.tsx";
+export * from "./core/queue-points.tsx";
 export * from "./core/popover.tsx";
 export * from "./core/edit-text.tsx";
 export * from "./core/pressing.tsx";

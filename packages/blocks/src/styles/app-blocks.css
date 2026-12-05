@@ -56,7 +56,7 @@
 .egg-proposal { display: flex; align-items: center; gap: var(--egg-2); min-height: calc(var(--egg-row) * 2); box-shadow: inset 0 -1px 0 var(--egg-line); padding: var(--egg-1) 0; }
 .egg-proposal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--egg-text-s); }
 .egg-proposal-title { font-size: var(--egg-text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.egg-proposal-facts { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--egg-4); }
+.egg-proposal-facts { display: grid; grid-template-columns: 1fr; column-gap: var(--egg-4); }
 .egg-proposal-facts > span { display: flex; gap: var(--egg-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .egg-accept { color: var(--egg-accent); }
 .egg-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--egg-3); height: calc(var(--egg-row) * 3); }
@@ -73,3 +73,8 @@
 .egg-proposal .egg-press-note { flex-basis: 100%; order: 9; }
 .egg-proposal:has(.egg-press-note) { flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .egg-button[data-busy]::before, .egg-icon-button[data-busy]::before { animation-duration: 2s; } }
+
+.egg-queue-points { margin: 0; padding-inline-start: 1.35em; overflow-wrap: anywhere; white-space: normal; }
+ul.egg-queue-points { list-style: disc outside; }
+ol.egg-queue-points { list-style: decimal outside; }
+.egg-queue-points li + li { margin-top: 0.18em; }

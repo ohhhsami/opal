@@ -2,6 +2,7 @@
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
 import { checkFiles } from "@egg/checker";
 import { type Approval, CLAUDE_TOKEN, type Definition, type CloudAgent, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { budgetOn } from "../config.ts";
@@ -25,6 +26,8 @@ export class LocalHalf {
   /** What each cloud computer is waiting on the owner for, as last seen. */
   private asked = new Map<string, Approval[]>();
   constructor(services: Services, fetcher: typeof fetch = fetch) { this.s = services; this.fetcher = fetcher; }
+
+  private pulling = new Map<string, Promise<Outcome[]>>();
 
   get approvals(): Record<string, Approval[]> { return Object.fromEntries(this.asked); }
 
@@ -78,13 +81,14 @@ export class LocalHalf {
     return phone && !made.some((h) => h.id === phone.id) ? [...made, phone] : made;
   }
 
-  async call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  async call<T>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, bytes = false): Promise<T> {
     if (!this.connected) throw new Error("No cloud account is connected");
     const res = await this.fetcher(`${this.s.keys.cloudUrl!.replace(/\/$/, "")}${path}`, {
       method, headers: { authorization: `Bearer ${this.s.keys.cloudToken}`, ...(body ? { "content-type": "application/json" } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) throw new Error(`Cloud ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (bytes) return await res.arrayBuffer() as T;
     const type = res.headers.get("content-type") ?? "";
     if (type.includes("event-stream")) {
       // The terminal streams its output; collect it into one answer.
@@ -121,7 +125,7 @@ export class LocalHalf {
    * Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. A routine
    * says so, so it counts against the day's runs there; what the owner asked for never does.
    */
-  async runNow(h: Hatchling, task?: string, routine = false): Promise<{ run: string | null; error?: string }> {
+  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false): Promise<{ run: string | null; error?: string }> {
     const state = await this.state(h.id).catch(() => null);
     const thinker = state?.machine?.thinksWith;
     const noStoredChoice = !!state?.machine && !thinker && !state.machine.signedIn?.length && !Object.keys(this.held()).length;
@@ -130,8 +134,8 @@ export class LocalHalf {
       this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, agent });
       return { run: null, error: "needs-sign-in" };
     }
-    await this.call("PUT", `/h/${h.id}/digest`, this.digest(h)).catch(() => undefined);
-    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${routine ? "?from=routine" : ""}`, task === undefined ? {} : { task });
+    await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
+    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${source === "conversation" ? "?from=conversation" : source ? "?from=routine" : ""}`, task === undefined ? {} : { task });
     if (begun.run) this.s.working.started(h.id, task);
     return begun;
   }
@@ -168,28 +172,83 @@ export class LocalHalf {
 
   /** Pull everything after the cursor, apply, hold or reject each item, then acknowledge. Safe to repeat. */
   async pull(h: Hatchling): Promise<Outcome[]> {
-    if (!this.connected) return [];
-    const egg = this.s.egg;
-    const cursor = Number(egg.db.meta(`inbox:${h.id}`) ?? 0);
-    const { items } = await this.call<{ items: unknown[]; cursor: number }>("GET", `/h/${h.id}/inbox?after=${cursor}`);
+    const going = this.pulling.get(h.id);
+    if (going) return going;
+    const work = this.receive(h).finally(() => this.pulling.delete(h.id));
+    this.pulling.set(h.id, work);
+    return work;
+  }
+
+  /** A receipt stays here until the cloud confirms it. An owner decision can replace a held receipt. */
+  recordReceipt(helper: string, result: Outcome, run?: string, kind?: InboxItem["kind"]): void {
+    this.s.egg.db.run(`INSERT INTO cloud_receipts(helper, seq, run, kind, outcome, note) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(helper, seq) DO UPDATE SET outcome=excluded.outcome, note=excluded.note, pending=1`,
+      helper, result.seq, run ?? null, kind ?? null, result.outcome, result.note ?? null);
+  }
+
+  async sendReceipts(helper: string): Promise<void> {
+    const db = this.s.egg.db;
+    const rows = db.all<{ seq: number; outcome: Outcome["outcome"]; note: string | null }>(
+      "SELECT seq, outcome, note FROM cloud_receipts WHERE helper=? AND pending=1 ORDER BY seq", helper);
+    if (!rows.length) return;
+    const results = rows.map(({ seq, outcome, note }) => ({ seq, outcome, ...(note ? { note } : {}) }));
+    await this.call("POST", `/h/${helper}/ack`, { cursor: Number(db.meta(`inbox:${helper}`) ?? 0), results } satisfies InboxAck);
+    db.transaction(() => {
+      for (const r of rows) db.run("UPDATE cloud_receipts SET pending=0 WHERE helper=? AND seq=? AND outcome=? AND note IS ?", helper, r.seq, r.outcome, r.note);
+    });
+  }
+
+  private async receive(h: Hatchling): Promise<Outcome[]> {
+    if (!this.connected) throw new Error("The cloud is disconnected.");
+    const db = this.s.egg.db;
+    await this.sendReceipts(h.id);
+    const cursorKey = `inbox:${h.id}`;
+    const cursor = Number(db.meta(cursorKey) ?? 0);
+    const { items } = await this.call<{ items: unknown[] }>("GET", `/h/${h.id}/inbox?after=${cursor}`);
     const results: Outcome[] = [];
-    let last = cursor;
     for (const raw of items) {
       const parsed = InboxItem.safeParse(raw);
-      if (!parsed.success) { const seq = Number((raw as { seq?: number }).seq ?? last + 1); results.push({ seq, outcome: "rejected", note: "Malformed item" }); last = Math.max(last, seq); continue; }
-      const item = parsed.data;
-      last = Math.max(last, item.seq);
-      // Idempotency: an item applied once is never applied twice.
-      if (egg.db.meta(`inboxkey:${item.key}`)) { results.push({ seq: item.seq, outcome: "applied", note: "Already applied" }); continue; }
-      const outcome = await this.apply(h, item).catch((e: Error) => ({ seq: item.seq, outcome: "rejected" as const, note: e.message.slice(0, 280) }));
-      if (outcome.outcome !== "rejected" && outcome.outcome !== "stale") egg.db.setMeta(`inboxkey:${item.key}`, new Date().toISOString());
-      results.push(outcome);
+      const seq = Number((raw as { seq?: number } | null)?.seq);
+      if (seq !== cursor + results.length + 1) throw new Error("The cloud inbox returned an unexpected sequence.");
+      const item = parsed.success ? parsed.data : null;
+      const finish = (result: Outcome) => {
+        this.recordReceipt(h.id, result, item?.run, item?.kind);
+        db.setMeta(cursorKey, String(seq));
+        results.push(result);
+      };
+      if (!item || item.hatchling !== h.id) {
+        db.transaction(() => finish({ seq, outcome: "rejected", note: "Malformed inbox item." }));
+        continue;
+      }
+      // Download before opening SQLite's transaction. A connection failure leaves the cursor here for retry.
+      let file: Buffer | undefined;
+      if (item.kind === "file") {
+        const payload = FilePayload.safeParse(item.payload);
+        if (payload.success) {
+          try {
+            file = Buffer.from(await this.call<ArrayBuffer>("GET", `/h/${h.id}/files/${encodeURIComponent(payload.data.key)}`, undefined, {}, true));
+          } catch (error) {
+            if (!(error instanceof Error && error.message.startsWith("Cloud 404:"))) throw error;
+            db.transaction(() => finish({ seq, outcome: "rejected", note: "The cloud file was missing." }));
+            continue;
+          }
+          if (file.length !== payload.data.size) throw new Error("The cloud file download was incomplete.");
+        }
+      }
+      if (item.kind === "definition-patch") {
+        const result = await this.applyPatch(h, item);
+        db.transaction(() => finish(result));
+      } else {
+        try {
+          db.transaction(() => finish(this.apply(h, item, file)));
+        } catch (error) {
+          if (!(error instanceof Error && (error.name === "ZodError" || error instanceof OpsError))) throw error;
+          db.transaction(() => finish({ seq, outcome: "rejected", note: error.message.slice(0, 280) }));
+        }
+      }
     }
-    if (results.length) {
-      egg.db.setMeta(`inbox:${h.id}`, String(last));
-      await this.call("POST", `/h/${h.id}/ack`, { cursor: last, results } satisfies InboxAck).catch(() => undefined);
-      await this.call("PUT", `/h/${h.id}/digest`, this.digest(h)).catch(() => undefined);
-    }
+    await this.sendReceipts(h.id);
+    if (results.length) await this.call("PUT", `/h/${h.id}/digest`, this.digest(h)).catch(() => undefined);
     return results;
   }
 
@@ -206,7 +265,49 @@ export class LocalHalf {
     void this.s.runs.startWhenFree({ hatchling: h.id, request, origin: "schedule", silent: true, extra }, DESIGN_WAIT_MS).catch(() => undefined);
   }
 
-  private async apply(h: Hatchling, item: InboxItem): Promise<Outcome> {
+  private async applyPatch(h: Hatchling, item: InboxItem): Promise<Outcome> {
+    const egg = this.s.egg;
+    const seq = item.seq;
+    const stale = item.baseCommit !== null && item.baseCommit !== egg.store.commit;
+    const runId = `run_cloud_${h.id.slice(2)}_${seq}`;
+    // Git can land a change before this process records the inbox cursor.
+    if (egg.db.get("SELECT id FROM timeline WHERE run=? AND commit_id IS NOT NULL", runId)) return { seq, outcome: "applied" };
+    const prior = egg.db.get<{ status: string }>("SELECT status FROM proposals WHERE json_extract(json, '$.run')=? LIMIT 1", runId);
+    if (prior) {
+      if (prior.status === "accepted") return { seq, outcome: "applied" };
+      if (prior.status === "waiting") return { seq, outcome: "held" };
+      return { seq, outcome: "rejected", note: "The earlier proposal was declined or became stale." };
+    }
+    const checked = DefinitionPatchPayload.safeParse(item.payload);
+    if (!checked.success) return { seq, outcome: "rejected", note: "Invalid definition patch." };
+    const patch = checked.data;
+    const outside = outsideScope(patch.files.map((f) => f.path), h);
+    if (outside.length) return { seq, outcome: "rejected", note: `Outside scope: ${outside.join(", ")}`.slice(0, 280) };
+    const next = { ...egg.store.files };
+    for (const f of patch.files) {
+      try { safePath(f.path); } catch { return { seq, outcome: "rejected", note: "Invalid definition path." }; }
+      if (f.content === null) delete next[f.path]; else next[f.path] = f.content;
+    }
+    const { definition, errors } = checkFiles(next, { author: "hatchling", base: egg.definition, items: itemTitles(egg.db, egg.definition) });
+    if (errors.length) return { seq, outcome: stale ? "stale" : "rejected", note: errors.slice(0, 3).map((e) => `${e.file} ${e.message}`).join("; ").slice(0, 280) };
+    // It goes through the gate like any hatchling change: in a worktree, held when destructive.
+    const tree = await egg.gate.open(runId);
+    writeFiles(tree, patch.files);
+    const reasons = destructiveReasons(egg.definition, definition, patch.files.map((f) => f.path));
+    const landed = await egg.gate.land(runId, { hatchling: h, request: item.why, subject: patch.summary, approved: false });
+    await egg.gate.close(runId, landed.status === "held" || landed.status === "conflict");
+    if (landed.status === "merged" || landed.status === "nothing") return { seq, outcome: "applied" };
+    if (landed.status === "held" || landed.status === "conflict") return { seq, outcome: "held", note: reasons.join("; ").slice(0, 280) };
+    return { seq, outcome: "rejected", note: landed.errors[0]?.message.slice(0, 280) };
+  }
+
+  async answerQuestion(h: Hatchling, seq: number, question: string, answer: string): Promise<void> {
+    const next = answer ? await this.runNow(h, `The user answered "${question}" with: ${answer}`).catch((e: Error) => ({ run: null, error: e.message })) : null;
+    this.recordReceipt(h.id, next?.run ? { seq, outcome: "applied" } : { seq, outcome: "rejected", note: next?.error?.slice(0, 280) ?? "The question expired." });
+    await this.sendReceipts(h.id);
+  }
+
+  private apply(h: Hatchling, item: InboxItem, bytes?: Buffer): Outcome {
     const { egg, proposals, stage } = this.s;
     const seq = item.seq;
     const stale = item.baseCommit !== null && item.baseCommit !== egg.store.commit;
@@ -224,25 +325,6 @@ export class LocalHalf {
         this.design(h, [...done.created, ...ops.flatMap((o) => (o.op === "record.update" ? [o.id] : []))], item.why);
         return { seq, outcome: "applied" };
       }
-      case "definition-patch": {
-        const patch = DefinitionPatchPayload.parse(item.payload);
-        const outside = outsideScope(patch.files.map((f) => f.path), h);
-        if (outside.length) return { seq, outcome: "rejected", note: `Outside scope: ${outside.join(", ")}` };
-        const next = { ...egg.store.files };
-        for (const f of patch.files) { safePath(f.path); if (f.content === null) delete next[f.path]; else next[f.path] = f.content; }
-        const { definition, errors } = checkFiles(next, { author: "hatchling", base: egg.definition, items: itemTitles(egg.db, egg.definition) });
-        if (errors.length) return { seq, outcome: stale ? "stale" : "rejected", note: errors.slice(0, 3).map((e) => `${e.file} ${e.message}`).join("; ").slice(0, 280) };
-        // It goes through the gate like any hatchling change: in a worktree, held when destructive.
-        const runId = `run_cloud_${h.id.slice(2)}_${seq}`;
-        const tree = await egg.gate.open(runId);
-        writeFiles(tree, patch.files);
-        const reasons = destructiveReasons(egg.definition, definition, patch.files.map((f) => f.path));
-        const landed = await egg.gate.land(runId, { hatchling: h, request: item.why, subject: patch.summary, approved: false });
-        await egg.gate.close(runId, landed.status === "held" || landed.status === "conflict");
-        if (landed.status === "merged" || landed.status === "nothing") return { seq, outcome: "applied" };
-        if (landed.status === "held" || landed.status === "conflict") return { seq, outcome: "held", note: reasons.join("; ").slice(0, 280) };
-        return { seq, outcome: "rejected", note: landed.errors[0]?.message.slice(0, 280) };
-      }
       case "finding": {
         const finding = FindingPayload.parse(item.payload);
         const card = finding.card as { kind?: string; content?: Record<string, unknown> } | undefined;
@@ -251,20 +333,25 @@ export class LocalHalf {
       }
       case "file": {
         const file = FilePayload.parse(item.payload);
-        const bytes = await this.call<ArrayBuffer>("GET", `/h/${h.id}/files/${encodeURIComponent(file.key)}`);
-        const id = `file_${item.key.replace(/[^a-z0-9]/gi, "").slice(0, 16)}`;
+        if (!bytes) throw new Error("Missing file download.");
+        const id = `file_${createHash("sha256").update(JSON.stringify([h.id, item.key])).digest("hex")}`;
         mkdirSync(join(egg.dir, "files"), { recursive: true });
-        writeFileSync(join(egg.dir, "files", id), Buffer.from(bytes));
+        writeFileSync(join(egg.dir, "files", id), bytes);
         egg.db.run("INSERT OR REPLACE INTO files (id, name, mime, size, at, source) VALUES (?, ?, ?, ?, ?, ?)", id, file.name, file.mime ?? null, file.size, item.at, h.id);
         egg.db.run("DELETE FROM indexed WHERE key = ?", `file:${id}`);
         indexFilesSoon(egg.db, egg.dir);
+        if (item.key === `reply_${item.run}`) stage.bubble("hatchling", "Your helper’s reply is attached.", {
+          hatchling: h.id, source: "schedule", attachments: [{ id, name: file.name, mime: file.mime ?? "text/plain", size: bytes.length }],
+        });
         return { seq, outcome: "applied" };
       }
       case "question": {
         const q = QuestionPayload.parse(item.payload);
-        void stage.ask(q.question, q.options, h.id, 24 * 3600_000).then((answer) => { if (answer) void this.runNow(h, `The user answered "${q.question}" with: ${answer}`).catch(() => undefined); });
+        void stage.ask(q.question, q.options, h.id, 24 * 3600_000, `cloud-question:${seq}`)
+          .then(answer => this.answerQuestion(h, seq, q.question, answer)).catch(() => undefined);
         return { seq, outcome: "held" };
       }
+      case "definition-patch": throw new Error("A definition patch needs the gate.");
     }
   }
 }

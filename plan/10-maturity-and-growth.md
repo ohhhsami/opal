@@ -38,6 +38,8 @@ The review uses evidence the workspace already collects. Nothing here needs extr
 4. **Health.** Checker fallbacks, failed runs, proposals the user rejected, data not refreshed for a long time.
 5. **Intent.** The original ask, and what the user has said about the subject since.
 
+A helper’s **Evolution** tab records generations of its working method, their parents, simulation results, real runs and reversals ([45-agent-context.md](45-agent-context.md)).
+
 ## The review
 
 A dedicated assistant does the review. It runs locally, after each build and on a daily schedule, and on demand.
@@ -96,9 +98,11 @@ Every `missing` item must cite evidence from the signals. No evidence, no item.
 
 ## Helper tasks in Mission Control
 
-When Mission Control has cards, Helper growth is at most as tall as all card rows together, including the gaps. Longer task lists scroll inside the panel (E18).
+When Mission Control has cards, Helper growth is at most as tall as all card rows together, including the gaps. Long helper grids and task lists scroll inside the panel (E18).
 
-The right-hand panel groups open suggestions and approved growth tasks under collapsible helper names. One helper opens at a time. The bar shows completed tasks out of the helper's current growth tasks, with declined ideas left out. Each suggested idea shows its title, the observed reason to act and a Run button. Resting on the row, focusing it with the keyboard or tapping its title shows the practical benefit, who will do the work, the instructions they will follow and what the maturity review measures. The overlay opens to the left of the panel beside the active row, or above or below the row when space is tight. An approved idea shows Working (E13, E16, E18).
+The panel opens on a grid of helpers. Each tile shows the helper’s face, name and completed tasks out of its current growth tasks, with declined ideas left out. Choosing a helper shows its tasks beneath a pill that stays at the top as the list scrolls. Hovering over the pill brings back the grid. The pill also opens the grid by tap or keyboard (E9, E13).
+
+Each suggested idea shows its title, the observed reason to act and a Run button. Resting on the row, focusing it with the keyboard or tapping its title shows the practical benefit, who will do the work, the instructions they will follow and what the maturity review measures. The overlay opens to the left of the panel beside the active row, or above or below the row when space is tight. An approved idea shows Working (E13, E16, E18).
 
 ## The detail view
 
@@ -115,7 +119,7 @@ There is no comment box. To change direction, the user talks to the assistant: *
 ## Rules
 
 - The reviewer suggests. It never builds. Growth suggestions keep all cost estimates internal (E16).
-- What the user says about a subject outranks every other signal in the next review and in the next build.
+- What the user says about a subject outranks every other signal in its next review and growth build.
 - A declined path is not suggested again unless the evidence changes.
 - An idea an assistant did itself is done when its run finishes. A run that stopped or failed puts the idea back.
 - Approvals and declines are stored with the growth record, and what was said is in the conversation, so the reasoning behind the workspace's shape is never lost.

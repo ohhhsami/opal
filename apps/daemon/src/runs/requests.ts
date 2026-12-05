@@ -32,7 +32,7 @@ export class Requests {
   }
 
   private row(r: Record<string, unknown>): OwnerRequest {
-    return { id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: this.title(r), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
+    return { queue: r.run ? this.db.meta(`run:queue:${r.run}`) : undefined, id: String(r.id), at: String(r.at), hatchling: String(r.hatchling), title: this.title(r), text: String(r.text), run: (r.run as string | null) ?? null, topic: (r.topic as string | null) ?? null, status: r.status as RequestStatus, note: (r.note as string | null) ?? null,
       goal: !!r.goal, tries: tries(r.tries).filter((t) => !t.owner).length, options: typeof r.options === "string" ? JSON.parse(r.options) as string[] : [], said: (r.said as string | null) || null };
   }
 
@@ -106,7 +106,9 @@ export class Requests {
    * of their own: small talk is no request (runs/effort.ts), but takes on what it stopped.
    */
   takeCarried(thread: string, hatchling: string, run: string): void {
-    this.db.run("UPDATE requests SET run = ?, status = 'working', note = NULL, updated = ? WHERE thread = ? AND hatchling = ? AND note = 'carried' AND status = 'open'", run, new Date().toISOString(), thread, hatchling);
+    this.db.run(`UPDATE requests SET run = ?, status = 'working', note = NULL, updated = ?
+      WHERE thread = ? AND hatchling = ? AND note = 'carried' AND status = 'open'
+      AND EXISTS (SELECT 1 FROM runs WHERE id = ? AND COALESCE(source, origin, 'chat') = 'chat')`, run, new Date().toISOString(), thread, hatchling, run);
     this.tell(thread);
   }
 
@@ -126,6 +128,13 @@ export class Requests {
     const mine = this.db.all<{ id: string }>("SELECT id FROM requests WHERE run = ? AND status = 'working'", run);
     for (const r of mine) this.set(r.id, "waiting", note);
     return mine[0]?.id ?? null;
+  }
+
+  /** Resolve only work still owned by this handoff. A drop or a retry wins. */
+  cloudResult(run: string, status: "done" | "open", note: string | null): void {
+    for (const r of this.db.all<{ id: string }>("SELECT id FROM requests WHERE run=? AND status='waiting' AND note='Waiting for your computer'", run)) {
+      this.set(r.id, status, note);
+    }
   }
 
   /** It is open again, with why. */
@@ -175,7 +184,7 @@ export class Requests {
     return true;
   }
 
-  /** What is not done, for the hatchling's own memory at the start of its turn. */
+  /** Pending work for the automatic review of a conversation. */
   reminder(thread: string, hatchling: string, run: string, all = false): string {
     // Opal hands work out, so it is reminded of everything not done in the conversation, whoever has it.
     const left = this.pending(thread, all ? undefined : hatchling).filter((r) => r.run !== run && r.status !== "working");
@@ -191,12 +200,15 @@ export class Requests {
     for (const r of mine) {
       const [status, note]: [RequestStatus, string | null] = end.cancelled ? ["dropped", null]
         : end.status === "stopped" ? ["open", NOTE.stopped]
-        : end.status === "failed" ? ["open", NOTE.failed]
+        : end.status === "failed" ? ["open", this.s.runs.get(run)?.note || NOTE.failed]
         : end.status === "over-budget" ? ["open", NOTE.budget]
         : end.held ? ["waiting", NOTE.held]
         : r.goal && r.options.length ? ["waiting", GOAL_NOTE.pick]
         : data ? ["open", NOTE.data]
         : await this.left(judge, r.text, end.said).then((left): [RequestStatus, string | null] => (left === "done" ? ["done", null] : [left === "you" ? "waiting" : "open", NOTE[left]]));
+      // The owner may have dropped or retried this request while the judge was replying.
+      const current = this.get(r.id);
+      if (current?.run !== run || current.status !== "working") continue;
       // What it last said stays with it, so the owner sees what it asks or why it stopped.
       if (status !== "done" && status !== "dropped") this.db.run("UPDATE requests SET said = ? WHERE id = ?", end.said.trim().slice(0, 1200) || null, r.id);
       this.set(r.id, status, note);

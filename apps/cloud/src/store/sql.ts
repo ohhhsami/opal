@@ -12,6 +12,7 @@ const TABLES = [
      seq INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, run TEXT NOT NULL, at TEXT NOT NULL, base_commit TEXT,
      kind TEXT NOT NULL, risk TEXT NOT NULL, payload TEXT NOT NULL, why TEXT NOT NULL, sources TEXT NOT NULL,
      outcome TEXT, note TEXT, acked_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS inbox_run ON inbox(run)`,
   `CREATE TABLE IF NOT EXISTS activity (seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, run TEXT, kind TEXT NOT NULL, text TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS approvals (
      id TEXT PRIMARY KEY, at TEXT NOT NULL, run TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL,

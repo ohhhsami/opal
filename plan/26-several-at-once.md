@@ -2,6 +2,12 @@
 
 What this file decides: what happens when you ask for something while an assistant is working, or ask for several things in one turn, how several assistants share your attention, and how you turn from one to another. Serves E9, E10, E11 and E16 in [00-brief.md](00-brief.md). Runs are in [05-agent-runtime.md](05-agent-runtime.md), conversations in [17-conversation.md](17-conversation.md).
 
+The task and approval queues use one simple English sentence per point. Steps go in numbered lists. Independent facts go in bullet lists. A delegated task carries a short queue description alongside its private instructions. These rules apply to queue copy (E16).
+
+## The human has the floor
+
+Typed and spoken turns carry the chat source. Reviews, routines, approvals, task retries and helper messages carry their own source through the run, its live words and its saved replies. They stay available under **Updates** in conversation history with a short label. They use separate memory and stay out of speech, captions and the context for the next human reply. When the owner asks about waiting work, the assistant can look it up with `other_work` (E9, E10, E16).
+
 ## A turn while the assistant works
 
 You never have to wait for an assistant to finish before saying the next thing, and nothing you say is lost. A turn that arrives while its assistant is working is one of four things. Any turn, busy or not, can also go back to a topic finished earlier.
@@ -17,7 +23,7 @@ You never have to wait for an assistant to finish before saying the next thing, 
 - **The assistant decides, not you** (E16). Nothing is asked. A judge reads every piece of work in flight, what the assistant last said, and the new words, and picks one, naming which work to steer ([05-agent-runtime.md](05-agent-runtime.md)). It has two seconds and must be at least 0.55 sure. Spoken words arrive in pieces: a piece that carries on a thought steers the work it carries on.
 - **Without a judge, the words decide.** One that cancels ("stop", "cancel", "never mind", "forget it") stops. One that asks to go first ("first", "hold on", "quickly", "before you go on") pauses. A correction ("no", "wait", "actually", "instead"), words spoken over a reply, and four words or fewer steer the assistant's own work. Anything else runs beside.
 - **Talking over a reply steers.** The reply is cut where it was heard, and the work goes on with the words, told how far the reply got.
-- **A run waiting on a question** takes the new words as its answer, in its own words.
+- **A run waiting on a question** takes a matching option or words the judge identifies as its answer. An unrelated turn leaves the question open.
 - A run landing its work cannot be steered: the words wait for it to end, then are weighed again.
 - A turn with files never steers: files reach a run only when it starts.
 - The same rule holds for typed turns, spoken turns, and work the voice's drawer hands over with `ask_thinker`.
@@ -30,10 +36,10 @@ You never have to wait for an assistant to finish before saying the next thing, 
 - **A topic is named** by the assistant when it splits a turn, else by the first section it puts a card in, else by the first few words that asked for it.
 - **A topic can be come back to.** When it ends, its memory is kept with the conversation, with what it was asked and what it last said. Later words about it ("build it", "make it three days") are sent back to it by the decision above, and it is picked up again in its own memory, beside whatever else is going on. A conversation keeps its last twelve topics per assistant.
 - **What it did comes home.** When it ends, what it was asked and what it said are also given to the assistant's own memory, at its next stretch of work: the next turn, or the next steer.
-- Its words are not shown as they are written, so two replies never mix. They land in the conversation when it ends, and are said then, with the topic's name above them.
+- Its words land together under the topic’s name. Only work answering the current human turn speaks. When the owner has moved on, an older result is saved as a task update.
 - A run put down keeps its folder untouched. The turn that interrupted it runs beside, so nothing of the first is lost.
 - **A run stopped keeps what it wrote.** Stopped by words that do not cancel it, an assistant's own run commits its folder to its branch (`runs/kept.ts`). The next run the owner asks of that assistant, or Retry once for that request, begins from that branch with the data it was waiting to land, and is told to build on it, not start again. Only words that cancel, the stop button, or a chip's stop throw it away. On 2026-11-30 a near-finished Recipe book was lost when a follow-up stopped it.
-- **Taking an offer is more for the work that made it.** When its assistant still has work in flight, the offer steers that work. Otherwise, and for a taken heartbeat nudge, it runs beside: a click never stops work.
+- **Taking an offer is more for the work that made it.** When the run that made it is still in flight, the offer steers that run. Otherwise, and for a taken heartbeat nudge, it runs beside: a click never stops work.
 - While work is put down, any further turn runs beside: there is nothing in flight to end.
 - Work that nobody asked for in words (routines, reviews, messages between assistants) still waits until the assistant has nothing in flight.
 - Each run lands through the gate by itself. Two that each add a module both land: workspace.json is merged by what it holds. Two that changed the same thing meet as a conflict, which the gate holds for the owner ([11-git-and-history.md](11-git-and-history.md)); the run then says its work waits for the owner's choice, never that it is built.
@@ -61,7 +67,7 @@ Every turn the owner gives that starts work is a **request**, kept until it is r
 - **A restart picks up unfinished requests** (E9, E16). When the workspace opens, its scheduler ticks, or a thread opens, Opal checks the open thread and the helpers’ conversations for work a restart interrupted. The same helper continues its assignment with its topic, surviving draft and last confirmed save. Requests carried together stay together. Runs shows the old attempt as Continued when the new one starts. An unanswered question or approval still waits for the owner. After three consecutive interruptions the request waits for a manual retry.
 - Only the owner drops one. Nothing closes a request because the talk moved on.
 - **It stays in view.** Each request not done and not being worked on is a chip in the column, a hollow amber ring with its name and why it is not done; waiting for the owner, amber. For a plain request, Retry once starts one more attempt in its topic’s memory when it had one. Retry automatically makes it a goal. Drop dismisses it (E16).
-- **The assistant is reminded.** Each turn of its own memory begins with what is still not done in that conversation, so it finishes one when the owner's words are about it.
+- **Unfinished requests** stay on their chips. The assistant can look them up when the owner returns to one. The automatic review receives the list.
 - **A reply that says it could not** ("I couldn't find…", or something else done in its place) leaves the request open, "Could not find a way", when the judge is sure.
 
 ## A goal: keep at it
@@ -70,11 +76,11 @@ The owner asked on 2026-11-30 not to have to keep telling an assistant to find a
 
 - **Setting one.** There is no button (the owner, 2026-12-03). `/goal` at the start of the line makes the turn a goal, a target showing beside it as it is typed (Tab completes it). Said aloud, a goal in so many words is one too: "my goal is", "make it a goal", "keep at it until", "don't stop until" (`goalInWords` in `runs/goals.ts`), and the voice's `ask_thinker` carries `goal` when it hears one. Any request not done can become one: its panel shows the words, which the owner may rewrite (the goal revised), and Retry automatically.
 - **Each try is told** it is a goal, which try it is, and how every earlier try ended and what it said, so it never repeats a way that failed: another tool, another source, another approach, or build what is missing.
-- **When a try ends not done** (failed, part left, could not, data not saved), the next starts by itself, beside whatever else is going on, in the same memory. A try that fails before doing anything waits longer each time, up to a minute. The same ending three tries running is no progress: it stops, "Same result three times", and Resume automatic retries starts it again. Editing the goal changes the button to Update goal and retry.
-- **When there is no way**, after several different ways, the assistant calls `alternatives` with at least three that come closest. The request waits at “Pick another way”. The owner can pick a suggestion or type their own in the field below. Either becomes the new goal, and the next try is told which goal it replaces (E9, E16).
+- **When a try ends not done** (failed, part left, could not, data not saved), the next starts by itself, beside whatever else is going on, in the same memory. A try that fails before doing anything waits longer each time, up to a minute. The same ending three tries running is no progress: it stops, "Same result three times", and Retry current goal resumes automatic attempts. Edit goal opens the saved instructions, with Save goal and retry or Cancel.
+- **When there is no way**, after several different ways, the assistant calls `alternatives` with at least three that come closest. The request waits at “Pick another way”. The card names the current goal and labels the outcome of its last attempt. Under Goal for the next attempt, keeping the current goal resumes it. Selecting a suggestion or typing a new goal changes the action to Replace goal and retry. Only submitting changes the instructions for future attempts (E9, E16).
 - It waits, never retries, while held for the owner, waiting on an answer, or out of budget. Stopped by the owner, it is dropped.
 - **The goal is the owner's yes.** A try does not stop to ask for a go-ahead or a choice it can make itself. It asks only for what only the owner can give: money, a sign-in or key, sending to another person, deleting their data.
-- **When it does ask, its panel is for the answer** (the owner, 2026-11-30: it kept calling with only Keep at it, which tried again without answering). Every request keeps what its assistant last said (column `said`), shown in full with the request status. Long content scrolls within the panel (E18). Waiting for you, the panel shows the question and takes the answer, which goes into the conversation and starts the next try; a goal tells every try after it what the owner answered (`POST /api/requests/:id/answer`).
+- **When it does ask, its panel is for the answer** (the owner, 2026-11-30: it kept calling with only Keep at it, which tried again without answering). Every request keeps what its assistant last said (column `said`), shown in full with the request status. The expanded work card takes its full content height, including the question, every choice and the reply field (E18). Waiting for you, the panel shows the question and takes the answer, which goes into the conversation and starts the next try; a goal tells every try after it what the owner answered (`POST /api/requests/:id/answer`).
 - **Handed to a helper, it stays where it was asked.** Its chip takes the name of the handed work, and each try is the helper's, its words in the owner's conversation as the first were.
 - A goal's chip and work carry a target mark in place of the dot or ring, coloured as that would be.
 
@@ -82,9 +88,9 @@ The owner asked on 2026-11-30 not to have to keep telling an assistant to find a
 
 The owner asked on 2026-11-30 that an assistant check its own work after it ends, so it knows when it really missed something (`runs/look-back.ts`).
 
-- **A minute after the last of what the owner asked in a conversation has ended**, with nothing else in flight there, the assistant looks back: one run in its own memory of that conversation, origin `review`, told the whole conversation and what is still not done.
+- **A minute after the last of what the owner asked in a conversation has ended**, with nothing else in flight there, the assistant looks back: one run in a separate review memory, origin `review`, told the whole conversation and what is still not done.
 - It checks the workspace itself (the map, pages, records, `other_work`), not earlier replies, for every request, detail and promise, and finishes what was missed the way it was asked. It redoes, improves and adds nothing.
-- **Nothing missed, nothing said** (E16): it ends with "Nothing missed." and that is not shown. Otherwise its one sentence on what it finished is said. Its chip in the column is "Look back" (E11).
+- **Nothing missed, nothing said** (E16): it ends with "Nothing missed." and that is not shown. Otherwise its one sentence on what it finished is saved in history as a review. Its chip in the column is "Look back" (E11).
 - Once for each time the owner spoke. A look, and what it hands out, never sets off another.
 - The owner speaking to that assistant puts it off, and stops a look in flight; it comes again a minute after that work ends. Work the owner stopped is not looked back at.
 - A thread with Opal is its to look at, whoever did the work; a helper's own talk is the helper's. Only the conversation in front is looked at.

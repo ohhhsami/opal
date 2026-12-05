@@ -6,9 +6,9 @@ import { GOAL_NOTE, goalNote, stuck, type Try } from "./goals.ts";
 
 export const INTERRUPTED = "Interrupted by a restart";
 const OPEN = "Stopped before it was done";
-type Context = Pick<StartInput, "extra" | "make" | "part" | "attachments" | "channel" | "here" | "silent" | "memory">;
-export function restartContext({ extra, make, part, attachments, channel, here, silent, memory }: StartInput): string {
-  return JSON.stringify({ extra, make, part, attachments, channel, here, silent, memory });
+type Context = Pick<StartInput, "extra" | "queue" | "title" | "make" | "part" | "attachments" | "channel" | "here" | "silent" | "memory" | "source">;
+export function restartContext({ extra, queue, title, make, part, attachments, channel, here, silent, memory, source }: StartInput): string {
+  return JSON.stringify({ extra, queue, title, make, part, attachments, channel, here, silent, memory, source });
 }
 
 /** The run and its requests change together. A finished run can still be waiting on its final request check. */
@@ -63,7 +63,7 @@ export function resumeInterrupted(s: Services): void {
       ...rows.filter((q) => q.text !== run.request).map((q) => `The owner asked: ${q.text}`),
       r.goal && goalNote(history(r)),
     ].filter(Boolean).join("\n");
-    void s.runs.start({ ...context, hatchling: run.hatchling, origin: "chat", request: run.request, talk: talk?.id,
+    void s.runs.start({ ...context, source: context.source && context.source !== "chat" ? context.source : "task", hatchling: run.hatchling, origin: "chat", request: run.request, talk: talk?.id,
       here: context.here ?? (!talk && run.hatchling !== "h_first"), make: context.make ?? talk?.kind === "make",
       topic: r.topic ?? undefined, busy: "beside", effort: "high", interrupted: run.id, continuation })
       .catch((e: Error) => s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));

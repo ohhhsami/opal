@@ -164,7 +164,7 @@ export class Growth {
     return `Usage so far:\n${rows.slice(0, 30).map((r) => `${r.key} opened ${r.count} times`).join("\n") || "none recorded"}\nNever opened: ${never.join(", ") || "none"}`;
   }
 
-  /** Comments Opal should hear with its next build. */
+  /** Owner feedback available when a helper looks up other work. */
   commentsFor(): string {
     const lines = this.all().flatMap((r) => r.comments.slice(-3).map((c) => `${r.subject}: ${c.text}`));
     return lines.length ? `The user's growth comments, which outrank other signals:\n${lines.join("\n")}` : "";

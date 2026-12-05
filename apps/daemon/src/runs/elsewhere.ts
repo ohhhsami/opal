@@ -12,8 +12,8 @@ const flat = (t: string, _n?: number) => t.replace(/\s+/g, " ").trim();
 export function elsewhereTool(s: Services, run: { id: string; talk?: string }): EggTool {
   const here = () => run.talk ?? s.stage.thread;
   const said = (thread: string, n: number) => s.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? ORDER BY at DESC, rowid DESC LIMIT ?", thread, n < 0 ? -1 : n)
-    .map((r) => JSON.parse(r.json) as { who: string; hatchling?: string; text: string; mark?: string; topic?: string }).reverse().filter((b) => !b.mark && b.text)
-    .map((b) => `${b.who === "user" ? "User" : s.talks.name(b.hatchling ?? "h_first")}${b.topic ? ` (${b.topic})` : ""}: ${flat(b.text, 400)}`).join("\n");
+    .map((r) => JSON.parse(r.json) as { who: string; source?: string; hatchling?: string; text: string; mark?: string; topic?: string }).reverse().filter((b) => !b.mark && b.text)
+    .map((b) => `${b.who === "user" ? "User" : s.talks.name(b.hatchling ?? "h_first")}${b.topic ? ` (${b.topic})` : ""}: ${b.source && b.source !== "chat" ? `[${b.source}] ` : ""}${flat(b.text, 400)}`).join("\n");
 
   return {
     name: "other_work", readOnly: true, label: () => "looking at other work",
@@ -24,7 +24,7 @@ export function elsewhereTool(s: Services, run: { id: string; talk?: string }): 
         const r = s.runs.get(a.run);
         if (!r) return "No such work.";
         const log = s.runs.log(r.id);
-        return [`Asked: ${flat(r.request, 1200)}`, `State: ${r.status}`, log.steps.length ? `Steps: ${log.steps.join(", ")}` : "", log.text.trim() ? `Its words:\n${log.text.trim()}` : ""].filter(Boolean).join("\n");
+        return [`Source: ${r.source ?? "chat"}`, `Asked: ${flat(r.request, 1200)}`, `State: ${r.status}`, log.steps.length ? `Steps: ${log.steps.join(", ")}` : "", log.text.trim() ? `Its words:\n${log.text.trim()}` : ""].filter(Boolean).join("\n");
       }
       if (typeof a.thread === "string" && a.thread) {
         const known = a.thread === here() || s.stage.threads().some((t) => t.id === a.thread) || s.talks.list().some((t) => t.id === a.thread);
@@ -46,6 +46,7 @@ export function elsewhereTool(s: Services, run: { id: string; talk?: string }): 
         finished.length ? `Finished in this conversation, newest first:\n${finished.join("\n")}` : "",
         open.length ? `Not done yet:\n${open.join("\n")}` : "",
         others.length ? `Other conversations (read one with thread):\n${others.join("\n")}` : "",
+        s.growth.commentsFor(),
         "Read one piece of work in full with run.",
       ].filter(Boolean).join("\n\n");
     },

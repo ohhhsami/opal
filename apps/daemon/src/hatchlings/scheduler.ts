@@ -125,6 +125,7 @@ export class Scheduler {
     each(() => { if (this.s.polish.due(now)) { started.push("h_first/polish"); void this.s.polish.pass(now).catch(() => undefined); } });
     each(() => { if (this.s.polish.workDue(now)) { started.push("h_first/polish-work"); void this.s.polish.work().catch(() => undefined); } });
     if (now.getTime() - Number(this.s.egg.db.meta("growth:reviewed") ?? 0) > 24 * 3600_000) void this.s.growth.reviewAll("daily").catch(() => undefined);
+    each(() => this.s.evolution.tick(now));
     return started;
   }
 

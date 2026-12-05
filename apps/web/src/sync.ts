@@ -1,6 +1,6 @@
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
+import { isDialogue, type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
@@ -10,6 +10,7 @@ import { drafted } from "./mini/drafts.ts";
 import { roomId } from "./views/room.ts";
 import { share } from "./views/published/store.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
+import { recentBubbles } from "./stage/chat-transcript.ts";
 import { hasFloor, raise } from "./stage/floor.ts";
 import { localVoiceEvent } from "./stage/local-reply.ts";
 import { noteRun, workChanged } from "./stage/work.ts";
@@ -146,10 +147,13 @@ function onEvent(ev: StreamEvent): void {
       // Something made apart (talks `m.…`) speaks only to whoever has its conversation open, and leaves the hatchling's own words alone.
       const apart = !!ev.bubble.talk?.startsWith("m.");
       const copy = (!ev.bubble.talk && !!ev.bubble.hatchling && ev.bubble.hatchling !== "h_first") || (apart && getState().nav.talk !== ev.bubble.talk);
-      if (!copy && ev.bubble.who === "hatchling" && ev.bubble.hatchling && hasFloor(ev.bubble.hatchling)) said(ev.bubble.hatchling, ev.bubble.text, true);
+      if (isDialogue(ev.bubble) && !copy && ev.bubble.who === "hatchling" && ev.bubble.hatchling && hasFloor(ev.bubble.hatchling)) said(ev.bubble.hatchling, ev.bubble.text, true);
       // What a hatchling without the floor says to the owner waits with it.
-      else if (!copy && ev.bubble.who === "hatchling" && !ev.bubble.mark && ev.bubble.text && (ev.bubble.talk ? ev.bubble.talk === `w.${ev.bubble.hatchling}` : true)) raise(ev.bubble.hatchling ?? "h_first", { said: ev.bubble.text });
-      setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: [...s.talkBubbles[ev.bubble.talk]!.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) } : s.talkBubbles } : { bubbles: [...s.bubbles.filter((b) => b.id !== ev.bubble.id), ev.bubble].slice(-80) }), live: ev.bubble.hatchling && !apart ? { ...s.live, [ev.bubble.hatchling]: "" } : s.live })); break;
+      else if (isDialogue(ev.bubble) && !copy && ev.bubble.who === "hatchling" && !ev.bubble.mark && ev.bubble.text && (ev.bubble.talk ? ev.bubble.talk === `w.${ev.bubble.hatchling}` : true)) raise(ev.bubble.hatchling ?? "h_first", { said: ev.bubble.text });
+      const clearLive = isDialogue(ev.bubble) && !apart
+        ? ev.bubble.hatchling ?? (ev.bubble.who === "user" ? (ev.bubble.talk?.replace(/^w\./, "") ?? "h_first") : undefined)
+        : undefined;
+      setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: recentBubbles([...s.talkBubbles[ev.bubble.talk]!.filter(b => b.id !== ev.bubble.id), ev.bubble]) } : s.talkBubbles } : { bubbles: recentBubbles([...s.bubbles.filter(b => b.id !== ev.bubble.id), ev.bubble]) }), live: clearLive ? { ...s.live, [clearLive]: "" } : s.live })); break;
     }
     case "card": {
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
@@ -180,6 +184,8 @@ function onEvent(ev: StreamEvent): void {
     case "requests": setState({ requests: ev.requests }); break;
     case "run": {
       noteRun(ev.run, ev.event);
+      const here = getState();
+      const dialogue = isDialogue(ev) && (!ev.thread || ev.thread === here.thread || ev.thread === here.nav.talk || ev.thread === `w.${ev.hatchling}`);
       const act = actOf(ev.event, getState().definition.hatchlings[ev.hatchling]?.kind);
       const was = getState().acts[ev.hatchling];
       // Deltas arrive many times a second. Only a change of act is worth a render.
@@ -187,7 +193,7 @@ function onEvent(ev: StreamEvent): void {
       // It has started on something: whoever is in front of you goes back down to the line (orb/presence.ts).
       if ((ev.event.type === "tool_use" || ev.event.type === "tool_start") && Date.now() - (getState().doing[ev.hatchling] ?? 0) > 400) setState((s) => ({ doing: { ...s.doing, [ev.hatchling]: Date.now() } }));
       // A run beside another writes in the background: only its finished words are shown, so two replies never mix.
-      if (ev.event.type === "text_delta" && !ev.beside) { const t = ev.event.text; setState((s) => ({ liveVoice: { ...s.liveVoice, [ev.hatchling]: ev.voiceTurn }, live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); if (hasFloor(ev.hatchling)) said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
+      if (ev.event.type === "text_delta" && dialogue && !ev.beside) { const t = ev.event.text; setState((s) => ({ liveVoice: { ...s.liveVoice, [ev.hatchling]: ev.voiceTurn }, live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); if (hasFloor(ev.hatchling)) said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
       drawing(ev.hatchling, ev.event);
       // What it writes is kept as a draft, so the work can be watched before it is part of the app.
       const drafts = drafted(getState().drafts, ev.hatchling, ev.event, getState().definition);
@@ -201,7 +207,7 @@ function onEvent(ev: StreamEvent): void {
         const left = busiest(Object.values(runs));
         const idle = over && !left;
         // Its own run's words end with that run, or when it is put down, whatever goes on beside it.
-        const quiet = !ev.beside && (over || status === "paused");
+        const quiet = dialogue && !ev.beside && (over || status === "paused");
         setState((s) => ({ runsOf: { ...s.runsOf, [ev.hatchling]: runs }, running: { ...s.running, [ev.hatchling]: left ?? status }, ...(quiet ? { live: { ...s.live, [ev.hatchling]: "" } } : {}), ...(idle ? { doing: { ...s.doing, [ev.hatchling]: 0 }, activity: { ...s.activity, [ev.hatchling]: null }, pending: s.pending.filter((p) => p.hatchling !== ev.hatchling) } : {}) }));
         // Its drafts outlast it by a moment: what it made is still being taken into the app.
         if (over) setTimeout(() => setState((s) => (["queued", "running", "checking", "waiting"].includes(s.running[ev.hatchling] ?? "") ? {} : { drafts: s.drafts.filter((d) => d.by !== ev.hatchling) })), 3000);

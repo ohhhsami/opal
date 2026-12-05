@@ -7,8 +7,8 @@ import { get } from "../api.ts";
 import { go, setState, useStore } from "../state.ts";
 import { Conversations } from "./Conversations.tsx";
 import { Face, Faces, hatchlingName } from "./Face.tsx";
-import { chatTranscript } from "./chat-transcript.ts";
-import { BubbleContent } from "./BubbleContent.tsx";
+import { chatTranscript, isChatUpdate } from "./chat-transcript.ts";
+import { BubbleContent, ChatUpdates } from "./BubbleContent.tsx";
 
 const NONE: Bubble[] = [];
 const BUSY = ["running", "checking"];
@@ -20,7 +20,7 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
   const [talk, setTalk] = useState<TalkInfo | null>(null);
   const [listing, setListing] = useState(false);
   const members = [...(talk?.members ?? before)].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0));
-  const bubbles = chatTranscript(stored, members[0] ?? id.replace(/^w\./, ""));
+  const bubbles = chatTranscript(stored.filter(b => !isChatUpdate(b)), members[0] ?? id.replace(/^w\./, ""));
   const speaker = useStore((s) => members.find((m) => s.live[m]) ?? null);
   const text = useStore((s) => (speaker ? s.live[speaker] ?? "" : ""));
   const live = speaker ? ([speaker, text] as const) : null;
@@ -44,11 +44,11 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ chat: false })}><Icon name="x" size={15} /></button>
       </header>
       {listing ? <Conversations onDone={() => setListing(false)} /> : (
-        <div className="bubbles">
+        <><ChatUpdates key={id} bubbles={stored} /><div className="bubbles">
           {bubbles.slice(-40).map((b) => (b.mark === "compacted" ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div> : said(b)))}
           {draft && live && (many ? <div className="said"><Face id={live[0]} size={22} /><div className="bubble" data-who="hatchling" data-draft>{draft}</div></div> : <div className="bubble" data-who="hatchling" data-draft>{draft}</div>)}
           <div ref={end} />
-        </div>
+        </div></>
       )}
     </div>
   );

@@ -4,6 +4,7 @@
 // meanwhile. Only at home, with the room in view (plan/22-room-life.md, In front of you).
 // Opal stays in front at home until its first helper arrives.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isDialogue } from "@egg/schema";
 import { setRoomBlur } from "@egg/shell";
 import { getState, go, setState, useStore } from "../state.ts";
 import { floorOf } from "../stage/floor.ts";
@@ -84,7 +85,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   const floor = floorOf(nav, definition);
   const running = useStore((s) => (floor ? s.running[floor] : undefined));
   const doing = useStore((s) => (floor ? s.doing[floor] ?? 0 : 0));
-  const latest = useStore((s) => s.bubbles.at(-1));
+  const latest = useStore((s) => s.bubbles.findLast(isDialogue));
   const replyAt = latest?.who === "hatchling" && (latest.hatchling ?? "h_first") === "h_first" && !latest.mark && latest.text.trim() ? Date.parse(latest.at) : undefined;
   const act = useAct();
   // No helper yet: the room is bare and Opal is all there is in it.

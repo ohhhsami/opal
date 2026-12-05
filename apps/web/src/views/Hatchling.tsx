@@ -2,7 +2,7 @@
 // computer, which opens its screen full window. Talk below the sheet. In tabs: its routines, work in progress, runs,
 // its growth (where it stands and what it could do next), activity, library, approvals, a terminal and its reach.
 // With no computer yet, a tab gives it one.
-import { Icon, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
+import { Icon, QueuePoints, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
 import { STAGE_NAMES, takesOver, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile } from "@egg/schema";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -13,6 +13,7 @@ import { GrowthBody } from "./Growth.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { VoiceChooser } from "./VoicePicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
+import { EvolutionTab } from "./EvolutionTab.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { Sheet } from "./overlays.tsx";
 import { Seg } from "./Settings.tsx";
@@ -25,7 +26,7 @@ import { nameOf } from "../stage/floor.ts";
 /** What a cloud hatchling thinks with, by how it pays: a sign-in made on its own machine, the subscription token that serves every hatchling, or a key. */
 const THINKER = { claude: { "sign-in": "Claude, signed in here", token: "Claude, by subscription", key: "Claude, by key" }, codex: { "sign-in": "ChatGPT, signed in here", token: "ChatGPT", key: "OpenAI, by key" } } as const;
 
-type Tab = "routines" | "work" | "runs" | "growth" | "computer" | "activity" | "library" | "approvals" | "terminal" | "about";
+type Tab = "routines" | "work" | "runs" | "growth" | "evolution" | "computer" | "activity" | "library" | "approvals" | "terminal" | "about";
 
 export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   const rt = useEgg();
@@ -69,7 +70,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   const name = nameOf(rt.definition, id);
   const names = (refs: string[]) => refs.map((r) => (r === "*" ? "Everything" : rt.definition.collections[r.split(".")[0]!]?.name ?? r)).filter((v, i, l) => l.indexOf(v) === i).join(", ") || "–";
   const working = (profile?.work.waiting.length ?? 0) + (profile?.work.running ? 1 : 0);
-  const tabs: Tab[] = cloud ? ["routines", "work", "runs", "growth", "activity", "library", "approvals", "terminal", "about"] : h.kind === "first" ? ["routines", "work", "runs", "growth", "about"] : ["routines", "work", "runs", "growth", "computer", "about"];
+  const tabs: Tab[] = cloud ? ["routines", "work", "runs", "growth", "evolution", "activity", "library", "approvals", "terminal", "about"] : h.kind === "first" ? ["routines", "work", "runs", "growth", "evolution", "about"] : ["routines", "work", "runs", "growth", "evolution", "computer", "about"];
   const changed = () => setFresh((n) => n + 1);
   const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
@@ -89,6 +90,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {tab === "work" && profile && <Work p={profile} />}
           {tab === "growth" && <div className="growth hatchling-grows"><GrowthBody subject={id} name={nameOf(rt.definition, id)} /></div>}
           {tab === "computer" && profile && <NoComputer id={id} p={profile} changed={changed} />}
+          {tab === "evolution" && <EvolutionTab key={id} id={id} />}
           {tab === "runs" && <RunHistory hatchling={id} />}
           {tab === "activity" && activity.map((a) => <div className="timeline-row" key={a.seq}><span className="egg-ink-3 timeline-when">{time(a.at)}</span><span className="timeline-what"><span>{a.text}</span></span><span className="egg-ink-2">{a.kind}</span></div>)}
           {tab === "library" && library.map((f) => <div className="timeline-row" key={f.key}><span className="egg-ink-3 timeline-when">{time(f.at)}</span><a className="egg-link timeline-what" href={`/api/cloud/${id}/file?key=${encodeURIComponent(f.key)}`} target="_blank" rel="noreferrer">{f.name}</a><span className="egg-ink-2 egg-num">{Math.ceil(f.size / 1024)} KB</span></div>)}
@@ -162,7 +164,7 @@ function CloudAsk({ hatchling, name, a, done }: { hatchling: string; name: strin
   const allow = (decision: "once" | "always" | "deny") => k.press(decision, () => allowCloud(hatchling, a.id, decision).finally(done));
   return (
     <div className="egg-proposal">
-      <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><span className="egg-ink-2">{a.detail}</span></div>
+      <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><QueuePoints className="egg-ink-2" text={a.detail} /></div>
       {takesOver(a) ? <TakeOver hatchling={hatchling} name={name} k={k} answer={allow} /> : <>
         <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
         {!a.onceOnly && <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>}

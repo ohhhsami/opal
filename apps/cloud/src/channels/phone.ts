@@ -13,7 +13,7 @@ import { SPOKEN_CHARS, type Heard, type Speech } from "./speech.ts";
 
 export type Decision = "once" | "always" | "deny";
 /** What a hatchling's object answers when handed a message. */
-export type ChatBegun = { ok: true } | { ok: false; reason: "not-provisioned" | "over-budget" };
+export type ChatBegun = { ok: true } | { ok: false; reason: "not-provisioned" | "over-budget" | "busy" };
 export type Decided = { ok: true; action: string } | { ok: false; reason: string };
 
 export type PhoneDeps = {
@@ -45,6 +45,7 @@ const SAID = {
   textOrVoice: "Text and voice notes only.",
   tooLong: "Too long. Keep it under five minutes.",
   notHeard: "I could not hear that. Type it.",
+  busy: "My computer is busy.",
   "not-provisioned": "I am not set up in the cloud yet. Open Opal on your Mac once.",
   "over-budget": "Today's budget is spent. Back tomorrow.",
   failed: "That did not reach me. Try again.",

@@ -71,7 +71,7 @@ describe("an offer taken while its work is in flight", () => {
     try {
       s.chat("Build me a recipe book.");
       await until(() => driver.drives.length === 1);
-      const ask = s.stage.offer("Tick off ingredients?", [{ label: "Add checkboxes", task: "Add a checkbox to each ingredient." }], "h_first");
+      const ask = s.stage.offer("Tick off ingredients?", [{ label: "Add checkboxes", task: "Add a checkbox to each ingredient." }], "h_first", false, s.runs.front("h_first")!.id);
       expect(s.stage.answer(ask, "Add checkboxes")).toBe(true);
       await until(() => driver.drives.length === 2);
       // The same run goes on, in the same folder, with the offer's task.

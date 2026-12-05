@@ -1,6 +1,6 @@
 import { Icon } from "@egg/blocks";
 import type { GrowthPath } from "@egg/schema";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { Face } from "../stage/Face.tsx";
 import { nameOf } from "../stage/floor.ts";
@@ -9,38 +9,74 @@ import { GrowthExplanation } from "./GrowthExplanation.tsx";
 import "./helper-growth.css";
 
 export function HelperGrowth({ helpers }: { helpers: string[] }) {
+  const [selection, setSelection] = useState<string>();
+  const [picker, setPicker] = useState<"closed" | "hover" | "open">("closed");
+  const pill = useRef<HTMLButtonElement>(null);
+  const gridId = useId();
+  const selected = selection && helpers.includes(selection) ? selection : undefined;
+  const name = useStore((s) => selected ? nameOf(s.definition, selected) : "");
+  const showGrid = !selected || picker !== "closed";
+
+  useLayoutEffect(() => { pill.current?.focus({ preventScroll: true }); }, [selected]);
+
   return (
-    <aside className="helper-growth egg-surface" aria-labelledby="helper-growth-title">
-      <h3 id="helper-growth-title">Helper growth</h3>
-      {helpers.map((id, i) => <HelperTasks key={id} id={id} first={i === 0} />)}
+    <aside className="helper-growth egg-surface" aria-label="Helper growth"
+      onPointerLeave={() => setPicker((p) => p === "hover" ? "closed" : p)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setPicker("closed"); }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && selected && showGrid) {
+          e.stopPropagation();
+          setPicker("closed");
+          pill.current?.focus({ preventScroll: true });
+        }
+      }}>
+      {selected ? (
+        <button ref={pill} type="button" className="helper-growth-pill"
+          aria-label={`Choose helper, current helper ${name}`} aria-expanded={showGrid} aria-controls={gridId}
+          onPointerEnter={(e) => { if (e.pointerType === "mouse") setPicker((p) => p === "closed" ? "hover" : p); }}
+          onClick={() => setPicker((p) => p === "open" ? "closed" : "open")}>
+          <Face id={selected} size={22} /><span>{name}</span><Icon name="chevron-down" size={14} />
+        </button>
+      ) : <h3>Helper growth</h3>}
+      <div className="helper-growth-grid" id={gridId} hidden={!showGrid}
+        onFocus={() => { if (selected) setPicker("open"); }}>
+        {helpers.map((id) => <HelperTile key={id} id={id} selected={selected === id} choose={() => {
+          setSelection(id);
+          setPicker("closed");
+          pill.current?.focus({ preventScroll: true });
+        }} />)}
+      </div>
+      {selected && <HelperTasks key={selected} id={selected} name={name} hidden={showGrid} />}
     </aside>
   );
 }
 
-function HelperTasks({ id, first }: { id: string; first: boolean }) {
+function HelperTile({ id, selected, choose }: { id: string; selected: boolean; choose: () => void }) {
   const name = useStore((s) => nameOf(s.definition, id));
-  const record = useStore((s) => s.growth[id]);
-  const paths = record?.paths ?? [];
-  const tasks = paths.filter((p) => p.status === "suggested" || p.status === "approved");
-  const done = paths.filter((p) => p.status === "built").length;
-  const total = done + tasks.length;
+  const paths = useStore((s) => s.growth[id]?.paths);
+  const total = paths?.filter((p) => p.status !== "declined").length ?? 0;
+  const done = paths?.filter((p) => p.status === "built").length ?? 0;
   return (
-    <details className="helper-growth-group" name="helper-growth" open={first}>
-      <summary>
-        <Face id={id} size={24} />
-        <span className="helper-growth-name">{name}</span>
-        <Icon name="chevron-down" className="helper-growth-chevron" size={14} />
-        {total > 0 && <span className="helper-growth-count">
-          <progress value={done} max={total} aria-label={`${name}'s growth tasks completed`} />
-          <span className="egg-num egg-ink-3" aria-label={`${done} of ${total} tasks complete`}>{done}/{total}</span>
-        </span>}
-      </summary>
-      <div className="helper-growth-body">
-        {tasks.length > 0 ? (
-          <ul>{tasks.map((task) => <GrowthTask key={task.id} helper={id} name={name} task={task} />)}</ul>
-        ) : <span className="egg-ink-3">No open suggestions</span>}
-      </div>
-    </details>
+    <button type="button" className="helper-growth-tile" aria-current={selected || undefined}
+      aria-label={`${name}, ${done} of ${total} tasks complete`} onClick={choose}>
+      <Face id={id} size={30} />
+      <span className="helper-growth-name">{name}</span>
+      <span className="helper-growth-count" aria-hidden="true">
+        <progress value={done} max={total || 1} /><span className="egg-num">{done}/{total}</span>
+      </span>
+    </button>
+  );
+}
+
+function HelperTasks({ id, name, hidden }: { id: string; name: string; hidden: boolean }) {
+  const paths = useStore((s) => s.growth[id]?.paths);
+  const tasks = paths?.filter((p) => p.status === "suggested" || p.status === "approved") ?? [];
+  return (
+    <div className="helper-growth-body" hidden={hidden}>
+      {tasks.length > 0 ? (
+        <ul>{tasks.map((task) => <GrowthTask key={task.id} helper={id} name={name} task={task} />)}</ul>
+      ) : <span className="egg-ink-3">No open suggestions</span>}
+    </div>
   );
 }
 

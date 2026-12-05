@@ -50,6 +50,8 @@ export async function keepInR2(machine: Machine, bucket: R2Bucket, hatchling: st
   return { size, ...(mime ? { mime } : {}) };
 }
 
+export class MissingLibraryFile extends Error {}
+
 /** The bytes: from R2 if kept there, else straight from the machine, which is woken for it. */
 export async function serveFile(machine: Machine, bucket: R2Bucket, hatchling: string, key: string): Promise<Response> {
   const kept = await bucket.get(r2Key(hatchling, key));
@@ -62,5 +64,9 @@ export async function serveFile(machine: Machine, bucket: R2Bucket, hatchling: s
   }
   await machine.wake();
   machine.touch();
-  return new Response(await machine.read(`${LIBRARY}/${key}`), { headers });
+  const path = `${LIBRARY}/${key}`;
+  const stat = await machine.stat(path);
+  if (!stat?.file) throw new MissingLibraryFile("The file is missing from the helper’s Library.");
+  headers.set("content-length", String(stat.size));
+  return new Response(await machine.read(path), { headers });
 }

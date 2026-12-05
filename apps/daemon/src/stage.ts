@@ -1,5 +1,5 @@
 // The stage's state in the daemon: bubbles, canvas cards and open questions. Kept so a reload loses nothing.
-import { type Arrangement, BoardItem, type Bubble, type BubbleAttachment, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
+import { type Arrangement, BoardItem, type Bubble, type BubbleAttachment, type ChatSource, Card, type CardContent, InkStroke, newId, stripEmoji, type ThreadInfo } from "@egg/schema";
 import type { Egg } from "./egg.ts";
 
 /** A turn heard twice: two windows listening at once each send it, each in its own transcription. */
@@ -89,24 +89,46 @@ export class Stage {
   /** Where a helper's words go when they belong to no other talk: its own conversation with the user. Set by the talks. */
   helperTalk: (hatchling: string) => string = (h) => `w.${h}`;
 
+  /** Read dialogue before applying the history limit, so a burst of updates cannot displace a human turn. */
+  dialogue(thread: string, limit = -1, speaker?: Bubble["who"]): Bubble[] {
+    const who = speaker ? "AND json_extract(json, '$.who') = ?" : "";
+    return this.egg.db.all<{ json: string }>(`SELECT json FROM stage WHERE kind = 'bubble' AND thread = ?
+      AND COALESCE(json_extract(json, '$.source'), 'chat') = 'chat' AND json_extract(json, '$.mark') IS NULL
+      ${who} ORDER BY at DESC, rowid DESC LIMIT ?`, thread, ...(speaker ? [speaker] : []), limit)
+      .map(r => JSON.parse(r.json) as Bubble).reverse();
+  }
+
+  history(thread: string, limit = 80): Bubble[] {
+    // Select each source group before combining them in the original display order.
+    const group = (operator: "=" | "!=") => `SELECT json, at, rowid AS position FROM stage
+      WHERE kind = 'bubble' AND thread = ? AND COALESCE(json_extract(json, '$.source'), 'chat') ${operator} 'chat'
+      ORDER BY at DESC, rowid DESC LIMIT ?`;
+    return this.egg.db.all<{ json: string }>(`SELECT * FROM (${group("=")})
+      UNION ALL SELECT * FROM (${group("!=")}) ORDER BY at, position`, thread, limit, thread, limit)
+      .map(r => JSON.parse(r.json) as Bubble);
+  }
+
   /** The user's bubble of a moment ago that says nearly the same as `text`, when this is that turn heard again. */
   echo(text: string, talk?: string): Bubble | undefined {
     const since = new Date(Date.now() - ECHO_MS).toISOString();
     return this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = 'bubble' AND thread = ? AND at >= ? ORDER BY at DESC LIMIT 6", talk ?? this.thread, since)
-      .map((r) => JSON.parse(r.json) as Bubble).find((b) => b.who === "user" && sameTurn(b.text, text));
+      .map((r) => JSON.parse(r.json) as Bubble).find((b) => (!b.source || b.source === "chat") && b.who === "user" && sameTurn(b.text, text));
   }
 
-  bubble(who: Bubble["who"], text: string, given: { thread?: string; voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
+  liveSource: (id: string) => ChatSource | undefined = () => undefined;
+
+  bubble(who: Bubble["who"], text: string, given: { source?: ChatSource; thread?: string; voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
     // `here`: a helper's words about work handed to it stay in the owner's conversation.
     const { here, thread, ...extra } = given;
-    const again = who === "user" && !extra.mark && !extra.attachments?.length && !extra.channel ? this.echo(text, extra.talk) : undefined;
+    const again = (!extra.source || extra.source === "chat") && who === "user" && !extra.mark && !extra.attachments?.length && !extra.channel ? this.echo(text, extra.talk ?? thread) : undefined;
     if (again) return again;
     // A bubble in a talk stays there. A helper's words with no talk named go to its own conversation, never a thread.
     const talk = extra.talk ?? (who === "hatchling" && extra.hatchling && extra.hatchling !== "h_first" && !here ? this.helperTalk(extra.hatchling) : undefined);
     // What a hatchling says never carries emoji. What the user says is theirs.
     const voiceTurn = extra.voiceTurn ?? (extra.run && this.egg.db.meta(`voice:run:${extra.run}`));
     const spoken = who === "user" && voiceTurn && this.egg.db.meta(`voice:heard:${voiceTurn}`);
-    const bubble: Bubble = { ...(spoken ? { spokenReply: JSON.parse(spoken) } : {}), ...(voiceTurn ? { voiceTurn } : {}), id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
+    const source = extra.source ?? (extra.run ? this.liveSource(extra.run) ?? this.egg.db.get<{ source: ChatSource }>("SELECT source FROM runs WHERE id = ?", extra.run)?.source : undefined) ?? "chat";
+    const bubble: Bubble = { source, ...(spoken ? { spokenReply: JSON.parse(spoken) } : {}), ...(voiceTurn ? { voiceTurn } : {}), id: newId("card").replace("card_", "b_"), who, text: who === "hatchling" ? stripEmoji(text) : text.trim(), at: new Date().toISOString(), ...extra, ...(talk ? { talk } : {}) };
     this.egg.db.run("INSERT INTO stage (id, kind, at, json, thread) VALUES (?, 'bubble', ?, ?, ?)", bubble.id, bubble.at, JSON.stringify(bubble), talk ?? thread ?? this.thread);
     if (talk || !thread || thread === this.thread) this.egg.stream.emit({ type: "bubble", bubble });
     // A helper's words about work handed to it are in its own conversation too, under the work's name, so that
@@ -121,7 +143,7 @@ export class Stage {
   }
 
   /** Marks the place where an agent replaced the earlier part of this conversation with a summary. */
-  compacted(hatchling: string, talk?: string): Bubble { return this.bubble("hatchling", "", { hatchling, talk, mark: "compacted" }); }
+  compacted(hatchling: string, talk?: string, run?: string): Bubble { return this.bubble("hatchling", "", { hatchling, talk, run, mark: "compacted" }); }
 
   /** Puts a card on the canvas, or changes one. A changed card keeps its place in order: it is not new. */
   card(input: unknown, arrangement?: Arrangement, deliveryThread?: string): Card {
@@ -177,7 +199,7 @@ export class Stage {
   snapshot(): { thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink: InkStroke[]; items: BoardItem[] } {
     const thread = this.thread;
     const rows = (kind: string, limit: number) => this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = ? AND thread = ? ORDER BY at DESC, rowid DESC LIMIT ?", kind, thread, limit).map((r) => JSON.parse(r.json)).reverse();
-    return { thread, threads: this.threads(), bubbles: rows("bubble", 80), cards: rows("card", 60), ink: rows("ink", 1500), items: rows("item", 600) };
+    return { thread, threads: this.threads(), bubbles: this.history(thread), cards: rows("card", 60), ink: rows("ink", 1500), items: rows("item", 600) };
   }
 
   /** One question with two to five options, as a choice card. Resolves with the chosen options, or the owner's own words. */
@@ -186,7 +208,7 @@ export class Stage {
     const content: CardContent = { question, options, askId, ...(several ? { several: true } : {}) };
     const card = this.card({ kind: "choice", content, by });
     const turn = run && this.egg.db.meta(`voice:run:${run}`);
-    if (turn) this.egg.stream.emit({ type: "voice.question", turn, question });
+    if (turn && run && this.liveSource(run) === "chat") this.egg.stream.emit({ type: "voice.question", turn, question });
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.asks.delete(askId); this.closed(askId); this.removeCard(card.id); resolve(""); }, timeoutMs);
       timer.unref();
@@ -217,31 +239,31 @@ export class Stage {
   }
 
   /** What happens when an offer is taken: set by the services, which start the work. */
-  onOffer: (hatchling: string, task: string) => void = () => undefined;
+  onOffer: (hatchling: string, task: string, run?: string) => void = () => undefined;
 
   /**
    * An offer: a choice card that waits for nobody. Each option but the last carries the task it starts.
    * It outlives the run that made it, and a restart, until it is answered or the thread changes.
    * `several`: more than one may be taken at once. Words the owner types instead become the task.
    */
-  offer(question: string, choices: { label: string; task: string }[], by: string, several = false): string {
+  offer(question: string, choices: { label: string; task: string }[], by: string, several = false, run?: string): string {
     const askId = newId("card").replace("card_", "ask_");
     const options = [...choices.map((c) => c.label), NOT_NOW];
     const card = this.card({ kind: "choice", content: { question, options, askId, ...(several && choices.length > 1 ? { several: true } : {}) }, by });
-    this.egg.db.setMeta(`offer:${askId}`, JSON.stringify({ by, card: card.id, thread: this.thread, tasks: Object.fromEntries(choices.map((c) => [c.label, c.task])) }));
+    this.egg.db.setMeta(`offer:${askId}`, JSON.stringify({ by, run, card: card.id, thread: this.thread, tasks: Object.fromEntries(choices.map((c) => [c.label, c.task])) }));
     return askId;
   }
 
   private takeOffer(askId: string, picks: string[]): boolean {
     const raw = this.egg.db.meta(`offer:${askId}`);
     if (!raw) return false;
-    const o = JSON.parse(raw) as { by: string; card: string; tasks: Record<string, string> };
+    const o = JSON.parse(raw) as { by: string; run?: string; card: string; tasks: Record<string, string> };
     this.egg.db.run("DELETE FROM meta WHERE key = ?", `offer:${askId}`);
     this.removeCard(o.card);
-    this.bubble("user", picks.join(", "));
+    this.bubble("user", picks.join(", "), { source: "approval" });
     // Every option taken goes in one turn; words of the owner's own are a task as they are.
     const tasks = picks.filter((p) => p !== NOT_NOW).map((p) => o.tasks[p] ?? p);
-    if (tasks.length) this.onOffer(o.by, tasks.join("\n\n"));
+    if (tasks.length) this.onOffer(o.by, tasks.join("\n\n"), o.run);
     return true;
   }
 
@@ -288,7 +310,7 @@ export class Stage {
     this.closed(askId);
     this.removeCard(waiting.card);
     const said = picks.join(", ");
-    this.bubble("user", said);
+    this.bubble("user", said, { source: "approval" });
     waiting.resolve(said);
     return true;
   }

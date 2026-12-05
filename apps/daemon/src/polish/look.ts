@@ -10,7 +10,7 @@ The house rules. Quiet: content looks like content, no card inside a card, no de
 Read each picture with the Read tool. Then, for each page, raise only clear problems a person would see at a glance, for example: crowded or cramped blocks; large empty areas; columns that are lopsided; a view far too tall or too short for what it holds; content folded into tabs or cut off because the page holds too much; a presentation that does not fit the data (a table for what is a schedule, a list of dates that wants a calendar, statuses that want a board, numbers that want a chart); the key figure buried; things repeated; text that explains; an empty view with nothing guiding the first record.
 Never raise taste alone, colours, fonts or anything no block controls. Never ask to remove the user's data, fields or a view the user relies on. Most pages are fine: then raise nothing for them.
 Answer with one JSON object and nothing else:
-{"tasks": [{"page": "<the page's id>", "title": "<at most 6 words>", "why": "<at most 12 words: what the picture shows>", "task": "<what to change, written to whoever builds it: which blocks, how, one to three sentences>"}]}
+{"tasks": [{"page": "<the page's id>", "title": "<at most 6 words>", "why": "<at most 12 words: what the picture shows>", "task": "<what to change, written to whoever builds it: one simple English sentence per step>"}]}
 Nothing worth changing anywhere: {"tasks": []}
 No emoji, no quotation marks inside the strings, no exclamation marks.`;
 

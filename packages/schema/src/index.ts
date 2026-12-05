@@ -40,3 +40,5 @@ export * from "./creature-look.ts";
 export * from "./creature.ts";
 export * from "./local-voice.ts";
 export * from "./decision-api.ts";
+export * from "./evolution.ts";
+export * from "./voice-cues.ts";

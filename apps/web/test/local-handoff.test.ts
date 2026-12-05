@@ -21,7 +21,7 @@ it("handles the whole spoken exchange with the conversation closed", async () =>
   setState({ definition: d, thread: "thread", voice: true, ears: "local", speaks: { model: "local", voice: "local" }, nav: { ...getState().nav, to: "h_trip", chat: false } });
   vi.mocked(openEars).mockResolvedValue({ setMuted: vi.fn(), micLevel: () => 0, bands: vi.fn(), close: async () => {} });
   const say = vi.fn();
-  vi.mocked(openMouth).mockResolvedValue({ say, close: vi.fn(), stop: vi.fn(), busy: () => true, said: () => "", recent: () => "", level: () => 0, bands: vi.fn(), hush: vi.fn(), pause: vi.fn(), resume: vi.fn() });
+  vi.mocked(openMouth).mockResolvedValue({ say, cue: () => false, stopCue: vi.fn(), close: vi.fn(), stop: vi.fn(), busy: () => true, said: () => "", recent: () => "", level: () => 0, bands: vi.fn(), hush: vi.fn(), pause: vi.fn(), resume: vi.fn() });
   vi.mocked(post).mockResolvedValue({ target: "h_food" });
   const { startVoice, stopVoice, giveFloor } = await import("../src/stage/voice.ts");
   try {

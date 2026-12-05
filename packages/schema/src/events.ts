@@ -31,7 +31,18 @@ export type RunEvent =
 /** `paused` is work put down so that a newer turn can be done first. It is picked up again when that turn ends. */
 export type RunStatus = "queued" | "running" | "checking" | "waiting" | "paused" | "done" | "failed" | "stopped" | "over-budget";
 
+export type RunOrigin = "chat" | "bus" | "schedule" | "growth" | "review" | "action" | "message" | "computer";
+export type ChatSource = RunOrigin | "approval" | "task";
+/** Older messages with no recorded origin belong to the conversation. */
+export function isDialogue(item: { source?: ChatSource }): boolean {
+  return !item.source || item.source === "chat";
+}
+
 export type Run = {
+  unfinished?: { status: "open" | "waiting"; note: string | null; said: string | null };
+  queue?: string;
+  title?: string;
+  source?: ChatSource;
   id: string;
   hatchling: string;
   request: string;
@@ -231,7 +242,7 @@ export type RunDetails = {
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Opal). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
 /** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
-export type Bubble = { voiceTurn?: string; spokenReply?: import("./local-voice.ts").VoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
+export type Bubble = { source?: ChatSource; voiceTurn?: string; spokenReply?: import("./local-voice.ts").VoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
   /** Came in, or went out, through this chat channel. */
   channel?: ChannelName };
 
@@ -244,11 +255,11 @@ export type Bubble = { voiceTurn?: string; spokenReply?: import("./local-voice.t
 export type RequestStatus = "working" | "waiting" | "open" | "done" | "dropped";
 /** `goal`: kept at, another way each try, until it is reached or dropped. `tries` so far. `options`: the ways that come closest, when there is none. */
 /** `said`: what its hatchling last said about it, such as the question it waits on. */
-export type OwnerRequest = { id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
+export type OwnerRequest = { queue?: string; id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
 
 /** `asking` is the question it waits on, to answer where the work is watched. */
 /** `talk`: set for something being made apart (a make conversation), so whoever asked for it can follow it. */
-export type WorkItem = { run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; talk?: string; asking?: { askId: string; question: string; options: string[]; several?: boolean } };
+export type WorkItem = { source?: ChatSource; queue?: string; run: string; title: string; status: RunStatus; line: string | null; beside: boolean; goal?: boolean; talk?: string; asking?: { askId: string; question: string; options: string[]; several?: boolean } };
 
 /**
  * A conversation that is not a thread. `helper`: the user and one helper. `pair`: two hatchlings on their own.
@@ -265,7 +276,7 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "data"; batch: number; actor: string; upserts: EggRecord[]; removed: string[] }
   | { type: "definition"; commit: string | null; reason: string }
   /** `beside` marks a run that a hatchling started beside the one it was already in. */
-  | { type: "run"; run: string; hatchling: string; event: RunEvent; beside?: boolean; voiceTurn?: string; conversational?: boolean }
+  | { type: "run"; thread?: string; source?: ChatSource; run: string; hatchling: string; event: RunEvent; beside?: boolean; voiceTurn?: string; conversational?: boolean }
   | { type: "voice.heard"; bubble: string; talk?: string; line: import("./local-voice.ts").VoiceLine }
   | { type: "voice.question"; turn: string; question: string }
   | { type: "bubble"; bubble: Bubble }

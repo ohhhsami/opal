@@ -22,7 +22,7 @@
     text: "Keep meal titles readable within each day. ".repeat(16), options: []
   }], work: { h_first: [{
     run: "meal-plan", title: "Plan meals", status: "waiting",
-    asking: { askId: "meals", question: "Which meals?", options: ["Breakfast", "Lunch", "Dinner"], several: true }
+    asking: { askId: "meals", question: "Which meals?", options: ["Breakfast", "Lunch", "Dinner", ...Array.from({ length: 18 }, (_, i) => "Meal option " + (i + 1) + " with seasonal ingredients")], several: true }
   }] } });
   createRoot(document.querySelector("#work")).render(createElement(WorkRow));
 </script>

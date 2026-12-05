@@ -1,11 +1,12 @@
 // The Egg tools. Everything a run needs beyond its brief is fetched on demand through these.
 // Definition changes are plain file edits in the worktree. Data changes are `ops`. Those are the only two ways.
+import type { Expected } from "../cloud/errands.ts";
 import { publishTool } from "../publish/tool.ts";
 import { worldTool } from "../world/tool.ts";
 import { creatureTool } from "../creatures/tool.ts";
 import { checkFiles, formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
-import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
+import { ARRANGEMENTS, CARD_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type ChatSource, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -32,7 +33,7 @@ import { fileTools } from "./file-tools.ts";
 import { appTool } from "./app-tool.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
-export type RunContext = { id: string; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
+export type RunContext = { id: string; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
 
 /**
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
@@ -41,6 +42,8 @@ export type RunContext = { id: string; memory?: string; hatchling: Hatchling; tr
 const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "nudges", "routine", "asking", "pin", "alternatives", "app"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
+const queueCopy = z.string().trim().min(1).max(600).describe("Owner-facing queue summary. Use one simple English sentence per line. Number steps in order. Use bullets for independent facts. Omit private implementation instructions.").optional();
+
 const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud helpers only) | {kind:"build"} | {kind:"app",app,event,settings?} (something happening in an app the user connected; cloud helpers only; names from the apps tool)`;
 
 const FAMILIES = ["text", "field", "collection", "summary", "record", "input", "layout", "navigation", "sheet", "presentation", "media", "hatchling", "feedback"] as const;
@@ -207,7 +210,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       handler: async (a) => {
         const choices = (a.choices as { label: string; task: string }[]).map((c) => ({ label: stripEmoji(c.label).trim(), task: c.task.trim() })).filter((c) => c.label && c.task);
         if (!choices.length) return "Give each choice a label and a task.";
-        s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id, a.several === true);
+        s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id, a.several === true, run.id);
         return "Offer shown. Do not wait for it: finish your turn.";
       },
     },
@@ -223,8 +226,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "bus", label: () => "calling the bus",
-      description: `Asks the user to let a new helper join. Pass a whole helper file: {id:"h_…", name:null (Opal names it; a name only when the user asked for that very name), job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:"r_…", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. Give topics: three short labels for the same subject the work serves, using synonyms or alternate wording. Put the clearest and most familiar first (Finance, Money, Budget; or Meal Plan, Food Plan, Menu). Opal makes and compares names from these labels. A helper may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the user's request goes with it. The user approves every arrival.`,
-      shape: { hatchling: z.record(z.string(), z.unknown()), topics: z.array(z.string().trim().min(1).max(60)).length(3).optional(), task: z.string().optional(), title: z.string().max(28).optional() },
+      description: `Asks the user to let a new helper join. Pass a whole helper file: {id:"h_…", name:null (Opal names it; a name only when the user asked for that very name), job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, budget:{tokensPerRun,runsPerDay}, routines:[{id:"r_…", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. Give topics: three short labels for the same subject the work serves, using synonyms or alternate wording. Put the clearest and most familiar first (Finance, Money, Budget; or Meal Plan, Food Plan, Menu). Opal makes and compares names from these labels. A helper may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the user's request goes with it. Give queue the short steps the owner needs to see. The user approves every arrival.`,
+      shape: { hatchling: z.record(z.string(), z.unknown()), topics: z.array(z.string().trim().min(1).max(60)).length(3).optional(), task: z.string().optional(), title: z.string().max(28).optional(), queue: queueCopy },
       handler: async (a) => {
         // The owner's own words go with it: a name in the file counts only when they asked for it.
         const p = s.bus.request(a.hatchling, h, run.id, s.runs.get(run.id)?.request, Array.isArray(a.topics) ? a.topics : undefined);
@@ -233,19 +236,19 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         // The request this run carries waits on the owner's yes, then goes to the newcomer with its first job.
         const name = (p.payload as { hatchling: { name?: string } }).hatchling.name ?? "the helper";
         const request = s.runs.requests.waitOn(run.id, `Waiting for you to let ${name} join`);
-        s.proposals.attach(p.id, { task, title: typeof a.title === "string" ? a.title : undefined, request, thread: run.talk ?? null });
+        s.proposals.attach(p.id, { task, queue: a.queue, title: typeof a.title === "string" ? a.title : undefined, request, thread: run.talk ?? null });
         return `Arrival card raised (${p.id}). On the user's yes, ${name} arrives and starts on the task. Do not wait for it, and do not do the task yourself.`;
       },
     },
     {
       name: "delegate", label: (a) => `handing work to ${s.talks.name(String(a.to ?? ""))}`,
-      description: `Hands a piece of work to a helper that is already here, and does not wait: it starts at once beside whatever else is going on, its words come into this conversation, and the user's request goes with it. Write the whole task, with what the user wants and anything it needs to know. Name it in one to three words. Helpers: ${Object.values(egg.definition.hatchlings).filter((x) => x.kind !== "first").map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""}: ${x.job})`).join("; ") || "none yet: call the bus for one, with the task"}.`,
-      shape: { to: z.string(), task: z.string().min(1), title: z.string().max(28).optional() },
+      description: `Hands a piece of work to a helper that is already here, and does not wait: it starts at once beside whatever else is going on, its words come into this conversation, and the user's request goes with it. Write the full private task. Give queue the short steps the owner needs to see. Name it in one to three words. Helpers: ${Object.values(egg.definition.hatchlings).filter((x) => x.kind !== "first").map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""}: ${x.job})`).join("; ") || "none yet: call the bus for one, with the task"}.`,
+      shape: { to: z.string(), task: z.string().min(1), queue: queueCopy, title: z.string().max(28).optional() },
       handler: async (a) => {
         const to = egg.definition.hatchlings[String(a.to)];
         if (!to || to.kind === "first") return "No such helper. Call the bus for one, with the task.";
         const task = String(a.task).trim();
-        void s.runs.start({ hatchling: to.id, request: task, origin: "chat", busy: "beside", from: run.id, here: true, title: typeof a.title === "string" ? stripEmoji(a.title).trim() || undefined : undefined,
+        void s.runs.start({ hatchling: to.id, request: task, queue: typeof a.queue === "string" ? a.queue : undefined, origin: "chat", source: run.source, replyTo: s.runs.replyTo(run.id), busy: "beside", from: run.id, here: true, title: typeof a.title === "string" ? stripEmoji(a.title).trim() || undefined : undefined,
           extra: `${s.talks.name(h.id)} hands you this from the user's conversation. Do it fully, then say in a sentence or two what you did. Find what you need yourself (the workspace, the web); ask the user only what is personal to them. Your words go to the user.` })
           .catch((e: Error) => egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
         return `Handed to ${s.talks.name(to.id)}. It works on it now; do not do it yourself and do not wait.`;
@@ -327,13 +330,13 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "beside", label: () => "starting work beside",
-      description: "When this turn asks for two or more separate things that need nothing from each other (a module and an unrelated question, two unrelated pages), hand a part to a run of its own so they go on at the same time. Call it first, once for each part but one, then do the part left yourself. Write the part's whole task in the user's words, with anything it needs to know: it starts with a clear head. Name it in one to three words, such as Coffee shop. It keeps its own memory, so the user can come back to it later. It lands on its own and says its reply when it ends. Not for steps of one job, parts that build on each other, or parts that change the same page.",
-      shape: { task: z.string().min(1).max(2000), title: z.string().max(28).optional() },
+      description: "When this turn asks for two or more separate things that need nothing from each other (a module and an unrelated question, two unrelated pages), hand a part to a run of its own so they go on at the same time. Call it first, once for each part but one, then do the part left yourself. Write the part's whole task in the user's words, with anything it needs to know: it starts with a clear head. Give queue a short list of the steps the owner will see. Name it in one to three words, such as Coffee shop. It keeps its own memory, so the user can come back to it later. It lands on its own and says its reply when it ends. Not for steps of one job, parts that build on each other, or parts that change the same page.",
+      shape: { task: z.string().min(1).max(2000), queue: queueCopy, title: z.string().max(28).optional() },
       handler: async (a) => {
         if (s.runs.besideFree(h.id) < 1) return "No place free beside you: do this part yourself, after your own.";
         const whole = s.runs.get(run.id)?.request ?? "";
         const title = typeof a.title === "string" ? stripEmoji(a.title).trim() || undefined : undefined;
-        void s.runs.start({ hatchling: h.id, request: String(a.task).trim(), origin: "chat", talk: run.talk, busy: "beside", part: whole, title })
+        void s.runs.start({ hatchling: h.id, request: String(a.task).trim(), origin: "chat", source: run.source, replyTo: s.runs.replyTo(run.id), talk: run.talk, busy: "beside", part: whole, title, queue: typeof a.queue === "string" ? a.queue : undefined })
           .catch((e: Error) => egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
         return "Started beside. Do not do that part here, and do not wait for it.";
       },
@@ -341,10 +344,10 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     {
       name: "computer", label: () => "handing work to its computer",
       description: "Gives a task to your other half: your own computer in the cloud, with a terminal, files, installed software and a real browser on the internet. Use it for anything this computer cannot do: browsing, research, downloads, installing and running programs, signing in to sites. Write the whole task, with what the user wants and why: it does not see this conversation. It does not wait: its answer comes back into this conversation when it ends. One task at a time.",
-      shape: { task: z.string().min(1).max(4000) },
+      shape: { task: z.string().min(1).max(4000), deliver: z.enum(["answer", "file", "data-ops", "definition-patch"]).describe("The result Opal must receive. Choose file for a saved document, data-ops for records, or definition-patch for workspace structure. Choose answer only for a reply.").default("answer") },
       handler: async (a) => {
         const talk = run.talk ?? (!run.here && h.kind !== "first" ? s.talks.helper(h.id) : undefined);
-        return s.errands.send(h, String(a.task), talk, run.thread);
+        return s.errands.send(h, String(a.task), talk, run.thread, run.id, a.deliver as Expected | undefined);
       },
     },
     {
@@ -380,6 +383,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   ];
   // Opal delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make && !run.builds;
+  if (run.builds) return tools.filter(t => !NOT_WHEN_MAKING.has(t.name) && t.name !== "computer");
   if (run.make) return tools.filter((t) => !NOT_WHEN_MAKING.has(t.name) && (t.name !== "computer" || (h.runs === "cloud+local" && s.cloud.connected)));
   return tools.filter((t) => delegates && (t.name === "ops" || t.name === "beside") ? false : (t.name === "computer" ? h.runs === "cloud+local" && s.cloud.connected : t.name === "bus" || t.name === "grow" || t.name === "merge" || t.name === "delegate" || t.name === "app" ? h.kind === "first" : t.name === "offer" ? h.kind !== "reviewer" : t.name === "message" ? Object.keys(egg.definition.hatchlings).length > 1 : t.name === "beside" ? run.origin === "chat" && !run.part : t.name === "asking" ? run.origin === "chat" : t.name === "alternatives" ? !!s.runs.requests.goalOf(run.id) : true));
 }

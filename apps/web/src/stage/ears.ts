@@ -69,12 +69,13 @@ export async function openEars(options: EarsOptions, model: string, spoken: () =
       });
     },
     async transcribe(audio) {
+      const echo = spoken();
       const copy = audio.slice();
       const result = await call({ type: "hear", audio: copy }, [copy.buffer]);
       if (result.error) throw new Error(result.error);
       const text = (result.text ?? "").trim();
       if (!text) return "";
-      return NOISE.test(text) || isEcho(text, spoken()) ? null : text;
+      return NOISE.test(text) || isEcho(text, echo) ? null : text;
     },
     now: () => performance.now(),
     every: (ms, fn) => { const t = setInterval(fn, ms); return () => clearInterval(t); },

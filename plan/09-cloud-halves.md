@@ -132,7 +132,8 @@ How it moves:
    - `file` is downloaded into the workspace's files and listed in the Library.
    - `question` becomes a choice card.
 3. **Hold.** Anything marked `ask`, or classified as risky by the local half, waits in `proposals` for the user.
-4. **Acknowledge.** The local half reports what it applied, held or rejected. The cloud half learns from rejections.
+4. **Acknowledge.** Opal saves the local outcome with its inbox cursor. Unsent receipts survive a restart. A temporary download failure leaves the item available for retry. The cloud run reports pending delivery until Opal acknowledges its proposals (E8).
+   A routine or standalone run with only a written answer queues that answer as a private Markdown file. Its local helper attaches the saved file in its conversation. A run without an answer or proposal reports a failure. A conversation handoff stays open through local delivery. A requested file, record change or definition change needs a matching applied receipt.
 5. **Decide.** When the owner accepts or declines a held item, the local half acknowledges it again, as applied or as rejected with the owner's words. A decline joins the "turned down before" list the next run reads, so it is not proposed again.
 
 Details that matter:

@@ -17,6 +17,7 @@ import {
 import { getMeta, setMeta } from "../store/sql.ts";
 import { brief, rules } from "./brief.ts";
 import { parseStream, wholeLines, type Result } from "./stream-json.ts";
+import { hasOutput, localOutcome, queueRoutineAnswer } from "./delivery.ts";
 import { safeKey } from "../routes.ts";
 import { cardLine } from "../wallet/wallet.ts";
 
@@ -26,7 +27,7 @@ const RUN_LIMIT_MS = 60 * 60_000;
 const READ_BYTES = 256 * 1024;
 const runDir = (id: string): string => `${EGG_DIR}/runs/${id}`;
 
-export type Begun = { run: string } | { run: null; reason: "over-budget" };
+export type Begun = { run: string } | { run: null; reason: "over-budget" | "busy" };
 
 export class RunLoop {
   readonly #core: Core;
@@ -37,14 +38,17 @@ export class RunLoop {
     this.#core = core;
   }
 
-  /** Starts a run now. One at a time: asking again while one is going returns that run. */
+  /** Starts a run now. One at a time. A busy helper cannot accept a different task. */
   async begin(trigger: Trigger, task: string | null): Promise<Begun> {
     const { sql } = this.#core;
     const { hatchling, budget: on } = this.#core.identity();
     const now = new Date();
     const check = canStart(sql, on ? hatchling.budget : null, now, trigger);
     if (!check.ok) {
-      if (check.reason === "busy") return { run: activeRun(sql)!.id };
+      if (check.reason === "busy") {
+        this.#core.log("note", "The helper is busy. The new task did not start.");
+        return { run: null, reason: "busy" };
+      }
       markBudgetHit(sql, now);
       this.#core.log("note", check.text);
       // One finding a day, however many runs are refused.
@@ -190,7 +194,14 @@ export class RunLoop {
     const result = await this.#readLog(run);
     const exit = (await machine.sh(`cat ${runDir(run.id)}/exit 2>/dev/null`)).out.trim();
     if (exit !== "") {
-      const last = (await this.#readLog(getRun(sql, run.id)!)) ?? result ?? getMeta<Result & { run: string }>(sql, "run.result");
+      // Drain more than one page across ticks. A previous run's answer is never evidence for this one.
+      const current = getRun(sql, run.id)!;
+      await this.#readLog(current);
+      if (getRun(sql, run.id)!.log_offset > current.log_offset) return;
+      const saved = getMeta<Result & { run: string }>(sql, "run.result");
+      const last = result ?? (saved?.run === run.id ? saved : null);
+      if (exit === "0" && !last) return this.#end(run.id, "failed: The agent returned no final result.");
+      if (exit === "0" && last?.ok && !last.text.trim() && !hasOutput(sql, run.id)) return this.#end(run.id, "failed: The agent returned no answer or proposal.");
       const said = last?.text.slice(0, 300) ?? "";
       return this.#end(run.id, exit === "0" && last?.ok !== false ? `done: ${said || "finished"}` : `failed: ${said || `the agent exited with code ${exit}`}`);
     }
@@ -239,6 +250,8 @@ export class RunLoop {
     this.#core.background(async () => {
       try {
         await this.#wrapUp(id);
+      } catch (cause) {
+        this.#core.log("error", `Delivery will retry: ${errorText(cause)}`, id);
       } finally {
         this.#wrapping = null;
       }
@@ -251,6 +264,7 @@ export class RunLoop {
     const run = getRun(sql, id);
     if (run?.status !== "finishing") return;
     const outcome = run.outcome ?? "done";
+    if (outcome.startsWith("done")) await queueRoutineAnswer(this.#core, run);
     expireForRun(sql, id);
     if (!outcome.startsWith("done")) {
       this.#core.append(systemFinding(id, `k_end_${id}`, outcome.startsWith("stopped") ? "Run stopped" : "Run failed", outcome.slice(0, 1200), "The run did not finish"));
@@ -266,7 +280,7 @@ export class RunLoop {
       this.#core.log("error", `Saving the machine failed: ${errorText(cause)}`, id);
     }
     endRun(sql, id, new Date());
-    this.#core.log(outcome.startsWith("done") ? "note" : "error", `Run ended. ${outcome} (${getRun(sql, id)?.tokens ?? 0} tokens)`, id);
+    this.#core.log(outcome.startsWith("done") ? "note" : "error", `Run ended. ${localOutcome(sql, run) ?? outcome} (${getRun(sql, id)?.tokens ?? 0} tokens)`, id);
     await this.#core.ended(getRun(sql, id)!).catch((cause) => this.#core.log("error", `After the run: ${errorText(cause)}`, id));
   }
 }

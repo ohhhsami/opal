@@ -33,7 +33,7 @@ export function parseStream(text: string, agent: "claude" | "codex" = "claude", 
         if (seen) entries.push(seen);
       }
     } else if (line.type === "result") {
-      result = { ok: line.is_error !== true && line.subtype === "success", text: (line.result ?? line.subtype ?? "").trim() };
+      result = { ok: line.is_error !== true && line.subtype === "success", text: (line.result ?? (line.subtype === "success" ? "" : line.subtype) ?? "").trim() };
     }
   }
   return { entries, result };

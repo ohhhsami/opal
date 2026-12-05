@@ -59,7 +59,7 @@ function under(root: string, path: string): string | null {
   return p === r ? "" : p.startsWith(r + sep) ? p.slice(r.length) : null;
 }
 
-type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools" | "web" | "readableFiles">;
+type Scope = Pick<DriveOptions, "cwd" | "skills" | "writes" | "tools" | "web" | "readableFiles" | "evolutionTrial">;
 const readable = (o: Scope, path: string): boolean => [o.cwd, o.skills].some((root) => !!root && under(root, path) !== null) || !!o.readableFiles?.some((file) => resolve(file) === resolve(path));
 const writable = (o: Scope, path: string): boolean => {
   const rest = o.writes ? under(o.cwd, path) : null;
@@ -109,6 +109,7 @@ const urlOf = (input: unknown): string | undefined => {
 function allowed(o: Scope, call: Call): boolean {
   const kind = call.kind ?? "other";
   if (eggTool(o.tools, call)) return true;
+  if (o.evolutionTrial) return false;
   if (kind === "think") return true;
   // The owner has enabled ACP terminals with their normal local account permissions.
   if (kind === "execute") return true;
@@ -258,7 +259,7 @@ export class AcpDriver implements AgentDriver {
       update: params => { if (live && params.sessionId === session) update(params.update); },
       [methods.client.session.requestPermission]: ({ params }) => permit(params),
       [methods.client.fs.readTextFile]: ({ params }) => {
-        if (!readable(o, params.path)) throw new RequestError(-32602, "You may only read files inside your working folder.");
+        if (o.evolutionTrial || !readable(o, params.path)) throw new RequestError(-32602, "You may only read files inside your working folder.");
         let content: string;
         try { content = readFileSync(resolve(o.cwd, params.path), "utf8"); } catch { throw RequestError.resourceNotFound(params.path); }
         if (params.line != null || params.limit != null) {
@@ -286,7 +287,7 @@ export class AcpDriver implements AgentDriver {
         return {};
       },
       [methods.client.terminal.create]: async ({ params }) => {
-        if (params.sessionId !== session) throw new RequestError(-32602, "Unknown session.");
+        if (o.evolutionTrial || params.sessionId !== session) throw new RequestError(-32602, "Terminal unavailable.");
         const cwd = resolve(params.cwd ?? o.cwd);
         const env = { ...process.env, ...Object.fromEntries((params.env ?? []).map((v) => [v.name, v.value])) };
         const child = spawn(params.command, params.args ?? [], { cwd, env, stdio: ["pipe", "pipe", "pipe"], detached: true });

@@ -6,15 +6,15 @@ import { useEffect, useRef, useState } from "react";
 import { del, post, upload } from "../api.ts";
 import { loadStage } from "../sync.ts";
 import { ask } from "../runtime.tsx";
-import type { Bubble, BubbleAttachment } from "@egg/schema";
+import { isDialogue, type Bubble, type BubbleAttachment } from "@egg/schema";
 import { getState, go, toast, useStore } from "../state.ts";
 import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
 import { watch } from "./Work.tsx";
-import { chatTranscript } from "./chat-transcript.ts";
-import { BubbleContent } from "./BubbleContent.tsx";
+import { chatTranscript, isChatUpdate } from "./chat-transcript.ts";
+import { BubbleContent, ChatUpdates } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named, nameOf } from "./floor.ts";
 import "./floor-watch.ts";
@@ -68,7 +68,9 @@ function Activity() {
 
 /** The whole conversation, opened from the line. */
 function Thread() {
-  const bubbles = chatTranscript(useStore((s) => s.bubbles), "h_first");
+  const stored = useStore(s => s.bubbles);
+  const thread = useStore(s => s.thread);
+  const bubbles = chatTranscript(stored.filter(b => !isChatUpdate(b)), "h_first");
   const proposals = useStore((s) => s.proposals);
   const title = useStore((s) => s.threads.find((t) => t.id === s.thread)?.title ?? "");
   const count = useStore((s) => s.threads.length);
@@ -90,6 +92,7 @@ function Thread() {
       </header>
       {listing ? <Conversations onDone={() => setListing(false)} /> : <>
         {proposals.length > 0 && <div className="egg-proposals">{proposals.slice(0, 3).map((p) => <ProposalRow key={p.id} p={p} />)}</div>}
+        <ChatUpdates key={thread} bubbles={stored} />
         <div className="bubbles">
           {recent.map((b) => b.mark === "compacted"
             ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div>
@@ -128,7 +131,7 @@ function Captions() {
   const voiceEnd = v.saying ? Infinity : v.saidAt + AFTER_VOICE_MS;
   if (voiceEnd <= now) kept.current.clear();
   const endOf = (b: Bubble) => Math.max(Date.parse(b.at) + CAPTION_MS, kept.current.has(b.id) ? voiceEnd : 0);
-  const fresh = bubbles.filter((b) => !b.mark).slice(-2).filter((b) => endOf(b) > now);
+  const fresh = bubbles.filter((b) => isDialogue(b) && !b.mark).slice(-2).filter((b) => endOf(b) > now);
   if (v.saying) for (const b of fresh) if (b.who !== "user") kept.current.add(b.id);
   const next = Math.min(...fresh.map(endOf));
   useEffect(() => {
@@ -258,7 +261,7 @@ export function TalkDock() {
   // What the thinker reported is said by the voice, once.
   useEffect(() => {
     const last = bubbles.at(-1);
-    if (last && last.who === "hatchling" && last.run && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
+    if (last && isDialogue(last) && last.who === "hatchling" && last.run && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
   }, [bubbles]);
   // A press anywhere else shuts the thread and lets go of the line, even where the room keeps the press to itself.
   useEffect(() => {
