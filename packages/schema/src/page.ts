@@ -93,7 +93,7 @@ export const EggFile = z.strictObject({
   catalog: z.literal(EGG_CATALOG_ID).default(EGG_CATALOG_ID),
   theme: z.strictObject({
     accent: z.enum(["blue", "violet", "green", "amber", "red", "ink"]).default("blue"),
-    mode: z.enum(["light", "dark", "auto"]).default("auto"),
+    mode: z.enum(["light", "dark", "auto", "time"]).default("auto"),
     density: z.enum(["cosy", "compact"]).default("cosy"),
     type: z.enum(["sans", "serif", "mono"]).default("sans"),
   }).default({ accent: "blue", mode: "auto", density: "cosy", type: "sans" }),

@@ -81,7 +81,7 @@ function neighbours(roots: TreeNode[], id: string, keep: (p: Page) => boolean = 
   return walk(roots) ?? {};
 }
 
-export function Main({ status, dark, onStatus }: { status: Status; dark: boolean; onStatus: (s: Status) => void }) {
+export function Main({ status, dark, solarTint, onStatus }: { status: Status; dark: boolean; solarTint: number; onStatus: (s: Status) => void }) {
   const definition = useStore((s) => s.definition);
   const nav = useStore((s) => s.nav);
   const growth = useStore((s) => s.growth);
@@ -271,7 +271,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   return (
     <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-personal={nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who, true)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
+      <Room solarTint={solarTint} covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who, true)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
         {row.map((s) => {
           const front = s.slot === "focus";
           return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;

@@ -16,6 +16,8 @@ export type RoomProps = {
   /** Shifts where panels rest, in CSS px. Negative lifts them, to leave room at the bottom. */
   offsetY?: number;
   dark?: boolean;
+  /** Blue dawn (-1) through neutral (0) to warm sunset (1). */
+  solarTint?: number;
   /** What lives in the room at room level: the egg at first, then the hatchlings. */
   objects: RoomObject[];
   /** What the hatchlings are doing and will do, listed on the room's whiteboard. */
@@ -76,7 +78,7 @@ export function Room(props: RoomProps) {
         <FlatRoom drive={drive}>{props.children}</FlatRoom>
       ) : (
         <Suspense fallback={<div className="egg-room" data-dark={dark || undefined} />}>
-          <SpatialRoom key={path} path={path} covered={props.covered} drive={drive} onFail={() => setDrop((d) => d + 1)}>
+          <SpatialRoom key={path} path={path} solarTint={props.solarTint ?? 0} covered={props.covered} drive={drive} onFail={() => setDrop((d) => d + 1)}>
             {props.children}
           </SpatialRoom>
         </Suspense>

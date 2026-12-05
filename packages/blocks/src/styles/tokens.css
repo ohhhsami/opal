@@ -11,11 +11,14 @@
   --egg-ink-3: oklch(0.6 0.03 285);
   --egg-line: oklch(0.3 0.06 285 / 0.09);
   --egg-line-strong: oklch(0.3 0.06 285 / 0.18);
+  --egg-surface: var(--egg-base-surface);
+  --egg-surface-2: var(--egg-base-surface-2);
+  --egg-room: var(--egg-base-room);
   /* White is white. What was grey is a tint of the accent, and shadows are colour. */
-  --egg-surface: oklch(1 0 0);
-  --egg-surface-2: oklch(0.975 0.012 calc(var(--egg-accent-h) + 60));
+  --egg-base-surface: oklch(1 0 0);
+  --egg-base-surface-2: oklch(0.975 0.012 calc(var(--egg-accent-h) + 60));
   --egg-hover: oklch(0.54 0.2 calc(var(--egg-accent-h) + 40) / 0.07);
-  --egg-room: oklch(1 0 0);
+  --egg-base-room: oklch(1 0 0);
   --egg-shadow: oklch(0.5 0.2 calc(var(--egg-accent-h) + 50) / 0.22);
 
   /* Colour otherwise carries data meaning only: the tone of a select option or a status. */
@@ -59,21 +62,30 @@
 [data-egg-accent="green"] { --egg-accent-h: 115; }
 [data-egg-accent="amber"] { --egg-accent-h: 35; }
 [data-egg-accent="red"] { --egg-accent-h: 345; }
-[data-egg-accent="ink"] { --egg-accent: var(--egg-ink); --egg-accent-soft: var(--egg-hover); --egg-ink-2: oklch(0.44 0 0); --egg-ink-3: oklch(0.63 0 0); --egg-line: oklch(0.22 0 0 / 0.1); --egg-line-strong: oklch(0.22 0 0 / 0.2); --egg-surface-2: oklch(0.965 0 0); --egg-hover: oklch(0.22 0 0 / 0.05); --egg-shadow: oklch(0.2 0 0 / 0.16); }
+[data-egg-accent="ink"] { --egg-surface-2: var(--egg-base-surface-2); --egg-accent: var(--egg-ink); --egg-accent-soft: var(--egg-hover); --egg-ink-2: oklch(0.44 0 0); --egg-ink-3: oklch(0.63 0 0); --egg-line: oklch(0.22 0 0 / 0.1); --egg-line-strong: oklch(0.22 0 0 / 0.2); --egg-base-surface-2: oklch(0.965 0 0); --egg-hover: oklch(0.22 0 0 / 0.05); --egg-shadow: oklch(0.2 0 0 / 0.16); }
 
 [data-egg-mode="dark"] {
+  --egg-surface: var(--egg-base-surface);
+  --egg-surface-2: var(--egg-base-surface-2);
+  --egg-room: var(--egg-base-room);
   /* Night is colour too: deep ink in the accent's hue, never neutral grey. */
   --egg-ink: oklch(0.96 0.012 285);
   --egg-ink-2: oklch(0.79 0.03 285);
   --egg-ink-3: oklch(0.62 0.045 285);
   --egg-line: oklch(0.9 0.06 285 / 0.1);
   --egg-line-strong: oklch(0.9 0.06 285 / 0.2);
-  --egg-surface: oklch(0.2 0.035 calc(var(--egg-accent-h) + 50));
-  --egg-surface-2: oklch(0.255 0.045 calc(var(--egg-accent-h) + 50));
+  --egg-base-surface: oklch(0.2 0.035 calc(var(--egg-accent-h) + 50));
+  --egg-base-surface-2: oklch(0.255 0.045 calc(var(--egg-accent-h) + 50));
   --egg-hover: oklch(0.9 0.08 285 / 0.08);
-  --egg-room: oklch(0.12 0.03 calc(var(--egg-accent-h) + 50));
+  --egg-base-room: oklch(0.12 0.03 calc(var(--egg-accent-h) + 50));
   --egg-shadow: oklch(0.04 0.04 calc(var(--egg-accent-h) + 50) / 0.6);
   --egg-accent: oklch(0.72 0.14 calc(var(--egg-accent-h) + 40));
   --egg-accent-soft: oklch(0.72 0.14 calc(var(--egg-accent-h) + 40) / 0.16);
   --egg-on-accent: oklch(0.18 0 0);
+}
+
+:root[data-sunlit] {
+  --egg-surface: color-mix(in oklab, var(--egg-base-surface), var(--egg-sun-color) calc(14% * var(--egg-sun-strength)));
+  --egg-surface-2: color-mix(in oklab, var(--egg-base-surface-2), var(--egg-sun-color) calc(16% * var(--egg-sun-strength)));
+  --egg-room: color-mix(in oklab, var(--egg-base-room), var(--egg-sun-color) calc(32% * var(--egg-sun-strength)));
 }

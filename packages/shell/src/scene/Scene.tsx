@@ -18,7 +18,7 @@ export function Scene({ engine, handle }: { engine: Engine; handle: SceneHandle 
 
   return (
     <>
-      <Studio engine={engine} dark={snap.dark} accent={snap.accent} />
+      <Studio solarTint={snap.solarTint} engine={engine} dark={snap.dark} accent={snap.accent} />
       {snap.dark && snap.level === "room" && <StudioLamps reach={snap.reach} />}
       <Motes engine={engine} handle={handle} dark={snap.dark} accent={snap.accent} />
       <RoomObjects engine={engine} snap={snap} />

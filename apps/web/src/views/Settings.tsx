@@ -137,7 +137,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
       <section className="group">
         <h3 className="group-name">Look</h3>
         <Field label="Colour"><span className="swatches">{ACCENTS.map((a) => <button type="button" key={a} className="swatch" data-egg-accent={a} aria-pressed={a === egg.theme.accent} aria-label={name(a)} onClick={() => theme({ accent: a })} />)}</span></Field>
-        <Field label="Mode"><Seg options={[{ id: "auto", label: "Auto", icon: "sun-moon" }, { id: "light", label: "Light", icon: "sun" }, { id: "dark", label: "Dark", icon: "moon" }] as const} value={egg.theme.mode} onPick={(mode) => theme({ mode })} /></Field>
+        <Field label="Mode"><Seg options={[{ id: "auto", label: "Auto", icon: "sun-moon" }, { id: "light", label: "Light", icon: "sun" }, { id: "dark", label: "Dark", icon: "moon" }, { id: "time", label: "Time Mode", icon: "clock" }] as const} value={egg.theme.mode} onPick={(mode) => theme({ mode })} /></Field>
         <Field label="Type"><span className="faces">{(["sans", "serif", "mono"] as const).map((t) => <button type="button" key={t} className="face" data-face={t} aria-pressed={t === egg.theme.type} onClick={() => theme({ type: t })}><b>Ag</b><span>{name(t)}</span></button>)}</span></Field>
         <Field label="Density"><Seg options={[{ id: "cosy", label: "Cosy", icon: "rows-3" }, { id: "compact", label: "Compact", icon: "rows-4" }] as const} value={egg.theme.density} onPick={(density) => theme({ density })} /></Field>
         <Field label="Time"><Seg options={[{ id: "12", label: "11:30am" }, { id: "24", label: "23:30" }] as const} value={formats.clock} onPick={(clock) => setFormats({ clock })} /></Field>

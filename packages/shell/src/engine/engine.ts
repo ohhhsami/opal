@@ -26,7 +26,7 @@ import type { Station } from "./stations.ts";
  * `reach` is how far to either side the room's areas spread. `boards` are the lines dealt out to each board, and
  * `tip` the line pointed at, counted through all the boards in order, or -1. `tvs` are the TVs set out.
  */
-export type SceneSnapshot = Snapshot & { panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[]; booths: BoothPlace[] };
+export type SceneSnapshot = Snapshot & { solarTint: number; panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[]; booths: BoothPlace[] };
 
 type RunningMoment = Moment & { t0: number; dur: number };
 
@@ -68,7 +68,7 @@ export class Engine implements ShellCore {
   /** Frames drawn since start. */
   frames = 0;
   camMoving = false;
-  snapshot: SceneSnapshot = { panels: [], objects: [], accent: "#f2b84b", dark: false, level: "room", board: [], reach: 2.6, tip: -1, tables: [], boards: [[]], tvs: [], booths: [] };
+  snapshot: SceneSnapshot = { solarTint: 0, panels: [], objects: [], accent: "#f2b84b", dark: false, level: "room", board: [], reach: 2.6, tip: -1, tables: [], boards: [[]], tvs: [], booths: [] };
   private fill = new RoomFill(this);
 
   private stations = new Stations();
@@ -135,6 +135,12 @@ export class Engine implements ShellCore {
     this.labelsDirty = true;
     this.touch(600);
     this.emit({ objects, accent, dark, ...this.filled() });
+  }
+
+  setSolarTint(solarTint: number): void {
+    if (this.snapshot.solarTint === solarTint) return;
+    this.emit({ solarTint });
+    this.touch(300);
   }
 
   setBoard(board: BoardRow[]): void {

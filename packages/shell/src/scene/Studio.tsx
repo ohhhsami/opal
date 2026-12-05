@@ -13,6 +13,8 @@ export { shadowColour } from "./shadowColour.ts";
 import { ROOM_COLORS } from "./room-colors.ts";
 export { ROOM_COLORS };
 
+const DAWN = new Color("#9dbfff");
+const SUNSET = new Color("#ffab73");
 const LIGHT_OFFSET = new Vector3(-3.5, 12, 6.5);
 /** The direction toward the key light. Panels shade themselves by it. */
 export const LIGHT_DIR = LIGHT_OFFSET.clone().normalize();
@@ -24,7 +26,7 @@ const focus = new Vector3();
  * the room. The floor is a shadow catcher: it shows only where something casts a shadow, and the shadow is
  * the egg's accent colour rather than grey.
  */
-export function Studio({ engine, dark, accent }: { engine: Engine; dark: boolean; accent: string }) {
+export function Studio({ engine, dark, accent, solarTint }: { solarTint: number; engine: Engine; dark: boolean; accent: string }) {
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
 
@@ -77,10 +79,13 @@ export function Studio({ engine, dark, accent }: { engine: Engine; dark: boolean
     // The fill carries a little of the accent, so the shaded side of an object is coloured too.
     parts.fill.color.set("#ffffff");
     if (!dark) parts.fill.color.lerp(shadowColour(accent), 0.3);
+    const dawn = Math.max(0, -solarTint), sunset = Math.max(0, solarTint);
+    parts.fill.color.lerp(DAWN, dawn * 0.7).lerp(SUNSET, sunset * 0.42);
+    parts.key.color.set("#ffffff").lerp(SUNSET, sunset * 0.7);
     // three's lights are physical: a white surface under intensity pi reads as 1.
     parts.key.intensity = c.key * Math.PI;
-    parts.fill.intensity = c.fill * Math.PI;
-  }, [scene, gl, parts, dark, accent]);
+    parts.fill.intensity = (c.fill + 0.16 * dawn) * Math.PI;
+  }, [scene, gl, parts, dark, accent, solarTint]);
 
   // Studio reflections: objects are lit by a soft room, so gloss and pearl have something real to show.
   useEffect(() => {

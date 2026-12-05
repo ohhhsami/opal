@@ -26,7 +26,7 @@ What this file decides: the public area as a place. Everyone is one shared 3D wo
 
 ## How it looks
 
-Everyone follows the home's Light, Dark or Auto setting as it changes. A direct visitor follows their device. Changing mode keeps the person where they are and their panel open (E14, E16).
+Everyone follows the home’s resolved light or dark appearance, including in Time Mode, as it changes. A direct visitor follows their device. Changing mode keeps the person where they are and their panel open (E14, E16).
 
 - **Daylight** has the home's pearl and lacquer, a white horizon, drifting pastel sky and coloured shadows. A soft key, a rose backlight and a hemisphere fill light the structures from every side.
 - **Night** has an ink floor and horizon under sweeping teal and violet auroral curtains with stars visible through them. The home's dim key, fill and reflections bring out the darker felt and pearl. Small cyan, pink and violet lamps light the yards. Up to three strings of four hanging glass lanterns cross the public world. Each casts a soft pool, and the three closest light nearby surfaces. The nearest yard’s lights also reach painted figures.

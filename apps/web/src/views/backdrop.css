@@ -4,6 +4,14 @@
 }
 .backdrop { position: fixed; inset: 0; z-index: 0; background: var(--egg-room); }
 .backdrop-light { position: absolute; inset: 0; width: 100%; height: 100%; }
+[data-sunlit] .backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--egg-sun-color);
+  opacity: calc(0.32 * var(--egg-sun-strength));
+  pointer-events: none;
+}
 .backdrop-grain { position: absolute; inset: 0; opacity: 0.5; mix-blend-mode: multiply; pointer-events: none; background-image: var(--egg-paper-grain); }
 [data-egg-mode="dark"] .backdrop-grain { mix-blend-mode: screen; opacity: 0.3; }
 
