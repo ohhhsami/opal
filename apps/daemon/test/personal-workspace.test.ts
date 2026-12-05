@@ -3,6 +3,7 @@ import { afterEach, expect, it } from "vitest";
 import { Egg } from "../src/egg.ts";
 import { applyOps, undoBatch } from "../src/data/ops.ts";
 import { Services } from "../src/services.ts";
+import { eggTools } from "../src/runs/tools.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { range } from "../src/personal/time.ts";
 import { intake } from "../src/personal/mail.ts";
@@ -70,6 +71,36 @@ it("discovers old and newly landed sources, keeps stable field bindings through 
   expect(() => p.act({ key: task.key, op: "done", revision: task.revision }, w)).toThrow(/changed/);
   undoBatch(egg.data, changed.batch);
   expect(p.summary(w).rows.find((r) => r.source.id === "r_a")?.title).toBe("Approve repair");
+});
+
+it("answers personal agenda lookups from the owner’s commitments even when a helper has a routine", async () => {
+  const egg = await newEgg(false);
+  const s = services(egg);
+  const first = egg.definition.hatchlings.h_first!;
+  const helper = { ...first, id: "h_tidy", kind: "tidier", name: "Pip", job: "Review records", schedule: "daily 08:00" };
+  await egg.store.userEdit([{ path: "hatchlings/h_tidy.json", content: serialise(helper) }], "Schedule Pip");
+  const bookings = col("c_care", [ownerField, field("f_start", "Start", "date")], [
+    { kind: "calendar", owner, when: [], date: "f_start", repeat: { days: 7, zone: "Europe/London" } },
+  ]);
+  const tasks = col("c_chores", [ownerField, done, field("f_due", "Due", "date")], [
+    { kind: "tasks", owner, when: [], date: "f_due", done: { field: "f_done", is: true } },
+  ]);
+  await put(egg, bookings, tasks);
+  write(egg, "r_pip", bookings.id, { f_title: "Review records", f_owner: "h_tidy", f_start: "2026-10-24T08:00:00Z" });
+  const tools = eggTools(s, { id: "chat", hatchling: first, tree: null, origin: "chat" });
+  const lookup = tools.find(t => t.name === "personal_agenda")!;
+  const onSaturday = () => lookup.handler({ start: "2026-10-31", end: "2026-10-31", zone: w.zone }).then(JSON.parse);
+  expect(lookup.readOnly).toBe(true);
+  expect((await onSaturday()).entries).toEqual([]);
+  write(egg, "r_yoga", bookings.id, { f_title: "Yoga", f_owner: "owner", f_start: "2026-10-24T09:00:00" });
+  write(egg, "r_laundry", tasks.id, { f_title: "Laundry", f_owner: "owner", f_due: "2026-10-31" });
+  write(egg, "r_sunday", tasks.id, { f_title: "Sunday lunch", f_owner: "owner", f_due: "2026-11-01" });
+  expect((await onSaturday()).entries).toEqual([
+    expect.objectContaining({ kind: "tasks", title: "Laundry" }),
+    expect.objectContaining({ kind: "calendar", title: "Yoga", date: "2026-10-31T09:00:00Z", repeat: { days: 7, zone: w.zone } }),
+  ]);
+  edit(egg, "r_laundry", { f_done: true });
+  expect((await onSaturday()).entries.map((r: { title: string }) => r.title)).toEqual(["Yoga"]);
 });
 
 it("preserves local recurring times across DST, applies one exception, and rolls missed tasks to one row", async () => {

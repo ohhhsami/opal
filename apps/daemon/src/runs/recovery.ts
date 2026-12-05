@@ -16,6 +16,15 @@ export function interruptOldRuns(db: Db): void {
   const now = new Date().toISOString();
   db.transaction(() => {
     db.run("UPDATE runs SET status = 'stopped', ended_at = ?, note = ? WHERE status IN ('queued','running','checking','waiting','paused')", now, INTERRUPTED);
+    // A previous release could save a finished run without saving its verification handoff.
+    // Recover the check from durable evidence. Never replay a completed run as interrupted work.
+    db.run(`INSERT OR IGNORE INTO meta(key,value) SELECT 'checking:' || r.id,
+      json_object('status',r.status,'merged',0,'held',EXISTS(SELECT 1 FROM proposals p WHERE p.status='waiting' AND json_extract(p.json,'$.run')=r.id),'said','','cancelled',0)
+      FROM runs r JOIN requests q ON q.run=r.id WHERE r.status IN ('done','failed','over-budget')
+      AND (q.status='working' OR (q.status='open' AND q.note=?))`, OPEN);
+    db.run(`UPDATE requests SET status='working',note=NULL WHERE status='open' AND note=?
+      AND EXISTS (SELECT 1 FROM runs WHERE id=requests.run AND status IN ('done','failed','over-budget'))
+      AND EXISTS (SELECT 1 FROM meta WHERE key='checking:' || requests.run)`, OPEN);
     db.run("UPDATE requests SET status = 'open', note = ?, updated = ? WHERE status = 'working' AND NOT EXISTS (SELECT 1 FROM meta WHERE key = 'checking:' || requests.run)", OPEN, now);
     db.run(`UPDATE work_steps SET state='queued',run=NULL WHERE state IN ('running','checking')
       AND run IN (SELECT id FROM runs WHERE note=? AND status='stopped' AND origin IN ('schedule','message'))`, INTERRUPTED);
@@ -24,6 +33,11 @@ export function interruptOldRuns(db: Db): void {
       AND run IN (SELECT id FROM runs WHERE status = 'stopped' AND note = ?)
       AND (run IN (SELECT value FROM meta WHERE key LIKE 'ask:%')
         OR run IN (SELECT json_extract(json, '$.run') FROM proposals WHERE status = 'waiting'))`, OPEN, INTERRUPTED);
+    db.run(`UPDATE requests SET note='Waiting for your choice' WHERE status='waiting' AND note='Waiting for you'
+      AND run IN (SELECT id FROM runs WHERE status='stopped' AND note=?)
+      AND NOT EXISTS (SELECT 1 FROM meta WHERE key LIKE 'ask:%' AND value=requests.run)
+      AND EXISTS (SELECT 1 FROM proposals WHERE json_extract(json,'$.run')=requests.run
+        AND json_extract(json,'$.kind') IN ('definition','conflict','data-ops'))`, INTERRUPTED);
   });
 }
 

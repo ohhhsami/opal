@@ -126,3 +126,37 @@ it("resumes verification of a finished run without repeating the work", async ()
     expect(reopened.db.meta("checking:" + run)).toBeUndefined();
   } finally { await fresh.stop(); await reopened.close(); }
 });
+
+it("rechecks the original file on restart and finishes the waiting parent with that file", async () => {
+  const egg = await newEgg();
+  const task = "Save a private Markdown reading of the Star.";
+  const body = "# Morning reading\n\nThe Star calls for patience today.";
+  const driver = new FakeDriver([{files:{".make/reading.md":body}, calls:[{tool:"file", args:{path:".make/reading.md",show:false}}], say:"The reading is saved."}]);
+  const s = new Services(egg, {...options, driver} as never);
+  const parent = "rq_reading";
+  let step: string;
+  let file: string;
+  try {
+    s.runs.requests.opened(s.stage.thread, "h_first", task, "original", undefined, undefined, undefined, false, undefined, parent);
+    step = s.steps.queue({ hatchling:"h_first", origin:"chat", request:task }, parent);
+    s.judge = async () => null;
+    await s.steps.dispatch(step);
+    expect(s.steps.get(step)?.state).toBe("blocked");
+    expect(s.runs.requests.get(step)?.note).toBe("Requested Markdown file unverified");
+    file = egg.db.get<{file:string}>("SELECT file FROM artifact_origins WHERE request=?", step)!.file;
+  } finally { await s.stop(); await egg.close(); }
+
+  const reopened = await Egg.open(egg.dir);
+  const next = new FakeDriver([{ say:"I checked the saved reading." }]);
+  const fresh = new Services(reopened, {...options, driver:next} as never);
+  try {
+    fresh.judge = async (state, qs) => qs[0]?.name === "result" && JSON.parse(state).content === body
+      ? [{type:"choice", name:"result", choice:"verified", confidence:1}] : null;
+    fresh.resumeInterrupted();
+    fresh.resumeInterrupted();
+    await expect.poll(() => fresh.runs.requests.get(parent)?.status, {timeout:10000}).toBe("done");
+    expect(fresh.steps.get(step!)?.state).toBe("verified");
+    expect(reopened.db.get("SELECT result_id FROM requests WHERE id=?", parent)).toEqual({result_id:file!});
+    expect(next.prompts).toHaveLength(1);
+  } finally { await fresh.stop(); await reopened.close(); }
+});

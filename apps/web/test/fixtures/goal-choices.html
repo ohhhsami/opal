@@ -5,6 +5,7 @@
 <script type="module">
   import { createElement } from "react";
   import { createRoot } from "react-dom/client";
+  import { RuntimeProvider } from "@egg/blocks";
   import { WorkRow } from "../../src/stage/Work.tsx";
   import { setState } from "../../src/state.ts";
   import "@egg/blocks/styles.css";
@@ -17,7 +18,7 @@
     options: ["Save column widths", "Filter by branch", "Search ingredients"].map(s => s + " in the existing Ingredients table.")
   }, {
     id: "meal-overview", hatchling: "h_first", title: "Meal overview polish",
-    status: "open", note: "Part of it is left",
+    status: "open", note: "Part of it is left", completionCheck: "pending",
     said: "I saved **December 4–17 meal details** in the Library and flagged stock and delivery for confirmation.",
     queue: "1. Match portions and recipes.\n2. Save verified buying links.",
     text: "Keep meal titles readable within each day. ".repeat(16), options: []
@@ -40,12 +41,20 @@
     id: "meal-day", hatchling: "h_first", title: "Dinner day", status: "waiting", note: "Waiting for you",
     said: "Which night should I plan?", options: ["Friday"], text: "Choose a night."
   }, {
+    id: "held-change", hatchling: "h_first", title: "Order update", status: "waiting", note: "Waiting for your choice",
+    run: "held", text: "Save the order.", options: []
+  }, {
+    id: "shop-hours", hatchling: "h_first", title: "Shop hours", status: "open", goal: true,
+    retryAt: Date.now() + 30000, note: "Completion unconfirmed", text: "Find the shop hours.", options: []
+  }, {
     id: "missing-links", hatchling: "h_first", title: "Buying links",
-    status: "open", note: "Still to do", nextStep: "Add buying links for Thursday.",
+    status: "open", completionCheck: "unconfirmed", note: "Still to do", nextStep: "Add buying links for Thursday.",
     said: "I saved the matched recipes.", text: "Match the recipes and save the links.", options: []
-  }], work: { h_first: [{
+  }], proposals: [{ id: "order-card", hatchling: "h_first", run: "held", title: "Update order total", why: "Save the order.", status: "waiting", kind: "data-ops", payload: {} }], work: { h_first: [{
     run: "meal-plan", title: "Plan meals", status: "waiting",
     asking: { askId: "meals", question: "Which meals?", options: ["Breakfast", "Lunch", "Dinner", ...Array.from({ length: 18 }, (_, i) => "Meal option " + (i + 1) + " with seasonal ingredients")], several: true }
   }] } });
-  createRoot(document.querySelector("#work")).render(createElement(WorkRow));
+  createRoot(document.querySelector("#work")).render(createElement(RuntimeProvider, {
+    value: { decide: (id, accept) => fetch("/api/proposals/" + id, { method: "POST", body: JSON.stringify({ accept }) }) }
+  }, createElement(WorkRow)));
 </script>

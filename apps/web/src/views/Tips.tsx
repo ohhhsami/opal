@@ -24,8 +24,7 @@ function place(el: HTMLElement): Tip {
   const r = el.getBoundingClientRect();
   const text = (el.dataset.tip ?? el.getAttribute("aria-label") ?? "").trim();
   const keys = el.dataset.keys ?? null;
-  // Inside a side column (the rail), the name sits beside the icon, not under it.
-  if (el.closest("[data-tip-side='right']")) return { text, keys, x: r.right + GAP, y: r.top + r.height / 2 - 13, right: true };
+  if (el.closest<HTMLElement>("[data-tip-side]")?.dataset.tipSide === "right") return { text, keys, x: r.right + GAP, y: r.top + r.height / 2 - 13, right: true };
   const below = r.bottom + GAP + 30 < innerHeight;
   return { right: false, text, keys: el.dataset.keys ?? null, x: r.left + r.width / 2, y: below ? r.bottom + GAP : r.top - GAP - 26 };
 }
@@ -39,16 +38,19 @@ export function Tips() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let over: HTMLElement | null = null;
+    // Keyboard focus can reveal the tip before the rail has finished expanding.
+    const resize = new ResizeObserver(() => { if (over?.isConnected) setTip(place(over)); });
     let lastShown = -Infinity;
     // After a press, the thing pressed stays quiet until the pointer has been somewhere else.
     let pressed: string | null = null;
     const label = (el: HTMLElement) => el.dataset.tip ?? el.getAttribute("aria-label") ?? "";
-    const hide = () => { if (timer) clearTimeout(timer); timer = null; if (over) lastShown = performance.now(); over = null; setOn(false); };
+    const hide = () => { if (timer) clearTimeout(timer); timer = null; resize.disconnect(); if (over) lastShown = performance.now(); over = null; setOn(false); };
     const show = (el: HTMLElement, wait: number) => {
       if (el === over) return;
       if (timer) clearTimeout(timer);
+      resize.disconnect();
       over = el;
-      timer = setTimeout(() => { if (over !== el || !el.isConnected) return; setTip(place(el)); setOn(true); lastShown = performance.now(); }, wait);
+      timer = setTimeout(() => { if (over !== el || !el.isConnected) return; setTip(place(el)); setOn(true); resize.observe(el); lastShown = performance.now(); }, wait);
     };
     const move = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;

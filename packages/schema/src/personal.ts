@@ -80,6 +80,7 @@ export type PersonalRow = {
   evidence: ItemRef[];
   occurrence?: string;
   series?: string;
+  repeat?: { days: number; zone: string };
   unread?: number;
   preview?: string;
   children?: { id: string; title: string; checked?: boolean; occurrence?: string; revision: string }[];

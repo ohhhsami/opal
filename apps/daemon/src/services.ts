@@ -337,7 +337,7 @@ export class Services {
     const where = this.runs.requests.threadOf(id) ?? this.stage.thread;
     const talk = this.talks.get(where) ? where : undefined;
     const here = !talk && r.hatchling !== "h_first";
-    if (answer) this.stage.bubble("user", answer, { talk, source: "task" });
+    if (answer) this.stage.bubble("user", answer, { talk, thread: where, source: "task" });
     // A goal is told every try before this one, the owner's answers among them, so it finds another way.
     const history = r.goal ? this.runs.requests.triesOf(r.id) : [];
     const revised = !!history.at(-1)?.was;
@@ -353,7 +353,7 @@ export class Services {
       !revised && r.nextStep && `Previously identified unfinished step: ${r.nextStep}`,
       !revised && r.queue && `Previous plan: ${r.queue}`,
     ].filter(Boolean).join("\n\n");
-    void this.runs.start({ hatchling: r.hatchling, request: r.text, queue: revised ? undefined : r.queue, origin: "chat", source: "task", talk, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "high", extra })
+    void this.runs.start({ hatchling: r.hatchling, request: r.text, queue: revised ? undefined : r.queue, origin: "chat", source: "task", talk, thread: where, here, busy: "beside", topic: r.topic ?? undefined, again: r.id, effort: "high", extra })
       .catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     return true;
   }
@@ -370,6 +370,7 @@ export class Services {
 
   resumeInterrupted(): void {
     this.runs.requests.resumeChecks(this.judge);
+    this.runs.requests.resumeGoalRetries();
     this.steps.drain();
     resumeInterrupted(this);
     void this.phone.flush().catch(() => undefined);
@@ -382,5 +383,5 @@ export class Services {
       try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }
-  async stop(): Promise<void> { await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
+  async stop(): Promise<void> { this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

@@ -11,7 +11,8 @@ import type { Status } from "../App.tsx";
 import { toggleHands } from "../hands.ts";
 import { go, talkTo, toast, useStore } from "../state.ts";
 import { CanvasPanel, TalkDock } from "../stage/Stage.tsx";
-import { screenChanged, setMuted, voiceNow } from "../stage/voice.ts";
+import { listenForMicSpace } from "../stage/space-shortcut.ts";
+import { screenChanged } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
@@ -109,6 +110,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   // A record page is how one record looks, not somewhere to go: it never sits beside a page.
   const { prev, next } = page ? neighbours(tree, page.id, (p) => p.kind !== "record") : {};
 
+  useEffect(() => { if (!canvas) return listenForMicSpace(); }, [canvas]);
   useEffect(() => { screenChanged(); }, [nav.page, nav.record]);
   // A pinch never zooms the browser page: Egg is one fixed surface. The canvas takes pinches for itself.
   useEffect(() => {
@@ -157,15 +159,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
     const key = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       const typing = (e.target as Element | null)?.closest?.("input, textarea, [contenteditable]");
-      // Space belongs to the whiteboard while it is open, and to any control with keyboard focus.
-      if (e.key === " " && !mod && !e.shiftKey && !e.altKey && !e.isComposing && !e.defaultPrevented
-        && e.target === document.body && !document.body.isContentEditable && !nav.overlay && nav.stage !== "open") {
-        const voice = voiceNow();
-        if (voice.status !== "off" && voice.status !== "closed") {
-          e.preventDefault();
-          if (!e.repeat) setMuted(!voice.muted);
-        }
-      } else if (mod && e.key === "k") { e.preventDefault(); go({ overlay: nav.overlay === "palette" ? null : "palette" }); }
+      if (mod && e.key === "k") { e.preventDefault(); go({ overlay: nav.overlay === "palette" ? null : "palette" }); }
       else if (mod && e.key === "j") { e.preventDefault(); go({ stage: nav.stage === "closed" ? "open" : "closed" }); }
       else if (mod && e.key.toLowerCase() === "z" && !typing && e.shiftKey) { e.preventDefault(); void post<{ redone: boolean }>("/api/definition/redo").then((r) => { if (r.redone) toast("Redone"); }); }
       else if (mod && e.key === "z" && !typing && !e.shiftKey) { e.preventDefault(); void post<{ undone: boolean }>("/api/definition/undo").then((r) => { if (r.undone) toast("Undone"); }); }
@@ -217,10 +211,12 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   ];
   // A TV pressed opens that computer full window.
   const [screenOf, setScreenOf] = useState<string | null>(null);
-  const pick = (id: string) => {
-    // Picking Opal's orb at a table talks to Opal. Picking a helper opens it: its routine, its work, its computer.
+  const pick = (id: string, fromBoard = false) => {
     if (id === "egg") return talkTo("h_first");
-    if (id.startsWith("hatchling:")) go({ overlay: "hatchling", subject: id.slice(10) });
+    if (id.startsWith("hatchling:")) {
+      const subject = hatchlingOf(id);
+      go({ overlay: !fromBoard && growth[subject]?.fresh ? "growth" : "hatchling", subject });
+    }
   };
 
   const turned = usePublishing((s) => s.side);
@@ -275,7 +271,7 @@ export function Main({ status, dark, onStatus }: { status: Status; dark: boolean
   return (
     <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-personal={nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
+      <Room covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who, true)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
         {row.map((s) => {
           const front = s.slot === "focus";
           return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;

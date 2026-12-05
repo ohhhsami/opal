@@ -1,3 +1,7 @@
+import { applyOps } from "../src/data/ops.ts";
+import { serialise } from "@egg/schema";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { spokenTurn, heardLine } from "../src/voice/turn.ts";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
@@ -77,6 +81,7 @@ describe("Opal hands the work to helpers", () => {
     await until(() => s.runs.running("h_first").length === 0);
     // The request went with the work: not done because Opal's turn ended.
     expect(driver.drives[1]!.brief).toContain("## The definition (your working folder)");
+    expect(driver.drives[1]!.prompt).toContain("Find me three coffee roasters in Melbourne.");
     expect(asked(s)).toEqual([{ hatchling: "h_first", status: "waiting", note: "Waiting for helper" }, { hatchling: "h_research", status: "working", note: null }]);
     driver.drives[1]!.finish("Roaster A, Roaster B and Roaster C.");
     await until(() => asked(s)[0]!.status === "done");
@@ -87,6 +92,94 @@ describe("Opal hands the work to helpers", () => {
     expect(s.talks.bubbles("w.h_research").at(-1)).toMatchObject({ text: "Roaster A, Roaster B and Roaster C.", topic: "Roasters", talk: "w.h_research" });
     expect(s.talks.list().some((t) => t.id === "w.h_research")).toBe(true);
     expect(await tool(driver.drives[0]!, "delegate").handler({ to: "h_first", task: "x" })).toContain("No such helper");
+  });
+
+  it("skips a repeated permission question offline and still waits for a new decision", async () => {
+    const { driver, s } = await open();
+    try {
+      await s.bus.arrive(researcher("h_research", "Wren") as never, true);
+      s.chat("Find three coffee roasters.");
+      await until(() => driver.drives.length === 1);
+      await tool(driver.drives[0]!, "delegate").handler({ to: "h_research", task: "Find three coffee roasters." });
+      await until(() => driver.drives.length === 2);
+      const ask = tool(driver.drives[1]!, "ask_user");
+      const run = s.runs.running("h_research")[0]!.id;
+      expect(await ask.handler({ question: "Should I find three coffee roasters?", options: ["Yes", "No"] })).toContain("already covers");
+      expect(s.stage.askOf(run)).toBeUndefined();
+      const answer = ask.handler({ question: "Which city should I search?", options: ["Melbourne", "Sydney"] });
+      await until(() => !!s.stage.askOf(run));
+      s.stage.answerRun(run, "Sydney");
+      expect(await answer).toContain("Sydney");
+      const revised = ask.handler({ question: "Should I find three coffee roasters?", options: ["Yes", "No"] });
+      await until(() => !!s.stage.askOf(run));
+      s.stage.answerRun(run, "In Sydney only");
+      expect(await revised).toContain("In Sydney only");
+      driver.drives[0]!.finish("Wren is looking.");
+      driver.drives[1]!.finish("Found three.");
+    } finally { await s.stop(); await s.egg.close(); }
+  });
+
+  it("matches a named deletion offline only when it identifies one record", async () => {
+    const { driver, s } = await open();
+    try {
+      await s.bus.arrive(researcher("h_research", "Wren") as never, true);
+      applyOps(s.egg.data, {actor:"user", ops:["r_a","r_b"].map(id => ({
+        op:"record.create", collection:"c_orders", id, data:{f_name:"Chairs"}
+      }))});
+      s.chat("Delete Chairs from Orders.");
+      await until(() => driver.drives.length === 1);
+      await tool(driver.drives[0]!, "delegate").handler({to:"h_research", task:"Remove Chairs from Orders."});
+      await until(() => driver.drives.length === 2);
+      const remove = () => tool(driver.drives[1]!, "ops").handler({reason:"Remove Chairs", ops:[{op:"record.delete", id:"r_a"}]});
+      expect(await remove()).toContain("Held");
+      applyOps(s.egg.data, {actor:"user", ops:[{op:"record.update", id:"r_b", set:{f_name:"Desks"}}]});
+      expect(await remove()).toContain("Applied");
+      expect(s.egg.definition.hatchlings.h_research!.approval.auto).toEqual([]);
+      driver.drives[0]!.finish("Wren is updating Orders.");
+      driver.drives[1]!.finish("Removed Chairs.");
+    } finally { await s.stop(); await s.egg.close(); }
+  });
+
+  it("compares the actual batch and definition diff with the owner's words, even when Opal asks for more", async () => {
+    const { driver, s } = await open();
+    try {
+      await s.bus.arrive(researcher("h_research", "Wren") as never, true);
+      applyOps(s.egg.data, {actor: "user", ops: ["Chairs", "Desks"].map((name, i) => ({
+        op: "record.create", collection: "c_orders", id: "r_order" + i, data: {f_name: name}
+      }))});
+      const words = "Delete the Chairs order and remove the Contact field from Orders.";
+      s.chat(words);
+      await until(() => driver.drives.length === 1);
+      await tool(driver.drives[0]!, "delegate").handler({to:"h_research", task:"Remove Chairs, Desks and the Contact field."});
+      await until(() => driver.drives.length === 2);
+      const comparisons: string[] = [];
+      s.judge = async (state, questions) => {
+        if (questions[0]?.name !== "already_requested") return null;
+        comparisons.push(state);
+        const {ownerRequest, proposedAction} = JSON.parse(state);
+        const covered = ownerRequest === words && (proposedAction.definitionDiff?.includes("f_contact") ||
+          (proposedAction.length === 1 && proposedAction[0].recordTitle === "Chairs"));
+        return [{ name: "already_requested", type: "yesno", probability: covered ? 0.99 : 0.1 }];
+      };
+      const remove = (...ids: string[]) => tool(driver.drives[1]!, "ops").handler({
+        reason: "Delete Chairs", ops: ids.map(id => ({op: "record.delete", id}))
+      });
+      expect(await remove("r_order0", "r_order1")).toContain("Held");
+      expect(await remove("r_order0")).toContain("Applied");
+      expect(s.egg.db.all("SELECT id FROM records WHERE deleted_at IS NULL")).toEqual([{id:"r_order1"}]);
+      const run = s.runs.running("h_research")[0]!.id;
+      const tree = s.egg.gate.tree(run);
+      const orders = s.egg.definition.collections.c_orders!;
+      const view = s.egg.definition.views.v_orders_main!;
+      writeFileSync(join(tree, "collections/c_orders.json"), serialise({ ...orders, fields: orders.fields.filter(f => f.id !== "f_contact") }));
+      writeFileSync(join(tree, "views/v_orders_main.json"), serialise({ ...view, fields: view.fields.filter(id => id !== "f_contact") }));
+      driver.drives[0]!.finish("Wren is updating Orders.");
+      driver.drives[1]!.finish("Updated Orders.");
+      await until(() => !s.runs.running("h_research").length);
+      expect(s.egg.definition.collections.c_orders!.fields.some(f => f.id === "f_contact")).toBe(false);
+      expect(comparisons).toHaveLength(3);
+      expect(s.proposals.list("waiting").filter(p => p.kind === "data-ops")).toHaveLength(1);
+    } finally { await s.stop(); await s.egg.close(); }
   });
 
   it("a goal handed to a helper is named as its work, and is kept at in the owner's conversation", async () => {
@@ -124,6 +217,7 @@ describe("Opal hands the work to helpers", () => {
     await s.proposals.decide(card.id, true);
     await until(() => driver.drives.length === 2);
     expect(driver.drives[1]!.prompt).toContain("Write today's BaZi reading");
+    expect(driver.drives[1]!.prompt).toContain("Give me a daily BaZi reading.");
     expect(asked(s)).toMatchObject([{ hatchling: "h_first", status:"waiting" }, { hatchling: "h_bazi", status:"working" }]);
     driver.drives[1]!.finish("Today favours steady work.");
     await until(() => asked(s)[0]!.status === "done");

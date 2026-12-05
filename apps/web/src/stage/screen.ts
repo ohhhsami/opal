@@ -1,4 +1,5 @@
 // Capture the owner's view at the turn, including state local to a mounted panel.
+import { placeNames } from "@egg/schema";
 import { getState, setState } from "../state.ts";
 import { waitingFor, waitingOwner, type Waiting } from "../waiting.ts";
 import { nameOf } from "./floor.ts";
@@ -76,6 +77,9 @@ export function surfaceContext(compact = false): string {
   } else if (doc?.querySelector(".pub-mine:not([inert])")) {
     surface = "Published";
     content = doc.querySelector(".pub-mine .pub-gallery");
+  } else if (nav.personal === "calendar" || nav.personal === "tasks") {
+    surface = placeNames[nav.personal];
+    content = doc?.querySelector(`.pw-surface[data-place="${nav.personal}"]:not([hidden]) .pw-body`);
   } else if (mission && !mission.closest("[inert]")) {
     surface = "Mission Control";
     const tasks = mission.querySelector(".helper-growth-body:not([hidden])");
@@ -115,8 +119,8 @@ function screenContext(compact: boolean): string {
   const tasks = [...runs.map(w => ({ id: w.run, title: w.title, status: w.status })), ...s.requests.filter(r => r.status !== "working" || !runs.some(w => w.run === r.run))];
   const chips = [...(doc?.querySelectorAll<HTMLElement>(".work-chip[data-work]") ?? [])];
   if (chips.length) {
-    list("Work shown", chips.slice(0, max).map(el => short(el.ariaLabel ?? "", compact ? 60 : 120) + " (" + short(el.dataset.work!, 60) + ")"), chips.length);
-  } else list("Current work", tasks.slice(0, max).map(w => `${short(w.title, compact ? 45 : 100)} (${w.status}, ${short(w.id, 60)})`), tasks.length);
+    list("Helper work shown", chips.slice(0, max).map(el => short(el.ariaLabel ?? "", compact ? 60 : 120) + " (" + short(el.dataset.work!, 60) + ")"), chips.length);
+  } else list("Current helper work", tasks.slice(0, max).map(w => `${short(w.title, compact ? 45 : 100)} (${w.status}, ${short(w.id, 60)})`), tasks.length);
   return lines.join("\n");
 }
 

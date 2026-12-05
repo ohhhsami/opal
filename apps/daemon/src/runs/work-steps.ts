@@ -53,8 +53,10 @@ export class WorkSteps {
       if (child?.status === "waiting" && (this.db.get("SELECT 1 FROM work_steps WHERE parent=?", step.id) ||
         this.s.runs.requests.get(step.id)?.note === "Waiting for your computer")) continue;
       const state = run.status === "done" && (!child || child.status === "done") ? "verified" : "blocked";
-      this.db.run("UPDATE work_steps SET state=?, result=COALESCE(result,?) WHERE id=?", state, run.note ?? run.status, step.id);
-      if (step.parent) this.refresh(step.parent);
+      this.db.transaction(() => {
+        this.db.run("UPDATE work_steps SET state=?, result=COALESCE(result,?) WHERE id=?", state, run.note ?? run.status, step.id);
+        if (step.parent) this.refresh(step.parent);
+      });
       if (state === "verified") for (const row of this.db.all<{id: string}>("SELECT id FROM work_steps WHERE dependency=? AND state='queued'", step.id)) void this.dispatch(row.id);
     }
   }
@@ -91,6 +93,10 @@ export class WorkSteps {
 
   drain(): void {
     this.reconcile();
+    // Repair older parents left waiting between the final child commit and the parent update.
+    for (const row of this.db.all<{id: string}>(`SELECT q.id FROM requests q WHERE q.status='waiting'
+      AND EXISTS (SELECT 1 FROM work_steps s WHERE s.parent=q.id)
+      AND NOT EXISTS (SELECT 1 FROM work_steps s WHERE s.parent=q.id AND s.state!='verified')`)) this.refresh(row.id);
     for (const step of this.db.all<{id: string}>("SELECT id FROM work_steps WHERE state='queued' ORDER BY rowid")) void this.dispatch(step.id);
   }
 }

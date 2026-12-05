@@ -219,7 +219,6 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* The foot of the window: the line you talk into, and above it what was just said or the whole thread. */
 .chrome-talk { flex-direction: column; align-items: stretch; gap: 10px; }
 [data-dot]::after { content: ""; position: absolute; right: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-surface); }
-[data-dot][data-tone="amber"]::after { background: var(--egg-tone-amber); }
 /* Something waits in the conversation: a dot on the line, which opens it when pressed. */
 .talk[data-dot]::after { right: 6px; top: 6px; }
 .chrome-end .egg-icon-button { position: relative; }

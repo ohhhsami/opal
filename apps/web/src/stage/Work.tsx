@@ -3,7 +3,7 @@
 // going on, so work beside is never invisible. Pressing a chip opens that work in a card above it (work-room.ts):
 // its steps as they happen and its words as they are written. Its icon in the top bar puts the column away.
 import { focusProps } from "../focus.ts";
-import { Icon, QueuePoints } from "@egg/blocks";
+import { Icon, ProposalRow, QueuePoints } from "@egg/blocks";
 import type { OwnerRequest, RunStatus, WorkQuestion } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
@@ -40,48 +40,48 @@ function useOpen() {
   const requests = useStore((s) => s.requests);
   // What was asked and is not done stays in view until it is done or dropped, whether or not anything works on it.
   const left = requests.filter((r) => r.status !== "working" || !items.some((w) => w.run === r.run));
-  return { items, left, watching, open: items.find((w) => w.run === watching), openAsk: left.find((r) => r.id === watching) };
+  const steps = new Map(left.filter(r => r.pendingStep).map(r => {
+    const step = r.pendingStep!;
+    const child = left.find(q => q.id === step.id);
+    const run = items.find(w => w.run === step.run && !w.ended);
+    const asks = !!(child?.questions?.some(q => !q.optional) || child?.note === "Waiting for you" || child?.options.length || run?.asking);
+    return [r.id, { target: child?.id ?? run?.run, child, run, asks }] as const;
+  }));
+  return { items, left, steps, watching, open: items.find((w) => w.run === watching), openAsk: left.find((r) => r.id === watching) };
 }
 
 function partialReport(r: OwnerRequest): boolean {
-  return !!r.nextStep || r.note === "Completion unconfirmed" || r.note === "Part of it is left";
+  return !!r.completionCheck || !!r.nextStep || r.note === "Completion unconfirmed" || r.note === "Part of it is left";
 }
 
-function requestMark(r: OwnerRequest) {
+function requestMark(r: OwnerRequest, childAsks = false) {
+  if (childAsks) return "waiting";
   if (r.questions?.length) return r.questions.every(q => q.optional) ? "report" : "waiting";
-  if (r.pendingStep) return "report";
+  if (r.pendingStep || r.note === "Waiting for helper") return "report";
   if (r.status === "waiting") return "waiting";
   return partialReport(r) ? "report" : "open";
 }
 
 /** Whether there is work to show: more than one thing going on, something beside, or something asked and not done. */
-function useAny(): { any: boolean; amber: boolean } {
-  const { items, left, open } = useOpen();
-  return { any: items.length > 1 || items.some((w) => w.beside) || !!open || left.length > 0, amber: left.some(r => requestMark(r) !== "report") || items.some((w) => stateOf(w) === "waiting") };
+function hasWork({ items, left, open }: ReturnType<typeof useOpen>): boolean {
+  return items.length > 1 || items.some((w) => w.beside) || !!open || left.length > 0;
 }
 
-/**
- * The work's icon in the top bar, there while there is any. Pressing it puts the column of chips away, and again
- * brings it back (the owner, 2026-12-04: the chips covered what was under them). Put away, it carries a dot:
- * accent while something works, amber when something waits on the owner.
- */
+/** Shows or hides the work column. The bell signals requests for the owner's attention. */
 export function WorkToggle() {
-  const { any, amber } = useAny();
+  const work = useOpen();
   const hidden = useStore((s) => s.workHidden);
-  if (!any) return null;
-  return <button type="button" className="egg-icon-button work-toggle" aria-label="Work" aria-pressed={!hidden} data-dot={hidden || undefined} data-tone={hidden && amber ? "amber" : undefined} onClick={() => hideWork(!hidden)}><Icon name="list-checks" size={16} filled={!hidden} /></button>;
+  if (!hasWork(work)) return null;
+  return <button type="button" className="egg-icon-button work-toggle" aria-label="Work" aria-pressed={!hidden} onClick={() => hideWork(!hidden)}><Icon name="list-checks" size={16} filled={!hidden} /></button>;
 }
 
 export function WorkRow() {
-  const { items, left, watching, open, openAsk } = useOpen();
+  const work = useOpen();
+  const { items, left, steps, watching, open, openAsk } = work;
   const hidden = useStore((s) => s.workHidden);
   const row = useRef<HTMLDivElement>(null);
-  const step = openAsk?.pendingStep;
-  const child = step && left.find(r => r.id === step.id);
-  const run = step && items.find(w => w.run === step.run);
-  const stepTarget = child?.id ?? run?.run;
-  const childAsks = child ? child.questions?.some(q => !q.optional) || child.note === "Waiting for you" : run?.asking && !run.ended;
-  const content = open ? <WorkPanel key={`card-${open.run}`} w={open} /> : openAsk ? <RequestPanel key={`card-${openAsk.id}`} r={openAsk} stepTarget={stepTarget} childAsks={!!childAsks} /> : null;
+  const step = openAsk && steps.get(openAsk.id);
+  const content = open ? <WorkPanel key={`card-${open.run}`} w={open} /> : openAsk ? <RequestPanel key={`card-${openAsk.id}`} r={openAsk} step={step} /> : null;
   const panel = content && <dialog open role="presentation" className="work-frame" key={`frame-${watching}`}
     onClick={e => {
       if (e.target !== e.currentTarget) return;
@@ -100,7 +100,7 @@ export function WorkRow() {
     addEventListener("keydown", key);
     return () => { removeEventListener("mousedown", down, true); removeEventListener("keydown", key); };
   }, [watching]);
-  if (hidden || !(items.length > 1 || items.some((w) => w.beside) || open || left.length)) return null;
+  if (hidden || !hasWork(work)) return null;
   return (
     <div className="work-row" role="list" aria-label="Work in flight" ref={row}>
         {/* What waits on the owner, the amber chips, comes first (the owner, 2026-12-03). */}
@@ -116,12 +116,12 @@ export function WorkRow() {
               {doing && <span className="work-doing">{doing}</span>}
             </button>
           ) };
-        }), ...left.map((r) => ({ key: r.id, amber: requestMark(r) !== "report", el: (
-          <button key={r.id} {...focusProps("task", r.id, r.title)} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={requestMark(r)} aria-pressed={watching === r.id} aria-label={`${r.title}: ${requestState(r)}`} onClick={() => watch(watching === r.id ? null : r.id)}>
+        }), ...left.map((r) => ({ key: r.id, amber: requestMark(r, steps.get(r.id)?.asks) !== "report", el: (
+          <button key={r.id} {...focusProps("task", r.id, r.title)} type="button" role="listitem" className="work-chip" data-work={r.id} data-state={requestMark(r, steps.get(r.id)?.asks)} aria-pressed={watching === r.id} aria-label={`${r.title}: ${requestState(r, steps.get(r.id))}`} onClick={() => watch(watching === r.id ? null : r.id)}>
             {r.hatchling !== "h_first" && <Face id={r.hatchling} size={16} />}
             <Mark state="open" goal={r.goal} />
             <span className="work-title">{r.title}</span>
-            <span className="work-doing">{requestState(r)}</span>
+            <span className="work-doing">{requestState(r, steps.get(r.id))}</span>
           </button>
         ) }))].sort((a, b) => Number(b.amber) - Number(a.amber)).flatMap((c) => (c.key === watching && panel ? [panel, c.el] : [c.el]))}
     </div>
@@ -140,18 +140,25 @@ function Who({ id }: { id: string }) {
   return <button type="button" className="work-who" aria-label="Open conversation" onClick={() => { watch(null); talkTo(id); }}><Face id={id} size={20} /></button>;
 }
 
-function requestState(r: OwnerRequest): string {
+type StepStatus = { target?: string; child?: OwnerRequest; run?: Item; asks: boolean };
+
+function requestState(r: OwnerRequest, step?: StepStatus): string {
+  if (step?.asks) return "Waiting for your answer";
   if (r.questions?.length) return r.questions[0]!.question;
   if (r.pendingStep) {
     switch (r.pendingStep.state) {
       case "blocked": return "Helper’s step is blocked";
       case "queued": return "Queued for the helper";
       case "checking": return "Checking the helper’s work";
-      default: return "With the helper";
+      case "running": return step?.run ? STATE[step.run.status] ?? "Helper working" : "Awaiting helper result";
+      default: return "Waiting for helper";
     }
   }
-  if (r.nextStep) return r.nextStep;
-  if (r.note === "Part of it is left" || r.note === "Completion unconfirmed") return "No question for you";
+  if (r.completionCheck === "checking") return "Opal is verifying the result";
+  if (r.retryAt !== undefined) return "Opal will try again";
+  if (r.completionCheck === "unconfirmed") return "Verification blocked";
+  if (r.nextStep || r.note === "Part of it is left") return "Partly finished";
+  if (r.note === "Completion unconfirmed") return "Awaiting verification";
   if (r.note === "Pick another way") return "Waiting for your choice";
   return r.note ?? (r.status === "working" ? "Working" : "Open");
 }
@@ -161,10 +168,13 @@ function requestState(r: OwnerRequest): string {
  * tried another way each time until it is reached; its words can be rewritten first, or one of the ways that come
  * closest picked as the new goal (plan/26-several-at-once.md).
  */
-function RequestPanel({ r, stepTarget, childAsks }: { r: OwnerRequest; stepTarget?: string; childAsks: boolean }) {
+function RequestPanel({ r, step }: { r: OwnerRequest; step?: StepStatus }) {
+  const childAsks = step?.asks;
+  const stepTarget = step?.target;
   // Its hatchling asked the owner something: the panel is for the answer, which it goes on with.
   const questions = r.questions ?? [];
-  const asks = !questions.length && r.status === "waiting" && r.note === "Waiting for you";
+  const proposals = useStore(s => s.proposals).filter(p => r.run && p.run === r.run && p.status === "waiting");
+  const asks = !proposals.length && !questions.length && r.status === "waiting" && r.note === "Waiting for you";
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(asks ? "" : r.text);
   useEffect(() => { setEditing(false); setText(asks ? "" : r.text); }, [r.id, r.text, asks]);
@@ -186,16 +196,16 @@ function RequestPanel({ r, stepTarget, childAsks }: { r: OwnerRequest; stepTarge
   const retryLabel = r.goal ? "Retry current goal" : "Make goal and continue";
   const plain = r.status === "open" && !r.goal;
   const partial = partialReport(r);
-  const retry = !questions.length && r.status === "open" && !hasAlternatives && !partial;
+  const retry = r.retryAt === undefined && !questions.length && r.status === "open" && !hasAlternatives && !partial;
   return (
-    <section className="work-panel" aria-label={r.title} data-state={requestMark(r)}>
+    <section className="work-panel" aria-label={r.title} data-state={requestMark(r, childAsks)}>
       <header className="work-panel-head">
         <Who id={r.hatchling} />
         <Mark state="open" goal={r.goal} />
         <div className="work-request-heading">
           <span className="work-caption">{r.goal ? "Current goal" : partial && !questions.length ? "Work update" : "Request"}</span>
           <span className="work-panel-title">{r.title}</span>
-          <span className="work-panel-state">{questions.length ? (questions.every(q => q.optional) ? "Optional follow-ups" : "Waiting for your answer") : childAsks ? "Waiting for your answer" : r.nextStep ? "Still to do" : requestState(r)}</span>
+          <span className="work-panel-state">{questions.length ? (questions.every(q => q.optional) ? "Optional follow-ups" : "Waiting for your answer") : requestState(r, step)}</span>
         </div>
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>
@@ -212,10 +222,17 @@ function RequestPanel({ r, stepTarget, childAsks }: { r: OwnerRequest; stepTarge
         </>
       ) : (
         <>
+          {!questions.length && !childAsks && r.completionCheck === "pending" && <div className="work-caption">Opal will check when the helper is free.</div>}
+          {!questions.length && r.completionCheck === "unconfirmed" && <div className="work-field">
+            <span>{r.note?.startsWith("Requested ") ? r.note : "Opal checked and couldn’t confirm the result."}</span>
+            <button type="button" className="egg-button" onClick={() => void send(undefined, "again")}>Check again</button>
+          </div>}
           {r.pendingStep && <div className="work-field">
             {r.pendingStep.title && <span>{r.pendingStep.title}</span>}
+            {r.pendingStep.state === "blocked" && step?.child?.note && !childAsks && <span className="work-caption">{step.child.nextStep ?? step.child.note}</span>}
             {stepTarget && <button className="egg-button" type="button" onClick={() => watch(stepTarget)}>{childAsks ? "Answer question" : "View helper’s work"}</button>}
           </div>}
+          {proposals.map(p => <ProposalRow key={p.id} p={p} />)}
           {questions.map(q => <QuestionCard key={q.askId} question={q} />)}
           {hasAlternatives && <GoalChoices options={r.options} onRetry={send} />}
           {asks && <fieldset className="work-decision">
@@ -224,7 +241,7 @@ function RequestPanel({ r, stepTarget, childAsks }: { r: OwnerRequest; stepTarge
               : <form onSubmit={e => { e.preventDefault(); void send(text); }}>
                   <textarea className="work-words work-goal-text" aria-label="Your answer" placeholder="Your answer…" autoFocus value={text} onChange={e => setText(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text); } }} />
-                  <button type="submit" className="egg-button" data-tone="accent" disabled={!text.trim()}>Send answer</button>
+                  <button type="submit" className="egg-button answer-send" data-tone="accent" disabled={!text.trim()}>Send answer</button>
                 </form>}
           </fieldset>}
           {retry && <fieldset className="work-decision">
@@ -283,7 +300,7 @@ function WorkPanel({ w }: { w: Item }) {
         <Mark state={state} goal={w.goal} />
         <span className="work-panel-title">{w.title}</span>
         {/* While it works, its steps say what it does. Otherwise, how it waits or how it ended. */}
-        <span className="work-panel-state">{live ? "" : STATE[w.status] ?? ""}</span>
+        <span className="work-panel-state">{live ? w.line || (w.status === "checking" ? "Checking work" : "Working") : STATE[w.status] ?? ""}</span>
         {!w.ended && <button type="button" className="egg-icon-button" aria-label={`Stop ${w.title}`} data-tip="Stop" onClick={() => void post(`/api/runs/${w.run}/stop`).catch(() => undefined)}><Icon name="square" size={12} /></button>}
         <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => watch(null)}><Icon name="x" size={13} /></button>
       </header>

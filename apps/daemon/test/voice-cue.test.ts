@@ -1,14 +1,14 @@
 import { expect, it, vi } from "vitest";
-import { VOICE_CUES } from "@egg/schema";
+import { VOICE_CUE_GROUPS } from "@egg/schema";
 import { configuredJudge } from "../src/judges/provider.ts";
 import { voiceCue } from "../src/voice/cue.ts";
 
 it("sends the utterance and context to the decision model and uses its selected reaction", async () => {
   const text = "Well, that was something.";
-  for (const choice of Object.keys(VOICE_CUES)) {
+  for (const choice of Object.keys(VOICE_CUE_GROUPS)) {
     expect(await voiceCue(async (state, [q]) => {
       expect(JSON.parse(state)).toEqual({ transcript: text, previous: "The previous exchange" });
-      expect(q?.type === "choice" && q.choices.map(c => c.value)).toEqual(Object.keys(VOICE_CUES));
+      expect(q?.type === "choice" && q.choices.map(c => c.value)).toEqual(Object.keys(VOICE_CUE_GROUPS));
       return [{ name: "receipt", type: "choice", choice, confidence: 0.67 }];
     }, text, "The previous exchange")).toBe(choice);
   }

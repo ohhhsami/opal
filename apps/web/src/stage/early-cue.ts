@@ -1,11 +1,11 @@
-import type { VoiceCue } from "@egg/schema";
+import { VOICE_CUE_GROUPS, voiceCueId, type VoiceCue, type VoiceCueGroup } from "@egg/schema";
 
 const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").trim();
 
 // Classify drafts while the user is speaking. The finished stretch can always request a fresh decision.
 // A decision may play only in this turn's pause. Submission never awaits it.
 export function earlyCue(deps: {
-  decide(text: string): Promise<VoiceCue | null>;
+  decide(text: string): Promise<VoiceCueGroup | null>;
   play(cue: VoiceCue, accepted?: boolean): boolean;
   stop(): void;
 }) {
@@ -13,12 +13,20 @@ export function earlyCue(deps: {
   let nextSpeculation = 0;
   let beforeStretch: string | null = null;
   let version = 0;
-  let draft = "", latest = "", asked: string | null = null, candidate: VoiceCue | null = null;
-  let decision: { words: string; result?: VoiceCue | null } | undefined;
+  let draft = "", latest = "", asked: string | null = null, candidate: VoiceCueGroup | null = null;
+  let decision: { words: string; result?: VoiceCueGroup | null } | undefined;
   let played: VoiceCue | undefined;
+  const nextLine = new Map<VoiceCueGroup, number>();
+  function play(group: VoiceCueGroup, accepted = false) {
+    const index = nextLine.get(group) ?? 0;
+    const id = voiceCueId(group, index);
+    if (!deps.play(id, accepted)) return;
+    played = id;
+    nextLine.set(group, (index + 1) % VOICE_CUE_GROUPS[group].lines.length);
+  }
   function discard() { version++; asked = null; candidate = null; }
   function tryPlay() {
-    if (active && paused && stable && !played && candidate && asked === draft && deps.play(candidate)) played = candidate;
+    if (active && paused && stable && !played && candidate && asked === draft) play(candidate);
   }
   function ask(text: string) {
     if (!active || played || !draft || asked === draft) return;
@@ -72,7 +80,7 @@ export function earlyCue(deps: {
       // for those words, or the neutral recording if the provider missed this turn.
       if (!played && active && text.trim()) {
         const cue = decision?.words === words(text) ? decision.result ?? "neutral" : "neutral";
-        if (deps.play(cue, true)) played = cue;
+        play(cue, true);
       }
       const receipt = played;
       discard(); active = false; played = undefined;

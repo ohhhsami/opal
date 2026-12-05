@@ -114,7 +114,7 @@ export function Marker({ subject, size }: { subject: string; size?: number }) {
   const rt = useEgg();
   const g = rt.growth[subject];
   if (!g) return null;
-  return <button type="button" className="egg-bare egg-marker" aria-label={STAGE_NAMES[g.stage]} onClick={(e) => { e.stopPropagation(); rt.open({ growth: subject }); }}><StageGlyph stage={g.stage} dot={g.fresh || g.paths.some((p) => p.status === "suggested")} size={size} /></button>;
+  return <button type="button" className="egg-bare egg-marker" aria-label={STAGE_NAMES[g.stage]} onClick={(e) => { e.stopPropagation(); rt.open({ growth: subject }); }}><StageGlyph stage={g.stage} dot={g.fresh} size={size} /></button>;
 }
 
 function HatchlingChip({ c }: BlockProps<{ hatchling: string }>) {

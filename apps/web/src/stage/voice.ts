@@ -1,6 +1,6 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
 import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, sameWords, sayer, setVoiceTone, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
-import { isDialogue, type Bubble, type VoiceCue, VOICE_CUES, toneOf } from "@egg/schema";
+import { isDialogue, type Bubble, type VoiceCue, type VoiceCueGroup, VOICE_CUES, toneOf } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
@@ -282,7 +282,7 @@ async function startEars(mine: number): Promise<void> {
   try {
     const active = () => mine === gen && !!getState().thread && !voice.muted;
     cue = earlyCue({
-      decide: async text => (await post<{ cue: VoiceCue | null }>("/api/voice/cue", { text, previous: saidBy(speaker()).findLast(isDialogue)?.text })).cue,
+      decide: async text => (await post<{ cue: VoiceCueGroup | null }>("/api/voice/cue", { text, previous: saidBy(speaker()).findLast(isDialogue)?.text })).cue,
       play: (id, accepted) => {
         if (!active() || (!accepted && (handoff.pending() || replying()))) return false;
         if (accepted && (mouth?.busy() || voice.held !== null)) voiceOf?.cut();

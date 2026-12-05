@@ -257,7 +257,7 @@ export type RequestStatus = "working" | "waiting" | "open" | "done" | "dropped";
 /** `said`: what its hatchling last said about it, such as the question it waits on. */
 export type WorkQuestion = { askId: string; question: string; options: string[]; several?: boolean };
 export type PendingWorkStep = { id: string; run: string | null; state: string; title?: string };
-export type OwnerRequest = { pendingStep?: PendingWorkStep; ownerWords?: string; questions?: (WorkQuestion & { card: string; optional?: boolean })[]; nextStep?: string; queue?: string; id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
+export type OwnerRequest = { retryAt?: number; completionCheck?: "checking" | "pending" | "unconfirmed"; pendingStep?: PendingWorkStep; ownerWords?: string; questions?: (WorkQuestion & { card: string; optional?: boolean })[]; nextStep?: string; queue?: string; id: string; at: string; hatchling: string; title: string; text: string; run: string | null; topic: string | null; status: RequestStatus; note: string | null; goal: boolean; tries: number; options: string[]; said: string | null };
 
 /** `asking` is the question it waits on, to answer where the work is watched. */
 /** `talk`: set for something being made apart (a make conversation), so whoever asked for it can follow it. */

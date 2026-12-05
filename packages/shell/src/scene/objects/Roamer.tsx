@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import type { Group, Mesh } from "three/webgpu";
+import { Vector3 } from "three/webgpu";
 import type { Engine } from "../../engine/engine.ts";
 import { STAGES } from "../../types.ts";
 import type { RoomObject } from "../../types.ts";
@@ -23,6 +24,8 @@ const SIZE = ROOM_SIZE;
 export function Roamer({ object, engine, mats }: { object: RoomObject; engine: Engine; mats: Materials }) {
   const group = useRef<Group>(null);
   const pool = useRef<Mesh>(null);
+  const arrow = useRef<Mesh>(null);
+  const badgeOffset = useMemo(() => new Vector3(), []);
   const dreams = useRef<Group>(null);
   const s = useRef({ scale: 0, lift: 0, heading: 0, turn: 0 });
   const seed = object.seed ?? object.id;
@@ -37,7 +40,7 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
   const orb = !!object.orb;
   const pet = useMemo(() => (orb || stage === 0 ? null : makePet(species, stage, mats, phase)), [orb, species, stage, mats, phase, made]);
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, camera }, delta) => {
     const g = group.current;
     const at = engine.living.life.pose(object.id);
     if (!g || !at) return;
@@ -66,6 +69,15 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
     v.turn += ((delta > 0 ? Math.max(-6, Math.min(6, swung / delta)) : 0) - v.turn) * Math.min(1, delta * 8);
     // At a table it talks with its hands on its turn; at its TV it plays with the pad.
     const own = pet?.tick(clock.elapsedTime, { busy: false, working: at.working, hover: pointed, still: engine.reduced, pace: at.pace, walked: at.walked, asleep: at.asleep, down: at.seated || at.gaming, air: at.working ? 0 : at.y, turn: v.turn, alt: at.alt, talk: at.seated ? (at.talking ? 1 : 0) : undefined, gaming: at.gaming, call: at.calling ? (engine.living.calls.get(object.id)?.dir === "in" ? 0 : 1) : undefined }) ?? 0;
+
+    // Keep the badge beside the animated head, even when the helper flies or turns away.
+    if (arrow.current && pet) {
+      const at = arrow.current.position.set(0, 1, 0);
+      pet.anchors.head.localToWorld(at);
+      badgeOffset.set(0.34, 0.08, 0.1).applyQuaternion(camera.quaternion);
+      at.addScaledVector(badgeOffset, pet.height * g.scale.x);
+      g.worldToLocal(at);
+    }
 
     // What it leaves behind it comes off its body, wherever that is (trails/Trails.tsx).
     engine.living.lift.set(object.id, height + own * SIZE * v.scale);
@@ -108,7 +120,7 @@ export function Roamer({ object, engine, mats }: { object: RoomObject; engine: E
     <>
       <group ref={group} visible={false} onClick={pick} onPointerOver={over} onPointerOut={out}>
         {orb ? <mesh geometry={GEO.sphere} material={mats.orb} scale={0.19} castShadow /> : pet ? <primitive object={pet.group} /> : <mesh geometry={GEO.egg} material={mats.shell} scale={0.5} castShadow />}
-        {object.dot ? <mesh geometry={GEO.sphere} material={mats.tint} position={[0.22, 0.62, 0.1]} scale={0.05} /> : null}
+        {object.dot ? <mesh ref={arrow} geometry={GEO.growthArrow} material={mats.tint} position={[0.22, 0.62, 0.1]} /> : null}
       </group>
       <group ref={dreams} visible={false}>
         {DREAMS.map((i) => <mesh key={i} geometry={GEO.sphere} material={mats.shell} />)}

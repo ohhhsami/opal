@@ -12,7 +12,7 @@ it("submits the thinker once, returns the screen answer in parallel, and records
   const reply = { kind: "answer", text: "You’re on the Orders page." };
   s.keys.openai = "fixture";
   vi.spyOn(s, "fetcher").mockResolvedValue(Response.json({ status: "completed", output: [{ content: [{ type: "output_text", text: JSON.stringify(reply) }] }] }));
-  const turn: LocalVoiceTurn = { receipt: "request", screen: "Surface: Orders; Waiting for you: Publish autumn issue", id: crypto.randomUUID(), thread: s.stage.thread, page: "p_home", record: "", focus: "" };
+  const turn: LocalVoiceTurn = { receipt: "request-2", screen: "Surface: Orders; Waiting for you: Publish autumn issue", id: crypto.randomUUID(), thread: s.stage.thread, page: "p_home", record: "", focus: "" };
   const events: string[] = [];
   const off = egg.stream.subscribe(e => { if (e.type === "bubble" && e.bubble.voiceTurn === turn.id) events.push(e.bubble.who); });
   try {
@@ -23,13 +23,13 @@ it("submits the thinker once, returns the screen answer in parallel, and records
     expect(await b).toEqual({ line: null });
     expect(await a).toEqual({ line: reply });
     const input = JSON.parse(String(vi.mocked(s.fetcher).mock.calls[0]?.[1]?.body)).input;
-    expect(JSON.parse(input).visible).toBe(turn.screen);
+    expect(JSON.parse(input)).toMatchObject({ visible: turn.screen, receiptAlreadySpoken: "On it." });
     heardLine(s, turn.id);
     heardLine(s, turn.id);
     expect(egg.stream.since(0).filter(e => e.type === "voice.heard")).toHaveLength(1);
     await vi.waitFor(() => expect(events).toContain("hatchling"), { timeout: 10000 });
     expect(events.filter(w => w === "user")).toHaveLength(1);
-    expect(s.stage.snapshot().bubbles.find(b => b.who === "user")).toMatchObject({ spokenReply: reply, receipt: "request" });
+    expect(s.stage.snapshot().bubbles.find(b => b.who === "user")).toMatchObject({ spokenReply: reply, receipt: "request-2" });
     expect(egg.stream.since(0).some(e => e.type === "run" && e.voiceTurn === turn.id)).toBe(true);
   } finally { off(); await s.stop(); }
 });

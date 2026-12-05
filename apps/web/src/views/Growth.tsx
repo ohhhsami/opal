@@ -48,7 +48,9 @@ export function GrowthBody({ subject, name }: { subject: string; name: string })
   const rt = useEgg();
   const g = rt.growth[subject];
   const hatchling = !!rt.definition.hatchlings[subject];
-  useEffect(() => { void post(`/api/growth/${subject}/seen`).catch(() => undefined); }, [subject]);
+  useEffect(() => {
+    if (g?.fresh) void post(`/api/growth/${subject}/seen`).catch((e: Error) => toast(e.message));
+  }, [subject, g?.fresh]);
   if (!g) return <div className="growth-none"><button type="button" className="egg-button" onClick={review}><Icon name="refresh-cw" size={14} />Review</button></div>;
   const parts = PART_NAMES[hatchling ? "hatchling" : "module"];
   const reached = STAGES.indexOf(g.stage);

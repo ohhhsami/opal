@@ -186,7 +186,7 @@ function GrowthChip({ id, open }: { id: string; open: () => void }) {
   const stage = g?.stage ?? "egg";
   return (
     <button type="button" className="hatchling-growth" aria-label="Growth" onClick={open}>
-      <StageGlyph stage={stage} size={15} dot={g ? g.fresh || g.paths.some((p) => p.status === "suggested") : false} /><span>{STAGE_NAMES[stage]}</span>
+      <StageGlyph stage={stage} size={15} dot={g?.fresh} /><span>{STAGE_NAMES[stage]}</span>
     </button>
   );
 }

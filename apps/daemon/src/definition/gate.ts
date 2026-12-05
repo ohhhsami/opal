@@ -16,7 +16,7 @@ import { mergeEgg } from "./merge-egg.ts";
 import type { DefinitionStore } from "./store.ts";
 
 /** `wins`: the owner chose this run's change over what moved under it, so a conflict resolves in its favour. */
-export type LandInfo = { hatchling: Hatchling; request: string; subject: string; growthPath?: string; approved?: boolean; wins?: boolean };
+export type LandInfo = { hatchling: Hatchling; request: string; subject: string; growthPath?: string; approved?: boolean; wins?: boolean; requestedChange?: (diff: string) => Promise<boolean> };
 export type GateResult =
   | { status: "nothing" }
   | { status: "merged"; commit: string; files: string[] }
@@ -146,7 +146,12 @@ export class Gate {
         if (errors.length) return { status: "rejected", errors };
 
         const reasons = info.approved ? [] : structureWaived(info.hatchling, destructiveReasons(this.store.current, definition, files));
-        if (reasons.length) return { status: "held", reasons, proposal: this.propose(info, runId, "definition", info.subject, { run: runId, branch, files, reasons, asks: structureAsks(reasons), request: info.request, subject: info.subject }) };
+        let requested = false;
+        if (reasons.length && info.requestedChange && files.every(f => /^(collections|pages|views)\/[\w-]+\.json$/.test(f))) {
+          const diff = await this.git.raw(["diff", "--no-ext-diff", base, branch, "--", ...files]);
+          requested = await info.requestedChange(diff);
+        }
+        if (reasons.length && !requested) return { status: "held", reasons, proposal: this.propose(info, runId, "definition", info.subject, { run: runId, branch, files, reasons, asks: structureAsks(reasons), request: info.request, subject: info.subject }) };
 
         const commit = await this.merge(branch, info, runId);
         return { status: "merged", commit, files };

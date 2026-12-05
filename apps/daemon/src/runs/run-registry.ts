@@ -7,7 +7,8 @@ import type { Services } from "../services.ts";
 import type { Outcome, StartInput } from "./runner.ts";
 import { readRunDetails } from "./run-details.ts";
 import { type RunLog, runLog } from "./run-log.ts";
-import { Requests } from "./requests.ts";
+import { changedAssignment } from "./request-consent.ts";
+import { Requests, type RunEnd } from "./requests.ts";
 import { shortTitle, Topics } from "./topics.ts";
 import { interruptOldRuns, INTERRUPTED } from "./recovery.ts";
 
@@ -116,15 +117,19 @@ export class RunRegistry {
   /** True while a hatchling's own run is put down for a newer turn. */
   putDown(hatchling: string): boolean { return this.of(hatchling).some((a) => a.slot === hatchling && !!a.hold); }
 
-  setStatus(id: string, status: RunStatus, note?: string): void {
+  setStatus(id: string, status: RunStatus, note?: string, check?: RunEnd): void {
     const run = this.get(id);
     if (!run) return;
     const ended = ["done", "failed", "stopped", "over-budget"].includes(status) ? new Date().toISOString() : null;
     // A run that has ended stays ended: a question it asked can resolve after it, even while the run is closing.
     if (!ended && (!this.active.has(id) || run.endedAt)) return;
     const nextNote = status === "stopped" && this.closing && !this.active.get(id)?.cancelled ? INTERRUPTED : note ?? (ended ? null : run.note ?? null);
-    this.s.egg.db.run("UPDATE runs SET status = ?, note = ?, ended_at = COALESCE(?, ended_at) WHERE id = ?", status, nextNote, ended, id);
+    this.s.egg.db.transaction(() => {
+      this.s.egg.db.run("UPDATE runs SET status = ?, note = ?, ended_at = COALESCE(?, ended_at) WHERE id = ?", status, nextNote, ended, id);
+      if (check && this.requests.carries(id)) this.s.egg.db.setMeta(`checking:${id}`, JSON.stringify(check));
+    });
     this.event(run, { type: "status", status, note: nextNote ?? undefined });
+    if (check && this.requests.carries(id)) this.requests.tell();
   }
 
   private seq = new Map<string, number>();
@@ -184,6 +189,7 @@ export class RunRegistry {
     // Nor has one that has ended and is only putting its folder away: nothing would read them.
     if (!a || a.closed || status === "checking") return false;
     if (replyTo) a.replyTo = replyTo;
+    changedAssignment(this.s.egg.db, id);
     if (voiceTurn || a.voiceTurn) {
       a.voiceTurn = voiceTurn;
       a.conversational = false;
@@ -210,8 +216,9 @@ export class RunRegistry {
     const list = this.of(hatchling).sort((x, y) => Number(x.slot !== hatchling) - Number(y.slot !== hatchling));
     return list.map((a) => {
       const status = this.get(a.run)?.status ?? "queued";
+      const verifying = status === "done" && !!this.s.egg.db.meta(`checking:${a.run}`);
       const asking = status === "waiting" ? this.s.stage.askOf(a.run) : undefined;
-      return { source: this.delivery(a.run), run: a.run, title: a.title, queue: this.s.egg.db.meta(`run:queue:${a.run}`), status, line: a.line, beside: a.slot !== hatchling || !!a.topic, ...(a.make ? { talk: a.thread } : {}), ...(this.requests.goalOf(a.run) ? { goal: true } : {}), ...(asking ? { asking } : {}) };
+      return { source: this.delivery(a.run), run: a.run, title: a.title, queue: this.s.egg.db.meta(`run:queue:${a.run}`), status: verifying ? "checking" : status, line: verifying ? "Verifying the result" : a.line, beside: a.slot !== hatchling || !!a.topic, ...(a.make ? { talk: a.thread } : {}), ...(this.requests.goalOf(a.run) ? { goal: true } : {}), ...(asking ? { asking } : {}) };
     });
   }
   /** What every hatchling has in flight now, for a page that has just opened. */

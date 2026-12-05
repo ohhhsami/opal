@@ -1,6 +1,6 @@
 // Record the voice picker samples with Kokoro, or pass --cues for listener acknowledgments.
 // EGG_SAMPLE_MODEL can name a locally kept fp32 model.
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { KokoroTTS } from "kokoro-js";
 import { VOICE_CUES } from "@egg/schema";
 import { VOICE_SAMPLES } from "../src/stage/voice-samples/lines.ts";
@@ -21,7 +21,11 @@ function wav(samples: Float32Array, rate: number): Buffer {
 }
 
 for (const { id, text } of lines) {
-  const said = await tts.generate(text, { voice: "af_heart" });
+  if (process.argv.includes("--missing") && existsSync(new URL(`${id}.wav`, out))) continue;
+  // The neutral cue uses the short “ya” pronunciation chosen in the voice preview.
+  const said = cues && id === "neutral" && text === "Ya."
+    ? await tts.generate_from_ids(tts.tokenizer("jʌ.").input_ids, { voice: "af_heart", speed: 1.07 })
+    : await tts.generate(text, { voice: "af_heart" });
   const audio = said.audio as Float32Array;
   // Quiet at either end is cut, so a line plays the moment it is pressed.
   let a = 0, z = audio.length;

@@ -110,6 +110,14 @@ export class Db {
     if (!asked.has("owner_words")) this.db.exec("ALTER TABLE requests ADD COLUMN owner_words TEXT");
     if (!asked.has("next_step")) this.db.exec("ALTER TABLE requests ADD COLUMN next_step TEXT");
     if (!asked.has("said")) this.db.exec("ALTER TABLE requests ADD COLUMN said TEXT");
+    if (!asked.has("retry_at")) this.transaction(() => {
+      this.db.exec("ALTER TABLE requests ADD COLUMN retry_at INTEGER");
+      // Older versions kept the wake-up only in memory. Restore a retry only for a matching unfinished attempt.
+      this.db.exec(`UPDATE requests SET retry_at=0 WHERE goal=1 AND status='open' AND json_valid(tries)
+        AND json_extract(tries,'$[#-1].owner') IS NULL AND
+        ((run IN (SELECT id FROM runs WHERE status='done') AND lower(note)=json_extract(tries,'$[#-1].end'))
+         OR (run IN (SELECT id FROM runs WHERE status='failed' AND runs.note=requests.note) AND json_extract(tries,'$[#-1].end')='failed'))`);
+    });
   }
 
   all<T = Row>(sql: string, ...params: Param[]): T[] { return this.db.prepare(sql).all(...params) as T[]; }

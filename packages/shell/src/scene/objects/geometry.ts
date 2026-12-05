@@ -88,6 +88,13 @@ function shellHalf(top: boolean): BufferGeometry {
 /** Built once and shared. */
 export const GEO = {
   egg: eggGeometry(),
+  // Revolved around vertical so the arrow keeps its silhouette as a helper turns.
+  growthArrow: new LatheGeometry([
+    new Vector2(0, -0.084), new Vector2(0.023, -0.084),
+    new Vector2(0.027, -0.080), new Vector2(0.027, -0.003),
+    new Vector2(0.059, -0.003), new Vector2(0.062, 0.001),
+    new Vector2(0.004, 0.082), new Vector2(0, 0.084),
+  ], 32),
   shellBase: shellHalf(false),
   shellCap: shellHalf(true),
   tile: tileGeometry(),

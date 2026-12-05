@@ -31,3 +31,10 @@ it("retains the originating helper sheet for exactly the next turn unless the ow
   expect(turnScreen()).toContain("Surface: Canvas");
   expect(turnScreen()).not.toContain(fromScreen);
 });
+
+it.each([["calendar", "Calendar"], ["tasks", "My Tasks"]] as const)("identifies the owner's %s separately from helper work", (personal, title) => {
+  go({ personal, room: true, stage: "closed" });
+  const screen = turnScreen();
+  expect(screen).toContain("Surface: " + title);
+  expect(screen).toContain("Current helper work");
+});

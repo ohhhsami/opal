@@ -158,7 +158,7 @@ export const shellCss = /* css */ `
 .egg-flat-object[data-kind="egg"] .egg-flat-icon { width: 80px; height: 80px; border-radius: 50%; background: var(--egg-panel); color: var(--egg-accent); box-shadow: 0 0 0 1px var(--egg-line); }
 .egg-flat-object[data-kind="hatchling"] .egg-flat-icon { border-radius: 50%; background: var(--egg-panel); color: var(--egg-accent); box-shadow: 0 0 0 1px var(--egg-line); }
 .egg-flat-object[data-busy] .egg-flat-icon { animation: egg-busy 1.6s ease-in-out infinite; }
-.egg-flat-dot { position: absolute; right: -2px; top: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 2px var(--egg-room); }
+.egg-flat-growth-arrow { position: absolute; right: -2px; top: -2px; width: 12px; height: 15px; background: linear-gradient(90deg, var(--egg-accent) 50%, color-mix(in srgb, var(--egg-accent), black 24%) 50%); clip-path: polygon(50% 0, 100% 54%, 72% 54%, 72% 100%, 28% 100%, 28% 54%, 0 54%); }
 @keyframes egg-busy { 50% { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) {
   .egg-flat-object[data-busy] .egg-flat-icon { animation: none; }

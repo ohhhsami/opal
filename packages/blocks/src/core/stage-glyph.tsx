@@ -1,4 +1,4 @@
-// The maturity marker: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
+// The maturity marker: a stage glyph, plus an up arrow when there is a new suggestion.
 // The glyph is an orb growing: a small orb, a big one, two orbiting each other, a big one with orbs around it,
 // then a network.
 import type { Stage } from "@egg/schema";
@@ -36,7 +36,7 @@ export function StageGlyph({ stage, dot, size = 16 }: { stage: Stage; dot?: bool
   return (
     <span className="egg-stage" data-stage={stage}>
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden>{GLYPH[stage]}</svg>
-      {dot && <span className="egg-stage-dot" />}
+      {dot && <span className="egg-stage-arrow" aria-hidden />}
     </span>
   );
 }

@@ -45,7 +45,7 @@
 
 .egg-stage { position: relative; display: inline-grid; color: var(--egg-ink-2); }
 .egg-stage[data-stage="flying"], .egg-stage[data-stage="soaring"] { color: var(--egg-accent); }
-.egg-stage-dot { position: absolute; top: -2px; right: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--egg-accent); box-shadow: 0 0 0 1.5px var(--egg-surface); }
+.egg-stage-arrow { position: absolute; top: -3px; right: -4px; width: 8px; height: 10px; background: linear-gradient(90deg, var(--egg-accent) 50%, color-mix(in srgb, var(--egg-accent), black 24%) 50%); clip-path: polygon(50% 0, 100% 54%, 72% 54%, 72% 100%, 28% 100%, 28% 54%, 0 54%); }
 .egg-hatchling-chip { display: inline-flex; align-items: center; gap: var(--egg-2); height: var(--egg-row); }
 .egg-activity { font-size: var(--egg-text-s); }
 .egg-activity-line { display: flex; align-items: center; gap: var(--egg-2); height: var(--egg-row); font-size: var(--egg-text-s); }

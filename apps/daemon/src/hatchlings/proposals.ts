@@ -61,13 +61,21 @@ export class Proposals {
     return row && stored(row);
   }
 
+  private recordDecision(p: Proposal, status: Proposal["status"], reason?: string, requireWaiting = false): void {
+    const changed = this.s.egg.db.run(`UPDATE proposals SET status=? WHERE id=?${requireWaiting ? " AND status='waiting'" : ""}`, status, p.id);
+    if (!changed.changes) throw new Error("This proposal has already been answered.");
+    if (status !== "waiting") void this.s.inStep.decided(p, status === "stale" ? "stale" : status === "accepted", reason).catch(() => undefined);
+  }
+
   private settle(p: Proposal, status: Proposal["status"], reason?: string): Proposal {
-    this.s.egg.db.transaction(() => {
-      this.s.egg.db.run("UPDATE proposals SET status = ? WHERE id = ?", status, p.id);
-      if (status !== "waiting") void this.s.inStep.decided(p, status === "stale" ? "stale" : status === "accepted", reason).catch(() => undefined);
-    });
+    this.s.egg.db.transaction(() => this.recordDecision(p, status, reason));
+    return this.announce(p, status);
+  }
+
+  private announce(p: Proposal, status: Proposal["status"]): Proposal {
     const next = { ...p, status };
     this.s.egg.stream.emit({ type: "proposal", proposal: next });
+    if (p.run && ["definition", "conflict", "data-ops"].includes(p.kind)) this.s.runs.requests.resumeChecks(this.s.judge);
     return next;
   }
 
@@ -144,7 +152,7 @@ export class Proposals {
           break;
         }
         case "data-ops":
-          applyOps(egg.data, { actor: p.hatchling, run: p.run ?? undefined, reason: p.why, ops: (p.payload as { ops: unknown[] }).ops }, { scope: hatchling && (p.payload as { inbox?: number }).inbox === undefined ? onThisMac(hatchling).scope : hatchling?.scope });
+          applyOps(egg.data, { actor: p.hatchling, run: p.run ?? undefined, reason: p.why, ops: (p.payload as { ops: unknown[] }).ops }, { recordCommit: () => this.recordDecision(p, "accepted", comment, true), scope: hatchling && (p.payload as { inbox?: number }).inbox === undefined ? onThisMac(hatchling).scope : hatchling?.scope });
           break;
         case "structure":
           await applyStructure(egg, (p.payload as { action: unknown }).action, p.hatchling);
@@ -180,11 +188,13 @@ export class Proposals {
           break;
       }
     } catch (e) {
+      const current = this.get(id);
+      if (current && current.status !== "waiting") return current;
       return { ...this.settle(p, "stale", (e as Error).message), failed: (e as Error).message.slice(0, 120) || "It could not go in" };
     }
     if (always && hatchling && asksOf(p).length) await setAsking(this.s, hatchling.id, asksOf(p), false, "user");
     this.s.onDecision?.(p, true, comment);
     this.replied(p, true, comment);
-    return this.settle(p, "accepted", comment);
+    return p.kind === "data-ops" ? this.announce(p, "accepted") : this.settle(p, "accepted", comment);
   }
 }

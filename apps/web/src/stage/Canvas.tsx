@@ -6,6 +6,7 @@ import type { Arrangement } from "@egg/schema";
 import { resolveTopics } from "@egg/voice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { go, useStore } from "../state.ts";
+import { listenForMicSpace } from "./space-shortcut.ts";
 import { Minimap } from "./Minimap.tsx";
 import { applyArrangement, describe, dropCard, follow, forget, hold, measured, panBy, setInkBox, settle, setView, toCanvas, useCanvas, zoomBy } from "./canvas-store.ts";
 import { CardView, PendingCardView } from "./CardView.tsx";
@@ -37,14 +38,10 @@ export function Canvas() {
   const erasing = useRef(false);
   /** Space held down: any tool pans while it is, as on any whiteboard. */
   const space = useRef(false);
-  useEffect(() => {
-    const hasControl = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable], button, a[href], [role=button]");
-    const down = (e: KeyboardEvent) => { if (e.code === "Space" && !document.fullscreenElement && !e.defaultPrevented && !hasControl(e.target)) { e.preventDefault(); space.current = true; ref.current?.setAttribute("data-panning", ""); } };
-    const up = (e: KeyboardEvent) => { if (e.code === "Space") { space.current = false; ref.current?.removeAttribute("data-panning"); } };
-    addEventListener("keydown", down);
-    addEventListener("keyup", up);
-    return () => { removeEventListener("keydown", down); removeEventListener("keyup", up); };
-  }, []);
+  useEffect(() => listenForMicSpace((on) => {
+    space.current = on;
+    ref.current?.toggleAttribute("data-panning", on);
+  }), []);
   const liveD = (p: number[]) => (board.tool === "arrow" ? arrowPath(p, widthOf("arrow"), board.style.heads) : pathOf(p));
   const ref = useRef<HTMLDivElement>(null);
   /** What a press on the canvas is doing: panning it, moving the picked set, drawing a box to pick with, or resizing by a handle. */

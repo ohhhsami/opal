@@ -1,4 +1,4 @@
-// A file receipt names bytes saved by this run. Check the actual content before returning its ID.
+// A file receipt names bytes saved for this request, including on an earlier attempt. Check the actual content before returning its ID.
 import type { BubbleAttachment } from "@egg/schema";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -6,9 +6,9 @@ import type { Services } from "../services.ts";
 import { fileText } from "../data/search-files.ts";
 
 import { expectsMarkdown } from "@egg/schema";
-export async function verifiedFile(s: Services, run: string, task: string, helper: string): Promise<BubbleAttachment | undefined> {
+export async function verifiedFile(s: Services, run: string, task: string, helper: string, request?: string): Promise<BubbleAttachment | undefined> {
   const rows = s.egg.db.all<BubbleAttachment>(`SELECT f.id,f.name,f.mime,f.size FROM files f JOIN artifact_origins a ON a.file=f.id
-    WHERE a.run=? AND f.source IN (?,?) ORDER BY f.rowid DESC`, run, helper, "hatchling:" + helper);
+    WHERE (a.run=? OR a.request=?) AND f.source IN (?,?) ORDER BY f.rowid DESC`, run, request ?? null, helper, "hatchling:" + helper);
   for (const row of rows) {
     if (expectsMarkdown(task) && !/\.md$/i.test(row.name) && row.mime !== "text/markdown") continue;
     const path = join(s.egg.dir, "files", row.id);

@@ -90,7 +90,7 @@ export function Rail({ home, below, showHome, showWeb }: { home: boolean; below:
   const rail = useEnds();
   return (
     <nav ref={rail} className="rail egg-surface" aria-label={side ? "Published" : "Pages"} data-slim data-tip-side="right">
-      <div className="rail-switch" role="group" aria-label="World and personal space">
+      <div className="rail-switch" role="group" aria-label="World and personal space" data-tip-side="bottom">
         <button type="button" aria-label="World" aria-pressed={side} onClick={() => { if (!side) showWeb(); }}>
           <Icon name="globe" size={16} />
         </button>

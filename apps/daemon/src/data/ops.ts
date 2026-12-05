@@ -60,7 +60,7 @@ function persist(ctx: DataCtx, record: EggRecord): void {
   indexRecord(db, record, collection);
 }
 
-export type ApplyOptions = { scope?: Scope; summary?: string; quiet?: boolean; timeline?: boolean; /** Validate only. */ dryRun?: boolean };
+export type ApplyOptions = { scope?: Scope; summary?: string; quiet?: boolean; recordCommit?: () => void; timeline?: boolean; /** Validate only. */ dryRun?: boolean };
 
 export function applyOps(ctx: DataCtx, input: unknown, options: ApplyOptions = {}): OpsResult {
   const parsed = OpsBatch.safeParse(input);
@@ -128,6 +128,7 @@ export function applyOps(ctx: DataCtx, input: unknown, options: ApplyOptions = {
     if (options.timeline !== false) {
       ctx.db.run("INSERT INTO timeline (id, at, kind, actor, summary, reason, run, batch) VALUES (?, ?, 'data', ?, ?, ?, ?, ?)", `t_b${batchId}`, now, batch.actor, summary, batch.reason ?? null, batch.run ?? null, batchId);
     }
+    options.recordCommit?.();
     return { batch: batchId, seq, created: changes.filter((c) => c.kind === "create").map((c) => c.after.id) };
   });
   if (!options.quiet) {

@@ -23,6 +23,21 @@ it("sends typed answers and selected options from waiting work in a small panel"
       await route.fulfill({ json: { started: submitted.length > 1 } });
     });
     await tab.goto(`http://127.0.0.1:${address.port}/test/fixtures/goal-choices.html`);
+    const held = tab.getByRole("listitem", { name: /Order update/ });
+    await held.click();
+    const approval = tab.getByRole("region", { name: "Order update" });
+    expect(await approval.getByText("Update order total").isVisible()).toBe(true);
+    await tab.route("**/api/proposals/order-card", route => route.fulfill({ json: { status: "accepted" } }));
+    const decision = tab.waitForRequest("**/api/proposals/order-card");
+    await approval.getByRole("button", { name: "Accept", exact: true }).click();
+    expect((await decision).postDataJSON()).toEqual({ accept: true });
+    await held.click();
+    const scheduled = tab.getByRole("listitem", { name: "Shop hours: Opal will try again" });
+    await scheduled.click();
+    const retryPanel = tab.getByRole("region", { name: "Shop hours" });
+    expect(await retryPanel.getByText("Opal will try again", { exact: true }).isVisible()).toBe(true);
+    expect(await retryPanel.getByRole("button", { name: "Resume automatic attempts" }).count()).toBe(0);
+    await scheduled.click();
     const chip = tab.getByRole("listitem", { name: /Ingredients layout/ });
     await chip.click();
     const request = tab.getByRole("region", { name: "Ingredients layout" });
@@ -84,7 +99,8 @@ it("sends typed answers and selected options from waiting work in a small panel"
         el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1);
       expect(fits, selector).toBe(true);
     }
-    expect(await panel.getByText("No question for you").isVisible()).toBe(true);
+    expect(await panel.getByText("Partly finished", { exact: true }).isVisible()).toBe(true);
+    expect(await panel.getByText("Opal will check when the helper is free.").isVisible()).toBe(true);
     expect(await panel.locator(".work-said").first().innerText()).toContain("I saved December 4–17 meal details");
     expect(await panel.getByRole("button", { name: /retry|drop/i }).count()).toBe(0);
     expect(await panel.getByText("Save verified buying links.").isVisible()).toBe(true);
@@ -96,7 +112,13 @@ it("sends typed answers and selected options from waiting work in a small panel"
     const remaining = tab.getByRole("region", { name: "Buying links" });
     expect(await remaining.getByText("Add buying links for Thursday.", { exact: true }).isVisible()).toBe(true);
     expect(await remaining.getByRole("button", { name: "Finish remaining work" }).count()).toBe(0);
-    await remaining.getByRole("button", { name: "Close", exact: true }).click();
+    expect(await remaining.getByText("Verification blocked", { exact: true }).isVisible()).toBe(true);
+    await tab.route("**/api/requests/missing-links/again", route => route.fulfill({ json: { started: true } }));
+    const checking = tab.waitForRequest("**/api/requests/missing-links/again");
+    await remaining.getByRole("button", { name: "Check again" }).click();
+    await checking;
+    await remaining.waitFor({ state: "hidden" });
+    expect(await tab.getByRole("listitem", { name: /Buying links: Verification blocked/ }).isVisible()).toBe(true);
 
     await tab.route("**/api/runs/meal-plan/log", route => route.fulfill({ json: { steps: [], text: "", thinking: false } }));
     const answers: unknown[] = [];
@@ -118,13 +140,28 @@ it("sends typed answers and selected options from waiting work in a small panel"
     await expect.poll(() => answers).toEqual([{ askId: "stock", option: ["Leave stock unconfirmed"] }, { askId: "delivery", option: ["Check delivery"] }]);
     answers.length = 0;
     await tab.getByRole("region", { name: "Meal details" }).getByRole("button", { name: "Close", exact: true }).click();
-    await tab.getByRole("listitem", { name: /Dinner research/ }).click();
+    await tab.getByRole("listitem", { name: "Dinner research: Waiting for your answer" }).click();
     expect(await tab.getByRole("region", { name: "Dinner research" }).getByText("Waiting for your answer").isVisible()).toBe(true);
     await tab.getByRole("button", { name: "Answer question" }).click();
     const dialog = tab.getByRole("dialog", { name: "Plan meals" });
     const send = dialog.getByRole("button", { name: "Send", exact: true });
     const other = dialog.getByRole("textbox", { name: "Other" });
     expect(await send.isDisabled()).toBe(true);
+    const sendFilter = () => send.evaluate(button => getComputedStyle(button).filter);
+    expect(await sendFilter()).toBe("grayscale(1)");
+    await other.fill("   ");
+    await other.press("Enter");
+    expect(await send.isDisabled()).toBe(true);
+    await other.fill("Snacks");
+    expect(await send.isEnabled()).toBe(true);
+    expect(await sendFilter()).toBe("none");
+    await other.fill("");
+    const breakfast = dialog.getByRole("button", { name: "Breakfast" });
+    await breakfast.click();
+    expect(await send.isEnabled()).toBe(true);
+    await breakfast.click();
+    expect(await send.isDisabled()).toBe(true);
+    expect(await sendFilter()).toBe("grayscale(1)");
     const fits = await dialog.evaluate(el => {
       const box = el.getBoundingClientRect();
       const chip = document.querySelector('[data-work="meal-plan"]').getBoundingClientRect();

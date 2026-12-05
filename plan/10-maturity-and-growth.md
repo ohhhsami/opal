@@ -8,9 +8,11 @@ The first build of anything in Opal is thin on purpose. The user may have explai
 
 ## What gets a marker
 
-Every module and every assistant, Opal too. The workspace itself is a subject only while it holds a collection or a page outside every module: a workspace with nothing built is not reviewed. A marker is small: a stage glyph, plus a dot when there is a new suggestion. It never shows a number.
+Every module and every assistant, Opal too. The workspace itself is a subject only while it holds a collection or a page outside every module: a workspace with nothing built is not reviewed. A small upward arrow beside the stage glyph marks a new Growth suggestion. It never shows a number.
 
 **Growth opens from its subject.** There is no Growth entry in the rail or in search. An assistant's growth is in the window that opens when it is pressed: its glyph and stage name sit under its job, and the **Growth** tab of that window shows where it stands and what it could do next, with the count of ideas waiting on the tab. Its glyph on its row in the list the blob by the line opens leads to the same tab. A module's marker sits by its title on its open page and opens that module's growth.
+
+In the room, a solid 3D arrow points up beside the helper’s head and follows it in flight. Pressing the helper or its arrow opens its Growth tab. Viewing Growth clears that subject’s arrow everywhere. The ideas stay available for later (E9, E13, E14, E16).
 
 **The glyph is an orb growing**, not a workspace or a bird: a small orb, then a big one, then two orbiting each other, then a big orb with smaller ones round it, then a network of orbs. Line drawn in one colour, small orbs filled so they read at 16px. Drawn in `packages/blocks/src/core/stage-glyph.tsx`.
 

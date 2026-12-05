@@ -84,7 +84,7 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
         ) : (
           <ModuleTile icon={iconFor(object)} color={object.color} mats={mats} />
         )}
-        {object.dot ? <mesh geometry={GEO.sphere} material={object.color ? mats.tile(object.color) : mats.tint} position={[...DOT_AT[object.kind]]} scale={0.05} /> : null}
+        {object.dot ? <mesh geometry={GEO.growthArrow} material={object.color ? mats.tile(object.color) : mats.tint} position={[...DOT_AT[object.kind]]} /> : null}
       </group>
       <mesh ref={pool} geometry={GEO.floor} material={mats.contact} renderOrder={1} />
     </>

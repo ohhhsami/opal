@@ -92,15 +92,16 @@ export class PersonalWorkspace {
     db.setMeta("personal:workspace", id);
     return id;
   }
+  sourceRows(w: Window): PersonalRow[] {
+    const indexed = this.index.rows(w).map(({ row }) => row);
+    return mailRows(this.index.db, indexed).concat(this.reader.rows(w));
+  }
   summary(w: Window): WorkspaceSummary {
     const { index, catalog } = this;
     catalog.imports();
     const db = index.db;
     const messages = inbox(db).filter((r) => !db.get("SELECT 1 FROM personal_state WHERE key=? AND facet='hidden'", r.key));
-    const rows = mailRows(
-      db,
-      index.rows(w).map((r) => r.row),
-    ).concat(messages, this.reader.rows(w), this.curios.rows());
+    const rows = this.sourceRows(w).concat(messages, this.curios.rows());
     this.curios.attachFeedback(rows);
     const codes = rows.filter((r) => r.kind === "passes" && r.code).map((r) => r.code!);
     for (const row of rows) if (row.kind === "live" && codes.some((code) => row.title.includes(code))) row.title = "Activity in progress";

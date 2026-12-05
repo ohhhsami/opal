@@ -32,7 +32,7 @@ export function Choices({ options, several, onAnswer }: { options: string[]; sev
           <input className="egg-input" aria-label="Other" placeholder="Type your own…" value={own} onChange={(e) => { setOwn(e.target.value); if (!several && picked.length) setPicked([]); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
         </span>
-        <button ref={sendButton} type="button" className="egg-button" data-tone="accent" disabled={!picks.length} onClick={send}>Send</button>
+        <button ref={sendButton} type="button" className="egg-button answer-send" data-tone="accent" disabled={!picks.length} onClick={send}>Send</button>
       </div>
     </div>
   );

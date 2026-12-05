@@ -21,11 +21,11 @@ it("keeps human dialogue visible through a burst of updates", () => {
   expect(isChatUpdate({ ...user, who: "hatchling", source: "message", talk: "p.one.two" })).toBe(false);
 });
 
-it("keeps the prerecorded receipt and a distinct quick answer once after reloading", () => {
-  const user: Bubble = { id: "u", voiceTurn: "turn", who: "user", at: "", text: "Move the review.", receipt: "request", spokenReply: { kind: "interim", text: "Friday is free." } };
-  const reply: Bubble = { id: "a", voiceTurn: "turn", who: "hatchling", at: "", text: "Got it." };
+it.each([["request", "Got it."], ["request-2", "On it."]] as const)("keeps %s and a distinct quick answer once after reloading", (receipt, line) => {
+  const user: Bubble = { id: "u", voiceTurn: "turn", who: "user", at: "", text: "Move the review.", receipt, spokenReply: { kind: "interim", text: "Friday is free." } };
+  const reply: Bubble = { id: "a", voiceTurn: "turn", who: "hatchling", at: "", text: line };
   expect(chatTranscript([user, reply, { ...reply, id: "b", text: "Moved." }], "h_first").map(b => b.text))
-    .toEqual(["Move the review.", "Got it.", "Friday is free.", "Moved."]);
+    .toEqual(["Move the review.", line, "Friday is free.", "Moved."]);
 });
 
 it("starts a delayed quick reply's caption when its audio plays", () => {

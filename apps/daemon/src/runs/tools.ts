@@ -25,6 +25,7 @@ import { signal } from "../stage.ts";
 import type { Chain } from "../talks.ts";
 import { readTree } from "../definition/files.ts";
 import type { EggTool } from "./driver.ts";
+import { alreadyRequested, changedAssignment, requestedOps } from "./request-consent.ts";
 import { resultTools } from "./tool-results.ts";
 import { libraryTool } from "./library-tool.ts";
 import { elsewhereTool } from "./elsewhere.ts";
@@ -32,6 +33,7 @@ import { callTool } from "../cloud/call-log.ts";
 import { messageTool } from "../cloud/people.ts";
 import { appsTool } from "../cloud/sources.ts";
 import { fileTools } from "./file-tools.ts";
+import { agendaTool } from "../personal/agenda-tool.ts";
 import { appTool } from "./app-tool.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
@@ -58,6 +60,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   const results = resultTools(egg.dir, JSON.stringify([h.id, run.memory ?? run.id, h.scope.read]));
   const tools: EggTool[] = [
     results.reader, decisionTool(s, run.id),
+    ...(h.scope.read.includes("*") ? [results.page(agendaTool(s))] : []),
     {
       name: "catalogue", readOnly: true, label: () => "choosing blocks",
       description: "The block catalogue: one line per block with its signature. Pass a family to get only that part.",
@@ -128,10 +131,12 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         const asks = asksFor(h, ops, egg.definition, collectionOf);
         try {
           if (asks.length) {
-            // Validate now so the hatchling hears about mistakes, then hold the whole batch for the user.
+            // Validate the whole batch before comparing it with the request or offering it for approval.
             applyOps(egg.data, { actor: h.id, run: run.id, reason: a.reason, ops }, { scope: h.scope, dryRun: true });
-            s.proposals.create({ hatchling: h.id, run: run.id, kind: "data-ops", title: String(a.reason), why: String(a.reason), payload: { ops, asks } });
-            return `Held for the user's approval (${asks.join(", ")}). Do not retry. Put what needs no approval in a batch of its own.`;
+            if (!await requestedOps(s, run.id, ops)) {
+              s.proposals.create({ hatchling: h.id, run: run.id, kind: "data-ops", title: String(a.reason), why: String(a.reason), payload: { ops, asks } });
+              return `Held for the user's approval (${asks.join(", ")}). Do not retry. Put what needs no approval in a batch of its own.`;
+            }
           }
           const r = applyOps(egg.data, { actor: h.id, run: run.id, reason: a.reason, ops }, { scope: h.scope });
           return `Applied. ${r.created.length ? `Created: ${r.created.join(", ")}` : ""}`;
@@ -193,10 +198,14 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       description: "Asks one concrete question and waits for its answer. Name the item and the decision in the question. Each option answers that question and names what will happen, including what declining leaves as it is. Ask separate questions for independent decisions. several: true when more than one option can apply, so the user may pick any number. The user may always type an answer of their own instead. Only for what the user alone knows or decides (their own facts, taste, plans, a choice, a yes to spend): anything that can be found, look up first in the workspace, other_work and the web, and never ask the user to fill it in.",
       shape: { question: z.string(), options: z.array(z.string().max(60)).min(2), several: z.boolean().optional() },
       handler: async (a) => {
+        if (a.several !== true && await alreadyRequested(s, run.id, { question: a.question, options: a.options })) {
+          return "The owner's original request already covers this action. Carry it out within that scope.";
+        }
         // The question is up before the run is said to wait, so whoever watches the work sees what it asks.
         const asked = s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id, a.several === true);
         s.runs.setStatus(run.id, "waiting");
         const answer = await asked;
+        if (answer) changedAssignment(egg.db, run.id);
         s.runs.setStatus(run.id, "running");
         return answer ? `The user answered: ${answer}` : "No answer yet. Carry on with the safest default and say what you assumed.";
       },
@@ -238,6 +247,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         if (!task) return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`;
         // The request this run carries waits on the owner's yes, then goes to the newcomer with its first job.
         const name = (p.payload as { hatchling: { name?: string } }).hatchling.name ?? "the helper";
+        s.runs.requests.forHandoff(run.id, run.talk ?? run.thread);
         const request = s.runs.requests.waitOn(run.id, `Waiting for you to let ${name} join`);
         s.proposals.attach(p.id, { task, queue: a.queue, title: typeof a.title === "string" ? a.title : undefined, request, thread: run.talk ?? null });
         return `Arrival card raised (${p.id}). On the user's yes, ${name} arrives and starts on the task. Do not wait for it, and do not do the task yourself.`;
@@ -251,12 +261,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
         const to = egg.definition.hatchlings[String(a.to)];
         if (!to || to.kind === "first") return "No such helper. Call the bus for one, with the task.";
         const task = String(a.task).trim();
-        let parent = s.runs.requests.ofRun(run.id);
-        const current = s.runs.get(run.id);
-        if (!parent && current && run.origin === "chat") {
-          s.runs.requests.opened(run.talk ?? run.thread ?? s.stage.thread, h.id, current.request, run.id);
-          parent = s.runs.requests.ofRun(run.id);
-        }
+        const parent = s.runs.requests.forHandoff(run.id, run.talk ?? run.thread);
         const step = s.steps.queue({ hatchling: to.id, request: task, queue: typeof a.queue === "string" ? a.queue : undefined,
           origin: "chat", goal: parent ? s.runs.requests.get(parent)?.goal : undefined, source: run.source, replyTo: s.runs.replyTo(run.id), talk: run.talk, busy: "beside", here: true,
           title: typeof a.title === "string" ? stripEmoji(a.title).trim() : undefined,
@@ -293,7 +298,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "routine", label: (a) => (a.remove ? "removing a routine" : "setting up a routine"),
-      description: `Adds, changes or removes one routine: a job a helper does on its own. Use it when the user asks for something to happen regularly, at a time, once later, when records change, after a build, on a webhook, or when something happens in an app (new mail, a calendar event, a new issue: look the app and event up with apps first). Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another helper's routine; without it, your own." : "Only your own routines."} Each routine shows in the helper's Routines tab.`,
+      description: `Adds, changes or removes one routine: a job a helper does on its own. Use it when the user asks the assistant to do a job regularly, at a time, once later, when records change, after a build, on a webhook, or when something happens in an app (new mail, a calendar event, a new issue: look the app and event up with apps first). Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another helper's routine; without it, your own." : "Only your own routines."} Each routine shows in the helper's Routines tab.`,
       shape: {
         hatchling: z.string().optional(), id: z.string().optional(), remove: z.boolean().optional(),
         name: z.string().max(40).optional(), do: z.string().max(1000).optional(), steps: z.array(z.string().max(80)).max(8).optional(),

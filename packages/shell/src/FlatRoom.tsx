@@ -32,7 +32,7 @@ function FlatObject({ object, engine }: { object: RoomObject; engine: FlatEngine
       onClick={() => engine.onPick?.(object.id)}
     >
       <FlatIcon name={iconFor(object)} color={object.color} />
-      {object.dot ? <span className="egg-flat-dot" /> : null}
+      {object.dot ? <span className="egg-flat-growth-arrow" aria-hidden /> : null}
       <span>{object.label}</span>
     </button>
   );

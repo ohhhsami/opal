@@ -86,7 +86,7 @@ export function occurrences(row: PersonalRow, repeat: PersonalMapping["repeat"],
         : Temporal.Instant.fromEpochMilliseconds(
             instant(date, repeat.zone) + instant(row.endsAt, repeat.zone) - instant(row.date, repeat.zone),
           ).toString());
-    out.push({ ...row, key, occurrence, series: row.key, date, endsAt });
+    out.push({ ...row, key, occurrence, series: row.key, repeat: { days: repeat.days, zone: repeat.zone }, date, endsAt });
   }
   out.sort((a, b) => instant(a.date!, w.zone) - instant(b.date!, w.zone));
   if (!isTask) return out;
