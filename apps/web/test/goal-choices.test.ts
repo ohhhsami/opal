@@ -112,6 +112,9 @@ it("sends typed answers and selected options from waiting work in a small panel"
     expect(await stock.getByRole("button", { name: "Check delivery" }).count()).toBe(0);
     await stock.getByRole("button", { name: "Leave stock unconfirmed" }).click();
     await delivery.getByRole("button", { name: "Check delivery", exact: true }).click();
+    expect(answers).toEqual([]);
+    await stock.getByRole("button", { name: "Send", exact: true }).click();
+    await delivery.getByRole("button", { name: "Send", exact: true }).click();
     await expect.poll(() => answers).toEqual([{ askId: "stock", option: ["Leave stock unconfirmed"] }, { askId: "delivery", option: ["Check delivery"] }]);
     answers.length = 0;
     await tab.getByRole("region", { name: "Meal details" }).getByRole("button", { name: "Close", exact: true }).click();
@@ -139,6 +142,30 @@ it("sends typed answers and selected options from waiting work in a small panel"
     await tab.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
     expect(await tab.locator('[data-work="meal-plan"]').evaluate(el => el === document.activeElement)).toBe(true);
+
+    await tab.getByRole("listitem", { name: /Dinner day/ }).click();
+    const day = tab.getByRole("region", { name: "Dinner day" });
+    await tab.route("**/api/requests/meal-day/answer", route => route.fulfill({ json: { started: true } }));
+    const confirmDay = day.getByRole("button", { name: "Send", exact: true });
+    expect(await confirmDay.isDisabled()).toBe(true);
+    await tab.emulateMedia({ reducedMotion: "no-preference" });
+    await day.getByRole("button", { name: "Friday" }).click();
+    const heights = await confirmDay.evaluate(el => {
+      const bounce = el.getAnimations().find(a => a instanceof CSSAnimation && a.animationName === "choices-send-bounce")!;
+      bounce.pause();
+      return [0, 144, 288, 432, 576, 2000, 3599, 3744].map(time => {
+        bounce.currentTime = time;
+        return parseFloat(getComputedStyle(el).translate.split(" ")[1] ?? "0");
+      });
+    });
+    [0, -5, 0, -3, 0, 0, 0, -5].forEach((height, i) => expect(heights[i]).toBeCloseTo(height));
+    expect(await confirmDay.evaluate(el => el === document.activeElement)).toBe(true);
+    await tab.emulateMedia({ reducedMotion: "reduce" });
+    expect(await confirmDay.evaluate(el => el.getAnimations().length)).toBe(0);
+    const sentDay = tab.waitForRequest("**/api/requests/meal-day/answer");
+    await tab.keyboard.press("Enter");
+    expect((await sentDay).postDataJSON()).toEqual({ text: "Friday" });
+    await day.waitFor({ state: "hidden" });
 
     const replies: string[] = [];
     await tab.route("**/api/requests/meal-reply/answer", async route => {

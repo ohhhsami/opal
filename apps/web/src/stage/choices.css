@@ -9,3 +9,12 @@
 .choices-own .egg-input { flex: 1; min-width: 0; }
 .choices-own .egg-input:focus { background: transparent; box-shadow: none; }
 .choices-own:focus-within { box-shadow: 0 0 0 1.5px var(--egg-accent); background: var(--egg-surface); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .choices-reply > button:enabled { animation: choices-send-bounce 3.6s ease-in-out infinite; }
+  @keyframes choices-send-bounce {
+    0%, 8%, 16%, 100% { translate: 0 0; }
+    4% { translate: 0 -5px; }
+    12% { translate: 0 -3px; }
+  }
+}

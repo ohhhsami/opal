@@ -267,7 +267,7 @@ function QuestionCard({ question: q }: { question: WorkQuestion }) {
   };
   return <fieldset className="work-decision">
     <legend>{q.question}</legend>
-    <Choices immediate options={q.options} several={q.several} onAnswer={picks => void answer(picks)} />
+    <Choices options={q.options} several={q.several} onAnswer={picks => void answer(picks)} />
   </fieldset>;
 }
 
