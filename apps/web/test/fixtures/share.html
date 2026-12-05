@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Share</title>
+<div id="root"></div>
+<script type="module">
+  import "@egg/blocks/styles.css";
+  import "../../src/views/published/published.css";
+  import { createElement } from "react";
+  import { createRoot } from "react-dom/client";
+  import { ShareSheet } from "../../src/views/published/Share.tsx";
+  import { share } from "../../src/views/published/store.ts";
+  share({ source: "page:p_board", title: "Board" });
+  createRoot(document.getElementById("root")).render(createElement(ShareSheet));
+</script>

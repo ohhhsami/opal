@@ -38,7 +38,7 @@ export async function verifyCandidate(url: string, site: Site, check?: VisitorCh
         await new Promise(resolve => setTimeout(resolve, 100));
       }
       if (!matched) throw new Error("The visitor action did not save the expected record");
-    } else if (await frame.locator("form").count()) throw new Error("Add a visitor submission check to egg.site.json");
+    }
     if (failures.length) throw new Error(failures[0]);
   } finally { await browser.close(); }
 }

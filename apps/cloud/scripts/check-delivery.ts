@@ -5,6 +5,14 @@ import { visitorPublish } from "./visitor-publish.ts";
 const { chromium } = createRequire(new URL("../../daemon/package.json", import.meta.url))("playwright-core") as typeof import("playwright-core");
 
 export async function checkDelivery(base: string, bearer: Record<string,string>) {
+  const menu = await visitorPublish(base, bearer, { source: "page:p_menu", title: "Online menu", visibility: "private" }, {
+    "index.html": '<h1>Online menu</h1><form role="search"><input type="search" name="dish"><button>Find a dish</button></form>',
+  });
+  const publishedMenu = await menu.publish();
+  const address = base + "/s/" + publishedMenu.id;
+  assert.equal((await fetch(address)).status, 200);
+  assert.match(await (await fetch(address + "/r/" + publishedMenu.revision + "/index.html")).text(), /Find a dish/);
+  console.log("ok   private menu with a search form opens at its published address");
   const form = '<form><input id="entry"><button>Save</button></form><script>document.querySelector("form").onsubmit=e=>{e.preventDefault();egg.mine.set("entry",{text:document.querySelector("input").value})}</script>';
   const settings = { source: "file:form", title: "Visitor form", login: "egg", verify: { fill: { "#entry": "reading" }, click: "button", stored: { key: "entry", value: { text: "reading" } } } };
   const good = await visitorPublish(base, bearer, settings, { "index.html": form });

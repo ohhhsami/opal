@@ -8,13 +8,14 @@ import { toast } from "../../state.ts";
 /** `here`: how many people have it open in front of them now. */
 export type Published = Site & { url: string; here?: number };
 export type Candidate = { source: string; title: string; kind: "site" | "document"; together: boolean; login: "none" | "egg" };
-export type Shelf = { network: string | null; account: { id: string; name: string } | null; hasCreations: boolean; mine: Published[]; candidates: Candidate[] };
+export type Shelf = { network: string | null; account: { id: string; name: string } | null; hasCreations: boolean; mine: Published[]; mineUnavailable?: boolean; candidates: Candidate[] };
 /** Where in Published the owner is: their own things, or the world above them. */
 export type Place = "mine" | "everyone";
 type State = { shelf: Shelf | null; side: boolean; place: Place; visit: { id: string; title: string; url: string; room?: string } | null; signingIn: boolean; signInAt: string | null; sharing: { source: string; title: string } | null };
 
 let state: State = { shelf: null, side: false, place: "mine", visit: null, signingIn: false, signInAt: null, sharing: null };
 let opening = 0;
+let shelfVersion = 0;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>): void => { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); };
 export const usePublishing = <T,>(select: (s: State) => T): T => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn); }, () => select(state));
@@ -46,9 +47,26 @@ export const leave = (): void => set({ visit: null });
 export const share = (sharing: State["sharing"]): void => { if (sharing) void refresh(); set({ sharing }); };
 
 export async function refresh(): Promise<Shelf | null> {
+  const version = shelfVersion;
   const shelf = await get<Shelf>("/api/published").catch(() => null);
+  if (version !== shelfVersion) return state.shelf;
+  const previous = state.shelf;
+  if (shelf?.mineUnavailable && previous?.account && previous.account.id === shelf.account?.id && previous.network === shelf.network) {
+    shelf.mine = previous.mine;
+    const online = new Set(shelf.mine.map(site => site.source));
+    shelf.candidates = shelf.candidates.filter(c => !online.has(c.source));
+  }
   if (shelf) set({ shelf });
   return shelf;
+}
+
+/** The publish response already has the live address. An older gallery request may still be in flight. */
+export async function publishSite(source: string, visibility: Published["visibility"], title: string): Promise<void> {
+  const site = await post<Published>("/api/published", { source, visibility, title });
+  const shelf = state.shelf;
+  if (!shelf || shelf.account?.id !== site.owner.id) return;
+  shelfVersion++;
+  set({ shelf: { ...shelf, mine: [site, ...shelf.mine.filter(m => m.id !== site.id)], candidates: shelf.candidates.filter(c => c.source !== site.source) } });
 }
 
 /**

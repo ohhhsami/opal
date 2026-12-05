@@ -36,7 +36,7 @@ export async function publish(s: Services, source: string, opts: { visibility?: 
   return withUrl(s, live);
 }
 
-export type Shelf = { network: string | null; account: { id: string; name: string } | null; hasCreations: boolean; mine: Published[]; candidates: Candidate[] };
+export type Shelf = { network: string | null; account: { id: string; name: string } | null; hasCreations: boolean; mine: Published[]; mineUnavailable?: boolean; candidates: Candidate[] };
 /** What home's Published shows: what is online, and what in the egg could be. */
 export async function shelf(s: Services): Promise<Shelf> {
   const { definition, db } = s.egg;
@@ -48,10 +48,11 @@ export async function shelf(s: Services): Promise<Shelf> {
   if (!state.account) return { ...state, ...local };
   await s.network.renew();
   // A network from before the count says nothing of who is here: nobody, then.
-  const mine = await s.network.call<{ sites: Site[]; here?: Record<string, number> }>("GET", "/sites/mine").then((r) => r.sites.map((site) => withUrl(s, site, Number(r.here?.[site.id]) || 0))).catch(() => [] as Published[]);
-  pictureMissing(s, mine);
+  const mine = await s.network.call<{ sites: Site[]; here?: Record<string, number> }>("GET", "/sites/mine").then((r) => r.sites.map((site) => withUrl(s, site, Number(r.here?.[site.id]) || 0))).catch(() => null);
   // Signing out can have happened inside that call.
   if (!s.network.account) return { ...s.network.state(), ...local };
+  if (!mine) return { ...state, hasCreations, mine: [], mineUnavailable: true, candidates: candidates(s.egg) };
+  pictureMissing(s, mine);
   const online = new Set(mine.map((m) => m.source));
   return { ...state, hasCreations, mine, candidates: candidates(s.egg).filter((c) => !online.has(c.source)) };
 }
