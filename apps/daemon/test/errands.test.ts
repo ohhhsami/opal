@@ -212,6 +212,21 @@ describe("the local half gives its cloud half work", () => {
 });
 
 describe("the room knows which computers are at work", () => {
+  it("announces a model quota failure once per cloud run", async () => {
+    const { s } = await world();
+    try {
+      const notices: string[] = [];
+      s.egg.stream.subscribe(e => { if (e.type === "notice") notices.push(e.text); });
+      const last = { id: "r1", at: "", tokens: 0, outcome: "failed: Quota exceeded. Check your plan and billing details." };
+      s.working.saw("h_prices", "asleep", last);
+      s.working.saw("h_prices", "idle", last);
+      s.working.saw("h_prices", "idle", { ...last, id: "r2", outcome: "done: Checked the quota." });
+      expect(notices).toEqual(["Pip · Model quota reached"]);
+      s.working.saw("h_prices", "idle", { ...last, id: "r3", outcome: "failed: The OpenAI API key in Opal Settings has reached its quota." });
+      expect(notices.at(-1)).toBe("Pip · OpenAI API quota reached");
+    } finally { await s.stop(); }
+  });
+
   it("lists a computer from the run the local half starts, with its task as work under way, until its state says it is done", async () => {
     const { roomNow } = await import("../src/hatchlings/room.ts");
     const { s } = await world({ status: "running" });

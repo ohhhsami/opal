@@ -1,7 +1,7 @@
 // Which hatchlings' computers in the cloud are at work now, and on what (plan/22-room-life.md, TV and console).
 // Known the moment the local half starts a run there, and from the state it reads every 15 seconds while one is.
 // The room draws a TV for each, and lists each task as work under way.
-import type { CloudState } from "@egg/schema";
+import { modelQuotaLabel, type CloudState } from "@egg/schema";
 import { taskLabel } from "../hatchlings/room.ts";
 import type { Services } from "../services.ts";
 
@@ -33,7 +33,15 @@ export class WorkingComputers {
   }
 
   /** What a read of its state says. A run the cloud started on its own clock shows up here. */
-  saw(hatchling: string, status: CloudState["status"]): void {
+  saw(hatchling: string, status: CloudState["status"], last?: CloudState["lastRun"]): void {
+    const label = modelQuotaLabel(last?.outcome);
+    if (last && label) {
+      const key = "quota-notice:" + hatchling;
+      if (this.s.egg.db.meta(key) !== last.id) {
+        this.s.egg.db.setMeta(key, last.id);
+        this.s.egg.stream.emit({ type: "notice", text: `${this.s.talks.name(hatchling)} · ${label}` });
+      }
+    }
     if (BUSY.includes(status)) { if (!this.now.has(hatchling)) this.started(hatchling, this.s.egg.definition.hatchlings[hatchling]?.job); }
     else if (this.now.delete(hatchling)) this.changed();
   }
@@ -62,7 +70,7 @@ export class WorkingComputers {
       for (const id of [...this.now.keys()]) {
         if (!this.s.egg.definition.hatchlings[id]) { this.now.delete(id); this.missed.delete(id); this.changed(); continue; }
         const state = await this.s.cloud.state(id).catch(() => null);
-        if (state) { this.missed.delete(id); this.saw(id, state.status); continue; }
+        if (state) { this.missed.delete(id); this.saw(id, state.status, state.lastRun); continue; }
         // A computer that cannot be read any more (the cloud gone, its key changed) is not at work for ever.
         const misses = (this.missed.get(id) ?? 0) + 1;
         if (misses < MISSES) this.missed.set(id, misses);

@@ -4,7 +4,7 @@
 // its steps as they happen and its words as they are written. Its icon in the top bar puts the column away.
 import { focusProps } from "../focus.ts";
 import { Icon, ProposalRow, QueuePoints } from "@egg/blocks";
-import type { OwnerRequest, RunStatus, WorkQuestion } from "@egg/schema";
+import { modelQuotaLabel, type OwnerRequest, type RunStatus, type WorkQuestion } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { getState, hideWork, setState, talkTo, toast, useStore } from "../state.ts";
@@ -145,6 +145,8 @@ type StepStatus = { target?: string; child?: OwnerRequest; run?: Item; asks: boo
 function requestState(r: OwnerRequest, step?: StepStatus): string {
   if (step?.asks) return "Waiting for your answer";
   if (r.questions?.length) return r.questions[0]!.question;
+  const quota = modelQuotaLabel(r.pendingStep?.state === "blocked" ? step?.child?.note : r.note);
+  if (quota) return quota;
   if (r.pendingStep) {
     switch (r.pendingStep.state) {
       case "blocked": return "Helper’s step is blocked";

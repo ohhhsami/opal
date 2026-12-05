@@ -174,8 +174,8 @@ export class LocalHalf {
    * single count of tokens, with no model and no split, so it has no price here. Answers with the state it read.
    */
   private async spent(h: Hatchling): Promise<CloudState["status"]> {
-    const { budget, status, machine } = await this.state(h.id);
-    this.s.working.saw(h.id, status);
+    const { budget, status, machine, lastRun } = await this.state(h.id);
+    this.s.working.saw(h.id, status, lastRun);
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const k = this.s.keys;

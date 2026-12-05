@@ -117,7 +117,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {tab === "terminal" && <Terminal hatchling={id} machine={state?.machine} startSignIn={autoSignIn ?? undefined} onEnded={() => { setAutoSignIn(null); setTimeout(() => setFresh((n) => n + 1), 2500); }} />}
         </div>
       </div>
-      {screen && <ComputerWindow hatchling={id} name={nameOf(rt.definition, id)} close={() => setScreen(false)} />}
+      {screen && <ComputerWindow hatchling={id} cloudState={state} name={nameOf(rt.definition, id)} close={() => setScreen(false)} />}
     </Sheet>
   );
 }

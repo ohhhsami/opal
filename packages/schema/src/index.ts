@@ -22,6 +22,7 @@ export * from "./calls.ts";
 export * from "./sources.ts";
 export * from "./wallet.ts";
 export * from "./cloud.ts";
+export * from "./model-quota.ts";
 export * from "./views.ts";
 export * from "./text.ts";
 export * from "./composed.ts";
