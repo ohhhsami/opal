@@ -180,6 +180,7 @@ export class Phone {
     if (n.type === "people") return this.people.refresh();
     if (n.type === "call") return this.callLog.refresh();
     if (n.type === "answer") return this.asks.take();
+    if (n.type === "login") return void this.s.logins.renew(n.site).catch(() => false);
     const h = n.hatchling === PHONE_HATCHLING ? this.half() : this.s.egg.definition.hatchlings[n.hatchling];
     if (!h || h.runs !== "cloud+local") return;
     if (n.type === "inbox") await this.s.cloud.pull(h);

@@ -60,6 +60,7 @@ Do not read every file for every task.
 | [42-polish.md](42-polish.md) | An unseen pass every 6 hours: pictures of the pages that changed, a look that writes layout tasks, and Opal doing them a page at a time | E1, E5, E6, E16, E18 |
 | [43-app-actions.md](43-app-actions.md) | A cloud assistant using the apps the owner signed in to through Composio: one sign-in for events and actions, `egg-app`, a card before the first read and before every change | E8, E9, E15, E16 |
 | [44-wallet.md](44-wallet.md) | Paying at a shop with a prepaid card the owner tops up: the card sealed in the worker, limits, a card per payment, the card typed into the checkout by the worker | E1, E8, E16 |
+| [47-logins.md](47-logins.md) | A helper signed in to a website as the owner: Sign in opens Opal's own Chrome on the Mac, the session sealed in the worker and never a password, a card before every login, renewing from the Mac | E1, E8, E15, E16 |
 | [45-agent-context.md](45-agent-context.md) | Smaller agent briefs, searchable tool results and how to measure their effect on cost and speech | E1, E2, E10, E16 |
 | [46-work-delivery.md](46-work-delivery.md) | Proposed architecture and acceptance tests for helper handoffs, durable results, publishing and Together | E1, E2, E7, E8, E9, E16 |
 | [Personal workspace handoff](personal-workspace/README.md) | Personal views, recurring care, Live, mixed folders, helper coordination, Mermaid diagrams and staging acceptance checks | E1, E2, E3, E4, E5, E7, E8, E9, E16, E17, E18 |

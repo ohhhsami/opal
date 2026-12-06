@@ -1,0 +1,24 @@
+// Settings, Logins (plan/47-logins.md). The Mac opens Opal's own Chrome for the owner to sign in, and passes the
+// session up once; what comes back is the sites and when each was saved, never a session.
+import type { LoginsView } from "@egg/schema";
+import { HttpError, type Router } from "../http/router.ts";
+import type { Services } from "../services.ts";
+import { said } from "./wallet.ts";
+
+export function loginRoutes(r: Router, services: () => Services): void {
+  const logins = () => services().logins;
+  const view = (): Promise<LoginsView> => logins().view().catch((e: Error) => { throw new HttpError(409, said(e)); });
+  const act = async (fn: () => Promise<unknown>): Promise<LoginsView> => {
+    if (!services().cloud.connected) throw new HttpError(409, "Set up the cloud first");
+    await fn().catch((e: Error) => { throw new HttpError(409, said(e)); });
+    return view();
+  };
+  r.get("/api/logins", () => view());
+  r.post("/api/logins/browser", async (c) => {
+    const { site } = await c.body<{ site?: string }>();
+    return act(() => logins().begin(String(site ?? "")));
+  });
+  r.post("/api/logins/browser/save", () => act(() => logins().finish(true)));
+  r.delete("/api/logins/browser", () => act(() => logins().finish(false)));
+  r.delete("/api/logins/:site", (c) => act(() => services().cloud.call("DELETE", `/logins/${encodeURIComponent(c.params.site ?? "")}`)));
+}

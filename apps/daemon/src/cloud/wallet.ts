@@ -5,7 +5,7 @@ import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
 
 /** What the worker said, in the owner's words. */
-function said(e: Error): string {
+export function said(e: Error): string {
   let text = e.message;
   try { text = (JSON.parse(/\{.*\}/s.exec(e.message)?.[0] ?? "") as { error?: string }).error ?? text; } catch { /* Not the worker's own answer. */ }
   return text.slice(0, 160) || "The cloud did not answer";

@@ -61,6 +61,8 @@ export type BriefInput = {
   apps?: string[];
   /** The owner's cards, each as a run is told of it: plan/44-wallet.md. */
   wallet?: string[];
+  /** The sites the owner saved a session for: plan/47-logins.md. */
+  logins?: string[];
 };
 
 /** How to use the owner's apps, when there are any. */
@@ -79,6 +81,15 @@ function paying(cards: string[] | undefined): string {
   return `egg-pay <amount> <currency> "<shop>" "<what>"${cards.length > 1 ? " --card <last four>" : ""}   with the checkout's card form open in your browser. The owner says yes to the amount, then the card is typed in. Then check the total and place the order
 The owner's cards${cards.length > 1 ? ", and what each is for. Pay with the one whose note fits" : ""}:
 ${cards.map((c) => `  ${c}`).join("\n")}
+`;
+}
+
+/** How to sign in as the owner, when a session is saved. */
+function signingIn(sites: string[] | undefined): string {
+  if (!sites?.length) return "";
+  return `egg-login <site>   opens the site signed in as the owner, in your browser. The owner says yes first. Never type the owner's password; never ask for one
+egg-login <site> --renew   the page shows you signed out: renews the session from the owner's Mac
+Saved sign-ins: ${sites.join(", ")}
 `;
 }
 
@@ -135,7 +146,7 @@ egg-propose definition-patch '{"summary":"...","files":[{"path":"...","content":
 egg-propose file <path under /workspace/library> --why "..."
 egg-remember "<a fact worth knowing on every later run>"
 egg-supervise add <name> "<command>"   keeps a program running across sleeps (also: rm, list)
-${taught(h)}${apps(b.apps)}${paying(b.wallet)}${messaging(b.people)}${ringing(b.phone)}${reach(h.scope.internet)}
+${taught(h)}${apps(b.apps)}${paying(b.wallet)}${signingIn(b.logins)}${messaging(b.people)}${ringing(b.phone)}${reach(h.scope.internet)}
 ${b.vault.length ? `Vault names you may use: ${b.vault.map((v) => `${v.name} (${v.hosts.join(", ")})`).join("; ")}` : ""}`,
   ];
   return parts.filter(Boolean).join("\n\n");

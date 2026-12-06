@@ -63,6 +63,7 @@ Both halves are one assistant, and the link runs both ways. The local half gives
 | Network controls | An allow list on outbound traffic, enforced in the worker | The machine has no direct internet. Only HTTP and HTTPS leave, through the worker |
 | Using the owner's apps | `egg-app`, through the worker, with the sign-ins the owner made on the Mac. No credential in the machine | [43-app-actions.md](43-app-actions.md) |
 | Paying at a shop | `egg-pay`: a card per payment, then the worker types the prepaid card into the checkout | [44-wallet.md](44-wallet.md) |
+| Signed in to a website | `egg-login`: a card per login, then the worker puts the session the owner saved on the Mac into the browser, and takes it out when the run ends | [47-logins.md](47-logins.md) |
 | Teaching a task by recording it | The owner takes the screen and shows a routine in the machine's browser. A recorder attached to that browser notes each step; runs play them back with Playwright and think only at a step that fails | Kept in the routine, not as a skill. See [06-hatchlings-and-bus.md](06-hatchlings-and-bus.md) |
 
 ## What survives sleep

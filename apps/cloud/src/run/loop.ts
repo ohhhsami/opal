@@ -1,6 +1,6 @@
 // A run: wake the machine, start the agent inside it, watch it from short ticks, save, sleep.
 // The agent process is detached and the ticks are stored schedules, so a run survives the object leaving memory.
-import { newId, type CloudAgent, type People, type SourceApp } from "@egg/schema";
+import { newId, type CloudAgent, type LoginShown, type People, type SourceApp } from "@egg/schema";
 import { systemFinding, type Core } from "../core.ts";
 import { errorText } from "../http.ts";
 import { BIN, EGG_DIR } from "../machine/env.ts";
@@ -21,6 +21,7 @@ import { parseStream, wholeLines, type Result } from "./stream-json.ts";
 import { hasOutput, localOutcome, queueRoutineAnswer } from "./delivery.ts";
 import { safeKey } from "../routes.ts";
 import { cardLine } from "../wallet/wallet.ts";
+import { forgetLogins } from "../inside-login.ts";
 
 const TICK_SECONDS = 10;
 const HOUSEKEEP_SECONDS = 300;
@@ -128,6 +129,8 @@ export class RunLoop {
     if (run?.status !== "starting") return;
     setRun(sql, id, { attempts: run.attempts + 1 });
     await machine.wake();
+    // A run cut short may have left a site signed in: plan/47-logins.md.
+    await forgetLogins(this.#core).catch((cause) => this.#core.log("error", errorText(cause), id));
     const browser = hatchling.scope.internet !== false;
     await this.#brief(run, browser);
     // The run may have been stopped while the machine was waking.
@@ -180,6 +183,7 @@ export class RunLoop {
       phone: await (async () => (await env.HUB.getByName("egg").channel("call")).paired)().catch(() => false),
       apps: await (async () => (await env.HUB.getByName("egg").appsSignedIn()).map((a: SourceApp) => a.app))().catch(() => []),
       wallet: await (async () => (await env.HUB.getByName("egg").wallet()).cards.map(cardLine))().catch(() => []),
+      logins: browser ? await (async () => (await env.HUB.getByName("egg").logins()).logins.map((l: LoginShown) => l.site))().catch(() => []) : [],
     }));
   }
 
@@ -284,6 +288,8 @@ export class RunLoop {
     }
     try {
       if (machine.running) {
+        // No session the owner said Once to stays in the browser, or in the backup: plan/47-logins.md.
+        await forgetLogins(this.#core).catch((cause) => this.#core.log("error", errorText(cause), id));
         await listLibrary(machine, sql);
         // A scheduled run nobody is watching sleeps at once. Otherwise the machine idles and housekeeping puts it to sleep.
         if (run.trigger !== "schedule" || this.#core.watched()) await machine.save();

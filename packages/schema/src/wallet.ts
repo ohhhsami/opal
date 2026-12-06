@@ -85,4 +85,5 @@ export type PaymentAsk = { hatchling: string; by: string | null; approval: strin
 
 /** The action on the approval card. Cards whose action starts so are answered once or not at all. */
 export const payAction = (amount: number, currency: string, shop: string, card: string): string => `Pay ${amount.toFixed(2)} ${currency} at ${shop.slice(0, 40)} with ${card}`;
-export const ONCE_ONLY = /^Pay /;
+/** Payments and logins (plan/47-logins.md) are never allowed by a rule. */
+export const ONCE_ONLY = /^(Pay|Sign in to) /;

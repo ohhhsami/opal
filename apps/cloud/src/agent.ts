@@ -9,6 +9,7 @@ import { errorText, fail, json, readJson } from "./http.ts";
 import { approvalStatus, askApproval, propose, remember, supervise, type Proposed } from "./inside.ts";
 import { appCall, type AppAnswer, type AppAsk } from "./inside-apps.ts";
 import { payCall, type PayAnswer, type PayAsk } from "./inside-pay.ts";
+import { loginCall, type LoginAnswer, type LoginAsk } from "./inside-login.ts";
 import { IDLE_MS, Machine } from "./machine/machine.ts";
 import { startSupervised, type Supervised } from "./machine/processes.ts";
 import { Screen } from "./machine/screen.ts";
@@ -207,6 +208,11 @@ export class HatchlingAgent extends Agent<Env> {
   /** A run paying at a shop: plan/44-wallet.md. */
   async pay(body: PayAsk): Promise<PayAnswer> {
     return this.#identity() ? payCall(this.#core, (action, detail) => this.askApproval(action, detail), body) : { ok: false, error: "not provisioned" };
+  }
+
+  /** A run signing in to a site with the session the owner saved: plan/47-logins.md. */
+  async login(body: LoginAsk): Promise<LoginAnswer> {
+    return this.#identity() ? loginCall(this.#core, { ask: (action, detail) => this.askApproval(action, detail) }, body) : { ok: false, error: "not provisioned" };
   }
 
   // The owner's chat. Called by the Hub, which has checked that the message came from the paired chat.

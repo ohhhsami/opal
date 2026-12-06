@@ -67,6 +67,9 @@ export const CLOUD_ROUTES = {
   walletPut: "POST /wallet",            // body WalletPut. Seals one more card, with its note and limits. -> WalletState
   walletEdit: "PUT /wallet/:card",      // body WalletEdit: a card's note and limits. -> WalletState
   walletDelete: "DELETE /wallet/:card", // forgets one card. Its payments stay listed. -> WalletState
+  logins: "GET /logins",                // -> LoginsState: plan/47-logins.md
+  loginPut: "PUT /logins/:site",        // body LoginPut. Seals the site's session, replacing the one before. -> LoginsState
+  loginDelete: "DELETE /logins/:site",  // forgets a site's session. -> LoginsState
   sourceHook: "POST /source/:source",   // the source's deliveries. No bearer: each source signs its calls its own way.
   sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
 } as const;
@@ -82,7 +85,9 @@ export type Nudge =
   | { type: "chat"; channel: ChannelName; id: string }
   | { type: "answer" }
   | { type: "people" }
-  | { type: "call" };
+  | { type: "call" }
+  /** A helper found a saved session run out: the Mac renews it from its own Chrome. plan/47-logins.md */
+  | { type: "login"; site: string };
 
 /** Who answers when a hatchling thinks. Each provider has one agent that runs in the machine. */
 export const MODEL_PROVIDERS = ["anthropic", "openai"] as const;

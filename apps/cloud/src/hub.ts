@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState } from "@egg/schema";
+import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type LoginShown, type LoginsState } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
@@ -15,6 +15,7 @@ import { sources } from "./sources/all.ts";
 import { AppActions } from "./sources/app-actions.ts";
 import { AppEvents } from "./sources/app-events.ts";
 import { Wallet } from "./wallet/wallet.ts";
+import { Logins } from "./logins/logins.ts";
 import { migrateSources } from "./store/sources.ts";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
 import { deleteEntry, listEntries, migrateVault, putEntry, sealedFor, type VaultEntry } from "./store/vault.ts";
@@ -30,6 +31,7 @@ export class Hub extends DurableObject<Env> {
   #apps: AppEvents;
   #actions: AppActions;
   #wallet: Wallet;
+  #logins: Logins;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -81,6 +83,12 @@ export class Hub extends DurableObject<Env> {
     });
     this.#actions = new AppActions({ held: (name) => this.#apps.held(name), source: (name) => from[name] });
     this.#wallet = new Wallet({
+      sql: this.#sql,
+      seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
+      open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
+      now: () => new Date(),
+    });
+    this.#logins = new Logins({
       sql: this.#sql,
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
       open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
@@ -201,6 +209,14 @@ export class Hub extends DurableObject<Env> {
   payment(hatchling: string, approval: string): Payment | null { return this.#wallet.find(hatchling, approval); }
   walletOpen(hatchling: string, approval: string): Promise<{ card: WalletCard; payment: Payment } | { error: string }> { return this.#wallet.open(hatchling, approval); }
   paymentSettle(hatchling: string, approval: string, state: PaymentState, note: string | null = null): void { this.#wallet.settle(hatchling, approval, state, note); }
+
+  // Logins: plan/47-logins.md. A session is opened only by loginOpen, for a login the owner said Once to.
+
+  logins(): LoginsState { return this.#logins.state(); }
+  login(site: string): LoginShown | null { return this.#logins.find(site); }
+  loginPut(site: string, input: LoginPut): Promise<LoginsState | { error: string }> { return this.#logins.put(site, input); }
+  loginRemove(site: string): LoginsState { return this.#logins.remove(site); }
+  loginOpen(site: string): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> { return this.#logins.open(site); }
 
   /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */
   listening(): boolean { return this.ctx.getWebSockets().length > 0; }

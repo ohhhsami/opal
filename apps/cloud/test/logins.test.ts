@@ -1,0 +1,182 @@
+// Logins (plan/47-logins.md): a session is kept sealed for its site's domains only, every login waits for the owner's
+// Once, the session reaches the machine on its input only, a session that ran out is renewed from the Mac, and every
+// site is taken out of the browser when the run ends.
+import { describe, expect, it } from "vitest";
+import { domainOf, sessionFor, siteOf, type Approval, type LoginSession } from "@egg/schema";
+import type { Core } from "../src/core.ts";
+import { forgetLogins, loginCall } from "../src/inside-login.ts";
+import { Logins } from "../src/logins/logins.ts";
+import { brief } from "../src/run/brief.ts";
+import { decide, requestApproval } from "../src/store/approvals.ts";
+import { getMeta } from "../src/store/sql.ts";
+import { startRun } from "../src/store/runs.ts";
+import { memoryDb, pip } from "./db.ts";
+
+const NOW = new Date("2026-12-06T10:00:00Z");
+const cookie = (name: string, domain: string) => ({ name, value: `v-${name}`, domain, path: "/", expires: -1, httpOnly: true, secure: true, sameSite: "Lax" as const });
+const SESSION: LoginSession = {
+  cookies: [cookie("sid", ".shop.example"), cookie("cart", "www.shop.example"), cookie("SID", ".google.com")],
+  origins: [{ origin: "https://www.shop.example", localStorage: [{ name: "token", value: "t" }] }, { origin: "https://accounts.google.com", localStorage: [{ name: "g", value: "x" }] }],
+};
+
+function logins() {
+  const sealed: string[] = [];
+  let now = NOW;
+  const l = new Logins({
+    sql: memoryDb(),
+    seal: async (name, value) => { sealed.push(value); return { iv: name, ct: `sealed:${sealed.length - 1}` }; },
+    open: async (name, s) => (s.iv === name ? sealed[Number(s.ct.split(":")[1])] ?? null : null),
+    now: () => now,
+  });
+  return { l, sealed, later: () => { now = new Date(now.getTime() + 60_000); } };
+}
+
+describe("a site", () => {
+  it("is a bare host, and its cookies are its registrable domain's", () => {
+    expect(siteOf("https://www.Amazon.fr/gp/cart")).toBe("amazon.fr");
+    expect(siteOf("shop.co.uk")).toBe("shop.co.uk");
+    expect(siteOf("192.168.1.1")).toBeNull();
+    expect(siteOf("not a site")).toBeNull();
+    expect(domainOf("www.shop.co.uk")).toBe("shop.co.uk");
+    expect(domainOf("accounts.shop.example")).toBe("shop.example");
+  });
+
+  it("keeps only the cookies and page storage of its own domains, never another site's", () => {
+    const kept = sessionFor(SESSION, ["shop.example"]);
+    expect(kept.cookies.map((c) => c.name)).toEqual(["sid", "cart"]);
+    expect(kept.origins.map((o) => o.origin)).toEqual(["https://www.shop.example"]);
+  });
+});
+
+describe("the store", () => {
+  it("seals the session under the site's own name and only ever shows the site, its domains and when", async () => {
+    const { l, sealed } = logins();
+    const state = await l.put("www.shop.example", { domains: ["shop.example"], session: SESSION });
+    expect(state).toEqual({ logins: [{ site: "shop.example", domains: ["shop.example"], at: NOW.toISOString() }] });
+    expect(JSON.parse(sealed[0]!).cookies.map((c: { name: string }) => c.name)).toEqual(["sid", "cart"]);
+    expect(JSON.stringify(state)).not.toContain("v-sid");
+    const opened = await l.open("shop.example");
+    expect("session" in opened && opened.session.cookies).toHaveLength(2);
+    expect(l.remove("shop.example").logins).toEqual([]);
+  });
+
+  it("refuses what is not a sign-in, and replaces a site saved again", async () => {
+    const { l, later } = logins();
+    expect(await l.put("192.168.1.1", { domains: ["x.example"], session: SESSION })).toEqual({ error: "Not a site" });
+    expect(await l.put("other.example", { domains: ["other.example"], session: SESSION })).toEqual({ error: "Not signed in" });
+    await l.put("shop.example", { domains: ["shop.example"], session: SESSION });
+    later();
+    const again = await l.put("shop.example", { domains: ["shop.example"], session: SESSION });
+    expect("logins" in again && again.logins).toEqual([{ site: "shop.example", domains: ["shop.example"], at: new Date(NOW.getTime() + 60_000).toISOString() }]);
+  });
+});
+
+describe("the card a login raises", () => {
+  it("is answered Once or Deny only, and never by a rule", () => {
+    const sql = memoryDb();
+    const card = requestApproval(sql, { run: "run_1", action: "Sign in to shop.example", detail: "", scheduled: false }, NOW);
+    expect(card).toMatchObject({ onceOnly: true });
+    expect(decide(sql, card.id, "always", NOW)).toMatchObject({ approval: { status: "once" } });
+    expect(requestApproval(sql, { run: "run_1", action: "Sign in to shop.example", detail: "", scheduled: false }, NOW).status).toBe("waiting");
+  });
+});
+
+/** A hatchling's object with a run going, the Hub's logins the real store, a Mac that may renew, and a machine. */
+async function signingIn(programs: number[] = [0], mac: { listening: boolean; renews: boolean } = { listening: true, renews: true }) {
+  const { l, later } = logins();
+  await l.put("shop.example", { domains: ["shop.example"], session: SESSION });
+  const sql = memoryDb();
+  startRun(sql, { id: "run_1", trigger: "manual", task: "Order boxes", base_commit: null }, NOW);
+  sql.exec(`UPDATE runs SET status = 'running' WHERE id = 'run_1'`);
+  const nudges: unknown[] = [];
+  const hub = {
+    login: (site: string) => l.find(site), loginOpen: (site: string) => l.open(site), listening: () => mac.listening,
+    nudge: async (n: { site: string }) => { nudges.push(n); if (mac.renews) { later(); await l.put(n.site, { domains: ["shop.example"], session: SESSION }); } },
+  };
+  const machine: { command: string[]; stdin?: string }[] = [];
+  const core = {
+    id: "h_shop", sql, env: { HUB: { getByName: () => hub } }, log: () => undefined,
+    machine: {
+      running: true,
+      run: async (command: string[], o: { stdin?: string }) => {
+        machine.push({ command, stdin: o.stdin });
+        if (command.includes("forget")) return { code: 0, out: "Signed out", err: "" };
+        const code = programs.shift() ?? 0;
+        return code === 0 ? { code, out: "Signed in to shop.example with 2 cookies.", err: "" } : { code, out: "", err: "Signed out" };
+      },
+    },
+  } as unknown as Core;
+  const cards: Approval[] = [];
+  const ask = (action: string, detail: string) => { const c = requestApproval(sql, { run: "run_1", action, detail, scheduled: false }, NOW); cards.push(c); return c; };
+  const call = (body: Record<string, unknown>) => loginCall(core, { ask, wait: async () => undefined }, body);
+  return { sql, core, cards, machine, nudges, call };
+}
+
+describe("signing in from a run", () => {
+  it("asks naming the site, then hands the session to the machine on its input only, once per yes", async () => {
+    const s = await signingIn();
+    expect(await s.call({ site: "nowhere.example" })).toEqual({ ok: false, error: "No login for nowhere.example. The owner saves one in Settings, Logins." });
+    expect(await s.call({ site: "https://www.shop.example" })).toMatchObject({ ok: false, ask: { action: "Sign in to shop.example", detail: "Saved 2026-12-06", onceOnly: true } });
+    const id = s.cards[0]!.id;
+    expect(await s.call({ site: "shop.example", approval: id })).toMatchObject({ ask: { status: "waiting" } });
+    expect(s.machine).toHaveLength(0);
+    decide(s.sql, id, "once", NOW);
+    expect(await s.call({ site: "shop.example", approval: id })).toEqual({ ok: true, opened: "Signed in to shop.example with 2 cookies." });
+    expect(s.machine[0]!.command.join(" ")).not.toContain("v-sid");
+    expect(JSON.parse(s.machine[0]!.stdin!)).toMatchObject({ site: "shop.example", session: { cookies: [{ name: "sid" }, { name: "cart" }] } });
+    expect(await s.call({ site: "shop.example", approval: id })).toEqual({ ok: false, error: "That login was used already. Ask again for another." });
+  });
+
+  it("refuses a deny, and a yes raised for another site", async () => {
+    const s = await signingIn();
+    await s.call({ site: "shop.example" });
+    decide(s.sql, s.cards[0]!.id, "deny", NOW, "Not today");
+    expect(await s.call({ site: "shop.example", approval: s.cards[0]!.id })).toEqual({ ok: false, error: "denied\nThe owner added: Not today" });
+    expect(await s.call({ site: "other.example", approval: s.cards[0]!.id })).toEqual({ ok: false, error: "That approval is not a login of this run" });
+    expect(s.machine).toHaveLength(0);
+  });
+
+  it("renews a session that ran out from the owner's Mac, without a second card", async () => {
+    const s = await signingIn([3, 0]);
+    await s.call({ site: "shop.example" });
+    decide(s.sql, s.cards[0]!.id, "once", NOW);
+    expect(await s.call({ site: "shop.example", approval: s.cards[0]!.id })).toMatchObject({ ok: true });
+    expect(s.nudges).toEqual([{ type: "login", site: "shop.example" }]);
+    expect(s.machine).toHaveLength(2);
+    expect(await s.call({ site: "shop.example", renew: true })).toMatchObject({ ok: true });
+    expect(s.cards).toHaveLength(1);
+  });
+
+  it("asks the owner when the Mac is away, and renewing needs a login first", async () => {
+    const s = await signingIn([3], { listening: false, renews: false });
+    expect(await s.call({ site: "shop.example", renew: true })).toEqual({ ok: false, error: "Run egg-login shop.example first." });
+    await s.call({ site: "shop.example" });
+    decide(s.sql, s.cards[0]!.id, "once", NOW);
+    expect(await s.call({ site: "shop.example", approval: s.cards[0]!.id })).toMatchObject({ ok: false, error: expect.stringContaining("Ask the owner with egg-approve") });
+    expect(s.nudges).toHaveLength(0);
+  });
+
+  it("takes every site out of the browser when the run ends, and the next run asks again", async () => {
+    const s = await signingIn();
+    await s.call({ site: "shop.example" });
+    decide(s.sql, s.cards[0]!.id, "once", NOW);
+    await s.call({ site: "shop.example", approval: s.cards[0]!.id });
+    await forgetLogins(s.core);
+    const forget = s.machine.at(-1)!;
+    expect(forget.command).toContain("forget");
+    expect(JSON.parse(forget.stdin!)).toEqual({ logins: [{ site: "shop.example", domains: ["shop.example"], origins: ["https://www.shop.example"] }] });
+    expect(getMeta(s.sql, "logins.open")).toEqual([]);
+    expect(await s.call({ site: "shop.example", renew: true })).toEqual({ ok: false, error: "Run egg-login shop.example first." });
+  });
+});
+
+describe("the brief", () => {
+  it("lists the saved sites with egg-login, and says nothing without one", () => {
+    const input = { hatchling: pip, run: "run_a", task: null, now: NOW, digest: null, rejections: [], memory: "", vault: [] };
+    expect(brief(input)).not.toContain("egg-login");
+    const text = brief({ ...input, logins: ["shop.example", "bank.example"] });
+    expect(text).toContain("egg-login <site>");
+    expect(text).toContain("Saved sign-ins: shop.example, bank.example");
+    expect(text).toContain("Never type the owner's password");
+  });
+});

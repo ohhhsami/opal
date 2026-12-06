@@ -8,6 +8,7 @@ import { network } from "./network/router.ts";
 import { own } from "./own/router.ts";
 import { sourceAsked, sourceOpen } from "./sources/router.ts";
 import { walletAsked } from "./wallet/router.ts";
+import { loginsAsked } from "./logins/router.ts";
 import { figures } from "./figures/router.ts";
 import { world } from "./world/router.ts";
 import { matchRoute } from "./routes.ts";
@@ -59,7 +60,7 @@ export default {
     if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
     if (auth !== "ok") return fail(401, "unauthorized");
 
-    const asked = (await sourceAsked(route, request, url, env)) ?? (await walletAsked(route, request, env));
+    const asked = (await sourceAsked(route, request, url, env)) ?? (await walletAsked(route, request, env)) ?? (await loginsAsked(route, request, env));
     if (asked) return asked;
     const hub = env.HUB.getByName("egg");
     switch (route.name) {

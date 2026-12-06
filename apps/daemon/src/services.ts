@@ -44,6 +44,7 @@ import { LookBack } from "./runs/look-back.ts";
 import { Runs, type StartInput } from "./runs/runner.ts";
 import { speak } from "./speak.ts";
 import { Limits } from "./runs/limits.ts";
+import { MacLogins } from "./logins/mac-logins.ts";
 import { Spend } from "./spend/ledger.ts";
 import { Stage } from "./stage.ts";
 import { Talks } from "./talks.ts";
@@ -81,6 +82,8 @@ export class Services {
   /** Which cloud computers are at work now: the room gives each a TV. */
   readonly working: WorkingComputers;
   readonly phone: Phone;
+  /** Sites the owner signed in to in Opal's own Chrome, for helpers (plan/47-logins.md). */
+  readonly logins: MacLogins;
   /** Events in apps that start routines: the source lives in the worker (plan/41-app-events.md). */
   readonly sources: Sources;
   /** The network this copy publishes to, and the owner's account on it. */
@@ -176,6 +179,7 @@ export class Services {
     queueMicrotask(() => void this.inStep.reconcile().catch(() => undefined));
     this.errands.watch();
     this.phone = new Phone(this);
+    this.logins = new MacLogins(this);
     this.sources = new Sources(this);
     this.live = !options.fetcher;
   }
@@ -387,9 +391,9 @@ export class Services {
 
   start(): void {
     // Each on its own: one that trips over something left behind does not keep the egg from opening.
-    for (const step of [() => this.personal.start(), () => this.resumeInterrupted(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) this.phone.listen(); }, () => this.withdraw.listen()]) {
+    for (const step of [() => this.personal.start(), () => this.resumeInterrupted(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) { this.phone.listen(); this.logins.start(); } }, () => this.withdraw.listen()]) {
       try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }
-  async stop(): Promise<void> { this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
+  async stop(): Promise<void> { this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.logins.stop(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

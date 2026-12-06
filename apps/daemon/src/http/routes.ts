@@ -38,6 +38,7 @@ import { teachRoutes } from "../hatchlings/teach.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
 import { sourceRoutes } from "../cloud/sources.ts";
 import { walletRoutes } from "../cloud/wallet.ts";
+import { loginRoutes } from "../cloud/logins.ts";
 import { cloudRoutes } from "../cloud/routes.ts";
 import { ownerName } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
@@ -302,6 +303,7 @@ export function routes(r: Router, app: App): void {
   phoneRoutes(r, s);
   sourceRoutes(r, s);
   walletRoutes(r, s);
+  loginRoutes(r, s);
   publishRoutes(r, s);
   worldRoutes(r, s);
   creatureRoutes(r, s);

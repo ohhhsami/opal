@@ -1,0 +1,59 @@
+# 47 Logins
+
+What this file decides: a helper signed in to a website as the owner (a shop, a bank's portal, any account) without the owner typing anything into Opal and without any password being kept. Serves E1, E8, E15 and E16 in [00-brief.md](00-brief.md). The machine and its browser are in [09-cloud-halves.md](09-cloud-halves.md); the wallet, whose cards work the same way, is in [44-wallet.md](44-wallet.md).
+
+Decided by the owner on 2026-12-06: sign in once in a browser Opal opens, keep the session and never the password, ask the owner before every login, and when a session has run out renew it from the Mac's browser, which is still signed in.
+
+## Signing in, on the Mac
+
+- Settings, Logins: a site field and Sign in. Opal opens its own Chrome window on this Mac at that site. The owner signs in there as usual, with a code, a passkey or "Sign in with Google" if the site asks.
+- Opal's Chrome has a profile of its own in the config folder (`logins-chrome`), kept between sign-ins. It is not the owner's everyday Chrome and holds only these sign-ins. It is a plain Chrome started with a debugging port on 127.0.0.1, not an automated one.
+- While the window is open the row shows the site with Save and Cancel. Save, or closing the window, keeps the session. Cancel keeps nothing.
+- What is kept: the cookies and the page storage of the site's own domain, and of the domain the last page was on when that differs. Never a password, never the owner's other sites.
+- The session goes once to the owner's worker and is sealed in the Hub under a seal name of its own (`login:<site>`), like a card. This Mac keeps nothing but Opal's Chrome profile.
+- The row lists each login: the site, when it was last saved, and Sign in again and Remove. One login per site, up to 30. Saving a site again replaces it.
+
+## Renewing
+
+- When a helper finds a session has run out, the worker nudges the Mac. The Mac opens Opal's Chrome without a window at that site, which is still signed in there, and sends the fresh session up. The helper waits for it, up to a minute, and goes on without a second card.
+- Every 12 hours while Opal runs, the Mac renews each login the same way, so a session in the worker is rarely old.
+- When the Mac's Chrome is signed out too, or the Mac is asleep, the helper asks the owner with `egg-approve` to take over the screen and sign in, or to sign in again in Settings.
+
+## In the machine
+
+```
+egg-login <site>             asks the owner, then opens the site signed in, in the browser on screen
+egg-login <site> --renew     the session ran out: renews it from the Mac and opens the site again
+```
+
+1. The run calls `egg-login <site>`. The brief lists the saved sites under Tools.
+2. An approval card: `Sign in to <site>`, with when it was saved. Once or Deny. Never Always, wherever it is answered (the `ONCE_ONLY` actions, with payments).
+3. On Once, the worker opens the session and hands it to `egg-login.mjs` on its input (never its command line, a file or a log). The program attaches to the machine's Chromium, adds the cookies and the page storage, and opens the site in a new tab.
+4. A visible password field on that page means the session ran out: the worker renews it as above and the program tries once more.
+5. It prints the site and how many cookies were added, never their values.
+
+- A yes is spent by the login it was raised for. `--renew` in the same run needs no new card.
+- When the run ends, and when a run starts after one that was cut short, the worker removes the cookies and page storage of every site signed in to during the run from the machine's browser, before the workspace is saved. So the next run asks again, and no session sits in a backup.
+
+## What this guards, and what it does not
+
+- No password is kept anywhere. A session can be ended by the owner from the site itself (sign out everywhere), and it runs out on its own.
+- The session is never in a brief, a file, a log, a command line, the vault or a run's words.
+- Once in the browser, a run's browser tools act as the owner on that site for the rest of the run. Every login waits for the owner's yes, naming the site.
+- One session used in two browsers: a site that ends the other copy when it sees a second one may sign the Mac out. Sign in again fixes it.
+
+## Not done
+
+- Sessions kept in IndexedDB (some single-page apps).
+- Choosing among several accounts on one site.
+- Renewing from the Mac's everyday Chrome: Opal never reads it.
+
+## Built
+
+2026-12-06.
+
+- Mac: `apps/daemon/src/logins/` (Opal's Chrome, signing in, renewing), routes in `apps/daemon/src/cloud/logins.ts`, Settings, Logins in `apps/web/src/views/Logins.tsx`.
+- Worker: the sealed store in `apps/cloud/src/logins/`, `egg-login` in `apps/cloud/src/inside-login.ts`, the nudge to the Mac through the Hub.
+- Machine: `container/bin/egg-login.mjs`.
+
+Proven by tests (`apps/cloud/test/logins.test.ts`, `apps/daemon/test/mac-logins.test.ts`), `egg-login.mjs` against a real Chrome (`EGG_BROWSER_TEST=1`, `login.browser.test.ts`), a real Chrome profile keeping a persistent cookie into a later headless run, and the row in the Browser pane against a stand-in cloud, Opal's Chrome opened and closed. Not proven: a real site, the deployed worker, a real machine.
