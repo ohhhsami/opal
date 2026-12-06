@@ -3,6 +3,7 @@ import { z } from "zod";
 import { CREATURE_REF } from "./creature.ts";
 import { HatchlingId } from "./ids.ts";
 import { Lesson } from "./lesson.ts";
+import { MANNER_MAX, PERSONALITY_ID } from "./personality.ts";
 
 export const HATCHLING_KINDS = ["first", "keeper", "tidier", "analyst", "reviewer", "grounder", "researcher"] as const;
 export type HatchlingKind = (typeof HATCHLING_KINDS)[number];
@@ -15,9 +16,8 @@ export type HatchlingSpecies = (typeof HATCHLING_SPECIES)[number];
 export const CUTE_TONES = ["cute", "chirpy", "soft", "tiny"] as const;
 export const VOICE_TONES = [...CUTE_TONES, "plain", "goblin", "orc", "robot", "pixel", "glitch"] as const;
 export type VoiceTone = (typeof VOICE_TONES)[number];
-/** Every helper sounds cute until a body of another kind asks for another voice. Opal has no body and no tone: it speaks plainly. */
+/** What a helper sounds like when neither a tone nor its personality says: `toneFor` in character.ts decides. Opal has no body and no tone: it speaks plainly. */
 export const DEFAULT_TONE: VoiceTone = "cute";
-export const toneOf = (h: { tone?: VoiceTone; kind?: string } | undefined): VoiceTone => (h?.kind === "first" ? "plain" : h?.tone ?? DEFAULT_TONE);
 
 /** "c_orders" for a whole collection, "c_orders.f_price" for one field, "*" for everything. */
 const ScopeRef = z.string().regex(/^(\*|c_[a-z0-9_]+(\.f_[a-z0-9_]+)?)$/);
@@ -102,6 +102,10 @@ export const Hatchling = z.strictObject({
   species: z.string().regex(CREATURE_REF).optional(),
   /** How its voice sounds. Left out, cute. */
   tone: z.enum(VOICE_TONES).optional(),
+  /** Its manner of speaking: an id from personality.ts, or "none". Left out, the one that goes with its body, and for Opal none. */
+  personality: z.string().regex(PERSONALITY_ID).optional(),
+  /** How it talks, in the owner's own words: said in place of its personality's manner. */
+  manner: z.string().min(1).max(MANNER_MAX).optional(),
   job: z.string().min(1).max(120),
   kind: z.enum(HATCHLING_KINDS),
   runs: z.enum(["local", "cloud+local"]).default("local"),

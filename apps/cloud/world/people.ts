@@ -56,7 +56,7 @@ export function init(ctx: Ctx): void {
     else figure.group.position.copy(one.pos);
     ctx.layers.people.add(figure.group, label);
     // Clicking someone shows who they are and what they wear, to save or take (person.ts).
-    one.pick = { mesh: figure.group, priority: 1, pick: () => ctx.emit("person", { id: person.id }) };
+    one.pick = { mesh: figure.group, priority: 1, shown: () => figure.seen() > 0.5, pick: () => ctx.emit("person", { id: person.id }) };
     ctx.pickables.add(one.pick);
     all.set(person.id, one);
     drawn.set(person.id, one.pos);
@@ -115,9 +115,9 @@ export function init(ctx: Ctx): void {
       const scale = overheadScale(ctx, base, Math.max(one.nameWidth, OVERHEAD.bubble.width));
       one.label.scale.set(one.nameWidth * scale, LABEL.height * scale, 1);
       placeAbove(ctx, one.label.position, base, 0, (OVERHEAD.gap + LABEL.height / 2) * scale);
-      one.label.material.opacity = ctx.fadeAt(ctx.camera.position.distanceTo(base));
+      one.label.material.opacity = ctx.fadeAt(ctx.camera.position.distanceTo(base)) * one.figure.seen();
       placeAbove(ctx, base, base, 0, (2 * OVERHEAD.gap + LABEL.height) * scale);
-      aboveSpeech(base, one.bubble, dt, t, scale);
+      aboveSpeech(base, one.bubble, dt, t, scale, one.figure.seen());
     }
     const scale = overheadScale(ctx, ctx.me.crown, OVERHEAD.bubble.width);
     placeAbove(ctx, myBase, ctx.me.crown, 0, OVERHEAD.gap * scale);

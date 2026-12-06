@@ -91,6 +91,10 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
   let last: THREE.Vector3 | null = null;
   let facing = 0;
   let want = 1, shown = 1;
+  // Standing before a card being read, it thins away, and whoever draws its name and bubble is told (sight.ts).
+  let seen = 1;
+  const middle = new THREE.Vector3();
+  const clear = ctx.use.sight.add({ root: tip, ball: { at: middle, radius: scale * 0.6 }, fade: (k) => { seen = k; } });
   let pace = 0, turn = 0, climb = 0, still = 0;
   let landed = false;
 
@@ -119,6 +123,7 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
       return pet.anchors.head.localToWorld(out.set(0, pet.crownHeight, 0));
     },
     fade(opacity) { want = clamp(opacity, 0, 1); },
+    seen: () => seen,
     place(at, face) {
       last = at.clone();
       if (face !== undefined) facing = normalizeAngle(face);
@@ -156,6 +161,8 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
       if (Math.abs(want - shown) < 0.004) shown = want;
       const size = smooth(clamp(shown, 0, 1));
       group.visible = size > 0.01;
+      // Folded away, it is in nobody's way.
+      middle.set(to.x, group.visible ? to.y + MIDDLE * scale : -1e6, to.z);
       if (!group.visible) return;
       group.position.copy(to);
       group.position.y += landed ? 0 : Math.sin(t * 1.6 + phase) * (o.bob ?? 0.3);
@@ -172,6 +179,7 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
     },
     dispose() {
       gone = true;
+      clear();
       stop?.();
       if (far) ctx.drop(far);
       group.parent?.remove(group);

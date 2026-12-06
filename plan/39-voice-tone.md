@@ -6,9 +6,9 @@ How an assistant's voice sounds. Serves E7, E10, E14, E15, E16.
 
 - A pass over whichever voice speaks: GPT-Live ([07-stage-voice-canvas.md](07-stage-voice-canvas.md)) or Kokoro on this computer ([25-local-ears.md](25-local-ears.md)). It sits between the voice and the speakers, in the page, so it works with no network.
 - **Opal speaks plainly** (owner, 2026-12-03): the voice as it comes, no tone, and none can be set for it (`toneOf`).
-- **Helpers are cute by default.** Each sounds cute until the owner says otherwise. Nothing asks.
+- **A helper sounds like its personality** ([51-personality.md](51-personality.md), owner, 2026-12-06). Each personality names the tone that fits it, and a helper has its body's personality unless another was chosen. With no personality, cute. Nothing asks.
 - **Asked only for a different body.** When an assistant makes a creature that is not one of Opal's own ([37-creatures.md](37-creatures.md), Making one), it asks what it should sound like, with the picker below.
-- Kept in the assistant's file as `tone`. Left out, cute.
+- Kept in the assistant's file as `tone`, only when the owner picked one that is not its personality's. Left out, its personality's tone (`toneFor`). Choosing a personality clears it, so the voice follows again.
 - The voice wears the tone of the assistant that has the floor ([26-several-at-once.md](26-several-at-once.md)). One voice, many assistants: a helper given the floor sounds like itself.
 
 ## The picker

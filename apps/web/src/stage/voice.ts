@@ -1,10 +1,11 @@
 // The voice session in the page. The rest of the app talks to the engine contract, never to a vendor API.
 import { bubbler, connectGptLive, contextPusher, type ContextPusher, PAGE_TOOLS, sameWords, sayer, setVoiceTone, type VoiceEvent, type VoiceSession, type VoiceStatus } from "@egg/voice";
-import { isDialogue, type Bubble, type VoiceCue, type VoiceCueGroup, VOICE_CUES, toneOf } from "@egg/schema";
+import { isDialogue, type Bubble, type VoiceCue, type VoiceCueGroup, VOICE_CUES, toneFor } from "@egg/schema";
 import { useSyncExternalStore } from "react";
 import { post } from "../api.ts";
 import { onFocus, whyOf } from "../focus.ts";
 import { ask } from "../runtime.tsx";
+import { speciesOf } from "../species.ts";
 import { getState, setState, toast, watchState } from "../state.ts";
 import { voiceHandoff } from "./voice-handoff.ts";
 import { chime } from "./chime.ts";
@@ -124,7 +125,7 @@ export function endVoice(): void { localStorage.setItem(OFF, "1"); stopVoice(); 
 /** The hatchling that is heard and answered aloud: the one with the floor. */
 const speaker = (): string => floor() ?? "h_first";
 // The voice wears the tone of the hatchling that has the floor, whichever voice speaks.
-watchState(() => setVoiceTone(toneOf(getState().definition?.hatchlings?.[speaker()])));
+watchState(() => { const d = getState().definition; setVoiceTone(toneFor(d?.hatchlings?.[speaker()], d ? speciesOf(d, speaker()) : null)); });
 const handoff = voiceHandoff();
 const conversation = () => JSON.stringify([getState().thread, getState().nav.talk, floor()]);
 let handoffScope = conversation();

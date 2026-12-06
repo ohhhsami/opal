@@ -1,14 +1,17 @@
-// Opal's own Chrome on this Mac (plan/47-logins.md): a plain Chrome with a profile of its own, started with a debugging
-// port on 127.0.0.1 so Opal can read the session the owner signed in to. Not an automated browser: no automation
-// flags, no mock keychain, so sites see an ordinary Chrome and the profile stays signed in between starts.
+// Opal's own Chrome on this Mac (plan/47-logins.md), on a profile of its own. The window the owner signs in to is a
+// bare Chrome: no debugging port, nothing attached, because Chrome tells every page it is automated as soon as a
+// debugging port is open, and Google then refuses "Sign in with Google". Opal reads the session only after that window
+// has quit, from Chrome started again without a window on the same profile, which reopens the last tabs.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Browser, BrowserContext } from "playwright-core";
 
 const APP = "Google Chrome.app/Contents/MacOS/Google Chrome";
 const PLACES = [join("/Applications", APP), join(homedir(), "Applications", APP)];
+const PORT_WAIT_MS = 20_000;
+const QUIT_WAIT_MS = 10_000;
 
 /** Where Chrome is, or null. `EGG_LOGINS_CHROME` overrides it. */
 export function chromePath(): string | null {
@@ -17,49 +20,78 @@ export function chromePath(): string | null {
   return PLACES.find((p) => existsSync(p)) ?? null;
 }
 
-export type OpenChrome = {
-  browser: Browser;
-  context: BrowserContext;
-  /** Ends Chrome. Safe to call twice. */
-  close(): Promise<void>;
+/** The sign-in window. `exited` settles when Chrome has quit, by the owner or by `quit`. */
+export type ChromeWindow = { exited: Promise<void>; quit(): Promise<void> };
+/** Chrome without a window, attached. */
+export type OpenChrome = { browser: Browser; context: BrowserContext; close(): Promise<void> };
+export type Chromes = {
+  window(o: { profile: string; url: string }): Promise<ChromeWindow>;
+  /** At `url`, or with no `url` on the tabs the window had when it quit. */
+  headless(o: { profile: string; url?: string }): Promise<OpenChrome>;
 };
-export type ChromeLauncher = (opts: { profile: string; url: string; headless: boolean }) => Promise<OpenChrome>;
 
-const PORT_WAIT_MS = 20_000;
+/** The last session's cookies come back at every start, session cookies included, so a sign-in outlives a quit. */
+const common = (profile: string) => [`--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--restore-last-session"];
 
-/** Starts Chrome on `profile` at `url` and attaches to it. */
-export const launchChrome: ChromeLauncher = async ({ profile, url, headless }) => {
+function prepare(profile: string, freshTabs: boolean): string {
   const path = chromePath();
   if (!path) throw new Error("Chrome is not installed");
   mkdirSync(profile, { recursive: true, mode: 0o700 });
-  const portFile = join(profile, "DevToolsActivePort");
-  rmSync(portFile, { force: true });
-  const args = [`--user-data-dir=${profile}`, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
-    "--no-first-run", "--no-default-browser-check", ...(headless ? ["--headless"] : []), url];
-  const proc = spawn(path, args, { stdio: "ignore" });
-  const exited = new Promise<void>((done) => proc.once("exit", () => done()));
-  const port = await portOf(portFile, proc);
-  const { chromium } = await import("playwright-core");
-  let browser: Browser;
-  try {
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 15_000 });
-  } catch (e) {
-    proc.kill();
-    throw e;
-  }
-  const context = browser.contexts()[0]!;
-  let closing: Promise<void> | null = null;
-  const close = () => (closing ??= (async () => {
-    // Chrome writes its cookies to the profile as it quits, which keeps the owner signed in for the next start.
-    await browser.newBrowserCDPSession().then((s) => s.send("Browser.close")).catch(() => undefined);
-    await Promise.race([exited, new Promise((r) => setTimeout(r, 5_000))]);
-    if (proc.exitCode === null) proc.kill();
-    await browser.close().catch(() => undefined);
+  if (running(profile)) throw new Error("Opal's Chrome is already open");
+  rmSync(join(profile, "DevToolsActivePort"), { force: true });
+  if (freshTabs) for (const f of ["Sessions", "Sessions_Encrypted"]) rmSync(join(profile, "Default", f), { recursive: true, force: true });
+  return path;
+}
+
+/** Chrome holds a profile with a link naming its host and process. */
+function running(profile: string): boolean {
+  let target = "";
+  try { target = readlinkSync(join(profile, "SingletonLock")); } catch { return false; }
+  const pid = Number(target.split("-").at(-1));
+  if (!(pid > 0)) return false;
+  try { process.kill(pid, 0); return true; } catch { return false; }
+}
+
+function quitter(proc: ChildProcess): { exited: Promise<void>; quit(): Promise<void> } {
+  let gone = false;
+  const exited = new Promise<void>((done) => proc.once("exit", () => { gone = true; done(); }));
+  let quitting: Promise<void> | null = null;
+  // Chrome quits in order on an interrupt, writing its cookies and tabs first. A TERM signal loses the cookies not yet
+  // written, which is every cookie of a sign-in less than 30 seconds old.
+  const quit = () => (quitting ??= (async () => {
+    if (gone) return;
+    proc.kill("SIGINT");
+    await Promise.race([exited, new Promise((r) => setTimeout(r, QUIT_WAIT_MS))]);
+    if (!gone) proc.kill("SIGKILL");
+    await exited;
   })());
-  return { browser, context, close };
+  return { exited, quit };
+}
+
+export const chromes: Chromes = {
+  async window({ profile, url }) {
+    const path = prepare(profile, true);
+    return quitter(spawn(path, [...common(profile), url], { stdio: "ignore" }));
+  },
+
+  async headless({ profile, url }) {
+    const path = prepare(profile, Boolean(url));
+    const proc = spawn(path, [...common(profile), "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--headless", ...(url ? [url] : [])], { stdio: "ignore" });
+    const { quit } = quitter(proc);
+    const { chromium } = await import("playwright-core");
+    let browser: Browser;
+    try {
+      browser = await chromium.connectOverCDP(`http://127.0.0.1:${await portOf(join(profile, "DevToolsActivePort"), proc)}`, { timeout: 15_000 });
+    } catch (e) {
+      await quit();
+      throw e;
+    }
+    const close = async () => { await browser.close().catch(() => undefined); await quit(); };
+    return { browser, context: browser.contexts()[0]!, close };
+  },
 };
 
-/** The port Chrome wrote, once it has. A Chrome already open on this profile takes the start and quits this one. */
+/** The port Chrome wrote, once it has. */
 async function portOf(file: string, proc: ChildProcess): Promise<number> {
   const until = Date.now() + PORT_WAIT_MS;
   while (Date.now() < until) {
@@ -70,6 +102,5 @@ async function portOf(file: string, proc: ChildProcess): Promise<number> {
     }
     await new Promise((r) => setTimeout(r, 150));
   }
-  proc.kill();
   throw new Error("Chrome did not start");
 }

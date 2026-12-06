@@ -25,6 +25,7 @@ Two lists and no more (owner, 2026-12-02): everything Opal brings is one list, a
 - Nothing in either list copies a character that exists. The Monsters and the figures are new designs.
 - **Opal has no body** (owner, 2026-12-03). It is an orb ([22-room-life.md](22-room-life.md), In front of you), its face is a small orb, and `creature` refuses to write or keep a body or a voice for it.
 - **With nothing chosen, a helper is a figure** (owner, 2026-12-02): every helper, those already in a workspace too. Which one follows from the workspace's name and the assistant's id, so it is the same in the room, on the rail, in portraits, as the cursor and as the picker's current choice. Every figure is scored against that seed and the highest is it (`figureFor`), so a figure added to the list takes only the assistants it wins and the rest stay who they were. At the workspace stage it is still a workspace. Its voice stays cute ([39-voice-tone.md](39-voice-tone.md)).
+- **Every built-in body has a personality and a story** ([51-personality.md](51-personality.md)): a helper has its body's personality unless another is chosen, and the story is what one simulated in the world answers from. A body added to the list ships with both.
 
 The built-in list and automatic selection omit the retired bird bodies and egg-themed figures. Old saved references still resolve to neutral built-in bodies (E14, E16).
 

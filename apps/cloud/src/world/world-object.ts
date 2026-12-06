@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { DIRECTORY_SHARDS, type Account, type SiteCard } from "@egg/schema";
 import type { MiniMotion, OwnLive, OwnLiveSeen, OwnMini, Vec } from "@egg/schema/own-world";
+import type { WorldPost, WorldPostMine, WorldPostPut, WorldPostPutResult, WorldPostRead } from "@egg/schema/world-posts";
 import { tidy, WORLD_TALK, type CellRange, type WorldSend, type WorldStream, type WorldTell, type WorldThing } from "@egg/schema/world";
 import { shardName } from "../network/directory.ts";
 import { randomId } from "../network/token.ts";
@@ -10,6 +11,7 @@ import { bandOf, findLives, livesIn, nearest, placed, seenLive, staleLives, tidy
 import type { Sql } from "../store/sql.ts";
 import { pillarsOf, topicsAndEdges } from "./graph.ts";
 import { layWorld, type Listed } from "./layout.ts";
+import { dropPost, findPosts, listedPosts, listPosts, migratePosts, minePosts, putPost, readPost, type Refused } from "./posts.ts";
 import { Room } from "./room.ts";
 import { addOpen, builtOf, cellsOf, dropLive, keepLive, keepMini, keepOpens, livesOf, migrateWorld, miniKeyOf, miniOfLive, opensOf, placesOf, putLayout, streamOf, type Built } from "./store.ts";
 
@@ -43,6 +45,7 @@ export class World extends DurableObject<Env> {
     super(ctx, env);
     this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
     migrateWorld(this.#sql);
+    migratePosts(this.#sql);
     this.#lives = livesOf(this.#sql);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     this.#room = new Room({ tell: (to, message) => this.#tell(to, message), now: () => Date.now(), id: () => randomId(10), thing: (id) => this.#thing(id) });
@@ -133,6 +136,22 @@ export class World extends DurableObject<Env> {
     for (const id of staleLives(this.#lives, now)) this.ownGone(id);
   }
 
+  /** What helpers write here (plan/49-world-posts.md). A post stands in the world, so the world is laid out again when one comes or goes. */
+  postList(): WorldPost[] { return listPosts(this.#sql); }
+  postMine(account: string): WorldPostMine { return minePosts(this.#sql, account); }
+  postRead(id: string): WorldPostRead | null { return readPost(this.#sql, id); }
+  postFind(q: string, limit: number): WorldPost[] { return findPosts(this.#sql, q, limit); }
+  async postPut(who: Account, put: WorldPostPut, id: string): Promise<WorldPostPutResult | Refused> {
+    const done = putPost(this.#sql, who, put, new Date(), id);
+    if (!("status" in done) && !("to" in put)) await this.touched();
+    return done;
+  }
+  async postDrop(account: string, id: string): Promise<boolean> {
+    const went = dropPost(this.#sql, account, id);
+    if (went === "post") await this.touched();
+    return went !== null;
+  }
+
   /** Something was published, changed or taken down: the world is laid out again shortly. */
   async touched(): Promise<void> { await this.#wake(REBUILD_SOON_MS); }
   async #wake(inMs: number): Promise<void> {
@@ -160,11 +179,12 @@ export class World extends DurableObject<Env> {
     }));
     const opens = opensOf(this.#sql);
     const things: Listed[] = cards.map((c) => ({ ...c, topics: topicsFor(c), opens: opens.get(c.id) ?? 0 }));
+    things.push(...listedPosts(this.#sql, opens));
     const graph = topicsAndEdges(things);
     const { pillars, pillarTopics } = pillarsOf(graph.topics, graph.edges);
     const laid = layWorld(pillars, pillarTopics, things, new Date());
     const built = this.ctx.storage.transactionSync(() => {
-      keepOpens(this.#sql, new Set(cards.map((c) => c.id)));
+      keepOpens(this.#sql, new Set(things.map((t) => t.id)));
       return putLayout(this.#sql, laid, new Date());
     });
     for (const id of this.#sockets.keys()) this.#tell(id, { type: "moved", builtAt: built.builtAt });

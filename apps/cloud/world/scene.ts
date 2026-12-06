@@ -37,6 +37,7 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
   const escapes: (() => boolean)[] = [];
   const billboards = new Set<THREE.Object3D>();
   const warmed: THREE.Object3D[] = [];
+  let warming: Promise<void> = Promise.resolve();
   const toastEl = document.createElement("div");
   toastEl.className = "toast";
   toastEl.hidden = true;
@@ -85,8 +86,14 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
       object.traverse((node) => { node.frustumCulled = false; });
       // A shader is thrown away when nothing uses it any more, so what was warmed is kept, undrawn.
       warmed.push(object);
+      // One at a time: three keeps one place for what it is writing, and two at once leave the picture stuck.
+      const before = warming;
+      let free = (): void => undefined;
+      warming = new Promise((done) => { free = done; });
+      await before;
       // A shader is written for the lights there are, so these are written under the scene's own.
       try { await renderer.compileAsync(object, camera, scene); } catch { /* It is written when it is first drawn instead. */ }
+      free();
     },
     toast(text, ms = 3600) {
       toastEl.textContent = text;

@@ -37,7 +37,7 @@ Composio is the first implementation (`sources/composio.ts`): plain HTTPS to its
 ## The key
 
 - The owner types the Composio API key once, in Settings, Apps. Nothing is done in a terminal.
-- It goes once to the owner's own worker. The Hub keeps it sealed with the vault key, in a store of its own, with the delivery secret Composio gives back. It is not in the vault an assistant can name: no assistant can list it or use it, and it never enters a machine. This Mac does not keep it.
+- It goes once to the owner's own worker, or with none to the shared one, where apps are signed in to and acted in but no event starts a routine ([50-shared-reach.md](50-shared-reach.md)). The Hub keeps it sealed with the vault key, in a store of its own, with the delivery secret Composio gives back. It is not in the vault an assistant can name: no assistant can list it or use it, and it never enters a machine. This Mac does not keep it.
 - A Composio project has one delivery address. Connecting points it at `<cloud>/source/composio`; an address already there is replaced. So one Composio project serves one worker.
 - The owner is one user to the source, named after the worker's address (`egg-` and 16 hex characters), the same each time a key is added.
 - Removing the key stops every trigger at the source and removes the address. The triggers stay in their routines and start again when a key is added.

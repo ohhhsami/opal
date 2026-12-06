@@ -1,5 +1,7 @@
 // The voice session is created through the daemon. There is no client token: the key stays here.
 // The page posts its WebRTC offer; the daemon adds the session config and returns OpenAI's answer.
+import { mannerLine } from "@egg/schema";
+import { personalityNow } from "../hatchlings/character.ts";
 import { HttpError } from "../http/router.ts";
 import type { Services } from "../services.ts";
 
@@ -16,7 +18,7 @@ export function voiceError(status: number, body: string): string {
 }
 
 type Turn = { role: "user" | "assistant"; text: string };
-type Builder = (o: { model?: string; drawerModel?: string; hatchlingName?: string; eggSummary?: string; helperJobs?: string; resume?: Turn[]; delegation?: "responses" | "client" }) => unknown;
+type Builder = (o: { model?: string; drawerModel?: string; hatchlingName?: string; manner?: string; eggSummary?: string; helperJobs?: string; resume?: Turn[]; delegation?: "responses" | "client" }) => unknown;
 
 export async function createVoiceSession(s: Services, sdp: string, resume: Turn[] = [], delegation: "responses" | "client" = "responses"): Promise<{ sdp: string; sessionId: string }> {
   if (!s.keys.openai) throw new Error("Add an OpenAI key in settings to talk by voice");
@@ -25,7 +27,7 @@ export async function createVoiceSession(s: Services, sdp: string, resume: Turn[
   const first = def.hatchlings.h_first;
   const eggSummary = `Workspace "${def.egg.name}". Collections: ${Object.values(def.collections).map((c) => `${c.name} (${c.id})`).join(", ") || "none yet"}. Pages: ${Object.values(def.pages).map((p) => `${p.title} (${p.id})`).join(", ") || "none yet"}. Opal and helpers: ${Object.values(def.hatchlings).map((h) => `${s.talks.name(h.id)} (${h.id})`).join(", ")}.`;
   const helperJobs = "Helper jobs: " + Object.values(def.hatchlings).map(h => `${s.talks.name(h.id)} (${h.id}): ${h.job}`).join("\n");
-  const session = buildSessionConfig({ model: s.settings.models.voice, drawerModel: s.settings.models.drawer, hatchlingName: first?.name ?? undefined, eggSummary, helperJobs, resume, delegation });
+  const session = buildSessionConfig({ model: s.settings.models.voice, drawerModel: s.settings.models.drawer, hatchlingName: first?.name ?? undefined, manner: first ? mannerLine(personalityNow(s, first)) : "", eggSummary, helperJobs, resume, delegation });
   const res = await fetch("https://api.openai.com/v1/live/sessions", {
     method: "POST", headers: { authorization: `Bearer ${s.keys.openai}`, "content-type": "application/json" },
     body: JSON.stringify({ session, transport: { type: "webrtc", sdp } }), signal: AbortSignal.timeout(20_000),

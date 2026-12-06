@@ -14,6 +14,7 @@ import { ComputerTile, ComputerWindow } from "./Computer.tsx";
 import { GrowthBody } from "./Growth.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { VoiceChooser } from "./VoicePicker.tsx";
+import { PersonalityChooser } from "./PersonalityPicker.tsx";
 import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx";
 import { EvolutionTab } from "./EvolutionTab.tsx";
 import { RunHistory } from "./RunHistory.tsx";
@@ -85,7 +86,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {h.kind === "first" ? <Face id={id} size={76} /> : <PetChooser id={id} />}
           <div className="hatchling-title">
             {h.kind === "first" ? <div className="growth-name">{name}</div> : <HelperName id={id} name={name} />}
-            <div className="egg-ink-2">{h.job}</div><GrowthChip id={id} open={() => setTab("growth")} />{h.kind !== "first" && <div className="hatchling-voice"><VoiceChooser id={id} /></div>}
+            <div className="egg-ink-2">{h.job}</div><GrowthChip id={id} open={() => setTab("growth")} /><div className="hatchling-voice">{h.kind !== "first" && <VoiceChooser id={id} />}<PersonalityChooser id={id} /></div>
           </div>
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>

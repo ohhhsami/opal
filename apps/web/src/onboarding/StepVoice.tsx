@@ -9,7 +9,7 @@ import { type Mouth, openMouth } from "../stage/mouth.ts";
 import { Bullet, type Option, Options } from "./Bullet.tsx";
 import type { Checked, StepProps } from "./state.ts";
 
-const CHOICES: readonly Option<"local" | "live">[] = [
+export const VOICES: readonly Option<"local" | "live">[] = [
   { id: "local", label: "On this Mac", pro: "Private, nothing to pay", con: "A download first" },
   { id: "live", label: "GPT-Live", pro: "Most natural, talks live", con: "OpenAI key, paid by use" },
 ];
@@ -181,7 +181,7 @@ export function StepVoice(props: StepProps) {
   }, []);
   return (
     <>
-      <Options value={state.ears} options={CHOICES} onChange={(id) => void choose({ ears: id }).catch(() => undefined)} />
+      <Options value={state.ears} options={VOICES} onChange={(id) => void choose({ ears: id }).catch(() => undefined)} />
       {state.ears === "local" ? <Local key="local" {...props} /> : <Live key="live" {...props} />}
     </>
   );

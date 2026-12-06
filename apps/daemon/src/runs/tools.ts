@@ -393,13 +393,13 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     // Files it makes, in any format, and HTML rendered into documents, pictures and motion graphics.
     ...(run.cwd ? fileTools(s, run, run.cwd) : []),
     // People the owner added, reached through a connected channel (plan/30-reaching-others.md).
-    ...(s.cloud.connected ? [messageTool(s, h, run.id)] : []),
+    ...(s.reach.begun ? [messageTool(s, h, run.id)] : []),
     // Only once a phone is paired for calls: plan/40-calls.md.
     ...(s.cloud.connected && s.phone.callPaired ? [callTool(s, h)] : []),
     // Apps whose events can start a routine (plan/41-app-events.md).
     ...(s.cloud.connected ? [appsTool(s)] : []),
     // Opal may do anything the owner can in Egg, through the app's own API.
-    ...(s.cloud.connected && h.kind === "first" && run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds ? [results.page(readAppTool(s.sources))] : []),
+    ...(s.reach.begun && h.kind === "first" && run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds ? [results.page(readAppTool(s.sources))] : []),
     appTool(s, run),
   ];
   // Opal delegates: with delegateOnly it neither changes data nor runs work of its own beside.

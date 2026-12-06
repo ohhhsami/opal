@@ -17,6 +17,10 @@ type Pillar = {
   data: WorldPillar; sig: string; group: THREE.Group; centre: THREE.Vector3;
   detail: THREE.Group; ground: THREE.Mesh; picture: Billboard; body: THREE.Mesh<THREE.BufferGeometry, THREE.Material>; skin: THREE.Material; trim: THREE.Group; bands: Band[];
   label: Billboard; labelY: number; phase: number;
+  /** How much of the tower and of its name shows: less while it stands before a card being read (sight.ts). */
+  seen: number; labelSeen: number;
+  /** Takes it back from sight. */
+  clear: (() => void)[];
 };
 
 export type Pillars = {
@@ -124,7 +128,19 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
     // Clicking a pillar does nothing, but it does stand in the way of what is behind it.
     ctx.pickables.add({ mesh: body, shown: () => showing(body) && skin.opacity > 0.18, pick: () => undefined });
     ctx.layers.pillars.add(group);
-    return { data: p, sig, group, centre: new THREE.Vector3(p.x, p.y + p.height / 2, p.z), body, skin, trim, bands, label, labelY, detail, picture, ground, phase: (hash(p.id) % 360) * 0.024 };
+    const pillar: Pillar = { data: p, sig, group, centre: new THREE.Vector3(p.x, p.y + p.height / 2, p.z), body, skin, trim, bands, label, labelY, detail, picture, ground, phase: (hash(p.id) % 360) * 0.024, seen: 1, labelSeen: 1, clear: [] };
+    // Before a card being read, the tower and its name thin away, each by itself (sight.ts).
+    const wide = (LABEL_HEIGHT * pill.width) / pill.height / 2;
+    pillar.clear = [
+      ctx.use.sight.add({ box: new THREE.Box3(new THREE.Vector3(p.x - p.radius, p.y, p.z - p.radius), new THREE.Vector3(p.x + p.radius, p.y + p.height, p.z + p.radius)), root: trim, fade: (shown) => { pillar.seen = shown; } }),
+      ctx.use.sight.add({ box: new THREE.Box3(new THREE.Vector3(p.x - wide, p.y + labelY - LABEL_HEIGHT / 2 - 0.5, p.z - wide), new THREE.Vector3(p.x + wide, p.y + labelY + LABEL_HEIGHT / 2 + 0.5, p.z + wide)), fade: (shown) => { pillar.labelSeen = shown; } }),
+    ];
+    return pillar;
+  }
+
+  function drop(old: Pillar): void {
+    for (const clear of old.clear) clear();
+    ctx.drop(old.group);
   }
 
   return {
@@ -135,10 +151,10 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
         const sig = [p.x, p.y, p.z, p.radius, p.height, p.tagCount, p.title].join("|");
         const old = all.get(p.id);
         if (old?.sig === sig) { old.data = p; continue; }
-        if (old) ctx.drop(old.group);
+        if (old) drop(old);
         all.set(p.id, build(p, sig));
       }
-      for (const [id, old] of all) if (!seen.has(id)) { ctx.drop(old.group); all.delete(id); }
+      for (const [id, old] of all) if (!seen.has(id)) { drop(old); all.delete(id); }
     },
 
     frame(_dt, t) {
@@ -151,14 +167,17 @@ export function createPillars(ctx: Ctx, active: (cx: number, cz: number) => bool
         if (!p.group.visible) continue;
         p.detail.visible = distance < (p.detail.visible ? 460 : 410);
         p.picture.visible = p.ground.visible = !p.detail.visible;
-        p.label.material.opacity = (active(p.data.cx, p.data.cz) ? 1 : 0.56) * fade;
+        p.label.material.opacity = (active(p.data.cx, p.data.cz) ? 1 : 0.56) * fade * p.labelSeen;
         if (!p.detail.visible) continue;
         // Level with the pillar and close to its axis, it thins to nothing.
         const level = eye.y >= p.data.y - 6 && eye.y <= p.data.y + height + 30;
         const through = level ? easeInOutCubic(clamp((Math.hypot(eye.x - p.centre.x, eye.z - p.centre.z) - radius * 1.02) / Math.max(1, radius * 0.9), 0, 1)) : 1;
-        p.skin.opacity = through;
-        p.body.visible = through > 0.02;
-        p.body.castShadow = through > 0.5;
+        const solid = through * p.seen;
+        p.skin.opacity = solid;
+        p.body.visible = solid > 0.02;
+        p.body.castShadow = solid > 0.5;
+        // Thinning before a card, it is drawn after the card, so it fades over it.
+        p.body.renderOrder = p.seen < 1 ? 40 : 0;
         p.trim.visible = through > 0.6;
         p.label.material.opacity *= through;
         p.label.position.y = p.labelY + Math.sin(t * 0.7 + p.phase) * 0.5;

@@ -4,9 +4,11 @@ What this file decides: an assistant paying at a shop with one of the cards the 
 
 Decided by the owner on 2026-12-04: prepaid or virtual cards the owner tops up, so each balance is the most that can ever go. Several cards, each with an optional note on what it is for.
 
+Which card, the owner's rule of 2026-12-06: only one from a separate account made for Opal alone, a virtual card for preference, and never a card of the owner's personal account. The form says so above its fields and so does setup's card bullet ([48-onboarding.md](48-onboarding.md)), in the same words (`CARD_RULE`). Opal cannot check it: an issuer does not say whose account a number is on.
+
 ## The cards
 
-- Settings, Wallet, Add card: number, expiry, security code, name on card, postcode, what it is for (optional, like "groceries, travel"), currency, the most per purchase, the most per month. The form's own label says what card: "Prepaid or virtual card".
+- Settings, Wallet, Add card: number, expiry, security code, name on card, postcode, what it is for (optional, like "groceries, travel"), currency, the most per purchase, the most per month. The form's own label is the rule above.
 - The form, changed by the owner on 2026-12-06: a label over every field. The number is grouped as printed (4-6-5 for Amex) with its brand at the end of the field; the expiry adds its slash; the security code is as long as the brand's (4 for Amex). A wrong number, a past expiry or a month below one purchase shows under its field once the owner leaves it, and Add waits until all is right. What it is for has chips: Groceries, Travel, Subscriptions, Online shopping. Currency is a list of every currency by name, this Mac's region's first. Amounts take a comma or a point and show the currency's sign at the end.
 - Up to 8 cards. Two with the same last four are refused, since a run names a card by them.
 - Checked before it leaves the page: the number by its check digit, an expiry not past, limits above zero.

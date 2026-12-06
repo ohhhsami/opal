@@ -6,7 +6,7 @@ What this file decides: the virtual computer each automated assistant has in the
 
 Every cloud-backed assistant has its own real virtual computer: a Linux machine with a file system, a terminal, the ability to install software, and a real browser on the internet. It keeps working when the laptop is closed. The user can watch its screen and take over.
 
-It runs in the owner's own Cloudflare account.
+It runs in the owner's own Cloudflare account, so what a helper does there is the owner's alone. That account is a choice (the owner, 2026-12-06): without one, helpers work on the Mac, and Everyone and publishing are on the shared network all the same ([34-publishing.md](34-publishing.md)).
 
 ## The two halves
 

@@ -5,6 +5,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { amount, currencies, digits, expiryError, formatExpiry, formatNumber, localCurrency, numberError, shape, symbol } from "./card-input.ts";
 
 type Typed = Record<"number" | "expiry" | "cvc" | "name" | "postcode" | "note" | "currency" | "perPurchase" | "perMonth", string>;
+/** Which card, said wherever one is asked for (plan/44-wallet.md). */
+export const CARD_RULE = "Only a card from a separate account made for Opal, best a virtual one. Never your personal card.";
 const USES = ["Groceries", "Travel", "Subscriptions", "Online shopping"];
 
 function Field({ label, error, suffix, pick, wide, children }: { label: string; error?: string | null; suffix?: string; pick?: boolean; wide?: boolean; children: ReactNode }) {
@@ -53,7 +55,7 @@ export function WalletForm({ open, cards, busy, onCancel, onAdd, onSave, onRemov
 
   return (
     <form className="link-form wallet-form" data-stack autoComplete="on" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <span className="link-note">{fresh ? "Prepaid or virtual card" : cardLabel(open)}</span>
+      <span className="link-note" data-rule={fresh ? "" : undefined}>{fresh ? CARD_RULE : cardLabel(open)}</span>
       {fresh && (
         <>
           <span className="link-fields">

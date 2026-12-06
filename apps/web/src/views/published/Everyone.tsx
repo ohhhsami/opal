@@ -12,8 +12,9 @@ import { useFrameAppearance } from "./frame-appearance.ts";
 import { useTuck } from "./tuck.ts";
 import { followWorld } from "./world-progress.ts";
 import { follow, type ThreadTell } from "./world-thread.ts";
+import { WorldPosts } from "./WorldPosts.tsx";
 
-type FromWorld = { world?: string; type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown };
+type FromWorld = { world?: string; type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown; ref?: string; name?: string; turns?: unknown };
 type Answer = { ok: boolean; status: number; body: unknown };
 
 export function Everyone({ active }: { active: boolean }) {
@@ -67,6 +68,15 @@ export function Everyone({ active }: { active: boolean }) {
           target?.postMessage({ type: "egg:game-builds-result", n: m.n, ...data }, e.origin);
         void get<{ builds: GameBuild[] }>(`/api/game-builds${talk}`).then(reply, () => reply({ error: "Couldn’t load game builds" }));
       }
+      // Words to someone simulated in the world (plan/51-personality.md): answered by the owner's own model.
+      else if (m.type === "egg:npc-say" && url && e.origin === new URL(url).origin && typeof m.n === "number") {
+        const target = frame.current?.contentWindow;
+        const origin = e.origin;
+        void post<{ text: string }>("/api/world/npc", { ref: m.ref, name: m.name, text: m.text, turns: m.turns }).then(
+          (r) => target?.postMessage({ type: "egg:npc-said", n: m.n, text: r.text }, origin),
+          (err: Error) => target?.postMessage({ type: "egg:npc-said", n: m.n, error: err.message }, origin),
+        );
+      }
       else if (m.type === "egg:ask" && typeof m.text === "string" && m.text.trim()) {
         // Something to make, in a conversation of its own (plan/17-conversation.md, Made apart): never the hatchling's
         // thread, never handed to a helper. Asked with a thread, the world is told how it goes: only the network's own
@@ -116,6 +126,7 @@ export function Everyone({ active }: { active: boolean }) {
       {tuck.tucked && <div className="pub-edge" aria-hidden onPointerEnter={tuck.show} />}
       <div className="pub-world egg-surface" ref={tuck.surface}>
         {url && network && <iframe ref={frame} key={url} src={url} onLoad={sendAppearance} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
+        {active && account && url && network && <WorldPosts />}
         {network === null && <button type="button" className="egg-button pub-world-setup" inert={!active} onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>}
       </div>
     </section>

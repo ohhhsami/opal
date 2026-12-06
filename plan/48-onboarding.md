@@ -1,6 +1,6 @@
 # 48 Onboarding
 
-What this file decides: what the owner sees and does the first time Opal opens, before there is a room. Four steps over one scene that grows with them. Serves E2, E14, E15 and E16 in [00-brief.md](00-brief.md). Signing in to a model is owned by [28-cloud-sign-in.md](28-cloud-sign-in.md), the voices by [07-stage-voice-canvas.md](07-stage-voice-canvas.md) and [25-local-ears.md](25-local-ears.md), channels by [23-channels.md](23-channels.md), apps by [41-app-events.md](41-app-events.md).
+What this file decides: what the owner sees and does the first time Opal opens, before there is a room. Four steps over one scene that grows with them. Serves E2, E14, E15 and E16 in [00-brief.md](00-brief.md). Signing in to a model is owned by [28-cloud-sign-in.md](28-cloud-sign-in.md), the voices by [07-stage-voice-canvas.md](07-stage-voice-canvas.md) and [25-local-ears.md](25-local-ears.md), channels by [23-channels.md](23-channels.md), apps by [41-app-events.md](41-app-events.md), where they live with no cloud by [50-shared-reach.md](50-shared-reach.md).
 
 ## When it shows
 
@@ -16,11 +16,12 @@ In this order, the owner's (2026-12-05). Each is a list of at most four bullets:
 |---|---|---|---|---|
 | 1 | Model | The agent is installed. Sign in. Opal answers. | The bundled program is found; the program's own word on who is signed in; one short question answered by it | No |
 | 2 | Voice | On this Mac: allow the microphone, install the voice models, say hello, Opal says hello back. GPT-Live: paste the OpenAI key, allow the microphone, say hello. | The browser's permission; the models loaded; words heard (on this Mac) or a voice loud enough for long enough (GPT-Live); OpenAI taking the key | Yes |
-| 3 | Connections | Give Opal a cloud on Cloudflare. Pair a chat app. Connect your apps. | The worker answering; a channel paired; an app signed in to | Yes |
+| 3 | Connections | Give helpers cloud computers, on your own Cloudflare. Pair a chat app. Connect your apps. Add a card to pay with. | The worker answering; a channel paired; an app signed in to; a card in the wallet | Yes |
 | 4 | Your name | One field, and Begin. | Not empty | No |
 
 - **Next** is lit only when every bullet of the step is done. Before that the button says Skip on steps 2 and 3, and is off on step 1.
 - **Back** goes one step back and keeps what was done.
+- A bullet's button that opens something opens it in a pop-up over the whole view, the app's own sheet (the owner, 2026-12-06): the sign-in terminal, a chat app, apps, the card's form. The steps stay as they are under it. Its cross and Escape shut it; in the terminal Escape goes to the program.
 - The workspace is made unasked at step 3, named Home: channels and apps belong to one. The owner is not asked to name it.
 - At Begin the name is kept, Opal's light fills the view to white, and the room opens on that white.
 
@@ -36,8 +37,8 @@ Three cards, one chosen. No card is called best: each says one strength and one 
 
 - Chosen before the owner chooses (`firstModel`): a subscription already signed in, either maker's. Paying by use only when it is the one sign-in there is. With nothing signed in, Claude.
 - Claude Code and Codex ship inside Opal. The first bullet says so ("Built into Opal, nothing to do") and there is nothing to install.
-- Sign in opens a terminal in the sheet running the maker's own program, unmodified: `claude auth login`, `codex login`, or Claude Code's Console sign-in. Opal never sees or holds the sign-in; it asks the program afterwards. The limits are in file 28.
-- While the terminal is open only the chosen card is shown, so the sheet fits.
+- Sign in opens a terminal in a pop-up running the maker's own program, unmodified: `claude auth login`, `codex login`, or Claude Code's Console sign-in. Opal never sees or holds the sign-in; it asks the program afterwards. The limits are in file 28.
+- The pop-up shuts itself when the program ends signed in. Shut by hand, Opal asks who is signed in again.
 - "Opal answers" asks the signed-in agent for one word. A failure shows the agent's own reason and Try again.
 
 ### Voice
@@ -55,8 +56,10 @@ Two cards, the same way.
 
 ### Connections
 
-- The cloud comes first: chat apps and other apps reach Opal through it. Set up runs the same setup as Settings ([09-cloud-halves.md](09-cloud-halves.md)).
-- Pair a chat app and Connect your apps open the rows from Settings inside the sheet, unchanged. Without a cloud they say "Needs the cloud".
+- The cloud is the person's own Cloudflare, for their helpers' cloud computers, and it is a choice: Everyone and publishing need none ([34-publishing.md](34-publishing.md)). Chat apps and apps need none either: they are on the shared worker ([50-shared-reach.md](50-shared-reach.md)). It still comes first, because a chat app paired before it has to be paired again after. Set up runs the same setup as Settings ([09-cloud-halves.md](09-cloud-halves.md)).
+- Pair a chat app, Connect your apps and Add a card open the rows from Settings in a pop-up, unchanged. The card's opens straight on its form when there is no card, and shuts when the card is added or Cancel is pressed. Chat apps and apps open with no cloud, and their forms say "Kept on Opal's shared cloud". The card needs one: without it the card has no button and nothing opens, and where the button would be it says what to do first, "Cloud computers first", in the first bullet's own words (the owner, 2026-12-06). A pop-up is never shown for something that cannot be set up yet.
+- Every bullet here has a line under it saying why it is worth having, since none is needed (the owner, 2026-12-06): the cloud, "They work while your Mac sleeps, and what they do there is yours."; a chat app, "Talk to Opal from your phone."; apps, "Opal reads them and acts there."; the card, "Helpers ask you before every payment." The line goes when the bullet is done, and gives way to a note on how it stands.
+- The card's bullet also carries the wallet's rule on which card, in a warm colour ([44-wallet.md](44-wallet.md)). The form says it again, above the card number.
 
 ## The scene
 
@@ -73,12 +76,30 @@ One number, 0 to 4, moves everything. Each bullet done moves it on by its share 
 | 4 | The view has gone round behind Opal: a giant person holds it over an open palm | The name |
 
 - **The stars** are one instanced sprite: 1,000,000 on WebGPU, 300,000 on WebGL2. When frames run slow the scene draws fewer, each a little brighter, and gives them back when a slow stretch passes.
+- **Each star goes round at its own speed**, faster the nearer the middle (the owner, 2026-12-06). The arms are not made of fixed stars: they are where stars crowd and brighten as they pass through, and they turn slower than any star, so they never wind up.
 - **The giant** is a silhouette with no face: head, shoulders, chest, one arm and an open hand under Opal. Neither a man nor a woman. Its skin is night sky, dark with slow clouds of Opal's colours and a pale line of light along every edge, and inside it are 640,000 stars (220,000 on WebGL2), in bands and clouds as a night sky has them. It is a shape of Opal's own, after no character.
 - **The view** follows one hand-written path (`genesis/rig.ts`) and moves like something heavy: no start or stop to see. The pointer leans it a little.
 - **Glow, grain and a darker edge** are one pass after the scene.
 - The subject stands aside for the sheet: to the right when the sheet is beside it, up by half the sheet's height when the sheet is below.
 - **Reduced motion**: the scene cuts from one moment to the next and keeps nearly still.
 - **No WebGL at all**: the sky is three pools of Opal's colours in CSS, and setup works the same.
+
+### What Opal acts out
+
+When one of Connections' four becomes connected, Opal shows what it is for, once, and is the ball again (the owner, 2026-12-06). It is Opal itself that changes: the ball pulls apart the way drops do into a few plain shapes, in its own glass and colours, and they run back into the ball. About six seconds. No words, no maker's mark on any shape.
+
+| Connected | Opal becomes |
+|---|---|
+| Cloud computers | A clock, its short hand going round twice: a whole day and night |
+| A chat app | Three speech bubbles joined by lines to a laptop, drops running along the lines |
+| Apps | Four app tiles (a list, a letter, a calendar, a camera) joined to a laptop, drops going both ways |
+| A card | A card that pays coins into a bag, which gets a tick |
+
+- It plays for what becomes connected while the step is up, not for what was connected already. Under an open pop-up it waits for the pop-up to shut. Two at once play one after the other.
+- Only while the scene rests at Opal. Leaving the step sends the shape back to the ball at once.
+- In a narrow view the shapes are made smaller so they stay inside it. The ball's own size never changes.
+- Reduced motion and the flat fallback play nothing.
+- The shapes are a flat figure facing the eye, drawn in the ball's place by distance (`genesis/acts.ts` is each moment's pieces, `shapes.ts` draws them, `glass.ts` is the glass both share). With one piece it is the ball exactly, so the swap is not seen.
 
 ## The sheet
 
@@ -87,13 +108,22 @@ One number, 0 to 4, moves everything. Each bullet done moves it on by its share 
 - Left of the subject, middle of the height, 440 wide. Under 820 wide it sits at the bottom, at most 64% of the height.
 - Words: the step's name, the cards, the bullets, a button. Nothing explains (E16).
 
+## Rehearsal
+
+`?rehearse` on any copy shows setup with nothing behind it, for watching the scene move (the owner, 2026-12-06).
+
+- The same sheet, cards and bullets over the same scene. Each bullet has a button and is done by pressing it, one at a time. This is the one place a press alone does a bullet, and no pop-up opens.
+- Nothing is asked of the daemon, signed in to, fetched, heard or kept. A bullet with a voice in it moves the scene's light as a voice would.
+- Back gives a step its bullets again. Begin ends it on the page that was there before.
+- It is a mode and not a folder of its own: a second folder would find the same sign-ins on this Mac, so its bullets would be done already.
+
 ## Where it is
 
 | | |
 |---|---|
-| `packages/shell/src/genesis/` | The scene: `mount` (the loop and the one number), `stars`, `planet`, `figure` and `surface` (the giant's shape), `body` (its skin), `giant` (its stars), `sky`, `rig` |
+| `packages/shell/src/genesis/` | The scene: `mount` (the loop and the one number), `stars`, `planet`, `figure` and `surface` (the giant's shape), `body` (its skin), `giant` (its stars), `sky`, `rig`, and `glass`, `acts` and `shapes` (what Opal acts out) |
 | `packages/shell/demo/genesis.html` | The scene alone, with a slider |
-| `apps/web/src/onboarding/` | The sheet: `Onboarding` (the order and the scene), a file per step, `Bullet` (bullets and cards), `glyphs` (the signs) |
+| `apps/web/src/onboarding/` | The sheet: `Onboarding` (the order and the scene), a file per step, `Bullet` (bullets and cards), `glyphs` (the signs), `Popup` (what a bullet's button opens), `Rehearsal` (setup with nothing behind it) |
 | `apps/daemon/src/onboarding.ts` | `GET` and `POST /api/onboarding`, and under it `/reply`, `/openai`, `/workspace`, `/finish` |
 | `apps/daemon/src/runs/claude-sign-in.ts` | Asking Claude Code who is signed in |
 
@@ -106,4 +136,12 @@ One number, 0 to 4, moves everything. Each bullet done moves it on by its share 
 
 Proven 2026-12-06 in headless Chrome on the Mac's GPU, against a private daemon with a stand-in agent, the sign-in terminal and the model's answer faked: every step and bullet state, both layouts, back and forward, the flat fallback, Begin through to the room; 1,000,000 stars at 60 frames a second on WebGPU, 50 to 60 with the giant. `apps/daemon/test/onboarding.test.ts`, `packages/shell/test/genesis.test.ts`.
 
-Not proven: a real sign-in from the sheet's terminal, a real OpenAI key, a spoken hello to the voice on this Mac (a test tone is not speech), the cloud set up from here, WebGL2 on a machine without WebGPU.
+The rehearsal, the same day and way: every bullet of every step by its button, both voice cards, back and forward, and no call to the daemon that was not a read. The arms kept their shape over 40 seconds of turning. Connections' four bullets, their reasons and the card's rule were looked at there too.
+
+The pop-ups, the same day, against a copy with the cloud pretended: each opens over the whole view and shuts by its cross, Escape or Cancel; the card's form at 1440 and 600 wide; the sign-in pop-up with its terminal kept from the daemon.
+
+With no cloud, the same day: the chat and apps bullets open their pop-ups, the card says what comes first, and nothing is sent anywhere by opening them.
+
+What Opal acts out, the same day: all four in the rehearsal at 1440 and 600 wide, on WebGPU and on WebGL2 forced, at 60 frames a second; two in a row; leaving the step; nothing with reduced motion. On the real step, with the daemon's answer changed in the browser: a chat app becoming paired plays, apps connected under a pop-up wait for it to shut, and what was there already plays nothing. `packages/shell/test/acts.test.ts`.
+
+Not proven: Opal acting out a cloud, chat app, app or card really connected, a real sign-in from the pop-up's terminal, a chat app or an app connected from its pop-up with a real cloud or on the shared worker, a real OpenAI key, a spoken hello to the voice on this Mac (a test tone is not speech), the cloud set up from here, a card added from here, WebGL2 on a machine without WebGPU.

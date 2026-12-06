@@ -3,7 +3,7 @@
 import { verifyCandidate } from "./verify.ts";
 import { randomBytes } from "node:crypto";
 import type { Account } from "@egg/schema";
-import { PORT, saveKeys } from "../config.ts";
+import { PORT, SHARED_NETWORK, saveKeys, type Keys } from "../config.ts";
 import type { Services } from "../services.ts";
 import { snap } from "./thumb.ts";
 
@@ -11,6 +11,10 @@ export class NetworkError extends Error {
   readonly status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
+
+/** The network is a worker: the one this copy names, else the shared one, else (where there is none) the owner's own cloud. */
+export const networkOf = (keys: Pick<Keys, "networkUrl" | "cloudUrl">, shared: string = SHARED_NETWORK): string | null =>
+  (keys.networkUrl || shared || keys.cloudUrl)?.replace(/\/$/, "") || null;
 
 export class Network {
   private readonly s: Services;
@@ -27,8 +31,7 @@ export class Network {
     this.snap = take ?? (fetcher ? null : snap);
   }
 
-  /** The network is a worker. Until a shared one is named, it is the owner's own cloud. */
-  get url(): string | null { return (this.s.keys.networkUrl ?? this.s.keys.cloudUrl)?.replace(/\/$/, "") ?? null; }
+  get url(): string | null { return networkOf(this.s.keys); }
   get account(): Account | null { return this.s.keys.networkToken && this.s.keys.networkAccount ? this.s.keys.networkAccount : null; }
   state(): { network: string | null; account: Account | null } { return { network: this.url, account: this.account }; }
 

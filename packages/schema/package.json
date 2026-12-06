@@ -7,8 +7,10 @@
     ".": "./src/index.ts",
     "./world": "./src/world.ts",
     "./own-world": "./src/own-world.ts",
+    "./world-posts": "./src/world-posts.ts",
     "./platform-motion": "./src/platform-motion.ts",
     "./creature": "./src/creature.ts",
+    "./personality": "./src/personality.ts",
     "./creature-look": "./src/creature-look.ts"
   },
   "dependencies": {

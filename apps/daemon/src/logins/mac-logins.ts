@@ -1,14 +1,13 @@
-// Logins, on the Mac (plan/47-logins.md). The owner signs in to a site in Opal's own Chrome; the session (cookies and
-// page storage of that site's domain, never a password) goes once to the worker, which seals it. When a helper finds a
-// session has run out, or every 12 hours, the same Chrome is opened without a window, still signed in, and the fresh
-// session goes up again. Only one Chrome runs on the profile at a time.
+// Logins, on the Mac (plan/47-logins.md). The owner signs in to a site in Opal's own Chrome, which nothing watches
+// while it is open. When it quits, by Save or by the owner, the same profile is opened again without a window and the
+// session (cookies and page storage of that site's domain, never a password) goes once to the worker, which seals it.
+// When a helper finds a session has run out, or every 12 hours, the same is done at the site. One Chrome at a time.
 import { join } from "node:path";
 import { domainOf, inDomains, SESSION_MAX, sessionFor, siteOf, type LoginSession, type LoginsState, type LoginsView } from "@egg/schema";
 import { CONFIG_DIR } from "../config.ts";
 import type { Services } from "../services.ts";
-import { launchChrome, type ChromeLauncher, type OpenChrome } from "./chrome.ts";
+import { chromes as realChromes, type Chromes, type ChromeWindow, type OpenChrome } from "./chrome.ts";
 
-const SNAP_MS = 3_000;
 const RENEW_EVERY_MS = 12 * 60 * 60 * 1000;
 const RENEW_LOOK_MS = 60 * 60 * 1000;
 const SETTLE_MS = 4_000;
@@ -16,20 +15,20 @@ const SETTLE_MS = 4_000;
 const PROVIDERS = ["google.com", "apple.com", "microsoft.com", "microsoftonline.com", "live.com", "facebook.com", "okta.com", "auth0.com", "github.com", "x.com", "twitter.com", "linkedin.com"];
 
 type Snap = { domains: string[]; session: LoginSession };
-type Open = { site: string; chrome: OpenChrome; timer: NodeJS.Timeout; last: Snap | null; done: boolean };
+type Open = { site: string; window: ChromeWindow; done: boolean };
 
 export class MacLogins {
   private s: Services;
-  private launch: ChromeLauncher;
+  private chromes: Chromes;
   private profile: string;
   private open: Open | null = null;
   private failed: string | null = null;
   private lock: Promise<unknown> = Promise.resolve();
   private clock: NodeJS.Timeout | null = null;
 
-  constructor(services: Services, launch: ChromeLauncher = launchChrome, profile = join(CONFIG_DIR, "logins-chrome")) {
+  constructor(services: Services, chromes: Chromes = realChromes, profile = join(CONFIG_DIR, "logins-chrome")) {
     this.s = services;
-    this.launch = launch;
+    this.chromes = chromes;
     this.profile = profile;
   }
 
@@ -58,32 +57,38 @@ export class MacLogins {
     if (this.open) await this.finish(false);
     this.failed = null;
     await this.one(async () => {
-      const chrome = await this.launch({ profile: this.profile, url: `https://${site}`, headless: false });
-      const open: Open = { site, chrome, last: null, done: false, timer: setInterval(() => void this.tick(open), SNAP_MS) };
+      const window = await this.chromes.window({ profile: this.profile, url: `https://${site}` });
+      const open: Open = { site, window, done: false };
       this.open = open;
-      chrome.browser.on("disconnected", () => void this.finish(true, open).catch(() => undefined));
+      void window.exited.then(() => this.finish(true, open)).catch(() => undefined);
     });
   }
 
-  /** Every few seconds the session is read, because Chrome drops a session's cookies when it quits. */
-  private async tick(open: Open): Promise<void> {
-    if (open.done) return;
-    // On a Mac, Chrome stays open with no window: the last window closed means the owner is done.
-    if (!open.chrome.context.pages().length) return void this.finish(true, open).catch(() => undefined);
-    open.last = (await snap(open.chrome, open.site).catch(() => null)) ?? open.last;
-  }
-
-  /** Save (`keep`) or Cancel. Closing the window saves. */
+  /** Save (`keep`) or Cancel. Quitting Chrome saves. */
   async finish(keep: boolean, open = this.open): Promise<void> {
     if (!open || open.done) return;
     open.done = true;
-    clearInterval(open.timer);
-    if (keep && open.chrome.browser.isConnected()) open.last = (await snap(open.chrome, open.site).catch(() => null)) ?? open.last;
-    await open.chrome.close();
-    if (this.open === open) this.open = null;
-    if (!keep) return;
-    if (!open.last?.session.cookies.length) { this.failed = "Nothing to keep: not signed in"; return; }
-    await this.put(open.site, open.last).catch((e: Error) => { this.failed = e.message.slice(0, 160); throw e; });
+    try {
+      await open.window.quit();
+      if (!keep) return;
+      const got = await this.one(() => this.read(open.site)).catch((e: Error) => { this.failed = e.message.slice(0, 160); return null; });
+      if (!got) return;
+      if (!got.session.cookies.length) { this.failed = "Nothing to keep: not signed in"; return; }
+      await this.put(open.site, got).catch((e: Error) => { this.failed = e.message.slice(0, 160); throw e; });
+    } finally {
+      if (this.open === open) this.open = null;
+    }
+  }
+
+  /** The window's last tabs, opened again without a window, and the session they hold. */
+  private async read(site: string): Promise<Snap> {
+    const chrome = await this.chromes.headless({ profile: this.profile });
+    try {
+      await settle(chrome);
+      return await snap(chrome, site);
+    } finally {
+      await chrome.close();
+    }
   }
 
   /** The session ran out in the worker: Opal's Chrome, still signed in, sends a fresh one. False when it cannot. */
@@ -92,12 +97,11 @@ export class MacLogins {
       if (this.open || !this.s.cloud.connected) return false;
       const login = (await this.s.cloud.call<LoginsState>("GET", "/logins")).logins.find((l) => l.site === site);
       if (!login) return false;
-      const chrome = await this.launch({ profile: this.profile, url: `https://${site}`, headless: true });
+      const chrome = await this.chromes.headless({ profile: this.profile, url: `https://${site}` });
       try {
-        const page = chrome.context.pages()[0] ?? (await chrome.context.newPage());
-        await page.waitForLoadState("domcontentloaded", { timeout: 20_000 }).catch(() => undefined);
-        await page.waitForTimeout(SETTLE_MS);
-        if (await page.locator("input[type=password]:visible").count().catch(() => 0)) return false;
+        await settle(chrome);
+        const page = chrome.context.pages().find((p) => inDomains(hostOf(p.url()), login.domains)) ?? chrome.context.pages()[0];
+        if (!page || await page.locator("input[type=password]:visible").count().catch(() => 0)) return false;
         const got = await snap(chrome, site, login.domains);
         if (!got.session.cookies.length) return false;
         await this.put(site, got);
@@ -135,15 +139,22 @@ export class MacLogins {
   }
 }
 
-/** The session of the site's domain, and of the last page's domain when it is another and not a sign-in provider. */
+const hostOf = (url: string): string => { try { return new URL(url).hostname; } catch { return ""; } };
+
+/** Every tab loaded, and a moment for the site's scripts to write their storage. */
+async function settle(chrome: OpenChrome): Promise<void> {
+  await Promise.all(chrome.context.pages().map((p) => p.waitForLoadState("domcontentloaded", { timeout: 20_000 }).catch(() => undefined)));
+  await chrome.context.pages()[0]?.waitForTimeout(SETTLE_MS);
+}
+
+/** The session of the site's domain, and of the last site tab's domain when it is another and not a sign-in provider. */
 export async function snap(chrome: OpenChrome, site: string, saved?: string[]): Promise<Snap> {
   const pages = chrome.context.pages();
   const domains = saved?.length ? [...saved] : [domainOf(site)];
   if (!saved) {
-    let last = "";
-    try { last = new URL(pages.at(-1)?.url() ?? "").hostname; } catch { /* a blank page */ }
+    const last = pages.map((p) => hostOf(p.url())).filter((h) => /\./.test(h) && !PROVIDERS.includes(domainOf(h))).at(-1);
     const extra = last ? domainOf(last) : "";
-    if (extra && !domains.includes(extra) && !PROVIDERS.includes(extra) && /\./.test(extra)) domains.push(extra);
+    if (extra && !domains.includes(extra)) domains.push(extra);
   }
   const cookies = (await chrome.context.cookies())
     .filter((c) => inDomains(c.domain, domains) && c.value.length <= 8192)

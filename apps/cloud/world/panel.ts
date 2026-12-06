@@ -1,7 +1,7 @@
 // The panel at the top left. In the world everyone shares: where this is and how many are here, who you are (your
-// creature opens the choice of one), the tabs Talk, Share, Live and Search, and the way to worlds people build. A
-// visitor not signed in (a guest) sees one Sign in, and only what they can use: Talk with the glad reactions, Live
-// and Search. A world someone builds has a panel of its own
+// creature opens the choice of one), the tabs Talk, Share, Follow, Live and Search, and the way to worlds people build. A
+// visitor not signed in (a guest) sees one Sign in, and only what they can use: Talk with the glad reactions, Follow,
+// Live and Search. A world someone builds has a panel of its own
 // (own/panel.ts). Each tab's own part fills its slot.
 import { tellEgg } from "./api.ts";
 import type { Ctx, Tab } from "./ctx.ts";
@@ -16,10 +16,11 @@ export { el, icon } from "./parts.ts";
 const TABS: TabDef[] = [
   { id: "chat", label: "Talk" },
   { id: "share", label: "Share" },
+  { id: "follow", label: "Follow" },
   { id: "live", label: "Live" },
   { id: "search", label: "Search" },
 ];
-const GUEST: Tab[] = ["chat", "live", "search"];
+const GUEST: Tab[] = ["chat", "follow", "live", "search"];
 
 export function init(ctx: Ctx): void {
   initTips();

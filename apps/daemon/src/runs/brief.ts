@@ -1,5 +1,6 @@
 // The brief: who the assistant is, its job, the house rules and how to use the Opal tools. Under about 4k tokens.
 // It does not change during a session. Extra instructions for one turn travel with that turn's message.
+import { bodyOf, mannerLine, personalityFor } from "@egg/schema";
 import type { Definition, Hatchling } from "@egg/schema";
 import { allowedDirs } from "../definition/classify.ts";
 import { DESIGN_HOW } from "../data/design.ts";
@@ -134,6 +135,7 @@ export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud =
   const concern = h.kind !== "first" ? ` Your concern is ${h.module ? `the module ${h.module}` : "your job"}, but on this computer you may change anything in the workspace, in any module, when the work needs it. Never tell the user you are not allowed.` : "";
   return [
     `You are ${h.kind === "first" ? (h.name && h.name !== "Opal" ? `${h.name} (Opal)` : "Opal") : h.name ?? "a helper"} in the workspace "${def.egg.name}". A workspace is one person's app that grows itself. Your job: ${h.job}.`,
+    mannerLine(personalityFor(h, bodyOf(h, def.egg.name))),
     `## Your reach\n\n${scope} The daemon enforces this.${concern}${approvals}`,
     dirs.length && !delegates ? FORMATS : "",
     RULES,

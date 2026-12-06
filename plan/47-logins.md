@@ -7,8 +7,9 @@ Decided by the owner on 2026-12-06: sign in once in a browser Opal opens, keep t
 ## Signing in, on the Mac
 
 - Settings, Logins: a site field and Sign in. Opal opens its own Chrome window on this Mac at that site. The owner signs in there as usual, with a code, a passkey or "Sign in with Google" if the site asks.
-- Opal's Chrome has a profile of its own in the config folder (`logins-chrome`), kept between sign-ins. It is not the owner's everyday Chrome and holds only these sign-ins. It is a plain Chrome started with a debugging port on 127.0.0.1, not an automated one.
-- While the window is open the row shows the site with Save and Cancel. Save, or closing the window, keeps the session. Cancel keeps nothing.
+- Opal's Chrome has a profile of its own in the config folder (`logins-chrome`), kept between sign-ins. It is not the owner's everyday Chrome and holds only these sign-ins. The window is a bare Chrome: no debugging port and nothing attached while the owner signs in. A debugging port alone makes Chrome tell every page it is automated (`navigator.webdriver`), and Google then refuses "Sign in with Google" with "This browser or app may not be secure".
+- While the window is open the row shows the site with Save and Cancel. Save, or quitting Chrome, keeps the session. Cancel keeps nothing. On a Mac, closing the last window leaves Chrome running, so Save is still needed.
+- Opal quits the window with an interrupt, which writes its cookies to the profile first (a TERM signal loses those under 30 seconds old). Chrome always starts with `--restore-last-session`, so session cookies outlive a quit. The session is then read from the same profile opened without a window, which reopens the window's last tabs.
 - What is kept: the cookies and the page storage of the site's own domain, and of the domain the last page was on when that differs. Never a password, never the owner's other sites.
 - The session goes once to the owner's worker and is sealed in the Hub under a seal name of its own (`login:<site>`), like a card. This Mac keeps nothing but Opal's Chrome profile.
 - The row lists each login: the site, when it was last saved, and Sign in again and Remove. One login per site, up to 30. Saving a site again replaces it.
@@ -56,4 +57,4 @@ egg-login <site> --renew     the session ran out: renews it from the Mac and ope
 - Worker: the sealed store in `apps/cloud/src/logins/`, `egg-login` in `apps/cloud/src/inside-login.ts`, the nudge to the Mac through the Hub.
 - Machine: `container/bin/egg-login.mjs`.
 
-Proven by tests (`apps/cloud/test/logins.test.ts`, `apps/daemon/test/mac-logins.test.ts`), `egg-login.mjs` against a real Chrome (`EGG_BROWSER_TEST=1`, `login.browser.test.ts`), a real Chrome profile keeping a persistent cookie into a later headless run, and the row in the Browser pane against a stand-in cloud, Opal's Chrome opened and closed. Not proven: a real site, the deployed worker, a real machine.
+Proven by tests (`apps/cloud/test/logins.test.ts`, `apps/daemon/test/mac-logins.test.ts`), `egg-login.mjs` against a real Chrome (`EGG_BROWSER_TEST=1`, `login.browser.test.ts`), Opal's Chrome against a real Chrome (`EGG_BROWSER_TEST=1`, `apps/daemon/test/chrome.browser.test.ts`: the window reports `navigator.webdriver` false, session and persistent cookies outlive its quit and are read without a window), and the row in the Browser pane against a stand-in cloud, Opal's Chrome opened and closed. Not proven: a real site, the deployed worker, a real machine.

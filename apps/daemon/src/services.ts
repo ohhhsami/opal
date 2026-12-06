@@ -7,7 +7,9 @@ import { Errands } from "./cloud/errands.ts";
 import { InStep } from "./cloud/in-step.ts";
 import { WorkingComputers } from "./cloud/working.ts";
 import { LocalHalf } from "./cloud/local-half.ts";
+import { Reach } from "./cloud/reach.ts";
 import { Network } from "./publish/network.ts";
+import { WorldPosts } from "./world/posts.ts";
 import { Creatures } from "./creatures/keep.ts";
 import { Makes } from "./makes.ts";
 import { Phone } from "./cloud/phone.ts";
@@ -75,6 +77,8 @@ export class Services {
   readonly growth: Growth;
   readonly talks: Talks;
   readonly cloud: LocalHalf;
+  /** Where chat apps and apps live: the owner's own cloud, else the shared worker. */
+  readonly reach: Reach;
   /** Tasks a local half handed its cloud half, waiting for their answers. */
   readonly errands: Errands;
   /** Keeps cloud halves in step with the egg and with the owner's decisions. */
@@ -95,6 +99,8 @@ export class Services {
   private readonly live: boolean;
   readonly spend: Spend;
   readonly pins: Pins;
+  /** The one helper that writes in the public world, a day at a time (plan/49-world-posts.md). */
+  readonly worldPosts: WorldPosts;
   readonly withdraw: Withdraw;
   /** Every 15 minutes, a cheap glance over the whole egg that says nothing or raises one offer. */
   readonly heartbeat: Heartbeat;
@@ -155,6 +161,7 @@ export class Services {
     this.growth = new Growth(this);
     this.talks = new Talks(this);
     this.pins = new Pins(this);
+    this.worldPosts = new WorldPosts(this);
     this.withdraw = new Withdraw(this);
     this.heartbeat = new Heartbeat(this);
     this.nudges = new Nudges(this);
@@ -170,6 +177,7 @@ export class Services {
       if (ev.type === "data") { this.scheduler.noteData(ev.actor, ev.upserts); this.inStep.changed(ev.removed.length ? "all" : [...new Set(ev.upserts.map((r) => r.collection))]); }
     });
     this.cloud = new LocalHalf(this, options.fetcher);
+    this.reach = new Reach(this, options.fetcher);
     this.network = new Network(this, options.fetcher);
     this.creatures = new Creatures(this);
     this.makes = new Makes(this);
@@ -223,7 +231,12 @@ export class Services {
     const previous=this.keys;
     this.settings = loadSettings();
     this.refreshDecisionApi();
-    if (previous.cloudUrl!==this.keys.cloudUrl || previous.cloudToken!==this.keys.cloudToken) this.phone.people.reset();
+    if (previous.cloudUrl!==this.keys.cloudUrl || previous.cloudToken!==this.keys.cloudToken) {
+      // Chat apps and apps live somewhere else now (cloud/reach.ts). What the shared worker kept for this copy goes.
+      this.phone.people.reset();
+      this.phone.moved();
+      void this.reach.leave().catch(() => undefined);
+    }
     if (!this.driverProvided) { void this.driver.close?.()?.catch(() => undefined); this.driver = Services.driverFor(this.settings); }
     for (const d of this.brains.values()) void d.close?.()?.catch(() => undefined);
     this.brains.clear();
@@ -391,7 +404,7 @@ export class Services {
 
   start(): void {
     // Each on its own: one that trips over something left behind does not keep the egg from opening.
-    for (const step of [() => this.personal.start(), () => this.resumeInterrupted(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) { this.phone.listen(); this.logins.start(); } }, () => this.withdraw.listen()]) {
+    for (const step of [() => this.personal.start(), () => this.resumeInterrupted(), () => this.scheduler.start(), () => this.keepers.ensure(), () => ensureMerges(this), () => void this.cloud.sync().catch(() => undefined), () => { if (this.live) { this.phone.listen(); this.logins.start(); void this.reach.leave().catch(() => undefined); } }, () => this.withdraw.listen()]) {
       try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }

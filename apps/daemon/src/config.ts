@@ -18,15 +18,19 @@ export const CONFIG_DIR = process.env.EGG_CONFIG_DIR ?? (IN_USE ? join(homedir()
 /** The voice models Egg fetched for this computer (models/store.ts). Staging keeps one set for every egg it tries. */
 export const MODELS_DIR = process.env.EGG_MODELS_DIR ?? (IN_USE ? join(CONFIG_DIR, "models") : join(STAGING_DIR, "models"));
 export const PORT = Number(process.env.EGG_PORT ?? (IN_USE ? 4317 : 4318));
+/** A deployment can provide a shared worker. Without one, each copy uses its configured network or its own cloud. */
+export const SHARED_NETWORK = process.env.EGG_NETWORK_URL ?? "";
 
 /** `claudeToken` is the owner's Claude subscription, as the one-year token `claude setup-token` prints. Cloud hatchlings use it. */
 export type Keys = {
   decisionProvider?: DecisionProvider; jevKey?: string; clefAccountId?: string; clefToken?: string;
   openai?: string; judge?: string; cloudUrl?: string; cloudToken?: string; anthropic?: string; claudeToken?: string;
-  /** The network this copy publishes to (plan/34-publishing.md). Unset, it is the owner's own cloud. */
+  /** The network this copy publishes to (plan/34-publishing.md). Unset, it is the shared one (`SHARED_NETWORK`). */
   networkUrl?: string;
   /** The owner's session on the network, and who it says they are. */
   networkToken?: string; networkAccount?: { id: string; name: string };
+  /** This copy's key on the shared worker, made here, where its chat apps and apps live with no cloud of its own (cloud/reach.ts). `copyBegun` once something was kept there. */
+  copyKey?: string; copyBegun?: boolean;
 };
 
 /** Which model does which job is configuration, not code. */

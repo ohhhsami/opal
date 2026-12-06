@@ -33,7 +33,7 @@ function picture(url: string): Promise<HTMLImageElement | null> {
   return asked;
 }
 
-export const kindIcon = (thing: Pick<WorldThing, "kind" | "together">): IconName => (thing.kind === "document" ? "document" : thing.together ? "together" : "site");
+export const kindIcon = (thing: Pick<WorldThing, "kind" | "together">): IconName => (thing.kind === "post" ? "chat" : thing.kind === "document" ? "document" : thing.together ? "together" : "site");
 
 /** Where the picture goes, before it has come or when there is none: a wash of the card's colour and what kind of thing it is. */
 function wash(g: CanvasRenderingContext2D, accent: string, icon: IconName): void {

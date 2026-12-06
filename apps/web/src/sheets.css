@@ -76,6 +76,8 @@
 .link-search { display: flex; gap: 8px; width: 100%; }
 /* The wallet: what card to use, fields side by side, and the latest payments. */
 .link-form > .link-note { justify-content: flex-start; font-size: 12.5px; color: var(--egg-ink-3); }
+/* Which card to give the wallet (plan/44-wallet.md): a rule, so it is not quiet. */
+.link-form > .link-note[data-rule] { color: color-mix(in oklch, var(--egg-tone-amber), var(--egg-ink) 40%); }
 .link-form .link-fields { display: flex; gap: 8px; justify-content: stretch; }
 .link-fields > .well { flex: 1; }
 /* A field whose value alone would not say what it is keeps its label above it. */

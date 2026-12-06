@@ -51,6 +51,27 @@ const RETIRED_CREATURES: Readonly<Record<string, CreatureRef>> = {
 export function activeCreatureRef(ref: CreatureRef): CreatureRef {
   return Object.hasOwn(RETIRED_CREATURES, ref) ? RETIRED_CREATURES[ref]! : ref;
 }
+/** A number from text, well stirred, so texts that differ by a letter land far apart. */
+function stirred(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+/**
+ * The body of a helper that never chose one: every figure is scored against the seed and the highest is it, so a
+ * figure added to the list takes only the helpers it wins and every other stays who it was. Empty for an empty list.
+ * Here, not in the shell, so that the daemon names the same body the room draws.
+ */
+export function unchosenFigure(seed: string, among: readonly CreatureRef[]): CreatureRef {
+  let best = "", top = -1;
+  for (const ref of among) {
+    const score = stirred(`${ref}\n${seed}`);
+    if (score > top || (score === top && ref < best)) { best = ref; top = score; }
+  }
+  return best;
+}
 export const ownCreatureId = (ref: CreatureRef): string | null => (ref.startsWith(OWN_CREATURE) ? ref.slice(OWN_CREATURE.length) : null);
 /** A made creature's id: 16 of a-z and 2-7, the same in an egg and on the network, so `own:<id>` means one thing everywhere. */
 export const CREATURE_ID = /^[a-z2-7]{16}$/;

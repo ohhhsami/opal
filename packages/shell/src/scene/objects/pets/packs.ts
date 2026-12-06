@@ -1,7 +1,7 @@
 // Which creatures there are (plan/37-creatures.md): Egg's one list (the ten of the room, the Monsters and the
 // figures together) and those the page has been given as documents. A reference names one anywhere a creature is
 // chosen; this turns it into a sculpture.
-import { activeCreatureRef, BUILT_IN_ANIMALS, OWN_CREATURE, ownCreatureId } from "@egg/schema/creature";
+import { activeCreatureRef, BUILT_IN_ANIMALS, OWN_CREATURE, ownCreatureId, unchosenFigure } from "@egg/schema/creature";
 import type { CreatureDoc, CreatureRef } from "@egg/schema/creature";
 import { SPECIES, speciesFor } from "../../../types.ts";
 import type { Species } from "../../../types.ts";
@@ -77,15 +77,6 @@ export function onCreatures(fn: () => void): () => void {
 
 const FIGURE_REFS = Object.keys(FIGURES).filter((ref) => activeCreatureRef(ref) === ref);
 const unchosen = new Map<string, CreatureRef>();
-/** A number from text, well stirred, so texts that differ by a letter land far apart. */
-function stirred(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
 /**
  * The body of a hatchling that never chose one (plan/37-creatures.md): one of the figures, the same every time
  * for the same seed, wherever it is drawn. Every figure is scored against the seed and the highest is it, so a
@@ -95,11 +86,7 @@ export function figureFor(seed: string, among: readonly string[] = FIGURE_REFS):
   const own = among === FIGURE_REFS;
   const kept = own ? unchosen.get(seed) : undefined;
   if (kept) return kept;
-  let best = "", top = -1;
-  for (const ref of among) {
-    const score = stirred(`${ref}\n${seed}`);
-    if (score > top || (score === top && ref < best)) { best = ref; top = score; }
-  }
+  const best = unchosenFigure(seed, among);
   if (!best) return speciesFor(seed);
   if (own) { if (unchosen.size > 2000) unchosen.clear(); unchosen.set(seed, best); }
   return best;

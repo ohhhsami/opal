@@ -93,6 +93,35 @@
 [data-egg-mode="dark"] .pub-world iframe { color-scheme: dark; }
 .pub-world:has(.pub-world-setup) { display: grid; place-items: center; }
 .pub-world-setup { background: var(--egg-surface); }
+/* A helper that writes in the world (plan/49-world-posts.md): the offer, then one button, at the foot of the world's window. */
+.pub-world { position: relative; }
+.wp-foot { all: unset; box-sizing: border-box; cursor: pointer; position: absolute; left: 16px; bottom: 16px; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border-radius: 16px; font-size: 12.5px; font-weight: 550; color: var(--egg-ink-2); background: color-mix(in oklch, var(--egg-surface) 86%, transparent); backdrop-filter: blur(24px) saturate(1.4); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 12px 28px -16px var(--egg-shadow); }
+.wp-foot:hover, .wp-foot[data-on] { color: var(--egg-ink); }
+.wp-foot:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.wp-foot svg { color: var(--egg-accent); }
+.wp-offer { position: absolute; left: 16px; bottom: 16px; width: min(300px, calc(100% - 32px)); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; border-radius: 22px; background: color-mix(in oklch, var(--egg-surface) 92%, transparent); backdrop-filter: blur(30px) saturate(1.5); box-shadow: 0 0 0 1px color-mix(in oklch, var(--egg-accent) 34%, transparent), 0 0 0 5px color-mix(in oklch, var(--egg-accent) 12%, transparent), 0 26px 60px -24px var(--egg-shadow); animation: pub-rise 420ms var(--egg-ease) both; }
+.wp-offer-title { font-size: 15px; font-weight: 600; line-height: 1.25; }
+.wp-offer-note { margin-top: -6px; font-size: 12.5px; color: var(--egg-ink-2); }
+.wp-helpers { display: flex; flex-wrap: wrap; gap: 6px; max-height: 148px; overflow-y: auto; align-self: stretch; }
+.wp-helper { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 44px; max-width: 100%; padding: 0 12px 0 6px; border-radius: 14px; font-size: 13px; font-weight: 500; background: var(--egg-hover); transition: background 140ms, box-shadow 140ms; }
+.wp-helper > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp-helper:hover { background: var(--egg-line); }
+.wp-helper:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.wp-helper[aria-pressed="true"] { background: color-mix(in oklch, var(--egg-accent) 14%, var(--egg-surface)); box-shadow: inset 0 0 0 1.5px var(--egg-accent); }
+.wp-sheet { display: flex; flex-direction: column; gap: 22px; }
+.wp-sheet section { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.wp-label { margin: 0; font-size: 12px; font-weight: 600; color: var(--egg-ink-2); }
+.wp-without { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wp-without .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }
+.wp-without .chip .egg-bare { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; cursor: pointer; color: var(--egg-ink-3); }
+.wp-without .chip .egg-bare:hover { color: var(--egg-ink); background: var(--egg-hover); }
+.wp-without .well { all: unset; box-sizing: border-box; flex: 1; min-width: 140px; height: 30px; padding: 0 12px; border-radius: 10px; font-size: 13px; background: var(--egg-hover); color: var(--egg-ink); }
+.wp-without .well:focus { box-shadow: 0 0 0 2px var(--egg-accent); }
+.wp-posted { align-self: stretch; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.wp-posted li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 38px; box-shadow: inset 0 -0.5px 0 var(--egg-line); }
+.wp-posted-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 500; }
+.wp-posted-what { font-size: 12px; color: var(--egg-ink-3); text-transform: capitalize; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .wp-offer { animation: none; } }
 .app[data-world] > :is(.chrome-talk, .wisps) { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 200ms; }
 .pub-top-edge { display: none; }
 @media (hover: hover) and (pointer: fine) {

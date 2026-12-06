@@ -1,0 +1,71 @@
+// Where chat apps and apps live (plan/50-shared-reach.md): the owner's own cloud when there is one, else the shared
+// worker, where this copy has a store of its own behind a key made here. Nothing is asked of the shared worker until
+// the owner has kept something there. Cloud computers, the card and saved logins are never here: they need a cloud
+// of the owner's own.
+import { randomBytes } from "node:crypto";
+import { copyId } from "@egg/schema";
+import { type Keys, saveKeys } from "../config.ts";
+import { networkOf } from "../publish/network.ts";
+import type { Services } from "../services.ts";
+
+export class Reach {
+  private s: Services;
+  private fetcher: typeof fetch;
+  /** Keeps the key. A stand-in worker keeps nothing on disk, so a test never writes the keys file. */
+  private save: (keys: Keys) => void;
+  constructor(services: Services, fetcher?: typeof fetch) { this.s = services; this.fetcher = fetcher ?? fetch; this.save = fetcher ? () => undefined : saveKeys; }
+
+  /** On the owner's own cloud. Only there: Opal's cloud half, voice notes, mail and calls. */
+  get own(): boolean { return this.s.cloud.connected; }
+  private get shared(): string | null { return networkOf({ networkUrl: this.s.keys.networkUrl }); }
+  /** There is somewhere to keep a chat app or an app. */
+  get connected(): boolean { return this.own || !!this.shared; }
+  /** Something is kept there, or may be: the owner's cloud always, the shared worker once this copy wrote to it. */
+  get begun(): boolean { return this.own || (!!this.shared && !!this.s.keys.copyKey && !!this.s.keys.copyBegun); }
+  /** Changes when the place does, so a slow answer from the old place is dropped. */
+  get mark(): string { const k = this.s.keys; return this.own ? `${k.cloudUrl}\n${k.cloudToken}` : `${this.shared}\n${k.copyKey ?? ""}`; }
+
+  private keep(keys: Keys): void { this.s.keys = { ...this.s.keys, ...keys }; this.save(keys); }
+  private key(): string {
+    if (!this.s.keys.copyKey) this.keep({ copyKey: `egc_${randomBytes(32).toString("hex")}` });
+    return this.s.keys.copyKey!;
+  }
+
+  /** The address platforms call, which also names this copy's people and mail on this Mac. */
+  async origin(): Promise<string> {
+    return this.own ? this.s.keys.cloudUrl!.replace(/\/$/, "") : `${this.shared}/c/${await copyId(this.key())}`;
+  }
+
+  /** Where the nudge socket opens, and what it says to be let in. */
+  socket(): { url: string; token: string } {
+    const at = this.own ? this.s.keys.cloudUrl!.replace(/\/$/, "") : this.shared!;
+    return { url: `${at.replace(/^http/, "ws")}/nudge`, token: this.own ? this.s.keys.cloudToken! : this.key() };
+  }
+
+  async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    if (this.own) return this.s.cloud.call<T>(method, path, body);
+    if (!this.shared) throw new Error("No cloud account is connected");
+    const res = await this.fetcher(`${this.shared}${path}`, {
+      method, headers: { authorization: `Bearer ${this.key()}`, ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw new Error(`Cloud ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (method !== "GET" && !this.s.keys.copyBegun) this.keep({ copyBegun: true });
+    return (await res.json()) as T;
+  }
+
+  /**
+   * A cloud of the owner's own has come. What this copy kept on the shared worker goes: its chat apps are taken off
+   * their platforms and its key and sign-ins are wiped. The owner pairs again on their own cloud. Nothing to do
+   * when nothing was kept. A failure keeps the key, so the next start tries again.
+   */
+  async leave(): Promise<void> {
+    const key = this.s.keys.copyKey, shared = this.shared;
+    if (!this.own || !key) return;
+    if (shared && this.s.keys.copyBegun) {
+      const res = await this.fetcher(`${shared}/copy`, { method: "DELETE", headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`Cloud ${res.status}`);
+    }
+    this.keep({ copyKey: undefined, copyBegun: undefined });
+  }
+}

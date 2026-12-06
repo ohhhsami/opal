@@ -1,6 +1,7 @@
 import type { WorldProgress } from "@egg/schema/own-world";
 // The page's calls to the network, and its words with Egg when it is shown inside Egg.
 import type { CellRange, WorldHit, WorldMeta, WorldStream } from "@egg/schema/world";
+import type { WorldPostRead } from "@egg/schema/world-posts";
 import { nameNow } from "./guest-name.ts";
 
 // Opened inside Egg, the owner's visiting session comes in the address, after the #, and is taken out of it at once.
@@ -21,6 +22,8 @@ async function get<T>(path: string, ms = 12_000): Promise<T> {
 export const getMeta = (): Promise<WorldMeta> => get<WorldMeta>("/world/meta");
 export const getStream = (c: CellRange): Promise<WorldStream> => get<WorldStream>(`/world/stream?x0=${c.x0}&x1=${c.x1}&z0=${c.z0}&z1=${c.z1}`, 20_000);
 export const search = (q: string): Promise<{ hits: WorldHit[] }> => get<{ hits: WorldHit[] }>(`/world/search?q=${encodeURIComponent(q)}`);
+/** A helper's post and the replies under it (plan/49-world-posts.md). */
+export const getPost = (id: string): Promise<WorldPostRead> => get<WorldPostRead>(`/world/post?id=${encodeURIComponent(id)}`);
 /** The room's socket: the shared world's, or the world of someone's own this page shows. `from` is where in the shared world the visitor came from. */
 export function socketUrl(): string {
   const query = new URLSearchParams(token ? { t: token } : {});
@@ -45,8 +48,12 @@ export type ToEgg =
    */
   | { type: "egg:ask"; text: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean }
   | { type: "egg:game-builds"; n: number; thread?: string }
+  /** Words said to someone simulated (plan/51-personality.md). Egg answers with `egg:npc-said` and the same `n`. */
+  | { type: "egg:npc-say"; n: number; ref: string; name: string; text: string; turns: NpcTurn[] }
   | { type: "egg:watch-world"; thread: string }
   | { type: "egg:world-ready" };
+/** One line of a talk with someone simulated: the person's, or its own. */
+export type NpcTurn = { who: "you" | "it"; text: string };
 export const tellEgg = (message: ToEgg): void => { if (inEgg) parent.postMessage(message, "*"); };
 
 /**
@@ -61,5 +68,26 @@ export function onEgg(fn: (message: FromEgg) => void): void {
     if (e.source !== parent) return;
     const m = e.data as FromEgg | null;
     if (m && m.type === "egg:thread" && typeof m.thread === "string") fn(m);
+  });
+}
+
+const npcAsks = new Map<number, { done: (text: string) => void; failed: (e: Error) => void }>();
+let npcAsked = 0;
+if (inEgg) addEventListener("message", (e) => {
+  const m = e.data as { type?: string; n?: number; text?: string; error?: string } | null;
+  if (e.source !== parent || m?.type !== "egg:npc-said" || typeof m.n !== "number") return;
+  const ask = npcAsks.get(m.n);
+  npcAsks.delete(m.n);
+  if (typeof m.text === "string" && m.text) ask?.done(m.text);
+  else ask?.failed(new Error(typeof m.error === "string" && m.error ? m.error : "No answer"));
+});
+/** What someone simulated answers, written by Egg's own model (plan/51-personality.md). Only inside Egg. */
+export function askNpc(ask: { ref: string; name: string; text: string; turns: NpcTurn[] }): Promise<string> {
+  if (!inEgg) return Promise.reject(new Error("No answer"));
+  const n = (npcAsked += 1);
+  return new Promise<string>((done, failed) => {
+    npcAsks.set(n, { done, failed });
+    setTimeout(() => { if (npcAsks.delete(n)) failed(new Error("No answer")); }, 40_000);
+    tellEgg({ type: "egg:npc-say", n, ...ask });
   });
 }

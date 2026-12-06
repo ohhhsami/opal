@@ -8,7 +8,7 @@ import type { displayLights } from "./display-light.ts";
 import type { StudioLook } from "./studio.ts";
 
 /** `world` is a tab only in a world someone builds; `search` only in the world everyone shares. */
-export type Tab = "chat" | "share" | "live" | "search" | "world";
+export type Tab = "chat" | "share" | "follow" | "live" | "search" | "world";
 export type Billboard = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
 /** Something in the scene that can be clicked. `shown` false means it is passed through. Higher `priority` wins over nearer. */
@@ -43,6 +43,8 @@ export type Figure = {
   crown(out: THREE.Vector3): THREE.Vector3;
   /** How much of the figure is there: it grows in from nothing and folds away to nothing. 0 hides it. */
   fade(opacity: number): void;
+  /** How much of it shows through: 1, less while it stands before what is being read. Its name and bubble follow it. */
+  seen(): number;
   /** Moves the figure to `to` this frame and poses it by how it got there: facing, lean, limbs, hoop. Call every frame. */
   step(to: THREE.Vector3, dt: number, t: number, opts?: { maxSpeed?: number; face?: number | null; bob?: number; land?: boolean }): void;
   dispose(): void;
@@ -57,6 +59,32 @@ export type Bubble = {
   step(at: THREE.Vector3, dt: number, t: number, opacity?: number, scale?: number): number;
   dispose(): void;
 };
+
+/**
+ * Someone about in the world who is not a person: a hatchling on the wing or in a yard (plan/51-personality.md).
+ * Whoever draws it offers it to sims.ts, so it can be clicked, spoken to and followed.
+ */
+export type Sim = {
+  id: string;
+  /** Which creature it is: a reference of Egg's list. */
+  ref: string;
+  /** What a click lands on. */
+  mesh: THREE.Object3D;
+  shown(): boolean;
+  /** Where its body is. Null when it is not about. */
+  at(out: THREE.Vector3): THREE.Vector3 | null;
+  /** The top of its head, where a bubble starts. */
+  head(out: THREE.Vector3): THREE.Vector3;
+  /** Spoken to: it and whoever it was with stop, and it faces this point. With null they go on. */
+  hold(to: THREE.Vector3 | null): void;
+};
+
+/**
+ * Something that can stand between the view and what is being read (sight.ts). `box` is where it stands, for good;
+ * `ball` is a point that moves, and how far it reaches round it. `root` is thinned by sight itself. `fade` is told
+ * how much of it shows, 0 to 1, for what its owner thins by hand: a label, a material of its own.
+ */
+export type Standing = { root?: THREE.Object3D; box?: THREE.Box3; ball?: { at: THREE.Vector3; radius: number }; fade?(shown: number): void };
 
 /** A view to fly to. Any part left out stays as it is. */
 export type View = { x: number; y: number; z: number; yaw?: number; pitch?: number; radius?: number };
@@ -82,6 +110,8 @@ export type Events = {
   named: { name: string };
   /** Someone else was clicked, or with null let go of. */
   person: { id: string | null };
+  /** Someone simulated is being spoken to, or with null no longer. */
+  sim: { sim: Sim | null };
   /** Which panel tab is showing. */
   tab: { tab: Tab };
   /** A key that no part took: Escape closes things in order. Return true from a handler through `ctx.escape`. */
@@ -95,6 +125,8 @@ export type Services = {
    * stand-in `standIn` gives until it comes. `stage` is how grown: 3 and 4 fly. `outline` is kept for callers and not drawn.
    */
   figures: { make(seed: string, opts?: { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number; standIn?: string; atOnce?: boolean }): Figure };
+  /** sight.ts: what stands before the card being read thins away. The return takes it back: call it before dropping `root`. */
+  sight: { add(it: Standing): () => void };
   /** bubbles.ts */
   bubbles: { make(accent: string): Bubble };
   /** land.ts: the standing world. */
@@ -147,6 +179,17 @@ export type Services = {
     slot(tab: Tab): HTMLElement;
     /** Asks the person to sign in: the network's page on the web, Egg itself inside Egg. */
     signIn(): void;
+  };
+  /** sims.ts: those about who are not people. */
+  sims: {
+    /** Offers one. The return takes it back. */
+    add(sim: Sim): () => void;
+    all(): Sim[];
+    /** The one being spoken to. */
+    talking(): Sim | null;
+    talk(sim: Sim | null): void;
+    /** Says words to the one being spoken to. False when there is none. */
+    say(text: string): boolean;
   };
   /** The lower edge of this person's share row, above their name and current speech. */
   shareBase(id: string): THREE.Vector3 | null;

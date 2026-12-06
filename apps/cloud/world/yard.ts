@@ -2,8 +2,9 @@
 // play in the pen, and the pen has a game of the moment (catch, tag, football, follow the leader); they bounce on the
 // pad; those who tire sleep on the bean bags; those who are talking sit round a table and take turns; the
 // grown ones fly over it all. This draws what that life says, with the room's furniture, at the size of the world.
+// Any of them can be spoken to: then the yard's life stands still until the talk is over (plan/51-personality.md).
 import * as THREE from "three";
-import { ease, hash } from "./config.ts";
+import { ease, hash, turnTo } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
 import { castOf } from "./creatures.ts";
 import { BAG, BALL_R, GEO, Life, OUTLINE, bagGeometry, bagsOf, makeCreature, type Pet, type Resident, type Table } from "./egg.ts";
@@ -34,7 +35,17 @@ const DREAMS = 3;
 /** Further than this from the view, a yard is not drawn. */
 const UNSEEN = 560;
 
-type One = { id: string; species: string; stage: number; pet: Pet; group: THREE.Group; heading: number; turn: number; shown: number; bubble: OwnBubble | null; spoke: boolean; dreams: THREE.Mesh[] };
+type One = {
+  id: string; species: string; stage: number; pet: Pet; group: THREE.Group; heading: number; turn: number; shown: number; bubble: OwnBubble | null; spoke: boolean; dreams: THREE.Mesh[];
+  /** Where it was last drawn, in the room's units, and how far its head is above that. Null while it is not about or asleep. */
+  at: { x: number; y: number; z: number; top: number } | null;
+  /** How far it has turned to whoever speaks to it, 0 to 1, and the way it turned. */
+  away: number; toward: number;
+  /** Takes it back from those who can be spoken to. */
+  back: () => void;
+  /** Its middle in the world, how much of it shows while a card is read past it, and taking it back from that (sight.ts). */
+  mid: THREE.Vector3; seen: number; clear: () => void;
+};
 type Laid = { group: THREE.Group; grown: number };
 
 export type Yard = {
@@ -106,6 +117,8 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
   let talks: { id: string; who: string[] }[] = [];
   let changeAt = 0;
   let round = 0;
+  /** While one of them is being spoken to: which, and the point it faces. */
+  let held: { id: string; to: THREE.Vector3 } | null = null;
 
   function residents(): Resident[] {
     return cast.slice(0, wanted).map((c) => ({ id: c.id, want: asleep.has(c.id) ? "sleep" : "play", flies: c.stage >= 3 }));
@@ -132,7 +145,23 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
     group.scale.setScalar(0.0001);
     root.add(group);
     const dreams = Array.from({ length: c.stage < 3 ? DREAMS : 0 }, () => { const bead = part(GEO.sphere, mats.shell, root, false); bead.visible = false; return bead; });
-    return { id: c.id, species: c.species, stage: c.stage, pet, group, heading: 0, turn: 0, shown: 0, bubble: null, spoke: false, dreams };
+    const one: One = { id: c.id, species: c.species, stage: c.stage, pet, group, heading: 0, turn: 0, shown: 0, bubble: null, spoke: false, dreams, at: null, away: 0, toward: 0, back: () => undefined, mid: new THREE.Vector3(frame.x, top, frame.z), seen: 1, clear: () => undefined };
+    const spot = (out: THREE.Vector3, up: number): THREE.Vector3 => {
+      const p = onYard(frame, one.at!.x, one.at!.z);
+      return out.set(p.x, top + (one.at!.y + up) * YARD.scale, p.z);
+    };
+    one.back = ctx.use.sims.add({
+      id: c.id, ref: c.species, mesh: group,
+      shown: () => root.visible && one.shown > 0.5 && one.seen > 0.5 && !!one.at,
+      at: (out) => (root.visible && one.shown > 0.5 && one.at ? spot(out, 0) : null),
+      head: (out) => (one.at ? spot(out, one.at.top) : out.set(frame.x, top, frame.z)),
+      hold(to) {
+        held = to ? { id: c.id, to } : null;
+        if (to) for (const other of here.values()) other.bubble?.hide();
+      },
+    });
+    one.clear = ctx.use.sight.add({ root: group, ball: { at: one.mid, radius: 0.6 * YARD.scale }, fade: (k) => { one.seen = k; } });
+    return one;
   }
 
   const world = new THREE.Vector3();
@@ -149,8 +178,9 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
     },
 
     step(dt, t) {
-      if (wanted > 0 && life.t >= changeAt) change();
-      life.step(dt);
+      // Spoken to, the yard's life waits: nobody walks on, sits down or goes to bed.
+      if (!held && wanted > 0 && life.t >= changeAt) change();
+      if (!held) life.step(dt);
       // Too far to make out, the yard lives on unseen: nothing of it is drawn or posed.
       root.visible = Math.hypot(ctx.camera.position.x - frame.x, ctx.camera.position.z - frame.z) < UNSEEN;
       if (!root.visible) return;
@@ -189,7 +219,10 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
         one.shown += ((at ? 1 : 0) - one.shown) * ease(dt, 6);
         if (!at) {
           one.group.scale.setScalar(Math.max(0.0001, SIZE * one.shown));
+          one.at = null;
           if (one.shown < 0.01) {
+            one.back();
+            one.clear();
             one.bubble?.dispose();
             for (const bead of one.dreams) root.remove(bead);
             root.remove(one.group);
@@ -198,13 +231,25 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
           continue;
         }
         one.group.position.set(at.x, at.y, at.z);
-        one.group.rotation.y = at.heading;
+        const on = onYard(frame, at.x, at.z);
+        one.mid.set(on.x, top + (at.y + 0.5) * YARD.scale, on.z);
+        // The one spoken to turns to the person, and back afterwards. The yard is mirrored and turned: the way to
+        // the person is taken into the room's own directions.
+        const mine = held?.id === c.id ? held : null;
+        if (mine) {
+          const p = onYard(frame, at.x, at.z);
+          const wx = mine.to.x - p.x, wz = mine.to.z - p.z;
+          const cos = Math.cos(frame.yaw), sin = Math.sin(frame.yaw);
+          one.toward = Math.atan2(-wx * cos + wz * sin, wx * sin + wz * cos);
+        }
+        one.away += ((mine ? 1 : 0) - one.away) * ease(dt, 7);
+        one.group.rotation.y = at.heading + turnTo(at.heading, one.toward) * one.away;
         one.group.scale.setScalar(Math.max(0.0001, SIZE * one.shown));
         // How fast it is turning, for one on the wing to bank into.
         const swung = ((at.heading - one.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
         one.heading = at.heading;
         one.turn += ((dt > 0 ? Math.max(-6, Math.min(6, swung / dt)) : 0) - one.turn) * Math.min(1, dt * 8);
-        const lift = one.pet.tick(t, { busy: false, hover: false, still: false, pace: at.pace, walked: at.walked, asleep: at.asleep, down: at.seated, air: at.y, turn: one.turn, alt: at.alt, talk: at.seated ? (at.talking ? 1 : 0) : undefined });
+        const lift = one.pet.tick(t, { busy: false, hover: false, still: false, pace: held ? 0 : at.pace, walked: at.walked, asleep: at.asleep, down: at.seated, air: at.y, turn: one.turn, alt: at.alt, talk: at.seated ? (at.talking ? 1 : 0) : undefined });
 
         // Asleep, small pearls drift up from it, one after another.
         one.dreams.forEach((bead, i) => {
@@ -219,18 +264,16 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
         if (at.talking && !one.spoke) {
           one.bubble ??= makeBubble(ctx, LOOKS[hash(c.id) % LOOKS.length]!, PRETEND, 0);
           const icon = SAID[Math.floor(rand() * SAID.length)]!;
-          one.bubble.show({ icon }, 1.25, { bounce: icon === "laugh" || icon === "cheer" || icon === "love" });
+          if (!held) one.bubble.show({ icon }, 1.25, { bounce: icon === "laugh" || icon === "cheer" || icon === "love" });
         }
         one.spoke = at.talking;
-        if (one.bubble) {
-          const p = onYard(frame, at.x, at.z);
-          one.bubble.step(world.set(p.x, top + (at.y + lift + 0.98 * (c.stage > 1 ? 1 : 0.8)) * YARD.scale, p.z), dt, t, one.shown);
-        }
+        one.at = at.asleep > 0.6 ? null : { x: at.x, y: at.y, z: at.z, top: lift + 0.98 * (c.stage > 1 ? 1 : 0.8) };
+        if (one.bubble) one.bubble.step(world.set(on.x, top + (at.y + lift + 0.98 * (c.stage > 1 ? 1 : 0.8)) * YARD.scale, on.z), dt, t, one.shown * one.seen);
       }
     },
 
     dispose() {
-      for (const one of here.values()) one.bubble?.dispose();
+      for (const one of here.values()) { one.back(); one.clear(); one.bubble?.dispose(); }
       here.clear();
       tables.clear();
       // The hatchlings' sculptures and the furniture's shapes and materials are everyone's: only the yard itself goes.

@@ -26,7 +26,8 @@ export function App() {
   useEffect(() => { document.title = status?.staging ? "Opal · staging" : "Opal"; }, [status?.staging]);
   useEffect(() => { if (!down) return; const t = setInterval(() => void load(), 1500); return () => clearInterval(t); }, [down]);
   // Setup shows until it is over, workspace or not. It is a night sky, so the page is dark under it.
-  const setup = !!status && !status.trouble && (!status.egg || status.onboarding === true);
+  const [rehearse, setRehearse] = useState(() => new URLSearchParams(location.search).has("rehearse"));
+  const setup = !!status && !status.trouble && (rehearse || !status.egg || status.onboarding === true);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.eggMode = dark || setup ? "dark" : "light";
@@ -47,7 +48,8 @@ export function App() {
   if (!status) return <div className="app-blank" />;
   // An egg that is there and cannot be opened is said, with a way to ask again: never the first-launch setup over it.
   if (status.trouble) return <div className="app-blank"><div className="app-trouble"><span>{status.trouble}</span><button type="button" className="chip" onClick={() => void post<Status>("/api/wake").then(async (s) => { if (s.egg) await connect(); setStatus(s); }).catch(() => setDown(true))}>Try again</button></div></div>;
-  if (setup) return <Suspense fallback={<div className="app-blank" />}><Onboarding status={status} onStatus={setStatus} onDone={(s) => { setStatus(s); void connect().catch(() => setDown(true)); }} /></Suspense>;
+  // At `?rehearse` setup is gone through with nothing behind it, and the page it leaves is the one that was there.
+  if (setup) return <Suspense fallback={<div className="app-blank" />}><Onboarding key={rehearse ? "rehearsal" : "setup"} rehearse={rehearse} status={status} onStatus={setStatus} onDone={(s) => { setRehearse(false); setStatus(s); if (!rehearse) void connect().catch(() => setDown(true)); }} /></Suspense>;
   if (!ready) return <div className="app-blank" />;
   // A picture of one page, for the polish pass: that page alone, nothing else started.
   const shot = shotOf();

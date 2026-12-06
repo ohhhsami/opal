@@ -30,6 +30,8 @@ export type PhoneDeps = {
   nudge(message: Nudge): void;
   /** Calls `due` again at this time. */
   wakeAt(ms: number): Promise<void>;
+  /** Is there a cloud half to answer what the local half does not take? Without one the message waits for the Mac. */
+  half?(): boolean;
   /** `spoken` when the message was a voice note and the answer will be said. */
   chat(hatchling: string, channel: ChannelName, text: string, spoken?: boolean, request?: string, conversation?: string): Promise<ChatBegun>;
   /** Hears a voice note and says a reply as one. Without it every channel is text only. */
@@ -51,6 +53,7 @@ const SAID = {
   "not-provisioned": "I am not set up in the cloud yet. Open Opal on your Mac once.",
   "over-budget": "Today's budget is spent. Back tomorrow.",
   failed: "That did not reach me. Try again.",
+  asleep: "My Mac is asleep. I will answer when it wakes.",
 } as const;
 const DECISIONS: Record<string, Decision> = { o: "once", a: "always", d: "deny" };
 /** The letters a card's options carry, in the order of their numbers. */
@@ -227,6 +230,7 @@ export class Phone {
 
   /** Messages the local half did not take in time go to the cloud half. */
   async due(): Promise<void> {
+    if (this.#d.half?.() === false) return;
     for (const p of overdue(this.#d.sql, this.#d.now().getTime())) await this.#toCloud(p);
     const next = nextDue(this.#d.sql);
     if (next !== null) await this.#d.wakeAt(next);
@@ -292,11 +296,14 @@ export class Phone {
   async #heard(channel: ChannelName, adapter: Adapter, creds: Creds, to: To, text: string, spoken = false, message?: string, attachment?: Ref): Promise<void> {
     const now = this.#d.now();
     const local = this.#d.listeners() > 0;
+    const half = this.#d.half?.() !== false;
     const pending: Pending = { id: `msg_${shortId()}`, channel, text, at: now.toISOString(), due: now.getTime() + (local ? CHANNEL_TAKE_MS : 0), state: "waiting", ...(spoken ? { spoken: 1 } : {}) };
     pending.route = JSON.stringify({ to, message, attachment, language: spoken ? getChannel(this.#d.sql, channel)?.voice : null });
     addPending(this.#d.sql, pending);
-    await this.#d.wakeAt(pending.due);
+    if (half) await this.#d.wakeAt(pending.due);
     await adapter.typing?.(creds, to).catch(() => undefined);
+    // With no cloud half it waits for the Mac, which is told of it when its socket opens. The first to wait says so.
+    if (!local && !half) return void (this.#d.sql.exec("SELECT 1 FROM chat_pending WHERE state='waiting' LIMIT 2").length === 1 && await adapter.send(creds, to, SAID.asleep).catch(() => undefined));
     if (!local) return this.#toCloud(pending);
     this.#d.nudge({ type: "chat", channel, id: pending.id });
   }

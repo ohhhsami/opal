@@ -413,6 +413,24 @@
         "export EGG_AGENT=fake EGG_PORT=4688 CLAUDE_CONFIG_DIR=$PWD/.staging/onb-empty-claude EGG_HOME=$PWD/.staging/onboarding/eggs EGG_CONFIG_DIR=$PWD/.staging/onboarding/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5158 --strictPort"
       ],
       "port": 5158
+    },
+    {
+      "name": "onboarding-try",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4698 EGG_HOME=$PWD/.staging/onboarding-try/eggs EGG_CONFIG_DIR=$PWD/.staging/onboarding-try/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5157 --strictPort"
+      ],
+      "port": 5157
+    },
+    {
+      "name": "posts-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4358 EGG_NETWORK_URL=http://localhost:18941 EGG_HOME=$PWD/.staging/posts-check/eggs EGG_CONFIG_DIR=$PWD/.staging/posts-check/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5188 --strictPort"
+      ],
+      "port": 5188
     }
   ]
 }

@@ -3,6 +3,8 @@
 import type { Router } from "../http/router.ts";
 import { NetworkError } from "../publish/network.ts";
 import type { Services } from "../services.ts";
+import { npcRoutes } from "./npc.ts";
+import { worldPostRoutes } from "./posts-routes.ts";
 
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const PATH = /^\/(worlds|figures)(\/[A-Za-z0-9:_~-]+)*(\?[^#]*)?$/;
@@ -12,6 +14,8 @@ export type WorldAnswer = { ok: boolean; status: number; body: unknown };
 export const worldCall = (method: unknown, path: unknown): boolean => typeof method === "string" && METHODS.has(method) && typeof path === "string" && PATH.test(path);
 
 export function worldRoutes(r: Router, s: () => Services): void {
+  worldPostRoutes(r, s);
+  npcRoutes(r, s);
   // Always answered, never thrown: the page shows what the network said.
   r.post("/api/world/call", async (c): Promise<WorldAnswer> => {
     const b = await c.body<{ method?: unknown; path?: unknown; body?: unknown }>().catch(() => ({} as { method?: unknown; path?: unknown; body?: unknown }));

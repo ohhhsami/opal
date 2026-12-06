@@ -56,6 +56,8 @@ export function init(ctx: Ctx): void {
   let laid: THREE.Group | null = null;
   let laidFor = "";
   const pieces: Scenery[] = [];
+  /** Takes each piece back from sight. */
+  const cleared: (() => void)[] = [];
 
   const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, shadow = true): THREE.Mesh => {
     const m = new THREE.Mesh(geometry, material);
@@ -127,6 +129,7 @@ export function init(ctx: Ctx): void {
     const sig = pillars.map((p: WorldPillar) => `${p.id}:${Math.round(p.x)}:${Math.round(p.z)}`).sort().join("|");
     if (sig === laidFor) return;
     laidFor = sig;
+    for (const clear of cleared.splice(0)) clear();
     if (laid) ctx.drop(laid);
     laid = new THREE.Group();
     pieces.length = 0;
@@ -146,6 +149,8 @@ export function init(ctx: Ctx): void {
       piece.position.set(x, 0, z);
       laid.add(piece);
       pieces.push(scenery(piece));
+      // Before a card being read, it thins away (sight.ts).
+      cleared.push(ctx.use.sight.add({ root: piece, box: new THREE.Box3().setFromObject(piece) }));
     }
     ctx.layers.decor.add(laid);
   }
@@ -166,6 +171,7 @@ export function init(ctx: Ctx): void {
       group.add(puff);
     }
     ctx.layers.decor.add(group);
+    ctx.use.sight.add({ root: group, ball: { at: group.position, radius: size * 2.2 } });
     return { group, piece: scenery(group), x: of(`${key}-x`) * CLOUDS.box, z: of(`${key}-z`) * CLOUDS.box, y: CLOUDS.low + of(`${key}-y`) * (CLOUDS.high - CLOUDS.low), speed: 2.2 + of(`${key}-speed`) * 2.4, phase: of(`${key}-phase`) * 6.3 };
   });
   const wrap = (v: number, round: number): number => round + ((((v - round) % CLOUDS.box) + CLOUDS.box * 1.5) % CLOUDS.box) - CLOUDS.box / 2;

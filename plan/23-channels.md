@@ -8,7 +8,7 @@ The owner messages an assistant in a chat app and gets an answer, whether the Ma
 
 ## Where the channel lives
 
-In the cloud worker, never on the Mac. A channel is a webhook into the worker, so it costs nothing while idle and never depends on the Mac.
+In the cloud worker, never on the Mac: the owner's own, or with none the shared one, where only the Mac answers ([50-shared-reach.md](50-shared-reach.md)). A channel is a webhook into the worker, so it costs nothing while idle and never depends on the Mac.
 
 | Part | Where | Job |
 |---|---|---|

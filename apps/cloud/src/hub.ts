@@ -1,9 +1,10 @@
 // One object for the whole egg: the vault, and the sockets that get a nudge when any inbox grows.
 import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
+import { isCopyHub } from "./copy.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type LoginShown, type LoginsState } from "@egg/schema";
+import { CALL_MODEL, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type LoginShown, type LoginsState } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
@@ -11,6 +12,7 @@ import { adapters } from "./channels/all.ts";
 import type { Answer, Creds, Hooked, Incoming, Sound } from "./channels/adapter.ts";
 import { workersSpeech, type Runner } from "./channels/speech.ts";
 import { migrateChannels } from "./store/channels.ts";
+import { getMeta, setMeta } from "./store/contacts.ts";
 import { sources } from "./sources/all.ts";
 import { AppActions } from "./sources/app-actions.ts";
 import { AppEvents } from "./sources/app-events.ts";
@@ -36,14 +38,13 @@ export class Hub extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
-    migrateVault(this.#sql);
-    migrateModelKeys(this.#sql);
-    migrateChannels(this.#sql);
+    this.#migrate();
+    const copy = (): boolean => this.#copy();
     const key = (): Promise<string | null> => this.modelKey("openai");
     this.#calls = new Calls({
       sql: this.#sql, fetcher: (input, init) => fetch(input, init), key, socket: workerSocket,
       model: () => env.EGG_CALL_MODEL || CALL_MODEL,
-      hatchling: async () => (await env.HATCHLING.getByName(PHONE_HATCHLING).hatchlingName()) ?? "",
+      hatchling: async () => (copy() ? "" : (await env.HATCHLING.getByName(PHONE_HATCHLING).hatchlingName()) ?? ""),
       creds: () => this.#phone.creds("call"),
       said: (chat, text, id) => this.#phone.event("call", { kind: "text", id, chat, text }),
       tell: (text) => this.#phone.tell(text),
@@ -63,21 +64,22 @@ export class Hub extends DurableObject<Env> {
       listeners: () => ctx.getWebSockets().length,
       nudge: (message) => this.nudge(message),
       wakeAt: (ms) => this.#wake(ms),
-      chat: (hatchling, channel, text, spoken, request, conversation) => env.HATCHLING.getByName(hatchling).chat(channel, text, spoken, request, conversation),
-      // Voice notes are heard and said by Workers AI, on the owner's own account.
-      speech: env.AI ? workersSpeech(env.AI as unknown as Runner) : null,
-      decide: (hatchling, approval, decision, remark) => env.HATCHLING.getByName(hatchling).decideApproval(approval, decision, remark),
+      // A copy's hub has no helper's object behind it: what its Mac does not take waits for its Mac.
+      half: () => !copy(),
+      chat: async (hatchling, channel, text, spoken, request, conversation) => (copy() ? { ok: false, reason: "not-provisioned" } : env.HATCHLING.getByName(hatchling).chat(channel, text, spoken, request, conversation)),
+      // Voice notes are heard and said by Workers AI, on the owner's own account: never for a copy.
+      get speech() { return env.AI && !copy() ? workersSpeech(env.AI as unknown as Runner) : null; },
+      decide: async (hatchling, approval, decision, remark) => (copy() ? { ok: false, reason: "No cloud computer" } : env.HATCHLING.getByName(hatchling).decideApproval(approval, decision, remark)),
       ring: (call) => this.#calls.incoming(call),
       now: () => new Date(),
     });
-    migrateSources(this.#sql);
     const from = sources();
     this.#apps = new AppEvents({
       sql: this.#sql,
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
       open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
       source: (name) => from[name],
-      fire: (hatchling, trigger, event) => env.HATCHLING.getByName(hatchling).appEvent(trigger, event),
+      fire: async (hatchling, trigger, event) => (copy() ? undefined : env.HATCHLING.getByName(hatchling).appEvent(trigger, event)),
       background: (work) => ctx.waitUntil(work),
       now: () => new Date(),
     });
@@ -95,6 +97,36 @@ export class Hub extends DurableObject<Env> {
       now: () => new Date(),
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+
+  #migrate(): void {
+    migrateVault(this.#sql);
+    migrateModelKeys(this.#sql);
+    migrateChannels(this.#sql);
+    migrateSources(this.#sql);
+  }
+
+  /**
+   * Is this the hub of a copy with no cloud of its own (copy.ts)? Read from the object's name each time, and kept,
+   * so that a wake with no name still knows: a copy's messages must never reach the owner's own helpers.
+   */
+  #copy(): boolean {
+    const named = isCopyHub(this.ctx.id.name);
+    if (named === null) return getMeta(this.#sql, "copy") === "1";
+    if (named && getMeta(this.#sql, "copy") !== "1") setMeta(this.#sql, "copy", "1");
+    return named;
+  }
+
+  /** A copy leaves: each chat app and app is told to stop calling, then everything it kept here goes. */
+  async leave(): Promise<boolean> {
+    if (!this.#copy()) return false;
+    for (const state of this.#phone.states().channels) if (state.bot) await this.#phone.remove(state.channel).catch(() => false);
+    for (const source of SOURCES) await this.#apps.remove(source).catch(() => false);
+    for (const socket of this.ctx.getWebSockets()) socket.close(1000, "left");
+    await this.ctx.storage.deleteAll();
+    this.#migrate();
+    setMeta(this.#sql, "copy", "1");
+    return true;
   }
 
   /** The nudge socket. It hibernates, so an idle connection costs nothing. */

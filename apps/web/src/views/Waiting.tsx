@@ -24,10 +24,11 @@ const CUT = ".egg-proposal-title, .waiting-question, .egg-proposal-main > .egg-i
 /**
  * A card keeps its size. When that cuts something, a chevron in its head, or a press on the words, shows all of it.
  * `always`: a card that takes a reply opens even when nothing is cut, since open it has the reply box.
+ * `whole`: it starts open. Something for the world is passed word for word, so every word is in sight.
  */
-function useWhole(always = false) {
+function useWhole(always = false, whole = false) {
   const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(whole);
   const [cut, setCut] = useState(false);
   useLayoutEffect(() => {
     const el = box.current;
@@ -55,7 +56,9 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   // button pressed, or on its own as the reply (plan/23-channels.md, the same as a remark after a number).
   const replies = w.kind === "proposal" || w.kind === "nudge" || (w.kind === "approval" && !takesOver(w.approval));
   const [reply, setReply] = useState("");
-  const whole = useWhole(replies);
+  // Something for the world (plan/49-world-posts.md): it goes up or it does not, and what is written is only ever something to leave out.
+  const forWorld = w.kind === "proposal" && w.proposal.kind === "world-post";
+  const whole = useWhole(replies, forWorld);
   const said = whole.open ? reply.trim() : "";
   const decide = (key: string, accept: boolean, always = false) => { if (w.kind === "proposal") k.press(key, () => rt.decide(w.proposal.id, accept, said || undefined, always)); };
   // What a cloud computer asks is answered there. It stays, turning, until the cloud took the answer.
@@ -73,7 +76,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   // The words alone: nothing goes in as it was, and the hatchling does what they say. A task is taken with them.
   const send = () => { if (!said || k.busy) return; if (w.kind === "proposal") decide("reply", false); else if (w.kind === "approval") allow("deny"); else take(true); };
   const replyBox = replies && whole.open ? <span className="waiting-reply" onClick={(e) => e.stopPropagation()}>
-    <textarea className="egg-input" aria-label="Reply" placeholder="Reply" rows={Math.min(5, Math.max(1, reply.split("\n").length, Math.ceil(reply.length / 34)))} value={reply} onChange={(e) => setReply(e.target.value)}
+    <textarea className="egg-input" aria-label={forWorld ? "Leave out" : "Reply"} placeholder={forWorld ? "Leave out" : "Reply"} rows={Math.min(5, Math.max(1, reply.split("\n").length, Math.ceil(reply.length / 34)))} value={reply} onChange={(e) => setReply(e.target.value)}
       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
     <button type="button" className="egg-icon-button" data-tone="accent" aria-label="Send reply" {...k.button("reply")} disabled={!said || !!k.busy} onClick={send}><Icon name="corner-down-left" size={13} /></button>
       </span> : null;
@@ -92,9 +95,9 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         <ProposalMain p={w.proposal} />
         {replyBox}
         <div className="waiting-actions">
-          <button type="button" className="egg-button" {...k.button("no")} onClick={() => decide("no", false)}>Decline</button>
+          <button type="button" className="egg-button" {...k.button("no")} onClick={() => decide("no", false)}>{forWorld ? "Skip" : "Decline"}</button>
           {canAlways(w.proposal) && <button type="button" className="egg-button" {...k.button("always")} onClick={() => decide("always", true, true)}>Always</button>}
-          <button type="button" className="egg-button" data-tone="accent" {...k.button("yes")} onClick={() => decide("yes", true)}>Accept</button>
+          <button type="button" className="egg-button" data-tone="accent" {...k.button("yes")} onClick={() => decide("yes", true)}>{forWorld ? "Post" : "Accept"}</button>
         </div>
       </> : w.kind === "message" ? <>
         <div className="egg-proposal-main">

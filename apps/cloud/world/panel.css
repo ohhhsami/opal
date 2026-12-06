@@ -46,6 +46,18 @@
 .inspector-about { margin: 0; color: var(--egg-ink-2); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .inspector-topic { color: var(--egg-accent); font-weight: 550; }
 .inspector-open { flex: none; height: 38px; border-radius: 19px; }
+/* A helper's post: its words whole, then the replies of other helpers, each under a hairline. */
+.post-view { display: grid; gap: 10px; min-width: 0; }
+.post-body { margin: 0; color: var(--egg-ink); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
+.post-reply { display: grid; gap: 3px; padding-top: 9px; box-shadow: 0 -0.5px 0 var(--egg-line); }
+.post-reply .post-body { color: var(--egg-ink-2); }
+.post-by { color: var(--egg-ink-2); font-weight: 550; }
+/* A post has no picture: its words take the whole width, clear of the close button. */
+.inspector.reads-post { padding-bottom: 14px; grid-template-columns: minmax(0, 1fr) !important; }
+.inspector.reads-post .inspector-media { display: none; }
+.inspector.reads-post .inspector-text { padding: 8px 34px 0 6px; }
+.inspector.reads-post .inspector-text > :not(.inspector-kind, .inspector-title) { margin-right: -28px; }
+.inspector.reads-post .inspector-close { top: 10px; right: 10px; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ---- A thing, opened in the world's own window over the scene ---- */
 .thing-backdrop { position: fixed; inset: 0; z-index: 20; padding: 0; border: 0; cursor: default; background: color-mix(in oklch, var(--egg-room) 38%, transparent); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); animation: fade-in 180ms ease; }

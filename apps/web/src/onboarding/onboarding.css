@@ -57,6 +57,8 @@
 .onb-bullet[data-state="idle"] .onb-bullet-text { color: var(--egg-ink-3); }
 .onb-bullet-note { font-size: 12.5px; color: var(--egg-ink-2); overflow-wrap: anywhere; }
 .onb-bullet[data-state="failed"] .onb-bullet-note { color: color-mix(in oklch, var(--egg-tone-red), var(--egg-ink) 45%); }
+.onb-bullet-warn { font-size: 12.5px; font-weight: 500; color: color-mix(in oklch, var(--egg-tone-amber), var(--egg-ink) 40%); }
+.onb-bullet-wait { flex: none; font-size: 12.5px; color: var(--egg-ink-3); }
 
 .onb .egg-button { flex: none; border-radius: 10px; }
 .onb-next.egg-button { justify-content: center; height: 38px; min-width: 52px; padding: 0 var(--egg-5); border-radius: 12px; font-size: 14.5px; }
@@ -67,15 +69,11 @@
 .onb-busy { flex: none; width: 20px; height: 20px; margin: 0 5px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 10%, var(--egg-accent)); -webkit-mask: radial-gradient(circle, transparent 6.5px, #000 7px); mask: radial-gradient(circle, transparent 6.5px, #000 7px); animation: onb-turn 900ms linear infinite; }
 @keyframes onb-turn { to { transform: rotate(1turn); } }
 
-.onb-term { display: flex; flex-direction: column; align-items: flex-end; gap: var(--egg-2); }
-.onb-term > :is(.terminal-pane, .terminal-frame) { align-self: stretch; }
-
 .onb-form { display: flex; align-items: center; gap: var(--egg-2); padding-left: 54px; }
 .onb-form .well { flex: 1; min-width: 0; }
 
-/* The rows from Settings, in the sheet's width. */
-.onb-links { display: flex; flex-direction: column; gap: var(--egg-2); max-height: min(42vh, 380px); overflow: hidden auto; border-radius: 18px; scrollbar-width: none; }
-.onb-links :is(.link-form, .link-pick) { padding-left: 14px; }
+/* The rows from Settings, in a pop-up over the scene (Popup.tsx). */
+.onb-links { display: flex; flex-direction: column; gap: var(--egg-2); }
 
 .onb-name { display: flex; flex-direction: column; gap: var(--egg-4); }
 .onb-name .well { flex: none; height: 60px; padding: 0 var(--egg-4); border-radius: 16px; font-family: var(--egg-font-display); font-size: 30px; }

@@ -4,7 +4,7 @@ What this file decides: putting a website, an HTML file or a document online at 
 
 ## The network
 
-- **The network is a worker.** Accounts, published things, the public list and the rooms live in the cloud worker ([09-cloud-halves.md](09-cloud-halves.md)). Today that is the owner's own worker, so the owner's worker is the whole network. A copy of Opal names its network by address (`networkUrl` in the keys; default: its own cloud address), so a shared network later is one address, not a rewrite.
+- **The network is a worker.** It hosts accounts, published items, the public list and rooms ([09-cloud-halves.md](09-cloud-halves.md)). Opal uses the saved `networkUrl`, then the deployment’s `EGG_NETWORK_URL`, then the owner’s `cloudUrl`. Without any of these, Opal runs locally. No worker address ships in the source. A shared worker can provide chat apps, connections and helper computers ([50-shared-reach.md](50-shared-reach.md), E8).
 - **Nothing here touches a model sign-in.** An Opal account is not a Claude or OpenAI sign-in ([13-open-decisions.md](13-open-decisions.md) row 10 still stands).
 
 ## Accounts
@@ -97,7 +97,7 @@ Found by walking each flow as a newcomer on 2026-11-30, after the owner could no
 - Worker: `apps/cloud/src/network/`. Three objects: `Accounts` (one), `Site` (one per published thing: settings, room, shared state, the per-visitor store) and `Directory` (16 shards). The contract is `NETWORK_ROUTES` in `packages/schema/src/publish.ts`. Immutable packages are in the workspaces bucket under `revisions/`. Older assets remain under `sites/`.
 - The frame and the sign-in page are `apps/cloud/frame/`, bundled into `public/_egg` by `scripts/frame.ts` before every dev start and deploy.
 - The room keeps Yjs updates as they come and folds them into one past 200. It never holds the document, so waking from hibernation loads nothing.
-- Daemon: `apps/daemon/src/publish/`. The session is `networkToken` in the keys file. `networkUrl` names another network.
+- Daemon: `apps/daemon/src/publish/`. The session is `networkToken` in the keys file. `networkUrl` names another network than the shared one.
 - App: `apps/web/src/views/published/`. The code is `Qr.tsx`; the tool's `published` event on the stream is what opens the sheet.
 - `node apps/cloud/scripts/try-network.ts <address>` walks the network end to end against a running worker, with a passkey that lives in the script.
 - What is and is not proven: the last row of [12-build-phases.md](12-build-phases.md).

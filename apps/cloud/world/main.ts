@@ -20,6 +20,9 @@ import { init as player } from "./player.ts";
 import { init as searching } from "./search.ts";
 import { init as sharePanel } from "./share-panel.ts";
 import { init as shares } from "./shares.ts";
+import { init as sight, watch as sightWatch } from "./sight.ts";
+import { init as sims } from "./sims.ts";
+import { init as follow } from "./follow.ts";
 import { init as travel } from "./travel.ts";
 import { init as visitors } from "./visitors.ts";
 import { awaitEntry } from "./own/lobby.ts";
@@ -41,8 +44,8 @@ export async function start(): Promise<void> {
   if (new URLSearchParams(location.search).has("debug")) (window as unknown as { world: unknown }).world = ctx;
   // Whoever offers something to the others comes up before whoever uses it. A world of someone's own has the same
   // person, talk and sharing, and its own scene, building and play in place of the standing world.
-  const shared = [figures, bubbles, decor, land, plazas, player, travel, picking, panel, net, people, person, visitors, chat, guest, searching, inspector, shares, sharePanel, live, worlds];
-  const ownWorld = [figures, bubbles, (ctx: Parameters<typeof ownScene>[0]) => ownScene(ctx, initial!), player, travel, picking, panel, net, people, person, chat, guest, shares, sharePanel, live, ownPlay, ownBuild, worlds];
+  const shared = [sight, figures, bubbles, sims, decor, land, plazas, player, travel, picking, panel, net, people, person, visitors, chat, follow, guest, searching, inspector, shares, sharePanel, live, worlds, sightWatch];
+  const ownWorld = [sight, figures, bubbles, sims, (ctx: Parameters<typeof ownScene>[0]) => ownScene(ctx, initial!), player, travel, picking, panel, net, people, person, chat, follow, guest, shares, sharePanel, live, ownPlay, ownBuild, worlds, sightWatch];
   await Promise.all((own ? ownWorld : shared).map((init) => init(ctx)));
 
   if (!own) {

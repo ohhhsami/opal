@@ -1,11 +1,19 @@
 // The stars of setup (plan/48-onboarding.md): up to a million points of light, each placed by the graphics card
 // from nothing but its own number. Loose in the dark at first, they gather into a galaxy with two arms, then
 // fall in on its middle and are gone as the pearl appears there. A few far ones stay out as the sky.
+// In the galaxy each star goes round at its own speed, quick near the middle and slow at the edge. The arms are
+// where stars crowd as they pass, not a set of stars, so they keep their shape however long it turns.
 import { cos, float, hash, instanceIndex, length, log, mix, pow, sin, smoothstep, step, uniform, uv, varying, vec3 } from "three/tsl";
 import { AdditiveBlending, Color, Sprite, SpriteNodeMaterial } from "three/webgpu";
 import type { Node } from "three/webgpu";
 
 const TAU = Math.PI * 2;
+/** How fast the stars go round, in turns of one radian a second, before their distance from the middle slows them. */
+const ORBIT = 0.2;
+/** How fast the arms themselves turn. Slower than any star. */
+const ARMS = 0.016;
+/** How much stars crowd into an arm, 0 none, 1 all of them. */
+const CROWD = 0.72;
 type F = Node<"float">;
 
 export type StarColours = { core: string; mid: string; edge: string; far: string };
@@ -42,14 +50,18 @@ export function buildStars(count: number, colours: StarColours) {
   // The galaxy: a disc with two arms that wind out from a thick bright middle.
   const middle = step(h(57), 0.12);
   const rr = log(h(99).mul(0.985).oneMinus()).mul(-2.5).add(0.12);
-  const arm = step(0.5, h(13)).mul(Math.PI);
-  const tri = h(17).add(h(19)).sub(1);
-  const wander = tri.mul(tri.abs()).mul(1.9).add(tri.mul(0.5));
-  const theta = arm.add(log(rr.div(0.55).add(1)).mul(3.1)).add(wander).add(u.t.mul(0.028));
+  // A star's own turning: about the same pace along its path wherever it is, so many more turns near the middle.
+  const turning = (r: F): F => float(ORBIT).div(r.mul(0.55).add(0.6));
+  // Where it is against the arms, which turn slower than any star: it catches them up, lingers in one, and goes on.
+  const against = h(13).mul(TAU).add(turning(rr).sub(ARMS).mul(u.t));
+  const lingered = against.sub(sin(against.mul(2)).mul(CROWD / 2));
+  const inArm = cos(against.mul(2)).mul(0.5).add(0.5);
+  const stray = h(17).add(h(19)).sub(1).mul(0.34);
+  const theta = log(rr.div(0.55).add(1)).mul(3.1).add(u.t.mul(ARMS)).add(lingered).add(stray);
+  const ballR = pow(h(99), 2.2).mul(1.9);
   const thick = float(0.07).add(float(0.42).div(rr.mul(rr).mul(0.6).add(1)));
   const disc = vec3(rr.mul(cos(theta)), h(23).add(h(29)).sub(1).mul(thick), rr.mul(sin(theta)));
-  const ballR = pow(h(99), 2.2).mul(1.9);
-  const ballDir = turnY(dir, u.t.mul(0.05));
+  const ballDir = turnY(dir, u.t.mul(turning(ballR)));
   const ball = ballDir.mul(ballR).mul(vec3(1, 0.62, 1));
   const galaxy = mix(disc, ball, middle);
   const fromMiddle = mix(rr, ballR, middle);
@@ -74,7 +86,9 @@ export function buildStars(count: number, colours: StarColours) {
   const crowd = mix(smoothstep(0, 5, fromMiddle).mul(0.5).add(0.055), 0.5, k1.oneMinus());
   const large = step(0.9965, h(71));
   const bright = pow(h(73), 3).mul(0.9).add(0.35);
-  const alpha = mix(shown.mul(gone).mul(crowd).mul(bright.add(large)), bright.mul(0.42).add(large.mul(0.3)), sky).mul(twinkle).mul(u.gain);
+  // A star is at its brightest as it passes through an arm.
+  const lit = mix(mix(0.62, 1.3, inArm.mul(inArm)), 1, middle);
+  const alpha = mix(shown.mul(gone).mul(crowd).mul(lit).mul(bright.add(large)), bright.mul(0.42).add(large.mul(0.3)), sky).mul(twinkle).mul(u.gain);
 
   // Colour: warm at the middle, pink in the arms, blue and violet at the edge. Never white all through.
   const along = smoothstep(0.2, 8.5, fromMiddle.add(h(79).sub(0.5).mul(2.4)));

@@ -1,20 +1,21 @@
 // Step one of setup: what Opal thinks with (plan/48-onboarding.md). Each way in has a strength and a price, and
 // its card says both; a subscription that is signed in already is the one chosen. Signing in is the maker's own
-// program in a terminal here; Opal only asks it whether it is signed in, then asks it one short question.
-import { useEffect, useState } from "react";
+// program in a terminal, in a pop-up; Opal only asks it whether it is signed in, then asks it one short question.
+import { useCallback, useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { TerminalView } from "../views/TerminalView.tsx";
 import { Bullet, type Option, Options } from "./Bullet.tsx";
 import type { GlyphState } from "./glyphs.ts";
+import { Popup } from "./Popup.tsx";
 import type { Checked, ModelChoice, SetupState, StepProps } from "./state.ts";
 
 /** Neither subscription is the better one: each says what it is best at and what it costs. Paying by use is last. */
-const CHOICES: readonly Option<ModelChoice>[] = [
+export const MODELS: readonly Option<ModelChoice>[] = [
   { id: "claude", label: "Claude", pro: "Carries on to your cloud computer", con: "Pictures and live voice need OpenAI" },
   { id: "chatgpt", label: "ChatGPT", pro: "Best pictures and live voice", con: "Cloud computers sign in again" },
   { id: "console", label: "API", pro: "No subscription needed", con: "Paid by use, costs more" },
 ];
-const WORDS: Record<ModelChoice, { tool: string; signIn: string; terminal: string }> = {
+export const WORDS: Record<ModelChoice, { tool: string; signIn: string; terminal: string }> = {
   claude: { tool: "Claude Code is installed.", signIn: "Sign in with your Claude subscription.", terminal: "/api/claude/terminal" },
   chatgpt: { tool: "Codex is installed.", signIn: "Sign in with your ChatGPT subscription.", terminal: "/api/chatgpt/terminal?do=in" },
   console: { tool: "Claude Code is installed.", signIn: "Sign in to the Anthropic Console, paid by use.", terminal: "/api/claude/terminal?do=console" },
@@ -54,6 +55,9 @@ export function StepModel({ state, refresh, choose, report }: StepProps) {
   // A terminal belongs to the choice it was opened for.
   useEffect(() => setTerminal((t) => ({ n: t.n, open: false })), [model]);
 
+  /** The pop-up is shut, and who is signed in is asked again. */
+  const shut = useCallback(() => { setTerminal((t) => ({ n: t.n, open: false })); void refresh().catch(() => undefined); }, [refresh]);
+
   const answers = signedIn && mine.result?.ok === true;
   const count = (installed ? 1 : 0) + (signedIn ? 1 : 0) + (answers ? 1 : 0);
   useEffect(() => report(count / 3), [count, report]);
@@ -62,21 +66,19 @@ export function StepModel({ state, refresh, choose, report }: StepProps) {
   const third: GlyphState = !signedIn ? "idle" : answers ? "done" : mine.result && !mine.result.ok ? "failed" : "active";
   return (
     <>
-      <Options value={model} options={CHOICES} only={terminal.open} onChange={(id) => void choose({ model: id })} />
+      <Options value={model} options={MODELS} onChange={(id) => void choose({ model: id })} />
       <ul className="onb-bullets">
         <Bullet glyph="terminal" state={installed ? "done" : "failed"} text={words.tool} note={installed ? "Built into Opal, nothing to do" : "Missing. Install Opal again."} />
         <Bullet glyph="person" state={second} text={words.signIn} note={plan}
-          action={!installed || signedIn || terminal.open ? null : other ? "Switch" : "Sign in"} onAction={() => setTerminal((t) => ({ n: t.n + 1, open: true }))}>
-          {terminal.open && (
-            <div className="onb-term">
-              <TerminalView url={words.terminal} session={`setup:${model}:${terminal.n}`} small onEnded={() => void refresh().then((now) => { if (signedInOf(now)) setTerminal((t) => ({ n: t.n, open: false })); }, () => undefined)} />
-              <button type="button" className="egg-button" onClick={() => { setTerminal((t) => ({ n: t.n, open: false })); void refresh().catch(() => undefined); }}>Close</button>
-            </div>
-          )}
-        </Bullet>
+          action={!installed || signedIn ? null : other ? "Switch" : "Sign in"} onAction={() => setTerminal((t) => ({ n: t.n + 1, open: true }))} />
         <Bullet glyph="spark" state={third} text="Opal answers." note={mine.result && !mine.result.ok ? mine.result.reason : null} busy={mine.busy}
           action={signedIn && mine.result && !mine.result.ok ? "Try again" : null} onAction={ask} />
       </ul>
+      {terminal.open && (
+        <Popup title="Sign in" onClose={shut}>
+          <TerminalView url={words.terminal} session={`setup:${model}:${terminal.n}`} onEnded={() => void refresh().then((now) => { if (signedInOf(now)) setTerminal((t) => ({ n: t.n, open: false })); }, () => undefined)} />
+        </Popup>
+      )}
     </>
   );
 }

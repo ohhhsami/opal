@@ -30,7 +30,9 @@ export type Held = { creds: SourceCreds; user: string };
 
 /** Who the owner is to a source: one name per worker, the same each time it connects. Nothing secret in it. */
 export async function sourceUser(origin: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(new URL(origin).host)));
+  // A copy on the shared worker has its own address under the host (copy.ts), so its own name.
+  const { host, pathname } = new URL(origin);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pathname.length > 1 ? host + pathname : host)));
   return `egg-${Array.from(digest.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 

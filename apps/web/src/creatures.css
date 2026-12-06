@@ -33,7 +33,23 @@
 .creature-draft-moves .chip { padding: 4px 9px; font-size: 12px; }
 .creature-draft .egg-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .creature-draft-voice { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
-.hatchling-voice { margin-top: 6px; }
+.hatchling-voice { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+.persona-pop { width: min(430px, calc(100vw - 32px)); }
+.persona-families { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--egg-surface-2); }
+.persona-families > button { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 0 auto; padding: 0 9px; text-align: center; height: 26px; line-height: 26px; border-radius: 9px; font-size: 12.5px; color: var(--egg-ink-2); transition: background var(--egg-fast) var(--egg-ease); }
+.persona-families > button[aria-selected="true"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: 0 1px 2px var(--egg-line-strong), 0 0 0 0.5px var(--egg-line); }
+.persona-families > button:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.persona-nine { display: grid; grid-template-columns: repeat(3, 1fr); }
+.persona-nine .chip { justify-content: center; text-align: center; }
+.persona-edit { margin-left: auto; }
+.persona-words { display: grid; gap: var(--egg-3); }
+.persona-words textarea {
+  box-sizing: border-box; width: 100%; min-width: 0; padding: 10px 12px; resize: none;
+  border: 1px solid var(--egg-line-strong); border-radius: 12px; background: var(--egg-surface-2);
+  color: var(--egg-ink); font: 400 14px/1.5 var(--egg-font);
+}
+.persona-words textarea::placeholder { color: var(--egg-ink-2); }
+.persona-words textarea:focus { outline: 2px solid var(--egg-accent); outline-offset: -2px; }
 .hatchling-voice .chip { display: inline-flex; align-items: center; gap: 5px; }
 
 /* Imported portraits carry their own saved daylight PNG. */

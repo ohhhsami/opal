@@ -1,6 +1,6 @@
 // The panel of a world someone builds (plan/36-own-worlds.md). It is the world's own, not the shared world's: the
 // world's name, its owner and how many are inside; Build or Play for whoever may build; the buttons that apply now
-// (step into a body, ready, leave it, reset); then in Play the tabs Talk, World, Share and Live, and in Build the
+// (step into a body, ready, leave it, reset); then in Play the tabs Talk, World, Share, Follow and Live, and in Build the
 // builder and nothing else. Play and Build fill the places made here.
 import type { Ctx, Services, Tab } from "../ctx.ts";
 import { createHead, createTabs, el, icon, type TabDef } from "../parts.ts";
@@ -13,9 +13,10 @@ const TABS: TabDef[] = [
   { id: "chat", label: "Talk" },
   { id: "world", label: "World" },
   { id: "share", label: "Share" },
+  { id: "follow", label: "Follow" },
   { id: "live", label: "Live" },
 ];
-const GUEST: Tab[] = ["chat", "world", "live"];
+const GUEST: Tab[] = ["chat", "world", "follow", "live"];
 
 export type OwnPanel = {
   box: HTMLElement;

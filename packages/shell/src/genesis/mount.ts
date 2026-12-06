@@ -7,6 +7,8 @@ import { buildBody } from "./body.ts";
 import { buildGiant } from "./giant.ts";
 import { buildPlanet } from "./planet.ts";
 import { place } from "./rig.ts";
+import { buildShapes } from "./shapes.ts";
+import type { Act } from "./acts.ts";
 import { buildSky } from "./sky.ts";
 import { buildStars } from "./stars.ts";
 
@@ -29,11 +31,13 @@ export type Genesis = {
   level(v: number): void;
   /** Moves the subject sideways, and up, by this many pixels of the page, to stand clear of a panel. */
   shift(px: number, up?: number): void;
+  /** Opal acts something out once, in its own glass, and is the ball again. Only while the scene rests at Opal, and never with reduced motion. `at` holds it that many seconds in, for checks. */
+  show(what: Act, at?: number): void;
   /** Opal's light fills the view. Resolves when all is white. */
   finish(): Promise<void>;
   dispose(): void;
   /** What is being drawn, for checks. */
-  info(): { webgpu: boolean; stars: number; giant: number; s: number; ms: number };
+  info(): { webgpu: boolean; stars: number; giant: number; s: number; ms: number; act: Act | null };
 };
 
 const smooth = (a: number, b: number, x: number): number => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -55,7 +59,8 @@ export async function mountGenesis(canvas: HTMLCanvasElement, options: GenesisOp
   const body = buildBody({ own, violet, blue, pink, rim: "#e9e4ff" });
   // Opal's light is drawn over the giant's skin, and the stars over both.
   planet.halo.renderOrder = 1.8;
-  scene.add(sky.mesh, planet.ball, body.mesh, planet.halo, stars.sprite, giant.sprite);
+  const shapes = buildShapes(planet.u);
+  scene.add(sky.mesh, planet.ball, shapes.sprite, body.mesh, planet.halo, stars.sprite, giant.sprite);
 
   const white = uniform(0);
   const tick = uniform(0);
@@ -128,12 +133,17 @@ export async function mountGenesis(canvas: HTMLCanvasElement, options: GenesisOp
 
     const born = smooth(1.2, 1.95, s), opal = smooth(2.1, 3, s);
     stars.u.s.value = s; stars.u.t.value = t; stars.u.px.value = px;
-    planet.ball.visible = planet.halo.visible = born > 0.001;
+    // What Opal acts out stands in the ball's place, and only once the scene has come to rest at Opal.
+    // How much of the view is free round Opal's middle, to the side and above, in balls' radii: the shapes keep inside it.
+    const room = Math.min(width / 2 - Math.abs(shift), height / 2 - lift) * px * Math.sqrt(camera.position.lengthSq() - 1);
+    const acting = shapes.step(Math.abs(s - 3) < 0.03 || target !== 3 ? dt : 0, target === 3, camera, room);
+    planet.halo.visible = born > 0.001;
+    planet.ball.visible = planet.halo.visible && !acting;
     planet.ball.scale.setScalar(Math.max(0.001, born));
     planet.ball.rotation.y = t * 0.06;
     planet.halo.scale.setScalar(6.8 * Math.max(0.001, born));
     planet.u.t.value = t; planet.u.opal.value = opal; planet.u.cool.value = smooth(1.5, 2, s); planet.u.level.value = level;
-    planet.u.halo.value = born * (0.13 + 0.29 * opal);
+    planet.u.halo.value = born * (0.13 + 0.29 * opal); planet.u.away.value = shapes.away();
     const show = smooth(3.05, 3.9, s);
     // The giant is made in the time the frames leave over, long before it is seen.
     if (s > 2 || frames > 30) { const spare = s > 3 ? 12 : 5; if (body.prepare(spare)) giant.prepare(spare); }
@@ -170,16 +180,17 @@ export async function mountGenesis(canvas: HTMLCanvasElement, options: GenesisOp
     set(next, now) { target = Math.min(4, Math.max(0, next)); if (now) { s = target; speed = 0; } },
     level(v) { levelTo = Math.min(1, Math.max(0, v)); },
     shift(px, up = 0) { shiftTo = px; liftTo = up; },
+    show(what, at) { if (!reduced && target === 3) shapes.play(what, at); },
     finish() { return new Promise((done) => { if (reduced) { white.value = 1; done(); } else ending = { at: performance.now(), done }; }); },
     dispose() {
       gone = true;
       window.removeEventListener("pointermove", onPointer);
       void renderer.setAnimationLoop(null);
       pipeline.dispose();
-      for (const m of [stars.material, giant.material, planet.material, body.material]) m.dispose();
+      for (const m of [stars.material, giant.material, planet.material, shapes.material, body.material]) m.dispose();
       body.geometry.dispose();
       renderer.dispose();
     },
-    info: () => ({ webgpu, stars: count, giant: body.ready() ? giant.sprite.count : 0, s, ms }),
+    info: () => ({ webgpu, stars: count, giant: body.ready() ? giant.sprite.count : 0, s, ms, act: shapes.showing() }),
   };
 }

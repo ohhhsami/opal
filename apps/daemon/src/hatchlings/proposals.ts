@@ -136,6 +136,21 @@ export class Proposals {
       this.replied(p, accept, comment);
       return this.announce(p, status);
     }
+    if (p.kind === "world-post") {
+      // The words on the card go up as they stand, or not at all. What the owner wrote with their answer is kept as
+      // something to leave out: it never reaches the helper as words to act on (plan/49-world-posts.md).
+      if (accept) {
+        try { await this.s.worldPosts.send(p); }
+        catch (e) {
+          const failed = (e as Error).message.slice(0, 120) || "It could not go up";
+          if ((e as { again?: boolean }).again) return { ...p, failed };
+          this.s.worldPosts.answered(p);
+          return { ...this.settle(p, "stale"), failed };
+        }
+      }
+      this.s.worldPosts.answered(p, comment);
+      return this.settle(p, accept ? "accepted" : "declined");
+    }
     if (!accept) {
       signal(egg, "proposal-declined", p.hatchling, { title: p.title, comment: comment ?? null });
       if (p.kind === "definition" || p.kind === "conflict") await egg.gate.close((p.payload as { run: string }).run).catch(() => undefined);

@@ -7,7 +7,7 @@ import { helperLibrary } from "../runs/artifacts.ts";
 // The daemon's API. The page never holds a provider key and never writes SQL: it asks here.
 import { decisionKeys } from "../judges/provider.ts";
 import { a2uiCatalogue } from "@egg/blocks/defs";
-import { Card, type BubbleAttachment, type LocalVoiceTurn, type EggRecord, fieldOf, VOICE_TONES, type VoiceTone, DEFAULT_TONE, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
+import { Card, type BubbleAttachment, type LocalVoiceTurn, type EggRecord, fieldOf, mimeOf, newId, pageModule, type Proposal, QuerySpec, routinesOf, serialise, SPEND_PERIODS, type SpendPeriod, withEmbedBridge, DOCUMENT_FILE } from "@egg/schema";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { App } from "../app.ts";
@@ -49,6 +49,7 @@ import { sendFile } from "./send.ts";
 import { publishRoutes } from "../publish/routes.ts";
 import { worldRoutes } from "../world/routes.ts";
 import { creatureRoutes } from "../creatures/routes.ts";
+import { characterRoutes } from "../hatchlings/character.ts";
 import { askPicture, type PictureAsk } from "../data/picture-ask.ts";
 
 export function routes(r: Router, app: App): void {
@@ -307,6 +308,7 @@ export function routes(r: Router, app: App): void {
   publishRoutes(r, s);
   worldRoutes(r, s);
   creatureRoutes(r, s);
+  characterRoutes(r, s);
   r.delete("/api/hatchlings/:id", (c) => owner(letGo(s(), hatchling(c.params.id!))));
   r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
@@ -323,13 +325,6 @@ export function routes(r: Router, app: App): void {
     const { model: _was, ...rest } = h;
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(model === "auto" ? rest : { ...rest, model }) }], `${s().talks.name(h.id)} thinks with ${model === "auto" ? "the work's model" : model}`);
     s().runs.retarget(h.id);
-  });
-  r.post("/api/hatchlings/:id/tone", async (c) => {
-    const h = hatchling(c.params.id!);
-    const tone = String((await c.body()).tone ?? DEFAULT_TONE);
-    if (!(VOICE_TONES as readonly string[]).includes(tone)) throw new HttpError(400, "No such voice");
-    const { tone: _was, ...rest } = h;
-    await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(tone === DEFAULT_TONE ? rest : { ...rest, tone: tone as VoiceTone }) }], `Give ${h.name ?? "the helper"} a ${tone} voice`);
   });
   r.post("/api/voice/cue", async c => {
     const { text, previous } = await c.body();

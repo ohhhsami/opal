@@ -1,7 +1,7 @@
 // Setup, a step at a time, over the scene that grows with it (plan/48-onboarding.md): loose stars gather into a
 // galaxy as the model is connected, the galaxy becomes a pearl as the voice is, the pearl becomes Opal, and at the
 // name the view turns to who holds it. Each step checks itself; this file holds the scene, the steps' order and the way on.
-import type { Genesis } from "@egg/shell/genesis";
+import type { Act, Genesis } from "@egg/shell/genesis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
@@ -10,6 +10,7 @@ import { useStore } from "../state.ts";
 import { Glyph } from "./Bullet.tsx";
 import { PALETTE } from "./glyphs.ts";
 import "./onboarding.css";
+import { Rehearsal, STAGED } from "./Rehearsal.tsx";
 import type { SetupState, StepProps } from "./state.ts";
 import { StepLinks } from "./StepLinks.tsx";
 import { StepModel } from "./StepModel.tsx";
@@ -25,8 +26,12 @@ const ASIDE = 230;
 /** Where the scene is, 0 to 4, for a step and how much of it is done. */
 export const sceneAt = (step: number, share: number): number => (step === 0 ? share : step === 1 ? 1 + share : step === 2 ? 3 : 4);
 
-export default function Onboarding({ status, onStatus, onDone }: { status: Status; onStatus: (s: Status) => void; onDone: (s: Status) => void }) {
-  const [state, setState] = useState<SetupState | null>(null);
+export default function Onboarding({ status, onStatus, onDone, rehearse = false }: {
+  status: Status; onStatus: (s: Status) => void; onDone: (s: Status) => void;
+  /** Nothing is asked of the daemon and nothing is kept: every bullet is done by pressing it (Rehearsal.tsx). */
+  rehearse?: boolean;
+}) {
+  const [state, setState] = useState<SetupState | null>(rehearse ? STAGED : null);
   const [step, setStep] = useState(0);
   const [share, setShare] = useState(0);
   const [flat, setFlat] = useState(false);
@@ -78,23 +83,24 @@ export default function Onboarding({ status, onStatus, onDone }: { status: Statu
     setShare(0);
     setStep(to);
     scene.current?.level(0);
-    void post<SetupState>("/api/onboarding", { step: to }).then(setState, () => undefined);
+    if (!rehearse) void post<SetupState>("/api/onboarding", { step: to }).then(setState, () => undefined);
   };
   const refresh = useCallback(() => get<SetupState>("/api/onboarding").then((s) => { setState(s); return s; }), []);
   const choose = useCallback<StepProps["choose"]>((choice) => post<SetupState>("/api/onboarding", choice).then((s) => { setState(s); return s; }), []);
   const report = useCallback((v: number) => setShare(Math.min(1, Math.max(0, v))), []);
   const level = useCallback((v: number) => scene.current?.level(v), []);
+  const show = useCallback((what: Act) => scene.current?.show(what), []);
 
   /** The name is kept, Opal's light fills the view, and the room opens. */
   const finish = async (name: string) => {
-    const s = await post<Status>("/api/onboarding/finish", { name });
-    forgetOwnerName();
+    const s = rehearse ? status : await post<Status>("/api/onboarding/finish", { name });
+    if (!rehearse) forgetOwnerName();
     setEnding(true);
     await Promise.race([scene.current?.finish() ?? Promise.resolve(), new Promise((r) => setTimeout(r, 4000))]);
     onDone(s);
   };
 
-  const props: StepProps | null = state && { state, status, refresh, choose, report, level, onStatus };
+  const props: StepProps | null = state && { state, status, refresh, choose, report, level, show, onStatus };
   const done = share >= 1;
   return (
     <div className="onb egg-surface" data-egg-mode="dark" data-flat={flat ? "" : undefined} data-ending={ending ? "" : undefined} data-step={step}>
@@ -107,9 +113,10 @@ export default function Onboarding({ status, onStatus, onDone }: { status: Statu
               {TITLES.map((title, i) => <li key={title}><Glyph name="bead" state={i < step ? "done" : i === step ? "active" : "idle"} size={16} /></li>)}
             </ol>
           </header>
-          {step === 0 && <StepModel {...props} />}
-          {step === 1 && <StepVoice {...props} />}
-          {step === 2 && <StepLinks {...props} />}
+          {rehearse && step < 3 && <Rehearsal key={step} step={step} report={report} level={level} show={show} />}
+          {!rehearse && step === 0 && <StepModel {...props} />}
+          {!rehearse && step === 1 && <StepVoice {...props} />}
+          {!rehearse && step === 2 && <StepLinks {...props} />}
           {step === 3 && <StepName {...props} onFinish={finish} />}
           <footer className="onb-foot">
             {step > 0 && <button type="button" className="onb-back" aria-label="Back" onClick={() => go(step - 1)}><Glyph name="back" state="idle" size={34} /></button>}

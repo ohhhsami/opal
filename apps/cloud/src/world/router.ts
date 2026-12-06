@@ -1,10 +1,13 @@
 // The world's routes (plan/35-world.md). Open to visitors, like the rest of the network. Null when the request is not for the world.
 import { DIRECTORY_SHARDS } from "@egg/schema";
 import { WORLD, WORLD_ROUTES, type WorldHit, type WorldMeta } from "@egg/schema/world";
+import type { WorldPost } from "@egg/schema/world-posts";
 import { fail } from "../http.ts";
 import { mergePage, shardName } from "../network/directory.ts";
 import { whoAsks } from "../network/token.ts";
 import { worldPage } from "./page.ts";
+import { listedPost } from "./posts.ts";
+import { worldPosts } from "./posts-router.ts";
 
 const ROUTES = new Map(Object.entries(WORLD_ROUTES).map(([name, spec]) => [spec.replace(/\/$/, ""), name as keyof typeof WORLD_ROUTES]));
 
@@ -16,10 +19,12 @@ export const html = (body: string): Response => new Response(body, { headers: {
 } });
 const open = (body: unknown, seconds = 0): Response => new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "cache-control": seconds ? `public, max-age=${seconds}` : "no-store" } });
 
+const POST_HITS = 4;
+
 export async function world(request: Request, env: Env): Promise<Response | null> {
   const url = new URL(request.url);
   const name = ROUTES.get(`${request.method.toUpperCase()} ${url.pathname.replace(/\/$/, "")}`);
-  if (!name) return null;
+  if (!name) return worldPosts(request, env);
   const secret = env.EGG_VAULT_KEY;
   if (!secret) return fail(503, "EGG_VAULT_KEY is not set");
   const stub = env.WORLD.getByName("public");
@@ -38,9 +43,11 @@ export async function world(request: Request, env: Env): Promise<Response | null
       const q = (url.searchParams.get("q") ?? "").slice(0, 120);
       if (!q.trim()) return open({ hits: [] });
       const shards = await Promise.all(Array.from({ length: DIRECTORY_SHARDS }, (_, n) => env.DIRECTORY.getByName(shardName(n)).search(q, WORLD.hits)));
-      const found = mergePage(shards, 0).sites.slice(0, WORLD.hits);
+      // A few posts by helpers are found with the published things (plan/49-world-posts.md).
+      const posts = (await stub.postFind(q, POST_HITS)).map((p: WorldPost) => listedPost(p));
+      const found = [...mergePage(shards, 0).sites.slice(0, WORLD.hits - posts.length), ...posts];
       const places = await stub.places(found.map((s) => s.id));
-      return open({ hits: found.map((s) => ({ ...s, place: places[s.id] ?? null }) satisfies WorldHit) }, 10);
+      return open({ hits: found.map(({ id, title, about, owner, kind, together, thumb, topics, updatedAt }) => ({ id, title, about, owner, kind, together, thumb, topics, updatedAt, place: places[id] ?? null }) satisfies WorldHit) }, 10);
     }
     case "worldLives": {
       // A viewer who says where they are is sent what is inside the worlds near them, fresh every time.

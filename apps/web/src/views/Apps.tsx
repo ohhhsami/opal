@@ -1,15 +1,17 @@
 // Apps the owner signs in to (plan/41-app-events.md, plan/43-app-actions.md). The owner types the source's key once.
-// It goes to their own cloud, which checks it and keeps it; this page never holds it. Then the apps signed in to,
-// which start routines and which cloud hatchlings act in, and Add: any app the source signs in to, events or not.
+// It goes to the cloud that holds it, their own or else the shared one, which checks it and keeps it; this page
+// never holds it. Then the apps signed in to, which Opal acts in and which, on the owner's own cloud, start routines
+// and cloud hatchlings act in, and Add: any app the source signs in to, events or not.
 // Labels and data only (E16).
 import { SOURCE_INFO, type SourceApp, type SourceName, type SourceState } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { del, get, post } from "../api.ts";
 import { toast } from "../state.ts";
+import { SHARED } from "./Channels.tsx";
 import { connectApp } from "./RoutineApp.tsx";
 import { Link } from "./Settings.tsx";
 
-type Status = { cloud: boolean; sources: SourceState[] };
+type Status = { cloud: boolean; own: boolean; sources: SourceState[] };
 const SOURCE: SourceName = "composio";
 /** How long a sign-in is waited for before the row stops looking. */
 const WAIT_MS = 5 * 60_000;
@@ -75,7 +77,7 @@ export function Apps() {
     void work.then((next) => { setStatus(next); setFields({}); setOpen(false); toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(false));
   };
   const filled = info.fields.every((f) => (fields[f.key] ?? "").trim());
-  const state = !status ? "" : !status.cloud ? "Set up the cloud first" : on ? `${info.name}, ${source!.deliveries} ${source!.deliveries === 1 ? "event" : "events"} this month` : "Not connected";
+  const state = !status ? "" : !status.cloud ? "Set up the cloud first" : !on ? "Not connected" : status.own ? `${info.name}, ${source!.deliveries} ${source!.deliveries === 1 ? "event" : "events"} this month` : info.name;
   return (
     <Link icon="layout-grid" label="Apps" state={state} ok={on ? true : null} action={status?.cloud && !open ? (on ? "Change" : "Connect") : undefined} onAction={() => setOpen(true)}>
       {open && !on && (
@@ -88,6 +90,7 @@ export function Apps() {
           </span>
         </form>
       )}
+      {open && !on && status && !status.own && <div className="link-busy"><span>{SHARED}</span></div>}
       {open && on && (
         <div className="link-busy">
           <span>{info.name}</span>

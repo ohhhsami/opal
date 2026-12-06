@@ -69,7 +69,7 @@ export function popularity(thing: { opens: number; updatedAt: string }, now: Dat
 const sizeOf = (tier: WorldThing["tier"], ratio: number): number =>
   fixed(tier === "hero" ? 1.4 + ratio * 0.35 : tier === "standard" ? 1.05 + ratio * 0.2 : tier === "hint" ? 0.72 + ratio * 0.12 : 0.48);
 
-export type Listed = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: boolean; updatedAt: string; thumb: string; topics: string[]; opens: number };
+export type Listed = { id: string; title: string; about: string; owner: string; kind: "site" | "document" | "post"; together: boolean; updatedAt: string; thumb: string; topics: string[]; opens: number };
 
 function placeThings(tag: WorldTag, pillar: WorldPillar, things: Listed[], now: Date): WorldThing[] {
   const ranked = things.map((t) => ({ t, score: popularity(t, now) })).sort((a, b) => b.score - a.score || b.t.updatedAt.localeCompare(a.t.updatedAt) || a.t.id.localeCompare(b.t.id));

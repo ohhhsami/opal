@@ -13,6 +13,8 @@ import { mats } from "./stuff.ts";
 type Topic = {
   data: WorldTag; sig: string; group: THREE.Group; at: THREE.Vector3; open: boolean; grown: number; phase: number;
   detail: THREE.Group; tile: THREE.Mesh; label: Billboard; aspect: number;
+  /** How much of it shows: less while it stands before a card being read. `clear` takes it back from sight. */
+  seen: number; clear: () => void;
 };
 
 export type Topics = {
@@ -80,11 +82,23 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
     group.add(detail, label);
     ctx.layers.tags.add(group);
 
-    const topic: Topic = { data: tag, sig, group, at, open: false, grown: 0, phase: (tag.depth + tag.angle) * 3.1, detail, tile, label, aspect: pill.width / pill.height };
+    const topic: Topic = { data: tag, sig, group, at, open: false, grown: 0, phase: (tag.depth + tag.angle) * 3.1, detail, tile, label, aspect: pill.width / pill.height, seen: 1, clear: () => undefined };
+    // Before a card being read, the tile and its pill thin away (sight.ts).
+    const wide = Math.max(TILE * 0.62, (LABEL.height * pill.width) / pill.height / 2);
+    topic.clear = ctx.use.sight.add({
+      box: new THREE.Box3(new THREE.Vector3(at.x - wide, at.y + LABEL.under - LABEL.height, at.z - wide), new THREE.Vector3(at.x + wide, at.y + TILE * 0.62, at.z + wide)),
+      root: detail,
+      fade: (shown) => { topic.seen = shown; },
+    });
     const pick = (): void => onPick(topic.data);
-    ctx.pickables.add({ mesh: tile, shown: () => showing(tile), pick });
+    ctx.pickables.add({ mesh: tile, shown: () => showing(tile) && topic.seen > 0.5, pick });
     ctx.pickables.add({ mesh: label, shown: () => showing(label) && label.material.opacity > 0.16, pick });
     return topic;
+  }
+
+  function drop(old: Topic): void {
+    old.clear();
+    ctx.drop(old.group);
   }
 
   return {
@@ -97,12 +111,12 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
         const sig = [tag.x, y, tag.z, tag.depth, tag.label].join("|");
         const old = all.get(tag.id);
         if (old?.sig === sig) { old.data = tag; continue; }
-        if (old) ctx.drop(old.group);
+        if (old) drop(old);
         const topic = build(tag, y, sig);
         topic.open = tag.id === openId;
         all.set(tag.id, topic);
       }
-      for (const [id, old] of all) if (!seen.has(id)) { ctx.drop(old.group); all.delete(id); }
+      for (const [id, old] of all) if (!seen.has(id)) { drop(old); all.delete(id); }
     },
 
     at: (id) => all.get(id)?.at ?? null,
@@ -126,7 +140,7 @@ export function createTopics(ctx: Ctx, active: (cx: number, cz: number) => boole
         const size = far ? LABEL.farHeight / LABEL.height : 1;
         topic.label.scale.set(LABEL.height * size * topic.aspect, LABEL.height * size, 1);
         topic.label.position.y = far ? 0 : LABEL.under - topic.grown * 1.4;
-        topic.label.material.opacity = (here ? 0.96 : 0.5) * fade;
+        topic.label.material.opacity = (here ? 0.96 : 0.5) * fade * topic.seen;
         if (far) continue;
 
         topic.grown += ((topic.open ? 1 : 0) - topic.grown) * ease(dt, 8);

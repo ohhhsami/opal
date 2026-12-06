@@ -1,7 +1,8 @@
 // How the hatchlings on the wing behave, up among the topics: fly in, hang there, show a bubble, move round, go to
 // another topic or leave. One state machine for one alone, two talking, a group, those chasing each other round a
 // topic, and whoever carries a new thing in. Most are figures, the drawn bodies of every kind; one in six is one of
-// the ten or a Monster (plan/38-figure-look.md).
+// the ten or a Monster (plan/38-figure-look.md). Any of them can be spoken to: then the whole party stops where it is
+// until the talk is over (plan/51-personality.md).
 import * as THREE from "three";
 import { PERSON, accent, clamp, ease, hash } from "./config.ts";
 import type { Ctx, Figure } from "./ctx.ts";
@@ -14,7 +15,7 @@ export type Place = { id: string; at: THREE.Vector3 };
 type Reason = "spawn" | "orbit" | "retarget" | "exit";
 /** A figure as figure.ts makes it: it can also be put somewhere at once. */
 type Placed = Figure & { place?: (at: THREE.Vector3, face?: number) => void };
-type Actor = { seed: string; figure: Placed; bubble: OwnBubble; pos: THREE.Vector3; to: THREE.Vector3; speed: number; opacity: number; want: number; wave: number };
+type Actor = { seed: string; look: string; figure: Placed; bubble: OwnBubble; pos: THREE.Vector3; to: THREE.Vector3; speed: number; opacity: number; want: number; wave: number };
 /** Running back and forth along an arc round a topic: the first leads, the rest follow a little behind and further out. */
 type Chase = { radius: number; gap: number; min: number; max: number; lead: number; direction: number; turn: number; offsets: number[]; wave: number; waveSpeed: number; y: number };
 
@@ -33,6 +34,10 @@ export type Routine = {
   chase: Chase | null;
   /** What a carrier says, and in which colour. */
   carried: { key: string; text: string; label: string; accent: string } | null;
+  /** While one of them is being spoken to: which one, and the point it faces. Nothing moves on. */
+  held: { who: number; to: THREE.Vector3 } | null;
+  /** Takes each of them back from those who can be spoken to. */
+  offered: (() => void)[];
 };
 
 /** What a routine asks of whoever runs it. */
@@ -80,12 +85,24 @@ export function build(stage: Stage, kind: Kind, n: number, carried: Routine["car
     figure.fade(0);
     stage.layer.add(figure.group);
     const bubble = makeBubble(stage.ctx, accent(`${seed}-bubble`, 1), PRETEND, 12.2 + Math.random() * 0.8);
-    return { seed, figure, bubble, pos: new THREE.Vector3(), to: new THREE.Vector3(), speed: 12, opacity: 0, want: 0, wave: Math.random() * Math.PI * 2 };
+    return { seed, look, figure, bubble, pos: new THREE.Vector3(), to: new THREE.Vector3(), speed: 12, opacity: 0, want: 0, wave: Math.random() * Math.PI * 2 };
   });
-  return { kind, phase: "idle", members, slots: [], tag: null, anchor: new THREE.Vector3(), reason: "spawn", loops: 0, turns: 0, turn: 0, pause: 0, cooldown: 0, wanted: true, chase: null, carried };
+  const r: Routine = { kind, phase: "idle", members, slots: [], tag: null, anchor: new THREE.Vector3(), reason: "spawn", loops: 0, turns: 0, turn: 0, pause: 0, cooldown: 0, wanted: true, chase: null, carried, held: null, offered: [] };
+  r.offered = members.map((a, who) => stage.ctx.use.sims.add({
+    id: a.seed, ref: a.look, mesh: a.figure.group,
+    shown: () => a.opacity > 0.5 && a.figure.seen() > 0.5 && !leaving(r),
+    at: (out) => (a.opacity > 0.5 && !leaving(r) ? out.copy(a.pos) : null),
+    head: (out) => a.figure.crown(out),
+    hold(to) {
+      r.held = to ? { who, to } : null;
+      if (to) for (const other of r.members) other.bubble.hide();
+    },
+  }));
+  return r;
 }
 
 export function dispose(r: Routine): void {
+  for (const back of r.offered) back();
   for (const a of r.members) {
     a.bubble.dispose();
     a.figure.dispose();
@@ -188,6 +205,7 @@ function orbit(r: Routine, stage: Stage): void {
 }
 
 export function retarget(r: Routine, stage: Stage): void {
+  if (r.held) return;
   const to = stage.next(r, true);
   if (!to) return leave(r, stage);
   move(r, stage, to, "retarget");
@@ -195,6 +213,8 @@ export function retarget(r: Routine, stage: Stage): void {
 }
 
 export function leave(r: Routine, stage: Stage): void {
+  // Not while one of them is being spoken to: whoever wants them gone asks again.
+  if (r.held) return;
   for (const a of r.members) a.bubble.hide();
   move(r, stage, null, "exit");
 }
@@ -245,27 +265,33 @@ function facings(r: Routine): number[] {
 
 /** Moves and draws everyone in a routine for this frame. */
 export function motion(r: Routine, dt: number, t: number): void {
+  const held = r.held;
   const face = facings(r);
-  const run = r.phase === "chase" ? chasePlaces(r, t) : [];
+  const run = !held && r.phase === "chase" ? chasePlaces(r, t) : [];
   r.members.forEach((a, i) => {
     const place = run[i];
     const left = a.pos.distanceTo(a.to);
-    // A chaser keeps its place on the arc. When the leader turns round, its place is suddenly on the other side: it races there.
-    if (place) a.pos.lerp(place, Math.min(1, (dt * CATCH_UP) / Math.max(a.pos.distanceTo(place), 1e-6)));
+    // Spoken to, everyone stays where they are. A chaser keeps its place on the arc: when the leader turns round,
+    // its place is suddenly on the other side, and it races there.
+    if (held) { /* in the air, as it was */ }
+    else if (place) a.pos.lerp(place, Math.min(1, (dt * CATCH_UP) / Math.max(a.pos.distanceTo(place), 1e-6)));
     else if (left > 0.001) a.pos.lerp(a.to, Math.min(1, (dt * a.speed) / left));
     else a.pos.copy(a.to);
     a.opacity += (a.want - a.opacity) * ease(dt, FADE);
     if (Math.abs(a.opacity - a.want) < 0.004) a.opacity = a.want;
     a.figure.fade(a.opacity);
     // On the move a figure looks where it goes. Standing, it is told where to look.
-    const still = !place && left <= 0.001;
-    a.figure.step(a.pos, dt, t, { maxSpeed: place ? 26 : a.speed * 1.5, bob: place ? 0.15 : 0.4, ...(still ? { face: face[i] ?? null } : {}) });
-    a.bubble.step(a.pos, dt, t, a.opacity);
+    const still = !!held || (!place && left <= 0.001);
+    // The one spoken to turns to the person; the others keep looking where they were.
+    const turned = !held ? face[i] ?? null : i === held.who ? yawAlong(held.to.x - a.pos.x, held.to.z - a.pos.z) : null;
+    a.figure.step(a.pos, dt, t, { maxSpeed: place ? 26 : a.speed * 1.5, bob: place ? 0.15 : 0.4, ...(still ? { face: turned } : {}) });
+    a.bubble.step(a.pos, dt, t, a.opacity * a.figure.seen());
   });
 }
 
 /** Takes a routine one frame further through what it does. */
 export function advance(r: Routine, stage: Stage, dt: number): void {
+  if (r.held) return;
   if (r.phase === "idle") return start(r, stage);
   if (r.phase === "move") {
     if (!r.members.every((a) => a.pos.distanceTo(a.to) < ARRIVED)) return;

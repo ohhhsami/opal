@@ -72,7 +72,21 @@ export const CLOUD_ROUTES = {
   loginDelete: "DELETE /logins/:site",  // forgets a site's session. -> LoginsState
   sourceHook: "POST /source/:source",   // the source's deliveries. No bearer: each source signs its calls its own way.
   sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
+  copyLeave: "DELETE /copy",            // a copy that got a cloud of its own leaves the shared one: its chat apps, its apps and all it kept there go
 } as const;
+
+/**
+ * A copy of Opal with no cloud of its own keeps its chat apps and apps on the shared worker
+ * (plan/50-shared-reach.md). It is known by a key it made itself, sent as its bearer. Its id is that key's digest, so the worker looks nothing up, and the addresses platforms call carry the id: /c/<id>/channel/...
+ */
+export const COPY_KEY = /^egc_[0-9a-f]{64}$/;
+/** Channels a copy does not get, since they need the owner's own account: mail is routed to a worker by a domain, a call is paid for by its key. */
+export const OWN_CHANNELS: readonly string[] = ["email", "call"];
+export const COPY_ID = /^[0-9a-f]{32}$/;
+export async function copyId(key: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`egg-copy-v1:${key}`)));
+  return Array.from(digest.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /** Who answers on a channel: Opal. Its cloud half answers when the local half does not take the message. */
 export const PHONE_HATCHLING = "h_first";

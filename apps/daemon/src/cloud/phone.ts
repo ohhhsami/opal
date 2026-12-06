@@ -1,7 +1,7 @@
-// The owner talking to Opal from a chat app. The channel lives in the cloud worker. This side keeps
-// the nudge socket open, takes a message while Egg is running so Opal itself answers, and looks
-// after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
-import { CHANNELS, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, PHONE_HATCHLING } from "@egg/schema";
+// The owner talking to Opal from a chat app. The channel lives in a cloud worker: the owner's own, else the shared
+// one (reach.ts). This side keeps the nudge socket open, takes a message while Egg is running so Opal itself
+// answers, and on the owner's own cloud looks after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
+import { CHANNELS, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, OWN_CHANNELS, PHONE_HATCHLING } from "@egg/schema";
 import { saveSettings } from "../config.ts";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
@@ -18,7 +18,8 @@ const FROM_PHONE = "The user sent this from their phone, through a chat app. The
 
 /** `hook` is the address a platform calls: some are pasted into the platform's own console by the owner. */
 /** `main` is where cards go: the channel the owner picked, else the first they paired. */
-export type PhoneStatus = { cloud: boolean; channels: (ChannelState & { hook: string })[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
+/** `own` on the owner's own cloud. Only there: mail, calls, and Opal answering while this Mac sleeps. */
+export type PhoneStatus = { cloud: boolean; own: boolean; channels: (ChannelState & { hook: string })[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
 
 /** What a typed reply reads as in a chat: no canvas blocks, no code fences. */
 export function plain(text: string): string {
@@ -63,47 +64,51 @@ export class Phone {
 
   async status(): Promise<PhoneStatus> {
     const collections = Object.values(this.s.egg.definition.collections).map((c) => ({ id: c.id, name: c.name }));
-    if (!this.s.cloud.connected) return { cloud: false, channels: [], main: null, reads: this.reads, collections };
-    const { channels = [], main = null } = await this.s.cloud.call<{ channels?: ChannelState[]; main?: ChannelName | null }>("GET", "/channels");
+    const reach = this.s.reach, own = reach.own;
+    if (!reach.connected) return { cloud: false, own, channels: [], main: null, reads: this.reads, collections };
+    // Nothing is asked of the shared worker before something is kept there: every channel is as it starts.
+    const got: { channels?: ChannelState[]; main?: ChannelName | null } = reach.begun ? await reach.call("GET", "/channels")
+      : { channels: CHANNELS.map((channel) => ({ channel, bot: null, paired: false, code: null, codeExpiresAt: null, link: null })) };
+    const main = got.main ?? null, channels = (got.channels ?? []).filter((c) => own || !OWN_CHANNELS.includes(c.channel));
     this.main = main;
-    const origin = this.s.keys.cloudUrl!.replace(/\/$/, "");
+    const origin = await reach.origin();
     // The cloud half is kept for as long as any channel is connected.
     const on = channels.some((c) => !!c.bot);
     this.callPaired = channels.some((c) => c.channel === "call" && c.paired);
     if (on !== this.on && (on || this.on)) this.save({ on, reads: this.reads });
-    return { cloud: true, channels: channels.map((c) => ({ ...c, hook: `${origin}/channel/${c.channel}` })), main, reads: this.reads, collections };
+    return { cloud: true, own, channels: channels.map((c) => ({ ...c, hook: `${origin}/channel/${c.channel}` })), main, reads: this.reads, collections };
   }
 
   /** Hands what the owner typed to the worker, which keeps it, and gives Opal its cloud half. */
   async connect(channel: ChannelName, fields: Record<string, string>): Promise<PhoneStatus> {
-    await this.s.cloud.call("PUT", `/channels/${channel}`, { fields });
+    await this.s.reach.call("PUT", `/channels/${channel}`, { fields });
     this.save({ on: true, reads: this.reads });
     await this.provision();
-    await this.s.cloud.call("POST", `/channels/${channel}/pair`);
+    await this.s.reach.call("POST", `/channels/${channel}/pair`);
     this.listen();
     return this.status();
   }
 
   async pair(channel: ChannelName): Promise<PhoneStatus> {
-    await this.s.cloud.call("POST", `/channels/${channel}/pair`);
+    await this.s.reach.call("POST", `/channels/${channel}/pair`);
     return this.status();
   }
 
   async remove(channel: ChannelName): Promise<PhoneStatus> {
-    await this.s.cloud.call("DELETE", `/channels/${channel}`);
+    await this.s.reach.call("DELETE", `/channels/${channel}`);
     return this.status();
   }
 
   /** The owner picks the main channel: where approval cards go. */
   async setMain(channel: ChannelName): Promise<PhoneStatus> {
-    await this.s.cloud.call("POST", `/channels/${channel}/main`);
+    await this.s.reach.call("POST", `/channels/${channel}/main`);
     return this.status();
   }
 
   /** A line to the owner on their main channel, unasked. Nothing when no chat is paired. */
   async tell(text: string): Promise<void> {
     if (!this.main) await this.status();
-    if (this.main) await this.s.cloud.call("POST", `/channels/${this.main}/say`, { text: text.slice(0, 12_000) });
+    if (this.main) await this.s.reach.call("POST", `/channels/${this.main}/say`, { text: text.slice(0, 12_000) });
   }
 
   /** Which collections the cloud half may see. The digest goes up again at once. */
@@ -118,24 +123,25 @@ export class Phone {
     saveSettings({ phone });
   }
 
+  /** The cloud half is a computer of Opal's, so it is only on the owner's own cloud. */
   private async provision(): Promise<void> {
     const half = this.half();
-    if (half) await this.s.cloud.provision(half);
+    if (half && this.s.cloud.connected) await this.s.cloud.provision(half);
   }
 
   /** Keeps one socket to the worker open while Egg runs. It carries nudges only: each is followed by a pull or a take. */
   listen(): void {
     this.closed = false;
-    if (this.socket || !this.s.cloud.connected) return;
-    const url = `${this.s.keys.cloudUrl!.replace(/\/$/, "").replace(/^http/, "ws")}/nudge`;
+    if (this.socket || !this.s.reach.begun) return;
+    const { url, token } = this.s.reach.socket();
     let socket: WebSocket;
-    try { socket = new Socket(url, { headers: { authorization: `Bearer ${this.s.keys.cloudToken}` } }); } catch { return this.retry(); }
+    try { socket = new Socket(url, { headers: { authorization: `Bearer ${token}` } }); } catch { return this.retry(); }
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.wait = 2000;
       this.heard = Date.now();
       // Whatever was proposed while this Mac slept is waiting. This is the wake.
-      void this.s.cloud.pullAll().catch(() => undefined);
+      if (this.s.cloud.connected) void this.s.cloud.pullAll().catch(() => undefined);
       void this.people.refresh().catch(() => undefined);
       void this.callLog.refresh().catch(() => undefined);
       void this.status().catch(() => undefined);
@@ -166,6 +172,18 @@ export class Phone {
   close(): void {
     this.closed = true;
     this.calls.close();
+    this.drop();
+  }
+
+  /** Chat apps live somewhere else now (reach.ts): the socket goes there. */
+  moved(): void {
+    this.drop();
+    this.main = null;
+    this.wait = 2000;
+    if (!this.closed) this.listen();
+  }
+
+  private drop(): void {
     if (this.timer) clearTimeout(this.timer);
     if (this.ping) clearInterval(this.ping);
     this.timer = this.ping = null;
@@ -192,7 +210,7 @@ export class Phone {
     const db = this.s.egg.db;
     let claimant = db.meta("phone:claimant");
     if (!claimant) { claimant = crypto.randomUUID(); db.setMeta("phone:claimant", claimant); }
-    const taken = await this.s.cloud.call<ChannelTaken>("POST", `/channels/${channel}/take/${id}`, { claimant });
+    const taken = await this.s.reach.call<ChannelTaken>("POST", `/channels/${channel}/take/${id}`, { claimant });
     if (!taken.ok) return;
     if (!this.s.steps.get(id)) db.transaction(() => {
       this.s.stage.bubble("user", taken.text, { channel });
@@ -217,7 +235,7 @@ export class Phone {
       this.sending.add(row.request);
       try {
         const text = plain((row.status === "open" ? row.note : row.result_id || row.said || row.result) || "The requested result is unverified.");
-        const reply = await this.s.cloud.call<{sent: boolean}>("POST", `/channels/${row.channel}/say`, { text: text.slice(0,12000), reply: true, request: row.request });
+        const reply = await this.s.reach.call<{sent: boolean}>("POST", `/channels/${row.channel}/say`, { text: text.slice(0,12000), reply: true, request: row.request });
         db.run("UPDATE phone_replies SET delivery=? WHERE request=?", reply.sent ? "sent" : "unknown", row.request);
         if (reply.sent) this.calls.ownerLine(row.channel, "out", text);
       } catch { /* The hub reconciles retries by request ID. */ }
@@ -234,7 +252,7 @@ export function phoneRoutes(r: Router, services: () => Services): void {
     try { text = (JSON.parse(/\{.*\}/s.exec(e.message)?.[0] ?? "") as { error?: string }).error ?? text; } catch { /* Not the worker's own answer. */ }
     return new HttpError(409, text.slice(0, 160) || "The cloud did not answer");
   };
-  const connected = () => { if (!services().cloud.connected) throw new HttpError(400, "Set up the cloud first"); };
+  const connected = () => { if (!services().reach.connected) throw new HttpError(400, "Set up the cloud first"); };
   r.get("/api/channels", () => phone().status().catch((e: Error) => { throw said(e); }));
   const channel = (name: string | undefined): ChannelName => {
     if (!(CHANNELS as readonly string[]).includes(name ?? "")) throw new HttpError(404, "No such channel");

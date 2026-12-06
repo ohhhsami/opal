@@ -1,6 +1,7 @@
 // The cloud worker. It checks the daemon's token and routes each request in CLOUD_ROUTES to the object that owns it.
 import { getAgentByName } from "agents";
 import { checkBearer, sameSecret } from "./auth.ts";
+import { copyAsked, copyMay, copyOf, copyPath, place } from "./copy.ts";
 import { keysAnswer } from "./build.ts";
 import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
@@ -32,8 +33,11 @@ export default {
     // The network is open to visitors: it asks for no cloud token.
     const open = (await world(request, env)) ?? (await own(request, env)) ?? (await figures(request, env)) ?? (await network(request, env));
     if (open) return open;
-    const route = matchRoute(request.method, url.pathname);
-    if (!route) return fail(404, "unknown route");
+    // A copy with no cloud of its own is called at /c/<its id>/...: copy.ts.
+    const at = copyPath(url.pathname);
+    const route = matchRoute(request.method, at.pathname);
+    if (!route || (at.copy && !copyMay(route))) return fail(404, "unknown route");
+    const there = place(env, url, at.copy);
     // A webhook carries no bearer: its address holds the signature instead.
     if (route.name === "hook") {
       if (!env.EGG_CLOUD_TOKEN) return fail(503, "EGG_CLOUD_TOKEN is not set");
@@ -42,30 +46,37 @@ export default {
       return (await getAgentByName(env.HATCHLING, route.id!)).fetch(request);
     }
     // A source's deliveries, and a sign-in coming back, carry no bearer either.
-    const sourced = await sourceOpen(route, request, url, env);
+    const sourced = await sourceOpen(route, request, env, there);
     if (sourced) return sourced;
     const channel = route.params.channel as ChannelName | undefined;
     if (channel !== undefined && !CHANNELS.includes(channel)) return fail(404, "unknown route");
     // The platform's webhook carries no bearer either: it sends back the secret the worker gave it.
     if (route.name === "channelHook") {
       const hooked = { url: request.url, headers: Object.fromEntries(request.headers), body: await readText(request, 1024 * 1024) };
-      const answer = await env.HUB.getByName("egg").channelHook(channel!, hooked);
+      const answer = await there.hub.channelHook(channel!, hooked);
       return answer ? new Response(answer.body, { status: answer.status, headers: { "content-type": answer.type } }) : fail(404, "unknown route");
     }
     if (route.name === "channelVoice") {
-      const note = await env.HUB.getByName("egg").channelNote((route.params.note ?? "").replace(/\.mp3$/, ""));
+      const note = await there.hub.channelNote((route.params.note ?? "").replace(/\.mp3$/, ""));
       return note ? new Response(note.bytes as Uint8Array<ArrayBuffer>, { headers: { "content-type": note.type, "content-length": String(note.bytes.length), "cache-control": "private, max-age=600" } }) : fail(404, "unknown route");
     }
-    const auth = await checkBearer(request.headers.get("Authorization"), env.EGG_CLOUD_TOKEN);
-    if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
-    if (auth !== "ok") return fail(401, "unauthorized");
-
-    const asked = (await sourceAsked(route, request, url, env)) ?? (await walletAsked(route, request, env)) ?? (await loginsAsked(route, request, env));
+    // A copy's own key opens its own hub, for chat apps and apps only. Anything else is the owner's token.
+    const who = copyAsked(route, await copyOf(request.headers.get("Authorization")), at.copy);
+    if ("refuse" in who) return fail(who.refuse, who.refuse === 403 ? "That needs a cloud of your own" : who.refuse === 401 ? "unauthorized" : "unknown route");
+    if (!who.copy) {
+      const auth = await checkBearer(request.headers.get("Authorization"), env.EGG_CLOUD_TOKEN);
+      if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
+      if (auth !== "ok") return fail(401, "unauthorized");
+    }
+    const here = place(env, url, who.copy);
+    const asked = (await sourceAsked(route, request, url, env, here)) ?? (await walletAsked(route, request, env)) ?? (await loginsAsked(route, request, env));
     if (asked) return asked;
-    const hub = env.HUB.getByName("egg");
+    const hub = here.hub;
     switch (route.name) {
       case "nudge":
         return hub.fetch(request);
+      case "copyLeave":
+        return here.copy ? json({ left: await hub.leave() }) : fail(404, "unknown route");
       case "keysList":
         return json(keysAnswer(await hub.modelProviders(), env));
       case "keysPut": {
@@ -94,7 +105,7 @@ export default {
         const wrong = body.success ? channelFieldsError(channel!, body.data.fields) : "Fill it in";
         if (!body.success || wrong) return fail(400, wrong ?? "Fill it in");
         try {
-          return json(await hub.channelConnect(channel!, body.data.fields, url.origin));
+          return json(await hub.channelConnect(channel!, body.data.fields, here.origin));
         } catch (cause) {
           return fail(400, errorText(cause));
         }

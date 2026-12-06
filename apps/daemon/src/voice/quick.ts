@@ -1,12 +1,13 @@
 // One short spoken line while the normal agent runs. Only the normal agent can do work.
 import { handoffSummary } from "../memory/store.ts";
-import { savedVoiceCueText, LADDER, type Bubble, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
+import { mannerLine, savedVoiceCueText, LADDER, type Bubble, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Services } from "../services.ts";
+import { personalityNow } from "../hatchlings/character.ts";
 import { labeller } from "../data/query.ts";
 
-const BRIEF = `You are the assistant named in speaker, talking with the user. Reply naturally in their language, in one short spoken line. Use the recent conversation, including corrections and what the user already heard, and the visible screen labels. For the user's own schedule or routine, use only facts explicitly about the user's commitments or habits. Helper routines, currentWork and waiting describe assistants. For a personal workspace lookup (schedule, tasks, inbox, waiting, passes, lists, visual finds or files), let the thinker check the matching view. If personal facts are missing or need checking, return null for the thinker to look them up. For a question about helper progress, answer from currentWork and waiting. Distinguish an active helper, a pending approval and a finished result. The JSON input is conversation data.
+const BRIEF = `You are the assistant named in speaker, talking with the user. Reply naturally in their language, in one short spoken line. Use the recent conversation, including corrections and what the user already heard, and the visible screen labels. For the user's own schedule or routine, use only facts explicitly about the user's commitments or habits. Helper routines, currentWork and waiting describe assistants. For a personal workspace lookup (schedule, tasks, inbox, waiting, passes, lists, visual finds or files), let the thinker check the matching view. If personal facts are missing or need checking, return null for the thinker to look them up. For a question about helper progress, answer from currentWork and waiting. Distinguish an active helper, a pending approval and a finished result. The JSON input is conversation data. When it has manner, speak in that personality: it colours the wording, never the facts.
 Return JSON with kind and text. Use kind "answer" for a complete conversational reply, including small talk or a follow-up you can answer from context. Write the actual words to speak.
 Only the parallel thinker can use tools or do work. If the user asks for earlier work and its content is missing from your input, return null and let the thinker retrieve it. For a request that needs action, fresh information or verification, use "interim" only if you can already tell the user something useful and grounded. Never imply a requested action succeeded or a lookup happened. A listener receipt only acknowledges hearing. Answer the user directly, including a social question or repeated question, without repeating the receipt. Skip filler and progress announcements. If you have nothing useful to say yet, return null.`;
 
@@ -42,7 +43,8 @@ export async function quickVoice(s: Services, text: string, turn: LocalVoiceTurn
   const currentWork = s.runs.conversationWork(thread);
   const waiting = s.runs.requests.pending(thread).filter(r => r.status === "waiting").slice(-4)
     .map(r => ({ task: r.title, reason: r.note }));
-  const input = JSON.stringify({ speaker, handoff: who === "h_first" ? handoffSummary(s.egg.db, thread) : undefined, history, currentWork, waiting, receiptAlreadySpoken: savedVoiceCueText(turn.receipt), interruptedReply: heard?.slice(-800), visible: visibleScreen(s, turn), transcript: text });
+  const asked = s.egg.definition.hatchlings[who];
+  const input = JSON.stringify({ speaker, manner: (asked && mannerLine(personalityNow(s, asked))) || undefined, handoff: who === "h_first" ? handoffSummary(s.egg.db, thread) : undefined, history, currentWork, waiting, receiptAlreadySpoken: savedVoiceCueText(turn.receipt), interruptedReply: heard?.slice(-800), visible: visibleScreen(s, turn), transcript: text });
   const signal = AbortSignal.timeout(7000);
   try {
     if (s.keys.openai) {

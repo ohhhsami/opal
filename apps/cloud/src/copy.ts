@@ -1,0 +1,51 @@
+// A copy of Opal with no cloud of its own, on the shared worker (plan/50-shared-reach.md). It has a hub of its
+// own, named by its id, so no copy can reach another's chat apps, apps or messages.
+// A copy gets chat apps and apps here and nothing else: no helper's computer, no keys, no card, no saved sign-ins.
+import { COPY_ID, COPY_KEY, copyId, OWN_CHANNELS } from "@egg/schema";
+import type { Match, RouteName } from "./routes.ts";
+
+/** The routes a copy's key opens. The last four carry no bearer: a platform or a browser calls them at /c/<id>/... */
+const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
+  "nudge", "channels", "channelAsk", "channelAskDrop", "channelAnswers", "channelMain", "channelPut", "channelPair", "channelDelete", "channelTake", "channelSay",
+  "correspondence", "people", "peopleSet", "contactAdd", "contactPut", "contactDelete", "contactInvite", "message", "messageDecide",
+  "sources", "sourcePut", "sourceDelete", "sourceApps", "sourceApp", "sourceLink", "sourceSignedIn", "actionsFind", "actionRun", "copyLeave",
+  "channelHook", "sourceHook", "sourceBack",
+]);
+
+/** The name of the hub that holds everything of the owner's own cloud. */
+export const OWN_HUB = "egg";
+export const copyHub = (copy: string): string => `c:${copy}`;
+/** Is a hub with this name a copy's? Its messages are never handed to a helper's object. */
+export const isCopyHub = (name: string | undefined): boolean | null => (name === undefined ? null : name.startsWith("c:"));
+
+/** Takes the copy's id off the front of a path. */
+export function copyPath(pathname: string): { copy: string | null; pathname: string } {
+  const m = /^\/c\/([^/]+)(\/.*)$/.exec(pathname);
+  return m && COPY_ID.test(m[1]!) ? { copy: m[1]!, pathname: m[2]! } : { copy: null, pathname };
+}
+
+/** The copy a bearer belongs to. null when it is not a copy's key. */
+export async function copyOf(header: string | null): Promise<string | null> {
+  const key = /^Bearer (.+)$/.exec(header ?? "")?.[1] ?? "";
+  return COPY_KEY.test(key) ? copyId(key) : null;
+}
+
+/** May a copy use this route. */
+export function copyMay(route: Match): boolean {
+  return ROUTES.has(route.name) && !OWN_CHANNELS.includes(route.params.channel ?? "");
+}
+
+/** Whose request this is, once its bearer was read. `keyed` is the copy of the bearer, `path` the copy in the address. */
+export type Asked = { copy: string | null } | { refuse: 401 | 403 | 404 };
+export function copyAsked(route: Match, keyed: string | null, path: string | null): Asked {
+  // The owner's own token works on plain addresses only.
+  if (!keyed) return path ? { refuse: 404 } : { copy: null };
+  if (path && path !== keyed) return { refuse: 401 };
+  return copyMay(route) ? { copy: keyed } : { refuse: 403 };
+}
+
+/** Where a request is served: the hub, and the address platforms are told to call. */
+export type Place = { hub: DurableObjectStub<import("./hub.ts").Hub>; origin: string; copy: string | null };
+export function place(env: Env, url: URL, copy: string | null): Place {
+  return { hub: env.HUB.getByName(copy ? copyHub(copy) : OWN_HUB), origin: copy ? `${url.origin}/c/${copy}` : url.origin, copy };
+}

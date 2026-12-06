@@ -135,9 +135,23 @@ function ActivityLine({ c }: BlockProps<{ hatchling?: string }>) {
 
 type Arrival = { name: string; job: string; reads: string[]; changes: string[]; dataLeaves: string[] | null; tokensPerDay?: number; routines?: string[] };
 
+/** A post or a reply for the world (plan/49-world-posts.md), as a card carries it. */
+type ForWorld = { kind: "post" | "reply"; form?: string; title?: string; body: string; topics?: string[]; to?: { title: string; by: string } };
+
 /** What a waiting change says: its title, then an arrival's facts, the reasons it was held, or why it was made. */
 export function ProposalMain({ p }: { p: Proposal }) {
   const rt = useEgg();
+  // Something for the world is shown whole, word for word: what the owner passes is what goes up.
+  if (p.kind === "world-post") {
+    const d = p.payload as ForWorld;
+    return (
+      <div className="egg-proposal-main" data-world-post>
+        <span className="egg-proposal-title">{d.kind === "post" ? d.title : `Reply to "${d.to?.title ?? ""}"`}</span>
+        <span className="egg-ink-3">{d.kind === "post" ? [`${(d.form ?? "post")[0]!.toUpperCase()}${(d.form ?? "post").slice(1)}`, ...(d.topics ?? [])].join(" · ") : `To ${d.to?.by ?? ""}`} · the world</span>
+        <span className="egg-ink-2">{d.body}</span>
+      </div>
+    );
+  }
   // An arrival, a hatchling growing, or two becoming one: what it does, the reach it gains, the cost.
   const a = p.kind === "bus" || p.kind === "grow" || p.kind === "merge" ? (p.preview as Arrival) : null;
   const names = (refs: string[]) => refs.map(ref => {

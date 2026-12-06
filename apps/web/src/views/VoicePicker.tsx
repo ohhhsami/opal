@@ -2,11 +2,12 @@
 // example lines. Pressing a voice picks it and says hello in it; pressing a line says it in the voice picked.
 // `VoicePicker` alone is what the making of a creature shows when its body is not one of Egg's own.
 import { Icon, useEgg } from "@egg/blocks";
-import { CUTE_TONES, toneOf, VOICE_TONES, type VoiceTone } from "@egg/schema";
+import { CUTE_TONES, toneFor, VOICE_TONES, type VoiceTone } from "@egg/schema";
 import { useEffect, useId, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { VOICE_SAMPLES, type VoiceSampleId } from "../stage/voice-samples/lines.ts";
 import { playSample, stopSample } from "../stage/voice-samples/play.ts";
+import { speciesOf } from "../species.ts";
 import { toast } from "../state.ts";
 
 const OTHER = VOICE_TONES.filter((t) => !(CUTE_TONES as readonly string[]).includes(t));
@@ -38,7 +39,7 @@ export function VoiceChooser({ id }: { id: string }) {
   const pop = useId().replace(/:/g, "");
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const now = toneOf(rt.definition.hatchlings[id]);
+  const now = toneFor(rt.definition.hatchlings[id], speciesOf(rt.definition, id));
   const pick = (tone: VoiceTone) => { if (tone !== now) void post(`/api/hatchlings/${id}/tone`, { tone }).catch((e: Error) => toast(e.message)); };
   return (
     <>

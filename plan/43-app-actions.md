@@ -8,7 +8,7 @@ Decided by the owner on 2026-12-04: Composio's actions, Gmail first, and as many
 
 - An app signed in to for an event is signed in to for actions, and the other way. The sign-in is the owner's, at the worker's one Composio user ([41-app-events.md](41-app-events.md)).
 - The owner signs in on the Mac: Connect opens the app's own sign-in in the browser. No cookie or password leaves the Mac, and none reaches a machine.
-- The key and the sign-ins stay in the worker. A machine asks its own object, the object asks the Hub, the Hub calls Composio. Nothing a machine holds lets it call Composio itself.
+- The key and the sign-ins stay in the worker: the owner's own, or with none the shared one, where only Opal on the Mac acts ([50-shared-reach.md](50-shared-reach.md)). A machine asks its own object, the object asks the Hub, the Hub calls Composio. Nothing a machine holds lets it call Composio itself.
 
 ## Settings, Apps
 

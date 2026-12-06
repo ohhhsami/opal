@@ -1,5 +1,5 @@
-// Events in apps that start routines (plan/41-app-events.md). The source and the owner's key live in the cloud
-// worker. This side passes the key up once, lists apps and their events for the routine editor and for hatchlings,
+// Events in apps that start routines (plan/41-app-events.md). The source and the owner's key live in a cloud
+// worker: the owner's own, else the shared one (reach.ts). This side passes the key up once, lists apps and their events for the routine editor and for hatchlings,
 // checks an app trigger with its source before it is saved, and shows the owner where to connect an app.
 import { fitSettings, type Hatchling, type Routine, SOURCE_INFO, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, SOURCES, type SourceState, type SourceTriggerState } from "@egg/schema";
 import { z } from "zod";
@@ -7,7 +7,8 @@ import { HttpError, type Router } from "../http/router.ts";
 import type { EggTool } from "../runs/driver.ts";
 import type { Services } from "../services.ts";
 
-export type SourcesStatus = { cloud: boolean; sources: SourceState[] };
+/** `own` on the owner's own cloud. Only there can an app's event start a routine: that needs a helper's cloud computer. */
+export type SourcesStatus = { cloud: boolean; own: boolean; sources: SourceState[] };
 /** An app trigger as the owner or a hatchling wrote it: no id for a new one, and no name, which the source gives. */
 export type AppTriggerInput = { id?: string; kind: "app"; source?: SourceName; app: string; event: string; name?: string; settings?: Record<string, unknown> };
 
@@ -23,14 +24,19 @@ export class Sources {
   constructor(services: Services) { this.s = services; }
 
   private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    if (!this.s.cloud.connected) throw new Error("Set up the cloud first");
-    return this.s.cloud.call<T>(method, path, body).catch((e: Error) => { throw new Error(said(e)); });
+    const reach = this.s.reach;
+    if (!reach.connected) throw new Error("Set up the cloud first");
+    // Nothing is kept on the shared worker yet, so no key is: said in the worker's own words, without asking it.
+    if (!reach.begun && method === "GET") throw new Error("Add the key first");
+    return reach.call<T>(method, path, body).catch((e: Error) => { throw new Error(said(e)); });
   }
   private at = (source: SourceName, rest = ""): string => `/sources/${source}${rest}`;
 
   async status(): Promise<SourcesStatus> {
-    if (!this.s.cloud.connected) return { cloud: false, sources: [] };
-    return { cloud: true, sources: (await this.call<{ sources?: SourceState[] }>("GET", "/sources")).sources ?? [] };
+    const reach = this.s.reach, own = reach.own;
+    if (!reach.connected) return { cloud: false, own, sources: [] };
+    if (!reach.begun) return { cloud: true, own, sources: SOURCES.map((source) => ({ source, connected: false, shown: null, deliveries: 0, triggers: [] })) };
+    return { cloud: true, own, sources: (await this.call<{ sources?: SourceState[] }>("GET", "/sources")).sources ?? [] };
   }
 
   /** Hands what the owner typed to the worker, which checks it with the source and keeps it. This Mac keeps nothing. */
@@ -75,7 +81,7 @@ export class Sources {
 
   /** Where each of a hatchling's app triggers stands at its source, by trigger id. Empty when the cloud cannot say. */
   async states(h: Hatchling): Promise<Record<string, SourceTriggerState>> {
-    const { sources } = await this.status().catch((): SourcesStatus => ({ cloud: false, sources: [] }));
+    const { sources } = await this.status().catch((): SourcesStatus => ({ cloud: false, own: false, sources: [] }));
     return Object.fromEntries(sources.flatMap((x) => x.triggers.filter((t) => t.hatchling === h.id).map((t) => [t.trigger, t.state])));
   }
 

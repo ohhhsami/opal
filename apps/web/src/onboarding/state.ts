@@ -1,4 +1,5 @@
 // What setup knows, as the daemon tells it (apps/daemon/src/onboarding.ts, plan/48-onboarding.md).
+import type { Act } from "@egg/shell/genesis";
 import type { Status } from "../App.tsx";
 
 export type ModelChoice = "claude" | "chatgpt" | "console";
@@ -28,5 +29,7 @@ export type StepProps = {
   report: (share: number) => void;
   /** How loud the voice is, 0 to 1, for the scene. */
   level: (v: number) => void;
+  /** Opal acts something out, once, in the scene. */
+  show: (what: Act) => void;
   onStatus: (s: Status) => void;
 };

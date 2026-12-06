@@ -1,5 +1,6 @@
 // Talking to Opal from a chat app. There are several: one row holds them all, and a chip picks one.
-// What the owner types goes once to their own cloud, which keeps it. Pairing is a code sent from the phone.
+// What the owner types goes once to the cloud that holds the chat app, which keeps it: their own, else the shared
+// one, and the row says which. Pairing is a code sent from the phone.
 // One paired chat is the main channel: approval cards go there. The owner picks it in the row under the chips.
 import { canBeMain, CHANNEL_INFO, CHANNELS, type ChannelName, type ChannelState } from "@egg/schema";
 import { useEffect, useState } from "react";
@@ -8,8 +9,10 @@ import { toast } from "../state.ts";
 import { Link } from "./Settings.tsx";
 
 type Channel = ChannelState & { hook: string };
-type Phone = { cloud: boolean; channels: Channel[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
+type Phone = { cloud: boolean; own: boolean; channels: Channel[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
 
+/** Where a key goes when the owner has no cloud of their own (plan/50-shared-reach.md). */
+export const SHARED = "Kept on Opal's shared cloud";
 /** The one line a form cannot say for itself. */
 const NOTE: Partial<Record<ChannelName, string>> = {
   email: "Route the address to the worker egg-cloud",
@@ -39,7 +42,8 @@ export function Channels() {
   useEffect(load, []);
   const of = (name: ChannelName) => phone?.channels.find((c) => c.channel === name);
   // Singapore number setup is on hold. Keep pairing and removal available for configured calls.
-  const visibleChannels = CHANNELS.filter((name) => name !== "call" || of(name)?.bot);
+  // Mail and calls are not there without a cloud of the owner's own: the daemon leaves them out.
+  const visibleChannels = CHANNELS.filter((name) => !!of(name) && (name !== "call" || of(name)?.bot));
   const channel = picked && visibleChannels.includes(picked) ? of(picked) : undefined;
   const info = picked ? CHANNEL_INFO[picked] : null;
   const waiting = !!channel?.bot && !channel.paired;
@@ -95,7 +99,7 @@ export function Channels() {
           </span>
         </form>
       )}
-      {picked && channel && !channel.bot && NOTE[picked] && <div className="link-busy"><span>{NOTE[picked]}</span></div>}
+      {picked && channel && !channel.bot && (NOTE[picked] || !phone?.own) && <div className="link-busy"><span>{[NOTE[picked], phone?.own ? "" : SHARED].filter(Boolean).join(". ")}</span></div>}
       {picked && waiting && channel?.code && (
         <div className="link-pick">
           <span className="link-code" aria-label="Pairing code">{channel.code}</span>
@@ -115,7 +119,7 @@ export function Channels() {
           <span className="link-chips" role="group" aria-label="Main channel">{mains.map((c) => <button type="button" key={c.channel} className="chip" aria-pressed={phone.main === c.channel} onClick={() => setMain(c.channel)}>{CHANNEL_INFO[c.channel].name}</button>)}</span>
         </div>
       )}
-      {paired.length > 0 && phone && phone.collections.length > 0 && (
+      {paired.length > 0 && phone?.own && phone.collections.length > 0 && (
         <div className="link-pick" data-wrap>
           <span>It may see, away from this Mac</span>
           <span className="link-chips">{phone.collections.map((c) => <button type="button" key={c.id} className="chip" aria-pressed={phone.reads.includes(c.id)} onClick={() => tick(c.id)}>{c.name}</button>)}</span>

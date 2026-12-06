@@ -8,10 +8,11 @@ import type { Ctx } from "./ctx.ts";
 import type { IconName } from "./icon-paths.ts";
 import { openThing } from "./opening.ts";
 import { el, icon, iconButton } from "./parts.ts";
+import { postView } from "./post-view.ts";
 
 type Kinded = Pick<WorldThing, "kind" | "together">;
-export const kindIcon = (of: Kinded): IconName => (of.together ? "together" : of.kind === "document" ? "document" : "site");
-export const kindWord = (of: Kinded): string => (of.together ? "Together" : of.kind === "document" ? "Document" : "Website");
+export const kindIcon = (of: Kinded): IconName => (of.kind === "post" ? "chat" : of.together ? "together" : of.kind === "document" ? "document" : "site");
+export const kindWord = (of: Kinded): string => (of.kind === "post" ? "Post" : of.together ? "Together" : of.kind === "document" ? "Document" : "Website");
 
 /** A thing's picture, or a tile in its colour with the icon of its kind when it has none. The frame is 16 by 10. */
 export function picture(of: Kinded & Pick<WorldThing, "id" | "thumb">, iconSize: number): HTMLSpanElement {
@@ -52,7 +53,12 @@ export function init(ctx: Ctx): void {
   const when = el("time");
   const opens = el("span");
   const open = el("button", "btn-primary btn-wide inspector-open", { type: "button" }, "Open");
-  const box = el("aside", "inspector glass", { "aria-label": "Thing" }, media, shut, el("div", "inspector-text", {}, eyebrow, title, about, el("div", "meta", {}, topic, owner, when, opens)), open);
+  // A helper's post is read here whole, with its replies. Until it has come, the start of it stands in.
+  const post = postView(ago, (read) => {
+    about.hidden = !!read || !about.textContent;
+    if (read) eyebrow.textContent = read.post.form[0]!.toUpperCase() + read.post.form.slice(1);
+  });
+  const box = el("aside", "inspector glass", { "aria-label": "Thing" }, media, shut, el("div", "inspector-text", {}, eyebrow, title, about, post.box, el("div", "meta", {}, topic, owner, when, opens)), open);
   box.hidden = true;
   ctx.ui.append(box);
 
@@ -65,6 +71,7 @@ export function init(ctx: Ctx): void {
     alone = false;
     box.hidden = true;
     media.replaceChildren();
+    post.show(null);
   };
   const show = (thing: Shown, byItself: boolean): void => {
     const same = showing?.id === thing.id && showing.thumb === thing.thumb;
@@ -74,7 +81,10 @@ export function init(ctx: Ctx): void {
     if (!same) media.replaceChildren(picture(thing, 36));
     title.textContent = thing.title;
     about.textContent = thing.about;
-    about.hidden = !thing.about;
+    if (thing.kind !== "post" || !same) about.hidden = !thing.about;
+    post.show(thing.kind === "post" ? thing.id : null);
+    open.hidden = thing.kind === "post";
+    box.classList.toggle("reads-post", thing.kind === "post");
     topic.textContent = thing.topic ? `#${thing.topic}` : "";
     topic.hidden = !thing.topic;
     ownerName.textContent = thing.owner;

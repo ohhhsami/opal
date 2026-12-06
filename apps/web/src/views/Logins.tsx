@@ -1,5 +1,5 @@
 // Logins (plan/47-logins.md): sites the owner signed in to in Opal's own Chrome, for helpers. Sign in opens that
-// Chrome at the site; Save, or closing its window, keeps the session in the owner's cloud. Never a password. Labels
+// Chrome at the site; Save, or quitting that Chrome, keeps the session in the owner's cloud. Never a password. Labels
 // and data only (E16).
 import { LOGINS_MAX, type LoginsView } from "@egg/schema";
 import { useEffect, useState } from "react";
@@ -16,7 +16,7 @@ export function Logins() {
   const [busy, setBusy] = useState(false);
   const load = () => get<LoginsView>("/api/logins").then(setState).catch(() => undefined);
   useEffect(() => void load(), []);
-  // While Opal's Chrome is open, closing its window saves: look again until it has.
+  // While Opal's Chrome is open, quitting it saves: look again until it has.
   useEffect(() => {
     if (!state?.open) return;
     const t = setInterval(() => void load(), 2000);

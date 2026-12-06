@@ -1,22 +1,47 @@
-// Step three of setup: what Opal is connected to, if anything (plan/48-onboarding.md). A cloud of the owner's own
-// comes first, since chat apps and other apps reach Opal through it. The rows that connect them are the ones
-// in Settings. The workspace is made here, unasked, because connections belong to one. All of it can be skipped.
-import { useEffect, useState } from "react";
+// Step three of setup: what Opal is connected to, if anything (plan/48-onboarding.md). A cloud of the owner's own,
+// for helpers' cloud computers, comes first: a chat app paired before it has to be paired again after. Chat apps
+// and apps need none, like Everyone and publishing: they are on the shared worker (plan/50-shared-reach.md). The
+// card does. Each line says why it is worth having; the card's also says which card. A line's button opens the row
+// from Settings in a pop-up. The workspace is made here, unasked, because connections belong to one. All of it can
+// be skipped. When one of them becomes connected here, Opal acts it out in the scene, once.
+import type { Act } from "@egg/shell/genesis";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { toast } from "../state.ts";
 import { connect } from "../sync.ts";
 import { Apps } from "../views/Apps.tsx";
 import { Channels } from "../views/Channels.tsx";
+import { Wallet } from "../views/Wallet.tsx";
+import { CARD_RULE } from "../views/WalletForm.tsx";
 import { Bullet } from "./Bullet.tsx";
+import type { GlyphName } from "./glyphs.ts";
+import { Popup } from "./Popup.tsx";
 import type { StepProps } from "./state.ts";
 
-type Linked = { chat: boolean; apps: boolean };
+/** Each connection: its sign, its sentence, why it is worth having, and what to take care over. */
+export const LINKS = {
+  cloud: { glyph: "cloud", text: "Give helpers cloud computers, on your own Cloudflare.", why: "They work while your Mac sleeps, and what they do there is yours." },
+  chat: { glyph: "chat", text: "Pair a chat app.", why: "Talk to Opal from your phone." },
+  apps: { glyph: "apps", text: "Connect your apps.", why: "Opal reads them and acts there." },
+  card: { glyph: "card", text: "Add a card to pay with.", why: "Helpers ask you before every payment.", warn: CARD_RULE },
+} satisfies Record<string, { glyph: GlyphName; text: string; why: string; warn?: string }>;
 
-export function StepLinks({ status, onStatus, report }: StepProps) {
+/** What Opal acts out when each is connected: a clock for all day and night, chat apps and apps joined to this Mac, a card paying. */
+export const SHOWS = { cloud: "clock", chat: "chat", apps: "apps", card: "buy" } satisfies Record<keyof typeof LINKS, Act>;
+const ALL = ["cloud", "chat", "apps", "card"] as const;
+
+type What = "chat" | "apps" | "card";
+const TITLES: Record<What, string> = { chat: "Chat app", apps: "Apps", card: "Card" };
+type Linked = Record<What, boolean>;
+/** What the card says while there is no cloud to hold it. */
+export const FIRST = "Cloud computers first";
+
+export function StepLinks({ status, onStatus, report, show }: StepProps) {
   const [home, setHome] = useState(!!status.egg);
-  const [open, setOpen] = useState<"chat" | "apps" | null>(null);
-  const [linked, setLinked] = useState<Linked>({ chat: false, apps: false });
+  const [open, setOpen] = useState<What | null>(null);
+  const [linked, setLinked] = useState<Linked>({ chat: false, apps: false, card: false });
+  const [looked, setLooked] = useState(false);
   const cloud = status.keys.cloud;
   const setup = status.cloudSetup ?? { status: "idle", step: "", detail: "" };
   const running = setup.status === "running";
@@ -33,38 +58,60 @@ export function StepLinks({ status, onStatus, report }: StepProps) {
     return () => clearInterval(t);
   }, [running, onStatus]);
 
-  // What is paired and signed in to is looked for while there is a cloud to hold it.
+  // What is paired and signed in to is looked for, and again as a pop-up opens or shuts. The card only with a cloud to hold it.
   useEffect(() => {
-    if (!cloud || !home) return;
+    if (!home) return;
     const look = () => void Promise.all([
       get<{ channels: { paired: boolean }[] }>("/api/channels").then((r) => r.channels.some((c) => c.paired), () => false),
       get<{ sources: { connected: boolean }[] }>("/api/sources").then((r) => r.sources.some((s) => s.connected), () => false),
-    ]).then(([chat, apps]) => setLinked({ chat, apps }));
+      cloud ? get<{ cards?: unknown[] }>("/api/wallet").then((r) => !!r.cards?.length, () => false) : false,
+    ]).then(([chat, apps, card]) => { setLinked({ chat, apps, card }); setLooked(true); });
     look();
     const t = setInterval(look, 3000);
     return () => clearInterval(t);
-  }, [cloud, home]);
+  }, [cloud, home, open]);
 
-  const count = (cloud ? 1 : 0) + (linked.chat ? 1 : 0) + (linked.apps ? 1 : 0);
-  useEffect(() => report(count / 3), [count, report]);
+  // What becomes connected while this step is up is acted out, not what was there already, and not under a pop-up.
+  const had = useRef<Record<(typeof ALL)[number], boolean>>({ cloud, chat: true, apps: true, card: true });
+  const due = useRef<Act[]>([]);
+  useEffect(() => {
+    const has = { cloud, ...linked };
+    for (const what of ALL) if (has[what] && !had.current[what]) due.current.push(SHOWS[what]);
+    had.current = looked ? has : { ...had.current, cloud };
+    if (open === null) for (const what of due.current.splice(0)) show(what);
+  }, [cloud, linked, looked, open, show]);
 
-  const row = (what: "chat" | "apps") => ({
-    note: cloud ? null : "Needs the cloud",
-    action: !cloud || !home ? null : open === what ? "Close" : linked[what] ? "Change" : "Open",
-    onAction: () => setOpen(open === what ? null : what),
-  });
+  const count = (cloud ? 1 : 0) + (linked.chat ? 1 : 0) + (linked.apps ? 1 : 0) + (linked.card ? 1 : 0);
+  useEffect(() => report(count / 4), [count, report]);
+
+  const row = (what: What) => {
+    // Only the card needs the cloud. Blocked, it names what comes first in the first bullet's own words, where its button would be.
+    const can = cloud || what !== "card";
+    return {
+      ...LINKS[what],
+      state: linked[what] ? "done" as const : can ? "active" as const : "idle" as const,
+      wait: can ? null : FIRST,
+      action: !can || !home ? null : linked[what] ? "Change" : "Open",
+      onAction: () => setOpen(what),
+    };
+  };
+  const shut = useCallback(() => setOpen(null), []);
   return (
-    <ul className="onb-bullets">
-      <Bullet glyph="cloud" state={cloud ? "done" : setup.status === "failed" ? "failed" : "active"} text="Give Opal a cloud on Cloudflare." busy={running}
-        note={running ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not work" : null}
-        action={cloud || !home ? null : setup.status === "failed" ? "Try again" : "Set up"}
-        onAction={() => void post<Status>("/api/cloud/setup").then(onStatus, (e: Error) => toast(e.message))} />
-      <Bullet glyph="chat" state={linked.chat ? "done" : cloud ? "active" : "idle"} text="Pair a chat app." {...row("chat")}>
-        {open === "chat" && <div className="onb-links"><Channels /></div>}
-      </Bullet>
-      <Bullet glyph="apps" state={linked.apps ? "done" : cloud ? "active" : "idle"} text="Connect your apps." {...row("apps")}>
-        {open === "apps" && <div className="onb-links"><Apps /></div>}
-      </Bullet>
-    </ul>
+    <>
+      <ul className="onb-bullets">
+        <Bullet {...LINKS.cloud} state={cloud ? "done" : setup.status === "failed" ? "failed" : "active"} busy={running}
+          note={running ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not work" : null}
+          action={cloud || !home ? null : setup.status === "failed" ? "Try again" : "Set up"}
+          onAction={() => void post<Status>("/api/cloud/setup").then(onStatus, (e: Error) => toast(e.message))} />
+        <Bullet {...row("chat")} />
+        <Bullet {...row("apps")} />
+        <Bullet {...row("card")} />
+      </ul>
+      {open && (cloud || open !== "card") && (
+        <Popup title={TITLES[open]} onClose={shut}>
+          {open === "chat" ? <Channels /> : open === "apps" ? <Apps /> : <Wallet adding={!linked.card} onDone={shut} />}
+        </Popup>
+      )}
+    </>
   );
 }

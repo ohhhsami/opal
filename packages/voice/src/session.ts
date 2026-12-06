@@ -14,6 +14,8 @@ export type SessionOptions = {
   model?: string;
   drawerModel?: string;
   hatchlingName?: string;
+  /** The line that gives the speaker its personality (plan/51-personality.md). None when left out. */
+  manner?: string;
   /** A few lines on what this egg is and holds. */
   eggSummary?: string;
   helperJobs?: string;
@@ -40,7 +42,7 @@ const clip = (text: string, max: number): string => (text.length > max ? `${text
 const HANDOFF_RULE = "When speaking for a helper, keep ordinary talk, related work and follow-ups with it. If a new request clearly belongs elsewhere, use offer_handoff before acting. Offer the best existing helper or Opal when no single helper fits. Speak the returned invitation, then wait. On the next user turn call answer_handoff alone, including for a request to go back to Opal. Never use give_floor or ask_thinker to confirm an offer.";
 
 /** The bubble rules, for the voice. */
-export function voiceInstructions(options: { hatchlingName?: string; eggSummary?: string; helperJobs?: string } = {}): string {
+export function voiceInstructions(options: { hatchlingName?: string; manner?: string; eggSummary?: string; helperJobs?: string } = {}): string {
   const name = options.hatchlingName?.trim();
   const summary = options.eggSummary?.trim();
   return [
@@ -59,6 +61,7 @@ export function voiceInstructions(options: { hatchlingName?: string; eggSummary?
     "- Never use emoji.",
     "- If the user redirects you, follow them at once.",
     "When speaking as a helper and a request seems outside your job, have the drawer check for a handoff before acting.",
+    ...(options.manner?.trim() ? [options.manner.trim()] : []),
     ...(summary ? [`The workspace: ${clip(summary, SUMMARY_MAX_CHARS)}`] : []),
   ].join("\n");
 }

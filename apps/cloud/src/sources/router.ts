@@ -3,12 +3,13 @@
 import { hookSig, sourceFieldsError, SourcePut, SOURCES, type SourceName } from "@egg/schema";
 import { sameSecret } from "../auth.ts";
 import { errorText, fail, json, readJson, readText } from "../http.ts";
+import type { Place } from "../copy.ts";
 import type { Match } from "../routes.ts";
 
 const NAMES = new Set(["sources", "sourcePut", "sourceDelete", "sourceApps", "sourceApp", "sourceLink", "sourceSignedIn", "sourceHook", "sourceBack", "actionsFind", "actionRun"]);
 const APP = /^[A-Za-z0-9_.-]{1,80}$/;
-/** What a sign-in's return address is signed over. */
-const backSig = (token: string, source: SourceName, app: string): Promise<string> => hookSig(token, `source:${source}`, app);
+/** What a sign-in's return address is signed over. A copy's is its own: copy.ts. */
+const backSig = (token: string, source: SourceName, app: string, copy: string | null): Promise<string> => hookSig(token, copy ? `source:${source}:${copy}` : `source:${source}`, app);
 
 function sourceOf(route: Match): SourceName | null {
   const source = route.params.source as SourceName | undefined;
@@ -22,25 +23,23 @@ const page = (label: string): Response => new Response(
 );
 
 /** The two routes with no bearer. null for any other route. */
-export async function sourceOpen(route: Match, request: Request, url: URL, env: Env): Promise<Response | null> {
+export async function sourceOpen(route: Match, request: Request, env: Env, { hub, copy }: Place): Promise<Response | null> {
   if (route.name !== "sourceHook" && route.name !== "sourceBack") return null;
   const source = sourceOf(route);
   if (!source) return fail(404, "unknown route");
-  const hub = env.HUB.getByName("egg");
   if (route.name === "sourceHook") {
     const hooked = { url: request.url, headers: Object.fromEntries(request.headers), body: await readText(request, 1024 * 1024) };
     const answer = await hub.sourceHook(source, hooked);
     return answer ? new Response(answer.body, { status: answer.status, headers: { "content-type": answer.type } }) : fail(404, "unknown route");
   }
   const app = route.params.app ?? "";
-  if (!env.EGG_CLOUD_TOKEN || !APP.test(app) || !(await sameSecret(route.params.sig ?? "", await backSig(env.EGG_CLOUD_TOKEN, source, app)))) return fail(404, "unknown route");
+  if (!env.EGG_CLOUD_TOKEN || !APP.test(app) || !(await sameSecret(route.params.sig ?? "", await backSig(env.EGG_CLOUD_TOKEN, source, app, copy)))) return fail(404, "unknown route");
   return page((await hub.sourceBack(source, app)) ? "Connected" : "Not connected");
 }
 
 /** The daemon's routes, after the bearer was checked. null for any other route. */
-export async function sourceAsked(route: Match, request: Request, url: URL, env: Env): Promise<Response | null> {
+export async function sourceAsked(route: Match, request: Request, url: URL, env: Env, { hub, origin, copy }: Place): Promise<Response | null> {
   if (!NAMES.has(route.name)) return null;
-  const hub = env.HUB.getByName("egg");
   if (route.name === "sources") return json({ sources: await Promise.all(SOURCES.map((s) => hub.source(s))) });
   if (route.name === "actionsFind" || route.name === "actionRun") return actions(route, request, url, hub);
   const source = sourceOf(route);
@@ -53,7 +52,7 @@ export async function sourceAsked(route: Match, request: Request, url: URL, env:
         const body = SourcePut.safeParse(await readJson(request, 8 * 1024));
         const wrong = body.success ? sourceFieldsError(source, body.data.fields) : "Fill it in";
         if (!body.success || wrong) return fail(400, wrong ?? "Fill it in");
-        return json(await hub.sourceConnect(source, body.data.fields, url.origin));
+        return json(await hub.sourceConnect(source, body.data.fields, origin));
       }
       case "sourceDelete":
         return json({ removed: await hub.sourceRemove(source) });
@@ -64,7 +63,7 @@ export async function sourceAsked(route: Match, request: Request, url: URL, env:
       case "sourceApp":
         return json(await hub.sourceApp(source, app));
       case "sourceLink":
-        return json({ url: await hub.sourceLink(source, app, `${url.origin}/source/${source}/back/${app}/${await backSig(env.EGG_CLOUD_TOKEN, source, app)}`) });
+        return json({ url: await hub.sourceLink(source, app, `${origin}/source/${source}/back/${app}/${await backSig(env.EGG_CLOUD_TOKEN, source, app, copy)}`) });
       default:
         return fail(404, "unknown route");
     }

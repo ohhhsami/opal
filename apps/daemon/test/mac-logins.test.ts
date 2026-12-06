@@ -1,14 +1,15 @@
-// Logins on the Mac (plan/47-logins.md): what Opal's own Chrome holds for the site goes up once, cut to its domains,
-// closing the window saves, Cancel keeps nothing, and a session is renewed from the same Chrome without a window.
+// Logins on the Mac (plan/47-logins.md): the window the owner signs in to is left alone, and its session is read
+// once it quits, from Chrome without a window, cut to the site's domains. Cancel keeps nothing. A session is renewed
+// from the same profile without a window.
 import { describe, expect, it } from "vitest";
 import type { LoginSession } from "@egg/schema";
-import type { OpenChrome } from "../src/logins/chrome.ts";
+import type { Chromes, OpenChrome } from "../src/logins/chrome.ts";
 import { MacLogins } from "../src/logins/mac-logins.ts";
 import type { Services } from "../src/services.ts";
 
 const cookie = (name: string, domain: string) => ({ name, value: `v-${name}`, domain, path: "/", expires: -1, httpOnly: true, secure: true, sameSite: "Lax" as const });
 
-/** A stand-in Chrome: pages at some addresses, cookies of several sites, a password field or not. */
+/** A stand-in Chrome: the window, and without one the tabs it had, cookies of several sites, a password field or not. */
 function chrome(urls: string[], password = false) {
   const pages = urls.map((url) => ({
     url: () => url,
@@ -16,17 +17,27 @@ function chrome(urls: string[], password = false) {
     waitForLoadState: async () => undefined, waitForTimeout: async () => undefined,
     locator: () => ({ count: async () => (password ? 1 : 0) }),
   }));
-  const handlers: (() => void)[] = [];
-  let connected = true;
+  let quit = () => undefined as void;
   const opened = {
-    launched: [] as { url: string; headless: boolean }[], closed: 0,
-    pages,
-    quit: () => { connected = false; handlers.forEach((h) => h()); },
-    chrome: {
-      browser: { on: (_: string, h: () => void) => handlers.push(h), isConnected: () => connected },
-      context: { pages: () => pages, cookies: async () => [cookie("sid", ".shop.example"), cookie("SID", ".google.com"), cookie("pay", "pay.other.example")], newPage: async () => pages[0] },
-      close: async () => { opened.closed++; connected = false; },
-    } as unknown as OpenChrome,
+    launched: [] as { url?: string; headless: boolean }[], quits: 0, closed: 0, fail: null as string | null,
+    /** The owner quits Chrome. */
+    quit: () => quit(),
+    chromes: {
+      window: async ({ url }) => {
+        opened.launched.push({ url, headless: false });
+        const exited = new Promise<void>((done) => { quit = done; });
+        return { exited, quit: async () => { opened.quits++; quit(); await exited; } };
+      },
+      headless: async ({ url }) => {
+        opened.launched.push({ url, headless: true });
+        if (opened.fail) throw new Error(opened.fail);
+        return {
+          browser: {},
+          context: { pages: () => pages, cookies: async () => [cookie("sid", ".shop.example"), cookie("SID", ".google.com"), cookie("pay", "pay.other.example")], newPage: async () => pages[0] },
+          close: async () => { opened.closed++; },
+        } as unknown as OpenChrome;
+      },
+    } as Chromes,
   };
   return opened;
 }
@@ -44,12 +55,12 @@ function mac(c: ReturnType<typeof chrome>, saved: string[] = []) {
     },
     egg: { db: { meta: (k: string) => meta.get(k) ?? null, setMeta: (k: string, v: string) => meta.set(k, v) } },
   } as unknown as Services;
-  const m = new MacLogins(services, async (o) => { c.launched.push({ url: o.url, headless: o.headless }); return c.chrome; }, "/nowhere/logins-chrome");
+  const m = new MacLogins(services, c.chromes, "/nowhere/logins-chrome");
   return { m, puts, meta };
 }
 
 describe("signing in on the Mac", () => {
-  it("opens Opal's Chrome at the site, and Save sends the site's session only", async () => {
+  it("opens Opal's Chrome at the site, and Save quits it and sends the site's session only", async () => {
     const c = chrome(["https://www.shop.example/account"]);
     const { m, puts } = mac(c);
     await expect(m.begin("not a site")).rejects.toThrow("Not a site");
@@ -57,6 +68,8 @@ describe("signing in on the Mac", () => {
     expect(c.launched).toEqual([{ url: "https://shop.example", headless: false }]);
     expect((await m.view()).open).toBe("shop.example");
     await m.finish(true);
+    expect(c.quits).toBe(1);
+    expect(c.launched[1]).toEqual({ url: undefined, headless: true });
     expect(c.closed).toBe(1);
     expect(puts).toHaveLength(1);
     expect(puts[0]!.path).toBe("/logins/shop.example");
@@ -86,14 +99,25 @@ describe("signing in on the Mac", () => {
     await m.begin("shop.example");
     await m.finish(false);
     expect(puts).toHaveLength(0);
+    expect(c.launched.filter((l) => l.headless)).toHaveLength(0);
     const d = chrome(["https://shop.example/"]);
     const quit = mac(d);
     await quit.m.begin("shop.example");
-    await new Promise((r) => setTimeout(r, 3100));
     d.quit();
     await new Promise((r) => setTimeout(r, 20));
     expect(quit.puts).toHaveLength(1);
-  }, 8000);
+    expect((await quit.m.view()).open).toBeNull();
+  });
+
+  it("says why when the session cannot be read", async () => {
+    const c = chrome(["https://shop.example/"]);
+    c.fail = "Chrome did not start";
+    const { m, puts } = mac(c);
+    await m.begin("shop.example");
+    await m.finish(true);
+    expect(puts).toHaveLength(0);
+    expect((await m.view()).failed).toBe("Chrome did not start");
+  });
 });
 
 describe("renewing", () => {

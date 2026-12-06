@@ -138,6 +138,8 @@ export class Scheduler {
     }
     // Once a day Opal looks at whether a page has earned a pin on the rail.
     each(() => { if (this.s.pins.due(now)) { started.push("h_first/pins"); void this.s.pins.look(now).catch(() => undefined); } });
+    // Once a day one helper reads the public world and drafts a post or a reply for the owner to pass.
+    each(() => { if (this.s.worldPosts.due(now)) { started.push("world-post"); void this.s.worldPosts.look(now).catch(() => undefined); } });
     // Every 15 minutes Opal glances over everything, and raises one thing or nothing.
     each(() => { if (this.s.heartbeat.due(now)) { started.push("h_first/heartbeat"); void this.s.heartbeat.beat(now).catch(() => undefined); } });
     // Every few hours, unseen, the pages that changed are pictured and looked at; what the look found is worked a page at a time.

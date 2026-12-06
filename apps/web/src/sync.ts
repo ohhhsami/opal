@@ -10,6 +10,7 @@ import { mentioned } from "@egg/voice";
 import { drafted } from "./mini/drafts.ts";
 import { roomId } from "./views/room.ts";
 import { refresh as refreshPublished, share } from "./views/published/store.ts";
+import { worldPostsChanged } from "./views/published/world-posts.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
 import { recentBubbles } from "./stage/chat-transcript.ts";
 import { hasFloor, raise } from "./stage/floor.ts";
@@ -235,6 +236,7 @@ function onEvent(ev: StreamEvent): void {
       else share({ source: ev.source, title: ev.title });
       break;
     case "pins": setState({ pins: ev.pins }); break;
+    case "world-posts": worldPostsChanged(); break;
     case "nudges": setState({ nudges: ev.nudges }); break;
     case "creature.draft": setState((st) => ({ creatureDrafts: [...st.creatureDrafts.filter((d) => d.id !== ev.draft.id), ev.draft] })); break;
     case "creature.draft.drop": setState((st) => ({ creatureDrafts: st.creatureDrafts.filter((d) => d.id !== ev.id) })); break;

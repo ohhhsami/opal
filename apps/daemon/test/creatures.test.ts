@@ -117,6 +117,27 @@ describe("making a creature", () => {
     expect(egg.definition.hatchlings.h_first?.tone).toBeUndefined();
   });
 
+  it("gives a helper a personality, then the owner's own words for it, and takes them back", async () => {
+    const { egg, tool, h } = await setup();
+    const now = () => egg.definition.hatchlings[h.id]!;
+    await tool.handler({ action: "voice", tone: "robot" });
+    expect(await tool.handler({ action: "personality", personality: "dry" })).toBe("Pip is now dry.");
+    // A personality chosen: the voice chosen before it goes, to follow the new one.
+    expect([now().personality, now().tone, now().manner]).toEqual(["dry", undefined, undefined]);
+    expect(await tool.handler({ action: "personality", words: "  Talks like a tired\nnight porter. " })).toBe("Pip now talks that way.");
+    expect([now().personality, now().manner]).toEqual(["dry", "Talks like a tired night porter."]);
+    // Another personality is talked in its own manner.
+    await tool.handler({ action: "personality", personality: "witty" });
+    expect([now().personality, now().manner]).toEqual(["witty", undefined]);
+    await tool.handler({ action: "personality", personality: "none", words: "Short. No small talk." });
+    expect([now().personality, now().manner]).toEqual(["none", "Short. No small talk."]);
+    expect(await tool.handler({ action: "personality", words: "" })).toBe("Pip talks as its personality does again.");
+    expect(now().manner).toBeUndefined();
+    // Opal has none of the list, and may still be given words.
+    await tool.handler({ action: "personality", hatchling: "h_first", words: "Brisk, a little wry." });
+    expect(egg.definition.hatchlings.h_first?.manner).toBe("Brisk, a little wry.");
+  });
+
   it("keeps the owner's figure on the network and wears it there", async () => {
     const { s, tool, sent } = await setup();
     await tool.handler({ action: "write", for: "me", document: BODY });

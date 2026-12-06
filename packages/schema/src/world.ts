@@ -36,6 +36,10 @@ export const WORLD_TALK = {
   yesSeconds: 60,
   /** People further than this hear of someone's moves less often. */
   nearRadius: 640, farMs: 2000,
+  /** Whoever is this near, about three bodies, can be followed (plan/51-personality.md). */
+  followRadius: 36,
+  /** Someone simulated who was spoken to goes back to what it was doing after this long with no words, or when the person is this far. */
+  simIdleSeconds: 45, simRadius: 120,
 } as const;
 
 /** The twelve reactions. Sent as `:name:` through the same message as words; drawn as one large icon. */
@@ -74,7 +78,7 @@ export type WorldThing = {
   /** Which way it faces: towards its pillar. */
   heading: number;
   cx: number; cz: number;
-  title: string; about: string; owner: string; kind: "site" | "document"; together: boolean; thumb: string; updatedAt: string; opens: number;
+  title: string; about: string; owner: string; kind: "site" | "document" | "post"; together: boolean; thumb: string; updatedAt: string; opens: number;
 };
 
 export const WORLD_ROUTES = {
@@ -90,7 +94,7 @@ export type WorldMeta = { world: string; builtAt: string; bounds: WorldBounds; p
 export type CellRange = { x0: number; x1: number; z0: number; z1: number };
 export type WorldStream = { builtAt: string; cells: CellRange; pillars: WorldPillar[]; tags: WorldTag[]; things: WorldThing[] };
 /** A search result. `place` is where it stands, when it stands anywhere yet. */
-export type WorldHit = { id: string; title: string; about: string; owner: string; kind: "site" | "document"; together: boolean; thumb: string; topics: string[]; updatedAt: string; place: WorldThing | null };
+export type WorldHit = { id: string; title: string; about: string; owner: string; kind: "site" | "document" | "post"; together: boolean; thumb: string; topics: string[]; updatedAt: string; place: WorldThing | null };
 
 /** Someone in the world, as others are told of them. */
 /** `look` is the creature they chose to be, as a reference (plan/37-creatures.md), or empty for the one their name gives them. */

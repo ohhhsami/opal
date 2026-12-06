@@ -204,7 +204,7 @@ export type BoardItem = z.infer<typeof BoardItem>;
 export const ARRANGEMENTS = ["answer", "plan", "impact", "review", "compare", "timeline", "interview"] as const;
 export type Arrangement = (typeof ARRANGEMENTS)[number];
 
-export type ProposalKind = "rail-view" | "data-ops" | "definition" | "structure" | "bus" | "scope" | "grow" | "merge" | "question" | "conflict";
+export type ProposalKind = "rail-view" | "data-ops" | "definition" | "structure" | "bus" | "scope" | "grow" | "merge" | "question" | "conflict" | "world-post";
 export type Proposal = {
   id: string;
   at: string;
@@ -321,6 +321,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "notice"; text: string }
   /** A hatchling put a thing online: its sharing opens, with the address and its code (plan/34-publishing.md). */
   | { type: "published"; source: string; title: string; gameTalk?: string }
+  /** The helper that writes in the world, its leave-out list or what it posted changed: ask again (plan/49-world-posts.md). */
+  | { type: "world-posts" }
   /** What is pinned to the rail, whole each time. */
   | { type: "pins"; pins: Pin[] }
   /** What the heartbeat raised that is still open, whole each time. */
