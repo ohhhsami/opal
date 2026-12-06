@@ -11,7 +11,7 @@ import { Choices } from "../stage/Choices.tsx";
 import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
-import { TakeOver } from "./TakeOver.tsx";
+import { CloudAnswers } from "./CloudAnswers.tsx";
 import "./waiting.css";
 import { nameOf } from "../stage/floor.ts";
 
@@ -113,11 +113,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         <div className="egg-proposal-main"><span className="waiting-question">{w.approval.action}</span>{w.approval.detail && <QueuePoints className="egg-ink-2" text={w.approval.detail} />}</div>
         {replyBox}
         <div className="waiting-actions">
-          {takesOver(w.approval) ? <TakeOver hatchling={w.hatchling} name={name} k={k} answer={allow} /> : <>
-            <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
-            {!w.approval.onceOnly && <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>}
-            <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
-          </>}
+          <CloudAnswers hatchling={w.hatchling} name={name} a={w.approval} k={k} answer={allow} />
         </div>
       </> : w.kind === "nudge" ? <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.nudge.title}</span>{w.nudge.detail && <QueuePoints className="egg-ink-2" text={w.nudge.detail} />}</div>

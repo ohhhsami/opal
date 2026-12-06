@@ -50,6 +50,16 @@ describe("approvals", () => {
     expect(ask(sql2).status).toBe("waiting");
   });
 
+  it("keeps no rule for a screen to take over: the owner does it each time", () => {
+    const sql = memoryDb();
+    const over = "Take over screen: a CAPTCHA";
+    expect(decide(sql, ask(sql, over).id, "always", t0)).toMatchObject({ ok: true, approval: { status: "once" } });
+    expect(ask(sql, over).status).toBe("waiting");
+    // A rule from before this was refused is not followed either.
+    sql.exec(`INSERT INTO rules (action, at) VALUES (?, ?)`, over, t0.toISOString());
+    expect(ask(sql, over).status).toBe("waiting");
+  });
+
   it("closes cards left by a run that ended", () => {
     const sql = memoryDb();
     ask(sql);

@@ -1,0 +1,5 @@
+/* The bar Opal wears when it is seen through a private link. Above everything: it is how the link is ended. */
+.link-bar { position: fixed; z-index: 2147483000; top: calc(8px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 14px; border-radius: 999px; background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line-strong), 0 12px 28px -14px var(--egg-shadow); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--egg-ink-2); }
+.link-bar button { all: unset; box-sizing: border-box; cursor: pointer; height: 30px; padding: 0 16px; border-radius: 999px; background: var(--egg-accent); color: var(--egg-on-accent); font-weight: 600; }
+.link-bar button:disabled { opacity: 0.55; cursor: progress; }
+.link-bar button:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }

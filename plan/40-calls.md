@@ -34,7 +34,7 @@ The same as a chat, and no more. A call adds no way to change the workspace.
 |---|---|
 | The owner asks for something | The helper model behind the voice calls `ask` with the request in the owner's words. It is a message from the paired chat: the local half takes it within 5 seconds, else the cloud half answers ([23-channels.md](23-channels.md), "Who answers") |
 | The assistant's reply | Spoken, in the voice's own words (`session.commentary.append`). The voice says it is on it while the reply is on its way |
-| An approval card, or a message waiting to go to a contact | Read out, ending "Say once, always or deny". The helper calls `decide` with the answer, which goes to the same store the app writes to |
+| An approval card, or a message waiting to go to a contact | Read out, ending with its answers: "Say once, always or deny", or "Say once or deny" for a payment or a sign-in. The helper calls `decide` with the answer, which goes to the same store the app writes to. A screen to take over is only said, with "Open Pip's screen in Opal": it cannot be done on a call, and a private link ([52-private-links.md](52-private-links.md)) cannot be said |
 | The owner says goodbye | The helper calls `hang_up` |
 
 - The helper has only those three tools. It knows nothing about the workspace, and is told to answer nothing about it from itself.
@@ -103,7 +103,7 @@ Settings → Chat shows Phone call only for a configured number, including one a
 2026-12-03. The contract is `call` in `CHANNELS` and `CHANNEL_INFO`, the `calls` and `ring` routes in `packages/schema/src/cloud.ts`, and the shapes in `calls.ts` beside it.
 
 - Worker, `apps/cloud/src/channels/`: `call.ts` is the adapter (the webhook's signature, the caller's number, what to send). `telnyx.ts` sets Telnyx up and takes it down. `call-session.ts` is what each kind of call is told and its tools. `call-live.ts` is the calls themselves: who is let in, accept and reject, the sideband, the tool loop, calls out, the limits. `store/calls.ts` keeps each call and the lines said while away.
-- `phone.ts` hands a ringing call to it, gives a six-digit code where the adapter asks for one, and ends a card "Say once, always or deny" where the adapter speaks.
+- `phone.ts` hands a ringing call to it, gives a six-digit code where the adapter asks for one, and ends a card with its answers ("Say once, always or deny") where the adapter speaks.
 - The `Hub` holds the sockets. While a call is live its alarm rings every 10 seconds to end what has run too long, and to attach again if the object was restarted.
 - A duplicate webhook is dropped by its `webhook-id`, like any channel's call.
 - Daemon: `apps/daemon/src/cloud/call-log.ts` reads `/calls` on a `call` nudge and on the wake, writes the ledger rows and keeps the booth. `call_owner` is a tool beside `message_person`.

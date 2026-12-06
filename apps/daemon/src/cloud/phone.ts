@@ -4,9 +4,11 @@
 import { CHANNELS, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, OWN_CHANNELS, PHONE_HATCHLING } from "@egg/schema";
 import { saveSettings } from "../config.ts";
 import { HttpError, type Router } from "../http/router.ts";
+import { ownApi } from "../http/self.ts";
 import type { Services } from "../services.ts";
 import { CallLog } from "./call-log.ts";
 import { ChatAsks } from "./chat-asks.ts";
+import { LinkTunnel } from "./link-tunnel.ts";
 import { Calls } from "./calls.ts";
 import { PeopleLink, peopleRoutes } from "./people.ts";
 
@@ -46,7 +48,15 @@ export class Phone {
   readonly asks: ChatAsks;
   /** The main channel, as last read. */
   private main: ChannelName | null = null;
-  constructor(services: Services) { this.s = services; this.people = new PeopleLink(services); this.calls = new Calls(services); this.callLog = new CallLog(services); this.asks = new ChatAsks(services); }
+  /** Answers a private link to Opal, for as long as one lives (plan/52-private-links.md). */
+  readonly link: LinkTunnel;
+  constructor(services: Services) {
+    this.s = services; this.people = new PeopleLink(services); this.calls = new Calls(services); this.callLog = new CallLog(services); this.asks = new ChatAsks(services);
+    this.link = new LinkTunnel({
+      at: (id) => { const { url, token } = services.reach.socket(); return { url: url.replace(/\/nudge$/, `/links/${id}/tunnel`), token }; },
+      base: () => ownApi()?.base ?? null,
+    });
+  }
 
   get on(): boolean { return !!this.s.settings.phone?.on; }
   get reads(): string[] { return (this.s.settings.phone?.reads ?? []).filter((c) => !!this.s.egg.definition.collections[c]); }
@@ -172,12 +182,14 @@ export class Phone {
   close(): void {
     this.closed = true;
     this.calls.close();
+    this.link.close();
     this.drop();
   }
 
   /** Chat apps live somewhere else now (reach.ts): the socket goes there. */
   moved(): void {
     this.drop();
+    this.link.close();
     this.main = null;
     this.wait = 2000;
     if (!this.closed) this.listen();
@@ -199,6 +211,8 @@ export class Phone {
     if (n.type === "call") return this.callLog.refresh();
     if (n.type === "answer") return this.asks.take();
     if (n.type === "login") return void this.s.logins.renew(n.site).catch(() => false);
+    // Links are the owner's own cloud's: nothing else is ever let in through this Mac.
+    if (n.type === "link") return void (this.s.reach.own && this.link.open(n.id, n.until));
     const h = n.hatchling === PHONE_HATCHLING ? this.half() : this.s.egg.definition.hatchlings[n.hatchling];
     if (!h || h.runs !== "cloud+local") return;
     if (n.type === "inbox") await this.s.cloud.pull(h);

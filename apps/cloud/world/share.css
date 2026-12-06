@@ -3,6 +3,9 @@
 .tile[data-kind="camera"] { --tone: var(--egg-tone-red); }
 .tile[data-kind="audio"] { --tone: var(--egg-tone-green); }
 .tile[data-kind="game"] { --tone: var(--egg-tone-violet); }
+/* In a private world, inviting people stands across the top of the kinds. */
+.share-invite { grid-column: 1 / -1; }
+.share-invite[hidden] { display: none; }
 .share-launch { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .share-launch > :first-child { flex: 1; min-width: 0; }
 .share-go { height: 38px; border-radius: 19px; }

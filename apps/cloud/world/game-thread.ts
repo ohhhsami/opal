@@ -34,7 +34,6 @@ export function createThread(sendText: (text: string) => void, share: (game: Gam
   say.addEventListener("input", () => { send.disabled = !say.value.trim(); });
   say.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
-    if (e.key === "Escape") { e.stopPropagation(); say.blur(); }
   });
   return {
     root, focus: () => say.focus(),

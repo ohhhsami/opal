@@ -4,7 +4,7 @@ import { fail } from "./http.ts";
 import { isCopyHub } from "./copy.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type LoginShown, type LoginsState } from "@egg/schema";
+import { CALL_MODEL, LINK_VIA, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import type { Result } from "./channels/people.ts";
@@ -12,6 +12,10 @@ import { adapters } from "./channels/all.ts";
 import type { Answer, Creds, Hooked, Incoming, Sound } from "./channels/adapter.ts";
 import { workersSpeech, type Runner } from "./channels/speech.ts";
 import { migrateChannels } from "./store/channels.ts";
+import { migrateLinks } from "./store/links.ts";
+import { Links } from "./links/links.ts";
+import type { Wire } from "./links/relay.ts";
+import { getAgentByName } from "agents";
 import { getMeta, setMeta } from "./store/contacts.ts";
 import { sources } from "./sources/all.ts";
 import { AppActions } from "./sources/app-actions.ts";
@@ -25,6 +29,8 @@ import { open, seal } from "./vault-crypto.ts";
 
 export type { Nudge };
 
+const ORIGIN = "origin";
+
 export class Hub extends DurableObject<Env> {
   #sql: Sql;
   #phone: Phone;
@@ -34,6 +40,8 @@ export class Hub extends DurableObject<Env> {
   #actions: AppActions;
   #wallet: Wallet;
   #logins: Logins;
+  /** Private links to Opal and to a helper's screen: plan/52-private-links.md. */
+  #links: Links;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -71,7 +79,35 @@ export class Hub extends DurableObject<Env> {
       get speech() { return env.AI && !copy() ? workersSpeech(env.AI as unknown as Runner) : null; },
       decide: async (hatchling, approval, decision, remark) => (copy() ? { ok: false, reason: "No cloud computer" } : env.HATCHLING.getByName(hatchling).decideApproval(approval, decision, remark)),
       ring: (call) => this.#calls.incoming(call),
+      links: { on: () => this.#links.on(), make: (want) => this.#links.make(want) },
       now: () => new Date(),
+    });
+    this.#links = new Links({
+      sql: this.#sql,
+      own: () => !copy(),
+      origin: () => getMeta(this.#sql, ORIGIN),
+      listeners: () => ctx.getWebSockets().length,
+      nudge: (message) => this.nudge(message),
+      wakeAt: (ms) => void this.#wake(ms),
+      name: async (hatchling) => (await env.HATCHLING.getByName(hatchling).hatchlingName()) ?? "Helper",
+      screen: async (hatchling) => {
+        const agent = await getAgentByName(env.HATCHLING, hatchling);
+        const answer = await agent.fetch(new Request(`https://hub/h/${hatchling}/screen?control=1`, { headers: { Upgrade: "websocket", "Sec-WebSocket-Protocol": "binary" } }));
+        const socket = answer.webSocket;
+        if (!socket) return null;
+        socket.binaryType = "arraybuffer";
+        socket.accept();
+        return socket as unknown as Wire;
+      },
+      // Not hibernating, so that these never count as a local half listening for a nudge.
+      upgrade: (protocol) => {
+        const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
+        server.binaryType = "arraybuffer";
+        server.accept();
+        return { server: server as unknown as Wire, response: new Response(null, { status: 101, webSocket: client, headers: protocol ? { "Sec-WebSocket-Protocol": protocol } : {} }) };
+      },
+      done: (card) => this.#phone.taken(card),
+      now: () => Date.now(),
     });
     const from = sources();
     this.#apps = new AppEvents({
@@ -104,6 +140,12 @@ export class Hub extends DurableObject<Env> {
     migrateModelKeys(this.#sql);
     migrateChannels(this.#sql);
     migrateSources(this.#sql);
+    migrateLinks(this.#sql);
+  }
+
+  /** The worker's public address, as a chat app reaches it: where a private link is hosted. Never a copy's. */
+  #at(origin: string): void {
+    if (!this.#copy() && /^https?:\/\//.test(origin) && getMeta(this.#sql, ORIGIN) !== origin) setMeta(this.#sql, ORIGIN, origin);
   }
 
   /**
@@ -129,8 +171,11 @@ export class Hub extends DurableObject<Env> {
     return true;
   }
 
-  /** The nudge socket. It hibernates, so an idle connection costs nothing. */
+  /** The nudge socket. It hibernates, so an idle connection costs nothing. A private link's requests come here too, marked by the worker. */
   override async fetch(request: Request): Promise<Response> {
+    const via = request.headers.get(LINK_VIA);
+    if (via === "link") return this.#links.fetch(request);
+    if (via === "tunnel") return this.#links.tunnel(request);
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return fail(426, "websocket only");
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
@@ -159,10 +204,12 @@ export class Hub extends DurableObject<Env> {
   // Chat channels. What the owner typed is sealed like a model key and is only ever opened to call the platform.
 
   channel(channel: ChannelName): ChannelState { return this.#phone.state(channel); }
-  channelConnect(channel: ChannelName, fields: Creds, origin: string): Promise<ChannelState> { return this.#phone.connect(channel, fields, origin); }
+  channelConnect(channel: ChannelName, fields: Creds, origin: string): Promise<ChannelState> { this.#at(origin); return this.#phone.connect(channel, fields, origin); }
   channelPair(channel: ChannelName): ChannelState | null { return this.#phone.pair(channel); }
   channelRemove(channel: ChannelName): Promise<boolean> { return this.#phone.remove(channel); }
-  channelHook(channel: ChannelName, hooked: Hooked): Promise<Answer | null> { return this.#phone.hook(channel, hooked); }
+  channelHook(channel: ChannelName, hooked: Hooked): Promise<Answer | null> { try { this.#at(new URL(hooked.url).origin); } catch { /* no address */ } return this.#phone.hook(channel, hooked); }
+  /** Which kind of private link a browser's key opens now, for the worker to route by. */
+  linkKind(session: string): Promise<LinkKind | null> { return this.#links.kind(session); }
   /** Something that reached the worker another way than the channel's address: a mail. */
   channelEvent(channel: ChannelName, event: Incoming): Promise<void> { return this.#phone.event(channel, event); }
   channelTake(id: string, claimant?: string): ChannelTaken { return this.#phone.take(id, claimant); }
@@ -256,6 +303,8 @@ export class Hub extends DurableObject<Env> {
 
   /** A message the local half did not take in time goes to the cloud half. A live call is looked at. */
   override async alarm(): Promise<void> {
+    const next = this.#links.due();
+    if (next !== null) await this.#wake(next);
     await this.#phone.due();
     await this.#calls.tick();
   }

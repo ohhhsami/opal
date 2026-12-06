@@ -12,7 +12,8 @@ const tool = (name: string, description: string, properties: Record<string, unkn
 export const CHOICES = ["once", "always", "deny", "send"] as const;
 export type Choice = (typeof CHOICES)[number];
 /** The same answers a text gives with 1, 2 or 3. */
-export const CHOICE_DIGIT: Record<Choice, string> = { once: "1", send: "1", always: "2", deny: "3" };
+/** The number of a said answer on a card with `count` answers: the yes is first, the no is last, and Always is between them where the card has one. */
+export const choiceDigit = (choice: Choice, count: number): string | null => (choice === "deny" ? String(count) : choice === "always" ? (count > 2 ? "2" : null) : "1");
 
 /** A call with the owner: the same reach as a chat, and no more. */
 export const OWNER_TOOLS: Tool[] = [
@@ -29,7 +30,7 @@ export function ownerVoice(name: string): string {
     "- One or two short sentences at a time. Plain spoken words. Never read out ids, links, code or symbols.",
     "- You know nothing about their app or their records yourself. Whatever they ask or want done, delegate it and say you are on it.",
     "- Say an answer only when you are given one. Then say it in a few short sentences, keeping every name and number.",
-    "- When you are given a card to decide, read it out and ask them to say once, always or deny. Delegate their answer.",
+    "- When you are given a card to decide, read it out and ask them for one of the answers it ends with. Delegate their answer.",
     "- Signing in, passkeys and CAPTCHAs cannot be done on a call. Say it needs the assistant's screen in Opal.",
     "- When they say goodbye, say goodbye and delegate hanging up.",
   ].join("\n");

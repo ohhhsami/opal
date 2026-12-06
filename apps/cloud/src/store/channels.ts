@@ -20,7 +20,7 @@ export type ChannelRow = {
   voice: string | null;
 };
 /** A card waiting for its number: a cloud run's approval, a message to someone, or something Egg on the Mac asks. */
-export type Asked = ({ hatchling: string; approval: string; /** A payment: Once or Deny. */ once?: true } | { message: string } | { local: string; title: string; options: string[] }) & { at?: string };
+export type Asked = ({ hatchling: string; approval: string; /** A payment: Once or Deny. */ once?: true; /** A screen to take over: Done or Not done. */ over?: true } | { message: string } | { local: string; title: string; options: string[]; /** Better looked at in Opal: the card offers a private link. */ link?: true }) & { at?: string };
 /** A number typed a day after its card is only a message. */
 export const ASKED_MS = 24 * 3600_000;
 const ASKED_KEPT = 10;

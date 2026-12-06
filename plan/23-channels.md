@@ -58,13 +58,14 @@ One paired chat is the main channel. Cards go there, whichever channel the owner
 ## Approvals and questions in the chat
 
 - Three things go to the main channel as a card: an approval a cloud run raises, a message to someone that waits for a yes ([30-reaching-others.md](30-reaching-others.md)), and a change held for a yes on the Mac while Opal runs.
-- Every option has a number. Where the platform has buttons the number is on the button: "1 Once", "2 Always", "3 Deny". Where it has none the options are lines under the card.
+- A card in the chat has the answers the same card has in Opal, in the same words. A cloud approval reads them from one list (`approvalAnswers` in the schema): Once, Always, Deny; Once, Deny for a payment or a sign-in; Done, Not done for a screen to take over. A held change: Accept, Always where Opal offers it, Decline. A world post: Post, Skip. A message: Send, Always, Deny.
+- Every option has a number, the yes first. Where the platform has buttons the number is on the button: "1 Once", "2 Always", "3 Deny". Where it has none the options are lines under the card. In Opal the yes is the last button.
 - The owner presses the button, or types the number, on any platform. What follows the number is a remark: "2, but keep the old label".
 - The remark goes with the answer. A cloud run reads it before it goes on. A change on the Mac gets it as the owner's comment, which reaches its assistant as their next words (the same as a reply typed in Opal, [17-conversation.md](17-conversation.md)). For a message to someone, which is sent as written or not at all, it reaches the assistant as the owner's next words.
 - A number answers the newest card still waiting, then the one before. A card a day old is forgotten. "20 minutes" and "2pm" are messages, not answers.
 - The answer goes to the same store the app writes to. A card answered in Opal stops taking a number.
 - A question is asked in plain words in the reply. The owner's answer is the next message.
-- Signing in, passkeys and CAPTCHAs are not done from the chat. The message says to open the assistant's screen.
+- Signing in, passkeys and CAPTCHAs are not done in the chat's own words. The card has "Open screen", which sends a private link to that screen for 5 minutes ([52-private-links.md](52-private-links.md)); a card from the Mac that is better looked at has "Open in Opal", and `/link` opens Opal itself. With no link to offer (a copy's hub, a call) the card ends "Open Pip's screen in Opal." Either way it takes Done or Not done once the owner has. It has no Always, and an Always from anywhere keeps no rule ([09-cloud-halves.md](09-cloud-halves.md)).
 
 ## Pairing
 
@@ -181,6 +182,7 @@ The owner sends a voice note or types, as they like. The reply comes back the wa
 - Voice notes, 2026-12-04: `hear` and `speak` on the adapter shape, `channels/speech.ts` (the `AI` binding, and an MP3's length by its frames, which LINE asks for). The Hub keeps the language last spoken on the channel's row (`voice`, empty once the owner types), and `channelSay` takes `reply`. A note on its way to LINE is `chat_notes`, served without a bearer at `/channel/line/voice/<name>.mp3`.
 
 Proven:
+- By tests, 2026-12-06: the answers Opal's card and the chat's card share, a payment card with no Always, a screen to take over asked with Done and Not done, and no rule kept for one (`packages/schema/test/take-over.test.ts`, `apps/cloud/test/channels.test.ts`, `approvals.test.ts`). A private link asked from a card, and `/link` (`link-cards.test.ts`; the rest in [52-private-links.md](52-private-links.md)).
 - By tests, 2026-12-03: the main channel (first paired, picked, removed), numbered cards, a typed number with a remark on a platform with buttons, two cards waiting, a card a day old, and what the Mac asks and takes back (`apps/cloud/test/channels.test.ts`, `apps/daemon/test/chat-asks.test.ts`).
 - By tests: for every channel, the signature or token check, what a message and a pressed button look like, pairing, the reply call, and approvals by button or by number (`apps/cloud/test/channel-adapters.test.ts`). Twilio's signing matches the worked example on Twilio's own page. For Telegram also local or cloud by the 5 second rule, the waiting line, the message after an acknowledgement and the queue (`channels.test.ts`, `chat.test.ts`). The daemon's take, reply and several channels (`apps/daemon/test/phone.test.ts`).
 - In the app in the Browser pane, against a stand-in cloud running the worker's real channel code: the seven chips, each form, a refused token, connecting Slack, the code and link, light and dark.

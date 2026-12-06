@@ -1,21 +1,20 @@
-/* The game library, the thread a game is made in, and the Things and Worlds switch of Search. Surfaces, buttons,
-   fields, rows and pills are the page's own (world.css). */
-.games-backdrop { grid-template-columns: minmax(0, 1fr); }
-.games-sheet { min-width: 0; width: min(680px, 100%); }
-.games-head { justify-content: flex-start; }
-.games-head .sheet-title { flex: 1; min-width: 0; }
+/* Games (games.ts): the person's games, the thread a game is made in, and the Things and Worlds switch of Search.
+   Surfaces, buttons, fields, rows and pills are the page's own (world.css). */
+.games-backdrop { --sheet-w: 560px; grid-template-columns: minmax(0, 1fr); }
+/* The conversation a game is made in, as a pop-up: as tall as it may be, what was said scrolling inside it. */
+.games-sheet { min-width: 0; width: min(var(--sheet-w), 100%); height: min(64dvh, 540px); }
+.games-sheet .sheet-title { flex: 1; min-width: 0; padding-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.games-sheet .sheet-body, .games-sheet .games-thread, .games-sheet .games-lines { flex: 1; }
+.games-sheet .games-lines { min-height: 0; max-height: none; }
 
-/* The person's games: a picture, a title, what it is about, and Share. Two across where there is room. */
-.games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-.games-tile { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: 1fr auto; column-gap: 12px; row-gap: 8px; padding: 10px; border-radius: 18px; background: var(--egg-surface-2); cursor: pointer; transition: background 140ms, box-shadow 160ms; }
-.games-tile:hover { background: color-mix(in oklch, var(--egg-accent) 6%, var(--egg-surface-2)); }
-.games-tile[aria-selected="true"] { background: var(--egg-surface); box-shadow: inset 0 0 0 1.5px var(--egg-accent), 0 10px 24px -16px var(--egg-shadow); }
-.games-tile:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
-.games-tile .picture { grid-row: 1 / 3; align-self: start; border-radius: 12px; }
-.games-tile .row-text { align-content: start; gap: 3px; }
-.games-tile .row-title { font-size: 14.5px; }
-.games-tile .pill { justify-self: start; }
-.games-tile .btn-primary { justify-self: start; height: 30px; padding: 0 13px; border-radius: 15px; }
+/* The person's games, a row each: a picture, a title, what it is about, and Share. */
+/* Over the search results' rule (panel.css): a game's few words sit level with its picture. */
+.row.game-row { align-items: center; cursor: pointer; }
+.game-row:hover { background: var(--egg-hover); }
+.game-row[data-active]:hover { background: var(--egg-surface); }
+.game-row .row-text { gap: 2px; }
+.game-row .pill { justify-self: start; margin-top: 2px; }
+.game-row .btn-icon { width: 32px; height: 32px; }
 .games-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--egg-ink-3); font-size: 12.5px; line-height: 1.35; }
 
 /* Nothing yet: three cards fanned out, the top one a game. */
@@ -52,16 +51,20 @@
 .world-result .world-tile { width: 38px; height: 38px; }
 
 @media (max-width: 720px) {
-  .games-tile { grid-template-columns: 88px minmax(0, 1fr); }
+  .games-sheet { height: min(78dvh, 620px); }
   .games-made { grid-template-columns: 72px minmax(0, 1fr) auto; }
 }
-@media (prefers-reduced-motion: reduce) { .games-empty[aria-busy="true"] .games-art, .games-making .pill::before { animation: none; } }
-
-.games-sheet[data-thread] { height: min(64dvh, 540px); }
-.games-sheet[data-thread] .sheet-body, .games-sheet[data-thread] .games-thread, .games-sheet[data-thread] .games-lines { flex: 1; }
-.games-sheet[data-thread] .games-lines { min-height: 0; max-height: none; }
-.games-head .sheet-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-build-row .row-text { min-width: 0; }
+/* The game's picture stands where the thread's tile stood, the same size, so the titles keep one edge. */
+.game-build-row .picture { width: 34px; aspect-ratio: 1; border-radius: 12px; }
+/* A game's thread on the game's row, and a thread's game on the thread's: an icon and the name, cut where the row ends. */
+.game-link { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--egg-ink-3); font-size: 12.5px; }
+.game-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.game-link { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 2px; border-radius: 6px; color: var(--egg-accent); font-size: 12.5px; cursor: pointer; }
+button.game-link:hover > span { text-decoration: underline; }
+button.game-link:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+.game-build-row .pill[data-state="starting"]::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 900ms ease-in-out infinite; }
 .game-build-steps { margin: 0; padding-inline-start: 18px; font-size: 13px; color: var(--egg-ink-3); list-style: disc; overflow-wrap: anywhere; }
 .game-build-steps li[aria-current] { color: var(--egg-ink); }
 .games-now > .btn { justify-self: start; }
+@media (prefers-reduced-motion: reduce) { .games-empty[aria-busy="true"] .games-art, .games-making .pill::before, .game-build-row .pill::before { animation: none; } }

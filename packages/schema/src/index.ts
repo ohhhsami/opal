@@ -26,6 +26,7 @@ export * from "./calls.ts";
 export * from "./sources.ts";
 export * from "./wallet.ts";
 export * from "./logins.ts";
+export * from "./links.ts";
 export * from "./cloud.ts";
 export * from "./model-quota.ts";
 export * from "./views.ts";

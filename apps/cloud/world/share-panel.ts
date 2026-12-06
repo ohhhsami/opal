@@ -44,6 +44,9 @@ export function init(ctx: Ctx): void {
       return b;
     });
     const modes = el("div", "tiles", { role: "group", "aria-label": "Kind" }, ...modeButtons);
+    // A private world's Invite (own/multiplayer.ts) waits in the tab: it goes across the top of the kinds.
+    const invite = ctx.use.panel.slot("share").querySelector<HTMLElement>(":scope > .share-invite");
+    if (invite) modes.prepend(invite);
     const goWord = el("span", "", {}, "Share");
     const go = el("button", "btn-primary share-go", { type: "button" }, goWord);
     go.addEventListener("click", () => void launch());

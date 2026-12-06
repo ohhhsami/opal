@@ -14,7 +14,7 @@ import { followWorld } from "./world-progress.ts";
 import { follow, type ThreadTell } from "./world-thread.ts";
 import { WorldPosts } from "./WorldPosts.tsx";
 
-type FromWorld = { world?: string; type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown; ref?: string; name?: string; turns?: unknown };
+type FromWorld = { world?: string; type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown; ref?: string; name?: string; turns?: unknown; private?: boolean };
 type Answer = { ok: boolean; status: number; body: unknown };
 
 export function Everyone({ active }: { active: boolean }) {
@@ -23,6 +23,8 @@ export function Everyone({ active }: { active: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   // The world is not fetched until the owner comes up to it, and then it stays: coming back finds it as it was left.
   const [wanted, setWanted] = useState(false);
+  // The window shows a private world: no posts are written there, so their control stays out (plan/49-world-posts.md).
+  const [closedWorld, setClosedWorld] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const joinAfterSignIn = useRef<string | null>(null);
   const sendAppearance = useFrameAppearance(frame, url);
@@ -60,6 +62,7 @@ export function Everyone({ active }: { active: boolean }) {
         joinAfterSignIn.current = url && e.origin === new URL(url).origin && typeof m.world === "string" && /^[a-z2-7]{16}$/.test(m.world) ? m.world : null;
         void signIn();
       }
+      else if (m.type === "egg:world-visibility" && url && e.origin === new URL(url).origin) setClosedWorld(m.private === true);
       else if (m.type === "egg:open" && typeof m.id === "string") void visit(m.id, String(m.title ?? ""), typeof m.room === "string" ? m.room : undefined);
       else if (m.type === "egg:game-builds" && url && e.origin === new URL(url).origin) {
         const target = frame.current?.contentWindow;
@@ -126,7 +129,7 @@ export function Everyone({ active }: { active: boolean }) {
       {tuck.tucked && <div className="pub-edge" aria-hidden onPointerEnter={tuck.show} />}
       <div className="pub-world egg-surface" ref={tuck.surface}>
         {url && network && <iframe ref={frame} key={url} src={url} onLoad={sendAppearance} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
-        {active && account && url && network && <WorldPosts />}
+        {active && account && url && network && !closedWorld && <WorldPosts />}
         {network === null && <button type="button" className="egg-button pub-world-setup" inert={!active} onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>}
       </div>
     </section>

@@ -276,7 +276,6 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .bubble-image img { display: block; max-width: 100%; max-height: 240px; object-fit: contain; }
 .bubble-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .bubble-channel { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 11px; opacity: 0.6; white-space: nowrap; }
-.bubble-file { color: inherit; font-size: 12.5px; text-decoration: underline; overflow-wrap: anywhere; }
 .attachment-tray { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; padding: 0 6px; }
 .attachment-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px; border-radius: 12px; background: var(--egg-surface-2); font-size: 12px; }
 .attachment-chip { overflow-wrap: anywhere; }

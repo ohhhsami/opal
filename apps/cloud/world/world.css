@@ -80,8 +80,9 @@ body::before { content: ""; position: fixed; inset: 0; z-index: 1; pointer-event
 .sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px 2px; }
 .sheet-title { margin: 0; font-family: var(--egg-font-display); font-size: 32px; font-weight: 400; letter-spacing: -0.015em; line-height: 1; }
 .sheet-body { display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow-y: auto; margin: 0 -6px -4px; padding: 2px 6px 4px; }
-/* Inside Egg its own cards lie over the window's top right, about 320 px wide: a dialog keeps to the left of them. */
-@media (min-width: 900px) { body[data-in-egg] .backdrop { padding-right: 344px; } }
+/* Inside Egg its own cards lie over the window's top right, about 320 px wide. A dialog stands in the middle of the
+   window, and moves left only as far as it must to end before them (--sheet-w: how wide its sheet is). */
+@media (min-width: 900px) { body[data-in-egg] .backdrop { padding-right: max(20px, calc(708px + var(--sheet-w, 460px) - 100vw)); } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; translate: 0 10px; scale: 0.985; } }
 

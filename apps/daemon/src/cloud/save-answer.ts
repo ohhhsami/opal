@@ -9,8 +9,9 @@ import { indexFilesSoon } from "../data/search-files.ts";
 export function saveAnswer(egg: Egg, hatchling: string, run: string, answer: string): BubbleAttachment {
   // A retry after a crash reuses the same file.
   const id = "file_" + createHash("sha256").update(run).digest("hex");
-  const name = assistantName(egg.definition.hatchlings[hatchling]) + " — reply.txt";
-  const mime = "text/plain";
+  const name = assistantName(egg.definition.hatchlings[hatchling]) + " — reply.md";
+  // Helpers write Markdown, and the conversation shows the file as it reads.
+  const mime = "text/markdown";
   const size = Buffer.byteLength(answer);
   const existing = egg.db.get<BubbleAttachment>("SELECT id,name,mime,size FROM files WHERE id=? AND source=?", id, "hatchling:" + hatchling);
   if (existing) return existing;

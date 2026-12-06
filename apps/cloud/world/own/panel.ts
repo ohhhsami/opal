@@ -5,7 +5,7 @@
 // builds it, its name, Remove) is the builder's World view, made here and shown there. Talk, with Chat thread in it,
 // and Share are in the dock (dock.ts), which is not there in Build; Ask Opal is on Build's belt (belt.ts).
 import type { Ctx, Services } from "../ctx.ts";
-import { createHead, createTabs, el, icon, type TabDef } from "../parts.ts";
+import { createHead, createTabs, el, icon, iconButton, type TabDef } from "../parts.ts";
 import { mayBuild, store, subscribe } from "./store.ts";
 import { multiplayer } from "./multiplayer.ts";
 import { createWorldTab } from "./world-tab.ts";
@@ -28,12 +28,15 @@ export type OwnPanel = {
   builder: HTMLElement;
   /** What is about the world itself, which the builder shows as its World view. */
   world: HTMLElement;
+  /** A list that takes the panel over (Worlds, Games): its name and a way back, then `body`. One at a time. */
+  page(label: string, opts?: { closed?: () => void }): OwnPage;
 };
+export type OwnPage = { body: HTMLElement; shown(): boolean; open(): void; close(): void };
 let made: OwnPanel | null = null;
 /** The panel, for the parts that fill it. They come up after it. */
 export const ownPanel = (): OwnPanel => made!;
 
-/** `share` is the dock's Share tab: inviting people to a private world goes at its top. */
+/** `share` is the dock's Share tab: inviting people to a private world is a tile with its kinds. */
 export function createOwnPanel(ctx: Ctx, signIn: () => void, share: HTMLElement): OwnPanel {
   const use = ctx.use as Partial<Services>;
   const box = el("aside", "panel glass own-panel", { "aria-label": "World", "data-mode": store.mode });
@@ -57,6 +60,36 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void, share: HTMLElement)
   box.append(back, head.root, members.button, modeRow, actions, play, builder);
   ctx.ui.append(box);
 
+  // The person's worlds and games are lists in the panel, as in the shared world. Here the panel has no tabs for
+  // them, so the list stands in place of everything else in it until Back or Escape.
+  let paged: OwnPage | null = null;
+  const page = (label: string, opts: { closed?: () => void } = {}): OwnPage => {
+    const out = iconButton("back", "Back");
+    const body = el("div", "own-listing-body");
+    const root = el("section", "own-listing", { "aria-label": label }, el("header", "own-listing-head", {}, out, el("strong", "panel-title", {}, label)), body);
+    root.hidden = true;
+    box.append(root);
+    const self: OwnPage = {
+      body,
+      shown: () => !root.hidden,
+      open() {
+        if (paged !== self) paged?.close();
+        paged = self;
+        root.hidden = false;
+        box.dataset.page = "";
+      },
+      close() {
+        if (root.hidden) return;
+        root.hidden = true;
+        if (paged === self) { paged = null; delete box.dataset.page; }
+        opts.closed?.();
+      },
+    };
+    out.addEventListener("click", () => self.close());
+    ctx.onEscape(() => { if (root.hidden) return false; self.close(); return true; });
+    return self;
+  };
+
   const account = (who: { name: string } | null): void => head.account(who);
   /** Everyone the world shows, and the person themself once they are in it: a guest is seen too. */
   const inside = (): number => (use.net?.people().size ?? 0) + (use.net?.connected() ? 1 : 0);
@@ -78,13 +111,14 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void, share: HTMLElement)
   ctx.on("net", facts);
   subscribe((what) => {
     if (what === "world") facts();
+    if (what === "mode") paged?.close();
     if (what === "mode" || what === "world" || what === "scene") {
       box.dataset.mode = store.mode === "build" && mayBuild() ? "build" : "play";
       modeRow.hidden = !mayBuild() || !store.scene;
     }
   });
 
-  made = { box, back, tabs, modes, beside, actions, builder, world };
+  made = { box, back, tabs, modes, beside, actions, builder, world, page };
   share.prepend(members.share);
   createWorldTab(ctx, world, inside);
   return made;

@@ -34,6 +34,7 @@ Anything else is kept and offered for download. Each library loads only when a f
 Where a file is shown:
 - **A page.** A page whose only block is `File` is the file, full size between the rails, like a website. Beside other blocks, `File` with a `size` previews it at that height; without a size it is a one-line link.
 - **The canvas.** While talking, `file` and `render` also place a `file` card that previews it; `show: false` skips the card. Keeping the card makes a page with the File block.
+- **A conversation.** A file attached to a bubble is its name on a chip; a picture is shown as itself. A press opens the file in a pop-up over the conversation, which stays open (the owner, 2026-12-06); never a new browser tab. A reply kept as a file ([09-cloud-halves.md](09-cloud-halves.md)) is drawn as the chip alone, without the line it was posted with.
 - **From search.** The words inside a kept file are searched ([02-data-model.md](02-data-model.md)). A hit opens the page or the record that shows the file, else the file by itself in a sheet.
 
 The format table lives in `@egg/schema` (`files.ts`), shared by the daemon and the page.

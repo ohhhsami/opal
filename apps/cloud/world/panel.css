@@ -18,9 +18,21 @@
 .panel-view { flex: 0 1 auto; min-height: 0; margin: -5px; padding: 5px; overflow-y: auto; }
 .panel-view:empty { display: none; }
 .panel-list { max-height: min(52dvh, 460px); margin: 0 -4px; }
-/* Worlds, as a tab (own/worlds.ts): the person's own, the field that finds live ones, and New. */
-.worlds-view { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.worlds-view .btn-icon { flex: none; width: 34px; height: 34px; }
+/* Five tabs share the bar. */
+.panel > .panel-tabs .seg-one { padding: 0 4px; }
+/* Worlds and Games (own/worlds.ts, games.ts), as tabs here and as pop-ups in a world someone built: a field with New
+   beside it, then what the person has, which scrolls. */
+.owned { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.owned-top { flex: none; display: flex; align-items: center; gap: 8px; }
+.owned-top > .search-field { flex: 1; min-width: 0; }
+.owned-top > .btn-icon { width: 40px; height: 40px; }
+.owned-modes { flex: none; }
+.owned-list { display: flex; flex-direction: column; gap: 14px; min-height: 0; max-height: min(52dvh, 460px); margin: -4px; padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.owned-list:empty { display: none; }
+.owned-list .list { flex: none; overflow: visible; }
+.owned-list .group { flex: none; }
+.owned-empty { display: grid; justify-items: center; padding: 14px 0 6px; }
+.new-world { gap: 12px; }
 
 /* A guest's head holds their name and Sign in beside the place's: the name gives way first. */
 .panel-head:has(> .btn-primary:not([hidden])) .me { max-width: 132px; }
@@ -96,7 +108,7 @@
   .panel-title { font-size: 24px; }
   .panel[data-folded] > .panel-view, .panel[data-folded] .own-playing > .panel-view { display: none; }
   .panel[data-folded] .panel-tabs .seg-one[aria-selected="true"] { background: transparent; color: var(--egg-ink-2); font-weight: 500; box-shadow: none; }
-  .panel-list { max-height: 40dvh; }
+  .panel-list, .owned-list { max-height: 40dvh; }
   .inspector { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 58dvh; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: start; gap: 10px 12px; }
   @starting-style { .inspector { translate: 0 16px; } }
   .inspector-media .picture { border-radius: 12px; }

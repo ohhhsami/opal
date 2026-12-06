@@ -1,7 +1,7 @@
 // The panel at the top left. In the world everyone shares: where this is and how many are here, who you are (your
-// creature opens the choice of one), and the tabs Nearby, Live, Search and Worlds (own/worlds.ts). A visitor
-// not signed in (a guest) sees one Sign in beside their name. A world someone builds has a panel of its own
-// (own/panel.ts). Talking, chatting, sharing and games are in the dock at the bottom (dock.ts), which comes up here too:
+// creature opens the choice of one), and the tabs Nearby, Live, Search, Worlds (own/worlds.ts) and Games (games.ts).
+// A visitor not signed in (a guest) sees one Sign in beside their name. A world someone builds has a panel of its own
+// (own/panel.ts). Talking, chatting and sharing are in the dock at the bottom (dock.ts), which comes up here too:
 // each tab's own part asks for its slot and is given the panel's or the dock's.
 import { tellEgg } from "./api.ts";
 import type { Ctx, Services, Tab } from "./ctx.ts";
@@ -17,6 +17,7 @@ const TABS: TabDef[] = [
   { id: "live", label: "Live" },
   { id: "search", label: "Search" },
   { id: "worlds", label: "Worlds" },
+  { id: "games", label: "Games" },
 ];
 
 export function init(ctx: Ctx): void {

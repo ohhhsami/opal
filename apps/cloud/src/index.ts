@@ -11,6 +11,7 @@ import { sourceAsked, sourceOpen } from "./sources/router.ts";
 import { walletAsked } from "./wallet/router.ts";
 import { loginsAsked } from "./logins/router.ts";
 import { figures } from "./figures/router.ts";
+import { linkDoor, through } from "./links/door.ts";
 import { world } from "./world/router.ts";
 import { matchRoute } from "./routes.ts";
 import { CallRing, ChannelAsk, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
@@ -29,6 +30,9 @@ export { OwnWorld } from "./own/own-object.ts";
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    // A private link, and the one browser that opened it: plan/52-private-links.md.
+    const linked = await linkDoor(request, env, url);
+    if (linked) return linked;
     if (url.pathname === "/" && request.method === "GET") return json({ egg: "cloud", ok: true });
     // The network is open to visitors: it asks for no cloud token.
     const open = (await world(request, env)) ?? (await own(request, env)) ?? (await figures(request, env)) ?? (await network(request, env));
@@ -74,7 +78,9 @@ export default {
     const hub = here.hub;
     switch (route.name) {
       case "nudge":
-        return hub.fetch(request);
+        return hub.fetch(through(request, null));
+      case "linkTunnel":
+        return hub.fetch(through(request, "tunnel"));
       case "copyLeave":
         return here.copy ? json({ left: await hub.leave() }) : fail(404, "unknown route");
       case "keysList":

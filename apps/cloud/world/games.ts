@@ -1,92 +1,77 @@
-// The game library (plan/35-world.md): a sheet with the person's own games, each with its picture, title, what it
-// is about and Share. Inside Egg it is also where a new one is made, as a conversation with Opal
-// (game-thread.ts). On the web it says where games are made, and offers only what works there. Opened from the
-// dock's rail and from Share's Game kind.
+// The game library (plan/35-world.md): a field, and under it the person's own games, each with its picture, title,
+// what it is about and Share. Inside Opal a second list beside it has the threads games are made in; a thread's
+// conversation with Opal is a pop-up (game-thread.ts), and so is a new game. On the web it says where games are
+// made, and offers only what works there. The lists are always in the panel, top left: its Games tab in the shared
+// world, and in a built world the panel's Games page, opened from Share's Game kind.
+import type { GameBuild } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
 import { all, chosen, choose, onShelf, readShelf, shareGame, sharing } from "./game-shelf.ts";
 import { gameLibraryBuilds } from "./game-library-builds.ts";
 import { createThread, opalMark } from "./game-thread.ts";
 import type { Game } from "./games-data.ts";
 import { picture } from "./inspector.ts";
+import { ownPanel } from "./own/panel.ts";
 import { el, icon, iconButton } from "./parts.ts";
+import { createPopup } from "./popup.ts";
 import { onChange as onShares, signedIn } from "./shares.ts";
 
-/** What the panel and the Share tab press. Set when this part comes up. */
+/** What the Share tab presses. Set when this part comes up. */
 export const hooks = { open: (): void => undefined };
 
-type View = "library" | "thread";
-
-/** The button in the dock's rail that opens the library. A dot on it while a game is being made or has just come. */
-export function gamesButton(ctx: Ctx): HTMLButtonElement {
-  const button = el("button", "seg-one", { type: "button", "aria-label": "Games", "aria-haspopup": "dialog" }, icon("game", 18));
-  hint = (words) => {
-    button.toggleAttribute("data-mark", !!words);
-    if (words) button.dataset.tip = `Games · ${words}`;
-    else delete button.dataset.tip;
-  };
-  init(ctx);
-  button.addEventListener("click", () => hooks.open());
-  return button;
-}
+type Mode = "games" | "threads";
+const working = (b: GameBuild): boolean => !!b.elapsed || ["Asked", "Queued", "Making", "Checking"].includes(b.status);
 
 let up = false;
-/** Says on the dock's button what is going on with the games being made. Nothing: nothing is. */
-let hint: (words: string) => void = () => undefined;
 
-/** Comes up once, the first time anything that opens it does. */
+/** Comes up once: with the page, or the first time anything that opens it does. */
 export function init(ctx: Ctx): void {
   if (up) return;
   up = true;
-  let view: View = "library";
+  const panel = ctx.use.panel;
+  let mode: Mode = "games";
   let loaded = false;
+  let query = "";
 
-  const title = el("h2", "sheet-title", {}, "Games");
-  const back = iconButton("back", "Games");
-  const anew = iconButton("add", "New game");
-  const make = el("button", "btn", { type: "button" }, icon("wand", 16), "New game");
-  const shut = iconButton("close", "Close");
-  const body = el("div", "sheet-body");
-  const sheet = el("section", "sheet games-sheet", { role: "dialog", "aria-modal": "true", "aria-label": "Games" }, el("header", "sheet-head games-head", {}, back, title, make, anew, shut), body);
-  const backdrop = el("div", "backdrop games-backdrop", {}, sheet);
-  backdrop.hidden = true;
-  ctx.ui.append(backdrop);
+  const find = el("input", "", { type: "search", "aria-label": "Search games", autocomplete: "off", spellcheck: "false", maxlength: "96" });
+  const anew = iconButton("add", "New game", { className: "btn-primary" });
+  const top = el("div", "owned-top", {}, el("label", "search-field", {}, icon("search", 16), find), anew);
+  const tabs = { games: el("button", "seg-one", { type: "button", role: "radio" }, "Games"), threads: el("button", "seg-one", { type: "button", role: "radio" }, "Threads") };
+  const modes = el("div", "seg owned-modes", { role: "radiogroup", "aria-label": "Games", "data-fill": "" }, tabs.games, tabs.threads);
+  const list = el("div", "owned-list");
+  const view = el("div", "owned games-view", {}, top, modes, list);
+
+  // Where the lists stand: the panel's Games tab, or in a built world the panel's Games page.
+  const sheet = ctx.own ? ownPanel().page("Games", { closed: () => watch() }) : null;
+  if (sheet) sheet.body.append(view); else panel.slot("games").append(view);
+  const inSight = (): boolean => (sheet ? sheet.shown() : panel.tab() === "games");
+  // The conversation a game is made in.
+  const talk = createPopup(ctx, "New game", { kind: "games", closed: () => watch() });
 
   const shelfTimers = new Set<number>();
   const stopShelfTimers = (): void => {
     for (const timer of shelfTimers) clearTimeout(timer);
     shelfTimers.clear();
   };
-  const close = (): void => {
-    stopShelfTimers();
-    backdrop.hidden = true;
-    builds?.visible(false);
-    ctx.canvas.focus({ preventScroll: true });
-  };
-  shut.addEventListener("click", close);
-  backdrop.addEventListener("pointerdown", (e) => { if (e.target === backdrop) close(); });
-  ctx.onEscape(() => { if (backdrop.hidden) return false; close(); return true; });
-  // With the sheet open, keys typed into it stay in it: the person does not fly off behind it.
-  sheet.addEventListener("keydown", (e) => { if (e.key !== "Escape") e.stopPropagation(); });
-
   const share = (game: Game): void => {
     if (!shareGame(ctx, game)) return;
-    close();
-    ctx.use.panel.show("share");
+    talk.close();
+    sheet?.close();
+    panel.show("share");
   };
+
   let publications = "";
   let picked = "";
   let tracking = new Set<string>();
-  let ready = "";
+  /** A game came of a thread and the list has not been looked at since. */
+  let ready = false;
   const builds = ctx.inEgg ? gameLibraryBuilds(() => {
-    const allBuilds = builds?.all() ?? [];
-    const working = allBuilds.filter(b => b.elapsed || ["Asked", "Queued", "Making", "Checking"].includes(b.status));
-    const finished = allBuilds.find(b => tracking.has(b.id) && b.status === "Published");
-    if (finished) ready = "Game ready";
-    tracking = new Set(working.map(b => b.id));
-    hint(working.length > 1 ? `${working.length} building` : working[0]?.status ?? ready);
+    const saved = builds?.all() ?? [];
+    const busy = saved.filter(working);
+    if (saved.some((b) => tracking.has(b.id) && b.status === "Published") && !inSight()) ready = true;
+    tracking = new Set(busy.map((b) => b.id));
     draw();
-    if (backdrop.hidden) return;
-    const next = JSON.stringify(builds?.all().filter(b => b.site).map(b => [b.id, b.site, b.status]));
+    if (!inSight() && !talk.shown()) return;
+    const next = JSON.stringify(saved.filter((b) => b.site).map((b) => [b.id, b.site, b.status]));
     if (next === publications) return;
     publications = next;
     stopShelfTimers();
@@ -100,99 +85,130 @@ export function init(ctx: Ctx): void {
       shelfTimers.add(timer);
     }
   }) : null;
-  const thread = builds ? createThread(text => builds.send(text), share) : null;
-  function openBuild(id?: string): void {
+  const thread = builds ? createThread((text) => builds.send(text), share) : null;
+  if (thread) talk.body.append(thread.root);
+  /** The builds are asked after while a list or a conversation is in sight. */
+  function watch(): void {
+    const on = inSight() || talk.shown();
+    builds?.visible(on);
+    if (!on) stopShelfTimers();
+  }
+  function openThread(id?: string): void {
+    if (!thread || !builds) return;
     picked = "";
-    builds?.open(id);
-    show("thread");
+    builds.open(id);
+    talk.open();
+    watch();
+    draw();
+    thread.focus();
   }
 
   /** Three cards fanned out, the top one a game: what stands where there is nothing yet. */
   const art = (): HTMLElement => el("div", "games-art", { "aria-hidden": "true" }, el("span", "games-art-card"), el("span", "games-art-card"), el("span", "games-art-card", {}, icon("game", 30)));
-  /** Where games are made, for whoever is not there: one line with Egg's mark. */
+  /** Where games are made, for whoever is not there: one line with Opal's mark. */
   const where = (): HTMLElement => el("p", "games-where", {}, opalMark(), "Made in Opal");
+  const has = (words: string): boolean => words.toLowerCase().includes(query.toLowerCase());
+  const none = (): HTMLElement => el("p", "empty", {}, "Nothing by that name");
+  // A game and the thread it came of name each other: the game's row has its thread, the thread's row its game.
+  const threadOf = (game: Game): GameBuild | undefined => builds?.all().find((b) => b.site === game.id);
+  const gameOf = (b: GameBuild): Game | undefined => (b.site ? all().find((g) => g.id === b.site) : undefined);
 
-  function tile(game: Game): HTMLElement {
+  function gameRow(game: Game): HTMLElement {
     const live = sharing(game.id);
-    const go = el("button", "btn-primary", { type: "button" }, icon(live ? "open" : "share", 16), el("span", "", {}, live ? "Open" : "Share"));
+    const go = iconButton(live ? "open" : "share", live ? "Open" : "Share", { className: "btn" });
     go.addEventListener("click", (e) => { e.stopPropagation(); share(game); });
     const facts = el("span", "row-text", {}, el("span", "row-title", {}, game.title));
     if (game.about) facts.append(el("span", "games-about", {}, game.about));
     if (live) facts.append(el("span", "pill", { "data-state": "live" }, icon("together", 12), String(live.seated ?? 0)));
-    const one = el("div", "games-tile", { role: "option", tabindex: "0", "aria-selected": String(chosen()?.id === game.id) }, picture(game, 26), facts, go);
+    const made = thread && signedIn(ctx) ? threadOf(game) : undefined;
+    if (made) {
+      const from = el("button", "game-link", { type: "button", "aria-label": `Thread: ${made.title}` }, icon("thread", 13), el("span", "", {}, made.title));
+      from.addEventListener("click", (e) => { e.stopPropagation(); openThread(made.id); });
+      facts.append(from);
+    }
+    const one = el("div", "row result game-row", { role: "option", tabindex: "0", "aria-selected": String(chosen()?.id === game.id), "data-game": game.id }, picture(game, 22), facts, go);
+    if (chosen()?.id === game.id) one.dataset.active = "";
     const pick = (): void => choose(game.id);
     one.addEventListener("click", pick);
-    one.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    one.addEventListener("keydown", (e) => { if (e.target === one && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(); } });
     return one;
   }
-
-  function library(): HTMLElement[] {
-    const saved = builds?.all() ?? [];
-    const rows = saved.map(b => {
-      const row = el("button", "row game-build-row", { type: "button", "data-build": b.id }, icon("game", 18),
-        el("span", "row-text", {}, el("span", "row-title", {}, b.title), el("span", "row-sub", {}, [b.status, b.activity].filter(Boolean).join(" · "))));
-      row.addEventListener("click", () => openBuild(b.id));
-      return row;
-    });
-    const history = rows.length ? [el("div", "list", { "aria-label": "Game builds" }, ...rows)] : [];
-    if (builds?.error()) history.push(el("p", "row-sub", { role: "status" }, builds.error()));
+  function games(): HTMLElement[] {
     if (!signedIn(ctx)) {
       const enter = el("button", "btn-primary", { type: "button" }, "Sign in");
-      enter.addEventListener("click", () => ctx.use.panel.signIn());
-      return [...history, el("div", "games-empty", {}, art(), enter)];
+      enter.addEventListener("click", () => panel.signIn());
+      return [el("div", "games-empty", {}, art(), enter)];
     }
-    const games = all();
-    if (!loaded && games.length === 0 && !rows.length) return [el("div", "games-empty", { "aria-busy": "true" }, art())];
-    if (games.length === 0 && rows.length) return history;
-    if (games.length === 0) {
-      // Nothing yet. In Egg the way to the first one is the middle of the sheet; on the web, where they are made.
+    const mine = all();
+    if (!loaded && mine.length === 0) return [el("div", "games-empty", { "aria-busy": "true" }, art())];
+    if (mine.length === 0) {
+      // Nothing yet. In Opal the way to the first one is the middle of the list; on the web, where they are made.
       const first = el("button", "btn-primary", { type: "button" }, icon("wand", 16), "New game");
-      first.addEventListener("click", () => openBuild());
-      return [...history, el("div", "games-empty", {}, art(), ctx.inEgg ? first : where())];
+      first.addEventListener("click", () => openThread());
+      return [el("div", "games-empty", {}, art(), thread ? first : where())];
     }
-    return [...history, el("div", "games-grid", { role: "listbox", "aria-label": "Games" }, ...games.map(tile)), ...(ctx.inEgg ? [] : [where()])];
+    const found = mine.filter((g) => has(g.title) || has(g.about ?? ""));
+    if (!found.length) return [none()];
+    return [el("div", "list", { role: "listbox", "aria-label": "Games" }, ...found.map(gameRow)), ...(ctx.inEgg ? [] : [where()])];
+  }
+  function threads(): HTMLElement[] {
+    const saved = builds?.all() ?? [];
+    const rows = saved.filter((b) => has(b.title)).map((b) => {
+      // With its game made, the row carries the game's picture and name; until then, where the work stands.
+      const game = gameOf(b);
+      const sub = game
+        ? el("span", "game-link", {}, icon("game", 13), el("span", "", {}, [game.title, working(b) || b.status === "Published" ? "" : b.status].filter(Boolean).join(" · ")))
+        : el("span", "row-sub", {}, [b.status, b.activity].filter(Boolean).join(" · "));
+      const row = el("button", "row game-build-row", { type: "button", "data-build": b.id }, game ? picture(game, 14) : el("span", "world-tile", {}, icon("thread", 16)),
+        el("span", "row-text", {}, el("span", "row-title", {}, b.title), sub));
+      if (working(b)) row.append(el("span", "pill", { "data-state": "starting" }, b.elapsed || b.status));
+      row.addEventListener("click", () => openThread(b.id));
+      return row;
+    });
+    const parts: HTMLElement[] = rows.length ? [el("div", "list", { "aria-label": "Game threads" }, ...rows)] : [saved.length ? none() : el("p", "empty", {}, "No threads yet")];
+    if (builds?.error()) parts.push(el("p", "row-sub", { role: "status" }, builds.error()));
+    return parts;
   }
 
   function draw(): void {
-    if (backdrop.hidden) return;
-    const making = view === "thread" && !!thread;
-    const build = builds?.current();
-    title.textContent = making ? build?.title ?? "New game" : "Games";
-    sheet.toggleAttribute("data-thread", making);
-    back.hidden = !making;
-    anew.hidden = !making || !build;
-    make.hidden = making || !thread || !signedIn(ctx) || (!all().length && !builds?.all().length);
-    if (making && thread && builds) {
-      if (body.firstChild !== thread.root) body.replaceChildren(thread.root);
-      const game = all().find(g => g.id === build?.site);
-      thread.draw(builds.selected(), build, game);
-      if (game && picked !== game.id) { picked = game.id; choose(game.id); }
-      return;
-    }
-    const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.build : undefined;
-    body.replaceChildren(...library());
-    if (focused) body.querySelector<HTMLElement>(`[data-build="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    // Threads and a new game are Opal's, for whoever is signed in. Anyone else has the one list.
+    const making = !!thread && signedIn(ctx);
+    if (!making) mode = "games";
+    top.hidden = !signedIn(ctx);
+    anew.hidden = modes.hidden = !making;
+    for (const [id, button] of Object.entries(tabs)) button.setAttribute("aria-checked", String(id === mode));
+    tabs.threads.toggleAttribute("data-mark", tracking.size > 0 && mode !== "threads");
+    find.placeholder = mode === "threads" ? "Search threads" : "Search games";
+    panel.mark("games", (tracking.size > 0 || ready) && !inSight());
+
+    const at = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement.closest<HTMLElement>("[data-build], [data-game]") : null;
+    list.replaceChildren(...(mode === "threads" ? threads() : games()));
+    if (at) list.querySelector<HTMLElement>(at.dataset.build ? `[data-build="${CSS.escape(at.dataset.build)}"]` : `[data-game="${CSS.escape(at.dataset.game!)}"]`)?.focus({ preventScroll: true });
+
+    if (!talk.shown() || !thread || !builds) return;
+    const build = builds.current();
+    talk.name(build?.title ?? "New game");
+    const game = all().find((g) => g.id === build?.site);
+    thread.draw(builds.selected(), build, game);
+    if (game && picked !== game.id) { picked = game.id; choose(game.id); }
   }
-  function show(next: View): void {
-    view = next === "thread" && thread ? "thread" : "library";
-    draw();
-    if (view === "thread") thread!.focus();
-  }
-  back.addEventListener("click", () => show("library"));
-  make.addEventListener("click", () => openBuild());
-  anew.addEventListener("click", () => openBuild());
+  const set = (next: Mode): void => { mode = next; draw(); };
+  tabs.games.addEventListener("click", () => set("games"));
+  tabs.threads.addEventListener("click", () => set("threads"));
+  find.addEventListener("input", () => { query = find.value.trim(); draw(); });
+  anew.addEventListener("click", () => openThread());
 
   const read = (): void => void readShelf(ctx).catch(() => undefined).finally(() => { loaded = true; draw(); });
-  hooks.open = (): void => {
-    backdrop.hidden = false;
-    ready = "";
-    if (!tracking.size) hint("");
-    view = "library";
-    builds?.visible(true);
-    draw();
-    read();
-  };
+  /** The lists have come into sight: what was new in them has been seen, and they are read again. */
+  const come = (): void => { ready = false; watch(); draw(); read(); };
+  if (sheet) hooks.open = (): void => { sheet.open(); come(); };
+  else {
+    hooks.open = (): void => panel.show("games");
+    // Any tab's change may be this one's going: the builds are asked after only while it shows.
+    ctx.on("tab", ({ tab }) => { if (tab === "games") come(); else watch(); });
+  }
   onShelf(draw);
   onShares(draw);
-  ctx.on("tell", (m) => { if (m.type === "ready" && !backdrop.hidden) read(); });
+  ctx.on("tell", (m) => { if (m.type === "ready" && (inSight() || talk.shown())) read(); else if (m.type === "ready") draw(); });
+  draw();
 }

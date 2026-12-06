@@ -194,6 +194,21 @@ describe("the tool loop on the sideband", () => {
     expect(w.chats).toEqual([]);
   });
 
+  it("takes a said deny on a card with two answers, has no always for it, and only says a screen to take over", async () => {
+    const w = callWorld();
+    await w.paired();
+    await w.ring("live_1", OWNER);
+    await w.phone.approval("call", "h_first", "Pip", { ...card("ap_2"), action: "Pay 12.00 EUR at shop.example", onceOnly: true });
+    expect(w.spoken("live_1").at(-1)).toBe("Pip asks: Pay 12.00 EUR at shop.example\nto read the invoice\nSay once or deny.");
+    expect(await w.toolCall("live_1", "decide", { choice: "always" }, 1)).toEqual({ error: "This card has no always. Ask them again." });
+    expect(await w.toolCall("live_1", "decide", { choice: "deny" }, 2)).toEqual({ status: "answered" });
+    expect(w.decisions).toEqual(["h_first/ap_2/deny"]);
+    await w.phone.approval("call", "h_first", "Pip", { ...card("ap_3"), action: "Take over screen: a CAPTCHA", detail: "" });
+    expect(w.spoken("live_1").at(-1)).toBe("Pip asks: Take over screen: a CAPTCHA\nOpen Pip's screen in Opal.");
+    expect(await w.toolCall("live_1", "decide", { choice: "once" }, 3)).toEqual({ error: "Nothing is waiting for an answer." });
+    expect(w.chats).toEqual([]);
+  });
+
   it("hangs up when the owner says goodbye", async () => {
     const w = callWorld();
     await w.paired();

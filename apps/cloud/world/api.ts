@@ -51,7 +51,9 @@ export type ToEgg =
   /** Words said to someone simulated (plan/51-personality.md). Egg answers with `egg:npc-said` and the same `n`. */
   | { type: "egg:npc-say"; n: number; ref: string; name: string; text: string; turns: NpcTurn[] }
   | { type: "egg:watch-world"; thread: string }
-  | { type: "egg:world-ready" };
+  | { type: "egg:world-ready" }
+  /** Whether the world shown is a private one: Opal's own Posts control stays out of those (plan/49-world-posts.md). */
+  | { type: "egg:world-visibility"; private: boolean };
 /** One line of a talk with someone simulated: the person's, or its own. */
 export type NpcTurn = { who: "you" | "it"; text: string };
 export const tellEgg = (message: ToEgg): void => { if (inEgg) parent.postMessage(message, "*"); };

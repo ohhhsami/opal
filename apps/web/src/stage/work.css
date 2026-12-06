@@ -107,3 +107,10 @@
 }
 .work-frame::backdrop { background: rgb(22 20 36 / 16%); backdrop-filter: blur(8px); }
 .work-frame:modal .work-panel { background: transparent; backdrop-filter: none; box-shadow: none; animation: none; }
+
+/* A kept file in a bubble: its name on a chip. A press opens it in a pop-up over the conversation. */
+.bubble-chip { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 7px 12px; border-radius: 12px; background: var(--egg-surface); color: var(--egg-ink); font-size: 12.5px; font-weight: 600; box-shadow: 0 0 0 0.5px var(--egg-line-strong); cursor: pointer; white-space: normal; transition: box-shadow var(--egg-fast) var(--egg-ease); }
+.bubble-chip:hover, .bubble-chip:focus-visible { box-shadow: 0 0 0 1.5px var(--egg-accent); }
+.bubble-chip svg { flex: none; color: var(--egg-accent); }
+.bubble-chip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bubble-image { cursor: zoom-in; }

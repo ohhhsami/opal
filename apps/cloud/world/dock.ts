@@ -1,10 +1,9 @@
 // The dock at the bottom centre (plan/35-world.md): a box, and a rail of icons standing outside it at its left,
-// as tall as the box. The rail has Talk, Share and the way to Games; pressing the chosen one folds the box away.
+// as tall as the box. The rail has Talk and Share; pressing the chosen one folds the box away.
 // Talk holds two things, chosen by tiles at the box's left as Share's kinds are: Talk (words and reactions to
 // everyone near) and Chat thread (with one who is near, plan/51-personality.md). A visitor not signed in has Talk.
 // Each part fills its slot, as in the panel: to them Talk and Chat thread are two tabs still.
 import type { Ctx, Tab } from "./ctx.ts";
-import { gamesButton } from "./games.ts";
 import type { IconName } from "./icon-paths.ts";
 import { createTabs, el, icon, type TabDef } from "./parts.ts";
 
@@ -24,7 +23,7 @@ export function createDock(ctx: Ctx) {
   const tabs = createTabs(ctx, TABS, box, { fold: "always" });
   tabs.bar.setAttribute("aria-orientation", "vertical");
   delete tabs.bar.dataset.fill;
-  const rail = el("div", "dock-rail glass", {}, el("div", "dock-rail-in", {}, tabs.bar, gamesButton(ctx)));
+  const rail = el("div", "dock-rail glass", {}, el("div", "dock-rail-in", {}, tabs.bar));
   box.append(rail, el("div", "dock-box glass", {}, ...tabs.views));
   ctx.ui.append(box);
 

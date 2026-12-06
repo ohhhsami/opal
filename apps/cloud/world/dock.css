@@ -27,7 +27,7 @@
 /* What a view of the box holds, as tiles at its left (Talk and Chat thread; Share's four kinds, two by two): each
    its icon over its name. A hairline stands between them and what goes with the chosen one. */
 .tiles-body { display: grid; grid-template-columns: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
-.tiles { display: grid; grid-template-columns: repeat(2, 58px); align-content: end; gap: 4px; margin-right: 10px; padding-right: 10px; box-shadow: 1px 0 0 var(--egg-line); }
+.tiles { display: grid; grid-template-columns: repeat(2, 58px); align-content: start; gap: 4px; margin-right: 10px; padding-right: 10px; box-shadow: 1px 0 0 var(--egg-line); }
 .tiles[data-cols="1"] { grid-template-columns: 76px; }
 .tiles-rest { align-self: center; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; max-height: 100%; }
 .dock-way { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -52,7 +52,7 @@
   .dock-box { padding: 8px; border-radius: 22px; }
   .dock-box > .panel-view { max-height: 46dvh; }
   .tiles { margin-right: 8px; padding-right: 8px; }
-  /* Opal's own button for posts lies over the bottom left there. */
-  body[data-in-egg] .dock { bottom: calc(var(--edge) + 44px); }
+  /* Opal's own button for posts lies over the bottom left there, except in a private world. */
+  body[data-in-egg]:not([data-private]) .dock { bottom: calc(var(--edge) + 44px); }
 }
 @media (prefers-reduced-motion: reduce) { .dock, .tile { transition-duration: 0.01ms; } }

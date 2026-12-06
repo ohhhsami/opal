@@ -283,7 +283,8 @@ export function TalkDock() {
   useEffect(() => {
     if (!chat) return;
     const away = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.closest?.(".chrome-talk")) return;
+      // A file opened from the conversation is read over it: the conversation is still there when the sheet shuts.
+      if ((e.target as Element | null)?.closest?.(".chrome-talk, .sheet-back")) return;
       const at = document.activeElement;
       if (at instanceof HTMLElement && at.closest(".chrome-talk")) at.blur();
       go({ chat: false });

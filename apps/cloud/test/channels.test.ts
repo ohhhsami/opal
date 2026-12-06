@@ -229,6 +229,28 @@ describe("approvals in the chat", () => {
     expect(w.decisions).toHaveLength(1);
   });
 
+  it("offers what Opal's card offers: no Always for a payment", async () => {
+    const w = world();
+    const secret = await w.paired();
+    await w.phone.approval("telegram", "h_prices", "Pip", { ...card, action: "Pay 12.00 EUR at shop.example", onceOnly: true });
+    expect(w.sent[0]!.body.reply_markup.inline_keyboard[0].map((b: any) => b.text)).toEqual(["1 Once", "2 Deny"]);
+    await w.hook(secret, { update_id: 30, message: { message_id: 60, chat: { id: 7, type: "private" }, text: "2" } });
+    expect(w.decisions).toEqual(["h_prices/ap_abc12345/deny"]);
+  });
+
+  it("asks for a screen to take over with Done or Not done, and says where it is done", async () => {
+    const w = world({ decided: { ok: true, action: "Take over screen: a CAPTCHA" } });
+    const secret = await w.paired();
+    await w.phone.approval("telegram", "h_prices", "Pip", { ...card, action: "Take over screen: a CAPTCHA", detail: "on the contact form" });
+    const message = w.sent[0]!.body;
+    expect(message.text).toBe("Pip asks: Take over screen: a CAPTCHA\non the contact form\nOpen Pip's screen in Opal.");
+    expect(message.reply_markup.inline_keyboard[0].map((b: any) => [b.text, b.callback_data])).toEqual([["1 Done", "ap|h_prices|ap_abc12345|o"], ["2 Not done", "ap|h_prices|ap_abc12345|d"]]);
+    // There is no third answer: a 3 is only a message.
+    await w.hook(secret, { update_id: 31, message: { message_id: 61, chat: { id: 7, type: "private" }, text: "1" } });
+    expect(w.decisions).toEqual(["h_prices/ap_abc12345/once"]);
+    expect(w.sent.at(-1)!.body.text).toBe("Take over screen: a CAPTCHA: done");
+  });
+
   it("sends nothing when no chat is paired", async () => {
     const w = world();
     await w.connect();

@@ -1,14 +1,16 @@
 // The owner talking to a hatchling from a chat app. This is everything the Hub does for a channel: connect a bot,
 // pair one chat, and pass each message to the local half if it takes it in time, else to the cloud half.
 // A channel adds no way to change the egg. Design: plan/23-channels.md.
-import { canBeMain, CHANNEL_TAKE_MS, CHANNELS, PHONE_HATCHLING, shortId, type Approval, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Nudge } from "@egg/schema";
+import { canBeMain, CHANNEL_TAKE_MS, CHANNELS, PHONE_HATCHLING, shortId, takesOver, type Approval, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Nudge } from "@egg/schema";
 import { addAnswer, addAsked, addPending, askedOf, claim, dropAsked, dropChannel, firstSight, getChannel, jsonOf, keepNote, newCode, nextDue, noteOf, overdue, pairChat, putChannel, setRef, setVoice, stateOf, takeAnswers, type Asked, type ChannelRow, type Pending } from "../store/channels.ts";
 import { getMeta as peopleMeta, setMeta as setPeopleMeta } from "../store/contacts.ts";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
 import { People } from "./people.ts";
 import { OK, VOICE_SECONDS, type Adapter, type Answer, type Button, type Creds, type Hooked, type Incoming, type Ref, type Sound, type To } from "./adapter.ts";
-import { cardFor, readReply, type Option } from "./cards.ts";
+import { cardFor, linkOf, optionsOf, readReply, type Option } from "./cards.ts";
+import type { LinkMade, LinkWant } from "../links/links.ts";
+import type { LinkCard } from "../store/links.ts";
 import { SPOKEN_CHARS, type Heard, type Speech } from "./speech.ts";
 
 import { VoiceRefused } from "./telegram.ts";
@@ -40,6 +42,8 @@ export type PhoneDeps = {
   decide(hatchling: string, approval: string, decision: Decision, remark: string): Promise<Decided>;
   /** A phone call is ringing, already known to be from the platform: plan/40-calls.md. */
   ring?(call: { session: string; chat: string | null }): Promise<void>;
+  /** Private links to what a card is about, when this cloud hosts them: plan/52-private-links.md. */
+  links?: { on(): boolean; make(want: LinkWant): Promise<LinkMade> };
   now(): Date;
 };
 
@@ -54,17 +58,16 @@ const SAID = {
   "over-budget": "Today's budget is spent. Back tomorrow.",
   failed: "That did not reach me. Try again.",
   asleep: "My Mac is asleep. I will answer when it wakes.",
+  noLink: "No link right now. Answer in Opal.",
+  linkAsleep: "My Mac is asleep. No link until it wakes.",
 } as const;
 const DECISIONS: Record<string, Decision> = { o: "once", a: "always", d: "deny" };
-/** The letters a card's options carry, in the order of their numbers. */
-const APPROVAL_LETTERS = ["o", "a", "d"];
-const MESSAGE_LETTERS = ["s", "a", "d"];
 const MAIN = "main";
 /** For a phone call, where the answer is said. */
-const SPOKEN = "Say once, always or deny.";
-const SPOKEN_ONCE = "Say once or deny.";
 const SPOKEN_SEND = "Say send, always or deny.";
 const DECIDED: Record<Decision, string> = { once: "allowed once", always: "always allowed", deny: "denied" };
+/** A screen to take over is done or not: nothing was allowed. */
+const TAKEN_OVER: Record<Decision, string> = { once: "done", always: "done", deny: "not done" };
 const sealName = (channel: ChannelName): string => `channel:${channel}`;
 
 export class Phone {
@@ -185,10 +188,13 @@ export class Phone {
       if (row.voice) setVoice(this.#d.sql, channel, null);
     }
     if (/^\/start\b/.test(text)) return;
+    // Opal itself, for five minutes, with no card to ask it from.
+    if (this.#d.links && !adapter.spoken && /^\/link\s*$/i.test(text)) return this.#link(adapter, creds, to, { kind: "opal", deep: "/" });
     // A number answers the newest card still waiting here. What follows the number is the owner's remark.
     const asked = askedOf(row, this.#d.now()).at(-1);
-    const reply = asked ? readReply(text, optionsOf(asked).length) : null;
-    if (asked && reply) return this.#decided(channel, adapter, creds, to, optionsOf(asked)[reply.option]!.data, null, reply.remark);
+    const options = asked ? this.#options(channel, asked) : [];
+    const reply = asked ? readReply(text, options.length) : null;
+    if (asked && reply) return this.#decided(channel, adapter, creds, to, options[reply.option]!.data, null, reply.remark);
     await this.#heard(channel, adapter, creds, to, text, e.kind === "voice", e.id, e.kind === "voice" ? e.voice : undefined);
   }
 
@@ -256,17 +262,25 @@ export class Phone {
     return true;
   }
 
-  /** An approval card from a cloud run. Its three answers are numbered: buttons where the platform has them, lines where it has none. */
+  /**
+   * An approval card from a cloud run. Its answers are the ones Opal's own card has, numbered: buttons where the
+   * platform has them, lines where it has none. A screen to take over is used, not answered: the card offers a
+   * private link to it, or says where it is when this cloud hosts none; on a call it is only said.
+   */
   async approval(channel: ChannelName, hatchling: string, name: string, card: Approval): Promise<void> {
-    const asked: Asked = { hatchling, approval: card.id, ...(card.onceOnly ? { once: true as const } : {}) };
-    await this.#card(channel, `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}`, asked, card.onceOnly ? SPOKEN_ONCE : SPOKEN).catch(() => false);
+    const over = takesOver(card);
+    const asked: Asked = { hatchling, approval: card.id, ...(card.onceOnly ? { once: true as const } : {}), ...(over ? { over: true as const } : {}) };
+    const linked = this.#options(channel, asked).length > optionsOf(asked).length;
+    const text = `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}${over && !linked ? `\nOpen ${name}'s screen in Opal.` : ""}`;
+    if (over && this.#d.adapter(channel).spoken) return void await this.say(channel, text).catch(() => false);
+    await this.#card(channel, text, asked, sayOf(optionsOf(asked))).catch(() => false);
   }
 
   /** Something Egg on the Mac asks: a change it holds for a yes. It goes to the main channel. False when there is none. */
   async ask(input: ChannelAsk): Promise<boolean> {
     const channel = this.main();
     if (!channel) return false;
-    return this.#card(channel, input.text, { local: input.id, title: input.title, options: input.options }, `Say ${input.options.join(", ")}.`).catch(() => false);
+    return this.#card(channel, input.text, { local: input.id, title: input.title, options: input.options, ...(input.link ? { link: true as const } : {}) }, `Say ${input.options.join(", ")}.`).catch(() => false);
   }
 
   /** It was answered in Egg. */
@@ -281,10 +295,30 @@ export class Phone {
 
   /** Sends a card and keeps it as waiting, so a typed number answers it on any platform. */
   async #card(channel: ChannelName, text: string, asked: Asked, spoken: string): Promise<boolean> {
-    const card = cardFor(this.#d.adapter(channel), text, optionsOf(asked), spoken);
+    const card = cardFor(this.#d.adapter(channel), text, this.#options(channel, asked), spoken);
     const sent = await this.say(channel, card.text, card.buttons);
     if (sent) addAsked(this.#d.sql, channel, asked, this.#d.now());
     return sent;
+  }
+
+  /** A card's answers, and after them the private link to what it is about when this cloud hosts links. Never on a call. */
+  #options(channel: ChannelName, asked: Asked): Option[] {
+    const link = this.#d.links?.on() && !this.#d.adapter(channel).spoken ? linkOf(asked) : null;
+    return link ? [...optionsOf(asked), link] : optionsOf(asked);
+  }
+
+  /** Makes a private link and sends its address. The card it was asked from stays to be answered. */
+  async #link(adapter: Adapter, creds: Creds, to: To, want: LinkWant): Promise<void> {
+    const made: LinkMade = (this.#d.links?.on() ? await this.#d.links.make(want).catch(() => null) : null) ?? { ok: false, reason: "off" };
+    await adapter.send(creds, to, made.ok ? `Private link, 5 minutes:\n${made.url}` : made.reason === "asleep" ? SAID.linkAsleep : SAID.noLink);
+  }
+
+  /** The owner pressed Done on a screen they opened from a card: the card is answered as its own Done would. */
+  async taken(card: LinkCard): Promise<void> {
+    const held = await this.#held(card.channel);
+    if (!held?.row.chat) return;
+    const to: To = { chat: held.row.chat, ref: jsonOf<Ref>(held.row.chat_ref) ?? {} };
+    await this.#decided(card.channel, this.#d.adapter(card.channel), held.creds, to, `ap|${card.hatchling}|${card.approval}|o`, card.press, "");
   }
 
   #isCode(row: ChannelRow, text: string): boolean {
@@ -366,11 +400,18 @@ export class Phone {
       this.#d.nudge({ type: "answer" });
       return settle(`${asked.title}: ${label}`);
     }
+    if (kind === "ln" || kind === "ll") {
+      const waiting = askedOf(getChannel(this.#d.sql, channel), now).find((a) => linkOf(a)?.data === data);
+      if (!waiting) return settle("Already answered.");
+      return this.#link(adapter, creds, to, "approval" in waiting
+        ? { kind: "screen", hatchling: waiting.hatchling, card: { channel, hatchling: waiting.hatchling, approval: waiting.approval, press } }
+        : { kind: "opal", deep: `/?waiting=${encodeURIComponent(rest[0] ?? "")}` });
+    }
     const [hatchling, approval, letter] = rest;
     const decision = DECISIONS[letter ?? ""];
     if (kind !== "ap" || !hatchling || !approval || !decision) return;
     const result = await this.#d.decide(hatchling, approval, decision, remark).catch((): Decided => ({ ok: false, reason: "failed" }));
-    const text = result.ok ? `${result.action}: ${DECIDED[decision]}` : result.reason === "expired" ? "This one has expired." : result.reason === "answered" ? "Already answered." : "That did not work. Answer in Opal.";
+    const text = result.ok ? `${result.action}: ${(takesOver(result) ? TAKEN_OVER : DECIDED)[decision]}` : result.reason === "expired" ? "This one has expired." : result.reason === "answered" ? "Already answered." : "That did not work. Answer in Opal.";
     dropAsked(this.#d.sql, channel, { hatchling, approval }, now);
     await settle(text);
   }
@@ -384,14 +425,10 @@ export class Phone {
   }
 }
 
-/** A card's answers, in the order of their numbers. */
-function optionsOf(asked: Asked): Option[] {
-  if ("approval" in asked) {
-    const letters = asked.once ? ["o", "d"] : APPROVAL_LETTERS;
-    return letters.map((letter) => ({ text: { o: "Once", a: "Always", d: "Deny" }[letter]!, data: `ap|${asked.hatchling}|${asked.approval}|${letter}` }));
-  }
-  if ("message" in asked) return ["Send", "Always", "Deny"].map((text, i) => ({ text, data: `ms|${asked.message}|${MESSAGE_LETTERS[i]}` }));
-  return asked.options.map((text, i) => ({ text, data: `lo|${asked.local}|${i}` }));
-}
+/** How a call ends a card: "Say once, always or deny." */
+const sayOf = (options: Option[]): string => {
+  const said = options.map((o) => o.text.toLowerCase());
+  return `Say ${said.slice(0, -1).join(", ")} or ${said.at(-1)}.`;
+};
 
 const shownOf = (row: ChannelRow): Ref => jsonOf<Ref>(row.shown) ?? (row.channel === "telegram" ? { username: row.bot.replace(/^@/, "") } : {});

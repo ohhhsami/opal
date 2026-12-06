@@ -1,0 +1,18 @@
+/* A private link's own pages: the door, a helper's screen and the end. The rest of the look is egg.css. */
+.card form { width: 100%; margin: 0; }
+@font-face { font-family: "Geist"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("/_egg/geist.woff2") format("woff2-variations"); }
+@font-face { font-family: "Instrument Serif"; font-style: normal; font-display: swap; font-weight: 400; src: url("/_egg/instrument-serif.woff2") format("woff2"); }
+.card h1 { text-align: center; text-wrap: balance; }
+.logo { width: 56px; height: 56px; filter: drop-shadow(0 12px 14px var(--shadow)); }
+.ended { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.ended svg { width: 28px; height: 28px; }
+.ended + h1 { font-size: 26px; }
+#screen { position: fixed; inset: 56px 0 0; inset: calc(56px + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.link-view { position: absolute; inset: 0; }
+.link-bar { top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); padding: 4px 4px 4px 14px; }
+.link-bar #left { min-width: 3ch; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.link-bar .go { width: auto; height: 32px; padding: 0 16px; border-radius: 16px; box-shadow: none; }
+.link-say { position: fixed; inset: 50% 0 auto; pointer-events: none; }
+.link-say:empty { display: none; }
+/* Out of sight, and still a field a phone opens its keyboard for. 16px keeps the page from zooming in on it. */
+.link-typed { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; pointer-events: none; }

@@ -5,11 +5,12 @@
 import { CALL_HELPER_MODEL, CALL_LIMITS, PHONE_HATCHLING, type CallRecord, type CallRing, type CallRung } from "@egg/schema";
 import { drawerRunner, type DrawerRunner } from "@egg/voice/drawer";
 import { addCall, addHelper, answered, callsSince, endCall, getCall, keepLine, listCalls, nowOwner, openCalls, ringsSince, setSeconds, takeLines, type CallWho } from "../store/calls.ts";
-import { getChannel, pairChat } from "../store/channels.ts";
+import { askedOf, getChannel, pairChat } from "../store/channels.ts";
 import { byChat, getMeta as peopleMeta } from "../store/contacts.ts";
 import type { Sql } from "../store/sql.ts";
 import { asRecord, asText, SendRefused, ChannelError, parseJson, splitText, type Creds, type To } from "./adapter.ts";
-import { CHOICE_DIGIT, CHOICES, ownerUpdate, ownerVoice, sessionFor, TOOL_NAMES, type Choice } from "./call-session.ts";
+import { optionsOf } from "./cards.ts";
+import { choiceDigit, CHOICES, ownerUpdate, ownerVoice, sessionFor, TOOL_NAMES, type Choice } from "./call-session.ts";
 import { TELNYX_TRUNK } from "./telnyx.ts";
 
 const SESSIONS = "https://api.openai.com/v1/live/sessions";
@@ -319,8 +320,11 @@ export class Calls {
     if (name === "decide") {
       const choice = args.choice as Choice;
       if (!CHOICES.includes(choice)) throw new Error("choice: once, always, deny or send");
-      if (!getChannel(sql, "call")?.asked) return { error: "Nothing is waiting for an answer." };
-      await this.#d.said(call.chat, CHOICE_DIGIT[choice], id);
+      const waiting = askedOf(getChannel(sql, "call"), this.#d.now()).at(-1);
+      if (!waiting) return { error: "Nothing is waiting for an answer." };
+      const digit = choiceDigit(choice, optionsOf(waiting).length);
+      if (!digit) return { error: "This card has no always. Ask them again." };
+      await this.#d.said(call.chat, digit, id);
       return { status: "answered" };
     }
     if (name === "hang_up") {

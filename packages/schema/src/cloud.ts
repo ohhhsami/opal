@@ -31,6 +31,7 @@ export const CLOUD_ROUTES = {
   keysPut: "PUT /keys",                 // body ModelKeys. The app sends what is in its settings. Null removes one.
   keysList: "GET /keys",                // -> { providers: string[], build: string | null }. Names only, from MODEL_CREDENTIALS; a key never comes back. `build` is which build the worker is.
   nudge: "GET /nudge",                  // WebSocket: a message whenever any inbox grows. Only a nudge.
+  linkTunnel: "GET /links/:link/tunnel", // WebSocket: the Mac answers a private link through it, for as long as the link lives. plan/52-private-links.md
   channels: "GET /channels",            // -> ChannelsState: every channel, and which is the main one
   channelAsk: "POST /channels/ask",     // body ChannelAsk. Something Egg on the Mac asks the owner, sent to the main channel with numbered options. -> { sent }
   channelAskDrop: "DELETE /channels/ask/:ask", // it was answered in Egg: its number means nothing now
@@ -101,7 +102,9 @@ export type Nudge =
   | { type: "people" }
   | { type: "call" }
   /** A helper found a saved session run out: the Mac renews it from its own Chrome. plan/47-logins.md */
-  | { type: "login"; site: string };
+  | { type: "login"; site: string }
+  /** The owner asked for a private link to Opal: the Mac opens the tunnel that answers it. plan/52-private-links.md */
+  | { type: "link"; id: string; until: number };
 
 /** Who answers when a hatchling thinks. Each provider has one agent that runs in the machine. */
 export const MODEL_PROVIDERS = ["anthropic", "openai"] as const;
@@ -159,3 +162,15 @@ export type Approval = { id: string; at: string; run: string; action: string; de
 /** The action a run names when the owner must use its screen (a CAPTCHA, a sign-in). The app answers it with Open screen, then Done or Not done. */
 export const TAKE_OVER = "Take over screen";
 export const takesOver = (a: Pick<Approval, "action">): boolean => a.action.trim().toLowerCase().startsWith(TAKE_OVER.toLowerCase());
+/** One answer on a cloud approval card. */
+export type ApprovalAnswer = { decision: "once" | "always" | "deny"; label: string };
+/**
+ * The answers a cloud approval card takes, the yes first: the order of their numbers in a chat. Opal's card and the
+ * chat both read them here, so they offer the same ones in the same words (plan/23-channels.md).
+ */
+export function approvalAnswers(a: Pick<Approval, "action" | "onceOnly">): ApprovalAnswer[] {
+  if (takesOver(a)) return [{ decision: "once", label: "Done" }, { decision: "deny", label: "Not done" }];
+  const once: ApprovalAnswer = { decision: "once", label: "Once" };
+  const deny: ApprovalAnswer = { decision: "deny", label: "Deny" };
+  return a.onceOnly ? [once, deny] : [once, { decision: "always", label: "Always" }, deny];
+}

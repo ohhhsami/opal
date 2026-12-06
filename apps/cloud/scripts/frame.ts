@@ -11,12 +11,13 @@ const out = join(root, "public", "_egg");
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({
-  entryPoints: [join(root, "frame", "frame.ts"), join(root, "frame", "account.ts"), join(root, "world", "own", "ai-popup.ts"), { in: join(root, "world", "loading.ts"), out: "world" }, join(root, "world", "sculpt-worker.ts")],
+  entryPoints: [join(root, "frame", "frame.ts"), join(root, "frame", "account.ts"), join(root, "frame", "link.ts"), join(root, "world", "own", "ai-popup.ts"), { in: join(root, "world", "loading.ts"), out: "world" }, join(root, "world", "sculpt-worker.ts")],
   outdir: out, bundle: true, splitting: true, format: "esm", target: "es2022", minify: true, legalComments: "none",
   entryNames: "[name]", chunkNames: "c-[hash]", logLevel: "warning",
 });
 copyFileSync(join(root, "world", "own", "ai-popup.html"), join(out, "ai-popup.html"));
 copyFileSync(join(root, "frame", "egg.css"), join(out, "egg.css"));
+copyFileSync(join(root, "frame", "link.css"), join(out, "link.css"));
 cpSync(join(root, "../web/public/creature-thumbnails"), join(out, "creature-thumbnails"), { recursive: true });
 // Each part of the world's page keeps its own look beside it. They go out as one sheet, the page's own first.
 const sheets = readdirSync(join(root, "world")).filter((f) => f.endsWith(".css")).sort((a, b) => Number(b === "world.css") - Number(a === "world.css") || a.localeCompare(b));

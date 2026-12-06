@@ -15,7 +15,8 @@ export function optionsFor(p: Proposal): string[] {
 export function askFor(p: Proposal, by: string): ChannelAsk {
   const title = p.title.trim().slice(0, 120) || "A change";
   if (p.kind === "world-post") return { id: p.id, title, text: postAsk(p, by), options: optionsFor(p) };
-  return { id: p.id, title, text: `${by} asks: ${title}${p.why.trim() ? `\n${p.why.trim().slice(0, 600)}` : ""}`, options: optionsFor(p) };
+  // Anything but a post may need looking at before a yes: the card offers a private link to it in Opal (plan/52-private-links.md).
+  return { id: p.id, title, text: `${by} asks: ${title}${p.why.trim() ? `\n${p.why.trim().slice(0, 600)}` : ""}`, options: optionsFor(p), link: true };
 }
 
 /** A post for the world is asked with every word of it: what the owner passes is exactly what goes up. A remark after the number is something to leave out. */

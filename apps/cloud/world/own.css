@@ -18,6 +18,12 @@ body[data-own] .toast { bottom: max(88px, calc(var(--dock-top, 0px) + 10px)); }
 .own-actions > .btn:not(.btn-icon) { flex: 1; }
 .own-playing, .own-builder { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .own-panel[data-mode="build"] > .own-playing, .own-panel[data-mode="build"] > .own-actions, .own-panel[data-mode="play"] > .own-builder { display: none; }
+/* A list that has the panel to itself (Worlds, Games): a way back and its name, then the list. */
+.own-panel[data-page] > :not(.own-listing) { display: none !important; }
+.own-listing { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.own-listing[hidden] { display: none; }
+.own-listing-head { flex: none; display: flex; align-items: center; gap: 6px; margin-left: -6px; }
+.own-listing-body { display: flex; flex-direction: column; min-height: 0; }
 
 /* ---- The builder ---- */
 .own-scenes { flex: none; display: flex; align-items: center; gap: 2px; }
@@ -113,10 +119,9 @@ body[data-own] .toast { bottom: max(88px, calc(var(--dock-top, 0px) + 10px)); }
 .world-foot { display: flex; align-items: center; gap: 6px; }
 .world-foot > .btn-danger { margin-left: auto; }
 
-/* ---- The Worlds sheet, and the card of a world met in the shared world ---- */
+/* ---- A row of Worlds, and the card of a world met in the shared world ---- */
 .own-world-placement { display: flex; align-items: center; gap: 6px; }
 .own-world-placement > .row { flex: 1; min-width: 0; }
-.sheet-list { max-height: 204px; }
 .sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .world-tile { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; color: var(--egg-accent); background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 4px 10px -6px var(--egg-shadow); }
 .own-card { position: absolute; left: 50%; bottom: max(var(--edge), calc(var(--dock-top, 0px) + 10px)); translate: -50% 0; width: min(340px, calc(100vw - 2 * var(--edge))); display: grid; gap: 8px; padding: 14px 16px 16px; border-radius: 24px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 44px -18px var(--egg-shadow); }

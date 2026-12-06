@@ -55,8 +55,8 @@ export const CHANNEL_INFO: Record<ChannelName, ChannelInfo> = {
 export const ChannelPut = z.strictObject({ fields: z.record(z.string().max(20), z.string().max(8000)) });
 /** `reply` when it answers the owner's message: it goes back as a voice note when they sent one. */
 export const ChannelSay = z.strictObject({ text: z.string().min(1).max(12_000), request: z.string().max(160).optional(), reply: z.boolean().optional() });
-/** Something Egg on the Mac asks the owner in their chat. `title` names it again when it is answered. A reply is an option's number. */
-export const ChannelAsk = z.strictObject({ id: z.string().min(1).max(80).regex(/^[\w.:-]+$/), title: z.string().min(1).max(120), text: z.string().min(1).max(1200), options: z.array(z.string().min(1).max(24)).min(1).max(9) });
+/** Something Egg on the Mac asks the owner in their chat. `title` names it again when it is answered. A reply is an option's number. `link` when it is better looked at in Opal: the card then offers a private link to it. */
+export const ChannelAsk = z.strictObject({ id: z.string().min(1).max(80).regex(/^[\w.:-]+$/), title: z.string().min(1).max(120), text: z.string().min(1).max(1200), options: z.array(z.string().min(1).max(24)).min(1).max(9), link: z.literal(true).optional() });
 export type ChannelAsk = z.infer<typeof ChannelAsk>;
 /** The owner's answer: which option, counted from 0, and what they added after the number. */
 export type ChannelAnswer = { id: string; option: number; remark: string };

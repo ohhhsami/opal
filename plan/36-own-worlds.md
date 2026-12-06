@@ -12,7 +12,7 @@ What this file decides: a world a person builds. A bounded 3D space with its own
 
 ## Private multiplayer
 
-Multiplayer is available in Build and Play. Share → Invite to world opens the same sheet to copy the address. People can open it directly or paste it into Live → Join a world inside Opal (E9, E14, E16).
+Multiplayer is available in Build and Play. In Share, Invite is a tile across the top of the kinds (Screen, Video, Voice, Game) and opens the same sheet to copy the address. People can open it directly or paste it into Live → Join a world inside Opal (E9, E14, E16).
 
 With **Require approval** on, a visitor signs in and asks to join. The visitor can cancel while waiting. The owner can grant a named account access in advance, sees how many people are waiting and can choose **Play**, **Edit** or **Decline**. Play includes voice, video, screen and game sharing. Edit adds the builder. The owner can change the role or remove access while the person is connected. Named builders already have access. Approved accounts keep their role on the next visit. The worker checks admission before returning the world, its scenes or a live connection.
 
@@ -51,7 +51,7 @@ One JSON document per scene. Each save carries the version the builder read. Whe
 A world someone builds has an interface of its own, in Opal's look ([35-world.md](35-world.md)), not the shared world's.
 
 - **One panel, top left**: a back arrow labelled Everyone above the world's name in both Build and Play (E3, E16); its owner and how many are inside; who you are (or Sign in); Build or Play for whoever may build, with Reset beside it in Play; then, under Play, the buttons that apply now: Enter for every free body by its label, from anywhere in the world, the one you are beside first; in a body, Ready and Leave.
-- **In Play** the panel has Nearby and Live, and the dock with Talk, Share and Games sits at the bottom centre ([35-world.md](35-world.md)). Nothing about the world itself is here, and no Ask Opal: those are Build's. There is no Search here. A visitor not signed in is a guest as in the shared world ([35-world.md](35-world.md)): seen under their own name, Nearby and Live, and in the dock Talk with the glad reactions and Chat thread.
+- **In Play** the panel has Nearby and Live, and the dock with Talk and Share sits at the bottom centre ([35-world.md](35-world.md)). Nothing about the world itself is here, and no Ask Opal: those are Build's. There is no Search here. A visitor not signed in is a guest as in the shared world ([35-world.md](35-world.md)): seen under their own name, Nearby and Live, and in the dock Talk with the glad reactions and Chat thread.
 - **In Build** the panel is the builder and nothing of the shared world shows, the dock included: the scene (pick, add, rename, start here, remove), then one of Things (what the scene holds, a kind at a time; press one to pick it), Rules (with add), Settings (sky, light, gravity, start when ready) and World. World: the address to copy; for the owner, private or public and who may build (account names); who is inside; for the owner its name and the line about it; its kind and size; Worlds, and for the owner Remove, which asks once.
 - **The belt**, bottom centre, is icons with their names and keys: the six tools; move, size, turn and remove, which a press keeps on without the key held; undo and redo. The ready kinds of the tool in hand sit over it. Inside Opal a rail stands at its left with Ask Opal, as the dock's rail does in Play.
 - Code: `world/own/panel.ts`, `world-tab.ts`, `builder.ts`, `belt.ts`, `inspector.ts`, `own.css`.
@@ -80,7 +80,7 @@ The workspace coding agent builds worlds by default. Settings → Connections �
 
 ## Where it is reached
 
-- Worlds, a tab of the shared world's panel and a sheet opened from World in a built world's builder: the owner's own, a field to find one by name among those that are live and public, and New (a name, a kind, a size).
+- Worlds, a list in the panel at the top left and never a pop-up (owner, 2026-12-06): a tab of the shared world's panel, and in a built world a page of its panel opened from World in the builder, in place of what the panel held, with a way back: a field to search with New beside it, and under it the owner's own worlds. Typing narrows them and finds by name those that are live and public. New is a pop-up of its own: a name, a kind, a size.
 - In Opal: Everyone's window shows a world of your own in place of the shared one, and back. The page there holds only a visiting session, so what it makes and builds it asks of Opal (`egg:call`), which sends it on as the owner: calls about worlds and nothing else.
 - A dome in the shared world: clicking it shows its name, the line about it, whose it is, its kind and size, how many are inside, and Enter. Search's Worlds lists every live one and flies to its dome ([35-world.md](35-world.md)).
 
@@ -90,7 +90,7 @@ The workspace coding agent builds worlds by default. Settings → Connections �
 - **The world says what is inside it.** With each beat (20 s, and at once when someone comes, leaves, the running scene changes or the visible scene is written) it tells the shared world how many are in, and its miniature when that changed. The shared world keeps the miniature beside the world's place and hands it to a page once: a page names the miniatures it holds.
 - **Dots are asked for, not sent.** A page near a dome asks every second (every five otherwise). For the six live worlds nearest that viewer the shared world asks each world where its people are, at most once a second for each, however many are looking.
 - **Place in Everyone**, an icon of that name beside each of the owner's worlds in Everyone → Worlds, makes that world public, places its live dome at the nearest free spot and enters it. The requested spot is kept for later visits. Making the world private removes the placement. **Going in carries where the person stood**; a world with no chosen spot comes alive there, 40 clear of any other dome. **Going out carries where the dome stands**, and the shared world puts the person down beside it, the dome in view. A private world has no dome: leaving it arrives as anyone arrives.
-- **Sharing inside a built world** works like Everyone. A screen or camera appears above the host and opens in a large viewer on click. Share → Game opens the same library, including games made with Opal. Sharing puts the game picture above its host. Opening it seats the visitor at that share’s table. Its player count returns to this world (E9, E11, E16).
+- **Sharing inside a built world** works like Everyone. A screen or camera appears above the host and opens in a large viewer on click. Share → Game has the same games, including those made with Opal, and its All games opens them in the panel ([35-world.md](35-world.md)). Sharing puts the game picture above its host. Opening it seats the visitor at that share’s table. Its player count returns to this world (E9, E11, E16).
 
 ## As built
 

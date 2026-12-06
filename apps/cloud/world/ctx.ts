@@ -11,7 +11,7 @@ import type { StudioLook } from "./studio.ts";
  * `talk`, `chat` and `share` are the dock's, at the bottom; the rest are the panel's, at the top left. `world` is a
  * tab only in a world someone builds; `search` only in the world everyone shares.
  */
-export type Tab = "talk" | "chat" | "share" | "near" | "live" | "search" | "world" | "worlds";
+export type Tab = "talk" | "chat" | "share" | "near" | "live" | "search" | "world" | "worlds" | "games";
 export type Billboard = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
 /** Something in the scene that can be clicked. `shown` false means it is passed through. Higher `priority` wins over nearer. */

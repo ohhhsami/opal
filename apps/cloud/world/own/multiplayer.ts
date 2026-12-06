@@ -7,7 +7,8 @@ import { store, subscribe } from "./store.ts";
 
 export function multiplayer(ctx: Ctx) {
   const button = el("button", "btn", { type: "button" });
-  const share = el("button", "btn", { type: "button" }, icon("together"), "Invite to world");
+  // In Share it stands with the kinds, a tile across the top of them (share-panel.ts takes it there).
+  const share = el("button", "tile share-invite", { type: "button", "aria-label": "Invite to world" }, icon("together", 16), el("span", "", {}, "Invite"));
   const close = iconButton("close", "Close multiplayer");
   const body = el("div", "sheet-body");
   const sheet = el("section", "sheet", { role: "dialog", "aria-modal": "true", "aria-label": "Multiplayer" },

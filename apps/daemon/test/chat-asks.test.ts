@@ -29,7 +29,7 @@ describe("what waits here, asked in the chat", () => {
     const p = { id: "pr_1", at: "", hatchling: "h_first", kind: "data-ops" as const, title: "Remove 3 records", why: "", payload: { asks: ["record.delete"] }, status: "waiting" as const };
     expect(optionsFor(p)).toEqual(["Accept", "Always", "Decline"]);
     expect(optionsFor({ ...p, payload: {} })).toEqual(["Accept", "Decline"]);
-    expect(askFor({ ...p, why: "They are duplicates" }, "Pip")).toEqual({ id: "pr_1", title: "Remove 3 records", text: "Pip asks: Remove 3 records\nThey are duplicates", options: ["Accept", "Always", "Decline"] });
+    expect(askFor({ ...p, why: "They are duplicates" }, "Pip")).toEqual({ id: "pr_1", title: "Remove 3 records", text: "Pip asks: Remove 3 records\nThey are duplicates", options: ["Accept", "Always", "Decline"], link: true });
   });
 
   it("sends a waiting change to the chat, and takes it back when it is answered here", async () => {

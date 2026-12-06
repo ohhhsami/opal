@@ -2,15 +2,18 @@
 // its computer full window, already in control. Done lets the run go on; Not done skips the step. Both are in the
 // window's top bar too, so the owner answers where they are.
 import { Icon, type Pressing } from "@egg/blocks";
+import { approvalAnswers, TAKE_OVER } from "@egg/schema";
 import { useState } from "react";
 import { ComputerWindow } from "./Computer.tsx";
 
 type Answer = (decision: "once" | "deny") => void;
+/** The words the card in the owner's chat has too. */
+const [DONE, NOT_DONE] = approvalAnswers({ action: TAKE_OVER }).map((a) => a.label);
 
 function Answers({ k, answer, opened }: { k: Pressing; answer: Answer; opened: boolean }) {
   return <>
-    <button type="button" className="egg-button" {...k.button("deny")} onClick={() => answer("deny")}>Not done</button>
-    <button type="button" className="egg-button" data-tone={opened ? "accent" : undefined} {...k.button("once")} onClick={() => answer("once")}><Icon name="check" size={14} />Done</button>
+    <button type="button" className="egg-button" {...k.button("deny")} onClick={() => answer("deny")}>{NOT_DONE}</button>
+    <button type="button" className="egg-button" data-tone={opened ? "accent" : undefined} {...k.button("once")} onClick={() => answer("once")}><Icon name="check" size={14} />{DONE}</button>
   </>;
 }
 

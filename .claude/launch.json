@@ -449,6 +449,24 @@
         "export EGG_AGENT=fake EGG_PORT=4708 EGG_HOME=$PWD/.staging/quota/eggs EGG_CONFIG_DIR=$PWD/.staging/quota/config; node .staging/quota/cloud.mjs & node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5156 --strictPort"
       ],
       "port": 5156
+    },
+    {
+      "name": "embed-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4718 EGG_HOME=$PWD/.staging/embed/eggs EGG_CONFIG_DIR=$PWD/.staging/embed/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5155 --strictPort"
+      ],
+      "port": 5155
+    },
+    {
+      "name": "links-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "pnpm build && export EGG_AGENT=fake EGG_PORT=4738 EGG_HOME=$PWD/.staging/links/eggs EGG_CONFIG_DIR=$PWD/.staging/links/config; node apps/daemon/.staging/links-check.ts & exec node apps/daemon/src/main.ts --serve-web"
+      ],
+      "port": 4738
     }
   ]
 }

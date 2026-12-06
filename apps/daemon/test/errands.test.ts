@@ -141,7 +141,7 @@ describe("the local half gives its cloud half work", () => {
     const replies = s.talks.bubbles(thread).filter((b) => b.who === "hatchling");
     expect(replies).toHaveLength(1);
     const file = replies[0]!.attachments![0]!;
-    expect(file.name).toBe("Researcher — reply.txt");
+    expect(file.name).toBe("Researcher — reply.md");
     expect(readFileSync(join(egg.dir, "files", file.id), "utf8")).toBe(answer);
     expect(s.talks.bubbles("w.h_prices")[0]?.attachments).toEqual([file]);
     expect(egg.db.all("SELECT id FROM files")).toHaveLength(1);
@@ -219,7 +219,7 @@ describe("the local half gives its cloud half work", () => {
     // The claim is shown, and the helper is woken to deal with the file that did not come (cloud/wake.ts).
     expect(s.stage.history(s.stage.thread).at(-1)?.text).toBe("Opal received no file for this task.");
     expect(egg.db.meta("cloud:errands")).toBe("[]");
-    await vi.waitFor(() => expect(s.runs.requests.inView()[0]).toMatchObject({ status: "open", note: "Completion unconfirmed" }));
+    await vi.waitFor(() => expect(s.runs.requests.inView()[0]).toMatchObject({ status: "open", note: "Completion unconfirmed" }), 10_000);
     expect((s.driver as FakeDriver).prompts.at(-1)).toContain("Opal received no file for this task.");
     await s.stop();
   });

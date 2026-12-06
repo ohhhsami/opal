@@ -5,7 +5,7 @@
 import { surfaceContext } from "../stage/screen.ts";
 import { focusProps } from "../focus.ts";
 import { Icon, QueuePoints, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
-import { STAGE_NAMES, takesOver, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
+import { STAGE_NAMES, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile } from "@egg/schema";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { del, get, post } from "../api.ts";
@@ -20,7 +20,7 @@ import { EvolutionTab } from "./EvolutionTab.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { Sheet } from "./overlays.tsx";
 import { Seg } from "./Settings.tsx";
-import { TakeOver } from "./TakeOver.tsx";
+import { CloudAnswers } from "./CloudAnswers.tsx";
 import { Terminal } from "./Terminal.tsx";
 import { allowCloud } from "../waiting.ts";
 import { Face } from "../stage/Face.tsx";
@@ -172,11 +172,7 @@ function CloudAsk({ hatchling, name, a, done }: { hatchling: string; name: strin
   return (
     <div className="egg-proposal" {...focusProps("approval", a.id, a.action)}>
       <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><QueuePoints className="egg-ink-2" text={a.detail} /></div>
-      {takesOver(a) ? <TakeOver hatchling={hatchling} name={name} k={k} answer={allow} /> : <>
-        <button type="button" className="egg-button" {...k.button("deny")} onClick={() => allow("deny")}>Deny</button>
-        {!a.onceOnly && <button type="button" className="egg-button" {...k.button("always")} onClick={() => allow("always")}>Always</button>}
-        <button type="button" className="egg-button" data-tone="accent" {...k.button("once")} onClick={() => allow("once")}>Once</button>
-      </>}
+      <CloudAnswers hatchling={hatchling} name={name} a={a} k={k} answer={allow} />
       <PressNote p={k} />
     </div>
   );
