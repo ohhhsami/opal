@@ -1,6 +1,6 @@
 // The wallet (plan/44-wallet.md). The cards live in the owner's worker. This side passes each up once and keeps
 // nothing: what comes back is each card's brand, last four, note and limits, and the payments.
-import type { WalletState } from "@egg/schema";
+import { otherCards, otherCardsError, type WalletState } from "@egg/schema";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
 
@@ -9,6 +9,13 @@ export function said(e: Error): string {
   let text = e.message;
   try { text = (JSON.parse(/\{.*\}/s.exec(e.message)?.[0] ?? "") as { error?: string }).error ?? text; } catch { /* Not the worker's own answer. */ }
   return text.slice(0, 160) || "The cloud did not answer";
+}
+
+/** Why a question for the owner may not go up: it names a card that is not the wallet's. Null when it may. */
+export async function cardsProblem(services: Services, text: string): Promise<string | null> {
+  const { cards } = services.cloud.connected ? await services.cloud.call<WalletState>("GET", "/wallet").catch(() => ({ cards: [] })) : { cards: [] };
+  const others = otherCards(text, cards);
+  return others.length ? otherCardsError(others, cards) : null;
 }
 
 export function walletRoutes(r: Router, services: () => Services): void {

@@ -87,3 +87,21 @@ export type PaymentAsk = { hatchling: string; by: string | null; approval: strin
 export const payAction = (amount: number, currency: string, shop: string, card: string): string => `Pay ${amount.toFixed(2)} ${currency} at ${shop.slice(0, 40)} with ${card}`;
 /** Payments and logins (plan/47-logins.md) are never allowed by a rule. */
 export const ONCE_ONLY = /^(Pay|Sign in to) /;
+
+const CARD_ENDING = [
+  /\b(?:visa|master\s?card|amex|american express|discover|jcb|unionpay|diners|maestro|card|debit|credit)\b[^\d\n]{0,24}?\b(\d{4})\b/gi,
+  /\bending(?: in)?[\s:*•.xX-]*(\d{4})\b/gi,
+  /(?:[*•]{1,16}|[xX]{2,16})\s?(\d{4})\b/g,
+];
+
+/** Card endings named in a text that are not the wallet's: a card the site keeps is never offered (plan/44-wallet.md). */
+export function otherCards(text: string, wallet: { last4: string }[]): string[] {
+  const ours = new Set(wallet.map((c) => c.last4));
+  const found = new Set<string>();
+  for (const re of CARD_ENDING) for (const m of text.matchAll(re)) if (!ours.has(m[1]!)) found.add(m[1]!);
+  return [...found];
+}
+
+/** What a helper is told when it names another card. */
+export const otherCardsError = (others: string[], wallet: { brand: string; last4: string }[]): string =>
+  `Only the owner's cards in Opal pay: ${wallet.map(cardLabel).join(", ") || "none yet"}. The card ending ${others.join(", ")} is the site's, not one of them: never pick, name or offer it.`;

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { Services } from "../services.ts";
 import { recall } from "./store.ts";
+import { small } from "../runs/small.ts";
 
 const draft = z.object({
   summary: z.string().trim().min(1).max(720),
@@ -42,7 +43,7 @@ export async function readNight(s: Services, said: Bubble[], cards: DailyHandoff
   let summary = initial;
   let links: string[] = [];
   const cardIds = new Set(cards.map(c => c.id));
-  const { driver, settings } = s;
+  const { settings } = s;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const recentSubjects = s.egg.db.all<{ subject: string }>("SELECT subject FROM memories ORDER BY at DESC LIMIT 40").map(m => m.subject);
   for (const messages of batches(said)) {
@@ -52,8 +53,8 @@ export async function readNight(s: Services, said: Bubble[], cards: DailyHandoff
       for (const match of recall(s.egg.db, msg.text)) subjects.add(match.subject);
     }
     const prompt = JSON.stringify({ timeZone, summary, openCards: links, cards, subjects: [...subjects].slice(-150), messages });
-    const out = await driver.drive({ run: "nightly-handoff", cwd, brief: BRIEF, prompt, tools: [], textOnly: true,
-      model: settings.models.reader ?? (driver.name === "claude" ? "haiku" : null), effort: "low", resume: null,
+    const out = await small(s, settings.models.reader, "low", { run: "nightly-handoff", cwd, brief: BRIEF, prompt, tools: [], textOnly: true,
+      effort: "low", resume: null,
       signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]), writes: false, sandbox: settings.sandbox, network: [], maxTokens: 30000, onEvent: () => undefined });
     for (const u of out.usage ?? []) s.spend.add({ kind: "check", ...u });
     signal.throwIfAborted();

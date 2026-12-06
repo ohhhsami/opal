@@ -16,12 +16,15 @@ import { StepLinks } from "./StepLinks.tsx";
 import { StepModel } from "./StepModel.tsx";
 import { StepName } from "./StepName.tsx";
 import { StepVoice } from "./StepVoice.tsx";
+import { Welcome } from "./Welcome.tsx";
 
 const TITLES = ["Model", "Voice", "Connections", "Your name"] as const;
 /** Below this width the panel sits under the scene, not beside it. */
 const NARROW = "(max-width: 820px)";
 /** How far the scene's subject stands aside for the panel, in pixels. */
 const ASIDE = 230;
+/** The least the welcome is up for, however soon things are done, and how long they must be undone before it comes back. */
+const WELCOME_MS = 2600, BACK_MS = 400;
 
 /** Where the scene is, 0 to 4, for a step and how much of it is done. */
 export const sceneAt = (step: number, share: number): number => (step === 0 ? share : step === 1 ? 1 + share : step === 2 ? 3 : 4);
@@ -36,6 +39,11 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
   const [share, setShare] = useState(0);
   const [flat, setFlat] = useState(false);
   const [ending, setEnding] = useState(false);
+  /** The welcome is over, and Opal's mark is at the top left. */
+  const [greeted, setGreeted] = useState(false);
+  /** When the welcome came up. */
+  const up = useRef(0);
+  const root = useRef<HTMLDivElement>(null);
   const toasts = useStore((s) => s.toasts);
   const holder = useRef<HTMLDivElement>(null);
   const scene = useRef<Genesis | null>(null);
@@ -46,7 +54,7 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
   const loaded = state !== null;
   useEffect(() => {
     if (loaded) return;
-    const ask = () => void get<SetupState>("/api/onboarding").then((s) => { setStep(s.step); setState(s); }, () => undefined);
+    const ask = () => void get<SetupState>("/api/onboarding").then((s) => { setStep(s.step); setState(s); if (s.step > 0) setGreeted(true); }, () => undefined);
     ask();
     const t = setInterval(ask, 1500);
     return () => clearInterval(t);
@@ -59,7 +67,13 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
     holder.current!.append(canvas);
     const narrow = matchMedia(NARROW);
     // Narrow, the sheet is below, so the subject goes up by half the sheet's height, into what is left of the view.
-    const aside = () => (narrow.matches ? scene.current?.shift(0, Math.min(innerHeight * 0.3, (sheet.current?.offsetHeight ?? 0) / 2)) : scene.current?.shift(ASIDE));
+    const aside = () => {
+      const right = narrow.matches ? 0 : ASIDE, up = narrow.matches ? Math.min(innerHeight * 0.3, (sheet.current?.offsetHeight ?? 0) / 2) : 0;
+      scene.current?.shift(right, up);
+      // The welcome stands where the scene's subject does.
+      root.current?.style.setProperty("--onb-x", `${innerWidth / 2 + right}px`);
+      root.current?.style.setProperty("--onb-y", `${innerHeight / 2 - up}px`);
+    };
     const watch = new ResizeObserver(aside);
     if (sheet.current) watch.observe(sheet.current);
     narrow.addEventListener("change", aside);
@@ -79,6 +93,15 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
 
   useEffect(() => { scene.current?.set(sceneAt(step, share)); }, [step, share]);
 
+  // The welcome is up at the model step through its first bullet (it has three), and goes at the second, never at
+  // once. Another model picked can undo them: then it comes back.
+  const welcome = step === 0 && share < 0.5;
+  useEffect(() => {
+    if (!loaded || greeted === !welcome) return;
+    const t = setTimeout(() => { if (welcome) up.current = performance.now(); setGreeted(!welcome); }, welcome ? BACK_MS : Math.max(0, WELCOME_MS - (performance.now() - up.current)));
+    return () => clearTimeout(t);
+  }, [loaded, greeted, welcome]);
+
   const go = (to: number) => {
     setShare(0);
     setStep(to);
@@ -87,7 +110,11 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
   };
   const refresh = useCallback(() => get<SetupState>("/api/onboarding").then((s) => { setState(s); return s; }), []);
   const choose = useCallback<StepProps["choose"]>((choice) => post<SetupState>("/api/onboarding", choice).then((s) => { setState(s); return s; }), []);
-  const report = useCallback((v: number) => setShare(Math.min(1, Math.max(0, v))), []);
+  const report = useCallback((v: number) => {
+    const share = Math.min(1, Math.max(0, v));
+    up.current ||= performance.now();
+    setShare(share);
+  }, []);
   const level = useCallback((v: number) => scene.current?.level(v), []);
   const show = useCallback((what: Act) => scene.current?.show(what), []);
 
@@ -103,8 +130,9 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
   const props: StepProps | null = state && { state, status, refresh, choose, report, level, show, onStatus };
   const done = share >= 1;
   return (
-    <div className="onb egg-surface" data-egg-mode="dark" data-flat={flat ? "" : undefined} data-ending={ending ? "" : undefined} data-step={step}>
+    <div ref={root} className="onb egg-surface" data-egg-mode="dark" data-flat={flat ? "" : undefined} data-ending={ending ? "" : undefined} data-step={step}>
       <div ref={holder} className="onb-scene" />
+      {loaded && <Welcome away={greeted} />}
       {props && (
         <section ref={sheet} className="onb-panel" aria-label="Setup">
           <header className="onb-head">

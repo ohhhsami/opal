@@ -48,7 +48,7 @@ describe("the heartbeat", () => {
     expect(s.heartbeat.due(later(t0, BEAT_MS + 1000))).toBe(true);
     expect(await s.heartbeat.beat(later(t0, BEAT_MS + 1000))).toEqual([]);
     expect(driver.calls).toHaveLength(1);
-    expect(driver.calls[0]).toMatchObject({ model: "haiku", effort: "low", tools: [], writes: false, network: [], resume: null });
+    expect(driver.calls[0]).toMatchObject({ model: "claude-haiku-5-5", effort: "low", tools: [], writes: false, network: [], resume: null });
     // It sees every hatchling, with its job.
     expect(driver.calls[0]!.prompt).toContain("h_tidy Pip: Keep orders tidy");
     expect(s.nudges.list()).toEqual([]);

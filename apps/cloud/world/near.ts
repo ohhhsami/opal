@@ -1,22 +1,24 @@
-// Follow (plan/51-personality.md): whoever is within about three bodies, people and those simulated, and a way to
-// go where one of them goes. Followed, the person trails a little behind it until they move themselves.
+// Nearby (plan/51-personality.md): whoever is within about three bodies, people and those simulated, one to a row.
+// Each can be followed, and the person then trails a little behind it until they move themselves, and each can be
+// written to: Chat opens a thread with it in the dock (chat.ts).
 import * as THREE from "three";
 import { WORLD_TALK } from "@egg/schema/world";
 import { clamp, ease } from "./config.ts";
-import type { Ctx, Sim } from "./ctx.ts";
-import { creatureName, face, refFor } from "./creatures.ts";
+import type { Ctx, Partner } from "./ctx.ts";
+import { face } from "./creatures.ts";
+import { personPartner, simPartner } from "./chat.ts";
 import { el } from "./parts.ts";
 import { heldMove } from "./player.ts";
 
-type Near = { key: string; name: string; look: string; seed: string; sim: Sim | null; distance: number };
+type Near = Partner & { distance: number };
 /** How far behind the one followed, how often the list is read again, and how many it shows. */
 const GAP = 9, EVERY = 0.3, MOST = 12;
 
 export function init(ctx: Ctx): void {
   const me = ctx.me;
-  const list = el("div", "list follow-list");
+  const list = el("div", "list near-list");
   const none = el("p", "empty", {}, "Nobody near");
-  queueMicrotask(() => ctx.use.panel.slot("follow").append(list, none));
+  queueMicrotask(() => ctx.use.panel.slot("near").append(list, none));
 
   let following: Near | null = null;
   let shown = "?", since = EVERY;
@@ -34,12 +36,12 @@ export function init(ctx: Ctx): void {
     const mine = ctx.use.net.id();
     for (const person of ctx.use.net.people().values()) {
       if (person.id === mine) continue;
-      const one: Near = { key: person.id, name: person.name, look: refFor(person.look, person.name), seed: person.name, sim: null, distance: 0 };
+      const one: Near = { ...personPartner(person), distance: 0 };
       const at = where(one, spot);
       if (at) found.push({ ...one, distance: at.distanceTo(me.pos) });
     }
     for (const sim of ctx.use.sims.all()) {
-      const one: Near = { key: `sim:${sim.id}`, name: creatureName(sim.ref), look: sim.ref, seed: sim.id, sim, distance: 0 };
+      const one: Near = { ...simPartner(sim), distance: 0 };
       const at = where(one, spot);
       if (at) found.push({ ...one, distance: at.distanceTo(me.pos) });
     }
@@ -84,10 +86,14 @@ export function init(ctx: Ctx): void {
       const on = one.key === following?.key;
       const button = el("button", "btn", { type: "button", "aria-pressed": String(on) }, on ? "Following" : "Follow");
       button.addEventListener("click", (e) => { follow(one); if (e.detail > 0) button.blur(); });
-      const row = el("div", "row follow-row", {}, face(one.look, "span", one.seed), el("span", "row-title", {}, one.name));
-      // Not a person: said so, once, beside the name.
-      if (one.sim) row.append(el("span", "pill", {}, "Simulated"));
-      row.append(button);
+      const chat = el("button", "btn", { type: "button" }, "Chat");
+      chat.addEventListener("click", () => ctx.use.chat.open(one));
+      // Something it said has not been read.
+      if (ctx.use.chat.unread(one.key)) chat.dataset.mark = "";
+      const text = el("div", "row-text", {}, el("span", "row-title", {}, one.name));
+      // Not a person: said so, once, under the name.
+      if (one.sim) text.append(el("span", "row-sub", {}, "Simulated"));
+      const row = el("div", "row near-row", {}, face(one.look, "span", one.seed), text, chat, button);
       if (on) row.dataset.active = "";
       return row;
     }));
@@ -100,7 +106,7 @@ export function init(ctx: Ctx): void {
     if (since < EVERY) return;
     since = 0;
     const all = near();
-    const key = `${following?.key ?? ""}|${all.map((one) => one.key).join(",")}`;
+    const key = `${following?.key ?? ""}|${all.map((one) => `${one.key}${ctx.use.chat.unread(one.key) ? "*" : ""}`).join(",")}`;
     if (key === shown) return;
     shown = key;
     draw(all);

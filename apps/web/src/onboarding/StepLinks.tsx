@@ -3,7 +3,7 @@
 // and apps need none, like Everyone and publishing: they are on the shared worker (plan/50-shared-reach.md). The
 // card does. Each line says why it is worth having; the card's also says which card. A line's button opens the row
 // from Settings in a pop-up. The workspace is made here, unasked, because connections belong to one. All of it can
-// be skipped. When one of them becomes connected here, Opal acts it out in the scene, once.
+// be skipped. When one of them becomes connected here, Opal acts it out in the scene, once, with the owner there to see.
 import type { Act } from "@egg/shell/genesis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
@@ -16,6 +16,7 @@ import { Wallet } from "../views/Wallet.tsx";
 import { CARD_RULE } from "../views/WalletForm.tsx";
 import { Bullet } from "./Bullet.tsx";
 import type { GlyphName } from "./glyphs.ts";
+import { useWhenHere } from "./here.ts";
 import { Popup } from "./Popup.tsx";
 import type { StepProps } from "./state.ts";
 
@@ -71,15 +72,19 @@ export function StepLinks({ status, onStatus, report, show }: StepProps) {
     return () => clearInterval(t);
   }, [cloud, home, open]);
 
-  // What becomes connected while this step is up is acted out, not what was there already, and not under a pop-up.
+  // What becomes connected while this step is up is acted out, not what was there already, not under a pop-up, and
+  // not while the owner is away: one paired from a phone or signed in to in another window waits for them.
   const had = useRef<Record<(typeof ALL)[number], boolean>>({ cloud, chat: true, apps: true, card: true });
   const due = useRef<Act[]>([]);
+  const clear = useRef(true);
+  clear.current = open === null;
+  const play = useWhenHere(() => { if (clear.current) for (const what of due.current.splice(0)) show(what); });
   useEffect(() => {
     const has = { cloud, ...linked };
     for (const what of ALL) if (has[what] && !had.current[what]) due.current.push(SHOWS[what]);
     had.current = looked ? has : { ...had.current, cloud };
-    if (open === null) for (const what of due.current.splice(0)) show(what);
-  }, [cloud, linked, looked, open, show]);
+    play();
+  }, [cloud, linked, looked, open, play]);
 
   const count = (cloud ? 1 : 0) + (linked.chat ? 1 : 0) + (linked.apps ? 1 : 0) + (linked.card ? 1 : 0);
   useEffect(() => report(count / 4), [count, report]);

@@ -11,6 +11,26 @@
 }
 .onb-scene, .onb-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
+/* Opal's mark (Welcome.tsx): large under "Welcome to" where the scene's subject will be, then where the app keeps it,
+   which is .chrome-top's place. The row goes to the place and the mark in it grows; both go back together. */
+.onb-brand {
+  position: absolute; top: 18px; left: 26px; height: 34px; display: flex; align-items: center; pointer-events: none;
+  transform: translate(calc(var(--onb-x, 50vw) - 26px), calc(var(--onb-y, 50vh) - 17px));
+  transition: opacity 700ms var(--egg-ease); animation: onb-greet 1800ms var(--egg-ease) both;
+}
+.onb-brand-mark { position: relative; display: flex; transform: translateX(-50%) scale(var(--onb-big, 3.4)); }
+/* Only the way there and the way back are moves: while it first greets it stands still, however the page is measured. */
+.onb-brand[data-away], .onb-brand[data-away] .onb-brand-mark, .onb-brand[data-back], .onb-brand[data-back] .onb-brand-mark { transition: transform 1500ms var(--egg-ease), opacity 700ms var(--egg-ease); }
+.onb-welcome {
+  position: absolute; left: 50%; bottom: calc(100% + 1px); transform: translateX(-50%); white-space: nowrap;
+  font-family: var(--egg-font-display); font-size: 8.5px; letter-spacing: 0.01em; color: var(--egg-ink); opacity: 0.86; transition: opacity 500ms var(--egg-ease);
+}
+.onb-brand[data-away] { transform: translate(0, 0); }
+.onb-brand[data-away] .onb-brand-mark { transform: translateX(0) scale(1); }
+.onb-brand[data-away] .onb-welcome { opacity: 0; }
+.onb[data-ending] .onb-brand { opacity: 0; }
+@keyframes onb-greet { from { opacity: 0; } }
+
 .onb-panel {
   position: absolute; left: clamp(20px, 5vw, 72px); top: 50%; transform: translateY(-50%);
   width: min(440px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow: hidden auto; scrollbar-width: none;
@@ -92,10 +112,11 @@
   .onb[data-ending] .onb-panel { transform: scale(0.97); }
   @keyframes onb-in { from { opacity: 0; transform: translateY(14px); } }
   .onb-head h1 { font-size: 30px; }
+  .onb-brand { --onb-big: 2.7; }
   .onb-option { grid-template-columns: 78px 1fr; padding: 8px 12px; }
   .onb-option span { font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .onb-panel, .onb-bullet { animation: none; transition: none; }
+  .onb-panel, .onb-bullet, .onb-brand, .onb-brand[data-away], .onb-brand[data-away] .onb-brand-mark, .onb-brand[data-back], .onb-brand[data-back] .onb-brand-mark, .onb-welcome { animation: none; transition: none; }
   .onb-busy { animation-duration: 2.4s; }
 }

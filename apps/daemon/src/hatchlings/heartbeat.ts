@@ -11,6 +11,7 @@ import { allRecords } from "../data/records.ts";
 import type { Services } from "../services.ts";
 import { greetingNotes } from "./greeting.ts";
 import { type NudgeDraft, standingFailures } from "./nudges.ts";
+import { small } from "../runs/small.ts";
 
 export const BEAT_MS = 15 * 60_000;
 /** While the owner is talking, the beat waits: a hatchling is already with them. */
@@ -141,7 +142,7 @@ export class Heartbeat {
       waiting.length ? `Waiting for the user's yes or no: ${waiting.slice(0, 5).map((p) => `${p.title} (from ${p.hatchling})`).join("; ")}` : "",
       offers.length ? `Offers on the canvas: ${offers.map((o) => o.question).join("; ")}` : "",
       approvals ? `Cloud approvals waiting: ${approvals}` : "",
-      failed.length ? `Runs that failed today:\n${failed.map((f) => `- ${f.id} ${f.hatchling}: ${f.request.slice(0, 80)}${f.note ? ` (${f.note.slice(0, 80)})` : ""}`).join("\n")}` : "",
+      failed.length ? `Runs that failed today:\n${failed.map((f) => `- ${f.id} ${f.hatchling}: ${f.request.slice(0, 80)}${f.note ? ` (${f.note.slice(0, 240)})` : ""}`).join("\n")}` : "",
       egg.store.problems.length ? `Problems in the app's definition: ${egg.store.problems.length}` : "",
       empty.length ? `Collections with no records yet: ${empty.slice(0, 6).join(", ")}` : "",
       grown.length ? `Growth review:\n${grown.slice(0, 8).join("\n")}` : "",
@@ -174,12 +175,11 @@ export class Heartbeat {
 
   /** One short turn of the agent on its small model: no tools, nothing written, no memory. */
   private async look(notes: string[]): Promise<NudgeDraft[]> {
-    const { driver, settings, egg, spend } = this.s;
+    const { settings, egg, spend } = this.s;
     const cwd = join(egg.dir, "runs", "scratch", "heartbeat");
     mkdirSync(cwd, { recursive: true });
-    const model = settings.models.reader ?? (driver.name === "claude" ? "haiku" : null);
     try {
-      const result = await driver.drive({ run: "heartbeat", cwd, brief: BRIEF, prompt: notes.join("\n"), tools: [], model, effort: "low", resume: null, signal: AbortSignal.timeout(90_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+      const result = await small(this.s, settings.models.reader, "low", { run: "heartbeat", cwd, brief: BRIEF, prompt: notes.join("\n"), tools: [], effort: "low", resume: null, signal: AbortSignal.timeout(90_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
       for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
       return result.ok ? readBeat(result.text) : [];
     } catch { return []; }

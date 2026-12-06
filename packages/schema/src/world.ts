@@ -147,7 +147,8 @@ export type ShareBrief = Pick<Share, "id" | "host" | "hostName" | "kind" | "titl
 /** What the page sends. */
 export type WorldSend =
   | { type: "here"; x: number; y: number; z: number; heading: number; moving: boolean; look?: string }
-  | { type: "say"; text: string }
+  /** `to`: one person near, and only they read it (a chat). Left out: everyone near. */
+  | { type: "say"; text: string; to?: string }
   /** A guest names themself. Ignored from anyone signed in: their name is their account's. */
   | { type: "name"; name: string }
   | { type: "opened"; thing: string }
@@ -170,8 +171,8 @@ export type WorldTell =
   | { type: "people"; people: Person[] }
   | { type: "person"; person: Person }
   | { type: "gone"; id: string }
-  /** `full` false: too far to read. The text is then empty. `until` is a time in ms. */
-  | { type: "said"; who: string; text: string; full: boolean; until: number }
+  /** `full` false: too far to read. The text is then empty. `until` is a time in ms. `to`: said to that one person only, and told to the two of them. */
+  | { type: "said"; who: string; text: string; full: boolean; until: number; to?: string }
   | { type: "refused"; what: "say" | "share" | "voice" | "join"; message: string }
   | { type: "shares"; shares: Share[] }
   | { type: "share"; share: Share }

@@ -1,6 +1,6 @@
-// The World tab of a built world's panel: its address to copy, who is inside, what kind and size it is, the way
-// to other worlds. Its owner also has its name and the line about it, who sees it, who may
-// build it (account names) and Remove, which asks once.
+// The World view of the builder (plan/36-own-worlds.md), for whoever may build: the world's address to copy, who is
+// inside, what kind and size it is, the way to other worlds. Its owner also has its name and the line about it, who
+// sees it, who may build it (account names) and Remove, which asks once.
 import { OWN_LIMITS, type OwnWorld } from "@egg/schema/own-world";
 import { face } from "../creatures.ts";
 import type { Ctx, Services } from "../ctx.ts";

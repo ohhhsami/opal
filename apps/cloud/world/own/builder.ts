@@ -1,7 +1,7 @@
 // The builder: what a built world's panel holds in Build (plan/36-own-worlds.md). The scene being built, with add,
-// rename, start here and remove; then one of three views: the things of the scene by kind (press one to pick it),
-// its rules, and its settings (sky, light, gravity, whether it waits for everyone to be ready). Inside Egg, a field
-// at the foot asks a hatchling. Nothing of the shared world's panel shows here.
+// rename, start here and remove; then one of four views: the things of the scene by kind (press one to pick it),
+// its rules, its settings (sky, light, gravity, whether it waits for everyone to be ready), and the world itself
+// (world-tab.ts). Nothing of the shared world's panel shows here.
 import { OWN_LIMITS, type Block, type OwnScene, type Shape, type Spawn, type Words, type Zone } from "@egg/schema/own-world";
 import type { Ctx } from "../ctx.ts";
 import type { IconName } from "../icon-paths.ts";
@@ -13,7 +13,7 @@ import { ownPanel } from "./panel.ts";
 import { doWord, fitRule, whenWord } from "./rule-form.ts";
 import { pick, store } from "./store.ts";
 
-type View = "things" | "rules" | "settings";
+type View = "things" | "rules" | "settings" | "world";
 const KINDS: { kind: Kind; label: string; icon: IconName }[] = [
   { kind: "block", label: "Blocks", icon: "cube" }, { kind: "shape", label: "Shapes", icon: "layers" }, { kind: "spawn", label: "Players", icon: "person" },
   { kind: "screen", label: "Screens", icon: "screen" }, { kind: "text", label: "Words", icon: "text" }, { kind: "zone", label: "Zones", icon: "flag" },
@@ -50,7 +50,7 @@ export function createBuilder(ctx: Ctx, hooks: BuilderHooks) {
   const scenes = el("div", "own-scenes");
   // On a small window the view folds away under its tabs, so the scene stays in sight: pressing the chosen one folds and unfolds it.
   if (small()) root.dataset.folded = "";
-  const tabs = seg<View>([{ value: "things", label: "Things" }, { value: "rules", label: "Rules" }, { value: "settings", label: "Settings" }], view, (v) => {
+  const tabs = seg<View>([{ value: "things", label: "Things" }, { value: "rules", label: "Rules" }, { value: "settings", label: "Settings" }, { value: "world", label: "World" }], view, (v) => {
     if (v === view && small()) root.toggleAttribute("data-folded");
     else delete root.dataset.folded;
     view = v;
@@ -163,12 +163,14 @@ export function createBuilder(ctx: Ctx, hooks: BuilderHooks) {
     if (drawnScene === scene && body.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement) return;
     const key = view === "things" ? `${kind}|${store.picked?.id}|${listOf(scene, kind).length}|${KINDS.map((k) => listOf(scene, k.kind).length)}|${listOf(scene, kind).slice(0, MOST).map((e) => `${e.id}:${named(kind, e).title}:${named(kind, e).colour}`).join(",")}`
       : view === "rules" ? `${store.picked?.id}|${scene.rules.map((r) => `${r.id}:${r.when}:${r.do}`).join(",")}`
-      : JSON.stringify(scene.settings);
-    if (scene === drawnScene && `${view}|${store.sceneId}|${key}` === drawn) return;
+      : view === "settings" ? JSON.stringify(scene.settings)
+      : "";
+    // The world's own view is kept as it is: it draws itself, and a field typed in there stays.
+    if (view === "world" ? drawn.startsWith("world|") : scene === drawnScene && `${view}|${store.sceneId}|${key}` === drawn) return;
     drawnScene = scene;
     drawn = `${view}|${store.sceneId}|${key}`;
     body.dataset.view = view;
-    body.replaceChildren(...(view === "things" ? things(scene) : view === "rules" ? rules(scene) : settings(scene)));
+    body.replaceChildren(...(view === "things" ? things(scene) : view === "rules" ? rules(scene) : view === "settings" ? settings(scene) : [ownPanel().world]));
   }
 
   let due = 0;

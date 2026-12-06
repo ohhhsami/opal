@@ -1,22 +1,19 @@
 // The panel of a world someone builds (plan/36-own-worlds.md). It is the world's own, not the shared world's: the
 // world's name, its owner and how many are inside; Build or Play for whoever may build; the buttons that apply now
-// (step into a body, ready, leave it, reset); then in Play the tabs Talk, World, Share, Follow and Live, and in Build the
-// builder and nothing else. Play and Build fill the places made here.
-import type { Ctx, Services, Tab } from "../ctx.ts";
+// (step into a body, ready, leave it, reset); then in Play the tabs Nearby and Live, and in Build the builder and
+// nothing else. Play and Build fill the places made here. What is about the world itself (its address, who sees and
+// builds it, its name, Remove) is the builder's World view, made here and shown there. Talk, with Chat thread in it,
+// and Share are in the dock (dock.ts), which is not there in Build; Ask Opal is on Build's belt (belt.ts).
+import type { Ctx, Services } from "../ctx.ts";
 import { createHead, createTabs, el, icon, type TabDef } from "../parts.ts";
 import { mayBuild, store, subscribe } from "./store.ts";
-import { worldAskWindow } from "./ask-window.ts";
 import { multiplayer } from "./multiplayer.ts";
 import { createWorldTab } from "./world-tab.ts";
 
 const TABS: TabDef[] = [
-  { id: "chat", label: "Talk" },
-  { id: "world", label: "World" },
-  { id: "share", label: "Share" },
-  { id: "follow", label: "Follow" },
+  { id: "near", label: "Nearby" },
   { id: "live", label: "Live" },
 ];
-const GUEST: Tab[] = ["chat", "world", "follow", "live"];
 
 export type OwnPanel = {
   box: HTMLElement;
@@ -27,14 +24,17 @@ export type OwnPanel = {
   beside: HTMLElement;
   /** Where Play puts the buttons that apply now. Hidden while it holds none that show. */
   actions: HTMLElement;
-  /** Where Build puts the builder: scenes, things, rules, settings and Ask. */
+  /** Where Build puts the builder: scenes, things, rules, settings and the world. */
   builder: HTMLElement;
+  /** What is about the world itself, which the builder shows as its World view. */
+  world: HTMLElement;
 };
 let made: OwnPanel | null = null;
 /** The panel, for the parts that fill it. They come up after it. */
 export const ownPanel = (): OwnPanel => made!;
 
-export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
+/** `share` is the dock's Share tab: inviting people to a private world goes at its top. */
+export function createOwnPanel(ctx: Ctx, signIn: () => void, share: HTMLElement): OwnPanel {
   const use = ctx.use as Partial<Services>;
   const box = el("aside", "panel glass own-panel", { "aria-label": "World", "data-mode": store.mode });
   const head = createHead(ctx, signIn);
@@ -52,17 +52,12 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
   const tabs = createTabs(ctx, TABS, box);
   const play = el("div", "own-playing", {}, tabs.bar, ...tabs.views);
   const builder = el("div", "own-builder");
-  const ask = el("div", "own-world-ask", { role: "region", "aria-label": "World builder" });
-  ask.hidden = true;
-  let ai: ReturnType<typeof worldAskWindow> | undefined;
+  const world = el("div", "stack own-world");
   const members = multiplayer(ctx);
-  box.append(back, head.root, members.button, modeRow, ask, actions, play, builder);
+  box.append(back, head.root, members.button, modeRow, actions, play, builder);
   ctx.ui.append(box);
 
-  const account = (who: { name: string } | null): void => {
-    head.account(who);
-    tabs.allow(who ? TABS.map((t) => t.id) : GUEST, who ? "chat" : "world");
-  };
+  const account = (who: { name: string } | null): void => head.account(who);
   /** Everyone the world shows, and the person themself once they are in it: a guest is seen too. */
   const inside = (): number => (use.net?.people().size ?? 0) + (use.net?.connected() ? 1 : 0);
   const facts = (): void => {
@@ -86,17 +81,11 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void): OwnPanel {
     if (what === "mode" || what === "world" || what === "scene") {
       box.dataset.mode = store.mode === "build" && mayBuild() ? "build" : "play";
       modeRow.hidden = !mayBuild() || !store.scene;
-      ask.hidden = modeRow.hidden || !ctx.inEgg;
-      if (!ask.hidden && ctx.own && !ai) {
-        ai = worldAskWindow(ctx, ctx.own);
-        ask.append(ai.button);
-      }
-      ai?.allow(!ask.hidden);
     }
   });
 
-  made = { box, back, tabs, modes, beside, actions, builder };
-  tabs.slot("share").prepend(members.share);
-  createWorldTab(ctx, tabs.slot("world"), inside);
+  made = { box, back, tabs, modes, beside, actions, builder, world };
+  share.prepend(members.share);
+  createWorldTab(ctx, world, inside);
   return made;
 }

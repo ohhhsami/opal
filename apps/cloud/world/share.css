@@ -1,4 +1,8 @@
-/* Share and Live, and the voice row under Talk. Buttons, fields, pills, cards, rows and lists are the page's own. */
+/* Share and Live, and the voice beside Talk's field. Buttons, fields, pills, cards, rows and lists are the page's own. */
+/* Share, in the dock: its four kinds are tiles two by two at the left (dock.css), each in its own tone. */
+.tile[data-kind="camera"] { --tone: var(--egg-tone-red); }
+.tile[data-kind="audio"] { --tone: var(--egg-tone-green); }
+.tile[data-kind="game"] { --tone: var(--egg-tone-violet); }
 .share-launch { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .share-launch > :first-child { flex: 1; min-width: 0; }
 .share-go { height: 38px; border-radius: 19px; }
@@ -28,7 +32,7 @@
 .share-game .picture { width: 60px; border-radius: 9px; }
 .share-game[aria-pressed="true"] { background: var(--egg-surface); box-shadow: inset 0 0 0 1.5px var(--egg-accent); }
 
-/* The walking voice, one row under Talk. */
+/* The walking voice, beside Talk's field (talk.css). */
 .voice-box { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 34px; padding: 0 2px; }
 .voice-box > .row-title { flex: 1; font-weight: 500; color: var(--egg-ink-2); }
 .voice-box .btn-icon { width: 34px; height: 34px; }

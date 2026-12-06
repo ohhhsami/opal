@@ -1,6 +1,6 @@
 // A run: wake the machine, start the agent inside it, watch it from short ticks, save, sleep.
 // The agent process is detached and the ticks are stored schedules, so a run survives the object leaving memory.
-import { newId, type CloudAgent, type LoginShown, type People, type SourceApp } from "@egg/schema";
+import { newId, otherCards, type CloudAgent, type LoginShown, type People, type SourceApp } from "@egg/schema";
 import { systemFinding, type Core } from "../core.ts";
 import { errorText } from "../http.ts";
 import { BIN, EGG_DIR } from "../machine/env.ts";
@@ -176,13 +176,16 @@ export class RunLoop {
     const known: People | null = await env.HUB.getByName("egg").people().catch(() => null);
     const people = known?.contacts.filter((c) => !!c.address).map((c) => c.name) ?? [];
     if (browser) await writeLessons(machine, lessonsOf(hatchling));
+    // Memory lines naming a card the site keeps are left out: the run sees only the wallet's (plan/44-wallet.md).
+    const cards = await (async () => (await env.HUB.getByName("egg").wallet()).cards)().catch(() => []);
+    const memory = (getMeta<string>(sql, "memory") ?? "").split("\n").filter((l) => !otherCards(l, cards).length).join("\n");
     await machine.write(`${dir}/rules.md`, rules(hatchling));
     await machine.write(`${dir}/brief.md`, brief({
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
-      memory: getMeta<string>(sql, "memory") ?? "", vault, budget: this.#core.identity().budget === true, people,
+      memory, vault, budget: this.#core.identity().budget === true, people,
       phone: await (async () => (await env.HUB.getByName("egg").channel("call")).paired)().catch(() => false),
       apps: await (async () => (await env.HUB.getByName("egg").appsSignedIn()).map((a: SourceApp) => a.app))().catch(() => []),
-      wallet: await (async () => (await env.HUB.getByName("egg").wallet()).cards.map(cardLine))().catch(() => []),
+      wallet: cards.map(cardLine),
       logins: browser ? await (async () => (await env.HUB.getByName("egg").logins()).logins.map((l: LoginShown) => l.site))().catch(() => []) : [],
     }));
   }

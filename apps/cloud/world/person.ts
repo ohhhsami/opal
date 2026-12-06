@@ -3,6 +3,7 @@
 // can be taken (a copy lands in Yours, closed, saying whose it was) and saved. A closed one says Closed and no more.
 import { copyCreature } from "@egg/schema/creature";
 import type { Person } from "@egg/schema/world";
+import { personPartner } from "./chat.ts";
 import type { Ctx } from "./ctx.ts";
 import { creatureName, isMade, packOf, paint, refFor } from "./creatures.ts";
 import { saveDoc, saveModel } from "./figure-files.ts";
@@ -23,7 +24,7 @@ export function init(ctx: Ctx): void {
 
   let showing: Person | null = null;
   const fail = (e: unknown): void => ctx.toast((e as Error).message);
-  const button = (label: string, name: "add" | "download" | "cube" | "yes", press: () => void, primary = false): HTMLButtonElement => {
+  const button = (label: string, name: "add" | "download" | "cube" | "yes" | "thread", press: () => void, primary = false): HTMLButtonElement => {
     const b = el("button", primary ? "btn-primary" : "btn", { type: "button" }, icon(name, 15), label);
     b.addEventListener("click", press);
     return b;
@@ -45,6 +46,8 @@ export function init(ctx: Ctx): void {
     after.hidden = !after.textContent;
 
     const parts: HTMLElement[] = [];
+    // Words to this one and nobody else: a thread in the dock (chat.ts). The world takes them from someone signed in.
+    if (!ctx.use.net.guest()) parts.push(button("Chat", "thread", () => { ctx.use.chat.open(personPartner(person)); hide(); }));
     if (!isMade(ref)) {
       // Egg's own creatures: anyone may be one, and anyone may keep the model.
       if (ctx.use.net.account() && ctx.me.look !== ref) parts.push(button("Wear", "yes", () => wear(ctx, ref), true));

@@ -1,6 +1,8 @@
 // Those about in the world who are not people (plan/51-personality.md). Whoever draws one offers it here. A click
-// on one stops it, and whoever it was with, and turns it to the person; what the person then says in Talk goes to
-// it and nowhere else. Inside Opal the owner's own model answers as that creature. On the web nobody does: it shows a face.
+// on one stops it, and whoever it was with, and turns it to the person; what the person then says in its chat goes
+// to it and nowhere else. Inside Opal the owner's own model answers as that creature. On the web nobody does: it
+// shows a face. Each line is told to the page (`simLine`), for the thread in the dock (chat.ts). What was said with
+// one is kept while the page is open, so going back to it carries on.
 import * as THREE from "three";
 import { WORLD_TALK, tidy } from "@egg/schema/world";
 import { askNpc, inEgg, type NpcTurn } from "./api.ts";
@@ -12,13 +14,21 @@ import { overheadScale, placeAbove } from "./overhead.ts";
 
 /** What one shows when it has no words: on being spoken to, and for an answer where there is no model. */
 const FACES: IconName[] = ["smile", "think", "eyes", "wow", "laugh", "idea", "unsure", "love"];
-const KEPT = 8;
+/** How many lines go with each one said, and how many figures' talks are kept for the visit. */
+const KEPT = 8, TALKS = 24;
 
 export function init(ctx: Ctx): void {
   const all = new Map<Sim, Pickable>();
   let now: Sim | null = null;
   let bubble: Bubble | null = null;
   let turns: NpcTurn[] = [];
+  const talks = new Map<string, NpcTurn[]>();
+  const keep = (sim: Sim, next: NpcTurn[]): void => {
+    talks.delete(sim.id);
+    talks.set(sim.id, next);
+    if (talks.size > TALKS) talks.delete(talks.keys().next().value!);
+    if (now === sim) turns = next;
+  };
   let asked = 0, waiting = 0, quietSince = 0;
   const head = new THREE.Vector3(), at = new THREE.Vector3(), body = new THREE.Vector3();
 
@@ -36,7 +46,7 @@ export function init(ctx: Ctx): void {
     // A bubble keeps the colour it was made with: the next one spoken to gets its own.
     if (sim) { bubble?.dispose(); bubble = null; }
     now = sim;
-    turns = [];
+    turns = sim ? talks.get(sim.id) ?? [] : [];
     waiting = 0;
     quietSince = ctx.t;
     if (sim) {
@@ -54,26 +64,34 @@ export function init(ctx: Ctx): void {
     quietSince = ctx.t;
     // Seen over the person's own head here only: these words do not go to the world.
     ctx.emit("tell", { type: "said", who: ctx.use.net.id(), text, full: true, until: Date.now() + WORLD_TALK.saySeconds * 1000 });
-    if (!inEgg) { show({ icon: face(sim, text) }, 2.4, true); return true; }
+    ctx.emit("simLine", { sim, from: "you", text });
+    if (!inEgg) {
+      const icon = face(sim, text);
+      show({ icon }, 2.4, true);
+      ctx.emit("simLine", { sim, from: "it", icon });
+      return true;
+    }
     const n = (asked += 1);
     waiting = n;
     show({ dots: true }, 40);
     const before = turns;
-    turns = [...turns, { who: "you" as const, text }].slice(-KEPT);
+    keep(sim, [...before, { who: "you" as const, text }].slice(-KEPT));
     void askNpc({ ref: sim.ref, name: creatureName(sim.ref), text, turns: before }).then(
       (reply) => {
-        if (now !== sim) return;
-        turns = [...turns, { who: "it" as const, text: reply }].slice(-KEPT);
-        if (waiting !== n) return;
+        // Let go of meanwhile: the answer is still its, and is in the thread and what it remembers.
+        keep(sim, [...(talks.get(sim.id) ?? []), { who: "it" as const, text: reply }].slice(-KEPT));
+        ctx.emit("simLine", { sim, from: "it", text: reply });
+        if (now !== sim || waiting !== n) return;
         waiting = 0;
         quietSince = ctx.t;
         show({ text: reply }, clamp(2.5 + reply.length * 0.06, 3.5, 11), true);
       },
       (e: Error) => {
+        ctx.emit("simLine", { sim, from: "it" });
+        ctx.toast(e.message);
         if (now !== sim || waiting !== n) return;
         waiting = 0;
         show({ icon: "unsure" }, 2.4);
-        ctx.toast(e.message);
       },
     );
     return true;
@@ -94,6 +112,7 @@ export function init(ctx: Ctx): void {
     talking: () => now,
     talk,
     say,
+    forget: (id) => { talks.delete(id); if (now?.id === id) turns = []; },
   };
 
   ctx.onEscape(() => { if (!now) return false; talk(null); return true; });

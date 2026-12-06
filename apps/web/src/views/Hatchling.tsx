@@ -10,7 +10,7 @@ import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile } fro
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { del, get, post } from "../api.ts";
 import { go, setState as setAppState, talkTo, toast, useStore } from "../state.ts";
-import { ComputerTile, ComputerWindow } from "./Computer.tsx";
+import { ComputerTile, ComputerWindow, RunFailure } from "./Computer.tsx";
 import { GrowthBody } from "./Growth.tsx";
 import { PetChooser } from "./PetPicker.tsx";
 import { VoiceChooser } from "./VoicePicker.tsx";
@@ -90,6 +90,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           </div>
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>
+        {cloud && <RunFailure state={state} />}
         {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}{t === "growth" && ideas > 0 && <span className="egg-num routine-count">{ideas}</span>}</button>)}</div>}
         <div className="hatchling-body" data-opal-list={["work", "growth", "approvals"].includes(tab) || undefined}>
           {tab === "routines" && profile && <Routines id={id} name={nameOf(rt.definition, id)} p={profile} cloud={cloud} teach={cloud ? "yes" : h.kind === "first" ? "no" : "computer"} needComputer={() => setTab("computer")} running={profile.work.running?.request ?? null} changed={changed} />}

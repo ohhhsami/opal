@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { limitOf, limitOfEvent, Limits, resetOf } from "../src/runs/limits.ts";
+import { limitOf, limitOfEvent, Limits, resetOf, saysLimit } from "../src/runs/limits.ts";
 
 const now = new Date(2026, 11, 4, 10, 0);
 const db = () => { const m = new Map<string, string>(); return { meta: (k: string) => m.get(k), setMeta: (k: string, v: string) => void m.set(k, v), all: <T,>() => [...m].filter(([k]) => k.startsWith("limit:")).map(([key, value]) => ({ key, value })) as T[] }; };
@@ -11,6 +11,15 @@ describe("model limits", () => {
     expect(resetOf("hit your Fable limit · resets Dec 6 at 4am (Asia/Singapore)", now)).toEqual(new Date(2026, 11, 6, 4, 0));
     expect(resetOf("You've hit your usage limit. Try again in 3 hours.", now)).toEqual(new Date(2026, 11, 4, 13, 0));
     expect(resetOf("nothing here", now)).toBeNull();
+  });
+  it("reads Codex's limit from its reply, with the day it names", () => {
+    // Codex said this as its reply and failed with "Internal error" (2026-12-06): the limit went unlearned.
+    const said = "You\u2019ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 12th, 2026 12:31 PM.";
+    expect(saysLimit(said)).toBe(true);
+    expect(saysLimit("The rate limit table is saved.")).toBe(false);
+    expect(resetOf(said, now)).toEqual(new Date(2026, 11, 12, 12, 31));
+    expect(resetOf("try again at 9:05 AM", now)).toEqual(new Date(2026, 11, 5, 9, 5));
+    expect(limitOf(said, "gpt-6.2-sol", now)).toEqual({ scope: "openai", until: new Date(2026, 11, 12, 12, 31).toISOString() });
   });
   it("tells a line's limit from a vendor's", () => {
     expect(limitOf("You've hit your Fable limit · resets 5pm", "claude-fable-5-2", now)?.scope).toBe("fable");

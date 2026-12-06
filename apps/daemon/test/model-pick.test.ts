@@ -111,6 +111,26 @@ describe("a model at its limit", () => {
     } finally { await s.stop(); }
   });
 
+  it("brings a memory made on the other brain back, and never asks Claude for a Codex model", async () => {
+    const { driver, s } = await open();
+    const codex = new Recording("codex");
+    (s as unknown as { brain: (a: string) => AgentDriver }).brain = (a) => (a === "codex" ? codex : driver);
+    try {
+      s.limits.met({ scope: "claude", until: later() });
+      await ask(s, "high");
+      expect(codex.drives.map((d) => [d.model, d.resume])).toEqual([["gpt-6.2-sol", null]]);
+      // Still held: the memory stays where it is, on Codex.
+      await ask(s, "high");
+      expect(codex.drives.map((d) => [d.model, d.resume])).toEqual([["gpt-6.2-sol", null], ["gpt-6.2-sol", "s1"]]);
+      expect(driver.drives).toEqual([]);
+      // Lifted: summarised on Codex, where it was made, then a new session on Claude.
+      s.limits.met({ scope: "claude", until: new Date(Date.now() - 1000).toISOString() });
+      await ask(s, "high");
+      expect(codex.drives.at(-1)).toMatchObject({ model: "gpt-6.2-sol", resume: "s2", tools: 0 });
+      expect(driver.drives.map((d) => [d.model, d.resume])).toEqual([["claude-opus-5-5", null]]);
+    } finally { await s.stop(); }
+  });
+
   it("stays with its own vendor when the owner says so", async () => {
     const { driver, s } = await open();
     s.settings.otherBrain = false;

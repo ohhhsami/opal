@@ -1,18 +1,20 @@
-// One world conversation. It can sit beside the canvas or move to a browser window of its own.
+// One world conversation, for whoever builds a world inside Opal. Its button is on Build's belt (belt.ts) and its
+// window opens over the belt, as the dock's box does over its rail. It can be dragged, or move to a browser window
+// of its own. While Opal works the button carries a dot and the line of what it is doing.
 import { watchAppearance } from "../../frame/appearance.ts";
 import type { Ctx } from "../ctx.ts";
-import { el, icon, iconButton } from "../parts.ts";
+import { el, iconButton } from "../parts.ts";
 import { worldAsk } from "./ask.ts";
 
 export function worldAskWindow(ctx: Ctx, worldId: string) {
-  const status = el("span", "own-ai-status");
-  const button = el("button", "btn own-ai-button", { type: "button", "aria-haspopup": "dialog", "aria-controls": "world-ai" },
-    icon("wand", 16), "Ask Opal", status);
+  const button = iconButton("wand", "Ask Opal", { className: "own-tool own-ai-button", size: 19 });
+  button.setAttribute("aria-haspopup", "dialog");
+  button.setAttribute("aria-controls", "world-ai");
   const pop = iconButton("open", "Pop out AI window");
   const shut = iconButton("close", "Close AI window");
   const head = el("header", "own-ai-head", {}, el("h2", "sheet-title", {}, "Ask Opal"), pop, shut);
   const { form, progress, lines } = worldAsk(worldId, (line, active) => {
-    status.textContent = line;
+    button.setAttribute("aria-label", active && line ? `Ask Opal · ${line}` : "Ask Opal");
     button.toggleAttribute("data-working", active);
   });
   const pane = el("section", "glass own-ai-window", { role: "dialog", id: "world-ai", "aria-label": "Ask Opal" }, head, progress, lines, form);
@@ -46,7 +48,8 @@ export function worldAskWindow(ctx: Ctx, worldId: string) {
   }
   button.addEventListener("click", () => {
     if (child && !child.closed) { child.focus(); return; }
-    visible(true);
+    // Pressed again it folds away, as the dock's box does.
+    visible(pane.hidden);
   });
   shut.addEventListener("click", close);
   pane.addEventListener("keydown", e => {
@@ -82,6 +85,7 @@ export function worldAskWindow(ctx: Ctx, worldId: string) {
     pane.style.left = `${Math.max(0, Math.min(innerWidth - pane.offsetWidth, e.clientX - grip.x))}px`;
     pane.style.top = `${Math.max(0, Math.min(innerHeight - head.offsetHeight, e.clientY - grip.y))}px`;
     pane.style.bottom = pane.style.right = "auto";
+    pane.style.translate = "none";
   });
   head.addEventListener("lostpointercapture", () => { grip = null; });
   window.addEventListener("resize", () => { if (pane.style.left) pane.removeAttribute("style"); });

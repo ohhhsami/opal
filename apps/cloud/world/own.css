@@ -1,6 +1,6 @@
 /* A world someone builds (plan/36-own-worlds.md): what its panel holds beyond the page's own pieces, the builder,
    the belt and its inspector, the World tab and the Worlds sheet. */
-body[data-own] .toast { bottom: 88px; }
+body[data-own] .toast { bottom: max(88px, calc(var(--dock-top, 0px) + 10px)); }
 
 /* ---- The panel: Build or Play, the buttons that apply, then Play's tabs or the builder ---- */
 .own-back { align-self: flex-start; height: 28px; padding: 0 8px; margin-bottom: -8px; }
@@ -11,7 +11,10 @@ body[data-own] .toast { bottom: 88px; }
 .own-beside:not(:has(> :not([hidden]))) { display: none; }
 .own-beside .btn-icon { width: 38px; height: 38px; }
 .own-actions { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
-.own-enter { flex: 1 1 100%; height: 38px; border-radius: 19px; }
+.own-enters { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.own-enter { min-width: 0; height: 38px; padding: 0 12px; border-radius: 19px; }
+.own-enter:only-child { grid-column: 1 / -1; }
+.own-enter > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .own-actions > .btn:not(.btn-icon) { flex: 1; }
 .own-playing, .own-builder { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .own-panel[data-mode="build"] > .own-playing, .own-panel[data-mode="build"] > .own-actions, .own-panel[data-mode="play"] > .own-builder { display: none; }
@@ -32,7 +35,6 @@ body[data-own] .toast { bottom: 88px; }
 .own-rule .row-sub { flex: 1; font-family: inherit; font-size: 12.5px; }
 .own-rule .row-title { flex: 1; }
 .own-rule > .icon { rotate: 180deg; color: var(--egg-ink-3); }
-.own-world-ask { display: grid; gap: 6px; min-width: 0; }
 .own-ask { flex: none; }
 .own-ask > .icon { color: var(--egg-tone-violet); }
 
@@ -81,7 +83,13 @@ body[data-own] .toast { bottom: 88px; }
 /* ---- The belt, bottom centre ---- */
 /* The belt spans the window and holds its bars in the middle. Only the bars take the pointer: the scene beside them is still clicked. */
 #ui > .own-belt { position: absolute; left: var(--edge); right: var(--edge); bottom: var(--edge); display: grid; justify-items: center; gap: 8px; pointer-events: none; transition: opacity 200ms ease; }
-.own-belt > * { pointer-events: auto; }
+.own-belt > .own-presets, .own-bar > * { pointer-events: auto; }
+/* The bar, and at its left the rail with Ask Opal, as tall as the bar. */
+.own-bar { display: flex; align-items: stretch; justify-content: center; gap: 8px; max-width: 100%; min-width: 0; }
+.own-ask-rail { flex: none; display: grid; align-items: center; padding: 6px; border-radius: 22px; }
+.own-ask-rail .own-tool.own-ai-button { position: relative; height: 100%; min-height: 40px; color: var(--egg-tone-violet); }
+.own-ask-rail .own-tool.own-ai-button[aria-expanded="true"] { background: color-mix(in oklch, var(--egg-tone-violet) 14%, transparent); }
+.own-ai-button[data-working]::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-tone-violet); box-shadow: 0 0 0 1.5px var(--egg-surface); }
 .own-tools { display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 6px; border-radius: 22px; overflow-x: auto; scrollbar-width: none; }
 .own-tool, .own-tool.btn-icon { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; cursor: pointer; color: var(--egg-ink-2); transition: background 140ms, color 140ms, scale 160ms var(--egg-ease); }
 .own-tool:hover { background: var(--egg-hover); color: var(--egg-ink); }
@@ -111,7 +119,7 @@ body[data-own] .toast { bottom: 88px; }
 .sheet-list { max-height: 204px; }
 .sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .world-tile { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; color: var(--egg-accent); background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 4px 10px -6px var(--egg-shadow); }
-.own-card { position: absolute; left: 50%; bottom: var(--edge); translate: -50% 0; width: min(340px, calc(100vw - 2 * var(--edge))); display: grid; gap: 8px; padding: 14px 16px 16px; border-radius: 24px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 44px -18px var(--egg-shadow); }
+.own-card { position: absolute; left: 50%; bottom: max(var(--edge), calc(var(--dock-top, 0px) + 10px)); translate: -50% 0; width: min(340px, calc(100vw - 2 * var(--edge))); display: grid; gap: 8px; padding: 14px 16px 16px; border-radius: 24px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 18px 44px -18px var(--egg-shadow); }
 .own-card-title { overflow: hidden; font-family: var(--egg-font-display); font-size: 25px; font-weight: 400; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
 .own-card-about { margin: 0; color: var(--egg-ink-2); font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .own-card > .btn-primary { height: 38px; border-radius: 19px; }
@@ -119,6 +127,10 @@ body[data-own] .toast { bottom: 88px; }
 /* ---- Inside Egg: its own cards lie over the window's top right. The inspector sits low on the right. ---- */
 @media (min-width: 721px) {
   body[data-in-egg] .own-inspector { top: auto; bottom: var(--edge); max-height: max(190px, calc(100dvh - 452px - var(--edge))); }
+}
+/* In Build the belt has the bottom: a panel that would reach it stops above it. */
+@media (max-width: 1340px) {
+  .own-panel[data-mode="build"] { max-height: calc(100dvh - var(--edge) - var(--belt-top, 76px) - 8px); }
 }
 /* ---- Small windows: the inspector is a sheet over the belt ---- */
 @media (max-width: 720px) {
@@ -132,11 +144,14 @@ body[data-own] .toast { bottom: 88px; }
   .own-tools { display: grid; grid-template-columns: repeat(6, 42px); gap: 2px 4px; overflow: visible; }
   .own-gap { display: none; }
   .own-tool, .own-tool.btn-icon { width: 42px; }
-  body[data-own] .toast { bottom: 124px; }
+  body[data-own] .toast { bottom: max(124px, calc(var(--dock-top, 0px) + 10px)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .own-presets { animation: none; }
   .own-tool, .own-swatch, .own-inspector, .own-belt { transition-duration: 0.01ms; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .own-ai-button[data-working]::after { animation: own-working 1.6s ease-in-out infinite alternate; }
 }
 
 .own-ask-lines { max-height: min(22dvh, 168px); }
@@ -158,16 +173,13 @@ body[data-own] .toast { bottom: 88px; }
 .own-ask .btn-icon { width: 28px; height: 28px; }
 .own-ask-error { display: block; margin-top: 4px; font-size: 12px; }
 
-.own-ai-button { width: 100%; justify-content: flex-start; }
-.own-ai-button > .icon { color: var(--egg-tone-violet); }
-.own-ai-status { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--egg-ink-2); font-size: 12px; }
-.own-ai-button[data-working] .own-ai-status { color: var(--egg-tone-violet); }
-.own-ai-window { position: fixed; z-index: 12; right: var(--edge); bottom: max(84px, 12dvh); width: min(360px, calc(100vw - 2 * var(--edge))); max-height: min(75dvh, 580px); display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: auto; pointer-events: auto; }
+/* The Ask Opal window: over the belt, in the middle, until it is dragged. */
+.own-ai-window { position: fixed; z-index: 12; left: 50%; translate: -50% 0; bottom: calc(var(--belt-top, 76px) + 8px); width: min(420px, calc(100vw - 2 * var(--edge))); max-height: min(60dvh, 520px, calc(100dvh - var(--belt-top, 76px) - 8px - var(--edge))); display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: auto; pointer-events: auto; }
 .own-ai-head { display: flex; align-items: center; gap: 4px; flex: none; cursor: grab; touch-action: none; user-select: none; }
 .own-ai-head:active { cursor: grabbing; }
 .own-ai-head h2 { flex: 1; margin: 0; }
 .own-ai-window .own-ask-lines { min-height: 0; max-height: min(30dvh, 240px); overflow-y: auto; }
-.own-ai-window[data-detached] { position: fixed; inset: 0 !important; width: 100%; height: 100dvh; max-height: none; border-radius: 0; background: var(--egg-surface); }
+.own-ai-window[data-detached] { position: fixed; inset: 0 !important; translate: none !important; width: 100%; height: 100dvh; max-height: none; border-radius: 0; background: var(--egg-surface); }
 .own-ai-window[data-detached] .own-ask-lines { flex: 1; max-height: none; }
 .own-ai-window[data-detached] .own-ask { margin-top: auto; }
 .own-ai-window[data-detached] header { cursor: default; }

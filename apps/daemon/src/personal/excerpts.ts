@@ -8,6 +8,7 @@ import type { Db } from "../data/db.ts";
 import type { Services } from "../services.ts";
 import { signature } from "./index.ts";
 import { day, localDay, type Window } from "./time.ts";
+import { small } from "../runs/small.ts";
 
 type Input = { ref: string; revision: string; text: string; title: string; actor: string; native: ItemRef };
 const fact = z.object({
@@ -119,7 +120,7 @@ export class Excerpts {
       if (this.abort.signal.aborted) return;
       mkdirSync(cwd, { recursive: true });
       db.run("UPDATE personal_readings SET retry=? WHERE ref=?", Date.now() + 3600000, input.ref);
-      const out = await s.driver.drive({
+      const out = await small(s, s.settings.models.reader, "low", {
         run: "personal-" + signature([input.ref, input.revision]),
         cwd,
         brief: instructions,
@@ -128,7 +129,6 @@ export class Excerpts {
         textOnly: true,
         writes: false,
         resume: null,
-        model: s.settings.models.reader ?? null,
         effort: "low",
         network: [],
         sandbox: true,

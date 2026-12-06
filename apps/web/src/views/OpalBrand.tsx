@@ -1,11 +1,12 @@
 import { useId } from "react";
 import { glowPalette } from "./Backdrop.tsx";
 
-export function OpalBrand({ accent }: { accent: string }) {
+// In the app it is the way home. Where there is nowhere to go yet (the first launch) it is only the name.
+export function OpalBrand({ accent, onHome }: { accent: string; onHome?: () => void }) {
   const clip = useId();
   const [base, violet, blue, pink] = glowPalette(accent);
-  return (
-    <span className="opal-brand">
+  const mark = (
+    <>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none">
         <defs><clipPath id={clip}><circle cx="12" cy="12" r="10" /></clipPath></defs>
         <g clipPath={`url(#${clip})`}>
@@ -17,6 +18,8 @@ export function OpalBrand({ accent }: { accent: string }) {
         </g>
       </svg>
       Opal
-    </span>
+    </>
   );
+  if (onHome) return <button type="button" className="opal-brand" aria-label="Home" onClick={onHome}>{mark}</button>;
+  return <span className="opal-brand">{mark}</span>;
 }

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import type { Services } from "../services.ts";
 import type { Db } from "./db.ts";
 import { type Found, hitOf, search } from "./search.ts";
+import { small } from "../runs/small.ts";
 
 const MAX_LINES = 700;
 const MAX_PICKS = 5;
@@ -66,12 +67,11 @@ export async function lookDeeper(s: Services, q: string): Promise<{ hits: Search
   const text = q.trim().slice(0, 300);
   const { lines, rows } = placesList(s.egg.db);
   if (!text || !rows.length) return { hits: [], words: [] };
-  const { driver, settings, egg, spend } = s;
+  const { settings, egg, spend } = s;
   const cwd = join(egg.dir, "runs", "scratch", "search");
   mkdirSync(cwd, { recursive: true });
-  const model = settings.models.reader ?? (driver.name === "claude" ? "haiku" : null);
   try {
-    const result = await driver.drive({ run: "search", cwd, brief: BRIEF, prompt: `They typed: ${JSON.stringify(text)}\n\nThe places:\n${lines.join("\n")}`, tools: [], model, effort: "low", resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: 20_000, onEvent: () => undefined });
+    const result = await small(s, settings.models.reader, "low", { run: "search", cwd, brief: BRIEF, prompt: `They typed: ${JSON.stringify(text)}\n\nThe places:\n${lines.join("\n")}`, tools: [], effort: "low", resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: 20_000, onEvent: () => undefined });
     for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
     if (!result.ok) return { hits: [], words: [] };
     const answer = readAnswer(result.text, rows.length);

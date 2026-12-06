@@ -1,4 +1,4 @@
-// The voice row under Talk: a microphone that walks with the person, on or off. Inside someone's circle it is not
+// The voice beside Talk's field: a microphone that walks with the person, on or off. Inside someone's circle it is not
 // put into what their audience hears until its host says yes; walking out again, it is a walking voice as before.
 import type { Ctx } from "./ctx.ts";
 import { el } from "./parts.ts";

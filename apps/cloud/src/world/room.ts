@@ -47,7 +47,7 @@ export class Room {
     if (!me) return;
     switch (m.type) {
       case "here": return this.moved(me, m);
-      case "say": return this.say(me, m.text);
+      case "say": return this.say(me, m.text, m.to);
       case "name": return this.rename(me, m.name);
       case "share:start": return this.start(me, m.kind, m);
       case "share:title": { const s = this.shares.get(m.id); if (s && s.host === id && s.role === "origin") { s.title = tidy(m.title, WORLD_TALK.titleMax) || DEFAULT_TITLE[s.kind]; this.show(s); } return; }
@@ -101,15 +101,26 @@ export class Room {
     if (this.shares.size) this.settle();
   }
 
-  private say(me: Member, raw: string): void {
+  private say(me: Member, raw: string, to?: string): void {
     if (!me.here) return;
     const text = said(raw);
     // A guest is seen and hears, and may cheer: the glad reactions and nothing else.
     if (me.guest) { const reaction = reactionOf(text); if (!reaction || !GUEST_REACTIONS.includes(reaction)) return this.deps.tell(me.id, { type: "refused", what: "say", message: "Sign in to talk" }); }
     if (!text) return;
     const now = this.deps.now();
+    // To one person: both signed in, and near enough to have read it aloud. Nobody else is told anything.
+    const one = typeof to === "string" ? this.people.get(to) : undefined;
+    if (to !== undefined) {
+      const no = me.guest ? "Sign in to talk" : !one?.here || one.id === me.id ? "Not here" : one.guest ? "Not signed in" : far2(me, one) > WORLD_TALK.sayRadius ** 2 ? "Too far" : null;
+      if (no) return this.deps.tell(me.id, { type: "refused", what: "say", message: no });
+    }
     const why = tooFast(me.pace, text, now);
     if (why) return this.deps.tell(me.id, { type: "refused", what: "say", message: why });
+    if (one) {
+      const line: WorldTell = { type: "said", who: me.id, text, full: true, until: now + WORLD_TALK.saySeconds * 1000, to: one.id };
+      this.deps.tell(me.id, line);
+      return this.deps.tell(one.id, line);
+    }
     const others = [...this.people.values()].filter((p) => p.here && p.id !== me.id);
     const reads = new Set(nearest(me, others, WORLD_TALK.sayRadius, WORLD_TALK.most).map((p) => p.id));
     const until = now + WORLD_TALK.saySeconds * 1000;

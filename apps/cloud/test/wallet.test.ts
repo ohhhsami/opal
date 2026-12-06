@@ -1,7 +1,7 @@
 // The wallet (plan/44-wallet.md): the card is checked and sealed, a payment must fit the limits, the owner answers
 // Once or Deny only, and the card is typed in once, through the machine's input, never shown.
 import { describe, expect, it } from "vitest";
-import { luhn, walletCardOf, type Approval, type WalletPut } from "@egg/schema";
+import { luhn, otherCards, walletCardOf, type Approval, type WalletPut } from "@egg/schema";
 import type { Core } from "../src/core.ts";
 import { payCall } from "../src/inside-pay.ts";
 import { decide, requestApproval } from "../src/store/approvals.ts";
@@ -176,5 +176,17 @@ describe("paying from a run", () => {
     decide(p.sql, p.cards[0]!.id, "once", NOW);
     expect(await p.pay({ approval: p.cards[0]!.id })).toEqual({ ok: false, error: "No card form on the open pages. Open the checkout's card form, then ask again with egg-pay." });
     expect(p.w.state()).toMatchObject({ cards: [{ spent: 0 }], payments: [{ state: "failed" }] });
+  });
+});
+
+describe("a card the shop keeps", () => {
+  it("is found wherever it is named, and the wallet's own are not", () => {
+    const wallet = [{ last4: "4827" }];
+    expect(otherCards("Yes, pay with Visa 0002", wallet)).toEqual(["0002"]);
+    expect(otherCards("Payment method selected: VISA ending 0002. Saved card at checkout is Visa *0002", wallet)).toEqual(["0002"]);
+    expect(otherCards("card ending in 1111, or •••• 2222, or xxxx3333", wallet)).toEqual(["1111", "2222", "3333"]);
+    expect(otherCards("Yes, pay with Mastercard 4827", wallet)).toEqual([]);
+    expect(otherCards("3M sponge, 4 pcs, S$7.27, delivery by 8 Dec 2026", wallet)).toEqual([]);
+    expect(otherCards("Visa 0002", [])).toEqual(["0002"]);
   });
 });

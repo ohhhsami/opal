@@ -1,0 +1,58 @@
+/* The dock at the bottom centre: a box, and outside it at its left a rail of icons as tall as the box (Talk, Share,
+   and the way to Games), which scrolls when the box is shorter than it. What else sits at the bottom (the one line,
+   a guest's name, a world's card, the thing read) keeps clear of it in its own rule by --dock-top, which dock.ts
+   keeps: how far the dock's top is from the window's bottom. */
+.dock { --rail: 44px; position: absolute; left: 0; right: 0; bottom: var(--edge); margin: 0 auto; width: min(calc(540px + var(--rail) + 8px), calc(100vw - 2 * var(--edge))); display: flex; align-items: stretch; gap: 8px; transition: opacity 260ms ease; }
+.dock-rail { flex: none; position: relative; width: var(--rail); overflow: hidden; border-radius: 18px; }
+.dock-rail-in { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.dock-rail .panel-tabs { display: flex; flex-direction: column; gap: 2px; padding: 0; background: none; }
+.dock-rail .seg-one { flex: none; position: relative; width: 36px; height: 34px; padding: 0; }
+.dock-rail .seg-one .icon { color: inherit; }
+.dock-rail .seg-one:hover { background: var(--egg-hover); }
+.dock-rail .seg-one[aria-selected="true"] { background: color-mix(in oklch, var(--egg-accent) 13%, transparent); box-shadow: none; }
+.dock-rail .seg-one[aria-selected="true"] .icon { color: var(--egg-accent); }
+.dock-box { flex: 1; min-width: 0; display: flex; padding: 10px; max-height: calc(100dvh - 2 * var(--edge)); overflow: hidden; }
+.dock-box > .panel-view { flex: 1; min-width: 0; max-height: min(60dvh, 520px); }
+/* Folded: the rail alone, lying down. */
+.dock[data-folded] { width: fit-content; }
+.dock[data-folded] > .dock-box { display: none; }
+.dock[data-folded] > .dock-rail { width: auto; }
+.dock[data-folded] .dock-rail-in { position: static; overflow: visible; }
+.dock[data-folded] :is(.dock-rail-in, .panel-tabs) { flex-direction: row; }
+.dock[data-folded] .seg-one[aria-selected="true"] { background: transparent; }
+.dock[data-folded] .seg-one[aria-selected="true"] .icon { color: inherit; }
+/* The box stands in the middle of the window, the rail beside it. */
+@media (min-width: 680px) { .dock:not([data-folded]) { left: calc(-1 * (var(--rail) + 8px)); } }
+
+/* What a view of the box holds, as tiles at its left (Talk and Chat thread; Share's four kinds, two by two): each
+   its icon over its name. A hairline stands between them and what goes with the chosen one. */
+.tiles-body { display: grid; grid-template-columns: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
+.tiles { display: grid; grid-template-columns: repeat(2, 58px); align-content: end; gap: 4px; margin-right: 10px; padding-right: 10px; box-shadow: 1px 0 0 var(--egg-line); }
+.tiles[data-cols="1"] { grid-template-columns: 76px; }
+.tiles-rest { align-self: center; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; max-height: 100%; }
+.dock-way { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.dock-way[hidden] { display: none; }
+.tile { all: unset; box-sizing: border-box; position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; height: 46px; border-radius: 13px; cursor: pointer; font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; color: var(--egg-ink-2); background: var(--egg-hover); --tone: var(--egg-accent); transition: background 140ms, color 140ms; }
+.tile .icon { color: var(--tone); }
+.tile:hover { color: var(--egg-ink); }
+.tile:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.tile[aria-pressed="true"] { color: var(--egg-ink); font-weight: 550; background: color-mix(in oklab, var(--tone) 13%, transparent); box-shadow: inset 0 0 0 1.5px var(--tone); }
+
+/* Something in a tab, or from one in a row, has not been looked at. */
+:is(.seg-one, .btn, .chat-chip, .tile)[data-mark]::after { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-accent); }
+.dock-rail .seg-one[data-mark]::after { position: absolute; top: 4px; right: 5px; box-shadow: 0 0 0 1.5px var(--egg-surface); }
+.tile[data-mark]::after { position: absolute; top: 6px; right: 8px; box-shadow: 0 0 0 1.5px var(--egg-surface); }
+/* With Talk's box open the dot is on the tile already. */
+.dock:not([data-folded]) .dock-rail .seg-one[aria-selected="true"][data-mark]::after { display: none; }
+/* Building takes the bottom for its tools. */
+#ui:has(.own-panel[data-mode="build"]) > .dock { display: none; }
+
+@media (max-width: 720px) {
+  .dock { gap: 6px; bottom: calc(var(--edge) + env(safe-area-inset-bottom)); }
+  .dock-box { padding: 8px; border-radius: 22px; }
+  .dock-box > .panel-view { max-height: 46dvh; }
+  .tiles { margin-right: 8px; padding-right: 8px; }
+  /* Opal's own button for posts lies over the bottom left there. */
+  body[data-in-egg] .dock { bottom: calc(var(--edge) + 44px); }
+}
+@media (prefers-reduced-motion: reduce) { .dock, .tile { transition-duration: 0.01ms; } }

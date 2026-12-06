@@ -164,7 +164,7 @@ button.row:hover, a.row:hover { background: var(--egg-hover); }
 .tip[data-on] { opacity: 1; }
 .tip kbd { font: inherit; font-size: 11.5px; opacity: 0.6; }
 
-.toast { position: fixed; z-index: 60; left: 50%; bottom: 22px; translate: -50% 0; max-width: min(520px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 17px; font-size: 13px; font-weight: 500; color: var(--egg-surface); background: color-mix(in oklch, var(--egg-ink) 92%, var(--egg-accent)); box-shadow: 0 12px 28px -12px var(--egg-shadow); animation: rise-in 200ms var(--egg-ease); }
+.toast { position: fixed; z-index: 60; left: 50%; bottom: max(22px, calc(var(--dock-top, 0px) + 10px)); translate: -50% 0; max-width: min(520px, calc(100vw - 24px)); padding: 8px 16px; border-radius: 17px; font-size: 13px; font-weight: 500; color: var(--egg-surface); background: color-mix(in oklch, var(--egg-ink) 92%, var(--egg-accent)); box-shadow: 0 12px 28px -12px var(--egg-shadow); animation: rise-in 200ms var(--egg-ease); }
 
 /* The loading surface has the world's resolved background from the first paint. */
 body[data-loading]::before { content: none; }

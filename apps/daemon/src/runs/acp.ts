@@ -1,7 +1,7 @@
 // Every agent that is not Claude, driven through the Agent Client Protocol, version 1: Egg starts the agent's
 // own command, speaks ACP over its stdio, hands it the Egg tool server, answers its permission requests and
 // file requests by Egg's rules, and turns its updates into Egg's one event vocabulary.
-import { limitOf } from "./limits.ts";
+import { limitOf, saysLimit } from "./limits.ts";
 import {
   methods, PROTOCOL_VERSION, RequestError,
   type ContentBlock, type McpServer, type NewSessionRequest, type RequestPermissionRequest, type RequestPermissionResponse, type SessionConfigOption, type SessionUpdate, type ToolCallUpdate, type ToolKind,
@@ -474,7 +474,10 @@ export class AcpDriver implements AgentDriver {
       ? [{ model: ranOn, ...used, usd: null, billed: "plan" as const }]
       : [{ model: ranOn, input: tokens, output: 0, cacheRead: 0, cacheWrite: 0, usd: costUsd ?? null, billed: "plan" as const }];
     // A limit is known from the agent's words: Codex says its usage limit is reached, and when to try again.
-    const limit = error ? limitOf(error, ranOn ?? o.model ?? (this.name === "codex" ? "gpt" : null)) : null;
+    // Codex can say it as its reply and fail with "Internal error": then its reply is the reason.
+    const on = ranOn ?? o.model ?? (this.name === "codex" ? "gpt" : null);
+    if (error && !limitOf(error, on) && saysLimit(current)) error = current.trim().slice(-300);
+    const limit = error ? limitOf(error, on) : null;
     return { ok: !error && !overBudget && !o.signal.aborted, text: current.trim() ? current : earlier, tokens, session, error, overBudget, usage, ...(limit ? { limit } : {}) };
   }
 }

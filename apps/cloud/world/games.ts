@@ -1,7 +1,7 @@
 // The game library (plan/35-world.md): a sheet with the person's own games, each with its picture, title, what it
 // is about and Share. Inside Egg it is also where a new one is made, as a conversation with Opal
 // (game-thread.ts). On the web it says where games are made, and offers only what works there. Opened from the
-// panel's foot and from the Share tab's Game mode.
+// dock's rail and from Share's Game kind.
 import type { Ctx } from "./ctx.ts";
 import { all, chosen, choose, onShelf, readShelf, shareGame, sharing } from "./game-shelf.ts";
 import { gameLibraryBuilds } from "./game-library-builds.ts";
@@ -16,18 +16,22 @@ export const hooks = { open: (): void => undefined };
 
 type View = "library" | "thread";
 
-/** The row at the foot of the panel that opens the library, made as the panel makes its own. */
-export function gamesRow(ctx: Ctx): HTMLElement {
-  buildHint = el("span", "row-sub", { role: "status" });
-  buildHint.hidden = true;
-  const row = el("button", "row panel-worlds", { type: "button" }, icon("game", 18), el("span", "row-title", {}, "Games"), buildHint, icon("back", 14));
+/** The button in the dock's rail that opens the library. A dot on it while a game is being made or has just come. */
+export function gamesButton(ctx: Ctx): HTMLButtonElement {
+  const button = el("button", "seg-one", { type: "button", "aria-label": "Games", "aria-haspopup": "dialog" }, icon("game", 18));
+  hint = (words) => {
+    button.toggleAttribute("data-mark", !!words);
+    if (words) button.dataset.tip = `Games · ${words}`;
+    else delete button.dataset.tip;
+  };
   init(ctx);
-  row.addEventListener("click", () => hooks.open());
-  return row;
+  button.addEventListener("click", () => hooks.open());
+  return button;
 }
 
 let up = false;
-let buildHint: HTMLElement | null = null;
+/** Says on the dock's button what is going on with the games being made. Nothing: nothing is. */
+let hint: (words: string) => void = () => undefined;
 
 /** Comes up once, the first time anything that opens it does. */
 export function init(ctx: Ctx): void {
@@ -79,10 +83,7 @@ export function init(ctx: Ctx): void {
     const finished = allBuilds.find(b => tracking.has(b.id) && b.status === "Published");
     if (finished) ready = "Game ready";
     tracking = new Set(working.map(b => b.id));
-    if (buildHint) {
-      buildHint.textContent = working.length > 1 ? `${working.length} building` : working[0]?.status ?? ready;
-      buildHint.hidden = !buildHint.textContent;
-    }
+    hint(working.length > 1 ? `${working.length} building` : working[0]?.status ?? ready);
     draw();
     if (backdrop.hidden) return;
     const next = JSON.stringify(builds?.all().filter(b => b.site).map(b => [b.id, b.site, b.status]));
@@ -185,7 +186,7 @@ export function init(ctx: Ctx): void {
   hooks.open = (): void => {
     backdrop.hidden = false;
     ready = "";
-    if (buildHint && !tracking.size) buildHint.hidden = true;
+    if (!tracking.size) hint("");
     view = "library";
     builds?.visible(true);
     draw();

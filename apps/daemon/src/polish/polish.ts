@@ -6,10 +6,10 @@ import { createHash } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { PORT } from "../config.ts";
-import { chiefModel } from "../runs/models.ts";
 import type { Services } from "../services.ts";
 import { type Draft, judged, LOOK_BRIEF, pageNote, readTasks, taskId } from "./look.ts";
 import { shoot, type Shooter } from "./shoot.ts";
+import { small } from "../runs/small.ts";
 
 export const PASS_MS = 6 * 3600_000;
 /** A page that has not changed is looked at again after this long: its data has grown meanwhile. */
@@ -139,9 +139,9 @@ export class Polish {
 
   /** The model looks at the pictures: Read is its only tool, in the folder they are in. Nothing written, no memory. */
   private async look(cwd: string, notes: string[], pages: Set<string>): Promise<Draft[] | null> {
-    const { driver, settings, spend } = this.s;
+    const { settings, spend } = this.s;
     try {
-      const result = await driver.drive({ run: "polish", cwd, brief: LOOK_BRIEF, prompt: `Look at these pages:\n${notes.join("\n")}`, tools: [], model: chiefModel(driver.name, null, settings.models.thinker), effort: "medium", resume: null, signal: AbortSignal.timeout(240_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+      const result = await small(this.s, settings.models.thinker, "high", { run: "polish", cwd, brief: LOOK_BRIEF, prompt: `Look at these pages:\n${notes.join("\n")}`, tools: [], effort: "medium", resume: null, signal: AbortSignal.timeout(240_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
       for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
       return result.ok ? readTasks(result.text, pages) : null;
     } catch { return null; }

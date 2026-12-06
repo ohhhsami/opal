@@ -5,7 +5,7 @@
 import type { Hatchling } from "@egg/schema";
 import type { Services } from "../services.ts";
 import type { DriveResult } from "./driver.ts";
-import { chiefModel, helperModel, LADDER, modelFor, modelLabel, type Tier, TIERS, tierOf, vendorOf, VENDORS } from "./models.ts";
+import { chiefModel, familyOf, helperModel, LADDER, modelFor, modelLabel, type Tier, TIERS, tierOf, vendorOf, VENDORS } from "./models.ts";
 import { tierOfWork } from "./effort.ts";
 
 /** How long a question about the model waits. Unanswered, the run goes on the safer way: Opus, or where it was. */
@@ -36,7 +36,8 @@ export async function pickModel(s: Services, h: Hatchling, run: string, request:
 
 async function want(s: Services, h: Hatchling, run: string, request: string, tier: Tier | undefined, memory: string, session: string | null, was: string | null, owner: boolean): Promise<Pick> {
   const agent = s.driver.name;
-  const move = (model: string | null, t: Tier): Pick => ({ model, tier: t, from: null, agent });
+  // A model runs on its own vendor's brain: Claude is never asked for one of Codex's.
+  const move = (model: string | null, t: Tier): Pick => ({ model, tier: t, from: null, agent: agentOf(s, model) });
   if (h.kind === "first") return move(chiefModel(agent, h.model, s.settings.models.thinker), tier ?? "high");
   const fixed = helperModel(agent, h.model, s.settings.models.helper, "high");
   // A model the owner chose moves the memory without asking.
@@ -52,6 +53,8 @@ async function want(s: Services, h: Hatchling, run: string, request: string, tie
     else return move(model, t);
   }
   if (!session || !was || was === model) return move(model, t);
+  // A memory made on another brain (Settings changed since, or a limit sent it there) comes to this one, unasked.
+  if (vendorOf(was) !== vendorOf(model)) return move(model, t);
   // Down: the work stays on the stronger model, with no summary.
   if (rank(model) <= rank(was) && !owner && !s.limits.until(was)) return move(was, t);
   const moves = Number(s.egg.db.meta(`moves:${memory}`) ?? 0);
@@ -59,8 +62,11 @@ async function want(s: Services, h: Hatchling, run: string, request: string, tie
   return move(model, t);
 }
 
-/** The brain that runs a model: the vendor's agent, or the one in Settings for a model of no known vendor. */
-export const agentOf = (s: Services, model: string | null | undefined) => VENDORS.find((v) => v.family === vendorOf(model))?.agent ?? s.driver.name;
+/**
+ * The brain that runs a model: the vendor's agent. The one in Settings for a model of no known vendor, and always
+ * when Settings names an agent with no ladder, which is left alone.
+ */
+export const agentOf = (s: Services, model: string | null | undefined) => (familyOf(s.driver.name) ? VENDORS.find((v) => v.family === vendorOf(model))?.agent : undefined) ?? s.driver.name;
 
 /**
  * The pick itself when no limit holds it. Otherwise the nearest model that is free: the same vendor a tier down, then
@@ -93,6 +99,8 @@ export async function summarise(s: Services, o: { cwd: string; brief: string; se
     run: o.run, cwd: o.cwd, brief: o.brief, prompt: SUMMARY, tools: [], model: o.model, effort: "low", resume: o.session, signal: o.signal,
     writes: false, network: [], sandbox: s.settings.sandbox, maxTokens: Number.POSITIVE_INFINITY, onEvent: () => undefined,
   }).catch((e: Error) => ({ ok: false, text: "", tokens: 0, error: e.message }));
+  // A limit met while summarising is learned, so the next memory to move does not ask in vain.
+  if (r.limit) s.limits.met(r.limit);
   return { text: r.ok && r.text.trim() ? r.text.trim() : null, result: r };
 }
 

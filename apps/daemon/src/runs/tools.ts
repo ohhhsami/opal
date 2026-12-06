@@ -8,7 +8,7 @@ import type { CheckCreature } from "../creatures/likeness.ts";
 import { creatureTool } from "../creatures/tool.ts";
 import { checkFiles, formatErrors } from "@egg/checker";
 import { type Family, shortCatalogue } from "@egg/blocks/defs";
-import { ARRANGEMENTS, CARD_KINDS, CHART_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type ChatSource, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
+import { ARRANGEMENTS, CARD_KINDS, otherCards, CHART_KINDS, CardContent, cardProblem, emojiIn, MAX_HATCHLING_PINS, stripEmoji, type ChatSource, type Hatchling, Op, QuerySpec, routinesOf, serialise, triggerText } from "@egg/schema";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -33,6 +33,7 @@ import { elsewhereTool } from "./elsewhere.ts";
 import { callTool } from "../cloud/call-log.ts";
 import { messageTool } from "../cloud/people.ts";
 import { appsTool } from "../cloud/sources.ts";
+import { cardsProblem } from "../cloud/wallet.ts";
 import { fileTools } from "./file-tools.ts";
 import { personalTools } from "../personal/view-tools.ts";
 import { readAppTool } from "./read-app.ts";
@@ -200,6 +201,10 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       description: "Asks one concrete question and waits for its answer. Name the item and the decision in the question. Each option answers that question and names what will happen, including what declining leaves as it is. Ask separate questions for independent decisions. several: true when more than one option can apply, so the user may pick any number. The user may always type an answer of their own instead. Only for what the user alone knows or decides (their own facts, taste, plans, a choice, a yes to spend): anything that can be found, look up first in the workspace, other_work and the web, and never ask the user to fill it in.",
       shape: { question: z.string(), options: z.array(z.string().max(60)).min(2), several: z.boolean().optional() },
       handler: async (a) => {
+        // Only a text naming a card waits for the wallet: the question is up at once otherwise.
+        const asking = `${a.question}\n${(a.options as string[]).join("\n")}`;
+        const cards = otherCards(asking, []).length ? await cardsProblem(s, asking) : null;
+        if (cards) return `Not asked. ${cards} Ask again without it.`;
         if (a.several !== true && await alreadyRequested(s, run.id, { question: a.question, options: a.options })) {
           return "The owner's original request already covers this action. Carry it out within that scope.";
         }
@@ -224,6 +229,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
       handler: async (a) => {
         const choices = (a.choices as { label: string; task: string }[]).map((c) => ({ label: stripEmoji(c.label).trim(), task: c.task.trim() })).filter((c) => c.label && c.task);
         if (!choices.length) return "Give each choice a label and a task.";
+        const cards = await cardsProblem(s, `${a.question}\n${choices.map((c) => `${c.label}\n${c.task}`).join("\n")}`);
+        if (cards) return `Not offered. ${cards} Offer again without it.`;
         s.stage.offer(stripEmoji(String(a.question)).trim(), choices, h.id, a.several === true, run.id, typeof a.decline === "string" ? a.decline : undefined);
         return "Offer shown. Do not wait for it: finish your turn.";
       },

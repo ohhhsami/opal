@@ -10,8 +10,9 @@
 .computer-text { display: flex; flex-direction: column; font-size: var(--egg-text-s); line-height: 1.3; }
 .computer-state { display: inline-flex; align-items: center; gap: 6px; }
 
-.computer-quota { display: grid; gap: 2px; color: var(--egg-ink); }
-.computer-quota small { color: var(--egg-ink-2); }
+/* A past run's failure: its own line, dated, never inside the tile that says how the computer is now. */
+.run-failure { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: var(--egg-2); font-size: var(--egg-text-s); color: var(--egg-ink); }
+.run-failure > svg { flex: none; color: var(--egg-tone-amber); }
 
 .computer-window { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto 1fr auto; gap: var(--egg-3); padding: var(--egg-4) var(--egg-5) var(--egg-5);
   background: radial-gradient(120% 90% at 15% 10%, rgba(255, 255, 255, 0.96), rgba(238, 240, 255, 0.94) 60%, rgba(255, 244, 236, 0.94)); backdrop-filter: blur(18px); animation: computer-in var(--egg-fast) var(--egg-ease); }

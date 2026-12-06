@@ -16,6 +16,15 @@ async function setup() {
 const choice = (s: Services) => s.stage.snapshot().cards.find((c) => c.kind === "choice");
 
 describe("offers", () => {
+  it("never puts a card the shop keeps in front of the owner", async () => {
+    const { s } = await setup();
+    const tools = eggTools(s, { id: "run_x", hatchling: first(s.egg), tree: null });
+    const ask = tools.find((t) => t.name === "ask_user")!, offer = tools.find((t) => t.name === "offer")!;
+    expect(await ask.handler({ question: "Which card pays?", options: ["Yes, pay with Visa 0002", "No, don't buy it"] })).toMatch(/^Not asked\. Only the owner's cards in Opal pay: none yet\. The card ending 0002/);
+    expect(await offer.handler({ question: "Pay now?", choices: [{ label: "Pay", task: "Pay with the saved card ending 0002" }] })).toMatch(/^Not offered\./);
+    expect(choice(s)).toBeUndefined();
+  });
+
   it("shows a choice card with Not now, and starts the task when one is picked", async () => {
     const { s } = await setup();
     const started: [string, string][] = [];

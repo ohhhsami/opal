@@ -4,9 +4,9 @@
 import { z } from "zod";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { chiefModel } from "@egg/schema";
 import { holdsWords, POST_FORMS, type PostForm, postLine, postProblem, postText, postTopics, WORLD_POSTS, type WorldPost } from "@egg/schema/world-posts";
 import type { Services } from "../services.ts";
+import { small } from "../runs/small.ts";
 
 /** A post or a reply as the owner is shown it, and as it goes up. */
 export type Draft =
@@ -98,12 +98,12 @@ export function readDraft(text: string, seen: WorldPost[]): Draft | "nothing" | 
 export async function draftPost(s: Services, input: DraftInput, signal: AbortSignal = new AbortController().signal): Promise<Draft | null> {
   const cwd = join(s.egg.dir, "runs", "scratch", "world-post");
   mkdirSync(cwd, { recursive: true });
-  const { driver, settings } = s;
+  const { settings } = s;
   let again: string | null = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const out = await driver.drive({
+    const out = await small(s, settings.models.thinker, "high", {
       run: "world-post", cwd, brief: BRIEF, prompt: prompt(input, again), tools: [], textOnly: true,
-      model: chiefModel(driver.name, null, settings.models.thinker), effort: "low", resume: null,
+      effort: "low", resume: null,
       signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]), writes: false, sandbox: settings.sandbox, network: [], maxTokens: MAX_TOKENS, onEvent: () => undefined,
     });
     for (const u of out.usage ?? []) s.spend.add({ kind: "check", ...u });

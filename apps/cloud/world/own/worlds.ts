@@ -1,5 +1,5 @@
-// Worlds (plan/36-own-worlds.md): a sheet with the person's own worlds, a field that finds live public ones by
-// name, and New (a name, a kind, a size). The shared world's panel opens it from its foot, a built world's from its
+// Worlds (plan/36-own-worlds.md): the person's own worlds, a field that finds live public ones by name, and New (a
+// name, a kind, a size). In the shared world it is a tab of the panel; in a built world a sheet opened from its
 // World tab. Going to a world is going to its address; inside Egg the visiting session goes along after the #.
 import { OWN_KINDS, OWN_SIZES, OWN_TEMPLATES, type OwnKind, type OwnLive, type OwnSize, type OwnWorld } from "@egg/schema/own-world";
 import { inEgg, token } from "../api.ts";
@@ -30,18 +30,36 @@ export function go(ctx: Ctx, id: string | null): void {
 }
 
 export function init(ctx: Ctx): void {
-  const body = el("div", "sheet-body");
-  const shut = iconButton("close", "Close");
-  const sheet = el("section", "sheet", { role: "dialog", "aria-modal": "true", "aria-label": "Worlds" }, el("header", "sheet-head", {}, el("h2", "sheet-title", {}, "Worlds"), shut), body);
-  const backdrop = el("div", "backdrop", {}, sheet);
-  backdrop.hidden = true;
-  ctx.ui.append(backdrop);
-  const close = (): void => { backdrop.hidden = true; ctx.canvas.focus({ preventScroll: true }); };
-  shut.addEventListener("click", close);
-  backdrop.addEventListener("pointerdown", (e) => { if (e.target === backdrop) close(); });
-  ctx.onEscape(() => { if (backdrop.hidden) return false; close(); return true; });
-  // With the sheet open, keys typed into it stay in it: the person does not fly off behind it.
-  sheet.addEventListener("keydown", (e) => { if (e.key !== "Escape") e.stopPropagation(); });
+  const body = el("div", ctx.own ? "sheet-body" : "worlds-view");
+  /** Whether the list is in sight, and whether the person is in the middle of something in it. */
+  let showing = (): boolean => false;
+  let busy = (): boolean => false;
+  if (ctx.own) {
+    const shut = iconButton("close", "Close");
+    const sheet = el("section", "sheet", { role: "dialog", "aria-modal": "true", "aria-label": "Worlds" }, el("header", "sheet-head", {}, el("h2", "sheet-title", {}, "Worlds"), shut), body);
+    const backdrop = el("div", "backdrop", {}, sheet);
+    backdrop.hidden = true;
+    ctx.ui.append(backdrop);
+    const close = (): void => { backdrop.hidden = true; ctx.canvas.focus({ preventScroll: true }); };
+    shut.addEventListener("click", close);
+    backdrop.addEventListener("pointerdown", (e) => { if (e.target === backdrop) close(); });
+    ctx.onEscape(() => { if (backdrop.hidden) return false; close(); return true; });
+    // With the sheet open, keys typed into it stay in it: the person does not fly off behind it.
+    sheet.addEventListener("keydown", (e) => { if (e.key !== "Escape") e.stopPropagation(); });
+    showing = () => !backdrop.hidden;
+    busy = () => sheet.contains(document.activeElement);
+    hooks.open = (): void => { fill(); backdrop.hidden = false; };
+  } else {
+    // The shared world: the panel's Worlds tab. It is read again each time the tab is come to, and when who the
+    // person is becomes known.
+    const panel = ctx.use.panel;
+    panel.slot("worlds").append(body);
+    showing = () => panel.tab() === "worlds";
+    busy = () => body.contains(document.activeElement);
+    hooks.open = (): void => { fill(); panel.show("worlds"); };
+    ctx.on("tab", ({ tab }) => { if (tab === "worlds") fill(); });
+    ctx.on("tell", (told) => { if (told.type === "ready" && showing() && !busy()) fill(); });
+  }
   const fail = (e: unknown): void => ctx.toast((e as Error).message);
 
   const worldRow = (id: string, name: string, facts: (Node | string)[]): HTMLElement => {
@@ -54,7 +72,7 @@ export function init(ctx: Ctx): void {
   const mineRow = (w: OwnWorld): HTMLElement => {
     const row = worldRow(w.id, w.name, [cap(w.kind), el("span", "with-icon", {}, icon(w.visibility === "public" ? "eye" : "lock", 13), cap(w.visibility))]);
     if (ctx.own) return row;
-    const place = el("button", "btn", { type: "button", "aria-label": `Place ${w.name} here in Everyone` }, "Place in Everyone");
+    const place = iconButton("place", "Place in Everyone", { className: "btn" });
     place.addEventListener("click", async () => {
       place.disabled = true;
       const { x, y, z } = ctx.me.pos;
@@ -122,10 +140,9 @@ export function init(ctx: Ctx): void {
     body.replaceChildren(mineGroup, finder, form);
   }
 
-  hooks.open = (): void => { fill(); backdrop.hidden = false; };
   subscribe((what) => {
-    // The world's own record changed while the sheet is open: show the list as it is now.
-    if (what === "world" && store.world && !backdrop.hidden && !sheet.contains(document.activeElement)) fill();
+    // The world's own record changed while the list is in sight: show it as it is now.
+    if (what === "world" && store.world && showing() && !busy()) fill();
   });
 
   if (!ctx.own) initDomes(ctx, (id) => go(ctx, id));

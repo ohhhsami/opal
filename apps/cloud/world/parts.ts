@@ -65,13 +65,15 @@ export function createHead(ctx: Ctx, signIn: () => void) {
   };
 }
 
-export type TabDef = { id: Tab; label: string };
+/** A tab. With `icon` it is that icon alone, and its label is its name: the tip layer shows it. */
+export type TabDef = { id: Tab; label: string; icon?: IconName };
 
 /**
  * Tabs on one track, and a view for each. On a small window the views fold away, so the scene stays in sight:
- * pressing the chosen tab folds and unfolds it.
+ * pressing the chosen tab folds and unfolds it. With `fold` "always" that press does so on any window (the dock).
  */
-export function createTabs(ctx: Ctx, defs: readonly TabDef[], box: HTMLElement) {
+export function createTabs(ctx: Ctx, defs: readonly TabDef[], box: HTMLElement, opts: { fold?: "small" | "always" } = {}) {
+  const always = opts.fold === "always";
   let shown: Tab = defs[0]!.id;
   const buttons = new Map<Tab, HTMLButtonElement>();
   const slots = new Map<Tab, HTMLElement>();
@@ -89,9 +91,10 @@ export function createTabs(ctx: Ctx, defs: readonly TabDef[], box: HTMLElement) 
     ctx.emit("tab", { tab });
   };
   for (const tab of defs) {
-    const button = el("button", "seg-one", { type: "button", role: "tab", id: `tab-${tab.id}`, "aria-controls": `view-${tab.id}` }, tab.label);
+    const button = el("button", "seg-one", { type: "button", role: "tab", id: `tab-${tab.id}`, "aria-controls": `view-${tab.id}` }, tab.icon ? icon(tab.icon, 18) : tab.label);
+    if (tab.icon) button.setAttribute("aria-label", tab.label);
     button.addEventListener("click", () => {
-      if (tab.id === shown && small()) { box.toggleAttribute("data-folded"); return; }
+      if (tab.id === shown && (always || small())) { box.toggleAttribute("data-folded"); return; }
       show(tab.id);
     });
     const slot = el("section", "panel-view stack", { role: "tabpanel", id: `view-${tab.id}`, "aria-labelledby": `tab-${tab.id}` });
@@ -107,6 +110,9 @@ export function createTabs(ctx: Ctx, defs: readonly TabDef[], box: HTMLElement) 
     tab: (): Tab => shown,
     /** The element a tab's own part fills. A tab this panel does not have gets one that is never shown. */
     slot: (tab: Tab): HTMLElement => slots.get(tab) ?? el("section"),
+    has: (tab: Tab): boolean => buttons.has(tab),
+    /** A dot on a tab: something in it has not been looked at. */
+    mark(tab: Tab, on: boolean): void { buttons.get(tab)?.toggleAttribute("data-mark", on); },
     /** Which tabs there are for this person. If the one showing goes, `first` shows, or the first that is left. */
     allow(ids: readonly Tab[], first?: Tab): void {
       for (const [id, button] of buttons) button.hidden = !ids.includes(id);

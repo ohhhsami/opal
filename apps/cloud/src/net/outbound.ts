@@ -1,7 +1,7 @@
 // Every HTTP and HTTPS request a machine makes arrives here, outside the machine. Nothing else leaves it.
 // This is where the allow list, the vault and the machine's own small API are enforced.
 import { WorkerEntrypoint } from "cloudflare:workers";
-import type { Scope } from "@egg/schema";
+import { otherCards, otherCardsError, type Scope } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
 import { fail, json, readJson } from "../http.ts";
 import { directModelPath, modelProxy } from "./model.ts";
@@ -65,6 +65,12 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
     if (request.method !== "POST") return fail(405, "POST only");
     const body = ((await readJson(request, 4 * 1024 * 1024)) ?? {}) as Record<string, unknown>;
     const text = (key: string): string => (typeof body[key] === "string" ? (body[key] as string) : "");
+    // What reaches the owner or the helper's memory names no card but the wallet's (plan/44-wallet.md).
+    if (what === "propose" || what === "approval" || what === "memory") {
+      const { cards } = await this.env.HUB.getByName("egg").wallet();
+      const others = otherCards(JSON.stringify(body), cards);
+      if (others.length) return fail(400, otherCardsError(others, cards));
+    }
     switch (what) {
       case "propose": {
         const result = await agent.propose(body);

@@ -18,11 +18,9 @@
 .panel-view { flex: 0 1 auto; min-height: 0; margin: -5px; padding: 5px; overflow-y: auto; }
 .panel-view:empty { display: none; }
 .panel-list { max-height: min(52dvh, 460px); margin: 0 -4px; }
-.panel-foot { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: -2px -4px -4px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--egg-line); }
-.panel-worlds { min-height: 40px; color: var(--egg-ink-2); }
-.panel-worlds .row-title { flex: 1; font-weight: 500; }
-.panel-worlds > .icon:first-child { color: var(--egg-accent); }
-.panel-worlds > .icon:last-child { rotate: 180deg; color: var(--egg-ink-3); }
+/* Worlds, as a tab (own/worlds.ts): the person's own, the field that finds live ones, and New. */
+.worlds-view { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.worlds-view .btn-icon { flex: none; width: 34px; height: 34px; }
 
 /* A guest's head holds their name and Sign in beside the place's: the name gives way first. */
 .panel-head:has(> .btn-primary:not([hidden])) .me { max-width: 132px; }
@@ -78,11 +76,25 @@
   body[data-in-egg] .inspector-open { grid-column: 1 / -1; }
 }
 
+/* ---- A window too narrow for the dock (dock.css) to stand between the panel and what is read at the right: both
+   end above it. Inside Opal the thing read sits at the bottom right, so the dock shows its rail alone meanwhile. ---- */
+@media (min-width: 721px) and (max-width: 1190px) {
+  .panel, .inspector, .person-card { max-height: calc(100dvh - var(--edge) - max(var(--edge), calc(var(--dock-top, 0px) + 10px))); }
+  body[data-in-egg] #ui:has(> :is(.inspector, .person-card):not([hidden])) > .dock { left: 0; width: fit-content; }
+  body[data-in-egg] #ui:has(> :is(.inspector, .person-card):not([hidden])) > .dock > .dock-box { display: none; }
+  body[data-in-egg] #ui:has(> :is(.inspector, .person-card):not([hidden])) > .dock > .dock-rail { width: auto; }
+  body[data-in-egg] #ui:has(> :is(.inspector, .person-card):not([hidden])) > .dock .dock-rail-in { position: static; overflow: visible; }
+  body[data-in-egg] #ui:has(> :is(.inspector, .person-card):not([hidden])) > .dock :is(.dock-rail-in, .panel-tabs) { flex-direction: row; }
+  body[data-in-egg] #ui:has(> :is(.inspector, .person-card):not([hidden])) > .dock .seg-one[data-mark]::after { display: block; }
+  body[data-in-egg] :is(.inspector, .person-card) { bottom: max(var(--edge), calc(var(--dock-top, 0px) + 10px)); }
+  body[data-in-egg] .inspector { max-height: calc(100dvh - 452px - max(var(--edge), calc(var(--dock-top, 0px) + 10px))); }
+}
+
 /* ---- Small windows: the panel spans the width and folds to its tabs; sheets rise from the bottom ---- */
 @media (max-width: 720px) {
-  .panel { padding: 10px; gap: 10px; border-radius: 22px; max-height: calc(100dvh - 2 * var(--edge) - 76px); }
+  .panel { padding: 10px; gap: 10px; border-radius: 22px; max-height: calc(100dvh - var(--edge) - max(calc(var(--edge) + 76px), calc(var(--dock-top, 0px) + 10px))); }
   .panel-title { font-size: 24px; }
-  .panel[data-folded] > .panel-view, .panel[data-folded] > .panel-foot, .panel[data-folded] .own-playing > .panel-view { display: none; }
+  .panel[data-folded] > .panel-view, .panel[data-folded] .own-playing > .panel-view { display: none; }
   .panel[data-folded] .panel-tabs .seg-one[aria-selected="true"] { background: transparent; color: var(--egg-ink-2); font-weight: 500; box-shadow: none; }
   .panel-list { max-height: 40dvh; }
   .inspector { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 58dvh; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: start; gap: 10px 12px; }
@@ -101,7 +113,7 @@
 }
 
 /* ---- A guest's name, asked once on arrival (guest.ts) ---- */
-.guest { position: absolute; z-index: 25; left: 0; right: 0; bottom: calc(var(--edge) + 24px); margin: 0 auto; width: min(340px, calc(100vw - 2 * var(--edge))); display: grid; justify-items: center; gap: 6px; padding: 10px; border-radius: 24px; animation: rise-in 200ms var(--egg-ease); }
+.guest { position: absolute; z-index: 25; left: 0; right: 0; bottom: max(calc(var(--edge) + 24px), calc(var(--dock-top, 0px) + 12px)); margin: 0 auto; width: min(340px, calc(100vw - 2 * var(--edge))); display: grid; justify-items: center; gap: 6px; padding: 10px; border-radius: 24px; animation: rise-in 200ms var(--egg-ease); }
 .guest-row { display: flex; gap: 8px; width: 100%; }
 .guest-field { height: 40px; border-radius: 20px; padding: 0 16px; }
 .guest .btn-primary { width: 40px; height: 40px; padding: 0; border-radius: 20px; }

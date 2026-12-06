@@ -6,6 +6,7 @@ import type { Bubble } from "@egg/schema";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Services } from "../services.ts";
+import { small } from "../runs/small.ts";
 
 /** The talk settles before it is read: one read per exchange, not one per bubble. */
 const QUIET_MS = 4000;
@@ -82,11 +83,10 @@ export class Withdraw {
 
   /** One short turn of the agent, with no tools and nothing to write. Its answer is a list of ids, or nothing. */
   private async read(items: Item[], said: Bubble[]): Promise<string[]> {
-    const { driver, settings, egg, spend } = this.s;
+    const { settings, egg, spend } = this.s;
     const cwd = join(egg.dir, "runs", "scratch", "reader");
     mkdirSync(cwd, { recursive: true });
-    const model = settings.models.reader ?? (driver.name === "claude" ? "haiku" : null);
-    const result = await driver.drive({ run: "reader", cwd, brief: BRIEF, prompt: state(items, said), tools: [], model, effort: "low", resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+    const result = await small(this.s, settings.models.reader, "low", { run: "reader", cwd, brief: BRIEF, prompt: state(items, said), tools: [], effort: "low", resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
     for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
     if (!result.ok) return [];
     try {

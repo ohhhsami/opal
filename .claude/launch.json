@@ -431,6 +431,33 @@
         "export EGG_PORT=4358 EGG_NETWORK_URL=http://localhost:18941 EGG_HOME=$PWD/.staging/posts-check/eggs EGG_CONFIG_DIR=$PWD/.staging/posts-check/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5188 --strictPort"
       ],
       "port": 5188
+    },
+    {
+      "name": "talk-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/cloud && exec npx wrangler dev --port 8822 --inspector-port 9322 --enable-containers=false --persist-to .wrangler/talk-dev"
+      ],
+      "port": 8822
+    },
+    {
+      "name": "quota-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4708 EGG_HOME=$PWD/.staging/quota/eggs EGG_CONFIG_DIR=$PWD/.staging/quota/config; node .staging/quota/cloud.mjs & node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5156 --strictPort"
+      ],
+      "port": 5156
+    },
+    {
+      "name": "domes-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/cloud && exec npx wrangler dev --port 8833 --inspector-port 9333 --enable-containers=false --persist-to .wrangler/domes-dev"
+      ],
+      "port": 8833
     }
   ]
 }

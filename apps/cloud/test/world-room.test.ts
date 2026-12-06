@@ -80,6 +80,29 @@ describe("talking", () => {
     expect(w.got("ada", "said")).toHaveLength(1);
   });
 
+  it("says a thing to one person near, and to nobody else", () => {
+    const w = room();
+    w.come("ada", 0); w.come("bob", 100); w.come("near", 50); w.come("far", 400); w.come("guest", 3, true);
+    w.clear();
+    w.r.receive("ada", { type: "say", text: " psst ", to: "bob" });
+    const line = { type: "said", who: "ada", text: "psst", full: true, to: "bob" };
+    expect(w.got("ada", "said")).toMatchObject([line]);
+    expect(w.got("bob", "said")).toMatchObject([line]);
+    expect(w.got("near", "said")).toHaveLength(0);
+    expect(w.got("far", "said")).toHaveLength(0);
+    // Not to someone too far to have read it aloud, a guest, oneself or nobody; and not from a guest.
+    for (const to of ["far", "guest", "ada", "nobody"]) { w.tick(1000); w.r.receive("ada", { type: "say", text: "psst", to }); }
+    expect(w.got("ada", "refused").map((m) => (m as { message: string }).message)).toEqual(["Too far", "Not signed in", "Not here", "Not here"]);
+    w.r.receive("guest", { type: "say", text: ":clap:", to: "ada" });
+    expect(w.got("guest", "refused")).toMatchObject([{ message: "Sign in to talk" }]);
+    expect(w.told.filter((t) => t.m.type === "said")).toHaveLength(2);
+    // Paced like anything said aloud.
+    w.r.receive("ada", { type: "say", text: "again", to: "bob" });
+    w.r.receive("ada", { type: "say", text: "and again", to: "bob" });
+    expect(w.got("ada", "refused")).toHaveLength(5);
+    expect(w.got("bob", "said")).toHaveLength(2);
+  });
+
   it("lets a guest send the glad reactions and nothing else", () => {
     const w = room();
     w.come("ada", 0); w.come("guest", 3, true);

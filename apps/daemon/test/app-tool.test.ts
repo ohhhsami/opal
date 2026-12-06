@@ -90,5 +90,7 @@ describe("a failed run", () => {
     expect(failedLine("Claude Code returned an error result: You've hit your Fable limit · resets Dec 6 at 4am (Asia/Singapore). Switch to another model")).toBe("My agent's usage limit is reached until Dec 6 at 4am. Switch the model in Settings.");
     expect(failedLine("You've hit your Fable limit · resets 5pm.", "claude-fable-5-2")).toBe("Fable 5.2's usage limit is reached until 5pm. Switch the model in Settings.");
     expect(failedLine("boom")).toBe("Something went wrong on my side.");
+    expect(failedLine("Internal error: You've hit your usage limit. Visit the usage page to purchase more credits or try again at Dec 12th, 2026 12:31 PM.", "gpt-6.2-sol")).toBe("Sol 6.2's usage limit is reached until Dec 12th, 2026 12:31 PM. Switch the model in Settings.");
+    expect(failedLine("Claude Code returned an error result: There's an issue with the selected model (gpt-6.2-sol). It may not exist or you may not have access to it.", "gpt-6.2-sol")).toBe("I cannot use Sol 6.2 here. Pick another in Settings.");
   });
 });

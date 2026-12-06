@@ -1,26 +1,23 @@
 // The panel at the top left. In the world everyone shares: where this is and how many are here, who you are (your
-// creature opens the choice of one), the tabs Talk, Share, Follow, Live and Search, and the way to worlds people build. A
-// visitor not signed in (a guest) sees one Sign in, and only what they can use: Talk with the glad reactions, Follow,
-// Live and Search. A world someone builds has a panel of its own
-// (own/panel.ts). Each tab's own part fills its slot.
+// creature opens the choice of one), and the tabs Nearby, Live, Search and Worlds (own/worlds.ts). A visitor
+// not signed in (a guest) sees one Sign in beside their name. A world someone builds has a panel of its own
+// (own/panel.ts). Talking, chatting, sharing and games are in the dock at the bottom (dock.ts), which comes up here too:
+// each tab's own part asks for its slot and is given the panel's or the dock's.
 import { tellEgg } from "./api.ts";
-import type { Ctx, Tab } from "./ctx.ts";
+import type { Ctx, Services, Tab } from "./ctx.ts";
+import { createDock } from "./dock.ts";
 import { createOwnPanel } from "./own/panel.ts";
-import { gamesRow } from "./games.ts";
-import { hooks } from "./own/worlds.ts";
-import { createHead, createTabs, el, icon, type TabDef } from "./parts.ts";
+import { createHead, createTabs, el, type TabDef } from "./parts.ts";
 import { initTips } from "./tips.ts";
 
 export { el, icon } from "./parts.ts";
 
 const TABS: TabDef[] = [
-  { id: "chat", label: "Talk" },
-  { id: "share", label: "Share" },
-  { id: "follow", label: "Follow" },
+  { id: "near", label: "Nearby" },
   { id: "live", label: "Live" },
   { id: "search", label: "Search" },
+  { id: "worlds", label: "Worlds" },
 ];
-const GUEST: Tab[] = ["chat", "follow", "live", "search"];
 
 export function init(ctx: Ctx): void {
   initTips();
@@ -28,9 +25,17 @@ export function init(ctx: Ctx): void {
     if (ctx.inEgg) tellEgg({ type: "egg:sign-in" });
     else location.href = `/account?next=${encodeURIComponent(location.pathname)}`;
   };
+  const dock = createDock(ctx).tabs;
+  type Tabs = Pick<typeof dock, "show" | "tab" | "slot" | "mark">;
+  const both = (tabs: Tabs): Services["panel"] => ({
+    show: (tab: Tab) => (dock.has(tab) ? dock : tabs).show(tab),
+    tab: tabs.tab,
+    slot: (tab: Tab) => (dock.has(tab) ? dock : tabs).slot(tab),
+    mark: (tab: Tab, on: boolean) => (dock.has(tab) ? dock : tabs).mark(tab, on),
+    signIn,
+  });
   if (ctx.own) {
-    const own = createOwnPanel(ctx, signIn);
-    ctx.use.panel = { show: own.tabs.show, tab: own.tabs.tab, slot: own.tabs.slot, signIn };
+    ctx.use.panel = both(createOwnPanel(ctx, signIn, dock.slot("share")).tabs);
     return;
   }
 
@@ -44,21 +49,14 @@ export function init(ctx: Ctx): void {
   head.facts.append(count);
   count.hidden = true;
 
-  const worlds = el("button", "row panel-worlds", { type: "button" }, icon("cube", 18), el("span", "row-title", {}, "Worlds"), icon("back", 14));
-  worlds.addEventListener("click", () => hooks.open());
-
-  const account = (who: { name: string } | null): void => {
-    head.account(who);
-    tabs.allow(who ? TABS.map((t) => t.id) : GUEST, "chat");
-  };
   ctx.on("meta", (meta) => {
     count.textContent = `${meta.people} here`;
     count.hidden = !(meta.people > 0);
-    account(meta.me);
+    head.account(meta.me);
   });
-  ctx.on("tell", (told) => { if (told.type === "ready") account(told.guest ? null : told.me); });
+  ctx.on("tell", (told) => { if (told.type === "ready") head.account(told.guest ? null : told.me); });
 
-  box.append(head.root, tabs.bar, ...tabs.views, el("footer", "panel-foot", {}, worlds, gamesRow(ctx)));
+  box.append(head.root, tabs.bar, ...tabs.views);
   ctx.ui.append(box);
-  ctx.use.panel = { show: tabs.show, tab: tabs.tab, slot: tabs.slot, signIn };
+  ctx.use.panel = both(tabs);
 }

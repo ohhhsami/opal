@@ -291,7 +291,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
 
       {edgeControls && <div className="pub-top-edge" aria-hidden />}
       <header className="chrome chrome-top egg-surface">
-        <OpalBrand accent={accent} />
+        <OpalBrand accent={accent} onHome={() => navigateStop("home")} />
         {nav.personal && (nav.record || nav.personalSource || nav.overlay==="file") && <button className="egg-icon-button" aria-label="Back" onClick={backOriginal}><Icon name="chevron-left" size={16}/></button>}
         {canvas && <button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button>}
         {!canvas && page && <><button type="button" className="egg-icon-button" aria-label="Back" onClick={up}><Icon name="chevron-left" size={16} /></button><Crumbs pageId={page.id} /></>}

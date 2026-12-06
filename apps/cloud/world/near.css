@@ -1,0 +1,6 @@
+/* Nearby: whoever is near, one to a row, with Chat and Follow at its end. */
+.near-list { max-height: 264px; }
+.near-list:empty { display: none; }
+.row.near-row { min-height: 44px; padding: 4px 4px 4px 8px; gap: 6px; }
+.near-row > .face { margin-right: 4px; }
+.near-row > .btn { flex: none; height: 30px; padding: 0 12px; gap: 6px; font-size: 13px; }

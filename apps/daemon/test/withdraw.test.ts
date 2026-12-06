@@ -41,7 +41,7 @@ describe("withdrawing what the talk has left behind", () => {
     expect(s.proposals.get(meals.id)?.status).toBe("waiting");
     // One read for everything that waits, on the agent's small model, with no tools and nothing to write.
     expect(driver.calls).toHaveLength(1);
-    expect(driver.calls[0]).toMatchObject({ model: "haiku", tools: [], writes: false, network: [], resume: null });
+    expect(driver.calls[0]).toMatchObject({ model: "claude-haiku-5-5", tools: [], writes: false, network: [], resume: null });
     expect(driver.calls[0]!.prompt).toContain("Add a meal log");
     expect(s.spend.report("day").total.tokens).toBe(50);
   });

@@ -27,6 +27,7 @@ Which card, the owner's rule of 2026-12-06: only one from a separate account mad
 
 - A yes is spent by the fill it was raised for.
 - The amount counts toward the month when the card is typed in, so a fill that is never submitted still counts. The owner sees it in the list.
+- Only the wallet's cards pay, and only they are seen. A card, account or wallet a shop keeps for the owner is never picked, named, remembered or offered: at checkout the assistant picks a new card for `egg-pay` to type. Its brief says so, and a check backs it (`otherCards`): a card ending that is not the wallet's refuses the cloud's `egg-approve`, `egg-propose` and `egg-remember`, refuses Opal's questions and offers to the owner, and drops a memory line from the next brief.
 - A bank's own check (3-D Secure) reaches the owner's phone, as when they shop. The assistant asks the owner with `egg-approve` to take over the screen if the page waits for a code.
 
 ## What this guards, and what it does not

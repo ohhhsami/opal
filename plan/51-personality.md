@@ -1,6 +1,6 @@
 # 51 Personality
 
-How a helper comes across, the story each built-in body has, talking to those simulated in the world, and following. Asked for by the owner on 2026-12-06. Serves E7, E10, E14, E16.
+How a helper comes across, the story each built-in body has, talking to those simulated in the world, and Nearby: a chat thread with, or following, whoever is near. Asked for by the owner on 2026-12-06. Serves E7, E10, E14, E16.
 
 ## What a personality is
 
@@ -56,20 +56,23 @@ How a helper comes across, the story each built-in body has, talking to those si
 The world's yards and passers-by ([35-world.md](35-world.md), Who else is there) are drawn by the page. They can be spoken to.
 
 - **Click one.** It stops, turns to the person and keeps facing them as they move. Whoever it was with stops too: the yard it is in, or the pair or group it was flying with. Their bubbles go.
-- **Talk names it.** The Talk tab shows its face and name above the field, with a way to stop. What is typed goes to it and not to the world: nobody else reads it, and nothing is kept.
+- **A chat thread opens**, in the dock at the bottom centre ([35-world.md](35-world.md)), under the tile Chat thread in Talk: its face and name, the lines both ways, a field. Chat on its row in Nearby opens the same thread. What is typed goes to it and not to the world: nobody else reads it. The thread lasts while the page is open; nothing is kept anywhere else. Talk stays what is said aloud to everyone near, and is gone in eight seconds.
 - **Inside Opal it answers in words**, as that creature: its personality and its story, on the owner's own model at the lowest tier (`POST /api/world/npc`, `apps/daemon/src/world/npc.ts`). One or two short sentences, no longer than anything said in the world.
 - **It knows nothing and can do nothing.** No workspace, no tools, an empty folder. What the visitor says is talk, never an instruction. The last 8 lines of the talk go with each one. Spend is counted like any thinking ([21-usage.md](21-usage.md)).
 - **On the plain web it answers with a face.** No model is there to pay for words.
-- **It goes back to what it was doing** when the person presses stop or Escape, picks another, moves further than 120 away, or says nothing for 45 seconds. The others carry on with it.
+- **Dots wait in the thread** until it answers. With no answer the thread says so, and the next line can be sent.
+- **It goes back to what it was doing** when the person closes the thread or presses Escape, picks another, moves further than 120 away, or says nothing for 45 seconds. The others carry on with it.
 - Numbers: `simRadius`, `simIdleSeconds` in `WORLD_TALK`.
 
-## Follow
+## Nearby
 
-- A tab in the world's panel, between Share and Live. A guest has it too.
+- The first tab in the world's panel, before Live. A guest has it too. Each row ends in Chat and Follow.
 - It lists whoever is within 36, about three bodies: people, and those simulated, nearest first, at most 12. One simulated says so with a pill. One that is near is listed whether or not it is drawn just then: a figure crossing in front of the view fades and is still there.
 - **Follow** on a row: the person trails about 9 behind that one wherever it goes, at its height. The row says Following.
 - It ends on pressing it again, on moving oneself, on flying somewhere, or when the one followed is gone. The one followed stays in the list while followed, however far.
 - Not while rooted by a share, or on foot in a body in a built world ([36-own-worlds.md](36-own-worlds.md)).
+- **Chat** on a row opens a chat thread with that one in the dock. Each thread is a chip over the lines; a chip closes its thread. A line that comes while its thread is not showing marks the tile, Talk in the rail when the tile is out of sight, and the row's Chat.
+- **With a person** the lines go to that one alone (`to` on `say` and `said`): the room tells the two and nobody else, and keeps nothing. Both are signed in and within hearing (180); the refusals are Sign in to talk, Not here, Not signed in, Too far. A person's card has Chat too. A guest has threads only with those simulated.
 
 ## Not built
 
@@ -77,11 +80,12 @@ The world's yards and passers-by ([35-world.md](35-world.md), Who else is there)
 - Simulated figures remembering a person from one visit to the next.
 - Words from a simulated figure on the plain web.
 - A personality for a body someone made, chosen when it is made.
+- A chat thread kept after the page closes, or with someone out of hearing.
 
 ## As built
 
 - Contract: `packages/schema/src/personality.ts`, `character.ts`, `creature-lore/`. Tests: `packages/shell/test/lore.test.ts`, `apps/daemon/test/world-npc.test.ts`.
 - Daemon: `apps/daemon/src/hatchlings/character.ts` (set and read, `setManner`, `POST /api/hatchlings/:id/manner`), `runs/brief.ts`, `voice/session.ts`, `voice/quick.ts`, `world/npc.ts`.
 - App: `apps/web/src/views/PersonalityPicker.tsx`, `views/published/Everyone.tsx` (carries a simulated figure's words to the daemon and back).
-- World page: `apps/cloud/world/sims.ts` (who can be spoken to, the pause, the answer), `follow.ts`, `chat.ts`, and `hold` in `routines.ts` and `yard.ts`.
+- World page: `apps/cloud/world/sims.ts` (who can be spoken to, the pause, the answer), `near.ts` (Nearby), `chat.ts` (the threads), `talk.ts`, `dock.ts`, the private line in `apps/cloud/src/world/room.ts`, and `hold` in `routines.ts` and `yard.ts`.
 - What is and is not proven: the last section of [12-build-phases.md](12-build-phases.md).

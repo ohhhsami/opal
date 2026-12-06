@@ -1,0 +1,28 @@
+/* Talk, in the dock: twelve reactions in a row, and under them the field with the walking voice beside it. */
+.talk { display: grid; gap: 8px; min-width: 0; }
+.talk-reactions { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; margin: 0 -2px; }
+.talk-reaction { all: unset; box-sizing: border-box; display: grid; place-items: center; height: 38px; border-radius: 13px; cursor: pointer; color: var(--egg-tone-red); transition: background 140ms, scale 180ms var(--egg-ease); }
+.talk-reaction:nth-child(5n + 2) { color: var(--egg-tone-blue); }
+.talk-reaction:nth-child(5n + 3) { color: var(--egg-tone-amber); }
+.talk-reaction:nth-child(5n + 4) { color: var(--egg-tone-green); }
+.talk-reaction:nth-child(5n) { color: var(--egg-tone-violet); }
+.talk-reaction svg { display: block; transition: scale 180ms var(--egg-ease); }
+.talk-reaction:hover { background: var(--egg-hover); }
+.talk-reaction:hover svg { scale: 1.16; }
+.talk-reaction:active svg { scale: 0.92; }
+.talk-reaction:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
+.talk-reaction:disabled { opacity: 0.4; cursor: default; }
+.talk-reaction[hidden], .talk-field[hidden] { display: none; }
+/* A guest's few reactions keep their size, at the start of the row. */
+.talk-reactions:has(> [hidden]) { grid-template-columns: repeat(auto-fill, 38px); justify-content: center; gap: 6px; }
+.talk-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.talk-row:not(:has(> :not([hidden]))) { display: none; }
+.talk-field { flex: 1; height: 42px; padding: 0 16px; border-radius: 21px; }
+.talk-row > .voice-box { flex: none; gap: 6px; padding: 0; }
+.talk-row > .voice-box > .row-title { display: none; }
+.talk-row > .voice-box .btn-icon { width: 42px; height: 42px; border-radius: 21px; }
+@media (max-width: 520px) {
+  .talk-reactions { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .talk-reaction { height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { .talk-reaction, .talk-reaction svg { transition-duration: 0.01ms; } }

@@ -21,7 +21,7 @@ const NAMES: Record<string, string> = {
   // What a thing is.
   site: "globe", document: "document", together: "people",
   // The panel.
-  chat: "chat", share: "share_screen_start", live: "live", search: "search", person: "person", open: "open", close: "dismiss", grow: "arrow_maximize", shrink: "arrow_minimize",
+  chat: "chat", thread: "chat_multiple", share: "share_screen_start", live: "live", search: "search", person: "person", open: "open", close: "dismiss", grow: "arrow_maximize", shrink: "arrow_minimize",
   send: "send", add: "add", wand: "wand", cube: "cube", lock: "lock_closed", link: "link", stop: "stop", play: "play", home: "home", edit: "edit", bin: "delete", yes: "checkmark",
   sound: "speaker_2", muted: "mic_off", place: "location", door: "door_arrow_right", star: "star", back: "arrow_left", up: "arrow_up", copy: "copy", settings: "settings", undo: "arrow_undo", redo: "arrow_redo",
   move: "arrow_move", turn: "arrow_rotate_clockwise", size: "resize", paint: "color", light: "weather_sunny", flag: "flag", text: "text_t", layers: "layer", eye: "eye", download: "arrow_download", upload: "arrow_upload",

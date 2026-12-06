@@ -63,7 +63,7 @@ Two cards, the same way.
 
 ## The scene
 
-One WebGL scene the whole view wide, `@egg/shell/genesis`, drawn with three.js TSL on WebGPU, on WebGL2 where there is none. Nothing in setup is a flat picture: the signs in front of the bullets, the beads that count the steps and the plus and minus on the cards are drawn by a shader too (`onboarding/glyphs.ts`, one hidden WebGL canvas copied to each sign).
+One WebGL scene the whole view wide, `@egg/shell/genesis`, drawn with three.js TSL on WebGPU, on WebGL2 where there is none. Nothing in setup is a flat picture: the signs in front of the bullets, the beads that count the steps and the plus and minus on the cards are drawn by a shader too (`onboarding/glyphs.ts`, one hidden WebGL canvas copied to each sign). The one exception is Opal's own mark, below.
 
 One number, 0 to 4, moves everything. Each bullet done moves it on by its share of the step, so the scene changes with every thing the owner does.
 
@@ -96,10 +96,20 @@ When one of Connections' four becomes connected, Opal shows what it is for, once
 | A card | A card that pays coins into a bag, which gets a tick |
 
 - It plays for what becomes connected while the step is up, not for what was connected already. Under an open pop-up it waits for the pop-up to shut. Two at once play one after the other.
+- It plays with the owner there to see it (the owner, 2026-12-06): the page in front, and the pointer, a finger, the wheel or a key moved on it in the last six seconds. If not, as when a chat app is paired from the phone or an app is signed in to in another window, it waits and plays at the first of those (`onboarding/here.ts`). The bullet is ticked meanwhile.
 - Only while the scene rests at Opal. Leaving the step sends the shape back to the ball at once.
 - In a narrow view the shapes are made smaller so they stay inside it. The ball's own size never changes.
 - Reduced motion and the flat fallback play nothing.
 - The shapes are a flat figure facing the eye, drawn in the ball's place by distance (`genesis/acts.ts` is each moment's pieces, `shapes.ts` draws them, `glass.ts` is the glass both share). With one piece it is the ball exactly, so the swap is not seen.
+
+## The welcome, and Opal's mark
+
+- At the first step, with only loose stars to see, "Welcome to" stands over Opal's mark and name, large, where the scene's subject will be (the owner, 2026-12-06).
+- It stays through the model step's first bullet and goes at the second, or when the step is left, and never before 2.6 seconds (the owner, 2026-12-06). "Welcome to" fades. The mark and name do not: the one mark travels to the top left and gets small, to the place and size the app keeps it (`.chrome-top`), so the owner sees where it went.
+- Another model picked can undo the bullets. With fewer than two done the mark travels back and the welcome is up again, until the second is done again.
+- Otherwise it stays at the top left for the rest of setup and fades with the sheet at Begin. Setup opened past the first step starts with it there.
+- It is the app's own mark (`views/OpalBrand.tsx`) and not a shader's, on purpose: the same mark as in the room.
+- Reduced motion: it cuts to its place.
 
 ## The sheet
 
@@ -123,7 +133,7 @@ When one of Connections' four becomes connected, Opal shows what it is for, once
 |---|---|
 | `packages/shell/src/genesis/` | The scene: `mount` (the loop and the one number), `stars`, `planet`, `figure` and `surface` (the giant's shape), `body` (its skin), `giant` (its stars), `sky`, `rig`, and `glass`, `acts` and `shapes` (what Opal acts out) |
 | `packages/shell/demo/genesis.html` | The scene alone, with a slider |
-| `apps/web/src/onboarding/` | The sheet: `Onboarding` (the order and the scene), a file per step, `Bullet` (bullets and cards), `glyphs` (the signs), `Popup` (what a bullet's button opens), `Rehearsal` (setup with nothing behind it) |
+| `apps/web/src/onboarding/` | The sheet: `Onboarding` (the order and the scene), a file per step, `Bullet` (bullets and cards), `glyphs` (the signs), `Popup` (what a bullet's button opens), `Welcome` (the welcome and Opal's mark), `here` (whether the owner is at the page), `Rehearsal` (setup with nothing behind it) |
 | `apps/daemon/src/onboarding.ts` | `GET` and `POST /api/onboarding`, and under it `/reply`, `/openai`, `/workspace`, `/finish` |
 | `apps/daemon/src/runs/claude-sign-in.ts` | Asking Claude Code who is signed in |
 
@@ -142,6 +152,8 @@ The pop-ups, the same day, against a copy with the cloud pretended: each opens o
 
 With no cloud, the same day: the chat and apps bullets open their pop-ups, the card says what comes first, and nothing is sent anywhere by opening them.
 
-What Opal acts out, the same day: all four in the rehearsal at 1440 and 600 wide, on WebGPU and on WebGL2 forced, at 60 frames a second; two in a row; leaving the step; nothing with reduced motion. On the real step, with the daemon's answer changed in the browser: a chat app becoming paired plays, apps connected under a pop-up wait for it to shut, and what was there already plays nothing. `packages/shell/test/acts.test.ts`.
+What Opal acts out, the same day: all four in the rehearsal at 1440 and 600 wide, on WebGPU and on WebGL2 forced, at 60 frames a second; two in a row; leaving the step; nothing with reduced motion. On the real step, with the daemon's answer changed in the browser: a chat app becoming paired plays, apps connected under a pop-up wait for it to shut, and what was there already plays nothing. With nobody at the page a chat app paired plays nothing in 9 seconds and its bullet is ticked; it plays when the pointer moves, and with no wait when the pointer was moving. `packages/shell/test/acts.test.ts`.
 
-Not proven: Opal acting out a cloud, chat app, app or card really connected, a real sign-in from the pop-up's terminal, a chat app or an app connected from its pop-up with a real cloud or on the shared worker, a real OpenAI key, a spoken hello to the voice on this Mac (a test tone is not speech), the cloud set up from here, a card added from here, WebGL2 on a machine without WebGPU.
+The welcome, the same day, in the rehearsal at 1440 and 600 wide: it stands still over the stars, stays with one bullet done, leaves at the second, and the mark comes to rest at 26, 19, 65 by 32, where the app's is; another model picked brings it back and the second bullet sends it off again; reduced motion cuts; the real setup opened at Connections has it there from the start. On the real model step, with the daemon's answers made up in the browser: all three done already leaves after 2.6 seconds, ChatGPT not signed in brings it back, signed in sends it off, and it stays off through Voice and back.
+
+Not proven: an act waiting while the page is behind another window or tab (only an idle pointer was tried), Opal acting out a cloud, chat app, app or card really connected, a real sign-in from the pop-up's terminal, a chat app or an app connected from its pop-up with a real cloud or on the shared worker, a real OpenAI key, a spoken hello to the voice on this Mac (a test tone is not speech), the cloud set up from here, a card added from here, WebGL2 on a machine without WebGPU.

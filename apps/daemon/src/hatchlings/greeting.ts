@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { allRecords } from "../data/records.ts";
 import type { Services } from "../services.ts";
 import { called } from "../you.ts";
+import { small } from "../runs/small.ts";
 
 const MAX_TOKENS = 20_000;
 /** What it reads: things dated this close to now, and things added or changed this recently. */
@@ -128,14 +129,13 @@ export class Greeting {
   }
 
   private async write(notes: string[]): Promise<string | null> {
-    const { driver, settings, egg, spend } = this.s;
+    const { settings, egg, spend } = this.s;
     const cwd = join(egg.dir, "runs", "scratch", "greeting");
     mkdirSync(cwd, { recursive: true });
-    const model = settings.models.reader ?? (driver.name === "claude" ? "haiku" : null);
     // A line that comes back joined or long is refused; it gets one more try before the plain hello stands in.
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const result = await driver.drive({ run: "greeting", cwd, brief: BRIEF, prompt: notes.join("\n"), tools: [], model, effort: "low", resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+        const result = await small(this.s, settings.models.reader, "low", { run: "greeting", cwd, brief: BRIEF, prompt: notes.join("\n"), tools: [], effort: "low", resume: null, signal: AbortSignal.timeout(60_000), writes: false, network: [], sandbox: settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
         for (const u of result.usage ?? []) spend.add({ kind: "check", ...u });
         if (!result.ok) return null;
         const line = clean(result.text);

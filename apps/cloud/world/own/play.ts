@@ -1,6 +1,7 @@
-// Play (plan/36-own-worlds.md). A visitor flies, as in the world everyone shares. Flying up to a free body shows one
-// button with its label, in the panel; pressing it asks the world for that body, and when the world says it is theirs the person
-// runs and jumps as it: this part then moves the person every frame, with the walking model. The rules run here too.
+// Play (plan/36-own-worlds.md). A visitor flies, as in the world everyone shares. Every free body has a button with
+// its label in the panel, under Play; pressing one asks the world for that body, and when the world says it is theirs
+// the person runs and jumps as it: this part then moves the person every frame, with the walking model. The rules run
+// here too.
 import * as THREE from "three";
 import type { OwnScene, Spawn, Vec } from "@egg/schema/own-world";
 import { CAMERA, VIEW } from "../config.ts";
@@ -24,15 +25,15 @@ export function init(ctx: Ctx): void {
   const use = ctx.use as Partial<Services>;
   const myId = (): string => use.net?.id() ?? "";
 
-  // The buttons that apply now, in the panel under the world's name: step into the body the person is beside; or, in
-  // a body, ready and leave. Whoever builds can also put the scene back as it starts.
-  const enterLabel = el("span");
-  const enter = el("button", "btn-primary own-enter", { type: "button" }, icon("door", 16), enterLabel);
+  // The buttons that apply now, in the panel under Play: step into a free body, the one the person is beside first;
+  // or, in a body, ready and leave. Whoever builds can also put the scene back as it starts.
+  const enters = el("div", "own-enters", { role: "group", "aria-label": "Enter" });
+  let entersDrawn = "";
   const ready = el("button", "btn", { type: "button", "aria-pressed": "false" }, icon("yes", 15), "Ready");
   const leave = el("button", "btn", { type: "button" }, icon("back", 15), "Leave");
   const reset = iconButton("undo", "Reset", { className: "btn" });
   const bar = ownPanel().actions;
-  bar.append(enter, ready, leave);
+  bar.append(enters, ready, leave);
   ownPanel().beside.append(reset);
 
   let walker: Walker | null = null;
@@ -112,19 +113,29 @@ export function init(ctx: Ctx): void {
   const show = (): void => {
     const playing = store.mode === "play" && store.scene !== null;
     const inBody = walker !== null;
-    enter.hidden = !playing || inBody || !offered;
-    if (offered) enterLabel.textContent = `Enter ${offered.label}`;
+    const free = playing && !inBody ? store.scene!.spawns.filter((s) => typeof store.shared.get(`seat:${s.id}`) !== "string") : [];
+    const first = free.find((s) => s.id === offered?.id) ?? free[0];
+    const drawn = `${first?.id}>${free.map((s) => `${s.id}:${s.label}`).join("|")}`;
+    if (drawn !== entersDrawn) {
+      entersDrawn = drawn;
+      enters.replaceChildren(...free.map((spawn) => {
+        const label = spawn.label || "Player";
+        const one = el("button", spawn === first ? "btn-primary own-enter" : "btn own-enter", { type: "button" }, icon("door", 16), el("span", "", {}, free.length === 1 ? `Enter ${label}` : label));
+        if (free.length > 1) one.setAttribute("aria-label", `Enter ${label}`);
+        one.addEventListener("click", () => {
+          if (!use.net?.account()) { use.panel?.signIn(); return; }
+          put(`seat:${spawn.id}`, myId());
+        });
+        return one;
+      }));
+    }
+    enters.hidden = free.length === 0;
     ready.hidden = leave.hidden = !playing || !inBody;
     ready.setAttribute("aria-pressed", String(store.shared.get(`ready:${myId()}`) === true));
     reset.hidden = !playing || !mayBuild();
-    bar.hidden = enter.hidden && ready.hidden;
+    bar.hidden = enters.hidden && ready.hidden;
   };
 
-  enter.addEventListener("click", () => {
-    if (!offered) return;
-    if (!use.net?.account()) { use.panel?.signIn(); return; }
-    put(`seat:${offered.id}`, myId());
-  });
   ready.addEventListener("click", () => {
     const key = `ready:${myId()}`;
     if (store.shared.get(key) === true) drop(key);

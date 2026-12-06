@@ -5,10 +5,10 @@ import { type GrowthPath, type GrowthRecord, nextStage, PART_NAMES, slug, STAGE_
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { chiefModel } from "../runs/models.ts";
 import type { Services } from "../services.ts";
 import { COST, WRITTEN } from "./ideas.ts";
 import type { Evidence } from "./signals.ts";
+import { small } from "../runs/small.ts";
 
 export type Reviewed = { record: GrowthRecord; evidence: Evidence; name: string; changed: boolean };
 
@@ -99,7 +99,7 @@ export async function look(s: Services, reviewed: Reviewed[]): Promise<Map<strin
   const cwd = join(s.egg.dir, "runs", "scratch", "growth");
   mkdirSync(cwd, { recursive: true });
   try {
-    const result = await s.driver.drive({ run: "growth", cwd, brief: BRIEF, prompt: `Write ideas for:\n${notes}`, tools: [], model: chiefModel(s.driver.name, null, s.settings.models.thinker), effort: "low", resume: null, signal: AbortSignal.timeout(120_000), writes: false, network: [], sandbox: s.settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
+    const result = await small(s, s.settings.models.thinker, "high", { run: "growth", cwd, brief: BRIEF, prompt: `Write ideas for:\n${notes}`, tools: [], effort: "low", resume: null, signal: AbortSignal.timeout(120_000), writes: false, network: [], sandbox: s.settings.sandbox, maxTokens: MAX_TOKENS, onEvent: () => undefined });
     for (const u of result.usage ?? []) s.spend.add({ kind: "check", ...u });
     if (!result.ok) return new Map();
     const ids = (kind: string) => new Set(todo.filter((r) => r.record.subjectKind === kind).map((r) => r.record.subject));

@@ -49,6 +49,8 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 .chrome-share { height: 28px; padding: 0 10px 0 8px; border-radius: 10px; gap: 6px; font-size: 13px; color: var(--egg-ink); background: transparent; }
 .chrome-share:hover { background: var(--egg-hover); }
 .opal-brand { display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--egg-ink); font-family: var(--egg-font-display); font-size: 22px; letter-spacing: -0.01em; }
+button.opal-brand { all: unset; display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--egg-ink); font-family: var(--egg-font-display); font-size: 22px; letter-spacing: -0.01em; cursor: pointer; border-radius: 10px; }
+button.opal-brand:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 /* The way around, beside the page. */
 .rail { --rail-open-content: 190px; --rail-fade-out: 100ms; --rail-padding: 8px; container: nav-rail / inline-size; position: fixed; z-index: 20; left: 22px; top: 74px; width: calc(var(--rail-open-content) + 2 * var(--rail-padding)); max-height: calc(100vh - 190px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; padding: var(--rail-padding); border-radius: 20px; background: color-mix(in oklch, var(--egg-surface) 62%, transparent); backdrop-filter: blur(20px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong); transition: width 240ms var(--egg-ease); }
 /* Longer than the window, it scrolls: nothing in it is squeezed to make room, and the end with more beyond it fades. */

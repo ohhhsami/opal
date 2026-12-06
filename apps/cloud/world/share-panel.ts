@@ -1,11 +1,11 @@
 // The Share tab: what to share, the one button that starts it or asks whoever is near to join theirs, and what this
-// page has live. Also puts the voice row under Talk. A visitor who is not signed in is not shown the tab.
+// page has live. Also puts the walking voice beside Talk's field. A visitor who is not signed in is not shown the tab.
 import { WORLD_TALK, type ShareKind } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
 import { el } from "./parts.ts";
 import { captureFor } from "./share-capture.ts";
 import { cards } from "./share-cards.ts";
-import { KIND_LABEL, button, field, pill, type PillState } from "./share-dom.ts";
+import { KIND_ICON, KIND_LABEL, button, field, pill, type PillState } from "./share-dom.ts";
 import { gamePicker } from "./share-game.ts";
 import * as join from "./share-join.ts";
 import { voiceBox } from "./share-voice.ts";
@@ -37,8 +37,13 @@ export function init(ctx: Ctx): void {
     const games = gamePicker(ctx, render);
 
     const title = field("Title", WORLD_TALK.titleMax);
-    const modeButtons = MODES.map((kind) => button("seg-one", { text: KIND_LABEL[kind], press: () => { mode = kind; if (kind === "game") games.refresh(); render(); } }));
-    const modes = el("div", "seg", { role: "group", "aria-label": "Kind", "data-fill": "" }, ...modeButtons);
+    // The four kinds, two by two at the left: each its icon over its name, in the kind's own tone.
+    const modeButtons = MODES.map((kind) => {
+      const b = button("tile", { icon: KIND_ICON[kind], text: KIND_LABEL[kind], press: () => { mode = kind; if (kind === "game") games.refresh(); render(); } });
+      b.dataset.kind = kind;
+      return b;
+    });
+    const modes = el("div", "tiles", { role: "group", "aria-label": "Kind" }, ...modeButtons);
     const goWord = el("span", "", {}, "Share");
     const go = el("button", "btn-primary share-go", { type: "button" }, goWord);
     go.addEventListener("click", () => void launch());
@@ -51,9 +56,10 @@ export function init(ctx: Ctx): void {
     preview.autoplay = true;
     preview.playsInline = true;
 
-    const body = el("div", "stack", {}, live.requests, live.group, modes, title, games.root, el("div", "share-launch", {}, go, cancel), status, live.stack, preview);
+    const body = el("div", "tiles-body", {}, modes, el("div", "tiles-rest", {}, live.requests, live.group, title, games.root, el("div", "share-launch", {}, go, cancel), status, live.stack, preview));
     ctx.use.panel.slot("share").append(body);
-    ctx.use.panel.slot("chat").append(voice.root);
+    const talk = ctx.use.panel.slot("talk");
+    (talk.querySelector(".talk-row") ?? talk).append(voice.root);
 
     async function launch(kind: Mode = mode, asked = true): Promise<void> {
       if (!signedIn(ctx)) return ctx.use.panel.signIn();

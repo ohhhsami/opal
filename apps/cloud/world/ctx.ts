@@ -7,8 +7,11 @@ import type { IconName } from "./icon-paths.ts";
 import type { displayLights } from "./display-light.ts";
 import type { StudioLook } from "./studio.ts";
 
-/** `world` is a tab only in a world someone builds; `search` only in the world everyone shares. */
-export type Tab = "chat" | "share" | "follow" | "live" | "search" | "world";
+/**
+ * `talk`, `chat` and `share` are the dock's, at the bottom; the rest are the panel's, at the top left. `world` is a
+ * tab only in a world someone builds; `search` only in the world everyone shares.
+ */
+export type Tab = "talk" | "chat" | "share" | "near" | "live" | "search" | "world" | "worlds";
 export type Billboard = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
 /** Something in the scene that can be clicked. `shown` false means it is passed through. Higher `priority` wins over nearer. */
@@ -79,6 +82,9 @@ export type Sim = {
   hold(to: THREE.Vector3 | null): void;
 };
 
+/** Someone a chat is with: a person near, or one simulated. `key` is the person's id, or `sim:` and its id. */
+export type Partner = { key: string; name: string; look: string; seed: string; sim: Sim | null };
+
 /**
  * Something that can stand between the view and what is being read (sight.ts). `box` is where it stands, for good;
  * `ball` is a point that moves, and how far it reaches round it. `root` is thinned by sight itself. `fade` is told
@@ -112,7 +118,9 @@ export type Events = {
   person: { id: string | null };
   /** Someone simulated is being spoken to, or with null no longer. */
   sim: { sim: Sim | null };
-  /** Which panel tab is showing. */
+  /** A line of the talk with one simulated: the person's words, or its answer. An answer with neither words nor a face is none. */
+  simLine: { sim: Sim; from: "you" | "it"; text?: string; icon?: IconName };
+  /** A tab was chosen, in the panel or in the dock. */
   tab: { tab: Tab };
   /** A key that no part took: Escape closes things in order. Return true from a handler through `ctx.escape`. */
   resize: { width: number; height: number };
@@ -171,12 +179,15 @@ export type Services = {
     people(): Map<string, Person>;
     drawnAt(id: string): THREE.Vector3 | null;
   };
-  /** panel.ts: the glass panel at the top left. */
+  /** panel.ts: the glass panel at the top left, and the dock at the bottom. A tab is found in whichever has it. */
   panel: {
     show(tab: Tab): void;
+    /** The panel's own tab. */
     tab(): Tab;
     /** The element a tab's own part fills. */
     slot(tab: Tab): HTMLElement;
+    /** A dot on a tab: something in it has not been looked at. */
+    mark(tab: Tab, on: boolean): void;
     /** Asks the person to sign in: the network's page on the web, Egg itself inside Egg. */
     signIn(): void;
   };
@@ -190,6 +201,17 @@ export type Services = {
     talk(sim: Sim | null): void;
     /** Says words to the one being spoken to. False when there is none. */
     say(text: string): boolean;
+    /** Drops what was said with one, kept for the visit. */
+    forget(id: string): void;
+  };
+  /** chat.ts: the threads in the dock's Chat tab. */
+  chat: {
+    /** Opens the thread with someone, and shows it. */
+    open(one: Partner): void;
+    /** A line came in that has not been looked at. */
+    unread(key: string): boolean;
+    /** Puts the keys in the open thread's field. False when Chat is not showing one. */
+    focus(): boolean;
   };
   /** The lower edge of this person's share row, above their name and current speech. */
   shareBase(id: string): THREE.Vector3 | null;
