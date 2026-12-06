@@ -467,6 +467,15 @@
         "pnpm build && export EGG_AGENT=fake EGG_PORT=4738 EGG_HOME=$PWD/.staging/links/eggs EGG_CONFIG_DIR=$PWD/.staging/links/config; node apps/daemon/.staging/links-check.ts & exec node apps/daemon/src/main.ts --serve-web"
       ],
       "port": 4738
+    },
+    {
+      "name": "samples",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_PORT=4321 EGG_HOME=$PWD/.staging/samples/eggs EGG_CONFIG_DIR=$PWD/.staging/samples/config; exec node apps/daemon/src/main.ts --serve-web"
+      ],
+      "port": 4321
     }
   ]
 }

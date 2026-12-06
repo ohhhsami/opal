@@ -54,11 +54,6 @@
   background: transparent;
   box-shadow: none;
 }
-@media (min-width: 1050px) {
-  .app[data-personal]:has(.side-column .waiting-toast, .side-column .pw-live) .pw-surface.panel[data-place] {
-    right: max(290px, calc((100vw - 1000px) / 2));
-  }
-}
 @media (max-width: 700px) {
   .app .pw-surface.panel[data-place] {
     left: 58px;
@@ -75,8 +70,5 @@
   .app .pw-surface.panel[data-place="folders"] {
     left: max(82px, 7vw);
     right: max(82px, 7vw);
-  }
-  .app:has(.side-column .waiting-toast, .side-column .pw-live) .pw-surface.panel[data-place="folders"] {
-    right: max(290px, 7vw);
   }
 }

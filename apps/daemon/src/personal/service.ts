@@ -11,6 +11,7 @@ import { Catalog } from "./folders.ts";
 import { WorkspaceIndex, signature } from "./index.ts";
 import { inbox, type Message } from "./mail.ts";
 import { syncRailApprovals, pendingRail } from "./rail-approval.ts";
+import { checkedTasks, clearChecked, keepChecked, previousValue, uncheck } from "./checked.ts";
 import { range, instant, type Window } from "./time.ts";
 
 export class PersonalWorkspace {
@@ -127,6 +128,7 @@ export class PersonalWorkspace {
       findingCurios: !!db.get("SELECT 1 FROM curio_topics WHERE due=0 LIMIT 1"),
       savedCurios: db.all<{ key: string }>("SELECT key FROM personal_state WHERE facet='saved-curio'").map((s) => s.key),
       rows,
+      checkedTasks: checkedTasks(index, rows.filter((r) => r.kind === "tasks")),
       folders,
       partialHistory: db.meta("personal:mail-gap") === "1",
       declinedViews: db.all<{ key: PersonalPlace }>("SELECT key FROM personal_state WHERE facet='declined-view'").map(r => r.key),
@@ -162,6 +164,10 @@ export class PersonalWorkspace {
       const pending = pendingRail(this.s, place);
       if (pending) void this.s.proposals.withdraw(pending.id);
     }
+    this.tell();
+  }
+  clearChecked() {
+    clearChecked(this.index);
     this.tell();
   }
   thread(id: string) {
@@ -223,6 +229,10 @@ export class PersonalWorkspace {
   ) {
     const { index } = this;
     if (b.workspace && b.workspace !== index.db.meta("personal:workspace")) throw new HttpError(409, "Workspace changed");
+    if (b.op === "undone") {
+      if (!uncheck(index, b.key)) throw new HttpError(409, "The original changed. Open it again.");
+      return this.tell();
+    }
     const found = index.rows(w).find((r) => r.row.key === b.key);
     const row = this.summary(w).rows.find((r) => r.key === b.key);
     if (!row || b.revision !== row.revision) throw new HttpError(409, "The original changed. Open it again.");
@@ -238,7 +248,10 @@ export class PersonalWorkspace {
     } else if (b.op === "rate" && row.curio && b.rating && typeof b.feedbackRevision === "string")
       this.curios.rate(row, b.rating, b.remark ?? "", b.feedbackRevision);
     else if (b.op === "collapse" && row.kind === "live") index.remember(row.key, "collapsed", "1");
-    else if (b.op === "done" && row.kind === "tasks" && row.canComplete && !found) index.remember(row.key, "done", row.revision);
+    else if (b.op === "done" && row.kind === "tasks" && row.canComplete && !found) {
+      index.remember(row.key, "done", row.revision);
+      keepChecked(index, row, { kind: "done" });
+    }
     else if (row.occurrence && ["done", "skip", "move"].includes(b.op)) {
       if (b.op === "move" && (!b.date || !Number.isFinite(instant(b.date, w.zone)))) throw new HttpError(400, "Choose a date");
       let moved = b.date;
@@ -248,7 +261,12 @@ export class PersonalWorkspace {
         moved = Temporal.PlainDate.from(moved).toPlainDateTime(local.toPlainTime()).toZonedDateTime(zone).toInstant().toString();
       }
       index.remember(row.key, "occurrence", b.op === "move" ? "move:" + moved : b.op);
-    } else if (b.op === "done" && row.kind === "tasks" && found?.mapping.done) set(row, found.mapping.done.field, found.mapping.done.is);
+      if (b.op === "done" && row.kind === "tasks") keepChecked(index, row, { kind: "occurrence" });
+    } else if (b.op === "done" && row.kind === "tasks" && found?.mapping.done) {
+      const undo = previousValue(index, row, found.mapping.done.field);
+      set(row, found.mapping.done.field, found.mapping.done.is);
+      keepChecked(index, row, undo);
+    }
     else if (b.op === "check" && row.kind === "lists" && found?.mapping.checked) {
       const child = row.children?.find((c) => c.id === b.child);
       if (!child || child.revision !== b.childRevision || child.occurrence !== b.childOccurrence)

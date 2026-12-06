@@ -111,6 +111,11 @@ export function act(row: PersonalRow, op: string, extra: Record<string, string |
       invalidate();
     });
 }
+export function clearChecked() {
+  void post("/api/personal/clear-checked" + queryString(), {})
+    .then(invalidate)
+    .catch((e: Error) => toast(e.message));
+}
 export function pin(place: PersonalPlace, on: boolean) {
   if (!snapshot.workspace) return;
   void post("/api/personal/pin", { place, on, workspace: snapshot.workspace })

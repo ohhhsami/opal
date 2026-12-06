@@ -15,7 +15,9 @@ import type { CSSProperties } from "react";
 import { useStore } from "../state.ts";
 import { Sheet } from "../views/overlays.tsx";
 import { Folders } from "./Folders.tsx";
-import { act, pin, linkedView, calendarStart, invalidate, openOriginal, usePersonal } from "./store.ts";
+import { ListChildren, TaskCheck } from "./Checks.tsx";
+import { SourcePick } from "./SourcePick.tsx";
+import { act, pin, linkedView, calendarStart, clearChecked, openOriginal, usePersonal } from "./store.ts";
 import "./workspace.css";
 import "./layouts.css";
 
@@ -61,7 +63,9 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
   const [lane, setLane] = useState("");
   const thread = useStore((s) => (s.nav.personalSource?.kind === "thread" ? s.nav.personalSource.id : undefined));
   const wide = useReadingPane();
-  const total = s.rows.filter((r) => r.kind === place);
+  const total = s.rows.filter((r) => r.kind === place).concat(place === "tasks" ? (s.checkedTasks ?? []) : []);
+  const open = (r: PersonalRow) => !r.checked;
+  const ticked = place === "tasks" ? (s.checkedTasks?.length ?? 0) : 0;
   const [query, search] = useState(""),
     [source, filterSource] = useState(""),
     [unread, filterUnread] = useState(false);
@@ -142,6 +146,11 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
         <h1 className="home-title">{placeNames[place]}</h1>
         <span className="panel-head-end">
           {s.offline && <small role="status">Offline</small>}
+          {ticked > 0 && (
+            <button type="button" className="egg-button" disabled={s.offline} onClick={clearChecked}>
+              Clear {ticked}
+            </button>
+          )}
           {!s.pins.includes(place) && <button type="button" className="egg-icon-button" aria-label={`Add ${placeNames[place]} to your rail`} title="Add to rail" onClick={() => pin(place, true)}><Icon name="pin" size={16} /></button>}
           {place === "calendar" && (
             <div role="group" aria-label="Calendar view" className="egg-segmented pw-switch">
@@ -224,19 +233,14 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
                   }}
                 />
                 {sources.length > 1 && (
-                  <select
-                    aria-label="Filter by source"
+                  <SourcePick
+                    sources={sources}
                     value={source}
-                    onChange={(e) => {
-                      filterSource(e.target.value);
+                    onPick={(v) => {
+                      filterSource(v);
                       paging(0);
                     }}
-                  >
-                    <option value="">All sources</option>
-                    {sources.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
+                  />
                 )}
                 {place === "inbox" && (
                   <div className="egg-segmented pw-switch" role="group" aria-label="Inbox filter">
@@ -266,14 +270,14 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
                 {["Overdue", "Today", "Upcoming", "Undated"].map((g) => (
                   <button
                     key={g}
-                    data-occupied={total.some((r) => group(r) === g) || undefined}
+                    data-occupied={total.some((r) => open(r) && group(r) === g) || undefined}
                     aria-pressed={lane === g}
                     onClick={() => {
                       setLane(lane === g ? "" : g);
                       paging(0);
                     }}
                   >
-                    <strong>{total.filter((r) => group(r) === g).length}</strong>
+                    <strong>{total.filter((r) => open(r) && group(r) === g).length}</strong>
                     {g}
                   </button>
                 ))}
@@ -329,29 +333,20 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
                     {(!i || group(shown[i - 1]) !== g) && (
                       <h2 className="pw-group">
                         {g}
-                        <span>{sorted.filter((x) => group(x) === g).length}</span>
+                        <span>{sorted.filter((x) => open(x) && group(x) === g).length}</span>
                       </h2>
                     )}
                     <div
                       className="pw-section-item"
                       style={{ "--entry-color": entryColor(r), ...(place === "calendar" ? calendarPaint(r) : {}) } as CSSProperties}
                       data-expanded={expanded === r.key || undefined}
+                      data-done={r.checked || undefined}
                     >
                       {place === "passes" ? (
                         <PassCard row={r} open={() => pass(r)} details={() => detail(details === r.key ? "" : r.key)} />
                       ) : (
                         <div className="pw-row">
-                          {r.canComplete && (
-                            <button
-                              type="button"
-                              className="egg-bare focus-mark focus-check"
-                              disabled={s.offline}
-                              aria-label={"Complete " + r.title}
-                              onClick={() => void act(r, "done")}
-                            >
-                              <Icon name="circle" size={17} />
-                            </button>
-                          )}
+                          {r.canComplete && <TaskCheck row={r} offline={s.offline} />}
                           {place === "inbox" && (
                             <span className="pw-sender" aria-hidden="true">
                               {r.title.trim().charAt(0)}
@@ -392,14 +387,14 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
                               Show pass
                             </button>
                           )}
-                          <button
+                          {!r.checked && <button
                             className="egg-icon-button"
                             aria-label={"Details for " + r.title}
                             aria-expanded={details === r.key}
                             onClick={() => detail(details === r.key ? "" : r.key)}
                           >
                             <Icon name="more-horizontal" size={16} />
-                          </button>
+                          </button>}
                         </div>
                       )}
                       {place === "lists" && total.length > 3 && expanded !== r.key && (
@@ -411,31 +406,7 @@ export function Workspace({ place, hidden }: { place: PersonalPlace; hidden: boo
                           ))}
                         </ul>
                       )}
-                      {expanded === r.key &&
-                        r.children?.map((x) => (
-                          <div className="pw-child" key={x.id}>
-                            {x.checked !== undefined && (
-                              <input
-                                className="egg-check"
-                                type="checkbox"
-                                aria-label={x.title}
-                                checked={x.checked}
-                                disabled={s.offline}
-                                onChange={() =>
-                                  void act(r, "check", {
-                                    child: x.id,
-                                    childRevision: x.revision,
-                                    checked: !x.checked,
-                                    ...(x.occurrence ? { childOccurrence: x.occurrence } : {}),
-                                  })
-                                }
-                              />
-                            )}
-                            <button className="egg-bare" onClick={() => openOriginal({ kind: "record", id: x.id })}>
-                              {x.title}
-                            </button>
-                          </div>
-                        ))}
+                      {expanded === r.key && <ListChildren row={r} offline={s.offline} />}
                       {details === r.key && (
                         <div className="pw-details">
                           <small>

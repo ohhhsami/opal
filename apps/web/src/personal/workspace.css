@@ -259,9 +259,6 @@
   .app[data-personal] .pw-surface {
     left: max(248px, calc((100vw - 940px) / 2));
   }
-  .app[data-personal]:has(.side-column .waiting-toast, .side-column .pw-live) .pw-surface {
-    right: max(344px, calc((100vw - 940px) / 2));
-  }
 }
 @media (max-width: 700px) {
   .app[data-personal] .rail {

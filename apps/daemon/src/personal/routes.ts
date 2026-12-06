@@ -59,6 +59,7 @@ export function personalRoutes(r: Router, services: () => Services) {
       window(c.query),
     ),
   );
+  r.post("/api/personal/clear-checked", () => p().clearChecked());
   r.post("/api/personal/pin", async (c) => {
     const b = z.object({ place: z.enum(places), on: z.boolean(), workspace: z.string().optional() }).parse(await c.body());
     p().pin(b.place, b.on, b.workspace);

@@ -111,3 +111,69 @@
 .pw-lanes button[data-occupied] {
   background: color-mix(in srgb, var(--lane, var(--egg-accent)) 10%, var(--egg-surface));
 }
+
+/* A list's items: Opal's tick, small text, set in under the list's title. */
+.pw-children {
+  margin: 0 0 8px;
+  padding: 0 14px 0 50px;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+.pw-children .pw-child {
+  padding: 4px 0;
+  align-items: flex-start;
+  font-size: var(--egg-text-s);
+  line-height: 1.4;
+  color: var(--egg-ink);
+}
+.pw-children .egg-check-rest {
+  flex: none;
+  margin-top: calc((var(--egg-text-s) * 1.4 - 15px) / 2);
+}
+.pw-children .pw-child > .egg-bare:last-child {
+  text-align: start;
+}
+.pw-child[data-done] > .egg-bare:last-child,
+.pw-section-item[data-done] .pw-primary {
+  color: var(--egg-ink-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--egg-line-strong);
+}
+.pw-section-item[data-done] :is(time, .pw-primary small) {
+  color: var(--egg-ink-3);
+}
+
+/* Source filter: a quiet pill like the segmented switches beside it. */
+.pw-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: var(--egg-text-s);
+  font-weight: 500;
+  color: var(--egg-ink-2);
+  background: var(--egg-surface-2);
+}
+.pw-source:hover,
+.pw-source[aria-expanded="true"] {
+  color: var(--egg-ink);
+}
+.pw-source-menu .egg-menu {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.pw-source-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  color: var(--egg-accent);
+}
+.pw-source-menu .egg-menu-item {
+  justify-content: flex-start;
+}
+.pw-source-menu .egg-menu-item > .pw-source-mark {
+  flex: none;
+}

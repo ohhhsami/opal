@@ -85,6 +85,8 @@ export type PersonalRow = {
   code?: string;
   party?: string;
   canComplete?: boolean;
+  /** A task the owner ticked, kept in My Tasks until cleared. */
+  checked?: boolean;
   evidence: ItemRef[];
   occurrence?: string;
   series?: string;
@@ -106,6 +108,8 @@ export type WorkspaceSummary = {
   savedCurios?: string[];
   partialHistory?: boolean;
   rows: PersonalRow[];
+  /** Ticked tasks kept until the owner clears them. Not in rows, so nothing counts them as open. */
+  checkedTasks?: PersonalRow[];
   folders: Folder[];
   hasItems: boolean;
   hasDesktop?: boolean;
