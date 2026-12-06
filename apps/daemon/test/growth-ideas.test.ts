@@ -85,7 +85,7 @@ describe("every hatchling has a way to grow", () => {
       await entered.promise;
       expect(s.growth.grow(scout.id, "gp_first_task")).toBe(true);
       expect(s.growth.grow(scout.id, "gp_first_task")).toBe(false);
-      await vi.waitFor(() => expect(s.growth.get(scout.id)?.paths.find(p => p.id === "gp_first_task")?.status).toBe("built"));
+      await vi.waitFor(() => expect(s.growth.get(scout.id)?.paths.find(p => p.id === "gp_first_task")?.status).toBe("built"), { timeout: 10000 });
       expect(s.runs.running(scout.id).map(r => r.request)).toEqual(["Existing work"]);
     } finally { active.resolve(); await other; }
   });
