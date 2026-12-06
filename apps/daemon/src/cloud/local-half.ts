@@ -137,7 +137,7 @@ export class LocalHalf {
    * Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. A routine
    * says so, so it counts against the day's runs there; what the owner asked for never does.
    */
-  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false, operation?: string): Promise<{ run: string | null; error?: string }> {
+  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false, operation?: string, scope?: string): Promise<{ run: string | null; error?: string }> {
     const state = await this.state(h.id).catch(() => null);
     const thinker = state?.machine?.thinksWith;
     const noStoredChoice = !!state?.machine && !thinker && !state.machine.signedIn?.length && !Object.keys(this.held()).length;
@@ -147,7 +147,7 @@ export class LocalHalf {
       return { run: null, error: "needs-sign-in" };
     }
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
-    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${source === "conversation" ? "?from=conversation" : source ? "?from=routine" : ""}`, task === undefined ? {} : { task, operation }).catch(error => {
+    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${source === "conversation" ? "?from=conversation" : source ? "?from=routine" : ""}`, task === undefined ? {} : { task, operation, scope }).catch(error => {
       if (error instanceof Error && /^Cloud (400|401|403|404|409|422|429):/.test(error.message)) return { run: null, error: error.message };
       if (operation && !state?.operationReceipts) return { run:null, error:"Delivery is unknown on this worker. Check its activity before retrying." };
       throw error;
@@ -266,7 +266,7 @@ export class LocalHalf {
           db.transaction(() => finish(this.apply(h, item, file)));
         } catch (error) {
           if (!(error instanceof Error && (error.name === "ZodError" || error instanceof OpsError))) throw error;
-          db.transaction(() => finish({ seq, outcome: "rejected", note: error.message.slice(0, 280) }));
+          db.transaction(() => finish({ seq, outcome: "rejected", note: plainRefusal(error) }));
         }
       }
     }
@@ -351,7 +351,8 @@ export class LocalHalf {
       case "finding": {
         const finding = FindingPayload.parse(item.payload);
         const card = finding.card as { kind?: string; content?: Record<string, unknown> } | undefined;
-        stage.card({ kind: card?.kind ?? "note", content: { title: finding.title, ...(card?.content ?? { text: item.why }), sources: item.sources }, by: h.id });
+        // A finding's title may be longer than a card's. It is shortened, never a reason to lose the result.
+        stage.card({ kind: card?.kind ?? "note", content: { title: clipTitle(finding.title), ...(card?.content ?? { text: item.why }), sources: item.sources }, by: h.id });
         return { seq, outcome: "applied" };
       }
       case "file": {
@@ -380,6 +381,18 @@ export class LocalHalf {
       case "definition-patch": throw new Error("A definition patch needs the gate.");
     }
   }
+}
+
+/** The longest title a card takes (`CardContent`). */
+const CARD_TITLE = 60;
+export const clipTitle = (title: string): string => title.length <= CARD_TITLE ? title : `${title.slice(0, CARD_TITLE - 1).trimEnd()}…`;
+
+/** Why a result was not kept, in words the owner can read: never a validator's raw output. */
+export function plainRefusal(error: Error): string {
+  const issue = (error as { issues?: { path?: (string | number)[]; message?: string }[] }).issues?.[0];
+  if (!issue) return error.message.slice(0, 280);
+  const where = (issue.path ?? []).filter((p) => typeof p === "string").join(" ") || "result";
+  return `Its ${where} did not fit: ${(issue.message ?? "not accepted").replace(/\.$/, "")}.`.slice(0, 280);
 }
 
 /**

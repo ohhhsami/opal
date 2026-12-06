@@ -10,6 +10,8 @@ export type Run = {
   status: RunStatus; outcome: string | null; tokens: number; log_offset: number; attempts: number; ended_at: string | null;
   /** The agent's last words, kept with the run so the local half can read them after another run has started. */
   answer?: string | null;
+  /** The conversation the owner asked this in, as the local half names it. A sign-in yes covers it: plan/47-logins.md. */
+  scope?: string | null;
 };
 
 /** Budget days are UTC days. */
@@ -58,10 +60,10 @@ export function canStart(sql: Sql, budget: Budget | null, now: Date, trigger: Tr
   return { ok: true };
 }
 
-export function startRun(sql: Sql, run: Pick<Run, "id" | "trigger" | "task" | "base_commit">, now: Date): void {
+export function startRun(sql: Sql, run: Pick<Run, "id" | "trigger" | "task" | "base_commit" | "scope">, now: Date): void {
   sql.exec(
-    `INSERT INTO runs (id, at, day, trigger, task, base_commit, status) VALUES (?, ?, ?, ?, ?, ?, 'starting')`,
-    run.id, now.toISOString(), dayOf(now), run.trigger, run.task, run.base_commit,
+    `INSERT INTO runs (id, at, day, trigger, task, base_commit, status, scope) VALUES (?, ?, ?, ?, ?, ?, 'starting', ?)`,
+    run.id, now.toISOString(), dayOf(now), run.trigger, run.task, run.base_commit, run.scope ?? null,
   );
 }
 

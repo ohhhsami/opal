@@ -3,11 +3,12 @@ import { newId, type BubbleAttachment, type CloudRun, type Hatchling } from "@eg
 import { expectsMarkdown } from "@egg/schema";
 import { verifiedFile } from "../runs/verify-file.ts";
 import { saveAnswer } from "./save-answer.ts";
+import { leaves, wake } from "./wake.ts";
 import type { Services } from "../services.ts";
 
 export type Expected = "answer" | "file" | "data-ops" | "definition-patch";
 
-type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; growthPath?: string; expected?: Expected; operation?: string; dispatching?: boolean; held?: boolean; overdue?: boolean };
+type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; growthPath?: string; expected?: Expected; operation?: string; dispatching?: boolean; held?: boolean; overdue?: boolean; answer?: string; answeredAt?: number };
 
 const KEY = "cloud:errands";
 const EVERY_MS = 10_000;
@@ -68,7 +69,7 @@ export class Errands {
     this.sending.add(e.run);
     try {
       const task = e.growthPath ? e.task : framed(e.task, e.expected ?? "answer");
-      const begun = await this.s.cloud.runNow(h, task, "conversation", e.operation).catch(error => {
+      const begun = await this.s.cloud.runNow(h, task, "conversation", e.operation, e.localRun ? e.talk ?? e.thread : undefined).catch(error => {
         // A rejected digest never reached dispatch. Waiting on the same credentials would leave the idea working forever.
         if (e.growthPath && error instanceof Error && /^Cloud (401|403|404):/.test(error.message))
           return { run: null, error: "Reconnect the helper’s cloud computer and try again." };
@@ -107,6 +108,8 @@ export class Errands {
     try {
       for (const e of this.list()) {
         const h = this.s.egg.definition.hatchlings[e.hatchling];
+        // Its answer is in: it stays listed until the helper has had its turn with it (wake.ts).
+        if (e.answer !== undefined) { if (wake(this.s, e) === "done") this.save(this.list().filter((x) => x.run !== e.run)); continue; }
         if (e.dispatching && h) { await this.dispatch(h, e); continue; }
         let run = h ? await this.read(e) : null;
         if (h && run?.status !== "done") {
@@ -142,8 +145,13 @@ export class Errands {
         const missing = e.expected === "file" && !artifact || e.expected && e.expected !== "answer" && !receipts.some(r => r.kind === e.expected && r.outcome === "applied");
         const expectedName = e.expected === "file" ? "file" : e.expected === "data-ops" ? "record change" : "page or structure change";
         const needsSignIn = outcome.includes("Nothing to think with.");
+        // A part Opal could not keep never hides the answer itself: the words still arrive, with what was lost.
+        const said = run?.answer?.trim();
+        const answerOnly = !e.expected || e.expected === "answer";
+        const kept = !!refused && answerOnly && !!said && !!run?.status && /^(done|undelivered)/.test(outcome);
         const answer = !h ? "The helper was removed before its answer arrived."
-          : refused ? `Opal could not apply the result. ${refused.note ?? ""}`.trim()
+          : kept ? `${said}\n\nOne part of this could not be kept in Opal. ${plainNote(refused!.note)}`
+          : refused ? `My computer finished, but Opal could not keep its result. ${plainNote(refused.note)}`
           : needsSignIn ? "My computer needs you to sign in before it can finish."
           : outcome && !outcome.startsWith("done") ? `My computer could not finish. ${outcome}`
           : missing ? `Opal received no ${expectedName} for this task.`
@@ -153,14 +161,19 @@ export class Errands {
           const agent = state?.machine?.thinksWith?.agent ?? this.s.cloud.agent ?? "claude";
           this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, agent });
         }
+        const applied = receipts.some(r => r.outcome === "applied");
+        const delivered = !!h && (kept || !refused && !missing && outcome.startsWith("done") && (!!said || applied));
+        // Signing the computer in is the owner's to do: the page asks for it, and the helper has nothing to add.
+        const left = !!h && !e.growthPath && !needsSignIn && await leaves(this.s, e, answer, delivered, applied);
+        const complete = delivered && !left;
         this.s.egg.db.transaction(() => {
           this.post(e, answer, artifact, !!e.localRun && this.s.runs.requests.carries(e.localRun));
           if (e.operation) this.s.egg.db.setMeta("handoff:" + e.operation, answer);
-          const delivered = !!h && !refused && !missing && outcome.startsWith("done") && (!!run?.answer?.trim() || receipts.some(r => r.outcome === "applied"));
           if (e.growthPath) this.s.growth.finished(e.hatchling, e.growthPath, delivered ? undefined : answer);
-          if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, delivered ? "done" : "open", delivered ? null : answer.slice(0, 280), answer, artifact?.id);
-          this.save(this.list().filter((x) => x.run !== e.run));
+          if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, complete ? "done" : "open", complete ? null : delivered ? "Still to do" : answer.slice(0, 280), answer, artifact?.id);
+          this.save(left ? this.list().map((x) => x.run === e.run ? { ...x, answer, answeredAt: Date.now() } : x) : this.list().filter((x) => x.run !== e.run));
         });
+        if (left && wake(this.s, { ...e, answer, answeredAt: Date.now() }) === "done") this.save(this.list().filter((x) => x.run !== e.run));
       }
     } finally {
       this.checking = false;
@@ -192,6 +205,12 @@ export class Errands {
       ...(file ? { attachments: [file] } : {}),
     });
   }
+}
+
+/** A receipt's note for the owner. A note written by a validator (older receipts hold its raw output) is not shown. */
+export function plainNote(note: string | null | undefined): string {
+  const text = (note ?? "").trim();
+  return !text || /^[[{]/.test(text) ? "It did not fit what Opal accepts." : text;
 }
 
 /** What the cloud half is told: the task comes from its own local half, in a conversation with the owner. */

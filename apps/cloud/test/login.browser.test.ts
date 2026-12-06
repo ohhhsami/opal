@@ -66,7 +66,7 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
     const done = await run("open", session("good"));
     expect(done.stderr).toBe("");
     expect(done.status).toBe(0);
-    expect(done.stdout.trim()).toBe("Signed in to shop.example with 1 cookies. It is open in your browser.");
+    expect(done.stdout.trim()).toBe("shop.example is open in your browser with the owner's saved session (1 cookies), and shows no password field.");
     expect(done.stdout + done.stderr).not.toContain("good");
     expect((await context.cookies("https://shop.example")).map((c) => `${c.name}=${c.value}`)).toEqual(["sid=good"]);
     const page = context.pages().find((p) => p.url().startsWith("https://shop.example"))!;

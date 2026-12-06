@@ -2,7 +2,7 @@
 
 What this file decides: a helper signed in to a website as the owner (a shop, a bank's portal, any account) without the owner typing anything into Opal and without any password being kept. Serves E1, E8, E15 and E16 in [00-brief.md](00-brief.md). The machine and its browser are in [09-cloud-halves.md](09-cloud-halves.md); the wallet, whose cards work the same way, is in [44-wallet.md](44-wallet.md).
 
-Decided by the owner on 2026-12-06: sign in once in a browser Opal opens, keep the session and never the password, ask the owner before every login, and when a session has run out renew it from the Mac's browser, which is still signed in.
+Decided by the owner on 2026-12-06: sign in once in a browser Opal opens, keep the session and never the password, ask the owner before a helper signs in, and when a session has run out renew it from the Mac's browser, which is still signed in. The same day: one yes for a site covers the conversation's work for 2 hours, because every piece of work asked again and nothing got done.
 
 ## Signing in, on the Mac
 
@@ -23,24 +23,26 @@ Decided by the owner on 2026-12-06: sign in once in a browser Opal opens, keep t
 ## In the machine
 
 ```
-egg-login <site>             asks the owner, then opens the site signed in, in the browser on screen
+egg-login <site>             asks the owner when no yes covers it, then opens the site signed in, in the browser on screen
 egg-login <site> --renew     the session ran out: renews it from the Mac and opens the site again
 ```
 
 1. The run calls `egg-login <site>`. The brief lists the saved sites under Tools.
-2. An approval card: `Sign in to <site>`, with when it was saved. Once or Deny. Never Always, wherever it is answered (the `ONCE_ONLY` actions, with payments).
+2. An approval card: `Sign in to <site>`, with when it was saved and, for work in a conversation, `Covers this conversation for 2 hours`. Once or Deny. Never Always, wherever it is answered (the `ONCE_ONLY` actions, with payments). No card when a yes already covers it (below).
 3. On Once, the worker opens the session and hands it to `egg-login.mjs` on its input (never its command line, a file or a log). The program attaches to the machine's Chromium, adds the cookies and the page storage, and opens the site in a new tab.
 4. A visible password field on that page means the session ran out: the worker renews it as above and the program tries once more.
-5. It prints the site and how many cookies were added, never their values.
+5. It prints that the site is open with the owner's saved session, how many cookies were added and that no password field shows, never their values. So a helper never reads the result as "not signed in".
 
-- A yes is spent by the login it was raised for. `--renew` in the same run needs no new card.
-- When the run ends, and when a run starts after one that was cut short, the worker removes the cookies and page storage of every site signed in to during the run from the machine's browser, before the workspace is saved. So the next run asks again, and no session sits in a backup.
+- **A yes covers the conversation.** A yes to `Sign in to <site>` holds for that site in the conversation the work was asked in, for 2 hours from the yes: every run of that work, the next piece of work there, and a helper woken by its computer's answer ([09-cloud-halves.md](09-cloud-halves.md)) sign in without a new card. The Mac sends the conversation with each task (`scope`); the worker keeps it with the run and looks for a yes in it (`yesInScope`, `YES_COVERS_MS`). Another site, another conversation, or after 2 hours: a new card.
+- Work with no conversation (a routine, a webhook, an app event) asks every time, and its yes is spent by that login. `--renew` in the same run needs no new card.
+- A payment is never covered this way: one yes, one payment ([44-wallet.md](44-wallet.md)).
+- When the run ends, and when a run starts after one that was cut short, the worker removes the cookies and page storage of every site signed in to during the run from the machine's browser, before the workspace is saved. So no session sits in a backup: the next run puts it back from the worker, with a card unless a yes covers it.
 
 ## What this guards, and what it does not
 
 - No password is kept anywhere. A session can be ended by the owner from the site itself (sign out everywhere), and it runs out on its own.
 - The session is never in a brief, a file, a log, a command line, the vault or a run's words.
-- Once in the browser, a run's browser tools act as the owner on that site for the rest of the run. Every login waits for the owner's yes, naming the site.
+- Once in the browser, a run's browser tools act as the owner on that site for the rest of the run. Every login is under the owner's yes, naming the site: its own, or the one given in that conversation in the last 2 hours. A wrong yes is stopped by removing the login in Settings.
 - One session used in two browsers: a site that ends the other copy when it sees a second one may sign the Mac out. Sign in again fixes it.
 
 ## Not done
@@ -57,4 +59,4 @@ egg-login <site> --renew     the session ran out: renews it from the Mac and ope
 - Worker: the sealed store in `apps/cloud/src/logins/`, `egg-login` in `apps/cloud/src/inside-login.ts`, the nudge to the Mac through the Hub.
 - Machine: `container/bin/egg-login.mjs`.
 
-Proven by tests (`apps/cloud/test/logins.test.ts`, `apps/daemon/test/mac-logins.test.ts`), `egg-login.mjs` against a real Chrome (`EGG_BROWSER_TEST=1`, `login.browser.test.ts`), Opal's Chrome against a real Chrome (`EGG_BROWSER_TEST=1`, `apps/daemon/test/chrome.browser.test.ts`: the window reports `navigator.webdriver` false, session and persistent cookies outlive its quit and are read without a window), and the row in the Browser pane against a stand-in cloud, Opal's Chrome opened and closed. Not proven: a real site, the deployed worker, a real machine.
+Proven by tests (`apps/cloud/test/logins.test.ts`, with the yes that covers a conversation, another site, another conversation, after 2 hours and work with none; `apps/daemon/test/mac-logins.test.ts`), `egg-login.mjs` against a real Chrome (`EGG_BROWSER_TEST=1`, `login.browser.test.ts`), Opal's Chrome against a real Chrome (`EGG_BROWSER_TEST=1`, `apps/daemon/test/chrome.browser.test.ts`: the window reports `navigator.webdriver` false, session and persistent cookies outlive its quit and are read without a window), and the row in the Browser pane against a stand-in cloud, Opal's Chrome opened and closed. Not proven: a real site, the deployed worker, a real machine.

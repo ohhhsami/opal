@@ -24,6 +24,17 @@ export function shortTitle(request: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+/**
+ * The one memory a helper keeps of everything it is handed in a conversation (plan/26-several-at-once.md): the next
+ * piece of work there, and the turn that brings back what its computer found, go on from what it already knows.
+ * Nothing when a run of its is on that memory now: two runs never share one.
+ */
+export function workMemory(active: { work?: string }[], h: { kind: string }, thread: string, input: { here?: boolean; make?: boolean; memory?: string; topic?: string }): string | undefined {
+  if (h.kind === "first" || !input.here || input.make || input.memory || input.topic) return undefined;
+  const key = `work:${thread}`;
+  return active.some((a) => a.work === key) ? undefined : key;
+}
+
 export class Topics {
   private egg: Egg;
   constructor(egg: Egg) { this.egg = egg; }
@@ -32,8 +43,8 @@ export class Topics {
   private all(thread: string): Topic[] { return JSON.parse(this.egg.db.meta(this.key(thread)) ?? "[]") as Topic[]; }
   private save(thread: string, list: Topic[]): void { this.egg.db.setMeta(this.key(thread), JSON.stringify(list)); }
 
-  create(thread: string, hatchling: string, id: string, request: string, title?: string): Topic {
-    const t: Topic = { id, hatchling, title: title?.trim().slice(0, 28) || shortTitle(request), named: !!title?.trim(), memory: `topic:${id}`, request, said: "", status: "running", at: new Date().toISOString() };
+  create(thread: string, hatchling: string, id: string, request: string, title?: string, memory = `topic:${id}`): Topic {
+    const t: Topic = { id, hatchling, title: title?.trim().slice(0, 28) || shortTitle(request), named: !!title?.trim(), memory, request, said: "", status: "running", at: new Date().toISOString() };
     const list = this.all(thread);
     // Every topic and its memory is kept: nothing the owner asked for is forgotten to save room.
     this.save(thread, [...list, t]);

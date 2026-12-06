@@ -33,7 +33,7 @@ Do not read every file for every task.
 | [14-research-notes.md](14-research-notes.md) | Sources on cloud services, channels, voice and rendering | E8, E10 |
 | [15-spatial-shell.md](15-spatial-shell.md) | The 3D studio room, movement, shadows, particles | E14 |
 | [18-canvas-sections.md](18-canvas-sections.md) | Cards in sections by topic, placeholders while a card is written, the view and the cursor following the work | E10, E11, E16 |
-| [17-conversation.md](17-conversation.md) | Threads, each with its own canvas and memory. Things made apart (a game, a world, a figure, a body) in a conversation of their own. Where a thread was summarised. The assistant's cursor | E10, E11, E16 |
+| [17-conversation.md](17-conversation.md) | Threads, each with its own canvas and memory. The thread's content sent to every turn in it, apart from memory. Things made apart (a game, a world, a figure, a body) in a conversation of their own. Where a thread was summarised. The assistant's cursor | E10, E11, E16 |
 | [19-mini-window.md](19-mini-window.md) | A small live picture of the screen an assistant is working on when it is not the one in front of you, a new page shown as it is written, the cursor as a dot on it | E1, E9, E11, E16 |
 | [20-whiteboard.md](20-whiteboard.md) | The owner's own hand on the canvas: drawing, notes, text, shapes, sections, tables, badges, stickers, picking, groups and the style bar | E10, E11, E16 |
 | [21-usage.md](21-usage.md) | The ledger of tokens and voice time, what they cost, who pays, and the usage sheet | E1, E16, E18 |
@@ -59,8 +59,8 @@ Do not read every file for every task.
 | [41-app-events.md](41-app-events.md) | Something happening in an app (new mail, a calendar event, a new issue) starting a routine: the `app` trigger, a source as a small contract with Composio first, the key, signing in to an app, deliveries and their limits | E8, E9, E15, E16 |
 | [42-polish.md](42-polish.md) | An unseen pass every 6 hours: pictures of the pages that changed, a look that writes layout tasks, and Opal doing them a page at a time | E1, E5, E6, E16, E18 |
 | [43-app-actions.md](43-app-actions.md) | A cloud assistant using the apps the owner signed in to through Composio: one sign-in for events and actions, `egg-app`, a card before the first read and before every change | E8, E9, E15, E16 |
-| [44-wallet.md](44-wallet.md) | Paying at a shop with a prepaid card the owner tops up: the card sealed in the worker, limits, a card per payment, the card typed into the checkout by the worker | E1, E8, E16 |
-| [47-logins.md](47-logins.md) | A helper signed in to a website as the owner: Sign in opens Opal's own Chrome on the Mac, the session sealed in the worker and never a password, a card before every login, renewing from the Mac | E1, E8, E15, E16 |
+| [44-wallet.md](44-wallet.md) | Paying at a shop with a prepaid card the owner tops up: the card sealed in the worker, limits, a card per payment, the card typed into the checkout by the worker by markup, by words or into the box pointed at | E1, E8, E16 |
+| [47-logins.md](47-logins.md) | A helper signed in to a website as the owner: Sign in opens Opal's own Chrome on the Mac, the session sealed in the worker and never a password, one yes for a site per conversation for 2 hours, renewing from the Mac | E1, E8, E15, E16 |
 | [45-agent-context.md](45-agent-context.md) | Smaller agent briefs, searchable tool results and how to measure their effect on cost and speech | E1, E2, E10, E16 |
 | [46-work-delivery.md](46-work-delivery.md) | Proposed architecture and acceptance tests for helper handoffs, durable results, publishing and Together | E1, E2, E7, E8, E9, E16 |
 | [48-onboarding.md](48-onboarding.md) | The first launch: four checked steps (model, voice, connections, name) over one shader scene, stars to a galaxy to a pearl to Opal to the giant that holds it | E2, E14, E15, E16 |

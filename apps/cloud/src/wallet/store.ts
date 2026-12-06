@@ -49,9 +49,9 @@ export function addPayment(sql: Sql, id: string, ask: PaymentAsk, label: string,
 }
 
 /** A payment by the approval it was asked with, and the card it is for. Only its own hatchling's. */
-export function paymentFor(sql: Sql, hatchling: string, approval: string): (Payment & { cardId: string | null }) | null {
+export function paymentFor(sql: Sql, hatchling: string, approval: string): (Payment & { cardId: string | null; filledAt: string | null }) | null {
   const row = sql.exec<PaymentRow>(`SELECT * FROM payments WHERE approval = ? AND hatchling = ?`, approval, hatchling)[0];
-  return row ? { ...toPayment(row), cardId: row.card_id } : null;
+  return row ? { ...toPayment(row), cardId: row.card_id, filledAt: row.filled_at } : null;
 }
 
 /** Moves a payment on. Only from asked, or from filled to failed. False when it had moved already. */
@@ -59,6 +59,11 @@ export function setPayment(sql: Sql, id: string, state: PaymentState, note: stri
   const from = state === "failed" ? ["asked", "filled"] : ["asked"];
   return sql.exec(`UPDATE payments SET state = ?, note = ?, filled_at = CASE WHEN ? = 'filled' THEN ? ELSE filled_at END WHERE id = ? AND state IN (${from.map(() => "?").join(", ")}) RETURNING id`,
     state, note, state, now.toISOString(), id, ...from).length > 0;
+}
+
+/** A fill that typed nothing is asked again: the card was never in the page, so it leaves the month. */
+export function putBackPayment(sql: Sql, id: string): boolean {
+  return sql.exec(`UPDATE payments SET state = 'asked', filled_at = NULL WHERE id = ? AND state = 'filled' RETURNING id`, id).length > 0;
 }
 
 export const listPayments = (sql: Sql, limit = 20): Payment[] => sql.exec<PaymentRow>(`SELECT * FROM payments ORDER BY at DESC, rowid DESC LIMIT ?`, limit).map(toPayment);

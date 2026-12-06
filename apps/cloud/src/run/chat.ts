@@ -67,11 +67,12 @@ export async function drainWork(core: Core, loop: RunLoop): Promise<void> {
     const work = nextWork(sql);
     if (!work) return;
     const chat = work.trigger === "chat" ? JSON.parse(work.payload) as ChatWork : null;
-    const task = chat ? chatTask(sql, chat.channel, chat.texts, new Date(), chat.spoken, chat.conversation) : (JSON.parse(work.payload) as DueWork).task;
+    const due = chat ? null : JSON.parse(work.payload) as DueWork;
+    const task = chat ? chatTask(sql, chat.channel, chat.texts, new Date(), chat.spoken, chat.conversation) : due!.task;
     const accept = (run: string) => {
       sql.exec("UPDATE work_queue SET state='running', run=? WHERE id=?", run, work.id);
     };
-    const begun = await loop.begin(work.trigger, task, accept, work.trigger === "conversation" ? work.id : undefined);
+    const begun = await loop.begin(work.trigger, task, accept, work.trigger === "conversation" ? work.id : undefined, due?.scope);
     if (begun.run === null) {
       if (begun.reason === "busy") return;
       sql.exec("UPDATE work_queue SET state=?, note=? WHERE id=?", begun.reason, "Daily budget reached", work.id);

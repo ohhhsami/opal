@@ -1,12 +1,13 @@
 // A run signing in to a site as the owner (plan/47-logins.md). The first call asks the owner, naming the site. The
 // second, after Once, has the worker put the session the owner saved into the machine's browser. The run never holds
 // it: it goes from the Hub to a program in the machine on its input. When the run ends, it is taken out again.
+// A yes covers the conversation it was given in, for a while: the next run of the same work there does not ask again.
 import { loginAction, siteOf, type Approval } from "@egg/schema";
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
 import type { Ask } from "./inside-apps.ts";
 import { BIN } from "./machine/env.ts";
-import { getApproval, spend } from "./store/approvals.ts";
+import { getApproval, spend, yesInScope } from "./store/approvals.ts";
 import { activeRun } from "./store/runs.ts";
 import { getMeta, setMeta } from "./store/sql.ts";
 
@@ -16,6 +17,8 @@ export type LoginAnswer = { ok: true; opened: string } | { ok: false; error: str
 type Open = { site: string; domains: string[]; origins: string[] };
 
 const USAGE = "usage: egg-login <site> [--renew]";
+/** How long a yes to a site covers the conversation it was given in, from when it was asked. */
+export const YES_COVERS_MS = 2 * 60 * 60_000;
 /** How long a run waits for the Mac to renew a session. */
 export const RENEW_WAIT_MS = 60_000;
 const RENEW_STEP_MS = 3000;
@@ -26,7 +29,7 @@ const approvedKey = (run: string): string => `logins.approved.${run}`;
 const text = (x: unknown, max: number): string => (typeof x === "string" ? x.trim().slice(0, max) : "");
 const firstLine = (s: string): string => s.trim().split("\n")[0]?.slice(0, 200) ?? "";
 
-export type LoginDeps = { ask: Ask; wait?: (ms: number) => Promise<void> };
+export type LoginDeps = { ask: Ask; wait?: (ms: number) => Promise<void>; now?: () => Date };
 
 export async function loginCall(core: Core, deps: LoginDeps, body: LoginAsk): Promise<LoginAnswer> {
   const run = activeRun(core.sql);
@@ -44,7 +47,14 @@ export async function loginCall(core: Core, deps: LoginDeps, body: LoginAsk): Pr
     if (!id) {
       const login = await hub.login(site);
       if (!login) return { ok: false, error: `No login for ${site}. The owner saves one in Settings, Logins.` };
-      const card = deps.ask(loginAction(site), `Saved ${login.at.slice(0, 10)}`);
+      // The owner said yes to this site in this conversation already: the same work goes on without a second card.
+      const said = run.scope ? yesInScope(core.sql, run.scope, loginAction(site), deps.now?.() ?? new Date(), YES_COVERS_MS) : null;
+      if (said) {
+        setMeta(core.sql, approvedKey(run.id), [...new Set([...approved, site])]);
+        core.log("note", `Signing in to ${site} on the yes asked at ${said.slice(0, 16).replace("T", " ")}`, run.id);
+        return await openIn(core, deps, site, false);
+      }
+      const card = deps.ask(loginAction(site), `Saved ${login.at.slice(0, 10)}${run.scope ? ". Covers this conversation for 2 hours" : ""}`);
       if ("error" in card) return { ok: false, error: card.error };
       return { ok: false, ask: card };
     }
@@ -53,7 +63,7 @@ export async function loginCall(core: Core, deps: LoginDeps, body: LoginAsk): Pr
     if (card.status === "waiting") return { ok: false, ask: card };
     if (card.status === "deny") return { ok: false, error: `denied${card.remark ? `\nThe owner added: ${card.remark}` : ""}` };
     if (card.status === "expired") return { ok: false, error: "expired" };
-    if (!spend(core.sql, id, new Date())) return { ok: false, error: "That login was used already. Ask again for another." };
+    if (!spend(core.sql, id, deps.now?.() ?? new Date())) return { ok: false, error: "That login was used already. Ask again for another." };
     setMeta(core.sql, approvedKey(run.id), [...new Set([...approved, site])]);
     return await openIn(core, deps, site, false);
   } catch (cause) {

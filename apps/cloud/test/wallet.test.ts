@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { luhn, otherCards, walletCardOf, type Approval, type WalletPut } from "@egg/schema";
 import type { Core } from "../src/core.ts";
-import { payCall } from "../src/inside-pay.ts";
+import { closePays, payCall } from "../src/inside-pay.ts";
 import { decide, requestApproval } from "../src/store/approvals.ts";
 import { startRun } from "../src/store/runs.ts";
 import { Wallet } from "../src/wallet/wallet.ts";
@@ -15,13 +15,13 @@ const SECOND: WalletPut = { ...CARD, number: "5555 5555 5555 4444", currency: "u
 const idOf = (w: Wallet, last4: string): string => w.cards().find((c) => c.last4 === last4)!.id;
 const NOW = new Date("2026-12-04T10:00:00Z");
 
-function wallet(now = NOW) {
+function wallet(now: Date | (() => Date) = NOW) {
   const sealed: string[] = [];
   const w = new Wallet({
     sql: memoryDb(),
     seal: async (name, value) => { sealed.push(value); return { iv: name, ct: `sealed:${sealed.length - 1}` }; },
     open: async (name, s) => (s.iv === name ? sealed[Number(s.ct.split(":")[1])] ?? null : null),
-    now: () => now,
+    now: () => (typeof now === "function" ? now() : now),
   });
   return { w, sealed };
 }
@@ -106,6 +106,22 @@ describe("a payment", () => {
     w.settle("h_shop", "ap_1", "failed", "No card form");
     expect(w.state()).toMatchObject({ cards: [{ spent: 0 }], payments: [{ state: "failed", note: "No card form" }] });
   });
+
+  it("opens the card again for the rest of the same fill, for half an hour and no longer", async () => {
+    let at = NOW.getTime();
+    const { w } = wallet(() => new Date(at));
+    await w.put(CARD);
+    w.ask({ hatchling: "h_shop", by: null, approval: "ap_1", card: idOf(w, "4242"), shop: "Shop", what: "", amount: 20, currency: "EUR" });
+    // Not before it was opened the first time, which is where the limits are checked.
+    expect("card" in await w.open("h_shop", "ap_1", true)).toBe(true);
+    at += 29 * 60_000;
+    const again = await w.open("h_shop", "ap_1", true);
+    expect("card" in again && again.card.cvc).toBe("123");
+    expect(await w.open("h_shop", "ap_1")).toEqual({ error: "This payment is filled already" });
+    expect(w.state()).toMatchObject({ cards: [{ spent: 20 }], payments: [{ state: "filled" }] });
+    at += 2 * 60_000;
+    expect(await w.open("h_shop", "ap_1", true)).toEqual({ error: "This payment is filled already" });
+  });
 });
 
 describe("the card a payment raises", () => {
@@ -121,7 +137,9 @@ describe("the card a payment raises", () => {
 });
 
 /** A hatchling's object with a run going, its Hub's wallet the real one, and a machine that records what it was handed. */
-async function paying(typed: { code: number; out: string; err: string } = { code: 0, out: "Filled: card number, expiry, security code", err: "" }) {
+type Ran = { code: number; out: string; err: string };
+/** `typed`: what each fill answers, the last one from then on. `look`: what each look for a card box answers; found, when it runs out. */
+async function paying(typed: Ran | Ran[] = { code: 0, out: "Filled: card number, expiry, security code", err: "" }, look: Ran[] = []) {
   const { w } = wallet();
   await w.put(CARD);
   const sql = memoryDb();
@@ -129,18 +147,25 @@ async function paying(typed: { code: number; out: string; err: string } = { code
   sql.exec(`UPDATE runs SET status = 'running' WHERE id = 'run_1'`);
   const hub = {
     walletCheck: (a: number, c: string, n: string) => w.choose(a, c, n), paymentAsk: (x: Parameters<Wallet["ask"]>[0]) => w.ask(x),
-    payment: (h: string, a: string) => w.find(h, a), walletOpen: (h: string, a: string) => w.open(h, a),
+    payment: (h: string, a: string) => w.find(h, a), walletOpen: (h: string, a: string, more?: boolean) => w.open(h, a, more),
     paymentSettle: (h: string, a: string, s: Parameters<Wallet["settle"]>[2], n: string | null) => w.settle(h, a, s, n),
+    paymentPutBack: (h: string, a: string) => w.putBack(h, a),
   };
   const machine: { command: string[]; stdin?: string }[] = [];
+  const checks = { n: 0 };
+  const fills = Array.isArray(typed) ? [...typed] : [typed];
   const core = {
     id: "h_shop", sql, env: { HUB: { getByName: () => hub } }, log: () => undefined,
     identity: () => ({ hatchling: { name: "Pip" } }),
-    machine: { run: async (command: string[], o: { stdin?: string }) => { machine.push({ command, stdin: o.stdin }); return typed; } },
+    machine: { run: async (command: string[], o: { stdin?: string } = {}) => {
+      if (command.includes("--check")) { checks.n++; return look.shift() ?? { code: 0, out: "A card number box is open", err: "" }; }
+      machine.push({ command, stdin: o.stdin });
+      return fills.length > 1 ? fills.shift()! : fills[0]!;
+    } },
   } as unknown as Core;
   const cards: Approval[] = [];
   const ask = (action: string, detail: string) => { const c = requestApproval(sql, { run: "run_1", action, detail, scheduled: false }, NOW); cards.push(c); return c; };
-  return { w, sql, cards, machine, pay: (body: Record<string, unknown>) => payCall(core, ask, body) };
+  return { w, sql, cards, machine, checks, core, pay: (body: Record<string, unknown>) => payCall(core, ask, body) };
 }
 
 describe("paying from a run", () => {
@@ -151,7 +176,7 @@ describe("paying from a run", () => {
     expect(await p.pay({ approval: id })).toMatchObject({ ask: { status: "waiting" } });
     expect(p.machine).toHaveLength(0);
     decide(p.sql, id, "once", NOW);
-    expect(await p.pay({ approval: id })).toEqual({ ok: true, filled: "Filled: card number, expiry, security code" });
+    expect(await p.pay({ approval: id })).toEqual({ ok: true, whole: true, filled: "Filled: card number, expiry, security code" });
     expect(p.machine).toHaveLength(1);
     expect(p.machine[0]!.command.join(" ")).not.toContain("4242");
     expect(JSON.parse(p.machine[0]!.stdin!)).toMatchObject({ number: "4242424242424242", cvc: "123" });
@@ -170,11 +195,134 @@ describe("paying from a run", () => {
     expect(p.w.state().payments[0]!.state).toBe("denied");
   });
 
-  it("a checkout with no card form fails the payment, which then does not count", async () => {
-    const p = await paying({ code: 3, out: "", err: "No card form on the open pages. Open the checkout's card form, then ask again with egg-pay." });
+  const NO_BOX = { code: 3, out: "", err: "I could not find where to type the card on this page." };
+  const FILLED = { code: 0, out: "Filled: card number, expiry, security code", err: "" };
+
+  it("does not ask the owner when no card number box is open", async () => {
+    const p = await paying(FILLED, [NO_BOX]);
+    const answer = await p.pay({ amount: 10, currency: "EUR", shop: "Shop" });
+    expect(answer).toMatchObject({ ok: false, error: expect.stringContaining("I could not find where to type the card on this page.") });
+    expect((answer as { error: string }).error).toContain("The owner was not asked.");
+    expect(p.cards).toHaveLength(0);
+    expect(p.w.state().payments).toHaveLength(0);
+  });
+
+  it("keeps the owner's yes when nothing was typed, and types on the next try without a second card", async () => {
+    const p = await paying([NO_BOX, FILLED]);
     await p.pay({ amount: 10, currency: "EUR", shop: "Shop" });
+    const id = p.cards[0]!.id;
+    decide(p.sql, id, "once", NOW);
+    const first = await p.pay({ approval: id });
+    expect(first).toMatchObject({ ok: false, error: expect.stringContaining("The owner's yes still holds.") });
+    expect(p.w.state()).toMatchObject({ cards: [{ spent: 0 }], payments: [{ state: "asked" }] });
+    // The run opens the form and runs the same command again: no new card, the card is typed.
+    expect(await p.pay({ amount: 10, currency: "EUR", shop: "Shop" })).toEqual({ ok: true, whole: true, filled: "Filled: card number, expiry, security code" });
+    expect(p.cards).toHaveLength(1);
+    expect(p.w.state()).toMatchObject({ cards: [{ spent: 10 }], payments: [{ state: "filled" }] });
+    expect(await p.pay({ approval: id })).toEqual({ ok: false, error: "That payment was filled already. Ask again for another." });
+  });
+
+  it("stops after three tries that typed nothing, and the payment does not count", async () => {
+    const p = await paying(NO_BOX);
+    await p.pay({ amount: 10, currency: "EUR", shop: "Shop" });
+    const id = p.cards[0]!.id;
+    decide(p.sql, id, "once", NOW);
+    await p.pay({ approval: id });
+    await p.pay({ amount: 10, currency: "EUR", shop: "Shop" });
+    const last = await p.pay({ amount: 10, currency: "EUR", shop: "Shop" });
+    expect(last).toMatchObject({ ok: false, error: expect.stringContaining("Stop trying.") });
+    expect(p.machine).toHaveLength(3);
+    expect(p.cards).toHaveLength(1);
+    expect(p.w.state()).toMatchObject({ cards: [{ spent: 0 }], payments: [{ state: "failed" }] });
+  });
+
+  const PART = { code: 4, out: "parts: number", err: "Typed the card number, but found no box for: expiry, security code. Nothing was paid." };
+  const typedInto = (part: string, said: string): Ran => ({ code: 0, out: `Typed the ${said} into the box that is clicked into.\nparts: ${part}`, err: "" });
+  const NOT_CLICKED = { code: 3, out: "parts: ", err: "No box is clicked into on the open pages. Click into the box for the security code, then run the same command again. Nothing was typed." };
+  const BUY = { amount: 10, currency: "EUR", shop: "Shop" };
+
+  it("keeps the yes when the card went in only in part, and types the rest into the boxes the run clicks, with no second card", async () => {
+    const p = await paying([PART, typedInto("month", "expiry month"), typedInto("year", "expiry year"), typedInto("cvc", "security code")]);
+    await p.pay(BUY);
+    const id = p.cards[0]!.id;
+    decide(p.sql, id, "once", NOW);
+    const first = await p.pay({ approval: id }) as { ok: false; error: string };
+    expect(first.ok).toBe(false);
+    expect(first.error).toContain("The owner's yes still holds.");
+    expect(first.error).toContain("Still to type: expiry, security code.");
+    expect(first.error).toContain("--into expiry, then --into code");
+    expect(p.w.state()).toMatchObject({ payments: [{ state: "filled" }] });
+    // A box that takes the month only: the year is what is left of the expiry.
+    expect(await p.pay({ ...BUY, into: "expiry" })).toMatchObject({ ok: true, whole: false, filled: expect.stringContaining("Still to type: expiry year, security code.") });
+    expect(await p.pay({ ...BUY, into: "year" })).toMatchObject({ ok: true, whole: false, filled: expect.stringContaining("--into code") });
+    expect(await p.pay({ ...BUY, into: "code" })).toEqual({ ok: true, whole: true, filled: "Typed the security code into the box that is clicked into." });
+    expect(p.cards).toHaveLength(1);
+    expect(p.machine.map((m) => m.command.slice(2).join(" "))).toEqual(["", "--into expiry", "--into year", "--into cvc"]);
+    for (const m of p.machine) expect(JSON.parse(m.stdin!)).toMatchObject({ number: "4242424242424242" });
+    expect(p.w.state()).toMatchObject({ cards: [{ spent: 10 }], payments: [{ state: "filled" }] });
+    // Whole: the same command is a new payment now, and asks the owner.
+    expect(await p.pay(BUY)).toMatchObject({ ok: false, ask: { status: "waiting" } });
+    expect(p.cards).toHaveLength(2);
+  });
+
+  it("looks for a clicked box before it asks the owner, when the run points", async () => {
+    const p = await paying(typedInto("number", "card number"), [{ code: 3, out: "", err: "No box is clicked into on the open pages. Click into the box for the card number, then run the same command again. Nothing was typed." }]);
+    const none = await p.pay({ ...BUY, into: "number" }) as { error: string };
+    expect(none.error).toContain("No box is clicked into");
+    expect(none.error).toContain("The owner was not asked.");
+    expect(p.cards).toHaveLength(0);
+    expect(await p.pay({ ...BUY, into: "sort-code" })).toMatchObject({ ok: false, error: expect.stringContaining("usage: egg-pay") });
+    await p.pay({ ...BUY, into: "number" });
     decide(p.sql, p.cards[0]!.id, "once", NOW);
-    expect(await p.pay({ approval: p.cards[0]!.id })).toEqual({ ok: false, error: "No card form on the open pages. Open the checkout's card form, then ask again with egg-pay." });
+    expect(await p.pay({ ...BUY, into: "number" })).toMatchObject({ ok: true, whole: false, filled: expect.stringContaining("Still to type: expiry, security code.") });
+  });
+
+  it("fails a card typed in part after three tries that add nothing, and it does not count", async () => {
+    const p = await paying([PART, NOT_CLICKED]);
+    await p.pay(BUY);
+    decide(p.sql, p.cards[0]!.id, "once", NOW);
+    await p.pay({ approval: p.cards[0]!.id });
+    expect(await p.pay({ ...BUY, into: "code" })).toMatchObject({ ok: false, error: expect.stringContaining("The owner's yes still holds.") });
+    await p.pay({ ...BUY, into: "code" });
+    const last = await p.pay({ ...BUY, into: "code" }) as { error: string };
+    expect(last.error).toContain("The card was typed only in part and nothing was paid");
+    expect(last.error).toContain(`"I could not type the card on Shop's page, so nothing was paid."`);
+    expect(p.w.state()).toMatchObject({ cards: [{ spent: 0 }], payments: [{ state: "failed" }] });
+    // The next try is a new payment, and asks.
+    expect(await p.pay(BUY)).toMatchObject({ ok: false, ask: { status: "waiting" } });
+    expect(p.machine).toHaveLength(4);
+  });
+
+  it("keeps a payment counted once the number and expiry are in, as a page may ask for no code", async () => {
+    const p = await paying([{ code: 4, out: "parts: number expiry", err: "Typed the card number, expiry, but found no box for: security code. Nothing was paid." }, NOT_CLICKED]);
+    await p.pay(BUY);
+    decide(p.sql, p.cards[0]!.id, "once", NOW);
+    const first = await p.pay({ approval: p.cards[0]!.id }) as { error: string };
+    expect(first.error).toContain("If the page has no box for a security code, the card is in as far as it asks");
+    for (let i = 0; i < 3; i++) await p.pay({ ...BUY, into: "code" });
+    await closePays(p.core);
+    expect(p.w.state()).toMatchObject({ cards: [{ spent: 10 }], payments: [{ state: "filled" }] });
+    // It is not tried without end: after that the same command is a new payment.
+    expect(await p.pay({ ...BUY, into: "code" })).toMatchObject({ ok: false, ask: { status: "waiting" } });
+    expect(p.machine).toHaveLength(4);
+  });
+
+  it("fails a card left without its number or expiry when the run ends", async () => {
+    const p = await paying(PART);
+    await p.pay(BUY);
+    decide(p.sql, p.cards[0]!.id, "once", NOW);
+    await p.pay({ approval: p.cards[0]!.id });
+    expect(p.w.state()).toMatchObject({ cards: [{ spent: 10 }], payments: [{ state: "filled" }] });
+    await closePays(p.core);
+    expect(p.w.state()).toMatchObject({ cards: [{ spent: 0 }], payments: [{ state: "failed", note: "The card was typed only in part" }] });
+    await closePays(p.core);
+  });
+
+  it("fails the payment when the program breaks, and gives the yes back when the card could not be opened", async () => {
+    const p = await paying({ code: 1, out: "", err: "egg-card: the browser has no window" });
+    await p.pay(BUY);
+    decide(p.sql, p.cards[0]!.id, "once", NOW);
+    expect(await p.pay({ approval: p.cards[0]!.id })).toMatchObject({ ok: false, error: expect.stringContaining("Nothing was typed and nothing was paid.") });
     expect(p.w.state()).toMatchObject({ cards: [{ spent: 0 }], payments: [{ state: "failed" }] });
   });
 });

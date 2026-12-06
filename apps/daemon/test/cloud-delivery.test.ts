@@ -109,3 +109,28 @@ it("settles the original cloud question when the owner answers after a local res
   expect(egg.db.get("SELECT run, kind, outcome FROM cloud_receipts WHERE helper=? AND seq=1", pip.id))
     .toEqual({ run: "run_question", kind: "question", outcome: "applied" });
 });
+
+it("keeps a finding whose title is longer than a card's, with the title shortened", async () => {
+  const sql = memoryDb();
+  const title = "The checkout stopped at the card step for the order, nothing was paid";
+  expect(title.length).toBeGreaterThan(60);
+  appendItem(sql, pip.id, { run: "run_long", key: "find_long_title", kind: "finding", risk: "auto", why: "The order was not placed.",
+    baseCommit: null, sources: [], payload: { title, card: { kind: "note", content: { text: "Nothing was paid." } } } }, new Date());
+  const fetcher: typeof fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith("/inbox")) return Response.json(pull(sql, pip.id, Number(url.searchParams.get("after"))));
+    if (url.pathname.endsWith("/ack")) ack(sql, JSON.parse(String(init?.body)), new Date());
+    return Response.json({});
+  };
+  const egg = await newEgg(false);
+  egg.definition.hatchlings[pip.id] = pip;
+  const s = new Services(egg, { driver: new FakeDriver(), settings: { egg: "Test", agent: "fake", models: {} } as never,
+    keys: { cloudUrl: "https://worker.test", cloudToken: "test" }, fetcher });
+  try {
+    expect(await s.cloud.pull(pip)).toEqual([{ seq: 1, outcome: "applied" }]);
+    const card = JSON.parse(egg.db.get<{ json: string }>("SELECT json FROM stage WHERE kind='card' ORDER BY at DESC LIMIT 1")!.json);
+    expect(card.content.title).toHaveLength(60);
+    expect(card.content.title.endsWith("…")).toBe(true);
+    expect(card.content.text).toBe("Nothing was paid.");
+  } finally { await s.stop(); }
+});

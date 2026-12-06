@@ -239,8 +239,9 @@ export class Hub extends DurableObject<Env> {
   walletCheck(amount: number, currency: string, card: string): { id: string; label: string } | { error: string } { return this.#wallet.choose(amount, currency, card); }
   paymentAsk(ask: PaymentAsk): Payment { return this.#wallet.ask(ask); }
   payment(hatchling: string, approval: string): Payment | null { return this.#wallet.find(hatchling, approval); }
-  walletOpen(hatchling: string, approval: string): Promise<{ card: WalletCard; payment: Payment } | { error: string }> { return this.#wallet.open(hatchling, approval); }
+  walletOpen(hatchling: string, approval: string, more = false): Promise<{ card: WalletCard; payment: Payment } | { error: string }> { return this.#wallet.open(hatchling, approval, more); }
   paymentSettle(hatchling: string, approval: string, state: PaymentState, note: string | null = null): void { this.#wallet.settle(hatchling, approval, state, note); }
+  paymentPutBack(hatchling: string, approval: string): void { this.#wallet.putBack(hatchling, approval); }
 
   // Logins: plan/47-logins.md. A session is opened only by loginOpen, for a login the owner said Once to.
 

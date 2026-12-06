@@ -74,3 +74,31 @@ export const waitingFor = (sql: Sql, run: string): number =>
 export function spend(sql: Sql, id: string, now: Date): boolean {
   return sql.exec(`INSERT INTO spent (approval, at) VALUES (?, ?) ON CONFLICT(approval) DO NOTHING RETURNING approval`, id, now.toISOString()).length > 0;
 }
+
+/** Gives a yes back when the call it was used for did nothing at all, so the owner is not asked twice for it. */
+export function unspend(sql: Sql, id: string): void {
+  sql.exec(`DELETE FROM spent WHERE approval = ?`, id);
+}
+
+/** A yes of this run to this exact action that has not been used: the newest. */
+export function standingYes(sql: Sql, run: string, action: string): string | null {
+  return sql.exec<{ id: string }>(`SELECT id FROM approvals WHERE run = ? AND action = ? AND status = 'once' AND id NOT IN (SELECT approval FROM spent) ORDER BY at DESC LIMIT 1`, run, action.trim().slice(0, 80))[0]?.id ?? null;
+}
+
+/** The newest yes of this run to this exact action, used or not. */
+export function lastYes(sql: Sql, run: string, action: string): string | null {
+  return sql.exec<{ id: string }>(`SELECT id FROM approvals WHERE run = ? AND action = ? AND status = 'once' ORDER BY at DESC, rowid DESC LIMIT 1`, run, action.trim().slice(0, 80))[0]?.id ?? null;
+}
+
+/**
+ * A yes to this action in a run of the same conversation, asked no longer ago than `forMs`: when it was asked. The
+ * owner said yes to the site for what they asked there, not for one run of it, so it holds whether or not the run
+ * that asked lived to use it (plan/47-logins.md).
+ */
+export function yesInScope(sql: Sql, scope: string, action: string, now: Date, forMs: number): string | null {
+  return sql.exec<{ at: string }>(
+    `SELECT a.at FROM approvals a JOIN runs r ON r.id = a.run
+     WHERE r.scope = ? AND a.action = ? AND a.status = 'once' AND a.at > ? ORDER BY a.at DESC LIMIT 1`,
+    scope, action.trim().slice(0, 80), new Date(now.getTime() - forMs).toISOString(),
+  )[0]?.at ?? null;
+}

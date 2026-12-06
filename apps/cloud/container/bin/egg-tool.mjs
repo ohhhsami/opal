@@ -6,7 +6,8 @@
 //   egg-remember "<fact>"
 //   egg-supervise add <name> "<command>" | rm <name> | list
 //   egg-app list | find <app> "<what>" | run <ACTION> '<args json>'   the owner's apps: plan/43-app-actions.md
-//   egg-pay <amount> <currency> "<shop>" "<what>" [--card <last four>]   one of the owner's cards, typed into the open checkout
+//   egg-pay <amount> <currency> "<shop>" "<what>" [--card <last four>] [--into <part>]   one of the owner's cards, typed into
+//     the open checkout. --into types one part into the box that is clicked into, when the form was not found
 //   egg-login <site> [--renew]   the site opened signed in as the owner, with the session saved on the Mac: plan/47-logins.md
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -22,7 +23,7 @@ for (let i = 0; i < args.length; i++) {
   if (arg === "--source") flags.source.push(args[++i]);
   else if (arg === "--ask") flags.ask = true;
   else if (arg === "--renew") flags.renew = true;
-  else if (arg === "--why" || arg === "--key" || arg === "--card") flags[arg.slice(2)] = args[++i];
+  else if (arg === "--why" || arg === "--key" || arg === "--card" || arg === "--into") flags[arg.slice(2)] = args[++i];
   else words.push(arg);
 }
 
@@ -91,9 +92,9 @@ if (name === "egg-app") {
   }
 } else if (name === "egg-pay") {
   const [amount, currency, shop, what = ""] = words;
-  if (!amount || !currency || !shop || !(Number(amount) > 0)) fail(`usage: egg-pay <amount> <currency> "<shop>" "<what>" [--card <last four>]`);
-  const data = await withYes("/pay", { amount: Number(amount), currency, shop, what, card: flags.card ?? "" });
-  console.log(`${data.filled}\nThe card is typed in. Check the total on the page is ${Number(amount).toFixed(2)} ${currency.toUpperCase()}, then place the order. If it differs, stop and say so.`);
+  if (!amount || !currency || !shop || !(Number(amount) > 0)) fail(`usage: egg-pay <amount> <currency> "<shop>" "<what>" [--card <last four>] [--into number|expiry|month|year|code|name]`);
+  const data = await withYes("/pay", { amount: Number(amount), currency, shop, what, card: flags.card ?? "", ...(flags.into ? { into: flags.into } : {}) });
+  console.log(data.whole ? `${data.filled}\nThe card is typed in. Check the total on the page is ${Number(amount).toFixed(2)} ${currency.toUpperCase()}, then place the order. If it differs, stop and say so.` : data.filled);
 } else if (name === "egg-login") {
   const [site] = words;
   if (!site) fail("usage: egg-login <site> [--renew]");

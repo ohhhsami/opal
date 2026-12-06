@@ -181,6 +181,30 @@ describe("the local half gives its cloud half work", () => {
     } finally { await s.stop(); }
   });
 
+  it("still gives the answer when one part was refused, with why in plain words", async () => {
+    const { s } = await world({ status: "done", outcome: 'undelivered: [{"code":"too_big","maximum":60,"path":["content","title"]}]', answer: "The order was not placed. Nothing was paid." });
+    try {
+      s.runs.requests.opened(s.stage.thread, "h_prices", "Buy the sponge", "local");
+      await s.errands.send(pip, "Buy the sponge", undefined, s.stage.thread, "local");
+      s.cloud.recordReceipt("h_prices", { seq: 1, outcome: "rejected", note: '[{"code":"too_big","maximum":60,"path":["content","title"]}]' }, "run_c1", "finding");
+      await s.errands.check();
+      const last = s.stage.history(s.stage.thread).at(-1)!;
+      expect(last.text).toBe("The order was not placed. Nothing was paid.\n\nOne part of this could not be kept in Opal. It did not fit what Opal accepts.");
+      expect(last.text).not.toContain("too_big");
+    } finally { await s.stop(); }
+  });
+
+  it("names the conversation the owner asked in, so a sign-in yes given there covers its next task too", async () => {
+    const { s, calls } = await world();
+    s.runs.requests.opened(s.stage.thread, "h_prices", "Order the flour", "run_local");
+    await s.errands.send(pip, "Order the flour", undefined, s.stage.thread, "run_local");
+    await s.errands.send(pip, "Order the flour, from the other shop", "talk_pip", s.stage.thread, "run_local");
+    // Work nobody asked for in a conversation names none: every sign-in there asks.
+    await s.errands.send(pip, "Find this week's flour price", "talk_pip");
+    s.errands.stop();
+    expect(calls.filter((c) => c.path.endsWith("/run")).map((c) => c.body.scope)).toEqual([s.stage.thread, "talk_pip", undefined]);
+  });
+
   it("keeps a promised file open when the cloud only returns a claim", async () => {
     const { s, egg } = await world({ status: "done", outcome: "done: saved", answer: "I saved the file." });
     s.runs.requests.opened(s.stage.thread, "h_prices", "Save the price list", "run_local");
@@ -192,8 +216,12 @@ describe("the local half gives its cloud half work", () => {
     expect(s.runs.requests.inView()[0]?.status).toBe("waiting");
     pull.mockRestore();
     await s.errands.check();
-    expect(s.runs.requests.inView()[0]).toMatchObject({ status: "open", note: "Opal received no file for this task." });
+    // The claim is shown, and the helper is woken to deal with the file that did not come (cloud/wake.ts).
+    expect(s.stage.history(s.stage.thread).at(-1)?.text).toBe("Opal received no file for this task.");
     expect(egg.db.meta("cloud:errands")).toBe("[]");
+    await vi.waitFor(() => expect(s.runs.requests.inView()[0]).toMatchObject({ status: "open", note: "Completion unconfirmed" }));
+    expect((s.driver as FakeDriver).prompts.at(-1)).toContain("Opal received no file for this task.");
+    await s.stop();
   });
 
   it("says why when the computer does not finish", async () => {

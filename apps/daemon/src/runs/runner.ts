@@ -2,8 +2,7 @@
 // (plan/26-several-at-once.md). The daemon opens its worktree, drives the agent, reads its events,
 // takes the result through the gate, and sends errors back at most three times.
 import { worldBrain } from "../world/local-model.ts";
-import { checkLikeness } from "../creatures/likeness.ts";
-import type { CheckCreature } from "../creatures/likeness.ts";
+import { checkLikeness, type CheckCreature } from "../creatures/likeness.ts";
 import { handoffSummary } from "../memory/store.ts";
 import { expectedResult } from "@egg/schema";
 import { alreadyRequested, delegatedWords, consentNote } from "./request-consent.ts";
@@ -31,8 +30,8 @@ import { directPersonalLookup } from "../personal/view-tools.ts";
 import { eggTools } from "./tools.ts";
 import { claimInterrupted, INTERRUPTED, restartContext } from "./recovery.ts";
 import { OWNER_ASKED, RunRegistry, type Active } from "./run-registry.ts";
-import { shortTitle } from "./topics.ts";
-
+import { shortTitle, workMemory } from "./topics.ts";
+import { readsThread, threadContent, threadForgot, threadKept, threadWhole } from "./thread-heard.ts";
 import type { StartInput } from "./start-input.ts";
 export type { StartInput, WhileBusy } from "./start-input.ts";
 
@@ -75,29 +74,24 @@ export class Runs extends RunRegistry {
     for (let i = 1; ; i++) if (!taken.has(`${hatchling}.b${i}`)) return `${hatchling}.b${i}`;
   }
 
-  /** What a run beside another is told: it has a clear head, so it is given the other work and the last of the conversation. */
-  private besideNote(front: Active, paused: boolean, talk?: string): string {
-    const said = this.lastSaid(talk);
-    return `You are in the middle of other work, in a run of its own: "${front.request}". ${paused ? "It is put down until this turn is done, and is picked up again after." : "It goes on beside this turn."} This turn is separate: do not do that work here, and do not wait for it. You start with a clear head: call other_work to see what other work has done and what was said elsewhere.${said ? `\n\nThe conversation so far:\n${said}` : ""}`;
+  /** What a run beside another is told: it has a clear head, so it is told of the other work. The thread gives it the conversation. */
+  private besideNote(front: Active, paused: boolean): string {
+    return `You are in the middle of other work, in a run of its own: "${front.request}". ${paused ? "It is put down until this turn is done, and is picked up again after." : "It goes on beside this turn."} This turn is separate: do not do that work here, and do not wait for it. You start with a clear head: call other_work to see what other work has done and what was said elsewhere.`;
   }
 
   /** What a run doing one part of a split turn is told: the whole turn, and that the other parts are done elsewhere. */
-  private partNote(whole: string, talk?: string): string {
-    const said = this.lastSaid(talk);
-    return `The user asked for several separate things at once: "${whole}". This run does only the part in this turn. Other runs do the rest at the same time: do not do them, and do not wait for them. You start with a clear head: call other_work to see what they have done.${said ? `\n\nThe conversation so far:\n${said}` : ""}`;
+  private partNote(whole: string): string {
+    return `The user asked for several separate things at once: "${whole}". This run does only the part in this turn. Other runs do the rest at the same time: do not do them, and do not wait for them. You start with a clear head: call other_work to see what they have done.`;
   }
 
   /** What a hatchling is told when its memory of a conversation cannot be opened again: it starts anew, with what was said. */
-  private lostNote(talk?: string): string {
-    const said = this.lastSaid(talk);
+  private lostNote(talk: string, me: string): string {
+    const said = this.lastSaid(talk, me);
     return said ? `Your memory of this conversation could not be opened, so you start with a clear head. Do not say so. The conversation so far:\n${said}` : "";
   }
 
-  /** Everything said in the conversation, whole, for a run that starts with a clear head. Nothing is cut. */
-  lastSaid(talk?: string): string {
-    return this.s.stage.dialogue(talk ?? this.s.stage.thread)
-      .filter((b) => b.text).map((b) => `${b.who === "user" ? "User" : `You${b.topic ? ` (${b.topic})` : ""}`}: ${b.text}`).join("\n");
-  }
+  /** Everything written in the conversation, whole, for a run that starts with a clear head. Nothing is cut. */
+  lastSaid(talk?: string, me?: string): string { return threadWhole(this.s, talk ?? this.s.stage.thread, me); }
 
   /**
    * Starts a run. A hatchling has one run of its own. A chat turn that arrives while it is in flight takes its
@@ -152,17 +146,20 @@ export class Runs extends RunRegistry {
     if (input.talk) this.talkOf.set(id, input.talk);
     // Work beside the hatchling's own that the owner asked for lasts: it has a name and a memory of its own.
     const back = input.topic ? this.topics.update(thread, input.topic, { status: "running" }) : undefined;
-    // Work handed to a helper is a topic too, so its name shows and it can be come back to.
-    const topic = back ?? ((slot !== h.id || input.here) && source === "chat" ? this.topics.create(thread, h.id, id, input.request, input.title) : undefined);
-    if (topic) input = { ...input, memory: topic.memory };
+    // Work handed to a helper is a topic too, so its name shows and it can be come back to. The helper keeps one
+    // memory of all it is handed in a conversation (topics.ts), unless a run of its is on that memory now.
+    const shared = workMemory(this.of(h.id), h, thread, input);
+    const topic = back ?? ((slot !== h.id || input.here) && source === "chat" ? this.topics.create(thread, h.id, id, input.request, input.title, shared) : undefined);
+    const memory = topic?.memory ?? shared;
+    if (memory) input = { ...input, memory: this.of(h.id).some((x) => x.work === memory) ? `topic:${topic?.id ?? id}` : memory };
     const note = input.make || source !== "chat" || (front && front.thread !== thread) ? "" : back ? `The user comes back to this work. Call other_work to see what changed elsewhere meanwhile.${other ? ` Other work goes on beside it, in a run of its own: "${other.request}". Do not do that here.` : ""}`
-      : slot === h.id ? "" : input.part ? this.partNote(input.part, input.talk) : other ? this.besideNote(other, pause, input.talk) : "";
+      : slot === h.id ? "" : input.part ? this.partNote(input.part) : other ? this.besideNote(other, pause) : "";
     if (slot !== h.id || back) input = { ...input, memory: input.memory ?? (input.origin !== "chat" ? `background:${input.origin}:${thread}` : `beside:${id}`), extra: [input.extra, note].filter(Boolean).join("\n\n") || undefined };
     // Work a stopped run kept goes on in the next run the owner asks of this hatchling, or in the one that picks it up again.
     const kept = OWNER_ASKED.includes(input.origin) ? keptFor(this.s.egg, h.id) : undefined;
     const takes = input.interrupted ?? (kept && (input.again ? this.requests.get(input.again)?.run === kept : slot === h.id) ? kept : undefined);
     if (input.voiceTurn) this.s.egg.db.setMeta(`voice:run:${id}`, input.voiceTurn);
-    const a: Active = { source, replyTo: input.replyTo ?? this.currentTurn(thread), voiceTurn: input.voiceTurn, kept: takes, run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never, make: input.make };
+    const a: Active = { source, replyTo: input.replyTo ?? this.currentTurn(thread), voiceTurn: input.voiceTurn, kept: takes, run: id, hatchling: h.id, request: input.request, slot, abort: new AbortController(), leg: null, hold: null, steer: [], thread, work: input.memory?.startsWith("work:") ? input.memory : undefined, topic: topic?.id, title: topic?.title ?? shortTitle(input.request), named: !!topic?.named, line: null, done: null as never, make: input.make };
     this.active.set(id, a);
     // What the owner asked is kept until it is really done.
     // Talk is no request: whether the words are work is known a moment later, so its request comes then (runs/effort.ts).
@@ -279,15 +276,18 @@ export class Runs extends RunRegistry {
       if (history.at(-1)?.who === "user" && history.at(-1)?.text === input.request) history.pop();
       if (history.length) prompt = [history.map(b => `${b.who === "user" ? "Owner" : "Assistant"}: ${b.text}`).join("\n"), prompt].join("\n\n");
     }
-    if (run.source === "chat" && session && egg.db.meta(`mixed:${sessionKey}`) === session) {
-      session = null;
-      prompt = [this.lastSaid(a.thread), prompt].filter(Boolean).join("\n\n");
-    }
+    // A memory that once mixed other work with the conversation is not opened again: the thread gives the conversation.
+    if (run.source === "chat" && session && egg.db.meta(`mixed:${sessionKey}`) === session) session = null;
     // A run beside reports, when it ends, to the memory of the hatchling's own runs in this conversation. Something
     // made apart reports to the conversation the owner has open, so the hatchling knows of it without being stopped.
     const ownKey = h.kind === "first" ? `session:${h.id}:${(input.make ? undefined : input.talk) ?? this.s.stage.thread}` : `session:${h.id}`;
-    // Only the hatchling's own memory hears what lasting work did meanwhile; that work has its own.
-    if (sessionKey === ownKey) { a.memory = sessionKey; const told = [this.meanwhile(sessionKey), delegateReminder(h, egg.definition, this.s.settings.delegateOnly, id => this.s.talks.name(id))].filter(Boolean).join("\n\n"); if (told) prompt = [told, prompt].join("\n\n"); }
+    // The conversation sends its own content, apart from memory (thread-heard.ts). Only the hatchling's own memory
+    // hears what lasting work did meanwhile; that work has its own.
+    const heard = !input.make && readsThread(run.source ?? "chat") ? threadContent(this.s, sessionKey, a.thread, h.id, input.request, session) : null;
+    const own = sessionKey === ownKey;
+    if (own) a.memory = sessionKey;
+    const told = [own ? this.meanwhile(sessionKey) : "", heard?.text, own ? delegateReminder(h, egg.definition, this.s.settings.delegateOnly, id => this.s.talks.name(id)) : ""].filter(Boolean).join("\n\n");
+    if (told) prompt = [told, prompt].join("\n\n");
     // What is asked, before the map is put with it.
     const asked = prompt;
     // The map travels with the turn: whole when the session is new, only what changed when it resumes.
@@ -322,7 +322,7 @@ export class Runs extends RunRegistry {
       used.push(...spent(sum.result));
       session = null;
       moved = true;
-      prompt = opening = fresh([sum.text ? `## Your memory so far, summarised\n\n${sum.text}` : this.lostNote(input.talk), note, asked].filter(Boolean).join("\n\n"));
+      prompt = opening = fresh([sum.text ? `## Your memory so far, summarised\n\n${sum.text}` : this.lostNote(a.thread, h.id), note, asked].filter(Boolean).join("\n\n"));
     };
     await moveMemory(pick);
     let result: DriveResult = { ok: false, text: "", tokens: 0 };
@@ -356,7 +356,7 @@ export class Runs extends RunRegistry {
           // A session that can no longer be resumed must not stop the conversation. A new session needs the whole
           // map and, its memory being gone with the old one, what was said so far.
           if (!result.ok && session && !leg.signal.aborted && !result.overBudget && !result.limit && result.tokens === 0) {
-            if (prompt === opening && changes !== null) prompt = fresh([this.lostNote(input.talk), asked].filter(Boolean).join("\n\n"));
+            if (prompt === opening && changes !== null) prompt = fresh([this.lostNote(a.thread, h.id), asked].filter(Boolean).join("\n\n"));
             used.push(...spent(result));
             const again = await drive(null);
             used.push(...spent(again));
@@ -420,7 +420,7 @@ export class Runs extends RunRegistry {
             pick = { ...next, from: null };
             session = null;
             moved = true;
-            prompt = opening = fresh([this.lostNote(input.talk), `You stopped at ${modelLabel(held!)}'s usage limit and go on with ${modelLabel(next.model)}. Your working folder is as you left it.`, asked].filter(Boolean).join("\n\n"));
+            prompt = opening = fresh([this.lostNote(a.thread, h.id), `You stopped at ${modelLabel(held!)}'s usage limit and go on with ${modelLabel(next.model)}. Your working folder is as you left it.`, asked].filter(Boolean).join("\n\n"));
             attempt--;
             continue;
           }
@@ -480,7 +480,8 @@ export class Runs extends RunRegistry {
         await egg.gate.close(run.id, keepBranch || keep).catch(() => undefined);
       }
       // A run beside another had a memory for that one job only.
-      if (side && input.memory === `beside:${run.id}` && !a.topic) { egg.db.run("DELETE FROM meta WHERE key IN (?, ?)", sessionKey, mapKey); if (session) forgetSeen(egg.db, session); }
+      if (side && input.memory === `beside:${run.id}` && !a.topic) { egg.db.run("DELETE FROM meta WHERE key IN (?, ?)", sessionKey, mapKey); threadForgot(this.s, sessionKey, a.thread); if (session) forgetSeen(egg.db, session); }
+      else if (heard && result.ok && session && egg.db.meta(sessionKey) === session) threadKept(this.s, sessionKey, a.thread, heard.upTo, run.id, session);
       if (a.topic) {
         this.topics.update(a.thread, a.topic, { said: spoken, status: this.get(run.id)?.status ?? "done" });
         if (this.s.stage.liveSource(run.id) === "chat") {

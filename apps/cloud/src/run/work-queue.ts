@@ -3,7 +3,7 @@ import { expectedResult, type ChannelName } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 
 export type ChatWork = { channel: ChannelName; texts: string[]; spoken: boolean; request?: string; conversation?: string };
-export type DueWork = { routine: string; due: string; zone: string; task: string };
+export type DueWork = { routine: string; due: string; zone: string; task: string; scope?: string };
 export type Work = { id: string; trigger: "chat" | "schedule" | "conversation"; payload: string; state: string; run: string | null; delivery: string | null };
 
 export function enqueue(sql: Sql, id: string, trigger: Work["trigger"], payload: ChatWork | DueWork, reason?: string): boolean {

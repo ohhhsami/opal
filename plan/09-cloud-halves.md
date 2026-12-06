@@ -31,7 +31,8 @@ Both halves are one assistant, and the link runs both ways. The local half gives
 | The owner's answer to a question it asked | A run with the answer |
 
 - One task at a time from the conversation. A cloud run already going (a routine) makes the tool say so.
-- The task says it comes from the local half; the cloud half's last words go back to the conversation. Its last words are kept with the run (`GET /h/:id/runs/:run`), so a later run does not lose them.
+- The task says it comes from the local half; the cloud half's last words go back to the conversation. Its last words are kept with the run (`GET /h/:id/runs/:run`), so a later run does not lose them. A finding's title longer than a card takes is shortened, never a reason to lose the result.
+- **The helper is woken by the answer** (the owner, 2026-12-06: the computer answered and nobody went on). When the answer leaves something of what the owner asked, read as a helper's own last reply is, or did not arrive whole, the helper that sent the task gets a turn with it: on the same request, in the memory it worked in ([26-several-at-once.md](26-several-at-once.md)). It does the next step or says in plain words what stops it. It waits up to 2 minutes for the helper's other work to end. After three wakes in a row with no word from the owner it says so and waits (`apps/daemon/src/cloud/wake.ts`).
 - Tasks waiting for an answer are kept in the workspace's database and watched every ten seconds, so a restart loses none. Delivery and removal from the waiting list commit together. Short answers appear in the conversation. Long answers arrive as a file attached there. After 75 minutes the owner sees that the answer is overdue and Opal keeps checking.
 - An assistant with a computer is told in its brief that it has two halves and never to say it cannot reach its computer.
 

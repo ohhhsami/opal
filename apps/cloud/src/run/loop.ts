@@ -22,6 +22,7 @@ import { hasOutput, localOutcome, queueRoutineAnswer } from "./delivery.ts";
 import { safeKey } from "../routes.ts";
 import { cardLine } from "../wallet/wallet.ts";
 import { forgetLogins } from "../inside-login.ts";
+import { closePays } from "../inside-pay.ts";
 
 const TICK_SECONDS = 10;
 const HOUSEKEEP_SECONDS = 300;
@@ -41,7 +42,7 @@ export class RunLoop {
   }
 
   /** Starts a run now. One at a time. A busy helper cannot accept a different task. */
-  async begin(trigger: Trigger, task: string | null, accepted?: (run: string) => void, operation?: string): Promise<Begun> {
+  async begin(trigger: Trigger, task: string | null, accepted?: (run: string) => void, operation?: string, scope?: string): Promise<Begun> {
     const { sql } = this.#core;
     const { hatchling, budget: on } = this.#core.identity();
     const now = new Date();
@@ -58,7 +59,7 @@ export class RunLoop {
       return { run: null, reason: "over-budget" };
     }
     const id = operation ?? newId("run");
-    startRun(sql, { id, trigger, task: task?.slice(0, 12_000) ?? null, base_commit: digestInfo(sql)?.commit ?? null }, now);
+    startRun(sql, { id, trigger, task: task?.slice(0, 12_000) ?? null, base_commit: digestInfo(sql)?.commit ?? null, scope: scope ?? null }, now);
     accepted?.(id);
     this.#core.log("note", `Run started (${trigger})`, id);
     await this.#core.after(TICK_SECONDS, "tickRun");
@@ -129,7 +130,8 @@ export class RunLoop {
     if (run?.status !== "starting") return;
     setRun(sql, id, { attempts: run.attempts + 1 });
     await machine.wake();
-    // A run cut short may have left a site signed in: plan/47-logins.md.
+    // A run cut short may have left a site signed in, or a card typed in part: plan/47-logins.md, plan/44-wallet.md.
+    await closePays(this.#core).catch((cause) => this.#core.log("error", errorText(cause), id));
     await forgetLogins(this.#core).catch((cause) => this.#core.log("error", errorText(cause), id));
     const browser = hatchling.scope.internet !== false;
     await this.#brief(run, browser);
@@ -289,6 +291,8 @@ export class RunLoop {
     if (!outcome.startsWith("done")) {
       this.#core.append(systemFinding(id, `k_end_${id}`, outcome.startsWith("stopped") ? "Run stopped" : "Run failed", outcome.slice(0, 1200), "The run did not finish"));
     }
+    // A card typed only in part was not paid with: plan/44-wallet.md.
+    await closePays(this.#core).catch((cause) => this.#core.log("error", errorText(cause), id));
     try {
       if (machine.running) {
         // No session the owner said Once to stays in the browser, or in the backup: plan/47-logins.md.

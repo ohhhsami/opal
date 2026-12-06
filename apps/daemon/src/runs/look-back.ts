@@ -67,7 +67,7 @@ export class LookBack {
     if (!last || last <= (s.egg.db.meta(key) ?? "")) return;
     s.egg.db.setMeta(key, last);
     const pending = s.runs.requests.reminder(thread, hatchling, "", hatchling === "h_first");
-    const going = s.runs.start({ hatchling, request: LOOK_REQUEST, origin: "review", talk, silent: true, effort: "high", extra: [lookNote(s.runs.lastSaid(talk)), pending].filter(Boolean).join("\n\n") });
+    const going = s.runs.start({ hatchling, request: LOOK_REQUEST, origin: "review", talk, silent: true, effort: "high", extra: [lookNote(s.runs.lastSaid(talk ?? thread, hatchling)), pending].filter(Boolean).join("\n\n") });
     // The run is in flight as soon as it starts: nothing else is in flight here to wait for.
     const run = s.runs.running(hatchling).find((r) => r.request === LOOK_REQUEST);
     if (run) this.looks.add(run.id);

@@ -4,7 +4,7 @@
 import { cardBrand, cardLabel, limitsOf, round, shortId, WALLET_MAX, walletCardOf, type Payment, type PaymentAsk, type PaymentState, type WalletCard, type WalletEdit, type WalletPut, type WalletShown, type WalletState } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
-import { addCard, addPayment, cardsOf, dropCard, getCard, type Kept, listPayments, migrateWallet, paymentFor, setPayment, setShown, spentWith } from "./store.ts";
+import { addCard, addPayment, cardsOf, dropCard, getCard, type Kept, listPayments, migrateWallet, paymentFor, putBackPayment, setPayment, setShown, spentWith } from "./store.ts";
 
 export type WalletDeps = {
   sql: Sql;
@@ -14,6 +14,8 @@ export type WalletDeps = {
 };
 
 const NONE = "There is no card. The owner adds one in Settings, Wallet.";
+/** How long the rest of a card typed in part may go on being typed, from its first part. */
+export const FILL_MS = 30 * 60_000;
 
 /** A card as a run is told of it: what to name it by, what it pays in, and what the owner keeps it for. */
 export const cardLine = (c: { brand: string; last4: string; currency: string; perPurchase: number; note: string }): string =>
@@ -96,29 +98,38 @@ export class Wallet {
   find(hatchling: string, approval: string): Payment | null {
     const found = paymentFor(this.#d.sql, hatchling, approval);
     if (!found) return null;
-    const { cardId: _, ...payment } = found;
+    const { cardId: _, filledAt: __, ...payment } = found;
     return payment;
   }
 
   /**
    * The card, for the one fill the owner said Once to. The payment counts toward its card's month from here, so the
-   * limits are checked again. Only once per payment.
+   * limits are checked again. Only once per payment, but for `more`: the rest of a card typed in part, box by box,
+   * which is the same fill going on.
    */
-  async open(hatchling: string, approval: string): Promise<{ card: WalletCard; payment: Payment } | { error: string }> {
+  async open(hatchling: string, approval: string, more = false): Promise<{ card: WalletCard; payment: Payment } | { error: string }> {
     const found = paymentFor(this.#d.sql, hatchling, approval);
     if (!found) return { error: "No such payment" };
-    const { cardId, ...payment } = found;
-    if (payment.state !== "asked") return { error: `This payment is ${payment.state} already` };
+    const { cardId, filledAt, ...payment } = found;
+    const going = more && payment.state === "filled" && filledAt !== null && this.#d.now().getTime() - Date.parse(filledAt) < FILL_MS;
+    if (payment.state !== "asked" && !going) return { error: `This payment is ${payment.state} already` };
     const row = cardId ? getCard(this.#d.sql, cardId) : null;
-    const wrong = row ? this.#fits(row.shown, payment.amount, payment.currency) : "That card was removed. Ask again with another.";
+    // A fill going on was checked when it began, and is in the month already.
+    const wrong = !row ? "That card was removed. Ask again with another." : going ? null : this.#fits(row.shown, payment.amount, payment.currency);
     if (wrong) {
       setPayment(this.#d.sql, payment.id, "failed", wrong, this.#d.now());
       return { error: wrong };
     }
     const text = await this.#d.open(row!.seal, row!.sealed);
     if (!text) return { error: NONE };
-    if (!setPayment(this.#d.sql, payment.id, "filled", null, this.#d.now())) return { error: "This payment moved on already" };
+    if (!going && !setPayment(this.#d.sql, payment.id, "filled", null, this.#d.now())) return { error: "This payment moved on already" };
     return { card: JSON.parse(text) as WalletCard, payment: { ...payment, state: "filled" } };
+  }
+
+  /** The fill typed nothing: the payment waits for another try with the same yes. */
+  putBack(hatchling: string, approval: string): void {
+    const payment = paymentFor(this.#d.sql, hatchling, approval);
+    if (payment) putBackPayment(this.#d.sql, payment.id);
   }
 
   settle(hatchling: string, approval: string, state: PaymentState, note: string | null): void {

@@ -72,7 +72,7 @@ async function open({ site, session }) {
       console.error(`${site} shows a password field: the saved session ran out.`);
       process.exit(SIGNED_OUT);
     }
-    console.log(`Signed in to ${site} with ${session.cookies.length} cookies. It is open in your browser.`);
+    console.log(`${site} is open in your browser with the owner's saved session (${session.cookies.length} cookies), and shows no password field.`);
   } finally {
     await browser.close().catch(() => undefined);
   }

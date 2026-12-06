@@ -22,7 +22,7 @@ import { hatchlingFrom, storeDigest } from "./store/digest.ts";
 import { ack, pull } from "./store/inbox.ts";
 import { cloudState } from "./state.ts";
 
-const RunBody = z.strictObject({ task: z.string().max(12_000).optional(), operation: z.string().regex(/^run_[a-z0-9_]{1,64}$/).optional() });
+const RunBody = z.strictObject({ task: z.string().max(12_000).optional(), operation: z.string().regex(/^run_[a-z0-9_]{1,64}$/).optional(), scope: z.string().min(1).max(120).optional() });
 const TeachBody = z.strictObject({ op: z.enum(["start", "stop"]) });
 const TerminalBody = z.strictObject({ command: z.string().min(1).max(20_000) });
 /** `remark`: what the owner wrote with their answer, as in a chat. The run reads it with the answer. */
@@ -70,11 +70,11 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       const from = url.searchParams.get("from");
       if (from === "conversation" && body.data.operation) {
         const id = body.data.operation;
-        enqueue(sql, id, "conversation", { routine: "", due: "", zone: "", task: body.data.task ?? "" });
+        enqueue(sql, id, "conversation", { routine: "", due: "", zone: "", task: body.data.task ?? "", ...(body.data.scope ? { scope: body.data.scope } : {}) });
         await drainWork(core, hooks.loop);
         return json({ run: id });
       }
-      const begun = await hooks.loop.begin(from === "routine" ? "schedule" : from === "conversation" ? "conversation" : "manual", body.data.task ?? null);
+      const begun = await hooks.loop.begin(from === "routine" ? "schedule" : from === "conversation" ? "conversation" : "manual", body.data.task ?? null, undefined, undefined, from === "conversation" ? body.data.scope : undefined);
       return begun.run === null ? json({ run: null, error: begun.reason }, begun.reason === "busy" ? 409 : 429) : json(begun);
     }
     case "runOf": {

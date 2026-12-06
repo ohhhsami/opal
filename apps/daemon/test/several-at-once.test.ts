@@ -28,7 +28,7 @@ const open = async () => { const driver = new SlowDriver(); const s = new Servic
 const said = (s: Services) => s.stage.snapshot().bubbles.map((b) => b.text);
 
 describe("a turn that arrives while the hatchling is working", () => {
-  it("reopens old mixed memory using only the saved human conversation", async () => {
+  it("leaves an old mixed memory shut and reads the thread instead", async () => {
     const egg = await newEgg();
     const before = new Services(egg, { settings, keys: {}, driver: new SlowDriver() });
     const thread = before.stage.thread;
@@ -50,8 +50,9 @@ describe("a turn that arrives while the hatchling is working", () => {
       await s.turn("What was our cat called?");
       await until(() => driver.drives.length === 1);
       expect(driver.drives[0]!.resume).toBeNull();
-      expect(driver.drives[0]!.prompt).toContain("Clover");
-      expect(driver.drives[0]!.prompt).not.toContain("outstanding invoices");
+      expect(driver.drives[0]!.prompt).toContain("User: Our cat's name is Clover.");
+      // The thread is what the user reads, so the review's line is in it, marked as a review and not as talk.
+      expect(driver.drives[0]!.prompt).toContain("You, review: Review the outstanding invoices.");
       driver.drives[0]!.finish("Clover.");
       await settle(s);
     } finally { await s.stop(); await reopened.close(); }

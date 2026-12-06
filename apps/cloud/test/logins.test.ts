@@ -170,6 +170,61 @@ describe("signing in from a run", () => {
   });
 });
 
+describe("a yes covers the conversation it was given in", () => {
+  /** Ends the run that is going and starts the next, asked in `scope`, at `at`. Cards are raised by the run going. */
+  const next = (s: Awaited<ReturnType<typeof signingIn>>, id: string, scope: string | null, at: Date) => {
+    s.sql.exec(`UPDATE runs SET status = 'done' WHERE status != 'done'`);
+    startRun(s.sql, { id, trigger: "conversation", task: "Order boxes", base_commit: null, scope }, at);
+    s.sql.exec(`UPDATE runs SET status = 'running' WHERE id = ?`, id);
+    const cards: Approval[] = [];
+    const ask = (action: string, detail: string) => { const c = requestApproval(s.sql, { run: id, action, detail, scheduled: false }, at); cards.push(c); return c; };
+    return { cards, call: (body: Record<string, unknown>) => loginCall(s.core, { ask, wait: async () => undefined, now: () => at }, body) };
+  };
+  const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+
+  it("opens the site in the next run of the same conversation without a second card, and says so on the card", async () => {
+    const s = await signingIn();
+    const first = next(s, "run_a", "thread_1", NOW);
+    expect(await first.call({ site: "shop.example" })).toMatchObject({ ask: { detail: "Saved 2026-12-06. Covers this conversation for 2 hours" } });
+    decide(s.sql, first.cards[0]!.id, "once", NOW);
+    expect(await first.call({ site: "shop.example", approval: first.cards[0]!.id })).toMatchObject({ ok: true });
+    await forgetLogins(s.core);
+
+    const second = next(s, "run_b", "thread_1", later(30));
+    expect(await second.call({ site: "shop.example" })).toEqual({ ok: true, opened: "Signed in to shop.example with 2 cookies." });
+    expect(second.cards).toHaveLength(0);
+    // The session is put in again, on its input only, and a signed-out page may be renewed in this run too.
+    expect(JSON.parse(s.machine.at(-1)!.stdin!)).toMatchObject({ site: "shop.example" });
+    expect(await second.call({ site: "shop.example", renew: true })).toMatchObject({ ok: true });
+  });
+
+  it("asks again in another conversation, for another site, after two hours, and in work nobody asked in a conversation", async () => {
+    const s = await signingIn();
+    const first = next(s, "run_a", "thread_1", NOW);
+    await first.call({ site: "shop.example" });
+    decide(s.sql, first.cards[0]!.id, "once", NOW);
+    await first.call({ site: "shop.example", approval: first.cards[0]!.id });
+
+    expect(await next(s, "run_b", "thread_2", later(5)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
+    expect(await next(s, "run_c", null, later(6)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting", detail: "Saved 2026-12-06" } });
+    expect(await next(s, "run_d", "thread_1", later(121)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
+    expect(await next(s, "run_e", "thread_1", later(7)).call({ site: "bank.example" })).toMatchObject({ ok: false, error: "No login for bank.example. The owner saves one in Settings, Logins." });
+  });
+
+  it("is not covered by a card left unanswered or a deny, and is by a yes the run that asked never lived to use", async () => {
+    const s = await signingIn();
+    const first = next(s, "run_a", "thread_1", NOW);
+    await first.call({ site: "shop.example" });
+    expect(await next(s, "run_b", "thread_1", later(1)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
+    decide(s.sql, first.cards[0]!.id, "deny", NOW);
+    expect(await next(s, "run_c", "thread_1", later(2)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
+    const fourth = next(s, "run_d", "thread_1", later(3));
+    await fourth.call({ site: "shop.example" });
+    decide(s.sql, fourth.cards[0]!.id, "once", later(3));
+    expect(await next(s, "run_e", "thread_1", later(4)).call({ site: "shop.example" })).toMatchObject({ ok: true });
+  });
+});
+
 describe("the brief", () => {
   it("lists the saved sites with egg-login, and says nothing without one", () => {
     const input = { hatchling: pip, run: "run_a", task: null, now: NOW, digest: null, rejections: [], memory: "", vault: [] };
@@ -178,5 +233,6 @@ describe("the brief", () => {
     expect(text).toContain("egg-login <site>");
     expect(text).toContain("Saved sign-ins: shop.example, bank.example");
     expect(text).toContain("Never type the owner's password");
+    expect(text).toContain("once for a conversation");
   });
 });
