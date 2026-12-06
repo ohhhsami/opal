@@ -8,12 +8,13 @@ import { dotTexture } from "./draw.ts";
 import { brought, isMade, isSpecies, refFor, speciesFor as standInFor } from "./creatures.ts";
 import { OUTLINE, makeCreature, onCreatures, resolveCreature, sculpt, type Made, type Species } from "./egg.ts";
 import { figureDoc, want } from "./figures.ts";
+import { sculptAhead, sculpted } from "./sculpting.ts";
 import { mats } from "./stuff.ts";
 
 /** A figure that can also be put somewhere at once, without the jump being read as a flight. */
 export type Placed = Figure & { place(at: THREE.Vector3, face?: number): void };
 /** `standIn` is what the stand-in for a made figure not yet held is picked by: a person's name. */
-export type FigureOpts = { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number; standIn?: string };
+export type FigureOpts = { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number; standIn?: string; atOnce?: boolean };
 
 /** A move this long in one frame is being put somewhere, not flying there. */
 const JUMP = 120;
@@ -41,16 +42,12 @@ export function coatOf(ref: string): string {
 
 const dots = new Map<string, THREE.CanvasTexture>();
 
-/**
- * The body a reference stands for now. A made figure the page does not hold yet is the stand-in its seed gives,
- * and is asked for; the figure is made again when it comes.
- */
+/** Whether the page holds the body a reference names. A made figure it does not hold yet is asked for. */
 const held = (ref: string): boolean => !isMade(ref) || resolveCreature(ref).known;
-function body(ref: string, standIn: string, stage: number, phase: number): Made {
-  const known = held(ref);
-  if (!known) void want(ref);
-  // The line is round everyone here: the ten, the Monsters and a stand-in as much as a figure.
-  return makeCreature(known ? ref : standIn, stage, mats, { phase, look: OUTLINE });
+/** The body itself, or the stand-in its seed gives. The line is round everyone here, a stand-in as much as a figure. */
+function body(ref: string, standIn: string, stage: number, phase: number, itself: boolean): Made {
+  if (!held(ref)) void want(ref);
+  return makeCreature(itself ? ref : standIn, stage, mats, { phase, look: OUTLINE });
 }
 
 export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Placed {
@@ -60,7 +57,9 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
   const scale = opts.scale ?? 14;
   const phase = (hash(seed) % 628) / 100;
   const stage = clamp(Math.round(opts.stage ?? 4), 3, 4);
-  let pet = body(ref, standIn, stage, phase);
+  // Itself when the page holds it and it is sculpted (sculpting.ts); the page's own person is sculpted on the spot.
+  let itself = held(ref) && (opts.atOnce === true || sculpted(ref, stage));
+  let pet = body(ref, standIn, stage, phase, itself);
 
   // The creature turns about its own middle, so a bank or a climb does not swing it off the spot.
   const group = new THREE.Group();
@@ -73,20 +72,11 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
   };
   hang();
   group.add(tip);
-  // A made figure that was not held is drawn as itself the moment it comes.
   const dot = (coat: string): THREE.CanvasTexture => {
     let texture = dots.get(coat);
     if (!texture) dots.set(coat, (texture = dotTexture(coat)));
     return texture;
   };
-  const stop = held(ref) ? null : onCreatures(() => {
-    if (!held(ref)) return;
-    stop?.();
-    tip.remove(pet.group);
-    pet = body(ref, standIn, stage, phase);
-    hang();
-    if (far) far.material.map = dot(coatOf(ref));
-  });
 
   let far: Billboard | null = null;
   if (opts.far) {
@@ -103,6 +93,24 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
   let want = 1, shown = 1;
   let pace = 0, turn = 0, climb = 0, still = 0;
   let landed = false;
+
+  // A made figure the page does not hold is its stand-in until it comes. One being sculpted is nobody for that
+  // half second, and then grows in: a stand-in would be a stranger in its place.
+  let gone = false;
+  const unseen = (): boolean => !itself && held(ref);
+  const arrive = (): void => {
+    if (gone || itself || !held(ref)) return;
+    if (!sculpted(ref, stage)) return void sculptAhead(ref, stage).then(arrive);
+    stop?.();
+    itself = true;
+    tip.remove(pet.group);
+    pet = body(ref, standIn, stage, phase, true);
+    hang();
+    shown = 0;
+    if (far) far.material.map = dot(coatOf(ref));
+  };
+  const stop = itself ? null : onCreatures(arrive);
+  arrive();
 
   return {
     group,
@@ -156,13 +164,14 @@ export function makeFigure(ctx: Ctx, seed: string, opts: FigureOpts = {}): Place
 
       const distant = far !== null && ctx.camera.position.distanceTo(to) > FAR.person;
       if (far) far.visible = distant;
-      tip.visible = !distant;
-      if (distant) return;
+      tip.visible = !distant && !unseen();
+      if (!tip.visible) return;
       // Climbing it noses up, sinking it noses down: on top of the lean its own wings give it.
       tip.rotation.x = -climb * 0.42 * (landed ? 0 : 1);
       pet.tick(t, { busy: false, hover: false, still: false, pace, turn, alt: 0, down: landed });
     },
     dispose() {
+      gone = true;
       stop?.();
       if (far) ctx.drop(far);
       group.parent?.remove(group);

@@ -63,6 +63,7 @@ Do not read every file for every task.
 | [47-logins.md](47-logins.md) | A helper signed in to a website as the owner: Sign in opens Opal's own Chrome on the Mac, the session sealed in the worker and never a password, a card before every login, renewing from the Mac | E1, E8, E15, E16 |
 | [45-agent-context.md](45-agent-context.md) | Smaller agent briefs, searchable tool results and how to measure their effect on cost and speech | E1, E2, E10, E16 |
 | [46-work-delivery.md](46-work-delivery.md) | Proposed architecture and acceptance tests for helper handoffs, durable results, publishing and Together | E1, E2, E7, E8, E9, E16 |
+| [48-onboarding.md](48-onboarding.md) | The first launch: four checked steps (model, voice, connections, name) over one shader scene, stars to a galaxy to a pearl to Opal to the giant that holds it | E2, E14, E15, E16 |
 | [Personal workspace handoff](personal-workspace/README.md) | Personal views, recurring care, Live, mixed folders, helper coordination, Mermaid diagrams and staging acceptance checks | E1, E2, E3, E4, E5, E7, E8, E9, E16, E17, E18 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 

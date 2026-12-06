@@ -382,25 +382,11 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .toasts { position: fixed; z-index: 60; bottom: 76px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: var(--egg-2); align-items: center; pointer-events: none; }
 .toast { padding: 7px var(--egg-4); border-radius: 16px; background: var(--egg-ink); color: var(--egg-surface); font-size: var(--egg-text-s); animation: bubble-in 200ms var(--egg-ease); }
 
-.setup { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--egg-5); }
-.setup > :not(.backdrop) { position: relative; z-index: 1; }
-.setup-orb { width: 168px; overflow: visible; }
-.setup-orb-body { filter: drop-shadow(0 22px 26px var(--egg-shadow)); animation: setup-float 5s ease-in-out infinite; transform-origin: 50% 100%; }
-.setup-orb-pool { animation: setup-pool 5s ease-in-out infinite; transform-origin: 50% 93%; }
-@keyframes setup-float { 50% { transform: translateY(-7px) rotate(1.2deg); } }
-@keyframes setup-pool { 50% { transform: scale(0.9); opacity: 0.75; } }
-.setup-steps { display: flex; gap: 6px; }
-.setup-steps span { width: 6px; height: 6px; border-radius: 3px; background: var(--egg-accent-soft); transition: width 300ms var(--egg-ease), background 300ms; }
-.setup-steps span[data-on] { width: 22px; background: var(--egg-accent); }
-.setup-step { display: flex; flex-direction: column; align-items: center; gap: var(--egg-4); width: 280px; }
-.setup-line { display: flex; align-items: center; gap: var(--egg-2); }
 .setup-field { display: flex; flex-direction: column; gap: var(--egg-1); width: 100%; }
 .setup-field .egg-input { height: 36px; padding: 0 var(--egg-3); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line); border-radius: var(--egg-radius); }
-.setup-name { font-family: var(--egg-font-display); font-size: 26px; text-align: center; height: 48px !important; }
-.setup-row { display: flex; gap: var(--egg-2); }
 
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; }
-@media (prefers-reduced-motion: reduce) { .caption, .thread, .setup-orb-body, .setup-orb-pool, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .caption, .thread, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }
 
 /* The place the cursors rest by the line is a button: resting on it or pressing it lists the hatchlings to talk to. */
 .blob-switch { all: unset; interest-delay: 120ms 320ms; position: absolute; left: -62px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border-radius: 50%; cursor: pointer; }

@@ -1,9 +1,13 @@
-// What the owner is called, for the greeting at home: taken from this computer's account, never asked for.
+// What the owner is called: the name they gave in setup (plan/48-onboarding.md), else this computer's account.
 // The short account name wins when it is the start of the full first name (theo for Theodore), since that is
 // what the owner chose to be called here.
 import { execFile } from "node:child_process";
 import { userInfo } from "node:os";
 import { promisify } from "node:util";
+import { loadSettings } from "./config.ts";
+
+/** The name the owner gave, else the one this computer has for them. */
+export const called = async (): Promise<string | null> => loadSettings().owner?.trim() || (await ownerName());
 
 let known: Promise<string | null> | null = null;
 

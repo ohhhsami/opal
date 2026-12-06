@@ -94,7 +94,7 @@ export type Services = {
    * `look` is the creature's reference; left out, the one of the ten the seed gives. A made one not yet held is the
    * stand-in `standIn` gives until it comes. `stage` is how grown: 3 and 4 fly. `outline` is kept for callers and not drawn.
    */
-  figures: { make(seed: string, opts?: { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number; standIn?: string }): Figure };
+  figures: { make(seed: string, opts?: { scale?: number; outline?: string; far?: boolean; look?: string; stage?: number; standIn?: string; atOnce?: boolean }): Figure };
   /** bubbles.ts */
   bubbles: { make(accent: string): Bubble };
   /** land.ts: the standing world. */
@@ -187,6 +187,8 @@ export type Ctx = {
   /** Anything else that should always face the view: it is turned every frame like a flat picture. `drop` lets go of it. */
   facing<T extends THREE.Object3D>(object: T): T;
   drop(object: THREE.Object3D): void;
+  /** Writes the shaders an object will need, without drawing it and without stopping the page, and keeps it so they stay written. Give it something small that is not in the scene. */
+  warm(object: THREE.Object3D): Promise<void>;
   /** One line at the bottom of the window, replacing whatever was there. */
   toast(text: string, ms?: number): void;
   /** How see-through a thing this far from the view is: 1 near, 0 at the end of the fog. */

@@ -10,9 +10,11 @@ import { siteReader } from "./data/read-rendered.ts";
 import { setSiteReader } from "./data/search-sites.ts";
 import { attachTokenTerminal, TERMINAL_PATH } from "./cloud/token-terminal.ts";
 import { attachChatgptTerminal, CHATGPT_PATH } from "./runs/codex-sign-in.ts";
+import { attachClaudeTerminal, CLAUDE_PATH } from "./runs/claude-sign-in.ts";
 import { CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
+import { onboardingRoutes } from "./onboarding.ts";
 import { sendFile } from "./http/send.ts";
 import { setOwnApi } from "./http/self.ts";
 import { keepRunning } from "./keep-running.ts";
@@ -34,6 +36,7 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   let awake = false;
   const router = new Router();
   routes(router, app);
+  onboardingRoutes(router, app);
   // A page left open across a release asks this when it reconnects, and loads itself again if the build is new.
   router.get("/api/build", async () => ({ build: webBuild() }));
   // The owner asks again after putting right whatever kept the egg from opening.
@@ -71,11 +74,12 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
     socket.on("error", () => undefined);
     let path = "";
     try { path = new URL(req.url ?? "/", "http://x").pathname; } catch { /* nobody's */ }
-    if (![SCREEN_PATH, TERMINAL_PATH, CHATGPT_PATH].some((p) => p.test(path))) socket.destroy();
+    if (![SCREEN_PATH, TERMINAL_PATH, CHATGPT_PATH, CLAUDE_PATH].some((p) => p.test(path))) socket.destroy();
   });
   const closeScreens = attachScreenProxy(server, app);
   const closeTokenTerminal = attachTokenTerminal(server);
   const closeChatgptTerminal = attachChatgptTerminal(server);
+  const closeClaudeTerminal = attachClaudeTerminal(server);
   const port = options.port ?? PORT;
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); }); });
   server.on("error", (e) => console.error("Opal: the server reported", e));
@@ -86,7 +90,7 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   if (!process.env.VITEST) setSiteReader(siteReader((server.address() as { port: number }).port, SITES_HOST));
   await app.wake();
   awake = true;
-  return { app, port, close: async () => { forgetOwnApi(); closeScreens(); closeTokenTerminal(); closeChatgptTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
+  return { app, port, close: async () => { forgetOwnApi(); closeScreens(); closeTokenTerminal(); closeChatgptTerminal(); closeClaudeTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -134,7 +134,7 @@ Not everything needs an agent.
 
 A judge is a small, fast model that answers typed questions and cannot write text. It is cheap enough to run constantly.
 
-The default judge is OpenAI's Decisions API. It answers yes or no (as a probability), a choice, or a score, with a confidence, for about ten cents per million input tokens and up to 400 questions in one request. First-run setup and Settings → Model keys → Decision API also offer Cloudflare Clef (account ID and Workers AI token) and TypeSafe Jev (API key). The daemon uses the selected provider for every judge call. Credentials stay on the Mac, and switching back reuses the saved key (E2, E16). Without a working provider, callers use their own rules. Local Clef is planned.
+The default judge is OpenAI's Decisions API. It answers yes or no (as a probability), a choice, or a score, with a confidence, for about ten cents per million input tokens and up to 400 questions in one request. Settings → Model keys → Decision API also offers Cloudflare Clef (account ID and Workers AI token) and TypeSafe Jev (API key). The daemon uses the selected provider for every judge call. Credentials stay on the Mac, and switching back reuses the saved key (E2, E16). Without a working provider, callers use their own rules. Local Clef is planned.
 
 ```ts
 judge(state, questions) -> answers

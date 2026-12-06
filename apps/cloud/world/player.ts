@@ -38,7 +38,7 @@ export function init(ctx: Ctx): void {
   const name = (): string => ctx.use.net?.account()?.name ?? ctx.meta?.me?.name ?? ctx.use.net?.name() ?? "";
   const creature = (): string => refFor(me.look, name());
   let species = creature();
-  let figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species, standIn: name() });
+  let figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species, standIn: name(), atOnce: true });
   figure.place(me.pos, me.yaw + Math.PI);
   ctx.layers.player.add(figure.group);
   const again = (): void => {
@@ -46,7 +46,7 @@ export function init(ctx: Ctx): void {
     species = creature();
     const facing = figure.group.rotation.y;
     figure.dispose();
-    figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species, standIn: name() });
+    figure = makeFigure(ctx, "me", { scale: PERSON.me, look: species, standIn: name(), atOnce: true });
     figure.place(me.pos, facing);
     ctx.layers.player.add(figure.group);
   };

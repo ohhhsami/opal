@@ -6,6 +6,8 @@ export const STYLE = {
   background: "#ffffff", fog: "#fbfaff", ground: "#ffffff", line: "#d9d6ff",
   ink: "#1f2f68", muted: "#7282b9", outline: "#33407a", white: "#ffffff", trailOutline: "#d9d6ff",
   accents: ["#f2489b", "#14b8b0", "#f7b52c", "#4d6bfa", "#ff7a2f", "#21c26b", "#8c5cf5", "#f0464f"],
+  /** The way to a search result is always the yellow. */
+  way: "#ffd95c",
 } as const;
 
 /** The same hash the worker lays the world out with, so a colour belongs to an id for good. */

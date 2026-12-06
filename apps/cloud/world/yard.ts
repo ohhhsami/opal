@@ -10,6 +10,7 @@ import { BAG, BALL_R, GEO, Life, OUTLINE, bagGeometry, bagsOf, makeCreature, typ
 import type { IconName } from "./icon-paths.ts";
 import { PRETEND, makeBubble, type OwnBubble } from "./bubbles.ts";
 import { YARD, onYard, type YardFrame } from "./plaza-layout.ts";
+import { sculptAhead, sculpted } from "./sculpting.ts";
 import { slab } from "./shapes.ts";
 import { mats, shared } from "./stuff.ts";
 
@@ -179,7 +180,11 @@ export function makeYard(ctx: Ctx, key: string, frame: YardFrame, top: number): 
         const at = life.pose(c.id);
         let one = here.get(c.id);
         if (!at && !one) continue;
-        if (!one) here.set(c.id, (one = add(c)));
+        if (!one) {
+          // One of a kind not sculpted yet comes when it is (sculpting.ts).
+          if (!sculpted(c.species, c.stage)) { void sculptAhead(c.species, c.stage); continue; }
+          here.set(c.id, (one = add(c)));
+        }
         // One who comes grows from nothing; one who goes folds away to nothing and is then let go of.
         one.shown += ((at ? 1 : 0) - one.shown) * ease(dt, 6);
         if (!at) {

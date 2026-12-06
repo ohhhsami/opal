@@ -61,6 +61,8 @@ export class App {
       egg: this.services?.egg.name ?? null,
       ...(this.trouble && !this.services ? { trouble: this.trouble } : {}),
       staging: !IN_USE,
+      // Setup is still under way: the page stays in it, workspace or not.
+      onboarding: !!settings.onboarding,
       agent: { name: driver.name, ...(await driver.available()) },
       decision,
       keys: { voice: !!keys.openai, judge: decision.saved[decision.provider], cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt: (await codexSignIn()) === "chatgpt" },

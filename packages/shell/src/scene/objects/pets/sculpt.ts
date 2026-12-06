@@ -50,6 +50,39 @@ export function sculptForm(form: Form): Sculpt {
   };
 }
 
+const SHAPES = ["body", "tail", "head", "arm", "foot"] as const;
+type Arrays = { position: Float32Array; normal: Float32Array; color: Float32Array; index: Uint32Array };
+/** A sculpture's shapes as plain numbers: what one thread makes and another draws. */
+export type SentSculpt = Record<(typeof SHAPES)[number], Arrays | null>;
+
+/** A sculpture as it is sent to another thread, and the memory that goes with it. */
+export function sendSculpt(s: Sculpt): { sent: SentSculpt; buffers: ArrayBuffer[] } {
+  const buffers: ArrayBuffer[] = [];
+  const sent = Object.fromEntries(SHAPES.map((name) => {
+    const g = s[name];
+    if (!g) return [name, null];
+    const arrays = { position: g.getAttribute("position").array, normal: g.getAttribute("normal").array, color: g.getAttribute("color").array, index: g.index!.array } as Arrays;
+    for (const a of Object.values(arrays)) buffers.push(a.buffer as ArrayBuffer);
+    return [name, arrays];
+  })) as SentSculpt;
+  return { sent, buffers };
+}
+
+/** The sculpture of a form whose shapes were made on another thread. */
+export function sculptFrom(form: Form, sent: SentSculpt): Sculpt {
+  const shape = (a: Arrays | null): BufferGeometry | null => {
+    if (!a) return null;
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(a.position, 3));
+    g.setAttribute("normal", new BufferAttribute(a.normal, 3));
+    g.setAttribute("color", new BufferAttribute(a.color, 3));
+    g.setIndex(new BufferAttribute(a.index, 1));
+    g.computeBoundingSphere();
+    return g;
+  };
+  return { form, dist: field([...form.parts, ...(form.head?.parts ?? [])]), body: shape(sent.body)!, tail: shape(sent.tail), head: shape(sent.head), arm: shape(sent.arm), foot: shape(sent.foot) };
+}
+
 /** Gives a sculpture's meshes back. Anything still drawing them sculpts nothing: they are sent again when next drawn. */
 export function dropSculpt(s: Sculpt): void {
   for (const g of [s.body, s.tail, s.head, s.arm, s.foot]) g?.dispose();

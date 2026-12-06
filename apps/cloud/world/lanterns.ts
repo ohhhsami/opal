@@ -5,6 +5,7 @@ import type { WorldPillar } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
 import { hash } from "./config.ts";
 import { lanternModel } from "./lantern-model.ts";
+import { near } from "./near-light.ts";
 import { shared } from "./stuff.ts";
 
 type Stop = { x: number; y: number; z: number };
@@ -42,7 +43,7 @@ export function routeLanterns(ctx: Ctx) {
   const model = lanternModel();
   const poolGeometry = shared(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   const wire = shared(new THREE.LineBasicMaterial({ color: "#727388", transparent: true, opacity: 0.65 }));
-  const lights = Array.from({ length: 3 }, () => new THREE.PointLight(0xffffff, 0, 40));
+  const lights = Array.from({ length: 3 }, () => near(new THREE.PointLight(0xffffff, 0, 40)));
   ctx.scene.add(...lights);
   type Lamp = { at: THREE.Vector3; size: number; colour: string; detail: THREE.Group; pool: THREE.Mesh; glow: THREE.Sprite; distance: number };
   let lamps: Lamp[] = [];

@@ -11,7 +11,8 @@ export const LIGHT = "#8a7dff";
 
 const made = makeMaterials();
 made.setAccent(LIGHT);
-const night = uniform(0);
+/** 0 by day, 1 by night: what every material here that changes with the hour reads. */
+export const night = uniform(0);
 
 /** Marks a material or a shape as everyone's: `ctx.drop` leaves it alone. */
 export const shared = <T extends Material | BufferGeometry>(it: T): T => {
@@ -21,7 +22,8 @@ export const shared = <T extends Material | BufferGeometry>(it: T): T => {
 for (const m of [made.shell, made.body, made.tint, made.ink, made.glyph, made.clay, made.eye, made.glint, made.mouth, made.contact, made.carpet, made.matEdge]) shared(m);
 for (const g of Object.values(GEO)) shared(g);
 
-// Plaza mats, arches and hills share the same dye, mixed into pale felt by day and ink by night.
+// Plaza mats, arches and hills share the same dye, mixed into pale felt by day and ink by night. The two colours
+// are given to the shader, not written into it, so every one of these is the same program whatever its colour.
 const fieldFelts = new Map<string, MeshStandardNodeMaterial>();
 function fieldFelt(colour: string, amount: number): MeshStandardNodeMaterial {
   const key = `${colour}/${amount}`;
@@ -31,7 +33,7 @@ function fieldFelt(colour: string, amount: number): MeshStandardNodeMaterial {
   const day = dye.clone().lerp(new Color("#ffffff"), amount);
   const dark = dye.clone().multiplyScalar(0.25).lerp(new Color("#353454"), amount);
   const material = shared(new MeshStandardNodeMaterial({ roughness: 0.92 }));
-  material.colorNode = mix(vec3(...day.toArray()), vec3(...dark.toArray()), night);
+  material.colorNode = mix(uniform(day), uniform(dark), night);
   fieldFelts.set(key, material);
   return material;
 }

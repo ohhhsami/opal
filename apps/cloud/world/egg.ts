@@ -17,7 +17,10 @@ export { eggCreatureThumbnail, watchPickerPortraits } from "../../../packages/sh
 export { makeCreature } from "../../../packages/shell/src/scene/objects/pets/creature.ts";
 export type { CreatureOpts, Made } from "../../../packages/shell/src/scene/objects/pets/creature.ts";
 export type { Creature } from "../../../packages/shell/src/scene/objects/pets/pet.ts";
-export { forgetCreature, onCreatures, ownedCreature, packs, registerCreature, resolveCreature } from "../../../packages/shell/src/scene/objects/pets/packs.ts";
+export { forgetCreature, keepSculpt, onCreatures, ownedCreature, packs, registerCreature, resolveCreature, sculptCreature, sculptKept } from "../../../packages/shell/src/scene/objects/pets/packs.ts";
+export type { SentSculpt } from "../../../packages/shell/src/scene/objects/pets/sculpt.ts";
+export { hullOf } from "../../../packages/shell/src/scene/objects/looks/line.ts";
+export { sharpened } from "../../../packages/shell/src/scene/objects/looks/sharp.ts";
 export type { Pack, PackEntry, PackName, Resolved } from "../../../packages/shell/src/scene/objects/pets/packs.ts";
 export { creatureGlb, creatureText, fileName, saveFile } from "../../../packages/shell/src/creature-file.ts";
 export { REFERENCE_FILES, referenceFromFile, referenceOf } from "../../../packages/shell/src/creature-reference.ts";

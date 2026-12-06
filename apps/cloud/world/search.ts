@@ -2,7 +2,7 @@
 // person to where the thing stands; a thing that stands nowhere yet is only shown in the inspector.
 import type { WorldHit } from "@egg/schema/world";
 import { search } from "./api.ts";
-import { accent } from "./config.ts";
+import { STYLE } from "./config.ts";
 import type { Ctx } from "./ctx.ts";
 import { picture } from "./inspector.ts";
 import { el, icon } from "./parts.ts";
@@ -37,7 +37,7 @@ export function init(ctx: Ctx): void {
     const place = hit.place;
     if (!place) { ctx.emit("hit", { hit }); return; }
     try {
-      const arrived = await ctx.use.fly.travel({ x: place.x, y: place.y, z: place.z }, accent(place.tag));
+      const arrived = await ctx.use.fly.travel({ x: place.x, y: place.y, z: place.z }, STYLE.way);
       if (arrived) await ctx.use.fly.read(place);
     } catch (e) {
       ctx.toast((e as Error).message);

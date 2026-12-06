@@ -1,7 +1,10 @@
 // Soft spill outside the bezel. Three dim practical lights follow the selected display,
 // or the nearest visible one when browsing. The picture itself remains unlit.
+// The three lights are always in the scene, dark when no display is near: every lit shader is written for the set
+// of lights there is, so one that came and went would have them all written again, which stops the page.
 import * as THREE from "three";
 import { canvasOf, textureOf } from "./draw.ts";
+import { near } from "./near-light.ts";
 import { shared } from "./stuff.ts";
 import { showing } from "./standing.ts";
 
@@ -30,8 +33,8 @@ function bezel() {
 }
 
 export function displayLights(scene: THREE.Scene) {
-  const lights = EDGES.map(edge => new THREE.PointLight(edge.colour, 0, 12));
-  for (const light of lights) { light.name = "Display spill"; light.visible = false; }
+  const lights = EDGES.map(edge => near(new THREE.PointLight(edge.colour, 0, 12)));
+  for (const light of lights) light.name = "Display spill";
   scene.add(...lights);
   const geometry = shared(new THREE.PlaneGeometry(1, 1));
   const material = bezel();
@@ -60,8 +63,7 @@ export function displayLights(scene: THREE.Scene) {
       }
       if (chosen) chosen.getWorldScale(scale);
       lights.forEach((light, i) => {
-        light.visible = !!chosen;
-        if (!chosen) return;
+        if (!chosen) { light.intensity = 0; return; }
         const edge = EDGES[i]!;
         light.position.set(edge.x / PAD, edge.y / PAD, 0.38).applyMatrix4(chosen.matrixWorld);
         const width = THREE.MathUtils.clamp(scale.x / PAD, 2, 24);

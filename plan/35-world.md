@@ -51,7 +51,7 @@ Everyone follows the home’s resolved light or dark appearance, including in Ti
 
 ## Getting about
 
-- **Search** is the public list's search ([34-publishing.md](34-publishing.md)), twelve at a time. Choosing a result draws the way for 850 ms, carries the person along a raised arc (2.6 to 7.2 s), opens the topic and pushes in to read the card.
+- **Search** is the public list's search ([34-publishing.md](34-publishing.md)), twelve at a time. Choosing a result draws the way for 850 ms as a yellow cable of light (streaks, short and long, on strands wound round the path, running toward the place and each fading in and out; what the person has passed goes dark), carries the person along a raised arc (2.6 to 7.2 s), opens the topic and pushes in to read the card.
 - **Search has a second way to look: Worlds.** It lists the worlds people have built that are public and have someone in them, all of them when nothing is typed, each with whose it is, its kind and how many are inside. Choosing one flies the person to its dome and opens its card ([36-own-worlds.md](36-own-worlds.md)).
 - **Reading a thing**: the view goes most of the way to first person, other cards dim, the rest of the screen frosts a little. The inspector shows its picture, title, what it is about, whose it is and Open.
 - **Open** shows the thing itself: inside Opal as any published thing opens there, on the web in the world's own window over the scene. It counts as an open.
@@ -96,6 +96,12 @@ Inside Opal the top right belongs to what is waiting for the owner (cards about 
 - A place asked for ahead (a search result being flown to) stays loaded beside the person's own until they arrive.
 - A share's screen is clicked to look at it; the bar that picks between one host's several screens is not built.
 - A walking voice inside someone's circle joins by asking, like any other share; nothing offers it.
+
+## Kept smooth
+
+- Nothing stops the page while it flies (E14). A shader for a new kind of thing is written in the background and the thing shows a moment late; only a change of lights (day to night, the first frame) writes them at once. The cable's shaders are written during loading.
+- A body of a kind not yet seen is sculpted on another thread, and its wearer appears when it is done. The page's own person is sculpted at once.
+- A lamp's light is worked out only on what is within its reach, and not at all while it is dark, so night costs a frame what day does. The three lights a display spills are always in the scene, dark when no display is near, so the count of lights never changes as the person moves.
 
 ## As built
 

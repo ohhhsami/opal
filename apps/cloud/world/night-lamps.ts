@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Ctx } from "./ctx.ts";
 import { makeNightLamps } from "./egg.ts";
+import { near } from "./near-light.ts";
 import { YARD, yardsOf, type YardFrame } from "./plaza-layout.ts";
 import { YARD_TOP } from "./pillars.ts";
 
@@ -11,7 +12,7 @@ export function worldLamps(ctx: Ctx) {
   const stands = new THREE.Group();
   const scale = YARD.scale;
   for (const light of lights) {
-    ctx.scene.add(light);
+    ctx.scene.add(near(light));
     light.distance *= scale;
     light.intensity *= scale ** 2;
   }

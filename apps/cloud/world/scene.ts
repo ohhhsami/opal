@@ -9,6 +9,7 @@ import { BUILT_IN_ANIMALS } from "@egg/schema/creature";
 import { sculpt } from "./egg.ts";
 import { showing } from "./standing.ts";
 import { displayLights } from "./display-light.ts";
+import { lateShaders } from "./late-shaders.ts";
 import { createStudio } from "./studio.ts";
 import { shared } from "./stuff.ts";
 
@@ -22,6 +23,7 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
+  lateShaders(renderer);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, CAMERA.near, Math.max(CAMERA.far, WORLD.fogFar + 640));
@@ -34,6 +36,7 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
   const handlers = new Map<string, ((payload: never) => void)[]>();
   const escapes: (() => boolean)[] = [];
   const billboards = new Set<THREE.Object3D>();
+  const warmed: THREE.Object3D[] = [];
   const toastEl = document.createElement("div");
   toastEl.className = "toast";
   toastEl.hidden = true;
@@ -77,6 +80,13 @@ export async function createStage(canvas: HTMLCanvasElement, ui: HTMLElement, op
       });
       for (const p of ctx.pickables) { let o: THREE.Object3D | null = p.mesh; while (o && o !== object) o = o.parent; if (o) ctx.pickables.delete(p); }
       object.parent?.remove(object);
+    },
+    async warm(object) {
+      object.traverse((node) => { node.frustumCulled = false; });
+      // A shader is thrown away when nothing uses it any more, so what was warmed is kept, undrawn.
+      warmed.push(object);
+      // A shader is written for the lights there are, so these are written under the scene's own.
+      try { await renderer.compileAsync(object, camera, scene); } catch { /* It is written when it is first drawn instead. */ }
     },
     toast(text, ms = 3600) {
       toastEl.textContent = text;

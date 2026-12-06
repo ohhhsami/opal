@@ -1,5 +1,5 @@
 import type { DecisionStatus } from "@egg/schema";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { get, post } from "./api.ts";
 import { EggProvider } from "./runtime.tsx";
 import { Shot, shotOf } from "./Shot.tsx";
@@ -7,9 +7,11 @@ import { useStore } from "./state.ts";
 import { useAppearance } from "./use-appearance.ts";
 import { connect } from "./sync.ts";
 import { Main } from "./views/Main.tsx";
-import { Setup } from "./views/Setup.tsx";
 
-export type Status = { worldModel?: { endpoint: string; model: string } | null; decision: DecisionStatus; egg: string | null; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean; chatgpt?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; limits?: { scope: string; until: string }[]; otherBrain?: boolean; heartbeat?: boolean; polish?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean };
+/** Setup, with its scene, is fetched only when it is shown. */
+const Onboarding = lazy(() => import("./onboarding/Onboarding.tsx"));
+
+export type Status = { /** Setup is still under way (plan/48-onboarding.md). */ onboarding?: boolean; worldModel?: { endpoint: string; model: string } | null; decision: DecisionStatus; egg: string | null; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean; chatgpt?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; limits?: { scope: string; until: string }[]; otherBrain?: boolean; heartbeat?: boolean; polish?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean };
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -23,9 +25,11 @@ export function App() {
   // A staging copy says so in its tab, and nowhere else.
   useEffect(() => { document.title = status?.staging ? "Opal · staging" : "Opal"; }, [status?.staging]);
   useEffect(() => { if (!down) return; const t = setInterval(() => void load(), 1500); return () => clearInterval(t); }, [down]);
+  // Setup shows until it is over, workspace or not. It is a night sky, so the page is dark under it.
+  const setup = !!status && !status.trouble && (!status.egg || status.onboarding === true);
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.eggMode = dark ? "dark" : "light";
+    root.dataset.eggMode = dark || setup ? "dark" : "light";
     root.dataset.eggAccent = theme.accent;
     root.dataset.eggDensity = theme.density;
     root.dataset.eggType = theme.type;
@@ -38,12 +42,12 @@ export function App() {
       root.style.removeProperty("--egg-sun-strength");
       delete root.dataset.sunlit;
     }
-  }, [dark, theme, tint]);
+  }, [dark, setup, theme, tint]);
   if (down) return <div className="app-blank"><span className="app-blank-dot" /></div>;
   if (!status) return <div className="app-blank" />;
   // An egg that is there and cannot be opened is said, with a way to ask again: never the first-launch setup over it.
   if (status.trouble) return <div className="app-blank"><div className="app-trouble"><span>{status.trouble}</span><button type="button" className="chip" onClick={() => void post<Status>("/api/wake").then(async (s) => { if (s.egg) await connect(); setStatus(s); }).catch(() => setDown(true))}>Try again</button></div></div>;
-  if (!status.egg) return <Setup status={status} onDone={(s) => { setStatus(s); void connect().catch(() => setDown(true)); }} />;
+  if (setup) return <Suspense fallback={<div className="app-blank" />}><Onboarding status={status} onStatus={setStatus} onDone={(s) => { setStatus(s); void connect().catch(() => setDown(true)); }} /></Suspense>;
   if (!ready) return <div className="app-blank" />;
   // A picture of one page, for the polish pass: that page alone, nothing else started.
   const shot = shotOf();

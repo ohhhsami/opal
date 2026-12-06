@@ -40,7 +40,7 @@ import { sourceRoutes } from "../cloud/sources.ts";
 import { walletRoutes } from "../cloud/wallet.ts";
 import { loginRoutes } from "../cloud/logins.ts";
 import { cloudRoutes } from "../cloud/routes.ts";
-import { ownerName } from "../you.ts";
+import { called } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
 import type { Services } from "../services.ts";
 import { answerCloud, answerRoutes } from "./answers.ts";
@@ -57,7 +57,7 @@ export function routes(r: Router, app: App): void {
   personalRoutes(r,s);
 
   r.get("/api/status", async () => app.status());
-  r.get("/api/you", async () => ({ name: await ownerName() }));
+  r.get("/api/you", async () => ({ name: await called() }));
   // Opal's one line at home. `sky` is the weather in a word or two, when the page knows it.
   const greetings = new WeakMap<Services, Greeting>();
   r.get("/api/greeting", async (c) => {

@@ -389,6 +389,30 @@
         "export EGG_AGENT=fake EGG_PORT=4678 EGG_HOME=$PWD/.staging/flow/eggs EGG_CONFIG_DIR=$PWD/.staging/flow/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5162 --strictPort"
       ],
       "port": 5162
+    },
+    {
+      "name": "genesis-demo",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@egg/shell",
+        "exec",
+        "vite",
+        "demo",
+        "--port",
+        "5159",
+        "--strictPort"
+      ],
+      "port": 5159
+    },
+    {
+      "name": "onboarding-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4688 CLAUDE_CONFIG_DIR=$PWD/.staging/onb-empty-claude EGG_HOME=$PWD/.staging/onboarding/eggs EGG_CONFIG_DIR=$PWD/.staging/onboarding/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5158 --strictPort"
+      ],
+      "port": 5158
     }
   ]
 }

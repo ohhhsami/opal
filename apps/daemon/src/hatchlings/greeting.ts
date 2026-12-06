@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { allRecords } from "../data/records.ts";
 import type { Services } from "../services.ts";
-import { ownerName } from "../you.ts";
+import { called } from "../you.ts";
 
 const MAX_TOKENS = 20_000;
 /** What it reads: things dated this close to now, and things added or changed this recently. */
@@ -110,7 +110,7 @@ export class Greeting {
 
   /** The line for now. A kept one stands while the part of the day is the same and either nothing it read has changed or it is still recent. */
   async line(sky: string | null, now = new Date()): Promise<string | null> {
-    const name = await ownerName();
+    const name = await called();
     const notes = greetingNotes(this.s.egg.definition, allRecords(this.s.egg.db), now, name, sky);
     // The clock line changes every minute; the rest is what the line depends on.
     const key = createHash("sha256").update(notes.slice(1).join("\n")).digest("hex").slice(0, 16);

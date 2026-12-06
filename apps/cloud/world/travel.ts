@@ -1,11 +1,12 @@
-// Carrying the person and the view: a straight eased move, the long way to a search result (the way drawn, then a
-// raised arc that stops short), and the push-in to read a card. One at a time; a new one takes over from the last.
+// Carrying the person and the view: a straight eased move, the long way to a search result (the way drawn in light,
+// then a raised arc that stops short), and the push-in to read a card. One at a time; a new one takes over from the last.
 import * as THREE from "three";
 import type { WorldThing } from "@egg/schema/world";
 import { CAMERA, STYLE, VIEW, clamp, ease, easeInOutCubic, lerp, normalizeAngle, turnTo } from "./config.ts";
 import type { Ctx, Services, View } from "./ctx.ts";
 import { init as veil } from "./focus.ts";
-import { mats, shared } from "./stuff.ts";
+import { cableSample, makeCable, type Cable } from "./route-light.ts";
+import { shared } from "./stuff.ts";
 
 /** How the person was carried this frame: along the arc, straight, or not at all. */
 export type Carried = "arc" | "straight" | null;
@@ -20,9 +21,6 @@ const CARD = { width: 12, height: 6.8 } as const;
 
 type Straight = { kind: "straight"; from: THREE.Vector3; to: THREE.Vector3; yaw: [number, number]; pitch: [number, number]; radius: [number, number]; start: number; ms: number; done: (arrived: boolean) => void };
 type Arc = { kind: "arc"; flying: boolean; start: number; ms: number; curve: THREE.CatmullRomCurve3; radius: [number, number]; yaw: number; pitch: number; dest: { x: number; z: number }; done: (arrived: boolean) => void };
-/** The way drawn: a string of lacquer beads along it. `show` says how much of each bead is there, 0 to 1. */
-type Route = { group: THREE.Group; show(k: number): void; from: THREE.Mesh; to: THREE.Mesh };
-const BEAD = shared(new THREE.SphereGeometry(1, 14, 10));
 
 let run: (dt: number, t: number) => Carried = () => null;
 /** player.ts calls this first in its frame, so the person is carried before the figure and the view are set. */
@@ -33,7 +31,8 @@ export function init(ctx: Ctx): void {
   // A world of someone's own has no standing world: nothing to open, load or read there.
   const land = (): Services["land"] | undefined => ctx.use.land as Services["land"] | undefined;
   let flight: Straight | Arc | null = null;
-  let route: Route | null = null;
+  // The way drawn: a cable of light along it (route-light.ts).
+  let route: Cable | null = null;
   // Every move takes the next number. A read that wakes from waiting and finds another number has been overtaken.
   let serial = 0;
   let waiting = 0;
@@ -44,48 +43,36 @@ export function init(ctx: Ctx): void {
   let frames: (() => void)[] = [];
   const nextFrame = (): Promise<void> => new Promise((resolve) => frames.push(resolve));
 
-  const ring = (inner: number, outer: number, segments: number, colour: string, opacity: number, fog = false): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> => {
-    const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, outer, segments), new THREE.MeshBasicMaterial({ color: new THREE.Color(colour), transparent: true, opacity, side: THREE.DoubleSide, fog }));
+  const ring = (inner: number, outer: number, segments: number, opacity: number, fog = false): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> => {
+    // Made once and kept: a trip that made its own would write their shaders as it started.
+    const mesh = new THREE.Mesh(shared(new THREE.RingGeometry(inner, outer, segments)), shared(new THREE.MeshBasicMaterial({ color: new THREE.Color(STYLE.accents[0]), transparent: true, opacity, side: THREE.DoubleSide, fog })));
     mesh.rotation.x = -Math.PI / 2;
+    mesh.visible = false;
+    ctx.layers.routes.add(mesh);
     return mesh;
   };
   // A ring on the floor under where the person is being taken, and under the card being read.
-  const marker = ring(9.4, 13.4, 64, STYLE.accents[0], 0.42, true);
-  marker.visible = false;
-  ctx.layers.routes.add(marker);
+  const marker = ring(9.4, 13.4, 64, 0.42, true);
+  // A ring where the way leaves and a ring where it lands.
+  const from = ring(2.2, 4.4, 40, 0.46), to = ring(3, 5.6, 48, 0.56);
 
   const clearRoute = (): void => {
-    if (route) ctx.drop(route.group);
+    if (route) ctx.drop(route.mesh);
     route = null;
+    from.visible = to.visible = false;
   };
   const showRoute = (curve: THREE.CatmullRomCurve3, colour: string): void => {
     clearRoute();
-    // The way is a string of beads in the place's colour, not a hairline: small ones with a larger one every fifth.
-    const count = clamp(Math.round(curve.getLength() / 4.2), 10, 220);
-    const beads = new THREE.InstancedMesh(BEAD, mats.tile(colour), count);
-    beads.frustumCulled = false;
-    beads.castShadow = true;
-    const spot = new THREE.Object3D();
-    const show = (k: number): void => {
-      for (let i = 0; i < count; i += 1) {
-        curve.getPointAt((i + 0.5) / count, spot.position);
-        // The beads come up one after another along the way.
-        const up = clamp(k * (count + 8) - i, 0, 8) / 8;
-        spot.scale.setScalar(Math.max(0.001, (i % 5 === 0 ? 0.95 : 0.6) * up));
-        spot.updateMatrix();
-        beads.setMatrixAt(i, spot.matrix);
-      }
-      beads.instanceMatrix.needsUpdate = true;
-    };
-    show(0);
-    const from = ring(2.2, 4.4, 40, colour, 0.46), to = ring(3, 5.6, 48, colour, 0.56);
+    route = makeCable(curve, colour);
+    ctx.layers.routes.add(route.mesh);
+    for (const mesh of [from, to]) { mesh.material.color.set(colour); mesh.visible = true; }
     from.position.copy(curve.getPointAt(0)).setY(Math.max(1.2, curve.getPointAt(0).y - 1));
     to.position.copy(curve.getPointAt(1));
-    const group = new THREE.Group();
-    group.add(beads, from, to);
-    ctx.layers.routes.add(group);
-    route = { group, show, from, to };
   };
+  // The shaders of the way, its rings and the marker are written now, while the page goes on, and not as a trip starts.
+  const sample = cableSample();
+  for (const mesh of [marker, from, to]) sample.add(new THREE.Mesh(mesh.geometry, mesh.material));
+  void ctx.warm(sample);
 
   /** Ends whatever is carrying the person, where it is. */
   const stop = (): void => {
@@ -228,9 +215,9 @@ export function init(ctx: Ctx): void {
       me.firstPerson = mix;
     }
     if (route) {
-      route.from.rotation.z += dt * 0.9;
-      route.to.rotation.z -= dt * 1.1;
-      route.to.scale.setScalar(1 + Math.sin(t * 2.2) * 0.08);
+      from.rotation.z += dt * 0.9;
+      to.rotation.z -= dt * 1.1;
+      to.scale.setScalar(1 + Math.sin(t * 2.2) * 0.08);
     }
     const now = performance.now();
     const card = thing ? land()?.card(thing.id) : null;
@@ -258,6 +245,7 @@ export function init(ctx: Ctx): void {
     }
     const e = easeInOutCubic(p);
     f.curve.getPoint(e, me.pos);
+    route?.pass(me.pos);
     me.radius = lerp(f.radius[0], f.radius[1], e);
     // The view turns to the place softly; it is not locked to the path.
     me.yaw = normalizeAngle(me.yaw + turnTo(me.yaw, f.yaw) * Math.min(1, dt * 2.4));

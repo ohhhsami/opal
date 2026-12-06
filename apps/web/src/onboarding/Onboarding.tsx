@@ -1,0 +1,123 @@
+// Setup, a step at a time, over the scene that grows with it (plan/48-onboarding.md): loose stars gather into a
+// galaxy as the model is connected, the galaxy becomes a pearl as the voice is, the pearl becomes Opal, and at the
+// name the view turns to who holds it. Each step checks itself; this file holds the scene, the steps' order and the way on.
+import type { Genesis } from "@egg/shell/genesis";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { get, post } from "../api.ts";
+import type { Status } from "../App.tsx";
+import { forgetOwnerName } from "../owner-name.ts";
+import { useStore } from "../state.ts";
+import { Glyph } from "./Bullet.tsx";
+import { PALETTE } from "./glyphs.ts";
+import "./onboarding.css";
+import type { SetupState, StepProps } from "./state.ts";
+import { StepLinks } from "./StepLinks.tsx";
+import { StepModel } from "./StepModel.tsx";
+import { StepName } from "./StepName.tsx";
+import { StepVoice } from "./StepVoice.tsx";
+
+const TITLES = ["Model", "Voice", "Connections", "Your name"] as const;
+/** Below this width the panel sits under the scene, not beside it. */
+const NARROW = "(max-width: 820px)";
+/** How far the scene's subject stands aside for the panel, in pixels. */
+const ASIDE = 230;
+
+/** Where the scene is, 0 to 4, for a step and how much of it is done. */
+export const sceneAt = (step: number, share: number): number => (step === 0 ? share : step === 1 ? 1 + share : step === 2 ? 3 : 4);
+
+export default function Onboarding({ status, onStatus, onDone }: { status: Status; onStatus: (s: Status) => void; onDone: (s: Status) => void }) {
+  const [state, setState] = useState<SetupState | null>(null);
+  const [step, setStep] = useState(0);
+  const [share, setShare] = useState(0);
+  const [flat, setFlat] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const toasts = useStore((s) => s.toasts);
+  const holder = useRef<HTMLDivElement>(null);
+  const scene = useRef<Genesis | null>(null);
+  const sheet = useRef<HTMLElement>(null);
+  const at = useRef(0);
+  at.current = sceneAt(step, share);
+
+  const loaded = state !== null;
+  useEffect(() => {
+    if (loaded) return;
+    const ask = () => void get<SetupState>("/api/onboarding").then((s) => { setStep(s.step); setState(s); }, () => undefined);
+    ask();
+    const t = setInterval(ask, 1500);
+    return () => clearInterval(t);
+  }, [loaded]);
+
+  // The scene has a canvas of its own, made here and gone with it.
+  useEffect(() => {
+    if (!loaded) return;
+    const canvas = document.createElement("canvas");
+    holder.current!.append(canvas);
+    const narrow = matchMedia(NARROW);
+    // Narrow, the sheet is below, so the subject goes up by half the sheet's height, into what is left of the view.
+    const aside = () => (narrow.matches ? scene.current?.shift(0, Math.min(innerHeight * 0.3, (sheet.current?.offsetHeight ?? 0) / 2)) : scene.current?.shift(ASIDE));
+    const watch = new ResizeObserver(aside);
+    if (sheet.current) watch.observe(sheet.current);
+    narrow.addEventListener("change", aside);
+    addEventListener("resize", aside);
+    let gone = false;
+    void import("@egg/shell/genesis")
+      .then(({ mountGenesis }) => mountGenesis(canvas, { palette: PALETTE, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, start: at.current }))
+      .then((made) => {
+        if (gone) return made.dispose();
+        scene.current = made;
+        aside();
+        made.set(at.current);
+        (window as { genesis?: Genesis }).genesis = made;
+      }, () => { if (!gone) setFlat(true); });
+    return () => { gone = true; watch.disconnect(); narrow.removeEventListener("change", aside); removeEventListener("resize", aside); scene.current?.dispose(); scene.current = null; canvas.remove(); };
+  }, [loaded]);
+
+  useEffect(() => { scene.current?.set(sceneAt(step, share)); }, [step, share]);
+
+  const go = (to: number) => {
+    setShare(0);
+    setStep(to);
+    scene.current?.level(0);
+    void post<SetupState>("/api/onboarding", { step: to }).then(setState, () => undefined);
+  };
+  const refresh = useCallback(() => get<SetupState>("/api/onboarding").then((s) => { setState(s); return s; }), []);
+  const choose = useCallback<StepProps["choose"]>((choice) => post<SetupState>("/api/onboarding", choice).then((s) => { setState(s); return s; }), []);
+  const report = useCallback((v: number) => setShare(Math.min(1, Math.max(0, v))), []);
+  const level = useCallback((v: number) => scene.current?.level(v), []);
+
+  /** The name is kept, Opal's light fills the view, and the room opens. */
+  const finish = async (name: string) => {
+    const s = await post<Status>("/api/onboarding/finish", { name });
+    forgetOwnerName();
+    setEnding(true);
+    await Promise.race([scene.current?.finish() ?? Promise.resolve(), new Promise((r) => setTimeout(r, 4000))]);
+    onDone(s);
+  };
+
+  const props: StepProps | null = state && { state, status, refresh, choose, report, level, onStatus };
+  const done = share >= 1;
+  return (
+    <div className="onb egg-surface" data-egg-mode="dark" data-flat={flat ? "" : undefined} data-ending={ending ? "" : undefined} data-step={step}>
+      <div ref={holder} className="onb-scene" />
+      {props && (
+        <section ref={sheet} className="onb-panel" aria-label="Setup">
+          <header className="onb-head">
+            <h1>{TITLES[step]}</h1>
+            <ol className="onb-beads" aria-label={`Step ${step + 1} of ${TITLES.length}`}>
+              {TITLES.map((title, i) => <li key={title}><Glyph name="bead" state={i < step ? "done" : i === step ? "active" : "idle"} size={16} /></li>)}
+            </ol>
+          </header>
+          {step === 0 && <StepModel {...props} />}
+          {step === 1 && <StepVoice {...props} />}
+          {step === 2 && <StepLinks {...props} />}
+          {step === 3 && <StepName {...props} onFinish={finish} />}
+          <footer className="onb-foot">
+            {step > 0 && <button type="button" className="onb-back" aria-label="Back" onClick={() => go(step - 1)}><Glyph name="back" state="idle" size={34} /></button>}
+            {step < 3 && <button type="button" className="egg-button onb-next" data-tone={done ? "accent" : undefined} disabled={step === 0 && !done} onClick={() => go(step + 1)}>{done || step === 0 ? "Next" : "Skip"}</button>}
+          </footer>
+        </section>
+      )}
+      <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
+    </div>
+  );
+}

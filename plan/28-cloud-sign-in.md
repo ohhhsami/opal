@@ -11,6 +11,11 @@ What this file decides: how a cloud assistant thinks with the owner's own subscr
 - **ChatGPT has no such token on a personal plan.** OpenAI's guidance is one sign-in per machine and never one shared across machines, because each renewal ends the others. So ChatGPT is a sign-in on each computer (the next section), or an OpenAI key, which serves every assistant. Business and Enterprise workspaces have a Codex access token that could be held the same way as Claude's; that is not built. Checked again on 2026-12-04: unchanged.
 - **Where Anthropic draws the line.** Its terms let a subscriber sign in to the unmodified Claude Code with their own subscription, including where Claude Code is hosted, and put this token wherever they run it. They do not let an application offer Claude sign-in of its own, or collect, store or pass on subscription credentials for its users, without approval. Opal stays on the owner's side of that: Anthropic's own program and flow, the owner's own subscription, the owner's own cloud account, and the owner's choice to keep the token. Giving Opal to other people is a different case: see [13-open-decisions.md](13-open-decisions.md).
 
+## Claude on this Mac
+
+- Setup ([48-onboarding.md](48-onboarding.md)) has a terminal that runs Anthropic's own `claude auth login`, with the Claude Code that ships inside Opal, unmodified: for a subscription, or for the Console, paid by use. Claude Code keeps the sign-in where it always does.
+- Opal asks `claude auth status` who is signed in and how, and asks again when the terminal ends. It never reads or holds the sign-in. The page can only name these fixed commands; it never sends one.
+
 ## The ChatGPT subscription
 
 - Settings has a row under the model keys, ChatGPT subscription. Its one line says where the subscription is signed in: this Mac, and how many cloud assistants.

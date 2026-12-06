@@ -114,10 +114,11 @@ The daemon keeps one numbered event stream per workspace: data changes, definiti
 
 ## Setup
 
-First launch walks through:
+First launch is four steps, each checked before the next, over one scene that grows with them ([48-onboarding.md](48-onboarding.md)):
 
-1. Connecting an agent CLI.
-2. Adding provider keys: voice, and a judge provider.
-3. Naming the workspace.
+1. The model: sign in to Claude or ChatGPT, or pay by use.
+2. The voice: on this Mac, or GPT-Live with an OpenAI key.
+3. Connections, if any: a cloud, a chat app, other apps.
+4. The owner's name.
 
-Keys are stored in a file in the user's home folder, readable only by the owner. Then the studio opens with Opal's orb in view (E2).
+The workspace is made unasked and named Home. Keys are stored in a file in the user's home folder, readable only by the owner. Then the studio opens with Opal's orb in view (E2).

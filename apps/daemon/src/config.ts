@@ -60,6 +60,10 @@ export type Settings = {
   heartbeat?: boolean;
   /** The polish pass: every few hours, pictures of changed pages are looked at and their layout made nicer, unseen. On unless turned off. */
   polish?: boolean;
+  /** What the owner asked to be called, in setup. Unset, it is this computer's name for them (you.ts). */
+  owner?: string;
+  /** Setup under way (plan/48-onboarding.md): the step it is on and the model chosen. Unset once it is over, and on a copy set up before it. */
+  onboarding?: { step: number; model?: "claude" | "chatgpt" | "console" };
   /** Talking to Opal from a chat app. `on` once a bot is connected; `reads` are the collections its cloud half may see. */
   phone?: { on: boolean; reads: string[] };
 };

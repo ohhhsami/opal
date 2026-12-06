@@ -9,8 +9,8 @@ import { compileCreature } from "./compile.ts";
 import { FIGURES } from "./figures/index.ts";
 import type { Form } from "./form.ts";
 import { MONSTERS } from "./monsters/index.ts";
-import { dropSculpt, sculpt, sculptForm } from "./sculpt.ts";
-import type { Sculpt } from "./sculpt.ts";
+import { dropSculpt, sculpt, sculptForm, sculptFrom } from "./sculpt.ts";
+import type { SentSculpt, Sculpt } from "./sculpt.ts";
 
 /** The lists a picker has: everything Egg brings, as one, and what was made for this owner. */
 export type PackName = "Built-in" | "Yours";
@@ -164,6 +164,20 @@ export function sculptCreature(what: Resolved | CreatureDoc, stage: number): Scu
   const key = `${ref}@${grown(stage)}`;
   let s = monsters.get(key);
   if (!s) monsters.set(key, (s = sculptForm(formOf(what, stage))));
+  return s;
+}
+
+/** Whether a creature's sculpture is made already, so that making its body sculpts nothing. */
+export function sculptKept(what: Resolved, stage: number): boolean {
+  if (what.doc) return made.has(what.doc);
+  return what.from === "ten" || monsters.has(`${what.ref}@${grown(stage)}`);
+}
+
+/** Keeps a sculpture whose shapes were made on another thread (`sendSculpt`), as if it had been made here. */
+export function keepSculpt(what: Resolved, stage: number, sent: SentSculpt): Sculpt {
+  const s = sculptFrom(formOf(what, stage), sent);
+  if (what.doc) made.set(what.doc, s);
+  else monsters.set(`${what.ref}@${grown(stage)}`, s);
   return s;
 }
 
