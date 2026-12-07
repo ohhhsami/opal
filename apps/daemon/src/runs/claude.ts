@@ -7,7 +7,7 @@ import { basename, resolve, sep } from "node:path";
 import { type AgentDriver, type DriveOptions, type DriveResult, type DriveUsage, type EggTool, toolResponse } from "./driver.ts";
 import { prepareSpawner } from "./sandbox.ts";
 import { cardHint, fileHint, isCardTool, isWriteTool } from "./tool-hint.ts";
-import { hostAllowed, mayFetch, maySearch } from "./web.ts";
+import { hostAllowed, mayFetch, maySearch, WEB_TOOLS } from "./web.ts";
 
 const READ_TOOLS = ["Read", "Glob", "Grep"];
 const WRITE_TOOLS = ["Write", "Edit", "MultiEdit"];
@@ -93,7 +93,10 @@ export class ClaudeDriver implements AgentDriver {
       ...(o.skills ? { plugins: [{ type: "local" as const, path: o.skills }], skills: "all" as const } : {}),
       ...(o.evolutionTrial ? { tools: [], strictMcpConfig: true, persistSession: false, maxTurns: 18,
         canUseTool: async (name, args) => eggTools.includes(name) ? { behavior: "allow" as const, updatedInput: args } : { behavior: "deny" as const, message: "Trial tools only" } } : {}),
-      ...(o.textOnly ? { tools: [], mcpServers: {}, strictMcpConfig: true, maxTurns: 1, persistSession: false, canUseTool: async () => ({ behavior: "deny" as const, message: "Text response only" }) } : {}),
+      ...(o.textOnly && o.web !== true ? { tools: [], mcpServers: {}, strictMcpConfig: true, maxTurns: 1, persistSession: false, canUseTool: async () => ({ behavior: "deny" as const, message: "Text response only" }) } : {}),
+      // Text with the web: searching and reading pages, nothing of this computer.
+      ...(o.textOnly && o.web === true ? { tools: [...WEB_TOOLS], mcpServers: {}, strictMcpConfig: true, maxTurns: 12, persistSession: false,
+        canUseTool: async (name: string, args: Record<string, unknown>) => WEB_TOOLS.includes(name) ? { behavior: "allow" as const, updatedInput: args } : { behavior: "deny" as const, message: "Only the web" } } : {}),
       spawnClaudeCodeProcess: (s) => spawner.spawn(s as never) as never,
     };
 

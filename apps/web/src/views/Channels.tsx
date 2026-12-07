@@ -37,7 +37,7 @@ export function Channels() {
   const [phone, setPhone] = useState<Phone | null>(null);
   const [picked, setPicked] = useState<ChannelName | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const load = () => void get<Phone>("/api/channels").then(setPhone).catch(() => undefined);
   useEffect(load, []);
   const of = (name: ChannelName) => phone?.channels.find((c) => c.channel === name);
@@ -54,9 +54,10 @@ export function Channels() {
     return () => clearInterval(t);
   }, [waiting]);
 
-  const ask = (work: Promise<Phone>, said?: string) => {
-    setBusy(true);
-    void work.then((next) => { setPhone(next); setFields({}); if (said) toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(false));
+  const ask = (which: string, work: () => Promise<Phone>, said?: string) => {
+    if (busy) return;
+    setBusy(which);
+    void work().then((next) => { setPhone(next); setFields({}); if (said) toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(""));
   };
   const tick = (id: string) => {
     if (!phone) return;
@@ -87,7 +88,7 @@ export function Channels() {
         </div>
       )}
       {picked && info && channel && !channel.bot && (
-        <form className="link-form" data-stack onSubmit={(e) => { e.preventDefault(); if (filled) ask(post<Phone>(`/api/channels/${picked}`, { fields })); }}>
+        <form className="link-form" data-stack onSubmit={(e) => { e.preventDefault(); if (filled) ask("connect", () => post<Phone>(`/api/channels/${picked}`, { fields })); }}>
           {info.fields.map((f, i) => f.long
             ? <textarea key={f.key} className="well" rows={3} autoComplete="off" spellCheck={false} autoFocus={i === 0} placeholder={f.label} aria-label={f.label} value={fields[f.key] ?? ""} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />
             : <input key={f.key} className="well" type={f.secret ? "password" : "text"} autoComplete="off" spellCheck={false} autoFocus={i === 0} placeholder={f.label} aria-label={f.label} value={fields[f.key] ?? ""} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />)}
@@ -95,7 +96,7 @@ export function Channels() {
             {info.hook && picked !== "slack" && <button type="button" className="egg-button" onClick={() => copy(channel.hook)}>Copy address</button>}
             {picked === "call" && <button type="button" className="egg-button" disabled={!/^proj_/.test((fields.project ?? "").trim())} onClick={() => copy(sipAddress(fields.project ?? ""))}>Copy SIP address</button>}
             <a className="egg-button" href={picked === "slack" ? slackApp(channel.hook) : info.setup} target="_blank" rel="noreferrer">{picked === "slack" ? "Make the app" : "Get them"}</a>
-            <button type="submit" className="egg-button" data-tone="accent" disabled={!filled || busy}>Connect</button>
+            <button type="submit" className="egg-button" data-tone="accent" data-busy={busy === "connect" || undefined} disabled={!filled || !!busy}>Connect</button>
           </span>
         </form>
       )}
@@ -109,8 +110,8 @@ export function Channels() {
       {picked && channel?.bot && (
         <div className="link-busy">
           <span>{channel.paired ? channel.bot : channel.code ? picked === "call" ? `Call ${channel.bot} and key the code` : `Send the code to ${channel.bot}` : "Code ran out"}</span>
-          {waiting && !channel.code && <button type="button" className="egg-button" disabled={busy} onClick={() => ask(post<Phone>(`/api/channels/${picked}/pair`))}>New code</button>}
-          <button type="button" className="egg-button" disabled={busy} onClick={() => ask(del<Phone>(`/api/channels/${picked}`), "Removed")}>Remove</button>
+          {waiting && !channel.code && <button type="button" className="egg-button" data-busy={busy === "code" || undefined} disabled={!!busy} onClick={() => ask("code", () => post<Phone>(`/api/channels/${picked}/pair`))}>New code</button>}
+          <button type="button" className="egg-button" data-busy={busy === "remove" || undefined} disabled={!!busy} onClick={() => ask("remove", () => del<Phone>(`/api/channels/${picked}`), "Removed")}>Remove</button>
         </div>
       )}
       {mains.length > 0 && phone && (

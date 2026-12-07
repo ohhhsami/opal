@@ -3,7 +3,8 @@ import type { Approval, Card, OutMessage, Proposal, Suggestion } from "@egg/sche
 import { ApiError, post } from "./api.ts";
 import { getState, type Nav, setState, toast } from "./state.ts";
 
-export type Waiting = { key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage } | { key: string; kind: "nudge"; nudge: Suggestion };
+/** `because`: the heartbeat brought it back. It shows in the nudge's place, with its own answers, under the nudge's title. */
+export type Waiting = ({ key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage } | { key: string; kind: "nudge"; nudge: Suggestion }) & { because?: Suggestion };
 
 export function waitingOwner(w: Waiting): string | undefined {
   return w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.kind === "nudge" ? w.nudge.hatchlings[0] : w.card.by;
@@ -31,8 +32,22 @@ export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?
   for (const m of s.messages ?? []) if (m.status === "waiting" && Date.parse(m.expiresAt) > now) out.push({ key: m.id, kind: "message", message: m });
   for (const p of proposals) if (!listed.has(p.id)) out.push({ key: p.id, kind: "proposal", proposal: p });
   if (all || s.nav.stage !== "open") for (const c of s.cards) if (c.kind === "choice" && c.content.question) out.push({ key: c.id, kind: "choice", card: c });
-  for (const n of s.nudges ?? []) out.push({ key: n.id, kind: "nudge", nudge: n });
-  return out.filter((w) => !gone.has(w.key));
+  // A nudge for the owner's own answer carries what it is about, with that thing's answers, and takes its toast's place.
+  // One about something no longer waiting is not shown: there is nothing left to answer.
+  const covered = new Set<string>();
+  for (const n of s.nudges ?? []) {
+    const o = n.opens;
+    if (!o || o.kind === "page") { out.push({ key: n.id, kind: "nudge", nudge: n }); continue; }
+    const p = o.kind === "proposal" ? proposals.find((x) => x.id === o.id) : undefined;
+    const c = o.kind === "choice" ? s.cards.find((x) => x.kind === "choice" && x.content.askId === o.id) : undefined;
+    const a = o.kind === "approval" ? Object.entries(s.approvals ?? {}).flatMap(([h, list]) => list.filter((x) => x.id === o.id && x.status === "waiting" && Date.parse(x.expiresAt) > now).map((x) => [h, x] as const))[0] : undefined;
+    if (p) out.push({ key: n.id, kind: "proposal", proposal: p, because: n });
+    else if (c) out.push({ key: n.id, kind: "choice", card: c, because: n });
+    else if (a) out.push({ key: n.id, kind: "approval", hatchling: a[0], approval: a[1], because: n });
+    else continue;
+    covered.add(o.kind === "choice" ? c!.id : o.id);
+  }
+  return out.filter((w) => !gone.has(w.key) && (w.because || !covered.has(w.key)));
 }
 
 /** What was put away is remembered across a reload, for as long as the thing still waits. */

@@ -20,6 +20,16 @@
 .seg button[aria-pressed="true"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: 0 0 0 0.5px var(--egg-line), 0 2px 8px -2px var(--egg-shadow); }
 .seg button:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .seg svg { color: var(--egg-accent); }
+/* A pick that is still being saved breathes until it lands. */
+@keyframes seg-wait { 50% { opacity: 0.45; } }
+.seg button[aria-busy="true"], .swatch[aria-busy="true"], .face[aria-busy="true"] { cursor: progress; animation: seg-wait 1s var(--egg-ease) infinite; }
+/* The rest of a group waits its turn: one save at a time, never a queue of them. */
+.seg button:disabled:not([aria-busy]), .swatch:disabled:not([aria-busy]), .face:disabled:not([aria-busy]) { cursor: progress; opacity: 0.45; }
+.seg button:disabled:hover { color: var(--egg-ink-2); }
+.swatch:disabled:hover { transform: none; }
+.chip:disabled { cursor: progress; opacity: 0.5; }
+.chip[data-busy] { opacity: 1; display: inline-flex; align-items: center; gap: 6px; }
+.chip[data-busy]::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid currentColor; border-right-color: transparent; animation: egg-turn 700ms linear infinite; }
 
 .swatches { display: inline-flex; gap: 12px; align-items: center; }
 /* A swatch works its colour out from its own hue: an inherited accent would not follow the hue it sets. */
@@ -136,7 +146,7 @@ a.egg-button { text-decoration: none; flex: none; }
 .hands-foot select { all: unset; box-sizing: border-box; max-width: 260px; height: 36px; padding: 0 12px; border-radius: 11px; font-size: 13.5px; color: var(--egg-ink-2); background: var(--egg-surface-2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hands-foot > span { display: inline-flex; gap: 8px; margin-left: auto; }
 
-@media (prefers-reduced-motion: reduce) { .tip, .seg button, .swatch, .face, .hands-move { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tip, .seg button, .swatch, .face, .hands-move { transition: none; } .seg button[aria-busy="true"], .swatch[aria-busy="true"], .face[aria-busy="true"] { animation: none; opacity: 0.6; } }
 
 /* Growth. Where it stands and what could be built next are separate parts: an idea is not a step to a stage. */
 .growth-part { display: flex; flex-direction: column; gap: var(--egg-3); }

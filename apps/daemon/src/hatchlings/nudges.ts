@@ -1,15 +1,15 @@
 // Nudges: what the heartbeat raised (plan/32-heartbeat.md). Each waits among the toasts that stay until the owner
 // takes it, says not now, or a day passes. Taking one starts its task with the first hatchling it names, here or on its own computer.
 // One about runs that failed goes by itself once a later run of the same hatchling has worked: the cause has passed.
-import { MAX_NUDGES, type Suggestion as Nudge, shortId } from "@egg/schema";
+import { MAX_NUDGES, type NudgeTarget, type Suggestion as Nudge, shortId } from "@egg/schema";
 import type { Services } from "../services.ts";
 
 /** An untouched nudge goes after this long: the next beats look again with fresh eyes. */
 export const NUDGE_LIFE_MS = 24 * 3600_000;
 
 type Row = { id: string; at: string; status: string; json: string };
-/** `runs`: the failed runs it rests on, kept and never shown. */
-export type NudgeDraft = Omit<Nudge, "id" | "at"> & { task: string; runs?: string[] };
+/** `runs`: the failed runs it rests on, kept and never shown. `target`: the id the heartbeat named for the owner's own step. */
+export type NudgeDraft = Omit<Nudge, "id" | "at"> & { task: string; runs?: string[]; target?: string };
 type Stored = Nudge & { task: string; runs?: string[]; status: string };
 type Db = Services["egg"]["db"];
 
@@ -40,11 +40,23 @@ export class Nudges {
     return this.db.all<Row>("SELECT id, at, status, json FROM nudges WHERE status = ? ORDER BY at", status).map((r) => ({ ...JSON.parse(r.json), status: r.status }));
   }
 
-  /** What stands open now, oldest first. One past its day goes quietly. */
+  /** What stands open now, oldest first. One past its day goes quietly, and one whose question was answered goes with it. */
   list(now = new Date()): Nudge[] {
     const cut = new Date(now.getTime() - NUDGE_LIFE_MS).toISOString();
-    if (this.db.run("UPDATE nudges SET status = 'stale' WHERE status = 'open' AND at < ?", cut).changes) queueMicrotask(() => this.changed());
+    let gone = this.db.run("UPDATE nudges SET status = 'stale' WHERE status = 'open' AND at < ?", cut).changes;
+    for (const n of this.rows("open")) if (n.opens && n.opens.kind !== "page" && !this.target(n.opens.id)) gone += this.db.run("UPDATE nudges SET status = 'settled' WHERE id = ? AND status = 'open'", n.id).changes;
+    if (gone) queueMicrotask(() => this.changed());
     return this.rows("open").filter((n) => n.at >= cut).map(({ task: _t, runs: _r, status: _s, ...n }) => n);
+  }
+
+  /** What an id names among what the owner can answer or open now: a waiting proposal, an open offer, a cloud approval, a page. */
+  target(id: string): NudgeTarget | null {
+    const { proposals, stage, cloud, egg } = this.s;
+    if (proposals.list("waiting").some((p) => p.id === id)) return { kind: "proposal", id };
+    if (stage.offers().some((o) => o.askId === id)) return { kind: "choice", id };
+    if (Object.values(cloud.approvals).some((list) => list.some((a) => a.id === id && a.status === "waiting"))) return { kind: "approval", id };
+    if (egg.definition.pages[id]) return { kind: "page", id };
+    return null;
   }
 
   /** What was raised in the last day, whatever became of it: the heartbeat never raises it again. */
@@ -74,12 +86,15 @@ export class Nudges {
     const known = this.s.egg.definition.hatchlings;
     const room = MAX_NUDGES - this.list(now).length;
     const out: Nudge[] = [];
-    for (const d of drafts) {
+    for (const { target: aim, ...d } of drafts) {
       if (out.length >= room) break;
+      // The owner's own step comes up in the nudge. One naming nothing that waits any more is not raised: its button would do nothing.
+      const opens = aim ? this.target(aim) : d.opens ?? null;
+      if (aim && !opens) continue;
       const named = [...new Set(d.hatchlings.filter((h) => known[h]))];
       const hatchlings = named.length ? named : known.h_first ? ["h_first"] : [];
       if (!hatchlings.length) continue;
-      const n = { ...d, hatchlings, id: `nd_${shortId()}`, at: now.toISOString() };
+      const n = { ...d, hatchlings, ...(opens ? { opens } : {}), id: `nd_${shortId()}`, at: now.toISOString() };
       this.db.run("INSERT INTO nudges (id, at, status, json) VALUES (?, ?, 'open', ?)", n.id, n.at, JSON.stringify(n));
       const { task: _t, runs: _r, ...shown } = n;
       out.push(shown);
@@ -107,7 +122,8 @@ export class Nudges {
     if (!n) return false;
     this.db.run("UPDATE nudges SET status = ? WHERE id = ?", take ? "taken" : "dismissed", id);
     this.changed();
-    const h = take ? this.s.egg.definition.hatchlings[n.hatchlings[0]!] : undefined;
+    // The owner's own step was theirs to take, in the nudge or on the page it opened: no hatchling runs.
+    const h = take && !n.opens ? this.s.egg.definition.hatchlings[n.hatchlings[0]!] : undefined;
     if (!h) return true;
     const others = n.hatchlings.slice(1).map((x) => this.s.egg.definition.hatchlings[x]?.name ?? x);
     const wrote = words?.trim().slice(0, 2000);

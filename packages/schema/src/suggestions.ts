@@ -18,5 +18,11 @@ export const Suggestion = z.strictObject({
   hatchlings: z.array(z.string()).min(1).max(4),
   /** The button that takes it, one to three words. */
   label: z.string().max(24),
+  /**
+   * When the step is the owner's own: what they answer or look at. A proposal, an offer's choice (by its askId) or a
+   * cloud approval comes up inside the nudge with its own answers; a page opens. No hatchling runs for it.
+   */
+  opens: z.strictObject({ kind: z.enum(["proposal", "choice", "approval", "page"]), id: z.string() }).optional(),
 });
+export type NudgeTarget = NonNullable<z.infer<typeof Suggestion>["opens"]>;
 export type Suggestion = z.infer<typeof Suggestion>;

@@ -6,7 +6,18 @@ import "./choices.css";
 /** The offer's way out: never one of several picked, always an answer on its own. */
 const PASS = "Not now";
 
-export function Choices({ options, several, onAnswer }: { options: string[]; several?: boolean; onAnswer: (picks: string[]) => void }) {
+/**
+ * A button that starts a helper's work says who does it, so it is not read as the owner's own next step:
+ * "Review launch items" by Coshani reads "Coshani review launch items". A word in capitals (API, iPhone) keeps them.
+ */
+export function byWho(name: string | undefined, label: string): string {
+  if (!name) return label;
+  const first = /^[A-Z][a-z]*\b/.test(label) ? label[0]!.toLowerCase() + label.slice(1) : label;
+  return `${name} ${first}`;
+}
+
+/** `doer`: the name of who an offer's options set to work. The answer sent is the option as it was. */
+export function Choices({ options, several, doer, onAnswer }: { options: string[]; several?: boolean; doer?: string; onAnswer: (picks: string[]) => void }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [own, setOwn] = useState("");
   const sendButton = useRef<HTMLButtonElement>(null);
@@ -24,7 +35,7 @@ export function Choices({ options, several, onAnswer }: { options: string[]; sev
     <div className="choices" data-several={several || undefined}>
       <div className="choices-options">
         {options.map((o) => o !== PASS
-          ? <button type="button" key={o} className="egg-button" aria-pressed={picked.includes(o)} onClick={() => select(o)}>{several && <span className="choices-tick" aria-hidden>{picked.includes(o) && <Icon name="check" size={11} />}</span>}{o}</button>
+          ? <button type="button" key={o} className="egg-button" aria-pressed={picked.includes(o)} onClick={() => select(o)}>{several && <span className="choices-tick" aria-hidden>{picked.includes(o) && <Icon name="check" size={11} />}</span>}{byWho(doer, o)}</button>
           : <button type="button" key={o} className="egg-button" onClick={() => onAnswer([o])}>{o}</button>)}
       </div>
       <div className="choices-reply">

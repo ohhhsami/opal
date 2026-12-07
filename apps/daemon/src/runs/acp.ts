@@ -108,7 +108,7 @@ const urlOf = (input: unknown): string | undefined => {
 
 function allowed(o: Scope, call: Call): boolean {
   const kind = call.kind ?? "other";
-  if (o.textOnly) return false;
+  if (o.textOnly) return kind === "fetch" && o.web === true;
   if (eggTool(o.tools, call)) return true;
   if (o.evolutionTrial) return false;
   if (kind === "think") return true;

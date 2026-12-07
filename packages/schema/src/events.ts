@@ -107,6 +107,8 @@ export const CardContent = z.strictObject({
   askId: z.string().optional(),
   /** choice: more than one option may be picked. A choice can always be answered in the owner's own words too. */
   several: z.boolean().optional(),
+  /** choice: an offer. Each option but the last starts this hatchling's work, so its name goes in front of each. */
+  doer: z.string().optional(),
   /** note: the colour of a note the owner put down, as a sticky note is coloured. */
   tint: z.enum(["blue", "red", "green", "amber", "violet"]).optional(),
   sources: z.array(z.string()).optional(),

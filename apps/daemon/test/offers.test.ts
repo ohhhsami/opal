@@ -32,8 +32,10 @@ describe("offers", () => {
     const tool = eggTools(s, { id: "run_x", hatchling: first(s.egg), tree: null }).find((t) => t.name === "offer")!;
     expect(await tool.handler({ question: "Track meals too?", choices: [{ label: "Add a meal log", task: "Add a meal log to Health" }] })).toMatch(/Offer shown/);
     const card = choice(s)!;
-    const content = card.content as { options: string[]; askId: string };
+    const content = card.content as { options: string[]; askId: string; doer?: string };
     expect(content.options).toEqual(["Add a meal log", "Not now"]);
+    // Who does the options, so their buttons say so.
+    expect(content.doer).toBe("h_first");
     // The run that made it ends; the offer stays.
     s.stage.dropAsks();
     expect(choice(s)).toBeTruthy();

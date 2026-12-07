@@ -6,6 +6,7 @@ import { type CSSProperties, type SyntheticEvent, useEffect, useRef, useState } 
 import { del, post } from "../api.ts";
 import { getState, type PendingCard, setState, toast } from "../state.ts";
 import { Choices } from "./Choices.tsx";
+import { nameOf } from "./floor.ts";
 import { Editable, saveCard } from "./Editable.tsx";
 import { answer } from "./voice.ts";
 
@@ -93,7 +94,7 @@ function Body({ card }: { card: Card }) {
     case "choice": return (
       <div className="card-choice">
         <div className="card-question">{c.question}</div>
-        <div className="card-options"><Choices key={c.askId} options={c.options ?? []} several={c.several} onAnswer={(picks) => answer(c.askId ?? "", picks)} /></div>
+        <div className="card-options"><Choices key={c.askId} options={c.options ?? []} several={c.several} doer={c.doer ? nameOf(rt.definition, c.doer) : undefined} onAnswer={(picks) => answer(c.askId ?? "", picks)} /></div>
       </div>
     );
     case "diagram": return c.mermaid ? <Diagram source={c.mermaid} /> : null;

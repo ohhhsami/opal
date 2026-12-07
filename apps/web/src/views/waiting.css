@@ -8,6 +8,8 @@
 .waiting-who { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 550; color: var(--egg-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .waiting-who:hover { color: var(--egg-accent); }
 .waiting-head .egg-icon-button { width: 24px; height: 24px; border-radius: 9px; color: var(--egg-ink-3); }
+/* Why the heartbeat brought it back, above the thing itself. */
+.waiting-because { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--egg-text-s); }
 .waiting-toast .egg-proposal-title, .waiting-question { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--egg-text); font-weight: 500; line-height: 1.3; }
 .waiting-toast .egg-proposal-main > .egg-ink-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .waiting-toast .egg-proposal-facts { grid-template-columns: 1fr; margin-top: 4px; }

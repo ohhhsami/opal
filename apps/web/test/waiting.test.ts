@@ -31,6 +31,15 @@ describe("what gets a toast that stays", () => {
     expect(waitingFor({ proposals: [proposal("pr_1")], cards: [], approvals, dismissed: [], nav: { ...away, chat: true, stage: "open" } }, now).map((w) => w.key)).toEqual(["ap_1"]);
     expect(waitingFor({ proposals: [proposal("pr_1")], cards: [], approvals, dismissed: [], nav: away }, now).map((w) => w.key)).toEqual(["ap_1", "pr_1"]);
   });
+  it("brings back what the owner must answer inside the nudge, in its toast's place, until it is answered", () => {
+    const back = (id: string, opens: Suggestion["opens"]): Suggestion => ({ id, at: "2026-11-25T10:00:00Z", kind: "do", title: id, detail: "", hatchlings: ["h_first"], label: "Answer", opens });
+    const s = { proposals: [proposal("pr_1"), proposal("pr_2")], cards: [choice], nudges: [back("nd_1", { kind: "proposal", id: "pr_1" }), back("nd_2", { kind: "choice", id: "ask_1" })], dismissed: ["pr_1"], nav: away };
+    const shown = waitingFor(s);
+    // The proposal put away comes back as the reminder, with its own answers; the choice is only in the reminder.
+    expect(shown.map((w) => [w.key, w.kind, w.because?.id])).toEqual([["pr_2", "proposal", undefined], ["nd_1", "proposal", "nd_1"], ["nd_2", "choice", "nd_2"]]);
+    // Answered, nothing is left to remind of.
+    expect(keys({ ...s, proposals: [proposal("pr_2")], cards: [] })).toEqual(["pr_2"]);
+  });
   it("shows what the heartbeat raised last, wherever the owner is, until it is put away", () => {
     const nudge = (id: string): Suggestion => ({ id, at: "2026-11-25T10:00:00Z", kind: "do", title: id, detail: "", hatchlings: ["h_first"], label: "Do it" });
     const s = { proposals: [proposal("pr_1")], cards: [choice], nudges: [nudge("nd_1"), nudge("nd_2")], dismissed: ["nd_2"], nav: away };

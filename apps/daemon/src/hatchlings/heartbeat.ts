@@ -3,7 +3,7 @@
 // on home: something the owner needs to do, or something a hatchling could improve, each naming the hatchlings it
 // concerns. A beat with nothing
 // changed since the last costs nothing: there is no look.
-import { type Collection, doneMark, type EggRecord, MAX_NUDGES, routinesOf, STAGE_NAMES, stripEmoji, titleOf } from "@egg/schema";
+import { type Collection, type Definition, doneMark, type EggRecord, MAX_NUDGES, routinesOf, STAGE_NAMES, stripEmoji, titleOf } from "@egg/schema";
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -27,11 +27,21 @@ Raise something only when it is clearly worth interrupting for, either:
 - improve: a clear improvement a helper could make. A gap the growth review found, a page never opened, data that looks wrong or missing.
 Raise at most ${MAX_NUDGES}, the most useful first. Never raise what is listed as already raised. Never invent anything the notes do not say. Never nag about something minor.
 For each, name the assistants it concerns by id, the one that should act first. Pick the helper whose job or module it is; Opal for anything else.
+Say whose step the button is:
+- The user's own (answering what waits for them, looking at a page): set opens to its id from the notes. The button brings that up, with its own answers, and no helper runs. The label is the user's step: Answer, Open launch items. No task.
+- A helper's: leave opens out. The label is that helper's step, a verb first: it shows after its name, as in Coshani review launch items. The task is what it does.
 Write the detail as one short, complete sentence about the most relevant fact in the notes. Say what happened. For a view with zero recorded opens, say that nobody has opened it yet. If a comparison gets cramped, leave out the less relevant count.
 Answer with one JSON object and nothing else.
 Nothing worth raising: {"nudges": []}
-Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<one complete sentence, up to 20 words>", "who": ["<helper id>", ...], "label": "<the button, 1 to 3 words>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences>", "runs": ["<id of each failed run it rests on, if any>"]}]}
+Otherwise: {"nudges": [{"kind": "do" | "improve", "title": "<at most 6 words>", "detail": "<one complete sentence, up to 20 words>", "who": ["<helper id>", ...], "label": "<the button, 1 to 3 words>", "opens": "<id from the notes, only when the step is the user's>", "task": "<what the first of them does when the user presses it, written to it, one or two sentences; none with opens>", "runs": ["<id of each failed run it rests on, if any>"]}]}
 No emoji, no quotation marks inside the strings, no exclamation marks.`;
+
+/** A page the collection shows on, for a nudge that opens it: the first that names it or one of its views. */
+function shownOn(d: Definition, collection: string): string | null {
+  const views = Object.values(d.views).filter((v) => v.collection === collection).map((v) => v.id);
+  const page = Object.values(d.pages).find((p) => p.kind !== "record" && [collection, ...views].some((id) => JSON.stringify(p).includes(`"${id}"`)));
+  return page?.id ?? null;
+}
 
 /** The date a record is about, for overdue things: its first dated field. */
 function dueOf(r: EggRecord, c: Collection): string | null {
@@ -58,10 +68,11 @@ export function readBeat(text: string): NudgeDraft[] {
     return o.nudges.slice(0, MAX_NUDGES).flatMap((n: Record<string, unknown>) => {
       const title = plain(n.title, 9, 60);
       const task = typeof n.task === "string" ? n.task.trim().slice(0, 600) : "";
+      const target = typeof n.opens === "string" && n.opens.trim() ? n.opens.trim().slice(0, 80) : undefined;
       const who = Array.isArray(n.who) ? n.who.filter((x): x is string => typeof x === "string").slice(0, 4) : [];
-      if (!title || !task) return [];
+      if (!title || (!task && !target)) return [];
       const runs = Array.isArray(n.runs) ? n.runs.filter((x): x is string => typeof x === "string" && x.startsWith("run_")).slice(0, 8) : [];
-      return [{ kind: n.kind === "do" ? "do" as const : "improve" as const, title, detail: plain(n.detail, 20, 200) ?? "", hatchlings: who.length ? who : ["h_first"], label: plain(n.label, 4, 24) ?? "Do it", task, ...(runs.length ? { runs } : {}) }];
+      return [{ kind: n.kind === "do" ? "do" as const : "improve" as const, title, detail: plain(n.detail, 20, 200) ?? "", hatchlings: who.length ? who : ["h_first"], label: plain(n.label, 4, 24) ?? (target ? "Open" : "Do it"), task: target ? "" : task, ...(target ? { target } : {}), ...(runs.length ? { runs } : {}) }];
     });
   } catch { return []; }
 }
@@ -119,7 +130,8 @@ export class Heartbeat {
       const c = d.collections[r.collection];
       const mark = c && doneMark(c);
       const due = c && mark ? dueOf(r, c) : null;
-      return c && mark && due && due < today && due >= since && r.data[mark.field] !== mark.value ? [`- ${c.name}${c.module ? ` (${moduleName(c.module)})` : ""}: ${titleOf(r, c)}, due ${due}`] : [];
+      const page = c && shownOn(d, c.id);
+      return c && mark && due && due < today && due >= since && r.data[mark.field] !== mark.value ? [`- ${c.name}${c.module ? ` (${moduleName(c.module)})` : ""}: ${titleOf(r, c)}, due ${due}${page ? `, on page ${page}` : ""}`] : [];
     });
     const counts = new Map<string, number>();
     for (const r of records) counts.set(r.collection, (counts.get(r.collection) ?? 0) + 1);
@@ -128,20 +140,21 @@ export class Heartbeat {
     const failed = standingFailures(egg.db, dayBefore(now)).slice(0, 5);
     const waiting = proposals.list("waiting");
     const offers = stage.offers();
+    const approvals = Object.entries(cloud.approvals).flatMap(([h, list]) => list.filter((a) => a.status === "waiting").map((a) => `- ${a.id} ${a.action.slice(0, 80)} (from ${h})`));
     const grown = growth.all().map((g) => {
       const name = moduleName(d.egg.modules.some((m) => m.id === g.subject) ? g.subject : undefined) ?? d.hatchlings[g.subject]?.name ?? g.subject;
       const paths = g.paths.filter((p) => p.status === "suggested").map((p) => p.title);
       return `- ${g.subject} ${name}: ${STAGE_NAMES[g.stage]}${g.missing.length ? `. Missing: ${g.missing.slice(0, 2).map((m) => m.what).join("; ")}` : ""}${paths.length ? `. Could grow: ${paths.slice(0, 2).join("; ")}` : ""}`;
     });
-    const approvals = Object.values(cloud.approvals).reduce((n, a) => n + a.filter((x) => x.status === "waiting").length, 0);
     const raised = nudges.recent(now).map((x) => `- ${x.title} (${x.status === "open" ? "still open" : x.status})`);
     return [
       ...greetingNotes(d, records, now, null, null).filter((l) => !l.startsWith("Their name")),
       `Helpers:\n${hatchlings.join("\n")}`,
       overdue.length ? `Overdue and not done:\n${overdue.slice(0, 8).join("\n")}` : "Nothing overdue.",
-      waiting.length ? `Waiting for the user's yes or no: ${waiting.slice(0, 5).map((p) => `${p.title} (from ${p.hatchling})`).join("; ")}` : "",
-      offers.length ? `Offers on the canvas: ${offers.map((o) => o.question).join("; ")}` : "",
-      approvals ? `Cloud approvals waiting: ${approvals}` : "",
+      // What waits for a yes or no, by id: a nudge about one opens it, with its own answers, and sets no helper to work.
+      waiting.length ? `Waiting for the user's yes or no:\n${waiting.slice(0, 5).map((p) => `- ${p.id} ${p.title} (from ${p.hatchling})`).join("\n")}` : "",
+      offers.length ? `Offers waiting for the user's pick:\n${offers.slice(0, 5).map((o) => `- ${o.askId} ${o.question} (from ${o.by})`).join("\n")}` : "",
+      approvals.length ? `Cloud approvals waiting:\n${approvals.slice(0, 5).join("\n")}` : "",
       failed.length ? `Runs that failed today:\n${failed.map((f) => `- ${f.id} ${f.hatchling}: ${f.request.slice(0, 80)}${f.note ? ` (${f.note.slice(0, 240)})` : ""}`).join("\n")}` : "",
       egg.store.problems.length ? `Problems in the app's definition: ${egg.store.problems.length}` : "",
       empty.length ? `Collections with no records yet: ${empty.slice(0, 6).join(", ")}` : "",

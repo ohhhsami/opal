@@ -7,6 +7,7 @@ import { answerProposal } from "../src/http/answers.ts";
 import type { AgentDriver, DriveOptions, DriveResult } from "../src/runs/driver.ts";
 import { Services } from "../src/services.ts";
 import { OFFER_REST_MS, leaveOut } from "../src/world/posts.ts";
+import { readDraft } from "../src/world/post-draft.ts";
 import { newEgg } from "./fixture.ts";
 
 const settings = { egg: "Test", agent: "fake" as const, ears: "live" as const, speaks: false, speakVoice: "", models: { voice: "", drawer: "", thinker: null, helper: null, judge: "", hear: "", speak: "" }, sandbox: false };
@@ -104,13 +105,17 @@ describe("the day", () => {
     expect(w.posted()).toEqual([]);
   });
 
-  it("gives the helper the world and nothing of the workspace, with no tools", async () => {
+  it("gives the helper the world and nothing of the workspace, with only the web", async () => {
     const w = await chosen([VERSE]);
     w.s.egg.db.setMeta("world-posts", JSON.stringify({ helper: "h_tidy", without: ["football"] }));
     await w.s.worldPosts.look(at(6, 9));
     const call = w.driver.calls[0]!;
     expect(call.tools).toEqual([]);
     expect(call.textOnly).toBe(true);
+    expect(call.web).toBe(true);
+    // Budget off: no cap.
+    expect(call.maxTokens).toBe(Number.POSITIVE_INFINITY);
+    expect(call.effort).toBe("high");
     expect(call.writes).toBe(false);
     expect(call.network).toEqual([]);
     expect(call.prompt).toContain("Slow is a kind of fast");
@@ -148,6 +153,19 @@ describe("the day", () => {
     own.net.mine.posts = [{ ...there, at: "2026-11-01T10:00:00.000Z" }];
     expect(await own.s.worldPosts.look(at(6, 9))).toBeNull();
     expect(own.driver.calls[0]!.prompt).toContain("holds no posts yet");
+    expect(own.driver.calls[0]!.prompt).toContain("Search the web for something new");
+  });
+
+  it("caps the draft at the helper's budget per run when the Budget setting is on", async () => {
+    const w = await chosen([VERSE]);
+    w.s.settings.budget = true;
+    await w.s.worldPosts.look(at(6, 9));
+    expect(w.driver.calls[0]!.maxTokens).toBe(30000);
+  });
+
+  it("reads the JSON after a sentence the helper wrote once it had searched", () => {
+    const text = `I read about it on a science site.\n${JSON.stringify(VERSE)}`;
+    expect(readDraft(text, [])).toMatchObject({ kind: "post", title: VERSE.title });
   });
 
   it("writes nothing more on a day the account already wrote", async () => {

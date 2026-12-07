@@ -7,7 +7,7 @@ import { canAlways, QueuePoints, Icon, PressNote, ProposalMain, useEgg, usePress
 import { CHANNEL_INFO, takesOver } from "@egg/schema";
 import { type MouseEvent as Press, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
-import { Choices } from "../stage/Choices.tsx";
+import { byWho, Choices } from "../stage/Choices.tsx";
 import { answer } from "../stage/voice.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
@@ -54,7 +54,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
   const k = usePressing();
   // A card with several points may not fit one button. Open, it has a box: what is written there goes with the
   // button pressed, or on its own as the reply (plan/23-channels.md, the same as a remark after a number).
-  const replies = w.kind === "proposal" || w.kind === "nudge" || (w.kind === "approval" && !takesOver(w.approval));
+  const replies = w.kind === "proposal" || (w.kind === "nudge" && !w.nudge.opens) || (w.kind === "approval" && !takesOver(w.approval));
   const [reply, setReply] = useState("");
   // Something for the world (plan/49-world-posts.md): it goes up or it does not, and what is written is only ever something to leave out.
   const forWorld = w.kind === "proposal" && w.proposal.kind === "world-post";
@@ -73,6 +73,9 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
     }));
   };
   const take = (yes: boolean) => { if (w.kind === "nudge") k.press(yes ? "take" : "later", () => decideNudge(w.nudge.id, yes, yes ? said : "")); };
+  // A nudge for a look of the owner's own opens the page, and is taken: no helper runs for it.
+  const look = () => { if (w.kind !== "nudge" || w.nudge.opens?.kind !== "page") return; go({ page: w.nudge.opens.id, stage: "closed", room: false, record: null, overlay: null, chat: false }); take(true); };
+  const mine = w.kind === "nudge" && !!w.nudge.opens;
   // The words alone: nothing goes in as it was, and the hatchling does what they say. A task is taken with them.
   const send = () => { if (!said || k.busy) return; if (w.kind === "proposal") decide("reply", false); else if (w.kind === "approval") allow("deny"); else take(true); };
   const replyBox = replies && whole.open ? <span className="waiting-reply" onClick={(e) => e.stopPropagation()}>
@@ -91,6 +94,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         {whole.can && <button type="button" className="egg-icon-button" aria-label={whole.open ? "Show less" : "Show all"} aria-expanded={whole.open} onClick={whole.toggle}><Icon name={whole.open ? "chevron-up" : "chevron-down"} size={14} /></button>}
         {!listed && <button type="button" className="egg-icon-button" aria-label="Dismiss" onClick={() => dismiss(w.key)}><Icon name="x" size={14} /></button>}
       </header>
+      {w.because && <span className="waiting-because egg-ink-3">{w.because.title}</span>}
       {w.kind === "proposal" ? <>
         <ProposalMain p={w.proposal} />
         {replyBox}
@@ -120,11 +124,11 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         {replyBox}
         <div className="waiting-actions">
           <button type="button" className="egg-button" {...k.button("later")} onClick={() => take(false)}>Not now</button>
-          <button type="button" className="egg-button" data-tone="accent" {...k.button("take")} onClick={() => take(true)}>{w.nudge.label}</button>
+          <button type="button" className="egg-button" data-tone="accent" {...k.button("take")} onClick={() => (mine ? look() : take(true))}>{mine ? w.nudge.label : byWho(nameOf(rt.definition, w.nudge.hatchlings[0] ?? "h_first"), w.nudge.label)}</button>
         </div>
       </> : <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.card.content.question}</span></div>
-        <div className="waiting-actions"><Choices options={w.card.content.options ?? []} several={w.card.content.several} onAnswer={(picks) => answer(w.card.content.askId ?? "", picks)} /></div>
+        <div className="waiting-actions"><Choices options={w.card.content.options ?? []} several={w.card.content.several} doer={w.card.content.doer ? nameOf(rt.definition, w.card.content.doer) : undefined} onAnswer={(picks) => answer(w.card.content.askId ?? "", picks)} /></div>
       </>}
       <PressNote p={k} />
     </div>

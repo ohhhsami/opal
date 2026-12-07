@@ -43,6 +43,6 @@ export function DecisionForm({ saved, onSave, onCancel }: {
     <DecisionFields draft={draft} saved={saved} onChange={setDraft} />
     {error && <small role="alert">{error}</small>}
     <span><button type="button" className="egg-button" disabled={busy} onClick={onCancel}>Cancel</button>
-      <button type="submit" className="egg-button" data-tone="accent" disabled={busy}>Save</button></span>
+      <button type="submit" className="egg-button" data-tone="accent" data-busy={busy || undefined} disabled={busy}>Save</button></span>
   </form>;
 }

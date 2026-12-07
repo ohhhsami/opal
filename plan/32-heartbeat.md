@@ -29,15 +29,17 @@ A nudge is one thing worth the owner's attention. A beat raises at most 3.
 | Title | At most 6 words |
 | Detail | One complete sentence of up to 20 words. Give the most relevant fact and say what happened (E16) |
 | Assistants | The ones it concerns, by id. The first acts when it is taken. An unknown id is left out; with none left, Opal |
-| Button | 1 to 3 words. The task behind it is the assistant's and is not shown |
+| Button | 1 to 3 words, and whose step it is. An assistant's: a verb first, shown after its name (Coshani review launch items), and its task is not shown. The owner's own: their step (Answer, Open launch items) |
+| Opens | Only when the step is the owner's: a waiting proposal, an open offer (by its askId), a cloud approval, or a page, by the id in the notes. One naming nothing that still waits is not raised |
 | Runs | The failed runs it rests on, by id, if any. Not shown. One that reads as a failure and names none is tied to the standing failures of its assistants |
 
 - They show with everything else that waits for a yes or no: a toast that stays, on the right under the top bar, wherever the owner is, and in the bell ([17-conversation.md](17-conversation.md)). The owner asked for this on 2026-12-03: the cards they had under the greeting were in the way.
 - The toast carries the assistants' names (which open the first one's conversation), the title, the detail, Not now, and the button that takes it. They come last in the list, after approvals, messages, proposals and choices.
 - Opened, it has a reply box. Taken with words, they go to the assistant at the end of its task.
+- The owner asked on 2026-12-07 that a button for their own step give them the means to take it, never a message to an assistant: a nudge said Answer now, did nothing they could see, and a reminder they needed must still come. So a nudge that opens a proposal, an offer or a cloud approval is that thing, with its own answers (Accept and Decline, the options, Once and Deny), under the nudge's title, in the place of its own toast, even one put away. Answered, the nudge goes with it. One that opens a page has Not now and its button, which opens the page. Neither starts a run.
 - Not now puts it away for good. The cross puts the toast away and leaves it in the bell.
 - They are not in Mission Control.
-- Taking one starts its task with Opal: a run here, or its cloud half for an assistant with a computer. The others are named in the task.
+- Taking an assistant's one starts its task with the first it names: a run here, or its cloud half for an assistant with a computer. The others are named in the task.
 - An untouched nudge goes after a day. Nothing raised in the last day is raised again, whatever became of it, nor a failure already raised under other words.
 - One about failed runs goes by itself once none of them stands. The owner asked for this on 2026-12-04: a card kept saying a usage limit that had lifted a minute after.
 - An assistant sees the open nudges that name it (Opal: all) with its `nudges` tool and puts one away when it is done or no longer true.

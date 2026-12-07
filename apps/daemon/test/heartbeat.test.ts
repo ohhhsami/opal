@@ -55,6 +55,40 @@ describe("the heartbeat", () => {
     expect(s.spend.report("day").total.tokens).toBe(30);
   });
 
+  it("brings back what waits for the owner's answer inside the nudge, and runs no helper for it", async () => {
+    const { s } = await setup(() => NONE);
+    const p = s.proposals.create({ hatchling: "h_tidy", kind: "question", title: "Write when nobody answered?", why: "x", payload: {} });
+    // It sees what waits, by id.
+    expect(s.heartbeat.notes().join("\n")).toContain(`${p.id} Write when nobody answered?`);
+    const drafts = readBeat(JSON.stringify({ nudges: [
+      { kind: "do", title: "Answer the posting question", detail: "Pip waits for a yes or no.", who: ["h_tidy"], label: "Answer", opens: p.id },
+      { kind: "do", title: "Answer a question gone", detail: "x", who: ["h_tidy"], label: "Answer", opens: "pr_gone" },
+    ] }));
+    expect(drafts).toHaveLength(2);
+    const [n, ...rest] = s.nudges.raise(drafts);
+    // One naming nothing that waits is not raised: its button would do nothing.
+    expect(rest).toEqual([]);
+    expect(n!.opens).toEqual({ kind: "proposal", id: p.id });
+    const started: unknown[] = [];
+    s.runs.start = (async (i: unknown) => { started.push(i); return undefined; }) as never;
+    // Answered, the reminder goes with it.
+    await s.proposals.decide(p.id, false);
+    expect(s.nudges.list()).toEqual([]);
+    expect(s.nudges.decide(n!.id, true)).toBe(false);
+    expect(started).toEqual([]);
+  });
+
+  it("opens a page for a look of the owner's own, and runs no helper when taken", async () => {
+    const { s } = await setup(() => NONE);
+    const page = Object.keys(s.egg.definition.pages)[0]!;
+    const [n] = s.nudges.raise(readBeat(JSON.stringify({ nudges: [{ kind: "do", title: "Orders overdue", detail: "x", who: ["h_tidy"], label: "Open orders", opens: page }] })));
+    expect(n!.opens).toEqual({ kind: "page", id: page });
+    const started: unknown[] = [];
+    s.runs.start = (async (i: unknown) => { started.push(i); return undefined; }) as never;
+    expect(s.nudges.decide(n!.id, true)).toBe(true);
+    expect(started).toEqual([]);
+  });
+
   it("keeps a complete explanation of the recorded opens", () => {
     const detail = "You opened the weekly plan 9 times and have yet to open the shopping checklist.";
     const text = JSON.stringify({ nudges: [{ title: "Link the checklist", detail, task: "Add the link." }] });

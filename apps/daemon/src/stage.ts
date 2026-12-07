@@ -267,7 +267,7 @@ export class Stage {
     const labels = choices.map(c => c.label);
     const pass = !several && decline?.trim() && !labels.includes(decline.trim()) ? decline.trim() : NOT_NOW;
     const options = [...labels, pass];
-    const card = this.card({ kind: "choice", content: { question, options, askId, ...(several && choices.length > 1 ? { several: true } : {}) }, by });
+    const card = this.card({ kind: "choice", content: { question, options, askId, doer: by, ...(several && choices.length > 1 ? { several: true } : {}) }, by });
     this.egg.db.setMeta(`offer:${askId}`, JSON.stringify({ by, run, question, pass, card: card.id, thread: this.thread, tasks: Object.fromEntries(choices.map((c) => [c.label, c.task])) }));
     return askId;
   }

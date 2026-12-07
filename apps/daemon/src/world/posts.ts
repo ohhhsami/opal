@@ -4,6 +4,7 @@
 import { assistantName, type Hatchling, iso, type Proposal } from "@egg/schema";
 import { postLine, WORLD_POSTS, type WorldPostList, type WorldPostMine, type WorldPostPut, type WorldPostPutResult, type WorldPostsView } from "@egg/schema/world-posts";
 export type { WorldPostsView };
+import { budgetOn } from "../config.ts";
 import { NetworkError } from "../publish/network.ts";
 import type { Services } from "../services.ts";
 import { type Draft, draftPost } from "./post-draft.ts";
@@ -123,6 +124,7 @@ export class WorldPosts {
       const by = postLine(assistantName(h), WORLD_POSTS.name) || "Helper";
       const draft = await draftPost(this.s, {
         by, today, without: before.without, names: [account.name],
+        budget: budgetOn(this.s.settings) ? h.budget.tokensPerRun : Number.POSITIVE_INFINITY,
         seen: posts.filter((p) => !own.has(p.id)).slice(0, WORLD_POSTS.list),
         mine: mine.posts.slice(0, 20).map((p) => p.title),
       });

@@ -21,12 +21,13 @@ export function Wallet({ adding, onDone }: {
   /** The form: a new card, or the card being changed. */
   const [open, setOpen] = useState<"new" | WalletShown | null>(adding ? "new" : null);
   const shut = () => { setOpen(null); if (adding) onDone?.(); };
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   useEffect(() => void get<State>("/api/wallet").then(setState).catch(() => undefined), []);
   const cards = state?.cards ?? [];
-  const send = (work: Promise<State>, said: string) => {
-    setBusy(true);
-    void work.then((next) => { setState(next); shut(); toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(false));
+  const send = (which: string, work: () => Promise<State>, said: string) => {
+    if (busy) return;
+    setBusy(which);
+    void work().then((next) => { setState(next); shut(); toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(""));
   };
   const status = !state ? "" : state.cloud === false ? "Set up the cloud first" : cards.length === 1 ? cardLabel(cards[0]!) : cards.length ? `${cards.length} cards` : "No card";
   const canAdd = state && state.cloud !== false && !open && cards.length < WALLET_MAX;
@@ -34,9 +35,9 @@ export function Wallet({ adding, onDone }: {
     <Link icon="wallet" label="Wallet" state={status} ok={cards.length ? true : null} action={canAdd ? "Add card" : undefined} onAction={() => setOpen("new")}>
       {open && (
         <WalletForm key={open === "new" ? "new" : open.id} open={open} cards={cards} busy={busy} onCancel={shut}
-          onAdd={(card) => send(post<State>("/api/wallet", card), "Card added")}
-          onSave={(limits) => open !== "new" && send(put<State>(`/api/wallet/${open.id}`, limits), "Card changed")}
-          onRemove={() => open !== "new" && send(del<State>(`/api/wallet/${open.id}`), "Card removed")} />
+          onAdd={(card) => send("save", () => post<State>("/api/wallet", card), "Card added")}
+          onSave={(limits) => open !== "new" && send("save", () => put<State>(`/api/wallet/${open.id}`, limits), "Card changed")}
+          onRemove={() => open !== "new" && send("remove", () => del<State>(`/api/wallet/${open.id}`), "Card removed")} />
       )}
       {!open && cards.length > 0 && (
         <div className="link-pick" data-wrap>

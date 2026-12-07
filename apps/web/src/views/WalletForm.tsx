@@ -20,7 +20,7 @@ function Field({ label, error, suffix, pick, wide, children }: { label: string; 
 }
 
 export function WalletForm({ open, cards, busy, onCancel, onAdd, onSave, onRemove }: {
-  open: "new" | WalletShown; cards: WalletShown[]; busy: boolean;
+  open: "new" | WalletShown; cards: WalletShown[]; busy: string;
   onCancel: () => void; onAdd: (card: WalletPut) => void; onSave: (limits: WalletEdit) => void; onRemove: () => void;
 }) {
   const fresh = open === "new";
@@ -106,9 +106,9 @@ export function WalletForm({ open, cards, busy, onCancel, onAdd, onSave, onRemov
         </Field>
       </span>
       <span>
-        {!fresh && <button type="button" className="egg-button" data-tone="red" disabled={busy} onClick={onRemove}>Remove</button>}
-        <button type="button" className="egg-button" onClick={onCancel}>Cancel</button>
-        <button type="submit" className="egg-button" data-tone="accent" disabled={!ok || busy}>{fresh ? "Add" : "Save"}</button>
+        {!fresh && <button type="button" className="egg-button" data-tone="red" data-busy={busy === "remove" || undefined} disabled={!!busy} onClick={onRemove}>Remove</button>}
+        <button type="button" className="egg-button" disabled={!!busy} onClick={onCancel}>Cancel</button>
+        <button type="submit" className="egg-button" data-tone="accent" data-busy={busy === "save" || undefined} disabled={!ok || !!busy}>{fresh ? "Add" : "Save"}</button>
       </span>
     </form>
   );

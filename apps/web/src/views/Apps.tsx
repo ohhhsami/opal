@@ -67,26 +67,27 @@ export function Apps() {
   const [status, setStatus] = useState<Status | null>(null);
   const [open, setOpen] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   useEffect(() => void get<Status>("/api/sources").then(setStatus).catch(() => undefined), []);
   const info = SOURCE_INFO[SOURCE];
   const source = status?.sources.find((s) => s.source === SOURCE);
   const on = !!source?.connected;
-  const ask = (work: Promise<Status>, said: string) => {
-    setBusy(true);
-    void work.then((next) => { setStatus(next); setFields({}); setOpen(false); toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(false));
+  const ask = (which: string, work: () => Promise<Status>, said: string) => {
+    if (busy) return;
+    setBusy(which);
+    void work().then((next) => { setStatus(next); setFields({}); setOpen(false); toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(""));
   };
   const filled = info.fields.every((f) => (fields[f.key] ?? "").trim());
   const state = !status ? "" : !status.cloud ? "Set up the cloud first" : !on ? "Not connected" : status.own ? `${info.name}, ${source!.deliveries} ${source!.deliveries === 1 ? "event" : "events"} this month` : info.name;
   return (
     <Link icon="layout-grid" label="Apps" state={state} ok={on ? true : null} action={status?.cloud && !open ? (on ? "Change" : "Connect") : undefined} onAction={() => setOpen(true)}>
       {open && !on && (
-        <form className="link-form" data-stack onSubmit={(e) => { e.preventDefault(); if (filled) ask(post<Status>(`/api/sources/${SOURCE}`, { fields }), "Connected"); }}>
+        <form className="link-form" data-stack onSubmit={(e) => { e.preventDefault(); if (filled) ask("connect", () => post<Status>(`/api/sources/${SOURCE}`, { fields }), "Connected"); }}>
           {info.fields.map((f, i) => <input key={f.key} className="well" type={f.secret ? "password" : "text"} autoComplete="off" spellCheck={false} autoFocus={i === 0} placeholder={`${info.name} ${f.label}`} aria-label={`${info.name} ${f.label}`} value={fields[f.key] ?? ""} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />)}
           <span>
             <a className="egg-button" href={info.setup} target="_blank" rel="noreferrer">Get it</a>
-            <button type="button" className="egg-button" onClick={() => setOpen(false)}>Cancel</button>
-            <button type="submit" className="egg-button" data-tone="accent" disabled={!filled || busy}>Connect</button>
+            <button type="button" className="egg-button" disabled={!!busy} onClick={() => setOpen(false)}>Cancel</button>
+            <button type="submit" className="egg-button" data-tone="accent" data-busy={busy === "connect" || undefined} disabled={!filled || !!busy}>Connect</button>
           </span>
         </form>
       )}
@@ -94,8 +95,8 @@ export function Apps() {
       {open && on && (
         <div className="link-busy">
           <span>{info.name}</span>
-          <button type="button" className="egg-button" onClick={() => setOpen(false)}>Cancel</button>
-          <button type="button" className="egg-button" data-tone="red" disabled={busy} onClick={() => ask(del<Status>(`/api/sources/${SOURCE}`), "Removed")}>Remove</button>
+          <button type="button" className="egg-button" disabled={!!busy} onClick={() => setOpen(false)}>Cancel</button>
+          <button type="button" className="egg-button" data-tone="red" data-busy={busy === "remove" || undefined} disabled={!!busy} onClick={() => ask("remove", () => del<Status>(`/api/sources/${SOURCE}`), "Removed")}>Remove</button>
         </div>
       )}
       {on && !open && <SignedIn />}
