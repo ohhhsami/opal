@@ -8,7 +8,7 @@ import { getState, type PendingCard, setState, toast } from "../state.ts";
 import { Choices } from "./Choices.tsx";
 import { nameOf } from "./floor.ts";
 import { Editable, saveCard } from "./Editable.tsx";
-import { answer } from "./voice.ts";
+import { answer } from "./answer.ts";
 
 function Diagram({ source }: { source: string }) {
   const rt = useEgg();

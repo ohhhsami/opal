@@ -1,7 +1,7 @@
 // A file browser over anything in the egg. Folders sit inside folders as deep as the owner likes; each holds
 // references to pages, views, records of any collection and files, so one thing can sit in several folders.
 // The items are one flat list, each naming the folder it is in, the way pages name their parent.
-import { useRef, useState } from "react";
+import { startTransition, useRef, useState, ViewTransition } from "react";
 import { Icon } from "../core/icon.tsx";
 import { EditText } from "../core/edit-text.tsx";
 import { Layer } from "../core/layer.tsx";
@@ -116,7 +116,7 @@ function FolderView({ c }: BlockProps<{ items: Item[]; look?: "list" | "grid" }>
   const shown = items.map((item, index) => ({ item, index })).filter(({ item }) => item.in === here)
     .sort((a, b) => (a.item.kind === "folder" ? 0 : 1) - (b.item.kind === "folder" ? 0 : 1) || (a.item.kind === "folder" && b.item.kind === "folder" ? name(a.item).localeCompare(name(b.item)) : a.index - b.index));
   const path = pathOf(items, at);
-  const go = (ref: string | null) => { if (document.startViewTransition) document.startViewTransition(() => setAt(ref)); else setAt(ref); };
+  const go = (ref: string | null) => startTransition(() => setAt(ref));
   const open = (i: Item) => {
     if (i.kind === "folder") return go(i.ref);
     if (i.kind === "page") rt.open({ page: i.ref });
@@ -182,6 +182,7 @@ function FolderView({ c }: BlockProps<{ items: Item[]; look?: "list" | "grid" }>
             </Popover>}
           </span>
         </div>
+        <ViewTransition>
         <div className="egg-files-list" data-look={look}>
           {shown.map(({ item, index }) => (
             <Row key={`${item.kind}:${item.ref}:${index}`} item={item} items={items} look={look} editable={s.editable} onOpen={() => open(item)}
@@ -189,6 +190,7 @@ function FolderView({ c }: BlockProps<{ items: Item[]; look?: "list" | "grid" }>
           ))}
           {!shown.length && <div className="egg-files-empty"><Icon name="folder" size={22} /></div>}
         </div>
+        </ViewTransition>
       </div>
       {openView && viewCollection && <Layer kind="drawer" size="large" title={openView.name ?? viewCollection.name} from={box.current} onClose={() => setView(null)}><ViewBody view={openView} collection={viewCollection} address={s.address} rows="fill" /></Layer>}
     </div>

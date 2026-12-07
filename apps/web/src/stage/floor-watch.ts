@@ -1,9 +1,11 @@
-// When the floor goes to a hatchling that was waiting, it says what it held and shows what it wanted to show.
+// When the floor goes to a hatchling that was waiting, it says what it held, and what it wanted to show goes to the top
+// of the list behind the canvas button.
 import type { Bubble } from "@egg/schema";
 import { get } from "../api.ts";
-import { getState, go, setState, watchState } from "../state.ts";
+import { getState, setState, watchState } from "../state.ts";
 import { recentBubbles } from "./chat-transcript.ts";
 import { floor } from "./floor.ts";
+import { wantsToShow } from "./showing.ts";
 import { sayHeld } from "./voice.ts";
 
 let last: string | null = "h_first";
@@ -26,6 +28,6 @@ watchState(() => {
   // After everything else has seen the floor move: the voice lets go of the one before, then says this.
   queueMicrotask(() => {
     sayHeld(held.said);
-    if (held.card && floor() === now && getState().cards.some((c) => c.id === held.card)) go({ stage: "open", canvasTarget: held.card });
+    if (held.card && floor() === now && getState().cards.some((c) => c.id === held.card)) wantsToShow(held.card, now);
   });
 });

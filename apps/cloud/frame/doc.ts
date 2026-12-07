@@ -1,4 +1,5 @@
-// A document people write in together: one caret each, read-only for a viewer.
+// A document people write in together: one caret each, read-only for a viewer. Only someone who may write
+// writes the published text into it the first time; a reader who comes before them sees that text unshared.
 import { Editor } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
@@ -16,15 +17,29 @@ export function openDocument(element: HTMLElement, room: Room, user: { name: str
   });
 }
 
-/** The published text, written once into a document nobody has written in yet. */
-export async function seedDocument(editor: Editor, room: Room, address: string): Promise<void> {
+/** The published text, as the editor takes it. */
+async function publishedText(address: string): Promise<string> {
   const html = await fetch(address).then((r) => (r.ok ? r.text() : ""));
-  const body = new DOMParser().parseFromString(html, "text/html").querySelector("article") ?? new DOMParser().parseFromString(html, "text/html").body;
+  const page = new DOMParser().parseFromString(html, "text/html");
+  const body = page.querySelector("article") ?? page.body;
   body.querySelectorAll("script, style").forEach((el) => el.remove());
+  return body.innerHTML || "<p></p>";
+}
+
+/** The published text, written once into a document nobody has written in yet, by someone who may write. */
+export async function seedDocument(editor: Editor, room: Room, address: string): Promise<void> {
+  const text = await publishedText(address);
   const was = editor.isEditable;
   room.seed(() => {
     editor.setEditable(true, false);
-    editor.commands.setContent(body.innerHTML || "<p></p>");
+    editor.commands.setContent(text);
     editor.setEditable(was, false);
   });
+}
+
+/** For a reader, before anyone who may write has opened it: the published text, read-only and not shared. */
+export async function showPublished(element: HTMLElement, address: string): Promise<{ close(): void }> {
+  const holder = element.appendChild(document.createElement("div"));
+  const editor = new Editor({ element: holder, editable: false, extensions: [StarterKit], content: await publishedText(address) });
+  return { close: () => { editor.destroy(); holder.remove(); } };
 }

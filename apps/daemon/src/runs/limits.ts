@@ -5,11 +5,18 @@ import { lineOf, vendorOf } from "./models.ts";
 
 type Db = { meta(key: string): string | undefined; setMeta(key: string, value: string): void; all<T>(sql: string, ...args: unknown[]): T[] };
 
-/** A limit met: `scope` is a vendor (claude, openai) or a line of models (opus). `until` is when it resets. */
-export type Limit = { scope: string; until: string };
+/**
+ * A limit met: `scope` is a vendor (claude, openai) or a line of models (opus). `until` is when it resets. `why` is
+ * what held it when it was not a usage limit: the agent signed out, or the plan does not have that model or agent.
+ */
+export type Limit = { scope: string; until: string; why?: "signed-out" | "plan" };
 
 /** How long a limit with no reset time is believed. Then a run tries again, and learns it again if it still holds. */
 const UNKNOWN_MS = 60 * 60_000;
+/** A sign-out is tried again soon: the owner may sign in again any minute. */
+const SIGNED_OUT_MS = 5 * 60_000;
+/** A plan without a model is tried again after a while: the owner may have changed plan. */
+const PLAN_MS = 3 * 60 * 60_000;
 
 const MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
 /**
@@ -42,6 +49,12 @@ export function resetOf(text: string, now = new Date()): Date | null {
 
 const CLAUDE = /hit your (?:([\w.-]+) )?limit/i;
 const OPENAI = /usage[_ ]limit|rate[_ ]limit|quota|insufficient_quota|limit reached/i;
+/** The plan has no such model, or the account may not use it. */
+export const NO_MODEL = /issue with the selected model|model.{0,40}(?:does not exist|not found|not supported|do not have access|not available on your plan)/i;
+/** The plan has no such agent: Claude Free has no Claude Code, and a plan may leave Codex out. */
+export const NO_AGENT = /(?:plan|subscription).{0,40}(?:does ?n[o']t include|not include|not available|requires? (?:a )?(?:paid|pro|plus|max))|upgrade (?:your|to a) (?:plan|paid)/i;
+/** The agent is signed out, or its sign-in or key is not taken. */
+export const SIGNED_OUT = /not (?:signed|logged) in|please (?:log|sign) ?in|authentication (?:failed|required|error)|invalid api key|invalid x-api-key|oauth token (?:has )?expired|\b401\b/i;
 
 /** A reply that is the agent saying its limit is met, when the error beside it says nothing. */
 export const saysLimit = (reply: string) => CLAUDE.test(reply);
@@ -51,11 +64,31 @@ export function limitOf(error: string | undefined, model: string | null | undefi
   const e = error ?? "";
   const vendor = vendorOf(model);
   const claude = CLAUDE.exec(e);
-  if (!claude && !OPENAI.test(e)) return null;
+  if (!claude && !OPENAI.test(e)) return holdOf(e, model, now);
   const named = lineOf(claude?.[1]);
   const scope = named ?? vendor ?? "claude";
   const until = resetOf(e, now) ?? new Date(now.getTime() + UNKNOWN_MS);
   return { scope, until: until.toISOString() };
+}
+
+/**
+ * What else holds a model until the owner acts: a plan without the model (that line), a plan without the agent or a
+ * sign-out (the whole vendor). Held for a while, so the work moves on to a model that is free, and tried again after.
+ */
+function holdOf(e: string, model: string | null | undefined, now: Date): Limit | null {
+  const vendor = vendorOf(model);
+  if (!vendor) return null;
+  const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
+  if (NO_MODEL.test(e)) return { scope: lineOf(model) ?? vendor, until: at(PLAN_MS), why: "plan" };
+  if (NO_AGENT.test(e)) return { scope: vendor, until: at(PLAN_MS), why: "plan" };
+  if (SIGNED_OUT.test(e)) return { scope: vendor, until: at(SIGNED_OUT_MS), why: "signed-out" };
+  return null;
+}
+
+/** The line said when work moves on from a model that is held, in a few words (E16). */
+export function heldLine(limit: Limit, held: string, next: string): string {
+  const what = limit.why === "signed-out" ? "signed out" : limit.why === "plan" ? "not available" : "at its limit";
+  return `${held} ${what}. On ${next}.`;
 }
 
 /** Claude's own word that a window is used up: the whole plan, or one line of models. */

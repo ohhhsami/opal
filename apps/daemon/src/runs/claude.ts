@@ -1,5 +1,7 @@
 // Claude, driven through the Claude Agent SDK: the same Claude Code the user has, with a permission callback
 // for every tool use, Egg's tools defined in this process, sessions with resume, and a given working folder.
+import { keyEnv } from "./by-key.ts";
+import { claudeSignedOut } from "./claude-sign-in.ts";
 import { type Limit, limitOf, limitOfEvent } from "./limits.ts";
 import { createSdkMcpServer, query, tool, type CanUseTool, type Options, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { RunEvent, SpendBilling } from "@egg/schema";
@@ -39,8 +41,11 @@ export class ClaudeDriver implements AgentDriver {
   readonly name = "claude";
 
   async available(): Promise<{ ok: boolean; detail: string }> {
-    try { await import("@anthropic-ai/claude-agent-sdk"); return { ok: true, detail: "Claude Agent SDK" }; }
+    try { await import("@anthropic-ai/claude-agent-sdk"); }
     catch (e) { return { ok: false, detail: (e as Error).message }; }
+    // Signed out, the brain is not offered as a stand-in, and the status says so.
+    if (!keyEnv("claude").ANTHROPIC_API_KEY && await claudeSignedOut().catch(() => false)) return { ok: false, detail: "Claude Code is signed out" };
+    return { ok: true, detail: "Claude Agent SDK" };
   }
 
   async drive(o: DriveOptions): Promise<DriveResult> {
@@ -77,6 +82,7 @@ export class ClaudeDriver implements AgentDriver {
     };
     const options: Options = {
       cwd: o.cwd,
+      ...(keyEnv("claude").ANTHROPIC_API_KEY ? { env: { ...process.env, ...keyEnv("claude") } } : {}),
       systemPrompt: o.brief,
       mcpServers: { egg: server },
       tools: [...READ_TOOLS, ...(o.writes ? WRITE_TOOLS : []), "Bash", "Skill", ...(mayFetch(o.web) ? ["WebFetch"] : []), ...(maySearch(o.web) ? ["WebSearch"] : [])],

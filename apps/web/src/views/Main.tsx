@@ -12,6 +12,9 @@ import type { Status } from "../App.tsx";
 import { toggleHands } from "../hands.ts";
 import { go, talkTo, toast, useStore } from "../state.ts";
 import { CanvasPanel, TalkDock } from "../stage/Stage.tsx";
+import { CanvasButton } from "../stage/CanvasButton.tsx";
+import { ShowingCard } from "../stage/ShowingCard.tsx";
+import { useShowing } from "../stage/showing.ts";
 import { listenForMicSpace } from "../stage/space-shortcut.ts";
 import { screenChanged } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
@@ -95,7 +98,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const [more, setMore] = useState(false);
   const view = useViewport();
   const sizes = useSizes();
-  const cards = useStore((s) => s.cards.length);
+  const toShow = useShowing().length;
   const accent = useAccent(`${definition.egg.theme.accent}:${dark}`);
 
   // Home is the room. A page is somewhere you go from it, and going up from a page ends there.
@@ -267,10 +270,10 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
     : recordSize === "full" ? { slot: "peek" as const, width: fullWidth, height: fullHeight }
     : { slot: "peek" as const, width: Math.min(680, width - 40), height: Math.min(720, height - 20) };
 
-  // The top bar shows only what is live: the canvas when it is open or holds something, the camera while it is on,
-  // the work in flight while there is any, and the bell while anything waits. The rest is behind the arrow.
-  const canvasPinned = canvas || cards > 0;
-  const canvasButton = <button type="button" className="egg-icon-button" aria-label="Canvas" data-keys="⌘J" aria-pressed={canvas} data-dot={(!canvas && cards > 0) || undefined} onClick={() => go({ stage: canvas ? "closed" : "open" })}><Icon name="layout-dashboard" size={16} filled={canvas} /></button>;
+  // The top bar shows only what is live: the canvas while it is open or a helper wants to show something on it, the
+  // camera while it is on, the work in flight while there is any, and the bell while anything waits. The rest is behind the arrow.
+  const canvasPinned = canvas || toShow > 0;
+  const canvasButton = <CanvasButton />;
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
@@ -340,7 +343,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       <ShareSheet />
       <Tips />
       {/* What waits for the owner, then the work in flight, in one column at the top right. */}
-      <div className="side-column"><Waiting /><WorkRow /></div>
+      <div className="side-column"><ShowingCard /><Waiting /><WorkRow /></div>
       <div className="waiting-halo" aria-hidden><i /><i /><i /><i /></div>
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
     </div>

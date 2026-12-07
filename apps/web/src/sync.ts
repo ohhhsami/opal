@@ -3,9 +3,10 @@ import { canvasCreationsChanged, invalidate as refreshPersonal } from "./persona
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
 import { isDialogue, type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type DailyHandoff, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
+import { flushSync } from "react-dom";
 import { ApiError, get, post } from "./api.ts";
 import { buildOf } from "./build.ts";
-import { getState, go, openCanvas, type PendingCard, setState, toast } from "./state.ts";
+import { getState, go, type PendingCard, setState, toast } from "./state.ts";
 import { mentioned } from "@egg/voice";
 import { drafted } from "./mini/drafts.ts";
 import { roomId } from "./views/room.ts";
@@ -13,6 +14,7 @@ import { refresh as refreshPublished, share } from "./views/published/store.ts";
 import { worldPostsChanged } from "./views/published/world-posts.ts";
 import { adopt, follow } from "./stage/canvas-store.ts";
 import { recentBubbles } from "./stage/chat-transcript.ts";
+import { renamed, shown, wantsToShow } from "./stage/showing.ts";
 import { hasFloor, raise } from "./stage/floor.ts";
 import { localVoiceEvent } from "./stage/local-reply.ts";
 import { noteRun, workChanged } from "./stage/work.ts";
@@ -90,9 +92,10 @@ export async function ops(list: Op[], reason?: string): Promise<void> {
 async function refreshDefinition(): Promise<void> {
   const d = await get<{ definition: never; commit: string | null }>("/api/definition");
   const apply = () => setState({ definition: d.definition, commit: d.commit });
-  // Changes inside a panel use the browser's View Transitions.
+  // Changes inside a panel use the browser's View Transitions. The store is outside React's transitions, so React
+  // commits inside the update: the browser captures the new definition drawn, not the old one or a blank.
   if (document.startViewTransition && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const transition=document.startViewTransition(apply);
+    const transition = document.startViewTransition(() => flushSync(apply));
     void transition.ready.catch(() => undefined); // A newer definition may supersede its animation.
   } else apply();
 }
@@ -173,17 +176,20 @@ function onEvent(ev: StreamEvent): void {
       const handedBack = !!ev.deliveryThread && ev.deliveryThread === getState().thread && hasFloor("h_first");
       const mine = handedBack || !ev.card.by || hasFloor(ev.card.by);
       if (fresh && !mine) raise(ev.card.by!, { card: ev.card.id });
+      // The canvas never opens by itself: a new card waits behind the canvas button until it is looked at. One whose
+      // placeholder was already reached on an open canvas is not asked for again.
+      if (held) renamed(held.id, ev.card.id);
+      else if (fresh) wantsToShow(ev.card.id, ev.card.by ?? "h_first");
       setState((s) => ({
         // A changed card keeps its place in order; a new one goes last.
         cards: s.cards.some((c) => c.id === ev.card.id) ? s.cards.map((c) => (c.id === ev.card.id ? ev.card : c)) : [...s.cards, ev.card], arrangement: ev.arrangement ?? s.arrangement,
         pending: held ? s.pending.filter((p) => p.id !== held.id) : s.pending, adopted: held ? { ...s.adopted, [ev.card.id]: held.id } : s.adopted,
-        nav: mine ? openCanvas(s.nav, fresh ? ev.card.id : undefined) : s.nav,
       }));
       break;
     }
     case "talks": void get<{ talks: TalkInfo[] }>("/api/talks").then((r) => setState({ talks: r.talks })).catch(() => undefined); break;
     case "thread": void get<{ requests: OwnerRequest[] }>("/api/requests").then((r) => setState({ requests: r.requests })).catch(() => undefined); window.dispatchEvent(new Event("egg:thread")); void loadStage().finally(() => window.dispatchEvent(new Event("egg:thread-loaded"))); break;
-    case "card.remove": setState((s) => ({
+    case "card.remove": shown(ev.id); setState((s) => ({
       cards: s.cards.filter(c => c.id !== ev.id),
       requests: s.requests.map(r => r.questions?.some(q => q.card === ev.id) ? { ...r, questions: r.questions.filter(q => q.card !== ev.id) } : r).filter(r => r.status !== "done" || r.questions?.length),
     })); break;
@@ -256,11 +262,14 @@ function drawing(hatchling: string, event: RunEvent): void {
     const { id, hint } = event;
     // The card may already be there: its placeholder is not brought back.
     if (Object.values(getState().adopted).includes(id)) return;
+    const begun = !getState().pending.some((p) => p.id === id);
     setState((s) => {
       const before = s.pending.find((p) => p.id === id);
       const next: PendingCard = { ...(before ?? { id, hatchling, at: Date.now() }), ...hint };
-      return { pending: [...s.pending.filter((p) => p.id !== id && Date.now() - p.at < 90_000), next], nav: hasFloor(hatchling) ? openCanvas(s.nav) : s.nav };
+      return { pending: [...s.pending.filter((p) => p.id !== id && Date.now() - p.at < 90_000), next] };
     });
+    // It waits behind the canvas button from the moment it is begun, until it is looked at.
+    if (begun) wantsToShow(id, hatchling);
   }
   // The call is over. If no card came of it, the placeholder goes.
   if (event.type === "tool_result" && getState().pending.some((p) => p.id === event.id)) setState((s) => ({ pending: s.pending.filter((p) => p.id !== event.id) }));
@@ -279,7 +288,7 @@ function said(hatchling: string, text: string, whole = false): void {
   if (!visible && !whole) return;
   const id = mentioned(whole ? text : text.slice(-260), cards.map((c) => ({ id: c.id, title: c.content.title, topic: visible ? c.topic : undefined })));
   heard[hatchling] = { length: whole ? 0 : text.length, card: whole ? null : id ?? before.card };
-  if (id && !visible) go({ stage: "open", canvasTarget: id });
+  if (id && !visible) wantsToShow(id, hatchling);
   else if (id && id !== before.card) follow(id);
 }
 
@@ -288,7 +297,7 @@ type StageNow = { handoff?: DailyHandoff; thread: string; threads: ThreadInfo[];
 /** Loads the conversation the daemon says is current: after a switch, a new one, or a removal. */
 export async function loadStage(): Promise<void> {
   const now = await get<StageNow>("/api/stage");
-  setState({ thread: now.thread, handoff: now.handoff, threads: now.threads, talks: now.talks ?? [], bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, liveVoice: {}, pending: [], adopted: {} });
+  setState({ thread: now.thread, handoff: now.handoff, threads: now.threads, talks: now.talks ?? [], bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, liveVoice: {}, pending: [], adopted: {}, showing: getState().showing.filter((x) => now.cards.some((c) => c.id === x.id)) });
 }
 
 /** A page left open across a release would go on running the old code. It loads itself again when the build is new. */

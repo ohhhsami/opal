@@ -247,7 +247,7 @@ describe("what the world keeps", () => {
     expect(placesOf(sql, ["t0", "zz"]).get("t0")).toMatchObject({ rank: 1, main: true });
     expect(cellsOf({ x0: 9, x1: -9, z0: 0, z1: 9999 })).toEqual({ x0: -9, x1: 7, z0: 0, z1: 16 });
     addOpen(sql, "t3"); addOpen(sql, "t3"); addOpen(sql, "gone");
-    keepOpens(sql, new Set(["t3"]));
+    keepOpens(sql, new Set(["t3"]), 0);
     expect([...opensOf(sql)]).toEqual([["t3", 2]]);
   });
 });

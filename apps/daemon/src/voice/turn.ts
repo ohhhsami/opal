@@ -15,7 +15,8 @@ export async function spokenTurn(s: Services, turn: LocalVoiceTurn, text: string
   if (db.meta(key) || s.stage.echo(text, talk, turn.id)) return { line: null };
   db.setMeta(key, "submitted");
   // Capture the conversation before the thinker adds the current transcript. Neither model waits for the other.
-  const speaking = s.settings.ears === "local" && speaksOf(s.settings);
+  // A spoken turn only comes from the voice on this Mac, which also listens when live voice cannot open.
+  const speaking = speaksOf(s.settings);
   const recent = speaking ? s.stage.dialogue(talk ?? turn.thread, 12) : [];
   const fast = speaking ? quickVoice(s, text, turn, who, recent, heard).catch(() => null) : null;
   // The thinker's own session contains its replies. The fast voice can have said something else.

@@ -17,7 +17,7 @@ A panel is never stuck at one size.
 - Escape leaves Full first, then closes the record.
 - The size chosen for records is remembered on this computer, and so is the side width. Neither is in the definition: it is how the owner works, not what the app is.
 - Each record opens as an editable page (E5) with the title, then its short fields as one list of name and value, then each long text field as a section of its own, the full width, then the notes. A text field is long when set to long, or when its value passes 80 characters or a line. In a wide panel the record keeps a 760 measure, centred. Fields never sit in side-by-side columns. A record an assistant delivered shows its design instead of its long text ([29-delivered-records.md](29-delivered-records.md)).
-- A long record write-up turns pages in both the standard reader and a `RecordPage` in a custom layout, including one in a drawer. It opens at the first page and shows Back, the page number and Next when needed. Breaks follow the room left in the panel and change when it resizes. Text and lists continue in order, and fields and links still work in place (E5, E16, E18). A presentation keeps its own deck controls.
+- A long record write-up turns pages in both the standard reader and a `RecordPage` in a custom layout, including one in a drawer. It opens at the first page and shows Back, the page number and Next when needed. Breaks follow the room left in the panel and change when it resizes. Text and lists continue in order, and fields and links still work in place (E5, E16, E18). Side tabs stay beside a long tab on each of its pages, and another tab opens at its own first page (owner, 2026-12-07). A presentation keeps its own deck controls.
 
 ## Nesting
 

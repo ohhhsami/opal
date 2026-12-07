@@ -1,7 +1,7 @@
 // Renders an A2UI surface with Egg's blocks. The components are untouched when records change:
 // only the data model updates.
 import { type Collection, type Component, type EggRecord, type Page, serialise } from "@egg/schema";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useId, useMemo } from "react";
 import { BlockFrame } from "./block-frame.tsx";
 import { rendererOf } from "./registry.ts";
 import { useShowRevealed } from "./reveal.ts";
@@ -43,6 +43,7 @@ export function Surface({ page, components, data, address, record = null, collec
   const rt = useEgg();
   const values = rt.useData(data);
   const map = useMemo(() => new Map(components.map((c) => [c.id, c])), [components]);
+  const scope = useId();
   const save = (next: Component[], reason: string, extra: { path: string; content: string | null }[] = [], moreData?: Page["data"]) => {
     if (!page) { onChange?.(next, reason); return; }
     const nextPage: Page = { ...page, data: { ...page.data, ...(moreData ?? {}) }, components: next };
@@ -57,6 +58,7 @@ export function Surface({ page, components, data, address, record = null, collec
     placeholder,
     deck,
     flow,
+    scope,
   };
   return <SurfaceProvider value={ctx}><Shown /><Block id="root" /></SurfaceProvider>;
 }

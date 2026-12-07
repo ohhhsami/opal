@@ -1,6 +1,7 @@
 // Setup, a step at a time (plan/48-onboarding.md): the model, the voice, connections, the owner's name. Each
 // step is checked for real before the next opens, and these answer before a workspace exists. Where setup has
 // got to is kept in settings, so a reload carries on from there.
+import { EggFile, serialise } from "@egg/schema";
 import { execFile } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import type { App } from "./app.ts";
@@ -8,6 +9,8 @@ import { CONFIG_DIR, loadKeys, loadSettings, saveKeys, saveSettings, type Settin
 import { bundledClaude } from "./cloud/token-terminal.ts";
 import { HttpError, type Router } from "./http/router.ts";
 import { type ClaudeSignIn, claudeReplies, claudeSignIn, reasonOf } from "./runs/claude-sign-in.ts";
+import { keyEnv, keyedAgent } from "./runs/by-key.ts";
+import { codexPlan } from "./runs/codex-account.ts";
 import { bundledCodex, codexSignIn } from "./runs/codex-sign-in.ts";
 import { called } from "./you.ts";
 
@@ -22,9 +25,12 @@ export type Onboarding = {
   step: number;
   model: ModelChoice;
   claude: { installed: boolean; signIn: ClaudeSignIn };
-  chatgpt: { installed: boolean; signedIn: boolean };
+  /** `plan` is the ChatGPT plan's name, when Codex says which. */
+  chatgpt: { installed: boolean; signedIn: boolean; plan: string | null };
   ears: Settings["ears"];
   openai: boolean;
+  /** An Anthropic key is saved: with the OpenAI key, what the API card thinks with. */
+  anthropic: boolean;
   cloud: boolean;
   workspace: string | null;
   name: string | null;
@@ -35,7 +41,8 @@ export type Onboarding = {
  * neither is better. Paying by use costs more, so it is chosen only when it is the one sign-in there is.
  */
 export function firstModel(claude: ClaudeSignIn, chatgpt: boolean, codex = false): ModelChoice {
-  const subscribed = claude?.how === "subscription";
+  // Claude's Free plan has no Claude Code, so it is not a subscription to start on.
+  const subscribed = claude?.how === "subscription" && claude.plan !== "Free";
   if (subscribed && chatgpt) return codex ? "chatgpt" : "claude";
   if (subscribed) return "claude";
   if (chatgpt || codex) return "chatgpt";
@@ -47,13 +54,15 @@ const stepOf = (value: unknown): number => Math.min(3, Math.max(0, Math.floor(Nu
 export async function onboardingState(app: App): Promise<Onboarding> {
   const settings = loadSettings(), keys = loadKeys();
   const [signIn, chatgpt] = await Promise.all([claudeSignIn(), codexSignIn()]);
+  const plan = chatgpt === "chatgpt" ? await codexPlan() : null;
   return {
     step: stepOf(settings.onboarding?.step),
     model: settings.onboarding?.model ?? firstModel(signIn, chatgpt === "chatgpt", settings.agent === "codex"),
     claude: { installed: !!bundledClaude(), signIn },
-    chatgpt: { installed: !!bundledCodex(), signedIn: chatgpt === "chatgpt" },
+    chatgpt: { installed: !!bundledCodex(), signedIn: chatgpt === "chatgpt", plan },
     ears: settings.ears ?? "live",
     openai: !!keys.openai,
+    anthropic: !!keys.anthropic,
     cloud: !!(keys.cloudUrl && keys.cloudToken),
     workspace: app.services?.egg.name ?? null,
     name: await called(),
@@ -64,7 +73,7 @@ const codexReplies = (): Promise<Checked> => new Promise((resolve) => {
   const base = bundledCodex();
   if (!base) return resolve({ ok: false, reason: "Codex is missing" });
   mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
-  execFile(base[0]!, [...base.slice(1), "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "Reply with the one word: ready"], { timeout: 90_000, cwd: CONFIG_DIR }, (error, out, err) => {
+  execFile(base[0]!, [...base.slice(1), "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "Reply with the one word: ready"], { timeout: 90_000, cwd: CONFIG_DIR, env: { ...process.env, ...keyEnv("codex") } }, (error, out, err) => {
     if (!error && String(out).trim()) return resolve({ ok: true });
     resolve({ ok: false, reason: reasonOf(`${out}\n${err}`, error?.killed === true) });
   });
@@ -82,6 +91,18 @@ export async function openaiTakes(key: string, fetcher: typeof fetch = fetch): P
   }
 }
 
+/** Does Anthropic take this key. Asked of Anthropic itself, with the key and nothing else. */
+export async function anthropicTakes(key: string, fetcher: typeof fetch = fetch): Promise<Checked> {
+  if (!/^sk-ant-[\w-]{16,}$/.test(key)) return { ok: false, reason: "That is not an Anthropic key" };
+  try {
+    const res = await fetcher("https://api.anthropic.com/v1/models", { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" }, signal: AbortSignal.timeout(15_000) });
+    if (res.ok) return { ok: true };
+    return { ok: false, reason: res.status === 401 ? "Anthropic did not accept that key" : res.status === 429 ? "Anthropic says this key is at its limit" : `Anthropic answered ${res.status}` };
+  } catch {
+    return { ok: false, reason: "Could not reach Anthropic" };
+  }
+}
+
 export function onboardingRoutes(r: Router, app: App, o: { fetcher?: typeof fetch } = {}): void {
   const keep = (patch: Partial<NonNullable<Settings["onboarding"]>>): void => { saveSettings({ onboarding: { step: 0, ...loadSettings().onboarding, ...patch } }); };
 
@@ -94,7 +115,9 @@ export function onboardingRoutes(r: Router, app: App, o: { fetcher?: typeof fetc
     if (body.model !== undefined) {
       if (!MODELS.includes(body.model as ModelChoice)) throw new HttpError(400, "No such model");
       keep({ model: body.model as ModelChoice });
-      saveSettings({ agent: body.model === "chatgpt" ? "codex" : "claude" });
+      // The API card thinks on a saved key; a subscription keeps keys out of the helpers' way (runs/by-key.ts).
+      const byKey = body.model === "console";
+      saveSettings({ byKey, agent: byKey ? keyedAgent(loadKeys()) : body.model === "chatgpt" ? "codex" : "claude" });
     }
     if (body.ears !== undefined) {
       if (body.ears !== "live" && body.ears !== "local") throw new HttpError(400, "No such voice");
@@ -108,19 +131,24 @@ export function onboardingRoutes(r: Router, app: App, o: { fetcher?: typeof fetc
   r.post("/api/onboarding/reply", async (): Promise<Checked> => {
     const agent = app.services?.driver.name ?? loadSettings().agent;
     // Asked from Opal's own folder, so no project's instructions come along.
-    if (agent === "claude") { mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 }); return claudeReplies(CONFIG_DIR); }
+    if (agent === "claude") { mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 }); return claudeReplies(CONFIG_DIR, undefined, keyEnv("claude")); }
     if (agent === "codex") return codexReplies();
     const there = await (app.services?.driver.available() ?? Promise.resolve({ ok: agent === "fake", detail: "" }));
     return there.ok ? { ok: true } : { ok: false, reason: there.detail || "No answer" };
   });
 
-  /** A key is kept only once OpenAI has taken it. */
-  r.post("/api/onboarding/openai", async (c): Promise<Checked> => {
-    const key = String((await c.body<{ key?: unknown }>()).key ?? "").trim();
-    const checked = await openaiTakes(key, o.fetcher);
-    if (checked.ok) { saveKeys({ openai: key }); app.services?.reconfigure(); }
-    return checked;
-  });
+  /** A key is kept only once its maker has taken it. With thinking by key, the maker that thinks may change. */
+  for (const [maker, takes] of [["openai", openaiTakes], ["anthropic", anthropicTakes]] as const) {
+    r.post(`/api/onboarding/${maker}`, async (c): Promise<Checked> => {
+      const key = String((await c.body<{ key?: unknown }>()).key ?? "").trim();
+      const checked = await takes(key, o.fetcher);
+      if (!checked.ok) return checked;
+      saveKeys({ [maker]: key });
+      if (loadSettings().byKey) saveSettings({ agent: keyedAgent(loadKeys()) });
+      app.services?.reconfigure();
+      return checked;
+    });
+  }
 
   /** The workspace, made unasked: channels and apps are connected to one. */
   r.post("/api/onboarding/workspace", async () => {
@@ -128,11 +156,17 @@ export function onboardingRoutes(r: Router, app: App, o: { fetcher?: typeof fetc
     return app.services ? app.status() : app.setup({ name: FIRST_WORKSPACE });
   });
 
-  /** The name the owner gave, and setup is over. */
+  /** The name the owner gave, and setup is over. The look picked beside it goes to the workspace's egg.json. */
   r.post("/api/onboarding/finish", async (c) => {
-    const name = String((await c.body<{ name?: unknown }>()).name ?? "").trim().slice(0, 40);
+    const body = await c.body<{ name?: unknown; theme?: unknown }>();
+    const name = String(body.name ?? "").trim().slice(0, 40);
     if (!name) throw new HttpError(400, "A name is needed");
+    const theme = body.theme === undefined ? null : EggFile.shape.theme.unwrap().partial().safeParse(body.theme);
+    if (theme && !theme.success) throw new HttpError(400, "That look is not one Opal has");
     saveSettings({ owner: name, onboarding: undefined });
-    return app.services ? app.status() : app.setup({ name: FIRST_WORKSPACE });
+    const status = app.services ? app.status() : await app.setup({ name: FIRST_WORKSPACE });
+    const egg = app.services?.egg.definition.egg;
+    if (theme?.success && egg) await app.services!.egg.store.userEdit([{ path: "egg.json", content: serialise({ ...egg, theme: { ...egg.theme, ...theme.data } }) }], "Choose the look");
+    return status;
   });
 }

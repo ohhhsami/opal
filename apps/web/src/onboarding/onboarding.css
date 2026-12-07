@@ -30,11 +30,12 @@
 .onb-brand[data-away] .onb-welcome { opacity: 0; }
 .onb[data-ending] .onb-brand { opacity: 0; }
 @keyframes onb-greet { from { opacity: 0; } }
-/* The dark behind the welcome: it stays where the welcome stands and fades out as the mark leaves, in as it comes back. */
+/* The dark behind the welcome: it stays where the welcome stands and fades out as the mark leaves, in as it comes back.
+   It is a deep violet multiplied in, not black laid over, so the sky under it goes deeper in its own colours, never grey. */
 .onb-dim {
   position: absolute; left: var(--onb-x, 50vw); top: var(--onb-y, 50vh); width: min(980px, 130vw); height: min(620px, 90vh);
-  transform: translate(-50%, -50%); pointer-events: none;
-  background: radial-gradient(closest-side, rgb(4 2 12 / 0.74), rgb(4 2 12 / 0.58) 40%, rgb(4 2 12 / 0.26) 70%, transparent);
+  transform: translate(-50%, -50%); pointer-events: none; mix-blend-mode: multiply;
+  background: radial-gradient(closest-side, rgb(46 18 120 / 0.92), rgb(46 18 120 / 0.78) 40%, rgb(46 18 120 / 0.38) 70%, transparent);
   transition: opacity 1100ms var(--egg-ease); animation: onb-greet 1800ms var(--egg-ease) backwards;
 }
 .onb-dim[data-away], .onb[data-ending] .onb-dim { opacity: 0; }
@@ -73,6 +74,18 @@
 .onb-pro { font-weight: 500; color: var(--egg-ink); }
 .onb-con { color: var(--egg-ink-2); }
 
+/* Who does what, after the model step's first Next: sign, role and its plan, then the choices. */
+.onb-abilities { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 12px 16px; border-radius: 18px; background: var(--egg-surface-2); animation: onb-rise 500ms var(--egg-ease) both; }
+.onb-ability { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 12px; min-height: 44px; }
+.onb-ability dt { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 14px; font-weight: 600; color: var(--egg-ink); }
+.onb-ability dt small { display: flex; gap: 6px; font-size: 12px; font-weight: 400; color: var(--egg-ink-3); }
+.onb-ability dd { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.onb-ability-warn { color: color-mix(in oklch, var(--egg-tone-amber), var(--egg-ink) 40%); }
+.onb-chip { padding: 6px 11px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: var(--egg-ink-2); cursor: pointer; white-space: nowrap; transition: background 160ms var(--egg-ease), color 160ms var(--egg-ease); }
+.onb-chip:hover:not(:disabled) { background: color-mix(in oklch, var(--egg-surface-2), var(--egg-ink) 6%); }
+.onb-chip[aria-pressed="true"] { background: var(--egg-accent-soft); box-shadow: inset 0 0 0 1.5px var(--egg-accent); color: var(--egg-ink); font-weight: 600; }
+.onb-chip:disabled { color: var(--egg-ink-3); opacity: 0.55; cursor: default; }
+
 .onb-bullets { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .onb-bullet { display: flex; flex-direction: column; gap: var(--egg-3); padding: 6px 0; animation: onb-rise 500ms var(--egg-ease) both; }
 .onb-bullet:nth-child(2) { animation-delay: 70ms; }
@@ -92,7 +105,7 @@
 .onb-next.egg-button { justify-content: center; height: 38px; min-width: 52px; padding: 0 var(--egg-5); border-radius: 12px; font-size: 14.5px; }
 .onb-back { all: unset; cursor: pointer; display: flex; border-radius: 50%; transition: transform var(--egg-fast) var(--egg-ease); }
 .onb-back:hover { transform: translateX(-2px); }
-.onb :is(.onb-back, .onb-option):focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
+.onb :is(.onb-back, .onb-option, .onb-chip):focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
 
 .onb-busy { flex: none; width: 20px; height: 20px; margin: 0 5px; border-radius: 50%; background: conic-gradient(from 0deg, transparent 10%, var(--egg-accent)); -webkit-mask: radial-gradient(circle, transparent 6.5px, #000 7px); mask: radial-gradient(circle, transparent 6.5px, #000 7px); animation: onb-turn 900ms linear infinite; }
 @keyframes onb-turn { to { transform: rotate(1turn); } }
@@ -106,6 +119,18 @@
 .onb-name { display: flex; flex-direction: column; gap: var(--egg-4); }
 .onb-name .well { flex: none; height: 60px; padding: 0 var(--egg-4); border-radius: 16px; font-family: var(--egg-font-display); font-size: 30px; }
 .onb-name .onb-next { align-self: flex-end; }
+/* The look (views/Look.tsx): Settings' rows, narrowed to the sheet. */
+.onb-look { gap: 0; }
+.onb-look .group-name { margin-bottom: 2px; }
+.onb-look .field { grid-template-columns: 74px minmax(0, 1fr); min-height: 40px; padding: 0; }
+.onb-look .field-name { font-size: 13.5px; }
+.onb-look .seg button { gap: 6px; height: 30px; padding: 0 10px; font-size: 13px; }
+/* The sheet is narrow: the words carry each choice, so Mode stays on one row. */
+.onb-look .seg svg { display: none; }
+.onb-look .seg { flex-wrap: nowrap; }
+.onb-look .swatches { gap: 11px; }
+.onb-look .faces { gap: 6px; }
+.onb-look .face { width: 84px; height: 56px; padding: 7px 11px; }
 
 .onb-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--egg-3); min-height: 38px; }
 .onb-foot .onb-next { margin-left: auto; }

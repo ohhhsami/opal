@@ -5,6 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { AcpDriver } from "./acp.ts";
+import { keyEnv } from "./by-key.ts";
+import { codexSignedOut } from "./codex-sign-in.ts";
 import type { DriveOptions } from "./driver.ts";
 
 function adapter(): string {
@@ -24,6 +26,7 @@ export function codexEnv(o: Pick<DriveOptions, "web" | "evolutionTrial" | "textO
     // the network off and the worktree's git data, which lives outside the working folder, out of reach.
     INITIAL_AGENT_MODE: o.evolutionTrial || o.textOnly ? "read-only" : "agent-full-access",
     CODEX_CONFIG: JSON.stringify({ ...owner, web_search: o.web === true ? "live" : "disabled" }),
+    ...keyEnv("codex"),
   };
 }
 
@@ -61,4 +64,4 @@ export function codexNotes(o: Pick<DriveOptions, "web" | "skills" | "tools"> & P
 }
 
 export const codexDriver = (command?: string | null): AcpDriver =>
-  new AcpDriver(command ?? CODEX_COMMAND, "codex", { env: codexEnv, notes: codexNotes });
+  new AcpDriver(command ?? CODEX_COMMAND, "codex", { env: codexEnv, notes: codexNotes, ready: async () => (!keyEnv("codex").OPENAI_API_KEY && await codexSignedOut() ? "Codex is signed out" : null) });

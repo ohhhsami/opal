@@ -6,6 +6,7 @@ import { arrange, layoutSections, place, placedFrames, type PlacedCard, type Rec
 import { useSyncExternalStore } from "react";
 import { getState } from "../state.ts";
 import { hasFloor } from "./floor.ts";
+import { shown } from "./showing.ts";
 
 export type CanvasState = {
   pos: Record<string, { x: number; y: number }>; size: Record<string, { w: number; h: number }>; pan: { x: number; y: number }; zoom: number;
@@ -30,6 +31,7 @@ const listeners = new Set<() => void>();
 /** Once you move the canvas yourself, it keeps your zoom until you ask it to fit again. */
 let manual = false;
 let touched = 0;
+let picked = 0;
 let holding = false;
 let following = 0;
 let unspot: ReturnType<typeof setTimeout> | null = null;
@@ -147,13 +149,21 @@ function clearHeight(): number {
   return view.h - Math.min(covered, view.h * 0.45);
 }
 
+/** How much of the canvas can be seen across. The column of what waits covers its right edge, while it holds anything. */
+function clearWidth(): number {
+  const area = document.querySelector(".canvas")?.getBoundingClientRect();
+  const column = document.querySelector(".side-column")?.getBoundingClientRect();
+  const covered = area && column && column.height > 0 ? Math.max(0, area.right - column.left + 12) : 0;
+  return Math.max(view.w * 0.55, view.w - covered);
+}
+
 function centred(target: Rect, zoom: number): { x: number; y: number } {
-  const h = clearHeight();
+  const h = clearHeight(), w = clearWidth();
   // Something taller than the view is shown from its top, where its heading is.
   const y = target.h * zoom > h - 48 ? 24 - target.y * zoom : (h - target.h * zoom) / 2 - target.y * zoom;
-  return { x: (view.w - target.w * zoom) / 2 - target.x * zoom, y };
+  return { x: (w - target.w * zoom) / 2 - target.x * zoom, y };
 }
-const fitOf = (r: Rect): number => Math.min((view.w - 72) / r.w, (clearHeight() - 56) / r.h);
+const fitOf = (r: Rect): number => Math.min((clearWidth() - 72) / r.w, (clearHeight() - 56) / r.h);
 
 /** Brings the view to a card: all of the canvas while that stays readable, else the card's section, else the card. */
 function frame(id: string): void {
@@ -165,19 +175,36 @@ function frame(id: string): void {
   const zoom = manual ? Math.max(0.4, Math.min(state.zoom, fitOf(target))) : Math.max(READABLE, Math.min(1.1, fitOf(target)));
   // Where you have set the view yourself and the card is already in it, nothing moves.
   const v = visible();
-  if (manual && zoom === state.zoom && card.x >= v.x + 8 && card.y >= v.y + 8 && card.x + card.w <= v.x + v.w - 8 && card.y + card.h <= v.y + v.h - 8) return;
+  if (manual && zoom === state.zoom && card.x >= v.x + 8 && card.y >= v.y + 8 && card.x + card.w <= v.x + clearWidth() / zoom - 8 && card.y + card.h <= v.y + v.h - 8) return;
   set({ zoom, pan: centred(target, zoom), glide: true });
 }
 
-/** Lights a card and brings it into view: the one just drawn, or the one being talked about. */
-export function follow(id: string): void {
+/**
+ * Lights a card and brings it into view: the one just drawn, or the one being talked about. The owner's hand comes
+ * first, unless the owner asked for this card (`asked`). A card the view reaches is off the list of what waits to be shown.
+ */
+export function follow(id: string, asked = false): void {
   if (!state.size[id]) return;
   if (unspot) clearTimeout(unspot);
   set({ spot: id });
   unspot = setTimeout(() => set({ spot: null }), SPOT_MS);
-  if (holding || Date.now() - touched < GRACE_MS) return;
+  // A card the owner picked keeps the view a while against cards arriving after it.
+  if (asked) picked = Date.now();
+  else if (holding || Date.now() - Math.max(touched, picked) < GRACE_MS) return;
   cancelAnimationFrame(following);
-  following = requestAnimationFrame(() => frame(id));
+  following = requestAnimationFrame(() => { frame(id); seen(); });
+}
+
+/** Whatever waits to be shown and now lies in view, on an open canvas, has been shown. */
+function seen(): void {
+  const nav = getState().nav;
+  if (nav.stage !== "open" || nav.record || nav.overlay) return;
+  // What is under the column of what waits, or under the words being said, has not been seen.
+  const v = visible(), w = clearWidth() / state.zoom, h = clearHeight() / state.zoom;
+  for (const x of getState().showing) {
+    const r = rectOf(x.id);
+    if (r && r.x >= v.x && r.y >= v.y && r.x + r.w <= v.x + w && r.y + r.h <= v.y + h) shown(x.id);
+  }
 }
 
 /** Pan so a card is visible. */

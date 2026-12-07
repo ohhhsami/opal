@@ -2,12 +2,12 @@
 // the owner says hello to see them work. With GPT-Live, the key is checked by OpenAI and the microphone is heard.
 // The scene's light follows the voice. The step can be skipped.
 import type { EarsSession } from "@egg/voice";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { post } from "../api.ts";
+import { useEffect, useRef, useState } from "react";
 import { openEars } from "../stage/ears.ts";
 import { type Mouth, openMouth } from "../stage/mouth.ts";
+import { KeyBullet } from "./KeyBullet.tsx";
 import { Bullet, type Option, Options } from "./Bullet.tsx";
-import type { Checked, StepProps } from "./state.ts";
+import type { StepProps } from "./state.ts";
 
 export const VOICES: readonly Option<"local" | "live">[] = [
   { id: "local", label: "On this Mac", pro: "Private, nothing to pay", con: "A download first" },
@@ -20,6 +20,8 @@ const LOUD = 0.06, LOUD_MS = 260;
 
 /** Without a key for the hosted voice, the one on this Mac is the choice. Made once. */
 let defaulted = false;
+/** The owner picked a voice before this step: it stands. */
+export const voiceChosen = () => { defaulted = true; };
 
 type Mic = "ask" | "busy" | "ok" | "blocked";
 function useMic(): { mic: Mic; allow: () => void } {
@@ -111,20 +113,11 @@ function Local({ status, report, level }: StepProps) {
 
 function Live({ state, refresh, report, level }: StepProps) {
   const { mic, allow } = useMic();
-  const [key, setKey] = useState("");
-  const [check, setCheck] = useState<Phase>({ phase: "idle" });
   const [heard, setHeard] = useState(false);
   const keyed = state.openai;
   const listen = keyed && mic === "ok" && !heard;
 
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    setCheck({ phase: "busy" });
-    void post<Checked>("/api/onboarding/openai", { key: key.trim() }).then((r) => r, (err: Error): Checked => ({ ok: false, reason: err.message })).then((r) => {
-      setCheck(r.ok ? { phase: "done" } : { phase: "failed", why: r.reason });
-      if (r.ok) { setKey(""); void refresh().catch(() => undefined); }
-    });
-  };
+
 
   // Only the microphone is listened to here: a voice, loud enough, for long enough.
   useEffect(() => {
@@ -159,14 +152,7 @@ function Live({ state, refresh, report, level }: StepProps) {
 
   return (
     <ul className="onb-bullets">
-      <Bullet glyph="key" state={keyed ? "done" : check.phase === "failed" ? "failed" : "active"} text="Paste your OpenAI key." note={keyed ? "Saved" : check.phase === "failed" ? check.why : null}>
-        {!keyed && (
-          <form className="onb-form" onSubmit={send}>
-            <input className="well" type="password" autoComplete="off" spellCheck={false} placeholder="sk-" aria-label="OpenAI key" value={key} onChange={(e) => setKey(e.target.value)} />
-            {check.phase === "busy" ? <span className="onb-busy" aria-label="Working" /> : <button type="submit" className="egg-button" data-tone="accent" disabled={!key.trim()}>Check</button>}
-          </form>
-        )}
-      </Bullet>
+      <KeyBullet maker="openai" keyed={keyed} refresh={refresh} text="Paste your OpenAI key." open />
       <MicBullet mic={mic} allow={allow} wait={!keyed} />
       <Bullet glyph="wave" state={heard ? "done" : listen ? "active" : "idle"} text="Say hello." note={heard ? "Heard" : listen ? "Listening" : null} />
     </ul>

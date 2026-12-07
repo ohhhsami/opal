@@ -57,6 +57,9 @@ it("docks records only on structured pages and closes the old record when the ca
     await tab.evaluate(() => window.dispatchEvent(new MessageEvent("fixture-event", { data: JSON.stringify({
       type: "card", card: { id: "card_reading", kind: "file", content: { title: "Reading", file: "file_reading" } },
     }) })));
+    // The canvas never opens by itself: the card waits behind the canvas button, which opens it at the card.
+    expect(await tab.locator('[data-panel="stage"]').count()).toBe(0);
+    await tab.locator(".canvas-button").click();
     await tab.locator('[data-panel="stage"]').waitFor();
     expect(await recordPanel.count()).toBe(0);
 
@@ -84,6 +87,10 @@ it("docks records only on structured pages and closes the old record when the ca
     await tab.locator(".site canvas.egg-preview-page").waitFor();
     expect(await tab.locator('[data-panel="stage"]').count()).toBe(0);
     await emit({ type: "bubble", bubble: { id: "b_where", who: "hatchling", hatchling: "h_first", text: `Both dates are in ${title}, under separate headings.`, at: new Date().toISOString() } });
+    // Naming the card puts it first in what waits; the PDF stays until the owner opens it.
+    await tab.locator(".showing-pick", { hasText: title }).waitFor();
+    expect(await tab.locator('[data-panel="stage"]').count()).toBe(0);
+    await tab.locator(".canvas-button").click();
     const canvas = tab.locator(".canvas");
     const delivery = canvas.locator('[data-card="card_dates"][data-spot]');
     await delivery.waitFor();
@@ -96,6 +103,7 @@ it("docks records only on structured pages and closes the old record when the ca
 
     await rail.getByRole("button", { name: "p_pdf" }).click();
     await emit({ type: "card", deliveryThread: "t_current", card: { id: "card_requested", by: "h_reader", kind: "file", content: { title: "Requested reading", file: "file_reading" } } });
+    await tab.locator(".showing-pick", { hasText: "Requested reading" }).click();
     await canvas.locator('[data-card="card_requested"][data-spot]').waitFor();
     await canvas.getByRole("img", { name: "Map", exact: true }).waitFor();
     await rail.getByRole("button", { name: "p_workouts" }).click();

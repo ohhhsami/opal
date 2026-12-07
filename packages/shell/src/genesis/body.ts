@@ -50,7 +50,8 @@ export function buildBody(colours: BodyColours) {
   // Deep space: indigo, never black and never grey, with slow clouds.
   const cloud = mx_fractal_noise_float(p.mul(0.11).add(vec3(0, u.t.mul(0.012), 0)), 3, 2, 0.5).mul(0.5).add(0.5);
   const wisp = mx_noise_float(p.mul(0.27).add(vec3(u.t.mul(0.02), 3.1, 0))).mul(0.5).add(0.5);
-  const night = mix(vec3(0.012, 0.018, 0.085), vec3(0.022, 0.04, 0.17), cloud);
+  // Its night leans to Opal's colour of the moment, with navy kept under it so a pale colour still reads as night.
+  const night = mix(mix(vec3(0.012, 0.018, 0.085), u.own.mul(0.035), 0.65), mix(vec3(0.022, 0.04, 0.17), u.own.mul(0.13), 0.65), cloud);
   const clouds = mix(u.violet, u.pink, wisp).mul(smoothstep(0.5, 0.9, cloud)).mul(0.1).add(u.blue.mul(smoothstep(0.55, 0.95, wisp)).mul(0.05));
 
   // The pale edge, and a wider soft one under it.

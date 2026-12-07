@@ -7,7 +7,7 @@ import { Bullet, type Option, Options } from "./Bullet.tsx";
 import type { GlyphName } from "./glyphs.ts";
 import type { SetupState } from "./state.ts";
 import { LINKS, SHOWS } from "./StepLinks.tsx";
-import { MODELS, WORDS } from "./StepModel.tsx";
+import { KEYS, MODELS, WORDS } from "./StepModel.tsx";
 import { VOICES } from "./StepVoice.tsx";
 
 /** One bullet: its sign, its sentence, why and what to take care over, what its button says, whether a voice is heard while it is done, and what Opal acts out when it is. */
@@ -20,8 +20,10 @@ const STEPS: readonly Staged[] = [
   {
     cards: MODELS,
     lines: (card) => {
+      const answers: Line = { glyph: "spark", text: "Opal answers.", action: "Done" };
+      if (card === "console") return [...KEYS.map((k): Line => ({ glyph: "key", text: k.text, action: "Check" })), answers];
       const words = WORDS[card as keyof typeof WORDS];
-      return [{ glyph: "terminal", text: words.tool, action: "Done" }, { glyph: "person", text: words.signIn, action: "Sign in" }, { glyph: "spark", text: "Opal answers.", action: "Done" }];
+      return [{ glyph: "terminal", text: words.tool, action: "Done" }, { glyph: "person", text: words.signIn, action: "Sign in" }, answers];
     },
   },
   {
@@ -37,7 +39,7 @@ const STEPS: readonly Staged[] = [
 ];
 
 /** What the name step is handed when nothing was asked of the daemon. */
-export const STAGED: SetupState = { step: 0, model: "claude", claude: { installed: true, signIn: null }, chatgpt: { installed: true, signedIn: false }, ears: "local", openai: false, cloud: false, workspace: null, name: null };
+export const STAGED: SetupState = { step: 0, model: "claude", claude: { installed: true, signIn: null }, chatgpt: { installed: true, signedIn: false, plan: null }, ears: "local", openai: false, anthropic: false, cloud: false, workspace: null, name: null };
 
 /** How long a bullet takes, and one with a voice in it. */
 const WORK_MS = 700, VOICE_MS = 1700;

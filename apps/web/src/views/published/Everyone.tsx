@@ -1,7 +1,7 @@
 // Everyone is a place (plan/35-world.md): one window onto the world where published things stand and people fly
 // between them. The world is the network's own page; the owner's visiting session rides in its address, after the #.
 // What the world cannot do itself it asks of Egg: sign in, open a thing as the owner, ask for something to be made.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post } from "../../api.ts";
 import type { GameBuild } from "@egg/schema/world";
 import { Icon } from "@egg/blocks";
@@ -12,9 +12,9 @@ import { useFrameAppearance } from "./frame-appearance.ts";
 import { useTuck } from "./tuck.ts";
 import { followWorld } from "./world-progress.ts";
 import { follow, type ThreadTell } from "./world-thread.ts";
-import { WorldPosts } from "./WorldPosts.tsx";
+import { WorldPosts, type PostsAway } from "./WorldPosts.tsx";
 
-type FromWorld = { world?: string; type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown; ref?: string; name?: string; turns?: unknown; private?: boolean };
+type FromWorld = { world?: string; type?: string; id?: string; title?: string; room?: string; text?: string; context?: string; thread?: string; requestId?: string; gameBuild?: boolean; n?: number; method?: string; path?: string; body?: unknown; ref?: string; name?: string; turns?: unknown; private?: boolean; away?: boolean; moving?: boolean };
 type Answer = { ok: boolean; status: number; body: unknown };
 
 export function Everyone({ active }: { active: boolean }) {
@@ -30,6 +30,17 @@ export function Everyone({ active }: { active: boolean }) {
   const sendAppearance = useFrameAppearance(frame, url);
   // The thread of the world's asking that is being followed: a game being made there (world-thread.ts).
   const following = useRef<{ thread: string; asked(): void; stop(): void } | null>(null);
+  // The Posts button goes off the screen with the world's own controls: the world is told where it lies and says when.
+  const [postsAway, setPostsAway] = useState<PostsAway>({ away: false, moving: false });
+  const posts = useRef<HTMLElement | null>(null);
+  const sendPosts = useCallback(() => {
+    const f = frame.current, el = posts.current;
+    if (!f?.contentWindow || !url) return;
+    const at = el && { x: el.offsetLeft - f.offsetLeft, y: el.offsetTop - f.offsetTop, width: el.offsetWidth, height: el.offsetHeight };
+    f.contentWindow.postMessage({ type: "egg:posts-at", at }, new URL(url).origin);
+  }, [url]);
+  const placePosts = useCallback((el: HTMLElement | null) => { posts.current = el; sendPosts(); }, [sendPosts]);
+  useEffect(() => setPostsAway({ away: false, moving: false }), [url]);
   useEffect(() => { if (active) setWanted(true); }, [active]);
   useEffect(() => () => following.current?.stop(), []);
   const tuck = useTuck(active);
@@ -63,6 +74,8 @@ export function Everyone({ active }: { active: boolean }) {
         void signIn();
       }
       else if (m.type === "egg:world-visibility" && url && e.origin === new URL(url).origin) setClosedWorld(m.private === true);
+      else if (m.type === "egg:world-ready") sendPosts();
+      else if (m.type === "egg:posts-away" && url && e.origin === new URL(url).origin) setPostsAway({ away: m.away === true, moving: m.moving === true });
       else if (m.type === "egg:open" && typeof m.id === "string") void visit(m.id, String(m.title ?? ""), typeof m.room === "string" ? m.room : undefined);
       else if (m.type === "egg:game-builds" && url && e.origin === new URL(url).origin) {
         const target = frame.current?.contentWindow;
@@ -120,7 +133,7 @@ export function Everyone({ active }: { active: boolean }) {
     };
     addEventListener("message", onMessage);
     return () => removeEventListener("message", onMessage);
-  }, [url]);
+  }, [url, sendPosts]);
 
   // Arriving puts the keys in the world: flying is how this place is used.
   useEffect(() => { if (active && url) frame.current?.focus({ preventScroll: true }); }, [active, url]);
@@ -129,7 +142,7 @@ export function Everyone({ active }: { active: boolean }) {
       {tuck.tucked && <div className="pub-edge" aria-hidden onPointerEnter={tuck.show} />}
       <div className="pub-world egg-surface" ref={tuck.surface}>
         {url && network && <iframe ref={frame} key={url} src={url} onLoad={sendAppearance} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
-        {active && account && url && network && !closedWorld && <WorldPosts />}
+        {active && account && url && network && !closedWorld && <WorldPosts away={postsAway} place={placePosts} />}
         {network === null && <button type="button" className="egg-button pub-world-setup" inert={!active} onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>}
       </div>
     </section>

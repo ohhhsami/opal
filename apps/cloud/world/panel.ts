@@ -4,6 +4,7 @@
 // (own/panel.ts). Talking, chatting and sharing are in the dock at the bottom (dock.ts), which comes up here too:
 // each tab's own part asks for its slot and is given the panel's or the dock's.
 import { tellEgg } from "./api.ts";
+import { goesAway } from "./away.ts";
 import type { Ctx, Services, Tab } from "./ctx.ts";
 import { createDock } from "./dock.ts";
 import { createOwnPanel } from "./own/panel.ts";
@@ -59,5 +60,6 @@ export function init(ctx: Ctx): void {
 
   box.append(head.root, tabs.bar, ...tabs.views);
   ctx.ui.append(box);
+  goesAway(box);
   ctx.use.panel = both(tabs);
 }

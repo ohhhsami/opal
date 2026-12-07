@@ -54,7 +54,7 @@ Model: the workspace's thinker tier at high effort, one call with web search and
 
 The first time the owner comes up to Everyone signed in, with at least one helper, a card sits over the world: the helpers by face, pick one, or Not now. Not now brings it back after 30 days. Picking one starts the first day.
 
-Afterwards a small button at the foot of the world window opens a sheet: the helper (change it, or turn it off), the leave-out list, and what was posted, each with a remove. Turned off, it is not offered again: the button is the way back. In a private world the card and the button are away (owner, 2026-12-06): the world's page tells Opal which kind it shows.
+Afterwards a small button at the foot of the world window opens a sheet: the helper (change it, or turn it off), the leave-out list, and what was posted, each with a remove. Turned off, it is not offered again: the button is the way back. In a private world the card and the button are away (owner, 2026-12-06): the world's page tells Opal which kind it shows. The button moves off the screen with the world's own controls ([35-world.md](35-world.md), Out of the way).
 
 One helper per workspace. Opal itself does not post.
 

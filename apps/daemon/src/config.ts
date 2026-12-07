@@ -53,6 +53,8 @@ export type Settings = {
   sandbox: boolean;
   /** A model at its limit may hand the work to another vendor's brain (runs/model-pick.ts). On unless turned off. */
   otherBrain?: boolean;
+  /** Helpers think on the owner's own key, paid by use, not a subscription (runs/by-key.ts). */
+  byKey?: boolean;
   /** Hatchlings' budgets apply only when the owner turns this on. Off by default: nothing is stopped for cost. */
   budget?: boolean;
   /**

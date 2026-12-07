@@ -18,6 +18,8 @@ import { type Mouth, openMouth } from "./mouth.ts";
 import { voiceSnapshot } from "./voice-snapshot.ts";
 import { turnScreen } from "./screen.ts";
 import { hostedHandoff } from "./hosted-handoff.ts";
+import { leadOf } from "./narration.ts";
+import { forgetRefusal, LIVE_NEEDS_KEY, liveRefused, refuse } from "./voice-fallback.ts";
 
 /** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held.
  *  `saying` while the voice on this computer is saying a reply, and `saidAt` when it last finished one.
@@ -350,12 +352,13 @@ async function startEars(mine: number): Promise<void> {
 
 export async function startVoice(): Promise<void> {
   if (session || ears || voice.status === "connecting") return;
-  if (!getState().voice) { toast("Add an OpenAI key in settings"); return; }
   localStorage.removeItem(OFF);
   yielded = false;
   const mine = ++gen;
   set({ status: "connecting", fetched: null, failed: null });
-  if (getState().ears === "local") return startEars(mine);
+  // Live voice with no OpenAI key, or refused since the settings changed: the voice on this Mac listens instead.
+  if (!getState().voice) toast(LIVE_NEEDS_KEY);
+  if (getState().ears === "local" || !getState().voice || liveRefused()) return startEars(mine);
   const grouper = bubbler();
   const done = (list: { who: "user" | "hatchling"; text: string }[]) => { for (const b of list) void post("/api/bubbles", { who: b.who, text: b.text, hatchling: b.who === "hatchling" ? "h_first" : undefined }).catch(() => undefined); };
   const drafts = () => set({ draft: { user: grouper.draft("user"), hatchling: grouper.draft("hatchling") } });
@@ -370,7 +373,7 @@ export async function startVoice(): Promise<void> {
       onEvent: (e: VoiceEvent) => {
         if (mine !== gen) return;
         // A start that fails closes too, with no session yet. That one is left to the catch below, which says why.
-        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); describeSpeaker(); pusher?.reset(); lastScreen = ""; screenChanged(); } if (e.status === "closed" && session) stopVoice(); }
+        if (e.type === "status") { const was = voice.status; set({ status: e.status }); if (e.status === "live") { if (was === "connecting" || was === "reconnecting") chime(); describeSpeaker(); pusher?.reset(); lastScreen = ""; screenChanged(); sayUnsaid(); } if (e.status === "closed" && session) stopVoice(); }
         else if (e.type === "user") { hosted.heard(e.delta); done(grouper.push("user", e.delta, Date.now())); drafts(); }
         else if (e.type === "assistant") { done(grouper.push("hatchling", e.delta, Date.now())); drafts(); }
         else if (e.type === "listening") { if (e.on) turnStarts(); set({ listening: e.on }); }
@@ -399,6 +402,8 @@ export async function startVoice(): Promise<void> {
   } catch (e) {
     if (mine !== gen) return;
     session = null;
+    const instead = refuse(e as Error);
+    if (instead) { toast(instead); return startEars(mine); }
     set({ status: "off" });
     fail(micOr(e as Error));
   }
@@ -407,6 +412,7 @@ export async function startVoice(): Promise<void> {
 /** `gently` lets the hosted voice finish what it is saying instead of cutting it. */
 export function stopVoice(gently = false): void {
   cue?.cancel(); cue = null;
+  unsaid = [];
   gen++;
   handoff.clear();
   localController?.abort();
@@ -436,7 +442,7 @@ export function voiceChanged(): void {
   }
   const on = !!session || !!ears || voice.status === "connecting" || !!voice.failed;
   stopVoice();
-  set({ failed: null });
+  set({ failed: null }); forgetRefusal();
   if (on && getState().voice) void startVoice();
 }
 
@@ -455,13 +461,29 @@ export function sendTurn(text: string): void {
   else void ask(text);
 }
 
-/** Results from the thinker: one sentence for the voice to say. The hatchling says done only once it is confirmed. */
-export function thinkerSaid(text: string): void { if (session && voiceLive()) session.say(text); }
+/** What the hosted voice was to say while it was reconnecting: said once it is back. The newest few only. */
+let unsaid: { lead: string; rest: string }[] = [];
+function sayUnsaid(): void {
+  const due = unsaid;
+  unsaid = [];
+  for (const o of due) thinkerSaid(o.lead, o.rest);
+}
 
-/** Says what a hatchling held until it was given the floor, with whichever voice is on. */
+/**
+ * Results from the thinker: one sentence for the voice to say (live-narration.ts), and the rest of the reply for it
+ * to know. The hatchling says done only once it is confirmed.
+ */
+export function thinkerSaid(lead: string, rest = ""): void {
+  if (!session) return;
+  if (!voiceLive()) { if (lead && (voice.status === "reconnecting" || voice.status === "connecting")) unsaid = [...unsaid, { lead, rest }].slice(-2); return; }
+  if (rest) session.pushContext(`The reply goes on: ${rest}`);
+  if (lead) session.say(lead);
+}
+
+/** Says what a hatchling held until it was given the floor, with whichever voice is on. The hosted voice says one sentence of it. */
 export function sayHeld(texts: string[]): void {
   if (mouth) for (const t of texts) mouth.say(t);
-  else if (session && voiceLive()) for (const t of texts) session.say(t);
+  else if (session && texts.length) { const { lead, rest } = leadOf(texts.join(" ")); thinkerSaid(lead, rest); }
 }
 
 /**
@@ -474,17 +496,4 @@ export function giveFloor(hatchling: string): void {
   const to = hatchling === "h_first" ? null : hatchling;
   if (to) setState((s) => (s.talkBubbles[`w.${to}`] ? {} : { talkBubbles: { ...s.talkBubbles, [`w.${to}`]: [] } }));
   setState((s) => ({ nav: { ...s.nav, to, talk: null } }));
-}
-
-/** An answer to a choice card: to the daemon if a run asked, else to the voice as the user's turn. */
-export function answer(askId: string, option: string | string[]): void {
-  if (askId.startsWith("local_")) {
-    setState((s) => ({ cards: s.cards.filter((c) => c.content.askId !== askId) }));
-    sendTurn(Array.isArray(option) ? option.join(", ") : option);
-  } else void post<{ ok: boolean }>("/api/answer", { askId, option }).then((r) => {
-    // Nobody asks it any more: it goes, rather than stay as a card that takes no answer.
-    if (r.ok) return;
-    setState((s) => ({ cards: s.cards.filter((c) => c.content.askId !== askId) }));
-    toast("No longer asked");
-  }).catch(() => toast("Not sent"));
 }

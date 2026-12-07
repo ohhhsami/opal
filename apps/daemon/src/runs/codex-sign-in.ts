@@ -6,6 +6,7 @@ import { execFile } from "node:child_process";
 import type { Server } from "node:http";
 import { createRequire } from "node:module";
 import { attachTerminal } from "../cloud/token-terminal.ts";
+import { forgetCodexPlan } from "./codex-account.ts";
 
 export const CHATGPT_PATH = /^\/api\/chatgpt\/terminal\/?$/;
 const require = createRequire(import.meta.url);
@@ -27,22 +28,32 @@ export function bundledCodex(): string[] | null {
 /** What `codex login status` said. It ends with 0 when signed in, and names ChatGPT when that is how. */
 export const readStatus = (code: number, text: string): CodexSignIn => (code !== 0 ? null : /chatgpt/i.test(text) ? "chatgpt" : "key");
 
-const ask = (command: string[]): Promise<CodexSignIn> => new Promise((resolve) => {
+/** Codex said, in so many words, that it is not signed in: it ran, ended with an error, and said so. */
+export const saysSignedOut = (code: number | string | null | undefined, text: string): boolean => typeof code === "number" && code !== 0 && /not logged in|not signed in/i.test(text);
+
+type Said = { signIn: CodexSignIn; out: boolean };
+const ask = (command: string[]): Promise<Said> => new Promise((resolve) => {
   execFile(command[0]!, [...command.slice(1), "login", "status"], { timeout: 8000 }, (error, out, err) => {
     const code = !error ? 0 : typeof error.code === "number" ? error.code : 1;
-    resolve(readStatus(code, `${out}\n${err}`));
+    resolve({ signIn: readStatus(code, `${out}\n${err}`), out: saysSignedOut(error ? error.code : 0, `${out}\n${err}`) });
   });
 });
 
-let known: { at: number; value: Promise<CodexSignIn> } | null = null;
-/** Asked again after a sign-in terminal ends, and otherwise kept for half a minute. */
-export function codexSignIn(command: string[] | null = bundledCodex()): Promise<CodexSignIn> {
+let known: { at: number; value: Promise<Said> } | null = null;
+const said = (command: string[] | null): Promise<Said> | null => {
   // A test never asks about the sign-in of whoever runs it, unless it says where Codex keeps one.
-  if (!command || (process.env.VITEST && !process.env.CODEX_HOME)) return Promise.resolve(null);
+  if (!command || (process.env.VITEST && !process.env.CODEX_HOME)) return null;
   if (!known || Date.now() - known.at > KEPT_MS) known = { at: Date.now(), value: ask(command) };
   return known.value;
+};
+/** Asked again after a sign-in terminal ends, and otherwise kept for half a minute. */
+export const codexSignIn = async (command: string[] | null = bundledCodex()): Promise<CodexSignIn> => (await said(command))?.signIn ?? null;
+/** Codex is signed out for sure, and no key in the environment stands in. False when it cannot be asked. */
+export async function codexSignedOut(command: string[] | null = bundledCodex()): Promise<boolean> {
+  if (process.env.OPENAI_API_KEY || process.env.CODEX_API_KEY) return false;
+  return (await said(command))?.out ?? false;
 }
-export const forgetCodexSignIn = (): void => { known = null; };
+export const forgetCodexSignIn = (): void => { known = null; forgetCodexPlan(); };
 
 /**
  * Serves `/api/chatgpt/terminal`: `codex login`, or `codex logout` with `?do=out`. A key in the environment

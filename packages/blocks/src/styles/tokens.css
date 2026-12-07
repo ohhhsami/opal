@@ -58,6 +58,7 @@
 [data-egg-density="compact"] { --egg-row: 26px; --egg-text: 13px; --egg-4: 12px; --egg-5: 18px; }
 [data-egg-type="serif"] { --egg-font: "New York", "Iowan Old Style", Georgia, serif; }
 [data-egg-type="mono"] { --egg-font: var(--egg-font-mono); }
+[data-egg-accent="blue"] { --egg-accent-h: 228; }
 [data-egg-accent="violet"] { --egg-accent-h: 262; }
 [data-egg-accent="green"] { --egg-accent-h: 115; }
 [data-egg-accent="amber"] { --egg-accent-h: 35; }
@@ -88,6 +89,24 @@
   --egg-surface: color-mix(in oklab, var(--egg-base-surface), var(--egg-sun-color) calc(14% * var(--egg-sun-strength)));
   --egg-surface-2: color-mix(in oklab, var(--egg-base-surface-2), var(--egg-sun-color) calc(16% * var(--egg-sun-strength)));
   --egg-room: color-mix(in oklab, var(--egg-base-room), var(--egg-sun-color) calc(32% * var(--egg-sun-strength)));
+}
+
+/* Ink at night: the accent is the ink itself, and the night has no hue. */
+[data-egg-mode="dark"][data-egg-accent="ink"], [data-egg-accent="ink"] [data-egg-mode="dark"] {
+  --egg-chart-chroma: 0;
+  --egg-accent: var(--egg-ink);
+  --egg-accent-soft: oklch(0.96 0 0 / 0.12);
+  --egg-on-accent: oklch(0.18 0 0);
+  --egg-ink-2: oklch(0.79 0 0);
+  --egg-ink-3: oklch(0.62 0 0);
+  --egg-line: oklch(0.9 0 0 / 0.1);
+  --egg-line-strong: oklch(0.9 0 0 / 0.2);
+  --egg-base-surface: oklch(0.2 0 0);
+  --egg-base-surface-2: oklch(0.255 0 0);
+  --egg-surface-2: var(--egg-base-surface-2);
+  --egg-hover: oklch(0.9 0 0 / 0.08);
+  --egg-base-room: oklch(0.12 0 0);
+  --egg-shadow: oklch(0.04 0 0 / 0.6);
 }
 
 /* Chart inks rotate with the workspace accent. Ink mode keeps the same lightness scale. */

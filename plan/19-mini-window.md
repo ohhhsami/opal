@@ -9,7 +9,7 @@ What this file decides: what you see when an assistant works on something that i
 - It stays for as long as one write lasts, however long, and while that assistant thinks between acts, so it does not blink. It closes when the run is over (2.5 seconds after), when the assistant moves on to something that is on screen, when you go to the place yourself, or after 15 seconds with nothing new.
 - Pressing it takes you there. A screen that is not part of the app yet cannot be pressed.
 - It is never shown while the page it would show is the one open, whether or not the very record or collection being worked on is in sight there. Leave that page and it comes back.
-- The canvas is never shown in it. A card opens the canvas, as before.
+- The canvas is never shown in it. A card waits in the canvas button's list, as in the main window.
 - **Minimise** sits in its top right corner and draws it in to a line at the lower left with the page's name: pressing the name goes there, the corner opens it again. Over a website or a file that fills the screen, or a published thing being visited, it starts drawn in. The owner's press holds until the window closes (the owner, 2026-12-04).
 
 ## What it shows

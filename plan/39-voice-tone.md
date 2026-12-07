@@ -41,11 +41,11 @@ Every tone is levelled near plain and ends in a limiter, so none clips.
 - `packages/voice/src/tone-dsp.ts`: the sound work, one class, no imports. Pitch is two taps on a delay line, each faded in and out, so it adds about 45 ms and moves formants with pitch: a smaller or larger creature, not the same throat higher.
 - `packages/voice/src/tone.ts`: the tones as numbers, and the chain: an AudioWorklet (the class sent as its own source, through a blob address), then Web Audio's own clipping, filters, echo and limiter. Until the worklet loads, the voice is plain.
 - Kokoro: the mouth's sound goes analyser, tone, speakers. The level is read before the tone, so the face moves the same in every tone.
-- GPT-Live: on plain, the remote stream plays from an audio element as before. With a tone, which is now the default, that element is muted and the stream goes through the chain. The element stays because Chrome has needed one playing for Web Audio to hear a remote stream.
+- GPT-Live: on plain, the remote stream plays from an audio element as before. With a tone, which is now the default, that element is muted and the stream goes through the chain. The element stays because Chrome has needed one playing for Web Audio to hear a remote stream. Back on plain, the stream leaves the chain, so it is never heard twice. The chain's output is played through a WebRTC call inside the page (`packages/voice/src/loopback.ts`), so Chrome's echo cancellation hears it as it hears a call; without RTCPeerConnection it plays directly.
 - A tone is a handful of numbers, so more are one more row in `TONES`.
 
 ## Not yet
 
 - A phone call ([40-calls.md](40-calls.md)). The pass runs in the page and a call's sound never passes through Opal, so on a call an assistant has GPT-Live's own voice.
-- Echo cancellation with GPT-Live through Web Audio rather than an element: not yet heard through a real loudspeaker and microphone. Cute being the default makes this the usual path.
+- Echo cancellation with GPT-Live through the in-page call: not yet heard through a real loudspeaker and microphone. Cute being the default makes this the usual path.
 - Formant-keeping pitch (a squeaky voice that is still the same throat). Not needed for creatures.

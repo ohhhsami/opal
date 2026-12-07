@@ -4,6 +4,7 @@ import { OWN_LIMITS, OWN_ROUTES, type OwnSeen, type OwnWorld as OwnWorldT } from
 import { fail, readJson } from "../http.ts";
 import { isOurs, liveFull } from "../network/router.ts";
 import { randomId, readToken, whoAsks } from "../network/token.ts";
+import { passOn } from "../world/guard.ts";
 import { worldPage } from "../world/page.ts";
 import { html } from "../world/router.ts";
 import { makeAsk, patchAsk } from "./asks.ts";
@@ -139,11 +140,7 @@ export async function own(request: Request, env: Env): Promise<Response | null> 
     }
     case "ownSocket": {
       if (!isOurs(request, url)) return fail(403, "Wrong origin");
-      const who = await visitor();
-      const headers = new Headers(request.headers);
-      headers.delete("x-egg-account");
-      if (who) headers.set("x-egg-account", encodeURIComponent(JSON.stringify(who)));
-      return stub!.fetch(new Request(request, { headers }));
+      return stub!.fetch(await passOn(request, await visitor(), secret));
     }
   }
 }

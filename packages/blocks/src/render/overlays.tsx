@@ -1,6 +1,6 @@
 // Blocks that keep secondary content one press away: a drawer, a dialog, a popover, and folds. At rest each is
 // a button or a title, so the page stays short and nothing scrolls.
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState, ViewTransition } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { Icon } from "../core/icon.tsx";
 import { Layer } from "../core/layer.tsx";
@@ -53,8 +53,9 @@ function Accordion({ c }: BlockProps<{ items: { label: string; child: string }[]
   const asked = useRevealed();
   useEffect(() => { const i = asked ? c.items.findIndex((t) => asked.path.includes(t.child)) : -1; if (i >= 0) setAt(i); }, [asked?.n]);
   const rename = (i: number, label: string) => s.patch(c.id, { items: c.items.map((t, j) => (j === i ? { ...t, label } : t)) }, "Rename a fold");
-  const pick = (i: number) => { const next = at === i ? null : i; if (document.startViewTransition) document.startViewTransition(() => setAt(next)); else setAt(next); };
+  const pick = (i: number) => { const next = at === i ? null : i; startTransition(() => setAt(next)); };
   return (
+    <ViewTransition>
     <div className="egg-accordion">
       {c.items.map((item, i) => (
         <div key={item.child} className="egg-fold" data-open={at === i || undefined}>
@@ -69,6 +70,7 @@ function Accordion({ c }: BlockProps<{ items: { label: string; child: string }[]
         </div>
       ))}
     </div>
+    </ViewTransition>
   );
 }
 

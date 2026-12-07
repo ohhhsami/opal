@@ -1,7 +1,10 @@
 // The small lit orbs beside each line of setup (plan/48-onboarding.md): a sign drawn as a tube of light on a ball
 // of night sky, by one fragment shader on one hidden WebGL canvas. Each orb on the page is a 2D canvas the shared
 // one is copied into, so a dozen of them cost one context. Nothing here is a flat picture.
-export const PALETTE = ["#4a5cf0", "#a34af0", "#4ab8f0", "#f04ac4"] as const;
+import { PALETTES } from "./palette.ts";
+
+/** The colours the signs are drawn in: Opal's, blue until the owner picks another accent. */
+export let PALETTE: readonly string[] = PALETTES.blue;
 
 type Seg = [number, number, number, number];
 /** Part of an ellipse as straight pieces. Angles in turns, from the right, anticlockwise. */
@@ -125,7 +128,6 @@ function shader(): typeof painter {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const at = (name: string) => gl.getUniformLocation(program, name);
-  (["uOwn", "uViolet", "uBlue", "uPink"] as const).forEach((name, i) => gl.uniform3fv(at(name), rgb(PALETTE[i]!)));
   const flat = new Float32Array(MAX * 4);
   return {
     draw(w, t) {
@@ -134,6 +136,7 @@ function shader(): typeof painter {
       strokes.slice(0, MAX).forEach((s, i) => flat.set(s, i * 4));
       gl.uniform4fv(at("uSeg"), flat);
       gl.uniform1i(at("uCount"), Math.min(strokes.length, MAX));
+      (["uOwn", "uViolet", "uBlue", "uPink"] as const).forEach((name, i) => gl.uniform3fv(at(name), rgb(PALETTE[i]!)));
       gl.uniform1f(at("uTime"), t);
       gl.uniform1f(at("uActive"), w.mix[0]);
       gl.uniform1f(at("uDone"), w.mix[1]);
@@ -165,6 +168,12 @@ function tick(ms: number): void {
     painter!.draw(w, quiet ? 1.2 : ms / 1000);
     w.painted = true;
   }
+}
+
+/** The signs are drawn in these colours from now on, every one painted again. */
+export function tintGlyphs(palette: readonly string[]): void {
+  PALETTE = palette;
+  for (const w of watched.values()) w.painted = false;
 }
 
 /** Keeps this canvas showing the sign and state `read` gives, until the returned function is called. */

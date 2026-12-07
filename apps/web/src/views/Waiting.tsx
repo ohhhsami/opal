@@ -8,7 +8,7 @@ import { CHANNEL_INFO, takesOver } from "@egg/schema";
 import { type MouseEvent as Press, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { byWho, Choices } from "../stage/Choices.tsx";
-import { answer } from "../stage/voice.ts";
+import { answer } from "../stage/answer.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
 import { CloudAnswers } from "./CloudAnswers.tsx";

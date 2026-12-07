@@ -4,6 +4,7 @@
 // key show when rested on. Over the bar, the few ready kinds of the tool in hand. Inside Opal a rail stands at the
 // bar's left, as the dock's does in Play, with Ask Opal: its window opens over the belt. Also the Build and Play
 // switch, which lives in the panel.
+import { goesAway, placeOf } from "../away.ts";
 import type { Ctx } from "../ctx.ts";
 import type { IconName } from "../icon-paths.ts";
 import { el, iconButton } from "../parts.ts";
@@ -48,11 +49,21 @@ export function createBelt(ctx: Ctx, on: BeltHooks) {
   const box = el("div", "own-belt", {}, presets, el("div", "own-bar", {}, rail, tools));
   box.hidden = true;
   ctx.ui.append(box);
+  // The belt is a strip as wide as the window: its place is that of the bars it holds. Ask Opal's window keeps it.
+  goesAway(box, {
+    zone: () => {
+      if (box.hidden) return null;
+      const parts = [...box.querySelectorAll<HTMLElement>(":scope > .own-presets, .own-bar > *")].map(placeOf).filter((at) => at !== null);
+      if (!parts.length) return null;
+      return { left: Math.min(...parts.map((p) => p.left)), top: Math.min(...parts.map((p) => p.top)), right: Math.max(...parts.map((p) => p.right)), bottom: Math.max(...parts.map((p) => p.bottom)) };
+    },
+    held: () => document.querySelector("#world-ai:not([hidden])") !== null,
+  });
   let shown = "";
   // The Ask Opal window stands over the belt by this: how far the belt's top is from the window's bottom.
   new ResizeObserver(() => {
-    const rect = box.getBoundingClientRect();
-    if (rect.height > 0) document.documentElement.style.setProperty("--belt-top", `${Math.round(innerHeight - rect.top)}px`);
+    const at = placeOf(box);
+    if (at) document.documentElement.style.setProperty("--belt-top", `${Math.round(innerHeight - at.top)}px`);
   }).observe(box);
 
   return {

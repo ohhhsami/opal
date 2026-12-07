@@ -9,9 +9,10 @@ import { addUpdate, COMPACT_AFTER, compact, kept, keep, getData, getSite, migrat
 import { applyMove, gameSnapshot, joinGame, Move, pinned } from "./game.ts";
 import { candidate, promote, revisionOf, rollBack, saveRevision } from "./revisions.ts";
 import { randomId, sha256 } from "./token.ts";
+import { fromOf, Gate, guestMayEnter, ROOM_RATES } from "../world/guard.ts";
 
 /** `room`: the table this one is at. None: the room everyone who opens the thing shares. */
-type Peer = { peer: string; account: Account | null; role: SiteRole; clients: number[]; seed: boolean; away?: boolean; room?: string; player?: string };
+type Peer = { peer: string; account: Account | null; role: SiteRole; clients: number[]; seed: boolean; away?: boolean; room?: string; player?: string; from?: string };
 const roomOf = (peer: Peer | null): string => peer?.room ?? "";
 /** A table opened for a share in the world is named by the share: the world is told how many are at it. */
 const sharedTable = (room: string): boolean => room.startsWith("sh_");
@@ -22,6 +23,8 @@ const MAX_PEERS = 200;
 
 export class Site extends DurableObject<Env> {
   #sql: Sql;
+  /** How fast each socket sends. Forgotten when the room sleeps, which is fine: a sleeping room was quiet. */
+  #gates = new WeakMap<WebSocket, Gate>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -165,12 +168,16 @@ export class Site extends DurableObject<Env> {
     if (room === null) return new Response("not a table", { status: 400 });
     const current = this.snapshot(room).site ?? site;
     const peers = this.ctx.getWebSockets().map((s) => s.deserializeAttachment() as Peer);
-    // The first one into an empty document writes the published text into it. Only one is asked. A table starts empty.
-    const seed = !room && site.together && site.kind === "document" && updateCount(this.#sql) === 0 && !peers.some((p) => p.seed);
+    const from = fromOf(request);
+    // One address brings a few guests, and guests leave room for people who signed in.
+    if (!account && !guestMayEnter(peers.map((p) => ({ guest: !p.account, from: p.from })), from, MAX_PEERS)) return new Response("full", { status: 503 });
     if (room && !seatAt(this.#sql, room, Date.now(), new Set(peers.map(roomOf)))) return new Response("full", { status: 503 });
     // At a table, whoever is signed in plays: it was opened for them. A guest watches, unless anyone may edit the thing.
     const role = room && account && roleOf(site, account) === "view" ? "edit" : roleOf(site, account);
-    const me: Peer = { peer: randomId(8), account, role, clients: [], seed, ...(room ? { room } : {}) };
+    // The first one into an empty document who may write writes the published text into it. Only one is asked.
+    // Someone who only reads is shown the published text until then. A table starts empty.
+    const seed = !room && role !== "view" && site.together && site.kind === "document" && updateCount(this.#sql) === 0 && !peers.some((p) => p.seed);
+    const me: Peer = { peer: randomId(8), account, role, clients: [], seed, from, ...(room ? { room } : {}) };
     const params = new URL(request.url).searchParams;
     const guest = params.get("player") ?? "";
     if (pinned(this.#sql, room) || current.revision && current.together && current.kind === "site" && current.topics.includes("games") &&
@@ -193,6 +200,13 @@ export class Site extends DurableObject<Env> {
 
   override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
     const me = socket.deserializeAttachment() as Peer;
+    // Every keystroke is a message, so the pace is generous. Far past it, the socket is closed.
+    const now = Date.now();
+    let gate = this.#gates.get(socket);
+    if (!gate) this.#gates.set(socket, (gate = new Gate(ROOM_RATES, now)));
+    const pace = gate.pass("all", now);
+    if (pace === "close") { try { socket.close(1008, "too fast"); } catch { /* already closed */ } }
+    if (pace !== "ok") return;
     if (typeof message !== "string") {
       const data = new Uint8Array(message);
       if (data.length < 2 || data.length > MAX_FRAME) return;

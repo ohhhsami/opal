@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Record tabs fixture</title>
+<style>
+  .fixture { position: relative; width: 560px; height: 460px; display: flex; flex-direction: column; overflow: hidden; }
+  .fixture > header { height: 44px; flex: none; }
+  .fixture-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .fixture-body > .egg-block { flex: 1; min-height: 0; }
+</style>
+<div class="egg-surface fixture" id="record" data-egg-panel></div>
+<script type="module">
+  import { createElement as h } from "react";
+  import { createRoot } from "react-dom/client";
+  import { RuntimeProvider } from "../../../../packages/blocks/src/core/runtime.ts";
+  import { Surface } from "../../../../packages/blocks/src/core/surface.tsx";
+  import "../../../../packages/blocks/src/render/index.ts";
+  import "@egg/blocks/styles.css";
+
+  // A delivered reading: an intro, a section, and side tabs of very different lengths.
+  const sentence = "A sentence long enough to wrap once or twice inside the tab body of this card.";
+  const tab = (key, label, n) => [
+    { id: `t_${key}`, component: "Stack", children: Array.from({ length: n }, (_, i) => `t_${key}_${i}`) },
+    ...Array.from({ length: n }, (_, i) => ({ id: `t_${key}_${i}`, component: "Text", text: `${label} ${i + 1}. ${sentence}` })),
+  ];
+  const tabs = [["inner", "Inner life", 2], ["rel", "Relationships", 12], ["daily", "Daily life", 1], ["ideas", "Ideas", 26], ["details", "Details", 3]];
+  const design = {
+    format: "document",
+    components: [
+      { id: "root", component: "Stack", children: ["intro", "notes"] },
+      { id: "intro", component: "Text", text: "An intro to the reading. ".repeat(4) },
+      { id: "notes", component: "Section", title: "Reflection notes", children: ["tabs"] },
+      { id: "tabs", component: "Tabs", look: "side", tabs: tabs.map(([key, label]) => ({ label, child: `t_${key}` })) },
+      ...tabs.flatMap(([key, label, n]) => tab(key, label, n)),
+    ],
+  };
+  const collection = { id: "c_readings", name: "Readings", title: "f_name", fields: [{ id: "f_name", type: "text", name: "Reading" }] };
+  const record = { id: "r_reading", collection: collection.id, data: { f_name: "Say what you mean" }, body: design };
+  const page = {
+    id: "p_reading", kind: "record", title: "Reading", collection: collection.id, data: {},
+    components: [{ id: "root", component: "Page", children: ["reader"] }, { id: "reader", component: "RecordPage", collection: collection.id }],
+  };
+  const value = { definition: { collections: { [collection.id]: collection } }, useData: () => ({}), setFocus: () => {}, ops: async () => {}, use: () => {} };
+  createRoot(document.querySelector("#record")).render(h(RuntimeProvider, { value },
+    h("header", null, "Readings"),
+    h("div", { className: "fixture-body" }, h(Surface, { page, record, collection, components: page.components, data: page.data, address: `page:${page.id}` })),
+  ));
+</script>

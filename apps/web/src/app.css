@@ -391,6 +391,7 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .setup-field .egg-input { height: 36px; padding: 0 var(--egg-3); background: var(--egg-surface); box-shadow: 0 0 0 1px var(--egg-line); border-radius: var(--egg-radius); }
 
 ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 220ms; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { .caption, .thread, .bubble, .card, .sheet, .toast, .canvas-card { animation: none; transition: none; } }
 
 /* The place the cursors rest by the line is a button: resting on it or pressing it lists the hatchlings to talk to. */

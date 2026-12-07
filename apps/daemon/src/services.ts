@@ -271,7 +271,8 @@ export class Services {
     if (railDecision) {
       const railAnswer = await railDecision;
       if (!quiet) this.stage.bubble("user", text, { talk, thread, voiceTurn, receipt });
-      this.stage.bubble("hatchling", railAnswer, { hatchling, talk, thread, voiceTurn });
+      // Asked by GPT-Live (quiet): marked as a requested reply, so the voice says it.
+      this.stage.bubble("hatchling", railAnswer, { hatchling, talk, thread, voiceTurn, ...(quiet ? { requestedReply: true } : {}) });
       return;
     }
     const previousTurn = this.runs.currentTurn(thread);

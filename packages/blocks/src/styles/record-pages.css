@@ -34,6 +34,13 @@
 .egg-record-page-content[data-paged] > .egg-linked { margin-top: var(--egg-5); }
 .egg-record-page-content[data-paged] :is(.egg-prop, .egg-value-title, .egg-item, .egg-rich-body li, .egg-bookmark, .egg-facts) { break-inside: avoid; }
 .egg-record-page-content[data-paged] :is(.egg-section-title, .egg-heading, .egg-toggle-head) { break-after: avoid; }
+/* A pinned strip keeps its own height so it stays whole; the line beside it is drawn on the body, on every page. */
+.egg-record-page-content[data-paged] [data-pin] { break-inside: avoid; align-self: flex-start; position: relative; z-index: 1; box-shadow: none; }
+.egg-record-page-content[data-paged] .egg-tabs[data-look="side"] > .egg-tab-body {
+  margin-left: calc(-1 * var(--egg-5));
+  padding-left: var(--egg-5);
+  box-shadow: inset 1px 0 0 var(--egg-line);
+}
 .egg-record-page-content[data-paged] :is(.egg-long-field, .egg-value-title) .egg-value-rest { display: block; height: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
 .egg-record-page-content[data-paged] .egg-long-field .egg-value-rest { overflow: visible; }
 .egg-record-page-content[data-paged] .egg-reading { height: auto !important; overflow: visible; }

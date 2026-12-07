@@ -1,0 +1,19 @@
+/* The card in the column of what waits that lists what helpers want to show. */
+
+.showing-card { gap: 4px; padding-bottom: 8px; }
+.showing-card .waiting-head > svg { flex: none; color: var(--egg-accent); }
+.showing-rows { display: flex; flex-direction: column; gap: 2px; margin: 0 -6px; }
+.showing-rows .waiting-more { margin: 2px 6px 0 0; border: 0; font-family: inherit; cursor: pointer; }
+.showing-card[data-cut] { cursor: pointer; }
+/* Open, it shows every row; only a very long list scrolls (E18), as an open toast does. */
+.showing-card[data-open] .showing-rows { max-height: min(52dvh, 440px); overflow-y: auto; overscroll-behavior: contain; }
+.showing-row { display: flex; align-items: center; gap: 2px; border-radius: 12px; }
+.showing-row .egg-icon-button { flex: none; width: 26px; height: 26px; border-radius: 9px; color: var(--egg-ink-3); opacity: 0; transition: opacity 120ms; }
+.showing-row:hover .egg-icon-button, .showing-row .egg-icon-button:focus-visible { opacity: 1; }
+.showing-pick { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px; border-radius: 12px; font-size: var(--egg-text); font-weight: 500; cursor: pointer; }
+.showing-pick:hover, .showing-pick:focus-visible { background: var(--egg-hover, color-mix(in oklch, var(--egg-ink) 5%, transparent)); }
+.showing-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Still being written: the accent breathes beside it, as the placeholder shimmers on the canvas. */
+.showing-live { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--egg-accent); animation: showing-breathe 1.4s ease-in-out infinite; }
+@keyframes showing-breathe { 50% { opacity: 0.3; scale: 0.75; } }
+@media (prefers-reduced-motion: reduce) { .showing-live { animation: none; } }

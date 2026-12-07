@@ -2,6 +2,7 @@
 // they come up in, and the little that belongs to none of them: reading what the world is, and drawing its opening frame.
 import { getMeta, inEgg, own, tellEgg, token } from "./api.ts";
 import { createStage } from "./scene.ts";
+import { init as away } from "./away.ts";
 import { init as bubbles } from "./bubbles.ts";
 import { init as chat } from "./chat.ts";
 import { init as decor } from "./decor.ts";
@@ -47,8 +48,8 @@ export async function start(): Promise<void> {
   if (new URLSearchParams(location.search).has("debug")) (window as unknown as { world: unknown }).world = ctx;
   // Whoever offers something to the others comes up before whoever uses it. A world of someone's own has the same
   // person, talk and sharing, and its own scene, building and play in place of the standing world.
-  const shared = [sight, figures, bubbles, sims, decor, land, plazas, player, travel, picking, panel, net, people, person, visitors, talk, chat, near, guest, searching, inspector, shares, sharePanel, live, worlds, games, sightWatch];
-  const ownWorld = [sight, figures, bubbles, sims, (ctx: Parameters<typeof ownScene>[0]) => ownScene(ctx, initial!), player, travel, picking, panel, net, people, person, talk, chat, near, guest, shares, sharePanel, live, ownPlay, ownBuild, worlds, games, sightWatch];
+  const shared = [sight, figures, bubbles, sims, decor, land, plazas, player, travel, picking, panel, net, people, person, visitors, talk, chat, near, guest, searching, inspector, shares, sharePanel, live, worlds, games, away, sightWatch];
+  const ownWorld = [sight, figures, bubbles, sims, (ctx: Parameters<typeof ownScene>[0]) => ownScene(ctx, initial!), player, travel, picking, panel, net, people, person, talk, chat, near, guest, shares, sharePanel, live, ownPlay, ownBuild, worlds, games, away, sightWatch];
   await Promise.all((own ? ownWorld : shared).map((init) => init(ctx)));
 
   if (!own) {

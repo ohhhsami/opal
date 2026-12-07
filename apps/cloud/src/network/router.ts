@@ -6,6 +6,7 @@ import { mergePage, seenOf, shardName } from "./directory.ts";
 import { accountPage, framePage } from "./pages.ts";
 import { clearCookie, randomId, readToken, sessionCookie, sha256, signToken, whoAsks, type Claims } from "./token.ts";
 import { revisionKey } from "./revisions.ts";
+import { passOn } from "../world/guard.ts";
 import { typeOf } from "./types.ts";
 
 type Name = keyof typeof NETWORK_ROUTES;
@@ -330,10 +331,8 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       return new Response(JSON.stringify({ here: await stub!.roomCount(room) }), { headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" } });
     }
     case "room": {
-      const headers = new Headers(request.headers);
-      headers.delete("x-egg-account");
-      if (who) headers.set("x-egg-account", encodeURIComponent(JSON.stringify(who.account)));
-      return stub!.fetch(new Request(request, { headers }));
+      if (!ours) return fail(403, "Wrong origin");
+      return stub!.fetch(await passOn(request, who?.account ?? null, secret));
     }
   }
 }

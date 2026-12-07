@@ -115,10 +115,20 @@ async function start(): Promise<void> {
     synced = () => {
       if (opened) return;
       opened = true;
-      void import("./doc.ts").then(async ({ openDocument, seedDocument }) => {
-        const editor = openDocument(sheet, room, { name, color: hello?.color ?? "#4d6bfa" }, hello?.role !== "view");
-        if (hello?.seed) await seedDocument(editor, room, base + "document.html");
-        greet = () => editor.setEditable(hello?.role !== "view");
+      void import("./doc.ts").then(async ({ openDocument, seedDocument, showPublished }) => {
+        const live = () => {
+          const editor = openDocument(sheet, room, { name, color: hello?.color ?? "#4d6bfa" }, hello?.role !== "view");
+          greet = () => editor.setEditable(hello?.role !== "view");
+          return editor;
+        };
+        if (hello?.seed) return seedDocument(live(), room, base + "document.html");
+        if (hello?.role !== "view" || room.doc.store.clients.size > 0) return void live();
+        // Nobody who may write has opened it yet: the published text until they do.
+        let shown: { close(): void } | null = null;
+        let written = false;
+        room.doc.once("update", () => { written = true; shown?.close(); live(); });
+        const preview = await showPublished(sheet, base + "document.html");
+        if (written) preview.close(); else shown = preview;
       });
     };
   } else {

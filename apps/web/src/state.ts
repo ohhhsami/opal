@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { HANDS_OFF, type HandsLive } from "./hands-live.ts";
 import type { Draft } from "./mini/drafts.ts";
 import type { Raised } from "./stage/floor.ts";
+import type { Showing } from "./stage/showing.ts";
 import type { Act, Target } from "./wisp/act.ts";
 
 export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "hatchling" | "hands" | "module" | "page" | "usage" | "file";
@@ -40,6 +41,8 @@ export type State = {
   pending: PendingCard[];
   /** For a card that took over a placeholder: the placeholder it was, so the cursor that went there stays with it. */
   adopted: Record<string, string>;
+  /** What helpers want to show on the canvas and the owner has not looked at yet, newest first. */
+  showing: Showing[];
   /** Text streaming from a run, per hatchling, until its bubbles arrive. */
   live: Record<string, string>;
   liveVoice: Record<string, string | undefined>;
@@ -122,7 +125,7 @@ export function hideWork(hidden: boolean): void {
 }
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, live: {}, liveVoice: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: asksWaiting(), workHidden: workWasHidden(),
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, showing: [], live: {}, liveVoice: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: asksWaiting(), workHidden: workWasHidden(),
   moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

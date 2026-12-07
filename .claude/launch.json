@@ -476,6 +476,15 @@
         "export EGG_PORT=4321 EGG_HOME=$PWD/.staging/samples/eggs EGG_CONFIG_DIR=$PWD/.staging/samples/config; exec node apps/daemon/src/main.ts --serve-web"
       ],
       "port": 4321
+    },
+    {
+      "name": "showing-verify",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export EGG_AGENT=fake EGG_PORT=4728 EGG_HOME=$PWD/.staging/showing/eggs EGG_CONFIG_DIR=$PWD/.staging/showing/config; node apps/daemon/src/main.ts & exec pnpm --filter @egg/web exec vite --port 5154 --strictPort"
+      ],
+      "port": 5154
     }
   ]
 }

@@ -7,6 +7,7 @@ import { handoffSummary } from "../memory/store.ts";
 import { expectedResult } from "@egg/schema";
 import { alreadyRequested, delegatedWords, consentNote } from "./request-consent.ts";
 import { failedLine } from "./failed.ts";
+import { heldLine } from "./limits.ts";
 import { formatErrors, tidyList } from "@egg/checker";
 import { type Hatchling, onThisMac, type Run, type RunStatus, type SpendKind } from "@egg/schema";
 import { mkdirSync } from "node:fs";
@@ -416,11 +417,11 @@ export class Runs extends RunRegistry {
           const held = pick.model;
           const next = await standIn(this.s, pick);
           if (next.model && next.model !== held) {
-            egg.stream.emit({ type: "notice", text: `${modelLabel(held!)} at its limit. On ${modelLabel(next.model)}.` });
+            egg.stream.emit({ type: "notice", text: heldLine(result.limit, modelLabel(held!), modelLabel(next.model)) });
             pick = { ...next, from: null };
             session = null;
             moved = true;
-            prompt = opening = fresh([this.lostNote(a.thread, h.id), `You stopped at ${modelLabel(held!)}'s usage limit and go on with ${modelLabel(next.model)}. Your working folder is as you left it.`, asked].filter(Boolean).join("\n\n"));
+            prompt = opening = fresh([this.lostNote(a.thread, h.id), `You stopped at ${modelLabel(held!)}${result.limit.why ? ", which this sign-in cannot use now," : "'s usage limit"} and go on with ${modelLabel(next.model)}. Your working folder is as you left it.`, asked].filter(Boolean).join("\n\n"));
             attempt--;
             continue;
           }

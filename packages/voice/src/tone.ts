@@ -2,6 +2,7 @@
 // speakers. All of it runs in the page, so it works with no network. The voice wears the tone of the hatchling
 // that has the floor. "plain" is no pass at all.
 import type { VoiceTone } from "@egg/schema";
+import { speakThroughCall, type Speaker } from "./loopback.ts";
 import { ToneDsp, type ToneParams } from "./tone-dsp.ts";
 
 type Band = { f: number; gain: number; q?: number };
@@ -155,37 +156,49 @@ export function toneChain(context: BaseAudioContext, fixed?: VoiceTone): ToneCha
   return chain;
 }
 
+type RemoteDeps = { AudioContext: new () => AudioContext; speak: (context: AudioContext, from: AudioNode) => Speaker };
+
 /**
- * GPT-Live's sound, from the remote stream. Plain, it plays from the element as before. With a tone, the element
- * is muted and the stream goes through a chain. Chrome only gives Web Audio a remote stream's sound while an
- * element plays it, so the element stays.
+ * GPT-Live's sound, from the remote stream. Plain, it plays from the element only. With a tone, the element is
+ * muted and the stream goes through a chain; back to plain, the chain lets go of the stream, so the voice is never
+ * heard twice. Chrome only gives Web Audio a remote stream's sound while an element plays it, so the element stays.
  */
-export function routeRemote(stream: MediaStream, element: HTMLAudioElement): { fade(ms: number): Promise<void>; close(): void } {
+export function routeRemote(stream: MediaStream, element: HTMLAudioElement, deps: RemoteDeps = { AudioContext, speak: speakThroughCall }): { fade(ms: number): Promise<void>; close(): void } {
   let context: AudioContext | null = null;
+  let source: MediaStreamAudioSourceNode | null = null;
   let gain: GainNode | null = null;
   let chain: ToneChain | null = null;
+  let speaker: Speaker | null = null;
+  let toned = false;
   const follow = { set: (t: VoiceTone) => sync(t) };
   function sync(tone: VoiceTone) {
-    if (tone !== "plain" && !context) {
-      context = new AudioContext();
+    const on = tone !== "plain";
+    if (on && !context) {
+      context = new deps.AudioContext();
       gain = context.createGain();
       chain = toneChain(context, tone);
-      context.createMediaStreamSource(stream).connect(chain.input);
-      chain.output.connect(gain).connect(context.destination);
+      source = context.createMediaStreamSource(stream);
+      chain.output.connect(gain);
+      speaker = deps.speak(context, gain);
     }
     chain?.set(tone);
-    element.muted = tone !== "plain";
+    if (source && chain && on !== toned) {
+      if (on) source.connect(chain.input);
+      else source.disconnect();
+    }
+    toned = on;
+    element.muted = on;
     if (context) void context.resume();
   }
   following.add(follow);
   sync(current);
   return {
     fade(ms) {
-      if (!context || !gain || !element.muted) return Promise.resolve();
+      if (!context || !gain || !toned) return Promise.resolve();
       gain.gain.setValueAtTime(gain.gain.value, context.currentTime);
       gain.gain.linearRampToValueAtTime(0, context.currentTime + ms / 1000);
       return new Promise((resolve) => setTimeout(resolve, ms));
     },
-    close() { following.delete(follow); chain?.close(); void context?.close(); context = null; },
+    close() { following.delete(follow); speaker?.close(); chain?.close(); void context?.close(); context = null; },
   };
 }

@@ -126,7 +126,11 @@ const outputSize = (u: ToolCallUpdate): number =>
   (u.content ?? []).reduce((n, c) => n + (c.type === "content" && c.content.type === "text" ? c.content.text.length : c.type === "diff" ? c.newText.length : 0), 0) || JSON.stringify(u.rawOutput ?? "").length;
 
 /** What one agent needs beyond plain ACP: its environment for a run, and lines added to the brief. */
-export type AcpProfile = { env?: (o: DriveOptions) => Record<string, string>; notes?: (o: DriveOptions) => string };
+export type AcpProfile = {
+  env?: (o: DriveOptions) => Record<string, string>; notes?: (o: DriveOptions) => string;
+  /** Why the agent cannot run now (signed out), or null when it can or cannot be told. */
+  ready?: () => Promise<string | null>;
+};
 
 export class AcpDriver implements AgentDriver {
   readonly name: string;
@@ -144,7 +148,9 @@ export class AcpDriver implements AgentDriver {
   async available(): Promise<{ ok: boolean; detail: string }> {
     const [command] = words(this.command);
     if (!command) return { ok: false, detail: "No agent command is set" };
-    return onPath(command) ? { ok: true, detail: `${this.who(command)} over ACP` } : { ok: false, detail: `${this.who(command)} is not installed` };
+    if (!onPath(command)) return { ok: false, detail: `${this.who(command)} is not installed` };
+    const why = await this.profile.ready?.().catch(() => null);
+    return why ? { ok: false, detail: why } : { ok: true, detail: `${this.who(command)} over ACP` };
   }
 
   drive(o: DriveOptions): Promise<DriveResult> { return this.driveTurn(o, true); }

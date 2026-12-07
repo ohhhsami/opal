@@ -4,6 +4,7 @@
 // nothing else. Play and Build fill the places made here. What is about the world itself (its address, who sees and
 // builds it, its name, Remove) is the builder's World view, made here and shown there. Talk, with Chat thread in it,
 // and Share are in the dock (dock.ts), which is not there in Build; Ask Opal is on Build's belt (belt.ts).
+import { goesAway } from "../away.ts";
 import type { Ctx, Services } from "../ctx.ts";
 import { createHead, createTabs, el, icon, iconButton, type TabDef } from "../parts.ts";
 import { mayBuild, store, subscribe } from "./store.ts";
@@ -59,6 +60,7 @@ export function createOwnPanel(ctx: Ctx, signIn: () => void, share: HTMLElement)
   const members = multiplayer(ctx);
   box.append(back, head.root, members.button, modeRow, actions, play, builder);
   ctx.ui.append(box);
+  goesAway(box);
 
   // The person's worlds and games are lists in the panel, as in the shared world. Here the panel has no tabs for
   // them, so the list stands in place of everything else in it until Back or Escape.

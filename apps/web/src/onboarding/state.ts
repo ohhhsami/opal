@@ -8,9 +8,10 @@ export type SetupState = {
   step: number;
   model: ModelChoice;
   claude: { installed: boolean; signIn: { how: "subscription" | "console" | "other"; plan: string | null } | null };
-  chatgpt: { installed: boolean; signedIn: boolean };
+  chatgpt: { installed: boolean; signedIn: boolean; plan: string | null };
   ears: "live" | "local";
   openai: boolean;
+  anthropic: boolean;
   cloud: boolean;
   workspace: string | null;
   name: string | null;

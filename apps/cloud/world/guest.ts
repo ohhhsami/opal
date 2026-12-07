@@ -38,6 +38,15 @@ export function init(ctx: Ctx): void {
   ctx.onEscape(() => { if (!card) return false; close(""); return true; });
   ctx.canvas.addEventListener("pointerdown", () => close(""));
 
+  // A name that is someone's account is not taken: the chosen one is forgotten and the world's is kept.
+  ctx.on("tell", (told) => {
+    if (told.type === "ready" && told.guest && chosenName() && told.name !== chosenName()) keepName("");
+    if (told.type !== "refused" || told.what !== "name") return;
+    keepName("");
+    ctx.toast(told.message);
+    ctx.emit("named", { name: told.name });
+  });
+
   let asked = false;
   ctx.on("tell", (told) => {
     if (told.type !== "ready" || !told.guest || asked || ctx.inEgg) return;

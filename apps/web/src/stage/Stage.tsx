@@ -21,7 +21,9 @@ import { BubbleContent, ChatUpdates } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named, nameOf } from "./floor.ts";
 import "./floor-watch.ts";
-import { autoVoice, endVoice, giveFloor, levels, sendTurn, setMuted, startVoice, stopVoice, thinkerSaid, useVoice } from "./voice.ts";
+// What the thinker reported is said by the hosted voice, one sentence a reply.
+import "./live-narration.ts";
+import { autoVoice, endVoice, giveFloor, levels, sendTurn, setMuted, startVoice, stopVoice, useVoice } from "./voice.ts";
 
 /** How long something just said stays above the line while the thread is shut. It fades over the last part. */
 const CAPTION_MS = 5000;
@@ -272,13 +274,6 @@ export function TalkDock() {
   const chat = useStore((s) => s.nav.chat);
   const helper = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
   const talk = useStore((s) => s.nav.talk);
-  const bubbles = useSaid(useFloor());
-  const said = useRef<string | null>(null);
-  // What the thinker reported is said by the voice, once.
-  useEffect(() => {
-    const last = bubbles.at(-1);
-    if (last && (last.requestedReply || (isDialogue(last) && last.run)) && last.who === "hatchling" && !last.mark && said.current !== last.id) { said.current = last.id; thinkerSaid(last.text); }
-  }, [bubbles]);
   // A press anywhere else shuts the thread and lets go of the line, even where the room keeps the press to itself.
   useEffect(() => {
     if (!chat) return;

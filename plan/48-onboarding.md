@@ -14,16 +14,17 @@ In this order, the owner's (2026-12-05). Each is a list of at most four bullets:
 
 | # | Step | Bullets | Checked by | May be skipped |
 |---|---|---|---|---|
-| 1 | Model | The agent is installed. Sign in. Opal answers. | The bundled program is found; the program's own word on who is signed in; one short question answered by it | No |
+| 1 | Model | The agent is installed. Sign in. Opal answers. On API: OpenAI key. Anthropic key. Opal answers. | The bundled program is found; the program's own word on who is signed in, or each maker taking its key; one short question answered by it | No |
 | 2 | Voice | On this Mac: allow the microphone, install the voice models, say hello, Opal says hello back. GPT-Live: paste the OpenAI key, allow the microphone, say hello. | The browser's permission; the models loaded; words heard (on this Mac) or a voice loud enough for long enough (GPT-Live); OpenAI taking the key | Yes |
 | 3 | Connections | Give helpers cloud computers, on your own Cloudflare. Pair a chat app. Connect your apps. Add a card to pay with. | The worker answering; a channel paired; an app signed in to; a card in the wallet | Yes |
-| 4 | Your name | One field, and Begin. | Not empty | No |
+| 4 | Your name | One field, Settings' Look under it (colour, mode, type, density, times, degrees), and Begin. | Not empty | No |
 
 - **Next** is lit only when every bullet of the step is done. Before that the button says Skip on steps 2 and 3, and is off on step 1.
 - **Back** goes one step back and keeps what was done.
 - A bullet's button that opens something opens it in a pop-up over the whole view, the app's own sheet (the owner, 2026-12-06): the sign-in terminal, a chat app, apps, the card's form. The steps stay as they are under it. Its cross and Escape shut it; in the terminal Escape goes to the program.
 - The workspace is made unasked at step 3, named Home: channels and apps belong to one. The owner is not asked to name it.
 - At Begin the name is kept, Opal's light fills the view to white, and the room opens on that white.
+- The look on step 4 is the same rows as Settings (`views/LookFields.tsx`), the owner, 2026-12-07. A colour picked there turns the sheet, the sky, Opal, the giant and the signs to it at once, by a second of easing (`onboarding/palette.ts`: Opal's four colours for each accent). The type and density turn the sheet too. The mode waits for Begin, since the sheet is dark on purpose. Times and degrees are kept on this computer at once; the rest goes to the workspace's `egg.json` at Begin.
 
 ### Model
 
@@ -31,15 +32,18 @@ Three cards, one chosen. No card is called best: each says one strength and one 
 
 | Card | Strength | Price |
 |---|---|---|
-| Claude | Carries on to your cloud computer | Pictures and live voice need OpenAI |
-| ChatGPT | Best pictures and live voice | Cloud computers sign in again |
+| Claude | Carries on to your cloud computer | Needs Pro or Max |
+| ChatGPT | Works on every plan, Free too | Cloud computers sign in again |
 | API | No subscription needed | Paid by use, costs more |
 
 - Chosen before the owner chooses (`firstModel`): a subscription already signed in, either maker's. Paying by use only when it is the one sign-in there is. With nothing signed in, Claude.
 - Claude Code and Codex ship inside Opal. The first bullet says so ("Built into Opal, nothing to do") and there is nothing to install.
-- Sign in opens a terminal in a pop-up running the maker's own program, unmodified: `claude auth login`, `codex login`, or Claude Code's Console sign-in. Opal never sees or holds the sign-in; it asks the program afterwards. The limits are in file 28.
+- Sign in opens a terminal in a pop-up running the maker's own program, unmodified: `claude auth login` or `codex login`. Opal never sees or holds the sign-in; it asks the program afterwards. The limits are in file 28.
+- **API** (the owner, 2026-12-07): no sign-in. A box per maker's key, OpenAI then Anthropic, split as Settings is, each open and checked with its maker (`GET /v1/models`) before it is kept. Either key is enough. Claude Code thinks on an Anthropic key, Codex on an OpenAI key alone (Settings `byKey`, `runs/by-key.ts`); with a subscription chosen, keys stay out of the helpers' way. `KeyBullet.tsx`.
 - The pop-up shuts itself when the program ends signed in. Shut by hand, Opal asks who is signed in again.
 - "Opal answers" asks the signed-in agent for one word. A failure shows the agent's own reason and Try again.
+- **Which plan** (the owner, 2026-12-07). Claude's comes from `claude auth status`, ChatGPT's from Codex's own app server (`account/read`, file 28). Claude Free has no Claude Code: its bullet fails with "Needs Pro or Max" and Switch, and it is never chosen first. ChatGPT Free and Go are allowed, marked Small limits.
+- **Who does what** (the owner, 2026-12-07). Next, with all three bullets done, turns the step to a row per role in place of the cards and bullets, still Model and the same bead; Next again goes to Voice, Back to the bullets. Each row is set there: Thinking (Claude, ChatGPT or API, with the plan under it and Small limits on ChatGPT Free and Go; one not signed in on this Mac, API with no key, or Claude Free, cannot be picked), At a limit (the other maker, if signed in, or Wait; not on API), Cloud (Claude, one token for all, or ChatGPT, signing in on each; the chosen model's maker until set), Pictures (Found, or Made too) and Voice (On this Mac or Live). Made pictures and live voice come from an OpenAI key whatever the plan: keys go in the API card's boxes only (the owner, 2026-12-07), never under Claude or ChatGPT; without an OpenAI key Made too and Live cannot be picked. Thinking and Voice save as the cards do; At a limit and Cloud save to Settings. A voice picked here stands on the Voice step. In the rehearsal nothing is saved. `abilities.ts`, `Abilities.tsx`, `KeyBullet.tsx` (the voice step's key bullet too).
 
 ### Voice
 
@@ -106,7 +110,7 @@ When one of Connections' four becomes connected, Opal shows what it is for, once
 
 - At the first step, with only loose stars to see, "Welcome to" stands over Opal's mark and name, large, where the scene's subject will be (the owner, 2026-12-06).
 - It stays through the model step's first bullet and goes at the second, or when the step is left, and never before 2.6 seconds (the owner, 2026-12-06). "Welcome to" fades. The mark and name do not: the one mark travels to the top left and gets small, to the place and size the app keeps it (`.chrome-top`), so the owner sees where it went.
-- While the welcome is up, the view behind it is darkened, soft at the edges, so it reads over whatever else is on the screen (the owner, 2026-12-07). The dark stays where the welcome stands: it fades out as the mark leaves and in as it comes back.
+- While the welcome is up, the view behind it is darkened, soft at the edges, so it reads over whatever else is on the screen (the owner, 2026-12-07). The dark is a deep violet multiplied into the sky, never black over it, which turns the sky grey (the owner, 2026-12-07). The dark stays where the welcome stands: it fades out as the mark leaves and in as it comes back.
 - Another model picked can undo the bullets. With fewer than two done the mark travels back and the welcome is up again, until the second is done again.
 - Otherwise it stays at the top left for the rest of setup and fades with the sheet at Begin. Setup opened past the first step starts with it there.
 - It is the app's own mark (`views/OpalBrand.tsx`) and not a shader's, on purpose: the same mark as in the room.
@@ -114,7 +118,7 @@ When one of Connections' four becomes connected, Opal shows what it is for, once
 
 ## The sheet
 
-- Opal's own sheet in its night colours: the dark tokens, the sheet surface, `.egg-button`, `.well`, the display face for the title. No colours of its own ([04-ui-library.md](04-ui-library.md)).
+- Opal's own sheet in its night colours: the dark tokens, the sheet surface, `.egg-button`, `.well`, the display face for the title. No colours of its own ([04-ui-library.md](04-ui-library.md)). Ink at night is white on dark, with no hue in the greys.
 - It is dark because the sky is. It is the one dark screen an owner in the light theme sees, and it ends in white.
 - Left of the subject, middle of the height, 440 wide. Under 820 wide it sits at the bottom, at most 64% of the height.
 - Words: the step's name, the cards, the bullets, a button. Nothing explains (E16).
@@ -137,6 +141,7 @@ When one of Connections' four becomes connected, Opal shows what it is for, once
 | `apps/web/src/onboarding/` | The sheet: `Onboarding` (the order and the scene), a file per step, `Bullet` (bullets and cards), `glyphs` (the signs), `Popup` (what a bullet's button opens), `Welcome` (the welcome and Opal's mark), `here` (whether the owner is at the page), `Rehearsal` (setup with nothing behind it) |
 | `apps/daemon/src/onboarding.ts` | `GET` and `POST /api/onboarding`, and under it `/reply`, `/openai`, `/workspace`, `/finish` |
 | `apps/daemon/src/runs/claude-sign-in.ts` | Asking Claude Code who is signed in |
+| `apps/daemon/src/runs/codex-account.ts` | Asking Codex which ChatGPT plan is signed in |
 
 ## Not in setup
 
@@ -157,4 +162,6 @@ What Opal acts out, the same day: all four in the rehearsal at 1440 and 600 wide
 
 The welcome, the same day, in the rehearsal at 1440 and 600 wide: it stands still over the stars, stays with one bullet done, leaves at the second, and the mark comes to rest at 26, 19, 65 by 32, where the app's is; another model picked brings it back and the second bullet sends it off again; reduced motion cuts; the real setup opened at Connections has it there from the start. On the real model step, with the daemon's answers made up in the browser: all three done already leaves after 2.6 seconds, ChatGPT not signed in brings it back, signed in sends it off, and it stays off through Voice and back.
 
-Not proven: an act waiting while the page is behind another window or tab (only an idle pointer was tried), Opal acting out a cloud, chat app, app or card really connected, a real sign-in from the pop-up's terminal, a chat app or an app connected from its pop-up with a real cloud or on the shared worker, a real OpenAI key, a spoken hello to the voice on this Mac (a test tone is not speech), the cloud set up from here, a card added from here, WebGL2 on a machine without WebGPU.
+The plan and what it can do, 2026-12-07: Codex's app server named this Mac's ChatGPT plan (Pro) and Claude Code its (Max) through a private daemon; in headless Chrome at 1440 and 600 wide, with the daemon's answer changed in the browser, the summary for Claude Max, ChatGPT Go (Small limits), ChatGPT with a key and live voice, and Claude Free failing with Switch and no summary. Then the rows: Wait, Cloud ChatGPT, Voice Live and Thinking ChatGPT each saved, Made too and Live greyed without a key, none under Claude, and the bead unmoved. Then the API card: an OpenAI and an Anthropic box, a refused Anthropic key with its reason, an OpenAI key saved and Next open on it alone, and the rows following it (Cloud ChatGPT, Key for all; Made and found). `apps/daemon/test/plan-holds.test.ts`, `apps/web/test/abilities.test.ts`.
+
+Not proven: a real Free, Go or Plus sign-in, a plan changed or signed out while a helper works (only by tests), live voice refused and the voice on this Mac taking over (only by tests), an act waiting while the page is behind another window or tab (only an idle pointer was tried), Opal acting out a cloud, chat app, app or card really connected, a real sign-in from the pop-up's terminal, a chat app or an app connected from its pop-up with a real cloud or on the shared worker, a real OpenAI key, a spoken hello to the voice on this Mac (a test tone is not speech), the cloud set up from here, a card added from here, WebGL2 on a machine without WebGPU.

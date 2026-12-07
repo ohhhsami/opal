@@ -137,6 +137,8 @@ textarea.field { height: auto; padding: 9px 12px; white-space: pre-wrap; overflo
 .list { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 6px 10px; border-radius: 12px; color: var(--egg-ink); transition: background 140ms, box-shadow 160ms; }
 button.row, a.row { cursor: pointer; }
+/* A full list scrolls; its rows never squeeze to fit. After .row, whose all: unset would undo it. */
+.list > * { flex-shrink: 0; }
 button.row:hover, a.row:hover { background: var(--egg-hover); }
 .row[data-active] { background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line), 0 6px 14px -8px var(--egg-shadow); }
 .row-text { flex: 1; display: grid; gap: 1px; min-width: 0; }

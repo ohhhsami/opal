@@ -21,7 +21,7 @@ What this file decides: the public area as a place. Everyone is one shared 3D wo
 - **Topics come from the thing.** The assistant that builds a site names up to four in `opal.site.json` (`topics`). With none, a thing stands under `writing` (a document), `together` or `websites`.
 - **Its picture.** When a thing is published, Chrome on the owner's computer opens it and takes a picture (1280 by 800, kept at half size as a JPEG), which goes up beside its files. The world draws the picture on the thing's card, in the inspector and in search. A thing with no picture yet shows its title on colour.
 - **Where things stand is arithmetic** on ids and counts: the same things always stand in the same places. Two topics are one pillar when they share at least two things, a fifth of their things, and more than chance would give.
-- **Order round a topic**: opens times four, plus up to six points for being less than three days old. The first three are large, ten are shown, the rest are found by searching.
+- **Order round a topic**: opens times four (an open counts once a day for each address), plus up to six points for being less than three days old. The first three are large, ten are shown, the rest are found by searching.
 - **Laid out again** three seconds after anything is published, changed or taken down, and at most once a minute for opens. A page asks what changed every ten seconds.
 - **Sent by cell.** The world is cut into cells 64 wide. A page is sent the 13 by 13 cells round the person (11 by 11 on a narrow screen), and asks again when they come within two cells of the edge.
 
@@ -63,7 +63,7 @@ Everyone follows the home’s resolved light or dark appearance, including in Ti
 - **Assistants live on the plazas.** Each end of a plaza is a yard run by the room's own life ([22-room-life.md](22-room-life.md)): a few assistants of mixed kinds and ages (two in three a figure, the rest the ten and the Monsters) play the pen's game of the moment (catch, tag, football, follow the leader), bounce on the pad, sleep on bean bags, sit round a table and talk in turns with drawn bubbles; the winged ones fly over it. Who talks and who sleeps changes every minute or so. Only the two nearest yards fill, with three assistants in one and two in the other.
 - One local flight at a time passes through the topics or the arrival area. It alternates between a lone figure, a talking pair and a chasing pair. People who actually join have their own figures and presence.
 - **A new thing is carried in.** For ten minutes after a thing is published, one of them flies to where it stands with a lacquer parcel and says its title.
-- **A guest is seen too** (owner, 2026-12-02: the world is a site, so people come without an account). A visitor not signed in flies, searches, reads, hears voices and sees shares near them, and is shown to others under a name of their own. On arrival a small card asks for it, with Sign in beside; leaving it blank or closing the card keeps a name made by chance (two words, like `Quiet Otter`). The name is kept in the browser (`egg-world-guest-name`) and changed from the choice of creature, which for a guest is Opal's list only. A guest's name pill has no dot: the dot is an account's. A guest has no words and no sharing: Talk shows only the nine glad reactions (`GUEST_REACTIONS`), and the room refuses anything else from them. Inside Opal the card is not shown: there Opal signs in.
+- **A guest is seen too** (owner, 2026-12-02: the world is a site, so people come without an account). A visitor not signed in flies, searches, reads, hears voices and sees shares near them, and is shown to others under a name of their own. On arrival a small card asks for it, with Sign in beside; leaving it blank or closing the card keeps a name made by chance (two words, like `Quiet Otter`). The name is kept in the browser (`egg-world-guest-name`) and changed from the choice of creature, which for a guest is Opal's list only. A guest's name pill has no dot: the dot is an account's. A guest has no words and no sharing: Talk shows only the nine glad reactions (`GUEST_REACTIONS`), and the room refuses anything else from them. Inside Opal the card is not shown: there Opal signs in. A guest may not take an account's name, however it is written (`Théo!` is `theo`): the room says Taken and the name made by chance stays.
 - **Arriving**, everyone looks at the pillar that matters most, each from a spot a little to one side, so two people do not stand in one another.
 - **One window each.** The same person in a second window takes the place of the first; the first says so and comes back when it is looked at again.
 
@@ -93,6 +93,10 @@ One window. During loading, only Opal’s glass orb is visible on a solid backgr
 
 Inside Opal the top right belongs to what is waiting for the owner (cards about 320 px wide and up to 420 px tall), so there a pop-up stands in the middle of the window and moves left only when it would reach them, the inspector sits at the bottom right, small, and the dock stands 44 px higher on a narrow window, clear of the Posts button ([49-world-posts.md](49-world-posts.md)); not in a private world, which has no such button. Opal's talk line is hidden while the world shows. With a mouse, Opal's header also starts tucked away and the world takes the top gutter. Resting on the top edge or focusing a header control brings it back over the world (E14, E16). The header stays visible on devices without hover.
 
+## Out of the way
+
+What stands over the world all the time moves off the screen when the pointer is not near it: the panel (Everyone's, or a built world's) slides out to the left, the dock and Build's belt down, and inside Opal the Posts button to the left. Each goes 3 s after the pointer leaves its place, and at once while the person moves (flying, carried, or in a body). It stays while the pointer is on it, while a field in it has the keys or a key focus is in it, or while something it opened is open (the body picker, Ask Opal). The pointer coming within 56 px of its place brings it back; opening a tab for the person (a chat thread from someone's card) brings everything back. Pop-ups, cards, the inspector and what was clicked are not among these. Only with a mouse: on touch everything stays. The world page decides for Opal's Posts button too, since the pointer is in its page: Opal says where the button lies (`egg:posts-at`) and the world says when it goes (`egg:posts-away`); on the button, and for 3 s after leaving it, it stays (owner, 2026-12-07) (E14, E16).
+
 ## Kept from sliding
 
 - Motes and clouds fill boxes that follow the view, so a large world is not empty of them.
@@ -105,6 +109,20 @@ Inside Opal the top right belongs to what is waiting for the owner (cards about 
 - Nothing stops the page while it flies (E14). A shader for a new kind of thing is written in the background and the thing shows a moment late; only a change of lights (day to night, the first frame) writes them at once. The cable's shaders are written during loading.
 - A body of a kind not yet seen is sculpted on another thread, and its wearer appears when it is done. The page's own person is sculpted at once.
 - A lamp's light is worked out only on what is within its reach, and not at all while it is dark, so night costs a frame what day does. The three lights a display spills are always in the scene, dark when no display is near, so the count of lights never changes as the person moves.
+
+## Kept from crowding
+
+Numbers are in `GUARD`, `WORLD_RATES` and `ROOM_RATES` in `apps/cloud/src/world/guard.ts`, and the room size in `apps/cloud/src/world/world-object.ts` (`MAX_PEOPLE`). The same holds in a built world and in a published thing's room.
+
+- **Near you is bounded by distance, not by count.** However many gather in one place, a page is sent only the cells round the person (above), hears talk from the nearest 20 within 180, voice fading to nothing at 96, and a share from the nearest 20 within 96, straight between people (`WORLD_TALK`). A packed pillar thins to silhouettes and dots; it never grows what a page draws or receives.
+- **Room size**: a room holds at most 400 people. Everyone is one object (`public`), so the whole public world is one room of 400; a built world and a published thing's room are each their own. A socket asked for past the cap is refused with `503` "full". Guests fill at most four fifths of a room, so a signed-in person still gets in when guests have filled it.
+- **Guests**: at most 8 from one address, so a household or an office fits and a script does not. The address is kept only as a short salted hash.
+- **Pace**: every message has one. Positions 12 a second, a share's title one a second, a guest's name one in two seconds, everything together 25 a second (60 in a published thing's room, where each keystroke is a message). Past it a message is dropped; 400 dropped in ten seconds and the socket is closed.
+- **Origin**: a live socket opened from another site's page is refused. A script with no page is let in, under the limits above.
+
+## When Everyone fills
+
+Not built: the public world is the single object `public`, so once it holds 400 the 401st is turned away. For personal and early use this is the whole need. Should Everyone ever fill, the path is to instance it rather than raise one object's count (a Durable Object is one machine): keep `public` as the layout and directory of things — which is read-only to a visitor and the same for all — and put people into numbered rooms `public/2`, `public/3` that share that layout, a new room opened only when the ones before it are near full and closed when it empties. People who came together (a share, a follow, a built world's door) are placed in one room. This is an open decision ([13-open-decisions.md](13-open-decisions.md)); its default is to stay single until a real world nears 400.
 
 ## As built
 

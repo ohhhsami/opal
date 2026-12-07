@@ -15,12 +15,14 @@ What this file decides: how a cloud assistant thinks with the owner's own subscr
 
 - Setup ([48-onboarding.md](48-onboarding.md)) has a terminal that runs Anthropic's own `claude auth login`, with the Claude Code that ships inside Opal, unmodified: for a subscription, or for the Console, paid by use. Claude Code keeps the sign-in where it always does.
 - Opal asks `claude auth status` who is signed in and how, and asks again when the terminal ends. It never reads or holds the sign-in. The page can only name these fixed commands; it never sends one.
+- Claude Code comes with Pro, Max, Team and Enterprise, not Free (checked 2026-12-07). Setup says so for a Free sign-in.
 
 ## The ChatGPT subscription
 
 - Settings has a row under the model keys, ChatGPT subscription. Its one line says where the subscription is signed in: this Mac, and how many cloud assistants.
 - **This Mac.** Sign in opens a terminal in the row that runs OpenAI's own `codex login`, with the Codex that ships inside Opal (the adapter's), unmodified. It opens the owner's browser, and Codex keeps the sign-in where it always does. Sign out runs `codex logout`. A key in the environment is left out, so the sign-in made is the subscription's.
 - Opal asks `codex login status` whether Codex is signed in with ChatGPT, keeps the answer for half a minute, and asks again when the terminal ends. It never reads or holds the sign-in. Local assistants use it when the assistant brain is Codex.
+- **Which plan.** Opal starts Codex's own `codex app-server` and asks `account/read`, which names the plan (Free, Go, Plus, Pro, Business, Enterprise, Edu), and keeps the answer as long as the sign-in's. `runs/codex-account.ts`. Codex comes with every ChatGPT plan, Free and Go with small limits (checked 2026-12-07). The plan gives Codex only: GPT-Live and made pictures need an OpenAI key.
 - **The cloud.** The row lists every assistant made with a cloud half, the signed-in ones marked. Pressing one that is not opens its page on the Terminal with the ChatGPT sign-in started, as a run that needs one does. That sign-in is by device code, which a personal account turns on once in ChatGPT's security settings.
 - Choosing OpenAI for cloud assistants needs no key. With none, the row opens to show who is signed in. A machine that is not signed in falls back in the order below.
 - Not built: one ChatGPT sign-in held in the worker for every machine, as Claude's token is. On a personal plan it would mean renewing the sign-in outside Codex, which OpenAI's guidance leaves out. **Ask the owner first.**

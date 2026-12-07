@@ -3,7 +3,7 @@
 // went up. Nothing here takes words to post: every post is the helper's own, and waits for a yes as a card.
 import { Icon, PressNote, usePressing } from "@egg/blocks";
 import { WORLD_POSTS } from "@egg/schema/world-posts";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Face } from "../../stage/Face.tsx";
 import { nameOf } from "../../stage/floor.ts";
@@ -77,8 +77,48 @@ function Choices({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Whether the world has the button go off the screen now, and whether because the person moves. */
+export type PostsAway = { away: boolean; moving: boolean };
+/** Under the pointer, and for this long after it leaves, the button stays whatever the world says. */
+const STAY_MS = 3000;
+
+/**
+ * The button goes off the screen with the world's own controls (plan/35-world.md, Out of the way). The pointer is in
+ * the world's page, so the world says when, once told where the button lies (`place`).
+ */
+function PostsButton({ helper, away, place, onOpen }: { helper: string | null; away: PostsAway; place: (el: HTMLElement | null) => void; onOpen: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const timer = useRef(0);
+  const [stay, setStay] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    place(el);
+    const seen = new ResizeObserver(() => place(el));
+    seen.observe(el);
+    if (el.offsetParent) seen.observe(el.offsetParent);
+    return () => { seen.disconnect(); place(null); };
+  }, [place]);
+  // Moving lets go at once, unless the pointer is on it.
+  useEffect(() => {
+    if (!away.away || !away.moving || ref.current?.matches(":hover")) return;
+    clearTimeout(timer.current);
+    setStay(false);
+  }, [away]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button" ref={ref} className="wp-foot egg-surface" data-on={helper ? "" : undefined} data-away={away.away && !stay ? "" : undefined} onClick={onOpen}
+      onPointerEnter={() => { clearTimeout(timer.current); setStay(true); }}
+      onPointerLeave={() => { clearTimeout(timer.current); timer.current = window.setTimeout(() => setStay(false), STAY_MS); }}
+    >
+      {helper ? <Face id={helper} size={20} /> : <Icon name="pen" size={14} />}Posts
+    </button>
+  );
+}
+
 /** Over the world window: the offer when it is due, else the button. */
-export function WorldPosts() {
+export function WorldPosts({ away, place }: { away: PostsAway; place: (el: HTMLElement | null) => void }) {
   const view = useWorldPosts();
   const [open, setOpen] = useState(false);
   useEffect(() => { void readWorldPosts(); }, []);
@@ -95,9 +135,5 @@ export function WorldPosts() {
       </div>
     );
   }
-  return (
-    <button type="button" className="wp-foot egg-surface" data-on={view.helper ? "" : undefined} onClick={() => setOpen(true)}>
-      {view.helper ? <Face id={view.helper} size={20} /> : <Icon name="pen" size={14} />}Posts
-    </button>
-  );
+  return <PostsButton helper={view.helper} away={away} place={place} onOpen={() => setOpen(true)} />;
 }

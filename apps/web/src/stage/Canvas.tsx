@@ -102,17 +102,17 @@ export function Canvas() {
   const framed = useRef(cards.length === 0);
   useEffect(() => {
     if (!allMeasured) return;
-    if (target && !cards.some((card) => card.id === target)) {
+    if (target && !cards.some((card) => card.id === target) && !pending.some((p) => p.id === target)) {
       go({ canvasTarget: undefined });
     } else if (target && c.pos[target]) {
       framed.current = true;
-      follow(target);
+      follow(target, true);
       go({ canvasTarget: undefined });
     } else if (!target && !arrangement && !framed.current) {
       framed.current = true;
       requestAnimationFrame(settle);
     }
-  }, [allMeasured, arrangement, target, cards, c.pos]);
+  }, [allMeasured, arrangement, target, cards, pending, c.pos]);
 
   return (
     <div className="canvas" ref={ref} data-tool={board.tool}

@@ -53,7 +53,9 @@ export type ToEgg =
   | { type: "egg:watch-world"; thread: string }
   | { type: "egg:world-ready" }
   /** Whether the world shown is a private one: Opal's own Posts control stays out of those (plan/49-world-posts.md). */
-  | { type: "egg:world-visibility"; private: boolean };
+  | { type: "egg:world-visibility"; private: boolean }
+  /** Whether Opal's Posts button goes off the screen now (away.ts), Opal having said where it lies with `egg:posts-at`. */
+  | { type: "egg:posts-away"; away: boolean; moving: boolean };
 /** One line of a talk with someone simulated: the person's, or its own. */
 export type NpcTurn = { who: "you" | "it"; text: string };
 export const tellEgg = (message: ToEgg): void => { if (inEgg) parent.postMessage(message, "*"); };

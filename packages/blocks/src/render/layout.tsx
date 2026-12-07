@@ -1,5 +1,5 @@
 // Layout blocks. A page is a panel in the room, not an endless document: it fits its panel.
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, startTransition, useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 import { EditText } from "../core/edit-text.tsx";
 import { type BlockProps, registerBlock } from "../core/registry.ts";
 import { useRevealed } from "../core/reveal.ts";
@@ -142,16 +142,25 @@ function Tabs({ c }: BlockProps<{ tabs: { label: string; child: string }[]; look
   useEffect(() => { const i = asked ? c.tabs.findIndex((t) => asked.path.includes(t.child)) : -1; if (i >= 0) setAt(i); }, [asked?.n]);
   const tab = c.tabs[Math.min(at, c.tabs.length - 1)];
   const rename = (i: number, label: string) => s.patch(c.id, { tabs: c.tabs.map((t, j) => (j === i ? { ...t, label } : t)) }, "Rename a tab");
+  const body = useRef<HTMLDivElement>(null);
+  // In a paged record a new tab opens at its first page, in the same transition as the switch.
+  const open = (i: number) => startTransition(() => {
+    setAt(i);
+    body.current?.dispatchEvent(new CustomEvent("egg:show-in-reader", { bubbles: true, cancelable: true, detail: body.current }));
+  });
+  const side = c.look === "side";
   return (
     <div className="egg-tabs" data-look={c.look ?? "line"}>
-      <div className="egg-tabs-strip" role="tablist">
+      {/* Beside the body, the strip follows a long tab onto each page of a paged record. */}
+      <div className="egg-tabs-strip" role="tablist" data-pin={side || undefined}>
         {c.tabs.map((t, i) => (
-          <button type="button" key={t.child} role="tab" aria-selected={i === at} className="egg-tab" onClick={() => { if (document.startViewTransition) document.startViewTransition(() => setAt(i)); else setAt(i); }}>
+          <button type="button" key={t.child} role="tab" aria-selected={i === at} className="egg-tab" onClick={() => open(i)}>
             {i === at && s.editable ? <EditText value={t.label} onCommit={(l) => rename(i, l)} /> : t.label}
           </button>
         ))}
       </div>
-      <div className="egg-tab-body">{tab && s.render(tab.child)}</div>
+      {/* React captures the new tab only once it is drawn: a slow frame keeps the old one a moment longer, never a blank. */}
+      <div className="egg-tab-body" ref={body}><ViewTransition>{tab && s.render(tab.child)}</ViewTransition></div>
     </div>
   );
 }

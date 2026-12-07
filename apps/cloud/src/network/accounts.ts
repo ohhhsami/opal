@@ -12,6 +12,7 @@ export function migrateAccounts(sql: Sql): void {
   sql.exec("CREATE TABLE IF NOT EXISTS links (code TEXT PRIMARY KEY, secret TEXT NOT NULL, account TEXT, expires INTEGER NOT NULL)");
   sql.exec("CREATE TABLE IF NOT EXISTS owned (account TEXT NOT NULL, site TEXT NOT NULL, source TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (account, site))");
   sql.exec("CREATE INDEX IF NOT EXISTS owned_source ON owned (account, source)");
+  sql.exec("CREATE INDEX IF NOT EXISTS accounts_bare ON accounts (replace(name, '-', ''))");
   sql.exec("CREATE TABLE IF NOT EXISTS attempts (who TEXT NOT NULL, slot INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (who, slot))");
   sql.exec("CREATE TABLE IF NOT EXISTS worlds (account TEXT NOT NULL, world TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY (account, world))");
   for (const add of ["ALTER TABLE accounts ADD COLUMN valid_after INTEGER NOT NULL DEFAULT 0", "ALTER TABLE links ADD COLUMN grant TEXT", "ALTER TABLE links ADD COLUMN port INTEGER NOT NULL DEFAULT 0"]) {
@@ -23,6 +24,8 @@ export type Passkey = { id: string; account: string; publicKey: string; counter:
 type PasskeyRow = { id: string; account: string; public_key: string; counter: number; transports: string };
 
 export const accountByName = (sql: Sql, name: string): Account | null => sql.exec<Account>("SELECT id, name FROM accounts WHERE name = ?", name)[0] ?? null;
+/** Whether a name, written as an account name is with no dashes, is an account's: a guest may not take it. */
+export const nameTaken = (sql: Sql, bare: string): boolean => !!bare && sql.exec("SELECT 1 FROM accounts WHERE replace(name, '-', '') = ? LIMIT 1", bare).length > 0;
 export const accountById = (sql: Sql, id: string): Account | null => sql.exec<Account>("SELECT id, name FROM accounts WHERE id = ?", id)[0] ?? null;
 
 export function addAccount(sql: Sql, account: Account, key: Omit<Passkey, "account">, now: Date): void {

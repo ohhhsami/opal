@@ -19,7 +19,7 @@ import { NoComputer, type Profile, Routines, Work } from "./HatchlingRoutine.tsx
 import { EvolutionTab } from "./EvolutionTab.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { Sheet } from "./overlays.tsx";
-import { Seg } from "./Settings.tsx";
+import { Seg } from "./LookFields.tsx";
 import { CloudAnswers } from "./CloudAnswers.tsx";
 import { Terminal } from "./Terminal.tsx";
 import { allowCloud } from "../waiting.ts";

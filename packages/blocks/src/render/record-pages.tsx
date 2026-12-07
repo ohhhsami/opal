@@ -10,6 +10,24 @@ function pagesOf(content: HTMLElement, target: Element | Range): number[] {
   return Array.from(target.getClientRects(), (part) => Math.floor((part.left - rect.left + 1) / stride));
 }
 
+/** An element marked `data-pin` (a side tab strip) follows its parent onto every page the parent runs onto,
+ *  at the top of that page's part of it. It moves only on screen, so the breaks stay the same. */
+function pinAll(content: HTMLElement, page: number) {
+  const pins = content.querySelectorAll<HTMLElement>("[data-pin]");
+  if (!pins.length) return;
+  const scale = content.getBoundingClientRect().width / content.clientWidth || 1;
+  const stride = content.clientWidth + columnGap(content);
+  for (const pin of pins) {
+    pin.style.removeProperty("translate");
+    const home = pagesOf(content, pin)[0];
+    const parent = pin.parentElement!;
+    const at = pagesOf(content, parent).indexOf(page);
+    if (home === undefined || at < 0 || page <= home) continue;
+    const top = (parent.getClientRects()[at]!.top - pin.getBoundingClientRect().top) / scale;
+    pin.style.translate = `${(page - home) * stride}px ${top}px`;
+  }
+}
+
 /** The browser breaks the live record into columns, so even a single paragraph can run onto the next page. */
 export function RecordPages({ children }: { children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -19,6 +37,8 @@ export function RecordPages({ children }: { children: ReactNode }) {
   const [count, setCount] = useState(1);
   const [at, setAt] = useState(0);
   const page = limitPage(at, count);
+  const shown = useRef(page);
+  shown.current = page;
 
   useLayoutEffect(() => {
     const box = frame.current!;
@@ -38,6 +58,7 @@ export function RecordPages({ children }: { children: ReactNode }) {
       }
       setCount(pages);
       setAt((n) => limitPage(n, pages));
+      pinAll(text, limitPage(shown.current, pages));
     };
 
     let pending = 0;
@@ -70,6 +91,8 @@ export function RecordPages({ children }: { children: ReactNode }) {
       document.fonts.removeEventListener("loadingdone", schedule);
     };
   }, []);
+
+  useLayoutEffect(() => pinAll(content.current!, page), [page, count]);
 
   // When Tab reaches a control on another page, bring that page into view. A long editor can span several pages.
   const showFocused = (target: HTMLElement) => {

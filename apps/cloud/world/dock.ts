@@ -3,6 +3,7 @@
 // Talk holds two things, chosen by tiles at the box's left as Share's kinds are: Talk (words and reactions to
 // everyone near) and Chat thread (with one who is near, plan/51-personality.md). A visitor not signed in has Talk.
 // Each part fills its slot, as in the panel: to them Talk and Chat thread are two tabs still.
+import { goesAway, placeOf } from "./away.ts";
 import type { Ctx, Tab } from "./ctx.ts";
 import type { IconName } from "./icon-paths.ts";
 import { createTabs, el, icon, type TabDef } from "./parts.ts";
@@ -26,6 +27,7 @@ export function createDock(ctx: Ctx) {
   const rail = el("div", "dock-rail glass", {}, el("div", "dock-rail-in", {}, tabs.bar));
   box.append(rail, el("div", "dock-box glass", {}, ...tabs.views));
   ctx.ui.append(box);
+  goesAway(box);
 
   // Talk's two ways: a tile and a place for each.
   let way: Way = "talk";
@@ -57,9 +59,10 @@ export function createDock(ctx: Ctx) {
 
   // What else sits at the bottom (the one line, a guest's name, a world's card) keeps clear by this: how far the
   // dock's top is from the window's bottom. Nothing while it is not there.
+  // By its place, not where it is drawn: moved off the screen (away.ts) it still holds its room.
   const measure = (): void => {
-    const rect = box.getBoundingClientRect();
-    document.documentElement.style.setProperty("--dock-top", `${rect.height > 0 ? Math.round(innerHeight - rect.top) : 0}px`);
+    const at = placeOf(box);
+    document.documentElement.style.setProperty("--dock-top", `${at ? Math.round(innerHeight - at.top) : 0}px`);
   };
   new ResizeObserver(measure).observe(box);
   ctx.on("resize", measure);

@@ -4,7 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import type { Account } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
-import { accountById, accountByName, addAccount, approveLink, bumpCounter, disown, disownWorld, endSessions, keepChallenge, mayTry, migrateAccounts, own, ownedBy, ownedSource, ownedWorlds, ownWorld, passkey, sessionLive, startLink, takeChallenge, takeLink, type Owned } from "./accounts.ts";
+import { accountById, accountByName, addAccount, approveLink, bumpCounter, disown, disownWorld, endSessions, keepChallenge, mayTry, migrateAccounts, nameTaken, own, ownedBy, ownedSource, ownedWorlds, ownWorld, passkey, sessionLive, startLink, takeChallenge, takeLink, type Owned } from "./accounts.ts";
 import { randomId } from "./token.ts";
 import type { CreatureDoc } from "@egg/schema/creature";
 import { dropFigure, figure, figuresOf, keepFigure, lookOf, migrateFigures, ownerOf, setLook, type Kept } from "../figures/store.ts";
@@ -99,6 +99,8 @@ export class Accounts extends DurableObject<Env> {
   live(account: string, issued: number): boolean { return sessionLive(this.#sql, account, issued); }
   endSessions(account: string): void { endSessions(this.#sql, account, new Date()); }
 
+  /** A guest's name that is an account's, written bare (see world/guard.ts). */
+  nameTaken(bare: string): boolean { return nameTaken(this.#sql, bare); }
   named(names: string[]): string[] { return names.filter((name) => accountByName(this.#sql, name)); }
   owned(account: string): Owned[] { return ownedBy(this.#sql, account); }
   reserve(account: string, source: string, candidate: string): string {

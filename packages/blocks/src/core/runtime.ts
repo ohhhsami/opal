@@ -75,6 +75,9 @@ export type SurfaceCtx = {
   deck?: { fill?: boolean; cover?: React.ReactNode };
   /** The page flows instead of folding into tabs: a delivered document or presentation. */
   flow?: boolean;
+  /** Unique to this surface. Block ids repeat across surfaces (every page has a "root"), and a view transition
+   *  with one name twice is aborted, so a block's transition name starts with this. */
+  scope: string;
 };
 
 const SurfaceContext = createContext<SurfaceCtx | null>(null);

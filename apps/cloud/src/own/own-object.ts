@@ -7,6 +7,7 @@ import { OWN_LIMITS, OWN_MINI, type MiniMotion, type MemberChange, type WorldEnt
 import { tidy, WORLD_TALK, type WorldSend, type WorldTell } from "@egg/schema/world";
 import { randomId } from "../network/token.ts";
 import type { Sql } from "../store/sql.ts";
+import { fromOf as addressOf, Gates, guestMayEnter, nameTaken, WORLD_RATES } from "../world/guard.ts";
 import { Room } from "../world/room.ts";
 import { moveOf } from "@egg/schema/platform-motion";
 import { changeMember, entry } from "./admission.ts";
@@ -15,7 +16,7 @@ import { normaliseScene, sceneBytes } from "./normalise.ts";
 import { leaving, mayDrop, mayPut, mayReset, newBudget, orphans, resetKeys, roleIn, spend, type Budget, type Held } from "./state.ts";
 import { getScene, getWorld, makeWorld, migrateOwn, noteOf, patchWorld, removeScene, setNote, stateAll, stateDrop, statePut, wipeOwn, writeScene, type NewWorld, type OwnPatch } from "./store.ts";
 
-type Kept = { id: string; name: string; guest: boolean; x: number; y: number; z: number; heading: number; here: boolean };
+type Kept = { id: string; name: string; guest: boolean; x: number; y: number; z: number; heading: number; here: boolean; from?: string };
 type From = { x: number; y: number; z: number };
 /** What a change came to: done, or why not, as the router says it. `version` is there when a save was made from an older one. */
 export type Did<T> = { ok: true; value: T } | { ok: false; status: number; error: string; version?: number };
@@ -44,6 +45,7 @@ export class OwnWorld extends DurableObject<Env> {
   #sockets = new Map<string, WebSocket>();
   #saved = new Map<string, number>();
   #budgets = new Map<string, Budget>();
+  #gates = new Gates(WORLD_RATES);
   #state: Map<string, Held>;
   #reports: Promise<void> = Promise.resolve();
   /** The miniature the shared world last said it holds of this one. */
@@ -239,9 +241,13 @@ export class OwnWorld extends DurableObject<Env> {
     const header = request.headers.get("x-egg-account");
     const account = header ? (JSON.parse(decodeURIComponent(header)) as Account) : null;
     if (entry(world, account) !== "enter") return new Response("Approval required", { status: 403 });
+    const from = addressOf(request);
+    // One address brings a few guests, and guests leave room for people who signed in.
+    if (!account && !guestMayEnter([...this.#sockets.values()].map((s) => s.deserializeAttachment() as Kept), from, MAX_PEOPLE)) return new Response("full", { status: 503 });
     const id = account ? account.id : `g_${randomId(10)}`;
-    // A guest names themself in the address, or is named by chance.
-    const asked = account ? "" : tidy(new URL(request.url).searchParams.get("n"), WORLD_TALK.nameMax);
+    // A guest names themself in the address, or is named by chance. Not with an account's name.
+    let asked = account ? "" : tidy(new URL(request.url).searchParams.get("n"), WORLD_TALK.nameMax);
+    if (asked && (await nameTaken(this.env, asked))) asked = "";
     const first = !!account && this.#signedIn() === 0;
     // The same person in a second window: the first is let go, and only then is the new one put in its place.
     const old = this.#sockets.get(id);
@@ -250,7 +256,7 @@ export class OwnWorld extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     this.#room.enter(id, account ? account.name : asked, !account);
     const name = this.#room.people.get(id)!.name;
-    server.serializeAttachment({ id, name, guest: !account, x: 0, y: 0, z: 0, heading: 0, here: false } satisfies Kept);
+    server.serializeAttachment({ id, name, guest: !account, x: 0, y: 0, z: 0, heading: 0, here: false, from } satisfies Kept);
     this.#sockets.set(id, server);
     this.#tell(id, { type: "ready", me: account, id, guest: !account, name });
     this.#tell(id, { type: "own:state", state: Object.fromEntries([...this.#state].map(([key, held]) => [key, held.value])), now: Date.now(), role: roleIn(world, account) });
@@ -262,13 +268,22 @@ export class OwnWorld extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
+  override async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string" || message.length > MAX_FRAME) return;
     const kept = socket.deserializeAttachment() as Kept | null;
     if (!kept || this.#sockets.get(kept.id) !== socket) return;
     let m: WorldSend | OwnSend;
     try { m = JSON.parse(message) as WorldSend | OwnSend; } catch { return; }
     if (!m || typeof m !== "object" || typeof m.type !== "string") return;
+    // Every kind of message has a pace. Far past it, the socket is closed.
+    const pace = this.#gates.pass(kept.id, m.type, Date.now());
+    if (pace === "close") { this.#gone(kept.id, socket); try { socket.close(1008, "too fast"); } catch { /* already closed */ } }
+    if (pace !== "ok") return;
+    if (m.type === "name" && kept.guest) {
+      const name = tidy(m.name, WORLD_TALK.nameMax);
+      if (name && (await nameTaken(this.env, name))) return this.#tell(kept.id, { type: "refused", what: "name", message: "Taken", name: this.#room.people.get(kept.id)?.name ?? kept.name });
+      if (this.#sockets.get(kept.id) !== socket) return;
+    }
     switch (m.type) {
       case "own:put": return this.#put(kept, m.key, m.value);
       case "own:drop": return this.#drop(kept, m.key);
@@ -354,6 +369,7 @@ export class OwnWorld extends DurableObject<Env> {
     this.#sockets.delete(id);
     this.#saved.delete(id);
     this.#budgets.delete(id);
+    this.#gates.forget(id);
     this.#room.leave(id);
     for (const key of leaving(id, this.#state)) this.#forget(key);
     if (replaced || before === this.#signedIn()) return;

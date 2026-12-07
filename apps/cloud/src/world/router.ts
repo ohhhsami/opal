@@ -4,7 +4,9 @@ import { WORLD, WORLD_ROUTES, type WorldHit, type WorldMeta } from "@egg/schema/
 import type { WorldPost } from "@egg/schema/world-posts";
 import { fail } from "../http.ts";
 import { mergePage, shardName } from "../network/directory.ts";
+import { isOurs } from "../network/router.ts";
 import { whoAsks } from "../network/token.ts";
+import { passOn } from "./guard.ts";
 import { worldPage } from "./page.ts";
 import { listedPost } from "./posts.ts";
 import { worldPosts } from "./posts-router.ts";
@@ -56,11 +58,9 @@ export async function world(request: Request, env: Env): Promise<Response | null
       return open({ worlds: await stub.lives({ x0: cell("x0"), x1: cell("x1"), z0: cell("z0"), z1: cell("z1") }, at, held) }, at ? 0 : 5);
     }
     case "worldSocket": {
+      if (!isOurs(request, url)) return fail(403, "Wrong origin");
       const who = await whoAsks(secret, request, new Date());
-      const headers = new Headers(request.headers);
-      headers.delete("x-egg-account");
-      if (who) headers.set("x-egg-account", encodeURIComponent(JSON.stringify(who.account)));
-      return stub.fetch(new Request(request, { headers }));
+      return stub.fetch(await passOn(request, who?.account ?? null, secret));
     }
   }
 }

@@ -116,7 +116,7 @@ describe("setup, a step at a time", () => {
     const res = await fetch(`http://127.0.0.1:${daemon.port}${path}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return { status: res.status, body: (await res.json()) as T };
   };
-  type State = { step: number; model: string; ears: string; openai: boolean; workspace: string | null; name: string | null; claude: { installed: boolean; signIn: unknown } };
+  type State = { step: number; model: string; ears: string; openai: boolean; anthropic: boolean; workspace: string | null; name: string | null; claude: { installed: boolean; signIn: unknown } };
   type Status = { egg: string | null; onboarding: boolean };
 
   it("chooses a subscription that is signed in first, either maker's, and paying by use last", () => {
@@ -160,6 +160,42 @@ describe("setup, a step at a time", () => {
     expect(await onboarding.openaiTakes(key, async () => { throw new Error("offline"); })).toEqual({ ok: false, reason: "Could not reach OpenAI" });
   });
 
+  it("keeps an Anthropic key only once Anthropic has taken it", async () => {
+    expect((await ask("/api/onboarding/anthropic", { key: "sk-test-0123456789abcdefghij" })).body).toEqual({ ok: false, reason: "That is not an Anthropic key" });
+    const key = "sk-ant-test-0123456789abcdef";
+    const seen: string[] = [];
+    const answers = (status: number): typeof fetch => async (url, init) => { seen.push(`${String(url)} ${new Headers(init?.headers).get("x-api-key")}`); return new Response("{}", { status }); };
+    expect(await onboarding.anthropicTakes(key, answers(200))).toEqual({ ok: true });
+    expect(seen).toEqual([`https://api.anthropic.com/v1/models ${key}`]);
+    expect(await onboarding.anthropicTakes(key, answers(401))).toEqual({ ok: false, reason: "Anthropic did not accept that key" });
+    expect(await onboarding.anthropicTakes(key, answers(429))).toEqual({ ok: false, reason: "Anthropic says this key is at its limit" });
+    expect(await onboarding.anthropicTakes(key, async () => { throw new Error("offline"); })).toEqual({ ok: false, reason: "Could not reach Anthropic" });
+  });
+
+  it("thinks on a saved key on the API card, and keeps keys away from a subscription", async () => {
+    const env = process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    const { keyEnv, keyedAgent } = await import("../src/runs/by-key.ts");
+    const anthropic = "sk-ant-test-0123456789abcdef", openai = "sk-test-0123456789abcdefghij";
+    try {
+      expect([keyedAgent({}), keyedAgent({ openai }), keyedAgent({ anthropic, openai })]).toEqual(["claude", "codex", "claude"]);
+      config.saveKeys({ openai });
+      expect((await ask<State>("/api/onboarding", { model: "console" })).body).toMatchObject({ model: "console", openai: true, anthropic: false });
+      expect(config.loadSettings()).toMatchObject({ byKey: true, agent: "codex" });
+      expect([keyEnv("codex"), keyEnv("claude")]).toEqual([{ OPENAI_API_KEY: openai, CODEX_API_KEY: openai }, {}]);
+      config.saveKeys({ anthropic });
+      await ask("/api/onboarding", { model: "console" });
+      expect(config.loadSettings().agent).toBe("claude");
+      expect(keyEnv("claude")).toEqual({ ANTHROPIC_API_KEY: anthropic });
+      await ask("/api/onboarding", { model: "claude" });
+      expect(config.loadSettings().byKey).toBe(false);
+      expect([keyEnv("codex"), keyEnv("claude")]).toEqual([{}, {}]);
+    } finally {
+      rmSync(join(tmp, "config", "keys.json"), { force: true });
+      if (env !== undefined) process.env.OPENAI_API_KEY = env;
+    }
+  });
+
   it("makes the workspace unasked, and stays in setup until the owner is named", async () => {
     const made = (await ask<Status>("/api/onboarding/workspace", {})).body;
     expect(made).toMatchObject({ egg: onboarding.FIRST_WORKSPACE, onboarding: true });
@@ -170,7 +206,11 @@ describe("setup, a step at a time", () => {
     expect((await ask("/api/onboarding/reply", {})).body).toEqual({ ok: true });
 
     expect((await ask("/api/onboarding/finish", { name: "  " })).status).toBe(400);
-    expect((await ask<Status>("/api/onboarding/finish", { name: " Ada " })).body).toMatchObject({ egg: onboarding.FIRST_WORKSPACE, onboarding: false });
+    expect((await ask("/api/onboarding/finish", { name: "Ada", theme: { accent: "teal" } })).status).toBe(400);
+    const look = { accent: "green", mode: "dark", type: "serif", density: "compact" };
+    expect((await ask<Status>("/api/onboarding/finish", { name: " Ada ", theme: look })).body).toMatchObject({ egg: onboarding.FIRST_WORKSPACE, onboarding: false });
+    const egg = JSON.parse(readFileSync(join(tmp, "eggs", onboarding.FIRST_WORKSPACE, "definition", "egg.json"), "utf8")) as { theme: unknown };
+    expect(egg.theme).toMatchObject(look);
     expect((await ask<{ name: string }>("/api/you")).body.name).toBe("Ada");
     const saved = JSON.parse(readFileSync(join(tmp, "config", "settings.json"), "utf8")) as Record<string, unknown>;
     expect(saved.owner).toBe("Ada");

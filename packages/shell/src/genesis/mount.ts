@@ -5,6 +5,7 @@ import { hash, length, mix, pass, renderOutput, screenCoordinate, screenUV, smoo
 import { NeutralToneMapping, PerspectiveCamera, RenderPipeline, SRGBColorSpace, Scene, WebGPURenderer } from "three/webgpu";
 import { buildBody } from "./body.ts";
 import { buildGiant } from "./giant.ts";
+import { painter } from "./paint.ts";
 import { buildPlanet } from "./planet.ts";
 import { place } from "./rig.ts";
 import { buildShapes } from "./shapes.ts";
@@ -33,6 +34,8 @@ export type Genesis = {
   shift(px: number, up?: number): void;
   /** Opal acts something out once, in its own glass, and is the ball again. Only while the scene rests at Opal, and never with reduced motion. `at` holds it that many seconds in, for checks. */
   show(what: Act, at?: number): void;
+  /** Opal's four colours changed: the scene turns to them over about a second, or at once with reduced motion. */
+  paint(palette: readonly string[]): void;
   /** Opal's light fills the view. Resolves when all is white. */
   finish(): Promise<void>;
   dispose(): void;
@@ -60,6 +63,13 @@ export async function mountGenesis(canvas: HTMLCanvasElement, options: GenesisOp
   // Opal's light is drawn over the giant's skin, and the stars over both.
   planet.halo.renderOrder = 1.8;
   const shapes = buildShapes(planet.u);
+  const [cOwn, cViolet, cBlue, cPink] = planet.u.col;
+  const colours = painter([
+    [sky.u.a, 1], [sky.u.b, 3], [stars.u.mid, 3], [stars.u.edge, 0],
+    [cOwn!, 0], [cViolet!, 1], [cBlue!, 2], [cPink!, 3],
+    [giant.u.deep, 0], [giant.u.body, 1], [giant.u.warm, 3],
+    [body.u.own, 0], [body.u.violet, 1], [body.u.blue, 2], [body.u.pink, 3],
+  ]);
   scene.add(sky.mesh, planet.ball, shapes.sprite, body.mesh, planet.halo, stars.sprite, giant.sprite);
 
   const white = uniform(0);
@@ -124,6 +134,7 @@ export async function mountGenesis(canvas: HTMLCanvasElement, options: GenesisOp
     lift += (liftTo - lift) * ease;
     nudge[0] += (nudgeTo[0] - nudge[0]) * ease;
     nudge[1] += (nudgeTo[1] - nudge[1]) * ease;
+    colours.step(dt);
 
     place(camera, s, nudge);
     if (Math.abs(shift) > 0.5 || Math.abs(lift) > 0.5) camera.setViewOffset(width, height, -shift, lift, width, height);
@@ -180,6 +191,7 @@ export async function mountGenesis(canvas: HTMLCanvasElement, options: GenesisOp
     set(next, now) { target = Math.min(4, Math.max(0, next)); if (now) { s = target; speed = 0; } },
     level(v) { levelTo = Math.min(1, Math.max(0, v)); },
     shift(px, up = 0) { shiftTo = px; liftTo = up; },
+    paint(palette) { colours.set(palette, reduced); },
     show(what, at) { if (!reduced && target === 3) shapes.play(what, at); },
     finish() { return new Promise((done) => { if (reduced) { white.value = 1; done(); } else ending = { at: performance.now(), done }; }); },
     dispose() {

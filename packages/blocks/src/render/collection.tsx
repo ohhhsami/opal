@@ -60,8 +60,8 @@ export function ViewBody({ view, collection, address, pinned, rows: size = "medi
     setMissing(null);
     const extra = need === "pick" ? settingsFor(next, collection) : {};
     const apply = () => saveView({ layout: next, layouts: { ...view.layouts, ...extra } }, `Show as ${NAME[next].toLowerCase()}`);
-    // Changes inside a panel use the browser's View Transitions. Camera moves do not.
-    if (document.startViewTransition) document.startViewTransition(apply); else apply();
+    // The save is answered by a new definition, and that refresh is what animates (sync.ts).
+    apply();
   };
   /** The one-click fix when a layout's need is not met: an ordinary definition change. */
   const fix = async () => {

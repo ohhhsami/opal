@@ -6,9 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { forgetOwnerName } from "../owner-name.ts";
-import { useStore } from "../state.ts";
+import { getState, useStore } from "../state.ts";
+import { Abilities } from "./Abilities.tsx";
 import { Glyph } from "./Bullet.tsx";
-import { PALETTE } from "./glyphs.ts";
+import { tintGlyphs } from "./glyphs.ts";
+import { PALETTES } from "./palette.ts";
+import type { Looks } from "../views/LookFields.tsx";
 import "./onboarding.css";
 import { Rehearsal, STAGED } from "./Rehearsal.tsx";
 import type { SetupState, StepProps } from "./state.ts";
@@ -36,6 +39,10 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
 }) {
   const [state, setState] = useState<SetupState | null>(rehearse ? STAGED : null);
   const [step, setStep] = useState(0);
+  /** The model step's second face: who does what, set there, before Voice. */
+  const [summary, setSummary] = useState(false);
+  /** Settings picked on that face in the rehearsal, kept here only. */
+  const [held, setHeld] = useState<Partial<Status>>({});
   const [share, setShare] = useState(0);
   const [flat, setFlat] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -45,6 +52,10 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
   const up = useRef(0);
   const root = useRef<HTMLDivElement>(null);
   const toasts = useStore((s) => s.toasts);
+  /** How Opal will look, picked on the name step: the sheet and the scene take it at once, the workspace at Begin. */
+  const [look, setLook] = useState<Looks>(() => getState().definition.egg.theme);
+  const accent = useRef(look.accent);
+  accent.current = look.accent;
   const holder = useRef<HTMLDivElement>(null);
   const scene = useRef<Genesis | null>(null);
   const sheet = useRef<HTMLElement>(null);
@@ -80,7 +91,7 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
     addEventListener("resize", aside);
     let gone = false;
     void import("@egg/shell/genesis")
-      .then(({ mountGenesis }) => mountGenesis(canvas, { palette: PALETTE, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, start: at.current }))
+      .then(({ mountGenesis }) => mountGenesis(canvas, { palette: PALETTES[accent.current], reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, start: at.current }))
       .then((made) => {
         if (gone) return made.dispose();
         scene.current = made;
@@ -92,6 +103,7 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
   }, [loaded]);
 
   useEffect(() => { scene.current?.set(sceneAt(step, share)); }, [step, share]);
+  useEffect(() => { scene.current?.paint(PALETTES[look.accent]); tintGlyphs(PALETTES[look.accent]); }, [look.accent]);
 
   // The welcome is up at the model step through its first bullet (it has three), and goes at the second, never at
   // once. Another model picked can undo them: then it comes back.
@@ -103,13 +115,20 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
   }, [loaded, greeted, welcome]);
 
   const go = (to: number) => {
+    setSummary(false);
     setShare(0);
     setStep(to);
     scene.current?.level(0);
     if (!rehearse) void post<SetupState>("/api/onboarding", { step: to }).then(setState, () => undefined);
   };
   const refresh = useCallback(() => get<SetupState>("/api/onboarding").then((s) => { setState(s); return s; }), []);
-  const choose = useCallback<StepProps["choose"]>((choice) => post<SetupState>("/api/onboarding", choice).then((s) => { setState(s); return s; }), []);
+  const choose = useCallback<StepProps["choose"]>((choice) => {
+    if (!rehearse) return post<SetupState>("/api/onboarding", choice).then((s) => { setState(s); return s; });
+    let made: SetupState | null = null;
+    setState((s) => (made = s && { ...s, ...choice }));
+    return Promise.resolve(made!);
+  }, [rehearse]);
+  const settle = useCallback((settings: Partial<Status>) => (rehearse ? Promise.resolve(setHeld((h) => ({ ...h, ...settings }))) : post<Status>("/api/settings", { settings }).then(onStatus)), [rehearse, onStatus]);
   const report = useCallback((v: number) => {
     const share = Math.min(1, Math.max(0, v));
     up.current ||= performance.now();
@@ -120,7 +139,7 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
 
   /** The name is kept, Opal's light fills the view, and the room opens. */
   const finish = async (name: string) => {
-    const s = rehearse ? status : await post<Status>("/api/onboarding/finish", { name });
+    const s = rehearse ? status : await post<Status>("/api/onboarding/finish", { name, theme: look });
     if (!rehearse) forgetOwnerName();
     setEnding(true);
     await Promise.race([scene.current?.finish() ?? Promise.resolve(), new Promise((r) => setTimeout(r, 4000))]);
@@ -130,7 +149,7 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
   const props: StepProps | null = state && { state, status, refresh, choose, report, level, show, onStatus };
   const done = share >= 1;
   return (
-    <div ref={root} className="onb egg-surface" data-egg-mode="dark" data-flat={flat ? "" : undefined} data-ending={ending ? "" : undefined} data-step={step}>
+    <div ref={root} className="onb egg-surface" data-egg-mode="dark" data-egg-accent={look.accent} data-egg-type={look.type} data-egg-density={look.density} data-flat={flat ? "" : undefined} data-ending={ending ? "" : undefined} data-step={step}>
       <div ref={holder} className="onb-scene" />
       {loaded && <Welcome away={greeted} />}
       {props && (
@@ -141,14 +160,15 @@ export default function Onboarding({ status, onStatus, onDone, rehearse = false 
               {TITLES.map((title, i) => <li key={title}><Glyph name="bead" state={i < step ? "done" : i === step ? "active" : "idle"} size={16} /></li>)}
             </ol>
           </header>
-          {rehearse && step < 3 && <Rehearsal key={step} step={step} report={report} level={level} show={show} />}
-          {!rehearse && step === 0 && <StepModel {...props} />}
+          {summary && <Abilities {...props} status={{ ...status, ...held }} settle={settle} />}
+          {rehearse && step < 3 && !summary && <Rehearsal key={step} step={step} report={report} level={level} show={show} />}
+          {!rehearse && step === 0 && !summary && <StepModel {...props} />}
           {!rehearse && step === 1 && <StepVoice {...props} />}
           {!rehearse && step === 2 && <StepLinks {...props} />}
-          {step === 3 && <StepName {...props} onFinish={finish} />}
+          {step === 3 && <StepName {...props} look={look} onLook={(patch) => setLook((l) => ({ ...l, ...patch }))} onFinish={finish} />}
           <footer className="onb-foot">
-            {step > 0 && <button type="button" className="onb-back" aria-label="Back" onClick={() => go(step - 1)}><Glyph name="back" state="idle" size={34} /></button>}
-            {step < 3 && <button type="button" className="egg-button onb-next" data-tone={done ? "accent" : undefined} disabled={step === 0 && !done} onClick={() => go(step + 1)}>{done || step === 0 ? "Next" : "Skip"}</button>}
+            {(step > 0 || summary) && <button type="button" className="onb-back" aria-label="Back" onClick={() => (summary ? setSummary(false) : go(step - 1))}><Glyph name="back" state="idle" size={34} /></button>}
+            {step < 3 && <button type="button" className="egg-button onb-next" data-tone={done ? "accent" : undefined} disabled={step === 0 && !done} onClick={() => (step === 0 && !summary ? setSummary(true) : go(step + 1))}>{done || step === 0 ? "Next" : "Skip"}</button>}
           </footer>
         </section>
       )}

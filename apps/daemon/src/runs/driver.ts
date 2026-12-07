@@ -67,7 +67,7 @@ export type DriveUsage = { model?: string | null; input: number; output: number;
 
 /** `sessionTotals`: `usage` is the session's running total, earlier turns of a resumed session included. */
 /** `limit`: the run stopped at a model limit, which holds until then (runs/limits.ts). */
-export type DriveResult = { ok: boolean; text: string; tokens: number; session?: string | null; error?: string; overBudget?: boolean; usage?: DriveUsage[]; sessionTotals?: boolean; limit?: { scope: string; until: string } };
+export type DriveResult = { ok: boolean; text: string; tokens: number; session?: string | null; error?: string; overBudget?: boolean; usage?: DriveUsage[]; sessionTotals?: boolean; limit?: { scope: string; until: string; why?: "signed-out" | "plan" } };
 
 export interface AgentDriver {
   readonly name: string;

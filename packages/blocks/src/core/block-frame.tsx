@@ -63,7 +63,7 @@ export function BlockFrame({ c, children: inner }: { c: Component; children: Rea
   const list = () => [...s.components.values()];
   const inList = !!parentOf(list(), c.id);
   const children = <Expandable c={c}>{inner}</Expandable>;
-  if (!s.editable || !inList) return <Addr addr={addr} kind={kind} label={label} why={whyOf(c)} className="egg-block" style={{ viewTransitionName: `b-${c.id}` }}>{children}</Addr>;
+  if (!s.editable || !inList) return <Addr addr={addr} kind={kind} label={label} why={whyOf(c)} className="egg-block" style={{ viewTransitionName: `${s.scope}b-${c.id}` }}>{children}</Addr>;
   const act = (id: string) => {
     if (id === "up") s.restructure(move(list(), c.id, -1), "Move a block");
     if (id === "down") s.restructure(move(list(), c.id, 1), "Move a block");

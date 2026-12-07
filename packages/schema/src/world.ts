@@ -174,6 +174,8 @@ export type WorldTell =
   /** `full` false: too far to read. The text is then empty. `until` is a time in ms. `to`: said to that one person only, and told to the two of them. */
   | { type: "said"; who: string; text: string; full: boolean; until: number; to?: string }
   | { type: "refused"; what: "say" | "share" | "voice" | "join"; message: string }
+  /** A guest's name that is an account's: they keep the one they had. */
+  | { type: "refused"; what: "name"; message: string; name: string }
   | { type: "shares"; shares: Share[] }
   | { type: "share"; share: Share }
   | { type: "share:end"; id: string; host: string }

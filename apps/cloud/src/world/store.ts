@@ -14,6 +14,7 @@ export function migrateWorld(sql: Sql): void {
   sql.exec("CREATE INDEX IF NOT EXISTS things_cell ON things (cx, cz)");
   sql.exec("CREATE INDEX IF NOT EXISTS tags_cell ON tags (cx, cz)");
   sql.exec("CREATE TABLE IF NOT EXISTS opens (id TEXT PRIMARY KEY, n INTEGER NOT NULL)");
+  sql.exec("CREATE TABLE IF NOT EXISTS opened_by (id TEXT NOT NULL, who TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY (id, who))");
   sql.exec("CREATE TABLE IF NOT EXISTS lives (id TEXT PRIMARY KEY, body TEXT NOT NULL, seen INTEGER NOT NULL)");
   sql.exec("CREATE TABLE IF NOT EXISTS minis (id TEXT PRIMARY KEY, key TEXT NOT NULL, body TEXT NOT NULL)");
 }
@@ -77,9 +78,17 @@ export function opensOf(sql: Sql): Map<string, number> {
 export function addOpen(sql: Sql, id: string): void {
   sql.exec("INSERT INTO opens (id, n) VALUES (?, 1) ON CONFLICT (id) DO UPDATE SET n = n + 1", id);
 }
-/** Opens of things that are no longer listed are dropped. */
-export function keepOpens(sql: Sql, listed: Set<string>): void {
+/** One open a day from one address: coming back as a new guest does not count again. True when it counted. */
+export function openOnce(sql: Sql, id: string, who: string, day: number): boolean {
+  if (sql.exec("SELECT 1 FROM opened_by WHERE id = ? AND who = ? AND day = ?", id, who, day).length) return false;
+  sql.exec("INSERT INTO opened_by (id, who, day) VALUES (?, ?, ?) ON CONFLICT (id, who) DO UPDATE SET day = excluded.day", id, who, day);
+  addOpen(sql, id);
+  return true;
+}
+/** Opens of things that are no longer listed are dropped, and who opened what before yesterday is forgotten. */
+export function keepOpens(sql: Sql, listed: Set<string>, day: number): void {
   for (const row of sql.exec<{ id: string }>("SELECT id FROM opens")) if (!listed.has(row.id)) sql.exec("DELETE FROM opens WHERE id = ?", row.id);
+  sql.exec("DELETE FROM opened_by WHERE day < ?", day - 1);
 }
 
 /** Worlds of someone's own with people in them now (plan/36-own-worlds.md), and when each last said so: kept so a woken world still shows them. */
