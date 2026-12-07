@@ -6,7 +6,7 @@ import { Icon } from "@egg/blocks";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { go } from "../../state.ts";
 import { Everyone } from "./Everyone.tsx";
-import { SignIn } from "./Account.tsx";
+import { SignInInvite } from "./Account.tsx";
 import { kindIcon, pinThing, useIsPinned } from "./pinned.ts";
 import { closeWeb, warmShelf, shelfFreshMs, setPlace, share, signOut, usePublishing, visit, type Published as Site } from "./store.ts";
 
@@ -79,13 +79,14 @@ function Mine({ active }: { active: boolean }) {
       <h2 className="home-title pub-title" id="pub-title">Published</h2>
       <div className="pub-bar">
         {!shelf ? null : !shelf.network ? <button type="button" className="egg-button" onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>
-          : !shelf.account ? <SignIn />
+          : !shelf.account ? null
           : <>
             {mine.length > size && <label className="pub-search pub-filter egg-surface"><Icon name="search" size={15} /><input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Search" aria-label="Search what you published" spellCheck={false} /></label>}
             <button type="button" className="pub-who" aria-label="Sign out" data-tip="Sign out" onClick={() => void signOut()}><Icon name="user" size={14} filled />{shelf.account.name}</button>
           </>}
       </div>
       <div className="pub-gallery" ref={space} style={{ ["--columns" as string]: fit.columns }}>
+        {shelf?.network && !shelf.account && <SignInInvite />}
         {shelf?.account && (found.length
           ? <ul className="pub-tiles" key={`${at}:${words}`}>{found.slice(at * size, at * size + size).map(site => <Tile key={site.id} site={site} />)}</ul>
           : <span className="pub-none">{words ? "Nothing found" : "Nothing online"}</span>)}

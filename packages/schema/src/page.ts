@@ -95,10 +95,10 @@ export const EggFile = z.strictObject({
   catalog: z.literal(EGG_CATALOG_ID).default(EGG_CATALOG_ID),
   theme: z.strictObject({
     accent: z.enum(["blue", "violet", "green", "amber", "red", "ink"]).default("blue"),
-    mode: z.enum(["light", "dark", "auto", "time"]).default("auto"),
+    mode: z.enum(["light", "dark", "auto", "time"]).default("time"),
     density: z.enum(["cosy", "compact"]).default("cosy"),
     type: z.enum(["sans", "serif", "mono"]).default("sans"),
-  }).default({ accent: "blue", mode: "auto", density: "cosy", type: "sans" }),
+  }).default({ accent: "blue", mode: "time", density: "cosy", type: "sans" }),
   modules: z.array(z.strictObject({ id: z.string().regex(/^[a-z][a-z0-9_]*$/), name: z.string().max(40), icon: z.string().max(32).optional(), color: z.enum(MODULE_COLOURS).optional(), why: z.string().max(200).optional(), focus: ModuleFocus.optional() })).default([]),
 });
 export type EggFile = z.infer<typeof EggFile>;

@@ -4,6 +4,7 @@ dist
 *.log
 .DS_Store
 .staging
+.scratch
 .egg-in-use
 release.json
 .dev.vars

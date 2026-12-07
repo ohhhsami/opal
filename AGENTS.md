@@ -40,6 +40,7 @@ Open it in Chrome 157 or later. `pnpm dev` runs the daemon and Vite together on 
 6. **The owner's expectations are numbered** E1 to E18 in `plan/00-brief.md`. Cite the number when a choice serves or trades against one.
 7. **Little text, in the product and in what you write for the owner.** The owner has banned over-explaining in the interface (E16). Generated UI carries labels and data, not prose.
 8. **Ship a PNG with every built-in body.** After adding or changing a 3D creature, run `pnpm creature:thumbnails <creature-id>` and include the 128 × 128 PNG and updated thumbnail index in the same change. The helper and player pickers only load saved thumbnails (E14, E18).
+9. **Scratch goes in `.scratch/`, and you delete it.** New test homes, logs, scripts and extra checkouts go in `.scratch/<task>/`, not `.staging/` (which keeps staging's `eggs`, `config`, `models` and the test homes `.claude/launch.json` already names). For a second checkout use `git worktree add .scratch/<task>`, and run `pnpm install` there only if you must run it. Before you finish, delete your `.scratch/<task>/` (`git worktree remove --force` for a checkout) unless the owner asked to keep it. Each install is about 3 GB and the disk fills.
 
 ## Vocabulary
 

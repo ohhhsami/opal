@@ -4,7 +4,7 @@
 import type { EarsSession } from "@egg/voice";
 import { useEffect, useRef, useState } from "react";
 import { openEars } from "../stage/ears.ts";
-import { type Mouth, openMouth } from "../stage/mouth.ts";
+import { type Mouth, openMouth, STILL_LOADING, STILL_PREPARING } from "../stage/mouth.ts";
 import { KeyBullet } from "./KeyBullet.tsx";
 import { Bullet, type Option, Options } from "./Bullet.tsx";
 import type { StepProps } from "./state.ts";
@@ -61,10 +61,21 @@ function Local({ status, report, level }: StepProps) {
     return () => { cancelAnimationFrame(frame); controller.abort(); void ears.current?.close(); mouth.current?.close(); ears.current = mouth.current = null; level(0); };
   }, [level]);
 
-  const fetchEars = () => {
+  /** What the speaking model last said went wrong, and what to tell while Opal says hello. */
+  const mouthWhy = useRef<string | null>(null);
+  const onMouthWarn = useRef<(why: string) => void>(() => undefined);
+  const warned = (message: string | null) => {
+    mouthWhy.current = message;
+    if (message && message !== STILL_LOADING && message !== STILL_PREPARING) onMouthWarn.current(message);
+  };
+
+  // Both models load here, so Opal can answer the moment it hears hello.
+  const fetchModels = () => {
     const signal = stop.current!.signal;
     setInstall({ phase: "busy" });
-    openEars({
+    void ears.current?.close();
+    ears.current = null;
+    const hearing = openEars({
       replying: () => false, shown: () => "",
       onEvent: (e) => {
         if (signal.aborted) return;
@@ -72,28 +83,33 @@ function Local({ status, report, level }: StepProps) {
         else if (e.type === "error" && e.fatal) setInstall({ phase: "failed", why: e.message });
       },
     }, status.models.hear ?? "", () => saying.current, (share) => setInstall((now) => (now.phase === "busy" ? { phase: "busy", share } : now)), signal).then(
-      (session) => { if (signal.aborted) return void session.close(); ears.current = session; setInstall({ phase: "done" }); },
-      (e: Error) => { if (!signal.aborted) setInstall({ phase: "failed", why: e.message }); },
+      (session) => { if (signal.aborted) return void session.close(); ears.current = session; },
+    );
+    const speaking = !speaks || mouth.current ? Promise.resolve() : openMouth(speaks.model, speaks.voice, () => undefined, warned, signal).then(async (m) => {
+      if (signal.aborted) return m.close();
+      if (await m.ready()) return void (mouth.current = m);
+      m.close();
+      throw new Error(mouthWhy.current || "The speaking model did not load");
+    });
+    Promise.all([hearing, speaking]).then(
+      () => { if (signal.aborted) return; setHeard(null); setInstall({ phase: "done" }); },
+      (e: Error) => { if (signal.aborted) return; void ears.current?.close(); ears.current = null; setInstall({ phase: "failed", why: e.message }); },
     );
   };
 
   const speak = () => {
-    if (!speaks) return;
+    if (!mouth.current) return;
     const signal = stop.current!.signal;
     setSpoke({ phase: "busy" });
-    const said = () => { if (!signal.aborted) setSpoke({ phase: "done" }); };
-    const failed = (why: string) => { if (!signal.aborted) setSpoke((now) => (now.phase === "done" ? now : { phase: "failed", why })); };
-    if (mouth.current) { saying.current = HELLO; return mouth.current.say(HELLO, said); }
-    openMouth(speaks.model, speaks.voice, () => undefined, (message) => { if (message) failed(message); }, signal).then(
-      (m) => { if (signal.aborted) return m.close(); mouth.current = m; saying.current = HELLO; m.say(HELLO, said); },
-      (e: Error) => failed(e.message),
-    );
+    onMouthWarn.current = (why) => { if (!signal.aborted) setSpoke((now) => (now.phase === "done" ? now : { phase: "failed", why })); };
+    saying.current = HELLO;
+    mouth.current.say(HELLO, () => { if (!signal.aborted) setSpoke({ phase: "done" }); });
   };
+  const installed = install.phase === "done";
+  const heardOnce = installed && heard !== null;
   // Opal answers as soon as it has heard.
-  const heardOnce = heard !== null;
   useEffect(() => { if (heardOnce && spoke.phase === "idle") speak(); }, [heardOnce]);
 
-  const installed = install.phase === "done";
   const total = speaks ? 4 : 3;
   const count = (mic === "ok" ? 1 : 0) + (installed ? 1 : 0) + (heardOnce ? 1 : 0) + (speaks && spoke.phase === "done" ? 1 : 0);
   useEffect(() => report(count / total), [count, total, report]);
@@ -103,7 +119,7 @@ function Local({ status, report, level }: StepProps) {
       <MicBullet mic={mic} allow={allow} />
       <Bullet glyph="download" state={mic !== "ok" ? "idle" : installed ? "done" : install.phase === "failed" ? "failed" : "active"} text="Install the voice models." busy={install.phase === "busy"}
         note={install.phase === "busy" && install.share !== undefined ? `${Math.round(install.share * 100)}%` : install.phase === "failed" ? install.why : null}
-        action={mic !== "ok" || installed ? null : install.phase === "failed" ? "Try again" : "Install"} onAction={fetchEars} />
+        action={mic !== "ok" || installed ? null : install.phase === "failed" ? "Try again" : "Install"} onAction={fetchModels} />
       <Bullet glyph="wave" state={!installed ? "idle" : heardOnce ? "done" : "active"} text="Say hello." note={heardOnce ? `“${heard!.slice(0, 40)}”` : installed ? "Listening" : null} />
       {speaks && <Bullet glyph="chat" state={!heardOnce ? "idle" : spoke.phase === "done" ? "done" : spoke.phase === "failed" ? "failed" : "active"} text="Opal says hello back." busy={spoke.phase === "busy"}
         note={spoke.phase === "failed" ? spoke.why : null} action={spoke.phase === "failed" ? "Try again" : null} onAction={speak} />}

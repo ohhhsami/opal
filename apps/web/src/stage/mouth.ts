@@ -24,6 +24,8 @@ export type Mouth = {
   /** Speaking, or about to. */
   busy(): boolean;
   level(): number;
+  /** Settles once the speaking model has loaded: false if it did not. */
+  ready(): Promise<boolean>;
   /** How loud it is at each of BANDS pitches (bands.ts), into `into`. */
   bands(into: Float32Array): void;
   close(): void;
@@ -32,6 +34,8 @@ export type Mouth = {
 /** How long after a sentence its sound may still be coming back through the microphone. */
 const ECHO_MS = 1200;
 const SLOW_AUDIO_MS = 6000;
+/** Notes that the voice is slow, not that it failed. */
+export const STILL_LOADING = "Still loading the speaking model…", STILL_PREPARING = "Still preparing reply audio…";
 /** `on` while sound plays. `busy` from the first sentence of a reply until its last has been played, gaps included. */
 export async function openMouth(model: string, voice: string, onSpeaking: (on: boolean, busy: boolean) => void, warn: (message: string | null) => void, signal: AbortSignal): Promise<Mouth> {
   const worker = new Worker(new URL("./speak.worker.ts", import.meta.url), { type: "module" });
@@ -49,7 +53,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
   worker.onerror = worker.onmessageerror = () => { release(); warn("The speaking model stopped"); };
   const call = (body: Record<string, unknown>) => new Promise<Reply>((resolve) => { const id = ++seq; if (closed) return resolve({ id, error: "The speaking model stopped" }); waiting.set(id, resolve); worker.postMessage({ id, ...body }); });
   // Recorded receipts can play while the normal voice is still warming.
-  const loading = setTimeout(() => warn("Still loading the speaking model…"), 15000);
+  const loading = setTimeout(() => warn(STILL_LOADING), 15000);
   const loaded = call({ type: "load", model }).then(result => {
     if (!closed) warn(result.ok ? null : result.error || "The speaking model did not load");
     return !!result.ok;
@@ -142,7 +146,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
       const of = round;
       synthesizing = of;
       const slow = setTimeout(() => {
-        if (of === round && !playing && !paused && !hushed) warn("Still preparing reply audio…");
+        if (of === round && !playing && !paused && !hushed) warn(STILL_PREPARING);
       }, SLOW_AUDIO_MS);
       const timeout = setTimeout(() => {
         abort();
@@ -189,6 +193,7 @@ export async function openMouth(model: string, voice: string, onSpeaking: (on: b
     said: () => said.join(" "),
     recent: () => [cue.recent(), playing?.text ?? "", performance.now() < last.until ? last.text : ""].filter(Boolean).join(" "),
     busy,
+    ready: () => loaded,
     level() {
       if ((!playing && !cue.playing()) || paused) return 0;
       analyser.getFloatTimeDomainData(samples);

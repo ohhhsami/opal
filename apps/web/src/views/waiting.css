@@ -29,16 +29,22 @@
 .side-column:empty + .waiting-halo { display: none; }
 .waiting-halo { position: fixed; z-index: 17; pointer-events: none; position-anchor: --card-column; inset: calc(anchor(top) - 310px) calc(anchor(right) - 310px) calc(anchor(--last-cards bottom) - 310px) calc(anchor(left) - 310px); }
 .home-scroll[data-away] ~ .waiting-halo { z-index: 19; }
-.waiting-halo > i { position: absolute; inset: 0; backdrop-filter: blur(var(--blur)); animation: halo-in 420ms var(--egg-ease) backwards;
+:is(.waiting-halo, .rail-halo) > i { position: absolute; inset: 0; backdrop-filter: blur(var(--blur)); animation: halo-in 420ms var(--egg-ease) backwards;
   --a: var(--from); --b: calc(var(--from) + var(--over) * 0.25); --c: calc(var(--from) + var(--over) * 0.5); --d: calc(var(--from) + var(--over) * 0.75); --e: calc(var(--from) + var(--over));
   --fade: transparent var(--a), rgb(0 0 0 / 0.16) var(--b), rgb(0 0 0 / 0.5) var(--c), rgb(0 0 0 / 0.84) var(--d), #000 var(--e), #000 calc(100% - var(--e)), rgb(0 0 0 / 0.84) calc(100% - var(--d)), rgb(0 0 0 / 0.5) calc(100% - var(--c)), rgb(0 0 0 / 0.16) calc(100% - var(--b)), transparent calc(100% - var(--a));
   mask-image: linear-gradient(to right, var(--fade)), linear-gradient(to bottom, var(--fade)); mask-composite: intersect; }
-.waiting-halo > i:nth-child(1) { --from: 0px; --over: 180px; --blur: 3px; }
-.waiting-halo > i:nth-child(2) { --from: 60px; --over: 180px; --blur: 4px; }
-.waiting-halo > i:nth-child(3) { --from: 120px; --over: 160px; --blur: 6px; }
-.waiting-halo > i:nth-child(4) { --from: 180px; --over: 120px; --blur: 9px; }
+:is(.waiting-halo, .rail-halo) > i:nth-child(1) { --from: 0px; --over: 180px; --blur: 3px; }
+:is(.waiting-halo, .rail-halo) > i:nth-child(2) { --from: 60px; --over: 180px; --blur: 4px; }
+:is(.waiting-halo, .rail-halo) > i:nth-child(3) { --from: 120px; --over: 160px; --blur: 6px; }
+:is(.waiting-halo, .rail-halo) > i:nth-child(4) { --from: 180px; --over: 120px; --blur: 9px; }
 @keyframes halo-in { from { backdrop-filter: blur(0px); } }
-@media (prefers-reduced-motion: reduce) { .waiting-halo > i { animation: none; } }
+/* The rail gets the same halo, only while it is open: it blurs in as the rail widens and out as it narrows. */
+.rail { anchor-name: --nav-rail; }
+.rail-halo { position: fixed; z-index: 17; pointer-events: none; position-anchor: --nav-rail; inset: calc(anchor(top) - 310px) calc(anchor(right) - 310px) calc(anchor(bottom) - 310px) calc(anchor(left) - 310px); }
+.home-scroll[data-away] ~ .rail-halo { z-index: 19; }
+.rail-halo > i { animation: none; backdrop-filter: none; transition: backdrop-filter 240ms var(--egg-ease) var(--rail-fade-out, 100ms); }
+.app:has(> .rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped]))) > .rail-halo > i { backdrop-filter: blur(var(--blur)); transition: backdrop-filter 220ms var(--egg-ease) 80ms; }
+@media (prefers-reduced-motion: reduce) { .waiting-halo > i { animation: none; } .rail-halo > i { transition: none; } }
 /* The bell's list: the same things, quieter and closer, as one column of what waits. */
 .waiting[data-list] { gap: 6px; }
 .waiting[data-list] .waiting-toast { padding: 8px 10px 10px 12px; gap: 6px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 20px 44px -22px var(--egg-shadow); animation-duration: 140ms; }

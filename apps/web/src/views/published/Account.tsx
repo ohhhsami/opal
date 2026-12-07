@@ -12,6 +12,23 @@ export function SignIn() {
   return <button type="button" className="egg-button" data-tone="accent" onClick={() => void signIn()}>Sign in</button>;
 }
 
+/** Where publishing waits on an account: what signing in gives, and the button. Large in Published, compact in the share sheet. */
+export function SignInInvite({ compact }: { compact?: boolean }) {
+  return (
+    <div className="sign-in-invite" data-compact={compact || undefined}>
+      <div className="sign-in-art" aria-hidden>
+        <span className="sign-in-page" />
+        <span className="sign-in-page" />
+        <span className="sign-in-page"><span className="sign-in-badge"><Icon name="globe" size={compact ? 13 : 16} /></span></span>
+      </div>
+      <h3 className="sign-in-title">Sign in to publish</h3>
+      <p className="sign-in-line">{compact ? "Get a link to this page, private or public." : "Put pages online with a link, and show them in Everyone."}</p>
+      <SignIn />
+      <span className="sign-in-hint"><Icon name="key" size={13} />Passkey, new or returning</span>
+    </div>
+  );
+}
+
 /** The row in Settings. */
 export function AccountRow() {
   const shelf = usePublishing((s) => s.shelf);

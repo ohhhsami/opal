@@ -18,7 +18,7 @@ Opal and helpers read these at the start of every run.
 
 export function seedFiles(name: string): Record<string, string> {
   return {
-    "egg.json": serialise({ name, format: 1, catalog: EGG_CATALOG_ID, theme: { accent: "blue", mode: "auto", density: "cosy", type: "sans" }, modules: [] }),
+    "egg.json": serialise({ name, format: 1, catalog: EGG_CATALOG_ID, theme: { accent: "blue", mode: "time", density: "cosy", type: "sans" }, modules: [] }),
     "RULES.md": BASE_RULES,
     "hatchlings/h_first.json": serialise(FIRST_HATCHLING),
     "hatchlings/h_first.notes.md": "",

@@ -49,6 +49,31 @@
 .pub-search input { all: unset; flex: 1; min-width: 0; font-size: 15px; color: var(--egg-ink); }
 .pub-none { padding: 24px; font-size: 13.5px; color: var(--egg-ink-3); }
 
+/* Where publishing waits on an account: three pages fanning out, the front one online, then what signing in gives. */
+.sign-in-invite { --page-w: 64px; --page-h: 82px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(400px, 100%); padding: 34px 32px 26px; border-radius: 28px; text-align: center; background: color-mix(in oklch, var(--egg-surface) 78%, transparent); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 0 0 0.5px var(--egg-line), 0 24px 48px -28px var(--egg-shadow); animation: sign-in-rise 620ms var(--egg-ease) both; }
+.sign-in-invite[data-compact] { --page-w: 48px; --page-h: 62px; width: 100%; padding: 22px 18px 16px; border-radius: 20px; gap: 8px; background: color-mix(in oklch, var(--egg-accent) 5%, transparent); backdrop-filter: none; box-shadow: inset 0 0 0 0.5px var(--egg-line); animation: none; }
+.sign-in-art { position: relative; width: calc(var(--page-w) * 2.3); height: calc(var(--page-h) + 14px); margin-bottom: 8px; }
+.sign-in-page { position: absolute; left: calc(50% - var(--page-w) / 2); bottom: 0; width: var(--page-w); height: var(--page-h); border-radius: calc(var(--page-w) / 5); background:
+  linear-gradient(var(--egg-accent-soft), var(--egg-accent-soft)) 8px 8px / calc(100% - 16px) 26% no-repeat,
+  linear-gradient(color-mix(in oklch, var(--egg-ink) 12%, transparent), color-mix(in oklch, var(--egg-ink) 12%, transparent)) 8px calc(26% + 16px) / 62% 4px no-repeat,
+  linear-gradient(color-mix(in oklch, var(--egg-ink) 8%, transparent), color-mix(in oklch, var(--egg-ink) 8%, transparent)) 8px calc(26% + 26px) / 44% 4px no-repeat,
+  var(--egg-surface);
+  box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 12px 22px -14px var(--egg-shadow); transform-origin: 50% 100%; animation: sign-in-fan 760ms cubic-bezier(0.2, 1.3, 0.4, 1) 120ms both; }
+.sign-in-page:nth-child(1) { --turn: -14deg; --out: calc(var(--page-w) * -0.42); opacity: 0.7; }
+.sign-in-page:nth-child(2) { --turn: 14deg; --out: calc(var(--page-w) * 0.42); opacity: 0.7; }
+.sign-in-page:nth-child(3) { --turn: 0deg; --out: 0px; translate: 0 -6px; }
+.sign-in-badge { position: absolute; right: -9px; bottom: -9px; display: grid; place-items: center; width: calc(var(--page-w) * 0.44); aspect-ratio: 1; border-radius: 50%; color: var(--egg-on-accent); background: var(--egg-accent); box-shadow: 0 0 0 3px var(--egg-surface), 0 8px 16px -8px var(--egg-accent); }
+.sign-in-title { margin: 0; font-family: var(--egg-font-display); font-size: 26px; font-weight: 400; line-height: 1.1; letter-spacing: -0.01em; color: var(--egg-ink); }
+.sign-in-invite[data-compact] .sign-in-title { font-size: 20px; }
+.sign-in-line { margin: 0 0 8px; max-width: 30ch; font-size: 14px; line-height: 1.45; color: var(--egg-ink-2); }
+.sign-in-invite[data-compact] .sign-in-line { font-size: 13px; margin-bottom: 6px; }
+.sign-in-invite .egg-button { min-width: 140px; justify-content: center; }
+.sign-in-hint { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--egg-ink-3); }
+@keyframes sign-in-fan { from { rotate: 0deg; transform: translateX(0); } to { rotate: var(--turn); transform: translateX(var(--out)); } }
+@keyframes sign-in-rise { from { opacity: 0; translate: 0 14px; filter: blur(6px); } }
+.share:has(> .sign-in-invite) { align-items: stretch; }
+@media (prefers-reduced-motion: reduce) { .sign-in-invite, .sign-in-page { animation-duration: 1ms; animation-delay: 0s; } }
+
 /* The share panel: on a site's corner, and inside a card. */
 .share { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .share .seg button { height: 28px; padding: 0 10px; font-size: 12.5px; }

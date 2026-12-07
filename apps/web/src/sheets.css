@@ -15,6 +15,11 @@
 /* One choice out of a few. The chosen one is a white key lifted off a tinted track. */
 .seg { display: inline-flex; width: max-content; padding: 3px; gap: 2px; border-radius: 13px; background: var(--egg-hover); }
 .field > .seg { max-width: 100%; flex-wrap: wrap; }
+.field-with-info { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.field-with-info > .seg { max-width: 100%; flex-wrap: wrap; }
+.field-info { display: inline-flex; padding: 4px; border-radius: 8px; color: var(--egg-ink-3); cursor: help; outline: none; }
+.field-info:hover, .field-info:focus-visible { color: var(--egg-ink); }
+.field-info:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .seg button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 500; color: var(--egg-ink-2); cursor: pointer; transition: background 160ms var(--egg-ease), color 160ms, box-shadow 160ms; }
 .seg button:hover { color: var(--egg-ink); }
 .seg button[aria-pressed="true"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: 0 0 0 0.5px var(--egg-line), 0 2px 8px -2px var(--egg-shadow); }

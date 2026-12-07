@@ -147,6 +147,7 @@ export const INTERFACE: Record<string, string> = {
   file: "document",
   "refresh-cw": "arrow_sync",
   "sun-moon": "dark_theme",
+  info: "info",
   "camera-off": "camera_off",
   pointer: "hand_point",
   "zoom-in": "zoom_in",

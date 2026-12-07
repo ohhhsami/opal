@@ -345,6 +345,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       {/* What waits for the owner, then the work in flight, in one column at the top right. */}
       <div className="side-column"><ShowingCard /><Waiting /><WorkRow /></div>
       <div className="waiting-halo" aria-hidden><i /><i /><i /><i /></div>
+      <div className="rail-halo" aria-hidden><i /><i /><i /><i /></div>
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
     </div>
   );

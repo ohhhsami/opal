@@ -5,7 +5,7 @@ import type { SiteEdit } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { ApiError, del, post } from "../../api.ts";
 import { toast } from "../../state.ts";
-import { SignIn } from "./Account.tsx";
+import { SignInInvite } from "./Account.tsx";
 import { Qr } from "./Qr.tsx";
 import { publishSite, refresh, share, usePublishing, type Published } from "./store.ts";
 
@@ -37,7 +37,7 @@ export function SharePanel({ source, title }: { source: string; title: string })
   const issue = error && <span className="share-note" role="alert">{error}</span>;
 
   if (!shelf?.network) return <div className="share"><span className="share-note">Cloud first</span></div>;
-  if (!shelf.account) return <div className="share"><SignIn /></div>;
+  if (!shelf.account) return <div className="share"><SignInInvite compact /></div>;
   if (!site) {
     return (
       <div className="share">

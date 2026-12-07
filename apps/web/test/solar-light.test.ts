@@ -46,9 +46,10 @@ describe("Time Mode", () => {
     expect(sunset.tint).toBeGreaterThan(0);
   });
 
-  it("accepts a saved Time Mode and defaults old workspaces to Auto", () => {
+  it("accepts a saved mode and defaults to Time Mode", () => {
     const workspace = { name: "Studio", format: 1 };
     expect(EggFile.parse({ ...workspace, theme: { mode: "time" } }).theme.mode).toBe("time");
-    expect(EggFile.parse(workspace).theme.mode).toBe("auto");
+    expect(EggFile.parse({ ...workspace, theme: { mode: "auto" } }).theme.mode).toBe("auto");
+    expect(EggFile.parse(workspace).theme.mode).toBe("time");
   });
 });
