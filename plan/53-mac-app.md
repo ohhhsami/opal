@@ -8,6 +8,8 @@ One file: `Opal-arm64.zip` (or `-x64`, `-universal`), holding `Opal.app`. No rep
 
 Built by `pnpm app --standalone` in staging: from the copy in use by default, from staging with `--here`. Output in `apps/desktop/out/standalone`.
 
+Where they get it: the repository's Releases page. `.github/workflows/mac-app.yml` builds both zips on every `release-*` tag pushed (`git push --tags` after `pnpm release`), or by hand from the Actions tab, and puts them on a release of that name. The repository's README links there. The app carries the code as files, so it is not hidden from someone who looks inside.
+
 ## What the app carries
 
 - The wrapper (`main.js`), its setup (`setup.js`, `latest.js`, `fetch.js`, `setup-window.js`, `setup.html`, `setup-page.js`, `setup-preload.cjs`).
@@ -46,6 +48,8 @@ Code, Node, pnpm, git and Chrome download side by side; packages follow code, No
 Chrome is the one piece Opal runs without (sign-ins to sites, rendering files): a failure there is logged and passed over. Any other failure shows one short reason ("No connection", "The disk is full", or the step's own) and Try again. Setup is idempotent, so quitting midway is safe.
 
 A new build replaces the code and keeps `node_modules`, so an update installs only what changed. The daemon runs on the app's Node, with the app's git when the Mac has none, and the user's login PATH after them, so the agents the user installs are found. Opal launches Chrome from wherever `chromePath()` finds it.
+
+The microphone and camera: the app asks macOS itself the first time the page wants them. Without macOS's yes the page sees no device at all, so a no opens System Settings, Privacy, at that row, and the page is refused (it says to allow the microphone).
 
 Logs: `~/Library/Logs/Opal/setup.log` and `daemon.log`.
 

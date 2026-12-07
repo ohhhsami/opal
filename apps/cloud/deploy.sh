@@ -17,8 +17,10 @@ cleanup() { rm -f "$SECRETS"; }
 trap cleanup EXIT
 
 say "Cloudflare sign-in"
-npx wrangler whoami >/dev/null 2>&1 || npx wrangler login
-npx wrangler whoami >/dev/null 2>&1 || stop "Not signed in to Cloudflare."
+# `wrangler whoami` exits 0 even when signed out, so its JSON is what tells.
+signed_in() { npx wrangler whoami --json 2>/dev/null | grep -Eq '"loggedIn": *true'; }
+signed_in || npx wrangler login
+signed_in || stop "Not signed in to Cloudflare."
 echo "Signed in."
 
 say "Storage for the helpers' workspaces"

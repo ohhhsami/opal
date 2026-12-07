@@ -1,0 +1,43 @@
+# The Mac app anyone can download: built on each release tag (`pnpm release`, then `git push --tags`) and put on the
+# repository's Releases page, for Apple silicon and Intel. The app carries the code and sets itself up on first open
+# (plan/53-mac-app.md). Run it by hand from the Actions tab for a build of main.
+name: Mac app
+
+on:
+  push:
+    tags: ["release-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-app-${{ github.ref }}
+
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      # Which build the app carries: the tag, as a release on the owner's Mac would name it.
+      - run: node -e 'require("fs").writeFileSync("release.json", JSON.stringify({ tag: process.env.TAG, commit: process.env.GITHUB_SHA.slice(0, 7), at: new Date().toISOString(), from: "github", tested: false }, null, 2) + "\n")'
+      - run: pnpm app --standalone --here --arch arm64
+      - run: pnpm app --standalone --here --arch x64
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" apps/desktop/out/standalone/Opal-arm64.zip apps/desktop/out/standalone/Opal-x64.zip \
+            --title "Opal $TAG" --target "$GITHUB_SHA" \
+            --notes "Opal-arm64.zip: Apple silicon. Opal-x64.zip: Intel. Unzip, move Opal to Applications, open it. The first time, macOS refuses it: System Settings, Privacy & Security, Open Anyway."

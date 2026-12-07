@@ -3,7 +3,7 @@
 // opal.json; built with --standalone, the code the app carries. Either way what Opal needs is checked first, and what
 // is missing is fetched behind a small window before the daemon starts (setup.js, plan/53-mac-app.md).
 // Closing the window keeps Opal running, as Mac apps do; Quit stops the daemon it started.
-import { app, BrowserWindow, dialog, net, session, shell } from "electron";
+import { app, BrowserWindow, dialog, net, session, shell, systemPreferences } from "electron";
 import { execFileSync, spawn } from "node:child_process";
 import { createWriteStream, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -67,6 +67,23 @@ function startDaemon(setup) {
   daemon.on("exit", (code) => { if (!quitting) fail(`Opal stopped (${code ?? "signal"}). Its log: ${join(app.getPath("logs"), "daemon.log")}`); });
 }
 
+/**
+ * macOS keeps its own yes or no for the microphone and camera, per app. Without a yes the page sees no device at all
+ * ("Requested device not found"), where the same page in Chrome works. So the app asks macOS first, and when the answer
+ * was no, opens the pane where it is changed and refuses, so the page says to allow the microphone.
+ */
+async function macAllows(types) {
+  if (process.platform !== "darwin") return true;
+  for (const kind of types.map((t) => ({ audio: "microphone", video: "camera" })[t]).filter(Boolean)) {
+    const status = systemPreferences.getMediaAccessStatus(kind);
+    if (status === "granted") continue;
+    if (status === "not-determined" && (await systemPreferences.askForMediaAccess(kind))) continue;
+    void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${kind === "microphone" ? "Microphone" : "Camera"}`);
+    return false;
+  }
+  return true;
+}
+
 function openWindow() {
   win = new BrowserWindow({
     width: 1440, height: 920, minWidth: 900, minHeight: 620, show: false,
@@ -106,7 +123,11 @@ app.whenReady().then(async () => {
   // Only Opal's own page gets the camera, the microphone, the place and the clipboard.
   const allowed = new Set(["media", "fullscreen", "geolocation", "clipboard-read", "clipboard-sanitized-write", "notifications", "pointerLock"]);
   const own = (url) => typeof url === "string" && url.startsWith(origin);
-  session.defaultSession.setPermissionRequestHandler((contents, permission, allow) => allow(own(contents.getURL()) && allowed.has(permission)));
+  session.defaultSession.setPermissionRequestHandler((contents, permission, allow, details) => {
+    if (!own(contents.getURL()) || !allowed.has(permission)) return allow(false);
+    if (permission !== "media") return allow(true);
+    macAllows(details.mediaTypes ?? []).then(allow, () => allow(false));
+  });
   session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => own(requestingOrigin ?? contents?.getURL()) && allowed.has(permission));
   if (!(await up())) {
     try { startDaemon(setup); } catch (e) { return fail(`Opal could not start: ${e.message}`); }
