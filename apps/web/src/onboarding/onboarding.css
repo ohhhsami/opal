@@ -30,6 +30,14 @@
 .onb-brand[data-away] .onb-welcome { opacity: 0; }
 .onb[data-ending] .onb-brand { opacity: 0; }
 @keyframes onb-greet { from { opacity: 0; } }
+/* The dark behind the welcome: it stays where the welcome stands and fades out as the mark leaves, in as it comes back. */
+.onb-dim {
+  position: absolute; left: var(--onb-x, 50vw); top: var(--onb-y, 50vh); width: min(980px, 130vw); height: min(620px, 90vh);
+  transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(closest-side, rgb(4 2 12 / 0.74), rgb(4 2 12 / 0.58) 40%, rgb(4 2 12 / 0.26) 70%, transparent);
+  transition: opacity 1100ms var(--egg-ease); animation: onb-greet 1800ms var(--egg-ease) backwards;
+}
+.onb-dim[data-away], .onb[data-ending] .onb-dim { opacity: 0; }
 
 .onb-panel {
   position: absolute; left: clamp(20px, 5vw, 72px); top: 50%; transform: translateY(-50%);
@@ -117,6 +125,6 @@
   .onb-option span { font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .onb-panel, .onb-bullet, .onb-brand, .onb-brand[data-away], .onb-brand[data-away] .onb-brand-mark, .onb-brand[data-back], .onb-brand[data-back] .onb-brand-mark, .onb-welcome { animation: none; transition: none; }
+  .onb-panel, .onb-bullet, .onb-brand, .onb-brand[data-away], .onb-brand[data-away] .onb-brand-mark, .onb-brand[data-back], .onb-brand[data-back] .onb-brand-mark, .onb-welcome, .onb-dim { animation: none; transition: none; }
   .onb-busy { animation-duration: 2.4s; }
 }

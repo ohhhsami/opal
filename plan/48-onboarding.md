@@ -106,6 +106,7 @@ When one of Connections' four becomes connected, Opal shows what it is for, once
 
 - At the first step, with only loose stars to see, "Welcome to" stands over Opal's mark and name, large, where the scene's subject will be (the owner, 2026-12-06).
 - It stays through the model step's first bullet and goes at the second, or when the step is left, and never before 2.6 seconds (the owner, 2026-12-06). "Welcome to" fades. The mark and name do not: the one mark travels to the top left and gets small, to the place and size the app keeps it (`.chrome-top`), so the owner sees where it went.
+- While the welcome is up, the view behind it is darkened, soft at the edges, so it reads over whatever else is on the screen (the owner, 2026-12-07). The dark stays where the welcome stands: it fades out as the mark leaves and in as it comes back.
 - Another model picked can undo the bullets. With fewer than two done the mark travels back and the welcome is up again, until the second is done again.
 - Otherwise it stays at the top left for the rest of setup and fades with the sheet at Begin. Setup opened past the first step starts with it there.
 - It is the app's own mark (`views/OpalBrand.tsx`) and not a shader's, on purpose: the same mark as in the room.
